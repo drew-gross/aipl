@@ -1,0 +1,32 @@
+# The AIPL implementation of the `is_none_or` builtin. The loader names this function by the
+# canonical name `__builtin_is_none_or` (see `aipl_syntax::aipl_builtins`), so a user's
+# `x.is_none_or(pred)` specializes through the ordinary generic / higher-order machinery — the
+# in-file name is only for this file's own tests, which read exactly like user code.
+#
+# The mirror of `is_some_and`: that one is false for `none`, this one true. It is what
+# `x.value_or(0) == 0` means, said without choosing a stand-in for the `none` that the comparison
+# is meant to accept (`x.is_none_or(|n| n == 0)`), and it answers the question that is asked
+# when an absent value should pass a check as well as one that satisfies it.
+
+import { equal as ==, greater_than as >, logical_not as !, map, value_or } from builtins;
+
+# True when `self` is `none` (the predicate is not called), or `some(x)` and `pred(x)` holds.
+pub fn is_none_or<T: any>(
+    self: T?,
+    # What a value has to satisfy; a `none` has nothing to satisfy it with, and passes.
+    pred: (T) -> bool,
+) -> bool { self.map(pred).value_or(true) }.test({
+    fn is_nine(self: i64) -> bool { self == 9 }
+    assert(is_nine(9));
+    assert(!is_nine(8));
+
+    assert(some(5).is_none_or(|x| x == 5)); // some, predicate holds
+    assert(!some(5).is_none_or(|x| x == 6)); // some, predicate fails
+    assert(""[0].is_none_or(|c| c == 'a')); // none -> true (char? from index past end)
+    assert(is_none_or(some('a'), |c| c == 'a')); // free-call form, char inner
+    assert(some(9).is_none_or(is_nine)); // a named predicate, no lambda
+    let limit = 3;
+    assert(some(2).is_none_or(|x| limit > x)); // a captured bound
+    // The predicate is not called for a `none`: this one would fail if it were.
+    assert(none.is_none_or(|x: i64| x > 100));
+})

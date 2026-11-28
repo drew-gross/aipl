@@ -31,7 +31,8 @@ fn sum(xs: u64[]) -> u64 {
 fn first(xs: u64[]) -> u64? { xs[0] }.test({
     assert(first([7])? == 7);
     assert(first([]) == none);
-    assert(first([]).value_or(99) == 99);
+    // What `value_or` gives for a `none` is the point, so it is not an `is_none_or`.
+    assert(first([]).value_or(99) == 99); #[allow]
 })
 
 fn grown() -> u64[] {

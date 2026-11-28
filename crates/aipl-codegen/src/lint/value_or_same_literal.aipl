@@ -1,0 +1,155 @@
+# The `value_or_same_literal` lint: `x.value_or(0) == 0` — an optional compared against the *same*
+# literal it is filled with, which asks "is it none, or that literal". `x.is_none_or(|n| n == 0)`
+# asks that directly, without making up a value for the `none` that the comparison was always going
+# to accept. `x.value_or(0) != 0` is the negation, which is only true for a `some` that is not the
+# literal: `x.is_some_and(|n| n != 0)`.
+#
+# It is the sibling of `value_or_compare`, which takes the case where the two literals differ (the
+# fill is then chosen to be rejected, and `x == some(lit)` says so). Both operand orders are
+# matched,
+# and a literal here is a number, a bool, a string or a character; a name on either side could
+# coincide with the fill at run time the same way, but nothing says it does, so it is left alone.
+#
+# What a call is to is what the file's imports make of its name, so `equal`, `not_equal` and
+# `value_or` are found however the file spells them.
+#
+# The hit points at the fill.
+
+import {
+    equal as ==,
+    is_empty,
+    is_some_and,
+    logical_not as !,
+    logical_or as ||,
+    map,
+    not_equal as !=,
+    value_or,
+} from builtins;
+import { Equal, IsNoneOr, IsSomeAnd, NotEqual } from "../builtin_table.aipl";
+import { Call } from "../expr.aipl";
+import { expr_text, operand_text } from "./expr_text.aipl";
+import { lint_with_unfilled } from "./lint.aipl";
+import { LintHit, shown, unfilled } from "./lint_hit.aipl";
+import { fill, is_literal } from "./value_or_compare.aipl";
+
+# The hit for the comparison `self`, when it compares a `value_or` of a literal with that literal.
+pub fn value_or_same_literal(self: Call(_, args, _, callee)) -> LintHit? {
+    let (builtin, operator) = if (callee == Equal) {
+        (IsNoneOr, "==")
+    } else if (callee == NotEqual) {
+        (IsSomeAnd, "!=")
+    } else {
+        return none;
+    };
+    let [left, right] = args else { return none; };
+    let ((optional, default, spelled), literal) = if (right.is_literal()) {
+        (left.fill()?, right)
+    } else if (left.is_literal()) {
+        (right.fill()?, left)
+    } else {
+        return none;
+    };
+    if (!default.is_literal() || default.kind != literal.kind) { return none; };
+    let what = if (callee == Equal) {
+        "none or that literal"
+    } else {
+        "present and not that literal"
+    };
+    some(unfilled(
+        builtin,
+        `\`{spelled}\` of a literal compared with that literal asks for {what} — write "{optional.operand_text()}.`,
+        `(|value| value {operator} {literal.expr_text()})"`,
+        default.span,
+    ))
+}.test({
+    // The same literal: "none or that", and for `!=` "present and not that".
+    assert(lint_with_unfilled(
+        "fn f(x: i64?) -> bool { x.value_or(0) == 0 }",
+        "value_or_same_literal",
+    )?.shown() == [
+        `\`value_or\` of a literal compared with that literal asks for none or that literal — write "x.Builtin(IsNoneOr)(|value| value == 0)"`,
+    ]);
+    assert(lint_with_unfilled(
+        "fn f(x: i64?) -> bool { x.value_or(0) != 0 }",
+        "value_or_same_literal",
+    )?.shown() == [
+        `\`value_or\` of a literal compared with that literal asks for present and not that literal — write "x.Builtin(IsSomeAnd)(|value| value != 0)"`,
+    ]);
+
+    // Either operand order, the call form, a call as the receiver, and every kind of literal.
+    assert(lint_with_unfilled(
+        "fn f(x: char?) -> bool { '.' == x.value_or('.') }",
+        "value_or_same_literal",
+    )?.shown() == [
+        `\`value_or\` of a literal compared with that literal asks for none or that literal — write "x.Builtin(IsNoneOr)(|value| value == '.')"`,
+    ]);
+    assert(lint_with_unfilled(
+        """fn f(x: str?) -> bool { value_or(x, "") == "" }""",
+        "value_or_same_literal",
+    )?.shown() == [
+        `\`value_or\` of a literal compared with that literal asks for none or that literal — write "x.Builtin(IsNoneOr)(|value| value == "")"`,
+    ]);
+    assert(lint_with_unfilled(
+        "fn f() -> bool { g().value_or(false) == false }",
+        "value_or_same_literal",
+    )?.shown() == [
+        `\`value_or\` of a literal compared with that literal asks for none or that literal — write "g().Builtin(IsNoneOr)(|value| value == false)"`,
+    ]);
+
+    // The hit points at the fill.
+    assert(lint_with_unfilled(
+        "fn f(x: i64?) -> bool { x.value_or(0) == 0 }",
+        "value_or_same_literal",
+    )?$span == [35..36]);
+
+    // Not the shape: different literals (the sibling lint's), a name on either side, another
+    // operator, and no `value_or` at all.
+    assert(
+        lint_with_unfilled(
+            "fn f(x: i64?) -> bool { x.value_or(1) == 0 }",
+            "value_or_same_literal",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(x: i64?, y: i64) -> bool { x.value_or(y) == y }",
+            "value_or_same_literal",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(x: i64?, y: i64) -> bool { x.value_or(0) == y }",
+            "value_or_same_literal",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(x: i64?) -> bool { x.value_or(0) < 0 }",
+            "value_or_same_literal",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(x: i64?) -> bool { x == some(0) }",
+            "value_or_same_literal",
+        )?.is_empty(),
+    );
+
+    // The rewrites agree with the longhand, in every case the optional can be in. The longhand
+    // is written with a name for the fill, since the lint is about the literal one and would
+    // otherwise be asked to leave this test alone.
+    fn zero_or_none(x: i64?) -> bool {
+        let zero = 0;
+        x.value_or(zero) == zero
+    }
+    fn zero_or_none_short(x: i64?) -> bool { x.map(|value| value == 0).value_or(true) }
+    fn present_nonzero(x: i64?) -> bool {
+        let zero = 0;
+        x.value_or(zero) != zero
+    }
+    fn present_nonzero_short(x: i64?) -> bool { x.is_some_and(|value| value != 0) }
+    for (let x : [none, some(0), some(5)]) {
+        assert(zero_or_none(x) == zero_or_none_short(x));
+        assert(present_nonzero(x) == present_nonzero_short(x));
+    }
+})

@@ -553,7 +553,6 @@ grammar:
   can `semicolon` 2nd arm be a plain refuse as long it's only used in last position in a OneOf? Maybe an Expect() can be an implicit Refuse for situations like this?
 
 utilities:
-  is_none_or to replace x.value_or(0) == 0
   better function for making an "index" (list of T to dict of T's ID to T)
   spreading optionals should make tabulate()'s widths computation simpler
   make try_left_fold and try_right_fold for use when the lambda returns an error

@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">229 files, 2297 items.</p>
+      <p class="summary">231 files, 2300 items.</p>
 
       <ul class="files">
 
@@ -3629,13 +3629,39 @@
           <p class="file-summary">The <code>value_or_compare</code> lint: <code>x.value_or(' ') == '.'</code> — an optional compared against a literal by first filling its <code>none</code> with a <em>second</em> literal, chosen only so the comparison rejects it. <code>x == some('.')</code> asks the question directly: <code>none</code> fails the comparison on its own, so there is no made-up value to invent, and no reader has to confirm that the two literals differ. Same for <code>!=</code>.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-lint-value_or_compare.html#private">2 private</a></span>
-
 
           <ul class="items">
 
             <li>
               <a href="crates-aipl-codegen-src-lint-value_or_compare.html#item-value_or_compare"><code>value_or_compare</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-lint-value_or_compare.html#item-fill"><code>fill</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-lint-value_or_compare.html#item-is_literal"><code>is_literal</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-codegen-src-lint-value_or_same_literal.html">crates/aipl-codegen/src/lint/value_or_same_literal.aipl</a>
+
+          <p class="file-summary">The <code>value_or_same_literal</code> lint: <code>x.value_or(0) == 0</code> — an optional compared against the <em>same</em> literal it is filled with, which asks &quot;is it none, or that literal&quot;. <code>x.is_none_or(|n| n == 0)</code> asks that directly, without making up a value for the <code>none</code> that the comparison was always going to accept. <code>x.value_or(0) != 0</code> is the negation, which is only true for a <code>some</code> that is not the literal: <code>x.is_some_and(|n| n != 0)</code>.</p>
+
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-lint-value_or_same_literal.html#item-value_or_same_literal"><code>value_or_same_literal</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -5602,6 +5628,24 @@
 
             <li>
               <a href="crates-aipl-mono-src-builtin_is_in_bounds_of.html#item-is_in_bounds_of"><code>is_in_bounds_of</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-mono-src-builtin_is_none_or.html">crates/aipl-mono/src/builtin_is_none_or.aipl</a>
+
+          <p class="file-summary">The AIPL implementation of the <code>is_none_or</code> builtin. The loader names this function by the canonical name <code>__builtin_is_none_or</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>x.is_none_or(pred)</code> specializes through the ordinary generic / higher-order machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_is_none_or.html#item-is_none_or"><code>is_none_or</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 

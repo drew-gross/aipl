@@ -8,7 +8,7 @@
 #
 # Only the literal-against-literal shape qualifies, and only when the two literals differ:
 # `x.value_or(0) == 0` is a genuine "none or zero" test that `x == some(0)` would answer
-# differently, and
+# differently (`value_or_same_literal` is the lint for it), and
 # a non-literal on either side could coincide with the default at run time the same way. Both
 # operand
 # orders are matched (`'.' == x.value_or(' ')`), since the rewrite reads the same either way.
@@ -34,7 +34,7 @@ import {
 import { Equal, NotEqual, ValueOr } from "../builtin_table.aipl";
 import { Bool, Call, Char, Expr, Num, Str } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
-import { lint_str } from "./lint.aipl";
+import { lint_str, lint_with_unfilled } from "./lint.aipl";
 import { LintHit, lint_message } from "./lint_hit.aipl";
 
 # The hit for the comparison `self`, when it compares a `value_or` of one literal with a different
@@ -88,8 +88,14 @@ pub fn value_or_compare(self: Call(_, args, _, callee)) -> LintHit? {
         "`value_or` here only supplies a value for the comparison to reject; compare the optional directly: `x == some('.')`",
     ]);
 
-    // The same literal is a genuine "none or that" test; a name is not a literal; `!=` needs its import.
-    assert(messages("value_or, equal as ==", "x.value_or('.') == '.'")?.is_empty());
+    // The same literal is a genuine "none or that" test, which `value_or_same_literal` answers; a
+    // name is not a literal; `!=` needs its import.
+    assert(
+        lint_with_unfilled(
+            "fn f(x: char?) -> bool { x.value_or('.') == '.' }",
+            "value_or_compare",
+        )?.is_empty(),
+    );
     assert(messages("value_or, equal as ==", "x.value_or(y) == '.'")?.is_empty());
     assert(messages("value_or, equal as ==", "x.value_or(' ') != '.' && x == y")?.is_empty());
     assert(messages("equal as ==", "x == '.'")?.is_empty());
@@ -112,14 +118,14 @@ pub fn value_or_compare(self: Call(_, args, _, callee)) -> LintHit? {
 })
 
 # `(optional, default, name)` when `self` is a call to `value_or`, spelled `name`.
-fn fill(self: Expr) -> (Expr, Expr, str)? {
+pub fn fill(self: Expr) -> (Expr, Expr, str)? {
     let Call(name, args, _, callee) = self.kind.as_case::<Call>()?;
     if (callee != ValueOr) { return none; };
     let [optional, default] = args else { return none; };
     some((optional, default, name))
 }
 
-fn is_literal(self: Expr) -> bool {
+pub fn is_literal(self: Expr) -> bool {
     self.kind.is_case::<Num>() || self.kind.is_case::<Bool>() || self.kind.is_case::<
         Str
     >() || self.kind.is_case::<Char>()

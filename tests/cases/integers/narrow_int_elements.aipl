@@ -71,7 +71,8 @@ fn u32s() -> u32[] { [4294967295, 1] }.test({
 fn first(xs: u16[]) -> u16? { xs[0] }.test({
     assert(first([65535])? == 65535);
     assert(first([]) == none);
-    assert(first([]).value_or(7) == 7);
+    // What `value_or` gives for a `none` is the point, so it is not an `is_none_or`.
+    assert(first([]).value_or(7) == 7); #[allow]
 })
 
 fn neg_or(o: i8?) -> i8 { o.value_or(0) }.test({

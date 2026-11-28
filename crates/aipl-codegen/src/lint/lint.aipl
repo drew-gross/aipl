@@ -91,6 +91,7 @@ import { unused_functions } from "./unused_functions.aipl";
 import { unused_imports } from "./unused_imports.aipl";
 import { use_field_projection } from "./use_field_projection.aipl";
 import { value_or_compare } from "./value_or_compare.aipl";
+import { value_or_same_literal } from "./value_or_same_literal.aipl";
 import { with_value_or_self } from "./with_value_or_self.aipl";
 
 # Every lint of one function, under the name of its file, in the order its hits are reported. A lint
@@ -146,6 +147,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "step_by_one", run: OfAssign(|a| [..step_by_one(a)]) },
         Lint { name: "compound_assign", run: OfAssign(|a| [..compound_assign(a)]) },
         Lint { name: "value_or_compare", run: OfCall(|call| [..value_or_compare(call)]) },
+        Lint { name: "value_or_same_literal", run: OfCall(|call| [..value_or_same_literal(call)]) },
         Lint { name: "map_constant_repeat", run: OfCall(|call| [..map_constant_repeat(call)]) },
         Lint { name: "map_find_if_some", run: OfCall(|call| [..map_find_if_some(call)]) },
         Lint { name: "with_value_or_self", run: OfCall(|call| [..with_value_or_self(call)]) },

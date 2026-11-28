@@ -112,6 +112,7 @@ variant Callee =
     | Reserve
     | IsSome
     | IsSomeAnd
+    | IsNoneOr
     | IsErrAnd
     | MapErr
     | ErrorOf
@@ -664,6 +665,11 @@ pub fn builtin_table() -> BuiltinEntry[] {
             arm: IsSomeAnd,
             callee: "__builtin_is_some_and",
             definition: Written("builtin_is_some_and.aipl"),
+        },
+        BuiltinEntry {
+            arm: IsNoneOr,
+            callee: "__builtin_is_none_or",
+            definition: Written("builtin_is_none_or.aipl"),
         },
         BuiltinEntry {
             arm: IsErrAnd,

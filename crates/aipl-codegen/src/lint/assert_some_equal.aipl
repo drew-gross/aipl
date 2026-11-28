@@ -118,8 +118,8 @@ fn flagged(self: Expr<Call>) -> LintHit? {
 
 # What `self` holds, when it is `some(..)` of one thing.
 fn some_payload(self: Expr) -> Expr? {
-    let Call(_, [payload], _, callee) = self.kind else { return none; };
-    if (callee == Some) { some(payload) } else { none }
+    let Call(_, [payload], _, Some) = self.kind else { return none; };
+    some(payload)
 }
 
 # `self` as the receiver of the `?` that replaces a `some(..)`: its text, with the error of a
