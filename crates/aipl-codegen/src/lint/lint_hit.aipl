@@ -346,21 +346,20 @@ pub fn functions(self: Program) -> Function[] {
 # body, or each of the `match` and `if let` expressions whose value is the function's
 # (`tail_matches`). A lint of the kind reads the kind's payload; one that needs the node itself (its
 # source, or its span) is the `Node` case, and a tail match is always the node. What each says is a
-# list of hits, which a lint that finds at most one
-# writes as `[..hit]`.
+# list of hits, one hit or an optional one (`-> LintHit*`).
 variant LintRun =
-    | OfFunction((Function) -> LintHit[])
-    | OfCall((Call) -> LintHit[])
-    | OfMatch((Match) -> LintHit[])
-    | OfMatchIn((Match, Function) -> LintHit[])
-    | OfMatchNode((Expr) -> LintHit[])
-    | OfTailMatches((Expr) -> LintHit[])
-    | OfAssign((Assign) -> LintHit[])
-    | OfSetLitNode((Expr) -> LintHit[])
-    | OfInterpolation((Interpolation) -> LintHit[])
-    | OfSlice((Slice) -> LintHit[])
-    | OfConstruct((Construct) -> LintHit[])
-    | OfLetMut((LetMut) -> LintHit[])
+    | OfFunction((Function) -> LintHit*)
+    | OfCall((Call) -> LintHit*)
+    | OfMatch((Match) -> LintHit*)
+    | OfMatchIn((Match, Function) -> LintHit*)
+    | OfMatchNode((Expr) -> LintHit*)
+    | OfTailMatches((Expr) -> LintHit*)
+    | OfAssign((Assign) -> LintHit*)
+    | OfSetLitNode((Expr) -> LintHit*)
+    | OfInterpolation((Interpolation) -> LintHit*)
+    | OfSlice((Slice) -> LintHit*)
+    | OfConstruct((Construct) -> LintHit*)
+    | OfLetMut((LetMut) -> LintHit*)
 
 # A lint, under the name of its file.
 struct Lint { name: str, run: LintRun }

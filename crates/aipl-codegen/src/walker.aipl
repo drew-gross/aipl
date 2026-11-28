@@ -1081,7 +1081,17 @@ fn case_params(self: W, acc0: Doc[]) -> WDocs!FmtError {
             let t = w.ty()?;
             WDocs { w: t.w, docs: [t.doc] }
         };
-        let d = if (head.w.peek_text() == "=") { head.w.spaced_default(head.docs)? } else { head };
+        // `(A) -> T*`: a function slot whose result may be one, an optional or several.
+        let starred = if (head.w.peek_text() == "*") {
+            WDocs { w: head.w.bump().w, docs: [..head.docs, Text("*")] }
+        } else {
+            head
+        };
+        let d = if (starred.w.peek_text() == "=") {
+            starred.w.spaced_default(starred.docs)?
+        } else {
+            starred
+        };
         set acc.push(Concat([..docs.docs, ..d.docs]));
         set w = if (d.w.peek_text() == ",") { d.w.bump().w } else { d.w };
     }
@@ -4073,6 +4083,12 @@ fn walker_of(src: str) -> W!FmtError {
 
     // --- variant ------------------------------------------------------------
     assert(walker_of("variant V = A")?.variant_item().rendered(100)? == "variant V = A");
+    // A function slot's `*` stays on its result.
+    assert(
+        walker_of("variant V = A((i64) -> str  *) | B(f: (i64) -> str *)")?
+            .variant_item()
+            .rendered(100)? == "variant V = A((i64) -> str*) | B(f: (i64) -> str*)",
+    );
     // A refinement is one line, whatever it is spelled with.
     assert(
         walker_of("variant W   =   V   without   C")?

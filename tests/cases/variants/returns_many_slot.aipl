@@ -1,0 +1,21 @@
+# A variant payload slot written `(A) -> T*` takes a function returning `T[]`, `T?` or one `T`, as a
+# parameter does; a match arm sees one returning `T[]`.
+
+import { equal as ==, is_empty, wrapping_mul as * } from builtins;
+
+variant Step = Each((i64) -> i64*) | Named(label: str, run: (i64) -> i64*)
+
+fn run(self: Step, n: i64) -> i64[] {
+    match (self) {
+        Each(f) => f(n),
+        Named(_, f) => f(n),
+    }
+}.test({
+    assert(Each(|n| [n, n]).run(2) == [2, 2]);
+    assert(Each(|n| if (n == 1) { some(n) } else { none }).run(1) == [1]);
+    assert(Each(|n| if (n == 1) { some(n) } else { none }).run(2).is_empty());
+    assert(Each(|n| n * 10).run(2) == [20]);
+    fn doubled(n: i64) -> i64 { n * 2 }
+    assert(Each(doubled).run(3) == [6]);
+    assert(Named("x", doubled).run(4) == [8]);
+})

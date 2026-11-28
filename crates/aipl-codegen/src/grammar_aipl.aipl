@@ -753,8 +753,8 @@ fn items() -> Production<AiplTok, Ast>[] {
             // `Many(max?: u64 = none)` is the ordering this rule exists to settle.
             Then([Term(Name), Lit("?"), Lit(":"), Named("ty"), Lit("="), Named("expr")]),
             Then([Term(Name), Lit(":"), Named("ty"), Lit("="), Named("expr")]),
-            Then([Term(Name), Lit(":"), Named("ty")]),
-            Named("ty"),
+            Then([Term(Name), Lit(":"), Named("ty"), Maybe(Lit("*"))]),
+            Then([Named("ty"), Maybe(Lit("*"))]),
         ]),
     ]);
 
@@ -4443,8 +4443,26 @@ fn lower_case_param(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
     let own = node.own_texts(src);
     let doc = doc_block(own.filter(|t| t.starts_with('#')));
-    let toks = own.filter(|t| !t.starts_with('#'));
-    let written = as_ty(kid(kids, 0, sp)?, sp)?;
+    let many = own.contains("*");
+    let toks = own.filter(|t| !t.starts_with('#') && t != "*");
+    let as_written = as_ty(kid(kids, 0, sp)?, sp)?;
+    if (many && !as_written.is_case::<TyFn>()) {
+        return err(ParseError {
+            message: "a `*` after a payload slot's type needs a function type, `(A) -> T*`",
+            span: sp,
+        });
+    };
+
+    // A `*` after a function type is on its result, `(A) -> T*`: an arm sees the function
+    // returning `T[]`, and a construction may hand it one returning `T`, `T?` or `T[]`.
+    let written = match (as_written) {
+        TyFn(parameters, result, effects, mutating) => if (many) {
+            TyFn(parameters, TyArray(result), effects, mutating=mutating)
+        } else {
+            as_written
+        },
+        _ => as_written,
+    };
     match (toks) {
         // `name: T`, `name?: T`, and either with a default.
         [name, ..] => {
@@ -4463,6 +4481,7 @@ fn lower_case_param(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                 implicit_some,
                 doc,
                 name_span,
+                returns_many: many,
             }))
         },
         // A bare type.
@@ -4472,6 +4491,7 @@ fn lower_case_param(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             default: none,
             implicit_some: false,
             doc,
+            returns_many: many,
         })),
     }
 }
@@ -6567,6 +6587,8 @@ pub fn aipl_parses(src: str) -> bool {
     assert(parses("struct P { x: i64, y: i64 = 0 }"));
     assert(parses("struct B<T: any, U: variant> { v: T, w: U }"));
     assert(parses("variant V = A | B(i64) | C(x: i64, y: i64 = 1)"));
+    assert(parses("variant V = A((i64) -> str*) | B(f: (i64) -> str*)"));
+    assert(aipl_parse_error("variant V = A(i64*)").is_some());
     assert(parses("variant V = | A | B"));
     assert(parses("variant V =\n    # doc\n    | A\n    # doc\n    | B"));
 

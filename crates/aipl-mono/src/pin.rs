@@ -6051,7 +6051,11 @@ impl Pinner<'_> {
             let mut typed = Vec::new();
             for (arg, slot) in args.iter().zip(&case.payload) {
                 let pty = self.lower(&slot.ty, &map, &arg.span)?;
-                let t = self.constructor_arg(arg, &pty)?;
+                let t = if slot.returns_many {
+                    self.returns_many_arg(arg, &pty)?
+                } else {
+                    self.constructor_arg(arg, &pty)?
+                };
                 self.coerce_expr(&t, &pty, &t.span, "a constructor argument")?;
                 typed.push(t);
             }
@@ -6080,10 +6084,20 @@ impl Pinner<'_> {
                     &e.span,
                 );
             }
+            let returns_many: Vec<bool> = self.decls.variant_decls[&variant]
+                .cases
+                .iter()
+                .find(|c| c.name.text == bare)
+                .map(|c| c.payload.iter().map(|slot| slot.returns_many).collect())
+                .unwrap_or_default();
             let mut typed = Vec::new();
-            for (arg, pty) in args.iter().zip(&payload) {
+            for ((arg, pty), many) in args.iter().zip(&payload).zip(returns_many) {
                 let pty = self.lower(pty, &HashMap::new(), &arg.span)?;
-                let t = self.constructor_arg(arg, &pty)?;
+                let t = if many {
+                    self.returns_many_arg(arg, &pty)?
+                } else {
+                    self.constructor_arg(arg, &pty)?
+                };
                 self.coerce_expr(&t, &pty, &t.span, "a constructor argument")?;
                 typed.push(t);
             }

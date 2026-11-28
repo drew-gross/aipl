@@ -1691,6 +1691,7 @@ fn rewrite_item(
                                     .as_ref()
                                     .map(|d| rewrite_root(d, view, sc, &earlier)),
                                 implicit_some: slot.implicit_some,
+                                returns_many: slot.returns_many,
                                 doc: slot.doc.clone(),
                                 name_span: slot.name_span.clone(),
                             });

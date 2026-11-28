@@ -1920,6 +1920,7 @@ pub fn monomorphize(
                             ty,
                             default: None,
                             implicit_some: false,
+                            returns_many: false,
                             doc: None,
                             name_span: Default::default(),
                         })

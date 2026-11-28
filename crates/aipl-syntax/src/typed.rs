@@ -1180,6 +1180,7 @@ impl TProgram {
                                         ty: p.ty.to_type(),
                                         default: p.default.as_ref().map(TExpr::erase),
                                         implicit_some: p.implicit_some,
+                                        returns_many: false,
                                         doc: p.doc.clone(),
                                         name_span: Default::default(),
                                     })

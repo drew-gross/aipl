@@ -227,6 +227,9 @@ struct CaseParam {
     doc: str?,
     // Where the slot's name is written; empty for a bare slot.
     name_span: Span = 0..0,
+    // `f: (A) -> T*`: `ty` is the function as an arm sees it, returning `T[]`; a construction may
+    // hand it one returning `T` or `T?` too.
+    returns_many: bool = false,
 }
 
 struct VariantCase { name: SpanStr, doc: str?, payload: CaseParam[] }

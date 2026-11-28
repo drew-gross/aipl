@@ -384,7 +384,11 @@ fn case_params(c: &VariantCase) -> Vec<Param> {
                 .unwrap_or_else(|| format!("{}{i}", aipl_syntax::CASE_SLOT_PREFIX)),
             ty: slot.ty.clone(),
             mutable: false,
-            arity: Arity::One,
+            arity: if slot.returns_many {
+                Arity::ReturnsMany
+            } else {
+                Arity::One
+            },
             default: slot.default.clone(),
             implicit_some: slot.implicit_some,
         })
