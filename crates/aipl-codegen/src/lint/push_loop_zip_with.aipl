@@ -177,7 +177,7 @@ fn zip_hit(self: SeededLoop) -> LintHit? {
     };
 
     let added = arm.body.lone_statement()?.pushed(self.name, Push)?.element;
-    if (!added.is_liftable(self.name) || added.mentions_any([position], none)) { return none; };
+    if (!added.is_liftable(self.name) || added.mentions_any(position)) { return none; };
     let stage = if (added.is_pair_of(self.variable, partner)) {
         (Zip, `({other})`)
     } else {

@@ -43,9 +43,7 @@ pub fn set_spread_field(self: Assign(target, value, _)) -> LintHit? {
     let Spread(base) = spread.value.kind.as_case::<Spread>()?;
     let fields = inits.drop_first();
     if (!base.is_same_place(target) || fields.is_empty()) { return none; };
-    if (fields.len() > 1 && fields.any(|field| field.value.mentions_any([root], none))) {
-        return none;
-    };
+    if (fields.len() > 1 && fields.any(|field| field.value.mentions_any(root))) { return none; };
     let place = target.source;
     let stores = fields.map_join(
         |field| `set {place}.{field.name} = {field.value.expr_text()};`,

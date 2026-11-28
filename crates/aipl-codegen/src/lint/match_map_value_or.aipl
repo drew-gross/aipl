@@ -45,7 +45,7 @@ pub fn match_map_value_or(self: Match) -> LintHit? {
     // maps nothing: that is an `is_some` question, and no `map` improves on it.
     let identity = if (let Ident(payload, _) = some_body.kind) { payload == binder } else { false };
     if (identity || none_body.kind == Bool(false) || none_body.kind == Unit) { return none; };
-    if (!some_body.mentions_any([binder], none)) { return none; };
+    if (!some_body.mentions_any(binder)) { return none; };
     let receiver = scrutinee.receiver_text();
 
     // `some(v) => some(..), none => none`: a `map` with nothing to default. Any other

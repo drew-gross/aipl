@@ -64,9 +64,7 @@ pub fn set_spread_insert(self: Assign(target, value, _)) -> LintHit? {
     if (!base.is_same_place(target) || added.is_empty()) { return none; };
     // A spread in the tail adds a whole set, which `insert` does not.
     if (added.any(|element| element.kind.is_case::<Spread>())) { return none; };
-    if (added.len() > 1 && added.any(|element| element.mentions_any([root], none))) {
-        return none;
-    };
+    if (added.len() > 1 && added.any(|element| element.mentions_any(root))) { return none; };
     let place = target.source;
 
     // The advice, a stretch of text at a time, each followed by the builtin it calls.

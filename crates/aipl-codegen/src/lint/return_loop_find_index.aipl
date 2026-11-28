@@ -56,7 +56,7 @@ pub fn return_loop_find_index(Function { body }) -> LintHit[] {
             if (!found.rest.answers_none() || !found.returned.passes_through(
                 Some,
                 index,
-            ) || found.condition.mentions_any([index], none) || !found.condition.is_lambda_safe()) {
+            ) || found.condition.mentions_any(index) || !found.condition.is_lambda_safe()) {
                 return none;
             };
             some(unfilled(

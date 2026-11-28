@@ -188,8 +188,7 @@ fn chain(self: Expr, parameter: str) -> str[]? {
     // name; and a `$` the author wrote inside the lambda is a projection node, not a call, so it
     // is not a step of this chain either.
     if (name.is_operator_name() || name == parameter || rest.any(|argument| argument.mentions_any(
-        [parameter],
-        none,
+        parameter,
     )) || !(method_style || callee.is_method_callable())) {
         return none;
     };

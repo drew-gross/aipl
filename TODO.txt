@@ -120,7 +120,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
-  make fold accept a direction with default left instead of needing a separate fn for right fold
+  mentions_any should maybe just be mentions and do the intersection on the outside
   repeat's self arg should be T*
   is_infix should be determined as a property of the call
   ByPattern is just ByCase that supports _ bindings. Lets unify.
@@ -152,7 +152,6 @@ misc cleanup:
   self.descendants()$kind.filter(|kind| kind.is_case(arm)) stutters
   vec$foo() when foo is a predicate argument should probably only work if there is some indicator that the predicate is a self function
   Shape (only Circle) error would read better as Shape.Circle
-  merge the slice from/to lints
   stop making functions that just pass their arguments directly to a constructor. Don't need a function for that, and it just hides which arguments become which fields.
   source text should be propagated by the parser, not rebuilt later in source_text.aipl
   find a way to make lints work without awkwardly threading the method through to every message() call
@@ -164,8 +163,6 @@ misc cleanup:
   request nested destructuring e.g function_hits(self: Fn(function)) can be function_hits(self: Fn(Function { body, sig, ...}))
   in Stmt move the span out of the variant
   is_name should be self.kind == Ident(name)
-  descendants should have a descendants_of_kind variant that return T[] where T is a specific kind of expression.
-  mentions_any looks like it should use collect_arms
   collect_arms should accept a type param, not a case as a value
   use SpanStr in ImportSource and other parts of linter
   renames:
@@ -553,6 +550,8 @@ grammar:
   can `semicolon` 2nd arm be a plain refuse as long it's only used in last position in a OneOf? Maybe an Expect() can be an implicit Refuse for situations like this?
 
 utilities:
+  fields.filter(|field| field != name) should have a builtin
+  set_a.any(|name| set_b.contains(name)) should have a builtin (intersects?)
   better function for making an "index" (list of T to dict of T's ID to T)
   make try_left_fold and try_right_fold for use when the lambda returns an error
   add some helpers for shimming in tests maybe

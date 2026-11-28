@@ -37,6 +37,7 @@ import {
     Read,
     binders,
     descendants,
+    descendants_of_kind,
     field_reads,
     read,
 } from "../expr.aipl";
@@ -111,10 +112,9 @@ pub fn sole_fields(
 
     // The name itself is exempt in `self`: it is the one going away, and every
     // mention of it is the base of a read the pattern replaces.
-    if (self.mentions_any(fields, some(name)) || value.is_some_and(|v| v.mentions_any(
-        fields,
-        none,
-    ))) {
+    if (self.mentions_any(fields.filter(
+        |field| field != name,
+    )) || value.is_some_and(|v| v.mentions_any(fields))) {
         return none;
     };
     some(fields)
@@ -170,29 +170,19 @@ fn rebinds(self: Expr, name: str) -> bool {
     }
 }
 
-# Whether `self` mentions any of `names` as a bare identifier, ignoring `skip`.
-pub fn mentions_any(
-    self: Expr,
-    # The identifiers asked about.
-    names: str[],
-    # One that is ignored.
-    skip: str?,
-) -> bool {
-    self
-        .descendants()
-        .any(|node| match (node.kind) {
-            Ident(n, _) => some(n) != skip && names.contains(n),
-            _ => false,
-        })
+# Whether `self` mentions any of `names` as a bare identifier.
+pub fn mentions_any(self: Expr, names: str*) -> bool {
+    self.descendants_of_kind::<Ident>()$kind$name.any(|name| names.contains(name))
 }.test({
-    fn mentions(src: str, names: str[], skip: str?) -> bool!ParseError {
-        ok(lower_aipl_block_surface(src)?.mentions_any(names, skip))
+    fn mentions(src: str, names: str[]) -> bool!ParseError {
+        ok(lower_aipl_block_surface(src)?.mentions_any(names))
     }
-    assert(mentions("{ f(a) }", ["a"], none)?);
-    assert(!mentions("{ f(b) }", ["a"], none)?);
-    // The skipped name is the one going away.
-    assert(!mentions("{ f(a) }", ["a"], some("a"))?);
-    assert(mentions("{ f(a, c) }", ["a", "c"], some("a"))?);
+    assert(mentions("{ f(a) }", ["a"])?);
+    assert(!mentions("{ f(b) }", ["a"])?);
+    assert(!mentions("{ f(a) }", [])?);
+    assert(mentions("{ f(a, c) }", ["a", "c"])?);
+    // One name may be given bare.
+    assert(lower_aipl_block_surface("{ f(a) }")?.mentions_any("a"));
 })
 
 # Whether one of `self` is read off more than one base, discounting the reads in

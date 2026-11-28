@@ -289,7 +289,7 @@ fn block_pushes(src: str, acc: str, adder: Callee) -> str[]!ParseError {
 # with `?`, which would return from the lambda instead of the function, and it may not
 # mention `acc`, the array being filled, which the rewrite no longer has.
 pub fn is_liftable(self: Expr, acc: str) -> bool {
-    self.is_lambda_safe() && !self.mentions_any([acc], none)
+    self.is_lambda_safe() && !self.mentions_any(acc)
 }.test({
     assert(lower_aipl_block_surface("{ f(a) }")?.is_liftable("out"));
     assert(!lower_aipl_block_surface("{ f(out) }")?.is_liftable("out"));
