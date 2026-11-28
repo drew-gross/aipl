@@ -59,7 +59,7 @@ fn template_pat(delim: str, escapes: #{char}) -> Pat {
     Region(
         re_escape(delim),
         re_escape(delim),
-        template_inner(escapes, escape_scope(), S_PUNCT),
+        template_inner(escapes, ESCAPE_SCOPE, S_PUNCT),
         scope=S_STRING,
     )
 }
@@ -69,8 +69,8 @@ fn template_pat(delim: str, escapes: #{char}) -> Pat {
 # `aipl_rules()` plus the four patterns a lexer cannot describe; see the file
 # header.
 pub fn aipl_tmlanguage() -> str {
-    let Expansion { pats, entries } = rule_pats(aipl_rules(), escape_scope());
-    let ident = ident_regex();
+    let Expansion { pats, entries } = rule_pats(aipl_rules(), ESCAPE_SCOPE);
+    let ident = IDENT_REGEX;
     let main: Pat[] = [
         // These four come before the lexical patterns so that a tie at one
         // position goes to the more specific one: `fn` here rather than as a
@@ -85,8 +85,8 @@ pub fn aipl_tmlanguage() -> str {
             "keyword.declaration.struct.aipl",
             "entity.name.type.struct.aipl",
         ),
-        effect_pat(),
-        word_pat(builtin_types(), "support.type.builtin.aipl"),
+        EFFECT_PAT,
+        word_pat(BUILTIN_TYPES, "support.type.builtin.aipl"),
         // The template literals, written by hand. Their lexer rules carry no
         // scope (see `aipl_rules`): the lexer nests them with its mode stack and
         // a TextMate grammar nests with begin/end regions, so the two models do
@@ -158,28 +158,40 @@ pub fn aipl_tmlanguage() -> str {
 
 # What an escape sequence inside a string, char or template literal is painted.
 # One scope for all of them, since a `\n` means the same thing wherever it is.
-fn escape_scope() -> str { "constant.character.escape.aipl" }
+let ESCAPE_SCOPE: str = "constant.character.escape.aipl";
 
 # The identifier regex, built from the very classes the identifier *rule* is
 # built from (`lex_aipl.aipl`), so `fn NAME` accepts exactly the names AIPL
 # accepts. `matcher_regex` answers `none` only for the delimiter-scanning
 # matchers, which a `CharRun` is not.
-fn ident_regex() -> str { matcher_regex(CharRun(IDENT_CONT, first=IDENT_START)).value_or("") }
+let IDENT_REGEX: str = matcher_regex(CharRun(IDENT_CONT, first=IDENT_START)).value_or("");
 
 # The builtin type names. Lexically these are plain identifiers — the AIPL lexer
 # emits `Name` for them and `classify_lexed` (`crates/aipl-parser/src/lib.rs`)
 # is what separates them out — so there is no rule to derive this from, and this
 # list has to stay in step with that one by hand.
-fn builtin_types() -> str[] {
-    ["i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "bool", "char", "str", "any"]
-}
+let BUILTIN_TYPES: str[] = [
+    "i8",
+    "i16",
+    "i32",
+    "i64",
+    "u8",
+    "u16",
+    "u32",
+    "u64",
+    "bool",
+    "char",
+    "str",
+    "any",
+];
 
 # An effect declaration — `!prints` in a signature. The effect names are spelled
 # out rather than matched as any `!ident`, which would mis-scope the unary `!`
 # in `!true` / `!ready`; they must stay in step with `KNOWN_EFFECTS`.
-fn effect_pat() -> Pat {
-    Caps("""(!)(prints)\b""", ["keyword.operator.effect.aipl", "entity.name.tag.effect.aipl"])
-}
+let EFFECT_PAT: Pat = Caps(
+    """(!)(prints)\b""",
+    ["keyword.operator.effect.aipl", "entity.name.tag.effect.aipl"],
+);
 
 # A test-case file's `--- name ---` markers and everything after the first one.
 # The tail is expected output, not AIPL, so it is scoped as plain content and

@@ -93,13 +93,11 @@ variant Calc = Lit(i64) | Neg(Calc) | Bin(str, Calc, Calc)
 # token and `Int` unsigned. That is the ordering this grammar needs: negation is
 # a rule (`unary`), so a `-` the lexer had swallowed into the literal would be
 # invisible to it — `1 -2` would lex as two numbers and parse as nothing.
-fn calc_rules() -> TokenRule<CalcTok>[] {
-    [
-        TokenRule { matcher: CharRun(" \t\r\n".to_set()), emit: Bare(Punct), trivia: true },
-        TokenRule { matcher: OneChar("+-*/%^()".to_set()), emit: Bare(Punct) },
-        TokenRule { matcher: Int, emit: Bare(Num) },
-    ]
-}
+let CALC_RULES: TokenRule<CalcTok>[] = [
+    TokenRule { matcher: CharRun(" \t\r\n".to_set()), emit: Bare(Punct), trivia: true },
+    TokenRule { matcher: OneChar("+-*/%^()".to_set()), emit: Bare(Punct) },
+    TokenRule { matcher: Int, emit: Bare(Num) },
+];
 
 // ---------- lowering ----------
 
@@ -231,7 +229,7 @@ pub fn calc_grammar() -> Grammar<CalcTok, Calc> {
 })
 
 fn lex_calc(src: str) -> LexResult<CalcTok>!ParseError {
-    src.lex(calc_rules()).map_err(|e| ParseError { message: e.message, span: e.span })
+    src.lex(CALC_RULES).map_err(|e| ParseError { message: e.message, span: e.span })
 }
 
 # The lossless concrete tree for `src`. Use this when the tree is the point;

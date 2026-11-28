@@ -41,14 +41,14 @@ pub fn brace_literal(entries: BraceEntry[], order: SetOrder, span: Span) -> Expr
         };
     }
     if (pairs.is_nonempty() && keys.any(is_spread)) {
-        return err(ParseError { message: dict_spread_message(), span });
+        return err(ParseError { message: DICT_SPREAD_MESSAGE, span });
     };
     if (keys.is_nonempty() && pairs.is_nonempty()) {
-        return err(ParseError { message: brace_mix_message(), span });
+        return err(ParseError { message: BRACE_MIX_MESSAGE, span });
     };
     if (pairs.is_nonempty()) {
         if (!order.same_case(Unordered)) {
-            return err(ParseError { message: ordered_pairs_message(), span });
+            return err(ParseError { message: ORDERED_PAIRS_MESSAGE, span });
         };
         return ok(at(DictLit(pairs), span));
     };
@@ -61,7 +61,7 @@ pub fn brace_literal(entries: BraceEntry[], order: SetOrder, span: Span) -> Expr
     // Empty is a set: nothing said "key: value".
     assert(brace_literal([], Unordered, 0..0)?.show_expr() == "Set([])");
     assert(brace_literal([Key(num(1)), Pair(num(1), num(2))], Unordered, 0..0).is_err_and(
-        |e| e.message == brace_mix_message(),
+        |e| e.message == BRACE_MIX_MESSAGE,
     ));
     // An ordered literal carries its order, and is never a dict.
     assert(
@@ -69,18 +69,12 @@ pub fn brace_literal(entries: BraceEntry[], order: SetOrder, span: Span) -> Expr
     );
     assert(brace_literal([], Asc, 0..0)?.show_expr() == "Set([], Asc)");
     assert(brace_literal([Pair(num(1), num(2))], Desc, 0..0).is_err_and(
-        |e| e.message == ordered_pairs_message(),
+        |e| e.message == ORDERED_PAIRS_MESSAGE,
     ));
 })
 
-fn ordered_pairs_message() -> str {
-    """an ordered "#>{ .. }" / "#<{ .. }" literal is a set, so it holds bare elements — a "key: value" pair belongs in a "#{ .. }" dict"""
-}
+let ORDERED_PAIRS_MESSAGE: str = """an ordered "#>{ .. }" / "#<{ .. }" literal is a set, so it holds bare elements — a "key: value" pair belongs in a "#{ .. }" dict""";
 
-fn dict_spread_message() -> str {
-    """a `..` spread is only allowed in a set literal — a "#{ .. }" holding "key: value" pairs is a dict"""
-}
+let DICT_SPREAD_MESSAGE: str = """a `..` spread is only allowed in a set literal — a "#{ .. }" holding "key: value" pairs is a dict""";
 
-fn brace_mix_message() -> str {
-    """a "#{ .. }" literal can't mix set elements and "key: value" pairs — use either all bare elements (a set) or all pairs (a dict)"""
-}
+let BRACE_MIX_MESSAGE: str = """a "#{ .. }" literal can't mix set elements and "key: value" pairs — use either all bare elements (a set) or all pairs (a dict)""";

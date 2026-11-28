@@ -60,12 +60,12 @@
 
 
 
-        <section class="item" id="item-escape_scope">
+        <section class="item" id="item-ESCAPE_SCOPE">
           <h3>
-            <a class="anchor" href="#item-escape_scope">escape_scope</a>
-            <span class="kind kind-fn">fn</span>
+            <a class="anchor" href="#item-ESCAPE_SCOPE">ESCAPE_SCOPE</a>
+            <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>fn escape_scope() -&#62; str</code></pre>
+          <pre class="signature"><code>let ESCAPE_SCOPE: str = &#34;constant.character.escape.aipl&#34;</code></pre>
 
           <div class="doc"><p>What an escape sequence inside a string, char or template literal is painted. One scope for all of them, since a <code>\n</code> means the same thing wherever it is.</p></div>
 
@@ -75,12 +75,12 @@
 
 
 
-        <section class="item" id="item-ident_regex">
+        <section class="item" id="item-IDENT_REGEX">
           <h3>
-            <a class="anchor" href="#item-ident_regex">ident_regex</a>
-            <span class="kind kind-fn">fn</span>
+            <a class="anchor" href="#item-IDENT_REGEX">IDENT_REGEX</a>
+            <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>fn ident_regex() -&#62; str</code></pre>
+          <pre class="signature"><code>let IDENT_REGEX: str = matcher_regex(CharRun(IDENT_CONT, first=IDENT_START)).value_or(&#34;&#34;)</code></pre>
 
           <div class="doc"><p>The identifier regex, built from the very classes the identifier <em>rule</em> is built from (<code>lex_aipl.aipl</code>), so <code>fn NAME</code> accepts exactly the names AIPL accepts. <code>matcher_regex</code> answers <code>none</code> only for the delimiter-scanning matchers, which a <code>CharRun</code> is not.</p></div>
 
@@ -90,12 +90,25 @@
 
 
 
-        <section class="item" id="item-builtin_types">
+        <section class="item" id="item-BUILTIN_TYPES">
           <h3>
-            <a class="anchor" href="#item-builtin_types">builtin_types</a>
-            <span class="kind kind-fn">fn</span>
+            <a class="anchor" href="#item-BUILTIN_TYPES">BUILTIN_TYPES</a>
+            <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>fn builtin_types() -&#62; str[]</code></pre>
+          <pre class="signature"><code>let BUILTIN_TYPES: str[] = [
+    &#34;i8&#34;,
+    &#34;i16&#34;,
+    &#34;i32&#34;,
+    &#34;i64&#34;,
+    &#34;u8&#34;,
+    &#34;u16&#34;,
+    &#34;u32&#34;,
+    &#34;u64&#34;,
+    &#34;bool&#34;,
+    &#34;char&#34;,
+    &#34;str&#34;,
+    &#34;any&#34;,
+]</code></pre>
 
           <div class="doc"><p>The builtin type names. Lexically these are plain identifiers — the AIPL lexer emits <code>Name</code> for them and <code>classify_lexed</code> (<code>crates/aipl-parser/src/lib.rs</code>) is what separates them out — so there is no rule to derive this from, and this list has to stay in step with that one by hand.</p></div>
 
@@ -105,12 +118,15 @@
 
 
 
-        <section class="item" id="item-effect_pat">
+        <section class="item" id="item-EFFECT_PAT">
           <h3>
-            <a class="anchor" href="#item-effect_pat">effect_pat</a>
-            <span class="kind kind-fn">fn</span>
+            <a class="anchor" href="#item-EFFECT_PAT">EFFECT_PAT</a>
+            <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>fn effect_pat() -&#62; Pat</code></pre>
+          <pre class="signature"><code>let EFFECT_PAT: Pat = Caps(
+    &#34;&#34;&#34;(!)(prints)\b&#34;&#34;&#34;,
+    [&#34;keyword.operator.effect.aipl&#34;, &#34;entity.name.tag.effect.aipl&#34;],
+)</code></pre>
 
           <div class="doc"><p>An effect declaration — <code>!prints</code> in a signature. The effect names are spelled out rather than matched as any <code>!ident</code>, which would mis-scope the unary <code>!</code> in <code>!true</code> / <code>!ready</code>; they must stay in step with <code>KNOWN_EFFECTS</code>.</p></div>
 

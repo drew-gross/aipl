@@ -185,12 +185,16 @@ atom  -&gt; Num | &quot;(&quot; expr &quot;)&quot;
         <p class="note">Not importable from another file.</p>
 
 
-        <section class="item" id="item-calc_rules">
+        <section class="item" id="item-CALC_RULES">
           <h3>
-            <a class="anchor" href="#item-calc_rules">calc_rules</a>
-            <span class="kind kind-fn">fn</span>
+            <a class="anchor" href="#item-CALC_RULES">CALC_RULES</a>
+            <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>fn calc_rules() -&#62; TokenRule&#60;CalcTok&#62;[]</code></pre>
+          <pre class="signature"><code>let CALC_RULES: TokenRule&#60;CalcTok&#62;[] = [
+    TokenRule { matcher: CharRun(&#34; \t\r\n&#34;.to_set()), emit: Bare(Punct), trivia: true },
+    TokenRule { matcher: OneChar(&#34;+-*/%^()&#34;.to_set()), emit: Bare(Punct) },
+    TokenRule { matcher: Int, emit: Bare(Num) },
+]</code></pre>
 
           <div class="doc"><p>Whitespace is trivia rather than skipped, so the concrete tree covers every byte and reconstructs the source exactly.</p><p>The punctuation rule sits <em>ahead</em> of <code>Int</code>, which makes every <code>-</code> its own token and <code>Int</code> unsigned. That is the ordering this grammar needs: negation is a rule (<code>unary</code>), so a <code>-</code> the lexer had swallowed into the literal would be invisible to it — <code>1 -2</code> would lex as two numbers and parse as nothing.</p></div>
 

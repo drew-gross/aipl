@@ -612,7 +612,7 @@ pub fn word_pat(words: str[], scope: str) -> Pat {
 # indented, one trailing newline. Generated files are read in diffs, so the
 # layout is fixed and deterministic rather than minified.
 pub fn tm_json(Tm { note, name, scope_name, file_types, top, repo }) -> str {
-    mut fields = [fld("$schema", json_str(SCHEMA()))];
+    mut fields = [fld("$schema", json_str(SCHEMA))];
     if (note.is_nonempty()) { set fields.push(fld("comment", json_str(note))); };
     set fields.extend([
         fld("name", json_str(name)),
@@ -654,9 +654,7 @@ pub fn tm_json(Tm { note, name, scope_name, file_types, top, repo }) -> str {
     """);
 })
 
-fn SCHEMA() -> str {
-    "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json"
-}
+let SCHEMA: str = "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json";
 
 fn pat_json(p: Pat) -> str {
     match (p) {

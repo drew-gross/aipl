@@ -904,7 +904,7 @@
             <a class="anchor" href="#item-shim_head">shim_head</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn shim_head(src: str, __spat$77463: Parts, sp: Span) -&#62; ShimHead!ParseError</code></pre>
+          <pre class="signature"><code>fn shim_head(src: str, __spat$77104: Parts, sp: Span) -&#62; ShimHead!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -1428,12 +1428,12 @@ shim random seeded_with_clock() { body }
 
 
 
-        <section class="item" id="item-binder_punct">
+        <section class="item" id="item-BINDER_PUNCT">
           <h3>
-            <a class="anchor" href="#item-binder_punct">binder_punct</a>
-            <span class="kind kind-fn">fn</span>
+            <a class="anchor" href="#item-BINDER_PUNCT">BINDER_PUNCT</a>
+            <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>fn binder_punct() -&#62; str[]</code></pre>
+          <pre class="signature"><code>let BINDER_PUNCT: str[] = [&#34;let&#34;, &#34;mut&#34;, &#34;for&#34;, &#34;(&#34;, &#34;)&#34;, &#34;{&#34;, &#34;}&#34;, &#34;,&#34;, &#34;=&#34;, &#34;;&#34;, &#34;:&#34;]</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -1548,12 +1548,12 @@ shim random seeded_with_clock() { body }
 
 
 
-        <section class="item" id="item-compound_ops">
+        <section class="item" id="item-COMPOUND_OPS">
           <h3>
-            <a class="anchor" href="#item-compound_ops">compound_ops</a>
-            <span class="kind kind-fn">fn</span>
+            <a class="anchor" href="#item-COMPOUND_OPS">COMPOUND_OPS</a>
+            <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>fn compound_ops() -&#62; str[]</code></pre>
+          <pre class="signature"><code>let COMPOUND_OPS: str[] = [&#34;+=&#34;, &#34;-=&#34;, &#34;*=&#34;, &#34;/=&#34;]</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -1563,12 +1563,12 @@ shim random seeded_with_clock() { body }
 
 
 
-        <section class="item" id="item-unhandled_index_write">
+        <section class="item" id="item-UNHANDLED_INDEX_WRITE">
           <h3>
-            <a class="anchor" href="#item-unhandled_index_write">unhandled_index_write</a>
-            <span class="kind kind-fn">fn</span>
+            <a class="anchor" href="#item-UNHANDLED_INDEX_WRITE">UNHANDLED_INDEX_WRITE</a>
+            <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>fn unhandled_index_write() -&#62; str</code></pre>
+          <pre class="signature"><code>let UNHANDLED_INDEX_WRITE: str = &#34;an indexed write can miss, because the index may be off the end: say what happens then, as in `set xs[i] = x else { return none; };`, or `else {}` to do nothing&#34;</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -1602,7 +1602,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-is_plain_index">is_plain_index</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn is_plain_index(__spat$118767: Expr) -&#62; bool</code></pre>
+          <pre class="signature"><code>fn is_plain_index(__spat$118388: Expr) -&#62; bool</code></pre>
 
           <div class="doc"><p>Whether <code>e</code> is cheap and pure enough to read more than once.</p></div>
 
@@ -1917,14 +1917,14 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-written_in">written_in</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn written_in(__spat$135438: Parts, src: str, skip: u64, stop: str, bare_is_case: bool) -&#62; WrittenNames</code></pre>
+          <pre class="signature"><code>fn written_in(__spat$135059: Parts, src: str, skip: u64, stop: str, bare_is_case: bool) -&#62; WrittenNames</code></pre>
 
           <div class="doc"><p>The names written in the tokens of <code>node</code> after its first <code>skip</code> and before the first <code>stop</code>.</p></div>
 
 
           <ul class="slots">
 
-            <li><code>__spat$135438: Parts</code>
+            <li><code>__spat$135059: Parts</code>
 
             </li>
 
@@ -2898,7 +2898,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-doc_lines_between">doc_lines_between</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$182981: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
+          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$182602: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
 
           <div class="doc"><p>The <code># ..</code> lines among <code>node</code>'s own tokens that start in <code>lo..hi</code>.</p></div>
 
@@ -2909,7 +2909,7 @@ if (let some(..) = target[__iset$N]) {
 
             </li>
 
-            <li><code>__spat$182981: Parts</code>
+            <li><code>__spat$182602: Parts</code>
 
             </li>
 
@@ -3179,14 +3179,14 @@ if (let some(..) = target[__iset$N]) {
 
 
 
-        <section class="item" id="item-parens">
+        <section class="item" id="item-PARENS">
           <h3>
-            <a class="anchor" href="#item-parens">parens</a>
-            <span class="kind kind-fn">fn</span>
+            <a class="anchor" href="#item-PARENS">PARENS</a>
+            <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>fn parens() -&#62; (Rule&#60;AiplTok&#62;, Rule&#60;AiplTok&#62;)</code></pre>
+          <pre class="signature"><code>let PARENS: (Rule&#60;AiplTok&#62;, Rule&#60;AiplTok&#62;) = (Lit(&#34;(&#34;), Lit(&#34;)&#34;))</code></pre>
 
-          <div class="doc"><p>The bracket pairs, for <code>Many</code>'s <code>nested_in</code>. A pair rather than two arguments because that is what a bracket is, and naming them here keeps the lists below reading as lists: <code>Many(param, sep=comma, nested_in=parens())</code>.</p></div>
+          <div class="doc"><p>The bracket pairs, for <code>Many</code>'s <code>nested_in</code>. A pair rather than two arguments because that is what a bracket is, and naming them here keeps the lists below reading as lists: <code>Many(param, sep=comma, nested_in=PARENS)</code>.</p></div>
 
 
 
@@ -3194,12 +3194,12 @@ if (let some(..) = target[__iset$N]) {
 
 
 
-        <section class="item" id="item-braces">
+        <section class="item" id="item-BRACES">
           <h3>
-            <a class="anchor" href="#item-braces">braces</a>
-            <span class="kind kind-fn">fn</span>
+            <a class="anchor" href="#item-BRACES">BRACES</a>
+            <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>fn braces() -&#62; (Rule&#60;AiplTok&#62;, Rule&#60;AiplTok&#62;)</code></pre>
+          <pre class="signature"><code>let BRACES: (Rule&#60;AiplTok&#62;, Rule&#60;AiplTok&#62;) = (Lit(&#34;{&#34;), Lit(&#34;}&#34;))</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -3209,12 +3209,12 @@ if (let some(..) = target[__iset$N]) {
 
 
 
-        <section class="item" id="item-brackets">
+        <section class="item" id="item-BRACKETS">
           <h3>
-            <a class="anchor" href="#item-brackets">brackets</a>
-            <span class="kind kind-fn">fn</span>
+            <a class="anchor" href="#item-BRACKETS">BRACKETS</a>
+            <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>fn brackets() -&#62; (Rule&#60;AiplTok&#62;, Rule&#60;AiplTok&#62;)</code></pre>
+          <pre class="signature"><code>let BRACKETS: (Rule&#60;AiplTok&#62;, Rule&#60;AiplTok&#62;) = (Lit(&#34;[&#34;), Lit(&#34;]&#34;))</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -3224,12 +3224,12 @@ if (let some(..) = target[__iset$N]) {
 
 
 
-        <section class="item" id="item-angles">
+        <section class="item" id="item-ANGLES">
           <h3>
-            <a class="anchor" href="#item-angles">angles</a>
-            <span class="kind kind-fn">fn</span>
+            <a class="anchor" href="#item-ANGLES">ANGLES</a>
+            <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>fn angles() -&#62; (Rule&#60;AiplTok&#62;, Rule&#60;AiplTok&#62;)</code></pre>
+          <pre class="signature"><code>let ANGLES: (Rule&#60;AiplTok&#62;, Rule&#60;AiplTok&#62;) = (Lit(&#34;&#60;&#34;), Lit(&#34;&#62;&#34;))</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -3239,12 +3239,12 @@ if (let some(..) = target[__iset$N]) {
 
 
 
-        <section class="item" id="item-pipes">
+        <section class="item" id="item-PIPES">
           <h3>
-            <a class="anchor" href="#item-pipes">pipes</a>
-            <span class="kind kind-fn">fn</span>
+            <a class="anchor" href="#item-PIPES">PIPES</a>
+            <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>fn pipes() -&#62; (Rule&#60;AiplTok&#62;, Rule&#60;AiplTok&#62;)</code></pre>
+          <pre class="signature"><code>let PIPES: (Rule&#60;AiplTok&#62;, Rule&#60;AiplTok&#62;) = (Lit(&#34;|&#34;), Lit(&#34;|&#34;))</code></pre>
 
           <div class="doc"><p>The same token both ends, which a lambda's parameter list is.</p></div>
 
@@ -3325,12 +3325,12 @@ if (let some(..) = target[__iset$N]) {
 
 
 
-        <section class="item" id="item-case_payload">
+        <section class="item" id="item-CASE_PAYLOAD">
           <h3>
-            <a class="anchor" href="#item-case_payload">case_payload</a>
-            <span class="kind kind-fn">fn</span>
+            <a class="anchor" href="#item-CASE_PAYLOAD">CASE_PAYLOAD</a>
+            <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>fn case_payload() -&#62; Rule&#60;AiplTok&#62;</code></pre>
+          <pre class="signature"><code>let CASE_PAYLOAD: Rule&#60;AiplTok&#62; = nest(&#34;(&#34;, Named(&#34;ctor_payload&#34;), &#34;)&#34;, STRICT)</code></pre>
 
           <div class="doc"><p>The braces of a struct pattern: the fields it reads, each optionally bound under another name — <code>Point { x, y as py }</code>. The field leads and the name it is bound as follows <code>as</code>, so the pattern reads like the import that renames (<code>wrapping_add as +</code>) and a reader can tell which side is the struct's. <code>(a, b)</code> after a case's name: one binder per payload slot, <code>_</code> for a slot not wanted. Only a <code>let</code>, a <code>for</code> and a parameter take one, and only over a value that can be nothing but that case.</p></div>
 
@@ -3340,12 +3340,15 @@ if (let some(..) = target[__iset$N]) {
 
 
 
-        <section class="item" id="item-let_condition">
+        <section class="item" id="item-LET_CONDITION">
           <h3>
-            <a class="anchor" href="#item-let_condition">let_condition</a>
-            <span class="kind kind-fn">fn</span>
+            <a class="anchor" href="#item-LET_CONDITION">LET_CONDITION</a>
+            <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>fn let_condition() -&#62; Rule&#60;AiplTok&#62;</code></pre>
+          <pre class="signature"><code>let LET_CONDITION: Rule&#60;AiplTok&#62; = one(
+    Then([Lit(&#34;let&#34;), Named(&#34;pattern&#34;), Lit(&#34;=&#34;), Named(&#34;expr&#34;)]),
+    nested_in=PARENS,
+)</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -3355,12 +3358,17 @@ if (let some(..) = target[__iset$N]) {
 
 
 
-        <section class="item" id="item-aliased_pattern">
+        <section class="item" id="item-ALIASED_PATTERN">
           <h3>
-            <a class="anchor" href="#item-aliased_pattern">aliased_pattern</a>
-            <span class="kind kind-fn">fn</span>
+            <a class="anchor" href="#item-ALIASED_PATTERN">ALIASED_PATTERN</a>
+            <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>fn aliased_pattern() -&#62; Rule&#60;AiplTok&#62;</code></pre>
+          <pre class="signature"><code>let ALIASED_PATTERN: Rule&#60;AiplTok&#62; = Then([
+    Term(Name),
+    Lit(&#34;:&#34;),
+    Term(Name),
+    OneOf([field_binders(), CASE_PAYLOAD]),
+])</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -3370,12 +3378,18 @@ if (let some(..) = target[__iset$N]) {
 
 
 
-        <section class="item" id="item-arm_binders">
+        <section class="item" id="item-ARM_BINDERS">
           <h3>
-            <a class="anchor" href="#item-arm_binders">arm_binders</a>
-            <span class="kind kind-fn">fn</span>
+            <a class="anchor" href="#item-ARM_BINDERS">ARM_BINDERS</a>
+            <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>fn arm_binders() -&#62; Rule&#60;AiplTok&#62;</code></pre>
+          <pre class="signature"><code>let ARM_BINDERS: Rule&#60;AiplTok&#62; = Many(
+    Term(Name),
+    min=1,
+    sep=Lit(&#34;,&#34;),
+    trailing_sep=false,
+    nested_in=PARENS,
+)</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -3400,12 +3414,12 @@ if (let some(..) = target[__iset$N]) {
 
 
 
-        <section class="item" id="item-unread_field_binder">
+        <section class="item" id="item-UNREAD_FIELD_BINDER">
           <h3>
-            <a class="anchor" href="#item-unread_field_binder">unread_field_binder</a>
-            <span class="kind kind-fn">fn</span>
+            <a class="anchor" href="#item-UNREAD_FIELD_BINDER">UNREAD_FIELD_BINDER</a>
+            <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>fn unread_field_binder() -&#62; str</code></pre>
+          <pre class="signature"><code>let UNREAD_FIELD_BINDER: str = &#34;a struct pattern names only the fields it reads; leave this field out instead of binding it to `_`&#34;</code></pre>
 
           <div class="doc"><p>What a struct pattern says to <code>field as _</code>.</p></div>
 
@@ -3452,7 +3466,7 @@ if (let some(..) = target[__iset$N]) {
           </h3>
           <pre class="signature"><code>fn one(body: Rule&#60;AiplTok&#62;, nested_in?: (Rule&#60;AiplTok&#62;, Rule&#60;AiplTok&#62;) = none) -&#62; Rule&#60;AiplTok&#62;</code></pre>
 
-          <div class="doc"><p>Exactly one thing, in a bracket pair — a condition's parentheses, a block's braces, an index's brackets. <code>Many</code> bounded at one, and spelled like one: <code>one(body, nested_in=parens())</code>, <code>nested_in</code> declared exactly as <code>Many</code> declares its own. <code>min=1, max=1</code> is what says it is not a list, and <code>desugar</code> reads that back as a group laid out inline rather than broken at a width. It is still a group, so an unclosed one is reported against the token that opened it.</p></div>
+          <div class="doc"><p>Exactly one thing, in a bracket pair — a condition's parentheses, a block's braces, an index's brackets. <code>Many</code> bounded at one, and spelled like one: <code>one(body, nested_in=PARENS)</code>, <code>nested_in</code> declared exactly as <code>Many</code> declares its own. <code>min=1, max=1</code> is what says it is not a list, and <code>desugar</code> reads that back as a group laid out inline rather than broken at a width. It is still a group, so an unclosed one is reported against the token that opened it.</p></div>
 
 
           <ul class="slots">
@@ -3474,12 +3488,12 @@ if (let some(..) = target[__iset$N]) {
 
 
 
-        <section class="item" id="item-strict">
+        <section class="item" id="item-STRICT">
           <h3>
-            <a class="anchor" href="#item-strict">strict</a>
-            <span class="kind kind-fn">fn</span>
+            <a class="anchor" href="#item-STRICT">STRICT</a>
+            <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>fn strict() -&#62; ListStyle</code></pre>
+          <pre class="signature"><code>let STRICT: ListStyle = ListStyle { trailing: false }</code></pre>
 
           <div class="doc"><p>A comma-separated list that takes no trailing comma when it breaks, which most of AIPL's bracketed positions want.</p></div>
 
@@ -3489,12 +3503,12 @@ if (let some(..) = target[__iset$N]) {
 
 
 
-        <section class="item" id="item-loose">
+        <section class="item" id="item-LOOSE">
           <h3>
-            <a class="anchor" href="#item-loose">loose</a>
-            <span class="kind kind-fn">fn</span>
+            <a class="anchor" href="#item-LOOSE">LOOSE</a>
+            <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>fn loose() -&#62; ListStyle</code></pre>
+          <pre class="signature"><code>let LOOSE: ListStyle = ListStyle {}</code></pre>
 
           <div class="doc"><p>A comma-separated list that gains a trailing comma once it breaks — argument lists, array literals, struct literals.</p></div>
 
@@ -3504,12 +3518,12 @@ if (let some(..) = target[__iset$N]) {
 
 
 
-        <section class="item" id="item-braced">
+        <section class="item" id="item-BRACED">
           <h3>
-            <a class="anchor" href="#item-braced">braced</a>
-            <span class="kind kind-fn">fn</span>
+            <a class="anchor" href="#item-BRACED">BRACED</a>
+            <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>fn braced() -&#62; ListStyle</code></pre>
+          <pre class="signature"><code>let BRACED: ListStyle = ListStyle { spaced: true }</code></pre>
 
           <div class="doc"><p>The same, in braces that read as words and so take inner spaces while flat: <code>{ a, b }</code> against <code>(a, b)</code>.</p></div>
 

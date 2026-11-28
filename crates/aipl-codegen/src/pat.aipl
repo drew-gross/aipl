@@ -280,7 +280,7 @@ pub fn pat_bindings(self: Pat) -> str[] {
         Ctor(_, bindings, _) => bindings,
         Array(elems) | ArrayRest(elems) => elems.filter_map(is_ident, ident_name),
         ArrayNested(ps) => ps$nested_bindings().join(),
-        Str(..) | Char(..) | Wildcard | Int(..) => no_names(),
+        Str(..) | Char(..) | Wildcard | Int(..) => NO_NAMES,
         // A nested slot binds where a bare binder name sits, at any depth.
         Tuple(ps) => ps$nested_bindings().join(),
         Nested(_, args) => args$nested_bindings().join(),
@@ -315,7 +315,7 @@ pub fn pat_bindings(self: Pat) -> str[] {
 fn nested_bindings(self: Pat) -> str[] {
     if (let Ctor(name, bindings, ignore) = self) {
         if (bindings.is_empty() && !ignore) {
-            return if (name.is_binder_name()) { [name] } else { no_names() };
+            return if (name.is_binder_name()) { [name] } else { NO_NAMES };
         };
     };
     self.pat_bindings()
@@ -324,7 +324,7 @@ fn nested_bindings(self: Pat) -> str[] {
 # The empty binding list, which `#{}`'s sibling problem makes worth naming: an
 # empty array literal does not flex through a generic parameter, so a `[]`
 # written in argument or return position needs somewhere to be annotated.
-fn no_names() -> str[] { [] }
+let NO_NAMES: str[] = [];
 
 fn is_ident(self: PatElement) -> bool {
     if (let Binder(..) = self.kind) { return true; };

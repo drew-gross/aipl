@@ -258,7 +258,7 @@ fn companion_path(name: str, prefix: str) -> str!str {
 }
 
 # The parts of `aipl check` a section can pin, in the one order they are written.
-fn check_parts() -> str[] { ["--format", "--compile", "--tests", "--benchmarks"] }
+let CHECK_PARTS: str[] = ["--format", "--compile", "--tests", "--benchmarks"];
 
 # The projection a `check <flags>` header names, as its canonical flags
 # (`--compile --tests`). A header is one spelling of its projection: the flags are the
@@ -267,13 +267,13 @@ fn check_parts() -> str[] { ["--format", "--compile", "--tests", "--benchmarks"]
 fn check_projection(name: str) -> str!str {
     let flags = name.words().drop_n(1);
     for (let flag : flags) {
-        if (!check_parts().any(|part| part == flag)) {
+        if (!CHECK_PARTS.any(|part| part == flag)) {
             return err(
-                `unknown flag "{flag}" in "--- {name} ---": a check section names the parts of \`aipl check\` it pins, {check_parts().join(sep=", ")}`,
+                `unknown flag "{flag}" in "--- {name} ---": a check section names the parts of \`aipl check\` it pins, {CHECK_PARTS.join(sep=", ")}`,
             );
         };
     }
-    let canonical = check_parts().filter(|part| flags.any(|flag| flag == part));
+    let canonical = CHECK_PARTS.filter(|part| flags.any(|flag| flag == part));
     if (canonical.len() != flags.len()) {
         return err(`a flag is given twice in "--- {name} ---"`);
     };

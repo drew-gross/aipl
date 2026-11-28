@@ -481,7 +481,7 @@ fn items() -> Production<AiplTok, Ast>[] {
     // the order back rather than knowing it.
     let import_decl: Rule<AiplTok> = Then([
         Lit("import"),
-        Many(Named("import_name"), sep=Lit(","), nested_in=braces(), spaced=true, sorted=true),
+        Many(Named("import_name"), sep=Lit(","), nested_in=BRACES, spaced=true, sorted=true),
         Expect(Lit("from")),
         OneOf([Term(StrLit), Lit("builtins"), Term(Name)]),
         Expect(Lit(";")),
@@ -536,7 +536,7 @@ fn items() -> Production<AiplTok, Ast>[] {
         Lit("fn"),
         Term(Name),
         Named("type_params"),
-        Many(Named("documented_param"), sep=Lit(","), nested_in=parens()),
+        Many(Named("documented_param"), sep=Lit(","), nested_in=PARENS),
         Many(Named("effect")),
         Maybe(Then([Lit("->"), Named("ty")])),
         Named("fn_body"),
@@ -565,7 +565,7 @@ fn items() -> Production<AiplTok, Ast>[] {
         min=1,
         sep=Lit(","),
         trailing_sep=false,
-        nested_in=angles(),
+        nested_in=ANGLES,
     ));
 
     // `T`, `T: bound`, and either with a default type after `=`: `T = i64`,
@@ -593,13 +593,13 @@ fn items() -> Production<AiplTok, Ast>[] {
         // Ahead of `name: T`, which would otherwise take `self: Span` and leave
         // the `{` unparsed. The same goes for `self: Import(decl)`, which takes
         // apart a value that can only be the one case.
-        aliased_pattern(),
+        ALIASED_PATTERN,
         // `self: Expr<Assign> { kind }` — the same, with the type's arguments.
         Then([
             Term(Name),
             Lit(":"),
             Term(Name),
-            Many(Named("ty"), min=1, sep=Lit(","), trailing_sep=false, nested_in=angles()),
+            Many(Named("ty"), min=1, sep=Lit(","), trailing_sep=false, nested_in=ANGLES),
             field_binders(),
         ]),
         Then([Term(Name), Lit(":"), Named("ty"), variadic, Lit("="), Named("expr")]),
@@ -619,19 +619,19 @@ fn items() -> Production<AiplTok, Ast>[] {
         // takes: `kind` is read off a value known to be an `Assign`.
         Then([
             Term(Name),
-            Many(Named("ty"), min=1, sep=Lit(","), trailing_sep=false, nested_in=angles()),
+            Many(Named("ty"), min=1, sep=Lit(","), trailing_sep=false, nested_in=ANGLES),
             field_binders(),
         ]),
         // `Import(decl)` — the same for a parameter that can only be one case. Its
         // slots are patterns, so `Import(ImportDecl { names })` nests.
-        Then([Term(Name), case_payload()]),
+        Then([Term(Name), CASE_PAYLOAD]),
     ]);
 
     // A body is a block, or the struct-literal shorthand. The shorthand is tried
     // first and can only match when a `:` or `,` follows the first name (or the
     // body opens with `..`), so `{ x }` still reads as a block returning `x`.
     let fn_body: Rule<AiplTok> = OneOf([
-        nest("{", Named("construct_fields"), "}", braced()),
+        nest("{", Named("construct_fields"), "}", BRACED),
         Named("block"),
     ]);
     let construct_fields: Rule<AiplTok> = OneOf([
@@ -653,27 +653,24 @@ fn items() -> Production<AiplTok, Ast>[] {
     let fn_attr: Rule<AiplTok> = Then([
         Lit("."),
         Term(Name),
-        nest("(", OneOf([Named("test_block"), Term(StrLit)]), ")", strict()),
+        nest("(", OneOf([Named("test_block"), Term(StrLit)]), ")", STRICT),
     ]);
 
     // `test({ .. })` at the top level: a `.test` block with no function to hang
     // from. Rare by design — a test on a function says what it covers.
-    let test_item: Rule<AiplTok> = Then([
-        Lit("test"),
-        nest("(", Named("test_block"), ")", strict()),
-    ]);
+    let test_item: Rule<AiplTok> = Then([Lit("test"), nest("(", Named("test_block"), ")", STRICT)]);
 
     // `benchmark({ .. })` at the top level: a `.benchmark` block with no function to
     // hang from, the benchmark counterpart of `test({ .. })`.
     let benchmark_item: Rule<AiplTok> = Then([
         Lit("benchmark"),
-        nest("(", Named("test_block"), ")", strict()),
+        nest("(", Named("test_block"), ")", STRICT),
     ]);
 
     // A `.test` block is a block that may also declare functions — helpers
     // private to the test — anywhere a statement could go. `fn` opens none of
     // the statement or expression forms, so the choice stays one token.
-    let test_block: Rule<AiplTok> = one(Named("test_body"), nested_in=braces());
+    let test_block: Rule<AiplTok> = one(Named("test_body"), nested_in=BRACES);
     let test_body: Rule<AiplTok> = Maybe(OneOf([
         Then([Named("function"), Named("test_body")]),
         Then([Named("kw_stmt"), Named("test_body")]),
@@ -685,7 +682,7 @@ fn items() -> Production<AiplTok, Ast>[] {
         Lit("struct"),
         Term(Name),
         Named("type_params"),
-        Many(Named("field_decl"), sep=Lit(","), nested_in=braces(), spaced=true),
+        Many(Named("field_decl"), sep=Lit(","), nested_in=BRACES, spaced=true),
     ]);
     let field_decl: Rule<AiplTok> = Then([
         Term(Name),
@@ -735,7 +732,7 @@ fn items() -> Production<AiplTok, Ast>[] {
     let variant_case: Rule<AiplTok> = OneOf([
         Then([
             Term(Name),
-            Many(Named("case_param"), min=1, sep=Lit(","), trailing_sep=false, nested_in=parens()),
+            Many(Named("case_param"), min=1, sep=Lit(","), trailing_sep=false, nested_in=PARENS),
         ]),
         Term(Name),
     ]);
@@ -802,7 +799,7 @@ fn types() -> Production<AiplTok, Ast>[] {
         Named("ty"),
         sep=Lit(","),
         trailing_sep=false,
-        nested_in=parens(),
+        nested_in=PARENS,
     );
 
     // A type is a head — one of the forms below — refined by any number of
@@ -822,7 +819,7 @@ fn types() -> Production<AiplTok, Ast>[] {
     let exclusion: Rule<AiplTok> = OneOf([
         Then([Lit("["), Lit("]")]),
         // `without (A, B) throughout`: several cases at once, each as if written on its own.
-        Then([Many(Term(Name), min=1, sep=Lit(","), nested_in=parens()), Maybe(Lit("throughout"))]),
+        Then([Many(Term(Name), min=1, sep=Lit(","), nested_in=PARENS), Maybe(Lit("throughout"))]),
         Then([Term(Name), Maybe(Lit("throughout"))]),
     ]);
 
@@ -860,13 +857,13 @@ fn types() -> Production<AiplTok, Ast>[] {
     // `#{T}` a set, `#{K: V}` a dict, `#>{T}` / `#<{T}` an ordered set —
     // largest first / smallest first.
     let ty_core: Rule<AiplTok> = OneOf([
-        nest2("#", "{", Then([Named("ty"), Lit(":"), Named("ty")]), "}", strict()),
-        nest2("#", "{", Named("ty"), "}", strict()),
-        nest3("#", ">", "{", Named("ty"), "}", strict()),
-        nest3("#", "<", "{", Named("ty"), "}", strict()),
+        nest2("#", "{", Then([Named("ty"), Lit(":"), Named("ty")]), "}", STRICT),
+        nest2("#", "{", Named("ty"), "}", STRICT),
+        nest3("#", ">", "{", Named("ty"), "}", STRICT),
+        nest3("#", "<", "{", Named("ty"), "}", STRICT),
         Then([
             Term(Name),
-            Many(Named("ty"), min=1, sep=Lit(","), trailing_sep=false, nested_in=angles()),
+            Many(Named("ty"), min=1, sep=Lit(","), trailing_sep=false, nested_in=ANGLES),
         ]),
         Term(Name),
     ]);
@@ -879,7 +876,7 @@ fn types() -> Production<AiplTok, Ast>[] {
         p("exclusion", exclusion, TryMk(lower_exclusion)),
         // Type position takes no trailing comma even when a list breaks — the
         // grammar says so twice, once with `trailing_sep: false` to the parser
-        // and once with `strict()` to the printer.
+        // and once with `STRICT` to the printer.
         p("ty_parens", ty_parens, TryMk(lower_ty_parens)),
         // A core and its `?`/`[]` suffixes are written against each other.
         pt("base_ty", base_ty, TryMk(lower_base_ty)),
@@ -897,7 +894,7 @@ fn statements() -> Production<AiplTok, Ast>[] {
     // Right-recursive on purpose: after one expression the parser decides
     // whether a `;` made it a statement or its absence made it the block's
     // value, so the expression is parsed exactly once.
-    let block: Rule<AiplTok> = one(Named("block_body"), nested_in=braces());
+    let block: Rule<AiplTok> = one(Named("block_body"), nested_in=BRACES);
     let block_body: Rule<AiplTok> = Maybe(OneOf([
         Then([Named("kw_stmt"), Named("block_body")]),
         Then([Named("expr"), Named("block_tail")]),
@@ -940,7 +937,7 @@ fn statements() -> Production<AiplTok, Ast>[] {
 
     // A loop body admits no trailing expression: its value could never be
     // observed, so every expression in it must be an `expr;` statement.
-    let loop_body: Rule<AiplTok> = one(Named("loop_inner"), nested_in=braces());
+    let loop_body: Rule<AiplTok> = one(Named("loop_inner"), nested_in=BRACES);
     let loop_inner: Rule<AiplTok> = Maybe(OneOf([
         Then([Named("kw_stmt"), Named("loop_inner")]),
         Then([Named("expr"), Expect(semicolon), Named("loop_inner")]),
@@ -961,12 +958,12 @@ fn statements() -> Production<AiplTok, Ast>[] {
         min=1,
         sep=Lit(","),
         trailing_sep=false,
-        nested_in=parens(),
+        nested_in=PARENS,
     );
     let bind_target: Rule<AiplTok> = OneOf([
         tuple_binders,
         Then([Term(Name), field_binders()]),
-        Then([Term(Name), case_payload()]),
+        Then([Term(Name), CASE_PAYLOAD]),
         Term(Name),
     ]);
     let let_stmt: Rule<AiplTok> = OneOf([
@@ -983,7 +980,7 @@ fn statements() -> Production<AiplTok, Ast>[] {
         Then([
             Lit("let"),
             Term(Name),
-            case_payload(),
+            CASE_PAYLOAD,
             Lit("="),
             Named("expr"),
             Maybe(Then([Lit("else"), Named("block")])),
@@ -993,7 +990,7 @@ fn statements() -> Production<AiplTok, Ast>[] {
         // whole value, which is also taken apart.
         Then([
             Lit("let"),
-            aliased_pattern(),
+            ALIASED_PATTERN,
             Lit("="),
             Named("expr"),
             Maybe(Then([Lit("else"), Named("block")])),
@@ -1011,7 +1008,7 @@ fn statements() -> Production<AiplTok, Ast>[] {
         // An array pattern, as a `match` arm writes one.
         Then([
             Lit("let"),
-            Many(Named("pattern"), sep=Lit(","), nested_in=brackets(), style=loose()),
+            Many(Named("pattern"), sep=Lit(","), nested_in=BRACKETS, style=LOOSE),
             Lit("="),
             Named("expr"),
             Lit("else"),
@@ -1059,20 +1056,20 @@ fn statements() -> Production<AiplTok, Ast>[] {
         Then([Lit("set"), assign_target, Lit("-="), Named("expr"), Expect(Lit(";"))]),
         Then([Lit("set"), assign_target, Lit("*="), Named("expr"), Expect(Lit(";"))]),
         Then([Lit("set"), assign_target, Lit("/="), Named("expr"), Expect(Lit(";"))]),
-        Then([Lit("set"), assign_target, nest("(", Named("args"), ")", loose()), Expect(Lit(";"))]),
+        Then([Lit("set"), assign_target, nest("(", Named("args"), ")", LOOSE), Expect(Lit(";"))]),
         Then([Lit("set"), assign_target, Lit("="), Named("expr"), Expect(Lit(";"))]),
         Then([
             Lit("set"),
             assign_target,
             one(
                 OneOf([Then([Named("expr"), Lit(","), Named("expr")]), Named("expr")]),
-                nested_in=brackets(),
+                nested_in=BRACKETS,
             ),
             Lit("="),
             Named("expr"),
             OneOf([
                 Then([Lit("else"), Named("block"), Expect(Lit(";"))]),
-                Refuse(Msg(unhandled_index_write())),
+                Refuse(Msg(UNHANDLED_INDEX_WRITE)),
             ]),
         ]),
     ]);
@@ -1083,14 +1080,14 @@ fn statements() -> Production<AiplTok, Ast>[] {
     let for_stmt: Rule<AiplTok> = OneOf([
         Then([
             Lit("for"),
-            one(Then([Lit("let"), bind_target, Lit(":"), Named("expr")]), nested_in=parens()),
+            one(Then([Lit("let"), bind_target, Lit(":"), Named("expr")]), nested_in=PARENS),
             Named("loop_body"),
         ]),
         Then([
             Lit("for"),
             one(
                 Then([Lit("let"), Term(Name), Lit(","), bind_target, Lit(":"), Named("expr")]),
-                nested_in=parens(),
+                nested_in=PARENS,
             ),
             Named("loop_body"),
         ]),
@@ -1099,28 +1096,21 @@ fn statements() -> Production<AiplTok, Ast>[] {
         // an alias and is told from it only by the `:` that must follow one.
         Then([
             Lit("for"),
-            one(Then([Lit("let"), aliased_pattern(), Lit(":"), Named("expr")]), nested_in=parens()),
+            one(Then([Lit("let"), ALIASED_PATTERN, Lit(":"), Named("expr")]), nested_in=PARENS),
             Named("loop_body"),
         ]),
         Then([
             Lit("for"),
             one(
-                Then([
-                    Lit("let"),
-                    Term(Name),
-                    Lit(","),
-                    aliased_pattern(),
-                    Lit(":"),
-                    Named("expr"),
-                ]),
-                nested_in=parens(),
+                Then([Lit("let"), Term(Name), Lit(","), ALIASED_PATTERN, Lit(":"), Named("expr")]),
+                nested_in=PARENS,
             ),
             Named("loop_body"),
         ]),
     ]);
     let while_stmt: Rule<AiplTok> = OneOf([
-        Then([Lit("while"), let_condition(), Named("loop_body")]),
-        Then([Lit("while"), one(Named("expr"), nested_in=parens()), Named("loop_body")]),
+        Then([Lit("while"), LET_CONDITION, Named("loop_body")]),
+        Then([Lit("while"), one(Named("expr"), nested_in=PARENS), Named("loop_body")]),
     ]);
     let return_stmt: Rule<AiplTok> = Then([Lit("return"), Named("expr"), Expect(Lit(";"))]);
 
@@ -1190,21 +1180,21 @@ fn expressions() -> Production<AiplTok, Ast>[] {
             Lit("."),
             Term(Name),
             Lit("::"),
-            Many(Named("ty"), min=1, sep=Lit(","), trailing_sep=false, nested_in=angles()),
-            nest("(", Named("args"), ")", loose()),
+            Many(Named("ty"), min=1, sep=Lit(","), trailing_sep=false, nested_in=ANGLES),
+            nest("(", Named("args"), ")", LOOSE),
         ]),
-        Then([Lit("."), Term(Name), nest("(", Named("args"), ")", loose())]),
+        Then([Lit("."), Term(Name), nest("(", Named("args"), ")", LOOSE)]),
         Then([Lit("."), Term(Name)]),
         Then([Lit("."), Term(IntLit)]),
         // The four index forms are bracket pairs, not lists: `a[..b]` holds one
         // expression and a `..`, and there is nothing in it to break at.
-        Then([one(Then([Lit(".."), Named("expr")]), nested_in=brackets())]),
-        Then([one(Then([Named("expr"), Lit("..")]), nested_in=brackets())]),
-        Then([one(Then([Named("expr"), Lit(","), Named("expr")]), nested_in=brackets())]),
-        Then([one(Named("expr"), nested_in=brackets())]),
+        Then([one(Then([Lit(".."), Named("expr")]), nested_in=BRACKETS)]),
+        Then([one(Then([Named("expr"), Lit("..")]), nested_in=BRACKETS)]),
+        Then([one(Then([Named("expr"), Lit(","), Named("expr")]), nested_in=BRACKETS)]),
+        Then([one(Named("expr"), nested_in=BRACKETS)]),
         // `$` maps the step after it over the receiver — `v$name`, `v$0`,
         // `v$name(args)` — as the three member forms above do for a single value.
-        Then([Lit("$"), Term(Name), nest("(", Named("args"), ")", loose())]),
+        Then([Lit("$"), Term(Name), nest("(", Named("args"), ")", LOOSE)]),
         Then([Lit("$"), Term(Name)]),
         Then([Lit("$"), Term(IntLit)]),
         Lit("?"),
@@ -1215,13 +1205,13 @@ fn expressions() -> Production<AiplTok, Ast>[] {
     let atom: Rule<AiplTok> = OneOf([
         Then([
             Lit("if"),
-            let_condition(),
+            LET_CONDITION,
             Named("block"),
             Maybe(Then([Lit("else"), Named("else_branch")])),
         ]),
         Then([
             Lit("if"),
-            one(Named("expr"), nested_in=parens()),
+            one(Named("expr"), nested_in=PARENS),
             Named("block"),
             Maybe(Then([Lit("else"), Named("else_branch")])),
         ]),
@@ -1234,8 +1224,8 @@ fn expressions() -> Production<AiplTok, Ast>[] {
         // is a tuple scrutinee without the tuple's own parentheses.
         Then([
             Lit("match"),
-            one(Many(Named("expr"), min=1, sep=Lit(","), trailing_sep=false), nested_in=parens()),
-            Many(Named("match_arm"), sep=Lit(","), nested_in=braces(), spaced=true),
+            one(Many(Named("expr"), min=1, sep=Lit(","), trailing_sep=false), nested_in=PARENS),
+            Many(Named("match_arm"), sep=Lit(","), nested_in=BRACES, spaced=true),
         ]),
         // A bracketed list that is neither the start nor the end of its
         // alternative — the shape a leading/trailing token scan cannot see at
@@ -1243,7 +1233,7 @@ fn expressions() -> Production<AiplTok, Ast>[] {
         Then([
             Lit("shim"),
             Term(Name),
-            Many(Named("shim_binding"), sep=Lit(","), nested_in=braces(), spaced=true),
+            Many(Named("shim_binding"), sep=Lit(","), nested_in=BRACES, spaced=true),
             Named("block"),
         ]),
         // `shim <effect> { provider } { body }`: the same shim, with the
@@ -1258,7 +1248,7 @@ fn expressions() -> Production<AiplTok, Ast>[] {
             Lit("shim"),
             Term(Name),
             Term(Name),
-            nest("(", Named("args"), ")", loose()),
+            nest("(", Named("args"), ")", LOOSE),
             Named("block"),
         ]),
         Term(FloatTok),
@@ -1272,37 +1262,34 @@ fn expressions() -> Production<AiplTok, Ast>[] {
         Then([
             Term(Name),
             Lit("::"),
-            Many(Named("ty"), min=1, sep=Lit(","), trailing_sep=false, nested_in=angles()),
-            nest("(", Named("args"), ")", loose()),
+            Many(Named("ty"), min=1, sep=Lit(","), trailing_sep=false, nested_in=ANGLES),
+            nest("(", Named("args"), ")", LOOSE),
         ]),
-        Then([Term(Name), nest("(", Named("args"), ")", loose())]),
-        Then([
-            Term(Name),
-            Many(Named("field_init"), sep=Lit(","), nested_in=braces(), spaced=true),
-        ]),
+        Then([Term(Name), nest("(", Named("args"), ")", LOOSE)]),
+        Then([Term(Name), Many(Named("field_init"), sep=Lit(","), nested_in=BRACES, spaced=true)]),
         Term(Name),
         // A tuple literal takes a trailing comma like every other comma list,
-        // and prints one when it breaks — `loose()`, not `strict()`. The two
+        // and prints one when it breaks — `LOOSE`, not `STRICT`. The two
         // have to agree: the printer writing a separator the parser refuses is
         // a formatter that emits source it cannot read back.
         nest(
             "(",
             Then([Named("expr"), Lit(","), Many(Named("expr"), min=1, sep=Lit(","))]),
             ")",
-            loose(),
+            LOOSE,
         ),
         // A grouping paren holds one expression, so there is no list in it.
-        one(Named("expr"), nested_in=parens()),
-        nest("[", Named("args"), "]", loose()),
-        nest2("#", "{", Named("brace_body"), "}", loose()),
-        nest3("#", ">", "{", Named("brace_body"), "}", loose()),
-        nest3("#", "<", "{", Named("brace_body"), "}", loose()),
+        one(Named("expr"), nested_in=PARENS),
+        nest("[", Named("args"), "]", LOOSE),
+        nest2("#", "{", Named("brace_body"), "}", LOOSE),
+        nest3("#", ">", "{", Named("brace_body"), "}", LOOSE),
+        nest3("#", "<", "{", Named("brace_body"), "}", LOOSE),
         Named("template"),
         // The same token opens and closes this one, which is the case a scan for
         // a leading and a trailing run of tokens could never tell from a list.
         Then([
             Maybe(Named("captures")),
-            Many(Named("lambda_param"), sep=Lit(","), trailing_sep=false, nested_in=pipes()),
+            Many(Named("lambda_param"), sep=Lit(","), trailing_sep=false, nested_in=PIPES),
             Named("block"),
         ]),
         // A closure with no parameters: `|| { .. }`. The `||` is one token.
@@ -1314,13 +1301,13 @@ fn expressions() -> Production<AiplTok, Ast>[] {
     let else_branch: Rule<AiplTok> = OneOf([
         Then([
             Lit("if"),
-            let_condition(),
+            LET_CONDITION,
             Named("block"),
             Maybe(Then([Lit("else"), Named("else_branch")])),
         ]),
         Then([
             Lit("if"),
-            one(Named("expr"), nested_in=parens()),
+            one(Named("expr"), nested_in=PARENS),
             Named("block"),
             Maybe(Then([Lit("else"), Named("else_branch")])),
         ]),
@@ -1400,7 +1387,7 @@ fn expressions() -> Production<AiplTok, Ast>[] {
         Maybe(Named("captures")),
         OneOf([
             Then([
-                Many(Named("lambda_param"), sep=Lit(","), trailing_sep=false, nested_in=pipes()),
+                Many(Named("lambda_param"), sep=Lit(","), trailing_sep=false, nested_in=PIPES),
                 Named("expr"),
             ]),
             Then([Lit("||"), Named("block")]),
@@ -1413,10 +1400,10 @@ fn expressions() -> Production<AiplTok, Ast>[] {
     // the plain name, which would take the first token and leave the rest unparsed.
     let lambda_param: Rule<AiplTok> = OneOf([
         Then([Term(Name), field_binders()]),
-        Then([Term(Name), case_payload()]),
+        Then([Term(Name), CASE_PAYLOAD]),
         // `p: Point { x, y }` and `p: Wrap(inner)` name the argument and take it apart.
-        aliased_pattern(),
-        arm_binders(),
+        ALIASED_PATTERN,
+        ARM_BINDERS,
         Then([Term(Name), Maybe(Then([Lit(":"), Named("ty")]))]),
     ]);
 
@@ -1474,7 +1461,7 @@ fn patterns() -> Production<AiplTok, Ast>[] {
             Named("arm_body"),
         ]),
         Then([
-            Many(Named("pattern"), sep=Lit(","), nested_in=brackets(), style=loose()),
+            Many(Named("pattern"), sep=Lit(","), nested_in=BRACKETS, style=LOOSE),
             Lit("=>"),
             Named("arm_body"),
         ]),
@@ -1489,9 +1476,9 @@ fn patterns() -> Production<AiplTok, Ast>[] {
             Term(Name),
             Lit("."),
             Term(Name),
-            Maybe(nest("(", Named("ctor_payload"), ")", strict())),
+            Maybe(nest("(", Named("ctor_payload"), ")", STRICT)),
         ]),
-        Then([Term(Name), nest("(", Named("ctor_payload"), ")", strict())]),
+        Then([Term(Name), nest("(", Named("ctor_payload"), ")", STRICT)]),
         // A struct pattern, which always matches: `T { a, b as c }`.
         Then([Term(Name), field_binders()]),
         Term(Name),
@@ -1504,10 +1491,10 @@ fn patterns() -> Production<AiplTok, Ast>[] {
         Then([Term(TemplateOpen), Maybe(Term(TemplateText)), Term(TplClose)]),
         Term(CharTok),
         Term(IntLit),
-        nest("(", Many(Named("pattern"), min=2, sep=Lit(","), trailing_sep=false), ")", strict()),
+        nest("(", Many(Named("pattern"), min=2, sep=Lit(","), trailing_sep=false), ")", STRICT),
         // An array pattern, written as a `match` arm writes one but standing where a
         // sub-pattern does: `TupleLit([left, right])`.
-        Many(Named("pattern"), sep=Lit(","), nested_in=brackets(), style=loose()),
+        Many(Named("pattern"), sep=Lit(","), nested_in=BRACKETS, style=LOOSE),
         // `..` is only a pattern at the end of an array arm's elements — `[a, ..]`
         // — where it says "and more". It is a pattern here so the elements are one
         // list, and `as_pat` refuses it everywhere that is not that end.
@@ -2534,7 +2521,7 @@ fn lower_block_tail(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # type is a child node rather than a token, so what is left is exactly the names
 # — one for `let x`, two or more for `let (a, b)`, and the struct name followed
 # by its fields for `let T { x, y }`.
-fn binder_names(toks: str[]) -> str[] { toks.filter(|w| !binder_punct().contains(w)) }
+fn binder_names(toks: str[]) -> str[] { toks.filter(|w| !BINDER_PUNCT.contains(w)) }
 
 # The fields a struct pattern reads and the names it binds them as, in order —
 # read off the tokens of its braces, which start at `first`. `x` binds `x` and
@@ -2582,7 +2569,7 @@ fn field_binders_of(toks: str[], first: u64) -> FieldBinders {
     assert(binders("x } = v ;") == (["x"], ["x"]));
 })
 
-fn binder_punct() -> str[] { ["let", "mut", "for", "(", ")", "{", "}", ",", "=", ";", ":"] }
+let BINDER_PUNCT: str[] = ["let", "mut", "for", "(", ")", "{", "}", ",", "=", ";", ":"];
 
 # `let_stmt` — the plain binding, the annotated one, and the three destructuring
 # forms. The token after `let` says which: `(` opens a tuple pattern; after a
@@ -2796,7 +2783,7 @@ fn lower_assign_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 
     // `set n += e;` is `set n = n += e;`, where `+=` is its own operator (gated
     // on importing `+=`, not `+`) that the loader collapses once gating has run.
-    if (compound_ops().contains(op)) {
+    if (COMPOUND_OPS.contains(op)) {
         let rhs = kid_expr(kids, 0, sp)?;
         let span = join_spans(name_span, rhs.span);
         let value = at(Call(op, [target, rhs], false, Unresolved), op_span);
@@ -2832,11 +2819,9 @@ fn lower_assign_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     ok(AStmt(SAssign(target, value, span)))
 }
 
-fn compound_ops() -> str[] { ["+=", "-=", "*=", "/="] }
+let COMPOUND_OPS: str[] = ["+=", "-=", "*=", "/="];
 
-fn unhandled_index_write() -> str {
-    "an indexed write can miss, because the index may be off the end: say what happens then, as in `set xs[i] = x else { return none; };`, or `else {}` to do nothing"
-}
+let UNHANDLED_INDEX_WRITE: str = "an indexed write can miss, because the index may be off the end: say what happens then, as in `set xs[i] = x else { return none; };`, or `else {}` to do nothing";
 
 # `set target[i] = value else { handler };` writes the element when there is one
 # and runs the handler when there is not:
@@ -6683,37 +6668,17 @@ fn pl(name: str, rule: Rule<AiplTok>, expect_as: str, build: Build<Ast>) -> Prod
 
 # The bracket pairs, for `Many`'s `nested_in`. A pair rather than two arguments
 # because that is what a bracket is, and naming them here keeps the lists below
-# reading as lists: `Many(param, sep=comma, nested_in=parens())`.
-fn parens() -> (Rule<AiplTok>, Rule<AiplTok>) {
-    let open: Rule<AiplTok> = Lit("(");
-    let close: Rule<AiplTok> = Lit(")");
-    (open, close)
-}
+# reading as lists: `Many(param, sep=comma, nested_in=PARENS)`.
+let PARENS: (Rule<AiplTok>, Rule<AiplTok>) = (Lit("("), Lit(")"));
 
-fn braces() -> (Rule<AiplTok>, Rule<AiplTok>) {
-    let open: Rule<AiplTok> = Lit("{");
-    let close: Rule<AiplTok> = Lit("}");
-    (open, close)
-}
+let BRACES: (Rule<AiplTok>, Rule<AiplTok>) = (Lit("{"), Lit("}"));
 
-fn brackets() -> (Rule<AiplTok>, Rule<AiplTok>) {
-    let open: Rule<AiplTok> = Lit("[");
-    let close: Rule<AiplTok> = Lit("]");
-    (open, close)
-}
+let BRACKETS: (Rule<AiplTok>, Rule<AiplTok>) = (Lit("["), Lit("]"));
 
-fn angles() -> (Rule<AiplTok>, Rule<AiplTok>) {
-    let open: Rule<AiplTok> = Lit("<");
-    let close: Rule<AiplTok> = Lit(">");
-    (open, close)
-}
+let ANGLES: (Rule<AiplTok>, Rule<AiplTok>) = (Lit("<"), Lit(">"));
 
 # The same token both ends, which a lambda's parameter list is.
-fn pipes() -> (Rule<AiplTok>, Rule<AiplTok>) {
-    let open: Rule<AiplTok> = Lit("|");
-    let close: Rule<AiplTok> = Lit("|");
-    (open, close)
-}
+let PIPES: (Rule<AiplTok>, Rule<AiplTok>) = (Lit("|"), Lit("|"));
 
 # A bracketed group: `open`, whatever it holds, `close`, and how that lays out.
 # Shorter than the `Many` it builds, because a grammar this size writes a lot of
@@ -6766,42 +6731,45 @@ fn nest3(
 # `(a, b)` after a case's name: one binder per payload slot, `_` for a slot not
 # wanted. Only a `let`, a `for` and a parameter take one, and only over a value
 # that can be nothing but that case.
-fn case_payload() -> Rule<AiplTok> {
-    // A case pattern's parenthesized slots, each a pattern of its own.
-    nest("(", Named("ctor_payload"), ")", strict())
-}
+let CASE_PAYLOAD: Rule<AiplTok> = nest("(", Named("ctor_payload"), ")", STRICT);
 
 // `(let PATTERN = EXPR)`: the condition of `if (let ..)` and `while (let ..)`, which runs
 // its block when the value matches the pattern.
-fn let_condition() -> Rule<AiplTok> {
-    one(Then([Lit("let"), Named("pattern"), Lit("="), Named("expr")]), nested_in=parens())
-}
+let LET_CONDITION: Rule<AiplTok> = one(
+    Then([Lit("let"), Named("pattern"), Lit("="), Named("expr")]),
+    nested_in=PARENS,
+);
 
 // `p: Point { x, y }` and `p: Wrap(inner)`: a name bound to the whole value, which is
 // also taken apart. Its body is the pattern that follows a type name anywhere else.
-fn aliased_pattern() -> Rule<AiplTok> {
-    Then([Term(Name), Lit(":"), Term(Name), OneOf([field_binders(), case_payload()])])
-}
+let ALIASED_PATTERN: Rule<AiplTok> = Then([
+    Term(Name),
+    Lit(":"),
+    Term(Name),
+    OneOf([field_binders(), CASE_PAYLOAD]),
+]);
 
-fn arm_binders() -> Rule<AiplTok> {
-    Many(Term(Name), min=1, sep=Lit(","), trailing_sep=false, nested_in=parens())
-}
+let ARM_BINDERS: Rule<AiplTok> = Many(
+    Term(Name),
+    min=1,
+    sep=Lit(","),
+    trailing_sep=false,
+    nested_in=PARENS,
+);
 
 fn field_binders() -> Rule<AiplTok> {
     // A field the pattern does not read is left out of it (`P { a }` reads `a` and ignores the
     // rest), so `field as _` has nothing to say that leaving the field out does not.
-    let unread: Rule<AiplTok> = Then([Lit("_"), Refuse(Msg(unread_field_binder()))]);
+    let unread: Rule<AiplTok> = Then([Lit("_"), Refuse(Msg(UNREAD_FIELD_BINDER))]);
     let binder: Rule<AiplTok> = Then([
         Term(Name),
         Maybe(Then([Lit("as"), OneOf([unread, Term(Name)])])),
     ]);
-    Many(binder, min=1, sep=Lit(","), nested_in=braces(), spaced=true)
+    Many(binder, min=1, sep=Lit(","), nested_in=BRACES, spaced=true)
 }
 
 # What a struct pattern says to `field as _`.
-fn unread_field_binder() -> str {
-    "a struct pattern names only the fields it reads; leave this field out instead of binding it to `_`"
-}
+let UNREAD_FIELD_BINDER: str = "a struct pattern names only the fields it reads; leave this field out instead of binding it to `_`";
 
 # The order a `#`-led bracket names, from the token after the `#`: `>` is
 # largest first, `<` smallest first, and the plain `{` promises none.
@@ -6826,7 +6794,7 @@ fn set_order(after_hash: str) -> SetOrder {
 
 # Exactly one thing, in a bracket pair — a condition's parentheses, a block's
 # braces, an index's brackets. `Many` bounded at one, and spelled like one:
-# `one(body, nested_in=parens())`, `nested_in` declared exactly as `Many`
+# `one(body, nested_in=PARENS)`, `nested_in` declared exactly as `Many`
 # declares its own. `min=1, max=1` is what says it is not a list, and `desugar`
 # reads that back as a group laid out inline rather than broken at a width. It
 # is still a group, so an unclosed one is reported against the token that
@@ -6839,15 +6807,15 @@ fn one(
 
 # A comma-separated list that takes no trailing comma when it breaks, which most
 # of AIPL's bracketed positions want.
-fn strict() -> ListStyle { trailing: false }
+let STRICT: ListStyle = ListStyle { trailing: false };
 
 # A comma-separated list that gains a trailing comma once it breaks — argument
 # lists, array literals, struct literals.
-fn loose() -> ListStyle { ListStyle {} }
+let LOOSE: ListStyle = ListStyle {};
 
 # The same, in braces that read as words and so take inner spaces while flat:
 # `{ a, b }` against `(a, b)`.
-fn braced() -> ListStyle { spaced: true }
+let BRACED: ListStyle = ListStyle { spaced: true };
 
 # A production whose parts are written against each other with no space between
 # them, whatever the spacing rule would otherwise say: `i64?[]`, `#{`.
