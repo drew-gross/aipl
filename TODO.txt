@@ -554,7 +554,6 @@ grammar:
 
 utilities:
   better function for making an "index" (list of T to dict of T's ID to T)
-  spreading optionals should make tabulate()'s widths computation simpler
   make try_left_fold and try_right_fold for use when the lambda returns an error
   add some helpers for shimming in tests maybe
   turn map into a real function that can be inlined, rather than a synthetic one, so that map/join fusion can be both normal and after mono

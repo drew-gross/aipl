@@ -24675,7 +24675,31 @@ fn compile_expr_inner<M: Module>(
                     return Ok((builder.ins().iconst(types::I64, 0), val_ty));
                 }
                 let owned_temp = move_owned_temp(scopes, scope_len_before, rptr);
-                let val = component(builder, rptr, OPT_VALUE_OFFSET, &val_ty, structs);
+                // Unwrap one layer: a nested optional shares the core's value field, so the
+                // inner optional is a fresh slot holding `tag - 1` and the same core value.
+                let val = if matches!(val_ty, ConcreteType::Optional(_)) {
+                    let core = opt_core(&val_ty);
+                    let slot = builder.create_sized_stack_slot(StackSlotData::new(
+                        StackSlotKind::ExplicitSlot,
+                        elem_size_of(&val_ty, structs) as u32,
+                        3,
+                    ));
+                    let base = builder.ins().stack_addr(types::I64, slot, 0);
+                    let outer_tag =
+                        builder
+                            .ins()
+                            .load(types::I64, MemFlagsData::trusted(), rptr, 0);
+                    let inner_tag = builder.ins().iadd_imm_s(outer_tag, -1);
+                    builder
+                        .ins()
+                        .store(MemFlagsData::trusted(), inner_tag, base, 0);
+                    let core_val = component(builder, rptr, OPT_VALUE_OFFSET, core, structs);
+                    let at = builder.ins().iadd_imm_s(base, OPT_VALUE_OFFSET as i64);
+                    store_array_elem(builder, at, core_val, core, structs);
+                    base
+                } else {
+                    component(builder, rptr, OPT_VALUE_OFFSET, &val_ty, structs)
+                };
                 if needs_drop(&val_ty, structs) {
                     if !owned_temp {
                         emit_retain(builder, module, builtins, structs, val, &val_ty);

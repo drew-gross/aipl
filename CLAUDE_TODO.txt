@@ -25,8 +25,10 @@ without (refinements; goal: `desugared` returns an Expr that cannot hold LetPatt
   nested_or_ctor (pat.aipl), map_subexprs and the like are shared by the surface and the core tree, so each needs the same refinement in and out: refinement-polymorphic functions, or a copy per tree
   `desugared` returns CoreExpr (Expr without LetPattern/ForPattern/ProviderShim throughout), checked. Left: pass the type on (the passes after desugar still take plain Expr: parse_and_partial_load, the loader's bake, ffi_ast), then drop their dead LetPattern/ForPattern/ProviderShim arms where the input is CoreExpr; the three alias chains (Core*) want a `without` comma list or one-step stacking; helpers generic over `<X: cases>` need a shallow `V without X` use to name their variant (a deep use on a variant base could name it too), and a closure that builds a literal is not held to the clean type (`.map(|x| Lit {..})` loses it, so loops/#[allow] in `mapped`); a tuple-typed annotation drops refinements of its elements; `{ field: value }` shorthand into a refinement alias; a bound slot can show as `$X#n` in some messages; a `match` whose arms mix plain and refined values
   once those hold: annotate `desugared`, then drop the dead LetPattern/ForPattern/ProviderShim arms downstream of desugar (item.aipl own_names, expr.aipl helpers shared with the surface); check ffi_ast.rs still decodes it. Same for Binding and Param::pattern
+
 docs:
   struct fields (`tabulate`'s `Column { header, side }`) have no docs of their own, as a parameter and a variant slot now do; the `# ..` above a field is not read
+
 function values:
   `set x.push(v)` on a cell variable reads the cell into a local (rc 2) and writes it back, so the push copies the array each time; a `cell_take` that leaves the cell empty while the local holds the value would make it in place
   `supported` (typed_infer.rs) accepts any function-typed name that is not a global function as a local; check it names one
@@ -43,7 +45,6 @@ function values:
   a lambda whose body starts with `[` does not parse: `|xs| [..xs, x]` gives "expected `{`"; `|xs| { [..xs, x] }` does
 
 type checker:
-  `?` on a call whose value is an optional of an optional gives the wrong value in a test: `assert([some(3)].only()? == some(3))` fails though `[some(3)].only() == some(some(3))` passes, as does `d.get(2)? == none` on a dict `#{2: none}` (a user function returning `i64??` is fine); `assert_some_equal` advises `x? == v`, so those sites keep the whole comparison with `#[allow]`
   Expr::ty is still Option: the passes run on ast::Expr with optional stamps, not on typed::TExpr (typed.rs, erase/concretize are only exercised by tests). Porting every pre-/post-mono pass to TExpr would make a lost type unrepresentable
   fold_extends' receiver rule is still syntactic (annotated, or seeded by []/a reservation); a receiver that merely holds another function's array measured worse when pushed into (optimizations/fold_extends_value_or) — retry on exact types
   codegen still re-derives types bottom-up (compile_expr_inner) and reconciles with Expr::ty through has_placeholder_ty/coercible; with every node stamped it could read the stamp instead
@@ -114,7 +115,6 @@ finishing the per-case harness out (handoff no longer runs the per-case #[test]s
   linking a shard's instrumented objects into one executable and forking per case: measured as ~7% of the corpus at best (linking and running was ~0.3% of a heavy file, ~0.1s of a 0.13s case), so not worth it on this machine; the Phase 0 launchd-session measurement was never taken
   `aipl report` "binary size": object vs linked exe was never checked
 
-
 mtg_metagame workarounds:
   no binary file read / gzip: load_metagame shells out to `gzip -dc` via execute_program
   no JSON library a project can use (grammar_json.aipl is compiler-internal): projects/mtg_metagame/json.aipl is hand-written
@@ -129,8 +129,10 @@ mtg_metagame workarounds:
   `str[i]` is a byte (invalid UTF-8 chars show as �); fine for scanning, but no char iteration by code point
 
 join: `aipl_str_join` / `aipl_arr_join` (arr24.rs, the JIT symbol table, aipl-artifact's signatures) are the old ABI the checked-in dogfood.o still calls; codegen now emits the `_edged` entries, so after the next IR regeneration delete the old ones and let the `_edged` pair take their names
+
 handoff:
   handoff's ir_is_behind_sources reads only crates/aipl-codegen/src/*.aipl (read_dir is not recursive), so an edit under lint/ does not trigger the pre-discovery IR regeneration; the gate then fails on a stale project compiler it cannot refill. It should walk the directory, or take the list from DOGFOOD_SOURCE_FILES
+
 parser library perf (builtin parse_json, 10MB: lex 0.77s / parse_cst 1.1s / lower 0.7s, vs ~1s for a hand-written parser; ~10 allocations and ~8k instructions per token):
   match_* thread a Step {kids, far: Far{3 arrays}} by value through every rule: refcount traffic on Far's arrays is ~30% of the parse
   a JSON value is value -> (array|object|..) -> group nodes: ~2-3 Tree nodes per scalar, each with its own Parts (3 allocations) in lowering
@@ -149,6 +151,7 @@ language perf (from the parse_json investigation; counts are IR instructions via
   `mut t = f(); set t.field++; t` forks the struct (16 retain/release pairs, ~480 instr) vs ~4 for the spread: move the dead call result into the `mut`
   `[x].repeat(n)` ~37 IR instr/element: bulk fill
   unexplained: a 2-param recursive `m(r: Rule, d) { Opt(sub) => m(sub, d) }` does one rec_inc_strong/dec_strong per node, the 1-param version none; `acc.extend(heap_array)` reallocs where `extend([i])` doesn't
+
 floats (first landing: types, literals, + - * /, comparisons, to_str; conversions and formatting options are TODO.txt's):
   no compound float operators (`set x += 0.5;`): float_add_assign etc. are not defined, and the compound_assign lint cannot pair float_add
   `t.0.1` (nested tuple slots) lexes `0.1` as a float: write `(t.0).1`
@@ -156,20 +159,23 @@ floats (first landing: types, literals, + - * /, comparisons, to_str; conversion
   a file can import one `==`: with `float_equal as ==` every other comparison there is `equal(a, b)`; consider `==` choosing by operand type if this proves noisy
   no way to compare floats within a tolerance, no float literals in patterns, no float to int conversion (int to float is `to_float`)
   `wrapping_add(a, b)` on floats says "expected i64"; only the operator spelling names the float import
+
 mtg_metagame share report:
   ties in the share order are broken by name; the original keeps first-seen order of the archetypes, which is the pickle's deck order
   the grid pads by byte length, so a non-ASCII archetype name misaligns its row
   `xs$f` takes only a name, so `xs.map(|x| { .. })` stands in wherever a lambda is wanted (no `xs$(|x| ..)`)
   a `let` closure cannot be called by name or used as `xs$name()`: test helpers became `fn`s
+
 render (floats):
   `render` is for floats only (its body writes a float, and a body is compiled for every instance), so `render(7)` is a compile error rather than `to_str`'s "7"; the other options TODO.txt lists (leading +, exponent form) are more keywords on it
   an error raised inside an AIPL builtin's body when an instance is compiled (not at the call) carries a span from the builtin's source, drawn against the user's file (a caret past the end of the line): render now checks its float requirement at the call; the others are unaudited
+
 generics:
   `a.count > b.count` on a `<N: ord>` type parameter is refused in the generic body ("comparison operand: expected i64, got type parameter N"), so a generic ordering cannot be written; ord bounds only reach `sort`/`maximum`-style builtins
   an integer literal in a generic struct literal does not flex to the declared field type: `let xs: Counted<u64>[] = [Counted { name: "x", count: 1 }]` says "declared Counted<u64>[], but its value is Counted<i64>[]"
+
 lexer / parse_json:
   the per-byte cache and the rules' first-byte sets are rebuilt for every `lex_all`, so a source of a few tokens still pays for them (the lexer's own test case, over five-rule rule sets, costs 49% more instructions, and lex_aipl's 15%); the rules themselves are rebuilt per call too (`aipl_rules()`, `json_rules()`), and a constant cannot hold a computed value
-
 
 optimizer / destination-passing:
   arrays/extend/extend_reserves_once regressed 218 -> 427 instructions (code 1008 -> 1760) in Round 1; uninvestigated
@@ -185,8 +191,13 @@ codegen/types:
 
 typed tree:
   codegen `flex_int_ty` hands `aipl_syntax::flex_fit` a shallow `Expr` rebuilt from the typed tail/branches (codegen `flex_shape`); port `flex_fit` to `TExpr` when the pre-mono side is typed
+
 pinner: a generic variant argument nothing decides is an error ("cannot infer type parameter"); alternative kept for later: a sentinel `Unpinned` type in the pinned IR that is an error only where something needs a concrete type (instantiation, layout), instead of the eager error at the construction
+
 typed tree: typed_retype.rs retypes a str/set-kept parameter's uses by a few rules (slice, if/match, call results that were char[]); a call whose result changes representation some other way would keep the pinned type
+
 typed tree: a spread of a set into an array literal (`[..s]` with `s: #{i64}`) fails with "binding $inl12_self: expected i64[], got #{i64}" after inlining; the typed route lowers the spread without converting the set
+
 typed tree: `text.map(f)`, `text.map(|c| ..)` and `text$f()` on a `str` receiver make the typed route stop with "internal error: the typed route declined fn" (a `for (let c : text)` loop over the same string compiles), yet the `map` and `$` lints advise exactly those spellings; builtin_render.aipl loops with an `#[allow]` on the seed
+
 typed tree: the "typed route declined fn" error names no construct, so finding the offending expression means truncating the body by hand (a function nothing calls is never processed, so a bisect needs a test that calls it)

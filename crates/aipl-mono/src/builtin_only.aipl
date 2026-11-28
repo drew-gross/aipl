@@ -17,7 +17,7 @@ pub fn only<T: any>(self: T[]) -> T? { if (self.len() == 1) { self[0] } else { n
     assert([1, 2].only() == none);
     assert([1, 2, 3].only() == none);
     // The element is whatever there is, `none`-able or not, and the receiver may be a `str`.
-    assert([some(3)].only() == some(some(3))); #[allow]
+    assert([some(3)].only()?? == 3);
     assert("x".only()? == 'x');
     assert("xy".only() == none);
 })

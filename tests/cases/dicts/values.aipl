@@ -16,8 +16,8 @@ fn array_values() -> #{i64: i64[]} { #{1: [10, 20], 2: [30]} }.test({
 fn optional_values() -> #{i64: i64?} { #{1: some(5), 2: none} }.test({
     let d = optional_values();
     assert(d == #{1: some(5), 2: none});
-    assert(d.get(1) == some(some(5))); #[allow]
-    assert(d.get(2) == some(none)); #[allow]
+    assert(d.get(1)?? == 5);
+    assert(d.get(2)? == none);
 })
 
 fn struct_values() -> #{str: Point} { #{"o": Point { x: 1, y: 2 }} }.test({

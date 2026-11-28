@@ -655,6 +655,7 @@ case_tests! {
     cases_options_optional_param = "cases/options/optional_param",
     cases_options_return_optional = "cases/options/return_optional",
     cases_options_some_value = "cases/options/some_value",
+    cases_options_try_nested_optional = "cases/options/try_nested_optional",
     cases_options_try_operator = "cases/options/try_operator",
     cases_options_types_array_optional = "cases/options/types/array_optional",
     cases_options_types_bool_optional = "cases/options/types/bool_optional",

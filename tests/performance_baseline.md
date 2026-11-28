@@ -207,7 +207,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | crates/aipl-mono/src/builtin_join_is_nonempty | 21 | 1800 | 1800 | 7322 | 11492 |
 | crates/aipl-mono/src/builtin_last | 1 | 80 | 80 | 449 | 2028 |
 | crates/aipl-mono/src/builtin_map_err | 0 | 0 | 0 | 2515 | 19604 |
-| crates/aipl-mono/src/builtin_map_find_if | 0 | 0 | 0 | 878 | 2940 |
+| crates/aipl-mono/src/builtin_map_find_if | 0 | 0 | 0 | 877 | 3144 |
 | crates/aipl-mono/src/builtin_map_join | 19 | 1075 | 666 | 6456 | 17028 |
 | crates/aipl-mono/src/builtin_map_ok | 8 | 704 | 704 | 2604 | 18036 |
 | crates/aipl-mono/src/builtin_map_reduce | 3 | 216 | 216 | 2857 | 9384 |
@@ -215,7 +215,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | crates/aipl-mono/src/builtin_measure | 0 | 0 | 0 | 86 | 384 |
 | crates/aipl-mono/src/builtin_nonempty_first | 1 | 56 | 56 | 367 | 1804 |
 | crates/aipl-mono/src/builtin_nonempty_last | 1 | 56 | 56 | 423 | 1872 |
-| crates/aipl-mono/src/builtin_only | 2 | 88 | 88 | 626 | 3428 |
+| crates/aipl-mono/src/builtin_only | 2 | 88 | 88 | 625 | 4028 |
 | crates/aipl-mono/src/builtin_opt_fold | 15 | 1016 | 768 | 6366 | 24532 |
 | crates/aipl-mono/src/builtin_pad | 6 | 528 | 528 | 2323 | 3964 |
 | crates/aipl-mono/src/builtin_parse_json | 3693 | 539418 | 24167 | 1901724 | 332364 |
@@ -405,7 +405,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/dicts/iteration | 95 | 6106 | 2521 | 7232 | 15240 |
 | tests/cases/dicts/remove_key | 74 | 5804 | 5396 | 10650 | 23936 |
 | tests/cases/dicts/to_dict | 23 | 1558 | 1702 | 3394 | 12252 |
-| tests/cases/dicts/values | 13 | 892 | 284 | 1945 | 9888 |
+| tests/cases/dicts/values | 13 | 892 | 284 | 1944 | 10356 |
 | tests/cases/docs/doc_comments | 15 | 1043 | 1043 | 2248 | 7052 |
 | tests/cases/docs/module_docs | 3 | 193 | 193 | 617 | 4712 |
 | tests/cases/docs/parameter_docs | 1 | 40 | 40 | 465 | 1696 |
@@ -691,6 +691,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/options/optional_param | 0 | 0 | 0 | 63 | 296 |
 | tests/cases/options/return_optional | 0 | 0 | 0 | 77 | 424 |
 | tests/cases/options/some_value | 0 | 0 | 0 | 32 | 180 |
+| tests/cases/options/try_nested_optional | 2 | 128 | 128 | 516 | 2276 |
 | tests/cases/options/try_operator | 1 | 88 | 88 | 356 | 2292 |
 | tests/cases/options/types/array_optional | 1 | 104 | 104 | 254 | 1752 |
 | tests/cases/options/types/bool_optional | 0 | 0 | 0 | 67 | 320 |
