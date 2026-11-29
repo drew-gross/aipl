@@ -547,7 +547,7 @@ pub fn show_style(ListStyle { sep, spaced, sorted, trailing, wraps }) -> str {
     if (sorted) { set fields.push("sorted: true"); };
     if (!trailing) { set fields.push("trailing: false"); };
     if (!wraps) { set fields.push("wraps: false"); };
-    if (fields.is_empty()) { "ListStyle {}" } else { `ListStyle \{ {fields.join(sep=", ")} }` }
+    if (fields.is_empty()) { "ListStyle {}" } else { `ListStyle \{ {fields.join(sep=", ")} \}` }
 }.test({
     assert(show_style(ListStyle {}) == "ListStyle {}");
     assert(show_style(ListStyle { sep: "" }) == """ListStyle { sep: "" }""");
@@ -1003,7 +1003,7 @@ pub fn link<K: variant, A: any>(g: Grammar<K, A>) -> LinkedGrammar<K, A>!ParseEr
         shown_rule(
             ns,
             0,
-        ) == `Many({linked_inner}, min=1, max=1, nested_in=(Literal("("), Literal(")")), style=ListStyle \{}, group=0)`,
+        ) == `Many({linked_inner}, min=1, max=1, nested_in=(Literal("("), Literal(")")), style=ListStyle \{\}, group=0)`,
     );
     assert(
         shown_rule(

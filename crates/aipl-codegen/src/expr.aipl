@@ -632,7 +632,7 @@ pub fn show_binding(self: Binding) -> str {
                     if (field == name) { name } else { `{field} as {name}` }
                 },
             );
-            `{if (mutable) { "mut " } else { "" }}{struct_name} \{ {reads.join(sep=", ")} }`
+            `{if (mutable) { "mut " } else { "" }}{struct_name} \{ {reads.join(sep=", ")} \}`
         },
         ByPattern(pattern) => pattern.show_pat(),
         Alias(name, inner) => `{name}: {inner.show_binding()}`,

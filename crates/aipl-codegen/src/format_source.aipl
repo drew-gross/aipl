@@ -147,7 +147,7 @@ pub fn format_source(src: str, width: u64) -> str!FmtError {
     // A `check` section with flags is a section like any other: it rides along
     // byte for byte, however oddly its body is spaced.
     let tail = "--- check --compile --tests ---\n  odd   spacing { here\n";
-    assert(format_source(`fn   f( )  \{ }\n{tail}`, 100) == ok(`fn f() \{}\n{tail}`));
+    assert(format_source(`fn   f( )  \{ \}\n{tail}`, 100) == ok(`fn f() \{\}\n{tail}`));
 
     // A malformed program fails with the *parser's* message, not the walker's.
     assert(

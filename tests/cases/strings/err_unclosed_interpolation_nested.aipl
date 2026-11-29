@@ -15,8 +15,8 @@ fn subject() !prints {
     print(```{1 ```)
 }
 --- check --compile ---
-error: unterminated triple-backtick template literal
-  --> ./tests/cases/strings/err_unclosed_interpolation_nested.aipl:15:17
+error: a `}` in a template is written `\}`, as its `{` is written `\{`
+  --> ./tests/cases/strings/err_unclosed_interpolation_nested.aipl:16:1
    |
-15 |     print(```{1 ```)
-   |                 ^^^
+16 | }
+   | ^

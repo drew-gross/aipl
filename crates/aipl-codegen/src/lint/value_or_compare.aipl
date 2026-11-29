@@ -64,7 +64,7 @@ pub fn value_or_compare(self: Call(_, args, _, callee)) -> LintHit? {
 }.test({
     // `lint_str` runs every lint, so each snippet imports exactly the names it uses.
     fn messages(imports: str, body: str) -> str[]!ParseFailure {
-        lint_str(`import \{ {imports} } from builtins; fn f(x: char?) -> bool \{ {body} }`)
+        lint_str(`import \{ {imports} \} from builtins; fn f(x: char?) -> bool \{ {body} \}`)
     }
     assert(messages("value_or, equal as ==", "x.value_or(' ') == '.'")? == [
         "`value_or` here only supplies a value for the comparison to reject; compare the optional directly: `x == some('.')`",

@@ -120,6 +120,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  the unclosed interpolation error got worse. Dunno how to fix since its read as opening a new interpolation, but can noodle on it.
   decide what rules and how to enforce for .aipl extension (maybe for root only with cli flag?)
   refuse_sectioned_import can maybe be a lint and/or combined with refuse_sectioned_root
   swap Callee and name field positions in Call (maybe make name optional? If inferred)
@@ -394,7 +395,6 @@ grammer ideas:
 
 syntax:
   val matches Call(_, [var], "lit") syntax to replace match statements where one arm is false
-  template literals should require \} escapes for closing curlies. Seeing the \{ for only the opening is weird.
   Braces: a lambda given as a keyword argument needs braces, so it's l.zip(with=|x, y| { x + y }). The unbraced form works positionally but not after with=.
   syntax for required keyword arguments
   syntax for multiple without should be variant CoreKind = ExprKind without (A, B, C) throughout

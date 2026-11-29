@@ -134,7 +134,7 @@ pub fn expr_text(self: Expr) -> str {
         Neg(inner) => `-{inner.operand_text()}`,
         Range(start, end) => `{start.operand_text()}..{end.operand_text()}`,
         Spread(inner) => `..{inner.expr_text()}`,
-        Interpolation(inner) => `\`\{{inner.expr_text()}}\``,
+        Interpolation(inner) => `\`\{{inner.expr_text()}\}\``,
         KwArg(name, value, forwarded) => `{name}{if (forwarded) { "?=" } else { "=" }}{value.expr_text()}`,
         ArrayLit(elements) => `[{elements.texts()}]`,
         // A one-element tuple is not written in source; the comma is what it would take.
@@ -150,18 +150,18 @@ pub fn expr_text(self: Expr) -> str {
             `#\{{entries$entry_text().join(sep=", ")}\}`
         },
         Construct(name, fields) => if (fields.is_empty()) {
-            `{name} \{}`
+            `{name} \{\}`
         } else {
-            `{name} \{ {fields$field_init_text().join(sep=", ")} }`
+            `{name} \{ {fields$field_init_text().join(sep=", ")} \}`
         },
         Lambda(params, body, captures) => `{captures.captures_text()}|{params$param_text().join(sep=", ")}| {body.body_text()}`,
         If(condition, then, otherwise) => `if ({condition.expr_text()}) {then.braced()}{otherwise.else_text()}`,
         IfLet(arm, value, otherwise) => `if (let {arm.pattern.pat_text()} = {value.expr_text()}) {arm.body.braced()}{otherwise.else_text()}`,
-        Match(scrutinee, arms) => `match ({scrutinee.expr_text()}) \{ {arms$arm_text().join(sep=", ")} }`,
+        Match(scrutinee, arms) => `match ({scrutinee.expr_text()}) \{ {arms$arm_text().join(sep=", ")} \}`,
         For(name, iterable, body, index) => `for (let {index.index_text()}{name} : {iterable.expr_text()}) {body.loop_braced()}`,
         ForPattern(binding, iterable, body, index) => `for (let {index.index_text()}{binding.binding_text()} : {iterable.expr_text()}) {body.loop_braced()}`,
         While(condition, body) => `while ({condition.expr_text()}) {body.loop_braced()}`,
-        Shim(effect, bindings, body) => `shim {effect} \{ {bindings$bind_text().join(sep=", ")} } {body.braced()}`,
+        Shim(effect, bindings, body) => `shim {effect} \{ {bindings$bind_text().join(sep=", ")} \} {body.braced()}`,
         ProviderShim(provider, args, body) => `shim random {provider}({args.texts()}) {body.braced()}`,
         Return(value) => match (value.kind) {
             Unit => "return",
@@ -173,7 +173,7 @@ pub fn expr_text(self: Expr) -> str {
     // The text written for the expression `src`, read as the argument of a call.
     fn text(src: str) -> str[]!ParseFailure {
         lint_function_messages(
-            `fn f() \{ g({src}) }`,
+            `fn f() \{ g({src}) \}`,
             |function| {
                 let Call(_, [argument], _, _) = function.body.kind else { return []; };
                 [lint_message(argument.expr_text(), span=0..0)]
@@ -436,7 +436,7 @@ fn loop_braced(self: Expr) -> str { self.braced_as(true) }
 
 fn braced_as(self: Expr, loop_body: bool) -> str {
     let inside = self.block_text(loop_body);
-    if (inside.is_empty()) { "{}" } else { `\{ {inside} }` }
+    if (inside.is_empty()) { "{}" } else { `\{ {inside} \}` }
 }
 
 # `self` where a lambda's body or a match arm's value stands: bare, unless it is a block or a loop.

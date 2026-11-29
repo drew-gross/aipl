@@ -4129,7 +4129,7 @@ fn lower_fn_attr(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                 };
                 if (name == "test" || name == "benchmark") {
                     return err(ParseError {
-                        message: `\`.{name}\` takes a \`\{ .. }\` block, not a string argument`,
+                        message: `\`.{name}\` takes a \`\{ .. \}\` block, not a string argument`,
                         span: name_span,
                     });
                 };
@@ -4290,7 +4290,7 @@ fn lower_benchmark_item(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 }
 
 fn unknown_attr(name: str) -> str {
-    `unknown function attribute "{name}"; only \`.test(\{ .. })\` and \`.benchmark(\{ .. })\` are supported`
+    `unknown function attribute "{name}"; only \`.test(\{ .. \})\` and \`.benchmark(\{ .. \})\` are supported`
 }
 
 fn lower_struct_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
@@ -6312,7 +6312,7 @@ pub fn aipl_parse_surface_file(src: str) -> ParsedFile!ParseFailure {
         "expected `;`, found `let`",
         `{semi}, found \`fn\``,
         "expected `;`, found `return`",
-        `{semi}, found \`}\``,
+        `{semi}, found \`\}\``,
     ]);
 
     // Where they are is part of the answer: each error points at the token found.

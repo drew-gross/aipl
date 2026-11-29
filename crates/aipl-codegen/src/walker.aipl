@@ -1468,7 +1468,7 @@ fn one_param(self: W) -> WDoc!FmtError {
                 ..m.docs,
                 Text(n.text),
                 arguments.doc,
-                Text(` \{ {ids.names.join(sep=", ")} }`),
+                Text(` \{ {ids.names.join(sep=", ")} \}`),
             ]),
         });
     };
@@ -1492,7 +1492,7 @@ fn one_param(self: W) -> WDoc!FmtError {
     if (t.w.peek_text() == "{") {
         let ids = t.w.bump().w.field_binder_list();
         let closed = ids.w.expect("}")?.w;
-        let pattern = Text(` \{ {ids.names.join(sep=", ")} }`);
+        let pattern = Text(` \{ {ids.names.join(sep=", ")} \}`);
         return ok(WDoc { w: closed, doc: Concat([..m.docs, named, Text(": "), t.doc, pattern]) });
     };
     if (t.w.peek_text() == "(") {
@@ -1841,7 +1841,7 @@ fn struct_pattern(
     let done = w.expect(";")?.w;
     ok(WDoc {
         w: done,
-        doc: Concat([Text(`{kw} {name} \{ {ids.names.join(sep=", ")} } = `), doc, Text(";")]),
+        doc: Concat([Text(`{kw} {name} \{ {ids.names.join(sep=", ")} \} = `), doc, Text(";")]),
     })
 }.test({
     assert(
@@ -2042,7 +2042,7 @@ fn binder_item(self: W) -> WStr {
     };
     if (n.w.peek_text() != "{") { return WStr { w: n.w, text: n.text }; };
     let ids = n.w.bump().w.field_binder_list();
-    let text = `{n.text} \{ {ids.names.join(sep=", ")} }`;
+    let text = `{n.text} \{ {ids.names.join(sep=", ")} \}`;
 
     // The `}` closes the pattern; as in `tuple_binder`, a missing one is left for
     // the header's own `expect` to report.
@@ -2477,7 +2477,7 @@ fn name_atom(self: W) -> WDoc!FmtError {
 fn struct_atom(self: W, name: str) -> WDoc!FmtError {
     let WDocs { w, docs } = self.struct_inits([])?;
     let closed = w.expect("}")?.w;
-    if (docs.is_empty()) { return ok(WDoc { w: closed, doc: Text(`{name} \{}`) }); };
+    if (docs.is_empty()) { return ok(WDoc { w: closed, doc: Text(`{name} \{\}`) }); };
     ok(WDoc { w: closed, doc: Concat([Text(`{name} `), comma_list_docs(docs, SpacedBraces)]) })
 }
 
@@ -2745,7 +2745,7 @@ fn pattern(self: W) -> WDoc!FmtError {
     if (q.w.peek_text() == "{") {
         let ids = q.w.bump().w.field_binder_list();
         let closed = ids.w.expect("}")?.w;
-        return ok(WDoc { w: closed, doc: Text(`{q.text} \{ {ids.names.join(sep=", ")} }`) });
+        return ok(WDoc { w: closed, doc: Text(`{q.text} \{ {ids.names.join(sep=", ")} \}`) });
     };
     if (q.w.peek_text() != "(") { return ok(WDoc { w: q.w, doc: Text(q.text) }); };
     // The payload: `..`, or a list of patterns — each of which may nest.
@@ -2912,7 +2912,7 @@ fn lambda_param(self: W) -> WDoc!FmtError {
     if (n.w.peek_text() == "{") {
         let ids = n.w.bump().w.field_binder_list();
         let closed = ids.w.expect("}")?.w;
-        return ok(WDoc { w: closed, doc: Text(`{n.text} \{ {ids.names.join(sep=", ")} }`) });
+        return ok(WDoc { w: closed, doc: Text(`{n.text} \{ {ids.names.join(sep=", ")} \}`) });
     };
     if (n.w.peek_text() == "(") {
         let slots = n.w.bump().w.pattern_list(")", [])?;

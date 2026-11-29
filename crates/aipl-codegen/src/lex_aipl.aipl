@@ -4,8 +4,11 @@
 
 import {
     Span,
+    contains,
     equal as ==,
     int_parse,
+    is_err_and,
+    is_nonempty,
     join,
     len,
     map,
@@ -234,6 +237,13 @@ fn tpl_text(text: str) -> AiplTok { TemplateText(text.unescape()) }
 # does it, over the segments it has just collected, which is also where the CST
 # path already did it (`template_segments`): one implementation instead of two.
 fn raw_tpl_text(text: str) -> AiplTok { TemplateText(text.unescape_braces()) }
+
+# What a `}` in a template's text lexes to: nothing, since a template's closing curly is written
+# `\}` just as its opening one is `\{`. The only `}` that is not text is the one closing an
+# interpolation, which the base mode takes before the template mode is back.
+fn bare_close_brace(text: str) -> AiplTok!str {
+    err("""a `}` in a template is written `\}`, as its `{` is written `\{`""")
+}
 
 # Build an `IntLit` from a matched integer run (an optional leading `-` then
 # digits). The `Int` matcher only claims the run; parsing is the caller's job, so
@@ -586,15 +596,17 @@ pub fn aipl_rules() -> TokenRule<AiplTok>[] {
         },
         TokenRule { matcher: Exact("```"), emit: Bare(TplClose), mode: M_RAW_TEMPLATE, pop: true },
         TokenRule { matcher: Exact("{"), emit: Bare(LBrace), mode: M_RAW_TEMPLATE, push: M_BASE },
+        TokenRule { matcher: Exact("}"), emit: Try(bare_close_brace), mode: M_RAW_TEMPLATE },
         TokenRule {
-            matcher: UpToAny(["```", "{"], "{}".to_set(), refuse_unknown_escape=false),
+            matcher: UpToAny(["```", "{", "}"], "{}".to_set(), refuse_unknown_escape=false),
             emit: Of(raw_tpl_text),
             mode: M_RAW_TEMPLATE,
         },
         TokenRule { matcher: Exact("`"), emit: Bare(TplClose), mode: M_TEMPLATE, pop: true },
         TokenRule { matcher: Exact("{"), emit: Bare(LBrace), mode: M_TEMPLATE, push: M_BASE },
+        TokenRule { matcher: Exact("}"), emit: Try(bare_close_brace), mode: M_TEMPLATE },
         TokenRule {
-            matcher: UpToAny(["`", "{"], """\`ntr{}""".to_set()),
+            matcher: UpToAny(["`", "{", "}"], """\`ntr{}""".to_set()),
             emit: Of(tpl_text),
             mode: M_TEMPLATE,
         },
@@ -861,6 +873,17 @@ pub fn lex_aipl(src: str) -> LexResult<AiplTok>!LexError { lex(src, aipl_rules()
     // it instead, where the whole literal is in hand.
     let bare = "`hi`";
     assert(lex_aipl_kinds(bare)? == [TemplateOpen(Backtick), TemplateText("hi"), TplClose]);
+
+    // A template's closing curly is escaped as its opening one is: a bare `}` is refused, in either
+    // template, and only the `}` that ends an interpolation is not text.
+    assert(lex_aipl_kinds("""`a\}b`""")? == [
+        TemplateOpen(Backtick),
+        TemplateText("a}b"),
+        TplClose,
+    ]);
+    assert(lex_aipl_kinds("`a}b`").is_err_and(|message| message.contains("written")));
+    assert(lex_aipl_kinds("```a}b```").is_err_and(|message| message.contains("written")));
+    assert(lex_aipl_kinds("`a{ {1} }b`")?.is_nonempty());
 
     // A triple-backtick raw template scans verbatim, and wins over the
     // single-backtick rule (longest delimiter first).

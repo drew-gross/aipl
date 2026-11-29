@@ -116,7 +116,7 @@ fn lone_shorthand(self: FieldInit[]) -> str? {
 fn message(name: str, type_name: str, lone: str?) -> str {
     let advice = lone
         .map(
-            |field| `write the field directly as the body, "\{ {field}, }" — the trailing comma is what keeps it a struct literal rather than a block`,
+            |field| `write the field directly as the body, "\{ {field}, \}" — the trailing comma is what keeps it a struct literal rather than a block`,
         )
         .value_or("write the fields directly as the body");
     `fn "{name}" returns "{type_name}" and its body is a "{type_name}" literal, naming the type twice — {advice}`

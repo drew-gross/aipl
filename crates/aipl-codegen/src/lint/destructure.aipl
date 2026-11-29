@@ -726,11 +726,11 @@ fn advice(
         Slot(case_name, names) => match (taken) {
             Fields(fields) => slot_message(
                 name,
-                slot_pattern(case_name, names, name, `<Type> \{ {fields.join(sep=", ")} }`),
+                slot_pattern(case_name, names, name, `<Type> \{ {fields.join(sep=", ")} \}`),
             ),
             Opening(_, named, fields) => slot_opening_message(
                 name,
-                slot_pattern(case_name, names, name, `{named} \{ {fields.join(sep=", ")} }`),
+                slot_pattern(case_name, names, name, `{named} \{ {fields.join(sep=", ")} \}`),
             ),
         },
     }
@@ -756,23 +756,23 @@ fn slot_pattern(
 
 # What is said of a parameter `name` whose `fields` are the ones read.
 fn param_message(name: str, struct_name: str, fields: str[]) -> str {
-    `only the fields of parameter "{name}" are read — destructure it instead: "{struct_name} \{ {fields.join(sep=", ")} }" in place of "{name}: {struct_name}"`
+    `only the fields of parameter "{name}" are read — destructure it instead: "{struct_name} \{ {fields.join(sep=", ")} \}" in place of "{name}: {struct_name}"`
 }
 
 # What is said of a parameter `name` that a `let` right under the signature takes
 # apart.
 fn param_opening_message(name: str, struct_name: str, fields: str[]) -> str {
-    `parameter "{name}" is only taken apart by a destructuring \`let\` — destructure it in the signature instead: "{struct_name} \{ {fields.join(sep=", ")} }" in place of "{name}: {struct_name}"`
+    `parameter "{name}" is only taken apart by a destructuring \`let\` — destructure it in the signature instead: "{struct_name} \{ {fields.join(sep=", ")} \}" in place of "{name}: {struct_name}"`
 }
 
 # What is said of the binding `name`, whose `fields` are the ones read.
 fn binding_message(name: str, fields: str[], ty: str) -> str {
-    `only the fields of "{name}" are read — destructure the binding instead: "let {ty} \{ {fields.join(sep=", ")} } = ..."`
+    `only the fields of "{name}" are read — destructure the binding instead: "let {ty} \{ {fields.join(sep=", ")} \} = ..."`
 }
 
 # What is said of the binding `name` that a `let` right under it takes apart.
 fn binding_opening_message(name: str, ty: str, fields: str[]) -> str {
-    `"{name}" is only taken apart by a destructuring \`let\` — destructure the binding instead: "let {ty} \{ {fields.join(sep=", ")} } = ..."`
+    `"{name}" is only taken apart by a destructuring \`let\` — destructure the binding instead: "let {ty} \{ {fields.join(sep=", ")} \} = ..."`
 }
 
 # What is said of the slot `name`, whose pattern would read `rewritten`.

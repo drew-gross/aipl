@@ -60,8 +60,8 @@ pub fn duplicate_import_source(Program { items }) -> LintHit[] {
 # What is said of a redundant import from `self`.
 fn message(self: ImportSource) -> str {
     match (self) {
-        Path(path) => `duplicate import from "{path}"; merge the names into the first \`import \{ .. } from "{path}";\``,
+        Path(path) => `duplicate import from "{path}"; merge the names into the first \`import \{ .. \} from "{path}";\``,
         Builtins => """duplicate import from "builtins"; merge the names into the first `import { .. } from builtins;`""",
-        Library(name) => `duplicate import from "{name}"; merge the names into the first \`import \{ .. } from {name};\``,
+        Library(name) => `duplicate import from "{name}"; merge the names into the first \`import \{ .. \} from {name};\``,
     }
 }

@@ -105,7 +105,7 @@ pub fn step_by_one(self: Assign(target, value, _)) -> LintHit? {
 }.test({
     fn on_field(body: str) -> str[]!ParseFailure {
         lint_with_filled_messages(
-            `import \{ wrapping_add as + } from builtins; fn f(mut c: Counter, m: i64) \{ {body} }`,
+            `import \{ wrapping_add as + \} from builtins; fn f(mut c: Counter, m: i64) \{ {body} \}`,
             "step_by_one",
         )
     }

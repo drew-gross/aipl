@@ -116,7 +116,7 @@ pub fn compound_assign(self: Assign(target, value, _)) -> LintHit? {
     // store is not an accumulate.
     fn on_field(body: str) -> str[]!ParseFailure {
         lint_with_filled_messages(
-            `import \{ wrapping_add as +, wrapping_add_assign as += } from builtins; fn f(mut c: Counter, m: i64) \{ {body} }`,
+            `import \{ wrapping_add as +, wrapping_add_assign as += \} from builtins; fn f(mut c: Counter, m: i64) \{ {body} \}`,
             "compound_assign",
         )
     }

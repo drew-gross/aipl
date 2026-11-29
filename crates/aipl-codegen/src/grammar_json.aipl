@@ -109,7 +109,7 @@ pub fn render_json(self: Json) -> str {
         Number(n) => n,
         String(s) => `"{escape_json(s)}"`,
         Array(xs) => `[{xs$render_json().join(sep=",")}]`,
-        Object(ms) => `\{{ms$render_member().join(sep=",")}}`,
+        Object(ms) => `\{{ms$render_member().join(sep=",")}\}`,
     }
 }.test({
     // ---- round trip: parse -> lower -> render -> parse ----

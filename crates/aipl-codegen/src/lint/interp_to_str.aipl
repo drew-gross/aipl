@@ -22,7 +22,7 @@ import { LintHit, lint_message } from "./lint_hit.aipl";
 pub fn interp_to_str(self: Interpolation(Expr { kind })) -> LintHit? {
     let Call(Spelled(to_str), [argument], _, ToStr) = kind else { return none; };
 
-    some(lint_message(message(to_str, `write "\{{argument.expr_text()}}"`)))
+    some(lint_message(message(to_str, `write "\{{argument.expr_text()}\}"`)))
 }.test({
     // The function and the method spelling are the same call.
     assert(lint_with_messages(

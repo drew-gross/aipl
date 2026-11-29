@@ -87,7 +87,9 @@ backslash in a `"..."` string is always written `\\`.
 there is no way to write `"""` inside one. ```` ```...``` ```` is verbatim too,
 with one exception — the braces. `{` opens an interpolation in either template
 form, so a literal brace needs an escape, and `\{` / `\}` are the escape *every*
-template has, independent of the rest of its escape set. In a raw template a
+template has, independent of the rest of its escape set. Both braces are escaped: a bare
+`}` in a template's text is an error, so the pair reads the same on both sides. (The `}` that
+ends an interpolation is not text and is written bare.) In a raw template a
 backslash before any other character is content (```` ```C:\new``` ```` is
 `C:\new`); before a brace it escapes it.
 

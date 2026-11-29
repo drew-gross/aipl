@@ -27,7 +27,7 @@ pub fn case_of_equal_is_case(self: Call(_, operands, _, callee)) -> LintHit? {
     // The file imports what the lint reads: a call is to a builtin by what the imports make of it.
     fn messages(source: str) -> str[]!ParseFailure {
         lint_with_filled_messages(
-            `import \{ case_of, equal as == } from builtins; {source}`,
+            `import \{ case_of, equal as == \} from builtins; {source}`,
             "case_of_equal_is_case",
         )
     }
