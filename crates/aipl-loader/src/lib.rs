@@ -286,26 +286,38 @@ struct ImportedBy {
     span: Span,
 }
 
-/// A file the loader has yet to read: the root, or one a loaded file imports.
-struct Pending {
-    path: PathBuf,
-    imported_by: Option<ImportedBy>,
+/// A file the loader has yet to load: one to read from the disk, or one whose text it was given.
+enum Pending {
+    /// The root, or a file a loaded file imports, which is read when its turn comes.
+    Read {
+        path: PathBuf,
+        imported_by: Option<ImportedBy>,
+    },
+    /// A file whose text is in hand already — an editor's buffer, or the source the FFI supplies —
+    /// so nothing is read for it.
+    Text { path: PathBuf, source: String },
 }
 
 impl Pending {
     fn root(path: &Path) -> Pending {
-        Pending {
+        Pending::Read {
             path: path.to_path_buf(),
             imported_by: None,
         }
     }
-}
 
-/// The text of the file at `path`, read from the disk: the one way the loader gets a file's
-/// text that is not handed to it. A failure says what went wrong with the file and not which
-/// file: the caller knows, and says it as the import that asked, or as the root.
-fn read_from_disk(path: &Path) -> Result<String, Error> {
-    fs::read_to_string(path).map_err(|e| Error::msg(e.to_string()))
+    /// The files `targets` name, imported by `importer`, in the order a stack takes them off:
+    /// reversed, so the first import is the next file loaded.
+    fn imports(importer: &Path, targets: Vec<ImportTarget>) -> impl Iterator<Item = Pending> + '_ {
+        targets.into_iter().rev().map(|target| Pending::Read {
+            path: target.path,
+            imported_by: Some(ImportedBy {
+                importer: importer.to_path_buf(),
+                from: target.from,
+                span: target.span,
+            }),
+        })
+    }
 }
 
 /// The file an import `from`, written in the file at `importer`, names: `from` resolved against
@@ -352,97 +364,88 @@ fn loaded_file(
 /// The files a load found, in the order they were loaded, each with the index that order gave it.
 type Loaded = Vec<(PathBuf, LoadedFile)>;
 
+/// The files reachable from `queue` that `loader` does not hold already, the files imported *by* a
+/// file only once its own text has been read and parsed: read a file, parse and lint it, scan the
+/// result for what it imports, queue those. The loader is not changed: [`Loader::adopt`] is how
+/// what comes back becomes its files.
+///
+/// A file's text is read here, as it is wanted, which is the one place the loader touches a disk;
+/// everything else works on source text and the names of the files it came from. A [`Pending`] that
+/// has its text needs no read.
+///
+/// The queue is a stack, and a file's imports are queued in reverse, so the files are visited in
+/// the order a depth-first walk of their imports would: a file's index is its place in that order,
+/// and it is in the name of everything the file defines (`__m<N>__f`).
+fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Vec<Error>> {
+    let mut loaded: Loaded = Vec::new();
+    let mut positions: HashMap<PathBuf, usize> = HashMap::new();
+    while let Some(next) = queue.pop() {
+        let (path, source) = match next {
+            Pending::Text { path, source } => {
+                if positions.contains_key(&path) || loader.files.contains_key(&path) {
+                    continue;
+                }
+                (path, source)
+            }
+            Pending::Read { path, imported_by } => {
+                // The text of a file loaded already, here or before.
+                let known = match positions.get(&path) {
+                    Some(&i) => Some(&loaded[i].1.source),
+                    None => loader.files.get(&path).map(|file| &file.source),
+                };
+                // The file that imported it asked for it by a name that has to be right, and a
+                // file with sections is not one that can be imported: it is a case of its own.
+                if let Some(source) = known {
+                    // Loaded already, which was checked when it was first imported — except the
+                    // entry, which was loaded before anything imported it.
+                    if let (Some(imported), true) = (
+                        &imported_by,
+                        loader.entry.as_deref() == Some(path.as_path()),
+                    ) {
+                        refuse_sectioned_import(source, imported).map_err(|e| {
+                            loader.attributed(&loaded, &positions, &imported.importer, e)
+                        })?;
+                    }
+                    continue;
+                }
+                loader
+                    .dbg
+                    .trace("loader", format_args!("load `{}`", path.display()));
+                let source = fs::read_to_string(&path).map_err(|e| match &imported_by {
+                    Some(imported) => loader.attributed(
+                        &loaded,
+                        &positions,
+                        &imported.importer,
+                        Error::at(
+                            format!("import {:?}: {e}", imported.from),
+                            imported.span.clone(),
+                        ),
+                    ),
+                    None => vec![Error::msg(format!("read {}: {e}", path.display()))],
+                })?;
+                if let Some(imported) = &imported_by {
+                    refuse_sectioned_import(&source, imported).map_err(|e| {
+                        loader.attributed(&loaded, &positions, &imported.importer, e)
+                    })?;
+                }
+                (path, source)
+            }
+        };
+        let index = loader.next_index + loaded.len() as u32;
+        let (file, targets) = loader.load_source(&path, &source, index)?;
+        queue.extend(Pending::imports(&path, targets));
+        positions.insert(path.clone(), loaded.len());
+        loaded.push((path, file));
+    }
+    Ok(loaded)
+}
+
 impl Loader {
     /// Load the file at `path` and every file it imports, in turn, from the disk.
     fn load(&mut self, path: &Path) -> Result<(), Vec<Error>> {
-        let loaded = self.load_files(Vec::new(), vec![Pending::root(path)], &mut read_from_disk)?;
+        let loaded = load_files(self, vec![Pending::root(path)])?;
         self.adopt(loaded);
         Ok(())
-    }
-
-    /// The files reachable from `queue` that `seed` and the loader do not hold already, the files
-    /// imported *by* a file only once its own text has been read and parsed: read a file, parse and
-    /// lint it, scan the result for what it imports, queue those. `seed` is what an earlier step
-    /// of the same load found, and what comes back is all of it, `seed` first. The loader itself
-    /// is not changed: [`Loader::adopt`] is how the result becomes its files.
-    ///
-    /// The text comes from `read`, which is the one place the loader touches a disk; everything
-    /// else works on source text and the names of the files it came from.
-    ///
-    /// The queue is a stack, and a file's imports are queued in reverse, so the files are visited
-    /// in the order a depth-first walk of their imports would: a file's index is its place in that
-    /// order, and it is in the name of everything the file defines (`__m<N>__f`).
-    fn load_files(
-        &self,
-        seed: Loaded,
-        mut queue: Vec<Pending>,
-        read: &mut dyn FnMut(&Path) -> Result<String, Error>,
-    ) -> Result<Loaded, Vec<Error>> {
-        let mut loaded = seed;
-        let mut positions: HashMap<PathBuf, usize> = loaded
-            .iter()
-            .enumerate()
-            .map(|(i, (path, _))| (path.clone(), i))
-            .collect();
-        while let Some(Pending { path, imported_by }) = queue.pop() {
-            // The text of a file loaded already, here or before.
-            let known = |at: &Path, loaded: &Loaded| -> Option<String> {
-                match positions.get(at) {
-                    Some(&i) => Some(loaded[i].1.source.clone()),
-                    None => self.files.get(at).map(|file| file.source.clone()),
-                }
-            };
-            // The file that imported it asked for it by a name that has to be right, and a
-            // file with sections is not one that can be imported: it is a case of its own.
-            if let Some(source) = known(&path, &loaded) {
-                // Loaded already, which was checked when it was first imported — except the
-                // entry, which was loaded before anything imported it.
-                if let (Some(imported), true) =
-                    (&imported_by, self.entry.as_deref() == Some(path.as_path()))
-                {
-                    refuse_sectioned_import(&source, imported)
-                        .map_err(|e| self.attributed(&loaded, &positions, &imported.importer, e))?;
-                }
-                continue;
-            }
-            self.dbg
-                .trace("loader", format_args!("load `{}`", path.display()));
-            let src = read(&path).map_err(|e| match &imported_by {
-                Some(imported) => self.attributed(
-                    &loaded,
-                    &positions,
-                    &imported.importer,
-                    Error::at(
-                        format!("import {:?}: {}", imported.from, e.message),
-                        imported.span.clone(),
-                    ),
-                ),
-                None => vec![Error::msg(format!(
-                    "read {}: {}",
-                    path.display(),
-                    e.message
-                ))],
-            })?;
-            if let Some(imported) = &imported_by {
-                refuse_sectioned_import(&src, imported)
-                    .map_err(|e| self.attributed(&loaded, &positions, &imported.importer, e))?;
-            }
-            let index = self.next_index + loaded.len() as u32;
-            let (file, targets) = self.load_source(&path, &src, index)?;
-            positions.insert(path.clone(), loaded.len());
-            loaded.push((path.clone(), file));
-            for target in targets.into_iter().rev() {
-                queue.push(Pending {
-                    path: target.path,
-                    imported_by: Some(ImportedBy {
-                        importer: path.clone(),
-                        from: target.from,
-                        span: target.span,
-                    }),
-                });
-            }
-        }
-        Ok(loaded)
     }
 
     /// Make `loaded` files of the program: the next indices were the ones they were given.
@@ -496,21 +499,11 @@ impl Loader {
     /// Load the root file whose text is `source` — not read from the disk, as an editor's buffer
     /// is not — and every file it imports.
     fn load_root_text(&mut self, root: &Path, source: &str) -> Result<(), Vec<Error>> {
-        let (file, targets) = self.load_source(root, source, self.next_index)?;
-        let queue = targets
-            .into_iter()
-            .rev()
-            .map(|target| Pending {
-                path: target.path,
-                imported_by: Some(ImportedBy {
-                    importer: root.to_path_buf(),
-                    from: target.from,
-                    span: target.span,
-                }),
-            })
-            .collect();
-        let loaded =
-            self.load_files(vec![(root.to_path_buf(), file)], queue, &mut read_from_disk)?;
+        let queue = vec![Pending::Text {
+            path: root.to_path_buf(),
+            source: source.to_string(),
+        }];
+        let loaded = load_files(self, queue)?;
         self.adopt(loaded);
         Ok(())
     }
@@ -654,8 +647,7 @@ impl Loader {
             // IR, from one run to the next.
             pending.sort();
             for path in pending {
-                let mut loaded =
-                    self.load_files(Vec::new(), vec![Pending::root(&path)], &mut read_from_disk)?;
+                let mut loaded = load_files(self, vec![Pending::root(&path)])?;
                 // The builtin itself is not the program's own, so its tests are not run.
                 if path != root {
                     if let Some((_, file)) = loaded.iter_mut().find(|(loaded, _)| *loaded == path) {
