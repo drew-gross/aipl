@@ -1,0 +1,47 @@
+# The `import_non_aipl_file` lint: an import of a file whose name does not end in `.aipl`.
+#
+# An imported file is AIPL source, and the extension is how a reader and a tool know that, so a
+# file named anything else is refused where it is imported. The check is on the name alone: it is
+# the same for a file that exists and for one that does not. An `#[allow]` on the import's line
+# keeps it, and the file is then loaded as source like any other.
+
+import {
+    collect_arms,
+    ends_with,
+    equal as ==,
+    is_empty,
+    len,
+    logical_not as !,
+    push,
+} from builtins;
+import { ParseFailure } from "../grammar_aipl.aipl";
+import { Import, ImportDecl, Path, Program } from "../item.aipl";
+import { LintHit, lint_hits, lint_message, shown } from "./lint_hit.aipl";
+
+# A hit for each import of a path that does not end in `.aipl`, at the path as written.
+pub fn import_non_aipl_file(Program { items }) -> LintHit[] {
+    mut hits: LintHit[] = [];
+    for (let Import(ImportDecl { source, source_span }) : items.collect_arms::<Import>()) {
+        if (let Path(path) = source) {
+            if (!path.ends_with(".aipl")) {
+                set hits.push(lint_message(
+                    `import "{path}": an imported file's name must end in \`.aipl\``,
+                    span=source_span,
+                ));
+            };
+        };
+    }
+    hits
+}.test({
+    fn said(src: str) -> str[]!ParseFailure { ok(lint_hits(src, import_non_aipl_file)?.shown()) }
+    assert(said("""import { a } from "./a.aipl";""")?.is_empty());
+    assert(said("import { map } from builtins;")?.is_empty());
+    assert(said("""import { a } from "./a.txt";""")? == [
+        """import "./a.txt": an imported file's name must end in `.aipl`""",
+    ]);
+    // Case matters, and no extension at all is the wrong one.
+    assert(said("""import { a } from "./a.AIPL";""")?.len() == 1);
+    assert(said("""import { a } from "./a";""")?.len() == 1);
+    // The hit points at the path.
+    assert(lint_hits("""import { a } from "./a.txt";""", import_non_aipl_file)?$span == [18..27]);
+})

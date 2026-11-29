@@ -31,6 +31,7 @@ import { extend_loop_map_join } from "./extend_loop_map_join.aipl";
 import { field_init_shorthand } from "./field_init_shorthand.aipl";
 import { fn_body_type_stutter } from "./fn_body_type_stutter.aipl";
 import { identity_lambda } from "./identity_lambda.aipl";
+import { import_non_aipl_file } from "./import_non_aipl_file.aipl";
 import { interp_literal } from "./interp_literal.aipl";
 import { interp_to_str } from "./interp_to_str.aipl";
 import { is_empty_longhand } from "./is_empty_longhand.aipl";
@@ -207,6 +208,7 @@ pub fn lint(program: ResolvedProgram) -> FilledHit[] {
         |lint| lint.name != "step_by_one" && lint.name != "compound_assign",
     );
     let others = [
+        ..import_non_aipl_file(program),
         ..reserved_names_not_bound(program),
         ..unused_imports(program),
         ..unused_functions(program),

@@ -288,16 +288,6 @@ impl Loader {
             self.prepare(program, path, src, |from, span| {
                 let parent = path.parent().unwrap_or_else(|| Path::new("."));
                 let candidate = parent.join(from);
-                // Before the file is looked for, so a wrong extension is
-                // reported as that and not as a file that does not exist.
-                require_source_extension(&candidate).map_err(|_| {
-                    Error::at(
-                        format!(
-                        "import {from:?}: an imported file's name must end in `.{SOURCE_EXTENSION}`"
-                    ),
-                        span.clone(),
-                    )
-                })?;
                 let target = canonicalize(&candidate).map_err(|e| {
                     Error::at(format!("import {from:?}: {}", e.message), span.clone())
                 })?;

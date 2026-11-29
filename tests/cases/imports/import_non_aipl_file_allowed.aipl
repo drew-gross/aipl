@@ -1,0 +1,10 @@
+# An import of a file that does not end in `.aipl` is a lint, so an `#[allow]` on its line keeps it,
+# and the file is loaded as source like any other.
+
+import { greeting } from "./greeting.txt"; #[allow]
+
+fn main() {
+    greeting();
+}
+--- file: greeting.txt ---
+pub fn greeting() {}
