@@ -385,10 +385,10 @@ fn loaded_file(
     }
 }
 
-/// What a load found: the files in the order they were loaded, each with the index that order gave
-/// it, and which of them are the AIPL-implemented builtins.
+/// What a load found: the files, each with the index its place in the load order gave it, and which
+/// of them are the AIPL-implemented builtins.
 struct Loaded {
-    files: Vec<(PathBuf, LoadedFile)>,
+    files: BTreeMap<PathBuf, LoadedFile>,
     builtin_files: HashSet<PathBuf>,
 }
 
@@ -415,8 +415,7 @@ struct Loaded {
 /// root, checked by `aipl check`: then its `.test` and `.benchmark` blocks run. Loaded for another
 /// program, those are dropped, as they are not that program's to run.
 fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Vec<Error>> {
-    let mut files: Vec<(PathBuf, LoadedFile)> = Vec::new();
-    let mut positions: HashMap<PathBuf, usize> = HashMap::new();
+    let mut files: BTreeMap<PathBuf, LoadedFile> = BTreeMap::new();
     let mut builtin_files: HashSet<PathBuf> = HashSet::new();
     if let Some(root) = loader
         .entry
@@ -437,14 +436,14 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Vec<Er
         while let Some(next) = queue.pop() {
             let (path, source) = match next {
                 Pending::Text { path, source } => {
-                    if positions.contains_key(&path) {
+                    if files.contains_key(&path) {
                         continue;
                     }
                     (path, source)
                 }
                 Pending::Read { path, imported_by } => {
                     // The text of a file loaded already.
-                    let known = positions.get(&path).map(|&i| &files[i].1.source);
+                    let known = files.get(&path).map(|file| &file.source);
                     // The file that imported it asked for it by a name that has to be right, and a
                     // file with sections is not one that can be imported: it is a case of its own.
                     if let Some(source) = known {
@@ -454,9 +453,8 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Vec<Er
                             &imported_by,
                             loader.entry.as_deref() == Some(path.as_path()),
                         ) {
-                            refuse_sectioned_import(source, imported).map_err(|e| {
-                                loader.attributed(&files, &positions, &imported.importer, e)
-                            })?;
+                            refuse_sectioned_import(source, imported)
+                                .map_err(|e| loader.attributed(&files, &imported.importer, e))?;
                         }
                         continue;
                     }
@@ -471,7 +469,6 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Vec<Er
                     let source = fs::read_to_string(&path).map_err(|e| match &imported_by {
                         Some(imported) => loader.attributed(
                             &files,
-                            &positions,
                             &imported.importer,
                             Error::at(
                                 format!("import {:?}: {e}", imported.from),
@@ -481,9 +478,8 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Vec<Er
                         None => vec![Error::msg(format!("read {}: {e}", path.display()))],
                     })?;
                     if let Some(imported) = &imported_by {
-                        refuse_sectioned_import(&source, imported).map_err(|e| {
-                            loader.attributed(&files, &positions, &imported.importer, e)
-                        })?;
+                        refuse_sectioned_import(&source, imported)
+                            .map_err(|e| loader.attributed(&files, &imported.importer, e))?;
                     }
                     (path, source)
                 }
@@ -502,15 +498,16 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Vec<Er
                     || loader.entry.as_deref() == Some(target.path.as_path())
             });
             queue.extend(Pending::imports(&path, targets.collect()));
-            positions.insert(path.clone(), files.len());
-            files.push((path, file));
+            files.insert(path, file);
         }
-        // Every import of a source the caller supplied has to name one that was.
-        for (path, file) in &files {
+        // Every import of a source the caller supplied has to name one that was, the first file in
+        // the load order to import one that was not being the one reported.
+        let mut in_load_order: Vec<(&PathBuf, &LoadedFile)> = files.iter().collect();
+        in_load_order.sort_by_key(|(_, file)| file.index);
+        for (path, file) in in_load_order {
             for import in &file.imports {
-                if import.from.is_relative() && !positions.contains_key(&import.from) {
-                    let mut names: Vec<&PathBuf> = files.iter().map(|(path, _)| path).collect();
-                    names.sort();
+                if import.from.is_relative() && !files.contains_key(&import.from) {
+                    let names: Vec<&PathBuf> = files.keys().collect();
                     return Err(Error::msg(format!(
                         "{}: imported module {:?} was not provided to compile_sources. Sources: {:?}",
                         file_label(path),
@@ -526,8 +523,8 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Vec<Er
         // no order of its own, so left to it the same program would get different names, and a
         // different IR, from one run to the next.
         let present: HashSet<Callee> = files
-            .iter()
-            .flat_map(|(_, f)| &f.builtin_imports)
+            .values()
+            .flat_map(|f| &f.builtin_imports)
             .filter_map(|n| {
                 aipl_syntax::builtin::Builtin::named_in(&n.library, &n.name.name)
                     .or_else(|| {
@@ -537,8 +534,8 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Vec<Er
             })
             .chain(
                 files
-                    .iter()
-                    .flat_map(|(_, f)| f.syntax_builtins.iter().cloned()),
+                    .values()
+                    .flat_map(|f| f.syntax_builtins.iter().cloned()),
             )
             // What a builtin file implements is present too, and may have companions: the root
             // of `aipl check` defines its builtin rather than importing it.
@@ -547,7 +544,7 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Vec<Er
             }))
             .collect();
         let mut present = present;
-        let grid = files.iter().any(|(_, f)| f.mentions_grid);
+        let grid = files.values().any(|f| f.mentions_grid);
         present.extend(aipl_syntax::aipl_builtins::companions(&present, grid));
         let mut wanted = Vec::new();
         for callee in &present {
@@ -590,7 +587,7 @@ impl Loader {
 
     /// Make `loaded` the loader's files.
     fn adopt(&mut self, loaded: Loaded) {
-        self.files.extend(loaded.files);
+        self.files = loaded.files;
         self.builtin_files = loaded.builtin_files;
     }
 
@@ -637,14 +634,13 @@ impl Loader {
     /// root file is left untagged, as in `attribute`.
     fn attributed(
         &self,
-        files: &[(PathBuf, LoadedFile)],
-        positions: &HashMap<PathBuf, usize>,
+        files: &BTreeMap<PathBuf, LoadedFile>,
         importer: &Path,
         err: Error,
     ) -> Vec<Error> {
         let is_root = self.entry.as_deref().is_none_or(|entry| entry == importer);
-        vec![match positions.get(importer) {
-            Some(&i) if !is_root => err.in_file(self.label(importer), &files[i].1.source),
+        vec![match files.get(importer) {
+            Some(file) if !is_root => err.in_file(self.label(importer), &file.source),
             _ => err,
         }]
     }
