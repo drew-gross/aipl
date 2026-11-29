@@ -124,7 +124,7 @@ misc cleanup:
   repeat's self arg should be T*
   is_infix should be determined as a property of the call
   ByPattern is just ByCase that supports _ bindings. Lets unify.
-  expr_text quoted should use the formatters requoting logic
+  expr_text quoted should use the formatters logic for bracketing, maybe
   gather info about operators together, clean up e.g. Compound on compound_assign
   unary negate should be named operator and support import_as and be less special cased
   remove parameter.ty.is_some() check from use_field_projection. It's there in case the user specifies a type and the linter doesn't want to erase it, but our type system should be strong enough to handle that.
@@ -328,7 +328,6 @@ bugs:
   return none; in a fn that returns i64? should work
   map over a generic struct's field trips the checker
   Struct-field defaults don't widen an integer literal to u64
-  aipl_arr_ensure_heap for a reversed view appears to dec the inner array twice
   binding_is_exclusive treats a later slice of a mut array as an alias for the whole body, so a push loop before the slice copies per iteration
   1 + rs.fold(0, |n, r| n + r.size()) should work, currently doens't due to wrong type getting pinned
   mut out: char[] = [] followed by push aborts at runtime (exit 134, no diagnostic)

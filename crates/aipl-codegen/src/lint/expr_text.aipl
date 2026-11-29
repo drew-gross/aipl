@@ -79,6 +79,7 @@ import {
 } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { pat_text, quoted } from "../pat.aipl";
+import { requote } from "../requote.aipl";
 import { Ty, set_spelling, type_text } from "../ty.aipl";
 import { lint_function_messages, lint_message } from "./lint_hit.aipl";
 import { slot_shown } from "./places.aipl";
@@ -98,7 +99,7 @@ pub fn expr_text(self: Expr) -> str {
         Num(n) => `{n}`,
         FloatLit(text) => text,
         Bool(b) => `{b}`,
-        Str(text) => text.quoted('"'),
+        Str(text) => text.quoted('"').requote(),
         Char(c) => `{c}`.quoted('\''),
         Ident(name, _) => name,
         None => "none",
@@ -168,12 +169,12 @@ pub fn expr_text(self: Expr) -> str {
     assert(text("t.0")? == ["t.0"]);
     assert(text("none")? == ["none"]);
 
-    // Strings and chars are written with the escapes their text needs.
+    // Strings are written the way the formatter spells them, chars with the escapes their text needs.
     assert(text(`"a b"`)? == [`"a b"`]);
     assert(text(`"a\\nb"`)? == [`"a\\nb"`]);
     assert(text("'x'")? == ["'x'"]);
     assert(text("""'\''""")? == ["""'\''"""]);
-    assert(text(`"q\\"q"`)? == [`"q\\"q"`]);
+    assert(text(`"q\\"q"`)? == ["""`q"q`"""]);
 
     // Calls, in the spelling they were written, with keyword arguments and type arguments.
     assert(text("f(x, 1)")? == ["f(x, 1)"]);
