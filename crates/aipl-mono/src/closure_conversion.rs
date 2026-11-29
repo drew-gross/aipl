@@ -337,6 +337,7 @@ impl Conversion {
         effects.dedup();
         ConcreteFn {
             name: s.apply.clone(),
+            visibility: aipl_syntax::ast::Visibility::Private,
             params,
             effects,
             effects_by_type: true,

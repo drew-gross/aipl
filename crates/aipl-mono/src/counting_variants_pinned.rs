@@ -262,7 +262,7 @@ fn mint(
     let return_ty = counted_ty(shape, f.sig.return_ty.as_ref()?)?;
     Some(TFunction {
         name: f.name.renamed(counting),
-        is_pub: false,
+        visibility: aipl_syntax::ast::Visibility::Private,
         sig: TSignature {
             return_ty: Some(return_ty),
             ..f.sig.clone()

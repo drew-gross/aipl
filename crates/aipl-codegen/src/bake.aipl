@@ -15,10 +15,16 @@
 import { contains, equal as ==, logical_and as &&, logical_not as !, map } from builtins;
 import { Unresolved } from "./builtin_table.aipl";
 import { Call, Expr, ExprKind, Ident, Let, Seq, Str, at, map_subexprs } from "./expr.aipl";
-import { TestBody, TestHelper, fn_role } from "./fn_names.aipl";
 import { ParseFailure, aipl_parse_surface_file } from "./grammar_aipl.aipl";
 import { hoist_test_fns } from "./hoist_test_fns.aipl";
-import { Function, LoweredFn, Program, SuperProgram, show_program } from "./item.aipl";
+import {
+    Function,
+    LoweredFn,
+    Program,
+    SuperProgram,
+    is_test_code,
+    show_program,
+} from "./item.aipl";
 import { source_loc } from "./source_loc.aipl";
 
 # What baking one function body needs: the text its spans index, the name the file goes by, and
@@ -60,10 +66,7 @@ pub fn baked(self: Program, src: str, label: str) -> Program {
 
 # `self` with its body baked.
 fn baked_function(self: Function, src: str, label: str) -> Function {
-    let is_test_code = match (self.name.text.fn_role()) {
-        TestBody | TestHelper(..) => true,
-        _ => false,
-    };
+    let is_test_code = self.visibility.is_test_code();
     Function { ..self, body: self.body.baked_expr(Baking { src, label, is_test_code }) }
 }
 

@@ -1202,8 +1202,11 @@ fn with_recovered<T>(recovered: Vec<Error>, result: Res<T>) -> Result<T, Vec<Fai
 
 fn pin_function_in(p: &mut Pinner<'_>, decls: &Decls, f: &Function) -> Res<TFunction> {
     // The function a test driver makes of a `.test` block is a test body wherever it is found.
-    p.in_test = aipl_syntax::is_test_body(&f.name.text)
-        || aipl_syntax::benchmark_source_name(&f.name.text).is_some();
+    p.in_test = f.visibility.is_test_body()
+        || matches!(
+            f.visibility,
+            aipl_syntax::ast::Visibility::BenchmarkStandIn { .. }
+        );
     for e in &f.sig.effects {
         if !aipl_syntax::KNOWN_EFFECTS.contains(&e.as_str()) {
             return reject(
@@ -1384,7 +1387,7 @@ fn pin_function_in(p: &mut Pinner<'_>, decls: &Decls, f: &Function) -> Res<TFunc
     };
     Ok(TFunction {
         name: f.name.clone(),
-        is_pub: f.is_pub,
+        visibility: f.visibility.clone(),
         sig,
         body,
         doc: f.doc.clone(),

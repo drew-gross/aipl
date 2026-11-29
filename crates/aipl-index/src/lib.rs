@@ -372,8 +372,8 @@ fn symbols(program: &Program, src: &str) -> Vec<Symbol> {
                 // have names the source never spells, and are private to their test, so
                 // they are not indexed. Neither is the function carrying a top-level
                 // `benchmark({ .. })`, which no source names.
-                if aipl_syntax::fn_role(&f.name) != aipl_syntax::FnRole::Plain
-                    || aipl_syntax::unattached_benchmark_ordinal(&f.name).is_some()
+                if f.visibility.is_test_code()
+                    || matches!(f.visibility, aipl_syntax::ast::Visibility::BlockCarrier)
                 {
                     continue;
                 }
@@ -403,7 +403,7 @@ fn symbols(program: &Program, src: &str) -> Vec<Symbol> {
                     kind: SymbolKind::Function,
                     detail: fn_detail(f, src),
                     doc: f.doc.clone(),
-                    is_pub: f.is_pub,
+                    is_pub: f.visibility.is_pub(),
                     name_span,
                     parent: None,
                     slots,
@@ -596,7 +596,7 @@ fn fn_detail(f: &aipl_syntax::ast::Function, src: &str) -> String {
         .collect::<String>();
     format!(
         "{}fn {}{}({}){}{}",
-        if f.is_pub { "pub " } else { "" },
+        if f.visibility.is_pub() { "pub " } else { "" },
         f.name,
         type_vars(&f.sig.type_vars),
         params,

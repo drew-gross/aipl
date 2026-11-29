@@ -60,8 +60,7 @@ import {
     While,
     descendants,
 } from "../expr.aipl";
-import { Benchmark, Plain, TestBody, TestHelper, fn_role } from "../fn_names.aipl";
-import { Function } from "../item.aipl";
+import { Function, is_test_code } from "../item.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown, unfilled } from "./lint_hit.aipl";
 import { lone_statement } from "./loop_shape.aipl";
@@ -70,7 +69,7 @@ import { passes_through, wraps_with } from "./result_match.aipl";
 
 # The hit for the `match` `self`, when it turns an optional into a result, in the function
 # `function`.
-pub fn match_value_or_err(self: Match, Function { sig, name }) -> LintHit? {
+pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit? {
     let OptionMatch { scrutinee, binder, some_body, none_body } = self.option_match()?;
 
     // The `none` arm builds an `err` from one value, as its value or as what it
@@ -109,7 +108,7 @@ pub fn match_value_or_err(self: Match, Function { sig, name }) -> LintHit? {
             Call(_, _, _, Assert) => true,
             _ => false,
         });
-    if (stays || sig.effects.is_nonempty() || name.text.is_test_code()) { return none; };
+    if (stays || sig.effects.is_nonempty() || visibility.is_test_code()) { return none; };
 
     // A single token splices back verbatim, escapes and quotes included, while
     // anything wider has a span that stops at its last token — before a
@@ -489,12 +488,3 @@ pub fn match_value_or_err(self: Match, Function { sig, name }) -> LintHit? {
         """this `match` turns an optional into a result — write it as "o.Builtin(ValueOrErr)(..)" with that arm's error""",
     ]);
 })
-
-# Whether `self` names a function a `.test` or `.benchmark` block became, or a helper declared in
-# one.
-fn is_test_code(self: str) -> bool {
-    match (self.fn_role()) {
-        Plain => false,
-        TestBody | TestHelper(..) | Benchmark(..) => true,
-    }
-}

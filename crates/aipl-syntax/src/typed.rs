@@ -1030,7 +1030,7 @@ pub struct TSignature<T: TyRepr = Ty> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TFunction {
     pub name: SpanStr,
-    pub is_pub: bool,
+    pub visibility: crate::ast::Visibility,
     pub sig: TSignature<Ty>,
     pub body: TExpr<Ty>,
     pub doc: Option<String>,
@@ -1143,7 +1143,7 @@ impl TProgram {
                 .map(|item| match item {
                     TItem::Fn(f) => Item::Fn(Function {
                         name: f.name.clone(),
-                        is_pub: f.is_pub,
+                        visibility: f.visibility.clone(),
                         sig: f.sig.erase(),
                         body: Expr::new(ExprKind::Unit, f.body.span.clone()),
                         doc: f.doc.clone(),

@@ -8,18 +8,13 @@
 
 import { collect_ok, equal as ==, is_empty, len, logical_and as && } from builtins;
 import { Call, Expr, descendants_of_kind } from "../expr.aipl";
-import { TestBody, TestHelper, fn_role } from "../fn_names.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
-import { Function } from "../item.aipl";
+import { Function, is_test_code } from "../item.aipl";
 import { LintHit, lint_function_unfilled, lint_message, shown } from "./lint_hit.aipl";
 
 # A hit for each call in `self` of a reserved name that has other than one argument.
-pub fn reserved_call_arity(Function { name, body }) -> LintHit[] {
-    let is_test_code = match (name.text.fn_role()) {
-        TestBody | TestHelper(..) => true,
-        _ => false,
-    };
-    body.descendants_of_kind::<Call>()$arity_hit(is_test_code).collect_ok()
+pub fn reserved_call_arity(Function { visibility, body }) -> LintHit[] {
+    body.descendants_of_kind::<Call>()$arity_hit(visibility.is_test_code()).collect_ok()
 }.test({
     fn said(src: str) -> str[]!ParseFailure {
         ok(lint_function_unfilled(src, reserved_call_arity)?.shown())

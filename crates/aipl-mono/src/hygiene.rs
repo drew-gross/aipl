@@ -367,7 +367,7 @@ mod tests {
     fn function(name: &str, body: Expr) -> Item {
         Item::Fn(Function {
             name: SpanStr::synthetic(name.to_string()),
-            is_pub: false,
+            visibility: aipl_syntax::ast::Visibility::Private,
             sig: Signature {
                 type_vars: Vec::new(),
                 case_params: Vec::new(),

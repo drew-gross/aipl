@@ -782,11 +782,11 @@ pub mod ast {
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct Function {
         pub name: SpanStr,
-        /// Declared `pub`: the function may be imported by other files. A
-        /// non-`pub` (private) function is usable only within its own file —
-        /// importing it is a loader error. Always treated as public for the
-        /// builtin pseudo-declarations and within a single file.
-        pub is_pub: bool,
+        /// How the function is reached, and which of the functions a `.test` or `.benchmark`
+        /// block makes it is. A `pub` function may be imported by other files; a private one is
+        /// usable only within its own file — importing it is a loader error. Always treated as
+        /// public for the builtin pseudo-declarations and within a single file.
+        pub visibility: Visibility,
         pub sig: Signature,
         pub body: Expr,
         /// The text of the `# ..` doc comment above the declaration, if any —
@@ -795,6 +795,72 @@ pub mod ast {
         /// ignored by `run`/`build`/`check`. A `"""..."""` raw string is
         /// de-dented like any other (the parser's raw-string hook runs first).
         pub doc: Option<String>,
+    }
+
+    /// How a function is reached — `Visibility` in `item.aipl`, which says what each case is. The
+    /// last five are what hoisting makes of a `.test` and a `.benchmark` block: test code, which
+    /// no file can spell the name of.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub enum Visibility {
+        /// Written `pub`: importable.
+        Public,
+        /// Reached only by a call from inside the file.
+        Private,
+        /// Reached by whatever runs the file, as `main` is, without being importable.
+        EntryPoint,
+        /// The function a `.test` block is. `owner` is the function the block hangs from, or the
+        /// carrier of a top-level `test({ .. })`.
+        Test { owner: String },
+        /// The function a `.benchmark` block is, which declares `measure` and runs apart from
+        /// the tests. `source` is the function the attribute is written on, or the carrier of a
+        /// top-level `benchmark({ .. })`.
+        BenchmarkBody { source: String },
+        /// A function declared inside a `.test` block, `helper` being the name it was declared
+        /// with and `owner` the function the block hangs from.
+        Helper { helper: String, owner: String },
+        /// The function standing for `source`'s `.benchmark` block, whose own `.test` body is
+        /// the block.
+        BenchmarkStandIn { source: String },
+        /// The function a top-level `benchmark({ .. })` hangs from, which exists only to carry it.
+        BlockCarrier,
+    }
+
+    impl Visibility {
+        /// Whether the function counts as exported: what other files may import, and what a
+        /// pass may not assume it has seen every caller of. The functions a block becomes count
+        /// as such, since `check` calls them from outside.
+        pub fn is_pub(&self) -> bool {
+            matches!(
+                self,
+                Visibility::Public
+                    | Visibility::Test { .. }
+                    | Visibility::BenchmarkBody { .. }
+                    | Visibility::BenchmarkStandIn { .. }
+                    | Visibility::BlockCarrier
+            )
+        }
+
+        /// Whether the function is exactly a `.test` or `.benchmark` block's body. Codegen makes
+        /// `?` fail the current test rather than propagate in one, so a pass that would fold
+        /// one into another function changes what `?` means in it.
+        pub fn is_test_body(&self) -> bool {
+            matches!(
+                self,
+                Visibility::Test { .. } | Visibility::BenchmarkBody { .. }
+            )
+        }
+
+        /// Whether the function is test code: a block's body, a helper declared in a block, or
+        /// the function standing for a `.benchmark` block. A name a source file cannot spell.
+        pub fn is_test_code(&self) -> bool {
+            matches!(
+                self,
+                Visibility::Test { .. }
+                    | Visibility::BenchmarkBody { .. }
+                    | Visibility::Helper { .. }
+                    | Visibility::BenchmarkStandIn { .. }
+            )
+        }
     }
 
     #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2918,54 +2984,24 @@ pub fn set_is_operator_name_hook(f: fn(&str) -> bool) {
     let _ = IS_OPERATOR_NAME_HOOK.set(f);
 }
 
-/// What a function's name says it is — see `fn_names.aipl`, which owns the
-/// naming scheme for the functions the parser synthesizes from a declaration's
-/// attributes and the questions asked of it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum FnRole {
-    /// A name a source file can spell.
-    Plain,
-    /// Exactly a `.test` body (`__test$<f>`).
-    TestBody,
-    /// A function hoisted out of a `.test` block, with the name it was
-    /// declared with.
-    TestHelper(String),
-    /// The function standing for `<source>`'s `.benchmark` block.
-    Benchmark(String),
-}
+/// The hook into `fn_names.aipl`'s `test_fn_name`, installed by the compiler via
+/// [`set_fn_names_hook`]. No native fallback — it panics if not installed.
+static TEST_FN_NAME_HOOK: std::sync::OnceLock<fn(&str) -> String> = std::sync::OnceLock::new();
 
-/// The hooks into `fn_names.aipl`, installed by the compiler via
-/// [`set_fn_names_hooks`]. No native fallback — each panics if not installed.
-struct FnNamesHooks {
-    role: fn(&str) -> FnRole,
-    test_fn_name: fn(&str) -> String,
-}
-
-static FN_NAMES_HOOKS: std::sync::OnceLock<FnNamesHooks> = std::sync::OnceLock::new();
-
-/// Install the function-name hooks: the dogfooded AIPL `fn_role` and
-/// `test_fn_name`, run through the embedding FFI. Idempotent — first install wins.
-pub fn set_fn_names_hooks(role: fn(&str) -> FnRole, test_fn_name: fn(&str) -> String) {
-    let _ = FN_NAMES_HOOKS.set(FnNamesHooks { role, test_fn_name });
-}
-
-fn fn_names_hooks() -> &'static FnNamesHooks {
-    FN_NAMES_HOOKS
-        .get()
-        .expect("function-name hooks not installed (call install_parser_hooks)")
-}
-
-/// What `name` says its function is — see [`FnRole`].
-pub fn fn_role(name: &str) -> FnRole {
-    (fn_names_hooks().role)(name)
+/// Install the dogfooded AIPL `test_fn_name`, run through the embedding FFI. Idempotent —
+/// first install wins.
+pub fn set_fn_names_hook(test_fn_name: fn(&str) -> String) {
+    let _ = TEST_FN_NAME_HOOK.set(test_fn_name);
 }
 
 /// The name of the function a `.test` block on `f` becomes — `__test$<f>` — and
-/// the test that a function *is* one ([`is_test_body`]). A test body's name
+/// the test that a function *is* one ([`ast::Visibility::is_test_body`]). A test body's name
 /// changes what `?` means inside it (an `err` fails the current test rather
 /// than returning), so the test must match exactly the bodies this produced.
 pub fn test_fn_name(f: &str) -> String {
-    (fn_names_hooks().test_fn_name)(f)
+    TEST_FN_NAME_HOOK
+        .get()
+        .expect("function-name hook not installed (call install_parser_hooks)")(f)
 }
 
 /// The position among its file's top-level `test({ .. })` blocks (from 1) of the
@@ -2987,18 +3023,6 @@ pub fn unattached_benchmark_ordinal(name: &str) -> Option<&str> {
     (!rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit())).then_some(rest)
 }
 
-/// The function `name` stands for the `.benchmark` block of, or `None` when
-/// `name` is not one. The parser reads the attribute off the function and turns it
-/// into a function of its own (`__benchmark$<f>`) whose `.test` body is the block,
-/// so a benchmark block reaches everything downstream as the test code it is.
-pub fn benchmark_source_name(name: &str) -> Option<&str> {
-    match fn_role(name) {
-        // The source name is what follows the prefix, so it is a suffix of `name`.
-        FnRole::Benchmark(source) => Some(&name[name.len() - source.len()..]),
-        FnRole::Plain | FnRole::TestBody | FnRole::TestHelper(_) => None,
-    }
-}
-
 /// The name of the function that computes the top-level constant `name`:
 /// `__const$<name>`. A constant whose value is not a literal is a nullary
 /// function of this name, and each use is a call to it that codegen answers
@@ -3015,35 +3039,13 @@ pub fn is_constant_initializer(name: &str) -> bool {
 
 const CONSTANT_INITIALIZER_PREFIX: &str = "__const$";
 
-/// Whether `name` is exactly a `.test` body — see [`test_fn_name`].
-pub fn is_test_body(name: &str) -> bool {
-    matches!(fn_role(name), FnRole::TestBody)
-}
-
-/// The name a hoisted test helper was declared with, or `None` when `name` is
-/// not one.
-pub fn test_helper_source_name(name: &str) -> Option<&str> {
-    match fn_role(name) {
-        // The declared name is what follows the last `$`, so it is a suffix.
-        FnRole::TestHelper(helper) => Some(&name[name.len() - helper.len()..]),
-        FnRole::Plain | FnRole::TestBody | FnRole::Benchmark(_) => None,
-    }
-}
-
-/// The name of the function whose `.test` block `name` is the body of — `f` for
-/// `__test$f`, and `__benchmark$f` for the function made of a `.benchmark` block
-/// — or `None` when `name` is not a test body.
-pub fn test_body_source_name(name: &str) -> Option<&str> {
-    match fn_role(name) {
-        FnRole::TestBody => name.strip_prefix(test_fn_name("").as_str()),
-        FnRole::Plain | FnRole::TestHelper(_) | FnRole::Benchmark(_) => None,
-    }
-}
-
-/// Whether `name` is a hoisted test helper. Test code like the body it came
-/// from, so `assert` is baked in it too.
-pub fn is_test_helper(name: &str) -> bool {
-    test_helper_source_name(name).is_some()
+/// `name` less the prefix of a function made of a `.test` block, so a diagnostic about
+/// `__test$f` says `f`. It reads the name alone, because a diagnostic holds only that; every
+/// question about what a function *is* is answered by its [`ast::Visibility`].
+pub fn without_test_prefix(name: &str) -> &str {
+    name.strip_prefix(test_fn_name("").as_str())
+        .filter(|rest| !rest.is_empty())
+        .unwrap_or(name)
 }
 
 /// The loader file index encoded in a mangled `__m<N>__name`, or `None` when the
@@ -3119,10 +3121,7 @@ pub fn benchmark_diagnostics(program: &ast::Program) -> Vec<Error> {
     for item in &program.items {
         let ast::Item::Fn(f) = item else { continue };
         // The block is the body of the function made of it.
-        if test_body_source_name(&f.name)
-            .and_then(benchmark_source_name)
-            .is_none()
-        {
+        if !matches!(f.visibility, ast::Visibility::BenchmarkBody { .. }) {
             continue;
         }
         let block = &f.body;
@@ -3894,7 +3893,7 @@ pub fn with_reduction_signatures(mut items: Vec<ast::Item>) -> Vec<ast::Item> {
         };
         synthesized.push(ast::Item::Fn(ast::Function {
             name: SpanStr::synthetic(reduction.name()),
-            is_pub: true,
+            visibility: ast::Visibility::Public,
             sig: ast::Signature {
                 type_vars: decl.sig.type_vars.clone(),
                 case_params: decl.sig.case_params.clone(),

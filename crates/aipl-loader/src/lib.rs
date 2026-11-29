@@ -561,7 +561,11 @@ impl Loader {
             let mut spans: HashMap<String, Span> = HashMap::new();
             for item in &file.items {
                 let (name, name_span, importable) = match item {
-                    Item::Fn(f) => (f.name.text.clone(), f.name.span.clone(), f.is_pub),
+                    Item::Fn(f) => (
+                        f.name.text.clone(),
+                        f.name.span.clone(),
+                        f.visibility.is_pub(),
+                    ),
                     Item::Struct(s) => (s.name.text.clone(), s.name.span.clone(), true),
                     Item::Variant(v) => (v.name.text.clone(), v.name.span.clone(), true),
                     Item::Refinement(r) => (r.name.text.clone(), r.name.span.clone(), true),
@@ -573,7 +577,7 @@ impl Loader {
                 // name, and a reference from inside the file — a recursive call,
                 // or the file's own tests — resolves to it through this view.
                 let canonical = match item {
-                    Item::Fn(f) if self.builtin_files.contains(path) && f.is_pub => {
+                    Item::Fn(f) if self.builtin_files.contains(path) && f.visibility.is_pub() => {
                         aipl_syntax::builtin::Builtin::implemented_by(path, &name)
                             .map(|b| b.callee.name().to_string())
                     }
@@ -1045,7 +1049,7 @@ fn syntax_builtins(items: &[Item]) -> Vec<Callee> {
 /// Whether `item` is test code: a `.test` block, a helper declared in one, or the function a
 /// `.benchmark` block stands as.
 fn is_test_code(item: &Item) -> bool {
-    matches!(item, Item::Fn(f) if aipl_syntax::fn_role(&f.name) != aipl_syntax::FnRole::Plain)
+    matches!(item, Item::Fn(f) if f.visibility.is_test_code())
 }
 
 /// `item` unless it is test code: what a file keeps when it is loaded for a program that is not
@@ -1250,7 +1254,7 @@ fn substitute_constants(
         );
         initializers.push(Item::Fn(aipl_syntax::ast::Function {
             name: c.name.renamed(name),
-            is_pub: false,
+            visibility: aipl_syntax::ast::Visibility::Private,
             sig: aipl_syntax::ast::Signature {
                 type_vars: Vec::new(),
                 case_params: Vec::new(),
@@ -1563,7 +1567,7 @@ fn rewrite_item(
                     .cloned()
                     .unwrap_or_else(|| f.name.text.clone()),
             ),
-            is_pub: f.is_pub,
+            visibility: f.visibility.clone(),
             sig: Signature {
                 // Generic type-var names are local type variables, not global
                 // items — leave them untouched when rewriting signature types.

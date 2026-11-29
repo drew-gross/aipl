@@ -387,9 +387,10 @@ and is refreshed; this is code that states a property and is held to it. What ex
   is an error.
 - **It is left out of production.** `aipl run` / `build` ignore it, and the IR and
   binary are byte-identical with and without it. (A `.benchmark` is parsed into
-  a function plus a private `__benchmark$<f>` standing in for its block — the
-  Rust AST has no field for it — and everything downstream treats that as test
-  code. Names: `aipl_syntax::benchmark_source_name`.)
+  a function plus a private `__benchmark$<f>` standing in for its block, and
+  everything downstream treats that as test code: what a hoisted function is
+  — a test body, a benchmark body, a helper, a stand-in — is its `Visibility`,
+  not its name.)
 
 - **A benchmark with no function to hang from** is a top-level `benchmark({ .. })`, the way a
   test with none is a top-level `test({ .. })` (DESIGN_PRINCIPLES.md §6). Rare by design: a

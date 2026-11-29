@@ -11,17 +11,16 @@
 #
 # The hit points at the assertion, which is the line the `#[allow]` goes on.
 
-import { collect_ok, equal as ==, first, is_empty, is_some, not_equal as != } from builtins;
+import { collect_ok, equal as ==, first, is_empty, is_some, logical_not as ! } from builtins;
 import { Assert, Equal, Some } from "../builtin_table.aipl";
 import { Call, Expr, descendants_of_kind } from "../expr.aipl";
-import { TestBody, fn_role } from "../fn_names.aipl";
-import { Function } from "../item.aipl";
+import { Function, is_test_body } from "../item.aipl";
 import { expr_text, operand_text } from "./expr_text.aipl";
 import { LintHit, lint_function_unfilled, lint_message, shown } from "./lint_hit.aipl";
 
 # A hit for each assertion of the test body `self` that compares an optional with `some(..)`.
-pub fn assert_some_equal(Function { name, body }) -> LintHit[] {
-    if (name.text.fn_role() != TestBody) { return []; };
+pub fn assert_some_equal(Function { visibility, body }) -> LintHit[] {
+    if (!visibility.is_test_body()) { return []; };
     body.descendants_of_kind::<Call>()$flagged().collect_ok()
 }.test({
     // Either side may be the `some(..)`; the other gets the `?`.

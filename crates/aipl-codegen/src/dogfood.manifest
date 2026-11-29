@@ -4,24 +4,23 @@
 ;   cargo test --test dogfood -- --ignored dogfood_ir::fill_dogfood_ir
 ; array-abi narrow
 ; set-abi wide
-; entry parse_test_section_header 93 str -> str?
-; entry strip_test_sections 95 str -> str
-; entry split_test_sections 94 str -> __tuple$str$str
+; entry parse_test_section_header 92 str -> str?
+; entry strip_test_sections 94 str -> str
+; entry split_test_sections 93 str -> __tuple$str$str
 ; entry caret_block 79 str __builtin_Span str -> str
 ; entry fill_or_add_sections_file 81 str #{str:str} -> unit!Error
-; entry normalize_output 89 str -> str
-; entry int_fits 86 i64 str -> bool
-; entry is_operator_name 87 str -> bool
+; entry normalize_output 88 str -> str
+; entry int_fits 85 i64 str -> bool
+; entry is_operator_name 86 str -> bool
 ; entry builtin_table 78 -> __m20__BuiltinEntry[]
-; entry aipl_token_scopes 88 str -> __m22__ScopeSpan[]!__m22__LexError
+; entry aipl_token_scopes 87 str -> __m22__ScopeSpan[]!__m22__LexError
 ; entry find_files 82 str str -> str[]!Error
 ; entry companion_files 80 str -> __m28__Companion[]!str
-; entry parse_spec 92 str -> __m29__Spec!str
-; entry parse_and_partial_load 90 str -> __m120__PartialLoad!__m30__ParseFailure
-; entry parse_and_bake 91 str str -> __m120__PartialLoad!__m30__ParseFailure
-; entry fn_role 84 str -> __m47__FnRole
+; entry parse_spec 91 str -> __m29__Spec!str
+; entry parse_and_partial_load 89 str -> __m120__PartialLoad!__m30__ParseFailure
+; entry parse_and_bake 90 str str -> __m120__PartialLoad!__m30__ParseFailure
 ; entry test_fn_name 83 str -> str
-; entry format_source 85 str u64 -> str!__m123__FmtError
+; entry format_source 84 str u64 -> str!__m123__FmtError
 ; struct __tuple$str$str 48 _0@0:str _1@24:str
 ; struct __builtin_Span 16 start@0:u64 end@8:u64
 ; struct __m20__BuiltinEntry 200 arm@0:__m20__Callee callee@40:str definition@64:__m20__BuiltinDefinition exports@120:str[] library@144:str public_name@168:str?
@@ -38,7 +37,7 @@
 ; variant __m39__SuperItem 344 WrittenFn(8:__m39__Function,248:__m39__Attributes) LoweredFn(8:__m39__Function) Struct(8:__m39__StructDecl) Variant(8:__m39__VariantDecl) Refinement(8:__m39__RefinementDecl) Import(8:__m39__ImportDecl) Const(8:__m39__ConstDecl)
 ; struct __m39__Function 240 name@0:__m22__SpanStr visibility@40:__m39__Visibility sig@96:__m39__Signature body@192:__m34__Expr$__m34__ExprKind shorthand_body@200:bool doc@208:str?
 ; struct __m22__SpanStr 40 text@0:str span@24:__builtin_Span
-; variant __m39__Visibility 56 Public Private EntryPoint Test(8:str) Helper(8:str,32:str) BenchmarkStandIn(8:str) BlockCarrier
+; variant __m39__Visibility 56 Public Private EntryPoint Test(8:str) BenchmarkBody(8:str) Helper(8:str,32:str) BenchmarkStandIn(8:str) BlockCarrier
 ; struct __m39__Signature 96 type_vars@0:__m39__TypeParam[] params@24:__m39__Param[] effects@48:str[] return_ty@72:__m33__Ty? is_method@88:bool
 ; struct __m39__TypeParam 88 name@0:str bound@24:__m38__Bound default@56:__m33__Ty? name_span@72:__builtin_Span
 ; variant __m38__Bound 32 Any Ord Int Variant Cases Arm(8:str)
@@ -77,7 +76,6 @@
 ; struct __m53__FilledHit 48 message@0:str span@24:__builtin_Span squelchable@40:bool
 ; struct __m30__ParseFailure 24 errors@0:__m42__ParseError[]
 ; struct __m42__ParseError 40 message@0:str span@24:__builtin_Span
-; variant __m47__FnRole 32 Plain TestBody TestHelper(8:str) Benchmark(8:str)
 ; struct __m123__FmtError 40 message@0:str span@24:__builtin_Span
 ; import 0 aipl_arr_drop_opt_str
 ; import 1 aipl_arr_drop_str
@@ -671,4 +669,4 @@
 ; data 511 __tostr_lit_101 66616c7365
 
 ; __m20__builtin_table
-; source-fingerprint 3979421563321259155
+; source-fingerprint 17219470752758773428

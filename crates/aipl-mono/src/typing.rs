@@ -832,7 +832,7 @@ impl TuplePattern {
 pub(crate) fn display(name: &str) -> &str {
     let name = aipl_syntax::strip_mangle_prefix(name);
     // The function made of a `.test` block is named for the one it tests.
-    aipl_syntax::test_body_source_name(name).unwrap_or(name)
+    aipl_syntax::without_test_prefix(name)
 }
 
 /// `t` less its outer refinements, and what they exclude.

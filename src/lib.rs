@@ -9,8 +9,7 @@
 
 // Core types: spans, errors, debug tracing, and the AST.
 pub use aipl_syntax::{
-    ast, benchmark_diagnostics, benchmark_source_name, test_body_source_name, trace_diagnostics,
-    typed, DebugOptions, Error, Span,
+    ast, benchmark_diagnostics, trace_diagnostics, typed, DebugOptions, Error, Span,
 };
 
 // Lexer + parser surface.

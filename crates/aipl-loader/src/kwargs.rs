@@ -185,7 +185,7 @@ pub(crate) fn expand_keyword_args(program: &Program, root_index: u32) -> Result<
             }
             Ok(Item::Fn(Function {
                 name: f.name.clone(),
-                is_pub: f.is_pub,
+                visibility: f.visibility.clone(),
                 sig,
                 body: cx.expand_expr(&f.body, &locals)?,
                 doc: f.doc.clone(),

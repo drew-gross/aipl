@@ -26,7 +26,6 @@ import {
     map,
     not_equal as !=,
 } from builtins;
-import { source_function } from "../fn_names.aipl";
 import {
     Function,
     Helper,
@@ -37,12 +36,13 @@ import {
     Visibility,
     function_names,
     item_names,
+    tested,
 } from "../item.aipl";
 import { LintHit, functions, lint_hits, lint_message, lint_messages } from "./lint_hit.aipl";
 import { has, union_all } from sets;
 
 # A function's name and every name its signature and body mention.
-struct Mentions { owner: str, names: #{str} }
+struct Mentions { owner: str, tested: str?, names: #{str} }
 
 # Whether a function is reached only from inside the file: a private one, and a helper declared
 # inside a test block.
@@ -132,11 +132,15 @@ fn non_function_names(self: Item) -> #{str} {
     }
 }
 
-fn mentions(self: Function) -> Mentions { owner: self.name.text, names: self.function_names() }
+fn mentions(self: Function) -> Mentions {
+    owner: self.name.text,
+    tested: self.visibility.tested(),
+    names: self.function_names(),
+}
 
 # Whether the function `self` describes mentions `name` in a way that keeps it used.
 fn is_mention_of(self: Mentions, name: str) -> bool {
-    self.owner.source_function() == some(name) || (self.owner != name && self.names.has(name))
+    self.tested == some(name) || (self.owner != name && self.names.has(name))
 }
 
 # What is said of the function `name`.

@@ -115,15 +115,15 @@ fn is_single_use_candidate(
     entries: &HashSet<String>,
 ) -> bool {
     counts.get(f.name.text.as_str()) == Some(&1)
-        && !f.is_pub
+        && !f.visibility.is_pub()
         // Called from outside the program, so its definition has to stay.
         && f.name.text != "main"
         && f.name.text != "__test_main"
         && !entries.contains(&f.name.text)
-        // A `.test` body is not an ordinary function: codegen dispatches on the name `__test$<fn>`
-        // to make `?` fail the current test rather than propagate, so folding one into the driver
-        // would change what `?` means inside it.
-        && !aipl_syntax::is_test_body(&f.name.text)
+        // A `.test` body is not an ordinary function: codegen makes `?` fail the current test
+        // rather than propagate, so folding one into the driver would change what `?` means
+        // inside it.
+        && !f.visibility.is_test_body()
         && !aipl_syntax::is_constant_initializer(&f.name.text)
         && !skip.contains(f.name.text.as_str())
         && !binders.contains(f.name.text.as_str())

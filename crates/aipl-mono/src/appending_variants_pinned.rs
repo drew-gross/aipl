@@ -190,7 +190,7 @@ fn mint(f: &TFunction, variant: &str) -> Option<TFunction> {
     params.extend(f.sig.params.iter().cloned());
     Some(TFunction {
         name: f.name.renamed(variant),
-        is_pub: false,
+        visibility: aipl_syntax::ast::Visibility::Private,
         sig: TSignature {
             params,
             return_ty: None,

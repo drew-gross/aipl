@@ -17,7 +17,8 @@
 # - A top-level `test({ .. })` is carried by a function that exists only for it; the block
 #   becomes `__test$<carrier>` and the carrier goes.
 #
-# The functions this makes are the ones given the `Test`, `Helper`, `BenchmarkStandIn` and
+# The functions this makes are the ones given the `Test`, `BenchmarkBody`, `Helper`,
+# `BenchmarkStandIn` and
 # `BlockCarrier` visibilities, which say what each is and what it hangs from.
 #
 # Renaming is by name, not by scope: a `let` in the test body that shadows a
@@ -50,13 +51,7 @@ import {
     show_expr,
 } from "./expr.aipl";
 import {
-    Benchmark,
-    FnRole,
-    Plain,
-    TestBody,
-    TestHelper,
     benchmark_fn_name,
-    fn_role,
     is_unattached_benchmark,
     is_unattached_test,
     test_fn_name,
@@ -65,6 +60,7 @@ import {
 import { aipl_parse_surface_file } from "./grammar_aipl.aipl";
 import {
     Attributes,
+    BenchmarkBody,
     BenchmarkStandIn,
     BlockCarrier,
     Function,
@@ -75,7 +71,6 @@ import {
     Signature,
     SuperProgram,
     Test,
-    Visibility,
     WrittenFn,
     WrittenItem,
     WrittenProgram,
@@ -87,17 +82,8 @@ import { SpanStr } from "./lexer.aipl";
 pub fn hoist_test_fns(self: WrittenProgram) -> Program {
     SuperProgram { items: self.items$hoisted_items().join(), doc: self.doc }
 }.test({
-    // What a function's visibility says it is agrees with what its name says it is: the test
-    // body, its helpers, a `.benchmark` block's stand-in and that block's body, and a top-level
-    // block's carrier.
-    fn role_of(self: Visibility) -> FnRole {
-        match (self) {
-            Test(..) => TestBody,
-            Helper(helper, _) => TestHelper(helper),
-            BenchmarkStandIn(source) => Benchmark(source),
-            Public | Private | EntryPoint | BlockCarrier => Plain,
-        }
-    }
+    // The test body, its helpers, a `.benchmark` block's stand-in and that block's body, and a
+    // top-level block's carrier each say what they are and what they hang from.
     let items = aipl_parse_surface_file("""
         pub fn f() { }.test({
             fn helper() { }
@@ -111,11 +97,11 @@ pub fn hoist_test_fns(self: WrittenProgram) -> Program {
         benchmark({ f(); })
     """)?.program.hoist_test_fns().items;
     let functions = items.collect_arms::<LoweredFn>()$0;
-    assert(functions$visibility$role_of() == functions$name$text$fn_role());
     assert(functions$visibility.any(|v| v == Test("f")));
     assert(functions$visibility.any(|v| v == Helper("helper", "f")));
+    assert(functions$visibility.any(|v| v == Helper("measured", "f")));
     assert(functions$visibility.any(|v| v == BenchmarkStandIn("f")));
-    assert(functions$visibility.any(|v| v == Test("__benchmark$f")));
+    assert(functions$visibility.any(|v| v == BenchmarkBody("f")));
     assert(functions$visibility.any(|v| v == BlockCarrier));
 })
 
@@ -167,7 +153,13 @@ fn hoisted(self: Function, test_body: Expr?, test_fns: Function[]) -> Function[]
     // diagnostic about it should point.
     let helpers = test_fns.map(|h| Function {
         ..h,
-        visibility: Helper(h.name.text, self.name.text),
+        visibility: Helper(
+            h.name.text,
+            match (self.visibility) {
+                BenchmarkStandIn(source) => source,
+                _ => self.name.text,
+            },
+        ),
         name: SpanStr { ..h.name, text: h.name.text.renamed(renames) },
         body: h.body.rename_uses(renames),
     });
@@ -180,13 +172,16 @@ fn hoisted(self: Function, test_body: Expr?, test_fns: Function[]) -> Function[]
 # else to say, it is only that function.
 fn with_test_function(self: Function, test_body: Expr?) -> Function[] {
     let some(block) = test_body else { return [self]; };
-    let effects = match (fn_role(self.name.text)) {
-        Benchmark(..) => ["measure"],
+    let effects = match (self.visibility) {
+        BenchmarkStandIn(..) => ["measure"],
         _ => [],
     };
     let test = Function {
         name: SpanStr { ..self.name, text: test_fn_name(self.name.text) },
-        visibility: Test(self.name.text),
+        visibility: match (self.visibility) {
+            BenchmarkStandIn(source) => BenchmarkBody(source),
+            _ => Test(self.name.text),
+        },
         sig: Signature { type_vars: [], params: [], effects, return_ty: none, is_method: false },
         body: block,
         doc: none,

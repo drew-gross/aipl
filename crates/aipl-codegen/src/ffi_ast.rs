@@ -148,16 +148,24 @@ fn const_decl(v: &FfiValue) -> R<ast::ConstDecl> {
     })
 }
 
-/// Whether a function is `pub`. The AIPL side says more (`Visibility`), but only `Public`
-/// is importable. The functions a test or benchmark block becomes count as `pub` here;
-/// `main` and the carriers of such blocks are found by name.
-fn function_is_pub(v: &FfiValue) -> R<bool> {
-    // `Test` and `Benchmark` are the names an artifact built before `Visibility` said more
-    // gives the two functions a block becomes.
-    Ok(matches!(
-        variant(field(v, "visibility")?)?.0,
-        "Public" | "Test" | "Benchmark" | "BenchmarkStandIn" | "BlockCarrier"
-    ))
+/// A function's `Visibility`, as the AIPL side says it (`item.aipl`).
+fn function_visibility(v: &FfiValue) -> R<ast::Visibility> {
+    let (case, payload) = variant(field(v, "visibility")?)?;
+    let name = |i: usize| text(at(payload, i, case)?);
+    Ok(match case {
+        "Public" => ast::Visibility::Public,
+        "Private" => ast::Visibility::Private,
+        "EntryPoint" => ast::Visibility::EntryPoint,
+        "Test" => ast::Visibility::Test { owner: name(0)? },
+        "BenchmarkBody" => ast::Visibility::BenchmarkBody { source: name(0)? },
+        "Helper" => ast::Visibility::Helper {
+            helper: name(0)?,
+            owner: name(1)?,
+        },
+        "BenchmarkStandIn" => ast::Visibility::BenchmarkStandIn { source: name(0)? },
+        "BlockCarrier" => ast::Visibility::BlockCarrier,
+        other => return Err(format!("unknown visibility {other:?}")),
+    })
 }
 
 fn function(v: &FfiValue) -> R<ast::Function> {
@@ -198,7 +206,7 @@ fn function(v: &FfiValue) -> R<ast::Function> {
     }
     Ok(ast::Function {
         name: span_str(field(v, "name")?)?,
-        is_pub: function_is_pub(v)?,
+        visibility: function_visibility(v)?,
         sig: ast::Signature {
             type_vars,
             case_params,

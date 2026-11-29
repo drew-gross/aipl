@@ -328,7 +328,7 @@ fn ctor_wrapper_fn(w: &CtorWrapper, ctor: &str) -> Function {
         .collect();
     Function {
         name: aipl_syntax::SpanStr::synthetic(w.fn_name.clone()),
-        is_pub: false,
+        visibility: aipl_syntax::ast::Visibility::Private,
         sig: Signature {
             type_vars: Vec::new(),
             case_params: Vec::new(),
@@ -2149,6 +2149,9 @@ struct Generic {
 #[derive(Clone)]
 pub struct ConcreteFn<Body = typed_util::Typed> {
     pub name: String,
+    /// How the function it was made from is reached: what says it is a `.test` body, which
+    /// changes what `?` means inside it. A function the compiler synthesizes is private.
+    pub visibility: aipl_syntax::ast::Visibility,
     pub params: Vec<ConcreteParam>,
     pub effects: Vec<String>,
     /// Whether the effects above are those of the function types the function is called through,
@@ -2523,6 +2526,11 @@ impl Mono<'_> {
         };
         Ok(ConcreteFn {
             name: name.to_string(),
+            visibility: self
+                .typed_fns
+                .get(template)
+                .map(|f| f.visibility.clone())
+                .unwrap_or(aipl_syntax::ast::Visibility::Private),
             // By now `specialize_variadic` has already resolved every
             // parameter's shape, so `variadic` is always false — dropped here.
             // `specs` is sized to the highest special-cased index (see
@@ -4732,9 +4740,9 @@ pub fn inline_small_post_mono(
             typed_util::body_size(&f.body) <= max_exprs
                 && f.name != "main"
                 && f.name != "__test_main"
-                // A `.test` body's name changes what `?` means inside it — see
+                // A `.test` body changes what `?` means inside it — see
                 // `is_inline_candidate_mono`.
-                && !aipl_syntax::is_test_body(&f.name)
+                && !f.visibility.is_test_body()
                 // See `inline_candidates`.
                 && !aipl_syntax::is_constant_initializer(&f.name)
                 // Never rebound by a local, so a call site means the function it
@@ -4818,11 +4826,10 @@ fn is_inline_candidate_before_shape_mono(
 ) -> bool {
     tally.counts.get(f.name.as_str()) == Some(&1)
         && f.name != "main"
-        // A `.test` body is not an ordinary function: codegen dispatches on the
-        // *name* `__test$<fn>` to make `?` fail the current test rather than
-        // propagate (see `in_test` in codegen). Folding one into `__test_main`
+        // A `.test` body is not an ordinary function: codegen makes `?` fail the current test
+        // rather than propagate (see `in_test` in codegen). Folding one into `__test_main`
         // would silently change what `?` means inside it.
-        && !aipl_syntax::is_test_body(&f.name)
+        && !f.visibility.is_test_body()
         // See `inline_candidates`.
         && !aipl_syntax::is_constant_initializer(&f.name)
         && f.name != "__test_main"

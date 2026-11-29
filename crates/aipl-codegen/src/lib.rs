@@ -1782,7 +1782,7 @@ fn native_builtin_decls() -> &'static [Item] {
             .into_iter()
             .map(|item| match item {
                 Item::Fn(mut f) => {
-                    f.is_pub = true;
+                    f.visibility = aipl_syntax::ast::Visibility::Public;
                     Item::Fn(f)
                 }
                 other => other,
@@ -1837,8 +1837,7 @@ pub fn build_test_program(program: &Program) -> Program {
 /// block asserts on exist only there.
 pub fn build_benchmark_program(program: &Program) -> Option<Program> {
     let has_benchmark = program.items.iter().any(|item| {
-        matches!(item, Item::Fn(f) if aipl_syntax::test_body_source_name(&f.name)
-            .is_some_and(|source| aipl_syntax::benchmark_source_name(source).is_some()))
+        matches!(item, Item::Fn(f) if matches!(f.visibility, aipl_syntax::ast::Visibility::BenchmarkBody { .. }))
     });
     has_benchmark.then(|| synthesize_driver(program, TestKind::Benchmark))
 }
@@ -1865,31 +1864,35 @@ fn synthesize_driver(program: &Program, kind: TestKind) -> Program {
     for item in &program.items {
         match item {
             Item::Fn(f) => {
-                let Some(source) = aipl_syntax::test_body_source_name(&f.name) else {
-                    items.push(item.clone());
-                    continue;
+                use aipl_syntax::ast::Visibility;
+                // A `.benchmark` block is run apart from the `.test` blocks, by a driver of its
+                // own; a block is reported as `f.benchmark`, after the attribute that holds it,
+                // not as the function standing in for it, and a top-level `benchmark({ .. })`
+                // has no function, so it is `benchmark block N`, N counting the file's.
+                let (is_benchmark, reported) = match &f.visibility {
+                    Visibility::Test { owner } => (
+                        false,
+                        match aipl_syntax::unattached_test_ordinal(owner) {
+                            Some(n) => format!("{STANDALONE_TEST_LABEL}{n}"),
+                            None => owner.clone(),
+                        },
+                    ),
+                    Visibility::BenchmarkBody { source } => (
+                        true,
+                        match aipl_syntax::unattached_benchmark_ordinal(source) {
+                            Some(n) => format!("benchmark block {n}"),
+                            None => format!("{source}.benchmark"),
+                        },
+                    ),
+                    _ => {
+                        items.push(item.clone());
+                        continue;
+                    }
                 };
-                // A `.benchmark` block is run apart from the `.test` blocks, by a driver of its own.
-                let is_benchmark = aipl_syntax::benchmark_source_name(source).is_some();
                 if is_benchmark != (kind == TestKind::Benchmark) {
                     continue;
                 }
                 items.push(item.clone());
-                // A `.benchmark` block is reported as `f.benchmark`, after the
-                // attribute that holds it, not as the function standing in for it;
-                // a top-level `benchmark({ .. })` has no function, so it is `benchmark
-                // block N`, N counting the file's.
-                let reported = match (
-                    aipl_syntax::benchmark_source_name(source),
-                    aipl_syntax::unattached_test_ordinal(source),
-                ) {
-                    (Some(owner), _) => match aipl_syntax::unattached_benchmark_ordinal(owner) {
-                        Some(n) => format!("benchmark block {n}"),
-                        None => format!("{owner}.benchmark"),
-                    },
-                    (None, Some(n)) => format!("{STANDALONE_TEST_LABEL}{n}"),
-                    (None, None) => source.to_string(),
-                };
                 tests.push((reported, f.name.text.clone()));
             }
             other => items.push(other.clone()),
@@ -1906,7 +1909,7 @@ fn synthesize_driver(program: &Program, kind: TestKind) -> Program {
     }
     items.push(Item::Fn(AstFn {
         name: aipl_syntax::SpanStr::synthetic("__test_main"),
-        is_pub: true,
+        visibility: aipl_syntax::ast::Visibility::Public,
         sig: AstSignature {
             type_vars: Vec::new(),
             case_params: Vec::new(),
@@ -2179,7 +2182,6 @@ pub const DOGFOOD_ENTRIES: &[&str] = &[
     "parse_spec",
     "parse_and_partial_load",
     "parse_and_bake",
-    "fn_role",
     "test_fn_name",
     "format_source",
 ];
@@ -2898,26 +2900,6 @@ pub fn builtin_table() -> Vec<aipl_syntax::builtin::TableRow> {
     })
 }
 
-/// The function-name hook (see [`aipl_syntax::set_fn_names_hooks`]): what `name`
-/// says its function is, from the dogfooded AIPL `fn_role`. The `FnRole` variant
-/// crosses the FFI as its case name and payload. No native fallback; panics if it
-/// can't be built or called, or if the case is one `FnRole` doesn't have.
-fn fn_role(name: &str) -> aipl_syntax::FnRole {
-    use aipl_syntax::FnRole;
-    DOGFOOD_ENGINE.with(|comp| {
-        match comp.call_values("fn_role", &[FfiValue::Str(name.to_string())]) {
-            Ok(FfiValue::Variant(case, payload)) => match (case.as_str(), payload.as_slice()) {
-                ("Plain", []) => FnRole::Plain,
-                ("TestBody", []) => FnRole::TestBody,
-                ("TestHelper", [FfiValue::Str(helper)]) => FnRole::TestHelper(helper.clone()),
-                ("Benchmark", [FfiValue::Str(source)]) => FnRole::Benchmark(source.clone()),
-                other => panic!("dogfooded fn_role() returned an unknown role: {other:?}"),
-            },
-            other => panic!("dogfooded fn_role() call: {other:?}"),
-        }
-    })
-}
-
 /// The dogfooded function-name constructor (`test_fn_name`): `f` to the name it is
 /// given. No native fallback.
 fn fn_name_of(entry: &str, f: &str) -> String {
@@ -3040,7 +3022,7 @@ pub fn install_parser_hooks() {
     aipl_syntax::set_caret_block_hook(caret_block);
     aipl_syntax::set_int_fits_hook(int_fits);
     aipl_syntax::set_is_operator_name_hook(is_operator_name);
-    aipl_syntax::set_fn_names_hooks(fn_role, test_fn_name);
+    aipl_syntax::set_fn_names_hook(test_fn_name);
     aipl_syntax::builtin::set_table_hook(builtin_table);
 }
 
@@ -8579,8 +8561,8 @@ fn define_fn<M: Module>(
     let mutating = func.is_mutating();
     let unit_main = func.is_unit_main();
     let error_main = func.is_error_main();
-    // Synthesized `.test` bodies are named `__test$<fn>` (see `synthesize_test_program`).
-    let in_test = aipl_syntax::is_test_body(&func.name);
+    // A `.test` body makes `?` fail the current test rather than propagate.
+    let in_test = func.visibility.is_test_body();
     build_signature(&mut ctx.func.signature, func, structs, tail_id.is_some());
 
     // Source-variable legend, filled as bindings are created (params + locals) and
