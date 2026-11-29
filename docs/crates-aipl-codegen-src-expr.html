@@ -102,7 +102,7 @@
             <a class="anchor" href="#item-name_at">name_at</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$5897: Span) -&#62; str</code></pre>
+          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$5933: Span) -&#62; str</code></pre>
 
           <div class="doc"><p>The name of the variable a parameter bound as <code>self</code> is lowered to, for a parameter that starts at <code>span</code>: the name it was written with, and for a destructuring built from where it starts, which no source can spell.</p></div>
 
@@ -232,6 +232,50 @@
 
 
 
+        <section class="item" id="item-CallName">
+          <h3>
+            <a class="anchor" href="#item-CallName">CallName</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant CallName</code></pre>
+
+          <div class="doc"><p><code>aipl_syntax::ast::ExprKind</code>, all 32 cases.</p><p>Several surface forms are gone by the time they get here, because the AST is where the language stops having them: an operator is an <code>Call</code> on its spelling, a range is an <code>Construct</code> of the builtin <code>Span</code>, a template is a chain of concat calls, and a block is a right-nested <code>Seq</code>. Each is done in the lowering, so nothing downstream has to know the surface form existed.</p><p><code>Call</code>'s <code>method_style</code> is the one bit that says which spelling was written: <code>recv.f(a)</code> is stored as the free call <code>f(recv, a)</code> with the flag set, so the receiver is <code>args[0]</code> either way. What a call is written as. A call a file wrote has its name; one the compiler made of another form (a template's concatenation, an assertion's rewrite, a grid read) has none, and is to the function its <code>callee</code> says. The name a function needs to be linked under is made from the callee where it is needed, not recorded on the call.</p></div>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Spelled"><code>Spelled(text: str)</code>
+
+
+            </li>
+
+            <li id="item-Synthesized"><code>Synthesized</code>
+
+
+            </li>
+
+          </ul>
+
+        </section>
+
+
+
+        <section class="item" id="item-written">
+          <h3>
+            <a class="anchor" href="#item-written">written</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn written(self: CallName) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The name a file wrote for the call, or <code>none</code> for a call the compiler made.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-ExprKind">
           <h3>
             <a class="anchor" href="#item-ExprKind">ExprKind</a>
@@ -239,7 +283,7 @@
           </h3>
           <pre class="signature"><code>variant ExprKind</code></pre>
 
-          <div class="doc"><p><code>aipl_syntax::ast::ExprKind</code>, all 32 cases.</p><p>Several surface forms are gone by the time they get here, because the AST is where the language stops having them: an operator is an <code>Call</code> on its spelling, a range is an <code>Construct</code> of the builtin <code>Span</code>, a template is a chain of concat calls, and a block is a right-nested <code>Seq</code>. Each is done in the lowering, so nothing downstream has to know the surface form existed.</p><p><code>Call</code>'s <code>method_style</code> is the one bit that says which spelling was written: <code>recv.f(a)</code> is stored as the free call <code>f(recv, a)</code> with the flag set, so the receiver is <code>args[0]</code> either way.</p></div>
+          <p class="undocumented">Undocumented.</p>
 
 
 
@@ -272,7 +316,7 @@
 
             </li>
 
-            <li id="item-Call"><code>Call(name: str, args: Expr[], method_style: bool, callee: Callee)</code>
+            <li id="item-Call"><code>Call(name: CallName, args: Expr[], method_style: bool, callee: Callee)</code>
 
               <div class="doc"><p><code>callee</code> is what the name is to: the parser writes <code>Unresolved</code>, and <code>resolve_callees.aipl</code> decides from the file's imports and locals for the lints. It is last so an artifact built before it decodes as it always did.</p></div>
 
@@ -895,6 +939,21 @@
           <pre class="signature"><code>fn show_arms(self: MatchArm[]) -&#62; str</code></pre>
 
           <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-shown">
+          <h3>
+            <a class="anchor" href="#item-shown">shown</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn shown(self: CallName, callee: Callee) -&#62; str</code></pre>
+
+          <div class="doc"><p>The text for a call's name: the one written, or for a call the compiler made the case of its callee in angle brackets.</p></div>
 
 
 

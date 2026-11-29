@@ -137,7 +137,7 @@ pub fn parse_and_bake(src: str, label: str) -> PartialLoad!ParseFailure {
 }.test({
     // A test's `assert` carries the place it was written, behind the file's name.
     let PartialLoad { program } = parse_and_bake("fn f() { }.test({ assert(true); })", "./f.aipl")?;
-    assert(program.show_program().contains("__assert"));
+    assert(program.show_program().contains("<Assert>"));
     assert(program.show_program().contains("./f.aipl:1 true"));
 
     // The lints are the unbaked program's.

@@ -11,12 +11,16 @@
 # text of one is no spelling of it.
 
 import {
+    case_name,
     contains,
     drop_first,
     ends_with,
     equal as ==,
+    find_if,
+    first,
     greater_than_or_equal as >=,
     is_empty,
+    is_some_and,
     join,
     len,
     logical_and as &&,
@@ -25,7 +29,20 @@ import {
     map,
     not_equal as !=,
     starts_with,
+    value_or,
 } from builtins;
+import {
+    Assert,
+    Callee,
+    ErrorOf,
+    RandomSeed,
+    RandomSeedFromClock,
+    TemplateConcat,
+    TemplateInterp,
+    Trace,
+    WithOrSelf,
+    builtin_table,
+} from "../builtin_table.aipl";
 import {
     ArrayLit,
     Assign,
@@ -68,6 +85,7 @@ import {
     SetLit,
     Shim,
     Slice,
+    Spelled,
     Spread,
     Str,
     Try,
@@ -76,6 +94,7 @@ import {
     Unit,
     While,
     show_binding,
+    written,
 } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { pat_text, quoted } from "../pat.aipl";
@@ -267,7 +286,11 @@ fn is_tight(self: Expr) -> bool {
     match (self.kind) {
         Num(n) => n >= 0,
         FloatLit(text) => !text.starts_with("-"),
-        Call(name, args, _, _) => !(name.is_infix() && args.len() == 2 || name == "!" && args.len() == 1),
+        Call(name, args, _, _) => !name
+            .written()
+            .is_some_and(
+                |text| text.is_infix() && args.len() == 2 || text == "!" && args.len() == 1,
+            ),
         Bool(..)
         | Str(..)
         | Char(..)
@@ -317,7 +340,8 @@ fn bound_text(self: Expr?) -> str { if (let some(bound) = self) { bound.expr_tex
 
 # A call, written the way it is: infix for an operator, `recv.f(..)` for a method call, `f(..)`
 # otherwise, with `type_args` (`::<T>`, or nothing) after the name.
-fn call_text(self: Call(name, args, method_style, _), type_args: str) -> str {
+fn call_text(self: Call(written, args, method_style, callee), type_args: str) -> str {
+    let Spelled(name) = written else { return callee.synthesized_call_text(args, type_args); };
     match (args) {
         [left, right] => if (name.is_infix()) {
             `{left.operand_text()} {name} {right.operand_text()}`
@@ -330,6 +354,30 @@ fn call_text(self: Call(name, args, method_style, _), type_args: str) -> str {
             name.plain_call_text(args, method_style, type_args)
         },
         _ => name.plain_call_text(args, method_style, type_args),
+    }
+}
+
+# A call the compiler made of another form: the form where the language has one to write (`x!` for
+# the error of a result), and the function it calls otherwise, under the name it is linked as.
+fn synthesized_call_text(self: Callee, args: Expr[], type_args: str) -> str {
+    if (self == ErrorOf) {
+        if (let some(operand) = args.first()) { return `{operand.operand_text()}!`; };
+    };
+    self.internal_name().plain_call_text(args, false, type_args)
+}
+
+# The name a call the compiler made is linked under: the canonical name of a builtin, and for the
+# calls only its own rewrites make, the one `callee.rs` gives it.
+fn internal_name(self: Callee) -> str {
+    match (self) {
+        Assert => "__assert",
+        Trace => "__trace",
+        TemplateConcat => "__aipl_concat",
+        TemplateInterp => "__template_interp",
+        RandomSeed => "__random_seed",
+        RandomSeedFromClock => "__random_seed_from_clock",
+        WithOrSelf => "__with_or_self",
+        _ => builtin_table().find_if(|entry| entry.arm == self)$callee.value_or(self.case_name()),
     }
 }
 
@@ -433,7 +481,7 @@ fn statement_text(self: Expr) -> str {
 fn set_text(self: Expr, value: Expr) -> str {
     let target = self.expr_text();
     let longhand = `set {target} = {value.expr_text()};`;
-    let Call(name, args, method_style, _) = value.kind else { return longhand; };
+    let Call(Spelled(name), args, method_style, _) = value.kind else { return longhand; };
     match (args) {
         [receiver, ..] => if (receiver.expr_text() != target) {
             longhand

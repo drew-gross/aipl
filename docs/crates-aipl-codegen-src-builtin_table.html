@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>variant Callee</code></pre>
 
-          <div class="doc"><p>What a call is to. The importable builtins have a case each, named as the Rust <code>Callee</code> arm is; <code>Some</code>, <code>Ok</code>, <code>Err</code> and <code>Assert</code> are the names the language reserves; a call to a name the file does not import from a builtins library is <code>User</code> (<code>is_method</code> says whether the file's own function it names takes <code>self</code> first, so <code>recv.f(..)</code> can call it), or <code>Local</code> where a local holding a function hides the name. <code>Unresolved</code> is what the parser writes, before <code>resolve_callees</code> decides.</p></div>
+          <div class="doc"><p>What a call is to. The importable builtins have a case each, named as the Rust <code>Callee</code> arm is; <code>Some</code>, <code>Ok</code>, <code>Err</code> and <code>Assert</code> are the names the language reserves, and <code>Trace</code>, <code>TemplateConcat</code>, <code>TemplateInterp</code>, <code>RandomSeed</code>, <code>RandomSeedFromClock</code> and <code>WithOrSelf</code> are what the compiler's own rewrites call, which no source spells; a call to a name the file does not import from a builtins library is <code>User</code> (<code>is_method</code> says whether the file's own function it names takes <code>self</code> first, so <code>recv.f(..)</code> can call it), or <code>Local</code> where a local holding a function hides the name. <code>Unresolved</code> is what the parser writes, before <code>resolve_callees</code> decides.</p></div>
 
 
 
@@ -1118,6 +1118,36 @@
             </li>
 
             <li id="item-Assert"><code>Assert</code>
+
+
+            </li>
+
+            <li id="item-Trace"><code>Trace</code>
+
+
+            </li>
+
+            <li id="item-TemplateConcat"><code>TemplateConcat</code>
+
+
+            </li>
+
+            <li id="item-TemplateInterp"><code>TemplateInterp</code>
+
+
+            </li>
+
+            <li id="item-RandomSeed"><code>RandomSeed</code>
+
+
+            </li>
+
+            <li id="item-RandomSeedFromClock"><code>RandomSeedFromClock</code>
+
+
+            </li>
+
+            <li id="item-WithOrSelf"><code>WithOrSelf</code>
 
 
             </li>

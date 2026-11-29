@@ -12,9 +12,21 @@
 # The file's name is a parameter because a location names a file and the source text alone does
 # not: the loader is what holds the path.
 
-import { contains, equal as ==, logical_and as &&, logical_not as !, map } from builtins;
-import { Unresolved } from "./builtin_table.aipl";
-import { Call, Expr, ExprKind, Ident, Let, Seq, Str, at, map_subexprs } from "./expr.aipl";
+import { contains, logical_not as !, map } from builtins;
+import { Assert, TemplateConcat, TemplateInterp, Trace } from "./builtin_table.aipl";
+import {
+    Call,
+    Expr,
+    ExprKind,
+    Ident,
+    Let,
+    Seq,
+    Spelled,
+    Str,
+    Synthesized,
+    at,
+    map_subexprs,
+} from "./expr.aipl";
 import { ParseFailure, aipl_parse_surface_file } from "./grammar_aipl.aipl";
 import { hoist_test_fns } from "./hoist_test_fns.aipl";
 import {
@@ -58,10 +70,10 @@ pub fn baked(self: Program, src: str, label: str) -> Program {
 
     // `assert` is baked in test code only.
     assert(baked_text("fn f() { assert(true) }")?.contains("assert"));
-    assert(baked_text("fn f() { }.test({ assert(true); })")?.contains("__assert"));
+    assert(baked_text("fn f() { }.test({ assert(true); })")?.contains("<Assert>"));
 
     // A call with other than one argument is left alone.
-    assert(!baked_text("fn f() { trace(1, 2) }")?.contains("__trace"));
+    assert(!baked_text("fn f() { trace(1, 2) }")?.contains("<Trace>"));
 })
 
 # `self` with its body baked.
@@ -73,11 +85,12 @@ fn baked_function(self: Function, src: str, label: str) -> Function {
 # `self` and everything under it baked, the innermost call first.
 fn baked_expr(self: Expr, baking: Baking) -> Expr {
     let inside = self.map_subexprs(|child| child.baked_expr(baking));
-    let Call(name, args, _, _) = inside.kind else { return inside; };
-    match (args) {
-        [argument] => if (name == "trace") {
-            Expr { ..inside, kind: argument.trace_block(baking) }
-        } else if (name == "assert" && baking.is_test_code) {
+    match (inside.kind) {
+        Call(Spelled("trace"), [argument], _, _) => Expr {
+            ..inside,
+            kind: argument.trace_block(baking),
+        },
+        Call(Spelled("assert"), [argument], _, _) => if (baking.is_test_code) {
             Expr { ..inside, kind: argument.assert_call(baking) }
         } else {
             inside
@@ -92,7 +105,7 @@ fn location(self: Expr, Baking { src, label }) -> str { `{label}:{source_loc(src
 # `assert(cond)` as `__assert(cond, "sub/lib.aipl:13 cond")`, which is what the `check` failure
 # report names.
 fn assert_call(self: Expr, baking: Baking) -> ExprKind {
-    Call("__assert", [self, at(Str(self.location(baking)), self.span)], false, Unresolved)
+    Call(Synthesized, [self, at(Str(self.location(baking)), self.span)], false, Assert)
 }
 
 # The block `trace(self)` becomes. It evaluates to `self`, so the value is bound once and handed
@@ -110,13 +123,13 @@ fn trace_block(self: Expr, baking: Baking) -> ExprKind {
     let value = at(Ident(name), self.span);
     let message = at(
         Call(
-            "__aipl_concat",
+            Synthesized,
             [
                 at(Str(`{self.location(baking)} = `), self.span),
-                at(Call("__template_interp", [value], false, Unresolved), self.span),
+                at(Call(Synthesized, [value], false, TemplateInterp), self.span),
             ],
             false,
-            Unresolved,
+            TemplateConcat,
         ),
         self.span,
     );
@@ -124,6 +137,6 @@ fn trace_block(self: Expr, baking: Baking) -> ExprKind {
         name,
         none,
         self,
-        at(Seq(at(Call("__trace", [message], false, Unresolved), self.span), value), self.span),
+        at(Seq(at(Call(Synthesized, [message], false, Trace), self.span), value), self.span),
     )
 }

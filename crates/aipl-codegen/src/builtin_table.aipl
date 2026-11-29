@@ -23,7 +23,9 @@ import {
 } from builtins;
 
 # What a call is to. The importable builtins have a case each, named as the Rust `Callee` arm is;
-# `Some`, `Ok`, `Err` and `Assert` are the names the language reserves; a call to a name the file
+# `Some`, `Ok`, `Err` and `Assert` are the names the language reserves, and `Trace`,
+# `TemplateConcat`, `TemplateInterp`, `RandomSeed`, `RandomSeedFromClock` and `WithOrSelf` are what
+# the compiler's own rewrites call, which no source spells; a call to a name the file
 # does not import from a builtins library is `User` (`is_method` says whether the file's own
 # function it names takes `self` first, so `recv.f(..)` can call it), or `Local` where a local
 # holding a function
@@ -250,6 +252,12 @@ variant Callee =
     | Ok
     | Err
     | Assert
+    | Trace
+    | TemplateConcat
+    | TemplateInterp
+    | RandomSeed
+    | RandomSeedFromClock
+    | WithOrSelf
     | User(name: str, is_method: bool)
     | Local(name: str)
     | Unresolved
@@ -260,7 +268,18 @@ variant Callee =
 pub fn is_method_callable(self: Callee) -> bool {
     match (self) {
         User(_, is_method) => is_method,
-        Local(..) | Some | Ok | Err | Assert | Unresolved => false,
+        Local(..)
+        | Some
+        | Ok
+        | Err
+        | Assert
+        | Trace
+        | TemplateConcat
+        | TemplateInterp
+        | RandomSeed
+        | RandomSeedFromClock
+        | WithOrSelf
+        | Unresolved => false,
         _ => true,
     }
 }.test({

@@ -604,6 +604,24 @@ fn pattern_element(v: &FfiValue) -> R<ast::Expr> {
     Ok(ast::Expr::new(kind, span(field(v, "span")?)?))
 }
 
+/// What a call is to. A call a file wrote has the name it wrote, which is resolved here (an
+/// artifact built before `CallName` holds the bare text); one the compiler made of another form has
+/// no name, and is to the function its callee case says.
+fn call_callee(name: &FfiValue, callee: &FfiValue) -> R<ast::Callee> {
+    if let FfiValue::Str(written) = name {
+        return Ok(ast::Callee::resolve(written.clone()));
+    }
+    match variant(name)? {
+        ("Spelled", payload) => Ok(ast::Callee::resolve(text(at(payload, 0, "Spelled")?)?)),
+        ("Synthesized", _) => {
+            let (case, _) = variant(callee)?;
+            ast::Callee::from_case_name(case)
+                .ok_or_else(|| format!("a synthesized call to {case}, which is no function"))
+        }
+        (other, _) => Err(unknown("CallName", other)),
+    }
+}
+
 fn expr_kind(v: &FfiValue) -> R<ast::ExprKind> {
     use ast::ExprKind as K;
     let (case, payload) = variant(v)?;
@@ -617,7 +635,7 @@ fn expr_kind(v: &FfiValue) -> R<ast::ExprKind> {
         "Char" => K::Char(byte(at(payload, 0, case)?)?),
         "Ident" => K::Ident(name(0)?),
         "Call" => K::Call(
-            ast::Callee::resolve(name(0)?),
+            call_callee(at(payload, 0, case)?, at(payload, 3, case)?)?,
             each(at(payload, 1, case)?, expr)?,
             flag(at(payload, 2, case)?)?,
         ),

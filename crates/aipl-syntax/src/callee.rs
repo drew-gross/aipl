@@ -994,6 +994,23 @@ impl Callee {
         .map(|c| (*c).clone())
     }
 
+    /// The arm the AIPL compiler's `Callee` case `case` stands for: the two name their arms alike,
+    /// so a call the parser made carries just its case. `None` for a case that has no arm here
+    /// (a user function, a local, an unresolved call).
+    pub fn from_case_name(case: &str) -> Option<Callee> {
+        static ARMS: std::sync::OnceLock<std::collections::HashMap<String, &'static Callee>> =
+            std::sync::OnceLock::new();
+        ARMS.get_or_init(|| {
+            Callee::IMPORTABLE
+                .iter()
+                .chain(Callee::INTERNAL)
+                .map(|c| (format!("{c:?}"), c))
+                .collect()
+        })
+        .get(case)
+        .map(|c| (*c).clone())
+    }
+
     /// `name` as a callee: the arm it canonically names, else
     /// [`Callee::User`] holding it.
     pub fn resolve(name: String) -> Callee {

@@ -15,8 +15,8 @@
 # its spelling and is constant when its operands are; an ordinary call can do
 # anything.
 
-import { all, equal as ==, logical_and as &&, logical_not as ! } from builtins;
-import { Expr } from "../expr.aipl";
+import { all, equal as ==, is_some_and, logical_and as &&, logical_not as ! } from builtins;
+import { Expr, written } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { is_operator_name } from "../is_operator_name.aipl";
 import { lint_function_messages, lint_message } from "./lint_hit.aipl";
@@ -32,9 +32,9 @@ pub fn is_constant_default(self: Expr) -> bool {
             |pair| pair.0.is_constant_default() && pair.1.is_constant_default(),
         ),
         Field(inner, _) | Neg(inner) => inner.is_constant_default(),
-        Call(name, arguments, _, _) => name.is_operator_name() && arguments.all(
-            is_constant_default,
-        ),
+        Call(name, arguments, _, _) => name
+            .written()
+            .is_some_and(is_operator_name) && arguments.all(is_constant_default),
         _ => false,
     }
 }.test({

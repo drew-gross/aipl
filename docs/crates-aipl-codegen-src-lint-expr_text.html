@@ -149,6 +149,36 @@
 
 
 
+        <section class="item" id="item-synthesized_call_text">
+          <h3>
+            <a class="anchor" href="#item-synthesized_call_text">synthesized_call_text</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn synthesized_call_text(self: Callee, args: Expr[], type_args: str) -&#62; str</code></pre>
+
+          <div class="doc"><p>A call the compiler made of another form: the form where the language has one to write (<code>x!</code> for the error of a result), and the function it calls otherwise, under the name it is linked as.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-internal_name">
+          <h3>
+            <a class="anchor" href="#item-internal_name">internal_name</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn internal_name(self: Callee) -&#62; str</code></pre>
+
+          <div class="doc"><p>The name a call the compiler made is linked under: the canonical name of a builtin, and for the calls only its own rewrites make, the one <code>callee.rs</code> gives it.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-plain_call_text">
           <h3>
             <a class="anchor" href="#item-plain_call_text">plain_call_text</a>

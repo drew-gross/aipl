@@ -9,6 +9,7 @@ import {
     find_if,
     is_empty,
     is_nonempty,
+    is_some_and,
     len,
     logical_and as &&,
     logical_not as !,
@@ -27,6 +28,7 @@ import {
     Slice,
     descendants_of_kind,
     ident,
+    written,
 } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { is_operator_name } from "../is_operator_name.aipl";
@@ -118,7 +120,7 @@ pub fn default_text(self: Expr) -> str {
 fn takes_a_method(self: Expr) -> bool {
     match (self.kind) {
         Ident(..) | Field(..) | Index(..) | Slice(..) | Try(..) => true,
-        Call(name, _, _, _) => !name.is_operator_name(),
+        Call(name, _, _, _) => !name.written().is_some_and(is_operator_name),
         _ => false,
     }
 }

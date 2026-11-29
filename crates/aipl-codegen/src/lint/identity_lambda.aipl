@@ -34,6 +34,7 @@ import {
     descendants_of_kind,
     is_ident,
     synthesized_name,
+    written,
 } from "../expr.aipl";
 import { is_operator_name } from "../is_operator_name.aipl";
 import { Function } from "../item.aipl";
@@ -100,7 +101,8 @@ pub fn identity_lambda(function: Function) -> LintHit[] {
 fn forwarded(self: Expr<Lambda>, advised: Span[]) -> LintHit? {
     let Lambda(parameters, body, _) = self.kind;
     if (advised.contains(self.span)) { return none; };
-    let Call(name, arguments, _, _) = body.kind.as_case::<Call>()?;
+    let Call(spelled, arguments, _, _) = body.kind.as_case::<Call>()?;
+    let name = spelled.written()?;
     if (name.is_operator_name() || arguments.len() != parameters.len() || parameters.any(
         |parameter| parameter.synthesized_name() == name,
     )) {

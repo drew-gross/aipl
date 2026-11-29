@@ -34,7 +34,13 @@ import {
     wrapping_add as +,
     wrapping_decrement as --,
 } from builtins;
-import { Unresolved } from "./builtin_table.aipl";
+import {
+    Map,
+    RandomSeed,
+    RandomSeedFromClock,
+    TemplateInterp,
+    Unresolved,
+} from "./builtin_table.aipl";
 import {
     Alias,
     Binding,
@@ -67,6 +73,8 @@ import {
     Range,
     Seq,
     Shim,
+    Spelled,
+    Synthesized,
     WrittenName,
     WrittenNames,
     WrittenStruct,
@@ -195,7 +203,7 @@ pub fn desugared(self: Expr) -> CoreExpr {
         },
         Interpolation(value) => {
             let rendered = value.desugared();
-            core_at(Call("__template_interp", [rendered], false, Unresolved), rendered.span)
+            core_at(Call(Synthesized, [rendered], false, TemplateInterp), rendered.span)
         },
         FieldProjection(receiver, name) => receiver
             .desugared()
@@ -207,7 +215,7 @@ pub fn desugared(self: Expr) -> CoreExpr {
                 .projected(
                     self,
                     |element: CoreExpr| core_at(
-                        Call(name, [element, ..lowered], true, Unresolved),
+                        Call(Spelled(name), [element, ..lowered], true, Unresolved),
                         self.span,
                     ),
                 )
@@ -223,18 +231,18 @@ pub fn desugared(self: Expr) -> CoreExpr {
     );
 
     // An interpolation is the `__template_interp` call.
-    assert(expr(Interpolation(ident("x"))).desugared().show_expr() == "__template_interp(x)");
+    assert(expr(Interpolation(ident("x"))).desugared().show_expr() == "<TemplateInterp>(x)");
 
     // A projection is a `map` over a lambda whose element is named for where the projection is.
     assert(
         expr(FieldProjection(ident("p"), "x"))
             .desugared()
-            .show_expr() == "p.__builtin_map(Lambda([__map$0_0], __map$0_0.x))",
+            .show_expr() == "p.<Map>(Lambda([__map$0_0], __map$0_0.x))",
     );
     assert(
         expr(MethodProjection(ident("p"), "f", [ident("a")]))
             .desugared()
-            .show_expr() == "p.__builtin_map(Lambda([__map$0_0], __map$0_0.f(a)))",
+            .show_expr() == "p.<Map>(Lambda([__map$0_0], __map$0_0.f(a)))",
     );
 
     // The element sits where the step's name is written, so an error about it points at the name.
@@ -379,9 +387,9 @@ fn core_with_kind(
 # `seeded_with_clock()` from the clock, and `seeded_with_provider(p)` from a value that
 # holds the seed to start from, `none` for the clock.
 fn random_shim(provider: str, args: CoreExpr[], body: CoreExpr, head: Span) -> CoreExpr {
-    let clock = core_at(Call("__random_seed_from_clock", [], false, Unresolved), head);
+    let clock = core_at(Call(Synthesized, [], false, RandomSeedFromClock), head);
     let seeding = match (provider) {
-        "seeded_with_int" => core_at(Call("__random_seed", args, false, Unresolved), head),
+        "seeded_with_int" => core_at(Call(Synthesized, args, false, RandomSeed), head),
         "seeded_with_provider" => match (args.first()) {
             some(value) => core_at(
                 IfLet(
@@ -389,10 +397,10 @@ fn random_shim(provider: str, args: CoreExpr[], body: CoreExpr, head: Span) -> C
                         pattern: PatCtor("some", bindings=["seed$provider"]),
                         body: core_at(
                             Call(
-                                "__random_seed",
+                                Synthesized,
                                 [core_at(Ident("seed$provider"), head)],
                                 false,
-                                Unresolved,
+                                RandomSeed,
                             ),
                             head,
                         ),
@@ -594,10 +602,7 @@ fn projected(self: CoreExpr, Expr { span, name_span }, step: (CoreExpr) -> CoreE
     let name = `__map${span.start}_{span.end}`;
     let element = LambdaParam { binding: Name(name), ty: none, span };
     let body = step(core_at(Ident(name), name_span)).core_named_at(name_span);
-    core_at(
-        Call("__builtin_map", [self, core_at(Lambda([element], body), span)], true, Unresolved),
-        span,
-    )
+    core_at(Call(Synthesized, [self, core_at(Lambda([element], body), span)], true, Map), span)
 }
 
 # `at`, for a kind that holds no surface form, so what it builds holds none either.

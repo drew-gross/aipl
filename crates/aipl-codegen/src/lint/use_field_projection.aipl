@@ -43,6 +43,7 @@ import {
     Lambda,
     descendants_of_kind,
     synthesized_name,
+    written,
 } from "../expr.aipl";
 import { is_operator_name } from "../is_operator_name.aipl";
 import { Function } from "../item.aipl";
@@ -179,7 +180,8 @@ fn chain(self: Expr, parameter: str) -> str[]? {
         let steps = inner.chain(parameter)?;
         return some([..steps, `${name.slot_shown()}`]);
     };
-    let Call(name, arguments, method_style, callee) = self.kind.as_case::<Call>()?;
+    let Call(spelled, arguments, method_style, callee) = self.kind.as_case::<Call>()?;
+    let name = spelled.written()?;
     let target = arguments.first()?;
     let rest = arguments.drop_first();
 

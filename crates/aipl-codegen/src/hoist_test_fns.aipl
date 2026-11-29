@@ -43,6 +43,7 @@ import {
     Expr,
     Ident,
     MethodProjection,
+    Spelled,
     Unit,
     at,
     expr,
@@ -206,8 +207,8 @@ fn renamed(
 fn rename_uses(self: Expr, renames: #{str: str}) -> Expr {
     let kind = match (self.kind) {
         Ident(name, callee) => Ident(name.renamed(renames), callee=callee),
-        Call(name, args, method_style, _) => Call(
-            name.renamed(renames),
+        Call(Spelled(text), args, method_style, _) => Call(
+            Spelled(text.renamed(renames)),
             args,
             method_style,
             Unresolved,
@@ -224,8 +225,8 @@ fn rename_uses(self: Expr, renames: #{str: str}) -> Expr {
     let renames = #{"four": "__test$f$four"};
     // A call, a value use, and a use nested in both.
     let used = expr(Call(
-        "four",
-        [ident("four"), expr(Call("g", [ident("four")], false, Unresolved))],
+        Spelled("four"),
+        [ident("four"), expr(Call(Spelled("g"), [ident("four")], false, Unresolved))],
         false,
         Unresolved,
     ));
@@ -241,7 +242,7 @@ fn rename_uses(self: Expr, renames: #{str: str}) -> Expr {
     // A name that is not renamed, and a method-style call's receiver.
     assert(ident("other").rename_uses(renames).show_expr() == "other");
     assert(
-        expr(Call("four", [ident("x")], true, Unresolved))
+        expr(Call(Spelled("four"), [ident("x")], true, Unresolved))
             .rename_uses(renames)
             .show_expr() == "x.__test$f$four()",
     );

@@ -84,8 +84,10 @@ import {
     SetLit,
     Shim,
     Slice,
+    Spelled,
     Spread,
     Str,
+    Synthesized,
     Try,
     TupleLit,
     TypeArgs,
@@ -438,11 +440,15 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: str[]) -> Res
         Ident(name, _) => Ident(name, callee=callee_of(name, imported, locals)),
         None => None,
         Unit => Unit,
-        Call(name, args, method_style, _) => Call(
+        Call(name, args, method_style, callee) => Call(
             name,
             args$resolved(imported, locals),
             method_style,
-            callee_of(name, imported, locals),
+            match (name) {
+                Spelled(text) => callee_of(text, imported, locals),
+                // The compiler made it with the callee it is to; `settled` only keeps the type honest.
+                Synthesized => callee.settled(""),
+            },
         ),
         Neg(x) => Neg(x.resolved(imported, locals)),
         If(cond, then_branch, else_branch) => If(

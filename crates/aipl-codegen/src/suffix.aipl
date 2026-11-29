@@ -2,7 +2,7 @@
 # means. One of the files the AST is declared across; see `ast.aipl`.
 
 import { Span, equal as == } from builtins;
-import { Unresolved } from "./builtin_table.aipl";
+import { ErrorOf as ErrorOfCallee, GridGet, Unresolved } from "./builtin_table.aipl";
 import {
     Call,
     Expr,
@@ -12,6 +12,8 @@ import {
     MethodProjection,
     Range,
     Slice,
+    Spelled,
+    Synthesized,
     Try as TryExpr,
     TypeArgs,
     at,
@@ -49,27 +51,27 @@ variant Suffix =
 pub fn apply_suffix(recv: Expr, suf: Suffix, span: Span) -> Expr {
     match (suf) {
         Field(name) => at(FieldExpr(recv, name.text), span).named_at(name.span),
-        Method(name, args) => at(Call(name.text, [recv, ..args], true, Unresolved), span).named_at(
-            name.span,
-        ),
+        Method(name, args) => at(
+            Call(Spelled(name.text), [recv, ..args], true, Unresolved),
+            span,
+        ).named_at(name.span),
         MethodTyped(name, tys, args) => at(
             TypeArgs(
-                at(Call(name.text, [recv, ..args], true, Unresolved), span).named_at(name.span),
+                at(Call(Spelled(name.text), [recv, ..args], true, Unresolved), span).named_at(
+                    name.span,
+                ),
                 tys,
             ),
             span,
         ),
         Index(index) => index_or_slice(recv, index, span),
         // `recv[row, column]` reads one cell of a grid; the builtin answers `none` off the grid.
-        Index2(row, column) => at(
-            Call("__builtin_grid_get", [recv, row, column], false, Unresolved),
-            span,
-        ),
+        Index2(row, column) => at(Call(Synthesized, [recv, row, column], false, GridGet), span),
         SliceFrom(lo) => at(Slice(recv, some(lo), none), span),
         SliceTo(hi) => at(Slice(recv, none, some(hi)), span),
         Try => at(TryExpr(recv), span),
         // `recv!` is the error a result holds, as an optional.
-        ErrorOf => at(Call("__builtin_error_of", [recv], false, Unresolved), span),
+        ErrorOf => at(Call(Synthesized, [recv], false, ErrorOfCallee), span),
         MapField(name) => at(FieldProjection(recv, name.text), span).named_at(name.span),
         MapMethod(name, args) => at(MethodProjection(recv, name.text, args), span).named_at(
             name.span,
@@ -87,13 +89,11 @@ pub fn apply_suffix(recv: Expr, suf: Suffix, span: Span) -> Expr {
         ).show_expr() == "TypeArgs(p.f(1), [()])",
     );
     assert(apply_suffix(p, Index(num(1)), 0..0).show_expr() == "Index(p, 1)");
-    assert(
-        apply_suffix(p, Index2(num(1), num(2)), 0..0).show_expr() == "__builtin_grid_get(p, 1, 2)",
-    );
+    assert(apply_suffix(p, Index2(num(1), num(2)), 0..0).show_expr() == "<GridGet>(p, 1, 2)");
     assert(apply_suffix(p, SliceFrom(num(1)), 0..0).show_expr() == "Slice(p, 1, )");
     assert(apply_suffix(p, SliceTo(num(2)), 0..0).show_expr() == "Slice(p, , 2)");
     assert(apply_suffix(p, Try, 0..0).show_expr() == "Try(p)");
-    assert(apply_suffix(p, ErrorOf, 0..0).show_expr() == "__builtin_error_of(p)");
+    assert(apply_suffix(p, ErrorOf, 0..0).show_expr() == "<ErrorOf>(p)");
 
     // `$` maps the step over the receiver: `p$x` is `p.map(|x| x.x)`, with the
     // element named by something no source can spell.

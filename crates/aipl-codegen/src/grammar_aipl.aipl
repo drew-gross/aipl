@@ -156,7 +156,7 @@ import {
     bound_from_name,
 } from "./bound.aipl";
 import { BraceEntry, Key, Pair, brace_literal } from "./brace_entry.aipl";
-import { Unresolved } from "./builtin_table.aipl";
+import { GridGet, GridTrySet, TemplateConcat, Unresolved, WithOrSelf } from "./builtin_table.aipl";
 import {
     Cst,
     Parts,
@@ -218,8 +218,10 @@ import {
     Return,
     Seq,
     Shim,
+    Spelled,
     Spread,
     Str,
+    Synthesized,
     TupleLit,
     TypeArgs,
     Unit,
@@ -1631,7 +1633,7 @@ fn lower_expr(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let tsp = node.tok_span();
     let op = node.own_token_text(src);
     if (op == "..") { return ok(AExpr(at(Range(lhs, rhs), tsp))); };
-    ok(AExpr(at(Call(op, [lhs, rhs], false, Unresolved), tsp)))
+    ok(AExpr(at(Call(Spelled(op), [lhs, rhs], false, Unresolved), tsp)))
 }
 
 # `unary` — `-x`, `!x`, or the postfix it wraps. Unary `-` is the one operator
@@ -1643,7 +1645,7 @@ fn lower_unary(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let tsp = node.tok_span();
     let op = node.own_token_text(src);
     if (op == "-") { return ok(AExpr(at(Neg(inner), tsp))); };
-    if (op == "!") { return ok(AExpr(at(Call("!", [inner], false, Unresolved), tsp))); };
+    if (op == "!") { return ok(AExpr(at(Call(Spelled("!"), [inner], false, Unresolved), tsp))); };
     ok(AExpr(inner))
 }
 
@@ -1835,9 +1837,10 @@ fn lower_atom(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                     let TypedCall { tys, args } = typed_call(kids, sp)?;
                     ok(AExpr(at(
                         TypeArgs(
-                            at(Call(head, args, false, Unresolved), tsp).named_at(node.first_tok(
+                            at(
+                                Call(Spelled(head), args, false, Unresolved),
                                 tsp,
-                            )),
+                            ).named_at(node.first_tok(tsp)),
                             tys,
                         ),
                         sp,
@@ -1845,9 +1848,10 @@ fn lower_atom(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                 },
                 [_, "(", ..] => {
                     let args = no_spread(as_exprs(kid(kids, 0, sp)?, sp)?, "a call argument list")?;
-                    ok(AExpr(at(Call(head, args, false, Unresolved), tsp).named_at(node.first_tok(
+                    ok(AExpr(at(
+                        Call(Spelled(head), args, false, Unresolved),
                         tsp,
-                    ))))
+                    ).named_at(node.first_tok(tsp))))
                 },
                 [_, "{", ..] => {
                     ok(AExpr(at(
@@ -1960,9 +1964,9 @@ fn provider_head(src: str, node: Parts, sp: Span) -> ShimHead!ParseError {
 # author named; `desugar.aipl` lowers it —
 #
 #     shim random seeded_with_int(n) { body }
-#       => shim random { random_u64 = __random_next } { __random_seed(n); body }
+#       => shim random { random_u64 = __random_next } { <RandomSeed>(n); body }
 #     shim random seeded_with_clock() { body }
-#       => shim random { random_u64 = __random_next } { __random_seed_from_clock(); body }
+#       => shim random { random_u64 = __random_next } { <RandomSeedFromClock>(); body }
 #
 fn provider_shim_expr(src: str, node: Parts, kids: Ast[], sp: Span) -> Expr!ParseError {
     let span = provider_head(src, node, sp)?.span;
@@ -2111,7 +2115,7 @@ fn interp_call(e: Expr) -> Expr {
 
 fn concat_call(a: Expr, b: Expr) -> Expr {
     let span = join_spans(a.span, b.span);
-    at(Call("__aipl_concat", [a, b], false, Unresolved), span)
+    at(Call(Synthesized, [a, b], false, TemplateConcat), span)
 }
 
 # `args` — the comma-separated list every call, array literal and array pattern
@@ -2182,7 +2186,7 @@ fn lower_op_value(src: str, node: Parts, kids: Ast[]) -> Ast {
     let tsp = node.tok_span();
     let body = at(
         Call(
-            node.own_token_text(src),
+            Spelled(node.own_token_text(src)),
             [at(Ident("lhs"), tsp), at(Ident("rhs"), tsp)],
             false,
             Unresolved,
@@ -2777,7 +2781,7 @@ fn lower_assign_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     // operator carry the operator's own span, so a missing import points at it.
     if (op == "++" || op == "--") {
         let span = join_spans(name_span, op_span);
-        let value = at(Call(op, [target, at(Num(1), op_span)], false, Unresolved), span);
+        let value = at(Call(Spelled(op), [target, at(Num(1), op_span)], false, Unresolved), span);
         return ok(AStmt(SAssign(target, value, span)));
     };
 
@@ -2786,7 +2790,7 @@ fn lower_assign_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     if (COMPOUND_OPS.contains(op)) {
         let rhs = kid_expr(kids, 0, sp)?;
         let span = join_spans(name_span, rhs.span);
-        let value = at(Call(op, [target, rhs], false, Unresolved), op_span);
+        let value = at(Call(Spelled(op), [target, rhs], false, Unresolved), op_span);
         return ok(AStmt(SAssign(target, value, span)));
     };
 
@@ -2800,7 +2804,7 @@ fn lower_assign_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             let args = no_spread(as_exprs(kid(kids, 0, sp)?, sp)?, "a method call")?;
             let end = args.last()$span.value_or(target.span);
             let span = join_spans(name_span, end);
-            let value = at(Call(method, [recv, ..args], true, Unresolved), span).named_at(
+            let value = at(Call(Spelled(method), [recv, ..args], true, Unresolved), span).named_at(
                 target.name_span,
             );
             return ok(AStmt(SAssign(recv, value, span)));
@@ -2811,7 +2815,7 @@ fn lower_assign_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         let args = no_spread(as_exprs(kid(kids, 0, sp)?, sp)?, "a closure call")?;
         let end = args.last()$span.value_or(target.span);
         let span = join_spans(name_span, end);
-        let value = at(Call(name, args, false, Unresolved), span).named_at(name_span);
+        let value = at(Call(Spelled(name), args, false, Unresolved), span).named_at(name_span);
         return ok(AStmt(SAssign(target, value, span)));
     };
     let value = kid_expr(kids, 0, sp)?;
@@ -2828,7 +2832,7 @@ let UNHANDLED_INDEX_WRITE: str = "an indexed write can miss, because the index m
 #
 #     let __iset$N = i;
 #     if (let some(..) = target[__iset$N]) {
-#         set target = __with_or_self(target, __iset$N, value);
+#         set target = <WithOrSelf>(target, __iset$N, value);
 #     } else { handler }
 #
 # A grid takes two indexes, `target[row, column]`, and `grid_get` / `grid_try_set`.
@@ -2854,12 +2858,12 @@ fn indexed_write(
         });
     let grid = indexes.len() == 2;
     let read = if (grid) {
-        at(Call("__builtin_grid_get", [target, ..reads], false, Unresolved), sp)
+        at(Call(Synthesized, [target, ..reads], false, GridGet), sp)
     } else {
         at(Index(target, reads[0].value_or(target)), sp)
     };
-    let write_name = if (grid) { "__builtin_grid_try_set" } else { "__with_or_self" };
-    let write = at(Call(write_name, [target, ..reads, value], false, Unresolved), sp);
+    let write_callee = if (grid) { GridTrySet } else { WithOrSelf };
+    let write = at(Call(Synthesized, [target, ..reads, value], false, write_callee), sp);
     let arm = MatchArm {
         pattern: PatCtor("some", ignore_payload=true),
         body: at(Assign(target, write, at(Unit, sp)), sp),
@@ -5014,28 +5018,28 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
     assert(expr_dump("p.-1") == "error: tuple index must be a non-negative integer");
     assert(expr_dump("x?") == "Try(x)");
     // `x!` is the error a result holds, as an optional: a call of the builtin that says so.
-    assert(expr_dump("x!") == "__builtin_error_of(x)");
-    assert(expr_dump("f(a)!?") == "Try(__builtin_error_of(f(a)))");
-    assert(expr_dump("a.b(1)!") == "__builtin_error_of(a.b(1))");
-    assert(expr_dump("p!.q") == "__builtin_error_of(p).q");
+    assert(expr_dump("x!") == "<ErrorOf>(x)");
+    assert(expr_dump("f(a)!?") == "Try(<ErrorOf>(f(a)))");
+    assert(expr_dump("a.b(1)!") == "<ErrorOf>(a.b(1))");
+    assert(expr_dump("p!.q") == "<ErrorOf>(p).q");
     assert(expr_dump("a != b") == expr_dump("a!=b"));
     assert(expr_dump("a.b.c") == "a.b.c");
 
     // `$` maps a member over the receiver: a field, a tuple slot, or a call.
-    assert(expr_dump("v$f") == "v.__builtin_map(Lambda([__map$0_3], __map$0_3.f))");
-    assert(expr_dump("v$0") == "v.__builtin_map(Lambda([__map$0_3], __map$0_3._0))");
-    assert(expr_dump("v$f(1, w)") == "v.__builtin_map(Lambda([__map$0_9], __map$0_9.f(1, w)))");
+    assert(expr_dump("v$f") == "v.<Map>(Lambda([__map$0_3], __map$0_3.f))");
+    assert(expr_dump("v$0") == "v.<Map>(Lambda([__map$0_3], __map$0_3._0))");
+    assert(expr_dump("v$f(1, w)") == "v.<Map>(Lambda([__map$0_9], __map$0_9.f(1, w)))");
     assert(
         expr_dump(
             "v$f$g",
-        ) == "v.__builtin_map(Lambda([__map$0_3], __map$0_3.f)).__builtin_map(Lambda([__map$0_5], __map$0_5.g))",
+        ) == "v.<Map>(Lambda([__map$0_3], __map$0_3.f)).<Map>(Lambda([__map$0_5], __map$0_5.g))",
     );
     assert(
         expr_dump(
             "v$f(w$g)",
-        ) == "v.__builtin_map(Lambda([__map$0_8], __map$0_8.f(w.__builtin_map(Lambda([__map$4_7], __map$4_7.g)))))",
+        ) == "v.<Map>(Lambda([__map$0_8], __map$0_8.f(w.<Map>(Lambda([__map$4_7], __map$4_7.g)))))",
     );
-    assert(expr_dump("v$f.len()") == "v.__builtin_map(Lambda([__map$0_3], __map$0_3.f)).len()");
+    assert(expr_dump("v$f.len()") == "v.<Map>(Lambda([__map$0_3], __map$0_3.f)).len()");
     assert(expr_dump("v$-1") == "error: tuple index must be a non-negative integer");
 
     // A method call folds its receiver in as the first argument, so `xs.f(1)`
@@ -5089,7 +5093,7 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
     assert(
         expr_dump(
             "`a{x}b`",
-        ) == "__aipl_concat(__aipl_concat(Str(a), __template_interp(x)), Str(b))",
+        ) == "<TemplateConcat>(<TemplateConcat>(Str(a), <TemplateInterp>(x)), Str(b))",
     );
 
     // Arguments: lambdas, bare operators, keyword arguments.
@@ -5221,14 +5225,14 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
     assert(
         expr_dump(
             "shim random seeded_with_int(7) { g() }",
-        ) == "Shim(random, [random_u64 = __random_next], Seq(__random_seed(7), g()))",
+        ) == "Shim(random, [random_u64 = __random_next], Seq(<RandomSeed>(7), g()))",
     );
     assert(
         expr_dump(
             "shim random seeded_with_clock() { g() }",
-        ) == "Shim(random, [random_u64 = __random_next], Seq(__random_seed_from_clock(), g()))",
+        ) == "Shim(random, [random_u64 = __random_next], Seq(<RandomSeedFromClock>(), g()))",
     );
-    assert(expr_dump("shim random { p() } { g() }").contains("__random_seed_from_clock()"));
+    assert(expr_dump("shim random { p() } { g() }").contains("<RandomSeedFromClock>()"));
     assert(expr_dump("shim prints { p() } { g() }").starts_with(
         `error: effect "!prints" has no providers`,
     ));
@@ -5328,12 +5332,12 @@ pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
     assert(
         block_dump(
             "{ set xs[i] = 1 else { return none; }; }",
-        ) == "Seq(IfLet(some(..) => Assign(xs, __with_or_self(xs, i, 1), ()), Index(xs, i), Seq(Return(none), ())), ())",
+        ) == "Seq(IfLet(some(..) => Assign(xs, <WithOrSelf>(xs, i, 1), ()), Index(xs, i), Seq(Return(none), ())), ())",
     );
     assert(
         block_dump(
             "{ set g[r, c + 1] = 1 else {}; }",
-        ) == "Seq(Let(__iset1$6, +(c, 1), IfLet(some(..) => Assign(g, __builtin_grid_try_set(g, r, __iset1$6, 1), ()), __builtin_grid_get(g, r, __iset1$6), ())), ())",
+        ) == "Seq(Let(__iset1$6, +(c, 1), IfLet(some(..) => Assign(g, <GridTrySet>(g, r, __iset1$6, 1), ()), <GridGet>(g, r, __iset1$6), ())), ())",
     );
     // The `else` is not optional.
     assert(
@@ -6240,7 +6244,7 @@ pub fn aipl_parse_surface_file(src: str) -> ParsedFile!ParseFailure {
     assert(
         aipl_parse_file(
             "fn h(g: i64[,]) { g[1, 2]; }",
-        )?.program.show_program() == "fn h(g: Generic(__builtin_Grid, i64)) = Seq(__builtin_grid_get(g, 1, 2), ())",
+        )?.program.show_program() == "fn h(g: Generic(__builtin_Grid, i64)) = Seq(<GridGet>(g, 1, 2), ())",
     );
     let want_suffixes = "fn h(v: i64) = Seq(v.a, Seq(v._0, Seq(v.m(1), Seq(Index(v, 2), Seq(Slice(v, , 3), Seq(Slice(v, 4, ), Seq(Try(v), ())))))))";
     assert(suffixes.program.show_program() == want_suffixes);

@@ -123,7 +123,4 @@ fn some_payload(self: Expr) -> Expr? {
 
 # `self` as the receiver of the `?` that replaces a `some(..)`: its text, with the error of a
 # result written as the postfix `!` it was, which the tree holds as a call of `error_of`.
-fn receiver_text(self: Expr) -> str {
-    let Call(name, [result], _, _) = self.kind else { return self.operand_text(); };
-    if (name == "__builtin_error_of") { `{result.operand_text()}!` } else { self.operand_text() }
-}
+fn receiver_text(self: Expr) -> str { self.operand_text() }

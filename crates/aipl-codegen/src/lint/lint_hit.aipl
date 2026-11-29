@@ -47,9 +47,11 @@ import {
     Match,
     SetLit,
     Slice,
+    Spelled,
     descendants_of_kind,
     expr,
     ident,
+    written,
 } from "../expr.aipl";
 import { ParseFailure, aipl_parse_surface_file } from "../grammar_aipl.aipl";
 import { hoist_test_fns } from "../hoist_test_fns.aipl";
@@ -303,8 +305,8 @@ pub fn spans_its_text(self: Expr) -> bool {
 }.test({
     assert(ident("x").spans_its_text());
     assert(expr(Field(ident("p"), "x")).spans_its_text());
-    assert(!expr(Call("f", [ident("x")], false, Unresolved)).spans_its_text());
-    assert(!expr(Field(expr(Call("f", [], false, Unresolved)), "x")).spans_its_text());
+    assert(!expr(Call(Spelled("f"), [ident("x")], false, Unresolved)).spans_its_text());
+    assert(!expr(Field(expr(Call(Spelled("f"), [], false, Unresolved)), "x")).spans_its_text());
 })
 
 # Lints come in two kinds. A *program* lint is a function of the whole `Program`
@@ -462,11 +464,15 @@ pub fn run_lints(self: Function, lints: Lint[]) -> LintHit[] {
     // node it was found in unless the lint said where.
     assert(lint_function_messages(
         "fn f() { g(h(1)); }",
-        |function| function.run_lints([named("calls", OfCall(|call| [lint_message(call.name)]))]),
+        |function| function.run_lints([
+            named("calls", OfCall(|call| [lint_message(call.name.written().value_or(""))])),
+        ]),
     )? == ["g", "h"]);
     assert(lint_function_unfilled(
         "fn f() { g(h(1)); }",
-        |function| function.run_lints([named("calls", OfCall(|call| [lint_message(call.name)]))]),
+        |function| function.run_lints([
+            named("calls", OfCall(|call| [lint_message(call.name.written().value_or(""))])),
+        ]),
     )?
         $span
         $start == [9, 11]);

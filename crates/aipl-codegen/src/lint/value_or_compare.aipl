@@ -32,7 +32,7 @@ import {
     value_or,
 } from builtins;
 import { Equal, NotEqual, ValueOr } from "../builtin_table.aipl";
-import { Bool, Call, Char, Expr, Num, Str } from "../expr.aipl";
+import { Bool, Call, Char, Expr, Num, Str, written } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { lint_str, lint_with_unfilled } from "./lint.aipl";
 import { LintHit, lint_message } from "./lint_hit.aipl";
@@ -122,7 +122,7 @@ pub fn fill(self: Expr) -> (Expr, Expr, str)? {
     let Call(name, args, _, callee) = self.kind.as_case::<Call>()?;
     if (callee != ValueOr) { return none; };
     let [optional, default] = args else { return none; };
-    some((optional, default, name))
+    some((optional, default, name.written()?))
 }
 
 pub fn is_literal(self: Expr) -> bool {
