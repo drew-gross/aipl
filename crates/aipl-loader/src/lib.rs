@@ -64,7 +64,23 @@ pub fn load_program(root: &Path, dbg: DebugOptions) -> Result<Program, Vec<Error
 /// `--- file: ---` companions into a scratch directory and runs the tests
 /// there — must pass the directory the *user* named paths relative to, or every
 /// trace would be labelled against the scratch directory instead.
+///
+/// A file with `--- section ---` blocks is refused, the root included: it is a case of its own,
+/// run against its sections by `aipl check`, which loads it with [`load_program_checked`].
 pub fn load_program_rooted(
+    root: &Path,
+    project_root: &Path,
+    dbg: DebugOptions,
+) -> Result<Program, Vec<Error>> {
+    let root_canon = canonicalize(root)?;
+    refuse_sectioned_root(&root_canon)?;
+    load_program_checked(root, project_root, dbg)
+}
+
+/// [`load_program_rooted`] for the file `aipl check` was pointed at, which is the one file that may
+/// have `--- section ---` blocks: they are what it is checked against. Every file it imports is
+/// still refused if it has any.
+pub fn load_program_checked(
     root: &Path,
     project_root: &Path,
     dbg: DebugOptions,
@@ -2412,25 +2428,42 @@ fn import_conflict(
     }
 }
 
-/// Refuse to import the file at `target` when it has `--- section ---` blocks.
-/// A file with sections is a case of its own, checked against them with its own
-/// companions; an importer would load its code and silently drop the sections,
-/// its `.test` blocks and its `file:` companions.
-fn refuse_sectioned_import(target: &Path, from: &str, span: Span) -> Result<(), Error> {
+/// The name of the first `--- section ---` the file at `target` has, if it has one. A file with
+/// sections is a case of its own, checked against them with its own companions: anything that
+/// loads it other than `aipl check` would run its code and silently drop the sections, its
+/// `.test` blocks and its `file:` companions.
+fn first_section_name(target: &Path) -> Option<String> {
     // A read error is reported by the load that follows.
-    let Ok(src) = fs::read_to_string(target) else {
-        return Ok(());
-    };
+    let src = fs::read_to_string(target).ok()?;
     // A marker starts at column 0, so most files need no section scan.
     if !(src.starts_with("---") || src.contains("\n---")) {
-        return Ok(());
+        return None;
     }
     let (_, sections) = aipl_parser::split_test_sections(&src);
-    let Some(name) = sections
+    sections
         .lines()
         .next()
         .and_then(aipl_parser::parse_test_section_header)
-    else {
+        .map(|name| name.to_string())
+}
+
+/// Refuse to load the root file `root` when it has `--- section ---` blocks: only `aipl check`
+/// takes a file with sections.
+fn refuse_sectioned_root(root: &Path) -> Result<(), Error> {
+    match first_section_name(root) {
+        None => Ok(()),
+        Some(name) => Err(Error::msg(format!(
+            "{}: this file has a `--- {name} ---` section, which makes it a case of its own, and \
+             only `aipl check` takes a file with sections",
+            file_label(root)
+        ))),
+    }
+}
+
+/// Refuse to import the file at `target` when it has `--- section ---` blocks — see
+/// [`first_section_name`].
+fn refuse_sectioned_import(target: &Path, from: &str, span: Span) -> Result<(), Error> {
+    let Some(name) = first_section_name(target) else {
         return Ok(());
     };
     Err(Error::at(

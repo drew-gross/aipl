@@ -488,7 +488,7 @@ fn check_file(
             ran_tests: false,
         });
     }
-    let program = loader::load_program_rooted(&staged.entry, &staged.root, dbg).map_err(render)?;
+    let program = loader::load_program_checked(&staged.entry, &staged.root, dbg).map_err(render)?;
     // A `.benchmark` block can be wrong in a way its types and effects do not
     // say; that is reported up front, like a type error, and nothing runs.
     let faults = aipl::benchmark_diagnostics(&program);
@@ -1417,7 +1417,8 @@ fn report_file(
     dbg: DebugOptions,
 ) -> Result<aipl::perf::PerfStats, String> {
     let render = |e| render_err_at(&staged.entry, label, e);
-    let program = loader::load_program_rooted(&staged.entry, &staged.root, dbg).map_err(render)?;
+    // A report is what a file's `--- report ---` section is checked against.
+    let program = loader::load_program_checked(&staged.entry, &staged.root, dbg).map_err(render)?;
     let stem = staged
         .entry
         .file_stem()

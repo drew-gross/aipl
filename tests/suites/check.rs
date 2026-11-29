@@ -657,6 +657,37 @@ fn assert_outside_a_test_is_a_compile_error() {
     assert_eq!(code, 1);
 }
 
+/// A file with `--- section ---` blocks is a case of its own: `aipl check` takes it, and any other
+/// command that loads it refuses, since it would run the code and drop the sections.
+#[test]
+fn only_check_takes_a_file_with_sections() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("check");
+    fs::create_dir_all(&dir).expect("create temp dir");
+    let path = dir.join("sectioned_root.aipl");
+    fs::write(&path, "fn main() {}\n--- stdout ---\n").expect("write temp source");
+    let run = |command: &str| {
+        let out = Command::new(env!("CARGO_BIN_EXE_aipl"))
+            .arg(command)
+            .arg(&path)
+            .output()
+            .expect("run aipl");
+        (
+            String::from_utf8_lossy(&out.stdout).into_owned(),
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+            out.status.code().unwrap_or(-1),
+        )
+    };
+    let (_, stderr, code) = run("ir");
+    assert!(
+        stderr.contains("only `aipl check` takes a file with sections"),
+        "got:\n{stderr}"
+    );
+    assert_eq!(code, 1);
+    let (stdout, _, code) = run("check");
+    assert_eq!(stdout, "0 tests: 0 passed, 0 failed\n");
+    assert_eq!(code, 0);
+}
+
 #[test]
 fn a_program_with_no_tests_passes_zero_tests() {
     let (stdout, _stderr, code) = check("no_tests", "fn main() -> i64 { 0 }\n");
