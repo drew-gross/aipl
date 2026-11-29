@@ -20,6 +20,7 @@ import { hoist_test_fns } from "../hoist_test_fns.aipl";
 import { SuperProgram } from "../item.aipl";
 import { ResolvedProgram, resolve_callees } from "../resolve_callees.aipl";
 import { arm_block_value } from "./arm_block_value.aipl";
+import { assert_outside_test } from "./assert_outside_test.aipl";
 import { assert_some_equal } from "./assert_some_equal.aipl";
 import { case_of_equal_is_case } from "./case_of_equal_is_case.aipl";
 import { char_set_literal } from "./char_set_literal.aipl";
@@ -101,6 +102,7 @@ import { with_value_or_self } from "./with_value_or_self.aipl";
 # of one kind of node is run over each node of that kind in a function's body.
 pub fn all_lints() -> Lint[] {
     [
+        Lint { name: "assert_outside_test", run: OfFunction(assert_outside_test) },
         Lint { name: "reserved_call_arity", run: OfFunction(reserved_call_arity) },
         Lint { name: "destructure", run: OfFunction(destructure) },
         Lint { name: "unused_binding", run: OfFunction(unused_binding) },

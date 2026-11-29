@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-codegen/src/bake.aipl</code></h1>
 
-      <div class="module-doc"><p>Baking the two reserved calls, <code>assert(cond)</code> and <code>trace(expr)</code>, with the place each is written.</p><p>Both are names the language keeps for itself, rewritten in place into a call to an intrinsic that carries the argument's source location as a string: <code>assert(x == 1)</code> in test code becomes <code>__assert(x == 1, &quot;sub/lib.aipl:13 x == 1&quot;)</code>, and <code>trace(v + 2)</code> anywhere becomes a block that prints the location and the value and yields it, so a trace can wrap a subexpression in place.</p><p>It happens after the lints, which read what the author wrote, and after desugaring, so what it rewrites is the tree every later pass reads. A call of either name with other than one argument is left as it is: the <code>reserved_call_arity</code> lint says why it is wrong.</p><p>The file's name is a parameter because a location names a file and the source text alone does not: the loader is what holds the path.</p></div>
+      <div class="module-doc"><p>Baking the two reserved calls, <code>assert(cond)</code> and <code>trace(expr)</code>, with the place each is written.</p><p>Both are names the language keeps for itself, rewritten in place into a call to an intrinsic that carries the argument's source location as a string: <code>assert(x == 1)</code> becomes <code>__assert(x == 1, &quot;sub/lib.aipl:13 x == 1&quot;)</code>, and <code>trace(v + 2)</code> anywhere becomes a block that prints the location and the value and yields it, so a trace can wrap a subexpression in place.</p><p>It happens after the lints, which read what the author wrote, and after desugaring, so what it rewrites is the tree every later pass reads. A call of either name with other than one argument is left as it is: the <code>reserved_call_arity</code> lint says why it is wrong. Where <code>assert</code> may be used is not the bake's to say either: the <code>assert_outside_test</code> lint refuses it anywhere but test code.</p><p>The file's name is a parameter because a location names a file and the source text alone does not: the loader is what holds the path.</p></div>
 
 
 
@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>struct Baking</code></pre>
 
-          <div class="doc"><p>What baking one function body needs: the text its spans index, the name the file goes by, and whether the body is test code, which is what lets <code>assert</code> through.</p></div>
+          <div class="doc"><p>What baking one function body needs: the text its spans index, and the name the file goes by.</p></div>
 
 
 
@@ -94,7 +94,7 @@
             <a class="anchor" href="#item-location">location</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn location(self: Expr, __spat$3874: Baking) -&#62; str</code></pre>
+          <pre class="signature"><code>fn location(self: Expr, __spat$3754: Baking) -&#62; str</code></pre>
 
           <div class="doc"><p><code>sub/lib.aipl:13 cond</code>: where <code>span</code> is and what was written there, the file's name in front.</p></div>
 

@@ -1,0 +1,41 @@
+# The `assert_outside_test` lint: a call of `assert` in a function that is not test code.
+#
+# `assert(cond)` records a failure against the test that is running, so outside a `.test` or
+# `.benchmark` block, or a helper declared inside one, there is no test for it to fail. The bake
+# rewrites it wherever it is written (see `bake.aipl`); where it may be written is this lint's.
+#
+# The hit cannot be squelched: a marker would leave an assertion nothing runs.
+
+import { collect_ok, equal as ==, is_empty } from builtins;
+import { Call, Expr, Spelled, descendants_of_kind } from "../expr.aipl";
+import { ParseFailure } from "../grammar_aipl.aipl";
+import { Function, is_test_code } from "../item.aipl";
+import { LintHit, lint_function_unfilled, lint_message, shown } from "./lint_hit.aipl";
+
+# A hit for each call of `assert` in `self`, when `self` is not test code.
+pub fn assert_outside_test(Function { visibility, body }) -> LintHit[] {
+    if (visibility.is_test_code()) { return []; };
+    body.descendants_of_kind::<Call>()$assertion().collect_ok()
+}.test({
+    fn said(src: str) -> str[]!ParseFailure {
+        ok(lint_function_unfilled(src, assert_outside_test)?.shown())
+    }
+    assert(said("fn f() { }.test({ assert(true); })")?.is_empty());
+    assert(said("fn f() { }.test({ fn h() { assert(true); } h(); })")?.is_empty());
+    assert(said("fn f() { assert(true); }")? == [
+        "`assert` is only for test code: it records a failure against the test that is running, and nothing is running one here",
+    ]);
+    assert(lint_function_unfilled("fn f() { assert(true); }", assert_outside_test)?$squelchable == [
+        false,
+    ]);
+})
+
+# The hit for the call `self`, when it is of `assert`.
+fn assertion(self: Expr<Call>) -> LintHit? {
+    let Call(Spelled("assert"), _, _, _) = self.kind else { return none; };
+    some(lint_message(
+        "`assert` is only for test code: it records a failure against the test that is running, and nothing is running one here",
+        span=self.span,
+        squelchable=false,
+    ))
+}

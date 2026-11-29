@@ -286,7 +286,7 @@ pub fn parse_and_lint(input: &str) -> Result<Parsed, Vec<Error>> {
     hook(input)
 }
 
-/// [`parse_and_lint`], with each `assert(cond)` in test code and each `trace(expr)` rewritten
+/// [`parse_and_lint`], with each `assert(cond)` and each `trace(expr)` rewritten
 /// into the call that carries where it is written, `label` being the name the file goes by in
 /// that location (`sub/lib.aipl`). The lints read the program as written, before the rewrite.
 pub fn parse_and_bake(input: &str, label: &str) -> Result<Parsed, Vec<Error>> {

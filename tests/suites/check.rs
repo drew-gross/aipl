@@ -648,11 +648,10 @@ fn assert_outside_a_test_is_a_compile_error() {
         "assert_outside",
         "fn f() -> i64 {\n    assert(true);\n    0\n}\n\nfn main() -> i64 { f() }\n",
     );
-    // `assert` is rewritten only inside `.test` bodies, so elsewhere it's an
-    // ordinary (undefined) call.
+    // The `assert_outside_test` lint refuses it anywhere but test code.
     assert!(
-        stdout.contains("undefined fn \"assert\""),
-        "expected an undefined-assert error, got:\n{stdout}"
+        stdout.contains("`assert` is only for test code"),
+        "expected the assert-outside-test error, got:\n{stdout}"
     );
     assert_eq!(stderr, "");
     assert_eq!(code, 1);

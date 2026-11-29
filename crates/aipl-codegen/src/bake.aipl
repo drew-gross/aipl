@@ -1,13 +1,14 @@
 # Baking the two reserved calls, `assert(cond)` and `trace(expr)`, with the place each is written.
 #
 # Both are names the language keeps for itself, rewritten in place into a call to an intrinsic that
-# carries the argument's source location as a string: `assert(x == 1)` in test code becomes
+# carries the argument's source location as a string: `assert(x == 1)` becomes
 # `__assert(x == 1, "sub/lib.aipl:13 x == 1")`, and `trace(v + 2)` anywhere becomes a block that
 # prints the location and the value and yields it, so a trace can wrap a subexpression in place.
 #
 # It happens after the lints, which read what the author wrote, and after desugaring, so what it
 # rewrites is the tree every later pass reads. A call of either name with other than one argument
-# is left as it is: the `reserved_call_arity` lint says why it is wrong.
+# is left as it is: the `reserved_call_arity` lint says why it is wrong. Where `assert` may be used
+# is not the bake's to say either: the `assert_outside_test` lint refuses it anywhere but test code.
 #
 # The file's name is a parameter because a location names a file and the source text alone does
 # not: the loader is what holds the path.
@@ -29,19 +30,11 @@ import {
 } from "./expr.aipl";
 import { ParseFailure, aipl_parse_surface_file } from "./grammar_aipl.aipl";
 import { hoist_test_fns } from "./hoist_test_fns.aipl";
-import {
-    Function,
-    LoweredFn,
-    Program,
-    SuperProgram,
-    is_test_code,
-    show_program,
-} from "./item.aipl";
+import { Function, LoweredFn, Program, SuperProgram, show_program } from "./item.aipl";
 import { source_loc } from "./source_loc.aipl";
 
-# What baking one function body needs: the text its spans index, the name the file goes by, and
-# whether the body is test code, which is what lets `assert` through.
-struct Baking { src: str, label: str, is_test_code: bool }
+# What baking one function body needs: the text its spans index, and the name the file goes by.
+struct Baking { src: str, label: str }
 
 # `self` with every `assert` and `trace` in a function body baked.
 pub fn baked(self: Program, src: str, label: str) -> Program {
@@ -68,9 +61,9 @@ pub fn baked(self: Program, src: str, label: str) -> Program {
     assert(traced.contains("__trace_value_15"));
     assert(traced.contains("./f.aipl:1 1 = "));
 
-    // `assert` is baked in test code only.
-    assert(baked_text("fn f() { assert(true) }")?.contains("assert"));
+    // `assert` is baked wherever it is written, with the place.
     assert(baked_text("fn f() { }.test({ assert(true); })")?.contains("<Assert>"));
+    assert(baked_text("fn f() { assert(true) }")?.contains("<Assert>"));
 
     // A call with other than one argument is left alone.
     assert(!baked_text("fn f() { trace(1, 2) }")?.contains("<Trace>"));
@@ -78,8 +71,8 @@ pub fn baked(self: Program, src: str, label: str) -> Program {
 
 # `self` with its body baked.
 fn baked_function(self: Function, src: str, label: str) -> Function {
-    let is_test_code = self.visibility.is_test_code();
-    Function { ..self, body: self.body.baked_expr(Baking { src, label, is_test_code }) }
+    ..self,
+    body: self.body.baked_expr(Baking { src, label }),
 }
 
 # `self` and everything under it baked, the innermost call first.
@@ -90,10 +83,9 @@ fn baked_expr(self: Expr, baking: Baking) -> Expr {
             ..inside,
             kind: argument.trace_block(baking),
         },
-        Call(Spelled("assert"), [argument], _, _) => if (baking.is_test_code) {
-            Expr { ..inside, kind: argument.assert_call(baking) }
-        } else {
-            inside
+        Call(Spelled("assert"), [argument], _, _) => Expr {
+            ..inside,
+            kind: argument.assert_call(baking),
         },
         _ => inside,
     }
