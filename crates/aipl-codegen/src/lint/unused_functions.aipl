@@ -29,10 +29,12 @@ import {
 import { source_function } from "../fn_names.aipl";
 import {
     Function,
+    Helper,
     Item,
     LoweredFn,
     Private,
     Program,
+    Visibility,
     function_names,
     item_names,
 } from "../item.aipl";
@@ -42,14 +44,23 @@ import { has, union_all } from sets;
 # A function's name and every name its signature and body mention.
 struct Mentions { owner: str, names: #{str} }
 
+# Whether a function is reached only from inside the file: a private one, and a helper declared
+# inside a test block.
+fn is_private(self: Visibility) -> bool {
+    match (self) {
+        Private | Helper(..) => true,
+        _ => false,
+    }
+}
+
 # A hit for each private function nothing else mentions, at its name.
 pub fn unused_functions(program: Program) -> LintHit[] {
     let declarations = program.functions();
-    if (!declarations.any(|function| function.visibility != Private)) { return []; };
+    if (!declarations.any(|function| !function.visibility.is_private())) { return []; };
     let elsewhere = program.items$non_function_names().union_all();
     let mentions = declarations$mentions();
     declarations
-        .filter(|function| function.visibility == Private)
+        .filter(|function| function.visibility.is_private())
         .filter(|function| !elsewhere.has(function.name.text))
         .filter(|function| !mentions.any(|m| m.is_mention_of(function.name.text)))
         .map(|function| lint_message(unused_message(function.name.text), span=function.name.span))

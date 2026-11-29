@@ -179,11 +179,27 @@ struct Signature {
     is_method: bool,
 }
 
-# How a function is reached. `Public` is written `pub` and may be imported; `EntryPoint` is
-# reached by whatever runs the file, as `main` is, without being importable; `Test` and
-# `Benchmark` are the functions a `.test` and a `.benchmark` block become, run by `check`;
-# `Private` is reached only by a call from inside the file.
-variant Visibility = Public | Private | EntryPoint | Test | Benchmark
+# How a function is reached, and which of the functions a `.test` or `.benchmark` block makes it
+# is. `Public` is written `pub` and may be imported; `EntryPoint` is reached by whatever runs the
+# file, as `main` is, without being importable; `Private` is reached only by a call from inside
+# the file. The rest are made by hoisting:
+#
+# - `Test`: the function a `.test` block is, run by `check`. `owner` is the function the block
+#   hangs from (`__benchmark$f` for a `.benchmark` block, whose body is its test).
+# - `Helper`: a function declared inside a `.test` block, `helper` being the name it was declared
+#   with and `owner` the function the block hangs from. It is test code, like the body.
+# - `BenchmarkStandIn`: the function standing for `source`'s `.benchmark` block, whose own `.test`
+#   body is the block.
+# - `BlockCarrier`: the function a top-level `benchmark({ .. })` hangs from, which exists only to
+#   carry it.
+variant Visibility =
+    | Public
+    | Private
+    | EntryPoint
+    | Test(owner: str)
+    | Helper(helper: str, owner: str)
+    | BenchmarkStandIn(source: str)
+    | BlockCarrier
 
 # A function with nothing attached: what hoisting leaves, and every helper declared inside
 # a block. Its `.test` and `.benchmark` attributes, as written, are an [`Attributes`].
@@ -348,7 +364,7 @@ pub fn show_item(self: SuperItem) -> str {
 fn show_fn(self: Function) -> str {
     let vis = match (self.visibility) {
         Public => "pub ",
-        Private | EntryPoint | Test | Benchmark => "",
+        Private | EntryPoint | Test(..) | Helper(..) | BenchmarkStandIn(..) | BlockCarrier => "",
     };
     let sig = self.sig;
     let ret = sig.return_ty.map(|t| ` -> {t.show_ty()}`).value_or("");

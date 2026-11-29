@@ -35,10 +35,10 @@
 ; struct __m29__Check 48 projection@0:str body@24:str
 ; struct __m120__PartialLoad 104 program@0:__m39__SuperProgram lints@56:__m53__FilledHit[] type_uses@80:__builtin_Span[]
 ; struct __m39__SuperProgram 56 items@0:__m39__SuperItem[] doc@24:str?
-; variant __m39__SuperItem 296 WrittenFn(8:__m39__Function,200:__m39__Attributes) LoweredFn(8:__m39__Function) Struct(8:__m39__StructDecl) Variant(8:__m39__VariantDecl) Refinement(8:__m39__RefinementDecl) Import(8:__m39__ImportDecl) Const(8:__m39__ConstDecl)
-; struct __m39__Function 192 name@0:__m22__SpanStr visibility@40:__m39__Visibility sig@48:__m39__Signature body@144:__m34__Expr$__m34__ExprKind shorthand_body@152:bool doc@160:str?
+; variant __m39__SuperItem 344 WrittenFn(8:__m39__Function,248:__m39__Attributes) LoweredFn(8:__m39__Function) Struct(8:__m39__StructDecl) Variant(8:__m39__VariantDecl) Refinement(8:__m39__RefinementDecl) Import(8:__m39__ImportDecl) Const(8:__m39__ConstDecl)
+; struct __m39__Function 240 name@0:__m22__SpanStr visibility@40:__m39__Visibility sig@96:__m39__Signature body@192:__m34__Expr$__m34__ExprKind shorthand_body@200:bool doc@208:str?
 ; struct __m22__SpanStr 40 text@0:str span@24:__builtin_Span
-; variant __m39__Visibility 8 Public Private EntryPoint Test Benchmark
+; variant __m39__Visibility 56 Public Private EntryPoint Test(8:str) Helper(8:str,32:str) BenchmarkStandIn(8:str) BlockCarrier
 ; struct __m39__Signature 96 type_vars@0:__m39__TypeParam[] params@24:__m39__Param[] effects@48:str[] return_ty@72:__m33__Ty? is_method@88:bool
 ; struct __m39__TypeParam 88 name@0:str bound@24:__m38__Bound default@56:__m33__Ty? name_span@72:__builtin_Span
 ; variant __m38__Bound 32 Any Ord Int Variant Cases Arm(8:str)
@@ -671,4 +671,4 @@
 ; data 511 __tostr_lit_101 66616c7365
 
 ; __m20__builtin_table
-; source-fingerprint 4652169986823993305
+; source-fingerprint 3979421563321259155

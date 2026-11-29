@@ -237,7 +237,7 @@
           </h3>
           <pre class="signature"><code>variant Visibility</code></pre>
 
-          <div class="doc"><p>How a function is reached. <code>Public</code> is written <code>pub</code> and may be imported; <code>EntryPoint</code> is reached by whatever runs the file, as <code>main</code> is, without being importable; <code>Test</code> and <code>Benchmark</code> are the functions a <code>.test</code> and a <code>.benchmark</code> block become, run by <code>check</code>; <code>Private</code> is reached only by a call from inside the file.</p></div>
+          <div class="doc"><p>How a function is reached, and which of the functions a <code>.test</code> or <code>.benchmark</code> block makes it is. <code>Public</code> is written <code>pub</code> and may be imported; <code>EntryPoint</code> is reached by whatever runs the file, as <code>main</code> is, without being importable; <code>Private</code> is reached only by a call from inside the file. The rest are made by hoisting:</p><ul><li><code>Test</code>: the function a <code>.test</code> block is, run by <code>check</code>. <code>owner</code> is the function the block</li></ul><p>hangs from (<code>__benchmark$f</code> for a <code>.benchmark</code> block, whose body is its test).</p><ul><li><code>Helper</code>: a function declared inside a <code>.test</code> block, <code>helper</code> being the name it was declared</li></ul><p>with and <code>owner</code> the function the block hangs from. It is test code, like the body.</p><ul><li><code>BenchmarkStandIn</code>: the function standing for <code>source</code>'s <code>.benchmark</code> block, whose own <code>.test</code></li></ul><p>body is the block.</p><ul><li><code>BlockCarrier</code>: the function a top-level <code>benchmark({ .. })</code> hangs from, which exists only to</li></ul><p>carry it.</p></div>
 
 
 
@@ -258,12 +258,22 @@
 
             </li>
 
-            <li id="item-Test"><code>Test</code>
+            <li id="item-Test"><code>Test(owner: str)</code>
 
 
             </li>
 
-            <li id="item-Benchmark"><code>Benchmark</code>
+            <li id="item-Helper"><code>Helper(helper: str, owner: str)</code>
+
+
+            </li>
+
+            <li id="item-BenchmarkStandIn"><code>BenchmarkStandIn(source: str)</code>
+
+
+            </li>
+
+            <li id="item-BlockCarrier"><code>BlockCarrier</code>
 
 
             </li>

@@ -17,15 +17,25 @@
 # - A top-level `test({ .. })` is carried by a function that exists only for it; the block
 #   becomes `__test$<carrier>` and the carrier goes.
 #
-# The functions this makes are the ones given the `Test` and `Benchmark` visibilities: a block's
-# function is `Test`, or `Benchmark` when it is a `.benchmark` block, and so is the function a
-# `.benchmark` hangs from.
+# The functions this makes are the ones given the `Test`, `Helper`, `BenchmarkStandIn` and
+# `BlockCarrier` visibilities, which say what each is and what it hangs from.
 #
 # Renaming is by name, not by scope: a `let` in the test body that shadows a
 # helper's name is not tracked, the same way a call's name resolves in the
 # loader.
 
-import { Span, equal as ==, get, is_empty, join, map, to_dict, value_or } from builtins;
+import {
+    Span,
+    any,
+    collect_arms,
+    equal as ==,
+    get,
+    is_empty,
+    join,
+    map,
+    to_dict,
+    value_or,
+} from builtins;
 import { Unresolved } from "./builtin_table.aipl";
 import {
     Call,
@@ -41,6 +51,10 @@ import {
 } from "./expr.aipl";
 import {
     Benchmark,
+    FnRole,
+    Plain,
+    TestBody,
+    TestHelper,
     benchmark_fn_name,
     fn_role,
     is_unattached_benchmark,
@@ -48,16 +62,20 @@ import {
     test_fn_name,
     test_helper_name,
 } from "./fn_names.aipl";
+import { aipl_parse_surface_file } from "./grammar_aipl.aipl";
 import {
     Attributes,
-    Benchmark as BenchmarkFn,
+    BenchmarkStandIn,
+    BlockCarrier,
     Function,
+    Helper,
     Item,
     LoweredFn,
     Program,
     Signature,
     SuperProgram,
     Test,
+    Visibility,
     WrittenFn,
     WrittenItem,
     WrittenProgram,
@@ -68,7 +86,38 @@ import { SpanStr } from "./lexer.aipl";
 # to top-level functions of their own.
 pub fn hoist_test_fns(self: WrittenProgram) -> Program {
     SuperProgram { items: self.items$hoisted_items().join(), doc: self.doc }
-}
+}.test({
+    // What a function's visibility says it is agrees with what its name says it is: the test
+    // body, its helpers, a `.benchmark` block's stand-in and that block's body, and a top-level
+    // block's carrier.
+    fn role_of(self: Visibility) -> FnRole {
+        match (self) {
+            Test(..) => TestBody,
+            Helper(helper, _) => TestHelper(helper),
+            BenchmarkStandIn(source) => Benchmark(source),
+            Public | Private | EntryPoint | BlockCarrier => Plain,
+        }
+    }
+    let items = aipl_parse_surface_file("""
+        pub fn f() { }.test({
+            fn helper() { }
+            assert(true);
+        }).benchmark({
+            fn measured() { }
+            measured();
+        })
+        fn g() { }
+        test({ assert(true); })
+        benchmark({ f(); })
+    """)?.program.hoist_test_fns().items;
+    let functions = items.collect_arms::<LoweredFn>()$0;
+    assert(functions$visibility$role_of() == functions$name$text$fn_role());
+    assert(functions$visibility.any(|v| v == Test("f")));
+    assert(functions$visibility.any(|v| v == Helper("helper", "f")));
+    assert(functions$visibility.any(|v| v == BenchmarkStandIn("f")));
+    assert(functions$visibility.any(|v| v == Test("__benchmark$f")));
+    assert(functions$visibility.any(|v| v == BlockCarrier));
+})
 
 fn hoisted_items(self: WrittenItem) -> Item[] {
     match (self) {
@@ -87,7 +136,7 @@ fn function_items(self: Function, Attributes { test_body, test_fns, benchmark })
         .value_or([]);
     // A top-level `benchmark({ .. })`'s carrier is the benchmark's own function.
     let carrier = if (self.name.text.is_unattached_benchmark()) {
-        Function { ..self, visibility: BenchmarkFn }
+        Function { ..self, visibility: BlockCarrier }
     } else {
         self
     };
@@ -99,7 +148,7 @@ fn function_items(self: Function, Attributes { test_body, test_fns, benchmark })
 # function itself points.
 fn benchmark_function(self: Function, span: Span) -> Function {
     name: SpanStr { text: benchmark_fn_name(self.name.text), span },
-    visibility: BenchmarkFn,
+    visibility: BenchmarkStandIn(self.name.text),
     sig: Signature { type_vars: [], params: [], effects: [], return_ty: none, is_method: false },
     body: at(Unit, span),
     doc: none,
@@ -118,6 +167,7 @@ fn hoisted(self: Function, test_body: Expr?, test_fns: Function[]) -> Function[]
     // diagnostic about it should point.
     let helpers = test_fns.map(|h| Function {
         ..h,
+        visibility: Helper(h.name.text, self.name.text),
         name: SpanStr { ..h.name, text: h.name.text.renamed(renames) },
         body: h.body.rename_uses(renames),
     });
@@ -134,13 +184,9 @@ fn with_test_function(self: Function, test_body: Expr?) -> Function[] {
         Benchmark(..) => ["measure"],
         _ => [],
     };
-    let visibility = match (fn_role(self.name.text)) {
-        Benchmark(..) => BenchmarkFn,
-        _ => Test,
-    };
     let test = Function {
         name: SpanStr { ..self.name, text: test_fn_name(self.name.text) },
-        visibility,
+        visibility: Test(self.name.text),
         sig: Signature { type_vars: [], params: [], effects, return_ty: none, is_method: false },
         body: block,
         doc: none,

@@ -152,9 +152,11 @@ fn const_decl(v: &FfiValue) -> R<ast::ConstDecl> {
 /// is importable. The functions a test or benchmark block becomes count as `pub` here;
 /// `main` and the carriers of such blocks are found by name.
 fn function_is_pub(v: &FfiValue) -> R<bool> {
+    // `Test` and `Benchmark` are the names an artifact built before `Visibility` said more
+    // gives the two functions a block becomes.
     Ok(matches!(
         variant(field(v, "visibility")?)?.0,
-        "Public" | "Test" | "Benchmark"
+        "Public" | "Test" | "Benchmark" | "BenchmarkStandIn" | "BlockCarrier"
     ))
 }
 
