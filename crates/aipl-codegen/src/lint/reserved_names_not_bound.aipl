@@ -1,0 +1,78 @@
+# The `reserved_names_not_bound` lint: a file that binds `assert` or `trace` to something of its
+# own.
+#
+# A reserved call is rewritten before any name resolution happens, so a declaration of one of
+# these names would not shadow the intrinsic — it would simply never be reached, which is the kind
+# of silence worth a diagnostic. It covers the item-level bindings (a function, a constant, an
+# import's local name); a local `let trace = ..` used as a callable is beyond what the rewrite can
+# see.
+#
+# The hit cannot be squelched: the declaration is not wrong for the lint's reasons but for the
+# language's, and a marker would leave a file whose declaration is never reached.
+
+import { Span, equal as ==, extend, is_empty } from builtins;
+import { ParseFailure } from "../grammar_aipl.aipl";
+import { Const, Import, ImportDecl, LoweredFn, Program, local } from "../item.aipl";
+import { LintHit, lint_hits, lint_message, shown } from "./lint_hit.aipl";
+
+# A hit for each function, constant and imported name of `program` that is called `assert` or
+# `trace`, in the order the items are written.
+pub fn reserved_names_not_bound(Program { items }) -> LintHit[] {
+    mut hits: LintHit[] = [];
+    for (let item : items) {
+        match (item) {
+            LoweredFn(f) => {
+                set hits.extend(f.name.text.bound_as("a function", f.name.span));
+            },
+            Const(c) => {
+                set hits.extend(c.name.text.bound_as("a constant", c.name.span));
+            },
+            Import(ImportDecl { names }) => {
+                for (let n : names) {
+                    set hits.extend(n.local().bound_as("an imported name", n.span));
+                }
+            },
+            _ => {},
+        };
+    }
+    hits
+}.test({
+    fn said(src: str) -> str[]!ParseFailure {
+        ok(lint_hits(src, reserved_names_not_bound)?.shown())
+    }
+    assert(said("fn f() { }")?.is_empty());
+    assert(said("fn assert(x: bool) { }")? == [
+        "`assert` is reserved for a compiler intrinsic (`assert(cond)` records a test failure against the line it is written on), so a function may not be called that: the call is rewritten before any name could shadow it, so the declaration would never be reached",
+    ]);
+    assert(lint_hits("fn trace() { }", reserved_names_not_bound)?$squelchable == [false]);
+    assert(lint_hits("let trace: i64 = 1;", reserved_names_not_bound)?$span == [4..9]);
+    assert(lint_hits(
+        "import { map as trace, len } from builtins;",
+        reserved_names_not_bound,
+    )?$span == [9..12]);
+})
+
+# What a reserved name's call does, and `none` for any other name.
+fn does(self: str) -> str? {
+    match (self) {
+        "assert" => some("`assert(cond)` records a test failure against the line it is written on"),
+        "trace" => some("`trace(expr)` prints the expression and its value, and yields it"),
+        _ => none,
+    }
+}
+
+# The hit for `self`, bound as `binding` (with its article, "a function"), when `self` is a reserved
+# name.
+fn bound_as(self: str, binding: str, span: Span) -> LintHit[] {
+    if (let some(what) = self.does()) {
+        [
+            lint_message(
+                `\`{self}\` is reserved for a compiler intrinsic ({what}), so {binding} may not be called that: the call is rewritten before any name could shadow it, so the declaration would never be reached`,
+                span=span,
+                squelchable=false,
+            ),
+        ]
+    } else {
+        []
+    }
+}

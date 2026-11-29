@@ -844,12 +844,14 @@ Two consequences worth knowing:
 Both are **reserved one-argument calls**: a name the language keeps for itself,
 rewritten in place into an intrinsic carrying the argument's source location as a
 baked string. They live together in `crates/aipl-loader/src/bake.rs` and share
-every piece — the `Reserved` descriptor both diagnostics read, the
-reserved-name-not-bound check, how a file's name reaches the string
-(`location_label`), the location string itself (`Baker::location`), and the walk
-that finds the calls (`rewrite_reserved_call`, over `each_subexpr_mut`). The one
-asymmetry is deliberate and is each feature's point: `trace` is honoured in every
-body, `assert` only in test code.
+every piece — the `Reserved` descriptor both diagnostics read, how a file's name
+reaches the string (`location_label`), the location string itself
+(`Baker::location`), and the walk that finds the calls (`rewrite_reserved_call`,
+over `each_subexpr_mut`). The one asymmetry is deliberate and is each feature's
+point: `trace` is honoured in every body, `assert` only in test code. A file that
+binds either name to a function, constant or import is refused by the
+`reserved_names_not_bound` lint, the one lint an `#[allow]` cannot keep
+(`squelchable: false`).
 
 **They are in the loader because a location names a file**, and `parse` takes a
 `&str` — it is never told one. The loader is the first place that holds a source

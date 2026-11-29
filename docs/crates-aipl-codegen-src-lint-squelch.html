@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>pub fn squelch(src: str, allows: Span[], hits: FilledHit[]) -&#62; FilledHit[]</code></pre>
 
-          <div class="doc"><p>The hits of <code>hits</code> that no marker in <code>allows</code> squelches, each saying how to keep it, followed by an error for every marker that squelched nothing. <code>src</code> is the text the spans index into. A marker is not itself squelchable: what it would squelch is itself.</p></div>
+          <div class="doc"><p>The hits of <code>hits</code> that no marker in <code>allows</code> squelches, each saying how to keep it, followed by an error for every marker that squelched nothing. <code>src</code> is the text the spans index into. A marker is not itself squelchable: what it would squelch is itself. A hit that is not squelchable (<code>squelchable: false</code>) is kept whatever a marker says, and its message does not offer one; a marker on its line squelches nothing, and says so.</p></div>
 
 
           <ul class="slots">

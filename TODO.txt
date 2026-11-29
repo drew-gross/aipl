@@ -120,6 +120,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  ExprText's DictLit branch seems like it shouldn't need the is_empty() branch
   mentions_any should maybe just be mentions and do the intersection on the outside
   repeat's self arg should be T*
   is_infix should be determined as a property of the call
@@ -146,7 +147,7 @@ misc cleanup:
   merge aipl's top level doc and docs commands
   some sort of enforcement/restriction on tests with main+sections
   come up with a better strategy for constant slots
-  make reserved_names_not_bound into a lint (and also make the assert and trace work a bit more like builtin functions for most purposes so that they can be shadowed. It should fail at lint but work if squelched)
+  make assert and trace work a bit more like builtin functions for most purposes so that they can be shadowed. Should still lint against using it, but if the warning is squelched the shadowing should work.
   make should work for perf block and top level text. Unify the "collect all the functions" logic in baking and linting.
   better name for OptionMatch
   self.descendants()$kind.filter(|kind| kind.is_case(arm)) stutters
@@ -388,6 +389,7 @@ grammer ideas:
   6. The lexer's char classes are where the string-comparison time actually is. ident_cont() is a 63-character string, and char_run_len asks cont.contains(c) per source character — a linear substring scan. In a sample of aipl check grammar_aipl.aipl, _platform_memcmp was the single largest non-idle leaf (~590 samples + 136 more via the dyld stub, out of ~4056), essentially all of it under aipl_str_contains beneath the lexer. A 128-entry bitmap or a #{char} set built once per rule set turns each of those into an index. Relatedly, can_start's texts.has(text) (ebnf.aipl:620) hashes the token's text on every production attempt; a literal id on the token would make it an integer probe.
 
 syntax:
+  template literals should require \} escapes for closing curlies. Seeing the \{ for only the opening is weird.
   Braces: a lambda given as a keyword argument needs braces, so it's l.zip(with=|x, y| { x + y }). The unbraced form works positionally but not after with=.
   syntax for required keyword arguments
   syntax for multiple without should be variant CoreKind = ExprKind without (A, B, C) throughout
@@ -576,6 +578,7 @@ skills:
   make a "likely reruns" skill that describes when to preemptively run which tests to refill and avoid extra runs of handoff (note: better caching may make this partly unnecessary)
 
 lint:
+  make requiring aipl files to have .aipl source extension a lint
   lint let some(foo) = bar else { return none; }; to let foo = bar?;
   lint simple let/else desturcturings to as_case<C>()? (vs else return none)
   make a passes_lint helper (maybe accepts a lint name?) to replace lint_function_unfilled(...)?.is_empty()
@@ -895,6 +898,7 @@ report:
   options to dump the clif, the binary, the asm, etc.
 
 flamegraph:
+  it's separating by threads in a weird way
   make bin mode support --flamegraph (not just jit)
   make a deterministic version of flamegraph that works on the deterministic instructions counter
   rewrite profiling/flamegraph.sh to aipl or rust

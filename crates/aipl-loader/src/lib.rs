@@ -341,7 +341,6 @@ impl Loader {
         src: &str,
         mut resolve: impl FnMut(&str, Span) -> Result<PathBuf, Error>,
     ) -> Result<(Vec<Item>, Vec<ResolvedImport>, Vec<LibraryImport>), Vec<Error>> {
-        bake::reserved_names_not_bound(&program)?;
         bake::bake(
             &mut program.items,
             src,

@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>struct FilledHit</code></pre>
 
-          <p class="undocumented">Undocumented.</p>
+          <div class="doc"><p>A hit a lint finds, written for the file it was found in. <code>squelchable</code> is whether an <code>#[allow]</code> on the hit's line keeps it: a hit about something a marker cannot reach is not.</p></div>
 
 
 
@@ -130,10 +130,28 @@
             <a class="anchor" href="#item-lint_message">lint_message</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn lint_message(message: str, span: Span = 0..0) -&#62; LintHit</code></pre>
+          <pre class="signature"><code>pub fn lint_message(message: str, span: Span = 0..0, squelchable: bool = true) -&#62; LintHit</code></pre>
 
           <div class="doc"><p>A hit that names no builtin: the whole of its message is the <code>tail</code>, so filling it in changes nothing. It points at <code>span</code>, or where the lint was run when there is none.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>message: str</code>
+
+            </li>
+
+            <li><code>span: Span = 0..0</code>
+
+            </li>
+
+            <li><code>squelchable: bool = true</code>
+
+              <div class="doc"><p>Whether an <code>#[allow]</code> on the hit's line keeps it. A lint says no when what it found is something the marker cannot reach: a check that ran before the marker was read.</p></div>
+
+            </li>
+
+          </ul>
 
 
         </section>

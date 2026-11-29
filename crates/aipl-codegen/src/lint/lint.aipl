@@ -78,6 +78,7 @@ import { push_loop_collect_ok } from "./push_loop_collect_ok.aipl";
 import { push_loop_pipeline } from "./push_loop_pipeline.aipl";
 import { push_loop_zip_with } from "./push_loop_zip_with.aipl";
 import { redundant_slice_bound } from "./redundant_slice_bound.aipl";
+import { reserved_names_not_bound } from "./reserved_names_not_bound.aipl";
 import { return_loop_any_all } from "./return_loop_any_all.aipl";
 import { return_loop_find_if } from "./return_loop_find_if.aipl";
 import { return_loop_find_index } from "./return_loop_find_index.aipl";
@@ -206,6 +207,7 @@ pub fn lint(program: ResolvedProgram) -> FilledHit[] {
         |lint| lint.name != "step_by_one" && lint.name != "compound_assign",
     );
     let others = [
+        ..reserved_names_not_bound(program),
         ..unused_imports(program),
         ..unused_functions(program),
         ..duplicate_import_source(program),

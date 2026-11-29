@@ -8,8 +8,7 @@
 //!
 //! | shared | what it is |
 //! |---|---|
-//! | [`Reserved`] | the name, what its one argument is, and what the intrinsic does — the three things both diagnostics need |
-//! | [`reserved_names_not_bound`] | the refusal to let a file bind either name to something of its own |
+//! | [`Reserved`] | the name and what its one argument is — what the arity diagnostic needs |
 //! | [`location_label`] | how a file's name reaches the baked string |
 //! | [`Baker::location`] | the location string itself, from the dogfooded `source_loc` |
 //! | [`rewrite_reserved_call`] | the walk that finds the calls, innermost first |
@@ -33,7 +32,7 @@
 
 use std::path::Path;
 
-use aipl_syntax::ast::{Callee, Expr, ExprKind, ImportDecl, Item, Program};
+use aipl_syntax::ast::{Callee, Expr, ExprKind, Item};
 use aipl_syntax::{Error, Span};
 
 use crate::file_label;
@@ -45,71 +44,17 @@ struct Reserved {
     /// Completes "`<name>` takes exactly one argument: <takes>" — the arity
     /// diagnostic.
     takes: &'static str,
-    /// Completes "reserved for a compiler intrinsic (<does>)" — what the reader
-    /// of [`reserved_names_not_bound`]'s diagnostic may not know the name is for.
-    does: &'static str,
 }
 
 const ASSERT: Reserved = Reserved {
     name: "assert",
     takes: "the condition to check",
-    does: "`assert(cond)` records a test failure against the line it is written on",
 };
 
 const TRACE: Reserved = Reserved {
     name: "trace",
     takes: "the expression to print",
-    does: "`trace(expr)` prints the expression and its value, and yields it",
 };
-
-const RESERVED: &[&Reserved] = &[&ASSERT, &TRACE];
-
-/// Reject a file that binds either reserved name to something of its own.
-///
-/// A reserved call is rewritten before any name resolution happens, so a
-/// declaration of one of these names would not shadow the intrinsic — it would
-/// simply never be reached, which is the kind of silence worth a diagnostic.
-/// Covers the item-level bindings (a function, a constant, an import's local
-/// name); a local `let trace = ..` used as a callable is beyond what the rewrite
-/// can see.
-pub(crate) fn reserved_names_not_bound(program: &Program) -> Result<(), Error> {
-    // `a_binding` carries its own article: "a function", "an imported name".
-    let reserved = |r: &Reserved, a_binding: &str, span: Span| {
-        Error::at(
-            format!(
-                "`{}` is reserved for a compiler intrinsic ({}), so {a_binding} may not be \
-                 called that: the call is rewritten before any name could shadow it, so the \
-                 declaration would never be reached",
-                r.name, r.does
-            ),
-            span,
-        )
-    };
-    let which = |name: &str| RESERVED.iter().copied().find(|r| r.name == name);
-    for item in &program.items {
-        match item {
-            Item::Fn(f) => {
-                if let Some(r) = which(&f.name.text) {
-                    return Err(reserved(r, "a function", f.name.span.clone()));
-                }
-            }
-            Item::Const(c) => {
-                if let Some(r) = which(&c.name.text) {
-                    return Err(reserved(r, "a constant", c.name.span.clone()));
-                }
-            }
-            Item::Import(ImportDecl { names, .. }) => {
-                for n in names {
-                    if let Some(r) = which(n.local()) {
-                        return Err(reserved(r, "an imported name", n.span.clone()));
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-    Ok(())
-}
 
 /// What a baked location names a file: [`crate::root_label`], `./` and forward slashes
 /// included, so the string reads the same on every platform and is the name a diagnostic

@@ -7,13 +7,25 @@
 # else. A marker on a line where no lint fires is itself an error, so a marker never
 # outlives the code it excused.
 
-import { Span, any, equal as ==, filter, is_empty, len, logical_not as !, map } from builtins;
+import {
+    Span,
+    any,
+    equal as ==,
+    filter,
+    is_empty,
+    len,
+    logical_not as !,
+    logical_or as ||,
+    map,
+} from builtins;
 import { lines } from "../lines.aipl";
 import { FilledHit, hit } from "./lint_hit.aipl";
 
 # The hits of `hits` that no marker in `allows` squelches, each saying how to keep it,
 # followed by an error for every marker that squelched nothing. `src` is the text the
-# spans index into. A marker is not itself squelchable: what it would squelch is itself.
+# spans index into. A marker is not itself squelchable: what it would squelch is itself. A hit
+# that is not squelchable (`squelchable: false`) is kept whatever a marker says, and its message
+# does not offer one; a marker on its line squelches nothing, and says so.
 pub fn squelch(
     # The text the spans index into.
     src: str,
@@ -23,12 +35,12 @@ pub fn squelch(
     hits: FilledHit[],
 ) -> FilledHit[] {
     let marker_lines = allows.map(|marker| src.line_of(marker.start));
-    let hit_lines = hits.map(|h| src.line_of(h.span.start));
+    let hit_lines = hits.filter(|h| h.squelchable).map(|h| src.line_of(h.span.start));
 
-    // Every hit that survives says how to keep it, so no lint spells that out in its own
-    // message.
+    // Every squelchable hit that survives says how to keep it, so no lint spells that out in its
+    // own message.
     let kept = hits
-        .filter(|h| !marker_lines.any(|line| line == src.line_of(h.span.start)))
+        .filter(|h| !h.squelchable || !marker_lines.any(|line| line == src.line_of(h.span.start)))
         $advised();
     let stale = allows.filter(|marker| !hit_lines.any(|line| line == src.line_of(marker.start)));
     [..kept, ..stale$unmatched_marker()]
@@ -53,14 +65,21 @@ pub fn squelch(
     ]);
     assert(squelch(src, [], []).is_empty());
 
+    // A hit that cannot be squelched stays, says nothing of a marker, and leaves the marker stale.
+    let fixed = FilledHit { ..hit("fixed", 2..3), squelchable: false };
+    assert(squelch(src, [4..12], [fixed]) == [
+        fixed,
+        hit("this `#[allow]` squelches nothing — remove it", 4..12),
+    ]);
+
     // One marker squelches every hit that starts on its line.
     assert(squelch(src, [4..12], [hit("a", 2..3), hit("b", 4..5)]).is_empty());
 })
 
 # `self` with how to keep what it flagged.
 fn advised(self: FilledHit) -> FilledHit {
-    ..self,
-    message: `{self.message} (or append #[allow] to this line to keep it)`,
+    if (!self.squelchable) { return self; };
+    FilledHit { ..self, message: `{self.message} (or append #[allow] to this line to keep it)` }
 }
 
 # The error for a marker that squelched nothing.

@@ -2040,6 +2040,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     // The lints that have moved to AIPL, run by `parse_and_partial_load`.
     "./lint/lint_hit.aipl",
     "./lint/squelch.aipl",
+    "./lint/reserved_names_not_bound.aipl",
     "./lint/unused_imports.aipl",
     "./lint/unused_functions.aipl",
     "./lint/unused_binding.aipl",

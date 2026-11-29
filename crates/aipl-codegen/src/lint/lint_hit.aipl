@@ -62,7 +62,9 @@ import {
 import { tail_matches } from "./case_match.aipl";
 import { Builtin, Need, Request, Spelling, is_builtin_named, spelled } from "./spelling.aipl";
 
-struct FilledHit { message: str, span: Span }
+# A hit a lint finds, written for the file it was found in. `squelchable` is whether an `#[allow]`
+# on the hit's line keeps it: a hit about something a marker cannot reach is not.
+struct FilledHit { message: str, span: Span, squelchable: bool = true }
 
 # A hit at `span`.
 pub fn hit(message: str, span: Span) -> FilledHit { message, span }.test({
@@ -78,7 +80,7 @@ pub fn hit(message: str, span: Span) -> FilledHit { message, span }.test({
 # The `span` is where the hit points. A lint that says nothing about it leaves it empty (an empty
 # span is no location), and the framework that ran the lint over a node points the hit at the whole
 # node (`run_lints`), or over a function at the function's name ([`unfilled_hits`]).
-struct LintHit { named: Named[], tail: str, span: Span = 0..0 }
+struct LintHit { named: Named[], tail: str, span: Span = 0..0, squelchable: bool = true }
 
 # Some text and what its message goes on to name.
 struct Named { text: str, builtin: Need }
@@ -99,11 +101,14 @@ pub fn unfilled(
 
 # A hit that names no builtin: the whole of its message is the `tail`, so filling it in changes
 # nothing. It points at `span`, or where the lint was run when there is none.
-pub fn lint_message(message: str, span: Span = 0..0) -> LintHit {
-    named: [],
-    tail: message,
-    span,
-}.test({
+pub fn lint_message(
+    message: str,
+    span: Span = 0..0,
+    # Whether an `#[allow]` on the hit's line keeps it. A lint says no when what it found is
+    # something the marker cannot reach: a check that ran before the marker was read.
+    squelchable: bool = true,
+) -> LintHit { named: [], tail: message, span, squelchable }.test({
+    assert(!lint_message("m", squelchable=false).squelchable);
     assert(lint_message("m", span=3..5) == LintHit { named: [], tail: "m", span: 3..5 });
     assert(lint_message("m").span == 0..0);
     assert([lint_message("m", span=3..5)].shown() == ["m"]);
@@ -147,7 +152,7 @@ pub fn filled_with(self: LintHit, spell: (Need) -> Spelling?) -> FilledHit? {
     } else {
         ""
     };
-    some(hit(`{text}{self.tail}{hint}`, self.span))
+    some(FilledHit { ..hit(`{text}{self.tail}{hint}`, self.span), squelchable: self.squelchable })
 }.test({
     let advice = unfilled(IsCase, "write ", "(x)", 4..5);
     assert(advice.filled_with(|need| some(Spelling {
