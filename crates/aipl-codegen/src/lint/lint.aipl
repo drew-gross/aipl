@@ -26,6 +26,8 @@ import { case_of_equal_is_case } from "./case_of_equal_is_case.aipl";
 import { char_set_literal } from "./char_set_literal.aipl";
 import { compare_empty_array } from "./compare_empty_array.aipl";
 import { compound_assign } from "./compound_assign.aipl";
+import { constant_name } from "./constant_name.aipl";
+import { constant_needs_type } from "./constant_needs_type.aipl";
 import { destructure } from "./destructure.aipl";
 import { duplicate_import_source } from "./duplicate_import_source.aipl";
 import { extend_loop_map_join } from "./extend_loop_map_join.aipl";
@@ -212,6 +214,8 @@ pub fn lint(program: ResolvedProgram) -> FilledHit[] {
         |lint| lint.name != "step_by_one" && lint.name != "compound_assign",
     );
     let others = [
+        ..constant_name(program),
+        ..constant_needs_type(program),
         ..import_non_aipl_file(program),
         ..reserved_names_not_bound(program),
         ..unused_imports(program),

@@ -1,0 +1,89 @@
+# The `constant_name` lint: a top-level constant that is not named in ALL_CAPS.
+#
+# The rule keeps a use readable at the site that reads it: ALL_CAPS says "this name is not a binding
+# from around here", which matters because the loader substitutes each use with what the constant
+# stands for. A name is ALL_CAPS when it has at least one capital letter and no lowercase one
+# (`MAX`, `S_KEYWORD`, `HTTP_2`).
+
+import {
+    any,
+    collect_arms,
+    contains,
+    ends_with,
+    equal as ==,
+    filter,
+    find_index,
+    greater_than as >,
+    is_empty,
+    len,
+    logical_and as &&,
+    logical_not as !,
+    map,
+    value_or,
+} from builtins;
+import { Const, Program } from "../item.aipl";
+import { LintHit, lint_hits, lint_message, shown } from "./lint_hit.aipl";
+
+let CAPITALS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+let SMALL: str = "abcdefghijklmnopqrstuvwxyz";
+
+# A hit for each constant of `program` whose name is not ALL_CAPS, at the name.
+pub fn constant_name(Program { items }) -> LintHit[] {
+    items
+        .collect_arms::<Const>()
+        $0
+        .filter(|c| !c.name.text.is_screaming_snake_case())
+        .map(|c| lint_message(
+            `a top-level constant is named in ALL_CAPS: write "{c.name.text}" as "{c.name.text.screaming_snake_case()}"`,
+            span=c.name.span,
+        ))
+}.test({
+    assert(lint_hits("let LIMIT = 1;", constant_name)?.is_empty());
+    assert(lint_hits("let HTTP_2 = 1;", constant_name)?.is_empty());
+    assert(lint_hits("let myThing = 1;", constant_name)?.shown() == [
+        `a top-level constant is named in ALL_CAPS: write "myThing" as "MY_THING"`,
+    ]);
+    // The caret goes under the name.
+    assert(lint_hits("let myThing = 1;", constant_name)?$span == [4..11]);
+    // No capital at all, and a lowercase letter among capitals.
+    assert(lint_hits("let _ = 1;", constant_name)?.len() == 1);
+    assert(lint_hits("let MAXx = 1;", constant_name)?.len() == 1);
+})
+
+# At least one capital letter, and no lowercase one.
+fn is_screaming_snake_case(self: str) -> bool {
+    self.any(|c| CAPITALS.contains(c)) && !self.any(|c| SMALL.contains(c))
+}.test({
+    assert("MAX".is_screaming_snake_case());
+    assert("S_KEYWORD".is_screaming_snake_case());
+    assert("HTTP_2".is_screaming_snake_case());
+    assert(!"max".is_screaming_snake_case());
+    assert(!"Max".is_screaming_snake_case());
+    assert(!"_".is_screaming_snake_case());
+    assert(!"_1".is_screaming_snake_case());
+})
+
+# `self` as it would be written in ALL_CAPS: a capital after the first character gets an
+# underscore before it unless one is there already.
+fn screaming_snake_case(self: str) -> str {
+    mut out = "";
+    for (let i, c : self) {
+        if (CAPITALS.contains(c) && i > 0 && !out.ends_with("_")) { set out = `{out}_`; };
+        set out = `{out}{c.capital()}`;
+    }
+    out
+}.test({
+    assert("myThing".screaming_snake_case() == "MY_THING");
+    assert("max".screaming_snake_case() == "MAX");
+    assert("maxValue2".screaming_snake_case() == "MAX_VALUE2");
+})
+
+# `self` as a capital, when it is a small letter.
+fn capital(self: char) -> char {
+    if (let some(i) = SMALL.find_index(|c| c == self)) { CAPITALS[i].value_or(self) } else { self }
+}.test({
+    assert('a'.capital() == 'A');
+    assert('Z'.capital() == 'Z');
+    assert('_'.capital() == '_');
+})

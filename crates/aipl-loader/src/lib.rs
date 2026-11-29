@@ -917,18 +917,8 @@ impl Loader {
                         }
                     }
                 }
-                let const_written = match item {
-                    Item::Const(c) => {
-                        check_const_name(c).map_err(|e| self.attribute(path, root, e))?;
-                        Some(c.name.clone())
-                    }
-                    _ => None,
-                };
                 let rewritten = rewrite_item(item, view, &ctor_cases)
                     .map_err(|e| self.attribute(path, root, e))?;
-                if let (Some(written), Item::Const(c)) = (&const_written, &rewritten) {
-                    check_const_value(written, c).map_err(|e| self.attribute(path, root, e))?;
-                }
                 merged.push(rewritten);
             }
         }
@@ -1142,66 +1132,6 @@ fn check_refinement_target(
     Ok(())
 }
 
-/// A top-level constant must be ALL_CAPS.
-///
-/// The rule keeps a use readable at the site that reads it: ALL_CAPS says "this
-/// name is not a binding from around here".
-fn check_const_name(c: &aipl_syntax::ast::ConstDecl) -> Result<(), Error> {
-    if !is_screaming_snake_case(&c.name) {
-        return Err(Error::at(
-            format!(
-                "a top-level constant is named in ALL_CAPS: write {:?} as {:?}",
-                c.name,
-                to_screaming_snake_case(&c.name)
-            ),
-            c.name.span.clone(),
-        ));
-    }
-    Ok(())
-}
-
-/// The value half of [`check_const_name`].
-///
-/// Run on the *rewritten* declaration, so a callee in the value carries its
-/// canonical name — which is what tells the `to_set` builtin apart from a user
-/// function of the same spelling. `written` is the name the author gave the
-/// constant, since the rewritten one is mangled.
-///
-/// A value that is not a literal is computed once, on first use, and the type
-/// of what it computes is the one thing the loader cannot infer for it.
-fn check_const_value(written: &str, c: &aipl_syntax::ast::ConstDecl) -> Result<(), Error> {
-    if !is_const_literal(&c.value) && c.ty.is_none() {
-        return Err(Error::at(
-            format!(
-                "a top-level constant that is given something to evaluate needs a type — \
-                 write `let {written}: <type> = ...;`, since a constant computed on first use \
-                 has no declaration to say what it returns"
-            ),
-            c.value.span.clone(),
-        ));
-    }
-    Ok(())
-}
-
-/// At least one letter, and no lowercase: `MAX`, `S_KEYWORD`, `HTTP_2`.
-fn is_screaming_snake_case(name: &str) -> bool {
-    name.chars().any(|ch| ch.is_ascii_uppercase())
-        && !name.chars().any(|ch| ch.is_ascii_lowercase())
-}
-
-/// `name` as it would be written in ALL_CAPS, for the diagnostic above.
-fn to_screaming_snake_case(name: &str) -> String {
-    let mut out = String::new();
-    for (i, ch) in name.chars().enumerate() {
-        if ch.is_ascii_uppercase() && i > 0 && !out.ends_with('_') {
-            out.push('_');
-        }
-        out.push(ch.to_ascii_uppercase());
-    }
-    out
-}
-
-/// Whether `e` is a literal a constant may stand for.
 /// Whether `callee` is the `to_set` builtin. The name has been rewritten to its
 /// canonical by now, which a user function cannot hold — so this is the check
 /// that a `to_set` in a constant is *the* one and not a same-named local.
@@ -1213,6 +1143,8 @@ fn is_to_set(callee: &Callee) -> bool {
     }
 }
 
+/// Whether `e` is a literal a constant may stand for. The `constant_needs_type` lint
+/// (`constant_needs_type.aipl`) holds the same rule, to say which constants need a type.
 fn is_const_literal(e: &Expr) -> bool {
     match &e.kind {
         ExprKind::Num(_)

@@ -201,3 +201,6 @@ typed tree: a spread of a set into an array literal (`[..s]` with `s: #{i64}`) f
 typed tree: `text.map(f)`, `text.map(|c| ..)` and `text$f()` on a `str` receiver make the typed route stop with "internal error: the typed route declined fn" (a `for (let c : text)` loop over the same string compiles), yet the `map` and `$` lints advise exactly those spellings; builtin_render.aipl loops with an `#[allow]` on the seed
 
 typed tree: the "typed route declined fn" error names no construct, so finding the offending expression means truncating the body by hand (a function nothing calls is never processed, so a bisect needs a test that calls it)
+
+loader:
+  `is_const_literal` (aipl-loader, for substituting constants) and the `constant_needs_type` lint hold the same rule; once substitution is AIPL the lint's `is_const_literal` is the only one
