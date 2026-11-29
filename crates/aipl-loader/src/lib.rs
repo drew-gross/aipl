@@ -796,14 +796,29 @@ impl Loader {
                             ))
                         }
                     }
-                } else if let (true, Some((_op, canonical_impl))) = (
+                } else if let (true, Some((op, canonical_impl))) = (
                     library == aipl_syntax::builtin::MAIN_LIBRARY,
                     aipl_syntax::operator_builtin(&n.name),
                 ) {
-                    // A named operator builtin can be aliased to any operator
-                    // name, though aliasing to a different operator than the one
-                    // it provides is confusing and generally a bad idea. The view
-                    // maps the operator spelling to the reserved `__builtin_*`
+                    // A named operator builtin may be renamed to an ordinary name,
+                    // but an operator spelling must be the one it provides: the
+                    // import list is what tells a reader what each operator does,
+                    // and `wrapping_add as -` would make `a - b` an addition.
+                    if local != n.name && aipl_syntax::is_operator_name(local) && local != op {
+                        return Err(self.attribute(
+                            path,
+                            root,
+                            Error::at(
+                                format!(
+                                    "\"{}\" provides the operator \"{op}\", so it cannot be \
+                                     imported as \"{local}\" — write \"{} as {op}\"",
+                                    n.name, n.name
+                                ),
+                                n.span.clone(),
+                            ),
+                        ));
+                    }
+                    // The view maps the operator spelling to the reserved `__builtin_*`
                     // impl, so a use of the operator resolves (in `rewrite_expr`)
                     // to a call to that impl — codegen intrinsifies it. Different
                     // builtins on the same operator (`wrapping_add`/`saturating_add`

@@ -172,7 +172,6 @@ misc cleanup:
     ty -> type
     show_* to just show, make into self, callers can import as if necessary (if multiple in same file, can stick to show_* but still use self)
   unused_imports should be a self method
-  dict_spread_message and co should be consts not functions
   enforce appropriate use of enter_alternate_screen() and leave_alternate_screen() somehow
   read file needs to decode to meet the "no terminal escapes in strings" constraint.  Or just return byte array.
   should maybe have a "in raw mode" effect that blocks !prints i.e. stdin mode is "scoped"
@@ -273,8 +272,6 @@ dev loop:
 self-hosting:
   make formatter command that is fully self-hosted
   rough order of what's left:
-    lints
-      #[allow] sidechannel disappears
     loader
       `bake`, import resolution, flatten
     checker
@@ -289,7 +286,6 @@ highlighter:
   integrate syntect (somehow) (or just make something like syntect, or syncat)
 
 test framework:
-  list number of assertions that were run
   generalize the concept of shims that count calls for test purposes
 
 env:
@@ -320,7 +316,6 @@ lsp:
 bugs:
   check --fix could format one file while another is reading. Need to make formatting single-threaded or somehing maybe?
   (A) -> T* and ((A) -> T)* meaning the same thing is crazy, thats not how brackets should work
-  import wrapping_add as ++ should work
   improve error message for unshimmed effects in tests
   set tracker = params; from inside a shim closure should work
   Printing a call that constant-folds to none (for example print({f(0)}) with f returning None) fails with "to_str: rendering none is not yet supported"

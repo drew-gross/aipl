@@ -1,0 +1,12 @@
+# An operator builtin is imported under the operator it provides. `wrapping_add` is `+`; aliasing
+# it to another operator spelling would make `a - b` an addition, so the import is refused.
+
+import { wrapping_add as - } from builtins;
+
+fn difference(a: i64, b: i64) -> i64 { a - b }
+--- check --compile ---
+error: "wrapping_add" provides the operator "+", so it cannot be imported as "-" — write "wrapping_add as +"
+ --> ./tests/cases/imports/err_operator_alias_mismatch.aipl:4:10
+  |
+4 | import { wrapping_add as - } from builtins;
+  |          ^^^^^^^^^^^^
