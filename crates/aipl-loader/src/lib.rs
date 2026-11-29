@@ -134,7 +134,7 @@ pub fn load_program_overlay(
         project_root: project_root.and_then(|p| p.canonicalize().ok()),
         ..Loader::default()
     };
-    loader.load_source(&root_canon, source)?;
+    loader.load_root_text(&root_canon, source)?;
     loader.load_builtins(&root_canon)?;
     Ok(loader.flatten(&root_canon)?)
 }
@@ -153,7 +153,7 @@ pub fn load_program_str(source: &str, dbg: DebugOptions) -> Result<Program, Vec<
         .unwrap_or_else(|_| PathBuf::from("."))
         .join("__aipl_ffi_root__.aipl");
     loader.entry = Some(root.clone());
-    loader.load_source(&root, source)?;
+    loader.load_root_text(&root, source)?;
     loader.load_builtins(&root)?;
     Ok(loader.flatten(&root)?)
 }
@@ -270,56 +270,193 @@ struct ResolvedImport {
     from: PathBuf,
 }
 
-impl Loader {
-    fn load(&mut self, path: &Path) -> Result<(), Vec<Error>> {
-        if self.files.contains_key(path) {
-            return Ok(());
+/// A file a loaded file imports, as that file names it.
+struct ImportTarget {
+    path: PathBuf,
+    /// What the import wrote, for a diagnostic.
+    from: String,
+    /// Where it is written.
+    span: Span,
+}
+
+/// Where a file waiting to be loaded was asked for.
+struct ImportedBy {
+    importer: PathBuf,
+    from: String,
+    span: Span,
+}
+
+/// A file the loader has yet to read: the root, or one a loaded file imports.
+struct Pending {
+    path: PathBuf,
+    imported_by: Option<ImportedBy>,
+}
+
+impl Pending {
+    fn root(path: &Path) -> Pending {
+        Pending {
+            path: path.to_path_buf(),
+            imported_by: None,
         }
-        self.dbg
-            .trace("loader", format_args!("load `{}`", path.display()));
-        let src = fs::read_to_string(path)
-            .map_err(|e| Error::msg(format!("read {}: {e}", path.display())))?;
-        self.load_source(path, &src)
+    }
+}
+
+/// The text of the file at `path`, read from the disk: the one way the loader gets a file's
+/// text that is not handed to it. A failure says what went wrong with the file and not which
+/// file: the caller knows, and says it as the import that asked, or as the root.
+fn read_from_disk(path: &Path) -> Result<String, Error> {
+    fs::read_to_string(path).map_err(|e| Error::msg(e.to_string()))
+}
+
+/// The file an import `from`, written in the file at `importer`, names: `from` resolved against
+/// the importer's directory, with `.` and `..` folded out. Lexical, so nothing is asked of the
+/// disk to say which file an import means.
+fn disk_import_path(importer: &Path, from: &str) -> PathBuf {
+    use std::path::Component;
+    let mut path = PathBuf::new();
+    let dir = importer.parent().unwrap_or(Path::new("."));
+    for component in dir.components().chain(Path::new(from).components()) {
+        match component {
+            Component::Prefix(_) | Component::RootDir => path.push(component.as_os_str()),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                path.pop();
+            }
+            Component::Normal(part) => path.push(part),
+        }
+    }
+    path
+}
+
+impl Loader {
+    /// Load the file at `path` and every file it imports, in turn, from the disk.
+    fn load(&mut self, path: &Path) -> Result<(), Vec<Error>> {
+        self.load_files(vec![Pending::root(path)], &mut read_from_disk)
     }
 
-    /// Parse `src` as the file at `path`, register it, and recurse into its
-    /// path imports. `load` reads `src` from disk; the FFI supplies it directly.
-    fn load_source(&mut self, path: &Path, src: &str) -> Result<(), Vec<Error>> {
+    /// Load every file reachable from `queue`, the files imported *by* a file only once its own
+    /// text has been read and parsed: read a file, parse and lint it, scan the result for what it
+    /// imports, queue those. The text comes from `read`, which is the one place the loader touches
+    /// a disk; everything else works on source text and the names of the files it came from.
+    ///
+    /// The queue is a stack, and a file's imports are queued in reverse, so the files are visited
+    /// in the order a depth-first walk of their imports would: a file's index is its place in that
+    /// order, and it is in the name of everything the file defines (`__m<N>__f`).
+    fn load_files(
+        &mut self,
+        mut queue: Vec<Pending>,
+        read: &mut dyn FnMut(&Path) -> Result<String, Error>,
+    ) -> Result<(), Vec<Error>> {
+        while let Some(Pending { path, imported_by }) = queue.pop() {
+            // The file that imported it asked for it by a name that has to be right, and a
+            // file with sections is not one that can be imported: it is a case of its own.
+            if let Some(imported) = &imported_by {
+                if let Some(file) = self.files.get(&path) {
+                    // Loaded already, which was checked when it was first imported — except the
+                    // entry, which was loaded before anything imported it.
+                    if self.entry.as_deref() == Some(path.as_path()) {
+                        refuse_sectioned_import(&file.source, imported)
+                            .map_err(|e| self.attribute_to(&imported.importer, e))?;
+                    }
+                    continue;
+                }
+            } else if self.files.contains_key(&path) {
+                continue;
+            }
+            self.dbg
+                .trace("loader", format_args!("load `{}`", path.display()));
+            let src = read(&path).map_err(|e| match &imported_by {
+                Some(imported) => self.attribute_to(
+                    &imported.importer,
+                    Error::at(
+                        format!("import {:?}: {}", imported.from, e.message),
+                        imported.span.clone(),
+                    ),
+                ),
+                None => vec![Error::msg(format!(
+                    "read {}: {}",
+                    path.display(),
+                    e.message
+                ))],
+            })?;
+            if let Some(imported) = &imported_by {
+                refuse_sectioned_import(&src, imported)
+                    .map_err(|e| self.attribute_to(&imported.importer, e))?;
+            }
+            let targets = self.load_source(&path, &src)?;
+            for target in targets.into_iter().rev() {
+                queue.push(Pending {
+                    path: target.path,
+                    imported_by: Some(ImportedBy {
+                        importer: path.clone(),
+                        from: target.from,
+                        span: target.span,
+                    }),
+                });
+            }
+        }
+        Ok(())
+    }
+
+    /// Parse `src` as the file at `path`, register it, and return the files it imports, in the
+    /// order it imports them, for the caller to load. `load_files` reads `src`; the FFI and the
+    /// editor supply it directly.
+    fn load_source(&mut self, path: &Path, src: &str) -> Result<Vec<ImportTarget>, Vec<Error>> {
         let is_entry = self.entry.as_deref() == Some(path);
         let root = self.project_root.clone();
         self.load_source_inner(path, src)
             .map_err(|errs| tag_origin(is_entry, path, root.as_deref(), src, errs))
     }
 
-    fn load_source_inner(&mut self, path: &Path, src: &str) -> Result<(), Vec<Error>> {
+    fn load_source_inner(
+        &mut self,
+        path: &Path,
+        src: &str,
+    ) -> Result<Vec<ImportTarget>, Vec<Error>> {
         if self.files.contains_key(path) {
-            return Ok(());
+            return Ok(Vec::new());
         }
         // Keep the original Error (including span) so `render()` can show
         // the caret pointing into the imported file's source. The path
         // tied to that source is implicit from the source line itself.
         let (program, type_uses) = self.parse_and_lint(src, path)?;
+        let mut targets = Vec::new();
         let (items, imports, builtin_imports) = self.prepare(program, |from, span| {
-            let parent = path.parent().unwrap_or_else(|| Path::new("."));
-            let candidate = parent.join(from);
-            let target = canonicalize(&candidate)
-                .map_err(|e| Error::at(format!("import {from:?}: {}", e.message), span.clone()))?;
-            // A loaded file was checked when first imported, except the entry, which
-            // is loaded before anything imports it.
-            if !self.files.contains_key(&target) || self.entry.as_deref() == Some(&target) {
-                refuse_sectioned_import(&target, from, span)?;
-            }
+            let target = disk_import_path(path, from);
+            targets.push(ImportTarget {
+                path: target.clone(),
+                from: from.to_string(),
+                span,
+            });
             Ok(target)
         })?;
-
-        // Reserve the slot *before* recursing so cycles short-circuit at
-        // `files.contains_key` above.
-        let import_paths: Vec<PathBuf> = imports.iter().map(|i| i.from.clone()).collect();
         self.insert_file(path, src, items, imports, builtin_imports, type_uses);
-        for from in import_paths {
-            self.load(&from)?;
-        }
-        Ok(())
+        Ok(targets)
+    }
+
+    /// Load the root file whose text is `source` — not read from the disk, as an editor's buffer
+    /// is not — and every file it imports.
+    fn load_root_text(&mut self, root: &Path, source: &str) -> Result<(), Vec<Error>> {
+        let targets = self.load_source(root, source)?;
+        let queue = targets
+            .into_iter()
+            .rev()
+            .map(|target| Pending {
+                path: target.path,
+                imported_by: Some(ImportedBy {
+                    importer: root.to_path_buf(),
+                    from: target.from,
+                    span: target.span,
+                }),
+            })
+            .collect();
+        self.load_files(queue, &mut read_from_disk)
+    }
+
+    /// `err`, attributed to the loaded file `importer`: the caret lands in its source.
+    fn attribute_to(&self, importer: &Path, err: Error) -> Vec<Error> {
+        let root = self.entry.clone().unwrap_or_else(|| importer.to_path_buf());
+        vec![self.attribute(importer, &root, err)]
     }
 
     /// Parse `src`, the file at `path`, refusing it if the per-file lints (squelched by its
@@ -2360,18 +2497,16 @@ fn import_conflict(
     }
 }
 
-/// The name of the first `--- section ---` the file at `target` has, if it has one. A file with
-/// sections is a case of its own, checked against them with its own companions: anything that
-/// loads it other than `aipl check` would run its code and silently drop the sections, its
-/// `.test` blocks and its `file:` companions.
-fn first_section_name(target: &Path) -> Option<String> {
-    // A read error is reported by the load that follows.
-    let src = fs::read_to_string(target).ok()?;
+/// The name of the first `--- section ---` that `src` has, if it has one. A file with sections is
+/// a case of its own, checked against them with its own companions: anything that loads it other
+/// than `aipl check` would run its code and silently drop the sections, its `.test` blocks and its
+/// `file:` companions.
+fn first_section_name(src: &str) -> Option<String> {
     // A marker starts at column 0, so most files need no section scan.
     if !(src.starts_with("---") || src.contains("\n---")) {
         return None;
     }
-    let (_, sections) = aipl_parser::split_test_sections(&src);
+    let (_, sections) = aipl_parser::split_test_sections(src);
     sections
         .lines()
         .next()
@@ -2382,7 +2517,11 @@ fn first_section_name(target: &Path) -> Option<String> {
 /// Refuse to load the root file `root` when it has `--- section ---` blocks: only `aipl check`
 /// takes a file with sections.
 fn refuse_sectioned_root(root: &Path) -> Result<(), Error> {
-    match first_section_name(root) {
+    // A read error is reported by the load that follows.
+    let Ok(src) = fs::read_to_string(root) else {
+        return Ok(());
+    };
+    match first_section_name(&src) {
         None => Ok(()),
         Some(name) => Err(Error::msg(format!(
             "{}: this file has a `--- {name} ---` section, which makes it a case of its own, and \
@@ -2392,19 +2531,20 @@ fn refuse_sectioned_root(root: &Path) -> Result<(), Error> {
     }
 }
 
-/// Refuse to import the file at `target` when it has `--- section ---` blocks — see
+/// Refuse to import the file whose text is `src` when it has `--- section ---` blocks — see
 /// [`first_section_name`].
-fn refuse_sectioned_import(target: &Path, from: &str, span: Span) -> Result<(), Error> {
-    let Some(name) = first_section_name(target) else {
+fn refuse_sectioned_import(src: &str, imported: &ImportedBy) -> Result<(), Error> {
+    let Some(name) = first_section_name(src) else {
         return Ok(());
     };
     Err(Error::at(
         format!(
-            "import {from:?}: that file has a `--- {name} ---` section, which makes it a case \
+            "import {:?}: that file has a `--- {name} ---` section, which makes it a case \
              of its own, and a file with sections cannot be imported — move what is shared \
-             into a file without sections"
+             into a file without sections",
+            imported.from
         ),
-        span,
+        imported.span.clone(),
     ))
 }
 
