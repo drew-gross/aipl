@@ -7,48 +7,47 @@
 
 import {
     any,
-    collect_arms,
     contains,
     ends_with,
     equal as ==,
-    filter,
     find_index,
     greater_than as >,
     is_empty,
     len,
     logical_and as &&,
     logical_not as !,
-    map,
     value_or,
 } from builtins;
-import { Const, Program } from "../item.aipl";
-import { LintHit, lint_hits, lint_message, shown } from "./lint_hit.aipl";
+import { ParseFailure } from "../grammar_aipl.aipl";
+import { ConstDecl } from "../item.aipl";
+import { LintHit, OfConstant, lint_message, lint_program_hits, shown } from "./lint_hit.aipl";
 
 let CAPITALS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 let SMALL: str = "abcdefghijklmnopqrstuvwxyz";
 
-# A hit for each constant of `program` whose name is not ALL_CAPS, at the name.
-pub fn constant_name(Program { items }) -> LintHit[] {
-    items
-        .collect_arms::<Const>()
-        $0
-        .filter(|c| !c.name.text.is_screaming_snake_case())
-        .map(|c| lint_message(
-            `a top-level constant is named in ALL_CAPS: write "{c.name.text}" as "{c.name.text.screaming_snake_case()}"`,
-            span=c.name.span,
-        ))
+# The hit for the constant `self` when its name is not ALL_CAPS, at the name.
+pub fn constant_name(self: ConstDecl) -> LintHit? {
+    let name = self.name.text;
+    if (name.is_screaming_snake_case()) { return none; };
+    some(lint_message(
+        `a top-level constant is named in ALL_CAPS: write "{name}" as "{name.screaming_snake_case()}"`,
+        span=self.name.span,
+    ))
 }.test({
-    assert(lint_hits("let LIMIT = 1;", constant_name)?.is_empty());
-    assert(lint_hits("let HTTP_2 = 1;", constant_name)?.is_empty());
-    assert(lint_hits("let myThing = 1;", constant_name)?.shown() == [
+    fn hits(src: str) -> LintHit[]!ParseFailure {
+        lint_program_hits(src, OfConstant(constant_name))
+    }
+    assert(hits("let LIMIT = 1;")?.is_empty());
+    assert(hits("let HTTP_2 = 1;")?.is_empty());
+    assert(hits("let myThing = 1;")?.shown() == [
         `a top-level constant is named in ALL_CAPS: write "myThing" as "MY_THING"`,
     ]);
     // The caret goes under the name.
-    assert(lint_hits("let myThing = 1;", constant_name)?$span == [4..11]);
+    assert(hits("let myThing = 1;")?$span == [4..11]);
     // No capital at all, and a lowercase letter among capitals.
-    assert(lint_hits("let _ = 1;", constant_name)?.len() == 1);
-    assert(lint_hits("let MAXx = 1;", constant_name)?.len() == 1);
+    assert(hits("let _ = 1;")?.len() == 1);
+    assert(hits("let MAXx = 1;")?.len() == 1);
 })
 
 # At least one capital letter, and no lowercase one.

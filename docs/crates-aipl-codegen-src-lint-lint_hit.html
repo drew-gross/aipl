@@ -394,6 +394,80 @@
 
 
 
+        <section class="item" id="item-ProgramRun">
+          <h3>
+            <a class="anchor" href="#item-ProgramRun">ProgramRun</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant ProgramRun</code></pre>
+
+          <div class="doc"><p>A lint of the program rather than of one function, by what it reads: the whole program, or each constant declaration in it, which the framework finds so the lint takes the declaration itself.</p></div>
+
+
+
+          <ul class="cases">
+
+            <li id="item-OfProgram"><code>OfProgram((Program) -&#62; LintHit[])</code>
+
+
+            </li>
+
+            <li id="item-OfConstant"><code>OfConstant((ConstDecl) -&#62; LintHit[])</code>
+
+
+            </li>
+
+          </ul>
+
+        </section>
+
+
+
+        <section class="item" id="item-ProgramLint">
+          <h3>
+            <a class="anchor" href="#item-ProgramLint">ProgramLint</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct ProgramLint</code></pre>
+
+          <div class="doc"><p>A program lint, under the name of its file.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-run_program_lints">
+          <h3>
+            <a class="anchor" href="#item-run_program_lints">run_program_lints</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn run_program_lints(self: Program, lints: ProgramLint[]) -&#62; LintHit[]</code></pre>
+
+          <div class="doc"><p>What each of <code>lints</code> says of <code>self</code>: a lint of one kind of declaration is run over every one of that kind, and what it says points at the declaration's name unless it points somewhere in particular.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-lint_program_hits">
+          <h3>
+            <a class="anchor" href="#item-lint_program_hits">lint_program_hits</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn lint_program_hits(src: str, run: ProgramRun) -&#62; LintHit[]!ParseFailure</code></pre>
+
+          <div class="doc"><p>What the program lint <code>run</code> says of the program <code>src</code> parses to, as it says it. The way a program lint's <code>.test</code> blocks run it: pass the lint's run, <code>OfConstant(constant_name)</code>.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-Lint">
           <h3>
             <a class="anchor" href="#item-Lint">Lint</a>

@@ -47,6 +47,7 @@ import {
     LintHit,
     OfAssign,
     OfCall,
+    OfConstant,
     OfConstruct,
     OfFunction,
     OfInterpolation,
@@ -57,11 +58,13 @@ import {
     OfSetLitNode,
     OfSlice,
     OfTailMatches,
+    ProgramLint,
     filled,
     functions,
     hit,
     lint_lints_filled_messages,
     lint_lints_unfilled,
+    run_program_lints,
     shown,
     unfilled_hits_of,
 } from "./lint_hit.aipl";
@@ -156,6 +159,15 @@ pub fn all_lints() -> Lint[] {
     ]
 }
 
+# Every lint of the program, under the name of its file, in the order its hits are reported. A lint
+# of one kind of declaration takes the declaration itself and is run over each.
+pub fn all_program_lints() -> ProgramLint[] {
+    [
+        ProgramLint { name: "constant_name", run: OfConstant(constant_name) },
+        ProgramLint { name: "constant_needs_type", run: OfConstant(constant_needs_type) },
+    ]
+}
+
 # The lints named `names`, or the first name no lint has.
 fn lints_named(names: str[]) -> Lint[]!ParseFailure {
     let registry = all_lints();
@@ -214,8 +226,7 @@ pub fn lint(program: ResolvedProgram) -> FilledHit[] {
         |lint| lint.name != "step_by_one" && lint.name != "compound_assign",
     );
     let others = [
-        ..constant_name(program),
-        ..constant_needs_type(program),
+        ..program.run_program_lints(all_program_lints()),
         ..import_non_aipl_file(program),
         ..reserved_names_not_bound(program),
         ..unused_imports(program),

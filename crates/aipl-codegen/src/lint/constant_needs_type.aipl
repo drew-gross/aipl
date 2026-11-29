@@ -12,60 +12,39 @@
 #
 # The hit cannot be squelched: a constant that is computed and has no type has nothing to return.
 
-import {
-    collect_arms,
-    equal as ==,
-    filter,
-    is_case,
-    is_empty,
-    len,
-    logical_and as &&,
-    logical_not as !,
-    logical_or as ||,
-    map,
-} from builtins;
+import { equal as ==, is_case, is_empty, len, logical_or as ||, not_equal as != } from builtins;
 import { ToSet } from "../builtin_table.aipl";
 import { Bool, Call, Char, Expr, FloatLit, Neg, Num, Str, Unit } from "../expr.aipl";
-import { Const, Program } from "../item.aipl";
-import { LintHit, lint_hits, lint_message, shown } from "./lint_hit.aipl";
+import { ParseFailure } from "../grammar_aipl.aipl";
+import { ConstDecl } from "../item.aipl";
+import { LintHit, OfConstant, lint_message, lint_program_hits, shown } from "./lint_hit.aipl";
 
-# A hit for each constant of `program` whose value is computed and that has no declared type, at
-# the value.
-pub fn constant_needs_type(Program { items }) -> LintHit[] {
-    items
-        .collect_arms::<Const>()
-        $0
-        .filter(|c| !c.value.is_const_literal() && c.ty == none)
-        .map(|c| lint_message(
-            `a top-level constant that is given something to evaluate needs a type — write \`let {c.name.text}: <type> = ...;\`, since a constant computed on first use has no declaration to say what it returns`,
-            span=c.value.span,
-            squelchable=false,
-        ))
+# The hit for the constant `self` when its value is computed and it has no declared type, at the
+# value.
+pub fn constant_needs_type(self: ConstDecl) -> LintHit? {
+    if (self.value.is_const_literal() || self.ty != none) { return none; };
+    some(lint_message(
+        `a top-level constant that is given something to evaluate needs a type — write \`let {self.name.text}: <type> = ...;\`, since a constant computed on first use has no declaration to say what it returns`,
+        span=self.value.span,
+        squelchable=false,
+    ))
 }.test({
-    assert(lint_hits(`let N = 1; let S = "a"; let M = -1;`, constant_needs_type)?.is_empty());
-    assert(lint_hits("fn two() -> i64 { 2 } let N: i64 = two();", constant_needs_type)?.is_empty());
-    assert(
-        lint_hits(
-            """import { to_set } from sets; let C: #{char} = "ab".to_set();""",
-            constant_needs_type,
-        )?.is_empty(),
-    );
-    assert(lint_hits("fn two() -> i64 { 2 } let VALUE = two();", constant_needs_type)?.shown() == [
+    fn hits(src: str) -> LintHit[]!ParseFailure {
+        lint_program_hits(src, OfConstant(constant_needs_type))
+    }
+    assert(hits(`let N = 1; let S = "a"; let M = -1;`)?.is_empty());
+    assert(hits("fn two() -> i64 { 2 } let N: i64 = two();")?.is_empty());
+    assert(hits("""import { to_set } from sets; let C: #{char} = "ab".to_set();""")?.is_empty());
+    assert(hits("fn two() -> i64 { 2 } let VALUE = two();")?.shown() == [
         "a top-level constant that is given something to evaluate needs a type — write `let VALUE: <type> = ...;`, since a constant computed on first use has no declaration to say what it returns",
     ]);
     // The caret goes under the value, and no marker can keep it.
-    assert(lint_hits("fn two() -> i64 { 2 } let VALUE = two();", constant_needs_type)?$span == [
-        34..39,
-    ]);
-    assert(lint_hits(
-        "fn two() -> i64 { 2 } let VALUE = two();",
-        constant_needs_type,
-    )?$squelchable == [false]);
+    assert(hits("fn two() -> i64 { 2 } let VALUE = two();")?$span == [34..39]);
+    assert(hits("fn two() -> i64 { 2 } let VALUE = two();")?$squelchable == [false]);
     // Only a literal receiver makes `to_set` a literal.
     assert(
-        lint_hits(
+        hits(
             """import { to_set } from sets; fn f() -> str { "a" } let C = f().to_set();""",
-            constant_needs_type,
         )?.len() == 1,
     );
 })

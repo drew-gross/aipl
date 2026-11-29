@@ -55,7 +55,7 @@ import {
 } from "../expr.aipl";
 import { ParseFailure, aipl_parse_surface_file } from "../grammar_aipl.aipl";
 import { hoist_test_fns } from "../hoist_test_fns.aipl";
-import { Function, Item, LoweredFn, Program } from "../item.aipl";
+import { Const, ConstDecl, Function, Item, LoweredFn, Program } from "../item.aipl";
 import {
     ResolvedProgram,
     resolve_callees,
@@ -367,6 +367,61 @@ variant LintRun =
     | OfSlice((Slice) -> LintHit*)
     | OfConstruct((Construct) -> LintHit*)
     | OfLetMut((LetMut) -> LintHit*)
+
+# A lint of the program rather than of one function, by what it reads: the whole program, or each
+# constant declaration in it, which the framework finds so the lint takes the declaration itself.
+variant ProgramRun = OfProgram((Program) -> LintHit*) | OfConstant((ConstDecl) -> LintHit*)
+
+# A program lint, under the name of its file.
+struct ProgramLint { name: str, run: ProgramRun }
+
+# What each of `lints` says of `self`: a lint of one kind of declaration is run over every one of
+# that kind, and what it says points at the declaration's name unless it points somewhere in
+# particular.
+pub fn run_program_lints(self: Program, lints: ProgramLint[]) -> LintHit[] {
+    mut hits: LintHit[] = [];
+    for (let ProgramLint { run } : lints) {
+        match (run) {
+            OfProgram(lint_run) => {
+                set hits.extend(lint_run(self));
+            },
+            OfConstant(lint_run) => {
+                for (let constant : self.items.collect_arms::<Const>()$0) {
+                    set hits.extend(lint_run(constant)$at(constant.name.span));
+                }
+            },
+        };
+    }
+    hits
+}.test({
+    // A lint of constants is run over each one, and its hits point at the name unless it said where.
+    assert(lint_program_hits(
+        "let A = 1; let B = 2;",
+        OfConstant(|c| [lint_message(c.name.text)]),
+    )?$span == [4..5, 15..16]);
+    assert(lint_program_hits(
+        "let A = 1; let B = 2;",
+        OfConstant(|c| [lint_message(c.name.text, span=0..1)]),
+    )?$span == [0..1, 0..1]);
+    // A lint of the program is run once.
+    assert(
+        lint_program_hits(
+            "let A = 1; let B = 2;",
+            OfProgram(|program| [lint_message("once")]),
+        )?.len() == 1,
+    );
+})
+
+# What the program lint `run` says of the program `src` parses to, as it says it. The way a program
+# lint's `.test` blocks run it: pass the lint's run, `OfConstant(constant_name)`.
+pub fn lint_program_hits(src: str, run: ProgramRun) -> LintHit[]!ParseFailure {
+    ok(
+        aipl_parse_surface_file(src)?.program
+            .hoist_test_fns()
+            .resolve_callees()
+            .run_program_lints([ProgramLint { name: "test", run }]),
+    )
+}
 
 # A lint, under the name of its file.
 struct Lint { name: str, run: LintRun }
