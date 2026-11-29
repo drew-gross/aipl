@@ -22,6 +22,7 @@
 # not parse.
 
 import { Span, contains, equal as ==, is_empty, len, logical_not as ! } from builtins;
+import { baked } from "./bake.aipl";
 import { desugar } from "./desugar.aipl";
 import {
     ParseFailure,
@@ -126,6 +127,23 @@ pub fn parse_and_partial_load(src: str) -> PartialLoad!ParseFailure {
     // A top-level `test({ .. })` leaves only the function its block is.
     let standalone = parse_and_partial_load("test({ assert(true); })")?;
     assert(standalone.program.items$item_name() == ["__test$__test_block_1"]);
+})
+
+# `parse_and_partial_load`, then the baking of `assert` and `trace` with the name the file goes by,
+# which only the loader knows. The lints have read the program as written by then.
+pub fn parse_and_bake(src: str, label: str) -> PartialLoad!ParseFailure {
+    let load = parse_and_partial_load(src)?;
+    ok(PartialLoad { ..load, program: load.program.baked(src, label) })
+}.test({
+    // A test's `assert` carries the place it was written, behind the file's name.
+    let PartialLoad { program } = parse_and_bake("fn f() { }.test({ assert(true); })", "./f.aipl")?;
+    assert(program.show_program().contains("__assert"));
+    assert(program.show_program().contains("./f.aipl:1 true"));
+
+    // The lints are the unbaked program's.
+    assert(parse_and_bake("fn f() { trace() }", "./f.aipl")?.lints$message == [
+        "`trace` takes exactly one argument: the expression to print (got 0)",
+    ]);
 })
 
 // A function's name, and the empty string for any other item.

@@ -79,6 +79,7 @@ import { push_loop_collect_ok } from "./push_loop_collect_ok.aipl";
 import { push_loop_pipeline } from "./push_loop_pipeline.aipl";
 import { push_loop_zip_with } from "./push_loop_zip_with.aipl";
 import { redundant_slice_bound } from "./redundant_slice_bound.aipl";
+import { reserved_call_arity } from "./reserved_call_arity.aipl";
 import { reserved_names_not_bound } from "./reserved_names_not_bound.aipl";
 import { return_loop_any_all } from "./return_loop_any_all.aipl";
 import { return_loop_find_if } from "./return_loop_find_if.aipl";
@@ -100,6 +101,7 @@ import { with_value_or_self } from "./with_value_or_self.aipl";
 # of one kind of node is run over each node of that kind in a function's body.
 pub fn all_lints() -> Lint[] {
     [
+        Lint { name: "reserved_call_arity", run: OfFunction(reserved_call_arity) },
         Lint { name: "destructure", run: OfFunction(destructure) },
         Lint { name: "unused_binding", run: OfFunction(unused_binding) },
         Lint { name: "fn_body_type_stutter", run: OfFunction(fn_body_type_stutter) },

@@ -14,13 +14,12 @@
 
 mod bake;
 mod kwargs;
-pub use bake::set_source_loc_hook;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use aipl_parser::parse_and_lint;
+use aipl_parser::parse_and_bake;
 use aipl_syntax::ast::Callee;
 use aipl_syntax::ast::{
     Expr, ExprKind, FieldInit, Function, ImportDecl, ImportName, ImportSource, Item, LambdaParam,
@@ -283,21 +282,19 @@ impl Loader {
         // Keep the original Error (including span) so `render()` can show
         // the caret pointing into the imported file's source. The path
         // tied to that source is implicit from the source line itself.
-        let (program, type_uses) = self.parse_and_lint(src)?;
-        let (items, imports, builtin_imports) =
-            self.prepare(program, path, src, |from, span| {
-                let parent = path.parent().unwrap_or_else(|| Path::new("."));
-                let candidate = parent.join(from);
-                let target = canonicalize(&candidate).map_err(|e| {
-                    Error::at(format!("import {from:?}: {}", e.message), span.clone())
-                })?;
-                // A loaded file was checked when first imported, except the entry, which
-                // is loaded before anything imports it.
-                if !self.files.contains_key(&target) || self.entry.as_deref() == Some(&target) {
-                    refuse_sectioned_import(&target, from, span)?;
-                }
-                Ok(target)
-            })?;
+        let (program, type_uses) = self.parse_and_lint(src, path)?;
+        let (items, imports, builtin_imports) = self.prepare(program, |from, span| {
+            let parent = path.parent().unwrap_or_else(|| Path::new("."));
+            let candidate = parent.join(from);
+            let target = canonicalize(&candidate)
+                .map_err(|e| Error::at(format!("import {from:?}: {}", e.message), span.clone()))?;
+            // A loaded file was checked when first imported, except the entry, which
+            // is loaded before anything imports it.
+            if !self.files.contains_key(&target) || self.entry.as_deref() == Some(&target) {
+                refuse_sectioned_import(&target, from, span)?;
+            }
+            Ok(target)
+        })?;
 
         // Reserve the slot *before* recursing so cycles short-circuit at
         // `files.contains_key` above.
@@ -309,34 +306,25 @@ impl Loader {
         Ok(())
     }
 
-    /// Parse `src`, refusing it if the per-file lints (squelched by its `#[allow]`
-    /// markers) have anything to say. Before the `trace` rewrite in
-    /// [`Loader::prepare`], so a lint sees what the author wrote rather than the
-    /// block it desugars to.
-    fn parse_and_lint(&self, src: &str) -> Result<(Program, Vec<Span>), Vec<Error>> {
-        let parsed = parse_and_lint(src)?;
+    /// Parse `src`, the file at `path`, refusing it if the per-file lints (squelched by its
+    /// `#[allow]` markers) have anything to say. The lints read what the author wrote; the
+    /// program that comes back has its `assert` and `trace` calls baked with the file's name.
+    fn parse_and_lint(&self, src: &str, path: &Path) -> Result<(Program, Vec<Span>), Vec<Error>> {
+        let label = bake::location_label(path, self.project_root.as_deref());
+        let parsed = parse_and_bake(src, &label)?;
         if !parsed.lints.is_empty() {
             return Err(parsed.lints);
         }
         Ok((parsed.program, parsed.type_uses))
     }
 
-    /// Check `program`, bake its reserved calls, and split its items into the
-    /// declarations, the path imports (each resolved to a file by `resolve`, given
+    /// Split `program`'s items into the declarations, the path imports (each resolved to a file by `resolve`, given
     /// the import's text and span) and the names imported from builtins.
     fn prepare(
         &self,
-        mut program: Program,
-        path: &Path,
-        src: &str,
+        program: Program,
         mut resolve: impl FnMut(&str, Span) -> Result<PathBuf, Error>,
     ) -> Result<(Vec<Item>, Vec<ResolvedImport>, Vec<LibraryImport>), Vec<Error>> {
-        bake::bake(
-            &mut program.items,
-            src,
-            &bake::location_label(path, self.project_root.as_deref()),
-        )?;
-
         let mut items = Vec::new();
         let mut imports = Vec::new();
         let mut builtin_imports = Vec::new();
@@ -494,7 +482,7 @@ impl Loader {
     }
 
     fn register_virtual_inner(&mut self, key: PathBuf, src: &str) -> Result<(), Vec<Error>> {
-        let (program, type_uses) = self.parse_and_lint(src)?;
+        let (program, type_uses) = self.parse_and_lint(src, &key)?;
         // A caller-supplied name, so a wrong one is a caller error to report,
         // not an invariant to assert: `load_program_sources` returns a `Result`
         // precisely so a host learns what to fix.
@@ -509,9 +497,8 @@ impl Loader {
             ))
             .into());
         }
-        let (items, imports, builtin_imports) = self.prepare(program, &key, src, |from, _| {
-            Ok(virtual_import_path(&key, from))
-        })?;
+        let (items, imports, builtin_imports) =
+            self.prepare(program, |from, _| Ok(virtual_import_path(&key, from)))?;
         if self.insert_file(&key, src, items, imports, builtin_imports, type_uses) {
             return Err(Error::msg(format!(
                 "duplicate source {:?} in compile_sources",

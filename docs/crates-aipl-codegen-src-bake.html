@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>crates/aipl-codegen/src/bake.aipl — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1><code>crates/aipl-codegen/src/bake.aipl</code></h1>
+
+      <div class="module-doc"><p>Baking the two reserved calls, <code>assert(cond)</code> and <code>trace(expr)</code>, with the place each is written.</p><p>Both are names the language keeps for itself, rewritten in place into a call to an intrinsic that carries the argument's source location as a string: <code>assert(x == 1)</code> in test code becomes <code>__assert(x == 1, &quot;sub/lib.aipl:13 x == 1&quot;)</code>, and <code>trace(v + 2)</code> anywhere becomes a block that prints the location and the value and yields it, so a trace can wrap a subexpression in place.</p><p>It happens after the lints, which read what the author wrote, and after desugaring, so what it rewrites is the tree every later pass reads. A call of either name with other than one argument is left as it is: the <code>reserved_call_arity</code> lint says why it is wrong.</p><p>The file's name is a parameter because a location names a file and the source text alone does not: the loader is what holds the path.</p></div>
+
+
+
+      <section class="group">
+        <h2 id="public">Public</h2>
+
+
+        <section class="item" id="item-Baking">
+          <h3>
+            <a class="anchor" href="#item-Baking">Baking</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Baking</code></pre>
+
+          <div class="doc"><p>What baking one function body needs: the text its spans index, the name the file goes by, and whether the body is test code, which is what lets <code>assert</code> through.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-baked">
+          <h3>
+            <a class="anchor" href="#item-baked">baked</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn baked(self: Program, src: str, label: str) -&#62; Program</code></pre>
+
+          <div class="doc"><p><code>self</code> with every <code>assert</code> and <code>trace</code> in a function body baked.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-baked_function">
+          <h3>
+            <a class="anchor" href="#item-baked_function">baked_function</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn baked_function(self: Function, src: str, label: str) -&#62; Function</code></pre>
+
+          <div class="doc"><p><code>self</code> with its body baked.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-baked_expr">
+          <h3>
+            <a class="anchor" href="#item-baked_expr">baked_expr</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn baked_expr(self: Expr, baking: Baking) -&#62; Expr</code></pre>
+
+          <div class="doc"><p><code>self</code> and everything under it baked, the innermost call first.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-location">
+          <h3>
+            <a class="anchor" href="#item-location">location</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn location(self: Expr, __spat$3919: Baking) -&#62; str</code></pre>
+
+          <div class="doc"><p><code>sub/lib.aipl:13 cond</code>: where <code>span</code> is and what was written there, the file's name in front.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-assert_call">
+          <h3>
+            <a class="anchor" href="#item-assert_call">assert_call</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn assert_call(self: Expr, baking: Baking) -&#62; ExprKind</code></pre>
+
+          <div class="doc"><p><code>assert(cond)</code> as <code>__assert(cond, &quot;sub/lib.aipl:13 cond&quot;)</code>, which is what the <code>check</code> failure report names.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-trace_block">
+          <h3>
+            <a class="anchor" href="#item-trace_block">trace_block</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn trace_block(self: Expr, baking: Baking) -&#62; ExprKind</code></pre>
+
+          <div class="doc"><p>The block <code>trace(self)</code> becomes. It evaluates to <code>self</code>, so the value is bound once and handed back:</p><pre><code>let __trace_value_5 = v + 2;
+__trace(`subdir/file.aipl:5 v + 2 = {__trace_value_5}`);
+__trace_value_5
+</code></pre><p>The binding is named for where the traced expression starts: that is unique in a file, since a trace nested in another starts after its <code>trace(</code>, and its <code>__</code> prefix keeps it from colliding with any name written in source.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

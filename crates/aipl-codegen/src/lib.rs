@@ -1987,6 +1987,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./split_test_sections.aipl",
     "./find_trailing_whitespace.aipl",
     "./source_loc.aipl",
+    "./bake.aipl",
     "./line_at.aipl",
     "./caret_block.aipl",
     "./fill_or_add_sections.aipl",
@@ -2041,6 +2042,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./lint/lint_hit.aipl",
     "./lint/squelch.aipl",
     "./lint/import_non_aipl_file.aipl",
+    "./lint/reserved_call_arity.aipl",
     "./lint/reserved_names_not_bound.aipl",
     "./lint/unused_imports.aipl",
     "./lint/unused_functions.aipl",
@@ -2165,7 +2167,6 @@ pub const DOGFOOD_ENTRIES: &[&str] = &[
     "parse_test_section_header",
     "strip_test_sections",
     "split_test_sections",
-    "source_loc",
     "caret_block",
     "fill_or_add_sections_file",
     "normalize_output",
@@ -2177,6 +2178,7 @@ pub const DOGFOOD_ENTRIES: &[&str] = &[
     "companion_files",
     "parse_spec",
     "parse_and_partial_load",
+    "parse_and_bake",
     "fn_role",
     "test_fn_name",
     "format_source",
@@ -2624,6 +2626,30 @@ const PARSE_RED_ZONE: usize = 8 * 1024 * 1024;
 const PARSE_SEGMENT: usize = 64 * 1024 * 1024;
 
 fn parse_file(src: &str) -> Result<aipl_parser::Parsed, Vec<aipl_syntax::Error>> {
+    parse_entry(
+        "parse_and_partial_load",
+        vec![FfiValue::Str(src.to_string())],
+    )
+}
+
+/// [`parse_file`], with `assert` and `trace` baked under the file name `label`.
+fn parse_file_baked(
+    src: &str,
+    label: &str,
+) -> Result<aipl_parser::Parsed, Vec<aipl_syntax::Error>> {
+    parse_entry(
+        "parse_and_bake",
+        vec![
+            FfiValue::Str(src.to_string()),
+            FfiValue::Str(label.to_string()),
+        ],
+    )
+}
+
+fn parse_entry(
+    entry: &str,
+    args: Vec<FfiValue>,
+) -> Result<aipl_parser::Parsed, Vec<aipl_syntax::Error>> {
     // A recursive-descent parse recurses once per production per level of
     // source nesting, and the lowering once per node — several megabytes of
     // native stack on the largest compiler sources. The CLI runs on a 256 MB
@@ -2633,11 +2659,9 @@ fn parse_file(src: &str) -> Result<aipl_parser::Parsed, Vec<aipl_syntax::Error>>
     // thread-local engine in reach, where a helper thread would have to build
     // its own.
     stacker::maybe_grow(PARSE_RED_ZONE, PARSE_SEGMENT, || {
-        DOGFOOD_ENGINE.with(|comp| {
-            match comp.call_values("parse_and_partial_load", &[FfiValue::Str(src.to_string())]) {
-                Ok(value) => ffi_ast::parse_file_from_ffi(&value),
-                Err(e) => panic!("dogfooded parse_and_partial_load() call: {e:?}"),
-            }
+        DOGFOOD_ENGINE.with(|comp| match comp.call_values(entry, &args) {
+            Ok(value) => ffi_ast::parse_file_from_ffi(&value),
+            Err(e) => panic!("dogfooded {entry}() call: {e:?}"),
         })
     })
 }
@@ -2670,31 +2694,6 @@ pub fn format_source(src: &str, width: usize) -> Result<String, Error> {
                 other => panic!("dogfooded format_source() call: {other:?}"),
             }
         })
-    })
-}
-
-/// The loader's source-location hook (see [`install_parser_hooks`]): formats
-/// `LINE TEXT` (1-based line, the expression's trimmed source text) for the span
-/// of a rewritten `assert`/`trace` argument — computed by the dogfooded AIPL
-/// `source_loc` via the FFI, with `span` marshaled as an [`FfiValue::Struct`] of
-/// its `start`/`end` fields (mirroring [`caret_block`]). The file's name is the loader's to prefix; see the AIPL
-/// source for why it is not a parameter. No native fallback; panics if it can't
-/// be built or called.
-fn source_loc(source: &str, span: Span) -> String {
-    DOGFOOD_ENGINE.with(|comp| {
-        match comp.call_values(
-            "source_loc",
-            &[
-                FfiValue::Str(source.to_string()),
-                FfiValue::Struct(vec![
-                    ("start".to_string(), FfiValue::Int(span.start as i64)),
-                    ("end".to_string(), FfiValue::Int(span.end as i64)),
-                ]),
-            ],
-        ) {
-            Ok(FfiValue::Str(s)) => s,
-            other => panic!("dogfooded source_loc() call: {other:?}"),
-        }
     })
 }
 
@@ -3014,7 +3013,7 @@ fn marshal_token_scopes(src: &str) -> Result<Vec<aipl_parser::ScopeSpan>, aipl_p
 /// test-section-header parser at
 /// [`parse_test_section_header`], the section stripper at [`strip_test_sections`],
 /// the trailing-whitespace finder at [`find_trailing_whitespace`], the
-/// loader's source-location formatter at [`source_loc`], the error-renderer's
+/// error-renderer's
 /// caret-block formatter at [`caret_block`], the checker's flexible-literal
 /// range check at [`int_fits`], the loader's operator-import gate at
 /// [`is_operator_name`], and the highlighting oracle's scope spans at
@@ -3036,7 +3035,7 @@ pub fn install_parser_hooks() {
     aipl_parser::set_split_test_sections_hook(split_test_sections);
     aipl_parser::set_companion_files_hook(companion_files);
     aipl_parser::set_parse_hook(parse_file);
-    aipl_loader::set_source_loc_hook(source_loc);
+    aipl_parser::set_parse_and_bake_hook(parse_file_baked);
     aipl_parser::set_token_scopes_hook(marshal_token_scopes);
     aipl_syntax::set_caret_block_hook(caret_block);
     aipl_syntax::set_int_fits_hook(int_fits);

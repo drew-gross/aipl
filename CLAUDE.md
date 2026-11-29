@@ -840,40 +840,31 @@ Two consequences worth knowing:
   drop one into a branch that isn't taken. That is accepted by design — if a
   trace doesn't print, move it rather than treating it as a compiler bug.
 
-## `assert` and `trace` are one mechanism (`aipl-loader`'s `bake`)
+## `assert` and `trace` are one mechanism (`bake.aipl`)
 Both are **reserved one-argument calls**: a name the language keeps for itself,
 rewritten in place into an intrinsic carrying the argument's source location as a
-baked string. They live together in `crates/aipl-loader/src/bake.rs` and share
-every piece — the `Reserved` descriptor both diagnostics read, how a file's name
-reaches the string (`location_label`), the location string itself
-(`Baker::location`), and the walk that finds the calls (`rewrite_reserved_call`,
-over `each_subexpr_mut`). The one asymmetry is deliberate and is each feature's
+baked string. They are one pass, `crates/aipl-codegen/src/bake.aipl`, run after the
+lints (which read what the author wrote) and after desugaring, by the parser entry
+`parse_and_bake(src, label)`. The one asymmetry is deliberate and is each feature's
 point: `trace` is honoured in every body, `assert` only in test code. A file that
 binds either name to a function, constant or import is refused by the
-`reserved_names_not_bound` lint, the one lint an `#[allow]` cannot keep
+`reserved_names_not_bound` lint, and a call with other than one argument by
+`reserved_call_arity`; neither can be kept with an `#[allow]`
 (`squelchable: false`).
 
-**They are in the loader because a location names a file**, and `parse` takes a
-`&str` — it is never told one. The loader is the first place that holds a source
-and its path together. `assert`'s rewrite used to live in the parser's
-`post_parse`, which is exactly why its locations read `input:13:` — `input` stood
-in for the filename the parser could not know. They now read
-`./sub/lib.aipl:13 answer() == 42`.
-
-The line and text come from **one** dogfooded formatter, `source_loc`
-(`crates/aipl-codegen/src/source_loc.aipl`); the loader prefixes the file name,
-which is why the file is not one of its parameters. The refusal half of `trace` is
-`aipl_syntax::trace_diagnostics`, which takes the command doing the refusing so
-`check` and `build` each name themselves.
+**The loader passes the file's name** because a location names a file, and the
+source text alone does not say which one: the loader is the first place that holds
+a source and its path together (`location_label` in `aipl-loader`'s `bake.rs`).
+Locations read `./sub/lib.aipl:13 answer() == 42`. The line and text come from
+**one** dogfooded formatter, `source_loc` (`crates/aipl-codegen/src/source_loc.aipl`).
+The refusal half of `trace` is `aipl_syntax::trace_diagnostics`, which takes the
+command doing the refusing so `check` and `build` each name themselves.
 
 **Renaming or re-arity-ing a hook like this one costs a bootstrap round.**
-Regenerating the artifact parses the compiler's own sources, which bake asserts,
-which call the hook — so the entry has to exist in the *live* artifact before
-anything switches to it. `fill_staged_ir` fails with
-`no callable fn "<name>"` otherwise. The escape is the one the staged-IR section
-describes: make the call resolvable for one round trip, run
-`fill_staged_ir` → `validate_staged_ir` → `promote_staged_ir`, undo the stopgap,
-then hand off.
+Regenerating the artifact parses the compiler's own sources, so an entry the Rust
+side calls has to exist in the *live* artifact before anything switches to it
+(`fill_staged_ir` fails with `no callable fn "<name>"` otherwise): add the entry,
+hand off, then change the caller.
 
 ## Every effect is shimmable
 A `shim <effect> { op = f, .. } { body }` stands in for every operation of an

@@ -1,0 +1,126 @@
+# Baking the two reserved calls, `assert(cond)` and `trace(expr)`, with the place each is written.
+#
+# Both are names the language keeps for itself, rewritten in place into a call to an intrinsic that
+# carries the argument's source location as a string: `assert(x == 1)` in test code becomes
+# `__assert(x == 1, "sub/lib.aipl:13 x == 1")`, and `trace(v + 2)` anywhere becomes a block that
+# prints the location and the value and yields it, so a trace can wrap a subexpression in place.
+#
+# It happens after the lints, which read what the author wrote, and after desugaring, so what it
+# rewrites is the tree every later pass reads. A call of either name with other than one argument
+# is left as it is: the `reserved_call_arity` lint says why it is wrong.
+#
+# The file's name is a parameter because a location names a file and the source text alone does
+# not: the loader is what holds the path.
+
+import { contains, equal as ==, logical_and as &&, logical_not as !, map } from builtins;
+import { Unresolved } from "./builtin_table.aipl";
+import { Call, Expr, ExprKind, Ident, Let, Seq, Str, at, map_subexprs } from "./expr.aipl";
+import { TestBody, TestHelper, fn_role } from "./fn_names.aipl";
+import { ParseFailure, aipl_parse_surface_file } from "./grammar_aipl.aipl";
+import { hoist_test_fns } from "./hoist_test_fns.aipl";
+import { Function, LoweredFn, Program, SuperProgram, show_program } from "./item.aipl";
+import { source_loc } from "./source_loc.aipl";
+
+# What baking one function body needs: the text its spans index, the name the file goes by, and
+# whether the body is test code, which is what lets `assert` through.
+struct Baking { src: str, label: str, is_test_code: bool }
+
+# `self` with every `assert` and `trace` in a function body baked.
+pub fn baked(self: Program, src: str, label: str) -> Program {
+    SuperProgram {
+        items: self.items.map(|item| match (item) {
+            LoweredFn(f) => LoweredFn(f.baked_function(src, label)),
+            _ => item,
+        }),
+        doc: self.doc,
+    }
+}.test({
+    fn baked_text(src: str) -> str!ParseFailure {
+        ok(
+            aipl_parse_surface_file(src)?.program
+                .hoist_test_fns()
+                .baked(src, "./f.aipl")
+                .show_program(),
+        )
+    }
+
+    // `trace` is baked anywhere, with the place it is written and a binding named for where the
+    // traced expression starts.
+    let traced = baked_text("fn f() { trace(1) }")?;
+    assert(traced.contains("__trace_value_15"));
+    assert(traced.contains("./f.aipl:1 1 = "));
+
+    // `assert` is baked in test code only.
+    assert(baked_text("fn f() { assert(true) }")?.contains("assert"));
+    assert(baked_text("fn f() { }.test({ assert(true); })")?.contains("__assert"));
+
+    // A call with other than one argument is left alone.
+    assert(!baked_text("fn f() { trace(1, 2) }")?.contains("__trace"));
+})
+
+# `self` with its body baked.
+fn baked_function(self: Function, src: str, label: str) -> Function {
+    let is_test_code = match (self.name.text.fn_role()) {
+        TestBody | TestHelper(..) => true,
+        _ => false,
+    };
+    Function { ..self, body: self.body.baked_expr(Baking { src, label, is_test_code }) }
+}
+
+# `self` and everything under it baked, the innermost call first.
+fn baked_expr(self: Expr, baking: Baking) -> Expr {
+    let inside = self.map_subexprs(|child| child.baked_expr(baking));
+    let Call(name, args, _, _) = inside.kind else { return inside; };
+    match (args) {
+        [argument] => if (name == "trace") {
+            Expr { ..inside, kind: argument.trace_block(baking) }
+        } else if (name == "assert" && baking.is_test_code) {
+            Expr { ..inside, kind: argument.assert_call(baking) }
+        } else {
+            inside
+        },
+        _ => inside,
+    }
+}
+
+# `sub/lib.aipl:13 cond`: where `span` is and what was written there, the file's name in front.
+fn location(self: Expr, Baking { src, label }) -> str { `{label}:{source_loc(src, self.span)}` }
+
+# `assert(cond)` as `__assert(cond, "sub/lib.aipl:13 cond")`, which is what the `check` failure
+# report names.
+fn assert_call(self: Expr, baking: Baking) -> ExprKind {
+    Call("__assert", [self, at(Str(self.location(baking)), self.span)], false, Unresolved)
+}
+
+# The block `trace(self)` becomes. It evaluates to `self`, so the value is bound once and handed
+# back:
+#
+#     let __trace_value_5 = v + 2;
+#     __trace(`subdir/file.aipl:5 v + 2 = {__trace_value_5}`);
+#     __trace_value_5
+#
+# The binding is named for where the traced expression starts: that is unique in a file, since a
+# trace nested in another starts after its `trace(`, and its `__` prefix keeps it from colliding
+# with any name written in source.
+fn trace_block(self: Expr, baking: Baking) -> ExprKind {
+    let name = `__trace_value_{self.span.start}`;
+    let value = at(Ident(name), self.span);
+    let message = at(
+        Call(
+            "__aipl_concat",
+            [
+                at(Str(`{self.location(baking)} = `), self.span),
+                at(Call("__template_interp", [value], false, Unresolved), self.span),
+            ],
+            false,
+            Unresolved,
+        ),
+        self.span,
+    );
+    Let(
+        name,
+        none,
+        self,
+        at(Seq(at(Call("__trace", [message], false, Unresolved), self.span), value), self.span),
+    )
+}

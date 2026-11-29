@@ -1,0 +1,62 @@
+# The `reserved_call_arity` lint: a call of `assert` or `trace` with other than one argument.
+#
+# Both are names the language keeps for a one-argument call it rewrites (see `bake.aipl`), so there
+# is nothing a second argument could mean. `assert` is the language's only inside test code, as
+# the bake is; anywhere else it is an ordinary unresolved name, and not this lint's to judge.
+#
+# The hit cannot be squelched: a marker would leave a call the rewrite does not understand.
+
+import { collect_ok, equal as ==, is_empty, len, logical_and as && } from builtins;
+import { Call, Expr, descendants_of_kind } from "../expr.aipl";
+import { TestBody, TestHelper, fn_role } from "../fn_names.aipl";
+import { ParseFailure } from "../grammar_aipl.aipl";
+import { Function } from "../item.aipl";
+import { LintHit, lint_function_unfilled, lint_message, shown } from "./lint_hit.aipl";
+
+# A hit for each call in `self` of a reserved name that has other than one argument.
+pub fn reserved_call_arity(Function { name, body }) -> LintHit[] {
+    let is_test_code = match (name.text.fn_role()) {
+        TestBody | TestHelper(..) => true,
+        _ => false,
+    };
+    body.descendants_of_kind::<Call>()$arity_hit(is_test_code).collect_ok()
+}.test({
+    fn said(src: str) -> str[]!ParseFailure {
+        ok(lint_function_unfilled(src, reserved_call_arity)?.shown())
+    }
+    assert(said("fn f() { trace(1) }")?.is_empty());
+    assert(said("fn f() { trace() }")? == [
+        "`trace` takes exactly one argument: the expression to print (got 0)",
+    ]);
+    assert(said("fn f() { trace(1, 2) }")? == [
+        "`trace` takes exactly one argument: the expression to print (got 2)",
+    ]);
+    // `assert` is only reserved in test code.
+    assert(said("fn f() { assert(1, 2) }")?.is_empty());
+    assert(said("fn f() { }.test({ assert(1, 2); })")? == [
+        "`assert` takes exactly one argument: the condition to check (got 2)",
+    ]);
+    assert(lint_function_unfilled("fn f() { trace() }", reserved_call_arity)?$squelchable == [
+        false,
+    ]);
+})
+
+# The hit for the call `self`, when it is of a reserved name with other than one argument.
+fn arity_hit(self: Expr<Call>, is_test_code: bool) -> LintHit? {
+    let Call(name, args, _, _) = self.kind;
+    let takes = if (name == "trace") {
+        "the expression to print"
+    } else if (name == "assert" && is_test_code) {
+        "the condition to check"
+    } else {
+        return none;
+    };
+    if (args.len() == 1) { return none; };
+    some(
+        lint_message(
+            `\`{name}\` takes exactly one argument: {takes} (got {args.len()})`,
+            span=self.span,
+            squelchable=false,
+        ),
+    )
+}

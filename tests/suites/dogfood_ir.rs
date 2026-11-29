@@ -414,23 +414,25 @@ fn sanity_check_entries(_a: &Artifact, comp: &Compilation) {
         "a syntax error must come back as one"
     );
 
-    // Formats `LINE TEXT` (1-based line, the trimmed source text of the span).
-    // The file's name is not here: the loader prefixes it, since it is the only
-    // thing that knows it — see `aipl_loader::bake`.
-    let loc = comp
+    // The baking parse: a test's `assert` carries where it is written (`LINE TEXT`), behind the
+    // file's name, which only the loader knows and so is an argument.
+    let baked = comp
         .call_values(
-            "source_loc",
-            &[FfiValue::Str("assert(x == 1)".to_string()), span(7, 13)],
+            "parse_and_bake",
+            &[
+                FfiValue::Str("fn f() {}.test({ assert(1 == 1); })\n".to_string()),
+                FfiValue::Str("./f.aipl".to_string()),
+            ],
         )
         .unwrap();
-    assert_eq!(loc, FfiValue::Str("1 x == 1".to_string()));
-    let loc2 = comp
-        .call_values(
-            "source_loc",
-            &[FfiValue::Str("a\nassert(y)".to_string()), span(9, 10)],
-        )
-        .unwrap();
-    assert_eq!(loc2, FfiValue::Str("2 y".to_string()));
+    let baked = aipl::ffi_ast::parse_file_from_ffi(&baked)
+        .unwrap_or_else(|e| panic!("dogfooded parse_and_bake did not rebuild: {e:?}"));
+    assert!(baked.lints.is_empty());
+    assert!(
+        format!("{:?}", baked.program).contains("./f.aipl:1 1 == 1"),
+        "a baked assert names its file and line: {:?}",
+        baked.program
+    );
 
     // Returns the rustc-style location + caret underline block for a span.
     // Third arg is the filename that appears in the ` --> ` line.
