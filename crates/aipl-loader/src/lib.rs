@@ -286,6 +286,9 @@ struct LibraryImport {
 struct ResolvedImport {
     names: Vec<ImportName>,
     from: PathBuf,
+    /// What the import wrote, and where, for a diagnostic about it.
+    written: String,
+    span: Span,
 }
 
 /// A file a loaded file imports, as that file names it.
@@ -439,26 +442,8 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Diagno
                     (path, source)
                 }
                 Pending::Read { path, imported_by } => {
-                    // The text of a file loaded already.
-                    let known = files.get(&path).map(|file| &file.source);
-                    // The file that imported it asked for it by a name that has to be right, and a
-                    // file with sections is not one that can be imported: it is a case of its own.
-                    if let Some(source) = known {
-                        // Loaded already, which was checked when it was first imported — except
-                        // the entry, which was loaded before anything imported it.
-                        if let (Some(imported), true) = (
-                            &imported_by,
-                            loader.entry.as_deref() == Some(path.as_path()),
-                        ) {
-                            refuse_sectioned_import(source, imported).map_err(|e| {
-                                attributed(
-                                    loader.project_root.as_deref(),
-                                    &files,
-                                    &imported.importer,
-                                    e,
-                                )
-                            })?;
-                        }
+                    // Loaded already.
+                    if files.contains_key(&path) {
                         continue;
                     }
                     // A supplied source that has not had its turn comes in its place, in the order
@@ -481,16 +466,6 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Diagno
                         ),
                         None => Error::msg(format!("read {}: {e}", path.display())).into(),
                     })?;
-                    if let Some(imported) = &imported_by {
-                        refuse_sectioned_import(&source, imported).map_err(|e| {
-                            attributed(
-                                loader.project_root.as_deref(),
-                                &files,
-                                &imported.importer,
-                                e,
-                            )
-                        })?;
-                    }
                     (path, source)
                 }
             };
@@ -600,6 +575,7 @@ impl Loader {
             .clone()
             .expect("the root is set before anything is loaded");
         let loaded = load_files(&self, queue)?;
+        refuse_sectioned_imports(self.project_root.as_deref(), &loaded.files)?;
         self.adopt(loaded);
         self.dbg.trace(
             "loader",
@@ -2424,21 +2400,36 @@ fn refuse_sectioned_root(root: &Path) -> Result<(), Error> {
     }
 }
 
-/// Refuse to import the file whose text is `src` when it has `--- section ---` blocks — see
-/// [`first_section_name`].
-fn refuse_sectioned_import(src: &str, imported: &ImportedBy) -> Result<(), Error> {
-    let Some(name) = first_section_name(src) else {
-        return Ok(());
-    };
-    Err(Error::at(
-        format!(
-            "import {:?}: that file has a `--- {name} ---` section, which makes it a case \
-             of its own, and a file with sections cannot be imported — move what is shared \
-             into a file without sections",
-            imported.from
-        ),
-        imported.span.clone(),
-    ))
+/// Refuse every import of a file that has `--- section ---` blocks — see [`first_section_name`] —
+/// the first in load order being the one reported. This includes the entry, when something it
+/// imports imports it back.
+fn refuse_sectioned_imports(
+    project_root: Option<&Path>,
+    files: &BTreeMap<PathBuf, LoadedFile>,
+) -> Result<(), Diagnostics> {
+    let mut in_load_order: Vec<(&PathBuf, &LoadedFile)> = files.iter().collect();
+    in_load_order.sort_by_key(|(_, file)| file.index);
+    for (importer, file) in in_load_order {
+        for import in &file.imports {
+            let Some(name) = files
+                .get(&import.from)
+                .and_then(|imported| first_section_name(&imported.source))
+            else {
+                continue;
+            };
+            let error = Error::at(
+                format!(
+                    "import {:?}: that file has a `--- {name} ---` section, which makes it a case \
+                     of its own, and a file with sections cannot be imported — move what is shared \
+                     into a file without sections",
+                    import.written
+                ),
+                import.span.clone(),
+            );
+            return Err(attributed(project_root, files, importer, error));
+        }
+    }
+    Ok(())
 }
 
 fn canonicalize(path: &Path) -> Result<PathBuf, Error> {
@@ -2614,8 +2605,13 @@ fn prepare(
                 source_span,
             }) => match source {
                 ImportSource::Path(from) => {
-                    let from = resolve(&from, source_span)?;
-                    imports.push(ResolvedImport { names, from });
+                    let resolved = resolve(&from, source_span.clone())?;
+                    imports.push(ResolvedImport {
+                        names,
+                        from: resolved,
+                        written: from,
+                        span: source_span,
+                    });
                 }
                 ImportSource::Builtins => {
                     builtin_imports.extend(names.into_iter().map(|name| LibraryImport {
