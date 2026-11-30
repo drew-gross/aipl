@@ -451,8 +451,14 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Diagno
                             &imported_by,
                             loader.entry.as_deref() == Some(path.as_path()),
                         ) {
-                            refuse_sectioned_import(source, imported)
-                                .map_err(|e| loader.attributed(&files, &imported.importer, e))?;
+                            refuse_sectioned_import(source, imported).map_err(|e| {
+                                attributed(
+                                    loader.project_root.as_deref(),
+                                    &files,
+                                    &imported.importer,
+                                    e,
+                                )
+                            })?;
                         }
                         continue;
                     }
@@ -465,7 +471,8 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Diagno
                         .dbg
                         .trace("loader", format_args!("load `{}`", path.display()));
                     let source = fs::read_to_string(&path).map_err(|e| match &imported_by {
-                        Some(imported) => loader.attributed(
+                        Some(imported) => attributed(
+                            loader.project_root.as_deref(),
                             &files,
                             &imported.importer,
                             Error::at(
@@ -476,22 +483,32 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Diagno
                         None => Error::msg(format!("read {}: {e}", path.display())).into(),
                     })?;
                     if let Some(imported) = &imported_by {
-                        refuse_sectioned_import(&source, imported)
-                            .map_err(|e| loader.attributed(&files, &imported.importer, e))?;
+                        refuse_sectioned_import(&source, imported).map_err(|e| {
+                            attributed(
+                                loader.project_root.as_deref(),
+                                &files,
+                                &imported.importer,
+                                e,
+                            )
+                        })?;
                     }
                     (path, source)
                 }
             };
             let index = files.len() as u32;
             let (mut file, targets) =
-                loader
-                    .load_source(&path, &source, index)
-                    .map_err(|errors| {
+                load_source(loader.project_root.as_deref(), &path, &source, index).map_err(
+                    |errors| {
                         Diagnostics::new(
                             errors,
-                            loader.file_table(&files, Some((&path, &source, index))),
+                            file_table(
+                                loader.project_root.as_deref(),
+                                &files,
+                                Some((&path, &source, index)),
+                            ),
                         )
-                    })?;
+                    },
+                )?;
             // A builtin's tests are not the program's own, so they are not run.
             if builtin_files.contains(&path) && loader.entry.as_deref() != Some(path.as_path()) {
                 file.items = std::mem::take(&mut file.items)
@@ -589,153 +606,18 @@ impl Loader {
             "loader",
             format_args!("flattening {} file(s)", self.files.len()),
         );
-        self.flatten(&root)
-            .map_err(|error| Diagnostics::new(vec![error], self.file_table(&self.files, None)))
+        self.flatten(&root).map_err(|error| {
+            Diagnostics::new(
+                vec![error],
+                file_table(self.project_root.as_deref(), &self.files, None),
+            )
+        })
     }
 
     /// Make `loaded` the loader's files.
     fn adopt(&mut self, loaded: Loaded) {
         self.files = loaded.files;
         self.builtin_files = loaded.builtin_files;
-    }
-
-    /// Parse `src` as the file at `path`, which has `index`, and return it with the files it
-    /// imports, in the order it imports them, for the caller to load.
-    fn load_source(
-        &self,
-        path: &Path,
-        src: &str,
-        index: u32,
-    ) -> Result<(LoadedFile, Vec<ImportTarget>), Vec<Error>> {
-        self.load_source_inner(path, src, index)
-            .map_err(|errs| errs.into_iter().map(|error| error.in_file(index)).collect())
-    }
-
-    fn load_source_inner(
-        &self,
-        path: &Path,
-        src: &str,
-        index: u32,
-    ) -> Result<(LoadedFile, Vec<ImportTarget>), Vec<Error>> {
-        // Keep the original Error (including span) so `render()` can show
-        // the caret pointing into the imported file's source. The path
-        // tied to that source is implicit from the source line itself.
-        let (program, type_uses) = self.parse_and_lint(src, path)?;
-        let mut targets = Vec::new();
-        let (items, imports, builtin_imports) = self.prepare(program, |from, span| {
-            let target = import_path(path, from);
-            targets.push(ImportTarget {
-                path: target.clone(),
-                from: from.to_string(),
-                span,
-            });
-            Ok(target)
-        })?;
-        Ok((
-            loaded_file(index, src, items, imports, builtin_imports, type_uses),
-            targets,
-        ))
-    }
-
-    /// `err`, a failure of the file `importer` among `files`: tagged with that file.
-    fn attributed(
-        &self,
-        files: &BTreeMap<PathBuf, LoadedFile>,
-        importer: &Path,
-        err: Error,
-    ) -> Diagnostics {
-        let err = match files.get(importer) {
-            Some(file) => err.in_file(file.index),
-            None => err,
-        };
-        Diagnostics::new(vec![err], self.file_table(files, None))
-    }
-
-    /// The files of a load as a diagnostic names them: by index, with the label and text each
-    /// has. `failing` is the file that was being loaded when the load failed, which has its index
-    /// but is not among `files`.
-    fn file_table(
-        &self,
-        files: &BTreeMap<PathBuf, LoadedFile>,
-        failing: Option<(&Path, &str, u32)>,
-    ) -> Vec<aipl_syntax::ast::FileSource> {
-        let described = files
-            .iter()
-            .map(|(path, file)| (path.as_path(), file.source.as_str(), file.index))
-            .chain(failing);
-        let mut table = vec![
-            aipl_syntax::ast::FileSource::default();
-            files.len() + usize::from(failing.is_some())
-        ];
-        for (path, source, index) in described {
-            table[index as usize] = aipl_syntax::ast::FileSource {
-                label: self.label(path),
-                source: source.to_string(),
-                path: path.to_string_lossy().into_owned(),
-                ..Default::default()
-            };
-        }
-        table
-    }
-
-    /// Parse `src`, the file at `path`, refusing it if the per-file lints (squelched by its
-    /// `#[allow]` markers) have anything to say. The lints read what the author wrote; the
-    /// program that comes back has its `assert` and `trace` calls baked with the file's name.
-    fn parse_and_lint(&self, src: &str, path: &Path) -> Result<(Program, Vec<Span>), Vec<Error>> {
-        let label = bake::location_label(path, self.project_root.as_deref());
-        let parsed = parse_and_bake(src, &label)?;
-        if !parsed.lints.is_empty() {
-            return Err(parsed.lints);
-        }
-        Ok((parsed.program, parsed.type_uses))
-    }
-
-    /// Split `program`'s items into the declarations, the path imports (each resolved to a file by `resolve`, given
-    /// the import's text and span) and the names imported from builtins.
-    fn prepare(
-        &self,
-        program: Program,
-        mut resolve: impl FnMut(&str, Span) -> Result<PathBuf, Error>,
-    ) -> Result<(Vec<Item>, Vec<ResolvedImport>, Vec<LibraryImport>), Vec<Error>> {
-        let mut items = Vec::new();
-        let mut imports = Vec::new();
-        let mut builtin_imports = Vec::new();
-        for item in program.items {
-            match item {
-                Item::Import(ImportDecl {
-                    names,
-                    source,
-                    source_span,
-                }) => match source {
-                    ImportSource::Path(from) => {
-                        let from = resolve(&from, source_span)?;
-                        imports.push(ResolvedImport { names, from });
-                    }
-                    ImportSource::Builtins => {
-                        builtin_imports.extend(names.into_iter().map(|name| LibraryImport {
-                            library: aipl_syntax::builtin::MAIN_LIBRARY.to_string(),
-                            name,
-                            source_span: source_span.clone(),
-                        }))
-                    }
-                    ImportSource::Library(library) => {
-                        builtin_imports.extend(names.into_iter().map(|name| LibraryImport {
-                            library: library.clone(),
-                            name,
-                            source_span: source_span.clone(),
-                        }))
-                    }
-                },
-                other => items.push(other),
-            }
-        }
-        Ok((items, imports, builtin_imports))
-    }
-
-    /// What a diagnostic about `path` calls it: the root-relative path, as the
-    /// caret block's ` --> ` line does.
-    fn label(&self, path: &Path) -> String {
-        diagnostic_label(path, self.project_root.as_deref())
     }
 
     /// Tag `err` with the file `path`, so a renderer looks its spans up there.
@@ -791,7 +673,10 @@ impl Loader {
                 if view.insert(name.clone(), mangled).is_some() {
                     let first = spans.get(&name).cloned();
                     let mut err = Error::at(
-                        format!("{}: duplicate top-level item \"{name}\"", self.label(path)),
+                        format!(
+                            "{}: duplicate top-level item \"{name}\"",
+                            label(self.project_root.as_deref(), path)
+                        ),
                         name_span,
                     );
                     if let Some(first) = first {
@@ -905,7 +790,7 @@ impl Loader {
                     return Err(self.attribute(
                         path,
                         import_conflict(
-                            self.label(path),
+                            label(self.project_root.as_deref(), path),
                             "import",
                             &local,
                             span,
@@ -1062,7 +947,7 @@ impl Loader {
                     return Err(self.attribute(
                         path,
                         import_conflict(
-                            self.label(path),
+                            label(self.project_root.as_deref(), path),
                             "builtin import",
                             local,
                             n.span.clone(),
@@ -2621,4 +2506,144 @@ fn virtual_import_path(importer: &std::path::Path, from: &str) -> PathBuf {
     let mut path = PathBuf::from(".");
     path.extend(parts);
     path
+}
+
+/// Parse `src` as the file at `path`, which has `index`, and return it with the files it
+/// imports, in the order it imports them, for the caller to load.
+fn load_source(
+    project_root: Option<&Path>,
+    path: &Path,
+    src: &str,
+    index: u32,
+) -> Result<(LoadedFile, Vec<ImportTarget>), Vec<Error>> {
+    load_source_inner(project_root, path, src, index)
+        .map_err(|errs| errs.into_iter().map(|error| error.in_file(index)).collect())
+}
+
+fn load_source_inner(
+    project_root: Option<&Path>,
+    path: &Path,
+    src: &str,
+    index: u32,
+) -> Result<(LoadedFile, Vec<ImportTarget>), Vec<Error>> {
+    // Keep the original Error (including span) so `render()` can show
+    // the caret pointing into the imported file's source. The path
+    // tied to that source is implicit from the source line itself.
+    let (program, type_uses) = parse_and_lint(project_root, src, path)?;
+    let mut targets = Vec::new();
+    let (items, imports, builtin_imports) = prepare(program, |from, span| {
+        let target = import_path(path, from);
+        targets.push(ImportTarget {
+            path: target.clone(),
+            from: from.to_string(),
+            span,
+        });
+        Ok(target)
+    })?;
+    Ok((
+        loaded_file(index, src, items, imports, builtin_imports, type_uses),
+        targets,
+    ))
+}
+
+/// `err`, a failure of the file `importer` among `files`: tagged with that file.
+fn attributed(
+    project_root: Option<&Path>,
+    files: &BTreeMap<PathBuf, LoadedFile>,
+    importer: &Path,
+    err: Error,
+) -> Diagnostics {
+    let err = match files.get(importer) {
+        Some(file) => err.in_file(file.index),
+        None => err,
+    };
+    Diagnostics::new(vec![err], file_table(project_root, files, None))
+}
+
+/// The files of a load as a diagnostic names them: by index, with the label and text each
+/// has. `failing` is the file that was being loaded when the load failed, which has its index
+/// but is not among `files`.
+fn file_table(
+    project_root: Option<&Path>,
+    files: &BTreeMap<PathBuf, LoadedFile>,
+    failing: Option<(&Path, &str, u32)>,
+) -> Vec<aipl_syntax::ast::FileSource> {
+    let described = files
+        .iter()
+        .map(|(path, file)| (path.as_path(), file.source.as_str(), file.index))
+        .chain(failing);
+    let mut table =
+        vec![aipl_syntax::ast::FileSource::default(); files.len() + usize::from(failing.is_some())];
+    for (path, source, index) in described {
+        table[index as usize] = aipl_syntax::ast::FileSource {
+            label: label(project_root, path),
+            source: source.to_string(),
+            path: path.to_string_lossy().into_owned(),
+            ..Default::default()
+        };
+    }
+    table
+}
+
+/// What a diagnostic about `path` calls it: the root-relative path, as the
+/// caret block's ` --> ` line does.
+fn label(project_root: Option<&Path>, path: &Path) -> String {
+    diagnostic_label(path, project_root)
+}
+
+/// Parse `src`, the file at `path`, refusing it if the per-file lints (squelched by its
+/// `#[allow]` markers) have anything to say. The lints read what the author wrote; the
+/// program that comes back has its `assert` and `trace` calls baked with the file's name.
+fn parse_and_lint(
+    project_root: Option<&Path>,
+    src: &str,
+    path: &Path,
+) -> Result<(Program, Vec<Span>), Vec<Error>> {
+    let label = bake::location_label(path, project_root);
+    let parsed = parse_and_bake(src, &label)?;
+    if !parsed.lints.is_empty() {
+        return Err(parsed.lints);
+    }
+    Ok((parsed.program, parsed.type_uses))
+}
+
+/// Split `program`'s items into the declarations, the path imports (each resolved to a file by `resolve`, given
+/// the import's text and span) and the names imported from builtins.
+fn prepare(
+    program: Program,
+    mut resolve: impl FnMut(&str, Span) -> Result<PathBuf, Error>,
+) -> Result<(Vec<Item>, Vec<ResolvedImport>, Vec<LibraryImport>), Vec<Error>> {
+    let mut items = Vec::new();
+    let mut imports = Vec::new();
+    let mut builtin_imports = Vec::new();
+    for item in program.items {
+        match item {
+            Item::Import(ImportDecl {
+                names,
+                source,
+                source_span,
+            }) => match source {
+                ImportSource::Path(from) => {
+                    let from = resolve(&from, source_span)?;
+                    imports.push(ResolvedImport { names, from });
+                }
+                ImportSource::Builtins => {
+                    builtin_imports.extend(names.into_iter().map(|name| LibraryImport {
+                        library: aipl_syntax::builtin::MAIN_LIBRARY.to_string(),
+                        name,
+                        source_span: source_span.clone(),
+                    }))
+                }
+                ImportSource::Library(library) => {
+                    builtin_imports.extend(names.into_iter().map(|name| LibraryImport {
+                        library: library.clone(),
+                        name,
+                        source_span: source_span.clone(),
+                    }))
+                }
+            },
+            other => items.push(other),
+        }
+    }
+    Ok((items, imports, builtin_imports))
 }
