@@ -509,13 +509,6 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Diagno
                     },
                 )?;
             file.builtin = builtin_paths.contains(&path);
-            // A builtin's tests are not the program's own, so they are not run.
-            if file.builtin && loader.entry.as_deref() != Some(path.as_path()) {
-                file.items = std::mem::take(&mut file.items)
-                    .into_iter()
-                    .filter_map(without_tests)
-                    .collect();
-            }
             // A source the caller supplied takes its turn where it was queued, whoever imports it.
             let targets = targets.into_iter().filter(|target| {
                 !supplied.contains(&target.path)
@@ -1124,12 +1117,6 @@ fn syntax_builtins(items: &[Item]) -> Vec<Callee> {
 /// `.benchmark` block stands as.
 fn is_test_code(item: &Item) -> bool {
     matches!(item, Item::Fn(f) if f.visibility.is_test_code())
-}
-
-/// `item` unless it is test code: what a file keeps when it is loaded for a program that is not
-/// its own.
-fn without_tests(item: Item) -> Option<Item> {
-    (!is_test_code(&item)).then_some(item)
 }
 
 /// The rules a `variant W = V without C` declaration is held to, on its target
