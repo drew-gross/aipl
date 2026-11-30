@@ -7,15 +7,12 @@ use aipl::binary;
 use aipl::check::{self, BatchTotals, CheckResult, Checked, Formatting, Parts};
 use aipl::codegen::{Compilation, ObjectCompilation, TestRun};
 use aipl::loader;
-use aipl::{sections, DebugOptions, Error, SpecFields};
+use aipl::{sections, DebugOptions, Diagnostics, SpecFields};
 
 /// Render the errors a compile reported — every independent finding a pass
-/// collected, not just the first — each with a source caret when possible.
-/// Spans are relative to `file`'s own source (correct for a single-file
-/// program; for an imported-file error only the caret line may be off — the
-/// message is still right), falling back to the plain messages if the file
-/// can't be read.
-fn render_err(file: &str, errors: Vec<Error>) -> String {
+/// collected, not just the first — each with a source caret in the file it
+/// points into, falling back to the plain messages if `file` can't be read.
+fn render_err(file: &str, errors: Diagnostics) -> String {
     render_err_at(Path::new(file), &named(Path::new(file)), errors)
 }
 
@@ -36,10 +33,10 @@ fn named(file: &Path) -> String {
 /// `label` in the output — the two differ once `check` resolves inputs to
 /// absolute paths (so they load from any working directory) while still
 /// reporting them as the user wrote them.
-fn render_err_at(path: &Path, label: &str, errors: Vec<Error>) -> String {
+fn render_err_at(path: &Path, label: &str, errors: Diagnostics) -> String {
     match std::fs::read_to_string(path) {
-        Ok(src) => Error::render_all(&errors, aipl::strip_test_sections(&src), label),
-        Err(_) => Error::display_all(&errors),
+        Ok(src) => errors.render(Some((label, aipl::strip_test_sections(&src)))),
+        Err(_) => errors.display(),
     }
 }
 
@@ -269,7 +266,7 @@ fn run_cmd(args: &[String]) -> Result<ExitCode, String> {
         Some(_) => Compilation::new_profiled(&program, dbg, &[fn_name]),
         None => Compilation::new(&program, dbg, &[fn_name]),
     }
-    .map_err(|e| render_err(file, e))?;
+    .map_err(|e| render_err(file, program.diagnose(e)))?;
 
     // A `str[]`-taking function (e.g. `fn main(args: str[])`) receives the
     // trailing tokens as CLI arguments; otherwise they're parsed as i64.
@@ -324,7 +321,7 @@ fn run_cmd(args: &[String]) -> Result<ExitCode, String> {
 /// against the source), or something around the compile failed (linking, the temporary directory,
 /// starting the binary).
 enum RunError {
-    Compile(Vec<Error>),
+    Compile(Diagnostics),
     Other(String),
 }
 
@@ -338,7 +335,8 @@ fn run_built(
     dbg: DebugOptions,
 ) -> Result<ExitCode, RunError> {
     let other = |what: &str, e: &dyn std::fmt::Display| RunError::Other(format!("{what}: {e}"));
-    let comp = ObjectCompilation::new(program, "main", dbg, false).map_err(RunError::Compile)?;
+    let comp = ObjectCompilation::new(program, "main", dbg, false)
+        .map_err(|errors| RunError::Compile(program.diagnose(errors)))?;
     let object = comp
         .emit()
         .map_err(|e| other("could not emit the program", &e))?;
@@ -476,6 +474,7 @@ fn check_file(
                 .and_then(|program| {
                     Compilation::new(&program, dbg, &aipl::codegen::all_functions(&program))
                         .map(|_| ())
+                        .map_err(|errors| program.diagnose(errors))
                 });
         let mut found = sections::conflicts(spec);
         found.extend(sections::errors(spec, compiled, section_label));
@@ -493,7 +492,7 @@ fn check_file(
     // say; that is reported up front, like a type error, and nothing runs.
     let faults = aipl::benchmark_diagnostics(&program);
     if !faults.is_empty() {
-        return Err(render(faults));
+        return Err(render(program.diagnose(faults)));
     }
     let traces = aipl::trace_diagnostics(&program, "check");
     // The tests as the one program every later build of them is also made from — the object the
@@ -510,7 +509,8 @@ fn check_file(
         .iter()
         .any(|item| matches!(item, aipl::ast::Item::Fn(f) if f.name == "main"))
     {
-        Compilation::new(&aipl::codegen::build_test_program(&program), dbg, &[]).map_err(render)?;
+        Compilation::new(&aipl::codegen::build_test_program(&program), dbg, &[])
+            .map_err(|errors| render(program.diagnose(errors)))?;
     }
     // `__test_main` runs each test and returns the exit code (0 ok, 1 failures),
     // printing failures itself. (Runs on `main`'s large-stack worker thread,
@@ -518,7 +518,8 @@ fn check_file(
     let mut exit_code = 0;
     // Compiled whichever part runs: a file that does not compile has nothing to run, and the
     // diagnostics are the same however the run was asked for.
-    let comp = Compilation::new(&test_program, dbg, &[]).map_err(render)?;
+    let comp = Compilation::new(&test_program, dbg, &[])
+        .map_err(|errors| render(test_program.diagnose(errors)))?;
     if parts.tests {
         exit_code = comp.run_cli("main", &[]).map_err(|e| e.to_string())?;
         run.absorb(aipl::codegen::take_test_run());
@@ -660,7 +661,7 @@ fn check_file(
     }
     Ok(Checked {
         exit_code,
-        traces: (!traces.is_empty()).then(|| render(traces)),
+        traces: (!traces.is_empty()).then(|| render(program.diagnose(traces))),
         sections: found,
         fixed: Vec::new(),
         fix_error: None,
@@ -1465,7 +1466,7 @@ fn ir_cmd(args: &[String]) -> Result<(), String> {
     let file = args.first().ok_or("missing source file")?;
     let program = loader::load_program(Path::new(file), dbg).map_err(|e| render_err(file, e))?;
     let comp = Compilation::new(&program, dbg, &aipl::codegen::all_functions(&program))
-        .map_err(|e| render_err(file, e))?;
+        .map_err(|e| render_err(file, program.diagnose(e)))?;
     print!("{}", comp.ir());
     Ok(())
 }
@@ -1676,8 +1677,8 @@ fn build_cmd(args: &[String]) -> Result<(), String> {
     let output = output.unwrap_or_else(|| PathBuf::from(binary::default_exe_name(stem)));
 
     let program = loader::load_program(src_path, dbg).map_err(|e| render_err(file, e))?;
-    let comp =
-        ObjectCompilation::new(&program, stem, dbg, false).map_err(|e| render_err(file, e))?;
+    let comp = ObjectCompilation::new(&program, stem, dbg, false)
+        .map_err(|e| render_err(file, program.diagnose(e)))?;
     // After the compile, so a genuine error is what a broken program hears about,
     // and before anything is written, so a refused build leaves no executable
     // behind. `trace` is for watching a program run (`aipl run`), and a binary
@@ -1685,7 +1686,7 @@ fn build_cmd(args: &[String]) -> Result<(), String> {
     // print without declaring an effect. See `trace_diagnostics`.
     let traces = aipl::trace_diagnostics(&program, "build");
     if !traces.is_empty() {
-        return Err(render_err(file, traces));
+        return Err(render_err(file, program.diagnose(traces)));
     }
     let obj_bytes = comp.emit().map_err(|e| e.to_string())?;
     binary::link(&obj_bytes, &output).map_err(|e| e.to_string())?;

@@ -188,24 +188,6 @@ fn blame_names_only_this_artifacts_sources() {
         .is_some_and(|p| std::path::Path::new(&p).exists()));
 }
 
-/// One diagnostic rendered against the source its spans actually index.
-///
-/// An error raised against an imported file carries that file in
-/// [`aipl::Error::origin`] (the loader's `tag_origin` and the checker's
-/// `attribute` put it there), and `Error::render` prefers it over whatever
-/// source it is handed — so passing the origin's own text is what makes the
-/// caret land in the right file. An error with *no* origin has no source to
-/// point into from here: it belongs either to the root source or to a builtin
-/// declaration, and rendering it against a guess would put a caret on a
-/// plausible but wrong line, which is the exact failure `origin` exists to
-/// prevent. Those render as the plain message and byte range.
-fn render_blamed(e: &aipl::Error) -> String {
-    match e.origin.as_deref() {
-        Some(o) => e.render(&o.source, &o.label),
-        None => format!("error: {e}"),
-    }
-}
-
 /// A dogfood source failed the combined frontend. Report it as *which file* to
 /// re-check, because the combined build on its own says only that the artifact
 /// could not be generated — and a merged-program failure is the one shape where
@@ -216,10 +198,10 @@ fn render_blamed(e: &aipl::Error) -> String {
 /// - A **parse** error is pinned by re-parsing each source alone. The loader
 ///   raises it while merging, so there is no single file to render it against
 ///   until it is reproduced in isolation.
-/// - Anything **past** the parse (a checker or codegen diagnostic) already
-///   carries the file its spans index, so the errors are rendered in place and
-///   every implicated file gets a repro command.
-fn blame_dogfood_failure(errs: Vec<aipl::Error>) -> ! {
+/// - Anything **past** the parse (a checker or codegen diagnostic) names the
+///   file its spans index, so the errors are rendered in place and every
+///   implicated file gets a repro command.
+fn blame_dogfood_failure(errs: aipl::Diagnostics) -> ! {
     for (name, src) in read_dogfood_sources(DOGFOOD_SOURCE_FILES) {
         let stripped = aipl::strip_test_sections(&src);
         let Err(e) = aipl::parse(stripped) else {
@@ -235,16 +217,16 @@ fn blame_dogfood_failure(errs: Vec<aipl::Error>) -> ! {
         );
     }
 
-    let rendered: Vec<String> = errs.iter().map(render_blamed).collect();
+    let rendered = errs.render(None);
     // Distinct files, in the order the errors named them, so the first command
     // listed is the first thing to go look at.
     let mut files: Vec<String> = Vec::new();
     let mut unattributed = 0usize;
-    for e in &errs {
-        match e
-            .origin
-            .as_deref()
-            .and_then(|o| dogfood_source_path(DOGFOOD_SOURCE_FILES, &o.label))
+    for e in &errs.errors {
+        match errs
+            .files
+            .get(e.file.unwrap_or(0) as usize)
+            .and_then(|file| dogfood_source_path(DOGFOOD_SOURCE_FILES, &file.label))
         {
             Some(path) if !files.contains(&path) => files.push(path),
             Some(_) => {}
@@ -268,8 +250,8 @@ fn blame_dogfood_failure(errs: Vec<aipl::Error>) -> ! {
     panic!(
         "dogfood sources failed to compile ({} error(s)):\n\n{}\n\n\
          To reproduce without the rest of the artifact, run:\n{}",
-        errs.len(),
-        rendered.join("\n\n"),
+        errs.errors.len(),
+        rendered,
         repro.join("\n"),
     );
 }

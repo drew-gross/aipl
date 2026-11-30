@@ -9,7 +9,7 @@
 
 // Core types: spans, errors, debug tracing, and the AST.
 pub use aipl_syntax::{
-    ast, benchmark_diagnostics, trace_diagnostics, typed, DebugOptions, Error, Span,
+    ast, benchmark_diagnostics, trace_diagnostics, typed, DebugOptions, Diagnostics, Error, Span,
 };
 
 // Lexer + parser surface.
@@ -76,7 +76,7 @@ pub fn install_parser_hooks() {
 /// let src = "import { wrapping_add as + } from builtins; pub fn add(a: i64, b: i64) -> i64 { a + b }";
 /// let engine = aipl::Engine::compile(src, &["add"])?;
 /// assert_eq!(engine.call("add", &[2, 3])?, 5);
-/// # Ok::<(), Vec<aipl::Error>>(())
+/// # Ok::<(), aipl::Diagnostics>(())
 /// ```
 pub struct Engine {
     comp: codegen::Compilation,
@@ -86,12 +86,13 @@ impl Engine {
     /// Compile AIPL source held in memory, to be called into by the functions named in `entries`.
     /// `from "..."` path imports resolve relative to the current directory; `from builtins`
     /// works as usual.
-    pub fn compile(source: &str, entries: &[&str]) -> Result<Engine, Vec<Error>> {
+    pub fn compile(source: &str, entries: &[&str]) -> Result<Engine, Diagnostics> {
         install_parser_hooks();
         let dbg = DebugOptions::new(false);
         let program = loader::load_program_str(source, dbg)?;
         Ok(Engine {
-            comp: codegen::Compilation::new(&program, dbg, entries)?,
+            comp: codegen::Compilation::new(&program, dbg, entries)
+                .map_err(|errors| Diagnostics::new(errors, program.sources.clone()))?,
         })
     }
 
@@ -119,19 +120,20 @@ impl Engine {
     ///     ("./mathlib.aipl", "import { wrapping_mul as * } from builtins; pub fn square(n: i64) -> i64 { n * n }"),
     /// ], &["sum_of_squares"])?;
     /// assert_eq!(engine.call("sum_of_squares", &[3, 4])?, 25);
-    /// # Ok::<(), Vec<aipl::Error>>(())
+    /// # Ok::<(), aipl::Diagnostics>(())
     /// ```
     ///
     /// [`compile_file`]: Engine::compile_file
     pub fn compile_sources(
         sources: &[(&str, &str)],
         entries: &[&str],
-    ) -> Result<Engine, Vec<Error>> {
+    ) -> Result<Engine, Diagnostics> {
         install_parser_hooks();
         let dbg = DebugOptions::new(false);
         let program = loader::load_program_sources(sources, dbg)?;
         Ok(Engine {
-            comp: codegen::Compilation::new(&program, dbg, entries)?,
+            comp: codegen::Compilation::new(&program, dbg, entries)
+                .map_err(|errors| Diagnostics::new(errors, program.sources.clone()))?,
         })
     }
 
@@ -143,12 +145,13 @@ impl Engine {
     /// surface and helpers are invoked transitively.
     ///
     /// [`call`]: Engine::call
-    pub fn compile_file(path: &Path, entries: &[&str]) -> Result<Engine, Vec<Error>> {
+    pub fn compile_file(path: &Path, entries: &[&str]) -> Result<Engine, Diagnostics> {
         install_parser_hooks();
         let dbg = DebugOptions::new(false);
         let program = loader::load_program(path, dbg)?;
         Ok(Engine {
-            comp: codegen::Compilation::new(&program, dbg, entries)?,
+            comp: codegen::Compilation::new(&program, dbg, entries)
+                .map_err(|errors| Diagnostics::new(errors, program.sources.clone()))?,
         })
     }
 
@@ -183,7 +186,7 @@ impl Engine {
     ///     &[FfiValue::Str("    x".into()), FfiValue::Str("  y".into())],
     /// )?;
     /// assert_eq!(n, FfiValue::Int(2));
-    /// # Ok::<(), Vec<aipl::Error>>(())
+    /// # Ok::<(), aipl::Diagnostics>(())
     /// ```
     pub fn call_values(&self, name: &str, args: &[FfiValue]) -> Result<FfiValue, Error> {
         self.comp.call_values(name, args)

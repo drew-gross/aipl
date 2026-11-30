@@ -169,21 +169,11 @@ pub struct Error {
     /// Secondary labeled locations, rendered as `note:` blocks after the
     /// primary caret — e.g. pointing at the *other* side of a conflict.
     pub notes: Vec<(String, Span)>,
-    /// The file this error's spans index, when that isn't the file the
-    /// renderer was handed. The loader sets it on every diagnostic raised
-    /// against an *imported* file: those spans point into that file's source,
-    /// while the caller renders against the entry file's, so without this the
-    /// caret lands on an unrelated line of the wrong file. Boxed to keep
-    /// `Error` small on the common (unset) path.
-    pub origin: Option<Box<ErrorOrigin>>,
-}
-
-/// The source an [`Error`]'s spans belong to, carried when it isn't the source
-/// the renderer is given. `label` names the file in the ` --> ` line.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ErrorOrigin {
-    pub label: String,
-    pub source: String,
+    /// The file this error's spans index: its place in the file table the
+    /// error travels with ([`Diagnostics::files`], or [`ast::Program::sources`]
+    /// after loading). `None` for an error with no file of its own, which is
+    /// taken to be the entry's (file 0).
+    pub file: Option<u32>,
 }
 
 /// Lift a single error into the multi-error form the pipeline propagates, so a
@@ -210,7 +200,7 @@ impl Error {
             message: message.into(),
             span: None,
             notes: Vec::new(),
-            origin: None,
+            file: None,
         }
     }
 
@@ -219,7 +209,7 @@ impl Error {
             message: message.into(),
             span: Some(span),
             notes: Vec::new(),
-            origin: None,
+            file: None,
         }
     }
 
@@ -234,16 +224,13 @@ impl Error {
         self
     }
 
-    /// Record that this error's spans index `source`, the file named `label`.
-    /// The *innermost* attribution wins: an error bubbling out through a chain
-    /// of imports is already tagged with the file it was raised against, and
-    /// each enclosing file must leave that alone.
-    pub fn in_file(mut self, label: impl Into<String>, source: &str) -> Self {
-        if self.origin.is_none() {
-            self.origin = Some(Box::new(ErrorOrigin {
-                label: label.into(),
-                source: source.to_string(),
-            }));
+    /// Record that this error's spans index file `index`. The *innermost*
+    /// attribution wins: an error bubbling out through a chain of imports is
+    /// already tagged with the file it was raised against, and each enclosing
+    /// file must leave that alone.
+    pub fn in_file(mut self, index: u32) -> Self {
+        if self.file.is_none() {
+            self.file = Some(index);
         }
         self
     }
@@ -260,12 +247,6 @@ impl Error {
     /// plain `error: ...` otherwise. `filename` appears in the ` --> ` location
     /// line; pass `"input"` when no real path is available.
     pub fn render(&self, source: &str, filename: &str) -> String {
-        // A diagnostic carrying its own origin indexes *that* source, not the
-        // one the caller happens to hold — see `Error::origin`.
-        let (source, filename) = match &self.origin {
-            Some(o) => (o.source.as_str(), o.label.as_str()),
-            None => (source, filename),
-        };
         let Some(span) = self.span.as_ref() else {
             return format!("error: {}", self.message);
         };
@@ -305,6 +286,86 @@ impl Error {
             .map(|e| e.to_string())
             .collect::<Vec<_>>()
             .join("\n")
+    }
+}
+
+/// Errors with the files they point into: what a failed load hands back.
+///
+/// An [`Error`] names the file its spans index only by position (`Error::file`), so
+/// the text and name of that file travel beside the errors, in `files`, and whoever
+/// renders looks them up. Every file is in the table the same way — the entry is
+/// file 0, and an error with no file of its own is the entry's — so nothing about
+/// attribution depends on which file a diagnostic came from.
+#[derive(Debug, Clone, Default)]
+pub struct Diagnostics {
+    pub errors: Vec<Error>,
+    pub files: Vec<ast::FileSource>,
+}
+
+impl Diagnostics {
+    pub fn new(errors: Vec<Error>, files: Vec<ast::FileSource>) -> Self {
+        Self { errors, files }
+    }
+
+    /// Render every error, in the order found, each against the file it indexes
+    /// (a caret block under the file's label), one blank line apart. `entry` is the
+    /// entry file's label and source *as the caller names and holds them* — which can
+    /// differ from the table's (a path as typed, a source with its test sections
+    /// stripped) — and stands in for file 0. An error whose file has no source in the
+    /// table has no caret to draw, and renders as its message alone.
+    pub fn render(&self, entry: Option<(&str, &str)>) -> String {
+        self.errors
+            .iter()
+            .map(|error| {
+                let index = error.file.unwrap_or(0);
+                let own = self
+                    .files
+                    .get(index as usize)
+                    .filter(|file| !file.source.is_empty())
+                    .map(|file| (file.label.as_str(), file.source.as_str()));
+                match (index, entry, own) {
+                    (0, Some((label, source)), _) | (_, _, Some((label, source))) => {
+                        error.render(source, label)
+                    }
+                    _ => format!("error: {error}"),
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n\n")
+    }
+
+    /// Every error's plain [`Display`](std::fmt::Display) form, one per line.
+    pub fn display(&self) -> String {
+        Error::display_all(&self.errors)
+    }
+}
+
+impl std::ops::Deref for Diagnostics {
+    type Target = Vec<Error>;
+    fn deref(&self) -> &Vec<Error> {
+        &self.errors
+    }
+}
+
+impl IntoIterator for Diagnostics {
+    type Item = Error;
+    type IntoIter = std::vec::IntoIter<Error>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.errors.into_iter()
+    }
+}
+
+/// A lone error, or a list of them, with no files: the form a leaf failure has before
+/// whoever holds the files attaches them.
+impl From<Error> for Diagnostics {
+    fn from(error: Error) -> Self {
+        Self::new(vec![error], Vec::new())
+    }
+}
+
+impl From<Vec<Error>> for Diagnostics {
+    fn from(errors: Vec<Error>) -> Self {
+        Self::new(errors, Vec::new())
     }
 }
 
@@ -450,13 +511,10 @@ pub mod ast {
         /// whatever source the caller holds — which is what they did before this
         /// existed.
         ///
-        /// This exists so a diagnostic raised by a *post-load* pass can be
-        /// attributed to the file it belongs to. The loader tags the errors it
-        /// raises itself (`tag_origin`), but everything after flattening runs on
-        /// one merged program where per-file identity survives only in the
-        /// mangled names — so without this a checker error against an imported
-        /// file gets rendered into the entry file's source, at a byte offset
-        /// that means nothing there.
+        /// This is the file table a diagnostic raised by a *post-load* pass is
+        /// rendered against (see [`Program::diagnose`]): everything after
+        /// flattening runs on one merged program where per-file identity survives
+        /// only in the mangled names, which tag an error with its file's index.
         pub sources: Vec<FileSource>,
         /// The file's own documentation: the `# ..` block at the top that a
         /// blank line detaches from whatever follows, so it documents no
@@ -469,6 +527,13 @@ pub mod ast {
         /// other's. Nothing downstream of the loader reads it — this is for the
         /// tools that index one file at a time (`aipl doc`, `aipl docs`).
         pub doc: Option<String>,
+    }
+
+    impl Program {
+        /// `errors` a pass raised against this program, with the files they point into.
+        pub fn diagnose(&self, errors: Vec<crate::Error>) -> crate::Diagnostics {
+            crate::Diagnostics::new(errors, self.sources.clone())
+        }
     }
 
     #[derive(Debug, Clone, PartialEq, Eq)]
@@ -3099,7 +3164,7 @@ pub fn trace_diagnostics(program: &ast::Program, command: &str) -> Vec<Error> {
                         ),
                         e.span.clone(),
                     );
-                    out.push(attribute_to_file(e, &f.name.text, &program.sources));
+                    out.push(attribute_to_file(e, &f.name.text));
                 }
             });
         }
@@ -3143,30 +3208,19 @@ pub fn benchmark_diagnostics(program: &ast::Program) -> Vec<Error> {
                     ),
                     args[0].span.clone(),
                 );
-                out.push(attribute_to_file(e, &f.name.text, &program.sources));
+                out.push(attribute_to_file(e, &f.name.text));
             }
         });
     }
     out
 }
 
-/// Tag `e` with the source of the file the function named `name` came from, so
-/// the caret lands in *that* file rather than in whatever source the caller
-/// holds.
+/// Tag `e` with the file the function named `name` came from.
 ///
-/// The post-load half of the loader's `tag_origin`, and the same trick
-/// `aipl-mono`'s checker plays: after flattening, a function's origin survives
-/// only in the `__m<N>__` its name was mangled with. A root-file item carries no
-/// such prefix and is already rendered correctly by its caller, so it is left
-/// alone.
-fn attribute_to_file(e: Error, name: &str, sources: &[ast::FileSource]) -> Error {
-    let Some(idx) = mangled_file_index(name) else {
-        return e;
-    };
-    match sources.get(idx as usize) {
-        Some(f) if !f.source.is_empty() => e.in_file(&f.label, &f.source),
-        _ => e,
-    }
+/// After flattening, a function's file survives only in the `__m<N>__` its name
+/// was mangled with; a name without one belongs to the entry, which is file 0.
+fn attribute_to_file(e: Error, name: &str) -> Error {
+    e.in_file(mangled_file_index(name).unwrap_or(0))
 }
 
 /// The canonical operator spelling for a [`BinOp`] — what a diagnostic prints,

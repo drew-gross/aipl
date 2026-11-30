@@ -1470,7 +1470,7 @@ pub fn lower_generics(program: &Program) -> Result<Program, Error> {
             })
         })()
         .map_err(|e| match (declared_name, declared_at) {
-            (Some(name), Some(span)) => typing::attribute(e.or_at(span), name, &program.sources),
+            (Some(name), Some(span)) => typing::attribute(e.or_at(span), name),
             _ => e,
         })?;
         items.push(lowered);
@@ -1560,9 +1560,7 @@ pub fn monomorphize(
                 }
                 // Both rejections below are about the signature as written, which
                 // carries no span of its own: they point at the name.
-                let at_name = |e: Error| {
-                    typing::attribute(e.or_at(f.name.span.clone()), &f.name, &program.sources)
-                };
+                let at_name = |e: Error| typing::attribute(e.or_at(f.name.span.clone()), &f.name);
                 if is_generic(f) {
                     generics.insert(f.name.text.clone(), normalize(f).map_err(at_name)?);
                 } else {

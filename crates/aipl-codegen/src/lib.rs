@@ -134,7 +134,7 @@ use aipl_syntax::{
         is_unit, type_name,
     },
 };
-use aipl_syntax::{DebugOptions, Error, Span};
+use aipl_syntax::{DebugOptions, Diagnostics, Error, Span};
 
 /// The tree codegen compiles: monomorphization's output, every node carrying its type.
 type Typed = TExpr<ConcreteType>;
@@ -3153,7 +3153,7 @@ pub fn frontend(program: &Program) -> Result<Frontend, Vec<Error>> {
         &check_program,
         check_program.items.len() - program.items.len(),
     );
-    let findings = pinned_findings(&pinned, &check_program.sources);
+    let findings = pinned_findings(&pinned);
     if !findings.is_empty() {
         return Err(findings);
     }
@@ -3184,10 +3184,7 @@ pub fn frontend(program: &Program) -> Result<Frontend, Vec<Error>> {
 /// What the pinner rejected, as errors pointing into the file each came from. A form the pinner
 /// does not type is not the program's fault, but nothing downstream can use a function it left out,
 /// so it is reported too.
-fn pinned_findings(
-    pinned: &aipl_mono::pin::Pinned,
-    sources: &[aipl_syntax::ast::FileSource],
-) -> Vec<Error> {
+fn pinned_findings(pinned: &aipl_mono::pin::Pinned) -> Vec<Error> {
     use aipl_mono::pin::Failure;
     pinned
         .failures
@@ -3201,7 +3198,7 @@ fn pinned_findings(
                     span.clone(),
                 ),
             };
-            aipl_mono::attribute(error, name, sources)
+            aipl_mono::attribute(error, name)
         })
         .collect()
 }
@@ -4341,27 +4338,35 @@ fn remap_func_ids(ir: &str, remap: &HashMap<u32, u32>) -> String {
 pub fn generate_dogfood_artifact(
     sources: &[(&str, &str)],
     entries: &[&str],
-) -> Result<String, Vec<Error>> {
+) -> Result<String, Diagnostics> {
     let dbg = DebugOptions::new(false);
     // Propagate every frontend failure (don't `unwrap`) so the caller can pin the
     // offending source file and report how to test just it. This is the whole
-    // reason the signature carries `Vec<Error>` rather than panicking: a
+    // reason the signature carries the diagnostics rather than panicking: a
     // `.unwrap()` here reports a merged-program failure as a `Debug` dump of the
-    // errors, and since each one carries the *source text* of the file it was
-    // raised against (`Error::origin`), that dump is tens of kilobytes with the
-    // one useful fact — which file — buried in it.
+    // errors, with the one useful fact — which file — buried in it.
     let program = aipl_loader::load_program_sources(sources, dbg)?;
+    dogfood_artifact_of(&program, entries, dbg)
+        .map_err(|errors| Diagnostics::new(errors, program.sources.clone()))
+}
+
+/// [`generate_dogfood_artifact`] for a program already loaded.
+fn dogfood_artifact_of(
+    program: &Program,
+    entries: &[&str],
+    dbg: DebugOptions,
+) -> Result<String, Vec<Error>> {
     let mut module = new_jit_module(false).unwrap();
     // The names the program compiles them under: a function outside the root file is mangled (see
     // [`resolve_dogfood_entry`]), and what the optimizer keeps is the compiled name.
-    let entry_names: Vec<String> = all_functions(&program)
+    let entry_names: Vec<String> = all_functions(program)
         .into_iter()
         .filter(|compiled| entries.contains(&aipl_loader::unmangled_name(compiled)))
         .map(str::to_string)
         .collect();
     let (funcs, structs, ir) = compile_program(
         &mut module,
-        &program,
+        program,
         None,
         &entry_names,
         dbg,

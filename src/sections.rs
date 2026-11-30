@@ -30,7 +30,7 @@ use crate::ast::{Item, Program};
 use crate::binary;
 use crate::check::Parts;
 use crate::codegen::{normalize_output, ObjectCompilation};
-use crate::{DebugOptions, Error, SpecFields};
+use crate::{DebugOptions, Diagnostics, Error, SpecFields};
 use handoff::protocol::Fill;
 
 /// One way a file disagrees with its recorded sections.
@@ -173,7 +173,7 @@ pub fn conflicts(spec: &SpecFields) -> Vec<Finding> {
 /// trailing newlines dropped — so a diagnostic positioned at end of file lands
 /// where the section's author saw it, not on a line that only exists because the
 /// file went on to hold sections.
-pub fn errors(spec: &SpecFields, compiled: Result<(), Vec<Error>>, label: &str) -> Vec<Finding> {
+pub fn errors(spec: &SpecFields, compiled: Result<(), Diagnostics>, label: &str) -> Vec<Finding> {
     let Some(expected) = spec.errors.as_deref() else {
         return Vec::new();
     };
@@ -184,7 +184,7 @@ pub fn errors(spec: &SpecFields, compiled: Result<(), Vec<Error>>, label: &str) 
             "expected an error, but compilation succeeded",
         )],
         Err(errs) => {
-            let actual = Error::render_all(&errs, &spec.source, label);
+            let actual = errs.render(Some((label, &spec.source)));
             mismatch("check --compile", &actual, expected)
                 .into_iter()
                 .collect()
@@ -225,7 +225,7 @@ pub fn behavior(
                 .to_string(),
         );
     }
-    let render = |e: Vec<Error>| Error::render_all(&e, &spec.source, label);
+    let render = |e: Vec<Error>| program.diagnose(e).render(Some((label, &spec.source)));
     let obj = ObjectCompilation::new(program, stem, dbg, false)
         .and_then(|c| c.emit().map_err(Vec::from))
         .map_err(render)?;

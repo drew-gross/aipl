@@ -22,7 +22,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use aipl_index::SymbolKind;
-use aipl_syntax::{DebugOptions, Error};
+use aipl_syntax::{DebugOptions, Diagnostics, Error};
 use serde_json::{json, Value};
 
 use crate::analysis::Analyses;
@@ -902,14 +902,15 @@ pub(crate) fn analyse(snapshot: &Snapshot) -> Analysis {
                 navigation,
             },
         ),
-        Err(errors) => (
-            errors
+        Err(diagnostics) => (
+            diagnostics
+                .errors
                 .iter()
-                .map(|error| diagnostic(&lines, error))
+                .map(|error| diagnostic(&lines, &diagnostics, error))
                 .collect(),
             Typed::Broken {
                 text: snapshot.text.clone(),
-                message: errors
+                message: diagnostics
                     .first()
                     .map(|error| error.message.clone())
                     .unwrap_or_default(),
@@ -937,27 +938,35 @@ pub fn diagnostics(snapshot: &Snapshot) -> Value {
 /// after the checker — monomorphization, optimization, Cranelift — none of
 /// which reports anything an editor can point at, and all of which costs more
 /// than the rest put together.
-fn check(path: &Path, text: &str) -> Result<Navigation, Vec<Error>> {
+fn check(path: &Path, text: &str) -> Result<Navigation, Diagnostics> {
     let debug = DebugOptions::new(false);
     let program = aipl_loader::load_program_overlay(path, None, text, debug)?;
-    let frontend = aipl_codegen::frontend(&program)?;
+    let found = |errors| Diagnostics::new(errors, program.sources.clone());
+    let frontend = aipl_codegen::frontend(&program).map_err(found)?;
     // The `.test` blocks are checked as functions of their own when tests run, and
     // are names the author writes like any other, so they are part of what the
     // compiler resolves here.
-    let tests = aipl_codegen::frontend(&aipl_codegen::build_test_program(&program))?;
+    let tests =
+        aipl_codegen::frontend(&aipl_codegen::build_test_program(&program)).map_err(found)?;
     Ok(Navigation::new(&[&frontend, &tests], path, text))
 }
 
 /// One compiler [`Error`] as an LSP diagnostic.
 ///
-/// An error raised against an *imported* file carries that file's source with
-/// it, so its span indexes text this document does not have. Rather than point
-/// at an unrelated line, those are reported at the top of the document with the
-/// other file named in the message — which is also how `aipl check` reads.
-fn diagnostic(lines: &LineIndex, error: &Error) -> Value {
-    let (message, range, notes) = match (&error.origin, &error.span) {
-        (Some(origin), _) => (
-            format!("{}: {}", origin.label, error.message),
+/// An error raised against an *imported* file indexes that file's text, which this document does
+/// not have. Rather than point at an unrelated line, those are reported at the top of the
+/// document with the other file named in the message — which is also how `aipl check` reads. The
+/// document is the entry, file 0, and so is an error with no file of its own.
+fn diagnostic(lines: &LineIndex, diagnostics: &Diagnostics, error: &Error) -> Value {
+    let other_file = error.file.filter(|&index| index != 0).map(|index| {
+        diagnostics
+            .files
+            .get(index as usize)
+            .map_or("", |file| &file.label[..])
+    });
+    let (message, range, notes) = match (other_file, &error.span) {
+        (Some(label), _) => (
+            format!("{label}: {}", error.message),
             lines.empty_range_at(0),
             &[][..],
         ),

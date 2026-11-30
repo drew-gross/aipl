@@ -104,7 +104,7 @@ use aipl::binary;
 use aipl::codegen::ObjectCompilation;
 use aipl::loader;
 use aipl::perf::{self, PerfStats};
-use aipl::{DebugOptions, Error};
+use aipl::{DebugOptions, Diagnostics, Error};
 use handoff::protocol::Fill;
 
 /// The command that runs the ignored section-refresh helper ([`fill_expected`]).
@@ -925,7 +925,7 @@ fn stage_case(
 /// so it has to be the same wherever the staging directory sits (`CARGO_TARGET_TMPDIR` moves
 /// with `CARGO_TARGET_DIR`): a staged case is rooted at the directory [`stage_case`] built
 /// the repository's layout under, and a case loaded in place (`examples/`) at the repository.
-fn load_case(src_path: &Path) -> Result<Program, Vec<Error>> {
+fn load_case(src_path: &Path) -> Result<Program, Diagnostics> {
     // The staging directory is itself under the repository's `target/`, so look for
     // the staged root before concluding the case is in place.
     let root = src_path
@@ -980,7 +980,7 @@ fn build_case_binary(
     case_dir: &Path,
 ) -> Result<(PathBuf, f64), String> {
     let start = Instant::now();
-    let program = load_case(src_path).map_err(|e| Error::display_all(&e))?;
+    let program = load_case(src_path).map_err(|e| e.display())?;
     let measured = perf::measured_program(&program);
     let comp = ObjectCompilation::new(&measured, stem, debug_opts(), false)
         .map_err(|e| Error::display_all(&e))?;
@@ -999,7 +999,7 @@ fn measure_case_stats(
     case_dir: &Path,
     cli: &[String],
 ) -> Result<PerfStats, String> {
-    let program = load_case(src_path).map_err(|e| Error::display_all(&e))?;
+    let program = load_case(src_path).map_err(|e| e.display())?;
     let measured = perf::measured_program(&program);
     let comp = ObjectCompilation::new(&measured, stem, debug_opts(), false)
         .map_err(|e| Error::display_all(&e))?;
@@ -1660,7 +1660,7 @@ fn measure_case(
         Err(e) => {
             return Outcome::Fail(format!(
                 "{ctx}: load failed:\n{}",
-                Error::render_all(&e, &spec.source, &render_path(orig_path))
+                e.render(Some((&render_path(orig_path), &spec.source)))
             ))
         }
     };
@@ -1672,7 +1672,9 @@ fn measure_case(
         Err(e) => {
             return Outcome::Fail(format!(
                 "{ctx}: compile failed:\n{}",
-                Error::render_all(&e, &spec.source, &render_path(orig_path))
+                measured
+                    .diagnose(e)
+                    .render(Some((&render_path(orig_path), &spec.source)))
             ))
         }
     };

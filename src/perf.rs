@@ -18,7 +18,7 @@ use std::process::Command;
 use crate::ast::{Item, Program};
 use crate::binary;
 use crate::codegen::ObjectCompilation;
-use crate::{DebugOptions, Error};
+use crate::{DebugOptions, Diagnostics, Error};
 
 /// What a `functions:` entry's `bytes:` line reads when the function has no code
 /// in the measured object — see [`FnStat::bytes`]. Not a number, so it can never
@@ -109,9 +109,10 @@ pub fn run_benchmark_tests(
     run_dir: &Path,
     dbg: DebugOptions,
 ) -> Result<TestRun, MeasureError> {
-    let object = ObjectCompilation::new(&driver_as_main(driver), stem, dbg, true)
+    let main = driver_as_main(driver);
+    let object = ObjectCompilation::new(&main, stem, dbg, true)
         .and_then(|c| c.emit().map_err(Vec::from))
-        .map_err(MeasureError::Compile)?;
+        .map_err(|errors| MeasureError::Compile(main.diagnose(errors)))?;
     let dir = binary::scratch_dir("check-perf").map_err(MeasureError::Link)?;
     let result = (|| {
         let exe = dir.join(binary::default_exe_name(&format!("{stem}_benchmark")));
@@ -166,7 +167,7 @@ pub fn run_benchmark_tests(
 /// source it holds; [`MeasureError::render`] does that.
 pub enum MeasureError {
     /// The instrumented object failed to compile or emit.
-    Compile(Vec<Error>),
+    Compile(Diagnostics),
     /// The instrumented object failed to link.
     Link(Error),
     /// The instrumented program could not be run, or reported something
@@ -181,7 +182,7 @@ impl MeasureError {
         match self {
             MeasureError::Compile(e) => format!(
                 "instrumented compile failed:\n{}",
-                Error::render_all(e, source, path)
+                e.render(Some((path, source)))
             ),
             MeasureError::Link(e) => {
                 format!("instrumented link failed:\n{}", e.render(source, path))
@@ -206,14 +207,14 @@ pub fn measure_program(
     dbg: DebugOptions,
 ) -> Result<PerfStats, MeasureError> {
     let measured = measured_program(program);
-    let object =
-        ObjectCompilation::new(&measured, stem, dbg, false).map_err(MeasureError::Compile)?;
+    let object = ObjectCompilation::new(&measured, stem, dbg, false)
+        .map_err(|errors| MeasureError::Compile(measured.diagnose(errors)))?;
     // Read before `emit` consumes the compilation: what each symbol is called in
     // AIPL, for the per-function code sizes.
     let symbol_names = object.code_symbol_names();
     let production = object
         .emit()
-        .map_err(|e| MeasureError::Compile(Vec::from(e)))?;
+        .map_err(|e| MeasureError::Compile(measured.diagnose(Vec::from(e))))?;
     measure(&measured, stem, &production, &symbol_names, cli, dir, dbg)
 }
 
@@ -261,7 +262,7 @@ fn run_instrumented(
 ) -> Result<String, MeasureError> {
     let instrumented = ObjectCompilation::new(program, stem, dbg, true)
         .and_then(|c| c.emit().map_err(Vec::from))
-        .map_err(MeasureError::Compile)?;
+        .map_err(|errors| MeasureError::Compile(program.diagnose(errors)))?;
 
     let exe = dir.join(binary::default_exe_name(&format!("{stem}_instr")));
     binary::link_instrumented(&instrumented, &exe).map_err(MeasureError::Link)?;

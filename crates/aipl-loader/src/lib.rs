@@ -25,7 +25,7 @@ use aipl_syntax::ast::{
     Expr, ExprKind, FieldInit, Function, ImportDecl, ImportName, ImportSource, Item, LambdaParam,
     MatchArm, Param, Pattern, Program, Signature, StructDecl, Type, TypeParam,
 };
-use aipl_syntax::{DebugOptions, Error, Span};
+use aipl_syntax::{DebugOptions, Diagnostics, Error, Span};
 
 /// The extension an AIPL source file carries, without the dot.
 pub const SOURCE_EXTENSION: &str = "aipl";
@@ -50,7 +50,7 @@ pub fn require_source_extension(path: &Path) -> Result<(), Error> {
 /// current working directory. That is right for every command that compiles
 /// where it was invoked; `aipl check` runs its tests from a scratch directory
 /// and so passes its own, through [`load_program_rooted`].
-pub fn load_program(root: &Path, dbg: DebugOptions) -> Result<Program, Vec<Error>> {
+pub fn load_program(root: &Path, dbg: DebugOptions) -> Result<Program, Diagnostics> {
     let here = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     load_program_rooted(root, &here, dbg)
 }
@@ -71,7 +71,7 @@ pub fn load_program_rooted(
     root: &Path,
     project_root: &Path,
     dbg: DebugOptions,
-) -> Result<Program, Vec<Error>> {
+) -> Result<Program, Diagnostics> {
     let root_canon = canonicalize(root)?;
     refuse_sectioned_root(&root_canon)?;
     load_program_checked(root, project_root, dbg)
@@ -84,7 +84,7 @@ pub fn load_program_checked(
     root: &Path,
     project_root: &Path,
     dbg: DebugOptions,
-) -> Result<Program, Vec<Error>> {
+) -> Result<Program, Diagnostics> {
     require_source_extension(root)?;
     let root_canon = canonicalize(root)?;
     let loader = Loader {
@@ -119,7 +119,7 @@ pub fn load_program_overlay(
     project_root: Option<&Path>,
     source: &str,
     dbg: DebugOptions,
-) -> Result<Program, Vec<Error>> {
+) -> Result<Program, Diagnostics> {
     require_source_extension(root)?;
     let root_canon = canonicalize(root)?;
     let loader = Loader {
@@ -137,7 +137,7 @@ pub fn load_program_overlay(
 /// Like [`load_program`] but with the root file's source supplied in memory
 /// (used by the embedding FFI). Any `from "..."` path imports resolve relative
 /// to the current directory; `from builtins` works as usual.
-pub fn load_program_str(source: &str, dbg: DebugOptions) -> Result<Program, Vec<Error>> {
+pub fn load_program_str(source: &str, dbg: DebugOptions) -> Result<Program, Diagnostics> {
     let mut loader = Loader {
         dbg,
         ..Loader::default()
@@ -169,7 +169,7 @@ pub fn load_program_str(source: &str, dbg: DebugOptions) -> Result<Program, Vec<
 pub fn load_program_sources(
     sources: &[(&str, &str)],
     dbg: DebugOptions,
-) -> Result<Program, Vec<Error>> {
+) -> Result<Program, Diagnostics> {
     let Some((root_name, _)) = sources.first() else {
         return Err(Error::msg("load_program_sources: no sources provided").into());
     };
@@ -224,9 +224,7 @@ struct Loader {
     /// function order, and thus its `binary size`, non-deterministic.)
     files: BTreeMap<PathBuf, LoadedFile>,
     dbg: DebugOptions,
-    /// The root file, set before loading starts. Diagnostics raised against
-    /// *any other* file are tagged with the source they index — see
-    /// `tag_origin`.
+    /// The root file, set before loading starts.
     entry: Option<PathBuf>,
     /// The files loaded as the AIPL-implemented builtin they implement (see
     /// [`load_files`]) — the one place
@@ -414,7 +412,7 @@ struct Loaded {
 /// introduce without any file naming them. A builtin file is the program's own only when it is the
 /// root, checked by `aipl check`: then its `.test` and `.benchmark` blocks run. Loaded for another
 /// program, those are dropped, as they are not that program's to run.
-fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Vec<Error>> {
+fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Diagnostics> {
     let mut files: BTreeMap<PathBuf, LoadedFile> = BTreeMap::new();
     let mut builtin_files: HashSet<PathBuf> = HashSet::new();
     if let Some(root) = loader
@@ -475,7 +473,7 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Vec<Er
                                 imported.span.clone(),
                             ),
                         ),
-                        None => vec![Error::msg(format!("read {}: {e}", path.display()))],
+                        None => Error::msg(format!("read {}: {e}", path.display())).into(),
                     })?;
                     if let Some(imported) = &imported_by {
                         refuse_sectioned_import(&source, imported)
@@ -484,7 +482,16 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Vec<Er
                     (path, source)
                 }
             };
-            let (mut file, targets) = loader.load_source(&path, &source, files.len() as u32)?;
+            let index = files.len() as u32;
+            let (mut file, targets) =
+                loader
+                    .load_source(&path, &source, index)
+                    .map_err(|errors| {
+                        Diagnostics::new(
+                            errors,
+                            loader.file_table(&files, Some((&path, &source, index))),
+                        )
+                    })?;
             // A builtin's tests are not the program's own, so they are not run.
             if builtin_files.contains(&path) && loader.entry.as_deref() != Some(path.as_path()) {
                 file.items = std::mem::take(&mut file.items)
@@ -553,7 +560,7 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Vec<Er
             else {
                 continue;
             };
-            let path = canonicalize(&path).map_err(|e| vec![e])?;
+            let path = canonicalize(&path)?;
             if builtin_files.insert(path.clone()) {
                 wanted.push(path);
             }
@@ -571,7 +578,7 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Vec<Er
 
 impl Loader {
     /// Load the program `queue` starts, and flatten it.
-    fn load_program(mut self, queue: Vec<Pending>) -> Result<Program, Vec<Error>> {
+    fn load_program(mut self, queue: Vec<Pending>) -> Result<Program, Diagnostics> {
         let root = self
             .entry
             .clone()
@@ -582,7 +589,8 @@ impl Loader {
             "loader",
             format_args!("flattening {} file(s)", self.files.len()),
         );
-        Ok(self.flatten(&root)?)
+        self.flatten(&root)
+            .map_err(|error| Diagnostics::new(vec![error], self.file_table(&self.files, None)))
     }
 
     /// Make `loaded` the loader's files.
@@ -599,9 +607,8 @@ impl Loader {
         src: &str,
         index: u32,
     ) -> Result<(LoadedFile, Vec<ImportTarget>), Vec<Error>> {
-        let is_entry = self.entry.as_deref() == Some(path);
         self.load_source_inner(path, src, index)
-            .map_err(|errs| tag_origin(is_entry, path, self.project_root.as_deref(), src, errs))
+            .map_err(|errs| errs.into_iter().map(|error| error.in_file(index)).collect())
     }
 
     fn load_source_inner(
@@ -630,19 +637,45 @@ impl Loader {
         ))
     }
 
-    /// `err`, attributed to the file `importer` among `files`: the caret lands in its source. The
-    /// root file is left untagged, as in `attribute`.
+    /// `err`, a failure of the file `importer` among `files`: tagged with that file.
     fn attributed(
         &self,
         files: &BTreeMap<PathBuf, LoadedFile>,
         importer: &Path,
         err: Error,
-    ) -> Vec<Error> {
-        let is_root = self.entry.as_deref().is_none_or(|entry| entry == importer);
-        vec![match files.get(importer) {
-            Some(file) if !is_root => err.in_file(self.label(importer), &file.source),
-            _ => err,
-        }]
+    ) -> Diagnostics {
+        let err = match files.get(importer) {
+            Some(file) => err.in_file(file.index),
+            None => err,
+        };
+        Diagnostics::new(vec![err], self.file_table(files, None))
+    }
+
+    /// The files of a load as a diagnostic names them: by index, with the label and text each
+    /// has. `failing` is the file that was being loaded when the load failed, which has its index
+    /// but is not among `files`.
+    fn file_table(
+        &self,
+        files: &BTreeMap<PathBuf, LoadedFile>,
+        failing: Option<(&Path, &str, u32)>,
+    ) -> Vec<aipl_syntax::ast::FileSource> {
+        let described = files
+            .iter()
+            .map(|(path, file)| (path.as_path(), file.source.as_str(), file.index))
+            .chain(failing);
+        let mut table = vec![
+            aipl_syntax::ast::FileSource::default();
+            files.len() + usize::from(failing.is_some())
+        ];
+        for (path, source, index) in described {
+            table[index as usize] = aipl_syntax::ast::FileSource {
+                label: self.label(path),
+                source: source.to_string(),
+                path: path.to_string_lossy().into_owned(),
+                ..Default::default()
+            };
+        }
+        table
     }
 
     /// Parse `src`, the file at `path`, refusing it if the per-file lints (squelched by its
@@ -705,13 +738,11 @@ impl Loader {
         diagnostic_label(path, self.project_root.as_deref())
     }
 
-    /// Tag `err` with the source of `path` so its caret lands in that file. The
-    /// root file is left untagged — its caller renders against it already —
-    /// as in `tag_origin`.
-    fn attribute(&self, path: &Path, root: &Path, err: Error) -> Error {
+    /// Tag `err` with the file `path`, so a renderer looks its spans up there.
+    fn attribute(&self, path: &Path, err: Error) -> Error {
         match self.files.get(path) {
-            Some(file) if path != root => err.in_file(self.label(path), &file.source),
-            _ => err,
+            Some(file) => err.in_file(file.index),
+            None => err,
         }
     }
 
@@ -766,7 +797,7 @@ impl Loader {
                     if let Some(first) = first {
                         err = err.with_note(format!("\"{name}\" first defined here"), first);
                     }
-                    return Err(self.attribute(path, root, err));
+                    return Err(self.attribute(path, err));
                 }
                 spans.insert(name.clone(), name_span);
                 if importable {
@@ -861,7 +892,7 @@ impl Loader {
                     })
                 })
                 .collect::<Result<_, _>>()
-                .map_err(|e| self.attribute(path, root, e))?;
+                .map_err(|e| self.attribute(path, e))?;
 
             let view = full_views.get_mut(path).expect("local view present");
             // Spans of names already brought in by an import (path or builtin),
@@ -873,7 +904,6 @@ impl Loader {
                 if view.insert(local.clone(), mangled).is_some() {
                     return Err(self.attribute(
                         path,
-                        root,
                         import_conflict(
                             self.label(path),
                             "import",
@@ -903,10 +933,7 @@ impl Loader {
                 let local = n.local();
                 let library = import.library.as_str();
                 if !aipl_syntax::builtin::Builtin::is_library(library) {
-                    return Err(self.attribute(
-                        path,
-                        root,
-                        Error::at(
+                    return Err(self.attribute(path, Error::at(
                             format!(
                                 "there is no builtin library named \"{library}\"; the libraries are {}",
                                 aipl_syntax::builtin::Builtin::libraries().join(", ")
@@ -941,7 +968,6 @@ impl Loader {
                         None => {
                             return Err(self.attribute(
                                 path,
-                                root,
                                 Error::at(
                                     format!("\"{}\" is not exported by its builtin", n.name),
                                     n.span.clone(),
@@ -960,7 +986,6 @@ impl Loader {
                     if local != n.name && aipl_syntax::is_operator_name(local) && local != op {
                         return Err(self.attribute(
                             path,
-                            root,
                             Error::at(
                                 format!(
                                     "\"{}\" provides the operator \"{op}\", so it cannot be \
@@ -994,7 +1019,6 @@ impl Loader {
                     {
                         return Err(self.attribute(
                             path,
-                            root,
                             Error::at(
                                 format!(
                                     "\"{}\" is internal to the builtins' implementation \
@@ -1025,7 +1049,7 @@ impl Loader {
                         ),
                             _ => format!("\"{}\" is not a builtin", n.name),
                         };
-                    return Err(self.attribute(path, root, Error::at(message, n.span.clone())));
+                    return Err(self.attribute(path, Error::at(message, n.span.clone())));
                 };
                 import_sites
                     .entry(path.clone())
@@ -1037,7 +1061,6 @@ impl Loader {
                 if view.insert(local.to_string(), canonical).is_some() {
                     return Err(self.attribute(
                         path,
-                        root,
                         import_conflict(
                             self.label(path),
                             "builtin import",
@@ -1065,17 +1088,17 @@ impl Loader {
                     continue;
                 }
                 if let Item::Fn(f) = item {
-                    check_operators(&f.body, view).map_err(|e| self.attribute(path, root, e))?;
+                    check_operators(&f.body, view).map_err(|e| self.attribute(path, e))?;
                     // Keyword-parameter defaults are expressions too — an
                     // operator used in one needs this file's import.
                     for p in &f.sig.params {
                         if let Some(d) = &p.default {
-                            check_operators(d, view).map_err(|e| self.attribute(path, root, e))?;
+                            check_operators(d, view).map_err(|e| self.attribute(path, e))?;
                         }
                     }
                 }
-                let rewritten = rewrite_item(item, view, &ctor_cases)
-                    .map_err(|e| self.attribute(path, root, e))?;
+                let rewritten =
+                    rewrite_item(item, view, &ctor_cases).map_err(|e| self.attribute(path, e))?;
                 merged.push(rewritten);
             }
         }
@@ -1115,7 +1138,7 @@ impl Loader {
                 })
                 .map(|(path, _)| path.clone());
             return Err(match path {
-                Some(path) => self.attribute(&path, root, err),
+                Some(path) => self.attribute(&path, err),
                 None => err,
             });
         }
@@ -2409,31 +2432,6 @@ fn type_sites(
             })
         })
         .collect()
-}
-
-/// Tag every error with the source its spans index, so the renderer points the
-/// caret into the right file. Diagnostics raised while loading an *imported*
-/// file index that file, while the caller renders against whatever source it
-/// holds — normally the entry file's — which is how a caret ends up on an
-/// unrelated line of the wrong file.
-///
-/// The entry file itself is deliberately left untagged: the caller already
-/// renders those against its source, under the path the user actually typed,
-/// and tagging would replace that with a bare basename. Errors arriving from
-/// deeper imports are already tagged, and `Error::in_file` keeps the innermost
-/// attribution.
-fn tag_origin(
-    is_entry: bool,
-    path: &Path,
-    project_root: Option<&Path>,
-    src: &str,
-    errs: Vec<Error>,
-) -> Vec<Error> {
-    if is_entry {
-        return errs;
-    }
-    let label = diagnostic_label(path, project_root);
-    errs.into_iter().map(|e| e.in_file(&label, src)).collect()
 }
 
 /// What a diagnostic that points into `path` calls the file: [`root_label`].
