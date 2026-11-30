@@ -393,16 +393,10 @@ fn loaded_file(
     }
 }
 
-/// What a load found: the files, each with the index its place in the load order gave it.
-struct Loaded {
-    files: BTreeMap<PathBuf, LoadedFile>,
-}
-
 /// Every file of the program that `queue` starts: the files in it, the files they import, the
 /// AIPL-implemented builtins all of those reach, and so on until nothing new is wanted. A file is
-/// read, parsed and linted, scanned for what it imports, and what it imports is queued. The
-/// loader is not changed: [`Loader::adopt`] is how what comes back becomes its files. What has been
-/// loaded is `loaded` and nothing else, since one call loads the whole program.
+/// read, parsed and linted, scanned for what it imports, and what it imports is queued. What comes
+/// back is every file, each with the index its place in the load order gave it.
 ///
 /// A file's text is read here, as it is wanted, which is the one place the loader touches a disk;
 /// everything else works on source text and the names of the files it came from. A [`Pending`] that
@@ -420,7 +414,10 @@ struct Loaded {
 /// introduce without any file naming them. A builtin file is the program's own only when it is the
 /// root, checked by `aipl check`: then its `.test` and `.benchmark` blocks run. Loaded for another
 /// program, those are dropped, as they are not that program's to run.
-fn load_files(project_root: Option<&Path>, mut queue: Vec<Pending>) -> Result<Loaded, Diagnostics> {
+fn load_files(
+    project_root: Option<&Path>,
+    mut queue: Vec<Pending>,
+) -> Result<BTreeMap<PathBuf, LoadedFile>, Diagnostics> {
     let mut files: BTreeMap<PathBuf, LoadedFile> = BTreeMap::new();
     // The files to load as the builtins they implement, whether or not they are loaded yet.
     let mut builtin_paths: HashSet<PathBuf> = HashSet::new();
@@ -558,7 +555,7 @@ fn load_files(project_root: Option<&Path>, mut queue: Vec<Pending>) -> Result<Lo
             }
         }
         if wanted.is_empty() {
-            return Ok(Loaded { files });
+            return Ok(files);
         }
         wanted.sort();
         queue.extend(wanted.iter().rev().map(|path| Pending::root(path)));
@@ -572,9 +569,8 @@ impl Loader {
             .entry
             .clone()
             .expect("the root is set before anything is loaded");
-        let loaded = load_files(self.project_root.as_deref(), queue)?;
-        refuse_sectioned_imports(self.project_root.as_deref(), &loaded.files)?;
-        self.adopt(loaded);
+        self.files = load_files(self.project_root.as_deref(), queue)?;
+        refuse_sectioned_imports(self.project_root.as_deref(), &self.files)?;
         self.dbg.trace(
             "loader",
             format_args!("flattening {} file(s)", self.files.len()),
@@ -585,11 +581,6 @@ impl Loader {
                 file_table(self.project_root.as_deref(), &self.files, None),
             )
         })
-    }
-
-    /// Make `loaded` the loader's files.
-    fn adopt(&mut self, loaded: Loaded) {
-        self.files = loaded.files;
     }
 
     /// Tag `err` with the file `path`, so a renderer looks its spans up there.
