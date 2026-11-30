@@ -226,11 +226,6 @@ struct Loader {
     dbg: DebugOptions,
     /// The root file, set before loading starts.
     entry: Option<PathBuf>,
-    /// The files loaded as the AIPL-implemented builtin they implement (see
-    /// [`load_files`]) — the one place
-    /// [`aipl_syntax::INTERNAL_BUILTINS`] may be imported, and where a `pub fn`
-    /// is named by its builtin's canonical name.
-    builtin_files: HashSet<PathBuf>,
     /// The directory a baked source location names its file relative to — see
     /// [`load_program_rooted`] and [`bake::location_label`]. `None` for the
     /// in-memory entry points, whose files are named by the caller already.
@@ -273,6 +268,10 @@ struct LoadedFile {
     syntax_builtins: Vec<Callee>,
     /// Every token written inside a type annotation, from the parser.
     type_uses: Vec<Span>,
+    /// Whether the file was loaded as the AIPL-implemented builtin it implements (see
+    /// [`load_files`]) — the one place [`aipl_syntax::INTERNAL_BUILTINS`] may be imported, and
+    /// where a `pub fn` is named by its builtin's canonical name.
+    builtin: bool,
 }
 
 /// One name imported from a builtin library, and the library it came from.
@@ -380,14 +379,13 @@ fn loaded_file(
         imports,
         builtin_imports,
         type_uses,
+        builtin: false,
     }
 }
 
-/// What a load found: the files, each with the index its place in the load order gave it, and which
-/// of them are the AIPL-implemented builtins.
+/// What a load found: the files, each with the index its place in the load order gave it.
 struct Loaded {
     files: BTreeMap<PathBuf, LoadedFile>,
-    builtin_files: HashSet<PathBuf>,
 }
 
 /// Every file of the program that `queue` starts: the files in it, the files they import, the
@@ -414,13 +412,14 @@ struct Loaded {
 /// program, those are dropped, as they are not that program's to run.
 fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Diagnostics> {
     let mut files: BTreeMap<PathBuf, LoadedFile> = BTreeMap::new();
-    let mut builtin_files: HashSet<PathBuf> = HashSet::new();
+    // The files to load as the builtins they implement, whether or not they are loaded yet.
+    let mut builtin_paths: HashSet<PathBuf> = HashSet::new();
     if let Some(root) = loader
         .entry
         .as_deref()
         .filter(|root| is_builtin_impl_path(root))
     {
-        builtin_files.insert(root.to_path_buf());
+        builtin_paths.insert(root.to_path_buf());
     }
     // The texts the caller handed over, which a file importing one does not read from anywhere.
     let supplied: HashSet<PathBuf> = queue
@@ -509,8 +508,9 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Diagno
                         )
                     },
                 )?;
+            file.builtin = builtin_paths.contains(&path);
             // A builtin's tests are not the program's own, so they are not run.
-            if builtin_files.contains(&path) && loader.entry.as_deref() != Some(path.as_path()) {
+            if file.builtin && loader.entry.as_deref() != Some(path.as_path()) {
                 file.items = std::mem::take(&mut file.items)
                     .into_iter()
                     .filter_map(without_tests)
@@ -563,9 +563,14 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Diagno
             )
             // What a builtin file implements is present too, and may have companions: the root
             // of `aipl check` defines its builtin rather than importing it.
-            .chain(builtin_files.iter().filter_map(|p| {
-                aipl_syntax::builtin::Builtin::implemented_at(p).map(|b| b.callee.clone())
-            }))
+            .chain(
+                files
+                    .iter()
+                    .filter(|(_, f)| f.builtin)
+                    .filter_map(|(p, _)| {
+                        aipl_syntax::builtin::Builtin::implemented_at(p).map(|b| b.callee.clone())
+                    }),
+            )
             .collect();
         let mut present = present;
         let grid = files.values().any(|f| f.mentions_grid);
@@ -578,15 +583,16 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Diagno
                 continue;
             };
             let path = canonicalize(&path)?;
-            if builtin_files.insert(path.clone()) {
+            if builtin_paths.insert(path.clone()) {
+                // Already loaded as an ordinary file, it is a builtin from here on.
+                if let Some(file) = files.get_mut(&path) {
+                    file.builtin = true;
+                }
                 wanted.push(path);
             }
         }
         if wanted.is_empty() {
-            return Ok(Loaded {
-                files,
-                builtin_files,
-            });
+            return Ok(Loaded { files });
         }
         wanted.sort();
         queue.extend(wanted.iter().rev().map(|path| Pending::root(path)));
@@ -617,7 +623,6 @@ impl Loader {
     /// Make `loaded` the loader's files.
     fn adopt(&mut self, loaded: Loaded) {
         self.files = loaded.files;
-        self.builtin_files = loaded.builtin_files;
     }
 
     /// Tag `err` with the file `path`, so a renderer looks its spans up there.
@@ -663,7 +668,7 @@ impl Loader {
                 // name, and a reference from inside the file — a recursive call,
                 // or the file's own tests — resolves to it through this view.
                 let canonical = match item {
-                    Item::Fn(f) if self.builtin_files.contains(path) && f.visibility.is_pub() => {
+                    Item::Fn(f) if file.builtin && f.visibility.is_pub() => {
                         aipl_syntax::builtin::Builtin::implemented_by(path, &name)
                             .map(|b| b.callee.name().to_string())
                     }
@@ -899,9 +904,7 @@ impl Loader {
                 {
                     // Reserved for the builtins' own implementations until
                     // it is decided whether programs get it.
-                    if aipl_syntax::is_internal_builtin(&builtin)
-                        && !self.builtin_files.contains(path)
-                    {
+                    if aipl_syntax::is_internal_builtin(&builtin) && !file.builtin {
                         return Err(self.attribute(
                             path,
                             Error::at(
