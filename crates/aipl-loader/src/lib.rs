@@ -320,6 +320,13 @@ enum Pending {
 }
 
 impl Pending {
+    /// The file this waits to load.
+    fn path(&self) -> &Path {
+        match self {
+            Pending::Read { path, .. } | Pending::Text { path, .. } => path,
+        }
+    }
+
     fn root(path: &Path) -> Pending {
         Pending::Read {
             path: path.to_path_buf(),
@@ -413,17 +420,18 @@ struct Loaded {
 /// introduce without any file naming them. A builtin file is the program's own only when it is the
 /// root, checked by `aipl check`: then its `.test` and `.benchmark` blocks run. Loaded for another
 /// program, those are dropped, as they are not that program's to run.
-fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Diagnostics> {
+fn load_files(project_root: Option<&Path>, mut queue: Vec<Pending>) -> Result<Loaded, Diagnostics> {
     let mut files: BTreeMap<PathBuf, LoadedFile> = BTreeMap::new();
     // The files to load as the builtins they implement, whether or not they are loaded yet.
     let mut builtin_paths: HashSet<PathBuf> = HashSet::new();
-    if let Some(root) = loader
-        .entry
-        .as_deref()
-        .filter(|root| is_builtin_impl_path(root))
-    {
-        builtin_paths.insert(root.to_path_buf());
-    }
+    // A builtin's own file, given as a root, is the builtin it implements.
+    builtin_paths.extend(
+        queue
+            .iter()
+            .map(Pending::path)
+            .filter(|path| is_builtin_impl_path(path))
+            .map(Path::to_path_buf),
+    );
     // The texts the caller handed over, which a file importing one does not read from anywhere.
     let supplied: HashSet<PathBuf> = queue
         .iter()
@@ -451,12 +459,9 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Diagno
                     if supplied.contains(&path) || path.is_relative() {
                         continue;
                     }
-                    loader
-                        .dbg
-                        .trace("loader", format_args!("load `{}`", path.display()));
                     let source = fs::read_to_string(&path).map_err(|e| match &imported_by {
                         Some(imported) => attributed(
-                            loader.project_root.as_deref(),
+                            project_root,
                             &files,
                             &imported.importer,
                             Error::at(
@@ -471,24 +476,17 @@ fn load_files(loader: &Loader, mut queue: Vec<Pending>) -> Result<Loaded, Diagno
             };
             let index = files.len() as u32;
             let (mut file, targets) =
-                load_source(loader.project_root.as_deref(), &path, &source, index).map_err(
-                    |errors| {
-                        Diagnostics::new(
-                            errors,
-                            file_table(
-                                loader.project_root.as_deref(),
-                                &files,
-                                Some((&path, &source, index)),
-                            ),
-                        )
-                    },
-                )?;
+                load_source(project_root, &path, &source, index).map_err(|errors| {
+                    Diagnostics::new(
+                        errors,
+                        file_table(project_root, &files, Some((&path, &source, index))),
+                    )
+                })?;
             file.builtin = builtin_paths.contains(&path);
             // A source the caller supplied takes its turn where it was queued, whoever imports it.
-            let targets = targets.into_iter().filter(|target| {
-                !supplied.contains(&target.path)
-                    || loader.entry.as_deref() == Some(target.path.as_path())
-            });
+            let targets = targets
+                .into_iter()
+                .filter(|target| !supplied.contains(&target.path));
             queue.extend(Pending::imports(&path, targets.collect()));
             files.insert(path, file);
         }
@@ -574,7 +572,7 @@ impl Loader {
             .entry
             .clone()
             .expect("the root is set before anything is loaded");
-        let loaded = load_files(&self, queue)?;
+        let loaded = load_files(self.project_root.as_deref(), queue)?;
         refuse_sectioned_imports(self.project_root.as_deref(), &loaded.files)?;
         self.adopt(loaded);
         self.dbg.trace(
