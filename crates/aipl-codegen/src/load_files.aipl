@@ -56,7 +56,7 @@ import {
     source_file_of,
     syntax_builtins,
 } from "./builtin_files.aipl";
-import { BuiltinEntry, Callee, builtin_table } from "./builtin_table.aipl";
+import { Callee, builtin_table } from "./builtin_table.aipl";
 import {
     components,
     file_label,
@@ -108,10 +108,6 @@ struct FileSource { label: str, path: str, source: str }
 # A problem found while loading, in `file` unless it is in none.
 struct Diagnostic { message: str, span: Span?, file: FileSource? }
 
-# What a pending file comes to: text to load, or nothing, because it is loaded already or is not
-# there to read.
-variant Fetched = Fetch(path: str, source: str) | Skip
-
 pub fn load_files(
     roots: Pending[],
     project_root: str?,
@@ -135,12 +131,38 @@ pub fn load_files(
     while (!finished) {
         while (let some(next) = queue.last()) {
             set queue = queue.drop_last();
-            let fetched = fetch(next, files, failed, supplied, project_root);
-            if (let err(error) = fetched) {
-                set errors.push(error);
-                set failed.push(next.path());
+
+            // The text of the file, when it is to be loaded now. A file loaded already, or one that
+            // failed to load, is skipped, and so is a supplied source that has not had its turn
+            // (it comes in its place, in the order it was given) and a name that is a relative
+            // path, which the caller never supplied: that is reported once the rest are in.
+            let path = next.path();
+            mut text: str? = none;
+            if (!files.loaded(path) && !failed.contains(path)) {
+                match (next) {
+                    Text(_, source) => {
+                        set text = some(source);
+                    },
+                    Read(_, imported_by) => if (!supplied.contains(path) && path.is_absolute()) {
+                        match (read_file_to_string(path)) {
+                            ok(source) => {
+                                set text = some(source);
+                            },
+                            err(message) => {
+                                set errors.push(unreadable(
+                                    path,
+                                    imported_by,
+                                    message,
+                                    files,
+                                    project_root,
+                                ));
+                                set failed.push(path);
+                            },
+                        }
+                    },
+                };
             };
-            if (let ok(Fetch(path, source)) = fetched) {
+            if (let some(source) = text) {
                 let loading = load_source(project_root, path, source, files.len());
                 if (let err(found) = loading) {
                     set errors.extend(found);
@@ -166,11 +188,31 @@ pub fn load_files(
             };
         }
 
-        let wanted = wanted_builtins(
-            files,
-            table,
-            builtin_dir,
-        ).filter(|path| !builtin_paths.contains(path));
+        // The files of the AIPL-implemented builtins the files reach, in an order of their own: a
+        // file's index is its place in the load order and is in the name of everything it
+        // defines, so the same program must get the same names, and the same IR, from one run to
+        // the next.
+        let imported = files
+            $builtin_imports
+            .join()
+            .map(|dependency| table.imported_callee(dependency.library, dependency.name.name))
+            .collect_ok();
+
+        // What a builtin file implements is present too, and may have companions: the root of
+        // `aipl check` defines its builtin rather than importing it.
+        let implemented = files
+            .filter(|file| file.builtin)
+            .map(|file| table.implemented_in(file.path.file_label()))
+            .collect_ok()
+            $arm;
+        let present = [..imported, ..files$syntax_builtins.join(), ..implemented].distinct();
+        let wanted = [..present, ..companions(present, files.any(|file| file.mentions_grid))]
+            .distinct()
+            .map(|callee| table.source_file_of(callee))
+            .collect_ok()
+            .map(|file| `{builtin_dir}/{file}`)
+            .sort()
+            .filter(|path| !builtin_paths.contains(path));
         set builtin_paths.extend(wanted);
         // A builtin that was loaded as an ordinary file is a builtin from here on.
         set files = files.map(|file| LoadedFile {
@@ -325,33 +367,6 @@ fn is_builtin_impl_path(self: str) -> bool {
     assert(!"./builtin_len.aipl".is_builtin_impl_path());
 })
 
-# The text of the file `next` asks for, when it is to be loaded now. A file loaded already, or one
-# that failed to load, is skipped, and so is a supplied source that has not had its turn (it comes
-# in its place, in the order it was given) and a name that is a relative path, which the caller
-# never supplied: that is reported once the rest are in.
-fn fetch(
-    next: Pending,
-    files: LoadedFile[],
-    failed: str[],
-    supplied: str[],
-    project_root: str?,
-) !read_files -> Fetched!Diagnostic {
-    let settled = [..files$path, ..failed];
-    match (next) {
-        Text(path, source) => ok(if (settled.contains(path)) { Skip } else { Fetch(path, source) }),
-        Read(path, imported_by) => if (settled.contains(path) || supplied.contains(
-            path,
-        ) || !path.is_absolute()) {
-            ok(Skip)
-        } else {
-            match (read_file_to_string(path)) {
-                ok(source) => ok(Fetch(path, source)),
-                err(message) => err(unreadable(path, imported_by, message, files, project_root)),
-            }
-        },
-    }
-}
-
 # The problem of a file that could not be read: at the import that asked for it, in the importing
 # file, or on its own when it was a root.
 fn unreadable(
@@ -391,32 +406,6 @@ fn unprovided(files: LoadedFile[], failed: str[]) -> Diagnostic[] {
                 }),
         )
         .join()
-}
-
-# The files of the AIPL-implemented builtins `files` reach, in an order of their own: a file's
-# index is its place in the load order and is in the name of everything it defines, so the same
-# program must get the same names, and the same IR, from one run to the next.
-fn wanted_builtins(files: LoadedFile[], table: BuiltinEntry[], builtin_dir: str) -> str[] {
-    let imported = files
-        $builtin_imports
-        .join()
-        .map(|dependency| table.imported_callee(dependency.library, dependency.name.name))
-        .collect_ok();
-
-    // What a builtin file implements is present too, and may have companions: the root of
-    // `aipl check` defines its builtin rather than importing it.
-    let implemented = files
-        .filter(|file| file.builtin)
-        .map(|file| table.implemented_in(file.path.file_label()))
-        .collect_ok()
-        $arm;
-    let present = [..imported, ..files$syntax_builtins.join(), ..implemented].distinct();
-    [..present, ..companions(present, files.any(|file| file.mentions_grid))]
-        .distinct()
-        .map(|callee| table.source_file_of(callee))
-        .collect_ok()
-        .map(|file| `{builtin_dir}/{file}`)
-        .sort()
 }
 
 # The file at `path` with text `source`, as a diagnostic names it.

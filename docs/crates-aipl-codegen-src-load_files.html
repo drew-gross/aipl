@@ -141,35 +141,6 @@
 
 
 
-        <section class="item" id="item-Fetched">
-          <h3>
-            <a class="anchor" href="#item-Fetched">Fetched</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant Fetched</code></pre>
-
-          <div class="doc"><p>What a pending file comes to: text to load, or nothing, because it is loaded already or is not there to read.</p></div>
-
-
-
-          <ul class="cases">
-
-            <li id="item-Fetch"><code>Fetch(path: str, source: str)</code>
-
-
-            </li>
-
-            <li id="item-Skip"><code>Skip</code>
-
-
-            </li>
-
-          </ul>
-
-        </section>
-
-
-
         <section class="item" id="item-load_files">
           <h3>
             <a class="anchor" href="#item-load_files">load_files</a>
@@ -252,21 +223,6 @@
 
 
 
-        <section class="item" id="item-fetch">
-          <h3>
-            <a class="anchor" href="#item-fetch">fetch</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn fetch(next: Pending, files: LoadedFile[], failed: str[], supplied: str[], project_root: str?) !read_files -&#62; Fetched!Diagnostic</code></pre>
-
-          <div class="doc"><p>The text of the file <code>next</code> asks for, when it is to be loaded now. A file loaded already, or one that failed to load, is skipped, and so is a supplied source that has not had its turn (it comes in its place, in the order it was given) and a name that is a relative path, which the caller never supplied: that is reported once the rest are in.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-unreadable">
           <h3>
             <a class="anchor" href="#item-unreadable">unreadable</a>
@@ -290,21 +246,6 @@
           <pre class="signature"><code>fn unprovided(files: LoadedFile[], failed: str[]) -&#62; Diagnostic[]</code></pre>
 
           <div class="doc"><p>Every import of a file that was never supplied and so is not loaded, in load order.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-wanted_builtins">
-          <h3>
-            <a class="anchor" href="#item-wanted_builtins">wanted_builtins</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn wanted_builtins(files: LoadedFile[], table: BuiltinEntry[], builtin_dir: str) -&#62; str[]</code></pre>
-
-          <div class="doc"><p>The files of the AIPL-implemented builtins <code>files</code> reach, in an order of their own: a file's index is its place in the load order and is in the name of everything it defines, so the same program must get the same names, and the same IR, from one run to the next.</p></div>
 
 
 
@@ -377,7 +318,7 @@
             <a class="anchor" href="#item-path_import">path_import</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn path_import(path: str, __spat$18913: ImportDecl) -&#62; ResolvedImport?</code></pre>
+          <pre class="signature"><code>fn path_import(path: str, __spat$18844: ImportDecl) -&#62; ResolvedImport?</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -392,7 +333,7 @@
             <a class="anchor" href="#item-library_imports">library_imports</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn library_imports(__spat$19149: ImportDecl) -&#62; LibraryImport[]</code></pre>
+          <pre class="signature"><code>fn library_imports(__spat$19080: ImportDecl) -&#62; LibraryImport[]</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
