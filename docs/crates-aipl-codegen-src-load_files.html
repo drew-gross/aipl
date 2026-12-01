@@ -101,35 +101,6 @@
 
 
 
-        <section class="item" id="item-Attempt">
-          <h3>
-            <a class="anchor" href="#item-Attempt">Attempt</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant Attempt</code></pre>
-
-          <div class="doc"><p>What came of a file that was tried: it loaded, or what was wrong with it. (A result cannot be a dict's value, so it is a variant.)</p></div>
-
-
-
-          <ul class="cases">
-
-            <li id="item-Loaded"><code>Loaded(LoadedFile)</code>
-
-
-            </li>
-
-            <li id="item-Failed"><code>Failed(Diagnostic[])</code>
-
-
-            </li>
-
-          </ul>
-
-        </section>
-
-
-
         <section class="item" id="item-LoadedFile">
           <h3>
             <a class="anchor" href="#item-LoadedFile">LoadedFile</a>
@@ -262,7 +233,7 @@
             <a class="anchor" href="#item-unreadable">unreadable</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn unreadable(path: str, imported_by: ImportedBy?, message: str, results: #{str: Attempt}, project_root: str?) -&#62; Diagnostic</code></pre>
+          <pre class="signature"><code>fn unreadable(path: str, imported_by: ImportedBy?, message: str, results: #{str: LoadedFile!Diagnostic[]}, project_root: str?) -&#62; Diagnostic</code></pre>
 
           <div class="doc"><p>The problem of a file that could not be read: at the import that asked for it, in the importing file, or on its own when it was a root.</p></div>
 
@@ -352,7 +323,7 @@
             <a class="anchor" href="#item-path_import">path_import</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn path_import(path: str, __spat$20278: ImportDecl) -&#62; ResolvedImport?</code></pre>
+          <pre class="signature"><code>fn path_import(path: str, __spat$20090: ImportDecl) -&#62; ResolvedImport?</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -367,7 +338,7 @@
             <a class="anchor" href="#item-library_imports">library_imports</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn library_imports(__spat$20514: ImportDecl) -&#62; LibraryImport[]</code></pre>
+          <pre class="signature"><code>fn library_imports(__spat$20326: ImportDecl) -&#62; LibraryImport[]</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 

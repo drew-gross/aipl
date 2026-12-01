@@ -1,0 +1,156 @@
+# A result can be the element of an array, the value of a dict, the core of an optional and a
+# field of a struct, a variant case or a tuple, as a struct or a string can: `(i64!str)[]`,
+# `#{str: i64!str}`, `(i64!str)?`. A result written as an element needs its parentheses, since
+# `i64!str[]` is a result whose error is an array. The heap payloads on either side are released
+# with the container, which the leak gate checks for the `main` at the bottom.
+
+import {
+    any,
+    count_if,
+    drop_last,
+    equal as ==,
+    extend,
+    filter,
+    find_if,
+    first,
+    get,
+    insert_key,
+    last,
+    len,
+    logical_not as !,
+    logical_or as ||,
+    map,
+    not_equal as !=,
+    print,
+    push,
+    reverse,
+    saturating_remainder as %,
+    wrapping_add as +,
+    wrapping_add_assign as +=,
+    wrapping_increment as ++,
+    zip,
+} from builtins;
+
+struct Box { r: i64!str, tag: str }
+
+variant Slot = Empty | Held(i64!str, str)
+
+fn heap_results(n: i64) -> (str!str)[] {
+    mut out: (str!str)[] = [];
+    for (let i : 0..n) {
+        if (i % 2 == 0) {
+            set out.push(ok(`ok{i}`));
+        } else {
+            set out.push(err(`bad{i}`));
+        };
+    }
+    out
+}.test({
+    let xs = heap_results(4);
+    assert(xs.len() == 4);
+    assert(xs[0]? == ok("ok0"));
+    assert(xs[3]? == err("bad3"));
+    assert(xs == [ok("ok0"), err("bad1"), ok("ok2"), err("bad3")]);
+    assert(`{xs}` == `[ok("ok0"), err("bad1"), ok("ok2"), err("bad3")]`);
+})
+
+fn is_good(self: str!i64) -> bool {
+    match (self) {
+        ok(..) => true,
+        err(..) => false,
+    }
+}
+
+fn sample() -> (str!i64)[] { [ok("a"), err(1), ok("c")] }
+
+fn spread(xs: (str!i64)[]) -> (str!i64)[] { [..xs, err(9), ..xs] }.test({
+    assert(spread(sample()).len() == 7);
+    assert(spread(sample())[3]? == err(9));
+})
+
+fn array_operations() -> u64 {
+    let xs = sample();
+    mut grown = xs;
+    set grown.extend([err(2)]);
+    set grown.push(ok("z"));
+    xs.reverse().len() + xs.drop_last().len() + xs.filter(is_good).len() + grown.len()
+}.test({
+    let xs = sample();
+    assert(xs.first()? == ok("a"));
+    assert(xs.last()? == ok("c"));
+    assert(xs.reverse() == [ok("c"), err(1), ok("a")]);
+    assert(xs.drop_last() == [ok("a"), err(1)]);
+    assert(xs.count_if(|r| !r.is_good()) == 1);
+    assert(xs.any(|r| !r.is_good()));
+    assert(xs.find_if(|r| !r.is_good())? == err(1));
+    // The array it was copied from keeps what it had.
+    mut grown = xs;
+    set grown.push(ok("z"));
+    assert(grown.len() == 4);
+    assert(xs.len() == 3);
+    assert(array_operations() == 12);
+})
+
+fn dict_of_results() -> #{str: i64!str} {
+    mut d: #{str: i64!str} = #{};
+    set d.insert_key("a", ok(1));
+    set d.insert_key("b", err("no"));
+    d
+}.test({
+    let d = dict_of_results();
+    assert(d.len() == 2);
+    assert(d.get("a")? == ok(1));
+    assert(d.get("b")? == err("no"));
+    assert(d.get("c") == none);
+    mut oks = 0;
+    for (let v : d) {
+        if (let ok(n) = v) { set oks += n; };
+    }
+    assert(oks == 1);
+})
+
+fn optional_result(flag: bool) -> (i64!str)? { if (flag) { some(err("e")) } else { none } }.test({
+    assert(optional_result(true)? == err("e"));
+    assert(optional_result(false) == none);
+})
+
+fn mapped() -> (i64!str)[] { [1, 2, 3].map(|n| if (n == 2) { err("two") } else { ok(n) }) }.test({
+    assert(mapped() == [ok(1), err("two"), ok(3)]);
+})
+
+fn boxed(text: str) -> Box { r: err(text), tag: "t" }
+
+fn held(text: str) -> Slot { Held(ok(5), text) }
+
+fn paired() -> (i64!str, str)[] { [ok(1), err("e")].zip(["a", "b"]) }.test({
+    assert(boxed("inside").r == err("inside"));
+    assert(boxed("inside").tag == "t");
+    assert(held("label") == Held(ok(5), "label"));
+    assert(held("label") != Empty);
+    assert(paired().len() == 2);
+    assert(paired()[1]?.0 == err("e"));
+})
+
+fn main() !prints {
+    // Built and dropped at run time, which the leak gate then checks.
+    mut errors = 0;
+    for (let round : 0..50) {
+        let xs = heap_results(6);
+        let d = dict_of_results();
+        let held_error = optional_result(true);
+        let more = mapped();
+        let Box { tag } = boxed(`round {round}`);
+        let slot = held(`slot {round}`);
+        let pairs = paired();
+        for (let x : xs) {
+            if (let err(..) = x) { set errors++; };
+        }
+        if (held_error == none || d.len() != 2 || more.len() != 3 || tag != "t") {
+            print("unexpected");
+        };
+        if (slot == Empty || pairs.len() != 2) { print("unexpected"); };
+    }
+    print(`{errors} {array_operations()}`);
+}
+--- stdout ---
+150 12

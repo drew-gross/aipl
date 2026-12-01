@@ -7332,9 +7332,7 @@ fn resolve_type_layout(
 ///
 /// An optional is judged by its **core** ([`opt_core`]), because that is how it
 /// is stored: the chain is flat (`{ tag, Core }`), so `Point?` asks exactly what
-/// a bare `Point` field asks and `Point??` asks nothing more. A `Result` core is
-/// absent on purpose — the checker refuses a result as an optional's core before
-/// codegen sees it ("a result cannot be an array, optional, or dict element").
+/// a bare `Point` field asks and `Point??` asks nothing more.
 fn is_inline_slot(ty: &ConcreteType, decls: &HashMap<&str, TypeDeclRef>) -> bool {
     match ty {
         // Every scalar: any integer width, `bool`, `char`, `str` — and a
@@ -7352,6 +7350,12 @@ fn is_inline_slot(ty: &ConcreteType, decls: &HashMap<&str, TypeDeclRef>) -> bool
         // nothing, so like a scalar it needs no drop.
         ConcreteType::Fn(_, _, _, _) => true,
         ConcreteType::Optional(_) => is_inline_slot(opt_core(ty), decls),
+        // A result is `{ tag, value }`, stored inline like an optional, so each side is asked
+        // what a slot of its own would be. A side with no value (`!Error`'s `()`) owns nothing.
+        ConcreteType::Result(ok, err) => {
+            (is_unit(ok) || is_inline_slot(ok, decls))
+                && (is_unit(err) || is_inline_slot(err, decls))
+        }
         _ => false,
     }
 }
@@ -7396,7 +7400,7 @@ fn resolve_inline_sizes(
 /// and `variant` payload messages so one list cannot drift from the other or
 /// from [`is_inline_slot`].
 const INLINE_SLOT_TYPES: &str = "an integer (i8..i64, u8..u64), a float, bool, char, str, \
-     a function, a struct, a variant, an array, a set, a dict, or an optional of any of those";
+     a function, a struct, a variant, an array, a set, a dict, a result, or an optional of any of those";
 
 /// Lay out a `struct`: fields are stored sequentially (no padding — every
 /// field size is a multiple of 8), nested composites inline.
@@ -21087,7 +21091,10 @@ fn compile_call_expr_direct<M: Module>(
                 // (`some(some(..))` → `T??`). An array and a set are each one
                 // heap pointer, which fits the optional slot.
                 ConcreteType::Named(n) if structs.contains_key(n) => {}
-                ConcreteType::Array(_) | ConcreteType::Set(..) | ConcreteType::Optional(_) => {}
+                ConcreteType::Array(_)
+                | ConcreteType::Set(..)
+                | ConcreteType::Optional(_)
+                | ConcreteType::Result(_, _) => {}
                 _ => {
                     return Err(Error::at(
                         format!(

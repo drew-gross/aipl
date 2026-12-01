@@ -86,10 +86,6 @@ struct ResolvedImport { names: ImportName[], target: str, written: str, span: Sp
 # the library is named (`builtins`, `json`), for a diagnostic about the import as a whole.
 struct LibraryImport { library: str, name: ImportName, source_span: Span }
 
-# What came of a file that was tried: it loaded, or what was wrong with it. (A result cannot be a
-# dict's value, so it is a variant.)
-variant Attempt = Loaded(LoadedFile) | Failed(Diagnostic[])
-
 # A file, loaded.
 struct LoadedFile {
     path: str,
@@ -134,7 +130,7 @@ pub fn load_files(
     // and one that failed is not tried again when another imports it. Its imports are unknown.
     // Iterating a dict hands back its entries in the order they went in, which is the order the
     // files were tried in.
-    mut results: #{str: Attempt} = #{};
+    mut results: #{str: LoadedFile!Diagnostic[]} = #{};
 
     // What the files so far reach, for the builtins they call without any file naming them.
     mut present: Callee[] = [];
@@ -163,7 +159,7 @@ pub fn load_files(
                     err(message) => {
                         set results.insert_key(
                             path,
-                            Failed([
+                            err([
                                 unreadable(
                                     path,
                                     next.imported_by(),
@@ -180,10 +176,10 @@ pub fn load_files(
         let some(source) = text else { continue; };
         match (load_source(project_root, path, source)) {
             err(found) => {
-                set results.insert_key(path, Failed(found));
+                set results.insert_key(path, err(found));
             },
             ok(loaded) => {
-                set results.insert_key(path, Loaded(loaded));
+                set results.insert_key(path, ok(loaded));
 
                 // A source the caller supplied takes its turn where it was queued, whoever
                 // imports it.
@@ -233,14 +229,14 @@ pub fn load_files(
     mut errors: Diagnostic[] = [];
     for (let path, outcome : results) {
         match (outcome) {
-            Loaded(file) => {
+            ok(file) => {
                 set files.push(LoadedFile {
                     ..file,
                     index: files.len(),
                     builtin: builtin_paths.contains(path),
                 });
             },
-            Failed(found) => {
+            err(found) => {
                 set errors.extend(found);
                 set failed.push(path);
             },
@@ -412,7 +408,7 @@ fn unreadable(
     path: str,
     imported_by: ImportedBy?,
     message: str,
-    results: #{str: Attempt},
+    results: #{str: LoadedFile!Diagnostic[]},
     project_root: str?,
 ) -> Diagnostic {
     match (imported_by) {
@@ -420,8 +416,8 @@ fn unreadable(
             message: `import "{written}": {message}`,
             span: some(span),
             file: match (results.get(importer)) {
-                some(Loaded(file)) => some(file_source(file.path, file.source, project_root)),
-                some(Failed(..)) | none => none,
+                some(ok(file)) => some(file_source(file.path, file.source, project_root)),
+                some(err(..)) | none => none,
             },
         },
         none => Diagnostic { message: `read {path}: {message}`, span: none, file: none },

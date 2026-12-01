@@ -691,9 +691,7 @@ impl TypeValidator<'_> {
             Type::Dict(_, _) => Err(Error::msg(format!(
                 "{ctx}: a dict can be an array element but not an optional or dict element"
             ))),
-            Type::Result(_, _) => Err(Error::msg(format!(
-                "{ctx}: a result cannot be an array, optional, or dict element"
-            ))),
+            Type::Result(_, _) => self.check_ty(t, type_params, ctx),
             Type::Fn(_, _, _, _) => Err(Error::msg(format!(
                 "{ctx}: arrays and optionals cannot contain function types"
             ))),
