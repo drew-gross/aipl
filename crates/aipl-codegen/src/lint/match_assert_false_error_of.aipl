@@ -1,0 +1,137 @@
+# The `match_assert_false_error_of` lint, in a test:
+#
+#     match (r) { ok(..) => assert(false), err(e) => assert(g(e)) }
+#
+# — a result that has to be an error, its `ok` arm a failure and its `err` arm what is claimed of
+# the error. `r!?` is that: `!` is the result's error as an optional (`error_of`) and `?` ends the
+# test, as a failure, when there is none, so `let e = r!?;` binds the error of a result that has
+# one, as `assert(r!? == ..)` already reads a single claim of it.
+#
+# Only a test's own body is looked at, which is where `?` ends the test and where `assert` is
+# honoured; a helper declared inside one, or a lambda, may return something `?` has no business
+# propagating a `none` from. The `ok` arm must be exactly `assert(false)`, with `ok(..)` for its
+# pattern, and the `err` arm must bind the error, so a `match` that does anything else
+# with the success, or never reads the error, is left alone. Arm order does not matter.
+#
+# The hit points at the `assert(false)`, which is the line the `#[allow]` goes on.
+
+import {
+    collect_ok,
+    equal as ==,
+    find_if,
+    is_empty,
+    len,
+    logical_and as &&,
+    logical_not as !,
+    not_equal as !=,
+    only,
+} from builtins;
+import { Assert } from "../builtin_table.aipl";
+import { Bool, Call, Expr, Match, MatchArm, descendants_of_kind } from "../expr.aipl";
+import { Function, is_test_body } from "../item.aipl";
+import { Pat } from "../pat.aipl";
+import { LintHit, lint_function_unfilled, lint_message, shown } from "./lint_hit.aipl";
+import { names_case, payload_binders, receiver_text } from "./option_match.aipl";
+
+# A hit for each `match` of the test body `self` that fails unless a result is an error.
+pub fn match_assert_false_error_of(Function { visibility, body }) -> LintHit[] {
+    if (!visibility.is_test_body()) { return []; };
+    body.descendants_of_kind::<Match>()$flagged().collect_ok()
+}.test({
+    // Either arm order; the hit is the `assert(false)`.
+    assert(lint_function_unfilled(
+        """fn f() -> i64!str { err("x") }.test({ match (f()) { ok(..) => assert(false), err(e) => assert(e == "x") }; })""",
+        match_assert_false_error_of,
+    )?.shown() == [
+        """this `match` fails the test unless f() is an error — bind the error with "let e = f()!?;", which fails the test when the result is ok, and write the `err` arm's body after it""",
+    ]);
+    assert(lint_function_unfilled(
+        """fn f() -> i64!str { err("x") }.test({ match (f()) { err(e) => assert(e == "x"), ok(..) => assert(false) }; })""",
+        match_assert_false_error_of,
+    )?.shown() == [
+        """this `match` fails the test unless f() is an error — bind the error with "let e = f()!?;", which fails the test when the result is ok, and write the `err` arm's body after it""",
+    ]);
+    assert(lint_function_unfilled(
+        """fn f() -> i64!str { err("x") }.test({ match (f()) { ok(..) => assert(false), err(e) => assert(e == "x") }; })""",
+        match_assert_false_error_of,
+    )?$span == [62..75]);
+    // A scrutinee that cannot take a postfix as written is not quoted.
+    assert(lint_function_unfilled(
+        """fn f() -> i64!str { err("x") }.test({ match (f() || f()) { ok(..) => assert(false), err(e) => assert(e == "x") }; })""",
+        match_assert_false_error_of,
+    )?.shown() == [
+        """this `match` fails the test unless <value> is an error — bind the error with "let e = <value>!?;", which fails the test when the result is ok, and write the `err` arm's body after it""",
+    ]);
+
+    // Not the shape: the success is used, the error is never read, a catch-all, an optional, and
+    // code that is not a test's own body.
+    assert(
+        lint_function_unfilled(
+            """fn f() -> i64!str { err("x") }.test({ match (f()) { ok(v) => assert(v == 1), err(e) => assert(e == "x") }; })""",
+            match_assert_false_error_of,
+        )?.is_empty(),
+    );
+    assert(
+        lint_function_unfilled(
+            """fn f() -> i64!str { err("x") }.test({ match (f()) { ok(..) => assert(false), err(..) => assert(true) }; })""",
+            match_assert_false_error_of,
+        )?.is_empty(),
+    );
+    assert(
+        lint_function_unfilled(
+            """fn f() -> i64!str { err("x") }.test({ match (f()) { ok(..) => assert(false), _ => assert(true) }; })""",
+            match_assert_false_error_of,
+        )?.is_empty(),
+    );
+    assert(
+        lint_function_unfilled(
+            "fn f() -> i64? { none }.test({ match (f()) { some(..) => assert(false), none => assert(true) }; })",
+            match_assert_false_error_of,
+        )?.is_empty(),
+    );
+    assert(
+        lint_function_unfilled(
+            """fn f() -> i64!str { err("x") }.test({ fn same() { match (f()) { ok(..) => assert(false), err(e) => assert(e == "x") }; } })""",
+            match_assert_false_error_of,
+        )?.is_empty(),
+    );
+    assert(
+        lint_function_unfilled(
+            """fn f() -> i64!str { match (g()) { ok(..) => assert(false), err(e) => assert(e == "x") }; err("x") }""",
+            match_assert_false_error_of,
+        )?.is_empty(),
+    );
+})
+
+# The hit for `self`, when it is a `match` of an `ok` arm that is `assert(false)` and an `err` arm
+# that binds the error.
+fn flagged(self: Expr<Match>) -> LintHit? {
+    let Match(scrutinee, arms) = self.kind;
+    if (arms.len() != 2) { return none; };
+    let MatchArm { body as ok_body } = arms.find_if(|arm| arm.pattern.ignores_payload_of("ok"))?;
+    let err_arm = arms.find_if(|arm| arm.pattern.names_case("err"))?;
+    let binder = err_arm.pattern.payload_binders()?.only()?;
+    if (!ok_body.is_assert_false()) { return none; };
+    let operand = scrutinee.receiver_text();
+    some(lint_message(
+        `this \`match\` fails the test unless {operand} is an error — bind the error with "let {binder} = {operand}!?;", which fails the test when the result is ok, and write the \`err\` arm's body after it`,
+        span=ok_body.span,
+    ))
+}
+
+# Whether `self` is the constructor pattern for `want` with its payload ignored: `ok(..)`.
+fn ignores_payload_of(self: Pat, want: str) -> bool {
+    match (self) {
+        Ctor(name, _, ignored) => name == want && ignored,
+        _ => false,
+    }
+}
+
+# Whether `self` is `assert(false)`.
+fn is_assert_false(self: Expr) -> bool {
+    let Call(_, [argument], _, Assert) = self.kind else { return false; };
+    match (argument.kind) {
+        Bool(flag) => !flag,
+        _ => false,
+    }
+}

@@ -1050,6 +1050,7 @@ case_tests! {
     crates_aipl_codegen_src_lint_loop_shape = "crates/aipl-codegen/src/lint/loop_shape",
     crates_aipl_codegen_src_lint_map_constant_repeat = "crates/aipl-codegen/src/lint/map_constant_repeat",
     crates_aipl_codegen_src_lint_map_find_if_some = "crates/aipl-codegen/src/lint/map_find_if_some",
+    crates_aipl_codegen_src_lint_match_assert_false_error_of = "crates/aipl-codegen/src/lint/match_assert_false_error_of",
     crates_aipl_codegen_src_lint_match_bool_is_case = "crates/aipl-codegen/src/lint/match_bool_is_case",
     crates_aipl_codegen_src_lint_match_case_as_case = "crates/aipl-codegen/src/lint/match_case_as_case",
     crates_aipl_codegen_src_lint_match_case_try_as_case = "crates/aipl-codegen/src/lint/match_case_try_as_case",

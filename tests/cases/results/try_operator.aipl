@@ -22,10 +22,7 @@ fn unwrap_or(r: i64!str, d: i64) -> i64 {
     assert(unwrap_or(sum_pos(3, 4), -1) == 7);
 
     // First arg errors → that err is propagated, second step never runs.
-    match (sum_pos(-1, 4)) {
-        ok(..) => assert(false),
-        err(e) => assert(e == "negative"),
-    };
+    assert(sum_pos(-1, 4)!? == "negative");
 
     // Second arg errors → its err propagates.
     assert(unwrap_or(sum_pos(2, -9), -1) == -1);

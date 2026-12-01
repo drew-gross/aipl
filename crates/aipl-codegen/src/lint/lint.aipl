@@ -70,6 +70,7 @@ import {
 } from "./lint_hit.aipl";
 import { map_constant_repeat } from "./map_constant_repeat.aipl";
 import { map_find_if_some } from "./map_find_if_some.aipl";
+import { match_assert_false_error_of } from "./match_assert_false_error_of.aipl";
 import { match_bool_is_case } from "./match_bool_is_case.aipl";
 import { match_case_as_case } from "./match_case_as_case.aipl";
 import { match_case_try_as_case } from "./match_case_try_as_case.aipl";
@@ -135,6 +136,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "use_field_projection", run: OfFunction(use_field_projection) },
         Lint { name: "push_loop_zip_with", run: OfFunction(push_loop_zip_with) },
         Lint { name: "assert_some_equal", run: OfFunction(assert_some_equal) },
+        Lint { name: "match_assert_false_error_of", run: OfFunction(match_assert_false_error_of) },
         Lint { name: "return_loop_find_index", run: OfFunction(return_loop_find_index) },
         Lint { name: "interp_to_str", run: OfInterpolation(interp_to_str) },
         Lint { name: "interp_literal", run: OfInterpolation(interp_literal) },

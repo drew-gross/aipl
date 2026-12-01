@@ -1251,10 +1251,7 @@ fn lex_all<K>(self: str, rules: TokenRule<K>[], want: Collect) -> LexAll<K>!LexE
 
     // A byte no rule matches is a lex error carrying that byte's span.
     assert(lex("a+1", base) == err(lex_err("unexpected character", 1..2)));
-    match (lex("a+1", base)) {
-        ok(..) => assert(false),
-        err(e) => assert("a+1"[e.span] == "+"),
-    };
+    assert("a+1"[lex("a+1", base)!?.span] == "+");
 
     // Exact: one spelling per rule. Ordering the rules longest-first makes the
     // longer spelling win where they share a prefix (`==`/`=>` before `=`) —

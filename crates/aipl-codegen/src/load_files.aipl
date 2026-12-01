@@ -243,54 +243,46 @@ pub fn load_files(
         };
 
         // A relative import that no supplied source answers is reported, with the sources there are.
-        match (load_files(
+        assert(load_files(
             [Text("./main.aipl", """import { f } from "./gone.aipl"; fn g() { f() }""")],
             none,
             "/b",
-        )) {
-            ok(..) => assert(false),
-            err(errors) => assert(errors$message == [
-                `main.aipl: imported module "gone.aipl" was not provided to compile_sources. Sources: ["./main.aipl"]`,
-            ]),
-        };
+        )!?$message == [
+            `main.aipl: imported module "gone.aipl" was not provided to compile_sources. Sources: ["./main.aipl"]`,
+        ]);
 
         // A file that cannot be read is reported where it is imported, in the importing file.
         shim read_files { read_file_to_string = |path| err("No such file") } {
-            match (load_files(
+            assert(load_files(
                 [Text("/p/main.aipl", """import { f } from "./gone.aipl"; fn g() { f() }""")],
                 some("/p"),
                 "/b",
-            )) {
-                ok(..) => assert(false),
-                err(errors) => assert(errors == [
-                    Diagnostic {
-                        message: `import "./gone.aipl": No such file`,
-                        span: some(18..31),
-                        file: some(FileSource {
-                            label: "./main.aipl",
-                            path: "/p/main.aipl",
-                            source: """import { f } from "./gone.aipl"; fn g() { f() }""",
-                        }),
-                    },
-                ]),
-            };
+            )!? == [
+                Diagnostic {
+                    message: `import "./gone.aipl": No such file`,
+                    span: some(18..31),
+                    file: some(FileSource {
+                        label: "./main.aipl",
+                        path: "/p/main.aipl",
+                        source: """import { f } from "./gone.aipl"; fn g() { f() }""",
+                    }),
+                },
+            ]);
             // A root with no importer is reported alone.
-            match (load_files([Read("/p/main.aipl", none)], none, "/b")) {
-                ok(..) => assert(false),
-                err(errors) => assert(errors$message == ["read /p/main.aipl: No such file"]),
-            };
+            assert(load_files([Read("/p/main.aipl", none)], none, "/b")!?$message == [
+                "read /p/main.aipl: No such file",
+            ]);
         };
 
         // A syntax error is in the file that has it.
-        match (load_files([Text("./main.aipl", "fn ")], none, "/b")) {
-            ok(..) => assert(false),
-            err(errors) => assert(errors$file.collect_ok()$path == ["./main.aipl"]),
-        };
+        assert(load_files([Text("./main.aipl", "fn ")], none, "/b")!?$file.collect_ok()$path == [
+            "./main.aipl",
+        ]);
 
         // A file that fails does not end the load: the problems of every file are reported, and a
         // file that could not be loaded is reported once however many import it.
         shim read_files { read_file_to_string = |path| err("No such file") } {
-            match (load_files(
+            let errors = load_files(
                 [
                     Text("./a.aipl", "fn ("),
                     Text("./b.aipl", "fn ("),
@@ -299,13 +291,9 @@ pub fn load_files(
                 ],
                 some("/p"),
                 "/b",
-            )) {
-                ok(..) => assert(false),
-                err(errors) => {
-                    assert(errors$file.collect_ok()$path == ["./a.aipl", "./b.aipl", "/p/c.aipl"]);
-                    assert(errors$message.last()? == `import "/p/gone.aipl": No such file`);
-                },
-            };
+            )!?;
+            assert(errors$file.collect_ok()$path == ["./a.aipl", "./b.aipl", "/p/c.aipl"]);
+            assert(errors$message.last()? == `import "/p/gone.aipl": No such file`);
         };
     };
 })

@@ -15,10 +15,7 @@ fn parse(valid: bool) -> Point!str {
         ok(p) => assert(p.x == 1 && p.y == 2 && p.label == "hi"),
         err(..) => assert(false),
     };
-    match (parse(false)) {
-        ok(..) => assert(false),
-        err(e) => assert(e == "bad point"),
-    };
+    assert(parse(false)!? == "bad point");
 })
 
 test({

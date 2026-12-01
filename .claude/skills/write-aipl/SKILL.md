@@ -35,7 +35,7 @@ variant Shape = Circle(r: i64) | Square(i64) | Empty
 ```
 let x = 1;  mut y = 0;  set y = y + 1;  set y++;  set xs.push(x);   // `mut` binding required to set
 [1, 2]  [..a, x] (a spread takes an array, or an optional as zero or one elements)  0..n  xs[1..3]  xs[i] (→ T?)  #{1, 2}  #{k: v}  (a, b)  P { x: 1 }  P { ..p, x: 2 }
-some(x) none ok(x) err(e)   f()?  (postfix: propagate none/err)   f()!  (postfix: a result's error as an optional, `error_of`: `parse(s)! == some("msg")` in a test)   f(sep=", ")   |x| x + 1
+some(x) none ok(x) err(e)   f()?  (postfix: propagate none/err)   f()!  (postfix: a result's error as an optional, `error_of`: `parse(s)! == some("msg")` in a test; `parse(s)!? == "msg"` asserts a result is an error, and `let e = parse(s)!?;` binds it, so never `match (r) { ok(..) => assert(false), err(e) => .. }`)   f(sep=", ")   |x| x + 1
 `text {expr} \{literal braces\}`   """raw multi-line, dedented"""   'c'   "s"
 if (c) { a } else { b }      if (let some(v) = o) { .. }
 match (x) { some(v) => v, Circle(..) | Square(..) => 0, _ => 1 }      // `Ctor(..)` ignores payload; arms may be `A | B`
