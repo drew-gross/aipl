@@ -210,6 +210,7 @@ import {
     LetPattern,
     Match,
     MatchArm,
+    Matches,
     Neg,
     None,
     Num,
@@ -931,6 +932,7 @@ fn statements() -> Production<AiplTok, Ast>[] {
         Lit("return"),
         Lit("if"),
         Lit("match"),
+        Lit("matches"),
         Lit("shim"),
         Lit("true"),
         Lit("false"),
@@ -1228,6 +1230,20 @@ fn expressions() -> Production<AiplTok, Ast>[] {
             Lit("match"),
             one(Many(Named("expr"), min=1, sep=Lit(","), trailing_sep=false), nested_in=PARENS),
             Many(Named("match_arm"), sep=Lit(","), nested_in=BRACES, spaced=true),
+        ]),
+        // `matches (e) { P | Q }`: whether `e` is any of the patterns. The alternatives are
+        // the `|`-separated list a `match` arm leads with, in the braces an arm list has.
+        Then([
+            Lit("matches"),
+            one(Named("expr"), nested_in=PARENS),
+            Many(
+                Named("pattern"),
+                min=1,
+                sep=Lit("|"),
+                trailing_sep=false,
+                nested_in=BRACES,
+                spaced=true,
+            ),
         ]),
         // A bracketed list that is neither the start nor the end of its
         // alternative — the shape a leading/trailing token scan cannot see at
@@ -1794,6 +1810,7 @@ fn lower_atom(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         [head, ..] => {
             if (head == "if") { return ok(AExpr(lower_if(src, node, kids)?)); };
             if (head == "match") { return ok(AExpr(match_expr(kids, tsp, sp)?)); };
+            if (head == "matches") { return ok(AExpr(matches_expr(node, kids, src, tsp, sp)?)); };
             if (head == "shim") { return ok(AExpr(shim_expr(src, node, kids, sp)?)); };
             if (head == "true") { return ok(AExpr(at(Bool(true), tsp))); };
             if (head == "false") { return ok(AExpr(at(Bool(false), tsp))); };
@@ -1889,6 +1906,51 @@ fn match_expr(kids: Ast[], tsp: Span, sp: Span) -> Expr!ParseError {
             ok(at(Match(scrutinee, arms), tsp))
         },
         _ => err(ParseError { message: "a match needs a scrutinee", span: sp }),
+    }
+}
+
+# `matches (e) { P | Q }`: the scrutinee, and one arm per alternative with `true` for its body.
+# The `false` of the other cases is `desugar.aipl`'s to add. An alternative binds no name,
+# since nothing reads it: it says `..` or `_` for what it does not care about.
+fn matches_expr(
+    Parts { children as subs },
+    kids: Ast[],
+    src: str,
+    tsp: Span,
+    sp: Span,
+) -> Expr!ParseError {
+    let scrutinee = kid_expr(kids, 0, sp)?;
+    let heads = kids[1..].try_map(|k| as_pat(k, sp))?;
+    mut arms: MatchArm[] = [];
+    for (let i, pat : heads) {
+        let span = sub_span(subs, i + 1, tsp);
+        let bound = pat.matches_binders();
+        if (bound.is_nonempty()) {
+            return err(ParseError {
+                message: `\`matches\` binds no names, but this pattern binds {bound.binder_list()} — write \`..\` or \`_\` for what is not read`,
+                span,
+            });
+        };
+        set arms.push(MatchArm {
+            pattern: pat,
+            body: at(Bool(true), span),
+            span,
+            written: some(sub_written(subs, i + 1, src, true)),
+        });
+    }
+    ok(at(Matches(scrutinee, arms), tsp))
+}
+
+# The names `self` binds: the ones `pat_bindings` reads, and a bare lowercase name, which at
+# the top of a pattern is a binder.
+pub fn matches_binders(self: Pat) -> str[] {
+    match (self) {
+        Ctor(name, bindings, ignore) => if (bindings.is_empty() && !ignore && name.is_binder_name()) {
+            [name]
+        } else {
+            bindings
+        },
+        _ => self.pat_bindings(),
     }
 }
 
@@ -2882,12 +2944,7 @@ fn indexed_write(
 }
 
 # Whether `e` is cheap and pure enough to read more than once.
-fn is_plain_index(Expr { kind }) -> bool {
-    match (kind) {
-        Num(..) | Ident(..) | Field(..) => true,
-        _ => false,
-    }
-}
+fn is_plain_index(Expr { kind }) -> bool { matches (kind) { Num(..) | Ident(..) | Field(..) } }
 
 # `for_stmt` — the plain loop and the two patterns a `let` takes apart a value
 # with, tuple and struct, each with or without an index in front: `for (let x`,
@@ -3247,12 +3304,7 @@ fn same_bindings(heads: Pat[], subs: Cst[], tsp: Span) -> Pat[]!ParseError {
 // source and a span and has to strip the delimiters for itself.
 
 # Whether a declaration's own tokens open with `pub`.
-fn starts_pub(toks: str[]) -> bool {
-    match (toks) {
-        ["pub", ..] => true,
-        _ => false,
-    }
-}
+fn starts_pub(toks: str[]) -> bool { toks.starts_with(["pub"]) }
 
 # The span of a node's first own token, or `fallback` for a node that matched none.
 fn first_tok(self: Parts, fallback: Span) -> Span {
@@ -5353,6 +5405,23 @@ pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
     // `Seq`. A loop body takes no trailing expression, so its own value is a
     // synthetic `0` — the loop expression's result.
     assert(block_dump("{ return 1; }") == "Seq(Return(1), ())");
+    // `matches` lowers to a `match` with one `true` arm per alternative and `_ => false` after.
+    assert(
+        block_dump(
+            "{ matches (x) { A(..) | B | Pair(_, _) } }",
+        ) == "Match(x, [A(..) => true, B => true, Pair(_, _) => true, _ => false])",
+    );
+    assert(
+        block_dump(
+            "{ matches (x) { some(v) } }",
+        ) == """error: `matches` binds no names, but this pattern binds "v" — write `..` or `_` for what is not read""",
+    );
+    assert(
+        block_dump(
+            "{ matches (x) { v } }",
+        ) == """error: `matches` binds no names, but this pattern binds "v" — write `..` or `_` for what is not read""",
+    );
+    assert(block_dump("{ !matches (x) { A } }") == "!(Match(x, [A => true, _ => false]))");
     assert(block_dump("{ while (b) { } }") == "Seq(While(b, 0), ())");
     assert(
         block_dump(
@@ -6402,10 +6471,7 @@ let PATTERN_PRODUCTIONS: str[] = [
 # `Function` in `Function { body }`, a name directly followed by a bracketed group.
 # Trivia between the two does not separate them.
 fn constructor_names(self: Cst[]) -> Span[] {
-    let real = self.filter(|kid| match (kid) {
-        Trivia(..) => false,
-        _ => true,
-    });
+    let real = self.filter(|kid| !matches (kid) { Trivia(..) });
     mut found: Span[] = [];
     mut i: u64 = 0;
     while (i + 1 < real.len()) {

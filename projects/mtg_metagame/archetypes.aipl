@@ -100,7 +100,7 @@ fn holdings(self: Deck) -> Holdings {
 })
 
 # Whether a deck with `Holdings { main, held }` is the archetype `self`.
-fn matches(self: Identifier, Holdings { main, held }) -> bool {
+fn identifies(self: Identifier, Holdings { main, held }) -> bool {
     self.cards.all(|c| held.has(c)) && !self.not_cards.any(|c| held.has(
         c,
     )) && self.maindeck_cards.all(|c| main.has(c)) && !self.not_maindeck_cards.any(|c| main.has(
@@ -114,23 +114,23 @@ fn matches(self: Identifier, Holdings { main, held }) -> bool {
     }.holdings();
 
     // `cards` may be in either part; `maindeck_cards` only in the main deck.
-    assert(Identifier { name: "x", cards: ["Island", "Negate"] }.matches(deck));
-    assert(!Identifier { name: "x", cards: ["Island", "Duress"] }.matches(deck));
-    assert(Identifier { name: "x", cards: [], maindeck_cards: ["Bolt"] }.matches(deck));
-    assert(!Identifier { name: "x", cards: [], maindeck_cards: ["Negate"] }.matches(deck));
+    assert(Identifier { name: "x", cards: ["Island", "Negate"] }.identifies(deck));
+    assert(!Identifier { name: "x", cards: ["Island", "Duress"] }.identifies(deck));
+    assert(Identifier { name: "x", cards: [], maindeck_cards: ["Bolt"] }.identifies(deck));
+    assert(!Identifier { name: "x", cards: [], maindeck_cards: ["Negate"] }.identifies(deck));
 
     // A card named in `not_cards` rules the deck out, wherever it is.
-    assert(!Identifier { name: "x", cards: ["Island"], not_cards: ["Negate"] }.matches(deck));
-    assert(Identifier { name: "x", cards: ["Island"], not_cards: ["Duress"] }.matches(deck));
+    assert(!Identifier { name: "x", cards: ["Island"], not_cards: ["Negate"] }.identifies(deck));
+    assert(Identifier { name: "x", cards: ["Island"], not_cards: ["Duress"] }.identifies(deck));
 
     // One of `any_cards`, when there are some.
-    assert(Identifier { name: "x", cards: [], any_cards: ["Duress", "Bolt"] }.matches(deck));
-    assert(!Identifier { name: "x", cards: [], any_cards: ["Duress", "Thoughtseize"] }.matches(
+    assert(Identifier { name: "x", cards: [], any_cards: ["Duress", "Bolt"] }.identifies(deck));
+    assert(!Identifier { name: "x", cards: [], any_cards: ["Duress", "Thoughtseize"] }.identifies(
         deck,
     ));
 
     // Asking for nothing matches everything.
-    assert(Identifier { name: "x", cards: [] }.matches(deck));
+    assert(Identifier { name: "x", cards: [] }.identifies(deck));
 })
 
 # An archetype a deck is: one an identifier names (`Meta`), or, when none did, `Other`, carrying
@@ -156,7 +156,7 @@ pub fn label(self: Archetype) -> str {
 pub fn archetype_of(self: Deck, identifiers: Identifier[]) -> Archetype!str {
     let deck_holdings = self.holdings();
     let found: #<{str} = identifiers
-        .filter(|i| !i.parent.is_some() && i.matches(deck_holdings))
+        .filter(|i| !i.parent.is_some() && i.identifies(deck_holdings))
         $name
         .to_set();
     let names = found.to_array();
@@ -217,7 +217,7 @@ pub fn sub_archetype_of(
     let own = identifiers.filter(|i| i.parent == some(archetype));
     if (own.is_empty()) { return ok(none); };
     let deck_holdings = self.holdings();
-    let found: #<{str} = own.filter(|i| i.matches(deck_holdings))$name.to_set();
+    let found: #<{str} = own.filter(|i| i.identifies(deck_holdings))$name.to_set();
     let names = found.to_array();
     match (names) {
         [] => ok(some("Other")),

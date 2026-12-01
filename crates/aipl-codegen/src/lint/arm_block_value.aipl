@@ -161,9 +161,8 @@ fn block_hit(self: MatchArm, within: Expr) -> LintHit? {
     let open = source.blank_end(arrow + 2);
     if (!source[open..].starts_with("{")) { return none; };
     // A chain from a statement is a block that needs its braces.
-    let needs_braces = match (self.body.kind) {
-        Let(..) | LetMut(..) | Assign(..) | Seq(..) | For(..) | While(..) | Return(..) => true,
-        _ => false,
+    let needs_braces = matches (self.body.kind) {
+        Let(..) | LetMut(..) | Assign(..) | Seq(..) | For(..) | While(..) | Return(..)
     };
     if (needs_braces) { return none; };
     // A body with no text of its own (an empty block) is not a value written between braces.

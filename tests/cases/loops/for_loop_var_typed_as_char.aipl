@@ -3,9 +3,9 @@
 import { equal as ==, wrapping_increment as ++ } from builtins;
 
 test({
-    mut matches = 0;
+    mut matched = 0;
     for (let c : "abc") {
-        if (c == 'a') { set matches++; };
+        if (c == 'a') { set matched++; };
     }
-    assert(matches == 1);
+    assert(matched == 1);
 })

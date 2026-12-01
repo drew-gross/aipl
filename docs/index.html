@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">244 files, 2392 items.</p>
+      <p class="summary">245 files, 2400 items.</p>
 
       <ul class="files">
 
@@ -1167,7 +1167,7 @@
           <p class="file-summary">AIPL's own syntax, as a <code>Grammar</code> value — the third and largest consumer of the parser library, and the one the whole thing was built for. It is the only description of the language there is: every compile runs this grammar over <code>lex_aipl.aipl</code>'s token stream, the compiler's own sources included.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-grammar_aipl.html#private">209 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-grammar_aipl.html#private">210 private</a></span>
 
 
           <ul class="items">
@@ -1185,6 +1185,11 @@
             <li>
               <a href="crates-aipl-codegen-src-grammar_aipl.html#item-TypedCall"><code>TypedCall</code></a>
               <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-grammar_aipl.html#item-matches_binders"><code>matches_binders</code></a>
+              <span class="kind kind-fn">fn</span>
             </li>
 
             <li>
@@ -3140,6 +3145,26 @@
         </li>
 
         <li>
+          <a class="file" href="crates-aipl-codegen-src-lint-match_bool_arms_matches.html">crates/aipl-codegen/src/lint/match_bool_arms_matches.aipl</a>
+
+          <p class="file-summary">The <code>match_bool_arms_matches</code> lint:</p>
+
+
+          <span class="private-count"><a href="crates-aipl-codegen-src-lint-match_bool_arms_matches.html#private">2 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-lint-match_bool_arms_matches.html#item-match_bool_arms_matches"><code>match_bool_arms_matches</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
           <a class="file" href="crates-aipl-codegen-src-lint-match_bool_is_case.html">crates/aipl-codegen/src/lint/match_bool_is_case.aipl</a>
 
           <p class="file-summary">The <code>match_bool_is_case</code> lint:</p>
@@ -4880,7 +4905,7 @@
           <p class="file-summary">The formatter's token-stream walker. It walks the token stream <code>lex_aipl</code> produces — not the AST, since the parser desugars as it builds (template literals, <code>set n++</code>, destructuring), so an AST can't be printed back faithfully — and builds a <code>Doc</code> layout tree for <code>print</code> to lay out.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-walker.html#private">176 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-walker.html#private">177 private</a></span>
 
 
           <ul class="items">

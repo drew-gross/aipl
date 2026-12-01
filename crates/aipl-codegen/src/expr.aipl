@@ -345,6 +345,11 @@ variant ExprKind =
     # `desugar.aipl` lowers it to `__builtin_Span { start, end }`, and nothing downstream of it
     # ever sees the node.
     | Range(start: Expr, end: Expr)
+    # `matches (scrutinee) { P | Q }`, as written: whether the scrutinee is any of the patterns.
+    # Each alternative is an arm whose body is `true`. `desugar.aipl` lowers it to the `match` with
+    # those arms and a `_ => false` after them, and nothing downstream of it ever sees the node.
+    # Last in the variant so an artifact built before it decodes as it always did.
+    | Matches(scrutinee: Expr, arms: MatchArm[])
 
 # What a `let`, a `for` or a parameter binds a value to, as written. A plain name
 # is the simplest binding; the rest take the value apart. A tuple's slots are its
@@ -435,6 +440,7 @@ pub fn show_expr(self: Expr) -> str {
         ProviderShim(provider, args, body) => `ProviderShim({provider}, [{show_exprs(args)}], {body.show_expr()})`,
         Interpolation(value) => `Interpolation({value.show_expr()})`,
         Range(start, end) => `{start.show_expr()}..{end.show_expr()}`,
+        Matches(e, arms) => `Matches({e.show_expr()}, [{show_arms(arms)}])`,
         FieldProjection(receiver, name) => `{receiver.show_expr()}${name}`,
         MethodProjection(receiver, name, args) => `{receiver.show_expr()}${name}({show_exprs(args)})`,
         ForPattern(binding, iterable, body, index) => match (index) {
@@ -755,6 +761,18 @@ pub fn mapped<X: cases>(
         ProviderShim(provider, args, body) => ProviderShim(provider, args.map(f), f(body)),
         Interpolation(value) => Interpolation(f(value)),
         Range(start, end) => Range(f(start), f(end)),
+        Matches(scrutinee, written) => {
+            mut arms: (MatchArm without X throughout)[] = []; #[allow]
+            for (let a : written) {
+                set arms.push(MatchArm {
+                    pattern: a.pattern,
+                    body: f(a.body),
+                    span: a.span,
+                    written: a.written,
+                });
+            }
+            Matches(f(scrutinee), arms)
+        },
         FieldProjection(receiver, name) => FieldProjection(f(receiver), name),
         MethodProjection(receiver, name, args) => MethodProjection(f(receiver), name, args.map(f)),
         ForPattern(pattern, iterable, body, index) => ForPattern(
@@ -887,7 +905,7 @@ pub fn subexprs(self: Expr) -> Expr[] {
         | ForPattern(_, a, b, _)
         | While(a, b) => [a, b],
         Assign(a, b, c) | If(a, b, c) => [a, b, c],
-        Match(scrutinee, arms) => [scrutinee, ..arms$body],
+        Match(scrutinee, arms) | Matches(scrutinee, arms) => [scrutinee, ..arms$body],
         IfLet(arm, scrutinee, else_branch) => [scrutinee, arm.body, else_branch],
         Slice(receiver, start, end) => [
             receiver,

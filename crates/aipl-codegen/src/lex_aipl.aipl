@@ -111,6 +111,7 @@ variant AiplTok =
     | Builtins
     | Without
     | Throughout
+    | Matches
     | EqEq
     | Ne
     | Arrow
@@ -506,6 +507,7 @@ pub fn aipl_rules() -> TokenRule<AiplTok>[] {
         kw("builtins", Builtins, S_KEYWORD),
         kw("without", Without, S_KEYWORD),
         kw("throughout", Throughout, S_KEYWORD),
+        kw("matches", Matches, S_KEYWORD),
         kw("true", True, S_CONSTANT),
         kw("false", False, S_CONSTANT),
         kw("none", None, S_CONSTANT),
@@ -743,6 +745,9 @@ pub fn lex_aipl(src: str) -> LexResult<AiplTok>!LexError { lex(src, aipl_rules()
         Throughout,
         Name("throughoutx"),
     ]);
+
+    // `matches` is the boolean pattern test (`matches (x) { A(..) }`), a keyword like `match`.
+    assert(lex_aipl_kinds("matches matchesx")? == [Matches, Name("matchesx")]);
 
     // The constant literals get their own kinds, distinct from keywords and from
     // identifiers. `some`/`ok`/`err` are ordinary `Name`s (constructors, not

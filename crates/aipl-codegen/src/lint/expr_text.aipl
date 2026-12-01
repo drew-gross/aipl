@@ -73,6 +73,7 @@ import {
     LetPattern,
     Match,
     MatchArm,
+    Matches,
     MethodProjection,
     Neg,
     None,
@@ -132,6 +133,7 @@ pub fn expr_text(self: Expr) -> str {
         Try(inner) => `{inner.operand_text()}?`,
         Neg(inner) => `-{inner.operand_text()}`,
         Range(start, end) => `{start.operand_text()}..{end.operand_text()}`,
+        Matches(scrutinee, arms) => `matches ({scrutinee.expr_text()}) \{ {arms$pattern$pat_text().join(sep=" | ")} \}`,
         Spread(inner) => `..{inner.expr_text()}`,
         Interpolation(inner) => `\`\{{inner.expr_text()}\}\``,
         KwArg(name, value, forwarded) => `{name}{if (forwarded) { "?=" } else { "=" }}{value.expr_text()}`,
@@ -317,6 +319,7 @@ fn is_tight(self: Expr) -> bool {
         | If(..)
         | IfLet(..)
         | Match(..)
+        | Matches(..)
         | For(..)
         | ForPattern(..)
         | While(..)

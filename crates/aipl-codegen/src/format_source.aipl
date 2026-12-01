@@ -538,12 +538,7 @@ fn import_signature(statement: str[]) -> str { statement.sort().join(sep=" ") }.
 # Whether a token is pure layout — a comma or a `|` the formatter adds and drops
 # as a list renders flat or broken (see `TokenFingerprint`) — and so takes no
 # part in the preservation check.
-fn is_layout(self: AiplTok) -> bool {
-    match (self) {
-        Comma | Pipe => true,
-        _ => false,
-    }
-}.test({
+fn is_layout(self: AiplTok) -> bool { matches (self) { Comma | Pipe } }.test({
     assert(Comma.is_layout());
     assert(Pipe.is_layout());
     assert(!Semi.is_layout());

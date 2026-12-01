@@ -71,6 +71,7 @@ import {
 import { map_constant_repeat } from "./map_constant_repeat.aipl";
 import { map_find_if_some } from "./map_find_if_some.aipl";
 import { match_assert_false_error_of } from "./match_assert_false_error_of.aipl";
+import { match_bool_arms_matches } from "./match_bool_arms_matches.aipl";
 import { match_bool_is_case } from "./match_bool_is_case.aipl";
 import { match_case_as_case } from "./match_case_as_case.aipl";
 import { match_case_try_as_case } from "./match_case_try_as_case.aipl";
@@ -119,6 +120,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "match_value_or", run: OfMatch(match_value_or) },
         Lint { name: "match_value_or_err", run: OfMatchIn(match_value_or_err) },
         Lint { name: "match_map_value_or", run: OfMatch(match_map_value_or) },
+        Lint { name: "match_bool_arms_matches", run: OfMatch(match_bool_arms_matches) },
         Lint { name: "match_map_err", run: OfMatch(match_map_err) },
         Lint { name: "match_map_ok", run: OfMatch(match_map_ok) },
         Lint { name: "match_map_err_try", run: OfTailMatches(match_map_err_try) },

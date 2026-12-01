@@ -180,9 +180,9 @@ fn panel_attributes(
     Cell { record, rounds, brackets },
     shown: u64[],
     slot_matches: u64[],
-    matches: u64,
+    games: u64,
 ) -> str {
-    let summary = `{record.rate_text()} win rate · {record.record_text()}|Seen in {record.played()} of {matches} matches · {record.share_text(matches)}`;
+    let summary = `{record.rate_text()} win rate · {record.record_text()}|Seen in {record.played()} of {games} matches · {record.share_text(games)}`;
     let entries = shown.map(|slot| {
         let round = rounds[slot].value_or(Record {});
         if (round.played() == 0) {
@@ -1058,7 +1058,7 @@ fn hull_card_markup(self: HullCard) -> str {
 
 # The page for `self`, of the metagame `name`.
 pub fn winrate_svg(self: Matrix, name: str) -> str {
-    let Matrix { names, definitions, counts, total as decks, slots, slot_matches, matches, brackets, rows, overall, sub_archetypes, decklists, hulls } = self;
+    let Matrix { names, definitions, counts, total as decks, slots, slot_matches, games, brackets, rows, overall, sub_archetypes, decklists, hulls } = self;
     let summaries = counts.map(|count| deck_summary(count, decks));
 
     // The rows of the page: each archetype, then every sub-archetype, which the page shows under its
@@ -1169,7 +1169,7 @@ pub fn winrate_svg(self: Matrix, name: str) -> str {
             total,
             shown,
             slot_matches,
-            matches,
+            games,
         );
         set parts.push(
             `<g class="cell overall"{hidden} data-row="{row}" data-info="{overall_info}" {overall_panel}><title>{overall_info}</title><rect x="{overall_left}" y="{y}" width="{CELL}" height="{CELL}" fill="{total.record.colour()}"/>{cell_labels(overall_left + CELL / 2, y + CELL / 2, some(total.record))}</g>`,
@@ -1188,7 +1188,7 @@ pub fn winrate_svg(self: Matrix, name: str) -> str {
                     found,
                     shown,
                     slot_matches,
-                    matches,
+                    games,
                 ),
                 none => `data-title="{row_name.xml_escape()} against itself" data-summary="Not counted: every match between two decks of it is a win for one and a loss for the other." data-rounds="" data-brackets=""`,
             };
@@ -1219,7 +1219,7 @@ pub fn winrate_svg(self: Matrix, name: str) -> str {
         total: 4,
         slots: ["Finals", "Semifinals"],
         slot_matches: [1, 0],
-        matches: 2,
+        games: 2,
         brackets: [Bracket { win: 0, loss: 0 }],
         rows: [
             [

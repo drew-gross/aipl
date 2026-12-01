@@ -2058,6 +2058,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./lint/field_uses.aipl",
     "./lint/destructure.aipl",
     "./lint/fn_body_type_stutter.aipl",
+    "./lint/match_bool_arms_matches.aipl",
     "./lint/match_bool_is_case.aipl",
     "./lint/option_match.aipl",
     "./lint/match_value_or.aipl",

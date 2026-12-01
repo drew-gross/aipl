@@ -44,6 +44,7 @@ import {
 import {
     Alias,
     Binding,
+    Bool,
     ByCase,
     ByPattern,
     ByStruct,
@@ -67,6 +68,7 @@ import {
     LetPattern,
     Match,
     MatchArm,
+    Matches,
     MethodProjection,
     Name,
     ProviderShim,
@@ -201,6 +203,27 @@ pub fn desugared(self: Expr) -> CoreExpr {
             ];
             core_at(Construct("__builtin_Span", bounds), span)
         },
+        Matches(scrutinee, arms) => {
+            let span = self.span;
+
+            // Each alternative's arm says `true`; whatever else the value is, it is not any of them.
+            // A loop, because a closure that builds an arm is not held to the clean arm type.
+            mut lowered: CoreMatchArm[] = []; #[allow]
+            for (let arm : arms) {
+                set lowered.push(MatchArm {
+                    pattern: arm.pattern,
+                    body: core_at(Bool(true), arm.span),
+                    span: arm.span,
+                    written: arm.written,
+                });
+            }
+            set lowered.push(MatchArm {
+                pattern: Wildcard,
+                body: core_at(Bool(false), span),
+                span,
+            });
+            core_at(Match(scrutinee.desugared(), lowered), span)
+        },
         Interpolation(value) => {
             let rendered = value.desugared();
             core_at(Call(Synthesized, [rendered], false, TemplateInterp), rendered.span)
@@ -283,6 +306,16 @@ pub fn desugared(self: Expr) -> CoreExpr {
             .desugared()
             .show_expr() == "Let(__cpat$0, v, Let(a, Match(__cpat$0, [Pair(a, _) => a]), Let(b, Match(__cpat$0, [Pair(_, b) => b]), a)))",
     );
+
+    // `matches` is the `match` of its alternatives, each `true`, and a `_ => false` after them.
+    let test = expr(Matches(
+        ident("v"),
+        [
+            MatchArm { pattern: Ctor("A"), body: ident("true"), span: 0..0 },
+            MatchArm { pattern: Ctor("B", ignore_payload=true), body: ident("true"), span: 0..0 },
+        ],
+    ));
+    assert(test.desugared().show_expr() == "Match(v, [A => true, B(..) => true, _ => false])");
 
     // A loop over a pattern is a loop over a temporary with the reads in front of
     // the body; an index rides along.
@@ -561,6 +594,7 @@ variant CoreExpr = Expr without (
     MethodProjection,
     Interpolation,
     Range,
+    Matches,
 ) throughout
 
 variant CoreKind = ExprKind without (
@@ -571,6 +605,7 @@ variant CoreKind = ExprKind without (
     MethodProjection,
     Interpolation,
     Range,
+    Matches,
 ) throughout
 
 variant CoreFieldInit = FieldInit without (
@@ -581,6 +616,7 @@ variant CoreFieldInit = FieldInit without (
     MethodProjection,
     Interpolation,
     Range,
+    Matches,
 ) throughout
 
 variant CoreMatchArm = MatchArm without (
@@ -591,6 +627,7 @@ variant CoreMatchArm = MatchArm without (
     MethodProjection,
     Interpolation,
     Range,
+    Matches,
 ) throughout
 
 # What `receiver$step` means: `receiver.map(|e| step)`, where `step` is the projection written

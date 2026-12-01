@@ -130,7 +130,7 @@ fn observations(
     # The decks; a match with a deck not in it is an error.
     decks: Deck[],
     # The matches, each counted once from each side.
-    matches: Match[],
+    games: Match[],
     identifiers: Identifier[],
     # The last round of each tournament, which a match's slot is counted back from.
     last_rounds: #{str: u64},
@@ -142,7 +142,7 @@ fn observations(
         })?
         .to_dict();
     mut out: Observation[] = [];
-    for (let each : matches) {
+    for (let each : games) {
         let some(first) = placed.get(each.first_deck_id) else {
             return err(unknown_deck(each.first_deck_id));
         };
@@ -336,7 +336,7 @@ struct Matrix {
     total: u64,
     slots: str[],
     slot_matches: u64[],
-    matches: u64,
+    games: u64,
     brackets: Bracket[],
     rows: Cell?[][],
     overall: Cell[],
@@ -365,13 +365,13 @@ struct SubArchetype {
 }
 
 # The matrix of `matches` between `decks`, by the archetypes `identifiers` give them.
-pub fn winrate_matrix(decks: Deck[], matches: Match[], identifiers: Identifier[]) -> Matrix!str {
+pub fn winrate_matrix(decks: Deck[], games: Match[], identifiers: Identifier[]) -> Matrix!str {
     let found = shares(decks, identifiers)?;
     let names = found$name;
-    let last_rounds = matches.last_rounds();
+    let last_rounds = games.last_rounds();
     let slot_count = slot_count(last_rounds);
-    let seen = observations(decks, matches, identifiers, last_rounds)?;
-    let placed = matches$slot_of(last_rounds);
+    let seen = observations(decks, games, identifiers, last_rounds)?;
+    let placed = games$slot_of(last_rounds);
     let brackets = seen$bracket.collect_ok().distinct().sort_by(is_above);
     // Every deck with where it sits and where its list is, to group by archetype and sub-archetype.
     let listed = decks.try_map(|deck| {
@@ -446,7 +446,7 @@ pub fn winrate_matrix(decks: Deck[], matches: Match[], identifiers: Identifier[]
         total: decks.len(),
         slots: (0..slot_count)$slot_label(),
         slot_matches: (0..slot_count).map(|slot| placed.count_if(|each| each == some(slot))),
-        matches: matches.len(),
+        games: games.len(),
         brackets,
         rows,
         overall: names.map(
@@ -476,12 +476,12 @@ pub fn winrate_matrix(decks: Deck[], matches: Match[], identifiers: Identifier[]
         record: Record {},
         result: Win,
     };
-    let matches = [
+    let games = [
         Match { ..played, second_deck_id: "c", round: "Round 1" },
         Match { ..played, round: "Round 2" },
         Match { ..played, round: "Finals" },
     ];
-    assert(winrate_matrix(decks, matches, [forest]) == ok(Matrix {
+    assert(winrate_matrix(decks, games, [forest]) == ok(Matrix {
         names: ["Forest", "Other"],
         definitions: ["Forest", ""],
         decklists: [
@@ -497,7 +497,7 @@ pub fn winrate_matrix(decks: Deck[], matches: Match[], identifiers: Identifier[]
         total: 3,
         slots: ["Finals", "Semifinals", "Quarterfinals", "Last round", "2nd last round"],
         slot_matches: [1, 0, 0, 1, 1],
-        matches: 3,
+        games: 3,
         // Only the first deck of a match has a record going in here.
         brackets: [Bracket { win: 0, loss: 0 }],
         rows: [

@@ -15,7 +15,7 @@
 
 import { equal as ==, is_nonempty, measure, not_equal as !=, print, to_str } from builtins;
 
-fn matches(x: i64?, y: i64) -> bool { x == some(y) }
+fn matched(x: i64?, y: i64) -> bool { x == some(y) }
 
 // Both operand orders, and `!=` as well as `==`.
 fn differs(x: i64?, y: i64) -> bool { some(y) != x }
@@ -64,9 +64,9 @@ test({
         let three: i64? = if ("x".is_nonempty()) { some(3) } else { none };
         let absent: i64? = if ("".is_nonempty()) { some(3) } else { none };
 
-        print(matches(three, 3).to_str());
-        print(matches(three, 4).to_str());
-        print(matches(absent, 3).to_str());
+        print(matched(three, 3).to_str());
+        print(matched(three, 4).to_str());
+        print(matched(absent, 3).to_str());
 
         print(differs(three, 3).to_str());
         print(differs(absent, 3).to_str());

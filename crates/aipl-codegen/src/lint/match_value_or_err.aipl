@@ -103,10 +103,8 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
     // one too.
     let stays = built
         .descendants()
-        .any(|e| match (e.kind) {
-            Try(..) | Return(..) | Assign(..) | For(..) | While(..) => true,
-            Call(_, _, _, Assert) => true,
-            _ => false,
+        .any(|e| matches (e.kind) {
+            Try(..) | Return(..) | Assign(..) | For(..) | While(..) | Call(_, _, _, Assert)
         });
     if (stays || sig.effects.is_nonempty() || visibility.is_test_code()) { return none; };
 

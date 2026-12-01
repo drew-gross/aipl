@@ -46,12 +46,7 @@ struct Mentions { owner: str, tested: str?, names: #{str} }
 
 # Whether a function is reached only from inside the file: a private one, and a helper declared
 # inside a test block.
-fn is_private(self: Visibility) -> bool {
-    match (self) {
-        Private | Helper(..) => true,
-        _ => false,
-    }
-}
+fn is_private(self: Visibility) -> bool { matches (self) { Private | Helper(..) } }
 
 # A hit for each private function nothing else mentions, at its name.
 pub fn unused_functions(program: Program) -> LintHit[] {

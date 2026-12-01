@@ -1,0 +1,147 @@
+# The `match_bool_arms_matches` lint:
+#
+#     match (shape) {
+#         Circle(..) | Square(..) => true,
+#         _ => false,
+#     }
+#
+# — a value turned into whether it is one of a few cases, which says what it asks only after
+# reading every arm. That is `matches (shape) { Circle(..) | Square(..) }`. With the literals
+# the other way round (`.. => false, _ => true`) it is `!matches (shape) { .. }`.
+#
+# The shape is exact: every arm but the last has a `true` (or `false`) literal for its body and
+# the last is `_` with the other literal. A `match` with no `_` arm is left alone, since the
+# rewrite would silently change meaning when the value's type gains a case. So is an arm that
+# binds a name (`matches` binds none, so the arm would first have to say `..`), an array
+# pattern ending in `..` (`matches` takes no such pattern) and a `match` over several values.
+#
+# The hit points at the `_` arm's literal, a short line the formatter keeps in place.
+
+import {
+    all,
+    any,
+    as_case,
+    drop_last,
+    equal as ==,
+    is_empty,
+    is_nonempty,
+    join,
+    last,
+    logical_not as !,
+    logical_or as ||,
+    map,
+    not_equal as !=,
+} from builtins;
+import { Bool, Expr, Match, TupleLit } from "../expr.aipl";
+import { matches_binders } from "../grammar_aipl.aipl";
+import { ArrayRest, Pat, Wildcard, pat_text } from "../pat.aipl";
+import { lint_with_unfilled } from "./lint.aipl";
+import { LintHit, lint_message, shown } from "./lint_hit.aipl";
+import { default_text } from "./option_match.aipl";
+
+# The hit for the `match` `self`, when it only answers whether its value is one of the cases it
+# lists.
+pub fn match_bool_arms_matches(self: Match(scrutinee, arms)) -> LintHit? {
+    let fallthrough = arms.last()?;
+    let listed = arms.drop_last();
+    if (fallthrough.pattern != Wildcard || listed.is_empty()) { return none; };
+    let otherwise = fallthrough.body.bool_value()?;
+    if (!listed.all(|arm| arm.body.bool_value() == some(!otherwise))) { return none; };
+    if (listed.any(|arm| arm.pattern.matches_binders().is_nonempty())) { return none; };
+    if (listed.any(|arm| arm.pattern.is_array_rest())) { return none; };
+    if (scrutinee.kind.as_case::<TupleLit>() != none) { return none; };
+    let negation = if (otherwise) { "!" } else { "" };
+    some(lint_message(
+        `this \`match\` only answers whether its value is one of the cases it lists — write "{negation}matches ({scrutinee.default_text()}) \{ {listed$pattern.map(pat_text).join(sep=" | ")} \}" instead`,
+        span=fallthrough.body.span,
+    ))
+}.test({
+    // Every listed arm is `true` and `_` is `false`: `matches`.
+    assert(lint_with_unfilled(
+        "fn f(s: S) -> bool { match (s) { A(..) | B(..) => true, _ => false } }",
+        "match_bool_arms_matches",
+    )?.shown() == [
+        """this `match` only answers whether its value is one of the cases it lists — write "matches (s) { A(..) | B(..) }" instead""",
+    ]);
+
+    // The other way round: `!matches`.
+    assert(lint_with_unfilled(
+        "fn f(s: S) -> bool { match (s) { A => false, B(..) => false, _ => true } }",
+        "match_bool_arms_matches",
+    )?.shown() == [
+        """this `match` only answers whether its value is one of the cases it lists — write "!matches (s) { A | B(..) }" instead""",
+    ]);
+
+    // The hit is the `_` arm's literal.
+    assert(lint_with_unfilled(
+        "fn f(s: S) -> bool { match (s) { A => true, _ => false } }",
+        "match_bool_arms_matches",
+    )?$span == [49..54]);
+
+    // Not the shape: no `_` arm (the rewrite would change meaning if the value gained a case),
+    // both literals on the listed side, a listed arm that is not a literal, a `_` that is not a
+    // literal, and a lone `_`.
+    assert(
+        lint_with_unfilled(
+            "fn f(s: S) -> bool { match (s) { A(..) => true, B(..) => false } }",
+            "match_bool_arms_matches",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(s: S) -> bool { match (s) { A => true, B => false, _ => false } }",
+            "match_bool_arms_matches",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(s: S, b: bool) -> bool { match (s) { A => b, _ => false } }",
+            "match_bool_arms_matches",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(s: S, b: bool) -> bool { match (s) { A => true, _ => b } }",
+            "match_bool_arms_matches",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(s: S) -> bool { match (s) { _ => true } }",
+            "match_bool_arms_matches",
+        )?.is_empty(),
+    );
+
+    // A listed arm that binds a name has to say `..` first, an array pattern that ends in `..` is
+    // not one `matches` takes, and a `match` over several values is not a single scrutinee.
+    assert(
+        lint_with_unfilled(
+            """fn f(t: str[]) -> bool { match (t) { ["pub", ..] => true, _ => false } }""",
+            "match_bool_arms_matches",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(o: i64?) -> bool { match (o) { some(v) => true, _ => false } }",
+            "match_bool_arms_matches",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(a: i64, b: i64) -> bool { match (a, b) { (1, 2) => true, _ => false } }",
+            "match_bool_arms_matches",
+        )?.is_empty(),
+    );
+})
+
+# The literal `self` is, when it is `true` or `false`.
+fn bool_value(self: Expr) -> bool? {
+    let Bool(value) = self.kind.as_case::<Bool>()?;
+    some(value)
+}
+
+# Whether `self` is an array pattern that ends in `..`.
+fn is_array_rest(self: Pat) -> bool { matches (self) { ArrayRest(..) } }.test({
+    assert(ArrayRest([]).is_array_rest());
+    assert(!Wildcard.is_array_rest());
+})

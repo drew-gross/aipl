@@ -36,6 +36,7 @@ import {
     LetMut,
     LetPattern,
     Match,
+    Matches,
     Name,
     Neg,
     Num,
@@ -225,10 +226,7 @@ pub fn is_test_code(self: Visibility) -> bool {
 # Whether the function is exactly a `.test` or `.benchmark` block's body, where `?` fails the
 # current test rather than returning.
 pub fn is_test_body(self: Visibility) -> bool {
-    match (self) {
-        Test(..) | BenchmarkBody(..) => true,
-        _ => false,
-    }
+    matches (self) { Test(..) | BenchmarkBody(..) }
 }.test({
     assert(Test("f").is_test_body());
     assert(BenchmarkBody("f").is_test_body());
@@ -538,7 +536,7 @@ pub fn own_names(self: Expr) -> #{str} {
             ..params$ty$optional_ty_names().union_all(),
             ..params$binding$destructure_names().union_all(),
         },
-        Match(_, arms) => arms$pattern$ctor_names().union_all(),
+        Match(_, arms) | Matches(_, arms) => arms$pattern$ctor_names().union_all(),
         // `if (let P = e)` is one arm without the `match`; its pattern names a
         // constructor just as an arm's does.
         IfLet(arm, _, _) => arm.pattern.ctor_names(),

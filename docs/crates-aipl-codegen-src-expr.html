@@ -520,6 +520,13 @@
 
             </li>
 
+            <li id="item-Matches"><code>Matches(scrutinee: Expr, arms: MatchArm[])</code>
+
+              <div class="doc"><p><code>matches (scrutinee) { P | Q }</code>, as written: whether the scrutinee is any of the patterns. Each alternative is an arm whose body is <code>true</code>. <code>desugar.aipl</code> lowers it to the <code>match</code> with those arms and a <code>_ =&gt; false</code> after them, and nothing downstream of it ever sees the node. Last in the variant so an artifact built before it decodes as it always did.</p></div>
+
+
+            </li>
+
           </ul>
 
         </section>

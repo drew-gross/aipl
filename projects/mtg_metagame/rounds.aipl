@@ -66,15 +66,15 @@ fn last_round(self: Match[], tournament: str) -> u64 {
         record: Record {},
         result: Win,
     };
-    let matches = [
+    let games = [
         Match { ..played, tournament: "x", round: "Round 1" },
         Match { ..played, tournament: "x", round: "Round 9" },
         Match { ..played, tournament: "x", round: "Finals" },
         Match { ..played, tournament: "y", round: "Round 3" },
     ];
-    assert(matches.last_round("x") == 9);
-    assert(matches.last_round("y") == 3);
-    assert(matches.last_round("z") == 0);
+    assert(games.last_round("x") == 9);
+    assert(games.last_round("y") == 3);
+    assert(games.last_round("z") == 0);
 })
 
 # The number of the last round of the main event, for each tournament of `self`.

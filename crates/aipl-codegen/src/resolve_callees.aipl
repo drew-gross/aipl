@@ -72,6 +72,7 @@ import {
     LetPattern,
     Match,
     MatchArm,
+    Matches,
     MethodProjection,
     Neg,
     None,
@@ -543,6 +544,10 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: str[]) -> Res
             body.resolved(imported, [..locals, ..binding.binders()]),
         ),
         Interpolation(value) => Interpolation(value.resolved(imported, locals)),
+        Matches(scrutinee, arms) => Matches(
+            scrutinee.resolved(imported, locals),
+            arms$resolved_arm(imported, locals),
+        ),
         Range(start, end) => Range(
             start.resolved(imported, locals),
             end.resolved(imported, locals),

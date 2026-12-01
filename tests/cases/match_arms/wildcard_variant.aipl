@@ -25,7 +25,7 @@ fn size(s: Shape) -> i64 {
 fn is_point(s: Shape) -> bool {
     match (s) {
         Point => true, #[allow]
-        _ => false,
+        _ => false, #[allow]
     }
 }
 

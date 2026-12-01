@@ -509,7 +509,8 @@ fn fmt_kind(k: AiplTok) -> FmtKind {
         | Shim
         | Builtins
         | Without
-        | Throughout => Keyword,
+        | Throughout
+        | Matches => Keyword,
         True | False | None => Constant,
         Name(n) => if (is_builtin_type_name(n)) { BuiltinType } else { Ident },
         IntLit(_) | FloatLit(_) => Num,
@@ -603,12 +604,8 @@ fn drop_trailing_break(self: Doc[]) -> Doc[] {
 
 # A break `lead` may have left at the end of its docs.
 fn is_line_break(self: Doc) -> bool {
-    match (self) {
-        HardLine | BlankLine => true,
-        // Membership in a named pair, so anything else is `false` and stays
-        // `false` as `Doc` grows.
-        _ => false,
-    }
+    // Membership in a named pair, so anything else is `false` and stays `false` as `Doc` grows.
+    matches (self) { HardLine | BlankLine }
 }
 
 # Replace the last element of `self` — how the block builder rewrites the entry
@@ -1882,21 +1879,11 @@ fn binding_ann(self: W) -> WDoc!FmtError {
 
 # The compound-assignment operators. Each stands where a `=` would and is
 # spaced like one, so `set_stmt` renders them all the same way.
-fn is_compound_assign(self: str) -> bool {
-    match (self) {
-        "+=" | "-=" | "*=" | "/=" => true,
-        _ => false,
-    }
-}
+fn is_compound_assign(self: str) -> bool { matches (self) { "+=" | "-=" | "*=" | "/=" } }
 
 # The step-by-one operators. Each stands where a whole `= e` would, so
 # `set_stmt` renders them the same way: glued to the binding, then the `;`.
-fn is_step_by_one(self: str) -> bool {
-    match (self) {
-        "++" | "--" => true,
-        _ => false,
-    }
-}
+fn is_step_by_one(self: str) -> bool { matches (self) { "++" | "--" } }
 
 # `set t = e;`, `set t++;`, `set t--;`, `set t += e;` (and the other three
 # compound assignments), or the writeback form `set t.method(args);`, where the
@@ -2349,6 +2336,7 @@ fn atom(self: W) -> WDoc!FmtError {
     let t = self.peek_text();
     if (t == "if") { return self.if_expr(); };
     if (t == "match") { return self.match_expr(); };
+    if (t == "matches") { return self.matches_expr(); };
     if (t == "shim") { return self.shim_expr(); };
 
     // A lambda used as a value (`let f = |x: i64| { .. }`), with or without parameters. At the
@@ -2596,6 +2584,27 @@ fn match_expr(self: W) -> WDoc!FmtError {
     ok(WDoc {
         w: closed,
         doc: Concat([head, Text("{"), Indent(Concat(inner)), HardLine, Text("}")]),
+    })
+}
+
+# `matches (e) { P | Q }`: the alternatives stay on the line while they fit, and otherwise
+# break after the `{` with a `|` leading each continuation, as an arm's alternation does.
+fn matches_expr(self: W) -> WDoc!FmtError {
+    let scrut = self.expect("matches")?.w.expect("(")?.w.expr()?;
+    let opened = scrut.w.expect(")")?.w.expect("{")?.w;
+    let first = opened.pattern()?;
+    let alts = first.w.pattern_alts(first.doc)?;
+    let closed = alts.w.expect("}")?.w;
+    ok(WDoc {
+        w: closed,
+        doc: group(Concat([
+            Text("matches ("),
+            scrut.doc,
+            Text(") {"),
+            Indent(Concat([Line, alts.doc])),
+            Line,
+            Text("}"),
+        ])),
     })
 }
 
@@ -3602,6 +3611,24 @@ fn walker_of(src: str) -> W!FmtError {
         walker_of("if ( c ) { a } else { b }")?
             .expr()
             .rendered(5)? == "if (c) {\n    a\n} else {\n    b\n}\n",
+    );
+
+    // A `matches` stays on one line while it fits, then moves its alternatives onto a line of
+    // their own, and then puts a `|` ahead of each continuation.
+    assert(
+        walker_of("matches ( v ) { A ( .. ) | B | C }")?
+            .expr()
+            .rendered(100)? == "matches (v) { A(..) | B | C }",
+    );
+    assert(
+        walker_of("matches ( v ) { A ( .. ) | B | C }")?
+            .expr()
+            .rendered(20)? == "matches (v) {\n    A(..) | B | C\n}\n",
+    );
+    assert(
+        walker_of("matches ( v ) { A ( .. ) | B | C }")?
+            .expr()
+            .rendered(15)? == "matches (v) {\n    A(..)\n    | B\n    | C\n}\n",
     );
     // A match is always one arm per line, even when it would fit.
     assert(

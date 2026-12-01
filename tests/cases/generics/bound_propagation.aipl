@@ -19,7 +19,7 @@ fn smallest<T: ord>(xs: T[]) -> T? { xs.minimum() }
 // `variant` propagates: `same_case` needs `variant`, and `K` has it. This is
 // what makes a generic driver possible — it cannot name K's cases, and `==`
 // would compare payloads, so "any Name, whatever its text" needs `same_case`.
-fn matches<K: variant>(rule: Rule<K>, tok: K) -> bool {
+fn matched<K: variant>(rule: Rule<K>, tok: K) -> bool {
     match (rule) {
         Term(want) => tok.same_case(want),
     }
@@ -39,11 +39,11 @@ test({
         print(smallest(['c', 'a']).to_str());
 
         // The payload is ignored, so one rule matches every identifier.
-        print(matches(Term(Name("")), Name("ident")).to_str());
-        print(matches(Term(Name("")), Name("other")).to_str());
+        print(matched(Term(Name("")), Name("ident")).to_str());
+        print(matched(Term(Name("")), Name("other")).to_str());
         // and still discriminates between cases.
-        print(matches(Term(Name("")), Space).to_str());
-        print(matches(Term(IntLit(0)), IntLit(42)).to_str());
+        print(matched(Term(Name("")), Space).to_str());
+        print(matched(Term(IntLit(0)), IntLit(42)).to_str());
     };
     assert(out == """
         some(1)

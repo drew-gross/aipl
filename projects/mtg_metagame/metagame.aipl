@@ -96,7 +96,7 @@ pub fn all_cards(self: Deck) -> Card[] { [..self.maindeck, ..self.sideboard] }.t
 # The decks of one or more tournaments and the matches they played. A match is held once, whichever
 # deck's history it came from; one whose opponent is not named (a bye) is not held. `name` is the
 # file it was loaded from.
-struct Metagame { name: str, tournament_ids: str[], decks: Deck[], matches: Match[] }
+struct Metagame { name: str, tournament_ids: str[], decks: Deck[], games: Match[] }
 
 # `a` and `b` counted together.
 pub fn add_records(a: Record, b: Record) -> Record {
@@ -461,18 +461,18 @@ pub fn decode_metagame(self: Json) -> Metagame!str {
     let standings: #{str: Record} = histories
         .map(|each| (standing_key(each.first_deck_id, each.round), each.first_before))
         .to_dict();
-    let matches = histories
+    let games = histories
         .without_mirrors()
         .map(|each| Match {
             ..each,
             second_before: standings.get(standing_key(each.second_deck_id, each.round)),
         });
-    matches.check_decks_exist(decoded)?;
+    games.check_decks_exist(decoded)?;
     ok(Metagame {
         name: self.text_field("name")?,
         tournament_ids: self.list_field("tournament_ids")?$scalar_text().collect_ok(),
         decks: decoded,
-        matches,
+        games,
     })
 }.test({
     let json = parse("""{"name":"m","tournament_ids":[1,"b"],"decks":[]}""")?;
@@ -480,7 +480,7 @@ pub fn decode_metagame(self: Json) -> Metagame!str {
         name: "m",
         tournament_ids: ["1", "b"],
         decks: [],
-        matches: [],
+        games: [],
     }));
     // Each deck's record going into the round is its own: a lost bye and a won one differ.
     let met = parse("""
@@ -492,9 +492,9 @@ pub fn decode_metagame(self: Json) -> Metagame!str {
             {"opponent_deck_id":null,"result":"win","record":{"win":0,"loss":0,"draw":0},"round":"Round 1"},
             {"opponent_deck_id":"a","result":"loss","record":{"win":0,"loss":2,"draw":0},"round":"Round 2"}]}]}
     """)?;
-    let Metagame { matches } = decode_metagame(met)?;
-    assert(matches$first_before == [Record { loss: 1 }]);
-    assert(matches$second_before == [some(Record { win: 1 })]);
+    let Metagame { games } = decode_metagame(met)?;
+    assert(games$first_before == [Record { loss: 1 }]);
+    assert(games$second_before == [some(Record { win: 1 })]);
     // A match against a deck the document does not have is bad data.
     let dangling = parse("""
         {"name":"m","tournament_ids":[],"decks":[
