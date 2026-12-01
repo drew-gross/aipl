@@ -142,84 +142,63 @@ pub fn load_files(
         let path = next.path();
         if (results.contains_key(path)) { continue; };
 
-        // The text of the file, when it is to be loaded now. A supplied source that has not had its
-        // turn is skipped (it comes in its place, in the order it was given), and so is a name that
-        // is a relative path, which the caller never supplied: that is reported once the rest are
-        // in.
-        mut text: str? = none;
-        match (next) {
-            Text(_, source) => {
-                set text = some(source);
-            },
-            Read(..) | Builtin(..) => if (!supplied.contains(path) && path.is_absolute()) {
-                match (read_file_to_string(path)) {
-                    ok(source) => {
-                        set text = some(source);
-                    },
-                    err(message) => {
-                        set results.insert_key(
-                            path,
-                            err([
-                                unreadable(
-                                    path,
-                                    next.imported_by(),
-                                    message,
-                                    results,
-                                    project_root,
-                                ),
-                            ]),
-                        );
-                    },
-                }
-            },
+        // The text of the file: the one the caller gave, or what is read from the disk. A file that
+        // cannot be read has its problem recorded in its place.
+        let read = match (next) {
+            Text(_, source) => ok(source),
+            Read(..) | Builtin(..) => read_file_to_string(path),
         };
-        let some(source) = text else { continue; };
-        match (load_source(project_root, path, source)) {
-            err(found) => {
-                set results.insert_key(path, err(found));
-            },
-            ok(loaded) => {
-                set results.insert_key(path, ok(loaded));
-
-                // A source the caller supplied takes its turn where it was queued, whoever
-                // imports it.
-                for (let dependency : loaded.imports
-                    .filter(|dependency| !supplied.contains(dependency.target))
-                    .reverse()) {
-                    set queue.push(Read(
-                        dependency.target,
-                        some(ImportedBy {
-                            importer: path,
-                            written: dependency.written,
-                            span: dependency.span,
-                        }),
-                    ));
-                }
-
-                // The AIPL-implemented builtins the files so far reach are queued like any
-                // import, and one already loaded or queued is skipped when its turn comes. A
-                // file that follows can add to what is reached, which is why this is asked
-                // after each one: the companions need every file's imports to decide.
-                set present = [
-                    ..present,
-                    ..loaded.reached(table, builtin_paths.contains(path)),
-                ].distinct();
-                set mentions_grid = mentions_grid || loaded.mentions_grid;
-
-                // In an order of their own: a file's index is its place in the load order and
-                // is in the name of everything it defines, so the same program must get the
-                // same names, and the same IR, from one run to the next.
-                let wanted = [..present, ..companions(present, mentions_grid)]
-                    .distinct()
-                    .map(|callee| table.source_file_of(callee))
-                    .collect_ok()
-                    .map(|file| `{builtin_dir}/{file}`)
-                    .sort()
-                    .filter(|path| !builtin_paths.contains(path));
-                set builtin_paths.extend(wanted);
-                set queue.extend(wanted.reverse().map(Builtin));
-            },
+        if (let err(message) = read) {
+            set results.insert_key(
+                path,
+                err([unreadable(path, next.imported_by(), message, results, project_root)]),
+            );
+            continue;
         };
+        let ok(source) = read else { continue; };
+        let result = load_source(project_root, path, source);
+        set results.insert_key(path, result);
+        let ok(loaded) = result else { continue; };
+
+        // Only a file that can be read is queued: a source the caller supplied takes its turn where
+        // it was queued, whoever imports it, and a relative name that no source answers is reported
+        // once the rest are in.
+        for (let dependency : loaded.imports
+            .filter(
+                |dependency| dependency.target.is_absolute() && !supplied.contains(
+                    dependency.target,
+                ),
+            )
+            .reverse()) {
+            set queue.push(Read(
+                dependency.target,
+                some(ImportedBy {
+                    importer: path,
+                    written: dependency.written,
+                    span: dependency.span,
+                }),
+            ));
+        }
+
+        // The AIPL-implemented builtins the files so far reach are queued like any
+        // import, and one already loaded or queued is skipped when its turn comes. A
+        // file that follows can add to what is reached, which is why this is asked
+        // after each one: the companions need every file's imports to decide.
+        set present = [..present, ..loaded.reached(table, builtin_paths.contains(path))].distinct();
+        set mentions_grid = mentions_grid || loaded.mentions_grid;
+
+        // In an order of their own: a file's index is its place in the load order and
+        // is in the name of everything it defines, so the same program must get the
+        // same names, and the same IR, from one run to the next.
+        let wanted = [..present, ..companions(present, mentions_grid)]
+            .distinct()
+            .map(|callee| table.source_file_of(callee))
+            .collect_ok()
+            .map(|file| `{builtin_dir}/{file}`)
+            .sort()
+            .filter(|path| !builtin_paths.contains(path));
+        set builtin_paths.extend(wanted);
+        set queue.extend(wanted.reverse().map(Builtin));
     }
 
     // The files that loaded, in order, and the problems of those that did not. A file is a builtin
