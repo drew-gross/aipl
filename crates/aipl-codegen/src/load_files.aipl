@@ -21,18 +21,19 @@
 
 import {
     Span,
-    any,
     as_case,
     collect_arms,
     collect_ok,
     contains,
+    contains_key,
     distinct,
     drop_last,
     ends_with,
     equal as ==,
     extend,
     filter,
-    find_if,
+    get,
+    insert_key,
     is_nonempty,
     join,
     last,
@@ -56,7 +57,7 @@ import {
     source_file_of,
     syntax_builtins,
 } from "./builtin_files.aipl";
-import { Callee, builtin_table } from "./builtin_table.aipl";
+import { BuiltinEntry, Callee, builtin_table } from "./builtin_table.aipl";
 import {
     components,
     file_label,
@@ -84,6 +85,10 @@ struct ResolvedImport { names: ImportName[], target: str, written: str, span: Sp
 # One name imported from a builtin library, and the library it came from. `source_span` is where
 # the library is named (`builtins`, `json`), for a diagnostic about the import as a whole.
 struct LibraryImport { library: str, name: ImportName, source_span: Span }
+
+# What came of a file that was tried: it loaded, or what was wrong with it. (A result cannot be a
+# dict's value, so it is a variant.)
+variant Attempt = Loaded(LoadedFile) | Failed(Diagnostic[])
 
 # A file, loaded.
 struct LoadedFile {
@@ -124,18 +129,22 @@ pub fn load_files(
     // builtin's own file, given as a root, is the builtin it implements.
     mut builtin_paths = roots$path().filter(is_builtin_impl_path);
     mut queue = roots.reverse();
-    mut files: LoadedFile[] = [];
 
-    // What could not be loaded goes on, so that every file there is a problem in is reported.
-    // A file that failed is not tried again when another imports it, and its imports are unknown.
-    mut errors: Diagnostic[] = [];
-    mut failed: str[] = [];
+    // What came of each file tried, by path, so that every file there is a problem in is reported
+    // and one that failed is not tried again when another imports it. Its imports are unknown.
+    // Iterating a dict hands back its entries in the order they went in, which is the order the
+    // files were tried in.
+    mut results: #{str: Attempt} = #{};
+
+    // What the files so far reach, for the builtins they call without any file naming them.
+    mut present: Callee[] = [];
+    mut mentions_grid = false;
     while (let some(next) = queue.last()) {
         set queue = queue.drop_last();
 
         // A file loaded already, or one that failed to load, is skipped.
         let path = next.path();
-        if (files.loaded(path) || failed.contains(path)) { continue; };
+        if (results.contains_key(path)) { continue; };
 
         // The text of the file, when it is to be loaded now. A supplied source that has not had its
         // turn is skipped (it comes in its place, in the order it was given), and so is a name that
@@ -152,25 +161,30 @@ pub fn load_files(
                         set text = some(source);
                     },
                     err(message) => {
-                        set errors.push(unreadable(
+                        set results.insert_key(
                             path,
-                            next.imported_by(),
-                            message,
-                            files,
-                            project_root,
-                        ));
-                        set failed.push(path);
+                            Failed([
+                                unreadable(
+                                    path,
+                                    next.imported_by(),
+                                    message,
+                                    results,
+                                    project_root,
+                                ),
+                            ]),
+                        );
                     },
                 }
             },
         };
         let some(source) = text else { continue; };
-        match (load_source(project_root, path, source, files.len())) {
+        match (load_source(project_root, path, source)) {
             err(found) => {
-                set errors.extend(found);
-                set failed.push(path);
+                set results.insert_key(path, Failed(found));
             },
             ok(loaded) => {
+                set results.insert_key(path, Loaded(loaded));
+
                 // A source the caller supplied takes its turn where it was queued, whoever
                 // imports it.
                 for (let dependency : loaded.imports
@@ -185,44 +199,21 @@ pub fn load_files(
                         }),
                     ));
                 }
-                set files.push(LoadedFile {
-                    ..loaded,
-                    builtin: builtin_paths.contains(path) || matches (next) { Builtin(..) },
-                });
 
                 // The AIPL-implemented builtins the files so far reach are queued like any
                 // import, and one already loaded or queued is skipped when its turn comes. A
                 // file that follows can add to what is reached, which is why this is asked
                 // after each one: the companions need every file's imports to decide.
-                let imported = files
-                    $builtin_imports
-                    .join()
-                    .map(|dependency| table.imported_callee(
-                        dependency.library,
-                        dependency.name.name,
-                    ))
-                    .collect_ok();
-
-                // What a builtin file implements is present too, and may have companions: the
-                // root of `aipl check` defines its builtin rather than importing it.
-                let implemented = files
-                    .filter(|file| file.builtin)
-                    .map(|file| table.implemented_in(file.path.file_label()))
-                    .collect_ok()
-                    $arm;
-                let present = [
-                    ..imported,
-                    ..files$syntax_builtins.join(),
-                    ..implemented,
+                set present = [
+                    ..present,
+                    ..loaded.reached(table, builtin_paths.contains(path)),
                 ].distinct();
+                set mentions_grid = mentions_grid || loaded.mentions_grid;
 
                 // In an order of their own: a file's index is its place in the load order and
                 // is in the name of everything it defines, so the same program must get the
                 // same names, and the same IR, from one run to the next.
-                let wanted = [
-                    ..present,
-                    ..companions(present, files.any(|file| file.mentions_grid)),
-                ]
+                let wanted = [..present, ..companions(present, mentions_grid)]
                     .distinct()
                     .map(|callee| table.source_file_of(callee))
                     .collect_ok()
@@ -230,15 +221,32 @@ pub fn load_files(
                     .sort()
                     .filter(|path| !builtin_paths.contains(path));
                 set builtin_paths.extend(wanted);
-                // A builtin that was loaded as an ordinary file is a builtin from here on.
-                set files = files.map(|file| LoadedFile {
-                    ..file,
-                    builtin: file.builtin || wanted.contains(file.path),
-                });
                 set queue.extend(wanted.reverse().map(Builtin));
             },
         };
     }
+
+    // The files that loaded, in order, and the problems of those that did not. A file is a builtin
+    // when it was asked for as one, whichever way it was reached first.
+    mut files: LoadedFile[] = [];
+    mut failed: str[] = [];
+    mut errors: Diagnostic[] = [];
+    for (let path, outcome : results) {
+        match (outcome) {
+            Loaded(file) => {
+                set files.push(LoadedFile {
+                    ..file,
+                    index: files.len(),
+                    builtin: builtin_paths.contains(path),
+                });
+            },
+            Failed(found) => {
+                set errors.extend(found);
+                set failed.push(path);
+            },
+        };
+    }
+
     // Every import of a source the caller supplied has to name one that was.
     set errors.extend(unprovided(files, failed));
     if (errors.is_nonempty()) { err(errors) } else { ok(files) }
@@ -369,8 +377,20 @@ fn imported_by(self: Pending) -> ImportedBy? {
     }
 }
 
-# Whether a file at `path` has been loaded.
-fn loaded(self: LoadedFile[], path: str) -> bool { self$path.contains(path) }
+# The AIPL-implemented builtins `self` reaches: every one it imports, the ones its syntax is
+# written as, and, when it is a builtin's own file, the one it implements (the root of `aipl check`
+# defines its builtin rather than importing it).
+fn reached(self: LoadedFile, table: BuiltinEntry[], is_builtin: bool) -> Callee[] {
+    let imported = self.builtin_imports
+        .map(|dependency| table.imported_callee(dependency.library, dependency.name.name))
+        .collect_ok();
+    let implemented = if (is_builtin) {
+        table.implemented_in(self.path.file_label())
+    } else {
+        none
+    };
+    [..imported, ..self.syntax_builtins, ..implemented$arm]
+}
 
 # Whether `self` is an AIPL-implemented builtin's source: `aipl-mono/src/builtin_<name>.aipl`.
 fn is_builtin_impl_path(self: str) -> bool {
@@ -392,16 +412,17 @@ fn unreadable(
     path: str,
     imported_by: ImportedBy?,
     message: str,
-    files: LoadedFile[],
+    results: #{str: Attempt},
     project_root: str?,
 ) -> Diagnostic {
     match (imported_by) {
         some(ImportedBy { importer, written, span }) => Diagnostic {
             message: `import "{written}": {message}`,
             span: some(span),
-            file: files
-                .find_if(|file| file.path == importer)
-                .map(|file| file_source(file.path, file.source, project_root)),
+            file: match (results.get(importer)) {
+                some(Loaded(file)) => some(file_source(file.path, file.source, project_root)),
+                some(Failed(..)) | none => none,
+            },
         },
         none => Diagnostic { message: `read {path}: {message}`, span: none, file: none },
     }
@@ -443,7 +464,7 @@ fn in_file(file: FileSource, message: str, span: Span) -> Diagnostic {
 
 # `source`, the file at `path` with `index`: parsed and linted, with what it imports resolved
 # against it.
-fn load_source(project_root: str?, path: str, source: str, index: u64) -> LoadedFile!Diagnostic[] {
+fn load_source(project_root: str?, path: str, source: str) -> LoadedFile!Diagnostic[] {
     let file = file_source(path, source, project_root);
     let PartialLoad { program, lints, type_uses } = parse_and_bake(
         source,
@@ -452,13 +473,13 @@ fn load_source(project_root: str?, path: str, source: str, index: u64) -> Loaded
     if (lints.is_nonempty()) {
         err(lints.map(|hit| in_file(file, hit.message, hit.span)))
     } else {
-        ok(prepared(path, index, source, program.items, type_uses))
+        ok(prepared(path, source, program.items, type_uses))
     }
 }
 
 # The file `items` is: its declarations, and what it imports by path (resolved against `path`) and
 # from builtin libraries.
-fn prepared(path: str, index: u64, source: str, items: Item[], type_uses: Span[]) -> LoadedFile {
+fn prepared(path: str, source: str, items: Item[], type_uses: Span[]) -> LoadedFile {
     let declarations = items.filter(|item| !matches (item) { Import(..) });
     mut imports: ImportDecl[] = [];
     for (let item : items) {
@@ -466,7 +487,8 @@ fn prepared(path: str, index: u64, source: str, items: Item[], type_uses: Span[]
     }
     LoadedFile {
         path,
-        index,
+        // Its place in the load order, which `load_files` gives it once the order is known.
+        index: 0,
         source,
         mentions_grid: declarations.mentions_grid(),
         syntax_builtins: declarations.syntax_builtins(builtin_table()),

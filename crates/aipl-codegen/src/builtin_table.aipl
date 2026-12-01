@@ -960,12 +960,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         BuiltinEntry { arm: Get, import_name: "get", definition: Declared },
         BuiltinEntry { arm: ContainsKey, import_name: "contains_key", definition: Declared },
         BuiltinEntry { arm: RemoveKey, import_name: "remove_key", definition: Declared },
-        BuiltinEntry {
-            arm: InsertKey,
-            import_name: "insert_key",
-            definition: Declared,
-            public: false,
-        },
+        BuiltinEntry { arm: InsertKey, import_name: "insert_key", definition: Declared },
         BuiltinEntry {
             arm: ToDict,
             import_name: "to_dict",

@@ -343,6 +343,7 @@ lsp:
   go-to-def should work on files that don't typecheck
 
 bugs:
+  Allow a result to be a dicts value so variant Attempt can go away
   support continue and early exit inside match statements
   check --fix could format one file while another is reading. Need to make formatting single-threaded or somehing maybe?
   (A) -> T* and ((A) -> T)* meaning the same thing is crazy, thats not how brackets should work
@@ -1003,6 +1004,7 @@ vscode:
   discoverServer is a terrible idea. The vscode extension should operator on the principle of aipl projects are expected to check in the compiler (this is awkward for this project, for now just have it get the one from the wc project I guess?)
 
 handoff:
+  I have some new guidance for handoff: when making a change that require the "bootstrap" flow, rather than running handoff twice, regenerate the ir manually and only run handoff on the new IR. This is a modification of the previous guidance to not hand-drive handoff, not a revocation of it, this exception applies because the run-handoff-twice approach ends up running some slow stages twice and I'd like to shortcut that specifically.
   maybe make handoff regenerated staged IR first, to avoid having to run many of the tests twice?
   make a "background handoff" mode to run when I'm playing games
   add a guard to make sure handoff isn't running in parallel

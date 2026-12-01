@@ -213,6 +213,7 @@ case_tests! {
     cases_dicts_err_for_tuple_pattern_over_dict = "cases/dicts/err_for_tuple_pattern_over_dict",
     cases_dicts_err_key_type = "cases/dicts/err_key_type",
     cases_dicts_err_mixed_literal = "cases/dicts/err_mixed_literal",
+    cases_dicts_insert_key = "cases/dicts/insert_key",
     cases_dicts_iteration = "cases/dicts/iteration",
     cases_dicts_remove_key = "cases/dicts/remove_key",
     cases_dicts_to_dict = "cases/dicts/to_dict",

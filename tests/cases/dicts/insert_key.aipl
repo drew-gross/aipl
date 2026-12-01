@@ -1,0 +1,33 @@
+# `set d.insert_key(k, v);` adds an entry in place, the counterpart of `remove_key`. A key the dict
+# already holds has its value replaced, so the dict still holds each key once. In expression
+# position
+# it copies and modifies, leaving the receiver alone, and a binding made before the insert keeps
+# what
+# it had.
+
+import { contains_key, equal as ==, get, insert_key, len, logical_not as ! } from builtins;
+
+test({
+    mut d: #{str: i64} = #{};
+    set d.insert_key("a", 1);
+    set d.insert_key("b", 2);
+    assert(d == #{"a": 1, "b": 2});
+    assert(d.len() == 2);
+
+    // A key already there is replaced, not added again.
+    set d.insert_key("a", 10);
+    assert(d.len() == 2);
+    assert(d.get("a")? == 10);
+
+    // Value semantics.
+    let snapshot = d;
+    set d.insert_key("c", 3);
+    assert(snapshot.len() == 2);
+    assert(!snapshot.contains_key("c"));
+    assert(d.contains_key("c"));
+
+    // Expression position leaves the receiver alone.
+    let with_z = d.insert_key("z", 26);
+    assert(with_z.len() == 4);
+    assert(d.len() == 3);
+})
