@@ -79,7 +79,7 @@
 ; struct __m53__FilledHit 48 message@0:str span@24:__builtin_Span squelchable@40:bool
 ; struct __m30__ParseFailure 24 errors@0:__m42__ParseError[]
 ; struct __m42__ParseError 40 message@0:str span@24:__builtin_Span
-; variant __m128__Pending 104 Read(8:str,32:__m128__ImportedBy?) Text(8:str,32:str)
+; variant __m128__Pending 104 Read(8:str,32:__m128__ImportedBy?) Text(8:str,32:str) Builtin(8:str)
 ; struct __m128__ImportedBy 64 importer@0:str written@24:str span@48:__builtin_Span
 ; struct __m128__LoadedFile 192 path@0:str index@24:u64 source@32:str items@56:__m39__SuperItem[] imports@80:__m128__ResolvedImport[] builtin_imports@104:__m128__LibraryImport[] mentions_grid@128:bool syntax_builtins@136:__m20__Callee[] type_uses@160:__builtin_Span[] builtin@184:bool
 ; struct __m128__ResolvedImport 88 names@0:__m39__ImportName[] target@24:str written@48:str span@72:__builtin_Span
@@ -630,4 +630,4 @@
 ; data 461 __tostr_lit_104 66616c7365
 
 ; __m20__builtin_table
-; source-fingerprint 9988766278426020390
+; source-fingerprint 14908879848699253662

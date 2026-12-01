@@ -44,7 +44,7 @@
           </h3>
           <pre class="signature"><code>variant Pending</code></pre>
 
-          <div class="doc"><p>A file the loader has yet to load: one to read from the disk, or one whose text it was given.</p></div>
+          <div class="doc"><p>A file the loader has yet to load: one to read from the disk, one whose text it was given, or the source of an AIPL-implemented builtin, which is read from the disk and loaded as that builtin.</p></div>
 
 
 
@@ -56,6 +56,11 @@
             </li>
 
             <li id="item-Text"><code>Text(path: str, source: str)</code>
+
+
+            </li>
+
+            <li id="item-Builtin"><code>Builtin(path: str)</code>
 
 
             </li>
@@ -163,21 +168,6 @@
         <p class="note">Not importable from another file.</p>
 
 
-        <section class="item" id="item-read_root">
-          <h3>
-            <a class="anchor" href="#item-read_root">read_root</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn read_root(self: str) -&#62; Pending</code></pre>
-
-          <div class="doc"><p>A root that is read from the disk.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-path">
           <h3>
             <a class="anchor" href="#item-path">path</a>
@@ -186,6 +176,21 @@
           <pre class="signature"><code>fn path(self: Pending) -&#62; str</code></pre>
 
           <div class="doc"><p>The file a pending load is of.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-imported_by">
+          <h3>
+            <a class="anchor" href="#item-imported_by">imported_by</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn imported_by(self: Pending) -&#62; ImportedBy?</code></pre>
+
+          <div class="doc"><p>Where a pending load was asked for, when an import asked for it.</p></div>
 
 
 
@@ -318,7 +323,7 @@
             <a class="anchor" href="#item-path_import">path_import</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn path_import(path: str, __spat$18844: ImportDecl) -&#62; ResolvedImport?</code></pre>
+          <pre class="signature"><code>fn path_import(path: str, __spat$19046: ImportDecl) -&#62; ResolvedImport?</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -333,7 +338,7 @@
             <a class="anchor" href="#item-library_imports">library_imports</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn library_imports(__spat$19080: ImportDecl) -&#62; LibraryImport[]</code></pre>
+          <pre class="signature"><code>fn library_imports(__spat$19282: ImportDecl) -&#62; LibraryImport[]</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 

@@ -590,6 +590,7 @@ skills:
   make a "likely reruns" skill that describes when to preemptively run which tests to refill and avoid extra runs of handoff (note: better caching may make this partly unnecessary)
 
 lint:
+  load_source's match looks like it should lint to map_err
   lint while-last-drop loops to while-let loops
   baking should remove traces and asserts via refinedment types
   squelchable is a property of a lint not a hit

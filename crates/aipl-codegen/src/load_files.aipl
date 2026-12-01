@@ -72,8 +72,12 @@ import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 # Where a file waiting to be loaded was asked for.
 struct ImportedBy { importer: str, written: str, span: Span }
 
-# A file the loader has yet to load: one to read from the disk, or one whose text it was given.
-variant Pending = Read(path: str, imported_by: ImportedBy?) | Text(path: str, source: str)
+# A file the loader has yet to load: one to read from the disk, one whose text it was given, or the
+# source of an AIPL-implemented builtin, which is read from the disk and loaded as that builtin.
+variant Pending =
+    | Read(path: str, imported_by: ImportedBy?)
+    | Text(path: str, source: str)
+    | Builtin(path: str)
 
 # What a file imports by path: the file it names, as the importer wrote it and where.
 struct ResolvedImport { names: ImportName[], target: str, written: str, span: Span }
@@ -127,102 +131,100 @@ pub fn load_files(
     // A file that failed is not tried again when another imports it, and its imports are unknown.
     mut errors: Diagnostic[] = [];
     mut failed: str[] = [];
-    mut finished = false;
-    while (!finished) {
-        while (let some(next) = queue.last()) {
-            set queue = queue.drop_last();
+    while (let some(next) = queue.last()) {
+        set queue = queue.drop_last();
 
-            // The text of the file, when it is to be loaded now. A file loaded already, or one that
-            // failed to load, is skipped, and so is a supplied source that has not had its turn
-            // (it comes in its place, in the order it was given) and a name that is a relative
-            // path, which the caller never supplied: that is reported once the rest are in.
-            let path = next.path();
-            mut text: str? = none;
-            if (!files.loaded(path) && !failed.contains(path)) {
-                match (next) {
-                    Text(_, source) => {
-                        set text = some(source);
-                    },
-                    Read(_, imported_by) => if (!supplied.contains(path) && path.is_absolute()) {
-                        match (read_file_to_string(path)) {
-                            ok(source) => {
-                                set text = some(source);
-                            },
-                            err(message) => {
-                                set errors.push(unreadable(
-                                    path,
-                                    imported_by,
-                                    message,
-                                    files,
-                                    project_root,
-                                ));
-                                set failed.push(path);
-                            },
-                        }
-                    },
-                };
-            };
-            if (let some(source) = text) {
-                let loading = load_source(project_root, path, source, files.len());
-                if (let err(found) = loading) {
-                    set errors.extend(found);
-                    set failed.push(path);
-                };
-                if (let ok(loaded) = loading) {
-                    // A source the caller supplied takes its turn where it was queued, whoever
-                    // imports it.
-                    for (let dependency : loaded.imports
-                        .filter(|dependency| !supplied.contains(dependency.target))
-                        .reverse()) {
-                        set queue.push(Read(
-                            dependency.target,
-                            some(ImportedBy {
-                                importer: path,
-                                written: dependency.written,
-                                span: dependency.span,
-                            }),
-                        ));
+        // The text of the file, when it is to be loaded now. A file loaded already, or one that
+        // failed to load, is skipped, and so is a supplied source that has not had its turn
+        // (it comes in its place, in the order it was given) and a name that is a relative
+        // path, which the caller never supplied: that is reported once the rest are in.
+        let path = next.path();
+        mut text: str? = none;
+        if (!files.loaded(path) && !failed.contains(path)) {
+            match (next) {
+                Text(_, source) => {
+                    set text = some(source);
+                },
+                Read(..) | Builtin(..) => if (!supplied.contains(path) && path.is_absolute()) {
+                    match (read_file_to_string(path)) {
+                        ok(source) => {
+                            set text = some(source);
+                        },
+                        err(message) => {
+                            set errors.push(unreadable(
+                                path,
+                                next.imported_by(),
+                                message,
+                                files,
+                                project_root,
+                            ));
+                            set failed.push(path);
+                        },
                     }
-                    set files.push(LoadedFile { ..loaded, builtin: builtin_paths.contains(path) });
-                };
+                },
             };
-        }
+        };
+        if (let some(source) = text) {
+            let loading = load_source(project_root, path, source, files.len());
+            if (let err(found) = loading) {
+                set errors.extend(found);
+                set failed.push(path);
+            };
+            if (let ok(loaded) = loading) {
+                // A source the caller supplied takes its turn where it was queued, whoever
+                // imports it.
+                for (let dependency : loaded.imports
+                    .filter(|dependency| !supplied.contains(dependency.target))
+                    .reverse()) {
+                    set queue.push(Read(
+                        dependency.target,
+                        some(ImportedBy {
+                            importer: path,
+                            written: dependency.written,
+                            span: dependency.span,
+                        }),
+                    ));
+                }
+                set files.push(LoadedFile {
+                    ..loaded,
+                    builtin: builtin_paths.contains(path) || next.is_case::<Builtin>(),
+                });
+            };
+        };
 
-        // The files of the AIPL-implemented builtins the files reach, in an order of their own: a
-        // file's index is its place in the load order and is in the name of everything it
-        // defines, so the same program must get the same names, and the same IR, from one run to
-        // the next.
-        let imported = files
-            $builtin_imports
-            .join()
-            .map(|dependency| table.imported_callee(dependency.library, dependency.name.name))
-            .collect_ok();
+        if (queue.is_empty()) {
+            // When the queue runs dry, the files of the AIPL-implemented builtins the files reach are
+            // queued, in an order of their own: a file's index is its place in the load order and is in the name of everything it
+            // defines, so the same program must get the same names, and the same IR, from one run to
+            // the next.
+            let imported = files
+                $builtin_imports
+                .join()
+                .map(|dependency| table.imported_callee(dependency.library, dependency.name.name))
+                .collect_ok();
 
-        // What a builtin file implements is present too, and may have companions: the root of
-        // `aipl check` defines its builtin rather than importing it.
-        let implemented = files
-            .filter(|file| file.builtin)
-            .map(|file| table.implemented_in(file.path.file_label()))
-            .collect_ok()
-            $arm;
-        let present = [..imported, ..files$syntax_builtins.join(), ..implemented].distinct();
-        let wanted = [..present, ..companions(present, files.any(|file| file.mentions_grid))]
-            .distinct()
-            .map(|callee| table.source_file_of(callee))
-            .collect_ok()
-            .map(|file| `{builtin_dir}/{file}`)
-            .sort()
-            .filter(|path| !builtin_paths.contains(path));
-        set builtin_paths.extend(wanted);
-        // A builtin that was loaded as an ordinary file is a builtin from here on.
-        set files = files.map(|file| LoadedFile {
-            ..file,
-            builtin: file.builtin || wanted.contains(file.path),
-        });
-        if (wanted.is_empty()) {
-            set finished = true;
-        } else {
-            set queue = wanted.reverse()$read_root();
+            // What a builtin file implements is present too, and may have companions: the root of
+            // `aipl check` defines its builtin rather than importing it.
+            let implemented = files
+                .filter(|file| file.builtin)
+                .map(|file| table.implemented_in(file.path.file_label()))
+                .collect_ok()
+                $arm;
+            let present = [..imported, ..files$syntax_builtins.join(), ..implemented].distinct();
+            let wanted = [..present, ..companions(present, files.any(|file| file.mentions_grid))]
+                .distinct()
+                .map(|callee| table.source_file_of(callee))
+                .collect_ok()
+                .map(|file| `{builtin_dir}/{file}`)
+                .sort()
+                .filter(|path| !builtin_paths.contains(path));
+            set builtin_paths.extend(wanted);
+            // A builtin that was loaded as an ordinary file is a builtin from here on.
+            set files = files.map(|file| LoadedFile {
+                ..file,
+                builtin: file.builtin || wanted.contains(file.path),
+            });
+            set queue = wanted.reverse().map(Builtin);
         };
     }
     // Every import of a source the caller supplied has to name one that was.
@@ -340,13 +342,18 @@ pub fn load_files(
     };
 })
 
-# A root that is read from the disk.
-fn read_root(self: str) -> Pending { Read(self, none) }
-
 # The file a pending load is of.
 fn path(self: Pending) -> str {
     match (self) {
-        Read(path, _) | Text(path, _) => path,
+        Read(path, _) | Text(path, _) | Builtin(path) => path,
+    }
+}
+
+# Where a pending load was asked for, when an import asked for it.
+fn imported_by(self: Pending) -> ImportedBy? {
+    match (self) {
+        Read(_, imported_by) => imported_by,
+        Text(..) | Builtin(..) => none,
     }
 }
 
