@@ -74,7 +74,6 @@ import {
     contains,
     equal as ==,
     extend,
-    is_case,
     is_empty,
     is_nonempty,
     is_some,
@@ -619,7 +618,7 @@ fn binding_hit(name: str, annotation: Ty?, value: Expr, inner: Expr, reads: Read
     // Taking apart a value built on the same line is not an improvement: the pattern
     // restates the type name that literal just wrote and re-lists the fields it just
     // set.
-    if (value.kind.is_case::<Construct>()) { return none; };
+    if (matches (value.kind) { Construct(..) }) { return none; };
     // The struct is named only where the source already names it — an annotation.
     let written = match (annotation) {
         some(Named(struct_name)) => some(struct_name),

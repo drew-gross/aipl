@@ -24,9 +24,9 @@ import {
 } from builtins;
 import {
     Any,
+    AsCase,
     Callee,
     Filter,
-    IsCase,
     Join,
     Len,
     Map,
@@ -155,11 +155,11 @@ pub fn filled_with(self: LintHit, spell: (Need) -> Spelling?) -> FilledHit? {
     };
     some(FilledHit { ..hit(`{text}{self.tail}{hint}`, self.span), squelchable: self.squelchable })
 }.test({
-    let advice = unfilled(IsCase, "write ", "(x)", 4..5);
+    let advice = unfilled(AsCase, "write ", "(x)", 4..5);
     assert(advice.filled_with(|need| some(Spelling {
-        text: "is_case",
-        request: some(Request { library: "builtins", item: "is_case" }),
-    }))? == hit("write is_case(x), importing `is_case` from builtins", 4..5));
+        text: "as_case",
+        request: some(Request { library: "builtins", item: "as_case" }),
+    }))? == hit("write as_case(x), importing `as_case` from builtins", 4..5));
     assert(advice.filled_with(|need| some(Spelling { text: "isa", request: none }))? == hit(
         "write isa(x)",
         4..5,
@@ -250,9 +250,9 @@ pub fn filled(self: LintHit[], items: Item[]) -> FilledHit[] {
     self$filled_with(|need| need.spelled(items, table)).collect_ok()
 }.test({
     let items = aipl_parse_surface_file(
-        "import { is_case as isa } from builtins;",
+        "import { as_case as isa } from builtins;",
     )?.program.hoist_test_fns().items;
-    assert([unfilled(IsCase, "write ", "(x)", 0..1), unfilled(Len, "use ", "", 1..2)]
+    assert([unfilled(AsCase, "write ", "(x)", 0..1), unfilled(Len, "use ", "", 1..2)]
         .filled(items)
         $message == ["write isa(x)", "use len, importing `len` from builtins"]);
 

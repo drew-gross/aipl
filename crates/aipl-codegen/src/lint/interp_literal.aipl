@@ -11,14 +11,7 @@
 #
 # The hit points at the literal.
 
-import {
-    equal as ==,
-    is_case,
-    is_empty,
-    logical_and as &&,
-    logical_not as !,
-    starts_with,
-} from builtins;
+import { equal as ==, is_empty, logical_and as &&, logical_not as !, starts_with } from builtins;
 import { Char, Expr, Interpolation, Str } from "../expr.aipl";
 import { lint_with_messages } from "./lint.aipl";
 import { LintHit, lint_message } from "./lint_hit.aipl";
@@ -28,9 +21,9 @@ pub fn interp_literal(self: Interpolation(Expr { source, kind })) -> LintHit? {
     // The tree does not record which form a string literal was written in; its
     // first characters do.
     let raw = source.starts_with(`"""`);
-    let what = if (kind.is_case::<Char>()) {
+    let what = if (matches (kind) { Char(..) }) {
         "char"
-    } else if (kind.is_case::<Str>() && !raw) {
+    } else if (matches (kind) { Str(..) } && !raw) {
         "string"
     } else {
         return none;

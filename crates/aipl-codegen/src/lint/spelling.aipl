@@ -31,10 +31,10 @@ import {
     value_or,
 } from builtins;
 import {
+    AsCase,
     BuiltinEntry,
     Callee,
     Insert,
-    IsCase,
     Len,
     SaturatingIncrement,
     WrappingAdd,
@@ -93,7 +93,7 @@ pub fn spelled(
     fn missing(library: str, item: str) -> Request? { some(Request { library, item }) }
 
     // Imported already: the name the file gave it, with nothing left to import.
-    assert(spelling("import { is_case as isa } from builtins;", Builtin(IsCase))?? == Spelling {
+    assert(spelling("import { as_case as isa } from builtins;", Builtin(AsCase))?? == Spelling {
         text: "isa",
         request: none,
     });

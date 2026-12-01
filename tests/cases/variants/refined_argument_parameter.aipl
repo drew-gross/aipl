@@ -2,13 +2,15 @@
 # so its kind is taken apart as that one case. A value of that type is what a function with a
 # `Case<T>` parameter returns (`of_kind::<Circle>()`), and it goes wherever a `Tagged<Shape>` does.
 
-import { equal as ==, filter, is_case } from builtins;
+import { case_of, equal as ==, filter } from builtins;
 
 variant Shape = Circle(r: i64) | Square(side: i64) | Dot
 
 struct Tagged<K = Shape> { kind: K, label: str }
 
-fn of_kind(self: Tagged[], arm: Case<Shape>) -> Tagged[] { self.filter(|t| t.kind.is_case(arm)) }
+fn of_kind(self: Tagged[], arm: Case<Shape>) -> Tagged[] {
+    self.filter(|t| t.kind.case_of() == arm)
+}
 
 fn radius(self: Tagged<Circle>) -> i64 {
     let Circle(r) = self.kind;

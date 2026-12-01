@@ -23,7 +23,6 @@
 import {
     as_case,
     equal as ==,
-    is_case,
     is_empty,
     logical_not as !,
     logical_or as ||,
@@ -126,7 +125,5 @@ pub fn fill(self: Expr) -> (Expr, Expr, str)? {
 }
 
 pub fn is_literal(self: Expr) -> bool {
-    self.kind.is_case::<Num>() || self.kind.is_case::<Bool>() || self.kind.is_case::<
-        Str
-    >() || self.kind.is_case::<Char>()
+    matches (self.kind) { Num(..) | Bool(..) | Str(..) | Char(..) }
 }

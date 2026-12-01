@@ -22,7 +22,6 @@ import {
     as_case,
     equal as ==,
     first,
-    is_case,
     is_empty,
     last,
     len,
@@ -65,7 +64,7 @@ pub fn match_only(self: Match(scrutinee, arms)) -> LintHit? {
 
     // `[x] => x, _ => d`: the element or a default.
     let Ident(name, _) = one.body.kind.as_case::<Ident>()?;
-    if (name != binder || !rest.pattern.is_case::<Wildcard>()) { return none; };
+    if (name != binder || !matches (rest.pattern) { Wildcard }) { return none; };
     if (rest.body.kind == None || !rest.body.is_constant_default()) { return none; };
     some(LintHit {
         named: [

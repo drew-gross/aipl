@@ -349,17 +349,14 @@ impl FnKwInfo {
 /// The name a variant case's constructor is called by after loader rewriting:
 /// the variant-qualified `Case@Variant`. Shared so the registration and the
 /// write-back agree on one spelling.
-/// The builtins that take a case: `x.is_case::<Circle>()`, `x.as_case::<Circle>()` and
+/// The builtins that take a case: `x.as_case::<Circle>()` and
 /// `xs.collect_arms::<Circle>()`.
 fn short_name(callee: &Callee) -> &str {
     callee.name().trim_start_matches("__builtin_")
 }
 
 fn takes_case(callee: &Callee) -> bool {
-    matches!(
-        callee,
-        Callee::IsCase | Callee::AsCase | Callee::CollectArms
-    )
+    matches!(callee, Callee::AsCase | Callee::CollectArms)
 }
 
 fn ctor_name(v: &VariantDecl, c: &VariantCase) -> String {
@@ -1524,7 +1521,7 @@ impl Expander {
             }
             ExprKind::Call(name, args, method_style) => {
                 let from_type_argument = std::mem::take(&mut self.case_from_type_argument);
-                // The constructor as an argument (`x.is_case::<Circle>()`) is what a case written as a
+                // The constructor as an argument (`x.as_case::<Circle>()`) is what a case written as a
                 // type argument becomes, and is not a spelling of its own. A variable in that
                 // position (as in the builtins' own bodies) is left to the checker.
                 if takes_case(name)
@@ -1753,7 +1750,7 @@ impl Expander {
                     .transpose()?,
             ),
             ExprKind::Try(x) => ExprKind::Try(Box::new(self.expand_expr(x, locals)?)),
-            // `x.is_case::<Circle>()`: the case written as a type argument is the constructor the
+            // `x.as_case::<Circle>()`: the case written as a type argument is the constructor the
             // builtin has been taking as an argument.
             ExprKind::TypeArgs(x, tys) if matches!(&x.kind, ExprKind::Call(c, ..) if self.case_index(c).is_some()) =>
             {

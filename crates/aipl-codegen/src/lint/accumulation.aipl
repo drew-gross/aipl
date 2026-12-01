@@ -23,7 +23,6 @@ import {
     drop_last,
     equal as ==,
     filter,
-    is_case,
     is_empty,
     is_nonempty,
     is_some,
@@ -299,7 +298,7 @@ pub fn is_liftable(self: Expr, acc: str) -> bool {
 # Whether the loop walks a range (`a..b`), which is not an
 # array: only `map` takes one, so a guard has no `filter` to become and an element
 # added unchanged is the range as an array, which has no spelling to advise.
-pub fn is_range(self: Accumulation) -> bool { self.seeded.iterable.kind.is_case::<Range>() }
+pub fn is_range(self: Accumulation) -> bool { matches (self.seeded.iterable.kind) { Range(..) } }
 
 # Whether the loop adds something derived from its element, rather than the element
 # itself, which a pipeline just leaves out.

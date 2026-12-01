@@ -1,17 +1,17 @@
 # A function with a `Case<T>` parameter takes its case as a type argument, `f::<Circle>(..)` or
-# `xs.f::<Circle>()`, as `is_case`, `as_case` and `collect_arms` do: the written case stands for
+# `xs.f::<Circle>()`, as `as_case` and `collect_arms` do: the written case stands for
 # the parameter, in its place among the arguments. A result that is an array or an optional of
 # `T`, or of a generic struct holding `T` as its argument (`Tagged<Shape>[]`), is refined to the
 # one case, so its kind is taken apart without the others.
 
-import { equal as ==, filter, is_case, is_empty, len } from builtins;
+import { case_of, equal as ==, filter, is_empty, len } from builtins;
 
 variant Shape = Circle(r: i64) | Square(side: i64) | Dot
 
 struct Tagged<K> { kind: K, label: str }
 
 pub fn of_kind(self: Tagged<Shape>[], arm: Case<Shape>) -> Tagged<Shape>[] {
-    self.filter(|t| t.kind.is_case(arm))
+    self.filter(|t| t.kind.case_of() == arm)
 }.test({
     let items = [
         Tagged { kind: Circle(1), label: "a" },

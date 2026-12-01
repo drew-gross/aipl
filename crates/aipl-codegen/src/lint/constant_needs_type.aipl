@@ -12,7 +12,7 @@
 #
 # The hit cannot be squelched: a constant that is computed and has no type has nothing to return.
 
-import { equal as ==, is_case, is_empty, len, logical_or as ||, not_equal as != } from builtins;
+import { equal as ==, is_empty, len, logical_or as ||, not_equal as != } from builtins;
 import { ToSet } from "../builtin_table.aipl";
 import { Bool, Call, Char, Expr, FloatLit, Neg, Num, Str, Unit } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
@@ -54,10 +54,10 @@ fn is_const_literal(self: Expr) -> bool {
     match (self.kind) {
         Num(..) | FloatLit(..) | Bool(..) | Str(..) | Char(..) | Unit => true,
         // `-1` is a literal with a sign on it.
-        Neg(inner) => inner.kind.is_case::<Num>() || inner.kind.is_case::<FloatLit>(),
+        Neg(inner) => matches (inner.kind) { Num(..) } || matches (inner.kind) { FloatLit(..) },
         // Only a *literal* receiver qualifies: `xs.to_set()` over a binding is a computation like any
         // other, and is computed once on first use.
-        Call(_, [argument], _, ToSet) => argument.kind.is_case::<Str>(),
+        Call(_, [argument], _, ToSet) => matches (argument.kind) { Str(..) },
         _ => false,
     }
 }

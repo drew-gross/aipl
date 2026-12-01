@@ -21,7 +21,7 @@ returns `LintHit`s, and a hit that names no builtin is `lint_message(message)` (
 `lint_message(message, span=..)`), which is a `LintHit` with nothing named; a hit with no span of its
 own points at the node the lint was run over, or at the function's name, so `lint()` fills them all in at the end. A lint of the whole program
 (`unused_imports`) takes the `Program` and is called from `lint()` directly. Read a neighbour first: `match_value_or.aipl` (a lint over shared matching
-helpers), `case_of_equal_is_case.aipl` (a lint that names a builtin). The
+helpers), `let_else_as_case.aipl` (a lint that names a builtin). The
 one-line hit span and `#[allow]` squelching are in the "Authoring a lint" section of
 CLAUDE.md and in the add-builtin skill's step 4.
 

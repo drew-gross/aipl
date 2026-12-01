@@ -26,7 +26,6 @@
 import {
     all,
     equal as ==,
-    is_case,
     is_empty,
     logical_and as &&,
     logical_not as !,
@@ -138,4 +137,4 @@ fn is_constant(self: Expr, parameter: str) -> bool {
 
 # Whether `self` is a range (`a..b`) — the one receiver of `map` that is known from syntax alone
 # not to be an array or an optional.
-fn is_range(self: Expr) -> bool { self.kind.is_case::<Range>() }
+fn is_range(self: Expr) -> bool { matches (self.kind) { Range(..) } }

@@ -32,7 +32,6 @@ import {
     equal as ==,
     first,
     greater_than as >,
-    is_case,
     is_empty,
     len,
     logical_and as &&,
@@ -56,14 +55,14 @@ import { insert } from sets;
 pub fn set_spread_insert(self: Assign(target, value, _)) -> LintHit? {
     let SetLit(elements, order) = value.kind.as_case::<SetLit>()?;
     // `insert` writes back an unordered set, so an ordered literal is left as it is.
-    if (!order.is_case::<Unordered>()) { return none; };
+    if (!matches (order) { Unordered }) { return none; };
     let root = target.root_name()?;
     let spread = elements.first()?;
     let Spread(base) = spread.kind.as_case::<Spread>()?;
     let added = elements.drop_first();
     if (!base.is_same_place(target) || added.is_empty()) { return none; };
     // A spread in the tail adds a whole set, which `insert` does not.
-    if (added.any(|element| element.kind.is_case::<Spread>())) { return none; };
+    if (added.any(|element| matches (element.kind) { Spread(..) })) { return none; };
     if (added.len() > 1 && added.any(|element| element.mentions_any(root))) { return none; };
     let place = target.source;
 

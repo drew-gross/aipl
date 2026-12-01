@@ -32,7 +32,6 @@ import {
     extend,
     filter,
     find_if,
-    is_case,
     is_empty,
     is_nonempty,
     join,
@@ -187,7 +186,7 @@ pub fn load_files(
                 }
                 set files.push(LoadedFile {
                     ..loaded,
-                    builtin: builtin_paths.contains(path) || next.is_case::<Builtin>(),
+                    builtin: builtin_paths.contains(path) || matches (next) { Builtin(..) },
                 });
             };
         };
@@ -447,7 +446,7 @@ fn load_source(project_root: str?, path: str, source: str, index: u64) -> Loaded
 # The file `items` is: its declarations, and what it imports by path (resolved against `path`) and
 # from builtin libraries.
 fn prepared(path: str, index: u64, source: str, items: Item[], type_uses: Span[]) -> LoadedFile {
-    let declarations = items.filter(|item| !item.is_case::<Import>());
+    let declarations = items.filter(|item| !matches (item) { Import(..) });
     mut imports: ImportDecl[] = [];
     for (let item : items) {
         if (let Import(decl) = item) { set imports.push(decl); };

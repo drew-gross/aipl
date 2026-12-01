@@ -72,7 +72,6 @@ import {
     fold,
     greater_than as >,
     int_parse,
-    is_case,
     is_digit,
     is_empty,
     is_nonempty,
@@ -4487,7 +4486,7 @@ fn lower_case_param(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let many = own.contains("*");
     let toks = own.filter(|t| !t.starts_with('#') && t != "*");
     let as_written = as_ty(kid(kids, 0, sp)?, sp)?;
-    if (many && !as_written.is_case::<TyFn>()) {
+    if (many && !matches (as_written) { TyFn(..) }) {
         return err(ParseError {
             message: "a `*` after a payload slot's type needs a function type, `(A) -> T*`",
             span: sp,
@@ -4600,7 +4599,7 @@ fn lower_function(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                 is_method: params.first().is_some_and(|p| p.synthesized_name() == "self"),
             },
             body: resolved,
-            shorthand_body: body.is_case::<PConstruct>(),
+            shorthand_body: matches (body) { PConstruct(..) },
             // Documentation comes from the `# ..` lines in front of the
             // declaration, which `item` holds; this never sees them.
             doc: none,

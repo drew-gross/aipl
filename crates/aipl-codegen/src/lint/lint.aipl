@@ -22,7 +22,7 @@ import { ResolvedProgram, resolve_callees } from "../resolve_callees.aipl";
 import { arm_block_value } from "./arm_block_value.aipl";
 import { assert_outside_test } from "./assert_outside_test.aipl";
 import { assert_some_equal } from "./assert_some_equal.aipl";
-import { case_of_equal_is_case } from "./case_of_equal_is_case.aipl";
+import { case_of_equal_matches } from "./case_of_equal_matches.aipl";
 import { char_set_literal } from "./char_set_literal.aipl";
 import { compare_empty_array } from "./compare_empty_array.aipl";
 import { compound_assign } from "./compound_assign.aipl";
@@ -72,7 +72,6 @@ import { map_constant_repeat } from "./map_constant_repeat.aipl";
 import { map_find_if_some } from "./map_find_if_some.aipl";
 import { match_assert_false_error_of } from "./match_assert_false_error_of.aipl";
 import { match_bool_arms_matches } from "./match_bool_arms_matches.aipl";
-import { match_bool_is_case } from "./match_bool_is_case.aipl";
 import { match_case_as_case } from "./match_case_as_case.aipl";
 import { match_case_try_as_case } from "./match_case_try_as_case.aipl";
 import { match_is_some_and } from "./match_is_some_and.aipl";
@@ -115,7 +114,6 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "destructure", run: OfFunction(destructure) },
         Lint { name: "unused_binding", run: OfFunction(unused_binding) },
         Lint { name: "fn_body_type_stutter", run: OfFunction(fn_body_type_stutter) },
-        Lint { name: "match_bool_is_case", run: OfMatch(match_bool_is_case) },
         Lint { name: "match_is_some_and", run: OfMatch(match_is_some_and) },
         Lint { name: "match_value_or", run: OfMatch(match_value_or) },
         Lint { name: "match_value_or_err", run: OfMatchIn(match_value_or_err) },
@@ -158,7 +156,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "map_constant_repeat", run: OfCall(map_constant_repeat) },
         Lint { name: "map_find_if_some", run: OfCall(map_find_if_some) },
         Lint { name: "with_value_or_self", run: OfCall(with_value_or_self) },
-        Lint { name: "case_of_equal_is_case", run: OfCall(case_of_equal_is_case) },
+        Lint { name: "case_of_equal_matches", run: OfCall(case_of_equal_matches) },
         Lint { name: "len_gt_zero", run: OfCall(len_gt_zero) },
         Lint { name: "is_empty_longhand", run: OfCall(is_empty_longhand) },
         Lint { name: "compare_empty_array", run: OfCall(compare_empty_array) },

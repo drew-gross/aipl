@@ -1,0 +1,86 @@
+# The `case_of_equal_matches` lint: `shape.case_of() == Circle` — reading which case a
+# value is only to compare it with one written case. That is `matches (shape) { Circle(..) }`,
+# which asks the same question without the detour through a `Case`.
+#
+# Exactly one side is a `case_of()` call and the other is a case written by name: a
+# capitalised identifier, which a parameter or a variable (`arm`, `held`) never is. A case
+# held in a variable is not a pattern, so `shape.case_of() == arm` is left alone, as is
+# `a.case_of() == b.case_of()`, which compares the cases of two values and is `same_case(a, b)`.
+#
+# The advice cannot know whether the case carries a payload, which decides between `Circle`
+# and `Circle(..)` in the pattern, so it says to add the parentheses when it does.
+#
+# The hit points at the `==`, a short line the formatter keeps in place.
+
+import { as_case, equal as ==, is_empty, not_equal as != } from builtins;
+import { CaseOf, Equal } from "../builtin_table.aipl";
+import { Call, Expr, Ident } from "../expr.aipl";
+import { is_binder_name } from "../pat.aipl";
+import { lint_with_messages } from "./lint.aipl";
+import { LintHit, lint_message } from "./lint_hit.aipl";
+import { receiver_text } from "./option_match.aipl";
+
+# The advice for the call `self`, when it is `==` between a `case_of()` and a case written by name.
+pub fn case_of_equal_matches(self: Call(_, operands, _, callee)) -> LintHit? {
+    if (callee != Equal) { return none; };
+    let [left, right] = operands else { return none; };
+    let read = if (left.case_read() != none) { left } else { right };
+    let case_name = (if (read == left) { right } else { left }).written_case()?;
+    let value = read.case_read()?;
+    some(lint_message(
+        `this compares a value's case with {case_name} — write "matches ({value.receiver_text()}) \{ {case_name} \}" instead of reading it with "case_of()" (the case's name takes "(..)" after it when the case carries a payload)`,
+    ))
+}.test({
+    // Either side, and the call form.
+    assert(lint_with_messages(
+        "fn f(s: Shape) -> bool { s.case_of() == Circle }",
+        "case_of_equal_matches",
+    )? == [
+        """this compares a value's case with Circle — write "matches (s) { Circle }" instead of reading it with "case_of()" (the case's name takes "(..)" after it when the case carries a payload)""",
+    ]);
+    assert(lint_with_messages(
+        "fn f(s: Shape) -> bool { Dot == case_of(s) }",
+        "case_of_equal_matches",
+    )? == [
+        """this compares a value's case with Dot — write "matches (s) { Dot }" instead of reading it with "case_of()" (the case's name takes "(..)" after it when the case carries a payload)""",
+    ]);
+
+    // Not the shape: two values' cases against each other, a case held in a variable, no
+    // `case_of()` at all, and another comparison.
+    assert(
+        lint_with_messages(
+            "fn f(a: Shape, b: Shape) -> bool { a.case_of() == b.case_of() }",
+            "case_of_equal_matches",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_messages(
+            "fn f(s: Shape, arm: Case<Shape>) -> bool { s.case_of() == arm }",
+            "case_of_equal_matches",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_messages(
+            "fn same_held(a: Case<Shape>, b: Case<Shape>) -> bool { a == b }",
+            "case_of_equal_matches",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_messages(
+            "fn f(s: Shape) -> bool { s.case_of() != Circle }",
+            "case_of_equal_matches",
+        )?.is_empty(),
+    );
+})
+
+# The value `self` reads the case of, when it is a one-argument `case_of(..)` call.
+fn case_read(self: Expr) -> Expr? {
+    let Call(_, [value], _, CaseOf) = self.kind else { return none; };
+    some(value)
+}
+
+# The name of the case `self` writes, when it is a capitalised identifier.
+fn written_case(self: Expr) -> str? {
+    let Ident(name, _) = self.kind.as_case::<Ident>()?;
+    if (name.is_binder_name()) { none } else { some(name) }
+}

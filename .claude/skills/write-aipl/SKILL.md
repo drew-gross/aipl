@@ -39,6 +39,7 @@ some(x) none ok(x) err(e)   f()?  (postfix: propagate none/err)   f()!  (postfix
 `text {expr} \{literal braces\}`   """raw multi-line, dedented"""   'c'   "s"
 if (c) { a } else { b }      if (let some(v) = o) { .. }
 match (x) { some(v) => v, Circle(..) | Square(..) => 0, _ => 1 }      // `Ctor(..)` ignores payload; arms may be `A | B`
+matches (x) { Circle(..) | Square(..) | Dot }   // bool: is `x` any of these; binds nothing (`..`/`_`), `!matches (x) { .. }` negates; not for optionals/results (`is_some`, `is_err_and`)
 for (let x : xs) { .. }   for (let i, x : xs) { .. }   while (c) { .. }   return v;
 xs$f()  ≡ xs.map(|e| e.f())      xs$field  ≡ xs.map(|e| e.field)
 ```
@@ -49,7 +50,7 @@ xs$f()  ≡ xs.map(|e| e.f())      xs$field  ≡ xs.map(|e| e.field)
 - `return` inside a lambda leaves the lambda.
 - An array pattern may stand inside a ctor or tuple pattern (`let TupleLit([left, right]) = e else { .. };`, `Pair([a, b]) => ..`), but without a trailing `..`; `return` not allowed inside a match arm expression; a bare `none` can't be a tuple slot.
 - Struct patterns rename with `as` (`P { x as px }`, `Pushes { elements, rest as end }`), not `x: px`. A struct pattern names only the fields it reads (`let P { x } = p;` ignores the rest); `field as _` is refused. `struct`/`variant` are never `pub`. No `is_none`: write `!o.is_some()`.
-- The case of `is_case`/`as_case`/`collect_arms` is a type argument: `x.is_case::<Circle>()`, `x.as_case::<Circle>()` (`Circle?`), `xs.collect_arms::<Circle>()` (`Circle[]`); the constructor as an argument is refused. A case is a type, so `c: Circle` takes one, and its payload slots are fields: a named one by its name (`c.r`, `let Circle { r } = c;`), an unnamed one by position (`c.0`, `xs.collect_arms::<Circle>()$0`).
+- The case of `as_case`/`collect_arms` is a type argument: `x.as_case::<Circle>()` (`Circle?`), `xs.collect_arms::<Circle>()` (`Circle[]`); the constructor as an argument is refused. A case is a type, so `c: Circle` takes one, and its payload slots are fields: a named one by its name (`c.r`, `let Circle { r } = c;`), an unnamed one by position (`c.0`, `xs.collect_arms::<Circle>()$0`).
 - `fn f<V: variant, A: arm of V>(..)` is generic over one case of `V`; write it as a type argument (`xs.f::<Circle>()`, or `::<Shape, Circle>`) when no argument says which.
 - A type argument can refine a generic struct's parameter: `self: Expr<Assign>` holds an `Expr` whose `kind` is known to be an `Assign` (what `body.descendants_of_kind::<Assign>()` returns), and a parameter is destructured in place with the arguments before the fields, `fn f(Expr<Assign> { kind })`; then `let Assign(target, value, _) = kind;` needs no `else`.
 - A parameter `f: (A) -> T*` takes a function returning `T[]`, `T?` or one `T` (a lambda or a function's name; the body sees `(A) -> T[]`). A variant payload slot may too (`OfCall((Call) -> LintHit*)`, named or bare). Only a parameter's or payload slot's function type may end in `*`; the lint drivers in `lint_hit.aipl` use it, so a lint may return `LintHit?` or `LintHit[]`. A lambda mixing the shapes (`return []` and a single value) is a type error.
@@ -72,7 +73,7 @@ less_than_or_equal greater_than_or_equal`; `&& ||` `logical_and logical_or`; `!`
 - **optional/result**: value_or value_or_err error_of is_some is_some_and is_none_or is_err_and map_ok map_err
 - **dicts**: to_dict get contains_key insert_key remove_key map_to_dict
 - **sets** (`import { .. } from sets;`, not `builtins`): to_set to_array union union_all has difference intersection set_map
-- **variants**: is_case as_case case_of case_name same_case collect_arms
+- **variants**: as_case case_of case_name same_case collect_arms
 - **grids**: grid_of grid_from grid_get grid_try_set width height is_in_bounds_of
 - **io/terminal**: read_file_to_string write_string_to_file list_files read_line read_byte read_key execute_program clear_terminal move_to
 - **`from network`**: `http_get` (`url.http_get(timeout_seconds=30)` → `HttpResponse!Error`, effect `!http_get`; `HttpResponse { status: u16, headers: HttpHeader[], body: str }`, `HttpHeader { name, value }`; import the types from `network` too). Any response is `ok`, a 404 included; `err(message)` is no response (DNS, connect, TLS, timeout, a body that is not text). Redirects are followed, only `http`/`https`. `aipl run` builds a native binary (`--jit` for in-process); shim with `shim http_get { http_get = |url, timeout_seconds| .. }`. Example: `projects/curl`.

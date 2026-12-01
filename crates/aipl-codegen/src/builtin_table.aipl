@@ -125,7 +125,6 @@ variant Callee =
     | FindIf
     | CollectArms
     | AsCase
-    | IsCase
     | CollectOk
     | MapFindIf
     | MapJoin
@@ -760,11 +759,6 @@ pub fn builtin_table() -> BuiltinEntry[] {
             arm: AsCase,
             import_name: "as_case",
             definition: Written("builtin_as_case.aipl"),
-        },
-        BuiltinEntry {
-            arm: IsCase,
-            import_name: "is_case",
-            definition: Written("builtin_is_case.aipl"),
         },
         BuiltinEntry {
             arm: CollectOk,

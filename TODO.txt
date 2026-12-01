@@ -596,6 +596,7 @@ skills:
   make a "likely reruns" skill that describes when to preemptively run which tests to refill and avoid extra runs of handoff (note: better caching may make this partly unnecessary)
 
 lint:
+  some lints would work better if they knew whether an identifier was a type or a variable
   match_bool_is_case: inline advice() and use the actual scrutinee instead of the "<value>" placeholder
   Concat(ds) => ds.is_empty() should lint to Concat([]) => true, similarly Call(_, [arguments], _, CaseOf) => arguments.len() == 1 to Call(_, [_], _, CaseOf) => true,
   lint while-last-drop loops to while-let loops
