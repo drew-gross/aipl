@@ -15,7 +15,7 @@
       <h1><code>crates/aipl-codegen/src/lint/match_assert_false_error_of.aipl</code></h1>
 
       <div class="module-doc"><p>The <code>match_assert_false_error_of</code> lint, in a test:</p><pre><code>match (r) { ok(..) =&gt; assert(false), err(e) =&gt; assert(g(e)) }
-</code></pre><p>— a result that has to be an error, its <code>ok</code> arm a failure and its <code>err</code> arm what is claimed of the error. <code>r!?</code> is that: <code>!</code> is the result's error as an optional (<code>error_of</code>) and <code>?</code> ends the test, as a failure, when there is none, so <code>let e = r!?;</code> binds the error of a result that has one, as <code>assert(r!? == ..)</code> already reads a single claim of it.</p><p>Only a test's own body is looked at, which is where <code>?</code> ends the test and where <code>assert</code> is honoured; a helper declared inside one, or a lambda, may return something <code>?</code> has no business propagating a <code>none</code> from. The <code>ok</code> arm must be exactly <code>assert(false)</code>, with <code>ok(..)</code> for its pattern, and the <code>err</code> arm must bind the error, so a <code>match</code> that does anything else with the success, or never reads the error, is left alone. Arm order does not matter.</p><p>The hit points at the <code>assert(false)</code>, which is the line the <code>#[allow]</code> goes on.</p></div>
+</code></pre><p>— a result that has to be an error, its <code>ok</code> arm a failure and its <code>err</code> arm what is claimed of the error. <code>r!?</code> is that: <code>!</code> is the result's error as an optional (<code>error_of</code>) and <code>?</code> ends the test, as a failure, when there is none, so <code>let e = r!?;</code> binds the error of a result that has one, as <code>assert(r!? == ..)</code> already reads a single claim of it.</p><p>The <code>ok</code> arm must be exactly <code>assert(false)</code>, with <code>ok(..)</code> for its pattern, and the <code>err</code> arm must bind the error, so a <code>match</code> that does anything else with the success, or never reads the error, is left alone. Arm order does not matter. <code>assert</code> is only honoured in test code, so the arm itself says where the <code>match</code> is.</p><p>The hit points at the <code>assert(false)</code>, which is the line the <code>#[allow]</code> goes on.</p></div>
 
 
 
@@ -28,9 +28,9 @@
             <a class="anchor" href="#item-match_assert_false_error_of">match_assert_false_error_of</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn match_assert_false_error_of(__spat$1728: Function) -&#62; LintHit[]</code></pre>
+          <pre class="signature"><code>pub fn match_assert_false_error_of(self: Match) -&#62; LintHit?</code></pre>
 
-          <div class="doc"><p>A hit for each <code>match</code> of the test body <code>self</code> that fails unless a result is an error.</p></div>
+          <div class="doc"><p>The hit for the <code>match</code> <code>self</code>, when it is an <code>ok</code> arm that is <code>assert(false)</code> and an <code>err</code> arm that binds the error.</p></div>
 
 
 
@@ -43,21 +43,6 @@
       <section class="group private">
         <h2 id="private">Private</h2>
         <p class="note">Not importable from another file.</p>
-
-
-        <section class="item" id="item-flagged">
-          <h3>
-            <a class="anchor" href="#item-flagged">flagged</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn flagged(self: Expr&#60;Match&#62;) -&#62; LintHit?</code></pre>
-
-          <div class="doc"><p>The hit for <code>self</code>, when it is a <code>match</code> of an <code>ok</code> arm that is <code>assert(false)</code> and an <code>err</code> arm that binds the error.</p></div>
-
-
-
-        </section>
-
 
 
         <section class="item" id="item-ignores_payload_of">

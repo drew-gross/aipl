@@ -120,6 +120,8 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  all the places in lint where we have an array that has to be 2 elements and one has to be X and the other Y but we don't know the order, we can sort first, which should let us do a much cleaner destructuring match
+  lower ? to it's test vs. non-test form before doing optimizations so that mono doesn't have to care (inlining has a check, cx has an in_test flag)
   inline fetch() in load_files
   why does project root need to be option?
   check_operators seems like it should be necessary, why isn't that just part of normal name resolution?
