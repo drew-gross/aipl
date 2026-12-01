@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-codegen/src/load_files.aipl</code></h1>
 
-      <div class="module-doc"><p>Every file of the program a queue of roots starts: the files in it, the files they import, the AIPL-implemented builtins all of those reach, and so on until nothing new is wanted. A file is read, parsed and linted, scanned for what it imports, and what it imports is queued. What comes back is every file in the order it was loaded, a file's index being its place in that order; it is in the name of everything the file defines (<code>__m&lt;N&gt;__f</code>).</p><p>A file's text is read here, as it is wanted, which is the one place the loader touches a disk; everything else works on source text and the names of the files it came from. A <code>Pending</code> that has its text needs no read, and a name that is a relative path is a source the caller supplied, which is never on a disk.</p><p>The queue is a stack, and a file's imports are queued in reverse, so the files are visited in the order a depth-first walk of their imports would.</p><p><strong>Builtins.</strong> When the queue runs dry, the AIPL-implemented builtins the files reach are queued: every one a loaded file imports (the builtins' own files included, so the set closes over what they import in turn), the ones its syntax is written as, and their companions, which passes after the checker introduce without any file naming them. A builtin file's own tests are dropped when the program is flattened, as they are not that program's to run.</p></div>
+      <div class="module-doc"><p>Every file of the program a queue of roots starts: the files in it, the files they import, the AIPL-implemented builtins all of those reach, and so on until nothing new is wanted. A file is read, parsed and linted, scanned for what it imports, and what it imports is queued. What comes back is every file in the order it was loaded, a file's index being its place in that order; it is in the name of everything the file defines (<code>__m&lt;N&gt;__f</code>).</p><p>A file's text is read here, as it is wanted, which is the one place the loader touches a disk; everything else works on source text and the names of the files it came from. A <code>Pending</code> that has its text needs no read, and a name that is a relative path is a source the caller supplied, which is never on a disk.</p><p>The queue is a stack, and a file's imports are queued in reverse, so the files are visited in the order a depth-first walk of their imports would.</p><p><strong>Builtins.</strong> As each file loads, the AIPL-implemented builtins the files so far reach are queued like its imports: every one a loaded file imports (the builtins' own files included, so the set closes over what they import in turn), the ones its syntax is written as, and their companions, which passes after the checker introduce without any file naming them. A builtin already loaded or queued is skipped when its turn comes. A builtin file's own tests are dropped when the program is flattened, as they are not that program's to run.</p></div>
 
 
 
@@ -323,7 +323,7 @@
             <a class="anchor" href="#item-path_import">path_import</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn path_import(path: str, __spat$18925: ImportDecl) -&#62; ResolvedImport?</code></pre>
+          <pre class="signature"><code>fn path_import(path: str, __spat$19796: ImportDecl) -&#62; ResolvedImport?</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -338,7 +338,7 @@
             <a class="anchor" href="#item-library_imports">library_imports</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn library_imports(__spat$19161: ImportDecl) -&#62; LibraryImport[]</code></pre>
+          <pre class="signature"><code>fn library_imports(__spat$20032: ImportDecl) -&#62; LibraryImport[]</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
