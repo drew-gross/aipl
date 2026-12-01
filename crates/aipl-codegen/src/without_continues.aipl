@@ -1,0 +1,342 @@
+# Taking the `continue`s out of a loop body, by moving what follows each one into the arm that
+# falls through, so that nothing after the parser needs to know a `continue` exists.
+#
+#     if (skip) { continue; }; rest        becomes        if (skip) { } else { rest }
+#
+# That is the rewrite `early_exit.rs` makes of a guard clause that returns, and it holds for the
+# same
+# shapes: a `continue` that ends an arm of an `if`, `if (let ..)` or `match` statement, anywhere in
+# the body's chain of statements and `let`s. What follows is placed once, so a statement whose arms
+# fall through in two places would have to copy it, which is refused unless there is nothing after
+# it
+# (a `continue` that is the last thing an arm does costs no copy). A name the moved code mentions
+# that an arm or `let` on the way binds anew would change meaning, so that is refused too.
+#
+# A body that cannot be rewritten is handed back as it is, `continue`s and all, and a lint reports
+# each one. A loop inside the body has been rewritten already, when it was built, and a closure's
+# `continue` is not the loop's: neither is looked into.
+#
+# The loop's body ends in a synthetic `0` (see `lower_loop_inner`), which marks where the body ends
+# and is every path's value; a path that was a `continue` is that `0` too.
+
+import {
+    any,
+    collect_ok,
+    equal as ==,
+    greater_than as >,
+    len,
+    logical_and as &&,
+    logical_not as !,
+    logical_or as ||,
+    map,
+    not_equal as !=,
+    value_or,
+    wrapping_add as +,
+    wrapping_add_assign as +=,
+    wrapping_mul as *,
+} from builtins;
+import {
+    Assign,
+    Continue,
+    Expr,
+    ExprKind,
+    For,
+    ForPattern,
+    If,
+    IfLet,
+    Lambda,
+    Let,
+    LetMut,
+    LetPattern,
+    Match,
+    MatchArm,
+    Num,
+    Seq,
+    Unit,
+    While,
+    binders,
+    expr,
+    ident,
+    num,
+    show_expr,
+    subexprs,
+} from "./expr.aipl";
+import { names_in } from "./item.aipl";
+import { pat_bindings } from "./pat.aipl";
+import { has } from sets;
+
+# `self`, a loop body, with its `continue`s moved out, or as it is when they cannot be.
+pub fn without_continues(self: Expr) -> Expr {
+    if (!self.has_continue()) { return self; };
+    self.lifted(end_marker()).value_or(self)
+}.test({
+    fn dump(body: Expr) -> str { body.without_continues().show_expr() }
+    let end = end_marker();
+    let skip = expr(If(ident("c"), expr(Seq(expr(Continue), expr(Unit))), expr(Unit)));
+
+    // Nothing to do.
+    assert(dump(expr(Seq(ident("a"), end))) == "Seq(a, 0)");
+
+    // A guard clause: what follows goes in the arm that falls through.
+    assert(
+        dump(expr(Seq(skip, expr(Seq(ident("rest"), end))))) == "Seq(If(c, (), Seq(rest, ())), 0)",
+    );
+
+    // Several guards nest, each moving the rest of the body in.
+    let second = expr(If(ident("d"), expr(Seq(expr(Continue), expr(Unit))), expr(Unit)));
+    assert(
+        dump(expr(Seq(
+            skip,
+            expr(Seq(second, expr(Seq(ident("rest"), end)))),
+        ))) == "Seq(If(c, (), Seq(If(d, (), Seq(rest, ())), ())), 0)",
+    );
+
+    // A statement before the guard stays before it.
+    assert(
+        dump(expr(Seq(
+            ident("a"),
+            expr(Seq(skip, expr(Seq(ident("rest"), end)))),
+        ))) == "Seq(a, Seq(If(c, (), Seq(rest, ())), 0))",
+    );
+
+    // The arm that does the work falls through, and the other is the `continue`.
+    let other = expr(If(ident("c"), expr(Unit), expr(Seq(expr(Continue), expr(Unit)))));
+    assert(
+        dump(expr(Seq(other, expr(Seq(ident("rest"), end))))) == "Seq(If(c, Seq(rest, ()), ()), 0)",
+    );
+
+    // A `continue` that is the last thing the body does has nothing to move.
+    assert(dump(expr(Seq(ident("a"), expr(Seq(expr(Continue), end))))) == "Seq(a, ())");
+
+    // A `let` on the way keeps the rest in its scope, unless the rest mentions what the `let` binds
+    // anew... which it cannot, as it is that very scope; the shape that is refused is the arm.
+    let bound = expr(Let("t", none, ident("v"), expr(Seq(skip, expr(Seq(ident("t"), end))))));
+    assert(dump(bound) == "Let(t, v, Seq(If(c, (), Seq(t, ())), 0))");
+
+    // The arm that exits may do work first.
+    let both = expr(If(
+        ident("c"),
+        expr(Seq(ident("x"), expr(Seq(expr(Continue), expr(Unit))))),
+        expr(Unit),
+    ));
+    // Not liftable, so handed back as written: two places fall through with code after them.
+    let split = expr(If(
+        ident("c"),
+        expr(Seq(
+            expr(If(ident("d"), expr(Seq(expr(Continue), expr(Unit))), expr(Unit))),
+            expr(Unit),
+        )),
+        expr(Unit),
+    ));
+    assert(
+        dump(expr(Seq(
+            both,
+            expr(Seq(ident("rest"), end)),
+        ))) == "Seq(If(c, Seq(x, ()), Seq(rest, ())), 0)",
+    );
+    assert(
+        dump(expr(Seq(
+            split,
+            expr(Seq(ident("rest"), end)),
+        ))) == "Seq(If(c, Seq(If(d, Seq(Continue, ()), ()), ()), ()), Seq(rest, 0))",
+    );
+
+    // A closure's `continue` is not the loop's, and a nested loop was rewritten when it was built.
+    let closure = expr(Lambda([], expr(Continue)));
+    assert(!closure.has_continue());
+    assert(!expr(While(ident("c"), expr(Continue))).has_continue());
+})
+
+# The `0` a loop body ends in, and what a path that was a `continue` comes to.
+fn end_marker() -> Expr { num(0) }
+
+# Whether `self` is nothing to keep.
+fn is_end(self: Expr) -> bool { matches (self.kind) { Num(0) | Unit } }
+
+# Whether `self` has a `continue` of the loop it is in the body of: not one in a loop of its own
+# or in a closure.
+pub fn has_continue(self: Expr) -> bool {
+    match (self.kind) {
+        Continue => true,
+        While(..) | For(..) | ForPattern(..) | Lambda(..) => false,
+        _ => self.subexprs().any(has_continue),
+    }
+}
+
+# How many places `self` falls through at: a `continue` none, a statement with two arms that each
+# fall through, two. What follows has to be placed in each.
+fn paths(self: Expr) -> u64 {
+    if (!self.has_continue()) { return 1; };
+    match (self.kind) {
+        Continue => 0,
+        Seq(a, b) => a.paths() * b.paths(),
+        Let(_, _, _, body)
+        | LetMut(_, _, _, body)
+        | LetPattern(_, _, body)
+        | Assign(_, _, body) => body.paths(),
+        If(_, then, otherwise) => then.paths() + otherwise.paths(),
+        IfLet(arm, _, otherwise) => arm.body.paths() + otherwise.paths(),
+        Match(_, arms) => arms.arm_paths(),
+        _ => 1,
+    }
+}
+
+fn arm_paths(self: MatchArm[]) -> u64 {
+    mut total: u64 = 0;
+    for (let arm : self) {
+        set total += arm.body.paths();
+    }
+    total
+}
+
+# `self` followed by `rest`, with each `continue` of `self` replaced by the end of the body, and
+# `rest` where `self` falls through. `none` when that cannot be said.
+fn lifted(self: Expr, rest: Expr) -> Expr? {
+    if (!self.has_continue()) { return self.then(rest); };
+
+    // What follows is copied into each place `self` falls through at, so it is only allowed to be
+    // the end of the body when there are several.
+    if (self.paths() > 1 && !rest.is_end()) { return none; };
+    match (self.kind) {
+        Continue => some(Expr { ..self, kind: Unit }),
+        Seq(a, b) => {
+            let after = b.lifted(rest)?;
+            a.lifted(after)
+        },
+        Let(name, ty, value, body) => if (value.has_continue() || rest.names_in().has(name)) {
+            none
+        } else {
+            body.lifted(rest).map(|inner| Expr { ..self, kind: Let(name, ty, value, inner) })
+        },
+        LetMut(name, ty, value, body) => if (value.has_continue() || rest.names_in().has(name)) {
+            none
+        } else {
+            body.lifted(rest).map(|inner| Expr { ..self, kind: LetMut(name, ty, value, inner) })
+        },
+        LetPattern(binding, value, body) => if (value.has_continue() || binding
+            .binders()
+            .any(|name| rest.names_in().has(name))) {
+            none
+        } else {
+            body.lifted(rest).map(|inner| Expr { ..self, kind: LetPattern(binding, value, inner) })
+        },
+        Assign(target, value, body) => if (value.has_continue() || target.has_continue()) {
+            none
+        } else {
+            body.lifted(rest).map(|inner| Expr { ..self, kind: Assign(target, value, inner) })
+        },
+        If(condition, then, otherwise) => if (condition.has_continue()) {
+            none
+        } else {
+            let inner = rest.unit_tail();
+            let moved_then = then.lifted(inner)?;
+            let moved_else = otherwise.lifted(inner)?;
+            some(self.followed_by_end(If(condition, moved_then, moved_else), rest))
+        },
+        IfLet(arm, scrutinee, otherwise) => if (scrutinee.has_continue()) {
+            none
+        } else {
+            let inner = rest.unit_tail();
+            let moved_arm = arm.lifted_arm(inner)?;
+            let moved_else = otherwise.lifted(inner)?;
+            some(self.followed_by_end(IfLet(moved_arm, scrutinee, moved_else), rest))
+        },
+        Match(scrutinee, arms) => if (scrutinee.has_continue()) {
+            none
+        } else {
+            // An arm that cannot take `rest` is missing from the result, which is how it is told.
+            let moved = arms$lifted_arm(rest.unit_tail()).collect_ok();
+            if (moved.len() != arms.len()) {
+                none
+            } else {
+                some(self.followed_by_end(Match(scrutinee, moved), rest))
+            }
+        },
+        _ => none,
+    }
+}
+
+# The branching statement `self` rebuilt as `kind`, with what follows it in the body already inside
+# its arms, so only the end of the body is left to come after: the statement is then a statement,
+# its arms all being worth nothing, whose value is `rest`'s own end.
+fn followed_by_end(self: Expr, kind: ExprKind, rest: Expr) -> Expr {
+    ..self,
+    kind: Seq(Expr { ..self, kind }, rest.tail_marker()),
+}
+
+# `self` with the `0` it ends in made worth nothing: a statement's arms all are, so that the
+# statement can be one.
+fn unit_tail(self: Expr) -> Expr {
+    match (self.kind) {
+        Seq(a, b) => Expr { ..self, kind: Seq(a, b.unit_tail()) },
+        Let(name, ty, value, body) => Expr { ..self, kind: Let(name, ty, value, body.unit_tail()) },
+        LetMut(name, ty, value, body) => Expr {
+            ..self,
+            kind: LetMut(name, ty, value, body.unit_tail()),
+        },
+        LetPattern(binding, value, body) => Expr {
+            ..self,
+            kind: LetPattern(binding, value, body.unit_tail()),
+        },
+        Assign(target, value, body) => Expr {
+            ..self,
+            kind: Assign(target, value, body.unit_tail()),
+        },
+        Num(0) => Expr { ..self, kind: Unit },
+        _ => self,
+    }
+}
+
+# What `self` ends in: the end of the body, or the `()` an arm is worth.
+fn tail_marker(self: Expr) -> Expr {
+    match (self.kind) {
+        Seq(_, body)
+        | Let(_, _, _, body)
+        | LetMut(_, _, _, body)
+        | LetPattern(_, _, body)
+        | Assign(_, _, body) => body.tail_marker(),
+        _ => self,
+    }
+}
+
+# `arm` with `rest` after what its body does, unless a name the arm binds is one `rest` mentions.
+fn lifted_arm(self: MatchArm, rest: Expr) -> MatchArm? {
+    if (self.body.paths() > 0 && !rest.is_end()) {
+        let names = rest.names_in();
+        if (self.pattern.pat_bindings().any(|binder| names.has(binder))) { return none; };
+    };
+    self.body.lifted(rest).map(|body| MatchArm { ..self, body })
+}
+
+# `self`, which has no `continue`, followed by `rest`: where it ends is where `rest` begins.
+fn then(self: Expr, rest: Expr) -> Expr? {
+    match (self.kind) {
+        Unit => some(rest),
+        Seq(a, b) => b.then(rest).map(|after| Expr { ..self, kind: Seq(a, after) }),
+        Let(name, ty, value, body) => if (rest.names_in().has(name)) {
+            none
+        } else {
+            body.then(rest).map(|after| Expr { ..self, kind: Let(name, ty, value, after) })
+        },
+        LetMut(name, ty, value, body) => if (rest.names_in().has(name)) {
+            none
+        } else {
+            body.then(rest).map(|after| Expr { ..self, kind: LetMut(name, ty, value, after) })
+        },
+        LetPattern(binding, value, body) => if (binding
+            .binders()
+            .any(|name| rest.names_in().has(name))) {
+            none
+        } else {
+            body.then(rest).map(|after| Expr { ..self, kind: LetPattern(binding, value, after) })
+        },
+        Assign(target, value, body) => body
+            .then(rest)
+            .map(|after| Expr { ..self, kind: Assign(target, value, after) }),
+        _ => if (self.is_end()) {
+            some(rest)
+        } else {
+            some(Expr { ..self, kind: Seq(self, rest) })
+        },
+    }
+}

@@ -190,6 +190,7 @@ import {
     Capture,
     Char,
     Construct,
+    Continue,
     Expr,
     Field,
     FieldInit,
@@ -929,6 +930,7 @@ fn statements() -> Production<AiplTok, Ast>[] {
         Lit("for"),
         Lit("while"),
         Lit("return"),
+        Lit("continue"),
         Lit("if"),
         Lit("match"),
         Lit("matches"),
@@ -955,6 +957,7 @@ fn statements() -> Production<AiplTok, Ast>[] {
         Named("for_stmt"),
         Named("while_stmt"),
         Named("return_stmt"),
+        Named("continue_stmt"),
     ]);
     let tuple_binders: Rule<AiplTok> = Many(
         Term(Name),
@@ -1116,6 +1119,7 @@ fn statements() -> Production<AiplTok, Ast>[] {
         Then([Lit("while"), one(Named("expr"), nested_in=PARENS), Named("loop_body")]),
     ]);
     let return_stmt: Rule<AiplTok> = Then([Lit("return"), Named("expr"), Expect(Lit(";"))]);
+    let continue_stmt: Rule<AiplTok> = Then([Lit("continue"), Expect(Lit(";"))]);
 
     [
         p("block", block, TryMk(lower_block)),
@@ -1147,6 +1151,7 @@ fn statements() -> Production<AiplTok, Ast>[] {
         p("for_stmt", for_stmt, TryMk(lower_for_stmt)),
         p("while_stmt", while_stmt, TryMk(lower_while_stmt)),
         p("return_stmt", return_stmt, TryMk(lower_return_stmt)),
+        p("continue_stmt", continue_stmt, TryMk(lower_continue_stmt)),
     ]
 }
 
@@ -3143,6 +3148,13 @@ fn lower_return_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let value = kid_expr(kids, 0, sp)?;
     let span = value.span;
     ok(AStmt(SReturn(value, span)))
+}
+
+# `continue;`, kept as written until `desugar.aipl` moves what follows it out of its way
+# (`without_continues.aipl`).
+fn lower_continue_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
+    let span = node.tok_span();
+    ok(AStmt(SEffect(at(Continue, span), span)))
 }
 
 # `loop_inner` — a loop body admits no trailing expression, so every expression
@@ -5404,6 +5416,54 @@ pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
     // `Seq`. A loop body takes no trailing expression, so its own value is a
     // synthetic `0` — the loop expression's result.
     assert(block_dump("{ return 1; }") == "Seq(Return(1), ())");
+
+    // A `continue` moves what follows it into the arm that falls through, in a loop of any kind;
+    // one that cannot be moved stays, as a call nothing defines, and the program is refused.
+    assert(
+        block_dump(
+            "{ for (let x : xs) { if (c) { continue; }; f(x); } }",
+        ) == "Seq(For(x, xs, Seq(If(c, (), Seq(f(x), ())), 0)), ())",
+    );
+    assert(
+        block_dump(
+            "{ while (b) { if (c) { continue; }; f(); g(); } }",
+        ) == "Seq(While(b, Seq(If(c, (), Seq(f(), Seq(g(), ()))), 0)), ())",
+    );
+    assert(
+        block_dump(
+            "{ while (let some(c) = f()) { if (c) { continue; }; g(c); } }",
+        ) == "Seq(Mut(__while_let_more, true, Seq(While(__while_let_more, Seq(IfLet(some(c) => Seq(If(c, (), Seq(g(c), ())), ()), f(), Assign(__while_let_more, false, ())), 0)), ())), ())",
+    );
+    assert(
+        block_dump(
+            "{ for (let x : xs) { match (x) { A => { continue; }, B => { f(); }, }; g(); } }",
+        ) == "Seq(For(x, xs, Seq(Match(x, [A => (), B => Seq(f(), Seq(g(), ()))]), 0)), ())",
+    );
+    assert(
+        block_dump(
+            "{ for (let x : xs) { if (c) { continue; } else { f(); }; g(); } }",
+        ) == "Seq(For(x, xs, Seq(If(c, (), Seq(f(), Seq(g(), ()))), 0)), ())",
+    );
+    assert(
+        block_dump(
+            "{ for (let x : xs) { if (c) { f(); } else { g(); continue; }; h(); } }",
+        ) == "Seq(For(x, xs, Seq(If(c, Seq(f(), Seq(h(), ())), Seq(g(), ())), 0)), ())",
+    );
+    assert(
+        block_dump(
+            "{ for (let x : xs) { if (c) { f(); continue; } else { g(); continue; }; h(); } }",
+        ) == "Seq(For(x, xs, Seq(If(c, Seq(f(), ()), Seq(g(), ())), 0)), ())",
+    );
+    assert(
+        block_dump(
+            "{ for (let x : xs) { match (x) { A => f(), B => g(), }; continue; } }",
+        ) == "Seq(For(x, xs, Seq(Match(x, [A => f(), B => g()]), ())), ())",
+    );
+    assert(
+        block_dump(
+            "{ for (let x : xs) { if (c) { if (d) { continue; }; }; h(); } }",
+        ) == "Seq(For(x, xs, Seq(If(c, Seq(If(d, Seq(continue(), ()), ()), ()), ()), Seq(h(), 0))), ())",
+    );
     // `matches` lowers to a `match` with one `true` arm per alternative and `_ => false` after.
     assert(
         block_dump(

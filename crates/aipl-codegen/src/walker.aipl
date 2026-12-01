@@ -510,7 +510,8 @@ fn fmt_kind(k: AiplTok) -> FmtKind {
         | Builtins
         | Without
         | Throughout
-        | Matches => Keyword,
+        | Matches
+        | Continue => Keyword,
         True | False | None => Constant,
         Name(n) => if (is_builtin_type_name(n)) { BuiltinType } else { Ident },
         IntLit(_) | FloatLit(_) => Num,
@@ -1673,6 +1674,10 @@ fn statement(self: W) -> WDoc!FmtError {
         let v = self.bump().w.expr()?;
         let done = v.w.expect(";")?.w;
         return ok(WDoc { w: done, doc: Concat([Text("return "), v.doc, Text(";")]) });
+    };
+    if (t == "continue") {
+        let done = self.bump().w.expect(";")?.w;
+        return ok(WDoc { w: done, doc: Text("continue;") });
     };
     if (t == "for") { return self.for_stmt(); };
     if (t == "while") { return self.while_stmt(); };

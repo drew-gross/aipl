@@ -120,6 +120,20 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  make desugar able to return error for e.g. "continue is not supported in this position"
+  without_continues (and other lowering steps) should be implemented as refinements and continue_not_lowered shouldn't be a lint it should just fall out of the refinement
+  Still lowered at parse time:
+    - while (let p = e) { .. } becomes a mut flag around a While and an if let. This is lower_while_let.
+    - let .. else becomes an if let with the else block.
+    - A match arm like A | B => body is expanded into one arm per pattern in lower_match_arm, so no later stage sees an or-pattern. I haven't checked how an array arm like [a, b] => .. is lowered.
+    - Closure shims become a Let of the closure under a synthetic $shimfn$ name, then the shim.
+    - Template text pieces are folded into the __aipl_concat chain. The {e} interpolations are already a surface node.
+    - Compound and step assignments (+=, ++, set xs.push(x)) are lowered to ordinary assignments.
+    - Grid indexing g[r, c] becomes a call to grid_get.
+    - Operators are plain calls on their spelling.
+    - A multi-value match (a, b) gets a tuple scrutinee.
+    - A loop body's tail is a synthetic 0.
+    - Struct spread is on the todo list. I haven't confirmed where it is lowered.
   lex_kinds can be simpler
   why is the load_source result passed into 2 if-lets instead of one match? Can we lint against that?
   in keeping with design principle #2, load_source, when there are lint errors, should return the program and the lint errors, so that we can continue searching for lint errors in the imports of the lint-failing file
@@ -329,6 +343,7 @@ lsp:
   go-to-def should work on files that don't typecheck
 
 bugs:
+  support continue and early exit inside match statements
   check --fix could format one file while another is reading. Need to make formatting single-threaded or somehing maybe?
   (A) -> T* and ((A) -> T)* meaning the same thing is crazy, thats not how brackets should work
   improve error message for unshimmed effects in tests

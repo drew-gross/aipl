@@ -549,6 +549,7 @@ pub fn own_names(self: Expr) -> #{str} {
         | Char(..)
         | None
         | Unit
+        | Continue
         | If(..)
         | Field(..)
         | FieldProjection(..)

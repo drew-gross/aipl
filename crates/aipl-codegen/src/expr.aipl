@@ -350,6 +350,11 @@ variant ExprKind =
     # those arms and a `_ => false` after them, and nothing downstream of it ever sees the node.
     # Last in the variant so an artifact built before it decodes as it always did.
     | Matches(scrutinee: Expr, arms: MatchArm[])
+    # `continue;`: go on to the next iteration of the innermost loop. Written syntax, kept as it was
+    # written so the loops can lower it where they are built (`without_continues.aipl`): what is
+    # left is one that cannot be, which a lint reports, and nothing downstream of it ever sees the
+    # node. Last in the variant so an artifact built before it decodes as it always did.
+    | Continue
 
 # What a `let`, a `for` or a parameter binds a value to, as written. A plain name
 # is the simplest binding; the rest take the value apart. A tuple's slots are its
@@ -441,6 +446,7 @@ pub fn show_expr(self: Expr) -> str {
         Interpolation(value) => `Interpolation({value.show_expr()})`,
         Range(start, end) => `{start.show_expr()}..{end.show_expr()}`,
         Matches(e, arms) => `Matches({e.show_expr()}, [{show_arms(arms)}])`,
+        Continue => "Continue",
         FieldProjection(receiver, name) => `{receiver.show_expr()}${name}`,
         MethodProjection(receiver, name, args) => `{receiver.show_expr()}${name}({show_exprs(args)})`,
         ForPattern(binding, iterable, body, index) => match (index) {
@@ -761,6 +767,7 @@ pub fn mapped<X: cases>(
         ProviderShim(provider, args, body) => ProviderShim(provider, args.map(f), f(body)),
         Interpolation(value) => Interpolation(f(value)),
         Range(start, end) => Range(f(start), f(end)),
+        Continue => Continue,
         Matches(scrutinee, written) => {
             mut arms: (MatchArm without X throughout)[] = []; #[allow]
             for (let a : written) {
@@ -878,7 +885,15 @@ pub fn is_spread(self: Expr) -> bool {
 # body and an arm's body nest expressions.
 pub fn subexprs(self: Expr) -> Expr[] {
     match (self.kind) {
-        Num(..) | FloatLit(..) | Bool(..) | Str(..) | Char(..) | Ident(..) | None | Unit => [],
+        Num(..)
+        | FloatLit(..)
+        | Bool(..)
+        | Str(..)
+        | Char(..)
+        | Ident(..)
+        | None
+        | Unit
+        | Continue => [],
         Call(_, args, _, _) | ArrayLit(args) | SetLit(args, _) | TupleLit(args) => args,
         ProviderShim(_, args, body) => [..args, body],
         MethodProjection(receiver, _, args) => [receiver, ..args],

@@ -51,6 +51,7 @@ import {
     ByTuple,
     Call,
     Construct,
+    Continue,
     Expr,
     ExprKind,
     Field,
@@ -59,6 +60,7 @@ import {
     For,
     ForPattern,
     Ident,
+    If,
     IfLet,
     Interpolation,
     Lambda,
@@ -77,6 +79,8 @@ import {
     Shim,
     Spelled,
     Synthesized,
+    Unit,
+    While,
     WrittenName,
     WrittenNames,
     WrittenStruct,
@@ -87,6 +91,7 @@ import {
     mapped,
     name_at,
     named_at,
+    num,
     show_expr,
     struct_written,
 } from "./expr.aipl";
@@ -126,6 +131,7 @@ import {
     pat_bindings,
 } from "./pat.aipl";
 import { Named as TyNamed } from "./ty.aipl";
+import { without_continues } from "./without_continues.aipl";
 
 # `self` with every destructuring form lowered, in every expression it holds.
 pub fn desugar(self: Program) -> Program {
@@ -171,9 +177,30 @@ fn desugared_function(self: Function) -> Function {
     }
 }
 
+# `self`, a loop, with the `continue`s of its body moved out: what follows each goes in the arm that
+# falls through, so nothing after this has a `continue` to compile.
+fn with_continues_lifted(self: ExprKind) -> ExprKind {
+    match (self) {
+        While(condition, body) => While(condition, body.without_continues()),
+        For(name, iterable, body, index) => For(
+            name,
+            iterable,
+            body.without_continues(),
+            index=index,
+        ),
+        ForPattern(binding, iterable, body, index) => ForPattern(
+            binding,
+            iterable,
+            body.without_continues(),
+            index=index,
+        ),
+        _ => self,
+    }
+}
+
 # `self` and every expression under it, the destructuring forms lowered.
 pub fn desugared(self: Expr) -> CoreExpr {
-    let kind = self.kind;
+    let kind = self.kind.with_continues_lifted();
     let written = self.written.value_or(WrittenNames {});
     match (kind) {
         LetPattern(binding, value, body) => let_pattern(
@@ -203,6 +230,10 @@ pub fn desugared(self: Expr) -> CoreExpr {
             ];
             core_at(Construct("__builtin_Span", bounds), span)
         },
+        // A `continue` that `without_continues` could not move (outside a loop, in a closure, or
+        // where moving what follows would copy it) is a call to a function no one can define, since
+        // `continue` is a keyword, so the program is refused where the `continue` is written.
+        Continue => core_at(Call(Spelled("continue"), [], false, Unresolved), self.span),
         Matches(scrutinee, arms) => {
             let span = self.span;
 
@@ -306,6 +337,19 @@ pub fn desugared(self: Expr) -> CoreExpr {
             .desugared()
             .show_expr() == "Let(__cpat$0, v, Let(a, Match(__cpat$0, [Pair(a, _) => a]), Let(b, Match(__cpat$0, [Pair(_, b) => b]), a)))",
     );
+
+    // A `continue` ends its iteration: what follows it moves into the arm that falls through.
+    let skipping = expr(While(
+        ident("b"),
+        expr(Seq(
+            expr(If(ident("c"), expr(Seq(expr(Continue), expr(Unit))), expr(Unit))),
+            expr(Seq(ident("rest"), num(0))),
+        )),
+    ));
+    assert(skipping.desugared().show_expr() == "While(b, Seq(If(c, (), Seq(rest, ())), 0))");
+
+    // One that cannot move stays, as a call nothing defines, which refuses the program.
+    assert(expr(Continue).desugared().show_expr() == "continue()");
 
     // `matches` is the `match` of its alternatives, each `true`, and a `_ => false` after them.
     let test = expr(Matches(
@@ -595,6 +639,7 @@ variant CoreExpr = Expr without (
     Interpolation,
     Range,
     Matches,
+    Continue,
 ) throughout
 
 variant CoreKind = ExprKind without (
@@ -606,6 +651,7 @@ variant CoreKind = ExprKind without (
     Interpolation,
     Range,
     Matches,
+    Continue,
 ) throughout
 
 variant CoreFieldInit = FieldInit without (
@@ -617,6 +663,7 @@ variant CoreFieldInit = FieldInit without (
     Interpolation,
     Range,
     Matches,
+    Continue,
 ) throughout
 
 variant CoreMatchArm = MatchArm without (
@@ -628,6 +675,7 @@ variant CoreMatchArm = MatchArm without (
     Interpolation,
     Range,
     Matches,
+    Continue,
 ) throughout
 
 # What `receiver$step` means: `receiver.map(|e| step)`, where `step` is the projection written

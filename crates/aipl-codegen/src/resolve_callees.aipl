@@ -51,6 +51,7 @@ import {
     Capture,
     Char,
     Construct,
+    Continue,
     DictLit,
     Expr,
     ExprKind,
@@ -544,6 +545,7 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: str[]) -> Res
             body.resolved(imported, [..locals, ..binding.binders()]),
         ),
         Interpolation(value) => Interpolation(value.resolved(imported, locals)),
+        Continue => Continue,
         Matches(scrutinee, arms) => Matches(
             scrutinee.resolved(imported, locals),
             arms$resolved_arm(imported, locals),

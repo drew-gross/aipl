@@ -52,6 +52,7 @@ import {
     Capture,
     Char,
     Construct,
+    Continue,
     DictLit,
     Expr,
     Field,
@@ -122,6 +123,7 @@ pub fn expr_text(self: Expr) -> str {
         Char(c) => `{c}`.quoted('\''),
         Ident(name, _) => name,
         None => "none",
+        Continue => "continue",
         Unit => "()",
         Call(..) => k.call_text(""),
         TypeArgs(inner, types) => inner.type_args_text(types),
@@ -320,6 +322,7 @@ fn is_tight(self: Expr) -> bool {
         | IfLet(..)
         | Match(..)
         | Matches(..)
+        | Continue
         | For(..)
         | ForPattern(..)
         | While(..)

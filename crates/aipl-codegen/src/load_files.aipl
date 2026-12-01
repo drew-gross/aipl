@@ -133,35 +133,36 @@ pub fn load_files(
     while (let some(next) = queue.last()) {
         set queue = queue.drop_last();
 
-        // The text of the file, when it is to be loaded now. A file loaded already, or one that
-        // failed to load, is skipped, and so is a supplied source that has not had its turn
-        // (it comes in its place, in the order it was given) and a name that is a relative
-        // path, which the caller never supplied: that is reported once the rest are in.
+        // A file loaded already, or one that failed to load, is skipped.
         let path = next.path();
+        if (files.loaded(path) || failed.contains(path)) { continue; };
+
+        // The text of the file, when it is to be loaded now. A supplied source that has not had its
+        // turn is skipped (it comes in its place, in the order it was given), and so is a name that
+        // is a relative path, which the caller never supplied: that is reported once the rest are
+        // in.
         mut text: str? = none;
-        if (!files.loaded(path) && !failed.contains(path)) {
-            match (next) {
-                Text(_, source) => {
-                    set text = some(source);
-                },
-                Read(..) | Builtin(..) => if (!supplied.contains(path) && path.is_absolute()) {
-                    match (read_file_to_string(path)) {
-                        ok(source) => {
-                            set text = some(source);
-                        },
-                        err(message) => {
-                            set errors.push(unreadable(
-                                path,
-                                next.imported_by(),
-                                message,
-                                files,
-                                project_root,
-                            ));
-                            set failed.push(path);
-                        },
-                    }
-                },
-            };
+        match (next) {
+            Text(_, source) => {
+                set text = some(source);
+            },
+            Read(..) | Builtin(..) => if (!supplied.contains(path) && path.is_absolute()) {
+                match (read_file_to_string(path)) {
+                    ok(source) => {
+                        set text = some(source);
+                    },
+                    err(message) => {
+                        set errors.push(unreadable(
+                            path,
+                            next.imported_by(),
+                            message,
+                            files,
+                            project_root,
+                        ));
+                        set failed.push(path);
+                    },
+                }
+            },
         };
         if (let some(source) = text) {
             match (load_source(project_root, path, source, files.len())) {

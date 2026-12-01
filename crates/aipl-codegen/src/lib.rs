@@ -2131,6 +2131,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./clean_trailing_whitespace.aipl",
     "./requote.aipl",
     "./walker.aipl",
+    "./without_continues.aipl",
     "./format_source.aipl",
 ];
 

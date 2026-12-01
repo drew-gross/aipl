@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">243 files, 2392 items.</p>
+      <p class="summary">244 files, 2408 items.</p>
 
       <ul class="files">
 
@@ -430,7 +430,7 @@
           <p class="file-summary">Lowering the destructuring forms, after the lints have read them.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-desugar.html#private">27 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-desugar.html#private">28 private</a></span>
 
 
           <ul class="items">
@@ -1167,7 +1167,7 @@
           <p class="file-summary">AIPL's own syntax, as a <code>Grammar</code> value — the third and largest consumer of the parser library, and the one the whole thing was built for. It is the only description of the language there is: every compile runs this grammar over <code>lex_aipl.aipl</code>'s token stream, the compiler's own sources included.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-grammar_aipl.html#private">210 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-grammar_aipl.html#private">211 private</a></span>
 
 
           <ul class="items">
@@ -4988,6 +4988,31 @@
             <li>
               <a href="crates-aipl-codegen-src-walker.html#item-WSeg"><code>WSeg</code></a>
               <span class="kind kind-struct">struct</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-codegen-src-without_continues.html">crates/aipl-codegen/src/without_continues.aipl</a>
+
+          <p class="file-summary">Taking the <code>continue</code>s out of a loop body, by moving what follows each one into the arm that falls through, so that nothing after the parser needs to know a <code>continue</code> exists.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-codegen-src-without_continues.html#private">10 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-without_continues.html#item-without_continues"><code>without_continues</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-without_continues.html#item-has_continue"><code>has_continue</code></a>
+              <span class="kind kind-fn">fn</span>
             </li>
 
           </ul>

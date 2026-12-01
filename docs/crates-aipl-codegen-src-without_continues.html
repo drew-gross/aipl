@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>crates/aipl-codegen/src/without_continues.aipl — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1><code>crates/aipl-codegen/src/without_continues.aipl</code></h1>
+
+      <div class="module-doc"><p>Taking the <code>continue</code>s out of a loop body, by moving what follows each one into the arm that falls through, so that nothing after the parser needs to know a <code>continue</code> exists.</p><pre><code>if (skip) { continue; }; rest        becomes        if (skip) { } else { rest }
+</code></pre><p>That is the rewrite <code>early_exit.rs</code> makes of a guard clause that returns, and it holds for the same shapes: a <code>continue</code> that ends an arm of an <code>if</code>, <code>if (let ..)</code> or <code>match</code> statement, anywhere in the body's chain of statements and <code>let</code>s. What follows is placed once, so a statement whose arms fall through in two places would have to copy it, which is refused unless there is nothing after it (a <code>continue</code> that is the last thing an arm does costs no copy). A name the moved code mentions that an arm or <code>let</code> on the way binds anew would change meaning, so that is refused too.</p><p>A body that cannot be rewritten is handed back as it is, <code>continue</code>s and all, and a lint reports each one. A loop inside the body has been rewritten already, when it was built, and a closure's <code>continue</code> is not the loop's: neither is looked into.</p><p>The loop's body ends in a synthetic <code>0</code> (see <code>lower_loop_inner</code>), which marks where the body ends and is every path's value; a path that was a <code>continue</code> is that <code>0</code> too.</p></div>
+
+
+
+      <section class="group">
+        <h2 id="public">Public</h2>
+
+
+        <section class="item" id="item-without_continues">
+          <h3>
+            <a class="anchor" href="#item-without_continues">without_continues</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn without_continues(self: Expr) -&#62; Expr</code></pre>
+
+          <div class="doc"><p><code>self</code>, a loop body, with its <code>continue</code>s moved out, or as it is when they cannot be.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-has_continue">
+          <h3>
+            <a class="anchor" href="#item-has_continue">has_continue</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn has_continue(self: Expr) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> has a <code>continue</code> of the loop it is in the body of: not one in a loop of its own or in a closure.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-end_marker">
+          <h3>
+            <a class="anchor" href="#item-end_marker">end_marker</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn end_marker() -&#62; Expr</code></pre>
+
+          <div class="doc"><p>The <code>0</code> a loop body ends in, and what a path that was a <code>continue</code> comes to.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-is_end">
+          <h3>
+            <a class="anchor" href="#item-is_end">is_end</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn is_end(self: Expr) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> is nothing to keep.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-paths">
+          <h3>
+            <a class="anchor" href="#item-paths">paths</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn paths(self: Expr) -&#62; u64</code></pre>
+
+          <div class="doc"><p>How many places <code>self</code> falls through at: a <code>continue</code> none, a statement with two arms that each fall through, two. What follows has to be placed in each.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-arm_paths">
+          <h3>
+            <a class="anchor" href="#item-arm_paths">arm_paths</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn arm_paths(self: MatchArm[]) -&#62; u64</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-lifted">
+          <h3>
+            <a class="anchor" href="#item-lifted">lifted</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn lifted(self: Expr, rest: Expr) -&#62; Expr?</code></pre>
+
+          <div class="doc"><p><code>self</code> followed by <code>rest</code>, with each <code>continue</code> of <code>self</code> replaced by the end of the body, and <code>rest</code> where <code>self</code> falls through. <code>none</code> when that cannot be said.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-followed_by_end">
+          <h3>
+            <a class="anchor" href="#item-followed_by_end">followed_by_end</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn followed_by_end(self: Expr, kind: ExprKind, rest: Expr) -&#62; Expr</code></pre>
+
+          <div class="doc"><p>The branching statement <code>self</code> rebuilt as <code>kind</code>, with what follows it in the body already inside its arms, so only the end of the body is left to come after: the statement is then a statement, its arms all being worth nothing, whose value is <code>rest</code>'s own end.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-unit_tail">
+          <h3>
+            <a class="anchor" href="#item-unit_tail">unit_tail</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn unit_tail(self: Expr) -&#62; Expr</code></pre>
+
+          <div class="doc"><p><code>self</code> with the <code>0</code> it ends in made worth nothing: a statement's arms all are, so that the statement can be one.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-tail_marker">
+          <h3>
+            <a class="anchor" href="#item-tail_marker">tail_marker</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn tail_marker(self: Expr) -&#62; Expr</code></pre>
+
+          <div class="doc"><p>What <code>self</code> ends in: the end of the body, or the <code>()</code> an arm is worth.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-lifted_arm">
+          <h3>
+            <a class="anchor" href="#item-lifted_arm">lifted_arm</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn lifted_arm(self: MatchArm, rest: Expr) -&#62; MatchArm?</code></pre>
+
+          <div class="doc"><p><code>arm</code> with <code>rest</code> after what its body does, unless a name the arm binds is one <code>rest</code> mentions.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-then">
+          <h3>
+            <a class="anchor" href="#item-then">then</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn then(self: Expr, rest: Expr) -&#62; Expr?</code></pre>
+
+          <div class="doc"><p><code>self</code>, which has no <code>continue</code>, followed by <code>rest</code>: where it ends is where <code>rest</code> begins.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

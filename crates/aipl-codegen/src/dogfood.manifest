@@ -54,7 +54,7 @@
 ; variant __m98__ElementKind 32 Binder(8:str) Text(8:str) Letter(8:char) Number(8:i64)
 ; variant __m103__Arity 8 One ZeroOrMore OneOrMore ReturnsMany
 ; struct __m97__Expr$__m97__ExprKind 160 boxed kind@0:__m97__ExprKind span@8:__builtin_Span value_span@24:__builtin_Span name_span@40:__builtin_Span source@56:str written@80:__m97__WrittenNames?
-; variant __m97__ExprKind 112 boxed Num(8:i64) Bool(8:bool) Str(8:str) Char(8:char) Ident(8:str,32:__m52__Callee) Call(8:__m97__CallName,40:__m97__Expr$__m97__ExprKind[],64:bool,72:__m52__Callee) Neg(8:__m97__Expr$__m97__ExprKind) If(8:__m97__Expr$__m97__ExprKind,16:__m97__Expr$__m97__ExprKind,24:__m97__Expr$__m97__ExprKind) Construct(8:str,32:__m97__FieldInit[]) Field(8:__m97__Expr$__m97__ExprKind,16:str) Let(8:str,32:__m96__Ty?,48:__m97__Expr$__m97__ExprKind,56:__m97__Expr$__m97__ExprKind) LetMut(8:str,32:__m96__Ty?,48:__m97__Expr$__m97__ExprKind,56:__m97__Expr$__m97__ExprKind) Assign(8:__m97__Expr$__m97__ExprKind,16:__m97__Expr$__m97__ExprKind,24:__m97__Expr$__m97__ExprKind) For(8:str,32:__m97__Expr$__m97__ExprKind,40:__m97__Expr$__m97__ExprKind,48:str?) While(8:__m97__Expr$__m97__ExprKind,16:__m97__Expr$__m97__ExprKind) Shim(8:str,32:__tuple$str$str[],56:__m97__Expr$__m97__ExprKind) None Match(8:__m97__Expr$__m97__ExprKind,16:__m97__MatchArm[]) IfLet(8:__m97__MatchArm,16:__m97__Expr$__m97__ExprKind,24:__m97__Expr$__m97__ExprKind) ArrayLit(8:__m97__Expr$__m97__ExprKind[]) Spread(8:__m97__Expr$__m97__ExprKind) SetLit(8:__m97__Expr$__m97__ExprKind[],32:__m96__SetOrder) DictLit(8:__tuple$__m97__Expr___m97__ExprKind$__m97__Expr___m97__ExprKind[]) Index(8:__m97__Expr$__m97__ExprKind,16:__m97__Expr$__m97__ExprKind) Slice(8:__m97__Expr$__m97__ExprKind,16:__m97__Expr$__m97__ExprKind?,32:__m97__Expr$__m97__ExprKind?) Try(8:__m97__Expr$__m97__ExprKind) Unit Seq(8:__m97__Expr$__m97__ExprKind,16:__m97__Expr$__m97__ExprKind) Return(8:__m97__Expr$__m97__ExprKind) Lambda(8:__m97__LambdaParam[],32:__m97__Expr$__m97__ExprKind,40:__m97__Capture[]) TupleLit(8:__m97__Expr$__m97__ExprKind[]) KwArg(8:str,32:__m97__Expr$__m97__ExprKind,40:bool) TypeArgs(8:__m97__Expr$__m97__ExprKind,16:__m96__Ty[]) LetPattern(8:__m97__Binding,16:__m97__Expr$__m97__ExprKind,24:__m97__Expr$__m97__ExprKind) ForPattern(8:__m97__Binding,16:__m97__Expr$__m97__ExprKind,24:__m97__Expr$__m97__ExprKind,32:str?) ProviderShim(8:str,32:__m97__Expr$__m97__ExprKind[],56:__m97__Expr$__m97__ExprKind) FloatLit(8:str) FieldProjection(8:__m97__Expr$__m97__ExprKind,16:str) MethodProjection(8:__m97__Expr$__m97__ExprKind,16:str,40:__m97__Expr$__m97__ExprKind[]) Interpolation(8:__m97__Expr$__m97__ExprKind) Range(8:__m97__Expr$__m97__ExprKind,16:__m97__Expr$__m97__ExprKind) Matches(8:__m97__Expr$__m97__ExprKind,16:__m97__MatchArm[])
+; variant __m97__ExprKind 112 boxed Num(8:i64) Bool(8:bool) Str(8:str) Char(8:char) Ident(8:str,32:__m52__Callee) Call(8:__m97__CallName,40:__m97__Expr$__m97__ExprKind[],64:bool,72:__m52__Callee) Neg(8:__m97__Expr$__m97__ExprKind) If(8:__m97__Expr$__m97__ExprKind,16:__m97__Expr$__m97__ExprKind,24:__m97__Expr$__m97__ExprKind) Construct(8:str,32:__m97__FieldInit[]) Field(8:__m97__Expr$__m97__ExprKind,16:str) Let(8:str,32:__m96__Ty?,48:__m97__Expr$__m97__ExprKind,56:__m97__Expr$__m97__ExprKind) LetMut(8:str,32:__m96__Ty?,48:__m97__Expr$__m97__ExprKind,56:__m97__Expr$__m97__ExprKind) Assign(8:__m97__Expr$__m97__ExprKind,16:__m97__Expr$__m97__ExprKind,24:__m97__Expr$__m97__ExprKind) For(8:str,32:__m97__Expr$__m97__ExprKind,40:__m97__Expr$__m97__ExprKind,48:str?) While(8:__m97__Expr$__m97__ExprKind,16:__m97__Expr$__m97__ExprKind) Shim(8:str,32:__tuple$str$str[],56:__m97__Expr$__m97__ExprKind) None Match(8:__m97__Expr$__m97__ExprKind,16:__m97__MatchArm[]) IfLet(8:__m97__MatchArm,16:__m97__Expr$__m97__ExprKind,24:__m97__Expr$__m97__ExprKind) ArrayLit(8:__m97__Expr$__m97__ExprKind[]) Spread(8:__m97__Expr$__m97__ExprKind) SetLit(8:__m97__Expr$__m97__ExprKind[],32:__m96__SetOrder) DictLit(8:__tuple$__m97__Expr___m97__ExprKind$__m97__Expr___m97__ExprKind[]) Index(8:__m97__Expr$__m97__ExprKind,16:__m97__Expr$__m97__ExprKind) Slice(8:__m97__Expr$__m97__ExprKind,16:__m97__Expr$__m97__ExprKind?,32:__m97__Expr$__m97__ExprKind?) Try(8:__m97__Expr$__m97__ExprKind) Unit Seq(8:__m97__Expr$__m97__ExprKind,16:__m97__Expr$__m97__ExprKind) Return(8:__m97__Expr$__m97__ExprKind) Lambda(8:__m97__LambdaParam[],32:__m97__Expr$__m97__ExprKind,40:__m97__Capture[]) TupleLit(8:__m97__Expr$__m97__ExprKind[]) KwArg(8:str,32:__m97__Expr$__m97__ExprKind,40:bool) TypeArgs(8:__m97__Expr$__m97__ExprKind,16:__m96__Ty[]) LetPattern(8:__m97__Binding,16:__m97__Expr$__m97__ExprKind,24:__m97__Expr$__m97__ExprKind) ForPattern(8:__m97__Binding,16:__m97__Expr$__m97__ExprKind,24:__m97__Expr$__m97__ExprKind,32:str?) ProviderShim(8:str,32:__m97__Expr$__m97__ExprKind[],56:__m97__Expr$__m97__ExprKind) FloatLit(8:str) FieldProjection(8:__m97__Expr$__m97__ExprKind,16:str) MethodProjection(8:__m97__Expr$__m97__ExprKind,16:str,40:__m97__Expr$__m97__ExprKind[]) Interpolation(8:__m97__Expr$__m97__ExprKind) Range(8:__m97__Expr$__m97__ExprKind,16:__m97__Expr$__m97__ExprKind) Matches(8:__m97__Expr$__m97__ExprKind,16:__m97__MatchArm[]) Continue
 ; variant __m97__CallName 32 Spelled(8:str) Synthesized
 ; struct __m97__FieldInit 56 boxed name@0:str value@24:__m97__Expr$__m97__ExprKind name_span@32:__builtin_Span shorthand@48:bool
 ; struct __m97__MatchArm 112 boxed pattern@0:__m98__Pat body@8:__m97__Expr$__m97__ExprKind span@16:__builtin_Span written@32:__m97__WrittenNames?
@@ -591,50 +591,51 @@
 ; data 422 __tostr_lit_59 576974686f7574
 ; data 423 __tostr_lit_60 5468726f7567686f7574
 ; data 424 __tostr_lit_61 4d617463686573
-; data 425 __tostr_lit_62 45714571
-; data 426 __tostr_lit_63 4e65
-; data 427 __tostr_lit_64 4172726f77
-; data 428 __tostr_lit_65 4661744172726f77
-; data 429 __tostr_lit_66 416e64416e64
-; data 430 __tostr_lit_67 4f724f72
-; data 431 __tostr_lit_68 50697065
-; data 432 __tostr_lit_69 446f74446f74
-; data 433 __tostr_lit_70 506c7573506c7573
-; data 434 __tostr_lit_71 4d696e75734d696e7573
-; data 435 __tostr_lit_72 506c75734571
-; data 436 __tostr_lit_73 4d696e75734571
-; data 437 __tostr_lit_74 537461724571
-; data 438 __tostr_lit_75 536c6173684571
-; data 439 __tostr_lit_76 4571
-; data 440 __tostr_lit_77 4c74
-; data 441 __tostr_lit_78 4c65
-; data 442 __tostr_lit_79 4774
-; data 443 __tostr_lit_80 4765
-; data 444 __tostr_lit_81 42616e67
-; data 445 __tostr_lit_82 506c7573
-; data 446 __tostr_lit_83 4d696e7573
-; data 447 __tostr_lit_84 53746172
-; data 448 __tostr_lit_85 536c617368
-; data 449 __tostr_lit_86 50657263656e74
-; data 450 __tostr_lit_87 506572696f64
-; data 451 __tostr_lit_88 436f6d6d61
-; data 452 __tostr_lit_89 436f6c6f6e
-; data 453 __tostr_lit_90 436f6c6f6e436f6c6f6e
-; data 454 __tostr_lit_91 53656d69
-; data 455 __tostr_lit_92 5175657374696f6e
-; data 456 __tostr_lit_93 48617368
-; data 457 __tostr_lit_94 446f6c6c6172
-; data 458 __tostr_lit_95 4c506172656e
-; data 459 __tostr_lit_96 52506172656e
-; data 460 __tostr_lit_97 4c4272616365
-; data 461 __tostr_lit_98 524272616365
-; data 462 __tostr_lit_99 4c427261636b6574
-; data 463 __tostr_lit_100 52427261636b6574
-; data 464 __tostr_lit_101 466c6f61744c6974
-; data 465 __tostr_lit_102 28
-; data 466 __tostr_lit_103 29
-; data 467 __tostr_lit_104 74727565
-; data 468 __tostr_lit_105 66616c7365
+; data 425 __tostr_lit_62 436f6e74696e7565
+; data 426 __tostr_lit_63 45714571
+; data 427 __tostr_lit_64 4e65
+; data 428 __tostr_lit_65 4172726f77
+; data 429 __tostr_lit_66 4661744172726f77
+; data 430 __tostr_lit_67 416e64416e64
+; data 431 __tostr_lit_68 4f724f72
+; data 432 __tostr_lit_69 50697065
+; data 433 __tostr_lit_70 446f74446f74
+; data 434 __tostr_lit_71 506c7573506c7573
+; data 435 __tostr_lit_72 4d696e75734d696e7573
+; data 436 __tostr_lit_73 506c75734571
+; data 437 __tostr_lit_74 4d696e75734571
+; data 438 __tostr_lit_75 537461724571
+; data 439 __tostr_lit_76 536c6173684571
+; data 440 __tostr_lit_77 4571
+; data 441 __tostr_lit_78 4c74
+; data 442 __tostr_lit_79 4c65
+; data 443 __tostr_lit_80 4774
+; data 444 __tostr_lit_81 4765
+; data 445 __tostr_lit_82 42616e67
+; data 446 __tostr_lit_83 506c7573
+; data 447 __tostr_lit_84 4d696e7573
+; data 448 __tostr_lit_85 53746172
+; data 449 __tostr_lit_86 536c617368
+; data 450 __tostr_lit_87 50657263656e74
+; data 451 __tostr_lit_88 506572696f64
+; data 452 __tostr_lit_89 436f6d6d61
+; data 453 __tostr_lit_90 436f6c6f6e
+; data 454 __tostr_lit_91 436f6c6f6e436f6c6f6e
+; data 455 __tostr_lit_92 53656d69
+; data 456 __tostr_lit_93 5175657374696f6e
+; data 457 __tostr_lit_94 48617368
+; data 458 __tostr_lit_95 446f6c6c6172
+; data 459 __tostr_lit_96 4c506172656e
+; data 460 __tostr_lit_97 52506172656e
+; data 461 __tostr_lit_98 4c4272616365
+; data 462 __tostr_lit_99 524272616365
+; data 463 __tostr_lit_100 4c427261636b6574
+; data 464 __tostr_lit_101 52427261636b6574
+; data 465 __tostr_lit_102 466c6f61744c6974
+; data 466 __tostr_lit_103 28
+; data 467 __tostr_lit_104 29
+; data 468 __tostr_lit_105 74727565
+; data 469 __tostr_lit_106 66616c7365
 
 ; __m52__builtin_table
-; source-fingerprint 14320858547416738914
+; source-fingerprint 6072414702693829090
