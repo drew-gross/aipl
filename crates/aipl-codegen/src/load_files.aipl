@@ -42,6 +42,7 @@ import {
     logical_not as !,
     logical_or as ||,
     map,
+    map_err,
     push,
     read_file_to_string,
     reverse,
@@ -64,7 +65,6 @@ import {
     location_label,
     root_label,
 } from "./file_labels.aipl";
-import { ParseFailure } from "./grammar_aipl.aipl";
 import { import_path } from "./import_path.aipl";
 import { Builtins, Import, ImportDecl, ImportName, Item, Library, Path } from "./item.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
@@ -433,17 +433,14 @@ fn in_file(file: FileSource, message: str, span: Span) -> Diagnostic {
 # against it.
 fn load_source(project_root: str?, path: str, source: str, index: u64) -> LoadedFile!Diagnostic[] {
     let file = file_source(path, source, project_root);
-    match (parse_and_bake(source, path.location_label(project_root))) {
-        err(ParseFailure { errors }) => err(errors.map(|error| in_file(
-            file,
-            error.message,
-            error.span,
-        ))),
-        ok(PartialLoad { program, lints, type_uses }) => if (lints.is_nonempty()) {
-            err(lints.map(|hit| in_file(file, hit.message, hit.span)))
-        } else {
-            ok(prepared(path, index, source, program.items, type_uses))
-        },
+    let PartialLoad { program, lints, type_uses } = parse_and_bake(
+        source,
+        path.location_label(project_root),
+    ).map_err(|failure| failure.errors.map(|error| in_file(file, error.message, error.span)))?;
+    if (lints.is_nonempty()) {
+        err(lints.map(|hit| in_file(file, hit.message, hit.span)))
+    } else {
+        ok(prepared(path, index, source, program.items, type_uses))
     }
 }
 

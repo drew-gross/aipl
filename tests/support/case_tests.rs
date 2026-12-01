@@ -1056,6 +1056,7 @@ case_tests! {
     crates_aipl_codegen_src_lint_match_case_try_as_case = "crates/aipl-codegen/src/lint/match_case_try_as_case",
     crates_aipl_codegen_src_lint_match_is_some_and = "crates/aipl-codegen/src/lint/match_is_some_and",
     crates_aipl_codegen_src_lint_match_map_err = "crates/aipl-codegen/src/lint/match_map_err",
+    crates_aipl_codegen_src_lint_match_map_err_try = "crates/aipl-codegen/src/lint/match_map_err_try",
     crates_aipl_codegen_src_lint_match_map_ok = "crates/aipl-codegen/src/lint/match_map_ok",
     crates_aipl_codegen_src_lint_match_map_value_or = "crates/aipl-codegen/src/lint/match_map_value_or",
     crates_aipl_codegen_src_lint_match_only = "crates/aipl-codegen/src/lint/match_only",

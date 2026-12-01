@@ -120,6 +120,9 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  why is the load_source result passed into 2 if-lets instead of one match? Can we lint against that?
+  in keeping with design principle #2, load_source, when there are lint errors, should return the program and the lint errors, so that we can continue searching for lint errors in the imports of the lint-failing file
+  become less reliant on project root and canonicalization simply by disallowing relative paths (i.e. .. in paths) in imports
   all the places in lint where we have an array that has to be 2 elements and one has to be X and the other Y but we don't know the order, we can sort first, which should let us do a much cleaner destructuring match
   lower ? to it's test vs. non-test form before doing optimizations so that mono doesn't have to care (inlining has a check, cx has an in_test flag)
   inline fetch() in load_files
@@ -886,6 +889,7 @@ loops:
   allow loops over spans to be i64, probably by using flex ints? maybe by allowing a type in the let?
 
 assert:
+  assert should show the column number as well as line number
   assert should not cause the test to stop, we can keep running the subsequent lines in most cases (e.g. past write file effects at least until all effects are shimmed) and then it gets baked into a return, not an abort. Then there is no such thing as ABORTING_BUILTINS
 
 allocator:

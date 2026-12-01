@@ -1,0 +1,123 @@
+# The `match_map_err_try` lint:
+#
+#     match (r) {
+#         ok(v) => rest,
+#         err(e) => err(g),
+#     }
+#
+# — as the last thing a function does: a result whose error side is rebuilt into the
+# function's own error, and whose value carries on. That is
+# `let v = r.map_err(|e| g)?;` followed by `rest`, which says the early exit first and
+# leaves the rest of the function at one level instead of inside an arm.
+#
+# It has to be the function's *tail* (see `tail_matches`): the `?` returns the rebuilt
+# error from the function, which is only the `match`'s own answer when the `match` is what
+# the function returns. The `err` arm has to be `err(..)` of something other than its own
+# binding (`err(e) => err(e)` is a plain `?`, which this lint does not advise), and the
+# other arm has to be `ok(..)` over a single pattern, a name or a destructuring, which
+# becomes the `let`'s. `match_map_err` has the shape whose `ok` arm only passes its value
+# through.
+#
+# The hit points at the `err(..)` arm's body, a short line the formatter keeps in place, so
+# `#[allow]` squelches it.
+
+import {
+    as_case,
+    equal as ==,
+    find_if,
+    is_empty,
+    len,
+    logical_not as !,
+    map,
+    not_equal as !=,
+    only,
+} from builtins;
+import { Err, MapErr } from "../builtin_table.aipl";
+import { Expr, Match } from "../expr.aipl";
+import { Pat, pat_text } from "../pat.aipl";
+import { lint_with_unfilled } from "./lint.aipl";
+import { LintHit, shown, unfilled } from "./lint_hit.aipl";
+import { names_case, payload_binders, receiver_text } from "./option_match.aipl";
+import { rebuilds } from "./result_match.aipl";
+
+# The hit for the `match` `self`, a tail match of the function, when it rebuilds a result's
+# error side and carries on with its value.
+pub fn match_map_err_try(self: Expr) -> LintHit? {
+    let Match(scrutinee, arms) = self.kind.as_case::<Match>()?;
+    if (arms.len() != 2) { return none; };
+    let err_arm = arms.find_if(|arm| arm.pattern.names_case("err"))?;
+    let err_binder = err_arm.pattern.payload_binders()?.only()?;
+    if (!err_arm.body.rebuilds(Err, err_binder)) { return none; };
+    let ok_pattern = arms.find_if(|arm| arm.pattern.ok_payload() != none)?.pattern.ok_payload()?;
+    some(unfilled(
+        MapErr,
+        `this \`match\` only rebuilds the error and otherwise carries on with the value — write "let {ok_pattern} = {scrutinee.receiver_text()}.`,
+        `(|{err_binder}| ..)?;" and continue with the \`ok\` arm's body`,
+        err_arm.body.span,
+    ))
+}.test({
+    // A name bound by the `ok` arm, in either arm order; the hit is the `err` arm's body.
+    assert(lint_with_unfilled(
+        "fn f(r: i64!str) -> i64!P { match (r) { ok(v) => ok(v + 1), err(e) => err(P { m: e }) } }",
+        "match_map_err_try",
+    )?.shown() == [
+        """this `match` only rebuilds the error and otherwise carries on with the value — write "let v = r.Builtin(MapErr)(|e| ..)?;" and continue with the `ok` arm's body""",
+    ]);
+    assert(lint_with_unfilled(
+        "fn f(r: i64!str) -> i64!P { match (r) { err(e) => err(g(e)), ok(v) => ok(v + 1) } }",
+        "match_map_err_try",
+    )?.shown() == [
+        """this `match` only rebuilds the error and otherwise carries on with the value — write "let v = r.Builtin(MapErr)(|e| ..)?;" and continue with the `ok` arm's body""",
+    ]);
+
+    // A destructuring `ok` pattern becomes the `let`'s.
+    assert(lint_with_unfilled(
+        "fn f(r: Pt!str) -> i64!P { match (r) { ok(Pt { x }) => ok(x), err(e) => err(g(e)) } }",
+        "match_map_err_try",
+    )?.shown() == [
+        """this `match` only rebuilds the error and otherwise carries on with the value — write "let Pt { x } = r.Builtin(MapErr)(|e| ..)?;" and continue with the `ok` arm's body""",
+    ]);
+
+    // Not the shape: the error is handed back unchanged (a plain `?`), the `err` arm leaves
+    // the result world, the `ok` arm ignores its payload or is a catch-all, and the `match`
+    // is not what the function returns.
+    assert(
+        lint_with_unfilled(
+            "fn f(r: i64!str) -> i64!str { match (r) { ok(v) => ok(v + 1), err(e) => err(e) } }",
+            "match_map_err_try",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(r: i64!str) -> i64 { match (r) { ok(v) => v + 1, err(e) => 0 } }",
+            "match_map_err_try",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(r: i64!str) -> i64!P { match (r) { ok(..) => ok(1), err(e) => err(g(e)) } }",
+            "match_map_err_try",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(r: i64!str) -> i64!P { match (r) { _ => ok(1), err(e) => err(g(e)) } }",
+            "match_map_err_try",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(r: i64!str) -> i64!P { let n = match (r) { ok(v) => ok(v + 1), err(e) => err(g(e)) }; n }",
+            "match_map_err_try",
+        )?.is_empty(),
+    );
+})
+
+# What an `ok(..)` pattern binds, as written: a name, or the one sub-pattern it destructures.
+fn ok_payload(self: Pat) -> str? {
+    match (self) {
+        Ctor(name, bindings, _) => if (name == "ok") { bindings.only() } else { none },
+        Nested(name, args) => if (name == "ok") { args.only().map(pat_text) } else { none },
+        _ => none,
+    }
+}

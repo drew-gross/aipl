@@ -1081,10 +1081,8 @@ pub fn lex_scoped<K>(self: str, rules: TokenRule<K>[]) -> ScopeSpan[]!LexError {
 # the same rules in the same order, so whatever this refuses `lex` refuses at the
 # same byte.
 pub fn lex_kinds<K>(self: str, rules: TokenRule<K>[]) -> K[]!str {
-    match (self.lex_all(rules, Kinds)) {
-        ok(all) => ok(all.kinds),
-        err(e) => err(e.message),
-    }
+    let LexAll { kinds } = self.lex_all(rules, Kinds).map_err(|e| e.message)?;
+    ok(kinds)
 }
 
 pub fn lex<K>(self: str, rules: TokenRule<K>[]) -> LexResult<K>!LexError {

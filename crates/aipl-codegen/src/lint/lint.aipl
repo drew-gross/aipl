@@ -76,6 +76,7 @@ import { match_case_as_case } from "./match_case_as_case.aipl";
 import { match_case_try_as_case } from "./match_case_try_as_case.aipl";
 import { match_is_some_and } from "./match_is_some_and.aipl";
 import { match_map_err } from "./match_map_err.aipl";
+import { match_map_err_try } from "./match_map_err_try.aipl";
 import { match_map_ok } from "./match_map_ok.aipl";
 import { match_map_value_or } from "./match_map_value_or.aipl";
 import { match_only } from "./match_only.aipl";
@@ -120,6 +121,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "match_map_value_or", run: OfMatch(match_map_value_or) },
         Lint { name: "match_map_err", run: OfMatch(match_map_err) },
         Lint { name: "match_map_ok", run: OfMatch(match_map_ok) },
+        Lint { name: "match_map_err_try", run: OfTailMatches(match_map_err_try) },
         Lint { name: "match_case_as_case", run: OfMatch(match_case_as_case) },
         Lint { name: "match_case_try_as_case", run: OfTailMatches(match_case_try_as_case) },
         Lint { name: "let_else_as_case", run: OfTailMatches(let_else_as_case) },
