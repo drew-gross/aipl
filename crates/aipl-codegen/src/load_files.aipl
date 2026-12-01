@@ -164,80 +164,79 @@ pub fn load_files(
                 }
             },
         };
-        if (let some(source) = text) {
-            match (load_source(project_root, path, source, files.len())) {
-                err(found) => {
-                    set errors.extend(found);
-                    set failed.push(path);
-                },
-                ok(loaded) => {
-                    // A source the caller supplied takes its turn where it was queued, whoever
-                    // imports it.
-                    for (let dependency : loaded.imports
-                        .filter(|dependency| !supplied.contains(dependency.target))
-                        .reverse()) {
-                        set queue.push(Read(
-                            dependency.target,
-                            some(ImportedBy {
-                                importer: path,
-                                written: dependency.written,
-                                span: dependency.span,
-                            }),
-                        ));
-                    }
-                    set files.push(LoadedFile {
-                        ..loaded,
-                        builtin: builtin_paths.contains(path) || matches (next) { Builtin(..) },
-                    });
+        let some(source) = text else { continue; };
+        match (load_source(project_root, path, source, files.len())) {
+            err(found) => {
+                set errors.extend(found);
+                set failed.push(path);
+            },
+            ok(loaded) => {
+                // A source the caller supplied takes its turn where it was queued, whoever
+                // imports it.
+                for (let dependency : loaded.imports
+                    .filter(|dependency| !supplied.contains(dependency.target))
+                    .reverse()) {
+                    set queue.push(Read(
+                        dependency.target,
+                        some(ImportedBy {
+                            importer: path,
+                            written: dependency.written,
+                            span: dependency.span,
+                        }),
+                    ));
+                }
+                set files.push(LoadedFile {
+                    ..loaded,
+                    builtin: builtin_paths.contains(path) || matches (next) { Builtin(..) },
+                });
 
-                    // The AIPL-implemented builtins the files so far reach are queued like any
-                    // import, and one already loaded or queued is skipped when its turn comes. A
-                    // file that follows can add to what is reached, which is why this is asked
-                    // after each one: the companions need every file's imports to decide.
-                    let imported = files
-                        $builtin_imports
-                        .join()
-                        .map(|dependency| table.imported_callee(
-                            dependency.library,
-                            dependency.name.name,
-                        ))
-                        .collect_ok();
+                // The AIPL-implemented builtins the files so far reach are queued like any
+                // import, and one already loaded or queued is skipped when its turn comes. A
+                // file that follows can add to what is reached, which is why this is asked
+                // after each one: the companions need every file's imports to decide.
+                let imported = files
+                    $builtin_imports
+                    .join()
+                    .map(|dependency| table.imported_callee(
+                        dependency.library,
+                        dependency.name.name,
+                    ))
+                    .collect_ok();
 
-                    // What a builtin file implements is present too, and may have companions: the
-                    // root of `aipl check` defines its builtin rather than importing it.
-                    let implemented = files
-                        .filter(|file| file.builtin)
-                        .map(|file| table.implemented_in(file.path.file_label()))
-                        .collect_ok()
-                        $arm;
-                    let present = [
-                        ..imported,
-                        ..files$syntax_builtins.join(),
-                        ..implemented,
-                    ].distinct();
+                // What a builtin file implements is present too, and may have companions: the
+                // root of `aipl check` defines its builtin rather than importing it.
+                let implemented = files
+                    .filter(|file| file.builtin)
+                    .map(|file| table.implemented_in(file.path.file_label()))
+                    .collect_ok()
+                    $arm;
+                let present = [
+                    ..imported,
+                    ..files$syntax_builtins.join(),
+                    ..implemented,
+                ].distinct();
 
-                    // In an order of their own: a file's index is its place in the load order and
-                    // is in the name of everything it defines, so the same program must get the
-                    // same names, and the same IR, from one run to the next.
-                    let wanted = [
-                        ..present,
-                        ..companions(present, files.any(|file| file.mentions_grid)),
-                    ]
-                        .distinct()
-                        .map(|callee| table.source_file_of(callee))
-                        .collect_ok()
-                        .map(|file| `{builtin_dir}/{file}`)
-                        .sort()
-                        .filter(|path| !builtin_paths.contains(path));
-                    set builtin_paths.extend(wanted);
-                    // A builtin that was loaded as an ordinary file is a builtin from here on.
-                    set files = files.map(|file| LoadedFile {
-                        ..file,
-                        builtin: file.builtin || wanted.contains(file.path),
-                    });
-                    set queue.extend(wanted.reverse().map(Builtin));
-                },
-            };
+                // In an order of their own: a file's index is its place in the load order and
+                // is in the name of everything it defines, so the same program must get the
+                // same names, and the same IR, from one run to the next.
+                let wanted = [
+                    ..present,
+                    ..companions(present, files.any(|file| file.mentions_grid)),
+                ]
+                    .distinct()
+                    .map(|callee| table.source_file_of(callee))
+                    .collect_ok()
+                    .map(|file| `{builtin_dir}/{file}`)
+                    .sort()
+                    .filter(|path| !builtin_paths.contains(path));
+                set builtin_paths.extend(wanted);
+                // A builtin that was loaded as an ordinary file is a builtin from here on.
+                set files = files.map(|file| LoadedFile {
+                    ..file,
+                    builtin: file.builtin || wanted.contains(file.path),
+                });
+                set queue.extend(wanted.reverse().map(Builtin));
+            },
         };
     }
     // Every import of a source the caller supplied has to name one that was.

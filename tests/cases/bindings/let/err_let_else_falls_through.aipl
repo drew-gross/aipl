@@ -11,7 +11,7 @@ fn pick(o: i64?) -> i64 {
 }
 
 --- check --compile ---
-error: the `else` of a `let .. else` has to leave the function, as in `else { return none; }`
+error: the `else` of a `let .. else` has to leave the function or go on to the next iteration, as in `else { return none; }` or `else { continue; }`
  --> ./tests/cases/bindings/let/err_let_else_falls_through.aipl:8:9
   |
 8 |         print("nothing");

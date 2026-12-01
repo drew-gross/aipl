@@ -6,11 +6,13 @@ import {
     drop_last,
     equal as ==,
     first,
+    get,
     is_empty,
     last,
     less_than as <,
     push,
     saturating_remainder as %,
+    wrapping_add as +,
     wrapping_add_assign as +=,
     wrapping_increment as ++,
 } from builtins;
@@ -73,6 +75,18 @@ fn first_letters(words: str[]) -> str {
     `{out} {seen}`
 }.test({
     assert(first_letters(["ab", "", "cd"]) == "ac 2");
+})
+
+# A `let .. else` continues as it may return: the names it binds are valid below it.
+fn doubled_known(words: str[], sizes: #{str: i64}) -> i64[] {
+    mut out: i64[] = [];
+    for (let word : words) {
+        let some(size) = sizes.get(word) else { continue; };
+        set out.push(size + size);
+    }
+    out
+}.test({
+    assert(doubled_known(["a", "zz", "b"], #{"a": 1, "b": 5}) == [2, 10]);
 })
 
 # `while (let ..)` goes back to asking for the next value.

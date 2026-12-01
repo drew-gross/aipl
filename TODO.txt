@@ -1003,6 +1003,7 @@ vscode:
   discoverServer is a terrible idea. The vscode extension should operator on the principle of aipl projects are expected to check in the compiler (this is awkward for this project, for now just have it get the one from the wc project I guess?)
 
 handoff:
+  maybe make handoff regenerated staged IR first, to avoid having to run many of the tests twice?
   make a "background handoff" mode to run when I'm playing games
   add a guard to make sure handoff isn't running in parallel
   Run aipl check tests in a parallel work queue, rather than by shard (more advanced test runner)

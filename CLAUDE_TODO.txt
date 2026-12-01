@@ -9,7 +9,7 @@ lints:
   `matches (x) { .. }` over an optional or a result is refused with "a `_` arm stands for the cases of a variant" (the `_ => false` it lowers to); the message should say to use `is_some` / `is_err_and` or name both cases
   `matches` takes no top-level array pattern ending in `..` (`["pub", ..]`; "a trailing `..` is only allowed at the top of an arm or `let`"), so match_bool_arms_matches leaves such a `match` alone; accept it in the grammar (an array alternative beside `pattern`) and drop the lint's bow-out
   a `continue` that without_continues cannot move (outside a loop, in a closure, or where moving what follows would copy it) is desugared to a call of `continue`, so it fails as `call to undefined fn "continue"`; give it a message of its own
-  `continue;` is in the language; convert loops that wrap their whole body in one `if` (the `if (..) { rest }` shape), and weigh a lint for it; `let .. else { continue; }` is refused (the else has to `return`) and could be allowed in a loop
+  `continue;` is in the language; convert loops that wrap their whole body in one `if` (the `if (..) { rest }` shape), and weigh a lint for it
 
 without (refinements; goal: `desugared` returns an Expr that cannot hold LetPattern/ForPattern/ProviderShim, checked):
   narrowing in the else of `if (let ..)` / `matches` (a `match` narrows a scrutinee that is a local or a field path off one that never changes: to the cases left in a `_` arm, to the case itself in that case's arm); a `match` on a call or a `mut` local, and `Opt`/`Res` scrutinees, still do not narrow

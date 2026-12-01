@@ -2764,8 +2764,8 @@ fn lower_binding(src: str, node: Parts, kids: Ast[], mutable: bool) -> Ast!Parse
 
 # `let PATTERN = value else { .. };`. The block is what runs when the pattern does
 # not match, and the rest of the block cannot be reached from it, so it has to
-# leave the function: otherwise the binding the pattern makes would be missing
-# below it.
+# leave the function or go on to the next iteration of its loop: otherwise the binding the
+# pattern makes would be missing below it.
 fn let_else(
     pattern: Pat,
     value: Expr,
@@ -2775,18 +2775,18 @@ fn let_else(
 ) -> Ast!ParseError {
     if (!otherwise.diverges()) {
         return err(ParseError {
-            message: "the `else` of a `let .. else` has to leave the function, as in `else { return none; }`",
+            message: "the `else` of a `let .. else` has to leave the function or go on to the next iteration, as in `else { return none; }` or `else { continue; }`",
             span: otherwise.span,
         });
     };
     ok(AStmt(SLetElse(pattern, value, otherwise, join_spans(sp, value.span), written)))
 }
 
-# Whether running `self` always ends in a `return`: it is one, or a sequence one of
+# Whether running `self` always ends in a `return` or a `continue`: it is one, or a sequence one of
 # whose steps is, or a branching form each of whose branches is.
 fn diverges(self: Expr) -> bool {
     match (self.kind) {
-        Return(..) => true,
+        Return(..) | Continue => true,
         Seq(first, rest) => first.diverges() || rest.diverges(),
         Let(_, _, _, rest) | LetMut(_, _, _, rest) | Assign(_, _, rest) => rest.diverges(),
         If(_, then, otherwise) => then.diverges() && otherwise.diverges(),
@@ -5464,6 +5464,12 @@ pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
             "{ for (let x : xs) { if (c) { if (d) { continue; }; }; h(); } }",
         ) == "Seq(For(x, xs, Seq(If(c, Seq(If(d, Seq(continue(), ()), ()), ()), ()), Seq(h(), 0))), ())",
     );
+    // A `let .. else` may continue its loop as it may return: the names it binds are valid below it.
+    assert(
+        block_dump(
+            "{ for (let x : xs) { let some(v) = x else { continue; }; f(v); g(v); } }",
+        ) == "Seq(For(x, xs, Seq(IfLet(some(v) => Seq(f(v), Seq(g(v), ())), x, ()), 0)), ())",
+    );
     // `matches` lowers to a `match` with one `true` arm per alternative and `_ => false` after.
     assert(
         block_dump(
@@ -5617,7 +5623,7 @@ pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
     assert(
         block_dump(
             "{ let some(v) = o else { 1 }; v }",
-        ) == "error: the `else` of a `let .. else` has to leave the function, as in `else { return none; }`",
+        ) == "error: the `else` of a `let .. else` has to leave the function or go on to the next iteration, as in `else { return none; }` or `else { continue; }`",
     );
     assert(
         block_dump(

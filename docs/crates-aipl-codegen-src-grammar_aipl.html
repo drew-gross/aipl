@@ -1525,7 +1525,7 @@ shim random seeded_with_clock() { body }
           </h3>
           <pre class="signature"><code>fn let_else(pattern: Pat, value: Expr, otherwise: Expr, sp: Span, written: WrittenNames) -&#62; Ast!ParseError</code></pre>
 
-          <div class="doc"><p><code>let PATTERN = value else { .. };</code>. The block is what runs when the pattern does not match, and the rest of the block cannot be reached from it, so it has to leave the function: otherwise the binding the pattern makes would be missing below it.</p></div>
+          <div class="doc"><p><code>let PATTERN = value else { .. };</code>. The block is what runs when the pattern does not match, and the rest of the block cannot be reached from it, so it has to leave the function or go on to the next iteration of its loop: otherwise the binding the pattern makes would be missing below it.</p></div>
 
 
 
@@ -1540,7 +1540,7 @@ shim random seeded_with_clock() { body }
           </h3>
           <pre class="signature"><code>fn diverges(self: Expr) -&#62; bool</code></pre>
 
-          <div class="doc"><p>Whether running <code>self</code> always ends in a <code>return</code>: it is one, or a sequence one of whose steps is, or a branching form each of whose branches is.</p></div>
+          <div class="doc"><p>Whether running <code>self</code> always ends in a <code>return</code> or a <code>continue</code>: it is one, or a sequence one of whose steps is, or a branching form each of whose branches is.</p></div>
 
 
 
@@ -1632,7 +1632,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-is_plain_index">is_plain_index</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn is_plain_index(__spat$120994: Expr) -&#62; bool</code></pre>
+          <pre class="signature"><code>fn is_plain_index(__spat$121119: Expr) -&#62; bool</code></pre>
 
           <div class="doc"><p>Whether <code>e</code> is cheap and pure enough to read more than once.</p></div>
 
@@ -1962,14 +1962,14 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-written_in">written_in</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn written_in(__spat$137856: Parts, src: str, skip: u64, stop: str, bare_is_case: bool) -&#62; WrittenNames</code></pre>
+          <pre class="signature"><code>fn written_in(__spat$137981: Parts, src: str, skip: u64, stop: str, bare_is_case: bool) -&#62; WrittenNames</code></pre>
 
           <div class="doc"><p>The names written in the tokens of <code>node</code> after its first <code>skip</code> and before the first <code>stop</code>.</p></div>
 
 
           <ul class="slots">
 
-            <li><code>__spat$137856: Parts</code>
+            <li><code>__spat$137981: Parts</code>
 
             </li>
 
@@ -2943,7 +2943,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-doc_lines_between">doc_lines_between</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$185402: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
+          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$185527: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
 
           <div class="doc"><p>The <code># ..</code> lines among <code>node</code>'s own tokens that start in <code>lo..hi</code>.</p></div>
 
@@ -2954,7 +2954,7 @@ if (let some(..) = target[__iset$N]) {
 
             </li>
 
-            <li><code>__spat$185402: Parts</code>
+            <li><code>__spat$185527: Parts</code>
 
             </li>
 
