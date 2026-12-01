@@ -137,45 +137,38 @@ pub fn load_files(
     mut files: LoadedFile[] = [];
     mut finished = false;
     while (!finished) {
-        while (queue.is_nonempty()) {
-            if (let some(next) = queue.last()) {
-                set queue = queue.drop_last();
-                let fetched = fetch(next, files, supplied).map_err(|error| failed(
+        while (let some(next) = queue.last()) {
+            set queue = queue.drop_last();
+            let fetched = fetch(next, files, supplied).map_err(|error| failed(
+                project_root,
+                files,
+                [error],
+                none,
+            ))?;
+            if (let Fetch(path, source) = fetched) {
+                let index = files.len();
+                let loaded = load_source(project_root, path, source, index).map_err(|errors| failed(
                     project_root,
                     files,
-                    [error],
-                    none,
+                    errors,
+                    some(Failing { path, source, index }),
                 ))?;
-                if (let Fetch(path, source) = fetched) {
-                    let index = files.len();
-                    let loaded = load_source(
-                        project_root,
-                        path,
-                        source,
-                        index,
-                    ).map_err(|errors| failed(
-                        project_root,
-                        files,
-                        errors,
-                        some(Failing { path, source, index }),
-                    ))?;
 
-                    // A source the caller supplied takes its turn where it was queued, whoever
-                    // imports it.
-                    for (let dependency : loaded.imports
-                        .filter(|dependency| !supplied.contains(dependency.target))
-                        .reverse()) {
-                        set queue.push(Read(
-                            dependency.target,
-                            some(ImportedBy {
-                                importer: path,
-                                written: dependency.written,
-                                span: dependency.span,
-                            }),
-                        ));
-                    }
-                    set files.push(LoadedFile { ..loaded, builtin: builtin_paths.contains(path) });
-                };
+                // A source the caller supplied takes its turn where it was queued, whoever
+                // imports it.
+                for (let dependency : loaded.imports
+                    .filter(|dependency| !supplied.contains(dependency.target))
+                    .reverse()) {
+                    set queue.push(Read(
+                        dependency.target,
+                        some(ImportedBy {
+                            importer: path,
+                            written: dependency.written,
+                            span: dependency.span,
+                        }),
+                    ));
+                }
+                set files.push(LoadedFile { ..loaded, builtin: builtin_paths.contains(path) });
             };
         }
 
