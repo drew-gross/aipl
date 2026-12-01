@@ -4418,7 +4418,7 @@ pub fn generate_dogfood_artifact(
     // reason the signature carries the diagnostics rather than panicking: a
     // `.unwrap()` here reports a merged-program failure as a `Debug` dump of the
     // errors, with the one useful fact — which file — buried in it.
-    let program = aipl_loader::load_program_sources(sources, dbg)?;
+    let program = aipl_loader::load_program_sources(sources)?;
     dogfood_artifact_of(&program, entries, dbg)
         .map_err(|errors| Diagnostics::new(errors, program.sources.clone()))
 }

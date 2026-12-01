@@ -33,7 +33,7 @@
 //! is exactly what every construction call carries by now, so one set of rules
 //! covers `f(1, k = 2)` and `Circle(1, color = "blue")` alike.
 //!
-//! [`flatten`]: super::Loader::flatten
+//! [`flatten`]: super::load_queue
 
 use std::collections::{HashMap, HashSet};
 

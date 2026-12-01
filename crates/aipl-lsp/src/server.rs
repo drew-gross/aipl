@@ -22,7 +22,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use aipl_index::SymbolKind;
-use aipl_syntax::{DebugOptions, Diagnostics, Error};
+use aipl_syntax::{Diagnostics, Error};
 use serde_json::{json, Value};
 
 use crate::analysis::Analyses;
@@ -939,8 +939,7 @@ pub fn diagnostics(snapshot: &Snapshot) -> Value {
 /// which reports anything an editor can point at, and all of which costs more
 /// than the rest put together.
 fn check(path: &Path, text: &str) -> Result<Navigation, Diagnostics> {
-    let debug = DebugOptions::new(false);
-    let program = aipl_loader::load_program_overlay(path, None, text, debug)?;
+    let program = aipl_loader::load_program_overlay(path, None, text)?;
     let found = |errors| Diagnostics::new(errors, program.sources.clone());
     let frontend = aipl_codegen::frontend(&program).map_err(found)?;
     // The `.test` blocks are checked as functions of their own when tests run, and

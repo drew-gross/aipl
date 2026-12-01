@@ -27,7 +27,7 @@ fn scaled(n: i64, by: i64 = 2) -> i64 {
 "#,
     )
     .unwrap();
-    let program = aipl::loader::load_program(&file, DebugOptions::OFF).unwrap();
+    let program = aipl::loader::load_program(&file).unwrap();
     std::fs::remove_dir_all(&dir).ok();
     let (_, lowered) = aipl::codegen::lowered_for_check(&program).unwrap();
     let pinned = pin(&lowered);
@@ -86,7 +86,7 @@ fn the_pass_manager_runs_a_typed_pass_over_a_pinned_program() {
 "#,
     )
     .unwrap();
-    let program = aipl::loader::load_program(&file, DebugOptions::OFF).unwrap();
+    let program = aipl::loader::load_program(&file).unwrap();
     std::fs::remove_dir_all(&dir).ok();
     let (_, lowered) = aipl::codegen::lowered_for_check(&program).unwrap();
     let pinned = pin(&lowered).program;

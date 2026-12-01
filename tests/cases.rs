@@ -932,7 +932,7 @@ fn load_case(src_path: &Path) -> Result<Program, Diagnostics> {
         .ancestors()
         .find(|dir| dir.file_name().is_some_and(|name| name == STAGED_ROOT))
         .unwrap_or(Path::new(env!("CARGO_MANIFEST_DIR")));
-    loader::load_program_checked(src_path, root, debug_opts())
+    loader::load_program_checked(src_path, root)
 }
 
 // ---------- Perf-monitor refresh (non-deterministic metrics) ----------

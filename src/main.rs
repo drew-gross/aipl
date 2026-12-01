@@ -247,7 +247,7 @@ fn run_cmd(args: &[String]) -> Result<ExitCode, String> {
     };
     let (file, fn_name) = (RUN_FILE, "main");
 
-    let program = loader::load_program(Path::new(file), dbg).map_err(|e| render_err(file, e))?;
+    let program = loader::load_program(Path::new(file)).map_err(|e| render_err(file, e))?;
     if inverted && flamegraph.is_none() {
         return Err("`--inverted` draws a flame graph; add `--flamegraph <out.svg>`".to_string());
     }
@@ -470,12 +470,13 @@ fn check_file(
         // not whatever the loader would cut from the file, so an end-of-file
         // diagnostic sits where it did when the section was written.
         let compiled =
-            loader::load_program_overlay(&staged.entry, Some(&staged.root), &spec.source, dbg)
-                .and_then(|program| {
+            loader::load_program_overlay(&staged.entry, Some(&staged.root), &spec.source).and_then(
+                |program| {
                     Compilation::new(&program, dbg, &aipl::codegen::all_functions(&program))
                         .map(|_| ())
                         .map_err(|errors| program.diagnose(errors))
-                });
+                },
+            );
         let mut found = sections::conflicts(spec);
         found.extend(sections::errors(spec, compiled, section_label));
         return Ok(Checked {
@@ -487,7 +488,7 @@ fn check_file(
             ran_tests: false,
         });
     }
-    let program = loader::load_program_checked(&staged.entry, &staged.root, dbg).map_err(render)?;
+    let program = loader::load_program_checked(&staged.entry, &staged.root).map_err(render)?;
     // A `.benchmark` block can be wrong in a way its types and effects do not
     // say; that is reported up front, like a type error, and nothing runs.
     let faults = aipl::benchmark_diagnostics(&program);
@@ -1419,7 +1420,7 @@ fn report_file(
 ) -> Result<aipl::perf::PerfStats, String> {
     let render = |e| render_err_at(&staged.entry, label, e);
     // A report is what a file's `--- report ---` section is checked against.
-    let program = loader::load_program_checked(&staged.entry, &staged.root, dbg).map_err(render)?;
+    let program = loader::load_program_checked(&staged.entry, &staged.root).map_err(render)?;
     let stem = staged
         .entry
         .file_stem()
@@ -1464,7 +1465,7 @@ fn lsp_cmd(args: &[String]) -> Result<(), String> {
 fn ir_cmd(args: &[String]) -> Result<(), String> {
     let (args, dbg) = take_debug_flag(args);
     let file = args.first().ok_or("missing source file")?;
-    let program = loader::load_program(Path::new(file), dbg).map_err(|e| render_err(file, e))?;
+    let program = loader::load_program(Path::new(file)).map_err(|e| render_err(file, e))?;
     let comp = Compilation::new(&program, dbg, &aipl::codegen::all_functions(&program))
         .map_err(|e| render_err(file, program.diagnose(e)))?;
     print!("{}", comp.ir());
@@ -1676,7 +1677,7 @@ fn build_cmd(args: &[String]) -> Result<(), String> {
         .unwrap_or("a.out");
     let output = output.unwrap_or_else(|| PathBuf::from(binary::default_exe_name(stem)));
 
-    let program = loader::load_program(src_path, dbg).map_err(|e| render_err(file, e))?;
+    let program = loader::load_program(src_path).map_err(|e| render_err(file, e))?;
     let comp = ObjectCompilation::new(&program, stem, dbg, false)
         .map_err(|e| render_err(file, program.diagnose(e)))?;
     // After the compile, so a genuine error is what a broken program hears about,

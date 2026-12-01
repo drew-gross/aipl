@@ -89,7 +89,7 @@ impl Engine {
     pub fn compile(source: &str, entries: &[&str]) -> Result<Engine, Diagnostics> {
         install_parser_hooks();
         let dbg = DebugOptions::new(false);
-        let program = loader::load_program_str(source, dbg)?;
+        let program = loader::load_program_str(source)?;
         Ok(Engine {
             comp: codegen::Compilation::new(&program, dbg, entries)
                 .map_err(|errors| Diagnostics::new(errors, program.sources.clone()))?,
@@ -130,7 +130,7 @@ impl Engine {
     ) -> Result<Engine, Diagnostics> {
         install_parser_hooks();
         let dbg = DebugOptions::new(false);
-        let program = loader::load_program_sources(sources, dbg)?;
+        let program = loader::load_program_sources(sources)?;
         Ok(Engine {
             comp: codegen::Compilation::new(&program, dbg, entries)
                 .map_err(|errors| Diagnostics::new(errors, program.sources.clone()))?,
@@ -148,7 +148,7 @@ impl Engine {
     pub fn compile_file(path: &Path, entries: &[&str]) -> Result<Engine, Diagnostics> {
         install_parser_hooks();
         let dbg = DebugOptions::new(false);
-        let program = loader::load_program(path, dbg)?;
+        let program = loader::load_program(path)?;
         Ok(Engine {
             comp: codegen::Compilation::new(&program, dbg, entries)
                 .map_err(|errors| Diagnostics::new(errors, program.sources.clone()))?,

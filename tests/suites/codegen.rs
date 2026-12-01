@@ -21,8 +21,7 @@ fn parse(src: &str) -> Result<aipl::ast::Program, Error> {
 /// every real compile runs.)
 fn compile(src: &str) -> Compilation {
     aipl::install_parser_hooks();
-    let program = aipl::loader::load_program_sources(&[("./main.aipl", src)], DebugOptions::OFF)
-        .expect("load");
+    let program = aipl::loader::load_program_sources(&[("./main.aipl", src)]).expect("load");
     // A program with a `main` is rooted at it. One without has every function as an entry, since
     // the tests call whichever they define by name.
     let entries = if aipl::codegen::all_functions(&program).contains(&"main") {
@@ -38,8 +37,7 @@ fn ir_of_file(path: &std::path::Path) -> Option<String> {
     aipl::install_parser_hooks();
     let text = std::fs::read_to_string(path).expect("read a case");
     let src = aipl::strip_test_sections(&text);
-    let program =
-        aipl::loader::load_program_sources(&[("./main.aipl", src)], DebugOptions::OFF).ok()?;
+    let program = aipl::loader::load_program_sources(&[("./main.aipl", src)]).ok()?;
     let entries = if aipl::codegen::all_functions(&program).contains(&"main") {
         Vec::new()
     } else {
@@ -96,8 +94,7 @@ fn concurrent_compiles_write_the_same_ir_as_a_lone_one() {
 /// Run `src`'s `.test` blocks the way `check` does, on this thread, and hand back what they did.
 fn run_tests(src: &str) -> aipl::codegen::TestRun {
     aipl::install_parser_hooks();
-    let program = aipl::loader::load_program_sources(&[("./main.aipl", src)], DebugOptions::OFF)
-        .expect("load");
+    let program = aipl::loader::load_program_sources(&[("./main.aipl", src)]).expect("load");
     let driver = aipl::codegen::binary_entry_program(&aipl::perf::test_driver_as_main(&program))
         .expect("the test driver");
     let comp = Compilation::new(&driver, DebugOptions::OFF, &[]).expect("compile");
@@ -193,11 +190,8 @@ fn threads_running_programs_in_different_directories_see_their_own_files() {
                 .stack_size(256 * 1024 * 1024)
                 .spawn(move || {
                     aipl::install_parser_hooks();
-                    let program = aipl::loader::load_program_sources(
-                        &[("./main.aipl", MAIN)],
-                        DebugOptions::OFF,
-                    )
-                    .expect("load");
+                    let program =
+                        aipl::loader::load_program_sources(&[("./main.aipl", MAIN)]).expect("load");
                     let comp = Compilation::new(&program, DebugOptions::OFF, &[]).expect("compile");
                     aipl::codegen::set_working_dir(Some(dir.clone()));
                     let code = (0..20)

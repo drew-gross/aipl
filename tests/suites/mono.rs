@@ -29,8 +29,7 @@ fn mono_fn_names(p: &aipl::mono::MonoProgram) -> Vec<String> {
 /// using an operator has to be loaded for mono to see the call it names.
 fn mono_names(src: &str) -> Vec<String> {
     aipl::install_parser_hooks();
-    let prog = aipl::loader::load_program_sources(&[("./main.aipl", src)], DebugOptions::OFF)
-        .expect("load");
+    let prog = aipl::loader::load_program_sources(&[("./main.aipl", src)]).expect("load");
     let frontend = aipl::codegen::frontend(&prog).expect("frontend");
     // Every function is an entry, so the result is all of what the source defines.
     let entries: Vec<String> = aipl::codegen::all_functions(&prog)
@@ -114,8 +113,7 @@ fn inlined_names(src: &str) -> Vec<String> {
 /// [`inlined_names`] when the host calls the functions in `entries` by name.
 fn inlined_names_with(src: &str, entries: &[&str]) -> Vec<String> {
     aipl::install_parser_hooks();
-    let prog = aipl::loader::load_program_sources(&[("./main.aipl", src)], DebugOptions::OFF)
-        .expect("load");
+    let prog = aipl::loader::load_program_sources(&[("./main.aipl", src)]).expect("load");
     let frontend = aipl::codegen::frontend(&prog).expect("frontend");
     let entries = entries.iter().map(|e| e.to_string()).collect();
     let inlined = inline_single_use_pinned(&frontend.pinned.program, &entries);
@@ -147,8 +145,7 @@ fn a_calls_type_arguments_follow_from_its_parts() {
              let found = some(kept.len());
              if (words && found.is_some()) { 1 } else { 0 }
          }";
-    let prog = aipl::loader::load_program_sources(&[("./main.aipl", src)], DebugOptions::OFF)
-        .expect("load");
+    let prog = aipl::loader::load_program_sources(&[("./main.aipl", src)]).expect("load");
     let frontend = aipl::codegen::frontend(&prog).expect("frontend");
     let (again, unresolved) = aipl::mono::instantiation::reinstantiated(
         &frontend.pinned.program,
@@ -566,9 +563,7 @@ fn loading_a_program_twice_names_everything_alike() {
                    value_or(none, 0)
                }";
     let load = || {
-        let program =
-            aipl::loader::load_program_sources(&[("./main.aipl", src)], DebugOptions::OFF)
-                .expect("load");
+        let program = aipl::loader::load_program_sources(&[("./main.aipl", src)]).expect("load");
         defined_names(&program)
     };
     let first = load();

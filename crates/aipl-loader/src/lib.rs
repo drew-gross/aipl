@@ -23,7 +23,7 @@ use aipl_syntax::ast::{
     Expr, ExprKind, FieldInit, Function, ImportName, Item, LambdaParam, MatchArm, Param, Pattern,
     Program, Signature, StructDecl, Type, TypeParam,
 };
-use aipl_syntax::{DebugOptions, Diagnostics, Error, Span};
+use aipl_syntax::{Diagnostics, Error, Span};
 
 /// The extension an AIPL source file carries, without the dot.
 pub const SOURCE_EXTENSION: &str = "aipl";
@@ -48,9 +48,9 @@ pub fn require_source_extension(path: &Path) -> Result<(), Error> {
 /// current working directory. That is right for every command that compiles
 /// where it was invoked; `aipl check` runs its tests from a scratch directory
 /// and so passes its own, through [`load_program_rooted`].
-pub fn load_program(root: &Path, dbg: DebugOptions) -> Result<Program, Diagnostics> {
+pub fn load_program(root: &Path) -> Result<Program, Diagnostics> {
     let here = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    load_program_rooted(root, &here, dbg)
+    load_program_rooted(root, &here)
 }
 
 /// [`load_program`] with the project root given rather than taken from the
@@ -65,37 +65,26 @@ pub fn load_program(root: &Path, dbg: DebugOptions) -> Result<Program, Diagnosti
 ///
 /// A file with `--- section ---` blocks is refused, the root included: it is a case of its own,
 /// run against its sections by `aipl check`, which loads it with [`load_program_checked`].
-pub fn load_program_rooted(
-    root: &Path,
-    project_root: &Path,
-    dbg: DebugOptions,
-) -> Result<Program, Diagnostics> {
+pub fn load_program_rooted(root: &Path, project_root: &Path) -> Result<Program, Diagnostics> {
     let root_canon = canonicalize(root)?;
     refuse_sectioned_root(&root_canon)?;
-    load_program_checked(root, project_root, dbg)
+    load_program_checked(root, project_root)
 }
 
 /// [`load_program_rooted`] for the file `aipl check` was pointed at, which is the one file that may
 /// have `--- section ---` blocks: they are what it is checked against. Every file it imports is
 /// still refused if it has any.
-pub fn load_program_checked(
-    root: &Path,
-    project_root: &Path,
-    dbg: DebugOptions,
-) -> Result<Program, Diagnostics> {
+pub fn load_program_checked(root: &Path, project_root: &Path) -> Result<Program, Diagnostics> {
     require_source_extension(root)?;
     let root_canon = canonicalize(root)?;
-    let loader = Loader {
-        dbg,
-        entry: Some(root_canon.clone()),
-        // Canonicalized so it shares a spelling with the file paths it is
-        // stripped from — those are canonical, and on macOS a working
-        // directory under `/var` or `/tmp` is a symlink into `/private`, which
-        // would otherwise never match.
-        project_root: project_root.canonicalize().ok(),
-        ..Loader::default()
-    };
-    loader.load_program(vec![Pending::root(&root_canon)])
+    // The project root is canonicalized so it shares a spelling with the file paths it is
+    // stripped from — those are canonical, and on macOS a working directory under `/var` or
+    // `/tmp` is a symlink into `/private`, which would otherwise never match.
+    load_queue(
+        vec![Pending::root(&root_canon)],
+        &root_canon,
+        project_root.canonicalize().ok().as_deref(),
+    )
 }
 
 /// [`load_program`] with the root file's source supplied in memory rather than
@@ -116,40 +105,36 @@ pub fn load_program_overlay(
     root: &Path,
     project_root: Option<&Path>,
     source: &str,
-    dbg: DebugOptions,
 ) -> Result<Program, Diagnostics> {
     require_source_extension(root)?;
     let root_canon = canonicalize(root)?;
-    let loader = Loader {
-        dbg,
-        entry: Some(root_canon.clone()),
-        project_root: project_root.and_then(|p| p.canonicalize().ok()),
-        ..Loader::default()
-    };
-    loader.load_program(vec![Pending::Text {
-        path: root_canon,
-        source: source.to_string(),
-    }])
+    load_queue(
+        vec![Pending::Text {
+            path: root_canon.clone(),
+            source: source.to_string(),
+        }],
+        &root_canon,
+        project_root.and_then(|p| p.canonicalize().ok()).as_deref(),
+    )
 }
 
 /// Like [`load_program`] but with the root file's source supplied in memory
 /// (used by the embedding FFI). Any `from "..."` path imports resolve relative
 /// to the current directory; `from builtins` works as usual.
-pub fn load_program_str(source: &str, dbg: DebugOptions) -> Result<Program, Diagnostics> {
-    let mut loader = Loader {
-        dbg,
-        ..Loader::default()
-    };
+pub fn load_program_str(source: &str) -> Result<Program, Diagnostics> {
     // A synthetic root under the current dir: it need not exist on disk, but
     // gives relative path imports a base directory and a stable map key.
     let root = std::env::current_dir()
         .unwrap_or_else(|_| PathBuf::from("."))
         .join("__aipl_ffi_root__.aipl");
-    loader.entry = Some(root.clone());
-    loader.load_program(vec![Pending::Text {
-        path: root,
-        source: source.to_string(),
-    }])
+    load_queue(
+        vec![Pending::Text {
+            path: root.clone(),
+            source: source.to_string(),
+        }],
+        &root,
+        None,
+    )
 }
 
 /// Like [`load_program`] but over a set of in-memory virtual files, supplied as
@@ -164,17 +149,9 @@ pub fn load_program_str(source: &str, dbg: DebugOptions) -> Result<Program, Diag
 /// is normalized: requiring the one spelling keeps a name meaning exactly one
 /// file, and keeps these names identical to the `from "./..."` clauses the same
 /// sources use when they're loaded from disk instead.
-pub fn load_program_sources(
-    sources: &[(&str, &str)],
-    dbg: DebugOptions,
-) -> Result<Program, Diagnostics> {
+pub fn load_program_sources(sources: &[(&str, &str)]) -> Result<Program, Diagnostics> {
     let Some((root_name, _)) = sources.first() else {
         return Err(Error::msg("load_program_sources: no sources provided").into());
-    };
-    let loader = Loader {
-        dbg,
-        entry: Some(PathBuf::from(root_name)),
-        ..Loader::default()
     };
     // A caller-supplied name, so a wrong one is a caller error to report, not an invariant to
     // assert: `load_program_sources` returns a `Result` precisely so a host learns what to fix.
@@ -208,24 +185,7 @@ pub fn load_program_sources(
         });
     }
     // The files take their indices in the order the sources were given.
-    loader.load_program(queue)
-}
-
-#[derive(Default)]
-struct Loader {
-    /// Loaded files keyed by canonical path. A `BTreeMap` (not `HashMap`) so
-    /// iteration — in particular the Pass-3 merge that fixes the output
-    /// program's item order — is deterministic across runs. (A `HashMap`'s
-    /// per-process random order would make a multi-file program's emitted
-    /// function order, and thus its `binary size`, non-deterministic.)
-    files: BTreeMap<PathBuf, LoadedFile>,
-    dbg: DebugOptions,
-    /// The root file, set before loading starts.
-    entry: Option<PathBuf>,
-    /// The directory a baked source location names its file relative to — see
-    /// [`load_program_rooted`]. `None` for the
-    /// in-memory entry points, whose files are named by the caller already.
-    project_root: Option<PathBuf>,
+    load_queue(queue, Path::new(root_name), None)
 }
 
 /// A file, loaded.
@@ -337,502 +297,499 @@ fn load_files(
         .collect())
 }
 
-impl Loader {
-    /// Load the program `queue` starts, and flatten it.
-    fn load_program(mut self, queue: Vec<Pending>) -> Result<Program, Diagnostics> {
-        let root = self
-            .entry
-            .clone()
-            .expect("the root is set before anything is loaded");
-        self.files = load_files(self.project_root.as_deref(), queue)?;
-        refuse_sectioned_imports(self.project_root.as_deref(), &self.files)?;
-        self.dbg.trace(
-            "loader",
-            format_args!("flattening {} file(s)", self.files.len()),
-        );
-        self.flatten(&root).map_err(|error| {
-            Diagnostics::new(
-                vec![error],
-                file_table(self.project_root.as_deref(), &self.files, None),
-            )
+/// Load the program `queue` starts and flatten it into one [`Program`], `root` being the file whose
+/// items keep their names.
+///
+/// Three passes over the files. The first gives each file a *local view*: the names it defines,
+/// mapped to their global ones (mangled, or for the root the original), and which of them another
+/// file may import: `pub` functions and every type. The second extends each view with what the file
+/// imports, checking that each name exists and that imports collide neither with the file's own
+/// items nor with each other. The third rewrites every item through its file's view into the one
+/// merged program, then expands what only the loader may (constants, named refinements, keyword
+/// arguments).
+fn load_queue(
+    queue: Vec<Pending>,
+    root: &Path,
+    project_root: Option<&Path>,
+) -> Result<Program, Diagnostics> {
+    let files = load_files(project_root, queue)?;
+    refuse_sectioned_imports(project_root, &files)?;
+
+    // A failure of the whole load, with the files as a diagnostic names them; and one of the file
+    // `path`, tagged with it so a renderer looks its spans up there.
+    let fail = |error: Error| Diagnostics::new(vec![error], file_table(project_root, &files, None));
+    let failure = |path: &Path, error: Error| {
+        fail(match files.get(path) {
+            Some(file) => error.in_file(file.index),
+            None => error,
         })
-    }
+    };
 
-    /// Tag `err` with the file `path`, so a renderer looks its spans up there.
-    fn attribute(&self, path: &Path, err: Error) -> Error {
-        match self.files.get(path) {
-            Some(file) => err.in_file(file.index),
-            None => err,
-        }
-    }
-
-    fn flatten(&self, root: &Path) -> Result<Program, Error> {
-        // Pass 1: local view — names defined in the file map to their
-        // (mangled or, for root, original) global names. Also record which
-        // names another file may *import*: `pub` functions and all types
-        // (structs/variants). A non-`pub` function is file-private.
-        let mut local_views: HashMap<&PathBuf, HashMap<String, String>> = HashMap::new();
-        let mut importables: HashMap<&PathBuf, HashSet<String>> = HashMap::new();
-        // Where each file's local items are named, so a later import that
-        // collides with one can point back at the definition.
-        let mut local_spans: HashMap<&PathBuf, HashMap<String, Span>> = HashMap::new();
-        // A variant's global name → its case names, for resolving `V.A` paths.
-        let mut ctor_cases: HashMap<String, Vec<String>> = HashMap::new();
-        for (path, file) in &self.files {
-            let is_root = path == root;
-            let mut view = HashMap::new();
-            let mut exports = HashSet::new();
-            let mut spans: HashMap<String, Span> = HashMap::new();
-            for item in &file.items {
-                let (name, name_span, importable) = match item {
-                    Item::Fn(f) => (
-                        f.name.text.clone(),
-                        f.name.span.clone(),
-                        f.visibility.is_pub(),
+    // Pass 1: local view — names defined in the file map to their
+    // (mangled or, for root, original) global names. Also record which
+    // names another file may *import*: `pub` functions and all types
+    // (structs/variants). A non-`pub` function is file-private.
+    let mut local_views: HashMap<&PathBuf, HashMap<String, String>> = HashMap::new();
+    let mut importables: HashMap<&PathBuf, HashSet<String>> = HashMap::new();
+    // Where each file's local items are named, so a later import that
+    // collides with one can point back at the definition.
+    let mut local_spans: HashMap<&PathBuf, HashMap<String, Span>> = HashMap::new();
+    // A variant's global name → its case names, for resolving `V.A` paths.
+    let mut ctor_cases: HashMap<String, Vec<String>> = HashMap::new();
+    for (path, file) in &files {
+        let is_root = path == root;
+        let mut view = HashMap::new();
+        let mut exports = HashSet::new();
+        let mut spans: HashMap<String, Span> = HashMap::new();
+        for item in &file.items {
+            let (name, name_span, importable) = match item {
+                Item::Fn(f) => (
+                    f.name.text.clone(),
+                    f.name.span.clone(),
+                    f.visibility.is_pub(),
+                ),
+                Item::Struct(s) => (s.name.text.clone(), s.name.span.clone(), true),
+                Item::Variant(v) => (v.name.text.clone(), v.name.span.clone(), true),
+                Item::Refinement(r) => (r.name.text.clone(), r.name.span.clone(), true),
+                Item::Const(c) => (c.name.text.clone(), c.name.span.clone(), c.is_pub),
+                Item::Import(_) => unreachable!("imports stripped during load"),
+            };
+            // Loaded as the builtin it implements, the file's `pub fn` *is*
+            // `__builtin_<name>`: every call to the builtin carries that
+            // name, and a reference from inside the file — a recursive call,
+            // or the file's own tests — resolves to it through this view.
+            let canonical = match item {
+                Item::Fn(f) if file.builtin && f.visibility.is_pub() => {
+                    aipl_syntax::builtin::Builtin::implemented_by(path, &name)
+                        .map(|b| b.callee.name().to_string())
+                }
+                _ => None,
+            };
+            let mangled = canonical.unwrap_or_else(|| mangle(is_root, file.index, &name));
+            if view.insert(name.clone(), mangled).is_some() {
+                let first = spans.get(&name).cloned();
+                let mut err = Error::at(
+                    format!(
+                        "{}: duplicate top-level item \"{name}\"",
+                        label(project_root, path)
                     ),
-                    Item::Struct(s) => (s.name.text.clone(), s.name.span.clone(), true),
-                    Item::Variant(v) => (v.name.text.clone(), v.name.span.clone(), true),
-                    Item::Refinement(r) => (r.name.text.clone(), r.name.span.clone(), true),
-                    Item::Const(c) => (c.name.text.clone(), c.name.span.clone(), c.is_pub),
-                    Item::Import(_) => unreachable!("imports stripped during load"),
-                };
-                // Loaded as the builtin it implements, the file's `pub fn` *is*
-                // `__builtin_<name>`: every call to the builtin carries that
-                // name, and a reference from inside the file — a recursive call,
-                // or the file's own tests — resolves to it through this view.
-                let canonical = match item {
-                    Item::Fn(f) if file.builtin && f.visibility.is_pub() => {
-                        aipl_syntax::builtin::Builtin::implemented_by(path, &name)
-                            .map(|b| b.callee.name().to_string())
-                    }
-                    _ => None,
-                };
-                let mangled = canonical.unwrap_or_else(|| mangle(is_root, file.index, &name));
-                if view.insert(name.clone(), mangled).is_some() {
-                    let first = spans.get(&name).cloned();
-                    let mut err = Error::at(
-                        format!(
-                            "{}: duplicate top-level item \"{name}\"",
-                            label(self.project_root.as_deref(), path)
-                        ),
-                        name_span,
-                    );
-                    if let Some(first) = first {
-                        err = err.with_note(format!("\"{name}\" first defined here"), first);
-                    }
-                    return Err(self.attribute(path, err));
+                    name_span,
+                );
+                if let Some(first) = first {
+                    err = err.with_note(format!("\"{name}\" first defined here"), first);
                 }
-                spans.insert(name.clone(), name_span);
-                if importable {
-                    exports.insert(name);
-                }
+                return Err(failure(path, err));
             }
-            // A variant's cases become importable constructors bound to the
-            // variant-qualified global `Case@VariantGlobal`. The defining file
-            // gets each case in its own view (so `A` works there directly);
-            // other files reach it via `import { A }` or `V.A`. A case name that
-            // isn't unique in the file (two variants share it, or it collides
-            // with a fn/type) is left out of the bare view — reachable only as
-            // `V.A` — so a bare use can never silently pick one.
-            let mut case_target: HashMap<String, String> = HashMap::new();
-            let mut ambiguous: HashSet<String> = HashSet::new();
-            for item in &file.items {
-                if let Item::Variant(v) = item {
-                    // Both concrete and generic variants scope their constructors
-                    // by import; for a generic variant the qualified `Case@Template`
-                    // is later re-qualified to the chosen instance by the monomorphizer.
-                    let vglobal = mangle(is_root, file.index, &v.name);
-                    let cases: Vec<String> = v.cases.iter().map(|c| c.name.text.clone()).collect();
-                    for c in &cases {
-                        if view.contains_key(c) || case_target.contains_key(c) {
-                            ambiguous.insert(c.clone());
-                        } else {
-                            case_target.insert(c.clone(), format!("{c}@{vglobal}"));
-                        }
-                    }
-                    for c in &v.cases {
-                        spans
-                            .entry(c.name.text.clone())
-                            .or_insert_with(|| c.name.span.clone());
-                    }
-                    ctor_cases.insert(vglobal, cases);
-                }
+            spans.insert(name.clone(), name_span);
+            if importable {
+                exports.insert(name);
             }
-            for (case, qualified) in case_target {
-                if ambiguous.contains(&case) {
-                    continue;
+        }
+        // A variant's cases become importable constructors bound to the
+        // variant-qualified global `Case@VariantGlobal`. The defining file
+        // gets each case in its own view (so `A` works there directly);
+        // other files reach it via `import { A }` or `V.A`. A case name that
+        // isn't unique in the file (two variants share it, or it collides
+        // with a fn/type) is left out of the bare view — reachable only as
+        // `V.A` — so a bare use can never silently pick one.
+        let mut case_target: HashMap<String, String> = HashMap::new();
+        let mut ambiguous: HashSet<String> = HashSet::new();
+        for item in &file.items {
+            if let Item::Variant(v) = item {
+                // Both concrete and generic variants scope their constructors
+                // by import; for a generic variant the qualified `Case@Template`
+                // is later re-qualified to the chosen instance by the monomorphizer.
+                let vglobal = mangle(is_root, file.index, &v.name);
+                let cases: Vec<String> = v.cases.iter().map(|c| c.name.text.clone()).collect();
+                for c in &cases {
+                    if view.contains_key(c) || case_target.contains_key(c) {
+                        ambiguous.insert(c.clone());
+                    } else {
+                        case_target.insert(c.clone(), format!("{c}@{vglobal}"));
+                    }
                 }
-                view.insert(case.clone(), qualified);
-                exports.insert(case);
+                for c in &v.cases {
+                    spans
+                        .entry(c.name.text.clone())
+                        .or_insert_with(|| c.name.span.clone());
+                }
+                ctor_cases.insert(vglobal, cases);
             }
-            local_views.insert(path, view);
-            importables.insert(path, exports);
-            local_spans.insert(path, spans);
+        }
+        for (case, qualified) in case_target {
+            if ambiguous.contains(&case) {
+                continue;
+            }
+            view.insert(case.clone(), qualified);
+            exports.insert(case);
+        }
+        local_views.insert(path, view);
+        importables.insert(path, exports);
+        local_spans.insert(path, spans);
+    }
+
+    // Pass 2: full view — extend each file's view with names it
+    // explicitly imported. Validate that each imported name actually
+    // exists, and that imports don't collide with locals or other
+    // imports.
+    let mut full_views: HashMap<&PathBuf, HashMap<String, String>> = local_views.clone();
+    let mut import_sites: HashMap<PathBuf, Vec<aipl_syntax::ast::ImportSite>> = HashMap::new();
+    for (path, file) in &files {
+        // Need a mutable ref to this file's view; do the lookups first
+        // to satisfy the borrow checker.
+        // For each imported name, resolve the *exported* name in the source
+        // file's view, but bind it locally under its alias (or the name
+        // itself). `(local, span, mangled)`.
+        let resolved: Vec<(String, Span, String)> = file
+            .imports
+            .iter()
+            .flat_map(|imp| {
+                let from_view = local_views.get(&imp.from);
+                let from_exports = importables.get(&imp.from);
+                imp.names.iter().map(move |n| {
+                    let Some(mangled) = from_view.and_then(|v| v.get(&n.name).cloned()) else {
+                        return Err(Error::at(
+                            format!(
+                                "\"{}\" is not exported by {}",
+                                n.name,
+                                file_label(&imp.from)
+                            ),
+                            n.span.clone(),
+                        ));
+                    };
+                    // The name exists in the source file, but only `pub`
+                    // functions (and types) may be imported.
+                    if !from_exports.is_some_and(|s| s.contains(&n.name)) {
+                        return Err(Error::at(
+                            format!(
+                                "\"{}\" is private; mark it `pub` in {} to import it",
+                                n.name,
+                                file_label(&imp.from),
+                            ),
+                            n.span.clone(),
+                        ));
+                    }
+                    Ok((n.local().to_string(), n.span.clone(), mangled))
+                })
+            })
+            .collect::<Result<_, _>>()
+            .map_err(|e| failure(path, e))?;
+
+        let view = full_views.get_mut(path).expect("local view present");
+        // Spans of names already brought in by an import (path or builtin),
+        // so a later conflicting import can point back at the first one.
+        // A collision with a local item points at `local_spans` instead.
+        let mut import_spans: HashMap<String, Span> = HashMap::new();
+        for (local, span, mangled) in resolved {
+            let mangled_for_site = mangled.clone();
+            if view.insert(local.clone(), mangled).is_some() {
+                return Err(failure(
+                    path,
+                    import_conflict(
+                        label(project_root, path),
+                        "import",
+                        &local,
+                        span,
+                        import_spans.get(&local).cloned(),
+                        local_spans[path].get(&local).cloned(),
+                    ),
+                ));
+            }
+            import_sites
+                .entry(path.clone())
+                .or_default()
+                .push(aipl_syntax::ast::ImportSite {
+                    span: span.clone(),
+                    target: mangled_for_site.clone(),
+                });
+            import_spans.insert(local, span);
         }
 
-        // Pass 2: full view — extend each file's view with names it
-        // explicitly imported. Validate that each imported name actually
-        // exists, and that imports don't collide with locals or other
-        // imports.
-        let mut full_views: HashMap<&PathBuf, HashMap<String, String>> = local_views.clone();
-        let mut import_sites: HashMap<PathBuf, Vec<aipl_syntax::ast::ImportSite>> = HashMap::new();
-        for (path, file) in &self.files {
-            // Need a mutable ref to this file's view; do the lookups first
-            // to satisfy the borrow checker.
-            // For each imported name, resolve the *exported* name in the source
-            // file's view, but bind it locally under its alias (or the name
-            // itself). `(local, span, mangled)`.
-            let resolved: Vec<(String, Span, String)> = file
-                .imports
-                .iter()
-                .flat_map(|imp| {
-                    let from_view = local_views.get(&imp.from);
-                    let from_exports = importables.get(&imp.from);
-                    imp.names.iter().map(move |n| {
-                        let Some(mangled) = from_view.and_then(|v| v.get(&n.name).cloned()) else {
-                            return Err(Error::at(
-                                format!(
-                                    "\"{}\" is not exported by {}",
-                                    n.name,
-                                    file_label(&imp.from)
-                                ),
-                                n.span.clone(),
-                            ));
-                        };
-                        // The name exists in the source file, but only `pub`
-                        // functions (and types) may be imported.
-                        if !from_exports.is_some_and(|s| s.contains(&n.name)) {
-                            return Err(Error::at(
-                                format!(
-                                    "\"{}\" is private; mark it `pub` in {} to import it",
-                                    n.name,
-                                    file_label(&imp.from),
-                                ),
-                                n.span.clone(),
-                            ));
-                        }
-                        Ok((n.local().to_string(), n.span.clone(), mangled))
-                    })
-                })
-                .collect::<Result<_, _>>()
-                .map_err(|e| self.attribute(path, e))?;
-
-            let view = full_views.get_mut(path).expect("local view present");
-            // Spans of names already brought in by an import (path or builtin),
-            // so a later conflicting import can point back at the first one.
-            // A collision with a local item points at `local_spans` instead.
-            let mut import_spans: HashMap<String, Span> = HashMap::new();
-            for (local, span, mangled) in resolved {
-                let mangled_for_site = mangled.clone();
-                if view.insert(local.clone(), mangled).is_some() {
-                    return Err(self.attribute(
-                        path,
-                        import_conflict(
-                            label(self.project_root.as_deref(), path),
-                            "import",
-                            &local,
-                            span,
-                            import_spans.get(&local).cloned(),
-                            local_spans[path].get(&local).cloned(),
+        // Builtin imports map the name to its reserved canonical form
+        // (e.g. `len` -> `__builtin_len`), which codegen recognizes.
+        // Validate each name is actually a builtin and doesn't clash
+        // with a local item or another import.
+        for import in &file.builtin_imports {
+            let n = &import.name;
+            let local = n.local();
+            let library = import.library.as_str();
+            if !aipl_syntax::builtin::Builtin::is_library(library) {
+                return Err(failure(
+                    path,
+                    Error::at(
+                        format!(
+                            "there is no builtin library named \"{library}\"; the libraries are {}",
+                            aipl_syntax::builtin::Builtin::libraries().join(", ")
                         ),
-                    ));
-                }
-                import_sites
-                    .entry(path.clone())
-                    .or_default()
-                    .push(aipl_syntax::ast::ImportSite {
-                        span: span.clone(),
-                        target: mangled_for_site.clone(),
-                    });
-                import_spans.insert(local, span);
+                        import.source_span.clone(),
+                    ),
+                ));
             }
-
-            // Builtin imports map the name to its reserved canonical form
-            // (e.g. `len` -> `__builtin_len`), which codegen recognizes.
-            // Validate each name is actually a builtin and doesn't clash
-            // with a local item or another import.
-            for import in &file.builtin_imports {
-                let n = &import.name;
-                let local = n.local();
-                let library = import.library.as_str();
-                if !aipl_syntax::builtin::Builtin::is_library(library) {
-                    return Err(self.attribute(path, Error::at(
-                            format!(
-                                "there is no builtin library named \"{library}\"; the libraries are {}",
-                                aipl_syntax::builtin::Builtin::libraries().join(", ")
+            // Operator imports resolve into the view like any other name,
+            // so the duplicate-import conflict check below covers them too
+            // (including an operator imported both from builtins and as a
+            // function — its view slot is already taken by the path import
+            // resolved above). An operator aliased to a user function maps
+            // to that function instead and is dispatched to a call.
+            //
+            // A *bare* operator spelling (`import { + }`) never reaches
+            // here: the grammar refuses it during the parse, with the
+            // aliases to write instead (`bare_operator_import` in
+            // `grammar_aipl.aipl`), so `n.name` is always a name.
+            let canonical = if let Some(builtin) =
+                aipl_syntax::builtin::Builtin::exporting_name_in(library, &n.name)
+            {
+                // A type or case the builtin's source defines: the name it has
+                // in that file, which is loaded because this file imports it.
+                let source = builtin.source_path().and_then(|p| p.canonicalize().ok());
+                let found = source
+                    .as_ref()
+                    .and_then(|p| local_views.get(p))
+                    .and_then(|v| v.get(&n.name));
+                match found {
+                    Some(mangled) => mangled.clone(),
+                    None => {
+                        return Err(failure(
+                            path,
+                            Error::at(
+                                format!("\"{}\" is not exported by its builtin", n.name),
+                                n.span.clone(),
                             ),
-                            import.source_span.clone(),
+                        ))
+                    }
+                }
+            } else if let (true, Some((op, canonical_impl))) = (
+                library == aipl_syntax::builtin::MAIN_LIBRARY,
+                aipl_syntax::operator_builtin(&n.name),
+            ) {
+                // A named operator builtin may be renamed to an ordinary name,
+                // but an operator spelling must be the one it provides: the
+                // import list is what tells a reader what each operator does,
+                // and `wrapping_add as -` would make `a - b` an addition.
+                if local != n.name && aipl_syntax::is_operator_name(local) && local != op {
+                    return Err(failure(
+                        path,
+                        Error::at(
+                            format!(
+                                "\"{}\" provides the operator \"{op}\", so it cannot be \
+                                 imported as \"{local}\" — write \"{} as {op}\"",
+                                n.name, n.name
+                            ),
+                            n.span.clone(),
                         ),
                     ));
                 }
-                // Operator imports resolve into the view like any other name,
-                // so the duplicate-import conflict check below covers them too
-                // (including an operator imported both from builtins and as a
-                // function — its view slot is already taken by the path import
-                // resolved above). An operator aliased to a user function maps
-                // to that function instead and is dispatched to a call.
-                //
-                // A *bare* operator spelling (`import { + }`) never reaches
-                // here: the grammar refuses it during the parse, with the
-                // aliases to write instead (`bare_operator_import` in
-                // `grammar_aipl.aipl`), so `n.name` is always a name.
-                let canonical = if let Some(builtin) =
-                    aipl_syntax::builtin::Builtin::exporting_name_in(library, &n.name)
-                {
-                    // A type or case the builtin's source defines: the name it has
-                    // in that file, which is loaded because this file imports it.
-                    let source = builtin.source_path().and_then(|p| p.canonicalize().ok());
-                    let found = source
-                        .as_ref()
-                        .and_then(|p| local_views.get(p))
-                        .and_then(|v| v.get(&n.name));
-                    match found {
-                        Some(mangled) => mangled.clone(),
-                        None => {
-                            return Err(self.attribute(
-                                path,
-                                Error::at(
-                                    format!("\"{}\" is not exported by its builtin", n.name),
-                                    n.span.clone(),
-                                ),
-                            ))
-                        }
-                    }
-                } else if let (true, Some((op, canonical_impl))) = (
-                    library == aipl_syntax::builtin::MAIN_LIBRARY,
-                    aipl_syntax::operator_builtin(&n.name),
-                ) {
-                    // A named operator builtin may be renamed to an ordinary name,
-                    // but an operator spelling must be the one it provides: the
-                    // import list is what tells a reader what each operator does,
-                    // and `wrapping_add as -` would make `a - b` an addition.
-                    if local != n.name && aipl_syntax::is_operator_name(local) && local != op {
-                        return Err(self.attribute(
-                            path,
-                            Error::at(
-                                format!(
-                                    "\"{}\" provides the operator \"{op}\", so it cannot be \
-                                     imported as \"{local}\" — write \"{} as {op}\"",
-                                    n.name, n.name
-                                ),
-                                n.span.clone(),
+                // The view maps the operator spelling to the reserved `__builtin_*`
+                // impl, so a use of the operator resolves (in `rewrite_expr`)
+                // to a call to that impl — codegen intrinsifies it. Different
+                // builtins on the same operator (`wrapping_add`/`saturating_add`
+                // → `+`) thus dispatch to different impls, spelling-agnostically.
+                // Imported bare (`import { equal }`), the name binds to the
+                // same canonical as the aliased form, so it is callable as an
+                // ordinary function: `equal(a, b)`. That does *not* make the
+                // operator itself available — `a == b` still needs
+                // `equal as ==`, because gating looks up the operator's
+                // spelling in the view and a bare import adds only its name.
+                canonical_impl.to_string()
+            } else if let Some(builtin) =
+                aipl_syntax::builtin::Builtin::named_in(library, &n.name).map(|b| b.callee.clone())
+            {
+                // Reserved for the builtins' own implementations until
+                // it is decided whether programs get it.
+                if aipl_syntax::is_internal_builtin(&builtin) && !file.builtin {
+                    return Err(failure(
+                        path,
+                        Error::at(
+                            format!(
+                                "\"{}\" is internal to the builtins' implementation \
+                                     and not available to programs",
+                                n.name
                             ),
-                        ));
-                    }
-                    // The view maps the operator spelling to the reserved `__builtin_*`
-                    // impl, so a use of the operator resolves (in `rewrite_expr`)
-                    // to a call to that impl — codegen intrinsifies it. Different
-                    // builtins on the same operator (`wrapping_add`/`saturating_add`
-                    // → `+`) thus dispatch to different impls, spelling-agnostically.
-                    // Imported bare (`import { equal }`), the name binds to the
-                    // same canonical as the aliased form, so it is callable as an
-                    // ordinary function: `equal(a, b)`. That does *not* make the
-                    // operator itself available — `a == b` still needs
-                    // `equal as ==`, because gating looks up the operator's
-                    // spelling in the view and a bare import adds only its name.
-                    canonical_impl.to_string()
-                } else if let Some(builtin) =
-                    aipl_syntax::builtin::Builtin::named_in(library, &n.name)
-                        .map(|b| b.callee.clone())
-                {
-                    // Reserved for the builtins' own implementations until
-                    // it is decided whether programs get it.
-                    if aipl_syntax::is_internal_builtin(&builtin) && !file.builtin {
-                        return Err(self.attribute(
-                            path,
-                            Error::at(
-                                format!(
-                                    "\"{}\" is internal to the builtins' implementation \
-                                         and not available to programs",
-                                    n.name
-                                ),
-                                n.span.clone(),
-                            ),
-                        ));
-                    }
-                    builtin.name().to_string()
-                } else if let (true, Some(canonical)) = (
-                    library == aipl_syntax::builtin_type_library(&n.name),
-                    aipl_syntax::builtin_type_canonical(&n.name),
-                ) {
-                    canonical
-                } else {
-                    // Imported from the wrong library: say which one holds it.
-                    let message =
-                        match aipl_syntax::builtin::Builtin::library_of(&n.name).or_else(|| {
-                            aipl_syntax::builtin_type_canonical(&n.name)
-                                .map(|_| aipl_syntax::builtin_type_library(&n.name))
-                        }) {
-                            Some(elsewhere) if elsewhere != library => format!(
+                            n.span.clone(),
+                        ),
+                    ));
+                }
+                builtin.name().to_string()
+            } else if let (true, Some(canonical)) = (
+                library == aipl_syntax::builtin_type_library(&n.name),
+                aipl_syntax::builtin_type_canonical(&n.name),
+            ) {
+                canonical
+            } else {
+                // Imported from the wrong library: say which one holds it.
+                let message =
+                    match aipl_syntax::builtin::Builtin::library_of(&n.name).or_else(|| {
+                        aipl_syntax::builtin_type_canonical(&n.name)
+                            .map(|_| aipl_syntax::builtin_type_library(&n.name))
+                    }) {
+                        Some(elsewhere) if elsewhere != library => format!(
                             "\"{}\" is not in the {library} library; import it from {elsewhere}: \
-                             `import {{ {} }} from {elsewhere};`",
+                         `import {{ {} }} from {elsewhere};`",
                             n.name, n.name
                         ),
-                            _ => format!("\"{}\" is not a builtin", n.name),
-                        };
-                    return Err(self.attribute(path, Error::at(message, n.span.clone())));
-                };
-                import_sites
-                    .entry(path.clone())
-                    .or_default()
-                    .push(aipl_syntax::ast::ImportSite {
-                        span: n.span.clone(),
-                        target: canonical.clone(),
-                    });
-                if view.insert(local.to_string(), canonical).is_some() {
-                    return Err(self.attribute(
-                        path,
-                        import_conflict(
-                            label(self.project_root.as_deref(), path),
-                            "builtin import",
-                            local,
-                            n.span.clone(),
-                            import_spans.get(local).cloned(),
-                            local_spans[path].get(local).cloned(),
-                        ),
-                    ));
-                }
-                import_spans.insert(local.to_string(), n.span.clone());
+                        _ => format!("\"{}\" is not a builtin", n.name),
+                    };
+                return Err(failure(path, Error::at(message, n.span.clone())));
+            };
+            import_sites
+                .entry(path.clone())
+                .or_default()
+                .push(aipl_syntax::ast::ImportSite {
+                    span: n.span.clone(),
+                    target: canonical.clone(),
+                });
+            if view.insert(local.to_string(), canonical).is_some() {
+                return Err(failure(
+                    path,
+                    import_conflict(
+                        label(project_root, path),
+                        "builtin import",
+                        local,
+                        n.span.clone(),
+                        import_spans.get(local).cloned(),
+                        local_spans[path].get(local).cloned(),
+                    ),
+                ));
             }
+            import_spans.insert(local.to_string(), n.span.clone());
         }
+    }
 
-        // Pass 3: gate operator usage against each file's view (every imported
-        // operator — builtin or function-aliased — is a view key), then rewrite
-        // item bodies using that view, collecting into one Program.
-        let mut merged = Vec::new();
-        for (path, file) in &self.files {
-            let is_root = path == root;
-            let view = &full_views[path];
-            for item in &file.items {
-                // A file loaded for a program that is not its own keeps none of its tests.
-                if !is_root && is_test_code(item) {
-                    continue;
-                }
-                if let Item::Fn(f) = item {
-                    check_operators(&f.body, view).map_err(|e| self.attribute(path, e))?;
-                    // Keyword-parameter defaults are expressions too — an
-                    // operator used in one needs this file's import.
-                    for p in &f.sig.params {
-                        if let Some(d) = &p.default {
-                            check_operators(d, view).map_err(|e| self.attribute(path, e))?;
-                        }
+    // Pass 3: gate operator usage against each file's view (every imported
+    // operator — builtin or function-aliased — is a view key), then rewrite
+    // item bodies using that view, collecting into one Program.
+    let mut merged = Vec::new();
+    for (path, file) in &files {
+        let is_root = path == root;
+        let view = &full_views[path];
+        for item in &file.items {
+            // A file loaded for a program that is not its own keeps none of its tests.
+            if !is_root && is_test_code(item) {
+                continue;
+            }
+            if let Item::Fn(f) = item {
+                check_operators(&f.body, view).map_err(|e| failure(path, e))?;
+                // Keyword-parameter defaults are expressions too — an
+                // operator used in one needs this file's import.
+                for p in &f.sig.params {
+                    if let Some(d) = &p.default {
+                        check_operators(d, view).map_err(|e| failure(path, e))?;
                     }
                 }
-                let rewritten =
-                    rewrite_item(item, view, &ctor_cases).map_err(|e| self.attribute(path, e))?;
-                merged.push(rewritten);
             }
+            let rewritten = rewrite_item(item, view, &ctor_cases).map_err(|e| failure(path, e))?;
+            merged.push(rewritten);
         }
-        // Every reference is a final global name by now, so a constant's uses
-        // are exactly the `Ident`s naming it — a local can never collide,
-        // because a local keeps the name the author wrote and a constant has
-        // been mangled. Substituting here rather than in any later pass is what
-        // keeps constants out of the checker, mono and codegen entirely.
-        let (merged, constant_uses) = substitute_constants(merged);
-        // A named refinement is its target wherever it is written, so it is
-        // expanded away here, for the same reason: nothing past the loader
-        // should have to know a type can have a second name. Its diagnostics
-        // name the declaration, which is attributed to the file that holds it.
-        let mut expanded = Program {
-            items: merged,
-            sources: Vec::new(),
-            doc: None,
-        };
-        let declared = aipl_syntax::expand_refinements(&mut expanded).and_then(|declared| {
-            declared
-                .iter()
-                .try_for_each(|d| {
-                    check_refinement_target(d, &ctor_cases).map_err(|e| (d.name.text.clone(), e))
-                })
-                .map(|()| declared)
-        });
-        if let Err((name, err)) = declared {
-            let path = self
-                .files
-                .iter()
-                .find(|(path, file)| {
-                    let is_root = *path == root;
-                    file.items.iter().any(|item| {
-                        matches!(item, Item::Refinement(r)
-                            if mangle(is_root, file.index, &r.name.text) == name)
-                    })
-                })
-                .map(|(path, _)| path.clone());
-            return Err(match path {
-                Some(path) => self.attribute(&path, err),
-                None => err,
-            });
-        }
-        let merged = expanded.items;
-        // Resolve keyword arguments (and fill omitted keyword parameters from
-        // their defaults) now that every reference is a final global name —
-        // after this, calls are fully positional and no `ExprKind::KwArg`
-        // survives into the merged program.
-        // The source map, positional by loader file index, so a downstream pass
-        // can resolve a mangled `__m<N>__name` back to the file it came from.
-        // Sized to the highest index actually assigned; a gap (there are none
-        // today) reads as an empty entry, which attributes nothing rather than
-        // attributing wrongly.
-        let mut sources = vec![aipl_syntax::ast::FileSource::default(); self.files.len()];
-        let root_file_index = self.files.get(root).map_or(0, |file| file.index);
-        for (path, file) in &self.files {
-            if let Some(slot) = sources.get_mut(file.index as usize) {
-                *slot = aipl_syntax::ast::FileSource {
-                    label: diagnostic_label(path, self.project_root.as_deref()),
-                    source: file.source.clone(),
-                    path: path.to_string_lossy().into_owned(),
-                    imports: import_sites.get(path).cloned().unwrap_or_default(),
-                    type_uses: type_sites(file, &full_views[path]),
-                    type_var_uses: type_var_sites(file),
-                    exclusion_uses: exclusion_sites(file, &full_views[path]),
-                    constants: file
-                        .items
-                        .iter()
-                        .filter_map(|item| match item {
-                            Item::Const(c) => Some(aipl_syntax::ast::ImportSite {
-                                span: c.name.span.clone(),
-                                target: mangle(path == root, file.index, &c.name.text),
-                            }),
-                            _ => None,
-                        })
-                        .collect(),
-                    constant_uses: constant_uses
-                        .iter()
-                        .filter(|(item, _)| {
-                            aipl_syntax::mangled_file_index(item).unwrap_or(root_file_index)
-                                == file.index
-                        })
-                        .map(|(_, site)| site.clone())
-                        .collect(),
-                    refinements: file
-                        .items
-                        .iter()
-                        .filter_map(|item| match item {
-                            Item::Refinement(r) => Some(aipl_syntax::ast::ImportSite {
-                                span: r.name.span.clone(),
-                                target: mangle(path == root, file.index, &r.name.text),
-                            }),
-                            _ => None,
-                        })
-                        .collect(),
-                    keyword_uses: Vec::new(),
-                };
-            }
-        }
-        let root_index = self.files.get(root).map_or(0, |file| file.index);
-        let mut program = kwargs::expand_keyword_args(
-            &Program {
-                items: merged,
-                sources,
-                // A merged program is several files; no one file's `# ..` header
-                // documents it, so it carries none.
-                doc: None,
-            },
-            root_index,
-        )?;
-        aipl_syntax::fill_type_defaults(&mut program);
-        Ok(program)
     }
+    // Every reference is a final global name by now, so a constant's uses
+    // are exactly the `Ident`s naming it — a local can never collide,
+    // because a local keeps the name the author wrote and a constant has
+    // been mangled. Substituting here rather than in any later pass is what
+    // keeps constants out of the checker, mono and codegen entirely.
+    let (merged, constant_uses) = substitute_constants(merged);
+    // A named refinement is its target wherever it is written, so it is
+    // expanded away here, for the same reason: nothing past the loader
+    // should have to know a type can have a second name. Its diagnostics
+    // name the declaration, which is attributed to the file that holds it.
+    let mut expanded = Program {
+        items: merged,
+        sources: Vec::new(),
+        doc: None,
+    };
+    let declared = aipl_syntax::expand_refinements(&mut expanded).and_then(|declared| {
+        declared
+            .iter()
+            .try_for_each(|d| {
+                check_refinement_target(d, &ctor_cases).map_err(|e| (d.name.text.clone(), e))
+            })
+            .map(|()| declared)
+    });
+    if let Err((name, err)) = declared {
+        let path = files
+            .iter()
+            .find(|(path, file)| {
+                let is_root = *path == root;
+                file.items.iter().any(|item| {
+                    matches!(item, Item::Refinement(r)
+                        if mangle(is_root, file.index, &r.name.text) == name)
+                })
+            })
+            .map(|(path, _)| path.clone());
+        return Err(match path {
+            Some(path) => failure(&path, err),
+            None => fail(err),
+        });
+    }
+    let merged = expanded.items;
+    // Resolve keyword arguments (and fill omitted keyword parameters from
+    // their defaults) now that every reference is a final global name —
+    // after this, calls are fully positional and no `ExprKind::KwArg`
+    // survives into the merged program.
+    // The source map, positional by loader file index, so a downstream pass
+    // can resolve a mangled `__m<N>__name` back to the file it came from.
+    // Sized to the highest index actually assigned; a gap (there are none
+    // today) reads as an empty entry, which attributes nothing rather than
+    // attributing wrongly.
+    let mut sources = vec![aipl_syntax::ast::FileSource::default(); files.len()];
+    let root_file_index = files.get(root).map_or(0, |file| file.index);
+    for (path, file) in &files {
+        if let Some(slot) = sources.get_mut(file.index as usize) {
+            *slot = aipl_syntax::ast::FileSource {
+                label: diagnostic_label(path, project_root),
+                source: file.source.clone(),
+                path: path.to_string_lossy().into_owned(),
+                imports: import_sites.get(path).cloned().unwrap_or_default(),
+                type_uses: type_sites(file, &full_views[path]),
+                type_var_uses: type_var_sites(file),
+                exclusion_uses: exclusion_sites(file, &full_views[path]),
+                constants: file
+                    .items
+                    .iter()
+                    .filter_map(|item| match item {
+                        Item::Const(c) => Some(aipl_syntax::ast::ImportSite {
+                            span: c.name.span.clone(),
+                            target: mangle(path == root, file.index, &c.name.text),
+                        }),
+                        _ => None,
+                    })
+                    .collect(),
+                constant_uses: constant_uses
+                    .iter()
+                    .filter(|(item, _)| {
+                        aipl_syntax::mangled_file_index(item).unwrap_or(root_file_index)
+                            == file.index
+                    })
+                    .map(|(_, site)| site.clone())
+                    .collect(),
+                refinements: file
+                    .items
+                    .iter()
+                    .filter_map(|item| match item {
+                        Item::Refinement(r) => Some(aipl_syntax::ast::ImportSite {
+                            span: r.name.span.clone(),
+                            target: mangle(path == root, file.index, &r.name.text),
+                        }),
+                        _ => None,
+                    })
+                    .collect(),
+                keyword_uses: Vec::new(),
+            };
+        }
+    }
+    let root_index = files.get(root).map_or(0, |file| file.index);
+    let mut program = kwargs::expand_keyword_args(
+        &Program {
+            items: merged,
+            sources,
+            // A merged program is several files; no one file's `# ..` header
+            // documents it, so it carries none.
+            doc: None,
+        },
+        root_index,
+    )
+    .map_err(fail)?;
+    aipl_syntax::fill_type_defaults(&mut program);
+    Ok(program)
 }
 
 /// Whether `item` is test code: a `.test` block, a helper declared in one, or the function a
