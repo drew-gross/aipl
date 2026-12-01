@@ -111,21 +111,6 @@
 
 
 
-        <section class="item" id="item-Diagnostic">
-          <h3>
-            <a class="anchor" href="#item-Diagnostic">Diagnostic</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct Diagnostic</code></pre>
-
-          <div class="doc"><p>A problem found while loading, in the file <code>file</code> (its place in the load order) unless it is in none.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-FileSource">
           <h3>
             <a class="anchor" href="#item-FileSource">FileSource</a>
@@ -141,29 +126,14 @@
 
 
 
-        <section class="item" id="item-LoadFailure">
+        <section class="item" id="item-Diagnostic">
           <h3>
-            <a class="anchor" href="#item-LoadFailure">LoadFailure</a>
+            <a class="anchor" href="#item-Diagnostic">Diagnostic</a>
             <span class="kind kind-struct">struct</span>
           </h3>
-          <pre class="signature"><code>struct LoadFailure</code></pre>
+          <pre class="signature"><code>struct Diagnostic</code></pre>
 
-          <div class="doc"><p>Why a load failed: the problems, and the files they point into by index.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-Failing">
-          <h3>
-            <a class="anchor" href="#item-Failing">Failing</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct Failing</code></pre>
-
-          <div class="doc"><p>The file being loaded when the load failed, which has its index but is not among the loaded.</p></div>
+          <div class="doc"><p>A problem found while loading, in <code>file</code> unless it is in none.</p></div>
 
 
 
@@ -205,7 +175,7 @@
             <a class="anchor" href="#item-load_files">load_files</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn load_files(roots: Pending[], project_root: str?, builtin_dir: str) !read_files -&#62; LoadedFile[]!LoadFailure</code></pre>
+          <pre class="signature"><code>pub fn load_files(roots: Pending[], project_root: str?, builtin_dir: str) !read_files -&#62; LoadedFile[]!Diagnostic[]</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -287,9 +257,9 @@
             <a class="anchor" href="#item-fetch">fetch</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn fetch(next: Pending, files: LoadedFile[], supplied: str[]) !read_files -&#62; Fetched!Diagnostic</code></pre>
+          <pre class="signature"><code>fn fetch(next: Pending, files: LoadedFile[], failed: str[], supplied: str[], project_root: str?) !read_files -&#62; Fetched!Diagnostic</code></pre>
 
-          <div class="doc"><p>The text of the file <code>next</code> asks for, when it is to be loaded now. A file loaded already is skipped, and so is a supplied source that has not had its turn (it comes in its place, in the order it was given) and a name that is a relative path, which the caller never supplied: that is reported once the rest are in.</p></div>
+          <div class="doc"><p>The text of the file <code>next</code> asks for, when it is to be loaded now. A file loaded already, or one that failed to load, is skipped, and so is a supplied source that has not had its turn (it comes in its place, in the order it was given) and a name that is a relative path, which the caller never supplied: that is reported once the rest are in.</p></div>
 
 
 
@@ -302,7 +272,7 @@
             <a class="anchor" href="#item-unreadable">unreadable</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn unreadable(path: str, imported_by: ImportedBy?, message: str, files: LoadedFile[]) -&#62; Diagnostic</code></pre>
+          <pre class="signature"><code>fn unreadable(path: str, imported_by: ImportedBy?, message: str, files: LoadedFile[], project_root: str?) -&#62; Diagnostic</code></pre>
 
           <div class="doc"><p>The problem of a file that could not be read: at the import that asked for it, in the importing file, or on its own when it was a root.</p></div>
 
@@ -317,9 +287,9 @@
             <a class="anchor" href="#item-unprovided">unprovided</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn unprovided(files: LoadedFile[]) -&#62; Diagnostic?</code></pre>
+          <pre class="signature"><code>fn unprovided(files: LoadedFile[], failed: str[]) -&#62; Diagnostic[]</code></pre>
 
-          <div class="doc"><p>The first import, in load order, of a file that was never supplied and so is not loaded.</p></div>
+          <div class="doc"><p>Every import of a file that was never supplied and so is not loaded, in load order.</p></div>
 
 
 
@@ -342,14 +312,14 @@
 
 
 
-        <section class="item" id="item-failed">
+        <section class="item" id="item-file_source">
           <h3>
-            <a class="anchor" href="#item-failed">failed</a>
+            <a class="anchor" href="#item-file_source">file_source</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn failed(project_root: str?, files: LoadedFile[], errors: Diagnostic[], failing: Failing?) -&#62; LoadFailure</code></pre>
+          <pre class="signature"><code>fn file_source(path: str, source: str, project_root: str?) -&#62; FileSource</code></pre>
 
-          <div class="doc"><p><code>files</code>, by index, as a diagnostic names them; <code>failing</code> follows them.</p></div>
+          <div class="doc"><p>The file at <code>path</code> with text <code>source</code>, as a diagnostic names it.</p></div>
 
 
 
@@ -362,9 +332,9 @@
             <a class="anchor" href="#item-in_file">in_file</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn in_file(index: u64, message: str, span: Span) -&#62; Diagnostic</code></pre>
+          <pre class="signature"><code>fn in_file(file: FileSource, message: str, span: Span) -&#62; Diagnostic</code></pre>
 
-          <div class="doc"><p>A problem at <code>span</code> in the file with <code>index</code>.</p></div>
+          <div class="doc"><p>A problem at <code>span</code> in <code>file</code>.</p></div>
 
 
 
@@ -407,7 +377,7 @@
             <a class="anchor" href="#item-path_import">path_import</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn path_import(path: str, __spat$18523: ImportDecl) -&#62; ResolvedImport?</code></pre>
+          <pre class="signature"><code>fn path_import(path: str, __spat$19409: ImportDecl) -&#62; ResolvedImport?</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -422,7 +392,7 @@
             <a class="anchor" href="#item-library_imports">library_imports</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn library_imports(__spat$18759: ImportDecl) -&#62; LibraryImport[]</code></pre>
+          <pre class="signature"><code>fn library_imports(__spat$19645: ImportDecl) -&#62; LibraryImport[]</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 

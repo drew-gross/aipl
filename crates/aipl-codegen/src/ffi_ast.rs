@@ -103,16 +103,17 @@ fn parse_error_message(v: &FfiValue) -> String {
 }
 
 /// What the dogfooded `load_files` returned: the files it loaded in load order, or the load's
-/// failure — the errors, and the files they point into by index.
+/// failure — every problem found, each in the file it names.
 ///
 /// The outer `Err` is a value that does not have the declared shape, which is a bug in the two
 /// declarations rather than in the source being loaded.
 pub fn loaded_files_from_ffi(
     v: &FfiValue,
+    entry: &str,
 ) -> R<Result<Vec<aipl_loader::LoadedFile>, aipl_syntax::Diagnostics>> {
     match v {
         FfiValue::Res(Ok(files)) => Ok(Ok(each(files, loaded_file)?)),
-        FfiValue::Res(Err(failure)) => Ok(Err(load_failure(failure)?)),
+        FfiValue::Res(Err(failure)) => Ok(Err(load_failure(failure, entry)?)),
         other => Err(format!("expected a result, got {}", shape(other))),
     }
 }
@@ -153,21 +154,44 @@ fn library_import(v: &FfiValue) -> R<aipl_loader::LibraryImport> {
     })
 }
 
-fn load_failure(v: &FfiValue) -> R<aipl_syntax::Diagnostics> {
-    let errors = each(field(v, "errors")?, |error| {
-        let mut out = aipl_syntax::Error::msg(text(field(error, "message")?)?);
-        out.span = maybe(field(error, "span")?, span)?;
-        out.file = maybe(field(error, "file")?, |index| Ok(int(index)? as u32))?;
-        Ok(out)
-    })?;
-    let files = each(field(v, "files")?, |file| {
+/// The problems of a failed load, each in the file it names (a `FileSource`) or in none, as the
+/// [`aipl_syntax::Diagnostics`] they are: an error holds the position of its file in the table,
+/// and the table has `entry`, the first root, at 0 whether or not a problem is in it.
+fn load_failure(v: &FfiValue, entry: &str) -> R<aipl_syntax::Diagnostics> {
+    let source_of = |file: &FfiValue| -> R<ast::FileSource> {
         Ok(ast::FileSource {
             label: text(field(file, "label")?)?,
             path: text(field(file, "path")?)?,
             source: text(field(file, "source")?)?,
             ..Default::default()
         })
+    };
+    let found = each(v, |error| {
+        let mut out = aipl_syntax::Error::msg(text(field(error, "message")?)?);
+        out.span = maybe(field(error, "span")?, span)?;
+        Ok((out, maybe(field(error, "file")?, source_of)?))
     })?;
+    let mut files = vec![ast::FileSource {
+        path: entry.to_string(),
+        ..Default::default()
+    }];
+    let errors = found
+        .into_iter()
+        .map(|(mut error, file)| {
+            error.file = file.map(|file| {
+                let index = files
+                    .iter()
+                    .position(|known| known.path == file.path)
+                    .unwrap_or_else(|| {
+                        files.push(ast::FileSource::default());
+                        files.len() - 1
+                    });
+                files[index] = file;
+                index as u32
+            });
+            error
+        })
+        .collect();
     Ok(aipl_syntax::Diagnostics::new(errors, files))
 }
 

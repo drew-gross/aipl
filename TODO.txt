@@ -120,9 +120,9 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  inline fetch() in load_files
   why does project root need to be option?
   check_operators seems like it should be necessary, why isn't that just part of normal name resolution?
-  in keeping with design principle #2, please keep scanning after finding a error while loading a file, so that errors from multiple files can be reported from a single call to load_files
   the unclosed interpolation error got worse. Dunno how to fix since its read as opening a new interpolation, but can noodle on it.
   decide what rules and how to enforce for .aipl extension (maybe for root only with cli flag?)
   refuse_sectioned_import can maybe be a lint and/or combined with refuse_sectioned_root

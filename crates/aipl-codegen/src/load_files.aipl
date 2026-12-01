@@ -32,7 +32,6 @@ import {
     extend,
     filter,
     find_if,
-    first,
     is_case,
     is_empty,
     is_nonempty,
@@ -43,7 +42,6 @@ import {
     logical_not as !,
     logical_or as ||,
     map,
-    map_err,
     push,
     read_file_to_string,
     reverse,
@@ -104,18 +102,11 @@ struct LoadedFile {
     builtin: bool,
 }
 
-# A problem found while loading, in the file `file` (its place in the load order) unless it is in
-# none.
-struct Diagnostic { message: str, span: Span?, file: u64? }
-
 # One file as a diagnostic names it.
 struct FileSource { label: str, path: str, source: str }
 
-# Why a load failed: the problems, and the files they point into by index.
-struct LoadFailure { errors: Diagnostic[], files: FileSource[] }
-
-# The file being loaded when the load failed, which has its index but is not among the loaded.
-struct Failing { path: str, source: str, index: u64 }
+# A problem found while loading, in `file` unless it is in none.
+struct Diagnostic { message: str, span: Span?, file: FileSource? }
 
 # What a pending file comes to: text to load, or nothing, because it is loaded already or is not
 # there to read.
@@ -125,7 +116,7 @@ pub fn load_files(
     roots: Pending[],
     project_root: str?,
     builtin_dir: str,
-) !read_files -> LoadedFile[]!LoadFailure {
+) !read_files -> LoadedFile[]!Diagnostic[] {
     let table = builtin_table();
     // The texts the caller handed over, which a file importing one does not read from anywhere.
     let supplied = roots.collect_arms::<Text>()$path;
@@ -135,48 +126,46 @@ pub fn load_files(
     mut builtin_paths = roots$path().filter(is_builtin_impl_path);
     mut queue = roots.reverse();
     mut files: LoadedFile[] = [];
+
+    // What could not be loaded goes on, so that every file there is a problem in is reported.
+    // A file that failed is not tried again when another imports it, and its imports are unknown.
+    mut errors: Diagnostic[] = [];
+    mut failed: str[] = [];
     mut finished = false;
     while (!finished) {
         while (let some(next) = queue.last()) {
             set queue = queue.drop_last();
-            let fetched = fetch(next, files, supplied).map_err(|error| failed(
-                project_root,
-                files,
-                [error],
-                none,
-            ))?;
-            if (let Fetch(path, source) = fetched) {
-                let index = files.len();
-                let loaded = load_source(project_root, path, source, index).map_err(|errors| failed(
-                    project_root,
-                    files,
-                    errors,
-                    some(Failing { path, source, index }),
-                ))?;
-
-                // A source the caller supplied takes its turn where it was queued, whoever
-                // imports it.
-                for (let dependency : loaded.imports
-                    .filter(|dependency| !supplied.contains(dependency.target))
-                    .reverse()) {
-                    set queue.push(Read(
-                        dependency.target,
-                        some(ImportedBy {
-                            importer: path,
-                            written: dependency.written,
-                            span: dependency.span,
-                        }),
-                    ));
-                }
-                set files.push(LoadedFile { ..loaded, builtin: builtin_paths.contains(path) });
+            let fetched = fetch(next, files, failed, supplied, project_root);
+            if (let err(error) = fetched) {
+                set errors.push(error);
+                set failed.push(next.path());
+            };
+            if (let ok(Fetch(path, source)) = fetched) {
+                let loading = load_source(project_root, path, source, files.len());
+                if (let err(found) = loading) {
+                    set errors.extend(found);
+                    set failed.push(path);
+                };
+                if (let ok(loaded) = loading) {
+                    // A source the caller supplied takes its turn where it was queued, whoever
+                    // imports it.
+                    for (let dependency : loaded.imports
+                        .filter(|dependency| !supplied.contains(dependency.target))
+                        .reverse()) {
+                        set queue.push(Read(
+                            dependency.target,
+                            some(ImportedBy {
+                                importer: path,
+                                written: dependency.written,
+                                span: dependency.span,
+                            }),
+                        ));
+                    }
+                    set files.push(LoadedFile { ..loaded, builtin: builtin_paths.contains(path) });
+                };
             };
         }
 
-        // Every import of a source the caller supplied has to name one that was, the first file
-        // in the load order to import one that was not being the one reported.
-        if (let some(error) = unprovided(files)) {
-            return err(failed(project_root, files, [error], none));
-        };
         let wanted = wanted_builtins(
             files,
             table,
@@ -194,7 +183,9 @@ pub fn load_files(
             set queue = wanted.reverse()$read_root();
         };
     }
-    ok(files)
+    // Every import of a source the caller supplied has to name one that was.
+    set errors.extend(unprovided(files, failed));
+    if (errors.is_nonempty()) { err(errors) } else { ok(files) }
 }.test({
     // Reads are what each test says they are.
     shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
@@ -258,7 +249,7 @@ pub fn load_files(
             "/b",
         )) {
             ok(..) => assert(false),
-            err(failure) => assert(failure.errors$message == [
+            err(errors) => assert(errors$message == [
                 `main.aipl: imported module "gone.aipl" was not provided to compile_sources. Sources: ["./main.aipl"]`,
             ]),
         };
@@ -271,30 +262,50 @@ pub fn load_files(
                 "/b",
             )) {
                 ok(..) => assert(false),
-                err(failure) => {
-                    assert(failure.errors$message == [`import "./gone.aipl": No such file`]);
-                    assert(failure.errors$file == [some(0)]);
-                    assert(failure.errors$span == [some(18..31)]);
-                    assert(failure.files$label == ["./main.aipl"]);
-                },
+                err(errors) => assert(errors == [
+                    Diagnostic {
+                        message: `import "./gone.aipl": No such file`,
+                        span: some(18..31),
+                        file: some(FileSource {
+                            label: "./main.aipl",
+                            path: "/p/main.aipl",
+                            source: """import { f } from "./gone.aipl"; fn g() { f() }""",
+                        }),
+                    },
+                ]),
             };
             // A root with no importer is reported alone.
             match (load_files([Read("/p/main.aipl", none)], none, "/b")) {
                 ok(..) => assert(false),
-                err(failure) => assert(failure.errors$message == [
-                    "read /p/main.aipl: No such file",
-                ]),
+                err(errors) => assert(errors$message == ["read /p/main.aipl: No such file"]),
             };
         };
 
-        // A syntax error is in the file that has it, which the table has by its place in the load
-        // order though it was not loaded.
+        // A syntax error is in the file that has it.
         match (load_files([Text("./main.aipl", "fn ")], none, "/b")) {
             ok(..) => assert(false),
-            err(failure) => {
-                assert(failure.errors$file.first()?? == 0);
-                assert(failure.files$path == ["./main.aipl"]);
-            },
+            err(errors) => assert(errors$file.collect_ok()$path == ["./main.aipl"]),
+        };
+
+        // A file that fails does not end the load: the problems of every file are reported, and a
+        // file that could not be loaded is reported once however many import it.
+        shim read_files { read_file_to_string = |path| err("No such file") } {
+            match (load_files(
+                [
+                    Text("./a.aipl", "fn ("),
+                    Text("./b.aipl", "fn ("),
+                    Text("/p/c.aipl", """import { x } from "/p/gone.aipl"; fn g() { x() }"""),
+                    Text("/p/d.aipl", """import { x } from "/p/gone.aipl"; fn h() { x() }"""),
+                ],
+                some("/p"),
+                "/b",
+            )) {
+                ok(..) => assert(false),
+                err(errors) => {
+                    assert(errors$file.collect_ok()$path == ["./a.aipl", "./b.aipl", "/p/c.aipl"]);
+                    assert(errors$message.last()? == `import "/p/gone.aipl": No such file`);
+                },
+            };
         };
     };
 })
@@ -326,21 +337,28 @@ fn is_builtin_impl_path(self: str) -> bool {
     assert(!"./builtin_len.aipl".is_builtin_impl_path());
 })
 
-# The text of the file `next` asks for, when it is to be loaded now. A file loaded already is
-# skipped, and so is a supplied source that has not had its turn (it comes in its place, in the
-# order it was given) and a name that is a relative path, which the caller never supplied: that is
-# reported once the rest are in.
-fn fetch(next: Pending, files: LoadedFile[], supplied: str[]) !read_files -> Fetched!Diagnostic {
+# The text of the file `next` asks for, when it is to be loaded now. A file loaded already, or one
+# that failed to load, is skipped, and so is a supplied source that has not had its turn (it comes
+# in its place, in the order it was given) and a name that is a relative path, which the caller
+# never supplied: that is reported once the rest are in.
+fn fetch(
+    next: Pending,
+    files: LoadedFile[],
+    failed: str[],
+    supplied: str[],
+    project_root: str?,
+) !read_files -> Fetched!Diagnostic {
+    let settled = [..files$path, ..failed];
     match (next) {
-        Text(path, source) => ok(if (files.loaded(path)) { Skip } else { Fetch(path, source) }),
-        Read(path, imported_by) => if (files.loaded(path) || supplied.contains(
+        Text(path, source) => ok(if (settled.contains(path)) { Skip } else { Fetch(path, source) }),
+        Read(path, imported_by) => if (settled.contains(path) || supplied.contains(
             path,
         ) || !path.is_absolute()) {
             ok(Skip)
         } else {
             match (read_file_to_string(path)) {
                 ok(source) => ok(Fetch(path, source)),
-                err(message) => err(unreadable(path, imported_by, message, files)),
+                err(message) => err(unreadable(path, imported_by, message, files, project_root)),
             }
         },
     }
@@ -348,31 +366,43 @@ fn fetch(next: Pending, files: LoadedFile[], supplied: str[]) !read_files -> Fet
 
 # The problem of a file that could not be read: at the import that asked for it, in the importing
 # file, or on its own when it was a root.
-fn unreadable(path: str, imported_by: ImportedBy?, message: str, files: LoadedFile[]) -> Diagnostic {
+fn unreadable(
+    path: str,
+    imported_by: ImportedBy?,
+    message: str,
+    files: LoadedFile[],
+    project_root: str?,
+) -> Diagnostic {
     match (imported_by) {
         some(ImportedBy { importer, written, span }) => Diagnostic {
             message: `import "{written}": {message}`,
             span: some(span),
-            file: files.find_if(|file| file.path == importer)$index,
+            file: files
+                .find_if(|file| file.path == importer)
+                .map(|file| file_source(file.path, file.source, project_root)),
         },
         none => Diagnostic { message: `read {path}: {message}`, span: none, file: none },
     }
 }
 
-# The first import, in load order, of a file that was never supplied and so is not loaded.
-fn unprovided(files: LoadedFile[]) -> Diagnostic? {
-    for (let file : files) {
-        for (let dependency : file.imports) {
-            if (!dependency.target.is_absolute() && !files.loaded(dependency.target)) {
-                return some(Diagnostic {
+# Every import of a file that was never supplied and so is not loaded, in load order.
+fn unprovided(files: LoadedFile[], failed: str[]) -> Diagnostic[] {
+    let settled = [..files$path, ..failed];
+    files
+        .map(
+            |file| file.imports
+                .filter(
+                    |dependency| !dependency.target.is_absolute() && !settled.contains(
+                        dependency.target,
+                    ),
+                )
+                .map(|dependency| Diagnostic {
                     message: `{file.path.file_label()}: imported module "{dependency.target.file_label()}" was not provided to compile_sources. Sources: {files$path.sort()}`,
                     span: none,
                     file: none,
-                });
-            };
-        }
-    }
-    none
+                }),
+        )
+        .join()
 }
 
 # The files of the AIPL-implemented builtins `files` reach, in an order of their own: a file's
@@ -401,44 +431,32 @@ fn wanted_builtins(files: LoadedFile[], table: BuiltinEntry[], builtin_dir: str)
         .sort()
 }
 
-# `files`, by index, as a diagnostic names them; `failing` follows them.
-fn failed(
-    project_root: str?,
-    files: LoadedFile[],
-    errors: Diagnostic[],
-    failing: Failing?,
-) -> LoadFailure {
-    let loaded = files.map(|file| FileSource {
-        label: file.path.root_label(project_root),
-        path: file.path,
-        source: file.source,
-    });
-    let pending = failing.map(|file| FileSource {
-        label: file.path.root_label(project_root),
-        path: file.path,
-        source: file.source,
-    });
-    LoadFailure { errors, files: [..loaded, ..pending] }
+# The file at `path` with text `source`, as a diagnostic names it.
+fn file_source(path: str, source: str, project_root: str?) -> FileSource {
+    label: path.root_label(project_root),
+    path,
+    source,
 }
 
-# A problem at `span` in the file with `index`.
-fn in_file(index: u64, message: str, span: Span) -> Diagnostic {
+# A problem at `span` in `file`.
+fn in_file(file: FileSource, message: str, span: Span) -> Diagnostic {
     message,
     span: some(span),
-    file: some(index),
+    file: some(file),
 }
 
 # `source`, the file at `path` with `index`: parsed and linted, with what it imports resolved
 # against it.
 fn load_source(project_root: str?, path: str, source: str, index: u64) -> LoadedFile!Diagnostic[] {
+    let file = file_source(path, source, project_root);
     match (parse_and_bake(source, path.location_label(project_root))) {
         err(ParseFailure { errors }) => err(errors.map(|error| in_file(
-            index,
+            file,
             error.message,
             error.span,
         ))),
         ok(PartialLoad { program, lints, type_uses }) => if (lints.is_nonempty()) {
-            err(lints.map(|hit| in_file(index, hit.message, hit.span)))
+            err(lints.map(|hit| in_file(file, hit.message, hit.span)))
         } else {
             ok(prepared(path, index, source, program.items, type_uses))
         },

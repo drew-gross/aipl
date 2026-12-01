@@ -3064,11 +3064,20 @@ fn load_files(
         FfiValue::Opt(project_root.map(|root| Box::new(text(root)))),
         text(builtin_dir),
     ];
+    // The entry is the first root; a problem in it is file 0 of the table a failure returns.
+    let entry = roots
+        .first()
+        .map(|root| match root {
+            Pending::Read { path } | Pending::Text { path, .. } => {
+                path.to_string_lossy().into_owned()
+            }
+        })
+        .unwrap_or_default();
     // Loading parses every file with the recursive-descent parser: see the stack note on
     // `parse_entry`.
     stacker::maybe_grow(PARSE_RED_ZONE, PARSE_SEGMENT, || {
         DOGFOOD_ENGINE.with(|comp| match comp.call_values("load_files", &args) {
-            Ok(value) => ffi_ast::loaded_files_from_ffi(&value)
+            Ok(value) => ffi_ast::loaded_files_from_ffi(&value, &entry)
                 .unwrap_or_else(|e| panic!("dogfooded load_files() result: {e}")),
             Err(e) => panic!("dogfooded load_files() call: {e:?}"),
         })
