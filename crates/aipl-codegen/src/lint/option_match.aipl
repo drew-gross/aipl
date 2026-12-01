@@ -6,17 +6,16 @@ import {
     collect_ok,
     contains,
     equal as ==,
-    find_if,
     is_empty,
     is_nonempty,
     is_some_and,
-    len,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
     map,
     not_equal as !=,
     only,
+    sort_by,
 } from builtins;
 import {
     Call,
@@ -25,6 +24,7 @@ import {
     Ident,
     Index,
     Match,
+    MatchArm,
     Slice,
     descendants_of_kind,
     ident,
@@ -43,9 +43,10 @@ struct OptionMatch { scrutinee: Expr, binder: str, some_body: Expr, none_body: E
 # `none` binds nothing; a catch-all, a third arm, `some(..)` or a payload-less `some`
 # make it something else.
 pub fn option_match(self: Match(scrutinee, arms)) -> OptionMatch? {
-    if (arms.len() != 2) { return none; };
-    let some_arm = arms.find_if(|arm| arm.pattern.names_case("some"))?;
-    let none_arm = arms.find_if(|arm| arm.pattern.names_case("none"))?;
+    let [some_arm, none_arm] = arms.sort_by(some_first) else { return none; };
+    if (!some_arm.pattern.names_case("some") || !none_arm.pattern.names_case("none")) {
+        return none;
+    };
     let bindings = some_arm.pattern.payload_binders()?;
     let none_bindings = none_arm.pattern.payload_binders()?;
     let binder = bindings.only()?;
@@ -82,6 +83,22 @@ pub fn option_match(self: Match(scrutinee, arms)) -> OptionMatch? {
     // An operator's operand would take the method instead.
     assert(shapes("fn f(a: i64?) -> i64 { match (a || b) { some(v) => v, none => 0 } }")? == [
         "v <value>",
+    ]);
+})
+
+# Whether `a` sorts before `b` when a `match`'s arms are put `some` first:
+# `arms.sort_by(some_first)`
+# is how a lint takes the two arms of an optional's `match` whichever order they were written in.
+pub fn some_first(a: MatchArm, b: MatchArm) -> bool {
+    a.pattern.names_case("some") && !b.pattern.names_case("some")
+}.test({
+    let some_arm = MatchArm { pattern: Ctor("some", bindings=["v"]), body: ident("v"), span: 0..0 };
+    let none_arm = MatchArm { pattern: Ctor("none"), body: ident("v"), span: 0..0 };
+    assert(some_first(some_arm, none_arm));
+    assert(!some_first(none_arm, some_arm));
+    assert([none_arm, some_arm].sort_by(some_first)$pattern == [
+        Ctor("some", bindings=["v"]),
+        Ctor("none"),
     ]);
 })
 

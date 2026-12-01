@@ -21,34 +21,24 @@
 # The hit points at the `err(..)` arm's body, a short line the formatter keeps in place, so
 # `#[allow]` squelches it.
 
-import {
-    as_case,
-    equal as ==,
-    find_if,
-    is_empty,
-    len,
-    logical_not as !,
-    map,
-    not_equal as !=,
-    only,
-} from builtins;
+import { as_case, equal as ==, is_empty, logical_not as !, map, only, sort_by } from builtins;
 import { Err, MapErr } from "../builtin_table.aipl";
 import { Expr, Match } from "../expr.aipl";
 import { Pat, pat_text } from "../pat.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown, unfilled } from "./lint_hit.aipl";
 import { names_case, payload_binders, receiver_text } from "./option_match.aipl";
-import { rebuilds } from "./result_match.aipl";
+import { ok_first, rebuilds } from "./result_match.aipl";
 
 # The hit for the `match` `self`, a tail match of the function, when it rebuilds a result's
 # error side and carries on with its value.
 pub fn match_map_err_try(self: Expr) -> LintHit? {
     let Match(scrutinee, arms) = self.kind.as_case::<Match>()?;
-    if (arms.len() != 2) { return none; };
-    let err_arm = arms.find_if(|arm| arm.pattern.names_case("err"))?;
+    let [ok_arm, err_arm] = arms.sort_by(ok_first) else { return none; };
+    let ok_pattern = ok_arm.pattern.ok_payload()?;
+    if (!err_arm.pattern.names_case("err")) { return none; };
     let err_binder = err_arm.pattern.payload_binders()?.only()?;
     if (!err_arm.body.rebuilds(Err, err_binder)) { return none; };
-    let ok_pattern = arms.find_if(|arm| arm.pattern.ok_payload() != none)?.pattern.ok_payload()?;
     some(unfilled(
         MapErr,
         `this \`match\` only rebuilds the error and otherwise carries on with the value — write "let {ok_pattern} = {scrutinee.receiver_text()}.`,

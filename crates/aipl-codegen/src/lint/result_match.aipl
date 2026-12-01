@@ -5,20 +5,21 @@
 import {
     collect_ok,
     equal as ==,
-    find_if,
     first,
     is_empty,
     is_some_and,
-    len,
+    logical_and as &&,
     logical_not as !,
+    logical_or as ||,
     map,
-    not_equal as !=,
     only,
+    sort_by,
     value_or,
 } from builtins;
 import { Callee, Ok } from "../builtin_table.aipl";
-import { Call, Expr, Match, descendants_of_kind, is_ident } from "../expr.aipl";
+import { Call, Expr, Match, MatchArm, descendants_of_kind, ident, is_ident } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
+import { Ctor } from "../pat.aipl";
 import { lint_function_messages, lint_message } from "./lint_hit.aipl";
 import { names_case, payload_binders } from "./option_match.aipl";
 
@@ -35,9 +36,8 @@ struct ResultMatch {
 # `self` as a [`ResultMatch`], when it is one. Each side binds exactly its payload; a
 # catch-all, a third arm, `ok(..)` or a payload-less `ok` make it something else.
 pub fn result_match(self: Match(scrutinee, arms)) -> ResultMatch? {
-    if (arms.len() != 2) { return none; };
-    let ok_arm = arms.find_if(|arm| arm.pattern.names_case("ok"))?;
-    let err_arm = arms.find_if(|arm| arm.pattern.names_case("err"))?;
+    let [ok_arm, err_arm] = arms.sort_by(ok_first) else { return none; };
+    if (!ok_arm.pattern.names_case("ok") || !err_arm.pattern.names_case("err")) { return none; };
     let ok_binder = ok_arm.pattern.payload_binders()?.only()?;
     let err_binder = err_arm.pattern.payload_binders()?.only()?;
     some(ResultMatch {
@@ -68,6 +68,21 @@ pub fn result_match(self: Match(scrutinee, arms)) -> ResultMatch? {
         shapes("fn f(r: i64!str) -> i64 { match (r) { ok(..) => 1, err(e) => 0 } }")?.is_empty(),
     );
     assert(shapes("fn f(o: i64?) -> i64 { match (o) { some(v) => v, none => 0 } }")?.is_empty());
+})
+
+# Whether `a` sorts before `b` when a `match`'s arms are put `ok` first: `arms.sort_by(ok_first)`
+# is how a lint takes the two arms of a result's `match` whichever order they were written in.
+pub fn ok_first(a: MatchArm, b: MatchArm) -> bool {
+    a.pattern.names_case("ok") && !b.pattern.names_case("ok")
+}.test({
+    let ok_arm = MatchArm { pattern: Ctor("ok", bindings=["v"]), body: ident("v"), span: 0..0 };
+    let err_arm = MatchArm { pattern: Ctor("err", bindings=["e"]), body: ident("e"), span: 0..0 };
+    assert(ok_first(ok_arm, err_arm));
+    assert(!ok_first(err_arm, ok_arm));
+    assert([err_arm, ok_arm].sort_by(ok_first)$pattern == [
+        Ctor("ok", bindings=["v"]),
+        Ctor("err", bindings=["e"]),
+    ]);
 })
 
 # Whether `self` is `constructor(binder)`: the arm hands its own binding straight back to

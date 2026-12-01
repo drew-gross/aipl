@@ -16,13 +16,12 @@
 
 import {
     equal as ==,
-    find_if,
     is_empty,
-    len,
     logical_and as &&,
     logical_not as !,
-    not_equal as !=,
+    logical_or as ||,
     only,
+    sort_by,
 } from builtins;
 import { Assert } from "../builtin_table.aipl";
 import { Bool, Call, Expr, Match, MatchArm } from "../expr.aipl";
@@ -30,13 +29,19 @@ import { Pat } from "../pat.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, lint_message, shown } from "./lint_hit.aipl";
 import { names_case, payload_binders, receiver_text } from "./option_match.aipl";
+import { ok_first } from "./result_match.aipl";
 
 # The hit for the `match` `self`, when it is an `ok` arm that is `assert(false)` and an `err` arm
 # that binds the error.
 pub fn match_assert_false_error_of(self: Match(scrutinee, arms)) -> LintHit? {
-    if (arms.len() != 2) { return none; };
-    let MatchArm { body as ok_body } = arms.find_if(|arm| arm.pattern.ignores_payload_of("ok"))?;
-    let err_arm = arms.find_if(|arm| arm.pattern.names_case("err"))?;
+    let [MatchArm { pattern as ok_pattern, body as ok_body }, err_arm] = arms.sort_by(
+        ok_first,
+    ) else {
+        return none;
+    };
+    if (!ok_pattern.ignores_payload_of("ok") || !err_arm.pattern.names_case("err")) {
+        return none;
+    };
     let binder = err_arm.pattern.payload_binders()?.only()?;
     if (!ok_body.is_assert_false()) { return none; };
     let operand = scrutinee.receiver_text();

@@ -120,6 +120,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  lex_kinds can be simpler
   why is the load_source result passed into 2 if-lets instead of one match? Can we lint against that?
   in keeping with design principle #2, load_source, when there are lint errors, should return the program and the lint errors, so that we can continue searching for lint errors in the imports of the lint-failing file
   become less reliant on project root and canonicalization simply by disallowing relative paths (i.e. .. in paths) in imports
@@ -402,6 +403,7 @@ grammer ideas:
   6. The lexer's char classes are where the string-comparison time actually is. ident_cont() is a 63-character string, and char_run_len asks cont.contains(c) per source character — a linear substring scan. In a sample of aipl check grammar_aipl.aipl, _platform_memcmp was the single largest non-idle leaf (~590 samples + 136 more via the dyld stub, out of ~4056), essentially all of it under aipl_str_contains beneath the lexer. A 128-entry bitmap or a #{char} set built once per rule set turns each of those into an index. Relatedly, can_start's texts.has(text) (ebnf.aipl:620) hashes the token's text on every production attempt; a literal id on the token would make it an integer probe.
 
 syntax:
+  nested struct destructuring with something like this: MatchArm { pattern as Ctor("ok", _, _) }
   val matches Call(_, [var], "lit") syntax to replace match statements where one arm is false
   Braces: a lambda given as a keyword argument needs braces, so it's l.zip(with=|x, y| { x + y }). The unbraced form works positionally but not after with=.
   syntax for required keyword arguments
@@ -593,6 +595,7 @@ skills:
   make a "likely reruns" skill that describes when to preemptively run which tests to refill and avoid extra runs of handoff (note: better caching may make this partly unnecessary)
 
 lint:
+  Concat(ds) => ds.is_empty() should lint to Concat([]) => true, similarly Call(_, [arguments], _, CaseOf) => arguments.len() == 1 to Call(_, [_], _, CaseOf) => true,
   load_source's match looks like it should lint to map_err
   lint while-last-drop loops to while-let loops
   baking should remove traces and asserts via refinedment types
