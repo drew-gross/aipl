@@ -2113,6 +2113,12 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./lint/assert_some_equal.aipl",
     "./lint/lint.aipl",
     "./parse_and_partial_load.aipl",
+    // The loader's first half: every file of a program, read, parsed and scanned for what it
+    // imports. `root_label` is how a file is named, for the loader's own diagnostics and the CLI's.
+    "./file_labels.aipl",
+    "./import_path.aipl",
+    "./builtin_files.aipl",
+    "./load_files.aipl",
     // The formatter: `format_source` is the whole pipeline, and its walker
     // parses with the same `aipl_parse_file` every compile calls — which is why
     // it lives in this artifact rather than one of its own. It used to have
@@ -2185,6 +2191,8 @@ pub const DOGFOOD_ENTRIES: &[&str] = &[
     "parse_spec",
     "parse_and_partial_load",
     "parse_and_bake",
+    "load_files",
+    "root_label",
     "test_fn_name",
     "format_source",
 ];
@@ -3027,6 +3035,61 @@ pub fn install_parser_hooks() {
     aipl_syntax::set_is_operator_name_hook(is_operator_name);
     aipl_syntax::set_fn_names_hook(test_fn_name);
     aipl_syntax::builtin::set_table_hook(builtin_table);
+    aipl_loader::set_load_files_hook(load_files);
+    aipl_loader::set_root_label_hook(root_label);
+}
+
+/// The loader's `load_files` hook: the dogfooded `load_files` (`load_files.aipl`) through the
+/// embedding FFI, which reads the files it is asked for itself. No native fallback.
+fn load_files(
+    roots: &[aipl_loader::Pending],
+    project_root: Option<&Path>,
+    builtin_dir: &Path,
+) -> Result<Vec<aipl_loader::LoadedFile>, Diagnostics> {
+    use aipl_loader::Pending;
+    let text = |path: &Path| FfiValue::Str(path.to_string_lossy().into_owned());
+    let args = [
+        FfiValue::Array(
+            roots
+                .iter()
+                .map(|root| match root {
+                    Pending::Read { path } => {
+                        FfiValue::Variant("Read".to_string(), vec![text(path), FfiValue::Opt(None)])
+                    }
+                    Pending::Text { path, source } => FfiValue::Variant(
+                        "Text".to_string(),
+                        vec![text(path), FfiValue::Str(source.clone())],
+                    ),
+                })
+                .collect(),
+        ),
+        FfiValue::Opt(project_root.map(|root| Box::new(text(root)))),
+        text(builtin_dir),
+    ];
+    // Loading parses every file with the recursive-descent parser: see the stack note on
+    // `parse_entry`.
+    stacker::maybe_grow(PARSE_RED_ZONE, PARSE_SEGMENT, || {
+        DOGFOOD_ENGINE.with(|comp| match comp.call_values("load_files", &args) {
+            Ok(value) => ffi_ast::loaded_files_from_ffi(&value)
+                .unwrap_or_else(|e| panic!("dogfooded load_files() result: {e}")),
+            Err(e) => panic!("dogfooded load_files() call: {e:?}"),
+        })
+    })
+}
+
+/// The loader's `root_label` hook: the dogfooded `root_label` (`file_labels.aipl`). No native
+/// fallback.
+fn root_label(path: &str, project_root: Option<&str>) -> String {
+    DOGFOOD_ENGINE.with(|comp| {
+        let args = [
+            FfiValue::Str(path.to_string()),
+            FfiValue::Opt(project_root.map(|root| Box::new(FfiValue::Str(root.to_string())))),
+        ];
+        match comp.call_values("root_label", &args) {
+            Ok(FfiValue::Str(label)) => label,
+            other => panic!("dogfooded root_label() call: {other:?}"),
+        }
+    })
 }
 
 /// What [`frontend`] produces: a program that has passed the type checker, plus

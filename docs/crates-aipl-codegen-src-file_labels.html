@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>crates/aipl-codegen/src/file_labels.aipl — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1><code>crates/aipl-codegen/src/file_labels.aipl</code></h1>
+
+      <div class="module-doc"><p>How a file is named: paths as text, with nothing asked of a disk.</p><p>A path is its components joined with <code>/</code>; <code>.</code> components and empty ones are not components (<code>a//b/./c</code> is <code>a/b/c</code>), except that a leading <code>./</code> is kept, as a relative path in this toolchain is written. An absolute path starts with <code>/</code>.</p></div>
+
+
+
+      <section class="group">
+        <h2 id="public">Public</h2>
+
+
+        <section class="item" id="item-is_absolute">
+          <h3>
+            <a class="anchor" href="#item-is_absolute">is_absolute</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn is_absolute(self: str) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> is an absolute path.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-components">
+          <h3>
+            <a class="anchor" href="#item-components">components</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn components(self: str) -&#62; str[]</code></pre>
+
+          <div class="doc"><p>The components of <code>self</code>: the parts between <code>/</code>, less the empty ones and <code>.</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-root_label">
+          <h3>
+            <a class="anchor" href="#item-root_label">root_label</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn root_label(self: str, project_root: str?) -&#62; str</code></pre>
+
+          <div class="doc"><p>What a diagnostic about <code>path</code> calls it: relative to the project root, with a leading <code>./</code> (<code>./sub/file.aipl</code>), the way a person at the root would type it and can click it. A relative <code>path</code> is taken to be relative to the root already and gets the <code>./</code> if it lacks one; an absolute one under the root has the root taken off. A path that is not under the root keeps its full spelling, since nothing shorter identifies it (<code>../x.aipl</code> is also left as written).</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-file_label">
+          <h3>
+            <a class="anchor" href="#item-file_label">file_label</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn file_label(self: str) -&#62; str</code></pre>
+
+          <div class="doc"><p>Just the file's name, for the places a message mentions a file in passing rather than pointing a caret into it.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-location_label">
+          <h3>
+            <a class="anchor" href="#item-location_label">location_label</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn location_label(self: str, project_root: str?) -&#62; str</code></pre>
+
+          <div class="doc"><p>What a baked <code>assert</code> or <code>trace</code> names its file: <code>root_label</code>, <code>./</code> and forward slashes included. A file outside the project root, or one loaded with no project root known, falls back to its bare name, since an absolute path would be both noisy and particular to one machine.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-slash_joined">
+          <h3>
+            <a class="anchor" href="#item-slash_joined">slash_joined</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn slash_joined(self: str) -&#62; str</code></pre>
+
+          <div class="doc"><p><code>self</code> with its components joined by <code>/</code>, and the leading <code>./</code> of a relative path kept.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-below">
+          <h3>
+            <a class="anchor" href="#item-below">below</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn below(self: str, root: str) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The path of <code>self</code> below <code>root</code>, when it is below it: by components, so <code>/a/bc</code> is not below <code>/a/b</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-under_root">
+          <h3>
+            <a class="anchor" href="#item-under_root">under_root</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn under_root(self: str, project_root: str?) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The path of <code>self</code> below the project root, when there is one and it is below it.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-dotted">
+          <h3>
+            <a class="anchor" href="#item-dotted">dotted</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn dotted(self: str) -&#62; str</code></pre>
+
+          <div class="doc"><p><code>self</code>, a joined path, as it is written under the root: with a leading <code>./</code> unless it has one or starts <code>../</code>.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

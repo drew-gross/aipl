@@ -101,7 +101,7 @@ these.
 **A builtin no file names needs a `companions` rule.** The loader loads what a
 program imports. One that a pass after the checker introduces — a fusion's
 target (`map_find_if`), a lowering's (`reduce`, `extend_optional`) — is loaded
-through `aipl_builtins::companions`, which says which callees make it reachable.
+through the companion rules in `builtin_files.aipl`, which say which callees make it reachable.
 Forget the rule and monomorphization stops on the first program that reaches
 it, naming the table.
 

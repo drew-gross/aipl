@@ -4548,42 +4548,6 @@ pub fn builtin_type_canonical(name: &str) -> Option<String> {
     }
 }
 
-/// Visit every expression in `items` — function bodies, `.test` blocks, and
-/// keyword-parameter / struct-field / variant-payload default expressions —
-/// pre-order.
-pub fn each_item_expr(items: &[ast::Item], f: &mut impl FnMut(&ast::Expr)) {
-    for item in items {
-        match item {
-            ast::Item::Fn(func) => {
-                for p in &func.sig.params {
-                    if let Some(d) = &p.default {
-                        each_subexpr(d, f);
-                    }
-                }
-                each_subexpr(&func.body, f);
-            }
-            ast::Item::Struct(s) => {
-                for field in &s.fields {
-                    if let Some(d) = &field.default {
-                        each_subexpr(d, f);
-                    }
-                }
-            }
-            ast::Item::Variant(v) => {
-                for case in &v.cases {
-                    for slot in &case.payload {
-                        if let Some(d) = &slot.default {
-                            each_subexpr(d, f);
-                        }
-                    }
-                }
-            }
-            ast::Item::Const(c) => each_subexpr(&c.value, f),
-            ast::Item::Refinement(_) | ast::Item::Import(_) => {}
-        }
-    }
-}
-
 /// The type under any `without` refinement — `T[]` for `T[] without []`, and
 /// `t` itself when it carries none. What a refined value *is* at runtime, and
 /// so the type to ask structural questions of: whether it can be indexed,

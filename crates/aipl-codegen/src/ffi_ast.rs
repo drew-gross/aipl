@@ -102,6 +102,75 @@ fn parse_error_message(v: &FfiValue) -> String {
     }
 }
 
+/// What the dogfooded `load_files` returned: the files it loaded in load order, or the load's
+/// failure — the errors, and the files they point into by index.
+///
+/// The outer `Err` is a value that does not have the declared shape, which is a bug in the two
+/// declarations rather than in the source being loaded.
+pub fn loaded_files_from_ffi(
+    v: &FfiValue,
+) -> R<Result<Vec<aipl_loader::LoadedFile>, aipl_syntax::Diagnostics>> {
+    match v {
+        FfiValue::Res(Ok(files)) => Ok(Ok(each(files, loaded_file)?)),
+        FfiValue::Res(Err(failure)) => Ok(Err(load_failure(failure)?)),
+        other => Err(format!("expected a result, got {}", shape(other))),
+    }
+}
+
+fn loaded_file(v: &FfiValue) -> R<aipl_loader::LoadedFile> {
+    Ok(aipl_loader::LoadedFile {
+        path: text(field(v, "path")?)?.into(),
+        index: int(field(v, "index")?)? as u32,
+        source: text(field(v, "source")?)?,
+        items: each(field(v, "items")?, item)?,
+        imports: each(field(v, "imports")?, resolved_import)?,
+        builtin_imports: each(field(v, "builtin_imports")?, library_import)?,
+        mentions_grid: flag(field(v, "mentions_grid")?)?,
+        syntax_builtins: each(field(v, "syntax_builtins")?, |callee| {
+            let (case, _) = variant(callee)?;
+            ast::Callee::from_case_name(case)
+                .ok_or_else(|| format!("a syntax builtin {case}, which is no function"))
+        })?,
+        type_uses: each(field(v, "type_uses")?, span)?,
+        builtin: flag(field(v, "builtin")?)?,
+    })
+}
+
+fn resolved_import(v: &FfiValue) -> R<aipl_loader::ResolvedImport> {
+    Ok(aipl_loader::ResolvedImport {
+        names: each(field(v, "names")?, import_name)?,
+        from: text(field(v, "target")?)?.into(),
+        written: text(field(v, "written")?)?,
+        span: span(field(v, "span")?)?,
+    })
+}
+
+fn library_import(v: &FfiValue) -> R<aipl_loader::LibraryImport> {
+    Ok(aipl_loader::LibraryImport {
+        library: text(field(v, "library")?)?,
+        name: import_name(field(v, "name")?)?,
+        source_span: span(field(v, "source_span")?)?,
+    })
+}
+
+fn load_failure(v: &FfiValue) -> R<aipl_syntax::Diagnostics> {
+    let errors = each(field(v, "errors")?, |error| {
+        let mut out = aipl_syntax::Error::msg(text(field(error, "message")?)?);
+        out.span = maybe(field(error, "span")?, span)?;
+        out.file = maybe(field(error, "file")?, |index| Ok(int(index)? as u32))?;
+        Ok(out)
+    })?;
+    let files = each(field(v, "files")?, |file| {
+        Ok(ast::FileSource {
+            label: text(field(file, "label")?)?,
+            path: text(field(file, "path")?)?,
+            source: text(field(file, "source")?)?,
+            ..Default::default()
+        })
+    })?;
+    Ok(aipl_syntax::Diagnostics::new(errors, files))
+}
+
 // ---------- the readers ----------
 
 fn program(v: &FfiValue) -> R<ast::Program> {

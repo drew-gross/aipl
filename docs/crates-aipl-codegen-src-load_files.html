@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>crates/aipl-codegen/src/load_files.aipl — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1><code>crates/aipl-codegen/src/load_files.aipl</code></h1>
+
+      <div class="module-doc"><p>Every file of the program a queue of roots starts: the files in it, the files they import, the AIPL-implemented builtins all of those reach, and so on until nothing new is wanted. A file is read, parsed and linted, scanned for what it imports, and what it imports is queued. What comes back is every file in the order it was loaded, a file's index being its place in that order; it is in the name of everything the file defines (<code>__m&lt;N&gt;__f</code>).</p><p>A file's text is read here, as it is wanted, which is the one place the loader touches a disk; everything else works on source text and the names of the files it came from. A <code>Pending</code> that has its text needs no read, and a name that is a relative path is a source the caller supplied, which is never on a disk.</p><p>The queue is a stack, and a file's imports are queued in reverse, so the files are visited in the order a depth-first walk of their imports would.</p><p><strong>Builtins.</strong> When the queue runs dry, the AIPL-implemented builtins the files reach are queued: every one a loaded file imports (the builtins' own files included, so the set closes over what they import in turn), the ones its syntax is written as, and their companions, which passes after the checker introduce without any file naming them. A builtin file's own tests are dropped when the program is flattened, as they are not that program's to run.</p></div>
+
+
+
+      <section class="group">
+        <h2 id="public">Public</h2>
+
+
+        <section class="item" id="item-ImportedBy">
+          <h3>
+            <a class="anchor" href="#item-ImportedBy">ImportedBy</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct ImportedBy</code></pre>
+
+          <div class="doc"><p>Where a file waiting to be loaded was asked for.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Pending">
+          <h3>
+            <a class="anchor" href="#item-Pending">Pending</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant Pending</code></pre>
+
+          <div class="doc"><p>A file the loader has yet to load: one to read from the disk, or one whose text it was given.</p></div>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Read"><code>Read(path: str, imported_by: ImportedBy?)</code>
+
+
+            </li>
+
+            <li id="item-Text"><code>Text(path: str, source: str)</code>
+
+
+            </li>
+
+          </ul>
+
+        </section>
+
+
+
+        <section class="item" id="item-ResolvedImport">
+          <h3>
+            <a class="anchor" href="#item-ResolvedImport">ResolvedImport</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct ResolvedImport</code></pre>
+
+          <div class="doc"><p>What a file imports by path: the file it names, as the importer wrote it and where.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-LibraryImport">
+          <h3>
+            <a class="anchor" href="#item-LibraryImport">LibraryImport</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct LibraryImport</code></pre>
+
+          <div class="doc"><p>One name imported from a builtin library, and the library it came from. <code>source_span</code> is where the library is named (<code>builtins</code>, <code>json</code>), for a diagnostic about the import as a whole.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-LoadedFile">
+          <h3>
+            <a class="anchor" href="#item-LoadedFile">LoadedFile</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct LoadedFile</code></pre>
+
+          <div class="doc"><p>A file, loaded.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Diagnostic">
+          <h3>
+            <a class="anchor" href="#item-Diagnostic">Diagnostic</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Diagnostic</code></pre>
+
+          <div class="doc"><p>A problem found while loading, in the file <code>file</code> (its place in the load order) unless it is in none.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-FileSource">
+          <h3>
+            <a class="anchor" href="#item-FileSource">FileSource</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct FileSource</code></pre>
+
+          <div class="doc"><p>One file as a diagnostic names it.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-LoadFailure">
+          <h3>
+            <a class="anchor" href="#item-LoadFailure">LoadFailure</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct LoadFailure</code></pre>
+
+          <div class="doc"><p>Why a load failed: the problems, and the files they point into by index.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Failing">
+          <h3>
+            <a class="anchor" href="#item-Failing">Failing</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Failing</code></pre>
+
+          <div class="doc"><p>The file being loaded when the load failed, which has its index but is not among the loaded.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Fetched">
+          <h3>
+            <a class="anchor" href="#item-Fetched">Fetched</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant Fetched</code></pre>
+
+          <div class="doc"><p>What a pending file comes to: text to load, or nothing, because it is loaded already or is not there to read.</p></div>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Fetch"><code>Fetch(path: str, source: str)</code>
+
+
+            </li>
+
+            <li id="item-Skip"><code>Skip</code>
+
+
+            </li>
+
+          </ul>
+
+        </section>
+
+
+
+        <section class="item" id="item-load_files">
+          <h3>
+            <a class="anchor" href="#item-load_files">load_files</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn load_files(roots: Pending[], project_root: str?, builtin_dir: str) !read_files -&#62; LoadedFile[]!LoadFailure</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-read_root">
+          <h3>
+            <a class="anchor" href="#item-read_root">read_root</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn read_root(self: str) -&#62; Pending</code></pre>
+
+          <div class="doc"><p>A root that is read from the disk.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-path">
+          <h3>
+            <a class="anchor" href="#item-path">path</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn path(self: Pending) -&#62; str</code></pre>
+
+          <div class="doc"><p>The file a pending load is of.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-loaded">
+          <h3>
+            <a class="anchor" href="#item-loaded">loaded</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn loaded(self: LoadedFile[], path: str) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether a file at <code>path</code> has been loaded.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-is_builtin_impl_path">
+          <h3>
+            <a class="anchor" href="#item-is_builtin_impl_path">is_builtin_impl_path</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn is_builtin_impl_path(self: str) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> is an AIPL-implemented builtin's source: <code>aipl-mono/src/builtin_&lt;name&gt;.aipl</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-fetch">
+          <h3>
+            <a class="anchor" href="#item-fetch">fetch</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn fetch(next: Pending, files: LoadedFile[], supplied: str[]) !read_files -&#62; Fetched!Diagnostic</code></pre>
+
+          <div class="doc"><p>The text of the file <code>next</code> asks for, when it is to be loaded now. A file loaded already is skipped, and so is a supplied source that has not had its turn (it comes in its place, in the order it was given) and a name that is a relative path, which the caller never supplied: that is reported once the rest are in.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-unreadable">
+          <h3>
+            <a class="anchor" href="#item-unreadable">unreadable</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn unreadable(path: str, imported_by: ImportedBy?, message: str, files: LoadedFile[]) -&#62; Diagnostic</code></pre>
+
+          <div class="doc"><p>The problem of a file that could not be read: at the import that asked for it, in the importing file, or on its own when it was a root.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-unprovided">
+          <h3>
+            <a class="anchor" href="#item-unprovided">unprovided</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn unprovided(files: LoadedFile[]) -&#62; Diagnostic?</code></pre>
+
+          <div class="doc"><p>The first import, in load order, of a file that was never supplied and so is not loaded.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-wanted_builtins">
+          <h3>
+            <a class="anchor" href="#item-wanted_builtins">wanted_builtins</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn wanted_builtins(files: LoadedFile[], table: BuiltinEntry[], builtin_dir: str) -&#62; str[]</code></pre>
+
+          <div class="doc"><p>The files of the AIPL-implemented builtins <code>files</code> reach, in an order of their own: a file's index is its place in the load order and is in the name of everything it defines, so the same program must get the same names, and the same IR, from one run to the next.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-failed">
+          <h3>
+            <a class="anchor" href="#item-failed">failed</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn failed(project_root: str?, files: LoadedFile[], errors: Diagnostic[], failing: Failing?) -&#62; LoadFailure</code></pre>
+
+          <div class="doc"><p><code>files</code>, by index, as a diagnostic names them; <code>failing</code> follows them.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-in_file">
+          <h3>
+            <a class="anchor" href="#item-in_file">in_file</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn in_file(index: u64, message: str, span: Span) -&#62; Diagnostic</code></pre>
+
+          <div class="doc"><p>A problem at <code>span</code> in the file with <code>index</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-load_source">
+          <h3>
+            <a class="anchor" href="#item-load_source">load_source</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn load_source(project_root: str?, path: str, source: str, index: u64) -&#62; LoadedFile!Diagnostic[]</code></pre>
+
+          <div class="doc"><p><code>source</code>, the file at <code>path</code> with <code>index</code>: parsed and linted, with what it imports resolved against it.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-prepared">
+          <h3>
+            <a class="anchor" href="#item-prepared">prepared</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn prepared(path: str, index: u64, source: str, items: Item[], type_uses: Span[]) -&#62; LoadedFile</code></pre>
+
+          <div class="doc"><p>The file <code>items</code> is: its declarations, and what it imports by path (resolved against <code>path</code>) and from builtin libraries.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-path_import">
+          <h3>
+            <a class="anchor" href="#item-path_import">path_import</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn path_import(path: str, __spat$18820: ImportDecl) -&#62; ResolvedImport?</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-library_imports">
+          <h3>
+            <a class="anchor" href="#item-library_imports">library_imports</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn library_imports(__spat$19056: ImportDecl) -&#62; LibraryImport[]</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+      </section>
+
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

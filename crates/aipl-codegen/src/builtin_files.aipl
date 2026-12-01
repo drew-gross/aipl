@@ -1,0 +1,313 @@
+# What a loaded program needs of the builtins that are written in AIPL: which of their files to
+# load with it.
+#
+# Such a source is an ordinary AIPL file, loaded as one more file of any program that reaches it,
+# by importing it or through `companions`. The table that says which builtin is written where is
+# `builtin_table.aipl`.
+
+import {
+    any,
+    collect_ok,
+    contains,
+    distinct,
+    equal as ==,
+    filter,
+    find_if,
+    is_empty,
+    join,
+    logical_and as &&,
+    logical_not as !,
+    logical_or as ||,
+    map,
+    not_equal as !=,
+    push,
+    value_or,
+} from builtins;
+import {
+    Any,
+    BuiltinEntry,
+    Callee,
+    Count,
+    CountIf,
+    CountIfIsAtLeast,
+    CountIfIsAtMost,
+    CountIfIsEqual,
+    CountIfIsGreaterThan,
+    CountIfIsLessThan,
+    CountIfIsNotEqual,
+    CountIsAtLeast,
+    CountIsAtMost,
+    CountIsEqual,
+    CountIsGreaterThan,
+    CountIsLessThan,
+    CountIsNotEqual,
+    Equal,
+    Extend,
+    ExtendFilter,
+    ExtendFilterMap,
+    ExtendMap,
+    ExtendOptional,
+    Filter,
+    FilterMap,
+    FilterMapReduce,
+    FindIf,
+    First,
+    GreaterThan,
+    GreaterThanOrEqual,
+    GridFrom,
+    GridGet,
+    GridIsInBoundsOf,
+    GridTrySet,
+    IntParse,
+    IntParseUnsigned,
+    IsEmpty,
+    IsNonempty,
+    Join,
+    JoinIsEmpty,
+    JoinIsNonempty,
+    Last,
+    Len,
+    LessThan,
+    LessThanOrEqual,
+    Map,
+    MapFindIf,
+    MapJoin,
+    MapReduce,
+    MapToDict,
+    Maximum,
+    Measure,
+    Minimum,
+    NotEqual,
+    ReadKey,
+    Reduce,
+    Some,
+    Sort,
+    Split,
+    SplitMap,
+    ToDict,
+    User,
+    builtin_imported,
+    builtin_table,
+} from "./builtin_table.aipl";
+import { Call, Expr, Let, LetMut, descendants, descendants_of_kind } from "./expr.aipl";
+import { ParseFailure } from "./grammar_aipl.aipl";
+import { Const, Item, LoweredFn, Struct, Variant } from "./item.aipl";
+import { parse_and_partial_load } from "./parse_and_partial_load.aipl";
+import { Ty, show_ty } from "./ty.aipl";
+
+# The builtin `callee` is, or none for anything that is not importable: a user function, `some`,
+# an intrinsic.
+pub fn builtin_of(self: BuiltinEntry[], callee: Callee) -> BuiltinEntry? {
+    self.find_if(|entry| entry.arm == callee)
+}.test({
+    let table = builtin_table();
+    assert(table.builtin_of(Len)?.callee == "__builtin_len");
+    assert(table.builtin_of(Some) == none);
+    assert(table.builtin_of(User("f", false)) == none);
+})
+
+# The builtin of `library` whose source exports `name` — a type or a case — or none.
+fn builtin_exporting(self: BuiltinEntry[], library: str, name: str) -> BuiltinEntry? {
+    self.find_if(|entry| entry.library == library && entry.exports.contains(name))
+}.test({
+    let table = builtin_table();
+    assert(table.builtin_exporting("builtins", "Key")?.callee == "__builtin_read_key");
+    assert(table.builtin_exporting("builtins", "Nothing") == none);
+})
+
+# The callee of the builtin an import of `name` from `library` brings in: the builtin spelled that
+# way, or the one whose source exports a type or case of that name.
+pub fn imported_callee(self: BuiltinEntry[], library: str, name: str) -> Callee? {
+    let spelled = self.builtin_imported(library, name);
+    (if (spelled == none) { self.builtin_exporting(library, name) } else { spelled })$arm
+}.test({
+    let table = builtin_table();
+    assert(table.imported_callee("builtins", "len")? == Len);
+    assert(table.imported_callee("builtins", "Key")? == ReadKey);
+    assert(table.imported_callee("sets", "len") == none);
+})
+
+# The file of `self`'s AIPL source, for a builtin that has one.
+fn source_file(self: BuiltinEntry) -> str? {
+    match (self.definition) {
+        Written(file) => some(file),
+        Declared | Described(..) => none,
+    }
+}
+
+# The builtin whose AIPL source is the file named `file`.
+pub fn implemented_in(self: BuiltinEntry[], file: str) -> BuiltinEntry? {
+    self.find_if(|entry| entry.source_file() == some(file))
+}.test({
+    let table = builtin_table();
+    assert(table.implemented_in("builtin_measure.aipl")?.arm == Measure);
+    assert(table.implemented_in("nothing.aipl") == none);
+})
+
+# The file of `callee`'s AIPL source, if it is a builtin written in AIPL.
+pub fn source_file_of(self: BuiltinEntry[], callee: Callee) -> str? {
+    self.builtin_of(callee)?.source_file()
+}.test({
+    let table = builtin_table();
+    assert(table.source_file_of(Measure)? == "builtin_measure.aipl");
+    assert(table.source_file_of(Len) == none);
+})
+
+# The expressions an item holds that nothing else holds: a function's body and its parameters'
+# defaults, a field's or a case slot's default, a constant's value.
+fn roots(self: Item) -> Expr[] {
+    match (self) {
+        LoweredFn(f) => [..f.sig.params$default.collect_ok(), f.body],
+        Struct(s) => s.fields$default.collect_ok(),
+        Variant(v) => v.cases$payload.join()$default.collect_ok(),
+        Const(c) => [c.value],
+        Refinement(..) | Import(..) => [],
+    }
+}
+
+fn roots_of(self: Item[]) -> Expr[] { self$roots().join() }
+
+# The callees of every call in `self`, once each, in the order first met.
+fn calls(self: Item[]) -> Callee[] {
+    self.roots_of().map(|root| root.descendants_of_kind::<Call>()).join()$callee().distinct()
+}
+
+# The callee of a call.
+fn callee(self: Expr<Call>) -> Callee {
+    let Call(_, _, _, callee) = self.kind;
+    callee
+}
+
+# The AIPL-implemented builtins `self` calls without importing them: the ones its syntax is
+# written as, such as `v[row, column]`'s `grid_get`.
+pub fn syntax_builtins(self: Item[], table: BuiltinEntry[]) -> Callee[] {
+    self.calls().filter(|callee| table.builtin_of(callee) != none)
+}.test({
+    let table = builtin_table();
+    fn items(src: str) -> Item[]!ParseFailure { ok(parse_and_partial_load(src)?.program.items) }
+
+    // A call the syntax makes of a builtin: `g[0, 0]` is `grid_get`. Once each, and not a call
+    // written by name, which is the file's imports to resolve.
+    assert(items("fn f(g: i64[,]) -> i64? { g[0, 0] }")?.syntax_builtins(table) == [GridGet]);
+    assert(items("fn f(g: i64[,]) -> i64? { g[0, 0].value_or(g[1, 1]?) }")?.syntax_builtins(
+        table,
+    ) == [GridGet]);
+    assert(items("fn f(n: i64) -> i64 { len([n]) }")?.syntax_builtins(table).is_empty());
+    // In a parameter's default, a field's default and a constant's value as well as a body.
+    assert(items("fn f(g: i64[,], n: i64? = g[0, 0]) { }")?.syntax_builtins(table) == [GridGet]);
+    assert(items("let N = g[0, 0];")?.syntax_builtins(table) == [GridGet]);
+})
+
+# Whether `self` names a grid type anywhere a type is written: a signature, a struct or variant
+# declaration, or a `let` annotation — the places that make a grid operation of an index, a
+# literal or a `try_set`. Errs toward yes.
+pub fn mentions_grid(self: Item[]) -> bool {
+    self.any(declares_grid) || self.roots_of().any(annotates_grid)
+}.test({
+    fn items(src: str) -> Item[]!ParseFailure { ok(parse_and_partial_load(src)?.program.items) }
+    assert(items("fn f(g: i64[,]) { }")?.mentions_grid());
+    assert(items("fn f() -> i64[,] { }")?.mentions_grid());
+    assert(items("struct S { cells: i64[,] }")?.mentions_grid());
+    assert(items("fn f() { let g: i64[,] = grid_of(1, 1, 0); }")?.mentions_grid());
+    assert(!items("fn f(g: i64[]) { }")?.mentions_grid());
+})
+
+fn names_grid(self: Ty) -> bool { self.show_ty().contains("Grid") }
+
+fn declares_grid(self: Item) -> bool {
+    match (self) {
+        LoweredFn(f) => f.sig.params$ty.any(names_grid) || f.sig.return_ty
+            $names_grid()
+            .value_or(false),
+        Struct(s) => s.fields$ty.any(names_grid),
+        Variant(v) => v.cases$payload.join()$ty.any(names_grid),
+        Const(..) | Refinement(..) | Import(..) => false,
+    }
+}
+
+# Whether a `let` under `self` is annotated with a grid type.
+fn annotates_grid(self: Expr) -> bool {
+    self
+        .descendants()
+        .any(|node| match (node.kind) {
+            Let(_, some(ty), _, _) | LetMut(_, some(ty), _, _) => ty.names_grid(),
+            _ => false,
+        })
+}
+
+# The AIPL-implemented builtins a program reaching `present` may come to call without naming
+# them: what a pass after the checker rewrites a call into. A fusion of two calls needs both
+# (`map` then `find_if` becomes `map_find_if`); a lowering needs the one it lowers (a reduction
+# becomes `reduce`, a grid operation one of the grid builtins, `extend` of an optional
+# `extend_optional`, an unsigned `int_parse` `int_parse_unsigned`).
+#
+# The loader loads these with the program, since nothing it reads names them. A pass that
+# introduces a builtin must have a rule here: the monomorphizer refuses a call to one the program
+# does not hold.
+pub fn companions(present: Callee[], mentions_grid: bool) -> Callee[] {
+    let has = |callee: Callee| { present.contains(callee) };
+    // The reductions: `minimum` and `maximum`, each `reduce` with a step.
+    let reduction = has(Minimum) || has(Maximum);
+    let filters = has(Filter) || has(FilterMap);
+    let rules: (bool, Callee)[] = [
+        (has(Map) && has(FindIf), MapFindIf),
+        (has(Map) && has(Join), MapJoin),
+        (has(Map) && has(ToDict), MapToDict),
+        (has(Join) && has(IsNonempty), JoinIsNonempty),
+        (has(Join) && has(IsEmpty), JoinIsEmpty),
+        (has(Split) && has(Map), SplitMap),
+        (reduction, Reduce),
+        // `xs.sort().first()` / `.last()` become `minimum` / `maximum`, which are reductions.
+        (has(Sort) && (has(First) || has(Last)), Reduce),
+        (reduction && has(Map), MapReduce),
+        (reduction && filters, FilterMapReduce),
+        (filters, CountIf),
+        // `xs.filter(p).first()` / `.last()` become a `find_if`.
+        (has(Filter) && (has(First) || has(Last)), FindIf),
+        // `xs.filter(p).is_nonempty()` / `.is_empty()` become an `any`.
+        (filters && (has(IsEmpty) || has(IsNonempty)), Any),
+        // `xs.count_if(p) <op> n` stops counting once the answer is settled; each comparison, in
+        // either operand order, is its own builtin.
+        (has(CountIf) && (has(LessThan) || has(GreaterThan)), CountIfIsLessThan),
+        (has(CountIf) && (has(LessThanOrEqual) || has(GreaterThanOrEqual)), CountIfIsAtMost),
+        (has(CountIf) && (has(LessThan) || has(GreaterThan)), CountIfIsGreaterThan),
+        (has(CountIf) && (has(LessThanOrEqual) || has(GreaterThanOrEqual)), CountIfIsAtLeast),
+        (has(CountIf) && has(Equal), CountIfIsEqual),
+        (has(CountIf) && has(NotEqual), CountIfIsNotEqual),
+        (has(Count), CountIsLessThan),
+        (has(Count), CountIsAtMost),
+        (has(Count), CountIsGreaterThan),
+        (has(Count), CountIsAtLeast),
+        (has(Count), CountIsEqual),
+        (has(Count), CountIsNotEqual),
+        (has(Extend), ExtendOptional),
+        // The folder rewrites an `extend` or a spread of these into the `extend_*` builtins.
+        (has(Map), ExtendMap),
+        (has(Filter), ExtendFilter),
+        (has(FilterMap), ExtendFilterMap),
+        (has(IntParse), IntParseUnsigned),
+        (mentions_grid, GridFrom),
+        (mentions_grid, GridGet),
+        (mentions_grid, GridTrySet),
+        (mentions_grid, GridIsInBoundsOf),
+    ];
+    mut found: Callee[] = [];
+    for (let (applies, callee) : rules) {
+        if (applies) { set found.push(callee); };
+    }
+    found.distinct()
+}.test({
+    assert(companions([], false).is_empty());
+    assert(companions([Map, FindIf], false) == [MapFindIf, ExtendMap]);
+    assert(companions([Minimum], false) == [Reduce]);
+    assert(companions([Sort, First], false) == [Reduce]);
+    assert(companions([Count], false) == [
+        CountIsLessThan,
+        CountIsAtMost,
+        CountIsGreaterThan,
+        CountIsAtLeast,
+        CountIsEqual,
+        CountIsNotEqual,
+    ]);
+    assert(companions([], true) == [GridFrom, GridGet, GridTrySet, GridIsInBoundsOf]);
+})

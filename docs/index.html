@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">238 files, 2338 items.</p>
+      <p class="summary">242 files, 2393 items.</p>
 
       <ul class="files">
 
@@ -111,6 +111,56 @@
 
             <li>
               <a href="crates-aipl-codegen-src-brace_entry.html#item-brace_literal"><code>brace_literal</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-codegen-src-builtin_files.html">crates/aipl-codegen/src/builtin_files.aipl</a>
+
+          <p class="file-summary">What a loaded program needs of the builtins that are written in AIPL: which of their files to load with it.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-codegen-src-builtin_files.html#private">9 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-builtin_files.html#item-builtin_of"><code>builtin_of</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-builtin_files.html#item-imported_callee"><code>imported_callee</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-builtin_files.html#item-implemented_in"><code>implemented_in</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-builtin_files.html#item-source_file_of"><code>source_file_of</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-builtin_files.html#item-syntax_builtins"><code>syntax_builtins</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-builtin_files.html#item-mentions_grid"><code>mentions_grid</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-builtin_files.html#item-companions"><code>companions</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -752,6 +802,46 @@
 
             <li>
               <a href="crates-aipl-codegen-src-expr.html#item-binders"><code>binders</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-codegen-src-file_labels.html">crates/aipl-codegen/src/file_labels.aipl</a>
+
+          <p class="file-summary">How a file is named: paths as text, with nothing asked of a disk.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-codegen-src-file_labels.html#private">4 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-file_labels.html#item-is_absolute"><code>is_absolute</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-file_labels.html#item-components"><code>components</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-file_labels.html#item-root_label"><code>root_label</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-file_labels.html#item-file_label"><code>file_label</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-file_labels.html#item-location_label"><code>location_label</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -1484,6 +1574,24 @@
 
             <li>
               <a href="crates-aipl-codegen-src-hoist_test_fns.html#item-hoist_test_fns"><code>hoist_test_fns</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-codegen-src-import_path.html">crates/aipl-codegen/src/import_path.aipl</a>
+
+          <p class="file-summary">The file an import names. Lexical: nothing is asked of a disk to say which file an import means.</p>
+
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-import_path.html#item-import_path"><code>import_path</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -3858,6 +3966,76 @@
 
             <li>
               <a href="crates-aipl-codegen-src-lint-with_value_or_self.html#item-with_value_or_self"><code>with_value_or_self</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-codegen-src-load_files.html">crates/aipl-codegen/src/load_files.aipl</a>
+
+          <p class="file-summary">Every file of the program a queue of roots starts: the files in it, the files they import, the AIPL-implemented builtins all of those reach, and so on until nothing new is wanted. A file is read, parsed and linted, scanned for what it imports, and what it imports is queued. What comes back is every file in the order it was loaded, a file's index being its place in that order; it is in the name of everything the file defines (<code>__m&lt;N&gt;__f</code>).</p>
+
+
+          <span class="private-count"><a href="crates-aipl-codegen-src-load_files.html#private">14 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-load_files.html#item-ImportedBy"><code>ImportedBy</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-load_files.html#item-Pending"><code>Pending</code></a>
+              <span class="kind kind-variant">variant</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-load_files.html#item-ResolvedImport"><code>ResolvedImport</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-load_files.html#item-LibraryImport"><code>LibraryImport</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-load_files.html#item-LoadedFile"><code>LoadedFile</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-load_files.html#item-Diagnostic"><code>Diagnostic</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-load_files.html#item-FileSource"><code>FileSource</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-load_files.html#item-LoadFailure"><code>LoadFailure</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-load_files.html#item-Failing"><code>Failing</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-load_files.html#item-Fetched"><code>Fetched</code></a>
+              <span class="kind kind-variant">variant</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-load_files.html#item-load_files"><code>load_files</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 

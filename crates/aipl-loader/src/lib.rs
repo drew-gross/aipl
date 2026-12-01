@@ -12,18 +12,16 @@
 //! The root file's items keep their original names — codegen still expects
 //! to find an unmangled `main`.
 
-mod bake;
 mod kwargs;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use aipl_parser::parse_and_bake;
 use aipl_syntax::ast::Callee;
 use aipl_syntax::ast::{
-    Expr, ExprKind, FieldInit, Function, ImportDecl, ImportName, ImportSource, Item, LambdaParam,
-    MatchArm, Param, Pattern, Program, Signature, StructDecl, Type, TypeParam,
+    Expr, ExprKind, FieldInit, Function, ImportName, Item, LambdaParam, MatchArm, Param, Pattern,
+    Program, Signature, StructDecl, Type, TypeParam,
 };
 use aipl_syntax::{DebugOptions, Diagnostics, Error, Span};
 
@@ -209,9 +207,7 @@ pub fn load_program_sources(
             source: source.to_string(),
         });
     }
-    // A stack: the first source is the next one taken, and the files take their indices in the
-    // order the sources were given.
-    queue.reverse();
+    // The files take their indices in the order the sources were given.
     loader.load_program(queue)
 }
 
@@ -227,339 +223,118 @@ struct Loader {
     /// The root file, set before loading starts.
     entry: Option<PathBuf>,
     /// The directory a baked source location names its file relative to — see
-    /// [`load_program_rooted`] and [`bake::location_label`]. `None` for the
+    /// [`load_program_rooted`]. `None` for the
     /// in-memory entry points, whose files are named by the caller already.
     project_root: Option<PathBuf>,
 }
 
-/// Whether `path` is an AIPL-implemented builtin's source —
-/// `crates/aipl-mono/src/builtin_<name>.aipl`.
-fn is_builtin_impl_path(path: &Path) -> bool {
-    let named_like_one = path
-        .file_name()
-        .and_then(|f| f.to_str())
-        .is_some_and(|f| f.starts_with("builtin_") && f.ends_with(".aipl"));
-    let in_mono_src = path
-        .parent()
-        .is_some_and(|d| d.ends_with(Path::new("aipl-mono").join("src")));
-    named_like_one && in_mono_src
-}
-
-struct LoadedFile {
-    index: u32,
+/// A file, loaded.
+pub struct LoadedFile {
+    /// The file's path, as the loader keys it.
+    pub path: PathBuf,
+    pub index: u32,
     /// This file's text, kept so `flatten` can hand the merged program a source
     /// map (`Program::sources`). A post-load pass raising a diagnostic against
     /// an item from this file needs the source its spans index; by then only the
     /// mangled name says which file that is.
-    source: String,
+    pub source: String,
     /// Functions + structs from this file (imports stripped out).
-    items: Vec<Item>,
+    pub items: Vec<Item>,
     /// `import { ... } from "./other"` declarations. `from` resolved to
     /// a canonical path.
-    imports: Vec<ResolvedImport>,
+    pub imports: Vec<ResolvedImport>,
     /// `import { ... } from builtins;` or from another builtin library — the
     /// builtin names this file brings into scope (each possibly aliased).
-    builtin_imports: Vec<LibraryImport>,
+    pub builtin_imports: Vec<LibraryImport>,
     /// Whether the file writes a grid type, which makes grid operations of its
-    /// indexes and literals (see [`aipl_syntax::aipl_builtins::companions`]).
-    mentions_grid: bool,
+    /// indexes and literals.
+    pub mentions_grid: bool,
     /// The AIPL-implemented builtins the file calls without importing them: the
     /// ones its syntax is written as, such as `v[row, column]`'s `grid_get`.
-    syntax_builtins: Vec<Callee>,
+    pub syntax_builtins: Vec<Callee>,
     /// Every token written inside a type annotation, from the parser.
-    type_uses: Vec<Span>,
-    /// Whether the file was loaded as the AIPL-implemented builtin it implements (see
-    /// [`load_files`]) — the one place [`aipl_syntax::INTERNAL_BUILTINS`] may be imported, and
-    /// where a `pub fn` is named by its builtin's canonical name.
-    builtin: bool,
+    pub type_uses: Vec<Span>,
+    /// Whether the file was loaded as the AIPL-implemented builtin it implements — the one place
+    /// [`aipl_syntax::INTERNAL_BUILTINS`] may be imported, and where a `pub fn` is named by its
+    /// builtin's canonical name.
+    pub builtin: bool,
 }
 
 /// One name imported from a builtin library, and the library it came from.
-struct LibraryImport {
-    library: String,
-    name: ImportName,
+pub struct LibraryImport {
+    pub library: String,
+    pub name: ImportName,
     /// Where the library is named (`builtins`, `json`), for a diagnostic about the import as
     /// a whole.
-    source_span: Span,
+    pub source_span: Span,
 }
 
-struct ResolvedImport {
-    names: Vec<ImportName>,
-    from: PathBuf,
+pub struct ResolvedImport {
+    pub names: Vec<ImportName>,
+    pub from: PathBuf,
     /// What the import wrote, and where, for a diagnostic about it.
-    written: String,
-    span: Span,
+    pub written: String,
+    pub span: Span,
 }
 
-/// A file a loaded file imports, as that file names it.
-struct ImportTarget {
-    path: PathBuf,
-    /// What the import wrote, for a diagnostic.
-    from: String,
-    /// Where it is written.
-    span: Span,
-}
-
-/// Where a file waiting to be loaded was asked for.
-struct ImportedBy {
-    importer: PathBuf,
-    from: String,
-    span: Span,
-}
-
-/// A file the loader has yet to load: one to read from the disk, or one whose text it was given.
-enum Pending {
-    /// The root, or a file a loaded file imports, which is read when its turn comes.
-    Read {
-        path: PathBuf,
-        imported_by: Option<ImportedBy>,
-    },
+/// A file the loader is asked to load: one to read from the disk, or one whose text it was given.
+/// The files they import are found by the load itself.
+pub enum Pending {
+    /// A file read from the disk when its turn comes.
+    Read { path: PathBuf },
     /// A file whose text is in hand already — an editor's buffer, or the source the FFI supplies —
     /// so nothing is read for it.
     Text { path: PathBuf, source: String },
 }
 
 impl Pending {
-    /// The file this waits to load.
-    fn path(&self) -> &Path {
-        match self {
-            Pending::Read { path, .. } | Pending::Text { path, .. } => path,
-        }
-    }
-
     fn root(path: &Path) -> Pending {
         Pending::Read {
             path: path.to_path_buf(),
-            imported_by: None,
         }
     }
-
-    /// The files `targets` name, imported by `importer`, in the order a stack takes them off:
-    /// reversed, so the first import is the next file loaded.
-    fn imports(importer: &Path, targets: Vec<ImportTarget>) -> impl Iterator<Item = Pending> + '_ {
-        targets.into_iter().rev().map(|target| Pending::Read {
-            path: target.path,
-            imported_by: Some(ImportedBy {
-                importer: importer.to_path_buf(),
-                from: target.from,
-                span: target.span,
-            }),
-        })
-    }
 }
 
-/// The file an import `from`, written in the file at `importer`, names: `from` resolved against
-/// the importer's directory, with `.` and `..` folded out. Lexical, so nothing is asked of the
-/// disk to say which file an import means.
-fn import_path(importer: &Path, from: &str) -> PathBuf {
-    if importer.is_relative() {
-        return virtual_import_path(importer, from);
-    }
-    use std::path::Component;
-    let mut path = PathBuf::new();
-    let dir = importer.parent().unwrap_or(Path::new("."));
-    for component in dir.components().chain(Path::new(from).components()) {
-        match component {
-            Component::Prefix(_) | Component::RootDir => path.push(component.as_os_str()),
-            Component::CurDir => {}
-            Component::ParentDir => {
-                path.pop();
-            }
-            Component::Normal(part) => path.push(part),
-        }
-    }
-    path
+/// What loads the files of a program: the dogfooded `load_files`, run through the embedding FFI
+/// (see [`set_load_files_hook`]). Given the roots, the project root and the directory the
+/// AIPL-implemented builtins' sources are in; no native fallback.
+type LoadFilesHook = fn(&[Pending], Option<&Path>, &Path) -> Result<Vec<LoadedFile>, Diagnostics>;
+
+static LOAD_FILES_HOOK: std::sync::OnceLock<LoadFilesHook> = std::sync::OnceLock::new();
+
+/// Install the hook that loads files. Idempotent: the first install wins.
+pub fn set_load_files_hook(hook: LoadFilesHook) {
+    let _ = LOAD_FILES_HOOK.set(hook);
 }
 
-/// The file `src` is, with the `index` its place in the load order gave it.
-fn loaded_file(
-    index: u32,
-    src: &str,
-    items: Vec<Item>,
-    imports: Vec<ResolvedImport>,
-    builtin_imports: Vec<LibraryImport>,
-    type_uses: Vec<Span>,
-) -> LoadedFile {
-    LoadedFile {
-        index,
-        source: src.to_string(),
-        mentions_grid: aipl_syntax::aipl_builtins::mentions_grid(&items),
-        syntax_builtins: syntax_builtins(&items),
-        items,
-        imports,
-        builtin_imports,
-        type_uses,
-        builtin: false,
-    }
+/// What names a file in a diagnostic: the dogfooded `root_label`.
+type RootLabelHook = fn(&str, Option<&str>) -> String;
+
+static ROOT_LABEL_HOOK: std::sync::OnceLock<RootLabelHook> = std::sync::OnceLock::new();
+
+/// Install the hook that names files. Idempotent: the first install wins.
+pub fn set_root_label_hook(hook: RootLabelHook) {
+    let _ = ROOT_LABEL_HOOK.set(hook);
 }
 
-/// Every file of the program that `queue` starts: the files in it, the files they import, the
-/// AIPL-implemented builtins all of those reach, and so on until nothing new is wanted. A file is
-/// read, parsed and linted, scanned for what it imports, and what it imports is queued. What comes
-/// back is every file, each with the index its place in the load order gave it.
-///
-/// A file's text is read here, as it is wanted, which is the one place the loader touches a disk;
-/// everything else works on source text and the names of the files it came from. A [`Pending`] that
-/// has its text needs no read, and a name that is a relative path is a source the caller supplied,
-/// which is never on a disk.
-///
-/// The queue is a stack, and a file's imports are queued in reverse, so the files are visited in
-/// the order a depth-first walk of their imports would: a file's index is its place in that order,
-/// and it is in the name of everything the file defines (`__m<N>__f`).
-///
-/// **Builtins.** When the queue runs dry, the AIPL-implemented builtins the files reach are queued:
-/// every one a loaded file imports (the builtins' own files included, so the set closes over what
-/// they import in turn), the ones its syntax is written as, and their
-/// [`companions`](aipl_syntax::aipl_builtins::companions), which passes after the checker
-/// introduce without any file naming them. A builtin file is the program's own only when it is the
-/// root, checked by `aipl check`: then its `.test` and `.benchmark` blocks run. Loaded for another
-/// program, those are dropped, as they are not that program's to run.
+/// Every file of the program that `queue` starts, by path: the files in it, the files they import,
+/// and the AIPL-implemented builtins all of those reach. The work is the dogfooded `load_files`
+/// (`load_files.aipl`): this is the one place the loader's AIPL meets a disk, and it only hands
+/// over the roots, the project root and where the builtins' sources are.
 fn load_files(
     project_root: Option<&Path>,
-    mut queue: Vec<Pending>,
+    queue: Vec<Pending>,
 ) -> Result<BTreeMap<PathBuf, LoadedFile>, Diagnostics> {
-    let mut files: BTreeMap<PathBuf, LoadedFile> = BTreeMap::new();
-    // The files to load as the builtins they implement, whether or not they are loaded yet.
-    let mut builtin_paths: HashSet<PathBuf> = HashSet::new();
-    // A builtin's own file, given as a root, is the builtin it implements.
-    builtin_paths.extend(
-        queue
-            .iter()
-            .map(Pending::path)
-            .filter(|path| is_builtin_impl_path(path))
-            .map(Path::to_path_buf),
+    let hook = LOAD_FILES_HOOK.get().expect(
+        "load_files hook not installed before loading a program \
+         (call install_parser_hooks first)",
     );
-    // The texts the caller handed over, which a file importing one does not read from anywhere.
-    let supplied: HashSet<PathBuf> = queue
-        .iter()
-        .filter_map(|pending| match pending {
-            Pending::Text { path, .. } => Some(path.clone()),
-            Pending::Read { .. } => None,
-        })
-        .collect();
-    loop {
-        while let Some(next) = queue.pop() {
-            let (path, source) = match next {
-                Pending::Text { path, source } => {
-                    if files.contains_key(&path) {
-                        continue;
-                    }
-                    (path, source)
-                }
-                Pending::Read { path, imported_by } => {
-                    // Loaded already.
-                    if files.contains_key(&path) {
-                        continue;
-                    }
-                    // A supplied source that has not had its turn comes in its place, in the order
-                    // it was given; one that was never supplied is reported once the rest are in.
-                    if supplied.contains(&path) || path.is_relative() {
-                        continue;
-                    }
-                    let source = fs::read_to_string(&path).map_err(|e| match &imported_by {
-                        Some(imported) => attributed(
-                            project_root,
-                            &files,
-                            &imported.importer,
-                            Error::at(
-                                format!("import {:?}: {e}", imported.from),
-                                imported.span.clone(),
-                            ),
-                        ),
-                        None => Error::msg(format!("read {}: {e}", path.display())).into(),
-                    })?;
-                    (path, source)
-                }
-            };
-            let index = files.len() as u32;
-            let (mut file, targets) =
-                load_source(project_root, &path, &source, index).map_err(|errors| {
-                    Diagnostics::new(
-                        errors,
-                        file_table(project_root, &files, Some((&path, &source, index))),
-                    )
-                })?;
-            file.builtin = builtin_paths.contains(&path);
-            // A source the caller supplied takes its turn where it was queued, whoever imports it.
-            let targets = targets
-                .into_iter()
-                .filter(|target| !supplied.contains(&target.path));
-            queue.extend(Pending::imports(&path, targets.collect()));
-            files.insert(path, file);
-        }
-        // Every import of a source the caller supplied has to name one that was, the first file in
-        // the load order to import one that was not being the one reported.
-        let mut in_load_order: Vec<(&PathBuf, &LoadedFile)> = files.iter().collect();
-        in_load_order.sort_by_key(|(_, file)| file.index);
-        for (path, file) in in_load_order {
-            for import in &file.imports {
-                if import.from.is_relative() && !files.contains_key(&import.from) {
-                    let names: Vec<&PathBuf> = files.keys().collect();
-                    return Err(Error::msg(format!(
-                        "{}: imported module {:?} was not provided to compile_sources. Sources: {:?}",
-                        file_label(path),
-                        file_label(&import.from),
-                        names
-                    ))
-                    .into());
-                }
-            }
-        }
-        // The builtins the files reach, in an order of their own: a file's index is its place in
-        // the load order and is in the name of everything it defines, and `present` is a set with
-        // no order of its own, so left to it the same program would get different names, and a
-        // different IR, from one run to the next.
-        let present: HashSet<Callee> = files
-            .values()
-            .flat_map(|f| &f.builtin_imports)
-            .filter_map(|n| {
-                aipl_syntax::builtin::Builtin::named_in(&n.library, &n.name.name)
-                    .or_else(|| {
-                        aipl_syntax::builtin::Builtin::exporting_name_in(&n.library, &n.name.name)
-                    })
-                    .map(|b| b.callee.clone())
-            })
-            .chain(
-                files
-                    .values()
-                    .flat_map(|f| f.syntax_builtins.iter().cloned()),
-            )
-            // What a builtin file implements is present too, and may have companions: the root
-            // of `aipl check` defines its builtin rather than importing it.
-            .chain(
-                files
-                    .iter()
-                    .filter(|(_, f)| f.builtin)
-                    .filter_map(|(p, _)| {
-                        aipl_syntax::builtin::Builtin::implemented_at(p).map(|b| b.callee.clone())
-                    }),
-            )
-            .collect();
-        let mut present = present;
-        let grid = files.values().any(|f| f.mentions_grid);
-        present.extend(aipl_syntax::aipl_builtins::companions(&present, grid));
-        let mut wanted = Vec::new();
-        for callee in &present {
-            let Some(path) =
-                aipl_syntax::builtin::Builtin::of(callee).and_then(|b| b.source_path())
-            else {
-                continue;
-            };
-            let path = canonicalize(&path)?;
-            if builtin_paths.insert(path.clone()) {
-                // Already loaded as an ordinary file, it is a builtin from here on.
-                if let Some(file) = files.get_mut(&path) {
-                    file.builtin = true;
-                }
-                wanted.push(path);
-            }
-        }
-        if wanted.is_empty() {
-            return Ok(files);
-        }
-        wanted.sort();
-        queue.extend(wanted.iter().rev().map(|path| Pending::root(path)));
-    }
+    let builtin_dir = canonicalize(&aipl_syntax::builtin::Builtin::source_dir())?;
+    let files = hook(&queue, project_root, &builtin_dir)?;
+    Ok(files
+        .into_iter()
+        .map(|file| (file.path.clone(), file))
+        .collect())
 }
 
 impl Loader {
@@ -1058,24 +833,6 @@ impl Loader {
         aipl_syntax::fill_type_defaults(&mut program);
         Ok(program)
     }
-}
-
-/// The builtins `items` call by their callee rather than by an imported name —
-/// the ones the syntax itself introduces (`xs[r, c]` calls `grid_get`, `xs$f`
-/// calls `map`). An AIPL-implemented one is loaded with the program; a native
-/// one has nothing to load, but its presence is what the companion rules read,
-/// so a `map` the program never imported still brings `map_join` when the
-/// program joins its result.
-fn syntax_builtins(items: &[Item]) -> Vec<Callee> {
-    let mut out = Vec::new();
-    aipl_syntax::each_item_expr(items, &mut |e| {
-        if let ExprKind::Call(callee, ..) = &e.kind {
-            if aipl_syntax::builtin::Builtin::of(callee).is_some() && !out.contains(callee) {
-                out.push(callee.clone());
-            }
-        }
-    });
-    out
 }
 
 /// Whether `item` is test code: a `.test` block, a helper declared in one, or the function a
@@ -2281,25 +2038,17 @@ fn diagnostic_label(path: &Path, project_root: Option<&Path>) -> String {
 
 /// How anything the toolchain prints names a file: relative to the project root, with a
 /// leading `./` (`./sub/file.aipl`), the way a person at the root would type it and can
-/// click it. A relative `path` is taken to be relative to the root already and gets the `./`
-/// if it lacks one; an absolute one under the root has the root taken off. A path that is
-/// not under the root keeps its full spelling, since nothing shorter identifies it
-/// (`../x.aipl` is also left as written). DESIGN_PRINCIPLES.md §7.
+/// click it. DESIGN_PRINCIPLES.md §7. The rule is the dogfooded `root_label`
+/// (`file_labels.aipl`), which says the rest.
 pub fn root_label(path: &Path, project_root: Option<&Path>) -> String {
-    let relative = if path.is_absolute() {
-        match project_root.and_then(|root| path.strip_prefix(root).ok()) {
-            Some(rel) => rel,
-            None => return path.display().to_string(),
-        }
-    } else {
-        path
-    };
-    let joined = bake::slash_joined(relative);
-    if joined == "." || joined.starts_with("./") || joined.starts_with("../") {
-        joined
-    } else {
-        format!("./{joined}")
-    }
+    let hook = ROOT_LABEL_HOOK.get().expect(
+        "root_label hook not installed before naming a file \
+         (call install_parser_hooks first)",
+    );
+    hook(
+        &path.to_string_lossy(),
+        project_root.map(|root| root.to_string_lossy()).as_deref(),
+    )
 }
 
 /// Just the file's name, for the places a message mentions a file in passing
@@ -2454,68 +2203,6 @@ mod tests {
     }
 }
 
-/// The virtual file an import `from` written in `importer` names: `from`
-/// resolved against the importer's directory, with `.` and `..` folded out, so
-/// `../expr.aipl` in `./lint/lint.aipl` is `./expr.aipl`.
-fn virtual_import_path(importer: &std::path::Path, from: &str) -> PathBuf {
-    use std::path::Component;
-    let mut parts: Vec<std::ffi::OsString> = Vec::new();
-    let dir = importer.parent().unwrap_or(std::path::Path::new("."));
-    for component in dir
-        .components()
-        .chain(std::path::Path::new(from).components())
-    {
-        match component {
-            Component::Normal(part) => parts.push(part.to_owned()),
-            Component::ParentDir => {
-                parts.pop();
-            }
-            _ => {}
-        }
-    }
-    let mut path = PathBuf::from(".");
-    path.extend(parts);
-    path
-}
-
-/// Parse `src` as the file at `path`, which has `index`, and return it with the files it
-/// imports, in the order it imports them, for the caller to load.
-fn load_source(
-    project_root: Option<&Path>,
-    path: &Path,
-    src: &str,
-    index: u32,
-) -> Result<(LoadedFile, Vec<ImportTarget>), Vec<Error>> {
-    load_source_inner(project_root, path, src, index)
-        .map_err(|errs| errs.into_iter().map(|error| error.in_file(index)).collect())
-}
-
-fn load_source_inner(
-    project_root: Option<&Path>,
-    path: &Path,
-    src: &str,
-    index: u32,
-) -> Result<(LoadedFile, Vec<ImportTarget>), Vec<Error>> {
-    // Keep the original Error (including span) so `render()` can show
-    // the caret pointing into the imported file's source. The path
-    // tied to that source is implicit from the source line itself.
-    let (program, type_uses) = parse_and_lint(project_root, src, path)?;
-    let mut targets = Vec::new();
-    let (items, imports, builtin_imports) = prepare(program, |from, span| {
-        let target = import_path(path, from);
-        targets.push(ImportTarget {
-            path: target.clone(),
-            from: from.to_string(),
-            span,
-        });
-        Ok(target)
-    })?;
-    Ok((
-        loaded_file(index, src, items, imports, builtin_imports, type_uses),
-        targets,
-    ))
-}
-
 /// `err`, a failure of the file `importer` among `files`: tagged with that file.
 fn attributed(
     project_root: Option<&Path>,
@@ -2559,66 +2246,4 @@ fn file_table(
 /// caret block's ` --> ` line does.
 fn label(project_root: Option<&Path>, path: &Path) -> String {
     diagnostic_label(path, project_root)
-}
-
-/// Parse `src`, the file at `path`, refusing it if the per-file lints (squelched by its
-/// `#[allow]` markers) have anything to say. The lints read what the author wrote; the
-/// program that comes back has its `assert` and `trace` calls baked with the file's name.
-fn parse_and_lint(
-    project_root: Option<&Path>,
-    src: &str,
-    path: &Path,
-) -> Result<(Program, Vec<Span>), Vec<Error>> {
-    let label = bake::location_label(path, project_root);
-    let parsed = parse_and_bake(src, &label)?;
-    if !parsed.lints.is_empty() {
-        return Err(parsed.lints);
-    }
-    Ok((parsed.program, parsed.type_uses))
-}
-
-/// Split `program`'s items into the declarations, the path imports (each resolved to a file by `resolve`, given
-/// the import's text and span) and the names imported from builtins.
-fn prepare(
-    program: Program,
-    mut resolve: impl FnMut(&str, Span) -> Result<PathBuf, Error>,
-) -> Result<(Vec<Item>, Vec<ResolvedImport>, Vec<LibraryImport>), Vec<Error>> {
-    let mut items = Vec::new();
-    let mut imports = Vec::new();
-    let mut builtin_imports = Vec::new();
-    for item in program.items {
-        match item {
-            Item::Import(ImportDecl {
-                names,
-                source,
-                source_span,
-            }) => match source {
-                ImportSource::Path(from) => {
-                    let resolved = resolve(&from, source_span.clone())?;
-                    imports.push(ResolvedImport {
-                        names,
-                        from: resolved,
-                        written: from,
-                        span: source_span,
-                    });
-                }
-                ImportSource::Builtins => {
-                    builtin_imports.extend(names.into_iter().map(|name| LibraryImport {
-                        library: aipl_syntax::builtin::MAIN_LIBRARY.to_string(),
-                        name,
-                        source_span: source_span.clone(),
-                    }))
-                }
-                ImportSource::Library(library) => {
-                    builtin_imports.extend(names.into_iter().map(|name| LibraryImport {
-                        library: library.clone(),
-                        name,
-                        source_span: source_span.clone(),
-                    }))
-                }
-            },
-            other => items.push(other),
-        }
-    }
-    Ok((items, imports, builtin_imports))
 }

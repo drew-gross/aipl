@@ -259,10 +259,15 @@ impl Builtin {
         matches!(self.definition, Definition::Aipl { .. })
     }
 
+    /// The directory the AIPL sources of the builtins are in.
+    pub fn source_dir() -> PathBuf {
+        PathBuf::from(SOURCE_DIR)
+    }
+
     /// The path of its AIPL source, or `None` for a described builtin.
     pub fn source_path(&self) -> Option<PathBuf> {
         match self.definition {
-            Definition::Aipl { file } => Some(PathBuf::from(SOURCE_DIR).join(file)),
+            Definition::Aipl { file } => Some(Builtin::source_dir().join(file)),
             Definition::Declared | Definition::Described { .. } => None,
         }
     }

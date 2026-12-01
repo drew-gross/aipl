@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>crates/aipl-codegen/src/builtin_files.aipl — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1><code>crates/aipl-codegen/src/builtin_files.aipl</code></h1>
+
+      <div class="module-doc"><p>What a loaded program needs of the builtins that are written in AIPL: which of their files to load with it.</p><p>Such a source is an ordinary AIPL file, loaded as one more file of any program that reaches it, by importing it or through <code>companions</code>. The table that says which builtin is written where is <code>builtin_table.aipl</code>.</p></div>
+
+
+
+      <section class="group">
+        <h2 id="public">Public</h2>
+
+
+        <section class="item" id="item-builtin_of">
+          <h3>
+            <a class="anchor" href="#item-builtin_of">builtin_of</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn builtin_of(self: BuiltinEntry[], callee: Callee) -&#62; BuiltinEntry?</code></pre>
+
+          <div class="doc"><p>The builtin <code>callee</code> is, or none for anything that is not importable: a user function, <code>some</code>, an intrinsic.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-imported_callee">
+          <h3>
+            <a class="anchor" href="#item-imported_callee">imported_callee</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn imported_callee(self: BuiltinEntry[], library: str, name: str) -&#62; Callee?</code></pre>
+
+          <div class="doc"><p>The callee of the builtin an import of <code>name</code> from <code>library</code> brings in: the builtin spelled that way, or the one whose source exports a type or case of that name.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-implemented_in">
+          <h3>
+            <a class="anchor" href="#item-implemented_in">implemented_in</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn implemented_in(self: BuiltinEntry[], file: str) -&#62; BuiltinEntry?</code></pre>
+
+          <div class="doc"><p>The builtin whose AIPL source is the file named <code>file</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-source_file_of">
+          <h3>
+            <a class="anchor" href="#item-source_file_of">source_file_of</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn source_file_of(self: BuiltinEntry[], callee: Callee) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The file of <code>callee</code>'s AIPL source, if it is a builtin written in AIPL.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-syntax_builtins">
+          <h3>
+            <a class="anchor" href="#item-syntax_builtins">syntax_builtins</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn syntax_builtins(self: Item[], table: BuiltinEntry[]) -&#62; Callee[]</code></pre>
+
+          <div class="doc"><p>The AIPL-implemented builtins <code>self</code> calls without importing them: the ones its syntax is written as, such as <code>v[row, column]</code>'s <code>grid_get</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-mentions_grid">
+          <h3>
+            <a class="anchor" href="#item-mentions_grid">mentions_grid</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn mentions_grid(self: Item[]) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> names a grid type anywhere a type is written: a signature, a struct or variant declaration, or a <code>let</code> annotation — the places that make a grid operation of an index, a literal or a <code>try_set</code>. Errs toward yes.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-companions">
+          <h3>
+            <a class="anchor" href="#item-companions">companions</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn companions(present: Callee[], mentions_grid: bool) -&#62; Callee[]</code></pre>
+
+          <div class="doc"><p>The AIPL-implemented builtins a program reaching <code>present</code> may come to call without naming them: what a pass after the checker rewrites a call into. A fusion of two calls needs both (<code>map</code> then <code>find_if</code> becomes <code>map_find_if</code>); a lowering needs the one it lowers (a reduction becomes <code>reduce</code>, a grid operation one of the grid builtins, <code>extend</code> of an optional <code>extend_optional</code>, an unsigned <code>int_parse</code> <code>int_parse_unsigned</code>).</p><p>The loader loads these with the program, since nothing it reads names them. A pass that introduces a builtin must have a rule here: the monomorphizer refuses a call to one the program does not hold.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-builtin_exporting">
+          <h3>
+            <a class="anchor" href="#item-builtin_exporting">builtin_exporting</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn builtin_exporting(self: BuiltinEntry[], library: str, name: str) -&#62; BuiltinEntry?</code></pre>
+
+          <div class="doc"><p>The builtin of <code>library</code> whose source exports <code>name</code> — a type or a case — or none.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-source_file">
+          <h3>
+            <a class="anchor" href="#item-source_file">source_file</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn source_file(self: BuiltinEntry) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The file of <code>self</code>'s AIPL source, for a builtin that has one.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-roots">
+          <h3>
+            <a class="anchor" href="#item-roots">roots</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn roots(self: Item) -&#62; Expr[]</code></pre>
+
+          <div class="doc"><p>The expressions an item holds that nothing else holds: a function's body and its parameters' defaults, a field's or a case slot's default, a constant's value.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-roots_of">
+          <h3>
+            <a class="anchor" href="#item-roots_of">roots_of</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn roots_of(self: Item[]) -&#62; Expr[]</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-calls">
+          <h3>
+            <a class="anchor" href="#item-calls">calls</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn calls(self: Item[]) -&#62; Callee[]</code></pre>
+
+          <div class="doc"><p>The callees of every call in <code>self</code>, once each, in the order first met.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-callee">
+          <h3>
+            <a class="anchor" href="#item-callee">callee</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn callee(self: Expr&#60;Call&#62;) -&#62; Callee</code></pre>
+
+          <div class="doc"><p>The callee of a call.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-names_grid">
+          <h3>
+            <a class="anchor" href="#item-names_grid">names_grid</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn names_grid(self: Ty) -&#62; bool</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-declares_grid">
+          <h3>
+            <a class="anchor" href="#item-declares_grid">declares_grid</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn declares_grid(self: Item) -&#62; bool</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-annotates_grid">
+          <h3>
+            <a class="anchor" href="#item-annotates_grid">annotates_grid</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn annotates_grid(self: Expr) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether a <code>let</code> under <code>self</code> is annotated with a grid type.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>
