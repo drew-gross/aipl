@@ -51,7 +51,7 @@ Rules that bite:
   this file. Bounds are `<T: any>` / `<T: ord>` / `<T: variant>` only.
 - **`char` has no `<`/`>` yet** (TODO.txt item 1) — write char tests with `==`.
 - **A builtin can be internal** — usable by `builtin_*.aipl` sources only —
-  by listing it in `INTERNAL_BUILTINS` (`aipl-syntax`); the loader refuses the
+  by giving its table entry `public: false` (`builtin_table.aipl`); the loader refuses the
   import anywhere else. `reserve` is one, pending a decision on exposing it.
 - **It is an ordinary file.** The loader loads it as one more file of every
   program that reaches it, so it is checked, linted and compiled like the
@@ -88,8 +88,8 @@ Run it in a second: `cargo run -q -- check crates/aipl-mono/src/builtin_<name>.a
 
 **A builtin may live in a library of its own** (`import { parse } from json;`, a bare word
 where a path is quoted): construct it with `Builtin::aipl_in_library(callee, file, library,
-public_name, exports)` instead of `Builtin::aipl`. The library is the namespace (DESIGN_PRINCIPLES.md §3), so
-`public_name` is the plain name there — `parse_json` is `parse` in `json` — and the file's `pub fn`
+import_name, exports)` instead of `Builtin::aipl`. The library is the namespace (DESIGN_PRINCIPLES.md §3), so
+`import_name` is the plain name there — `parse_json` is `parse` in `json` — and the file's `pub fn`
 is spelled that way, while the callee and `__builtin_<callee name>` stay as they are. Group a builtin
 into a library when it comes with related names (a type, its cases, a function family); a lone
 utility stays in `builtins`.

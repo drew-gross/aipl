@@ -5,7 +5,7 @@
 # xs.extend(maybe)` onto it; the in-file name is only for this file's own tests,
 # which read exactly like the user code that never spells it.
 #
-# Internal (`INTERNAL_BUILTINS`), so the import is refused everywhere but a
+# Internal (not `public` in the builtins table), so the import is refused everywhere but a
 # `builtin_*.aipl` source: `extend` is the spelling, and a second name for one of
 # its shapes would be the hand-rolled helper this replaced.
 #

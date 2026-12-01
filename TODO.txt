@@ -120,7 +120,6 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
-  BuiltinEntry remove callee name and replace with public_name, which becomes non-optional and called import_name. A seprate flag determined whether its public (i.e. importable by user code.)
   why does project root need to be option?
   check_operators seems like it should be necessary, why isn't that just part of normal name resolution?
   in keeping with design principle #2, please keep scanning after finding a missing file, so that both the missing file error and the errors in the non-missing files can be reported

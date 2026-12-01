@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_extend_map.aipl</code></h1>
 
-      <div class="module-doc"><p>The AIPL implementation of the <code>extend_map</code> builtin. The loader names this function by the canonical name <code>__builtin_extend_map</code> (see <code>aipl_syntax::aipl_builtins</code>); the in-file name is only for this file's own tests, which read exactly like the user code that never spells it.</p><p>Internal (<code>INTERNAL_BUILTINS</code>): the spelling in a program is <code>set out.extend(xs.map(f))</code>, or <code>..xs.map(f)</code> in an array literal. The folder (<code>fold_extends</code>) turns either into this call, so the array <code>map</code> would have built, and the copy of it into <code>out</code>, never happen. It is a <code>mut self</code> method, so the receiver grows in place and keeps the room a literal reserved for it.</p></div>
+      <div class="module-doc"><p>The AIPL implementation of the <code>extend_map</code> builtin. The loader names this function by the canonical name <code>__builtin_extend_map</code> (see <code>aipl_syntax::aipl_builtins</code>); the in-file name is only for this file's own tests, which read exactly like the user code that never spells it.</p><p>Internal (not <code>public</code> in the builtins table): the spelling in a program is <code>set out.extend(xs.map(f))</code>, or <code>..xs.map(f)</code> in an array literal. The folder (<code>fold_extends</code>) turns either into this call, so the array <code>map</code> would have built, and the copy of it into <code>out</code>, never happen. It is a <code>mut self</code> method, so the receiver grows in place and keeps the room a literal reserved for it.</p></div>
 
 
 

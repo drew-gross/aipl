@@ -1229,22 +1229,7 @@
           </h3>
           <pre class="signature"><code>struct BuiltinEntry</code></pre>
 
-          <div class="doc"><p><code>arm</code> is the callee as a case and <code>callee</code> is its canonical name (<code>__builtin_len</code>); <code>exports</code> are the other names its source makes importable; <code>library</code> is the namespace an import names; <code>public_name</code> is the spelling inside the library when it is not the callee's own (<code>parse</code> for <code>__builtin_parse_json</code>).</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-import_name">
-          <h3>
-            <a class="anchor" href="#item-import_name">import_name</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>pub fn import_name(self: BuiltinEntry) -&#62; str</code></pre>
-
-          <div class="doc"><p>The spelling an import from <code>self</code>'s library uses for it.</p></div>
+          <div class="doc"><p><code>arm</code> is the callee as a case; <code>import_name</code> is the spelling inside its library (<code>parse</code> for <code>ParseJson</code>, in <code>json</code>); <code>exports</code> are the other names its source makes importable; <code>library</code> is the namespace an import names; <code>public</code> is whether user code may import it (an internal builtin is one only the compiler's own sources and passes reach).</p></div>
 
 
 

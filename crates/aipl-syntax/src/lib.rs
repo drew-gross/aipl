@@ -4315,55 +4315,12 @@ pub fn is_dict_key(t: &Type) -> bool {
 
 // ---------- Builtin registry ----------
 
-/// Builtins that only the AIPL-implemented builtins (`aipl-mono`'s
-/// `builtin_*.aipl`) may import — declared and lowered like any other, but
-/// not yet decided as part of the language a program can reach. `reserve` is
-/// what `map_join` sizes its buffer with; whether a user should size their
-/// own is an open question, and until it is answered the loader refuses the
-/// import anywhere else ([`is_internal_builtin`]). `assume_nonempty` grants a
-/// `T[] without []` with no test; `ensure_nonempty` is the one caller that
-/// has made the test, and nothing else gets to skip it. `extend_optional` is one
-/// *shape* of `extend` rather than an operation of its own — `extend` is the
-/// spelling, and a public second name for the shape would be the hand-rolled
-/// helper it replaced. `insert_key` is what `to_dict` and `map_to_dict` are
-/// written with; `to_dict` is the way to build a dict from outside.
-pub const INTERNAL_BUILTINS: &[Callee] = &[
-    Callee::ShimCellGet,
-    Callee::ShimCellSet,
-    Callee::CellNew,
-    Callee::CellGet,
-    Callee::CellSet,
-    Callee::InsertKey,
-    Callee::Reserve,
-    Callee::AssumeNonempty,
-    Callee::ExtendOptional,
-    // What the folder turns `set out.extend(xs.map(f))` into (and its `filter` and
-    // `filter_map` siblings): never written, so never imported.
-    Callee::ExtendMap,
-    Callee::ExtendFilter,
-    Callee::ExtendFilterMap,
-    // The unchecked halves of `inline_str`: `pack_inline` has no answer for
-    // content past the inline capacity, and the capacity is the bound its one
-    // caller checks against. `inline_str` is the spelling.
-    Callee::PackInline,
-    Callee::InlineCapacity,
-    // The counting window `measure` is built from. `measure` is the spelling.
-    Callee::MeasureBegin,
-    Callee::MeasureConsume,
-    Callee::MeasureEnd,
-    Callee::MeasureRead,
-    // The unsigned half of `int_parse`, reached by the checker rewriting an
-    // `int_parse` whose position wants an unsigned integer. `int_parse` is the
-    // spelling.
-    Callee::IntParseUnsigned,
-    // The fixed-digit half of `render`, which knows what to do with a count that is
-    // negative or past what a float has digits for.
-    Callee::ToFixed,
-];
-
-/// Whether `callee` is one of [`INTERNAL_BUILTINS`].
+/// Whether `callee` is a builtin that only the compiler's own sources may import: the table lists
+/// it with `public` false (`reserve` is what `map_join` sizes its buffer with, and `extend_map` is
+/// what the folder turns `set out.extend(xs.map(f))` into). The loader refuses the import
+/// anywhere else.
 pub fn is_internal_builtin(callee: &Callee) -> bool {
-    INTERNAL_BUILTINS.contains(callee)
+    builtin::Builtin::of(callee).is_some_and(|builtin| !builtin.public)
 }
 
 /// The *operations* of each shimmable effect: the builtins through which that

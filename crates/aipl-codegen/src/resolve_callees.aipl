@@ -41,7 +41,6 @@ import {
     Union,
     User,
     builtin_imported,
-    import_name,
     lint_table,
 } from "./builtin_table.aipl";
 import {
@@ -226,7 +225,7 @@ pub fn resolve_with_every_builtin(self: Program) -> ResolvedProgram {
     let table = lint_table();
     let own = self.items.collect_arms::<LoweredFn>()$declared_name();
     let named = table
-        .map(|entry| (entry.import_name(), entry.arm))
+        .map(|entry| (entry.import_name, entry.arm))
         .filter(|(name, _)| !own.contains(name));
     mut operators: (str, Callee)[] = [];
     for (let operator : operator_spellings()) {

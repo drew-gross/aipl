@@ -101,7 +101,7 @@ pub fn builtin_of(self: BuiltinEntry[], callee: Callee) -> BuiltinEntry? {
     self.find_if(|entry| entry.arm == callee)
 }.test({
     let table = builtin_table();
-    assert(table.builtin_of(Len)?.callee == "__builtin_len");
+    assert(table.builtin_of(Len)?.import_name == "len");
     assert(table.builtin_of(Some) == none);
     assert(table.builtin_of(User("f", false)) == none);
 })
@@ -111,7 +111,7 @@ fn builtin_exporting(self: BuiltinEntry[], library: str, name: str) -> BuiltinEn
     self.find_if(|entry| entry.library == library && entry.exports.contains(name))
 }.test({
     let table = builtin_table();
-    assert(table.builtin_exporting("builtins", "Key")?.callee == "__builtin_read_key");
+    assert(table.builtin_exporting("builtins", "Key")?.import_name == "read_key");
     assert(table.builtin_exporting("builtins", "Nothing") == none);
 })
 

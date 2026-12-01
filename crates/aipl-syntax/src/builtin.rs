@@ -16,10 +16,9 @@
 //!   signature uses AIPL's declaration syntax so it reads like the others, but
 //!   it is a description, not a declaration the compiler checks.
 //!
-//! The name is not a field: a builtin's canonical name is the one
-//! [`Callee::name`] returns, and its import spelling is [`Builtin::name`]
-//! (that less the `__builtin_` prefix), so a third copy would only have a way
-//! to disagree.
+//! A builtin's canonical name is the one [`Callee::name`] returns; its import spelling is its
+//! `import_name`, which the table states because a library renames (`parse_json` is `parse` in
+//! `json`). A builtin that is not `public` is one only the compiler's own sources may import.
 //!
 //! The table is the dogfooded `builtin_table.aipl`, read once through the FFI (see [`set_table_hook`]); it is the whole importable set, in the order the arms of
 //! [`Callee`] list them. The names the language reserves without an import and
@@ -53,11 +52,11 @@ pub enum Definition {
 pub struct TableRow {
     /// The name of the `Callee` case the AIPL side knows it as (`Len`).
     pub arm: String,
-    pub callee: String,
     pub definition: RowDefinition,
     pub exports: Vec<String>,
     pub library: String,
-    pub public_name: Option<String>,
+    pub import_name: String,
+    pub public: bool,
 }
 
 /// [`Definition`] with owned text, for a [`TableRow`].
@@ -84,9 +83,12 @@ pub struct Builtin {
     /// way to group what is imported; a program sees the same builtin whichever
     /// library holds it.
     pub library: &'static str,
-    /// The name its library spells it with, when that is not the callee's own: a
-    /// library is the namespace, so `parse_json` is `parse` in `json`.
-    pub public_name: Option<&'static str>,
+    /// The name its library spells it with: a library is the namespace, so
+    /// `parse_json` is `parse` in `json`.
+    pub import_name: &'static str,
+    /// Whether user code may import it. An internal builtin is reachable only from the
+    /// compiler's own sources.
+    pub public: bool,
 }
 
 /// The hook that reads the builtins table, installed by the compiler with [`set_table_hook`]: the
@@ -138,10 +140,10 @@ impl Builtin {
             Box::leak(text.into_boxed_str())
         }
         Builtin {
-            callee: Callee::from_canonical(&row.callee).unwrap_or_else(|| {
+            callee: Callee::from_case_name(&row.arm).unwrap_or_else(|| {
                 panic!(
                     "the builtins table lists `{}`, which `Callee` has no arm for",
-                    row.callee
+                    row.arm
                 )
             }),
             definition: match row.definition {
@@ -160,7 +162,8 @@ impl Builtin {
                     .into_boxed_slice(),
             ),
             library: leak(row.library),
-            public_name: row.public_name.map(leak),
+            import_name: leak(row.import_name),
+            public: row.public,
         }
     }
 
@@ -250,8 +253,7 @@ impl Builtin {
 
     /// The spelling an import list uses.
     pub fn name(&self) -> &str {
-        self.public_name
-            .unwrap_or_else(|| self.callee.import_name())
+        self.import_name
     }
 
     /// Whether it is written in AIPL.

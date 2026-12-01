@@ -137,7 +137,7 @@ pub enum Callee {
     /// `rope`), rather than whichever one it happens to arrive in.
     ///
     /// `PackInline` and `InlineCapacity` are the unchecked halves `inline_str`
-    /// is written from, and are [`crate::INTERNAL_BUILTINS`] — only
+    /// is written from, and are internal ([`crate::is_internal_builtin`]) — only
     /// `builtin_inline_str.aipl` may reach them.
     HeapStr,
     RopeStr,
@@ -1004,7 +1004,7 @@ impl Callee {
             Callee::IMPORTABLE
                 .iter()
                 .chain(Callee::INTERNAL)
-                .map(|c| (format!("{c:?}"), c))
+                .map(|c| (format!("{c:?}").split('(').next().unwrap().to_string(), c))
                 .collect()
         })
         .get(case)

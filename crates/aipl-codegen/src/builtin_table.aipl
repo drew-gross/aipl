@@ -10,17 +10,7 @@
 # The table is in the order the arms of the Rust `Callee` list the importable builtins. Rust reads
 # it through the embedding FFI; the lints read it as `Callee`.
 
-import {
-    all,
-    distinct,
-    equal as ==,
-    find_if,
-    len,
-    logical_and as &&,
-    logical_not as !,
-    starts_with,
-    value_or,
-} from builtins;
+import { distinct, equal as ==, find_if, len, logical_and as &&, logical_not as ! } from builtins;
 
 # What a call is to. The importable builtins have a case each, named as the Rust `Callee` arm is;
 # `Some`, `Ok`, `Err` and `Assert` are the names the language reserves, and `Trace`,
@@ -292,31 +282,22 @@ pub fn is_method_callable(self: Callee) -> bool {
 
 variant BuiltinDefinition = Written(file: str) | Declared | Described(signature: str, doc: str)
 
-# `arm` is the callee as a case and `callee` is its canonical name (`__builtin_len`); `exports` are
-# the other names its source makes importable; `library` is the namespace an import names;
-# `public_name` is the spelling inside the library when it is not the callee's own (`parse` for
-# `__builtin_parse_json`).
+# `arm` is the callee as a case; `import_name` is the spelling inside its library (`parse` for
+# `ParseJson`, in `json`); `exports` are the other names its source makes importable; `library` is
+# the namespace an import names; `public` is whether user code may import it (an internal builtin
+# is one only the compiler's own sources and passes reach).
 struct BuiltinEntry {
     arm: Callee,
-    callee: str,
+    import_name: str,
     definition: BuiltinDefinition,
     exports: str[] = [],
     library: str = "builtins",
-    public_name: str? = none,
+    public: bool = true,
 }
-
-# The spelling an import from `self`'s library uses for it.
-pub fn import_name(self: BuiltinEntry) -> str {
-    self.public_name.value_or(self.callee["__builtin_".len()..])
-}.test({
-    let len = BuiltinEntry { arm: Len, callee: "__builtin_len", definition: Declared };
-    assert(len.import_name() == "len");
-    assert(BuiltinEntry { ..len, public_name: some("size") }.import_name() == "size");
-})
 
 # The builtin that `import { name } from library;` brings in, if there is one.
 pub fn builtin_imported(self: BuiltinEntry[], library: str, name: str) -> BuiltinEntry? {
-    self.find_if(|entry| entry.library == library && entry.import_name() == name)
+    self.find_if(|entry| entry.library == library && entry.import_name == name)
 }.test({
     let table = builtin_table();
     assert(table.builtin_imported("builtins", "len")$arm? == Len);
@@ -334,52 +315,52 @@ pub fn lint_table() -> BuiltinEntry[] {
         ..builtin_table(),
         BuiltinEntry {
             arm: WrappingIncrement,
-            callee: "__builtin_wrapping_increment",
+            import_name: "wrapping_increment",
             definition: Declared,
         },
         BuiltinEntry {
             arm: SaturatingIncrement,
-            callee: "__builtin_saturating_increment",
+            import_name: "saturating_increment",
             definition: Declared,
         },
         BuiltinEntry {
             arm: WrappingDecrement,
-            callee: "__builtin_wrapping_decrement",
+            import_name: "wrapping_decrement",
             definition: Declared,
         },
         BuiltinEntry {
             arm: SaturatingDecrement,
-            callee: "__builtin_saturating_decrement",
+            import_name: "saturating_decrement",
             definition: Declared,
         },
         BuiltinEntry {
             arm: WrappingAddAssign,
-            callee: "__builtin_wrapping_add_assign",
+            import_name: "wrapping_add_assign",
             definition: Declared,
         },
         BuiltinEntry {
             arm: SaturatingAddAssign,
-            callee: "__builtin_saturating_add_assign",
+            import_name: "saturating_add_assign",
             definition: Declared,
         },
         BuiltinEntry {
             arm: WrappingSubAssign,
-            callee: "__builtin_wrapping_sub_assign",
+            import_name: "wrapping_sub_assign",
             definition: Declared,
         },
         BuiltinEntry {
             arm: SaturatingSubAssign,
-            callee: "__builtin_saturating_sub_assign",
+            import_name: "saturating_sub_assign",
             definition: Declared,
         },
         BuiltinEntry {
             arm: WrappingMulAssign,
-            callee: "__builtin_wrapping_mul_assign",
+            import_name: "wrapping_mul_assign",
             definition: Declared,
         },
         BuiltinEntry {
             arm: SaturatingDivideAssign,
-            callee: "__builtin_saturating_divide_assign",
+            import_name: "saturating_divide_assign",
             definition: Declared,
         },
     ]
@@ -387,9 +368,7 @@ pub fn lint_table() -> BuiltinEntry[] {
     let table = lint_table();
     assert(table$arm.distinct() == table$arm);
     assert(
-        table
-            .find_if(|entry| entry.arm == WrappingIncrement)?
-            .import_name() == "wrapping_increment",
+        table.find_if(|entry| entry.arm == WrappingIncrement)?.import_name == "wrapping_increment",
     );
     // They follow the table the Rust side reads.
     assert(table[builtin_table().len()]?.arm == WrappingIncrement);
@@ -398,609 +377,617 @@ pub fn lint_table() -> BuiltinEntry[] {
 # The whole table.
 pub fn builtin_table() -> BuiltinEntry[] {
     [
-        BuiltinEntry { arm: Print, callee: "__builtin_print", definition: Declared },
-        BuiltinEntry { arm: Put, callee: "__builtin_put", definition: Declared },
-        BuiltinEntry { arm: Split, callee: "__builtin_split", definition: Declared },
-        BuiltinEntry { arm: SplitLen, callee: "__builtin_split_len", definition: Declared },
-        BuiltinEntry { arm: Join, callee: "__builtin_join", definition: Declared },
+        BuiltinEntry { arm: Print, import_name: "print", definition: Declared },
+        BuiltinEntry { arm: Put, import_name: "put", definition: Declared },
+        BuiltinEntry { arm: Split, import_name: "split", definition: Declared },
+        BuiltinEntry { arm: SplitLen, import_name: "split_len", definition: Declared },
+        BuiltinEntry { arm: Join, import_name: "join", definition: Declared },
         BuiltinEntry {
             arm: Intersperse,
-            callee: "__builtin_intersperse",
+            import_name: "intersperse",
             definition: Written("builtin_intersperse.aipl"),
         },
         BuiltinEntry {
             arm: TupleWindows,
-            callee: "__builtin_tuple_windows",
+            import_name: "tuple_windows",
             definition: Written("builtin_tuple_windows.aipl"),
         },
-        BuiltinEntry { arm: SameCase, callee: "__builtin_same_case", definition: Declared },
-        BuiltinEntry { arm: CaseName, callee: "__builtin_case_name", definition: Declared },
-        BuiltinEntry { arm: CaseOf, callee: "__builtin_case_of", definition: Declared },
+        BuiltinEntry { arm: SameCase, import_name: "same_case", definition: Declared },
+        BuiltinEntry { arm: CaseName, import_name: "case_name", definition: Declared },
+        BuiltinEntry { arm: CaseOf, import_name: "case_of", definition: Declared },
         BuiltinEntry {
             arm: CountIsLessThan,
-            callee: "__builtin_count_is_less_than",
+            import_name: "count_is_less_than",
             definition: Written("builtin_count_is_less_than.aipl"),
         },
         BuiltinEntry {
             arm: CountIsAtMost,
-            callee: "__builtin_count_is_at_most",
+            import_name: "count_is_at_most",
             definition: Written("builtin_count_is_at_most.aipl"),
         },
         BuiltinEntry {
             arm: CountIsGreaterThan,
-            callee: "__builtin_count_is_greater_than",
+            import_name: "count_is_greater_than",
             definition: Written("builtin_count_is_greater_than.aipl"),
         },
         BuiltinEntry {
             arm: CountIsAtLeast,
-            callee: "__builtin_count_is_at_least",
+            import_name: "count_is_at_least",
             definition: Written("builtin_count_is_at_least.aipl"),
         },
         BuiltinEntry {
             arm: CountIsEqual,
-            callee: "__builtin_count_is_equal",
+            import_name: "count_is_equal",
             definition: Written("builtin_count_is_equal.aipl"),
         },
         BuiltinEntry {
             arm: CountIsNotEqual,
-            callee: "__builtin_count_is_not_equal",
+            import_name: "count_is_not_equal",
             definition: Written("builtin_count_is_not_equal.aipl"),
         },
         BuiltinEntry {
             arm: CountIfIsLessThan,
-            callee: "__builtin_count_if_is_less_than",
+            import_name: "count_if_is_less_than",
             definition: Written("builtin_count_if_is_less_than.aipl"),
         },
         BuiltinEntry {
             arm: CountIfIsAtMost,
-            callee: "__builtin_count_if_is_at_most",
+            import_name: "count_if_is_at_most",
             definition: Written("builtin_count_if_is_at_most.aipl"),
         },
         BuiltinEntry {
             arm: CountIfIsGreaterThan,
-            callee: "__builtin_count_if_is_greater_than",
+            import_name: "count_if_is_greater_than",
             definition: Written("builtin_count_if_is_greater_than.aipl"),
         },
         BuiltinEntry {
             arm: CountIfIsAtLeast,
-            callee: "__builtin_count_if_is_at_least",
+            import_name: "count_if_is_at_least",
             definition: Written("builtin_count_if_is_at_least.aipl"),
         },
         BuiltinEntry {
             arm: CountIfIsEqual,
-            callee: "__builtin_count_if_is_equal",
+            import_name: "count_if_is_equal",
             definition: Written("builtin_count_if_is_equal.aipl"),
         },
         BuiltinEntry {
             arm: CountIfIsNotEqual,
-            callee: "__builtin_count_if_is_not_equal",
+            import_name: "count_if_is_not_equal",
             definition: Written("builtin_count_if_is_not_equal.aipl"),
         },
         BuiltinEntry {
             arm: First,
-            callee: "__builtin_first",
+            import_name: "first",
             definition: Written("builtin_first.aipl"),
         },
-        BuiltinEntry {
-            arm: Only,
-            callee: "__builtin_only",
-            definition: Written("builtin_only.aipl"),
-        },
+        BuiltinEntry { arm: Only, import_name: "only", definition: Written("builtin_only.aipl") },
         BuiltinEntry {
             arm: GridGet,
-            callee: "__builtin_grid_get",
+            import_name: "grid_get",
             definition: Written("builtin_grid_get.aipl"),
         },
         BuiltinEntry {
             arm: GridFrom,
-            callee: "__builtin_grid_from",
+            import_name: "grid_from",
             definition: Written("builtin_grid_from.aipl"),
         },
         BuiltinEntry {
             arm: GridOf,
-            callee: "__builtin_grid_of",
+            import_name: "grid_of",
             definition: Written("builtin_grid_of.aipl"),
         },
         BuiltinEntry {
             arm: GridTrySet,
-            callee: "__builtin_grid_try_set",
+            import_name: "grid_try_set",
             definition: Written("builtin_grid_try_set.aipl"),
         },
         BuiltinEntry {
             arm: Width,
-            callee: "__builtin_width",
+            import_name: "width",
             definition: Written("builtin_width.aipl"),
         },
         BuiltinEntry {
             arm: SeededWithInt,
-            callee: "__builtin_seeded_with_int",
+            import_name: "seeded_with_int",
             definition: Written("builtin_seeded_with_int.aipl"),
         },
         BuiltinEntry {
             arm: SeededWithClock,
-            callee: "__builtin_seeded_with_clock",
+            import_name: "seeded_with_clock",
             definition: Written("builtin_seeded_with_clock.aipl"),
         },
         BuiltinEntry {
             arm: Height,
-            callee: "__builtin_height",
+            import_name: "height",
             definition: Written("builtin_height.aipl"),
         },
         BuiltinEntry {
             arm: IsInBoundsOf,
-            callee: "__builtin_is_in_bounds_of",
+            import_name: "is_in_bounds_of",
             definition: Written("builtin_is_in_bounds_of.aipl"),
         },
         BuiltinEntry {
             arm: GridIsInBoundsOf,
-            callee: "__builtin_grid_is_in_bounds_of",
+            import_name: "grid_is_in_bounds_of",
             definition: Written("builtin_grid_is_in_bounds_of.aipl"),
         },
-        BuiltinEntry {
-            arm: Last,
-            callee: "__builtin_last",
-            definition: Written("builtin_last.aipl"),
-        },
+        BuiltinEntry { arm: Last, import_name: "last", definition: Written("builtin_last.aipl") },
         BuiltinEntry {
             arm: NonemptyFirst,
-            callee: "__builtin_nonempty_first",
+            import_name: "nonempty_first",
             definition: Written("builtin_nonempty_first.aipl"),
         },
         BuiltinEntry {
             arm: NonemptyLast,
-            callee: "__builtin_nonempty_last",
+            import_name: "nonempty_last",
             definition: Written("builtin_nonempty_last.aipl"),
         },
         BuiltinEntry {
             arm: EnsureNonempty,
-            callee: "__builtin_ensure_nonempty",
+            import_name: "ensure_nonempty",
             definition: Written("builtin_ensure_nonempty.aipl"),
         },
         BuiltinEntry {
             arm: AssumeNonempty,
-            callee: "__builtin_assume_nonempty",
+            import_name: "assume_nonempty",
             definition: Declared,
+            public: false,
         },
         BuiltinEntry {
             arm: DropFirst,
-            callee: "__builtin_drop_first",
+            import_name: "drop_first",
             definition: Written("builtin_drop_first.aipl"),
         },
         BuiltinEntry {
             arm: DropLast,
-            callee: "__builtin_drop_last",
+            import_name: "drop_last",
             definition: Written("builtin_drop_last.aipl"),
         },
         BuiltinEntry {
             arm: DropN,
-            callee: "__builtin_drop_n",
+            import_name: "drop_n",
             definition: Written("builtin_drop_n.aipl"),
         },
         BuiltinEntry {
             arm: DropLastN,
-            callee: "__builtin_drop_last_n",
+            import_name: "drop_last_n",
             definition: Written("builtin_drop_last_n.aipl"),
         },
         BuiltinEntry {
             arm: RemoveIndex,
-            callee: "__builtin_remove_index",
+            import_name: "remove_index",
             definition: Written("builtin_remove_index.aipl"),
         },
-        BuiltinEntry { arm: ToStr, callee: "__builtin_to_str", definition: Declared },
-        BuiltinEntry { arm: ToStrLen, callee: "__builtin_to_str_len", definition: Declared },
-        BuiltinEntry { arm: Map, callee: "__builtin_map", definition: Declared },
+        BuiltinEntry { arm: ToStr, import_name: "to_str", definition: Declared },
+        BuiltinEntry { arm: ToStrLen, import_name: "to_str_len", definition: Declared },
+        BuiltinEntry { arm: Map, import_name: "map", definition: Declared },
         BuiltinEntry {
             arm: TryMap,
-            callee: "__builtin_try_map",
+            import_name: "try_map",
             definition: Written("builtin_try_map.aipl"),
         },
-        BuiltinEntry { arm: Filter, callee: "__builtin_filter", definition: Declared },
-        BuiltinEntry { arm: FilterMap, callee: "__builtin_filter_map", definition: Declared },
-        BuiltinEntry { arm: All, callee: "__builtin_all", definition: Written("builtin_all.aipl") },
-        BuiltinEntry { arm: Any, callee: "__builtin_any", definition: Written("builtin_any.aipl") },
-        BuiltinEntry {
-            arm: Fold,
-            callee: "__builtin_fold",
-            definition: Written("builtin_fold.aipl"),
-        },
+        BuiltinEntry { arm: Filter, import_name: "filter", definition: Declared },
+        BuiltinEntry { arm: FilterMap, import_name: "filter_map", definition: Declared },
+        BuiltinEntry { arm: All, import_name: "all", definition: Written("builtin_all.aipl") },
+        BuiltinEntry { arm: Any, import_name: "any", definition: Written("builtin_any.aipl") },
+        BuiltinEntry { arm: Fold, import_name: "fold", definition: Written("builtin_fold.aipl") },
         BuiltinEntry {
             arm: OptFold,
-            callee: "__builtin_opt_fold",
+            import_name: "opt_fold",
             definition: Written("builtin_opt_fold.aipl"),
         },
-        BuiltinEntry { arm: Zip, callee: "__builtin_zip", definition: Written("builtin_zip.aipl") },
-        BuiltinEntry { arm: Trim, callee: "__builtin_trim", definition: Declared },
-        BuiltinEntry { arm: HeapStr, callee: "__builtin_heap_str", definition: Declared },
-        BuiltinEntry { arm: RopeStr, callee: "__builtin_rope_str", definition: Declared },
+        BuiltinEntry { arm: Zip, import_name: "zip", definition: Written("builtin_zip.aipl") },
+        BuiltinEntry { arm: Trim, import_name: "trim", definition: Declared },
+        BuiltinEntry { arm: HeapStr, import_name: "heap_str", definition: Declared },
+        BuiltinEntry { arm: RopeStr, import_name: "rope_str", definition: Declared },
         BuiltinEntry {
             arm: InlineStr,
-            callee: "__builtin_inline_str",
+            import_name: "inline_str",
             definition: Written("builtin_inline_str.aipl"),
         },
-        BuiltinEntry { arm: PackInline, callee: "__builtin_pack_inline", definition: Declared },
+        BuiltinEntry {
+            arm: PackInline,
+            import_name: "pack_inline",
+            definition: Declared,
+            public: false,
+        },
         BuiltinEntry {
             arm: InlineCapacity,
-            callee: "__builtin_inline_capacity",
+            import_name: "inline_capacity",
             definition: Declared,
+            public: false,
         },
         BuiltinEntry {
             arm: Measure,
-            callee: "__builtin_measure",
+            import_name: "measure",
             definition: Written("builtin_measure.aipl"),
         },
-        BuiltinEntry { arm: MeasureBegin, callee: "__builtin_measure_begin", definition: Declared },
+        BuiltinEntry {
+            arm: MeasureBegin,
+            import_name: "measure_begin",
+            definition: Declared,
+            public: false,
+        },
         BuiltinEntry {
             arm: MeasureConsume,
-            callee: "__builtin_measure_consume",
+            import_name: "measure_consume",
             definition: Declared,
+            public: false,
         },
-        BuiltinEntry { arm: MeasureEnd, callee: "__builtin_measure_end", definition: Declared },
-        BuiltinEntry { arm: MeasureRead, callee: "__builtin_measure_read", definition: Declared },
+        BuiltinEntry {
+            arm: MeasureEnd,
+            import_name: "measure_end",
+            definition: Declared,
+            public: false,
+        },
+        BuiltinEntry {
+            arm: MeasureRead,
+            import_name: "measure_read",
+            definition: Declared,
+            public: false,
+        },
         BuiltinEntry {
             arm: IsAllWhitespace,
-            callee: "__builtin_is_all_whitespace",
+            import_name: "is_all_whitespace",
             definition: Written("builtin_is_all_whitespace.aipl"),
         },
-        BuiltinEntry { arm: StartsWith, callee: "__builtin_starts_with", definition: Declared },
-        BuiltinEntry {
-            arm: StartsWithAt,
-            callee: "__builtin_starts_with_at",
-            definition: Declared,
-        },
-        BuiltinEntry { arm: EndsWith, callee: "__builtin_ends_with", definition: Declared },
-        BuiltinEntry { arm: Len, callee: "__builtin_len", definition: Declared },
+        BuiltinEntry { arm: StartsWith, import_name: "starts_with", definition: Declared },
+        BuiltinEntry { arm: StartsWithAt, import_name: "starts_with_at", definition: Declared },
+        BuiltinEntry { arm: EndsWith, import_name: "ends_with", definition: Declared },
+        BuiltinEntry { arm: Len, import_name: "len", definition: Declared },
         BuiltinEntry {
             arm: Range,
-            callee: "__builtin_range",
+            import_name: "range",
             definition: Written("builtin_range.aipl"),
         },
-        BuiltinEntry { arm: IsNonempty, callee: "__builtin_is_nonempty", definition: Declared },
-        BuiltinEntry { arm: IsEmpty, callee: "__builtin_is_empty", definition: Declared },
-        BuiltinEntry { arm: Push, callee: "__builtin_push", definition: Declared },
-        BuiltinEntry { arm: Extend, callee: "__builtin_extend", definition: Declared },
+        BuiltinEntry { arm: IsNonempty, import_name: "is_nonempty", definition: Declared },
+        BuiltinEntry { arm: IsEmpty, import_name: "is_empty", definition: Declared },
+        BuiltinEntry { arm: Push, import_name: "push", definition: Declared },
+        BuiltinEntry { arm: Extend, import_name: "extend", definition: Declared },
         BuiltinEntry {
             arm: ExtendOptional,
-            callee: "__builtin_extend_optional",
+            import_name: "extend_optional",
             definition: Written("builtin_extend_optional.aipl"),
+            public: false,
         },
         BuiltinEntry {
             arm: ExtendMap,
-            callee: "__builtin_extend_map",
+            import_name: "extend_map",
             definition: Written("builtin_extend_map.aipl"),
+            public: false,
         },
         BuiltinEntry {
             arm: ExtendFilter,
-            callee: "__builtin_extend_filter",
+            import_name: "extend_filter",
             definition: Written("builtin_extend_filter.aipl"),
+            public: false,
         },
         BuiltinEntry {
             arm: ExtendFilterMap,
-            callee: "__builtin_extend_filter_map",
+            import_name: "extend_filter_map",
             definition: Written("builtin_extend_filter_map.aipl"),
+            public: false,
         },
-        BuiltinEntry { arm: Reserve, callee: "__builtin_reserve", definition: Declared },
-        BuiltinEntry { arm: IsSome, callee: "__builtin_is_some", definition: Declared },
+        BuiltinEntry { arm: Reserve, import_name: "reserve", definition: Declared, public: false },
+        BuiltinEntry { arm: IsSome, import_name: "is_some", definition: Declared },
         BuiltinEntry {
             arm: IsSomeAnd,
-            callee: "__builtin_is_some_and",
+            import_name: "is_some_and",
             definition: Written("builtin_is_some_and.aipl"),
         },
         BuiltinEntry {
             arm: IsNoneOr,
-            callee: "__builtin_is_none_or",
+            import_name: "is_none_or",
             definition: Written("builtin_is_none_or.aipl"),
         },
         BuiltinEntry {
             arm: IsErrAnd,
-            callee: "__builtin_is_err_and",
+            import_name: "is_err_and",
             definition: Written("builtin_is_err_and.aipl"),
         },
         BuiltinEntry {
             arm: MapErr,
-            callee: "__builtin_map_err",
+            import_name: "map_err",
             definition: Written("builtin_map_err.aipl"),
         },
         BuiltinEntry {
             arm: ErrorOf,
-            callee: "__builtin_error_of",
+            import_name: "error_of",
             definition: Written("builtin_error_of.aipl"),
         },
         BuiltinEntry {
             arm: MapOk,
-            callee: "__builtin_map_ok",
+            import_name: "map_ok",
             definition: Written("builtin_map_ok.aipl"),
         },
         BuiltinEntry {
             arm: IntParse,
-            callee: "__builtin_int_parse",
+            import_name: "int_parse",
             definition: Written("builtin_int_parse.aipl"),
         },
         BuiltinEntry {
             arm: IntParseUnsigned,
-            callee: "__builtin_int_parse_unsigned",
+            import_name: "int_parse_unsigned",
             definition: Written("builtin_int_parse_unsigned.aipl"),
+            public: false,
         },
-        BuiltinEntry { arm: IsSpace, callee: "__builtin_is_space", definition: Declared },
-        BuiltinEntry { arm: IsWhitespace, callee: "__builtin_is_whitespace", definition: Declared },
-        BuiltinEntry { arm: IsDigit, callee: "__builtin_is_digit", definition: Declared },
-        BuiltinEntry { arm: ToDigit, callee: "__builtin_to_digit", definition: Declared },
-        BuiltinEntry { arm: Narrow, callee: "__builtin_narrow", definition: Declared },
+        BuiltinEntry { arm: IsSpace, import_name: "is_space", definition: Declared },
+        BuiltinEntry { arm: IsWhitespace, import_name: "is_whitespace", definition: Declared },
+        BuiltinEntry { arm: IsDigit, import_name: "is_digit", definition: Declared },
+        BuiltinEntry { arm: ToDigit, import_name: "to_digit", definition: Declared },
+        BuiltinEntry { arm: Narrow, import_name: "narrow", definition: Declared },
         BuiltinEntry {
             arm: TrimWhile,
-            callee: "__builtin_trim_while",
+            import_name: "trim_while",
             definition: Written("builtin_trim_while.aipl"),
         },
         BuiltinEntry {
             arm: Words,
-            callee: "__builtin_words",
+            import_name: "words",
             definition: Written("builtin_words.aipl"),
         },
         BuiltinEntry {
             arm: CartesianProduct,
-            callee: "__builtin_cartesian_product",
+            import_name: "cartesian_product",
             definition: Written("builtin_cartesian_product.aipl"),
         },
         BuiltinEntry {
             arm: Count,
-            callee: "__builtin_count",
+            import_name: "count",
             definition: Written("builtin_count.aipl"),
         },
         BuiltinEntry {
             arm: CountWhile,
-            callee: "__builtin_count_while",
+            import_name: "count_while",
             definition: Written("builtin_count_while.aipl"),
         },
         BuiltinEntry {
             arm: CountIf,
-            callee: "__builtin_count_if",
+            import_name: "count_if",
             definition: Written("builtin_count_if.aipl"),
         },
         BuiltinEntry {
             arm: FindIf,
-            callee: "__builtin_find_if",
+            import_name: "find_if",
             definition: Written("builtin_find_if.aipl"),
         },
         BuiltinEntry {
             arm: CollectArms,
-            callee: "__builtin_collect_arms",
+            import_name: "collect_arms",
             definition: Written("builtin_collect_arms.aipl"),
         },
         BuiltinEntry {
             arm: AsCase,
-            callee: "__builtin_as_case",
+            import_name: "as_case",
             definition: Written("builtin_as_case.aipl"),
         },
         BuiltinEntry {
             arm: IsCase,
-            callee: "__builtin_is_case",
+            import_name: "is_case",
             definition: Written("builtin_is_case.aipl"),
         },
         BuiltinEntry {
             arm: CollectOk,
-            callee: "__builtin_collect_ok",
+            import_name: "collect_ok",
             definition: Written("builtin_collect_ok.aipl"),
         },
         BuiltinEntry {
             arm: MapFindIf,
-            callee: "__builtin_map_find_if",
+            import_name: "map_find_if",
             definition: Written("builtin_map_find_if.aipl"),
         },
         BuiltinEntry {
             arm: MapJoin,
-            callee: "__builtin_map_join",
+            import_name: "map_join",
             definition: Written("builtin_map_join.aipl"),
         },
         BuiltinEntry {
             arm: JoinIsNonempty,
-            callee: "__builtin_join_is_nonempty",
+            import_name: "join_is_nonempty",
             definition: Written("builtin_join_is_nonempty.aipl"),
         },
         BuiltinEntry {
             arm: JoinIsEmpty,
-            callee: "__builtin_join_is_empty",
+            import_name: "join_is_empty",
             definition: Written("builtin_join_is_empty.aipl"),
         },
         BuiltinEntry {
             arm: Reduce,
-            callee: "__builtin_reduce",
+            import_name: "reduce",
             definition: Written("builtin_reduce.aipl"),
         },
         BuiltinEntry {
             arm: MapReduce,
-            callee: "__builtin_map_reduce",
+            import_name: "map_reduce",
             definition: Written("builtin_map_reduce.aipl"),
         },
         BuiltinEntry {
             arm: FilterMapReduce,
-            callee: "__builtin_filter_map_reduce",
+            import_name: "filter_map_reduce",
             definition: Written("builtin_filter_map_reduce.aipl"),
         },
         BuiltinEntry {
             arm: SplitMap,
-            callee: "__builtin_split_map",
+            import_name: "split_map",
             definition: Written("builtin_split_map.aipl"),
         },
         BuiltinEntry {
             arm: FindMap,
-            callee: "__builtin_find_map",
+            import_name: "find_map",
             definition: Written("builtin_find_map.aipl"),
         },
         BuiltinEntry {
             arm: ReverseFindMap,
-            callee: "__builtin_reverse_find_map",
+            import_name: "reverse_find_map",
             definition: Written("builtin_reverse_find_map.aipl"),
         },
         BuiltinEntry {
             arm: FindIndex,
-            callee: "__builtin_find_index",
+            import_name: "find_index",
             definition: Written("builtin_find_index.aipl"),
         },
         BuiltinEntry {
             arm: ValueOr,
-            callee: "__builtin_value_or",
+            import_name: "value_or",
             definition: Written("builtin_value_or.aipl"),
         },
         BuiltinEntry {
             arm: ValueOrErr,
-            callee: "__builtin_value_or_err",
+            import_name: "value_or_err",
             definition: Written("builtin_value_or_err.aipl"),
         },
-        BuiltinEntry { arm: Contains, callee: "__builtin_contains", definition: Declared },
-        BuiltinEntry { arm: Has, callee: "__builtin_has", definition: Declared, library: "sets" },
+        BuiltinEntry { arm: Contains, import_name: "contains", definition: Declared },
+        BuiltinEntry { arm: Has, import_name: "has", definition: Declared, library: "sets" },
         BuiltinEntry {
             arm: ToArray,
-            callee: "__builtin_to_array",
+            import_name: "to_array",
             definition: Declared,
             library: "sets",
         },
-        BuiltinEntry {
-            arm: ToSet,
-            callee: "__builtin_to_set",
-            definition: Declared,
-            library: "sets",
-        },
+        BuiltinEntry { arm: ToSet, import_name: "to_set", definition: Declared, library: "sets" },
         BuiltinEntry {
             arm: ReadFileToString,
-            callee: "__builtin_read_file_to_string",
+            import_name: "read_file_to_string",
             definition: Declared,
         },
         BuiltinEntry {
             arm: WriteStringToFile,
-            callee: "__builtin_write_string_to_file",
+            import_name: "write_string_to_file",
             definition: Declared,
         },
-        BuiltinEntry { arm: ListFiles, callee: "__builtin_list_files", definition: Declared },
-        BuiltinEntry { arm: ReadLine, callee: "__builtin_read_line", definition: Declared },
-        BuiltinEntry { arm: ReadByte, callee: "__builtin_read_byte", definition: Declared },
-        BuiltinEntry {
-            arm: ClearTerminal,
-            callee: "__builtin_clear_terminal",
-            definition: Declared,
-        },
-        BuiltinEntry { arm: MoveTo, callee: "__builtin_move_to", definition: Declared },
+        BuiltinEntry { arm: ListFiles, import_name: "list_files", definition: Declared },
+        BuiltinEntry { arm: ReadLine, import_name: "read_line", definition: Declared },
+        BuiltinEntry { arm: ReadByte, import_name: "read_byte", definition: Declared },
+        BuiltinEntry { arm: ClearTerminal, import_name: "clear_terminal", definition: Declared },
+        BuiltinEntry { arm: MoveTo, import_name: "move_to", definition: Declared },
         BuiltinEntry {
             arm: EnterAlternateScreen,
-            callee: "__builtin_enter_alternate_screen",
+            import_name: "enter_alternate_screen",
             definition: Declared,
         },
         BuiltinEntry {
             arm: LeaveAlternateScreen,
-            callee: "__builtin_leave_alternate_screen",
+            import_name: "leave_alternate_screen",
             definition: Declared,
         },
-        BuiltinEntry { arm: ShimCellGet, callee: "__builtin_shim_cell_get", definition: Declared },
-        BuiltinEntry { arm: ShimCellSet, callee: "__builtin_shim_cell_set", definition: Declared },
-        BuiltinEntry { arm: CellNew, callee: "__builtin_cell_new", definition: Declared },
-        BuiltinEntry { arm: CellGet, callee: "__builtin_cell_get", definition: Declared },
-        BuiltinEntry { arm: CellSet, callee: "__builtin_cell_set", definition: Declared },
+        BuiltinEntry {
+            arm: ShimCellGet,
+            import_name: "shim_cell_get",
+            definition: Declared,
+            public: false,
+        },
+        BuiltinEntry {
+            arm: ShimCellSet,
+            import_name: "shim_cell_set",
+            definition: Declared,
+            public: false,
+        },
+        BuiltinEntry { arm: CellNew, import_name: "cell_new", definition: Declared, public: false },
+        BuiltinEntry { arm: CellGet, import_name: "cell_get", definition: Declared, public: false },
+        BuiltinEntry { arm: CellSet, import_name: "cell_set", definition: Declared, public: false },
         BuiltinEntry {
             arm: ReadKey,
-            callee: "__builtin_read_key",
+            import_name: "read_key",
             definition: Written("builtin_read_key.aipl"),
             exports: ["Key", "UpArrow", "DownArrow", "LeftArrow", "RightArrow", "Other"],
         },
         BuiltinEntry {
             arm: ParseJson,
-            callee: "__builtin_parse_json",
+            import_name: "parse",
             definition: Written("builtin_parse_json.aipl"),
             exports: ["Json", "Member", "Null", "Bool", "Number", "String", "Array", "Object"],
             library: "json",
-            public_name: some("parse"),
         },
-        BuiltinEntry { arm: RandomU64, callee: "__builtin_random_u64", definition: Declared },
-        BuiltinEntry { arm: NowNanos, callee: "__builtin_now_nanos", definition: Declared },
-        BuiltinEntry { arm: MonotonicNow, callee: "__builtin_monotonic_now", definition: Declared },
-        BuiltinEntry {
-            arm: ExecuteProgram,
-            callee: "__builtin_execute_program",
-            definition: Declared,
-        },
+        BuiltinEntry { arm: RandomU64, import_name: "random_u64", definition: Declared },
+        BuiltinEntry { arm: NowNanos, import_name: "now_nanos", definition: Declared },
+        BuiltinEntry { arm: MonotonicNow, import_name: "monotonic_now", definition: Declared },
+        BuiltinEntry { arm: ExecuteProgram, import_name: "execute_program", definition: Declared },
         BuiltinEntry {
             arm: HttpGet,
-            callee: "__builtin_http_get",
+            import_name: "http_get",
             definition: Declared,
             library: "network",
         },
         BuiltinEntry {
             arm: ShowWindow,
-            callee: "__builtin_show_window",
+            import_name: "show_window",
             definition: Declared,
             library: "gui",
         },
         BuiltinEntry {
             arm: ShowView,
-            callee: "__builtin_show_view",
+            import_name: "show_view",
             definition: Declared,
             library: "gui",
         },
         BuiltinEntry {
             arm: NextEvent,
-            callee: "__builtin_next_event",
+            import_name: "next_event",
             definition: Declared,
             library: "gui",
         },
         BuiltinEntry {
             arm: CloseWindow,
-            callee: "__builtin_close_window",
+            import_name: "close_window",
             definition: Declared,
             library: "gui",
         },
-        BuiltinEntry {
-            arm: Union,
-            callee: "__builtin_union",
-            definition: Declared,
-            library: "sets",
-        },
+        BuiltinEntry { arm: Union, import_name: "union", definition: Declared, library: "sets" },
         BuiltinEntry {
             arm: UnionAll,
-            callee: "__builtin_union_all",
+            import_name: "union_all",
             definition: Written("builtin_union_all.aipl"),
             library: "sets",
         },
         BuiltinEntry {
             arm: SetMap,
-            callee: "__builtin_set_map",
+            import_name: "set_map",
             definition: Written("builtin_set_map.aipl"),
             library: "sets",
         },
         BuiltinEntry {
             arm: Difference,
-            callee: "__builtin_difference",
+            import_name: "difference",
             definition: Written("builtin_difference.aipl"),
             library: "sets",
         },
         BuiltinEntry {
             arm: Intersection,
-            callee: "__builtin_intersection",
+            import_name: "intersection",
             definition: Written("builtin_intersection.aipl"),
             library: "sets",
         },
         BuiltinEntry {
             arm: Insert,
-            callee: "__builtin_insert",
+            import_name: "insert",
             definition: Written("builtin_insert.aipl"),
             library: "sets",
         },
-        BuiltinEntry { arm: Get, callee: "__builtin_get", definition: Declared },
-        BuiltinEntry { arm: ContainsKey, callee: "__builtin_contains_key", definition: Declared },
-        BuiltinEntry { arm: RemoveKey, callee: "__builtin_remove_key", definition: Declared },
-        BuiltinEntry { arm: InsertKey, callee: "__builtin_insert_key", definition: Declared },
+        BuiltinEntry { arm: Get, import_name: "get", definition: Declared },
+        BuiltinEntry { arm: ContainsKey, import_name: "contains_key", definition: Declared },
+        BuiltinEntry { arm: RemoveKey, import_name: "remove_key", definition: Declared },
+        BuiltinEntry {
+            arm: InsertKey,
+            import_name: "insert_key",
+            definition: Declared,
+            public: false,
+        },
         BuiltinEntry {
             arm: ToDict,
-            callee: "__builtin_to_dict",
+            import_name: "to_dict",
             definition: Written("builtin_to_dict.aipl"),
         },
         BuiltinEntry {
             arm: MapToDict,
-            callee: "__builtin_map_to_dict",
+            import_name: "map_to_dict",
             definition: Written("builtin_map_to_dict.aipl"),
         },
-        BuiltinEntry { arm: Hash, callee: "__builtin_hash", definition: Declared },
-        BuiltinEntry { arm: Min, callee: "__builtin_min", definition: Declared },
-        BuiltinEntry { arm: Max, callee: "__builtin_max", definition: Declared },
+        BuiltinEntry { arm: Hash, import_name: "hash", definition: Declared },
+        BuiltinEntry { arm: Min, import_name: "min", definition: Declared },
+        BuiltinEntry { arm: Max, import_name: "max", definition: Declared },
         BuiltinEntry {
             arm: Minimum,
-            callee: "__builtin_minimum",
+            import_name: "minimum",
             definition: Described(
                 "fn minimum<T: ord>(self: T[]) -> T?",
                 "The smallest element, or `none` if the array is empty.",
@@ -1008,29 +995,29 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: Maximum,
-            callee: "__builtin_maximum",
+            import_name: "maximum",
             definition: Described(
                 "fn maximum<T: ord>(self: T[]) -> T?",
                 "The largest element, or `none` if the array is empty.",
             ),
         },
-        BuiltinEntry { arm: Reverse, callee: "__builtin_reverse", definition: Declared },
-        BuiltinEntry { arm: Sort, callee: "__builtin_sort", definition: Declared },
+        BuiltinEntry { arm: Reverse, import_name: "reverse", definition: Declared },
+        BuiltinEntry { arm: Sort, import_name: "sort", definition: Declared },
         BuiltinEntry {
             arm: SortBy,
-            callee: "__builtin_sort_by",
+            import_name: "sort_by",
             definition: Written("builtin_sort_by.aipl"),
         },
         BuiltinEntry {
             arm: Repeat,
-            callee: "__builtin_repeat",
+            import_name: "repeat",
             definition: Written("builtin_repeat.aipl"),
         },
-        BuiltinEntry { arm: With, callee: "__builtin_with", definition: Declared },
-        BuiltinEntry { arm: TrySet, callee: "__builtin_try_set", definition: Declared },
+        BuiltinEntry { arm: With, import_name: "with", definition: Declared },
+        BuiltinEntry { arm: TrySet, import_name: "try_set", definition: Declared },
         BuiltinEntry {
             arm: WrappingAdd,
-            callee: "__builtin_wrapping_add",
+            import_name: "wrapping_add",
             definition: Described(
                 "fn wrapping_add<T: int>(a: T, b: T) -> T",
                 "Addition that wraps around on overflow. Import it as the operator: `wrapping_add as +`.",
@@ -1038,7 +1025,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: SaturatingAdd,
-            callee: "__builtin_saturating_add",
+            import_name: "saturating_add",
             definition: Described(
                 "fn saturating_add<T: int>(a: T, b: T) -> T",
                 "Addition that stops at the type's largest value on overflow. Import it as the operator: `saturating_add as +`.",
@@ -1046,7 +1033,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: WrappingSub,
-            callee: "__builtin_wrapping_sub",
+            import_name: "wrapping_sub",
             definition: Described(
                 "fn wrapping_sub<T: int>(a: T, b: T) -> T",
                 "Subtraction that wraps around on overflow. Import it as the operator: `wrapping_sub as -`.",
@@ -1054,7 +1041,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: SaturatingSub,
-            callee: "__builtin_saturating_sub",
+            import_name: "saturating_sub",
             definition: Described(
                 "fn saturating_sub<T: int>(a: T, b: T) -> T",
                 "Subtraction that stops at the type's smallest value on overflow. Import it as the operator: `saturating_sub as -`.",
@@ -1062,7 +1049,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: WrappingMul,
-            callee: "__builtin_wrapping_mul",
+            import_name: "wrapping_mul",
             definition: Described(
                 "fn wrapping_mul<T: int>(a: T, b: T) -> T",
                 "Multiplication that wraps around on overflow. Import it as the operator: `wrapping_mul as *`.",
@@ -1070,7 +1057,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: SaturatingDivide,
-            callee: "__builtin_saturating_divide",
+            import_name: "saturating_divide",
             definition: Described(
                 "fn saturating_divide<T: int>(a: T, b: T) -> T",
                 "Division that never traps: it saturates where the result would not fit. Import it as the operator: `saturating_divide as /`.",
@@ -1078,7 +1065,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: SaturatingRemainder,
-            callee: "__builtin_saturating_remainder",
+            import_name: "saturating_remainder",
             definition: Described(
                 "fn saturating_remainder<T: int>(a: T, b: T) -> T",
                 "The remainder of division, never trapping. Import it as the operator: `saturating_remainder as %`.",
@@ -1086,7 +1073,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: ToFloat,
-            callee: "__builtin_to_float",
+            import_name: "to_float",
             definition: Described(
                 "fn to_float<T: int>(self: T) -> F",
                 "The integer as the nearest float: exact up to 2^53 for `IEEE754Float64` and 2^24 for `IEEE754Float32`, rounded to the nearest representable value beyond that, and never failing. Which float it is comes from where the call sits, as for a float literal: an annotation, a parameter, or the other operand of a float operation. With nothing to say, it is `IEEE754Float64`.",
@@ -1094,38 +1081,39 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: Render,
-            callee: "__builtin_render",
+            import_name: "render",
             definition: Written("builtin_render.aipl"),
         },
         BuiltinEntry {
             arm: Distinct,
-            callee: "__builtin_distinct",
+            import_name: "distinct",
             definition: Written("builtin_distinct.aipl"),
         },
         BuiltinEntry {
             arm: Pad,
-            callee: "__builtin_pad",
+            import_name: "pad",
             definition: Written("builtin_pad.aipl"),
             exports: ["Direction", "Left", "Right"],
         },
         BuiltinEntry {
             arm: Tabulate,
-            callee: "__builtin_tabulate",
+            import_name: "tabulate",
             definition: Written("builtin_tabulate.aipl"),
             exports: ["Column"],
             library: "tabulate",
         },
         BuiltinEntry {
             arm: ToFixed,
-            callee: "__builtin_to_fixed",
+            import_name: "to_fixed",
             definition: Described(
                 "fn to_fixed<F>(self: F, digits: u64) -> str",
                 "A float with exactly `digits` digits after the point, correctly rounded from its exact value (halves to even). The unchecked half of `render`, which is the spelling.",
             ),
+            public: false,
         },
         BuiltinEntry {
             arm: FloatAdd,
-            callee: "__builtin_float_add",
+            import_name: "float_add",
             definition: Described(
                 "fn float_add<T: float>(a: T, b: T) -> T",
                 "Addition of IEEE 754 floats of one type; floats and integers never mix. Import it as the operator: `float_add as +`.",
@@ -1133,7 +1121,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: FloatSub,
-            callee: "__builtin_float_sub",
+            import_name: "float_sub",
             definition: Described(
                 "fn float_sub<T: float>(a: T, b: T) -> T",
                 "Subtraction of IEEE 754 floats of one type; floats and integers never mix. Import it as the operator: `float_sub as -`.",
@@ -1141,7 +1129,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: FloatMul,
-            callee: "__builtin_float_mul",
+            import_name: "float_mul",
             definition: Described(
                 "fn float_mul<T: float>(a: T, b: T) -> T",
                 "Multiplication of IEEE 754 floats of one type; floats and integers never mix. Import it as the operator: `float_mul as *`.",
@@ -1149,7 +1137,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: FloatDivide,
-            callee: "__builtin_float_div",
+            import_name: "float_div",
             definition: Described(
                 "fn float_div<T: float>(a: T, b: T) -> T",
                 "Division of IEEE 754 floats of one type; floats and integers never mix. Import it as the operator: `float_div as /`.",
@@ -1157,7 +1145,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: FloatEqual,
-            callee: "__builtin_float_equal",
+            import_name: "float_equal",
             definition: Described(
                 "fn float_equal<T: float>(a: T, b: T) -> bool",
                 "Whether the two floats are equal (false when either is NaN). Import it as the operator: `float_equal as ==`.",
@@ -1165,7 +1153,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: FloatNotEqual,
-            callee: "__builtin_float_not_equal",
+            import_name: "float_not_equal",
             definition: Described(
                 "fn float_not_equal<T: float>(a: T, b: T) -> bool",
                 "Whether the two floats differ (true when either is NaN). Import it as the operator: `float_not_equal as !=`.",
@@ -1173,7 +1161,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: FloatLessThan,
-            callee: "__builtin_float_less_than",
+            import_name: "float_less_than",
             definition: Described(
                 "fn float_less_than<T: float>(a: T, b: T) -> bool",
                 "Whether `a` is less than `b` (false when either is NaN). Import it as the operator: `float_less_than as <`.",
@@ -1181,7 +1169,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: FloatGreaterThan,
-            callee: "__builtin_float_greater_than",
+            import_name: "float_greater_than",
             definition: Described(
                 "fn float_greater_than<T: float>(a: T, b: T) -> bool",
                 "Whether `a` is greater than `b` (false when either is NaN). Import it as the operator: `float_greater_than as >`.",
@@ -1189,7 +1177,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: FloatLessThanOrEqual,
-            callee: "__builtin_float_less_than_or_equal",
+            import_name: "float_less_than_or_equal",
             definition: Described(
                 "fn float_less_than_or_equal<T: float>(a: T, b: T) -> bool",
                 "Whether `a` is less than or equal to `b` (false when either is NaN). Import it as the operator: `float_less_than_or_equal as <=`.",
@@ -1197,7 +1185,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: FloatGreaterThanOrEqual,
-            callee: "__builtin_float_greater_than_or_equal",
+            import_name: "float_greater_than_or_equal",
             definition: Described(
                 "fn float_greater_than_or_equal<T: float>(a: T, b: T) -> bool",
                 "Whether `a` is greater than or equal to `b` (false when either is NaN). Import it as the operator: `float_greater_than_or_equal as >=`.",
@@ -1205,7 +1193,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: Equal,
-            callee: "__builtin_equal",
+            import_name: "equal",
             definition: Described(
                 "fn equal<T: any>(a: T, b: T) -> bool",
                 "Whether the two values are equal. Import it as the operator: `equal as ==`.",
@@ -1213,7 +1201,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: NotEqual,
-            callee: "__builtin_not_equal",
+            import_name: "not_equal",
             definition: Described(
                 "fn not_equal<T: any>(a: T, b: T) -> bool",
                 "Whether the two values differ. Import it as the operator: `not_equal as !=`.",
@@ -1221,7 +1209,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: LessThan,
-            callee: "__builtin_less_than",
+            import_name: "less_than",
             definition: Described(
                 "fn less_than<T: ord>(a: T, b: T) -> bool",
                 "Whether `a` is less than `b`. Import it as the operator: `less_than as <`.",
@@ -1229,7 +1217,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: GreaterThan,
-            callee: "__builtin_greater_than",
+            import_name: "greater_than",
             definition: Described(
                 "fn greater_than<T: ord>(a: T, b: T) -> bool",
                 "Whether `a` is greater than `b`. Import it as the operator: `greater_than as >`.",
@@ -1237,7 +1225,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: LessThanOrEqual,
-            callee: "__builtin_less_than_or_equal",
+            import_name: "less_than_or_equal",
             definition: Described(
                 "fn less_than_or_equal<T: ord>(a: T, b: T) -> bool",
                 "Whether `a` is less than or equal to `b`. Import it as the operator: `less_than_or_equal as <=`.",
@@ -1245,7 +1233,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: GreaterThanOrEqual,
-            callee: "__builtin_greater_than_or_equal",
+            import_name: "greater_than_or_equal",
             definition: Described(
                 "fn greater_than_or_equal<T: ord>(a: T, b: T) -> bool",
                 "Whether `a` is greater than or equal to `b`. Import it as the operator: `greater_than_or_equal as >=`.",
@@ -1253,7 +1241,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: LogicalAnd,
-            callee: "__builtin_logical_and",
+            import_name: "logical_and",
             definition: Described(
                 "fn logical_and(a: bool, b: bool) -> bool",
                 "Whether both are true; `b` is not evaluated when `a` is false. Import it as the operator: `logical_and as &&`.",
@@ -1261,7 +1249,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: LogicalOr,
-            callee: "__builtin_logical_or",
+            import_name: "logical_or",
             definition: Described(
                 "fn logical_or(a: bool, b: bool) -> bool",
                 "Whether either is true; `b` is not evaluated when `a` is true. Import it as the operator: `logical_or as ||`.",
@@ -1269,7 +1257,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry {
             arm: LogicalNot,
-            callee: "__builtin_logical_not",
+            import_name: "logical_not",
             definition: Described(
                 "fn logical_not(a: bool) -> bool",
                 "Whether `a` is false. Import it as the operator: `logical_not as !`.",
@@ -1279,13 +1267,9 @@ pub fn builtin_table() -> BuiltinEntry[] {
 }.test({
     let table = builtin_table();
     // Each builtin is listed once.
-    assert(table$callee.distinct() == table$callee);
     assert(table$arm.distinct() == table$arm);
-    assert(table[0]? == BuiltinEntry {
-        arm: Print,
-        callee: "__builtin_print",
-        definition: Declared,
-    });
-    // A canonical name is the prefix and the import spelling, where the library does not rename it.
-    assert(table.all(|entry| entry.callee.starts_with("__builtin_")));
+    assert(table[0]? == BuiltinEntry { arm: Print, import_name: "print", definition: Declared });
+    // The builtins only the compiler reaches are marked, and the rest are public.
+    assert(!table.builtin_imported("builtins", "reserve")?.public);
+    assert(table.builtin_imported("builtins", "len")?.public);
 })

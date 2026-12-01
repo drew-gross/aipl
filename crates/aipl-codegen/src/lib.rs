@@ -2889,21 +2889,19 @@ pub fn builtin_table() -> Vec<aipl_syntax::builtin::TableRow> {
                     FfiValue::Array(names) => names.iter().map(text).collect(),
                     other => panic!("dogfooded builtin_table() exports: {other:?}"),
                 };
-                let public_name = match field(fields, "public_name") {
-                    FfiValue::Opt(name) => name.as_deref().map(text),
-                    other => panic!("dogfooded builtin_table() public_name: {other:?}"),
-                };
                 let arm = match field(fields, "arm") {
                     FfiValue::Variant(case, payload) if payload.is_empty() => case.clone(),
                     other => panic!("dogfooded builtin_table() arm: {other:?}"),
                 };
+                let import_name = text(field(fields, "import_name"));
+                let public = matches!(field(fields, "public"), FfiValue::Int(flag) if *flag != 0);
                 TableRow {
                     arm,
-                    callee: text(field(fields, "callee")),
                     definition,
                     exports,
                     library: text(field(fields, "library")),
-                    public_name,
+                    import_name,
+                    public,
                 }
             })
             .collect(),

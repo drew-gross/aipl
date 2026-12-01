@@ -32,7 +32,6 @@ import {
     Map,
     Union,
     Unresolved,
-    import_name,
     lint_table,
 } from "../builtin_table.aipl";
 import {
@@ -228,11 +227,8 @@ pub fn filled_assuming(self: LintHit, spelled: str?) -> str {
                 .map(|entry| match (spelled) {
                     some(text) => Spelling { text, request: none },
                     none => Spelling {
-                        text: entry.import_name(),
-                        request: some(Request {
-                            library: entry.library,
-                            item: entry.import_name(),
-                        }),
+                        text: entry.import_name,
+                        request: some(Request { library: entry.library, item: entry.import_name }),
                     },
                 }),
         })

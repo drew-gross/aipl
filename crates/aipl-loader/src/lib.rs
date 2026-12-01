@@ -255,7 +255,7 @@ pub struct LoadedFile {
     /// Every token written inside a type annotation, from the parser.
     pub type_uses: Vec<Span>,
     /// Whether the file was loaded as the AIPL-implemented builtin it implements — the one place
-    /// [`aipl_syntax::INTERNAL_BUILTINS`] may be imported, and where a `pub fn` is named by its
+    /// [`aipl_syntax::is_internal_builtin`] may be imported, and where a `pub fn` is named by its
     /// builtin's canonical name.
     pub builtin: bool,
 }

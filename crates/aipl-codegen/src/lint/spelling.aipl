@@ -38,7 +38,6 @@ import {
     Len,
     SaturatingIncrement,
     WrappingAdd,
-    import_name,
     lint_table,
 } from "../builtin_table.aipl";
 import { ParseFailure, aipl_parse_surface_file } from "../grammar_aipl.aipl";
@@ -68,7 +67,7 @@ pub fn is_builtin_named(
     match (self) {
         Builtin(callee) => table
             .find_if(|entry| entry.arm == callee)
-            .is_some_and(|entry| entry.import_name() == name),
+            .is_some_and(|entry| entry.import_name == name),
     }
 }.test({
     assert(Builtin(Len).is_builtin_named("len", lint_table()));
@@ -166,19 +165,18 @@ pub fn spelled(
 })
 
 # The spelling of the builtin `entry` in a file with these `items`.
-fn spelled_builtin(self: Item[], entry: BuiltinEntry) -> Spelling? {
-    let name = entry.import_name();
+fn spelled_builtin(self: Item[], BuiltinEntry { import_name as name, library }) -> Spelling? {
     let operator = name.operator_provided();
     // An operator builtin is only usable under its operator spelling.
     let usable = self
-        .imported_under(entry.library, name)
+        .imported_under(library, name)
         .filter(|local| match (operator) {
             some(_) => local.is_operator_name(),
             none => true,
         });
     match (usable.first()) {
         some(text) => some(Spelling { text, request: none }),
-        none => self.importable(entry.library, name, operator.value_or(name)),
+        none => self.importable(library, name, operator.value_or(name)),
     }
 }
 
