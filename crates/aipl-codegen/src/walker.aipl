@@ -511,7 +511,8 @@ fn fmt_kind(k: AiplTok) -> FmtKind {
         | Without
         | Throughout
         | Matches
-        | Continue => Keyword,
+        | Continue
+        | Embed => Keyword,
         True | False | None => Constant,
         Name(n) => if (is_builtin_type_name(n)) { BuiltinType } else { Ident },
         IntLit(_) | FloatLit(_) => Num,
@@ -1262,6 +1263,7 @@ fn item(self: W) -> WDoc!FmtError {
     // after it.
     let kind = if (t == "pub") { self.peek_text_n(1) } else { t };
     if (kind == "let") { return self.const_item(); };
+    if (kind == "embed") { return self.embed_item(); };
     if (t == "pub" || t == "fn") { return self.fn_item(); };
     if (t == "test" || t == "benchmark") { return self.test_item(); };
     if (t == "struct") { return self.struct_item(); };
@@ -1289,6 +1291,22 @@ fn const_item(self: W) -> WDoc!FmtError {
     ok(WDoc {
         w: v.w.expect(";")?.w,
         doc: Concat([..head.docs, Text(`let {n.text}`), ty.doc, Text(" = "), v.doc, Text(";")]),
+    })
+}
+
+# `pub embed NAME: T from "path";` — one line, always, as a constant is.
+fn embed_item(self: W) -> WDoc!FmtError {
+    let head = if (self.peek_text() == "pub") {
+        WDocs { w: self.bump().w, docs: [Text("pub ")] }
+    } else {
+        WDocs { w: self, docs: [] }
+    };
+    let n = head.w.expect("embed")?.w.bump();
+    let ty = n.w.expect(":")?.w.ty()?;
+    let path = ty.w.expect("from")?.w.bump();
+    ok(WDoc {
+        w: path.w.expect(";")?.w,
+        doc: Concat([..head.docs, Text(`embed {n.text}: `), ty.doc, Text(` from {path.text};`)]),
     })
 }
 
@@ -3616,6 +3634,13 @@ fn walker_of(src: str) -> W!FmtError {
         walker_of("if ( c ) { a } else { b }")?
             .expr()
             .rendered(5)? == "if (c) {\n    a\n} else {\n    b\n}\n",
+    );
+
+    // An `embed` is one line, whatever its spacing, with its path as written.
+    assert(
+        walker_of(`pub  embed  X : str  from  "./a.txt" ;`)?
+            .item()
+            .rendered(100)? == `pub embed X: str from "./a.txt";`,
     );
 
     // A `matches` stays on one line while it fits, then moves its alternatives onto a line of

@@ -278,6 +278,7 @@ import {
     CaseParam,
     Const as ItemConst,
     ConstDecl,
+    Embedding,
     EntryPoint,
     FieldDecl,
     Function,
@@ -465,6 +466,7 @@ fn items() -> Production<AiplTok, Ast>[] {
             Named("variant_decl"),
             Named("import_decl"),
             Named("const_decl"),
+            Named("embed_decl"),
             // `mut NAME = ..;` at the top level: not a form, but one a reader
             // plausibly writes, so it is refused by name rather than as an
             // unexpected token. The error underlines the `mut`.
@@ -558,6 +560,20 @@ fn items() -> Production<AiplTok, Ast>[] {
         Maybe(Then([Lit(":"), Named("ty")])),
         Lit("="),
         Named("expr"),
+        Expect(Lit(";")),
+    ]);
+
+    // `embed NAME: str from "./file";` — a top-level constant whose value is the text of a file. The
+    // type is a `ty` here so that one that is not `str` is refused by name, as a constant's value
+    // is, and not as an unexpected token.
+    let embed_decl: Rule<AiplTok> = Then([
+        Maybe(Lit("pub")),
+        Lit("embed"),
+        Term(Name),
+        Lit(":"),
+        Named("ty"),
+        Lit("from"),
+        Term(StrLit),
         Expect(Lit(";")),
     ]);
 
@@ -763,6 +779,7 @@ fn items() -> Production<AiplTok, Ast>[] {
         pl("item", item, "an item", TryMk(lower_item)),
         p("import_decl", import_decl, TryMk(lower_import_decl)),
         p("const_decl", const_decl, TryMk(lower_const_decl)),
+        p("embed_decl", embed_decl, TryMk(lower_embed_decl)),
         pl("import_name", import_name, "an import name", TryMk(lower_import_name)),
         p("operator", operator, Text(AName)),
         p("function", function, TryMk(lower_function)),
@@ -3717,6 +3734,39 @@ fn doc_block(lines: str[]) -> str? {
     some(lines.map(doc_line_value).join(sep="\n"))
 }
 
+# `embed_decl` — `pub embed NAME: str from "./file";`. A constant with the file's text for its
+# value,
+# which the parser cannot read: the value is empty here, and `load_files` fills it in. Only `str` is
+# taken so far.
+fn lower_embed_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
+    let sp = node.span();
+    let spans = node.tokens;
+    let toks = node.own_texts(src);
+    let is_pub = starts_pub(toks);
+    let at_name: u64 = if (is_pub) { 2 } else { 1 };
+    let ty = as_ty(kid(kids, 0, sp)?, sp)?;
+    let path_at = toks.len() - 2;
+    let path_span = spans[path_at].value_or(node.tok_span());
+    if (ty.show_ty() != "str") {
+        return err(ParseError {
+            message: `an \`embed\` holds a \`str\`, not {ty.show_ty()}: no other type is taken yet`,
+            span: sub_span(node.children, 0, sp),
+        });
+    };
+    let name = span_str(src, spans[at_name].value_or(node.tok_span()));
+    ok(AConst(ConstDecl {
+        name,
+        is_pub,
+        ty: some(ty),
+        value: at(Str(""), path_span),
+        doc: none,
+        embedded: some(Embedding {
+            path: str_lit_value(toks[path_at].value_or("")),
+            span: path_span,
+        }),
+    }))
+}
+
 # `import_decl` — the names, and where they come from. The source is the token
 # after `from`, which is the second-to-last this production matched.
 # `const_decl` — `pub let NAME: T = <literal>;`. The annotation is a child when
@@ -5752,6 +5802,19 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
         program_dump(
             "fn f(Wrap(P { x })) -> i64 { x }",
         ) == "fn f(__cpat$5: Wrap) -> i64 = Let(x, Match(__cpat$5, [Wrap(__npat$5_0) => Let(__spat$5_0: P, __npat$5_0, Let(x, __spat$5_0.x, x))]), x)",
+    );
+
+    // An `embed` is a constant that takes its text from a file, which the parser does not read.
+    assert(program_dump(`embed TEXT: str from "./a.txt";`) == `embed TEXT: str from "./a.txt"`);
+    assert(
+        program_dump(
+            `pub embed TEXT: str from "./sub/b.sql";`,
+        ) == `embed TEXT: str from "./sub/b.sql"`,
+    );
+    assert(
+        program_dump(
+            `embed N: i64 from "./a.txt";`,
+        ) == "error: an `embed` holds a `str`, not i64: no other type is taken yet",
     );
 
     // A function: its visibility, type parameters, effects, return type, body

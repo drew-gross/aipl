@@ -476,7 +476,22 @@
           </h3>
           <pre class="signature"><code>struct ConstDecl</code></pre>
 
-          <div class="doc"><p>A top-level <code>pub let NAME: T = &lt;literal&gt;;</code>. The loader substitutes each use with the literal and drops the declaration, so nothing past it sees a constant. <code>name</code> carries its own span, which is what the diagnostics checking a constant's two rules point at — ALL_CAPS, and a literal value.</p></div>
+          <div class="doc"><p>A top-level <code>pub let NAME: T = &lt;literal&gt;;</code>. The loader substitutes each use with the literal and drops the declaration, so nothing past it sees a constant. <code>name</code> carries its own span, which is what the diagnostics checking a constant's two rules point at — ALL_CAPS, and a literal value.</p><p>An <code>embed NAME: str from &quot;./file&quot;;</code> is a constant too, whose literal is the text of the file: the parser gives it an empty <code>str</code> for <code>value</code> and the file it names in <code>embedded</code>, and <code>load_files</code>, which is what reads files, puts the text in <code>value</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Embedding">
+          <h3>
+            <a class="anchor" href="#item-Embedding">Embedding</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Embedding</code></pre>
+
+          <div class="doc"><p>The file an <code>embed</code> takes its text from: the path as written, and where it is written.</p></div>
 
 
 

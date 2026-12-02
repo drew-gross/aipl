@@ -1,0 +1,33 @@
+# `embed NAME: str from "./file";` is a top-level constant whose value is the text of a file, read
+# relative to the file that writes it, as an import's path is. Like a `let` constant it is ALL_CAPS
+# and may be `pub`, and a use of it is its text. (A `--- file: ---` section ends where the next
+# begins,
+# so the files here have no final newline.)
+
+import { equal as ==, len, split } from builtins;
+import { SHARED } from "./sharing.aipl";
+
+embed GREETING: str from "./greeting.txt";
+
+embed LINES: str from "./sub/lines.txt";
+
+fn shout() -> str { GREETING }.test({
+    assert(shout() == "hello, embedded world");
+    assert(GREETING.len() == 21);
+})
+
+fn lines() -> str[] { LINES.split("\n") }.test({
+    assert(lines() == ["one", "two", "three"]);
+    // Another file's embed is imported by name, as its constants are.
+    assert(SHARED == "shared text");
+})
+--- file: greeting.txt ---
+hello, embedded world
+--- file: sub/lines.txt ---
+one
+two
+three
+--- file: sharing.aipl ---
+pub embed SHARED: str from "./shared.txt";
+--- file: shared.txt ---
+shared text

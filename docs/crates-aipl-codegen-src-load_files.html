@@ -246,6 +246,21 @@
 
 
 
+        <section class="item" id="item-with_embeds">
+          <h3>
+            <a class="anchor" href="#item-with_embeds">with_embeds</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn with_embeds(self: LoadedFile, project_root: str?, exempt: bool) !read_files -&#62; LoadedFile!Diagnostic[]</code></pre>
+
+          <div class="doc"><p><code>self</code>, a loaded file, with the text of each file it embeds in place of the empty literal the parser left, or every problem with them. A file is read like an import is followed: relative to the file that names it, and not from outside the project root unless the file is <code>exempt</code>.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-leaves">
           <h3>
             <a class="anchor" href="#item-leaves">leaves</a>

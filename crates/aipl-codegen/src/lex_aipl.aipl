@@ -113,6 +113,7 @@ variant AiplTok =
     | Throughout
     | Matches
     | Continue
+    | Embed
     | EqEq
     | Ne
     | Arrow
@@ -510,6 +511,7 @@ pub fn aipl_rules() -> TokenRule<AiplTok>[] {
         kw("throughout", Throughout, S_KEYWORD),
         kw("matches", Matches, S_KEYWORD),
         kw("continue", Continue, S_KEYWORD),
+        kw("embed", Embed, S_KEYWORD),
         kw("true", True, S_CONSTANT),
         kw("false", False, S_CONSTANT),
         kw("none", None, S_CONSTANT),
@@ -753,6 +755,9 @@ pub fn lex_aipl(src: str) -> LexResult<AiplTok>!LexError { lex(src, aipl_rules()
 
     // `continue` ends an iteration of the loop it is in, a keyword like `return`.
     assert(lex_aipl_kinds("continue continued")? == [Continue, Name("continued")]);
+
+    // `embed` takes a file's text into a constant at the top of a file.
+    assert(lex_aipl_kinds("embed embedded")? == [Embed, Name("embedded")]);
 
     // The constant literals get their own kinds, distinct from keywords and from
     // identifiers. `some`/`ok`/`err` are ordinary `Name`s (constructors, not

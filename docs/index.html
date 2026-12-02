@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">244 files, 2409 items.</p>
+      <p class="summary">244 files, 2414 items.</p>
 
       <ul class="files">
 
@@ -1167,7 +1167,7 @@
           <p class="file-summary">AIPL's own syntax, as a <code>Grammar</code> value — the third and largest consumer of the parser library, and the one the whole thing was built for. It is the only description of the language there is: every compile runs this grammar over <code>lex_aipl.aipl</code>'s token stream, the compiler's own sources included.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-grammar_aipl.html#private">211 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-grammar_aipl.html#private">212 private</a></span>
 
 
           <ul class="items">
@@ -1782,6 +1782,11 @@
 
             <li>
               <a href="crates-aipl-codegen-src-item.html#item-ConstDecl"><code>ConstDecl</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-item.html#item-Embedding"><code>Embedding</code></a>
               <span class="kind kind-struct">struct</span>
             </li>
 
@@ -4029,7 +4034,7 @@
           <p class="file-summary">Every file of the program a queue of roots starts: the files in it, the files they import, the AIPL-implemented builtins all of those reach, and so on until nothing new is wanted. A file is read, parsed and linted, scanned for what it imports, and what it imports is queued. What comes back is every file in the order it was loaded, a file's index being its place in that order; it is in the name of everything the file defines (<code>__m&lt;N&gt;__f</code>).</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-load_files.html#private">12 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-load_files.html#private">13 private</a></span>
 
 
           <ul class="items">
@@ -4880,7 +4885,7 @@
           <p class="file-summary">The formatter's token-stream walker. It walks the token stream <code>lex_aipl</code> produces — not the AST, since the parser desugars as it builds (template literals, <code>set n++</code>, destructuring), so an AST can't be printed back faithfully — and builds a <code>Doc</code> layout tree for <code>print</code> to lay out.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-walker.html#private">177 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-walker.html#private">178 private</a></span>
 
 
           <ul class="items">

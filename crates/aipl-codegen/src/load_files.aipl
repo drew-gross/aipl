@@ -58,6 +58,7 @@ import {
     syntax_builtins,
 } from "./builtin_files.aipl";
 import { BuiltinEntry, Callee, builtin_table } from "./builtin_table.aipl";
+import { Expr, Str } from "./expr.aipl";
 import {
     components,
     file_label,
@@ -66,7 +67,18 @@ import {
     root_label,
 } from "./file_labels.aipl";
 import { import_path } from "./import_path.aipl";
-import { Builtins, Import, ImportDecl, ImportName, Item, Library, Path } from "./item.aipl";
+import {
+    Builtins,
+    Const,
+    ConstDecl,
+    Embedding,
+    Import,
+    ImportDecl,
+    ImportName,
+    Item,
+    Library,
+    Path,
+} from "./item.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 
 # Where a file waiting to be loaded was asked for.
@@ -164,13 +176,18 @@ pub fn load_files(
             continue;
         };
         let ok(source) = read else { continue; };
-        let result = load_source(project_root, path, source);
-        set results.insert_key(path, result);
-        let ok(loaded) = result else { continue; };
-
         let importer_exempt = next.imported_by().is_some_and(|by| exempt.contains(by.importer));
         let is_exempt = importer_exempt || builtin_paths.contains(path);
         if (is_exempt) { set exempt.push(path); };
+
+        // Parsed, and what it embeds read in: the one place a file's text comes from another file.
+        let result = match (load_source(project_root, path, source)) {
+            ok(parsed) => parsed.with_embeds(project_root, is_exempt),
+            err(found) => err(found),
+        };
+        set results.insert_key(path, result);
+        let ok(loaded) = result else { continue; };
+
         let imports = loaded.imports.collect_arms::<FromFile>();
         if (!is_exempt) {
             for (let dependency : imports.filter(|dependency| dependency.target.leaves(
@@ -478,6 +495,66 @@ fn unreadable(
         none => Diagnostic { message: `read {path}: {message}`, span: none, file: none },
     }
 }
+
+# `self`, a loaded file, with the text of each file it embeds in place of the empty literal the
+# parser left, or every problem with them. A file is read like an import is followed: relative to
+# the
+# file that names it, and not from outside the project root unless the file is `exempt`.
+fn with_embeds(
+    self: LoadedFile,
+    project_root: str?,
+    exempt: bool,
+) !read_files -> LoadedFile!Diagnostic[] {
+    mut items: Item[] = [];
+    mut problems: Diagnostic[] = [];
+    for (let item : self.items) {
+        let Const(declared) = item else {
+            set items.push(item);
+            continue;
+        };
+        let some(Embedding { path as written, span }) = declared.embedded else {
+            set items.push(item);
+            continue;
+        };
+        let target = import_path(self.path, written);
+        let text = if (!target.is_absolute()) {
+            err("a source the host supplied has no file to read")
+        } else if (!exempt && target.leaves(project_root)) {
+            err("it is outside the project root, and a build reads nothing outside it")
+        } else {
+            read_file_to_string(target)
+        };
+        match (text) {
+            ok(contents) => {
+                set items.push(Const(ConstDecl {
+                    ..declared,
+                    value: Expr { ..declared.value, kind: Str(contents) },
+                }));
+            },
+            err(message) => {
+                set problems.push(in_file(
+                    file_source(self.path, self.source, project_root),
+                    `embed "{written}": {message}`,
+                    span,
+                ));
+            },
+        };
+    }
+    if (problems.is_nonempty()) { err(problems) } else { ok(LoadedFile { ..self, items }) }
+}.test({
+    shim read_files { read_file_to_string = |path| ok(`contents of {path}`) } {
+        let source = `embed TEXT: str from "./data.txt";`;
+        let loaded = load_files([Text("/p/main.aipl", source)], some("/p"), "/b")?;
+        assert(loaded[0]?.items.collect_arms::<Const>()$0$value$kind == [
+            Str("contents of /p/data.txt"),
+        ]);
+        // Climbing out of the root is refused as an import is, and a missing file is reported.
+        let outside = `embed TEXT: str from "../data.txt";`;
+        assert(load_files([Text("/p/main.aipl", outside)], some("/p"), "/b")!?$message == [
+            `embed "../data.txt": it is outside the project root, and a build reads nothing outside it`,
+        ]);
+    };
+})
 
 # Whether `self`, a file's path, is outside the project root `root`. A path with no root to be
 # outside of, and a relative one (a source a host supplied), is not.

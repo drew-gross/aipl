@@ -308,7 +308,22 @@ struct RefinementDecl { name: SpanStr, doc: str?, type_vars: TypeParam[], target
 # with the literal and drops the declaration, so nothing past it sees a
 # constant. `name` carries its own span, which is what the diagnostics checking
 # a constant's two rules point at — ALL_CAPS, and a literal value.
-struct ConstDecl { name: SpanStr, is_pub: bool, ty: Ty?, value: Expr, doc: str? }
+#
+# An `embed NAME: str from "./file";` is a constant too, whose literal is the text of the file: the
+# parser gives it an empty `str` for `value` and the file it names in `embedded`, and `load_files`,
+# which is what reads files, puts the text in `value`.
+struct ConstDecl {
+    name: SpanStr,
+    is_pub: bool,
+    ty: Ty?,
+    value: Expr,
+    doc: str?,
+    // Last so a declaration built before it decodes as the plain constant it was.
+    embedded: Embedding? = none,
+}
+
+# The file an `embed` takes its text from: the path as written, and where it is written.
+struct Embedding { path: str, span: Span }
 
 # A top-level item, at either stage. It is used directly only by what works at both;
 # everything else takes the refinement for its stage. The cases are named apart from every
@@ -376,7 +391,10 @@ pub fn show_item(self: SuperItem) -> str {
         Variant(v) => `{show_doc(v.doc)}variant {v.name.text}{show_type_params(v.type_vars)}({v.cases$show_case().join(sep=" | ")})`,
         Refinement(r) => `{show_doc(r.doc)}variant {r.name.text}{show_type_params(r.type_vars)} = {r.target.show_ty()}`,
         Import(d) => `import [{d.names$show_import_name().join(sep=", ")}] from {show_import_source(d.source)}`,
-        Const(c) => `{show_doc(c.doc)}let {c.name.text}{show_const_ty(c.ty)} = {show_expr(c.value)}`,
+        Const(c) => match (c.embedded) {
+            some(Embedding { path }) => `{show_doc(c.doc)}embed {c.name.text}{show_const_ty(c.ty)} from "{path}"`,
+            none => `{show_doc(c.doc)}let {c.name.text}{show_const_ty(c.ty)} = {show_expr(c.value)}`,
+        },
     }
 }.test({
     let d = ImportDecl {
