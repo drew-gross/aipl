@@ -289,8 +289,9 @@ fn builtin_definition(found: &'static aipl_syntax::builtin::Builtin) -> Option<B
     let name = found.name();
     match found.definition {
         aipl_syntax::builtin::Definition::Aipl { .. } => {
+            // The table carries the file's text; the path is the name the compiler gives the file.
             let path = found.source_path()?;
-            let source = std::fs::read_to_string(&path).ok()?;
+            let source = found.source?.to_string();
             let symbol = parsed_builtin_source(&path, &source)?.define(name)?.clone();
             Some(Builtin {
                 file: Some((path, source)),

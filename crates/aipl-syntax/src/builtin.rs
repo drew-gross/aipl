@@ -57,6 +57,8 @@ pub struct TableRow {
     pub library: String,
     pub import_name: String,
     pub public: bool,
+    /// The text of the builtin's AIPL file, which the table carries.
+    pub source: Option<String>,
 }
 
 /// [`Definition`] with owned text, for a [`TableRow`].
@@ -89,6 +91,8 @@ pub struct Builtin {
     /// Whether user code may import it. An internal builtin is reachable only from the
     /// compiler's own sources.
     pub public: bool,
+    /// The text of its AIPL file, carried by the table: the compiler reads no file for a builtin.
+    pub source: Option<&'static str>,
 }
 
 /// The hook that reads the builtins table, installed by the compiler with [`set_table_hook`]: the
@@ -113,11 +117,11 @@ pub const NETWORK_LIBRARY: &str = "network";
 /// The library of the window operations: `import { show_window } from gui;`.
 pub const GUI_LIBRARY: &str = "gui";
 
-/// The directory the AIPL sources live in, `aipl-mono/src/`: resolved at
-/// compile time but *read at run time*. `include_str!` would make every edit to
-/// one of these files a source change to this crate, rebuilding it, everything
-/// downstream and every test binary — paid on a plain edit, and again on each
-/// one the test harness's `fill_expected` refreshes.
+/// The directory the builtins' files are named in, `aipl-mono/src/` of the tree the compiler was
+/// built from. The table carries each file's text, so no builtin is read from it: it is the name a
+/// builtin's file has, which diagnostics, the loader's file table and the language server go by.
+/// It is also where the one builtin that imports the compiler's own sources by path (`parse` in
+/// `json`) finds them, which is why it is a real directory and not a made-up one.
 const SOURCE_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../aipl-mono/src");
 
 impl Builtin {
@@ -164,6 +168,7 @@ impl Builtin {
             library: leak(row.library),
             import_name: leak(row.import_name),
             public: row.public,
+            source: row.source.map(leak),
         }
     }
 
@@ -261,7 +266,7 @@ impl Builtin {
         matches!(self.definition, Definition::Aipl { .. })
     }
 
-    /// The directory the AIPL sources of the builtins are in.
+    /// The directory the AIPL sources of the builtins are named in: see [`SOURCE_DIR`].
     pub fn source_dir() -> PathBuf {
         PathBuf::from(SOURCE_DIR)
     }

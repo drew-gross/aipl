@@ -176,11 +176,11 @@ pub fn load_files(
         // cannot be read has its problem recorded in its place.
         let read = match (next) {
             Text(_, source) => ok(source),
-            // A builtin the table carries the text of needs no file on the disk.
-            Builtin(..) => match (table.embedded_in(path.file_label())) {
-                some(source) => ok(source),
-                none => read_file_to_string(path),
-            },
+            // A builtin's text is the table's: no file on the disk is read for one. A builtin the
+            // table has none for is a bug in the compiler, not something a program can fix.
+            Builtin(..) => table
+                .embedded_in(path.file_label())
+                .value_or_err("the compiler carries no source for this builtin"),
             Read(..) | Data(..) => read_file_to_string(path),
         };
         if (let err(message) = read) {
@@ -322,39 +322,16 @@ pub fn load_files(
         };
         assert(read == ["/p/a.aipl", "/p/b.aipl"]);
 
-        // The builtins a file reaches are loaded after it, as builtins.
-        shim read_files { read_file_to_string = |path| ok("pub fn first() { }") } {
-            let files = load_files(
-                [Text("./main.aipl", "import { first } from builtins; fn g() { [1].first(); }")],
-                none,
-                "/builtins",
-            )?;
-            assert(files$path == ["./main.aipl", "/builtins/builtin_first.aipl"]);
-            assert(files$builtin == [false, true]);
-        };
-
-        // One the table carries the text of is not read: nothing is asked of the disk for it, only for
-        // the builtins it brings with it.
-        mut asked: str[] = [];
-        shim read_files {
-            read_file_to_string = |path| {
-                set asked.push(path);
-                ok("")
-            },
-        } {
-            let embedded = load_files(
-                [
-                    Text(
-                        "./main.aipl",
-                        "import { find_if } from builtins; fn g() { [1].find_if(|n| n == 1); }",
-                    ),
-                ],
-                none,
-                "/builtins",
-            )?;
-            assert(embedded$path.contains("/builtins/builtin_find_if.aipl"));
-        };
-        assert(!asked.contains("/builtins/builtin_find_if.aipl"));
+        // The builtins a file reaches are loaded after it, as builtins, from the table: this shim
+        // refuses every read.
+        let reached = load_files(
+            [Text("./main.aipl", "import { first } from builtins; fn g() { [1].first(); }")],
+            none,
+            "/builtins",
+        )?;
+        assert(reached$path.contains("/builtins/builtin_first.aipl"));
+        assert(reached$builtin.contains(true));
+        assert(reached[0]?.builtin == false);
 
         // A relative import that no supplied source answers is reported, with the sources there are.
         assert(load_files(

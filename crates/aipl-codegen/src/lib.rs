@@ -3024,6 +3024,10 @@ pub fn builtin_table() -> Vec<aipl_syntax::builtin::TableRow> {
                     library: text(field(fields, "library")),
                     import_name,
                     public,
+                    source: match field(fields, "source") {
+                        FfiValue::Opt(Some(source)) => Some(text(source)),
+                        _ => None,
+                    },
                 }
             })
             .collect(),

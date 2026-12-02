@@ -306,7 +306,10 @@ fn load_files(
         "load_files hook not installed before loading a program \
          (call install_parser_hooks first)",
     );
-    let builtin_dir = canonicalize(&aipl_syntax::builtin::Builtin::source_dir())?;
+    // Canonicalized when it exists, as the paths of the files that import by path are, so one file
+    // has one name; it need not exist, since nothing is read from it.
+    let builtin_dir = aipl_syntax::builtin::Builtin::source_dir();
+    let builtin_dir = builtin_dir.canonicalize().unwrap_or(builtin_dir);
     let files = hook(&queue, project_root, &builtin_dir)?;
     Ok(files
         .into_iter()
@@ -569,7 +572,9 @@ fn load_queue(
             {
                 // A type or case the builtin's source defines: the name it has
                 // in that file, which is loaded because this file imports it.
-                let source = builtin.source_path().and_then(|p| p.canonicalize().ok());
+                let source = builtin
+                    .source_path()
+                    .map(|path| path.canonicalize().unwrap_or(path));
                 let found = source
                     .as_ref()
                     .and_then(|p| local_views.get(p))

@@ -1466,14 +1466,18 @@ fn declared_builtins_are_exactly_those_with_a_declaration() {
 }
 
 #[test]
-fn an_aipl_source_is_named_for_its_builtin_and_exists() {
+fn an_aipl_source_is_named_for_its_builtin_and_the_table_carries_it() {
     aipl::codegen::install_parser_hooks();
     use aipl_syntax::builtin::Builtin;
     for b in Builtin::all() {
         let Some(path) = b.source_path() else {
             continue;
         };
-        assert!(path.is_file(), "`{}`: {path:?} is missing", b.name());
+        assert!(
+            b.source.is_some_and(|text| !text.is_empty()),
+            "`{}`: the table carries no text for {path:?}",
+            b.name()
+        );
         assert_eq!(
             Builtin::implemented_at(&path).map(|found| &found.callee),
             Some(&b.callee)

@@ -66,6 +66,15 @@ pub(crate) fn document(symbol: &Symbol) -> Option<(PathBuf, String, Span)> {
     Some((path, text, name_at..name_at + symbol.name.len()))
 }
 
+/// A place to open the builtin source `text`, which the compiler carries and which has no file on
+/// the disk: `name`'s file, written to the documentation directory like the others, and read-only
+/// for the same reason. `None` when it cannot be written.
+pub(crate) fn source_file(name: &std::ffi::OsStr, text: &str) -> Option<PathBuf> {
+    let path = directory().join(name);
+    write_once(&path, text)?;
+    Some(path)
+}
+
 /// Make `path` hold `text`, reading and writing it at most once per run of the server.
 fn write_once(path: &PathBuf, text: &str) -> Option<()> {
     static WRITTEN: Mutex<Option<HashSet<PathBuf>>> = Mutex::new(None);

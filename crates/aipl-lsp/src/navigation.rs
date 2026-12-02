@@ -591,8 +591,12 @@ fn builtin_type(global: &str) -> Option<String> {
 fn builtin_found(name: &str, sources: &mut HashMap<PathBuf, String>) -> Option<Found> {
     let builtin = aipl_index::builtin_canonical(name)?;
     Some(match builtin.file {
+        // The compiler carries the file's text, so the place to open is a copy of it.
         Some((file, source)) => {
-            let file = resolved(&file);
+            let file = resolved(&crate::builtin_docs::source_file(
+                file.file_name()?,
+                &source,
+            )?);
             sources.entry(file.clone()).or_insert(source);
             Found::Declared(Site {
                 file,
