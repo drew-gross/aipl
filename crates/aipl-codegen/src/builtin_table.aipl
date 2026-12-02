@@ -10,7 +10,15 @@
 # The table is in the order the arms of the Rust `Callee` list the importable builtins. Rust reads
 # it through the embedding FFI; the lints read it as `Callee`.
 
-import { distinct, equal as ==, find_if, len, logical_and as &&, logical_not as ! } from builtins;
+import {
+    contains,
+    distinct,
+    equal as ==,
+    find_if,
+    len,
+    logical_and as &&,
+    logical_not as !,
+} from builtins;
 
 # What a call is to. The importable builtins have a case each, named as the Rust `Callee` arm is;
 # `Some`, `Ok`, `Err` and `Assert` are the names the language reserves, and `Trace`,
@@ -281,6 +289,10 @@ pub fn is_method_callable(self: Callee) -> bool {
 
 variant BuiltinDefinition = Written(file: str) | Declared | Described(signature: str, doc: str)
 
+# `source` is the text of the builtin's own file when the table carries it: the compiler then needs
+# no
+# copy of the file on its disk to load the builtin.
+#
 # `arm` is the callee as a case; `import_name` is the spelling inside its library (`parse` for
 # `ParseJson`, in `json`); `exports` are the other names its source makes importable; `library` is
 # the namespace an import names; `public` is whether user code may import it (an internal builtin
@@ -292,7 +304,22 @@ struct BuiltinEntry {
     exports: str[] = [],
     library: str = "builtins",
     public: bool = true,
+    source: str? = none,
 }
+
+# The text of the file `file`, when the table carries it for the builtin it defines.
+pub fn embedded_in(self: BuiltinEntry[], file: str) -> str? {
+    match (self.find_if(|entry| entry.definition == Written(file))) {
+        some(BuiltinEntry { source }) => source,
+        none => none,
+    }
+}.test({
+    let table = builtin_table();
+    assert(table.embedded_in("builtin_find_if.aipl")?.contains("`find_if`"));
+    // A builtin whose file the table does not carry, and a file no builtin has.
+    assert(table.embedded_in("builtin_len.aipl") == none);
+    assert(table.embedded_in("builtin_nothing.aipl") == none);
+})
 
 # The builtin that `import { name } from library;` brings in, if there is one.
 pub fn builtin_imported(self: BuiltinEntry[], library: str, name: str) -> BuiltinEntry? {
@@ -372,6 +399,15 @@ pub fn lint_table() -> BuiltinEntry[] {
     // They follow the table the Rust side reads.
     assert(table[builtin_table().len()]?.arm == WrappingIncrement);
 })
+
+# The sources of the builtins the table carries, embedded as the compiler is built.
+embed ALL_SOURCE: str from "../../aipl-mono/src/builtin_all.aipl";
+
+embed ANY_SOURCE: str from "../../aipl-mono/src/builtin_any.aipl";
+
+embed COUNT_IF_SOURCE: str from "../../aipl-mono/src/builtin_count_if.aipl";
+
+embed FIND_IF_SOURCE: str from "../../aipl-mono/src/builtin_find_if.aipl";
 
 # The whole table.
 pub fn builtin_table() -> BuiltinEntry[] {
@@ -567,8 +603,18 @@ pub fn builtin_table() -> BuiltinEntry[] {
         },
         BuiltinEntry { arm: Filter, import_name: "filter", definition: Declared },
         BuiltinEntry { arm: FilterMap, import_name: "filter_map", definition: Declared },
-        BuiltinEntry { arm: All, import_name: "all", definition: Written("builtin_all.aipl") },
-        BuiltinEntry { arm: Any, import_name: "any", definition: Written("builtin_any.aipl") },
+        BuiltinEntry {
+            arm: All,
+            import_name: "all",
+            definition: Written("builtin_all.aipl"),
+            source: some(ALL_SOURCE),
+        },
+        BuiltinEntry {
+            arm: Any,
+            import_name: "any",
+            definition: Written("builtin_any.aipl"),
+            source: some(ANY_SOURCE),
+        },
         BuiltinEntry { arm: Fold, import_name: "fold", definition: Written("builtin_fold.aipl") },
         BuiltinEntry {
             arm: OptFold,
@@ -744,11 +790,13 @@ pub fn builtin_table() -> BuiltinEntry[] {
             arm: CountIf,
             import_name: "count_if",
             definition: Written("builtin_count_if.aipl"),
+            source: some(COUNT_IF_SOURCE),
         },
         BuiltinEntry {
             arm: FindIf,
             import_name: "find_if",
             definition: Written("builtin_find_if.aipl"),
+            source: some(FIND_IF_SOURCE),
         },
         BuiltinEntry {
             arm: CollectArms,

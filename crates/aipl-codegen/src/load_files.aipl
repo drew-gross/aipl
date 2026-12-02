@@ -48,6 +48,8 @@ import {
     reverse,
     sort,
     starts_with,
+    to_dict,
+    value_or_err,
 } from builtins;
 import {
     companions,
@@ -57,7 +59,7 @@ import {
     source_file_of,
     syntax_builtins,
 } from "./builtin_files.aipl";
-import { BuiltinEntry, Callee, builtin_table } from "./builtin_table.aipl";
+import { BuiltinEntry, Callee, builtin_table, embedded_in } from "./builtin_table.aipl";
 import { Expr, Str } from "./expr.aipl";
 import {
     components,
@@ -86,10 +88,12 @@ struct ImportedBy { importer: str, written: str, span: Span }
 
 # A file the loader has yet to load: one to read from the disk, one whose text it was given, or the
 # source of an AIPL-implemented builtin, which is read from the disk and loaded as that builtin.
+# `Data` is not one to load but text the host supplies for a file that a loaded one may `embed`.
 variant Pending =
     | Read(path: str, imported_by: ImportedBy?)
     | Text(path: str, source: str)
     | Builtin(path: str)
+    | Data(path: str, source: str)
 
 # One `import { .. } from ..` of a file, with where it comes from resolved. `span` is where the
 # source is named, for a diagnostic about the import as a whole.
@@ -137,7 +141,13 @@ pub fn load_files(
     // The files to load as the builtins they implement, whether or not they are loaded yet. A
     // builtin's own file, given as a root, is the builtin it implements.
     mut builtin_paths = roots$path().filter(is_builtin_impl_path);
-    mut queue = roots.reverse();
+    mut queue = roots.filter(|root| !matches (root) { Data(..) }).reverse();
+
+    // The files the host supplied for an `embed` to read, by path.
+    let data: #{str: str} = roots
+        .collect_arms::<Data>()
+        .map(|file| (file.path, file.source))
+        .to_dict();
 
     // What came of each file tried, by path, so that every file there is a problem in is reported
     // and one that failed is not tried again when another imports it. Its imports are unknown.
@@ -166,7 +176,12 @@ pub fn load_files(
         // cannot be read has its problem recorded in its place.
         let read = match (next) {
             Text(_, source) => ok(source),
-            Read(..) | Builtin(..) => read_file_to_string(path),
+            // A builtin the table carries the text of needs no file on the disk.
+            Builtin(..) => match (table.embedded_in(path.file_label())) {
+                some(source) => ok(source),
+                none => read_file_to_string(path),
+            },
+            Read(..) | Data(..) => read_file_to_string(path),
         };
         if (let err(message) = read) {
             set results.insert_key(
@@ -182,7 +197,7 @@ pub fn load_files(
 
         // Parsed, and what it embeds read in: the one place a file's text comes from another file.
         let result = match (load_source(project_root, path, source)) {
-            ok(parsed) => parsed.with_embeds(project_root, is_exempt),
+            ok(parsed) => parsed.with_embeds(project_root, is_exempt, data),
             err(found) => err(found),
         };
         set results.insert_key(path, result);
@@ -308,8 +323,26 @@ pub fn load_files(
         assert(read == ["/p/a.aipl", "/p/b.aipl"]);
 
         // The builtins a file reaches are loaded after it, as builtins.
-        shim read_files { read_file_to_string = |path| ok("pub fn find_if() { }") } {
+        shim read_files { read_file_to_string = |path| ok("pub fn first() { }") } {
             let files = load_files(
+                [Text("./main.aipl", "import { first } from builtins; fn g() { [1].first(); }")],
+                none,
+                "/builtins",
+            )?;
+            assert(files$path == ["./main.aipl", "/builtins/builtin_first.aipl"]);
+            assert(files$builtin == [false, true]);
+        };
+
+        // One the table carries the text of is not read: nothing is asked of the disk for it, only for
+        // the builtins it brings with it.
+        mut asked: str[] = [];
+        shim read_files {
+            read_file_to_string = |path| {
+                set asked.push(path);
+                ok("")
+            },
+        } {
+            let embedded = load_files(
                 [
                     Text(
                         "./main.aipl",
@@ -319,9 +352,9 @@ pub fn load_files(
                 none,
                 "/builtins",
             )?;
-            assert(files$path == ["./main.aipl", "/builtins/builtin_find_if.aipl"]);
-            assert(files$builtin == [false, true]);
+            assert(embedded$path.contains("/builtins/builtin_find_if.aipl"));
         };
+        assert(!asked.contains("/builtins/builtin_find_if.aipl"));
 
         // A relative import that no supplied source answers is reported, with the sources there are.
         assert(load_files(
@@ -428,7 +461,7 @@ pub fn load_files(
 # The file a pending load is of.
 fn path(self: Pending) -> str {
     match (self) {
-        Read(path, _) | Text(path, _) | Builtin(path) => path,
+        Read(path, _) | Text(path, _) | Builtin(path) | Data(path, _) => path,
     }
 }
 
@@ -436,7 +469,7 @@ fn path(self: Pending) -> str {
 fn imported_by(self: Pending) -> ImportedBy? {
     match (self) {
         Read(_, imported_by) => imported_by,
-        Text(..) | Builtin(..) => none,
+        Text(..) | Builtin(..) | Data(..) => none,
     }
 }
 
@@ -504,6 +537,7 @@ fn with_embeds(
     self: LoadedFile,
     project_root: str?,
     exempt: bool,
+    data: #{str: str},
 ) !read_files -> LoadedFile!Diagnostic[] {
     mut items: Item[] = [];
     mut problems: Diagnostic[] = [];
@@ -518,7 +552,7 @@ fn with_embeds(
         };
         let target = import_path(self.path, written);
         let text = if (!target.is_absolute()) {
-            err("a source the host supplied has no file to read")
+            data.get(target).value_or_err("a source the host supplied has no file to read")
         } else if (!exempt && target.leaves(project_root)) {
             err("it is outside the project root, and a build reads nothing outside it")
         } else {
@@ -547,6 +581,16 @@ fn with_embeds(
         let loaded = load_files([Text("/p/main.aipl", source)], some("/p"), "/b")?;
         assert(loaded[0]?.items.collect_arms::<Const>()$0$value$kind == [
             Str("contents of /p/data.txt"),
+        ]);
+        // A host that supplies sources names the files they may embed.
+        let supplied_data = load_files(
+            [Text("./main.aipl", source), Data("./data.txt", "supplied text")],
+            none,
+            "/b",
+        )?;
+        assert(supplied_data$path == ["./main.aipl"]);
+        assert(supplied_data[0]?.items.collect_arms::<Const>()$0$value$kind == [
+            Str("supplied text"),
         ]);
         // Climbing out of the root is refused as an import is, and a missing file is reported.
         let outside = `embed TEXT: str from "../data.txt";`;

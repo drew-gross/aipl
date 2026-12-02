@@ -44,7 +44,7 @@
           </h3>
           <pre class="signature"><code>variant Pending</code></pre>
 
-          <div class="doc"><p>A file the loader has yet to load: one to read from the disk, one whose text it was given, or the source of an AIPL-implemented builtin, which is read from the disk and loaded as that builtin.</p></div>
+          <div class="doc"><p>A file the loader has yet to load: one to read from the disk, one whose text it was given, or the source of an AIPL-implemented builtin, which is read from the disk and loaded as that builtin. <code>Data</code> is not one to load but text the host supplies for a file that a loaded one may <code>embed</code>.</p></div>
 
 
 
@@ -61,6 +61,11 @@
             </li>
 
             <li id="item-Builtin"><code>Builtin(path: str)</code>
+
+
+            </li>
+
+            <li id="item-Data"><code>Data(path: str, source: str)</code>
 
 
             </li>
@@ -251,7 +256,7 @@
             <a class="anchor" href="#item-with_embeds">with_embeds</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn with_embeds(self: LoadedFile, project_root: str?, exempt: bool) !read_files -&#62; LoadedFile!Diagnostic[]</code></pre>
+          <pre class="signature"><code>fn with_embeds(self: LoadedFile, project_root: str?, exempt: bool, data: #{str: str}) !read_files -&#62; LoadedFile!Diagnostic[]</code></pre>
 
           <div class="doc"><p><code>self</code>, a loaded file, with the text of each file it embeds in place of the empty literal the parser left, or every problem with them. A file is read like an import is followed: relative to the file that names it, and not from outside the project root unless the file is <code>exempt</code>.</p></div>
 

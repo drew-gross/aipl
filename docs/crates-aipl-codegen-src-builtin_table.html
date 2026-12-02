@@ -1224,7 +1224,22 @@
           </h3>
           <pre class="signature"><code>struct BuiltinEntry</code></pre>
 
-          <div class="doc"><p><code>arm</code> is the callee as a case; <code>import_name</code> is the spelling inside its library (<code>parse</code> for <code>ParseJson</code>, in <code>json</code>); <code>exports</code> are the other names its source makes importable; <code>library</code> is the namespace an import names; <code>public</code> is whether user code may import it (an internal builtin is one only the compiler's own sources and passes reach).</p></div>
+          <div class="doc"><p><code>source</code> is the text of the builtin's own file when the table carries it: the compiler then needs no copy of the file on its disk to load the builtin.</p><p><code>arm</code> is the callee as a case; <code>import_name</code> is the spelling inside its library (<code>parse</code> for <code>ParseJson</code>, in <code>json</code>); <code>exports</code> are the other names its source makes importable; <code>library</code> is the namespace an import names; <code>public</code> is whether user code may import it (an internal builtin is one only the compiler's own sources and passes reach).</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-embedded_in">
+          <h3>
+            <a class="anchor" href="#item-embedded_in">embedded_in</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn embedded_in(self: BuiltinEntry[], file: str) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The text of the file <code>file</code>, when the table carries it for the builtin it defines.</p></div>
 
 
 
@@ -1278,6 +1293,72 @@
 
       </section>
 
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-ALL_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-ALL_SOURCE">ALL_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let ALL_SOURCE: str = &#34;../../aipl-mono/src/builtin_all.aipl&#34;</code></pre>
+
+          <div class="doc"><p>The sources of the builtins the table carries, embedded as the compiler is built.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-ANY_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-ANY_SOURCE">ANY_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let ANY_SOURCE: str = &#34;../../aipl-mono/src/builtin_any.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-COUNT_IF_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-COUNT_IF_SOURCE">COUNT_IF_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let COUNT_IF_SOURCE: str = &#34;../../aipl-mono/src/builtin_count_if.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-FIND_IF_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-FIND_IF_SOURCE">FIND_IF_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let FIND_IF_SOURCE: str = &#34;../../aipl-mono/src/builtin_find_if.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+      </section>
 
 
     </main>

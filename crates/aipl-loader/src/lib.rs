@@ -150,6 +150,16 @@ pub fn load_program_str(source: &str) -> Result<Program, Diagnostics> {
 /// file, and keeps these names identical to the `from "./..."` clauses the same
 /// sources use when they're loaded from disk instead.
 pub fn load_program_sources(sources: &[(&str, &str)]) -> Result<Program, Diagnostics> {
+    load_program_sources_embedding(sources, &[])
+}
+
+/// [`load_program_sources`] with files the sources may `embed`, supplied as `(name, text)` pairs
+/// named, like the sources, relative to the root of the supplied sources: `embed` resolves a path
+/// as an import does, so one that climbs above that root is folded to it.
+pub fn load_program_sources_embedding(
+    sources: &[(&str, &str)],
+    data: &[(&str, &str)],
+) -> Result<Program, Diagnostics> {
     let Some((root_name, _)) = sources.first() else {
         return Err(Error::msg("load_program_sources: no sources provided").into());
     };
@@ -185,6 +195,10 @@ pub fn load_program_sources(sources: &[(&str, &str)]) -> Result<Program, Diagnos
         });
     }
     // The files take their indices in the order the sources were given.
+    queue.extend(data.iter().map(|(name, text)| Pending::Data {
+        path: PathBuf::from(name),
+        source: text.to_string(),
+    }));
     load_queue(queue, Path::new(root_name), None)
 }
 
@@ -244,6 +258,10 @@ pub enum Pending {
     /// A file whose text is in hand already — an editor's buffer, or the source the FFI supplies —
     /// so nothing is read for it.
     Text { path: PathBuf, source: String },
+    /// Text a host supplies for a file that is not loaded as a program but may be embedded by one
+    /// that is (`embed NAME: str from "./path";`), the host's files having no place on a disk it can
+    /// point at. Named like a supplied source, relative to the supplied sources' root.
+    Data { path: PathBuf, source: String },
 }
 
 impl Pending {

@@ -1962,6 +1962,34 @@ fn synthesize_driver(program: &Program, kind: TestKind) -> Program {
 /// panic rather than a compile error. Only the author helpers can reach it.
 const DOGFOOD_SRC_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src");
 
+/// The files the dogfooded sources `embed`, relative to `crates/`. The dogfooded sources are compiled
+/// from text, which has no disk for an `embed` to read, so these are supplied beside them
+/// ([`read_dogfood_embedded`]) under the names an `embed` in the source directory resolves to: a path
+/// that climbs above the supplied root is folded to it, so `../../aipl-mono/src/x.aipl` written in
+/// `builtin_table.aipl` is `./aipl-mono/src/x.aipl`.
+pub const DOGFOOD_EMBEDDED_FILES: &[&str] = &[
+    "aipl-mono/src/builtin_all.aipl",
+    "aipl-mono/src/builtin_any.aipl",
+    "aipl-mono/src/builtin_count_if.aipl",
+    "aipl-mono/src/builtin_find_if.aipl",
+];
+
+/// [`DOGFOOD_EMBEDDED_FILES`], read, as the `(name, text)` pairs the loader takes. A missing file is
+/// a loud panic, as for [`read_dogfood_sources`].
+pub fn read_dogfood_embedded() -> Vec<(String, String)> {
+    DOGFOOD_EMBEDDED_FILES
+        .iter()
+        .map(|name| {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("..")
+                .join(name);
+            let text = std::fs::read_to_string(&path)
+                .unwrap_or_else(|e| panic!("dogfood embedded file {path:?}: {e}"));
+            (format!("./{name}"), text)
+        })
+        .collect()
+}
+
 /// Every `.aipl` file the compiler dogfoods, by module name — the name a
 /// `from "./..."` import resolves against. The set is closed under imports and
 /// each file appears exactly once (unlike the old per-function engines, which
@@ -3061,6 +3089,10 @@ fn load_files(
                         "Text".to_string(),
                         vec![text(path), FfiValue::Str(source.clone())],
                     ),
+                    Pending::Data { path, source } => FfiValue::Variant(
+                        "Data".to_string(),
+                        vec![text(path), FfiValue::Str(source.clone())],
+                    ),
                 })
                 .collect(),
         ),
@@ -3071,7 +3103,7 @@ fn load_files(
     let entry = roots
         .first()
         .map(|root| match root {
-            Pending::Read { path } | Pending::Text { path, .. } => {
+            Pending::Read { path } | Pending::Text { path, .. } | Pending::Data { path, .. } => {
                 path.to_string_lossy().into_owned()
             }
         })
@@ -4418,7 +4450,8 @@ pub fn generate_dogfood_artifact(
     // reason the signature carries the diagnostics rather than panicking: a
     // `.unwrap()` here reports a merged-program failure as a `Debug` dump of the
     // errors, with the one useful fact — which file — buried in it.
-    let program = aipl_loader::load_program_sources(sources)?;
+    let embedded = read_dogfood_embedded();
+    let program = aipl_loader::load_program_sources_embedding(sources, &source_refs(&embedded))?;
     dogfood_artifact_of(&program, entries, dbg)
         .map_err(|errors| Diagnostics::new(errors, program.sources.clone()))
 }
