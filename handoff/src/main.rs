@@ -76,7 +76,7 @@
 //!    time. Its own labelled step purely so the timing report attributes that
 //!    compile to the thing that caused it instead of to the final run.
 //! 5c. `fill_project_compilers` re-copies the compiler each project under
-//!    `projects/` carries (DESIGN_PRINCIPLES.md §4). Last of the remediation
+//!    `projects/` carries (DESIGN_PRINCIPLES.md §7). Last of the remediation
 //!    steps, because it has to copy the *final* compiler and the promote above
 //!    rewrites `dogfood.o`, which is linked into it. The check is against a
 //!    fingerprint of the compiler's whole source tree, so any compiler change at
@@ -182,7 +182,7 @@ const ALL_TESTS: [&str; 2] = ["--workspace", "--all-targets"];
 ///
 /// `projects::checked_in_compilers_are_current` asserts each project's
 /// checked-in `aipl` was built from the compiler sources as they stand. That
-/// is a property of this *repository* (DESIGN_PRINCIPLES.md §4) and says
+/// is a property of this *repository* (DESIGN_PRINCIPLES.md §7) and says
 /// nothing about the candidate IR — and this gate is what repairs it, at
 /// `fill_project_compilers`, which runs *after* this step. It has to: the
 /// compiler it copies has to be the one built from the promoted artifact.
@@ -951,7 +951,7 @@ and update MESSAGE_FORMAT_VERSION in handoff/src/runner.rs.",
     // --- 5c. Re-copy each project's checked-in compiler --------------------
 
     // Every project under `projects/` carries the compiler that builds it
-    // (DESIGN_PRINCIPLES.md §4), checked against a fingerprint of the compiler's
+    // (DESIGN_PRINCIPLES.md §7), checked against a fingerprint of the compiler's
     // source tree — so any change to the compiler, Rust half or dogfooded AIPL,
     // makes every project stale at once. That makes it the most routinely-stale
     // checked-in artifact here, and re-copying is unconditionally safe: nothing

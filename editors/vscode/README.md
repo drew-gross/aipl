@@ -26,7 +26,7 @@ under `"[aipl]"` if you would rather not.
 ## Which compiler it runs
 
 A project carries the compiler that builds it (see
-[DESIGN_PRINCIPLES.md](../../DESIGN_PRINCIPLES.md) §4), and the editor should
+[DESIGN_PRINCIPLES.md](../../DESIGN_PRINCIPLES.md) §7), and the editor should
 report what *that* compiler reports. So the extension looks, in order:
 
 1. `aipl.serverPath`, if you set it. `${workspaceFolder}` and `${userHome}` are

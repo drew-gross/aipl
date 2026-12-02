@@ -15,7 +15,7 @@ word_count/
 ```
 
 The compiler is checked in beside the source. That is the design, not a
-convenience — see **§4, "A project carries its own compiler"** in
+convenience — see **§7, "A project carries its own compiler"** in
 [DESIGN_PRINCIPLES.md](../DESIGN_PRINCIPLES.md). The short version: a project
 that names a compiler *version* leaves you to go and make that version be the
 one on your `PATH`, which is the problem pyenv, virtualenvs and containers all
@@ -46,7 +46,7 @@ not get that latitude, because they are also the language's worked examples:
   makes it stale, `cargo handoff` re-copies it; by hand it is
   `cargo test --test compiler -- --ignored projects::fill_project_compilers`.
   `aipl.build` is policy machinery, not part of a project — see
-  [DESIGN_PRINCIPLES.md](../DESIGN_PRINCIPLES.md) §4.
+  [DESIGN_PRINCIPLES.md](../DESIGN_PRINCIPLES.md) §7.
 - **The source is canonically formatted**, like every other checked-in `.aipl`
   (`fmt::all_aipl_files_stay_formatted`).
 

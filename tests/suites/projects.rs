@@ -1,7 +1,7 @@
 //! The projects under `projects/` are standalone AIPL projects that happen to
 //! live in this repository.
 //!
-//! Each one carries the compiler that builds it (DESIGN_PRINCIPLES.md §4), so
+//! Each one carries the compiler that builds it (DESIGN_PRINCIPLES.md §7), so
 //! there is nothing to resolve and nothing to activate: `projects/word_count/`
 //! holds its source and an `aipl`, and building it is running that `aipl`.
 //!
@@ -173,7 +173,7 @@ fn recorded_fingerprint(path: &Path) -> Option<u64> {
 fn build_record(fingerprint: u64) -> String {
     format!(
         "# The `aipl` beside this file is the compiler that builds this project\n\
-         # (DESIGN_PRINCIPLES.md §4). This records which compiler it is: a\n\
+         # (DESIGN_PRINCIPLES.md §7). This records which compiler it is: a\n\
          # fingerprint of every file the binary was built from.\n\
          #\n\
          # It exists because the projects in *this* repository are held to the\n\

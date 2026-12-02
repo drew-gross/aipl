@@ -321,76 +321,7 @@ that needed it.
 
 ---
 
-## 4. A project carries its own compiler
-
-**A project directory contains the compiler that builds it.** Not a version
-number, not a constraint, not a lockfile naming one — the executable itself,
-checked in beside the source it compiles. `projects/word_count/` holds
-`main.aipl` and `aipl`, and building the project is running the `aipl`
-that is sitting there.
-
-The failure this avoids is the one every version-constrained toolchain has.
-Python states the requirement (`requires-python = ">=3.11"`) and leaves
-satisfying it to the developer, so a person working on two projects at once
-needs a mechanism *outside* both of them — pyenv, conda, virtualenvs, a
-container — whose job is to make the right interpreter be the one on `PATH` at
-the right moment. That mechanism is where the time goes: it is per-machine, it
-is stateful, it is invisible in the repository, and when it is wrong the error
-surfaces as a type error or an import failure rather than as "wrong compiler".
-
-Shipping the compiler collapses all of it. There is no version to resolve
-because there is no choice to make; there is no environment to activate because
-the path to the compiler is a path inside the project; and a checkout is
-complete — clone it and the thing that builds it is already there, at exactly
-the revision that was known to build it.
-
-### Downstream decisions
-
-| Decision | Shape |
-|---|---|
-| where the compiler lives | `<project>/aipl`, beside the source — not in a `bin/`, `tools/` or `.aipl/` subdirectory, because the whole point is that it is not somewhere a person has to be told about |
-| how a project is built | with that copy: `./aipl check`, `./aipl build main.aipl` |
-| what pins the compiler | the executable itself — there is no version to resolve, and nothing that could claim one thing while the binary is another |
-| upgrading a project | replacing that file; a project on an old compiler stays working, because nothing outside it changed |
-| this repository's projects | held to the *current* compiler, by `projects::checked_in_compilers_are_current` — see below |
-
-### In this repository, they are all current
-
-A real project upgrades its compiler when it chooses to. The projects under
-`projects/` here do not get that latitude: they are also the language's
-worked examples, so a project pinned to a superseded compiler would be
-demonstrating superseded AIPL. `checked_in_compilers_are_current` asserts that
-each project's `aipl` was built from the compiler sources as they stand now, and
-`cargo handoff` re-copies it when a compiler change makes it stale. What each
-project records for that is a fingerprint of those sources, in an `aipl.build`
-file beside the compiler — *not* the binary's own bytes, which cargo varies by
-build mode and would make the check answer a question about cargo rather than
-about the project. That file is part of the policy too: a project of your own
-would not carry one.
-
-That is a policy for this repository, not a property of the design. It is the
-one place where the projects here are *unlike* the user projects they are
-otherwise meant to be indistinguishable from.
-
-### What it costs, and why that is the right trade
-
-An `aipl` is 20–30 MB, and git keeps every revision of it forever, so a repository
-that updates the compiler often pays real bytes for this. Two things make it the
-right call anyway. The cost is storage, which is cheap and getting cheaper, where
-the cost it replaces is a person's attention at the moment they are trying to do
-something else. And it is bounded and visible — a number you can look up — where
-environment drift is neither.
-
-The honest limitation is that an executable is built for one platform. A project
-checked in from a macOS arm64 machine carries a macOS arm64 compiler, and a
-checkout on Linux has a file it cannot run. The answer is the same one the
-principle already gives: the project holds what it needs, so a project that
-wants two platforms holds two compilers. Nothing about that is resolved by
-naming a version instead.
-
----
-
-## 5. The signature is documentation, so the prose does not repeat it
+## 4. The signature is documentation, so the prose does not repeat it
 
 **A `# ..` block says what the declaration cannot.** The signature already
 states the types, the arity, the defaults, the effects, which parameters are
@@ -504,7 +435,7 @@ the *file*, which has no signature — there is nothing for it to repeat.
 
 ---
 
-## 6. Just say what you want
+## 5. Just say what you want
 
 **A name beats a recipe.** When a caller wants a particular result, the API's job
 is to let them ask for *that result* — not to make them assemble an operation
@@ -635,7 +566,102 @@ test to it; if a *helper* would make the subject a function, define the helper.
 
 ---
 
-## 7. Paths are relative to the project root
+## 7. AIPL is project-oriented
+
+**A project is a directory with an `aipl` compiler in it, and everything the toolchain knows is
+located with respect to it.** The compiler is typically checked in beside the source, though nothing
+requires that: where the compiler is, is the project root. Files are found relative to that root,
+what the toolchain prints names them relative to it, and a build does not read anything outside it.
+
+That does not make a project large. It is always possible to write one `.aipl` file, put a compiler
+next to it, and build and run it. A project is the smallest thing that can be built: a compiler and
+the source it builds.
+
+What follows is a list of things that therefore do not exist, because each would be a fact about the
+machine and not about the project:
+
+- **There is no "the installed compiler".** Every project has the one beside it, so there is no
+  version to resolve and no choice about which `aipl` is on a `PATH`.
+- **There are no "installed libraries".** What a project imports comes from the project, or is
+  built into its compiler; nothing is looked up in a place shared by every project on the machine.
+- **There is no global configuration of how `aipl` builds or runs.** A setting that changes what a
+  program means or how it is checked belongs to a project, where it is visible in the repository and
+  moves with it.
+- **Editor configuration and integration are per project.** The language server is the compiler
+  beside the source, so a person working on two projects with different versions of AIPL gets each
+  one's own answers. An editor that must be told one global `aipl` has already got this wrong.
+- **Caches may be shared, but must look like part of the project.** Nothing precludes keeping
+  compiled results across projects that share dependencies, provided they reach each project by hard
+  link (or something that acts like one), so that what the project sees is a file inside it.
+
+### A project carries its own compiler
+
+**The compiler that builds a project is part of it.** Not a version
+number, not a constraint, not a lockfile naming one — the executable itself,
+beside the source it compiles, and typically checked in with it.
+`projects/word_count/` holds `main.aipl` and `aipl`, and building the
+project is running the `aipl` that is sitting there.
+
+The failure this avoids is the one every version-constrained toolchain has.
+Python states the requirement (`requires-python = ">=3.11"`) and leaves
+satisfying it to the developer, so a person working on two projects at once
+needs a mechanism *outside* both of them — pyenv, conda, virtualenvs, a
+container — whose job is to make the right interpreter be the one on `PATH` at
+the right moment. That mechanism is where the time goes: it is per-machine, it
+is stateful, it is invisible in the repository, and when it is wrong the error
+surfaces as a type error or an import failure rather than as "wrong compiler".
+
+Shipping the compiler collapses all of it. There is no version to resolve
+because there is no choice to make; there is no environment to activate because
+the path to the compiler is a path inside the project; and a checkout is
+complete — clone it and the thing that builds it is already there, at exactly
+the revision that was known to build it.
+
+### Where the compiler lives
+
+| Decision | Shape |
+|---|---|
+| where the compiler lives | `<project>/aipl`, beside the source — not in a `bin/`, `tools/` or `.aipl/` subdirectory, because the whole point is that it is not somewhere a person has to be told about |
+| how a project is built | with that copy: `./aipl check`, `./aipl build main.aipl` |
+| what pins the compiler | the executable itself — there is no version to resolve, and nothing that could claim one thing while the binary is another |
+| upgrading a project | replacing that file; a project on an old compiler stays working, because nothing outside it changed |
+| this repository's projects | held to the *current* compiler, by `projects::checked_in_compilers_are_current` — see below |
+
+### In this repository, they are all current
+
+A real project upgrades its compiler when it chooses to. The projects under
+`projects/` here do not get that latitude: they are also the language's
+worked examples, so a project pinned to a superseded compiler would be
+demonstrating superseded AIPL. `checked_in_compilers_are_current` asserts that
+each project's `aipl` was built from the compiler sources as they stand now, and
+`cargo handoff` re-copies it when a compiler change makes it stale. What each
+project records for that is a fingerprint of those sources, in an `aipl.build`
+file beside the compiler — *not* the binary's own bytes, which cargo varies by
+build mode and would make the check answer a question about cargo rather than
+about the project. That file is part of the policy too: a project of your own
+would not carry one.
+
+That is a policy for this repository, not a property of the design. It is the
+one place where the projects here are *unlike* the user projects they are
+otherwise meant to be indistinguishable from.
+
+### What it costs, and why that is the right trade
+
+An `aipl` is 20–30 MB, and git keeps every revision of it forever, so a repository
+that updates the compiler often pays real bytes for this. Two things make it the
+right call anyway. The cost is storage, which is cheap and getting cheaper, where
+the cost it replaces is a person's attention at the moment they are trying to do
+something else. And it is bounded and visible — a number you can look up — where
+environment drift is neither.
+
+The honest limitation is that an executable is built for one platform. A project
+checked in from a macOS arm64 machine carries a macOS arm64 compiler, and a
+checkout on Linux has a file it cannot run. The answer is the same one the
+principle already gives: the project holds what it needs, so a project that
+wants two platforms holds two compilers. Nothing about that is resolved by
+naming a version instead.
+
+### Paths are relative to the project root
 
 **Anything the toolchain prints or records that names a file names it relative to the project
 root, never by a path on the machine it ran on, and always with the leading `./`.**
@@ -659,7 +685,7 @@ Three things depend on it:
 - **Reading.** `./sub/lib.aipl` says which file of that name; the first half of an absolute path is
   noise to everyone who is not its owner.
 
-### Downstream decisions
+### Downstream decisions of naming paths
 
 - **One function names a file** (`aipl_loader::root_label`), and every surface goes through it: the
   ` --> ` line of a caret block, the file a loader error opens with, the heading `aipl check` prints
@@ -680,7 +706,7 @@ Three things depend on it:
 ### The project root is not the repository root
 
 "The project root" means the root of *the project being worked on*, which is the directory its
-tools run from. For the compiler's own corpus (`tests/cases/`, `crates/`, `examples/`) that is the
+compiler is in and its tools run from. For the compiler's own corpus (`tests/cases/`, `crates/`, `examples/`) that is the
 root of this repository, so a label reads `./tests/cases/strings/slice.aipl`.
 
 Each directory under `projects/` is a different project. It is standalone (`projects/README.md`):
@@ -706,7 +732,8 @@ and no pinned output should depend on either.
 
 ### What the root is
 
-The directory the tool is run in, for `check`, `report` and `run` alike: there is no marker file, so
+The directory the project's compiler is in, which is the directory its tools are run from
+(`./aipl check`, `./aipl run`), for `check`, `report` and `run` alike: there is no marker file, so
 the same file has one name however it was spelled on the command line, and a different one (a
 shorter one) when the tool is run from another directory. The cases harness is run for the
 repository, so it roots a case at the repository, and stages a case that has companions in a

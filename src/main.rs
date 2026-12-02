@@ -169,7 +169,7 @@ allocated leaks, which `report` says and exits 1 for.
 `lsp` is for an editor to spawn, not for a person to run: it speaks the
 Language Server Protocol over stdin/stdout and answers go-to-definition, hover,
 the document outline, formatting, and diagnostics. An editor should spawn the
-`aipl` sitting in the project (see DESIGN_PRINCIPLES.md §4) so that what it
+`aipl` sitting in the project (see DESIGN_PRINCIPLES.md §7) so that what it
 reports is what `aipl check` reports.
 
 A source file's name must end in `.aipl`, and so must any file it imports; a
