@@ -9,7 +9,10 @@ project, which `DESIGN_PRINCIPLES.md` §7 rules out. The compiler has to carry t
 
 All 95 are now embedded in `builtin_table.aipl` (`embed NAME_SOURCE: str from "...";`, one per file,
 carried on the entry as `source`), and `load_files` loads a `Builtin` from the table and reads no
-file for it. The host that builds the artifact supplies the files to embed (`DOGFOOD_EMBEDDED_FILES`).
+file for it. The compiler sources `builtin_parse_json.aipl` imports by path (`cst`, `ebnf`, `grammar`,
+`lexer`, `line_at`, `parse`, `unescape`) are embedded the same way (`compiler_source_of`), and a
+builtin, or a file one imports, is given their text instead of a read; they define no callee, so no
+program can import them. The host that builds the artifact supplies the files to embed (`DOGFOOD_EMBEDDED_FILES`).
 
 ## Committed decisions
 
@@ -22,10 +25,6 @@ file for it. The host that builds the artifact supplies the files to embed (`DOG
 
 ## Open questions
 
-- **`builtin_parse_json.aipl` imports the compiler's own sources by path** (`grammar.aipl`,
-  `lexer.aipl`, `cst.aipl`, `parse.aipl`, `unescape.aipl`, and what they import). They are read from
-  the tree the compiler was built in, so `parse` in `json` still needs it. Embedding them, or
-  restructuring that builtin so it does not import them, settles it.
 - **The edit-rebuild cost.** Editing a builtin now changes the artifact, which `fill_staged_ir`
   picks up through `checked_in_ir_is_current` and not by file time, since the builtin files are not in
   `DOGFOOD_SOURCE_FILES`.
@@ -34,7 +33,6 @@ file for it. The host that builds the artifact supplies the files to embed (`DOG
 
 ### 2. The remaining reads
 
-- [ ] `builtin_parse_json.aipl` no longer reads the compiler's sources from the build tree
 - [ ] `SOURCE_DIR` is a name only, and the compiler runs with `aipl-mono/` absent
 
 ## Done when

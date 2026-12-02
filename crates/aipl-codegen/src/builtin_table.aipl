@@ -321,6 +321,39 @@ pub fn embedded_in(self: BuiltinEntry[], file: str) -> str? {
     assert(table.embedded_in("builtin_nothing.aipl") == none);
 })
 
+embed CST_SOURCE: str from "../../aipl-codegen/src/cst.aipl";
+
+embed EBNF_SOURCE: str from "../../aipl-codegen/src/ebnf.aipl";
+
+embed GRAMMAR_SOURCE: str from "../../aipl-codegen/src/grammar.aipl";
+
+embed LEXER_SOURCE: str from "../../aipl-codegen/src/lexer.aipl";
+
+embed LINE_AT_SOURCE: str from "../../aipl-codegen/src/line_at.aipl";
+
+embed PARSE_SOURCE: str from "../../aipl-codegen/src/parse.aipl";
+
+embed UNESCAPE_SOURCE: str from "../../aipl-codegen/src/unescape.aipl";
+
+# The text of a compiler source that a builtin imports by path, by the file's name. Like a builtin's
+# own file it is carried by the compiler, so nothing is read from the disk for it; unlike one it
+# defines no callee, so no program can import it.
+pub fn compiler_source_of(file: str) -> str? {
+    match (file) {
+        "cst.aipl" => some(CST_SOURCE),
+        "ebnf.aipl" => some(EBNF_SOURCE),
+        "grammar.aipl" => some(GRAMMAR_SOURCE),
+        "lexer.aipl" => some(LEXER_SOURCE),
+        "line_at.aipl" => some(LINE_AT_SOURCE),
+        "parse.aipl" => some(PARSE_SOURCE),
+        "unescape.aipl" => some(UNESCAPE_SOURCE),
+        _ => none,
+    }
+}.test({
+    assert(compiler_source_of("parse.aipl")?.contains("parse_cst"));
+    assert(compiler_source_of("builtin_len.aipl") == none);
+})
+
 # The builtin that `import { name } from library;` brings in, if there is one.
 pub fn builtin_imported(self: BuiltinEntry[], library: str, name: str) -> BuiltinEntry? {
     self.find_if(|entry| entry.library == library && entry.import_name == name)

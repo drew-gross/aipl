@@ -747,6 +747,7 @@ design:
   apis should express intent
 
 optimizations:
+  do some memory optimizations, json parsing tests are blowing the stack
   zip should reuse buffers (somehow). When it was ported to aipl it lost that optimization
   dead code elimination
   dead store elimination

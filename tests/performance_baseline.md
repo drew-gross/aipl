@@ -23,7 +23,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | crates/aipl-codegen/src/bound | 0 | 0 | 0 | 657 | 4076 |
 | crates/aipl-codegen/src/brace_entry | 71 | 7757 | 7232 | 7885 | 108680 |
 | crates/aipl-codegen/src/builtin_files | 31315 | 5425349 | 930016 | 18036619 | 12356732 |
-| crates/aipl-codegen/src/builtin_table | 442 | 1920360 | 80400 | 1393034 | 299212 |
+| crates/aipl-codegen/src/builtin_table | 442 | 1920360 | 80400 | 1393327 | 301692 |
 | crates/aipl-codegen/src/caret_block | 155 | 11936 | 11936 | 12266 | 7012 |
 | crates/aipl-codegen/src/clean_trailing_whitespace | 17 | 1306 | 178 | 13279 | 6428 |
 | crates/aipl-codegen/src/common_space_prefix | 0 | 0 | 0 | 1266 | 1868 |
@@ -131,7 +131,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | crates/aipl-codegen/src/lint/value_or_compare | 35708 | 5911932 | 882066 | 23414203 | 12018980 |
 | crates/aipl-codegen/src/lint/value_or_same_literal | 33107 | 5834511 | 925526 | 25346285 | 11860368 |
 | crates/aipl-codegen/src/lint/with_value_or_self | 28224 | 5101240 | 919376 | 17749259 | 11853788 |
-| crates/aipl-codegen/src/load_files | 39829 | 8371313 | 969131 | 25782828 | 12525392 |
+| crates/aipl-codegen/src/load_files | 39833 | 8371881 | 969131 | 25786436 | 12531872 |
 | crates/aipl-codegen/src/normalize_output | 16 | 880 | 143 | 2578 | 2512 |
 | crates/aipl-codegen/src/operator_named_forms | 17 | 1744 | 1232 | 5768 | 14920 |
 | crates/aipl-codegen/src/parse | 8760 | 936266 | 146351 | 5241698 | 779212 |

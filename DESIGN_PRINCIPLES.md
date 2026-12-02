@@ -749,12 +749,10 @@ The principle is the design; these are the places the implementation does not ye
 - **The root is the working directory, not the compiler's location.** `check`, `report` and `run`
   take the directory they are run in. That is the compiler's directory when it is run as `./aipl`,
   and a different one when it is not.
-- **The builtins are not project files, and one still reaches the build tree.** The compiler carries
-  the text of every builtin's `.aipl` source in its builtin table and reads none from a disk. They are
-  exempt from the import boundary below, as is anything a builtin imports, and the one that imports
-  by path, `builtin_parse_json.aipl`, imports the compiler's own sources: those are still read from
-  the tree the compiler was built in (`SOURCE_DIR` in `aipl-syntax`), so a compiler copied to another
-  machine cannot load `parse` from `json`.
+- **The builtins are not project files.** The compiler carries the text of every builtin's `.aipl`
+  source in its builtin table, and of the compiler sources the one that imports by path
+  (`builtin_parse_json.aipl`) reaches, and reads none from a disk. They are exempt from the import
+  boundary below, as is anything a builtin imports.
 - **The import boundary is lexical.** An import that resolves outside the project root is refused
   where it is written, but the check reads the path, not the disk: a symlink inside the root that
   points outside is not seen. A file named on the command line is read wherever it is, and only the

@@ -1968,6 +1968,13 @@ const DOGFOOD_SRC_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src");
 /// that climbs above the supplied root is folded to it, so `../../aipl-mono/src/x.aipl` written in
 /// `builtin_table.aipl` is `./aipl-mono/src/x.aipl`.
 pub const DOGFOOD_EMBEDDED_FILES: &[&str] = &[
+    "aipl-codegen/src/cst.aipl",
+    "aipl-codegen/src/ebnf.aipl",
+    "aipl-codegen/src/grammar.aipl",
+    "aipl-codegen/src/lexer.aipl",
+    "aipl-codegen/src/line_at.aipl",
+    "aipl-codegen/src/parse.aipl",
+    "aipl-codegen/src/unescape.aipl",
     "aipl-mono/src/builtin_all.aipl",
     "aipl-mono/src/builtin_any.aipl",
     "aipl-mono/src/builtin_as_case.aipl",
