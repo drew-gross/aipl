@@ -401,6 +401,188 @@ pub fn lint_table() -> BuiltinEntry[] {
 })
 
 # The sources of the builtins the table carries, embedded as the compiler is built.
+embed AS_CASE_SOURCE: str from "../../aipl-mono/src/builtin_as_case.aipl";
+
+embed CARTESIAN_PRODUCT_SOURCE: str from "../../aipl-mono/src/builtin_cartesian_product.aipl";
+
+embed COLLECT_ARMS_SOURCE: str from "../../aipl-mono/src/builtin_collect_arms.aipl";
+
+embed COLLECT_OK_SOURCE: str from "../../aipl-mono/src/builtin_collect_ok.aipl";
+
+embed COUNT_SOURCE: str from "../../aipl-mono/src/builtin_count.aipl";
+
+embed COUNT_IF_IS_AT_LEAST_SOURCE: str from "../../aipl-mono/src/builtin_count_if_is_at_least.aipl";
+
+embed COUNT_IF_IS_AT_MOST_SOURCE: str from "../../aipl-mono/src/builtin_count_if_is_at_most.aipl";
+
+embed COUNT_IF_IS_EQUAL_SOURCE: str from "../../aipl-mono/src/builtin_count_if_is_equal.aipl";
+
+embed COUNT_IF_IS_GREATER_THAN_SOURCE: str from "../../aipl-mono/src/builtin_count_if_is_greater_than.aipl";
+
+embed COUNT_IF_IS_LESS_THAN_SOURCE: str from "../../aipl-mono/src/builtin_count_if_is_less_than.aipl";
+
+embed COUNT_IF_IS_NOT_EQUAL_SOURCE: str from "../../aipl-mono/src/builtin_count_if_is_not_equal.aipl";
+
+embed COUNT_IS_AT_LEAST_SOURCE: str from "../../aipl-mono/src/builtin_count_is_at_least.aipl";
+
+embed COUNT_IS_AT_MOST_SOURCE: str from "../../aipl-mono/src/builtin_count_is_at_most.aipl";
+
+embed COUNT_IS_EQUAL_SOURCE: str from "../../aipl-mono/src/builtin_count_is_equal.aipl";
+
+embed COUNT_IS_GREATER_THAN_SOURCE: str from "../../aipl-mono/src/builtin_count_is_greater_than.aipl";
+
+embed COUNT_IS_LESS_THAN_SOURCE: str from "../../aipl-mono/src/builtin_count_is_less_than.aipl";
+
+embed COUNT_IS_NOT_EQUAL_SOURCE: str from "../../aipl-mono/src/builtin_count_is_not_equal.aipl";
+
+embed COUNT_WHILE_SOURCE: str from "../../aipl-mono/src/builtin_count_while.aipl";
+
+embed DIFFERENCE_SOURCE: str from "../../aipl-mono/src/builtin_difference.aipl";
+
+embed DISTINCT_SOURCE: str from "../../aipl-mono/src/builtin_distinct.aipl";
+
+embed DROP_LAST_N_SOURCE: str from "../../aipl-mono/src/builtin_drop_last_n.aipl";
+
+embed ENSURE_NONEMPTY_SOURCE: str from "../../aipl-mono/src/builtin_ensure_nonempty.aipl";
+
+embed ERROR_OF_SOURCE: str from "../../aipl-mono/src/builtin_error_of.aipl";
+
+embed EXTEND_FILTER_SOURCE: str from "../../aipl-mono/src/builtin_extend_filter.aipl";
+
+embed EXTEND_MAP_SOURCE: str from "../../aipl-mono/src/builtin_extend_map.aipl";
+
+embed EXTEND_OPTIONAL_SOURCE: str from "../../aipl-mono/src/builtin_extend_optional.aipl";
+
+embed FILTER_MAP_REDUCE_SOURCE: str from "../../aipl-mono/src/builtin_filter_map_reduce.aipl";
+
+embed FIND_INDEX_SOURCE: str from "../../aipl-mono/src/builtin_find_index.aipl";
+
+embed FIND_MAP_SOURCE: str from "../../aipl-mono/src/builtin_find_map.aipl";
+
+embed FOLD_SOURCE: str from "../../aipl-mono/src/builtin_fold.aipl";
+
+embed GRID_GET_SOURCE: str from "../../aipl-mono/src/builtin_grid_get.aipl";
+
+embed GRID_OF_SOURCE: str from "../../aipl-mono/src/builtin_grid_of.aipl";
+
+embed GRID_TRY_SET_SOURCE: str from "../../aipl-mono/src/builtin_grid_try_set.aipl";
+
+embed INLINE_STR_SOURCE: str from "../../aipl-mono/src/builtin_inline_str.aipl";
+
+embed INSERT_SOURCE: str from "../../aipl-mono/src/builtin_insert.aipl";
+
+embed INT_PARSE_SOURCE: str from "../../aipl-mono/src/builtin_int_parse.aipl";
+
+embed INT_PARSE_UNSIGNED_SOURCE: str from "../../aipl-mono/src/builtin_int_parse_unsigned.aipl";
+
+embed INTERSECTION_SOURCE: str from "../../aipl-mono/src/builtin_intersection.aipl";
+
+embed INTERSPERSE_SOURCE: str from "../../aipl-mono/src/builtin_intersperse.aipl";
+
+embed IS_ALL_WHITESPACE_SOURCE: str from "../../aipl-mono/src/builtin_is_all_whitespace.aipl";
+
+embed IS_ERR_AND_SOURCE: str from "../../aipl-mono/src/builtin_is_err_and.aipl";
+
+embed IS_IN_BOUNDS_OF_SOURCE: str from "../../aipl-mono/src/builtin_is_in_bounds_of.aipl";
+
+embed IS_NONE_OR_SOURCE: str from "../../aipl-mono/src/builtin_is_none_or.aipl";
+
+embed IS_SOME_AND_SOURCE: str from "../../aipl-mono/src/builtin_is_some_and.aipl";
+
+embed JOIN_IS_EMPTY_SOURCE: str from "../../aipl-mono/src/builtin_join_is_empty.aipl";
+
+embed JOIN_IS_NONEMPTY_SOURCE: str from "../../aipl-mono/src/builtin_join_is_nonempty.aipl";
+
+embed MAP_ERR_SOURCE: str from "../../aipl-mono/src/builtin_map_err.aipl";
+
+embed MAP_FIND_IF_SOURCE: str from "../../aipl-mono/src/builtin_map_find_if.aipl";
+
+embed MAP_JOIN_SOURCE: str from "../../aipl-mono/src/builtin_map_join.aipl";
+
+embed MAP_OK_SOURCE: str from "../../aipl-mono/src/builtin_map_ok.aipl";
+
+embed MAP_REDUCE_SOURCE: str from "../../aipl-mono/src/builtin_map_reduce.aipl";
+
+embed MAP_TO_DICT_SOURCE: str from "../../aipl-mono/src/builtin_map_to_dict.aipl";
+
+embed MEASURE_SOURCE: str from "../../aipl-mono/src/builtin_measure.aipl";
+
+embed NONEMPTY_FIRST_SOURCE: str from "../../aipl-mono/src/builtin_nonempty_first.aipl";
+
+embed NONEMPTY_LAST_SOURCE: str from "../../aipl-mono/src/builtin_nonempty_last.aipl";
+
+embed ONLY_SOURCE: str from "../../aipl-mono/src/builtin_only.aipl";
+
+embed OPT_FOLD_SOURCE: str from "../../aipl-mono/src/builtin_opt_fold.aipl";
+
+embed PAD_SOURCE: str from "../../aipl-mono/src/builtin_pad.aipl";
+
+embed PARSE_JSON_SOURCE: str from "../../aipl-mono/src/builtin_parse_json.aipl";
+
+embed RANGE_SOURCE: str from "../../aipl-mono/src/builtin_range.aipl";
+
+embed READ_KEY_SOURCE: str from "../../aipl-mono/src/builtin_read_key.aipl";
+
+embed REDUCE_SOURCE: str from "../../aipl-mono/src/builtin_reduce.aipl";
+
+embed REMOVE_INDEX_SOURCE: str from "../../aipl-mono/src/builtin_remove_index.aipl";
+
+embed RENDER_SOURCE: str from "../../aipl-mono/src/builtin_render.aipl";
+
+embed REPEAT_SOURCE: str from "../../aipl-mono/src/builtin_repeat.aipl";
+
+embed REVERSE_FIND_MAP_SOURCE: str from "../../aipl-mono/src/builtin_reverse_find_map.aipl";
+
+embed SET_MAP_SOURCE: str from "../../aipl-mono/src/builtin_set_map.aipl";
+
+embed SORT_BY_SOURCE: str from "../../aipl-mono/src/builtin_sort_by.aipl";
+
+embed SPLIT_MAP_SOURCE: str from "../../aipl-mono/src/builtin_split_map.aipl";
+
+embed TABULATE_SOURCE: str from "../../aipl-mono/src/builtin_tabulate.aipl";
+
+embed TO_DICT_SOURCE: str from "../../aipl-mono/src/builtin_to_dict.aipl";
+
+embed TRIM_WHILE_SOURCE: str from "../../aipl-mono/src/builtin_trim_while.aipl";
+
+embed TRY_MAP_SOURCE: str from "../../aipl-mono/src/builtin_try_map.aipl";
+
+embed TUPLE_WINDOWS_SOURCE: str from "../../aipl-mono/src/builtin_tuple_windows.aipl";
+
+embed UNION_ALL_SOURCE: str from "../../aipl-mono/src/builtin_union_all.aipl";
+
+embed VALUE_OR_SOURCE: str from "../../aipl-mono/src/builtin_value_or.aipl";
+
+embed VALUE_OR_ERR_SOURCE: str from "../../aipl-mono/src/builtin_value_or_err.aipl";
+
+embed WORDS_SOURCE: str from "../../aipl-mono/src/builtin_words.aipl";
+
+embed ZIP_SOURCE: str from "../../aipl-mono/src/builtin_zip.aipl";
+
+embed DROP_FIRST_SOURCE: str from "../../aipl-mono/src/builtin_drop_first.aipl";
+
+embed DROP_LAST_SOURCE: str from "../../aipl-mono/src/builtin_drop_last.aipl";
+
+embed SEEDED_WITH_CLOCK_SOURCE: str from "../../aipl-mono/src/builtin_seeded_with_clock.aipl";
+
+embed WIDTH_SOURCE: str from "../../aipl-mono/src/builtin_width.aipl";
+
+embed SEEDED_WITH_INT_SOURCE: str from "../../aipl-mono/src/builtin_seeded_with_int.aipl";
+
+embed LAST_SOURCE: str from "../../aipl-mono/src/builtin_last.aipl";
+
+embed GRID_FROM_SOURCE: str from "../../aipl-mono/src/builtin_grid_from.aipl";
+
+embed FIRST_SOURCE: str from "../../aipl-mono/src/builtin_first.aipl";
+
+embed DROP_N_SOURCE: str from "../../aipl-mono/src/builtin_drop_n.aipl";
+
+embed EXTEND_FILTER_MAP_SOURCE: str from "../../aipl-mono/src/builtin_extend_filter_map.aipl";
+
+embed HEIGHT_SOURCE: str from "../../aipl-mono/src/builtin_height.aipl";
+
+embed GRID_IS_IN_BOUNDS_OF_SOURCE: str from "../../aipl-mono/src/builtin_grid_is_in_bounds_of.aipl";
+
 embed ALL_SOURCE: str from "../../aipl-mono/src/builtin_all.aipl";
 
 embed ANY_SOURCE: str from "../../aipl-mono/src/builtin_any.aipl";
@@ -421,11 +603,13 @@ pub fn builtin_table() -> BuiltinEntry[] {
             arm: Intersperse,
             import_name: "intersperse",
             definition: Written("builtin_intersperse.aipl"),
+            source: some(INTERSPERSE_SOURCE),
         },
         BuiltinEntry {
             arm: TupleWindows,
             import_name: "tuple_windows",
             definition: Written("builtin_tuple_windows.aipl"),
+            source: some(TUPLE_WINDOWS_SOURCE),
         },
         BuiltinEntry { arm: SameCase, import_name: "same_case", definition: Declared },
         BuiltinEntry { arm: CaseName, import_name: "case_name", definition: Declared },
@@ -434,133 +618,169 @@ pub fn builtin_table() -> BuiltinEntry[] {
             arm: CountIsLessThan,
             import_name: "count_is_less_than",
             definition: Written("builtin_count_is_less_than.aipl"),
+            source: some(COUNT_IS_LESS_THAN_SOURCE),
         },
         BuiltinEntry {
             arm: CountIsAtMost,
             import_name: "count_is_at_most",
             definition: Written("builtin_count_is_at_most.aipl"),
+            source: some(COUNT_IS_AT_MOST_SOURCE),
         },
         BuiltinEntry {
             arm: CountIsGreaterThan,
             import_name: "count_is_greater_than",
             definition: Written("builtin_count_is_greater_than.aipl"),
+            source: some(COUNT_IS_GREATER_THAN_SOURCE),
         },
         BuiltinEntry {
             arm: CountIsAtLeast,
             import_name: "count_is_at_least",
             definition: Written("builtin_count_is_at_least.aipl"),
+            source: some(COUNT_IS_AT_LEAST_SOURCE),
         },
         BuiltinEntry {
             arm: CountIsEqual,
             import_name: "count_is_equal",
             definition: Written("builtin_count_is_equal.aipl"),
+            source: some(COUNT_IS_EQUAL_SOURCE),
         },
         BuiltinEntry {
             arm: CountIsNotEqual,
             import_name: "count_is_not_equal",
             definition: Written("builtin_count_is_not_equal.aipl"),
+            source: some(COUNT_IS_NOT_EQUAL_SOURCE),
         },
         BuiltinEntry {
             arm: CountIfIsLessThan,
             import_name: "count_if_is_less_than",
             definition: Written("builtin_count_if_is_less_than.aipl"),
+            source: some(COUNT_IF_IS_LESS_THAN_SOURCE),
         },
         BuiltinEntry {
             arm: CountIfIsAtMost,
             import_name: "count_if_is_at_most",
             definition: Written("builtin_count_if_is_at_most.aipl"),
+            source: some(COUNT_IF_IS_AT_MOST_SOURCE),
         },
         BuiltinEntry {
             arm: CountIfIsGreaterThan,
             import_name: "count_if_is_greater_than",
             definition: Written("builtin_count_if_is_greater_than.aipl"),
+            source: some(COUNT_IF_IS_GREATER_THAN_SOURCE),
         },
         BuiltinEntry {
             arm: CountIfIsAtLeast,
             import_name: "count_if_is_at_least",
             definition: Written("builtin_count_if_is_at_least.aipl"),
+            source: some(COUNT_IF_IS_AT_LEAST_SOURCE),
         },
         BuiltinEntry {
             arm: CountIfIsEqual,
             import_name: "count_if_is_equal",
             definition: Written("builtin_count_if_is_equal.aipl"),
+            source: some(COUNT_IF_IS_EQUAL_SOURCE),
         },
         BuiltinEntry {
             arm: CountIfIsNotEqual,
             import_name: "count_if_is_not_equal",
             definition: Written("builtin_count_if_is_not_equal.aipl"),
+            source: some(COUNT_IF_IS_NOT_EQUAL_SOURCE),
         },
         BuiltinEntry {
             arm: First,
             import_name: "first",
             definition: Written("builtin_first.aipl"),
+            source: some(FIRST_SOURCE),
         },
-        BuiltinEntry { arm: Only, import_name: "only", definition: Written("builtin_only.aipl") },
+        BuiltinEntry {
+            arm: Only,
+            import_name: "only",
+            definition: Written("builtin_only.aipl"),
+            source: some(ONLY_SOURCE),
+        },
         BuiltinEntry {
             arm: GridGet,
             import_name: "grid_get",
             definition: Written("builtin_grid_get.aipl"),
+            source: some(GRID_GET_SOURCE),
         },
         BuiltinEntry {
             arm: GridFrom,
             import_name: "grid_from",
             definition: Written("builtin_grid_from.aipl"),
+            source: some(GRID_FROM_SOURCE),
         },
         BuiltinEntry {
             arm: GridOf,
             import_name: "grid_of",
             definition: Written("builtin_grid_of.aipl"),
+            source: some(GRID_OF_SOURCE),
         },
         BuiltinEntry {
             arm: GridTrySet,
             import_name: "grid_try_set",
             definition: Written("builtin_grid_try_set.aipl"),
+            source: some(GRID_TRY_SET_SOURCE),
         },
         BuiltinEntry {
             arm: Width,
             import_name: "width",
             definition: Written("builtin_width.aipl"),
+            source: some(WIDTH_SOURCE),
         },
         BuiltinEntry {
             arm: SeededWithInt,
             import_name: "seeded_with_int",
             definition: Written("builtin_seeded_with_int.aipl"),
+            source: some(SEEDED_WITH_INT_SOURCE),
         },
         BuiltinEntry {
             arm: SeededWithClock,
             import_name: "seeded_with_clock",
             definition: Written("builtin_seeded_with_clock.aipl"),
+            source: some(SEEDED_WITH_CLOCK_SOURCE),
         },
         BuiltinEntry {
             arm: Height,
             import_name: "height",
             definition: Written("builtin_height.aipl"),
+            source: some(HEIGHT_SOURCE),
         },
         BuiltinEntry {
             arm: IsInBoundsOf,
             import_name: "is_in_bounds_of",
             definition: Written("builtin_is_in_bounds_of.aipl"),
+            source: some(IS_IN_BOUNDS_OF_SOURCE),
         },
         BuiltinEntry {
             arm: GridIsInBoundsOf,
             import_name: "grid_is_in_bounds_of",
             definition: Written("builtin_grid_is_in_bounds_of.aipl"),
+            source: some(GRID_IS_IN_BOUNDS_OF_SOURCE),
         },
-        BuiltinEntry { arm: Last, import_name: "last", definition: Written("builtin_last.aipl") },
+        BuiltinEntry {
+            arm: Last,
+            import_name: "last",
+            definition: Written("builtin_last.aipl"),
+            source: some(LAST_SOURCE),
+        },
         BuiltinEntry {
             arm: NonemptyFirst,
             import_name: "nonempty_first",
             definition: Written("builtin_nonempty_first.aipl"),
+            source: some(NONEMPTY_FIRST_SOURCE),
         },
         BuiltinEntry {
             arm: NonemptyLast,
             import_name: "nonempty_last",
             definition: Written("builtin_nonempty_last.aipl"),
+            source: some(NONEMPTY_LAST_SOURCE),
         },
         BuiltinEntry {
             arm: EnsureNonempty,
             import_name: "ensure_nonempty",
             definition: Written("builtin_ensure_nonempty.aipl"),
+            source: some(ENSURE_NONEMPTY_SOURCE),
         },
         BuiltinEntry {
             arm: AssumeNonempty,
@@ -572,26 +792,31 @@ pub fn builtin_table() -> BuiltinEntry[] {
             arm: DropFirst,
             import_name: "drop_first",
             definition: Written("builtin_drop_first.aipl"),
+            source: some(DROP_FIRST_SOURCE),
         },
         BuiltinEntry {
             arm: DropLast,
             import_name: "drop_last",
             definition: Written("builtin_drop_last.aipl"),
+            source: some(DROP_LAST_SOURCE),
         },
         BuiltinEntry {
             arm: DropN,
             import_name: "drop_n",
             definition: Written("builtin_drop_n.aipl"),
+            source: some(DROP_N_SOURCE),
         },
         BuiltinEntry {
             arm: DropLastN,
             import_name: "drop_last_n",
             definition: Written("builtin_drop_last_n.aipl"),
+            source: some(DROP_LAST_N_SOURCE),
         },
         BuiltinEntry {
             arm: RemoveIndex,
             import_name: "remove_index",
             definition: Written("builtin_remove_index.aipl"),
+            source: some(REMOVE_INDEX_SOURCE),
         },
         BuiltinEntry { arm: ToStr, import_name: "to_str", definition: Declared },
         BuiltinEntry { arm: ToStrLen, import_name: "to_str_len", definition: Declared },
@@ -600,6 +825,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
             arm: TryMap,
             import_name: "try_map",
             definition: Written("builtin_try_map.aipl"),
+            source: some(TRY_MAP_SOURCE),
         },
         BuiltinEntry { arm: Filter, import_name: "filter", definition: Declared },
         BuiltinEntry { arm: FilterMap, import_name: "filter_map", definition: Declared },
@@ -615,13 +841,24 @@ pub fn builtin_table() -> BuiltinEntry[] {
             definition: Written("builtin_any.aipl"),
             source: some(ANY_SOURCE),
         },
-        BuiltinEntry { arm: Fold, import_name: "fold", definition: Written("builtin_fold.aipl") },
+        BuiltinEntry {
+            arm: Fold,
+            import_name: "fold",
+            definition: Written("builtin_fold.aipl"),
+            source: some(FOLD_SOURCE),
+        },
         BuiltinEntry {
             arm: OptFold,
             import_name: "opt_fold",
             definition: Written("builtin_opt_fold.aipl"),
+            source: some(OPT_FOLD_SOURCE),
         },
-        BuiltinEntry { arm: Zip, import_name: "zip", definition: Written("builtin_zip.aipl") },
+        BuiltinEntry {
+            arm: Zip,
+            import_name: "zip",
+            definition: Written("builtin_zip.aipl"),
+            source: some(ZIP_SOURCE),
+        },
         BuiltinEntry { arm: Trim, import_name: "trim", definition: Declared },
         BuiltinEntry { arm: HeapStr, import_name: "heap_str", definition: Declared },
         BuiltinEntry { arm: RopeStr, import_name: "rope_str", definition: Declared },
@@ -629,6 +866,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
             arm: InlineStr,
             import_name: "inline_str",
             definition: Written("builtin_inline_str.aipl"),
+            source: some(INLINE_STR_SOURCE),
         },
         BuiltinEntry {
             arm: PackInline,
@@ -646,6 +884,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
             arm: Measure,
             import_name: "measure",
             definition: Written("builtin_measure.aipl"),
+            source: some(MEASURE_SOURCE),
         },
         BuiltinEntry {
             arm: MeasureBegin,
@@ -675,6 +914,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
             arm: IsAllWhitespace,
             import_name: "is_all_whitespace",
             definition: Written("builtin_is_all_whitespace.aipl"),
+            source: some(IS_ALL_WHITESPACE_SOURCE),
         },
         BuiltinEntry { arm: StartsWith, import_name: "starts_with", definition: Declared },
         BuiltinEntry { arm: StartsWithAt, import_name: "starts_with_at", definition: Declared },
@@ -684,6 +924,7 @@ pub fn builtin_table() -> BuiltinEntry[] {
             arm: Range,
             import_name: "range",
             definition: Written("builtin_range.aipl"),
+            source: some(RANGE_SOURCE),
         },
         BuiltinEntry { arm: IsNonempty, import_name: "is_nonempty", definition: Declared },
         BuiltinEntry { arm: IsEmpty, import_name: "is_empty", definition: Declared },
@@ -693,24 +934,28 @@ pub fn builtin_table() -> BuiltinEntry[] {
             arm: ExtendOptional,
             import_name: "extend_optional",
             definition: Written("builtin_extend_optional.aipl"),
+            source: some(EXTEND_OPTIONAL_SOURCE),
             public: false,
         },
         BuiltinEntry {
             arm: ExtendMap,
             import_name: "extend_map",
             definition: Written("builtin_extend_map.aipl"),
+            source: some(EXTEND_MAP_SOURCE),
             public: false,
         },
         BuiltinEntry {
             arm: ExtendFilter,
             import_name: "extend_filter",
             definition: Written("builtin_extend_filter.aipl"),
+            source: some(EXTEND_FILTER_SOURCE),
             public: false,
         },
         BuiltinEntry {
             arm: ExtendFilterMap,
             import_name: "extend_filter_map",
             definition: Written("builtin_extend_filter_map.aipl"),
+            source: some(EXTEND_FILTER_MAP_SOURCE),
             public: false,
         },
         BuiltinEntry { arm: Reserve, import_name: "reserve", definition: Declared, public: false },
@@ -719,41 +964,49 @@ pub fn builtin_table() -> BuiltinEntry[] {
             arm: IsSomeAnd,
             import_name: "is_some_and",
             definition: Written("builtin_is_some_and.aipl"),
+            source: some(IS_SOME_AND_SOURCE),
         },
         BuiltinEntry {
             arm: IsNoneOr,
             import_name: "is_none_or",
             definition: Written("builtin_is_none_or.aipl"),
+            source: some(IS_NONE_OR_SOURCE),
         },
         BuiltinEntry {
             arm: IsErrAnd,
             import_name: "is_err_and",
             definition: Written("builtin_is_err_and.aipl"),
+            source: some(IS_ERR_AND_SOURCE),
         },
         BuiltinEntry {
             arm: MapErr,
             import_name: "map_err",
             definition: Written("builtin_map_err.aipl"),
+            source: some(MAP_ERR_SOURCE),
         },
         BuiltinEntry {
             arm: ErrorOf,
             import_name: "error_of",
             definition: Written("builtin_error_of.aipl"),
+            source: some(ERROR_OF_SOURCE),
         },
         BuiltinEntry {
             arm: MapOk,
             import_name: "map_ok",
             definition: Written("builtin_map_ok.aipl"),
+            source: some(MAP_OK_SOURCE),
         },
         BuiltinEntry {
             arm: IntParse,
             import_name: "int_parse",
             definition: Written("builtin_int_parse.aipl"),
+            source: some(INT_PARSE_SOURCE),
         },
         BuiltinEntry {
             arm: IntParseUnsigned,
             import_name: "int_parse_unsigned",
             definition: Written("builtin_int_parse_unsigned.aipl"),
+            source: some(INT_PARSE_UNSIGNED_SOURCE),
             public: false,
         },
         BuiltinEntry { arm: IsSpace, import_name: "is_space", definition: Declared },
@@ -765,26 +1018,31 @@ pub fn builtin_table() -> BuiltinEntry[] {
             arm: TrimWhile,
             import_name: "trim_while",
             definition: Written("builtin_trim_while.aipl"),
+            source: some(TRIM_WHILE_SOURCE),
         },
         BuiltinEntry {
             arm: Words,
             import_name: "words",
             definition: Written("builtin_words.aipl"),
+            source: some(WORDS_SOURCE),
         },
         BuiltinEntry {
             arm: CartesianProduct,
             import_name: "cartesian_product",
             definition: Written("builtin_cartesian_product.aipl"),
+            source: some(CARTESIAN_PRODUCT_SOURCE),
         },
         BuiltinEntry {
             arm: Count,
             import_name: "count",
             definition: Written("builtin_count.aipl"),
+            source: some(COUNT_SOURCE),
         },
         BuiltinEntry {
             arm: CountWhile,
             import_name: "count_while",
             definition: Written("builtin_count_while.aipl"),
+            source: some(COUNT_WHILE_SOURCE),
         },
         BuiltinEntry {
             arm: CountIf,
@@ -802,81 +1060,97 @@ pub fn builtin_table() -> BuiltinEntry[] {
             arm: CollectArms,
             import_name: "collect_arms",
             definition: Written("builtin_collect_arms.aipl"),
+            source: some(COLLECT_ARMS_SOURCE),
         },
         BuiltinEntry {
             arm: AsCase,
             import_name: "as_case",
             definition: Written("builtin_as_case.aipl"),
+            source: some(AS_CASE_SOURCE),
         },
         BuiltinEntry {
             arm: CollectOk,
             import_name: "collect_ok",
             definition: Written("builtin_collect_ok.aipl"),
+            source: some(COLLECT_OK_SOURCE),
         },
         BuiltinEntry {
             arm: MapFindIf,
             import_name: "map_find_if",
             definition: Written("builtin_map_find_if.aipl"),
+            source: some(MAP_FIND_IF_SOURCE),
         },
         BuiltinEntry {
             arm: MapJoin,
             import_name: "map_join",
             definition: Written("builtin_map_join.aipl"),
+            source: some(MAP_JOIN_SOURCE),
         },
         BuiltinEntry {
             arm: JoinIsNonempty,
             import_name: "join_is_nonempty",
             definition: Written("builtin_join_is_nonempty.aipl"),
+            source: some(JOIN_IS_NONEMPTY_SOURCE),
         },
         BuiltinEntry {
             arm: JoinIsEmpty,
             import_name: "join_is_empty",
             definition: Written("builtin_join_is_empty.aipl"),
+            source: some(JOIN_IS_EMPTY_SOURCE),
         },
         BuiltinEntry {
             arm: Reduce,
             import_name: "reduce",
             definition: Written("builtin_reduce.aipl"),
+            source: some(REDUCE_SOURCE),
         },
         BuiltinEntry {
             arm: MapReduce,
             import_name: "map_reduce",
             definition: Written("builtin_map_reduce.aipl"),
+            source: some(MAP_REDUCE_SOURCE),
         },
         BuiltinEntry {
             arm: FilterMapReduce,
             import_name: "filter_map_reduce",
             definition: Written("builtin_filter_map_reduce.aipl"),
+            source: some(FILTER_MAP_REDUCE_SOURCE),
         },
         BuiltinEntry {
             arm: SplitMap,
             import_name: "split_map",
             definition: Written("builtin_split_map.aipl"),
+            source: some(SPLIT_MAP_SOURCE),
         },
         BuiltinEntry {
             arm: FindMap,
             import_name: "find_map",
             definition: Written("builtin_find_map.aipl"),
+            source: some(FIND_MAP_SOURCE),
         },
         BuiltinEntry {
             arm: ReverseFindMap,
             import_name: "reverse_find_map",
             definition: Written("builtin_reverse_find_map.aipl"),
+            source: some(REVERSE_FIND_MAP_SOURCE),
         },
         BuiltinEntry {
             arm: FindIndex,
             import_name: "find_index",
             definition: Written("builtin_find_index.aipl"),
+            source: some(FIND_INDEX_SOURCE),
         },
         BuiltinEntry {
             arm: ValueOr,
             import_name: "value_or",
             definition: Written("builtin_value_or.aipl"),
+            source: some(VALUE_OR_SOURCE),
         },
         BuiltinEntry {
             arm: ValueOrErr,
             import_name: "value_or_err",
             definition: Written("builtin_value_or_err.aipl"),
+            source: some(VALUE_OR_ERR_SOURCE),
         },
         BuiltinEntry { arm: Contains, import_name: "contains", definition: Declared },
         BuiltinEntry { arm: Has, import_name: "has", definition: Declared, library: "sets" },
@@ -931,12 +1205,14 @@ pub fn builtin_table() -> BuiltinEntry[] {
             arm: ReadKey,
             import_name: "read_key",
             definition: Written("builtin_read_key.aipl"),
+            source: some(READ_KEY_SOURCE),
             exports: ["Key", "UpArrow", "DownArrow", "LeftArrow", "RightArrow", "Other"],
         },
         BuiltinEntry {
             arm: ParseJson,
             import_name: "parse",
             definition: Written("builtin_parse_json.aipl"),
+            source: some(PARSE_JSON_SOURCE),
             exports: ["Json", "Member", "Null", "Bool", "Number", "String", "Array", "Object"],
             library: "json",
         },
@@ -979,30 +1255,35 @@ pub fn builtin_table() -> BuiltinEntry[] {
             arm: UnionAll,
             import_name: "union_all",
             definition: Written("builtin_union_all.aipl"),
+            source: some(UNION_ALL_SOURCE),
             library: "sets",
         },
         BuiltinEntry {
             arm: SetMap,
             import_name: "set_map",
             definition: Written("builtin_set_map.aipl"),
+            source: some(SET_MAP_SOURCE),
             library: "sets",
         },
         BuiltinEntry {
             arm: Difference,
             import_name: "difference",
             definition: Written("builtin_difference.aipl"),
+            source: some(DIFFERENCE_SOURCE),
             library: "sets",
         },
         BuiltinEntry {
             arm: Intersection,
             import_name: "intersection",
             definition: Written("builtin_intersection.aipl"),
+            source: some(INTERSECTION_SOURCE),
             library: "sets",
         },
         BuiltinEntry {
             arm: Insert,
             import_name: "insert",
             definition: Written("builtin_insert.aipl"),
+            source: some(INSERT_SOURCE),
             library: "sets",
         },
         BuiltinEntry { arm: Get, import_name: "get", definition: Declared },
@@ -1013,11 +1294,13 @@ pub fn builtin_table() -> BuiltinEntry[] {
             arm: ToDict,
             import_name: "to_dict",
             definition: Written("builtin_to_dict.aipl"),
+            source: some(TO_DICT_SOURCE),
         },
         BuiltinEntry {
             arm: MapToDict,
             import_name: "map_to_dict",
             definition: Written("builtin_map_to_dict.aipl"),
+            source: some(MAP_TO_DICT_SOURCE),
         },
         BuiltinEntry { arm: Hash, import_name: "hash", definition: Declared },
         BuiltinEntry { arm: Min, import_name: "min", definition: Declared },
@@ -1044,11 +1327,13 @@ pub fn builtin_table() -> BuiltinEntry[] {
             arm: SortBy,
             import_name: "sort_by",
             definition: Written("builtin_sort_by.aipl"),
+            source: some(SORT_BY_SOURCE),
         },
         BuiltinEntry {
             arm: Repeat,
             import_name: "repeat",
             definition: Written("builtin_repeat.aipl"),
+            source: some(REPEAT_SOURCE),
         },
         BuiltinEntry { arm: With, import_name: "with", definition: Declared },
         BuiltinEntry { arm: TrySet, import_name: "try_set", definition: Declared },
@@ -1120,22 +1405,26 @@ pub fn builtin_table() -> BuiltinEntry[] {
             arm: Render,
             import_name: "render",
             definition: Written("builtin_render.aipl"),
+            source: some(RENDER_SOURCE),
         },
         BuiltinEntry {
             arm: Distinct,
             import_name: "distinct",
             definition: Written("builtin_distinct.aipl"),
+            source: some(DISTINCT_SOURCE),
         },
         BuiltinEntry {
             arm: Pad,
             import_name: "pad",
             definition: Written("builtin_pad.aipl"),
+            source: some(PAD_SOURCE),
             exports: ["Direction", "Left", "Right"],
         },
         BuiltinEntry {
             arm: Tabulate,
             import_name: "tabulate",
             definition: Written("builtin_tabulate.aipl"),
+            source: some(TABULATE_SOURCE),
             exports: ["Column"],
             library: "tabulate",
         },
