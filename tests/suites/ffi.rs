@@ -1470,7 +1470,7 @@ fn an_aipl_source_is_named_for_its_builtin_and_the_table_carries_it() {
     aipl::codegen::install_parser_hooks();
     use aipl_syntax::builtin::Builtin;
     for b in Builtin::all() {
-        let Some(path) = b.source_path() else {
+        let Some(path) = b.source_path(std::path::Path::new("/r")) else {
             continue;
         };
         assert!(

@@ -294,6 +294,17 @@ pub fn set_root_label_hook(hook: RootLabelHook) {
     let _ = ROOT_LABEL_HOOK.set(hook);
 }
 
+/// The directory the builtins' files are named under: the project root, or the working directory
+/// when there is none. Canonicalized when it exists, as the paths of the files that import by path
+/// are, so one file has one name; the builtins' own directory need not exist.
+fn builtin_root(project_root: Option<&Path>) -> PathBuf {
+    let root = project_root
+        .map(Path::to_path_buf)
+        .or_else(|| std::env::current_dir().ok())
+        .unwrap_or_default();
+    root.canonicalize().unwrap_or(root)
+}
+
 /// Every file of the program that `queue` starts, by path: the files in it, the files they import,
 /// and the AIPL-implemented builtins all of those reach. The work is the dogfooded `load_files`
 /// (`load_files.aipl`): this is the one place the loader's AIPL meets a disk, and it only hands
@@ -306,10 +317,7 @@ fn load_files(
         "load_files hook not installed before loading a program \
          (call install_parser_hooks first)",
     );
-    // Canonicalized when it exists, as the paths of the files that import by path are, so one file
-    // has one name; it need not exist, since nothing is read from it.
-    let builtin_dir = aipl_syntax::builtin::Builtin::source_dir();
-    let builtin_dir = builtin_dir.canonicalize().unwrap_or(builtin_dir);
+    let builtin_dir = aipl_syntax::builtin::Builtin::source_dir(&builtin_root(project_root));
     let files = hook(&queue, project_root, &builtin_dir)?;
     Ok(files
         .into_iter()
@@ -572,9 +580,7 @@ fn load_queue(
             {
                 // A type or case the builtin's source defines: the name it has
                 // in that file, which is loaded because this file imports it.
-                let source = builtin
-                    .source_path()
-                    .map(|path| path.canonicalize().unwrap_or(path));
+                let source = builtin.source_path(&builtin_root(project_root));
                 let found = source
                     .as_ref()
                     .and_then(|p| local_views.get(p))

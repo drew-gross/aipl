@@ -117,12 +117,11 @@ pub const NETWORK_LIBRARY: &str = "network";
 /// The library of the window operations: `import { show_window } from gui;`.
 pub const GUI_LIBRARY: &str = "gui";
 
-/// The directory the builtins' files are named in, `aipl-mono/src/` of the tree the compiler was
-/// built from. The table carries each file's text, so no builtin is read from it: it is the name a
-/// builtin's file has, which diagnostics, the loader's file table and the language server go by.
-/// It is also where the one builtin that imports the compiler's own sources by path (`parse` in
-/// `json`) finds them, which is why it is a real directory and not a made-up one.
-const SOURCE_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../aipl-mono/src");
+/// Where the builtins' files are named, relative to the root of the project the compiler is run in:
+/// the directory they have in the compiler's own repository. The table carries each file's text, so
+/// no builtin is read from it, and it need not exist. It is the name a builtin's file has, which
+/// diagnostics, the loader's file table and the language server go by.
+const SOURCE_DIR: &str = "crates/aipl-mono/src";
 
 impl Builtin {
     /// Every importable builtin.
@@ -266,15 +265,15 @@ impl Builtin {
         matches!(self.definition, Definition::Aipl { .. })
     }
 
-    /// The directory the AIPL sources of the builtins are named in: see [`SOURCE_DIR`].
-    pub fn source_dir() -> PathBuf {
-        PathBuf::from(SOURCE_DIR)
+    /// The directory the AIPL sources of the builtins are named in, under `root`: see [`SOURCE_DIR`].
+    pub fn source_dir(root: &std::path::Path) -> PathBuf {
+        root.join(SOURCE_DIR)
     }
 
-    /// The path of its AIPL source, or `None` for a described builtin.
-    pub fn source_path(&self) -> Option<PathBuf> {
+    /// The path of its AIPL source under `root`, or `None` for a described builtin.
+    pub fn source_path(&self, root: &std::path::Path) -> Option<PathBuf> {
         match self.definition {
-            Definition::Aipl { file } => Some(Builtin::source_dir().join(file)),
+            Definition::Aipl { file } => Some(Builtin::source_dir(root).join(file)),
             Definition::Declared | Definition::Described { .. } => None,
         }
     }

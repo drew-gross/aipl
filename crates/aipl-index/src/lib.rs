@@ -290,7 +290,7 @@ fn builtin_definition(found: &'static aipl_syntax::builtin::Builtin) -> Option<B
     match found.definition {
         aipl_syntax::builtin::Definition::Aipl { .. } => {
             // The table carries the file's text; the path is the name the compiler gives the file.
-            let path = found.source_path()?;
+            let path = found.source_path(Path::new(""))?;
             let source = found.source?.to_string();
             let symbol = parsed_builtin_source(&path, &source)?.define(name)?.clone();
             Some(Builtin {
