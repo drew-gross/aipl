@@ -200,12 +200,8 @@ pub struct LoadedFile {
     pub source: String,
     /// Functions + structs from this file (imports stripped out).
     pub items: Vec<Item>,
-    /// `import { ... } from "./other"` declarations. `from` resolved to
-    /// a canonical path.
+    /// The file's `import { ... } from ...;` declarations, each with where it comes from resolved.
     pub imports: Vec<ResolvedImport>,
-    /// `import { ... } from builtins;` or from another builtin library — the
-    /// builtin names this file brings into scope (each possibly aliased).
-    pub builtin_imports: Vec<LibraryImport>,
     /// Whether the file writes a grid type, which makes grid operations of its
     /// indexes and literals.
     pub mentions_grid: bool,
@@ -220,21 +216,24 @@ pub struct LoadedFile {
     pub builtin: bool,
 }
 
-/// One name imported from a builtin library, and the library it came from.
-pub struct LibraryImport {
-    pub library: String,
-    pub name: ImportName,
-    /// Where the library is named (`builtins`, `json`), for a diagnostic about the import as
-    /// a whole.
-    pub source_span: Span,
-}
-
-pub struct ResolvedImport {
-    pub names: Vec<ImportName>,
-    pub from: PathBuf,
-    /// What the import wrote, and where, for a diagnostic about it.
-    pub written: String,
-    pub span: Span,
+/// One `import { ... } from ...;` of a file. `span` is where the source is named, for a diagnostic
+/// about the import as a whole.
+pub enum ResolvedImport {
+    /// `from "./other.aipl"`: another file, `from` resolved to a canonical path and `written` the
+    /// path as the importer wrote it.
+    FromFile {
+        names: Vec<ImportName>,
+        from: PathBuf,
+        written: String,
+        span: Span,
+    },
+    /// `from builtins` or from another builtin library, `library` its name: the builtin names the
+    /// file brings into scope (each possibly aliased).
+    FromLibrary {
+        names: Vec<ImportName>,
+        library: String,
+        span: Span,
+    },
 }
 
 /// A file the loader is asked to load: one to read from the disk, or one whose text it was given.
@@ -443,17 +442,17 @@ fn load_queue(
         let resolved: Vec<(String, Span, String)> = file
             .imports
             .iter()
-            .flat_map(|imp| {
-                let from_view = local_views.get(&imp.from);
-                let from_exports = importables.get(&imp.from);
-                imp.names.iter().map(move |n| {
+            .filter_map(|imp| match imp {
+                ResolvedImport::FromFile { names, from, .. } => Some((names, from)),
+                ResolvedImport::FromLibrary { .. } => None,
+            })
+            .flat_map(|(names, from)| {
+                let from_view = local_views.get(from);
+                let from_exports = importables.get(from);
+                names.iter().map(move |n| {
                     let Some(mangled) = from_view.and_then(|v| v.get(&n.name).cloned()) else {
                         return Err(Error::at(
-                            format!(
-                                "\"{}\" is not exported by {}",
-                                n.name,
-                                file_label(&imp.from)
-                            ),
+                            format!("\"{}\" is not exported by {}", n.name, file_label(from)),
                             n.span.clone(),
                         ));
                     };
@@ -464,7 +463,7 @@ fn load_queue(
                             format!(
                                 "\"{}\" is private; mark it `pub` in {} to import it",
                                 n.name,
-                                file_label(&imp.from),
+                                file_label(from),
                             ),
                             n.span.clone(),
                         ));
@@ -509,10 +508,21 @@ fn load_queue(
         // (e.g. `len` -> `__builtin_len`), which codegen recognizes.
         // Validate each name is actually a builtin and doesn't clash
         // with a local item or another import.
-        for import in &file.builtin_imports {
-            let n = &import.name;
+        let library_names = file
+            .imports
+            .iter()
+            .filter_map(|imp| match imp {
+                ResolvedImport::FromLibrary {
+                    names,
+                    library,
+                    span,
+                } => Some((names, library, span)),
+                ResolvedImport::FromFile { .. } => None,
+            })
+            .flat_map(|(names, library, span)| names.iter().map(move |n| (n, library, span)));
+        for (n, library, source_span) in library_names {
             let local = n.local();
-            let library = import.library.as_str();
+            let library = library.as_str();
             if !aipl_syntax::builtin::Builtin::is_library(library) {
                 return Err(failure(
                     path,
@@ -521,7 +531,7 @@ fn load_queue(
                             "there is no builtin library named \"{library}\"; the libraries are {}",
                             aipl_syntax::builtin::Builtin::libraries().join(", ")
                         ),
-                        import.source_span.clone(),
+                        source_span.clone(),
                     ),
                 ));
             }
@@ -2106,8 +2116,17 @@ fn refuse_sectioned_imports(
     in_load_order.sort_by_key(|(_, file)| file.index);
     for (importer, file) in in_load_order {
         for import in &file.imports {
+            let ResolvedImport::FromFile {
+                from,
+                written,
+                span,
+                ..
+            } = import
+            else {
+                continue;
+            };
             let Some(name) = files
-                .get(&import.from)
+                .get(from)
                 .and_then(|imported| first_section_name(&imported.source))
             else {
                 continue;
@@ -2117,9 +2136,9 @@ fn refuse_sectioned_imports(
                     "import {:?}: that file has a `--- {name} ---` section, which makes it a case \
                      of its own, and a file with sections cannot be imported — move what is shared \
                      into a file without sections",
-                    import.written
+                    written
                 ),
-                import.span.clone(),
+                span.clone(),
             );
             return Err(attributed(project_root, files, importer, error));
         }

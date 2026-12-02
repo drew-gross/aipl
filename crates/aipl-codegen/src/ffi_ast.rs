@@ -125,7 +125,6 @@ fn loaded_file(v: &FfiValue) -> R<aipl_loader::LoadedFile> {
         source: text(field(v, "source")?)?,
         items: each(field(v, "items")?, item)?,
         imports: each(field(v, "imports")?, resolved_import)?,
-        builtin_imports: each(field(v, "builtin_imports")?, library_import)?,
         mentions_grid: flag(field(v, "mentions_grid")?)?,
         syntax_builtins: each(field(v, "syntax_builtins")?, |callee| {
             let (case, _) = variant(callee)?;
@@ -138,19 +137,21 @@ fn loaded_file(v: &FfiValue) -> R<aipl_loader::LoadedFile> {
 }
 
 fn resolved_import(v: &FfiValue) -> R<aipl_loader::ResolvedImport> {
-    Ok(aipl_loader::ResolvedImport {
-        names: each(field(v, "names")?, import_name)?,
-        from: text(field(v, "target")?)?.into(),
-        written: text(field(v, "written")?)?,
-        span: span(field(v, "span")?)?,
-    })
-}
-
-fn library_import(v: &FfiValue) -> R<aipl_loader::LibraryImport> {
-    Ok(aipl_loader::LibraryImport {
-        library: text(field(v, "library")?)?,
-        name: import_name(field(v, "name")?)?,
-        source_span: span(field(v, "source_span")?)?,
+    let (case, payload) = variant(v)?;
+    let names = each(at(payload, 0, case)?, import_name)?;
+    Ok(match case {
+        "FromFile" => aipl_loader::ResolvedImport::FromFile {
+            names,
+            from: text(at(payload, 1, case)?)?.into(),
+            written: text(at(payload, 2, case)?)?,
+            span: span(at(payload, 3, case)?)?,
+        },
+        "FromLibrary" => aipl_loader::ResolvedImport::FromLibrary {
+            names,
+            library: text(at(payload, 1, case)?)?,
+            span: span(at(payload, 2, case)?)?,
+        },
+        other => return Err(unknown("ResolvedImport", other)),
     })
 }
 

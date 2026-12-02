@@ -120,7 +120,6 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
-  merge LibraryImport and ResolvedImport with an internal variant to distinguish builtin vs. not
   embed the builtin sources in the binary (maybe post-parse/lint/etc. even?)
   make desugar able to return error for e.g. "continue is not supported in this position"
   without_continues (and other lowering steps) should be implemented as refinements and continue_not_lowered shouldn't be a lint it should just fall out of the refinement

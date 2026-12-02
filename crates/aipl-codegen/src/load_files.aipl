@@ -21,7 +21,6 @@
 
 import {
     Span,
-    as_case,
     collect_arms,
     collect_ok,
     contains,
@@ -79,12 +78,14 @@ variant Pending =
     | Text(path: str, source: str)
     | Builtin(path: str)
 
-# What a file imports by path: the file it names, as the importer wrote it and where.
-struct ResolvedImport { names: ImportName[], target: str, written: str, span: Span }
-
-# One name imported from a builtin library, and the library it came from. `source_span` is where
-# the library is named (`builtins`, `json`), for a diagnostic about the import as a whole.
-struct LibraryImport { library: str, name: ImportName, source_span: Span }
+# One `import { .. } from ..` of a file, with where it comes from resolved. `span` is where the
+# source is named, for a diagnostic about the import as a whole.
+variant ResolvedImport =
+    # From another file: `target` is its path, resolved against the importing file, and `written` is
+    # the path as the importer wrote it.
+    | FromFile(names: ImportName[], target: str, written: str, span: Span)
+    # From a builtin library (`builtins`, `json`).
+    | FromLibrary(names: ImportName[], library: str, span: Span)
 
 # A file, loaded.
 struct LoadedFile {
@@ -94,7 +95,6 @@ struct LoadedFile {
     // The file's declarations, less its imports.
     items: Item[],
     imports: ResolvedImport[],
-    builtin_imports: LibraryImport[],
     // Whether the file writes a grid type, which makes grid operations of its indexes and literals.
     mentions_grid: bool,
     // The AIPL-implemented builtins the file calls without importing them: the ones its syntax is
@@ -164,6 +164,7 @@ pub fn load_files(
         // it was queued, whoever imports it, and a relative name that no source answers is reported
         // once the rest are in.
         for (let dependency : loaded.imports
+            .collect_arms::<FromFile>()
             .filter(
                 |dependency| dependency.target.is_absolute() && !supplied.contains(
                     dependency.target,
@@ -240,8 +241,8 @@ pub fn load_files(
         assert(supplied$path == ["./main.aipl", "./lib.aipl"]);
         assert(supplied$index == [0, 1]);
         assert(supplied$builtin == [false, false]);
-        assert(supplied[0]?.imports$target == ["./lib.aipl"]);
-        assert(supplied[0]?.imports$written == ["./lib.aipl"]);
+        assert(supplied[0]?.imports.collect_arms::<FromFile>()$target == ["./lib.aipl"]);
+        assert(supplied[0]?.imports.collect_arms::<FromFile>()$written == ["./lib.aipl"]);
 
         // A file is read when it is imported by path, depth-first.
         mut read: str[] = [];
@@ -356,8 +357,13 @@ fn imported_by(self: Pending) -> ImportedBy? {
 # written as, and, when it is a builtin's own file, the one it implements (the root of `aipl check`
 # defines its builtin rather than importing it).
 fn reached(self: LoadedFile, table: BuiltinEntry[], is_builtin: bool) -> Callee[] {
-    let imported = self.builtin_imports
-        .map(|dependency| table.imported_callee(dependency.library, dependency.name.name))
+    let imported = self.imports
+        .collect_arms::<FromLibrary>()
+        .map(|bringing| bringing.names.map(|name| table.imported_callee(
+            bringing.library,
+            name.name,
+        )))
+        .join()
         .collect_ok();
     let implemented = if (is_builtin) {
         table.implemented_in(self.path.file_label())
@@ -409,6 +415,7 @@ fn unprovided(files: LoadedFile[], failed: str[]) -> Diagnostic[] {
     files
         .map(
             |file| file.imports
+                .collect_arms::<FromFile>()
                 .filter(
                     |dependency| !dependency.target.is_absolute() && !settled.contains(
                         dependency.target,
@@ -468,22 +475,18 @@ fn prepared(path: str, source: str, items: Item[], type_uses: Span[]) -> LoadedF
         mentions_grid: declarations.mentions_grid(),
         syntax_builtins: declarations.syntax_builtins(builtin_table()),
         items: declarations,
-        imports: imports.map(|decl| path_import(path, decl)).collect_ok(),
-        builtin_imports: imports.map(library_imports).join(),
+        imports: imports$resolved(path),
         type_uses,
         builtin: false,
     }
 }
 
-fn path_import(path: str, ImportDecl { names, source, source_span }) -> ResolvedImport? {
-    let Path(written) = source.as_case::<Path>()?;
-    some(ResolvedImport { names, target: import_path(path, written), written, span: source_span })
-}
-
-fn library_imports(ImportDecl { names, source, source_span }) -> LibraryImport[] {
+# `self`, an import of the file at `path`, with its source resolved: a path against `path`.
+fn resolved(self: ImportDecl, path: str) -> ResolvedImport {
+    let ImportDecl { names, source, source_span } = self;
     match (source) {
-        Path(..) => [],
-        Builtins => names.map(|name| LibraryImport { library: "builtins", name, source_span }),
-        Library(library) => names.map(|name| LibraryImport { library, name, source_span }),
+        Path(written) => FromFile(names, import_path(path, written), written, source_span),
+        Builtins => FromLibrary(names, "builtins", source_span),
+        Library(library) => FromLibrary(names, library, source_span),
     }
 }

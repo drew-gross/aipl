@@ -74,28 +74,31 @@
         <section class="item" id="item-ResolvedImport">
           <h3>
             <a class="anchor" href="#item-ResolvedImport">ResolvedImport</a>
-            <span class="kind kind-struct">struct</span>
+            <span class="kind kind-variant">variant</span>
           </h3>
-          <pre class="signature"><code>struct ResolvedImport</code></pre>
+          <pre class="signature"><code>variant ResolvedImport</code></pre>
 
-          <div class="doc"><p>What a file imports by path: the file it names, as the importer wrote it and where.</p></div>
-
-
-
-        </section>
+          <div class="doc"><p>One <code>import { .. } from ..</code> of a file, with where it comes from resolved. <code>span</code> is where the source is named, for a diagnostic about the import as a whole.</p></div>
 
 
 
-        <section class="item" id="item-LibraryImport">
-          <h3>
-            <a class="anchor" href="#item-LibraryImport">LibraryImport</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct LibraryImport</code></pre>
+          <ul class="cases">
 
-          <div class="doc"><p>One name imported from a builtin library, and the library it came from. <code>source_span</code> is where the library is named (<code>builtins</code>, <code>json</code>), for a diagnostic about the import as a whole.</p></div>
+            <li id="item-FromFile"><code>FromFile(names: ImportName[], target: str, written: str, span: Span)</code>
+
+              <div class="doc"><p>From another file: <code>target</code> is its path, resolved against the importing file, and <code>written</code> is the path as the importer wrote it.</p></div>
 
 
+            </li>
+
+            <li id="item-FromLibrary"><code>FromLibrary(names: ImportName[], library: str, span: Span)</code>
+
+              <div class="doc"><p>From a builtin library (<code>builtins</code>, <code>json</code>).</p></div>
+
+
+            </li>
+
+          </ul>
 
         </section>
 
@@ -318,29 +321,14 @@
 
 
 
-        <section class="item" id="item-path_import">
+        <section class="item" id="item-resolved">
           <h3>
-            <a class="anchor" href="#item-path_import">path_import</a>
+            <a class="anchor" href="#item-resolved">resolved</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn path_import(path: str, __spat$19144: ImportDecl) -&#62; ResolvedImport?</code></pre>
+          <pre class="signature"><code>fn resolved(self: ImportDecl, path: str) -&#62; ResolvedImport</code></pre>
 
-          <p class="undocumented">Undocumented.</p>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-library_imports">
-          <h3>
-            <a class="anchor" href="#item-library_imports">library_imports</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn library_imports(__spat$19380: ImportDecl) -&#62; LibraryImport[]</code></pre>
-
-          <p class="undocumented">Undocumented.</p>
+          <div class="doc"><p><code>self</code>, an import of the file at <code>path</code>, with its source resolved: a path against <code>path</code>.</p></div>
 
 
 
