@@ -741,3 +741,28 @@ directory that mirrors its place there. That makes a case's name the same in the
 `check`, and in `aipl report`: `./tests/cases/structs/err_duplicate_struct.aipl` in the loader error
 and in the caret block, and in a baked `assert`.
 
+
+### Where the code falls short
+
+The principle is the design; these are the places the implementation does not yet follow it.
+
+- **The root is the working directory, not the compiler's location.** `check`, `report` and `run`
+  take the directory they are run in. That is the compiler's directory when it is run as `./aipl`,
+  and a different one when it is not.
+- **The builtins live outside every project.** Their `.aipl` sources are read at run time from the
+  directory the compiler was built in (`SOURCE_DIR` in `aipl-syntax`), a path fixed at build time, so
+  a compiler copied to another machine cannot read them. They are also exempt from the import
+  boundary below, as is anything a builtin imports: `builtin_parse_json.aipl` imports the compiler's
+  own sources by path.
+- **The import boundary is lexical.** An import that resolves outside the project root is refused
+  where it is written, but the check reads the path, not the disk: a symlink inside the root that
+  points outside is not seen. A file named on the command line is read wherever it is, and only the
+  files it imports are held to the root.
+- **A few environment variables change how a program is built.** `AIPL_OPT_ROUNDS` and
+  `AIPL_INLINE_MAX_EXPRS` change the code generated, from outside the project.
+- **Linking uses whatever `clang` is on `PATH`.** A build needs a tool the project does not carry.
+- **Scratch files go to the system temporary directory**, not to somewhere under the project:
+  the staging directories of `check` and `run`, and the linker's.
+- **The editor extension is not purely per project.** It prefers `./aipl` in the workspace, but it
+  honours a global `aipl.serverPath` setting, falls back to an `aipl` on `PATH`, and runs one server
+  for a multi-root workspace.

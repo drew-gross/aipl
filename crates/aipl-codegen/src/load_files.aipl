@@ -34,6 +34,7 @@ import {
     get,
     insert_key,
     is_nonempty,
+    is_some_and,
     join,
     last,
     len,
@@ -132,6 +133,13 @@ pub fn load_files(
     // files were tried in.
     mut results: #{str: LoadedFile!Diagnostic[]} = #{};
 
+    // A build reads nothing outside the project root, so an import that leaves it is a problem of the
+    // file that writes it, and is not followed. The builtins are exempt for now, and so is whatever
+    // they import: a builtin's source lives with the compiler, and one of them imports the
+    // compiler's own sources by path.
+    mut escapes: Diagnostic[] = [];
+    mut exempt: str[] = [];
+
     // What the files so far reach, for the builtins they call without any file naming them.
     mut present: Callee[] = [];
     mut mentions_grid = false;
@@ -160,15 +168,30 @@ pub fn load_files(
         set results.insert_key(path, result);
         let ok(loaded) = result else { continue; };
 
+        let importer_exempt = next.imported_by().is_some_and(|by| exempt.contains(by.importer));
+        let is_exempt = importer_exempt || builtin_paths.contains(path);
+        if (is_exempt) { set exempt.push(path); };
+        let imports = loaded.imports.collect_arms::<FromFile>();
+        if (!is_exempt) {
+            for (let dependency : imports.filter(|dependency| dependency.target.leaves(
+                project_root,
+            ))) {
+                set escapes.push(Diagnostic {
+                    message: `import "{dependency.written}" leaves the project root, and a build reads nothing outside it`,
+                    span: some(dependency.span),
+                    file: some(file_source(path, loaded.source, project_root)),
+                });
+            }
+        };
+
         // Only a file that can be read is queued: a source the caller supplied takes its turn where
         // it was queued, whoever imports it, and a relative name that no source answers is reported
         // once the rest are in.
-        for (let dependency : loaded.imports
-            .collect_arms::<FromFile>()
+        for (let dependency : imports
             .filter(
                 |dependency| dependency.target.is_absolute() && !supplied.contains(
                     dependency.target,
-                ),
+                ) && (is_exempt || !dependency.target.leaves(project_root)),
             )
             .reverse()) {
             set queue.push(Read(
@@ -224,6 +247,7 @@ pub fn load_files(
     }
 
     // Every import of a source the caller supplied has to name one that was.
+    set errors.extend(escapes);
     set errors.extend(unprovided(files, failed));
     if (errors.is_nonempty()) { err(errors) } else { ok(files) }
 }.test({
@@ -290,6 +314,52 @@ pub fn load_files(
         )!?$message == [
             `main.aipl: imported module "gone.aipl" was not provided to compile_sources. Sources: ["./main.aipl"]`,
         ]);
+
+        // An import that leaves the project root is refused where it is written, and never read: the
+        // shim would answer a read with a different message.
+        assert(load_files(
+            [Text("/p/main.aipl", """import { f } from "../x.aipl"; fn g() { f() }""")],
+            some("/p"),
+            "/b",
+        )!?$message == [
+            `import "../x.aipl" leaves the project root, and a build reads nothing outside it`,
+        ]);
+        // A directory that only starts with the root's name is outside it.
+        assert(load_files(
+            [Text("/p/main.aipl", """import { f } from "../pp/x.aipl"; fn g() { f() }""")],
+            some("/p"),
+            "/b",
+        )!?$message == [
+            `import "../pp/x.aipl" leaves the project root, and a build reads nothing outside it`,
+        ]);
+        // Climbing within the root is fine, and so is any import when there is no root.
+        shim read_files { read_file_to_string = |path| ok("pub fn f() { }") } {
+            assert(load_files(
+                [Text("/p/sub/main.aipl", """import { f } from "../lib.aipl"; fn g() { f() }""")],
+                some("/p"),
+                "/b",
+            )?$path == ["/p/sub/main.aipl", "/p/lib.aipl"]);
+            assert(load_files(
+                [Text("/p/main.aipl", """import { f } from "../x.aipl"; fn g() { f() }""")],
+                none,
+                "/b",
+            )?$path == ["/p/main.aipl", "/x.aipl"]);
+
+            // A builtin's source is the compiler's, not the project's, and what it imports comes
+            // with it.
+            assert(load_files(
+                [
+                    Text(
+                        "/r/crates/aipl-mono/src/builtin_x.aipl",
+                        """import { f } from "../../aipl-codegen/src/x.aipl"; pub fn x() { f() }""",
+                    ),
+                ],
+                some("/p"),
+                "/b",
+            )?
+                $path
+                .contains("/r/crates/aipl-codegen/src/x.aipl"));
+        };
 
         // A file that cannot be read is reported where it is imported, in the importing file.
         shim read_files { read_file_to_string = |path| err("No such file") } {
@@ -408,6 +478,21 @@ fn unreadable(
         none => Diagnostic { message: `read {path}: {message}`, span: none, file: none },
     }
 }
+
+# Whether `self`, a file's path, is outside the project root `root`. A path with no root to be
+# outside of, and a relative one (a source a host supplied), is not.
+fn leaves(self: str, root: str?) -> bool {
+    let some(inside) = root else { return false; };
+    self.is_absolute() && !self.components().starts_with(inside.components())
+}.test({
+    assert("/p/x.aipl".leaves(some("/p")) == false);
+    assert(!"/p/sub/x.aipl".leaves(some("/p")));
+    assert("/x.aipl".leaves(some("/p")));
+    // A directory that only starts with the root's name is another directory.
+    assert("/pp/x.aipl".leaves(some("/p")));
+    assert(!"/anywhere/x.aipl".leaves(none));
+    assert(!"./x.aipl".leaves(some("/p")));
+})
 
 # Every import of a file that was never supplied and so is not loaded, in load order.
 fn unprovided(files: LoadedFile[], failed: str[]) -> Diagnostic[] {
