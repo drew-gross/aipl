@@ -51,6 +51,7 @@ mod gui_cocoa;
 mod http_curl;
 mod http_response;
 mod object_cache;
+mod slot_coalesce;
 mod str24_host;
 
 // The 256-bit `#{char}` value. Shared verbatim with the AOT runtime, so
@@ -9048,7 +9049,26 @@ fn define_fn<M: Module>(
     // Optimize before the dump: the dumped text is what `aipl ir` shows *and*
     // what the dogfood `.clif` artifacts carry, so a pass run after it would
     // never reach the compiler's own re-linked engine.
-    run_ir_passes(module, builtins, &mut ctx.func, dbg);
+    let moved_slots = run_ir_passes(module, builtins, &mut ctx.func, dbg);
+    if let Some(map) = &moved_slots {
+        // The legend names slots as the builder numbered them.
+        let mut legend = bindings.borrow_mut();
+        legend.retain_mut(|(_, repr)| {
+            let Some(old) = repr
+                .strip_prefix("ss")
+                .and_then(|n| n.parse::<usize>().ok())
+            else {
+                return true;
+            };
+            match map.get(old).copied().flatten() {
+                Some(new) => {
+                    *repr = format!("ss{}", new.as_u32());
+                    true
+                }
+                None => false,
+            }
+        });
+    }
     ir_out.push_str(&fix_data_ref_names(
         &ctx.func,
         &format!("{}\n", ctx.func.display()),
@@ -9204,7 +9224,7 @@ fn run_ir_passes<M: Module>(
     builtins: &Builtins,
     func: &mut Function,
     dbg: DebugOptions,
-) {
+) -> Option<Vec<Option<StackSlot>>> {
     let cx = PassCx {
         inc: builtins.declared(module, "aipl_inc"),
         dec: builtins.declared(module, "aipl_dec"),
@@ -9218,6 +9238,21 @@ fn run_ir_passes<M: Module>(
             );
         }
     }
+    // After the passes that move code about, so what it sees is what will run. It renumbers the
+    // slots, so it says where each went.
+    let moved = slot_coalesce::coalesce(func);
+    if let Some(map) = &moved {
+        dbg.trace(
+            "ir-pass",
+            format_args!(
+                "coalesce-stack-slots: {} slot(s) into {} in {}",
+                map.len(),
+                func.sized_stack_slots.len(),
+                func.name
+            ),
+        );
+    }
+    moved
 }
 
 /// Whether `inst` calls the module function `want`, and if so its first argument.
@@ -15523,7 +15558,7 @@ fn define_test_fail_fn<M: Module>(
     }
 
     ctx.func.name = UserFuncName::user(0, id.as_u32());
-    run_ir_passes(module, builtins, &mut ctx.func, DebugOptions::OFF);
+    let _ = run_ir_passes(module, builtins, &mut ctx.func, DebugOptions::OFF);
     ir_out.push_str(&format!("{}\n", ctx.func.display()));
     if instrument {
         let count_fn = builtins.id(module, "aipl_count_insns");
@@ -15605,7 +15640,7 @@ fn define_eq_fn<M: Module>(
     }
 
     ctx.func.name = UserFuncName::user(0, id.as_u32());
-    run_ir_passes(module, builtins, &mut ctx.func, DebugOptions::OFF);
+    let _ = run_ir_passes(module, builtins, &mut ctx.func, DebugOptions::OFF);
     ir_out.push_str(&format!("{}\n", ctx.func.display()));
     if instrument {
         let count_fn = builtins.id(module, "aipl_count_insns");
@@ -15732,7 +15767,7 @@ fn define_tostr_fn<M: Module>(
         builder.ins().return_(&[]);
         builder.finalize(module.target_config());
         ctx.func.name = UserFuncName::user(0, id.as_u32());
-        run_ir_passes(module, builtins, &mut ctx.func, DebugOptions::OFF);
+        let _ = run_ir_passes(module, builtins, &mut ctx.func, DebugOptions::OFF);
         ir_out.push_str(&fix_data_ref_names(
             &ctx.func,
             &format!("{}\n", ctx.func.display()),

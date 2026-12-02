@@ -75,12 +75,12 @@ reallocations     3
 bytes allocated   2802
 peak live bytes   2842
 instructions      9837
-binary size       28280 bytes (code 18776, data 1987, metadata 7517)
+binary size       28272 bytes (code 18768, data 1987, metadata 7517)
 
 function                   calls  code bytes
 __arr_drop_First               2         228
 __arr_retain_First             0         144
-__test$__test_block_1          1       11092
+__test$__test_block_1          1       11084
 __to_str_First                 3        1440
 __to_str_Named                 6        1084
 __to_str_u64                   2         200

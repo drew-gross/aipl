@@ -21,6 +21,7 @@
 
 import {
     Span,
+    any,
     collect_arms,
     collect_ok,
     contains,
@@ -353,6 +354,16 @@ pub fn load_files(
         assert(reached$path.contains("/builtins/builtin_first.aipl"));
         assert(reached$builtin.contains(true));
         assert(reached[0]?.builtin == false);
+
+        // `parse` in `json` reaches the compiler's own parser, which is a deep recursion: loading it
+        // is a test of the stack frames as much as of the loader.
+        let json = load_files(
+            [Text("./main.aipl", """import { parse } from json; fn g() { parse("1"); }""")],
+            none,
+            "/builtins",
+        )?;
+        assert(json$path.any(|path| path.ends_with("/cst.aipl")));
+        assert(json.filter(|file| file.path.ends_with("/cst.aipl"))$builtin == [false]);
 
         // What a builtin imports by path is the table's text too, with every read refused.
         assert(table_text_or_disk("/b/../../aipl-codegen/src/cst.aipl")?.contains("Cst"));
