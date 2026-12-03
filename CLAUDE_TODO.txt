@@ -213,6 +213,9 @@ loader:
   `is_const_literal` (aipl-loader, for substituting constants) and the `constant_needs_type` lint hold the same rule; once substitution is AIPL the lint's `is_const_literal` is the only one
   keep file paths project-relative end to end: the loader canonicalizes the roots and project root (aipl-loader/src/lib.rs), `load_files` works on absolute paths, then `location_label`/`root_label` (file_labels.aipl, and the Rust `label`) strip the root again. Identity for dedup (`files.loaded`) and disk-read-vs-supplied (`is_absolute`) would need a normalized relative form; symlinks and `..` out of the project are the hard cases
 
+types:
+  `filterable` bound so filter/collect_arms take lists, sets, dicts and optionals: staged plan in FILTERABLE.md
+
 lsp:
   index changes on disk that no editor save announces (e.g. git checkout): watch the workspace's files; today the next request checks them itself
   lsp resolves the declaration name of `descendants_of_kind` in expr.aipl to the field `definition` in builtin_table.aipl (go-to-refs lists that field's uses); likely a resolution from another file attributed to the root (`file_of` in navigation.rs), unverified
