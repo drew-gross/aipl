@@ -97,6 +97,12 @@ Goal: no file is checked that another check in the same request covers, and no f
 
 Watch: a failing importer covers nothing, so the files it imports still need checks of their own.
 
+Watch: an importer's check holds less than a check of the file itself. The `.test` blocks of an
+imported file are not loaded, and a builtin's own function is not recorded. (A file checked itself
+can also hold less: a generic function is only checked when something reaches it.) For `len`:
+the order before this stage found 804 uses in 51s; importers first, with only loaded builtins
+left uncovered, finds 857 in 48s; leaving files with tests uncovered too finds 897 in 282s.
+
 ### 5. Check in parallel
 
 Goal: independent candidates are checked on several threads.

@@ -15,7 +15,7 @@
 //! than with an empty result, so that "the server is still working" and "this
 //! does not compile" are never mistaken for "nothing refers to this".
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use aipl_codegen::Frontend;
@@ -61,6 +61,10 @@ pub(crate) struct Navigation {
     /// The text of every file the program was built from, as the checker saw it,
     /// because a span means nothing against any other version of its file.
     sources: HashMap<PathBuf, String>,
+    /// The files whose names this may not all hold, as it would with the file as
+    /// the root: one with `.test` blocks, which are loaded for the root alone,
+    /// and one loaded as a builtin, whose builtin function is not recorded.
+    partial: HashSet<PathBuf>,
 }
 
 /// The answer to "what is under the cursor".
@@ -119,6 +123,29 @@ impl Navigation {
                 None => Some(root.clone()),
             }
         };
+
+        // The file `builtin_x.aipl` declares `__builtin_x` when it is loaded as a builtin.
+        let mut partial: HashSet<PathBuf> = files
+            .iter()
+            .flatten()
+            .filter(|file| **file != root)
+            .filter(|file| {
+                let stem = file.file_stem().and_then(|stem| stem.to_str());
+                stem.is_some_and(|stem| {
+                    program.items.iter().any(
+                        |item| matches!(item, Item::Fn(f) if f.name.strip_prefix("__") == Some(stem)),
+                    )
+                })
+            })
+            .cloned()
+            .collect();
+        // Told from the text, since the blocks are not in the program to be found.
+        partial.extend(
+            sources
+                .iter()
+                .filter(|(file, text)| **file != root && text.contains("test("))
+                .map(|(file, _)| file.clone()),
+        );
 
         let mut functions: HashMap<&str, Site> = HashMap::new();
         let mut parameters: HashMap<(&str, &str), Site> = HashMap::new();
@@ -505,6 +532,7 @@ impl Navigation {
             private,
             builtins,
             sources,
+            partial,
         }
     }
 
@@ -586,6 +614,11 @@ impl Navigation {
     /// Every file the program was built from.
     pub fn files(&self) -> impl Iterator<Item = &PathBuf> {
         self.sources.keys()
+    }
+
+    /// The files all of whose uses of names this holds.
+    pub fn covered(&self) -> impl Iterator<Item = &PathBuf> {
+        self.files().filter(|file| !self.partial.contains(*file))
     }
 
     /// Whether every file the program was built from still reads as it did,

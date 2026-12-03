@@ -18,7 +18,9 @@
 //! resolved names its own way would answer a question the compiler does not
 //! ask, and the two would drift.
 
+use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};
+use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -113,6 +115,9 @@ pub struct Server {
     /// What the type checker made of workspace files that are not open, by
     /// path, kept for as long as every file each was built from reads as it did.
     scanned: HashMap<PathBuf, Navigation>,
+    /// The workspace files a check failed on, each with what it would be checked
+    /// from again: see [`Failure`].
+    failed: HashMap<PathBuf, Failure>,
     /// The diagnostics of a check a request ran itself, by URI, with the text
     /// they are for: not yet published, and no longer worth computing again.
     /// Dropped by anything that makes the check stale — see
@@ -561,6 +566,10 @@ impl Server {
     /// Of the `workspace` files, one is checked only if `reach` admits it by
     /// what `graph` says it imports, which leaves out a file that does not parse.
     ///
+    /// Files are checked importers first, so that one check settles as many as
+    /// it can. A file whose check failed is not checked again until a file its
+    /// program reads has changed.
+    ///
     /// A file is covered when an open document's analysis, or a kept one, was
     /// built from it: checking a program checks every file it imports, so one
     /// check often settles several. A file that does not mention `name` is never
@@ -586,7 +595,7 @@ impl Server {
         let mut covered: HashSet<PathBuf> = self
             .scanned
             .values()
-            .flat_map(|navigation| navigation.files().cloned())
+            .flat_map(|navigation| navigation.covered().cloned())
             .collect();
         for (uri, typed) in &self.typed {
             if let (Typed::Ready { navigation, .. }, true) = (
@@ -595,25 +604,29 @@ impl Server {
                     .get(uri)
                     .is_some_and(|document| document.text == typed.text()),
             ) {
-                covered.extend(navigation.files().cloned());
+                covered.extend(navigation.covered().cloned());
             }
         }
         let open: HashSet<PathBuf> = documents
             .values()
             .filter_map(|document| document.path.as_deref().map(resolved))
             .collect();
-        let candidates: Vec<(PathBuf, String)> = workspace
-            .iter()
+        self.failed.retain(|_, failure| failure.is_current());
+        let failed = &mut self.failed;
+        let workspace: HashSet<&Path> = workspace.iter().map(PathBuf::as_path).collect();
+        let candidates: Vec<(PathBuf, String)> = graph
+            .importers_first()
+            .into_iter()
+            .filter(|path| workspace.contains(path))
             .filter(|path| !covered.contains(*path) && !open.contains(*path))
             .filter(|path| {
                 graph
                     .imports(path)
                     .is_some_and(|imports| reach.admits(path, imports))
             })
-            .cloned()
             .filter_map(|path| {
-                let text = read(&path)?;
-                mentions_word(&text, name).then_some((path, text))
+                let text = read(path)?;
+                mentions_word(&text, name).then(|| (path.to_path_buf(), text))
             })
             .collect();
         stats.candidates = candidates.len();
@@ -626,15 +639,22 @@ impl Server {
                 if covered.contains(&path) {
                     continue;
                 }
+                if failed.contains_key(&path) {
+                    stats.known_failures += 1;
+                    continue;
+                }
+                // Read before the check, so that a change made during it is seen.
+                let failure = Failure::new(graph.sources_of(&path));
                 stats.checked += 1;
                 let checked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     check(&path, &text, &mut stats.times)
                 }));
                 if let Ok(Ok(navigation)) = checked {
-                    covered.extend(navigation.files().cloned());
+                    covered.extend(navigation.covered().cloned());
                     scanned.insert(path, navigation);
                 } else {
                     stats.failed += 1;
+                    failed.insert(path, failure);
                 }
             }
         };
@@ -1059,12 +1079,45 @@ fn timed<T>(total: &mut Duration, work: impl FnOnce() -> T) -> T {
     result
 }
 
+/// What a failed check would be made from again: a hash of the saved text of
+/// each file its program reads, `None` for one that is not there. The loader
+/// reads imports from disk, so that is what is compared.
+struct Failure(Vec<(PathBuf, Option<u64>)>);
+
+impl Failure {
+    fn new(sources: HashSet<PathBuf>) -> Failure {
+        Failure(
+            sources
+                .into_iter()
+                .map(|path| {
+                    let hash = saved_hash(&path);
+                    (path, hash)
+                })
+                .collect(),
+        )
+    }
+
+    /// Whether every file still reads as it did.
+    fn is_current(&self) -> bool {
+        self.0.iter().all(|(path, hash)| saved_hash(path) == *hash)
+    }
+}
+
+fn saved_hash(path: &Path) -> Option<u64> {
+    let text = std::fs::read(path).ok()?;
+    let mut hasher = DefaultHasher::new();
+    text.hash(&mut hasher);
+    Some(hasher.finish())
+}
+
 /// What one [`Server::scan_workspace`] did.
 #[derive(Debug, Default)]
 struct ScanStats {
     candidates: usize,
     checked: usize,
     failed: usize,
+    /// Candidates not checked because they failed before and nothing changed.
+    known_failures: usize,
     times: CheckTimes,
 }
 
@@ -1078,10 +1131,10 @@ impl std::fmt::Display for ScanStats {
         } = &self.times;
         write!(
             out,
-            "scan: {} candidates, {} checked, {} failed; load {load:.2?}, \
+            "scan: {} candidates, {} checked, {} failed, {} known to fail; load {load:.2?}, \
              frontend {frontend:.2?}, test frontend {test_frontend:.2?}, \
              navigation {navigation:.2?}",
-            self.candidates, self.checked, self.failed
+            self.candidates, self.checked, self.failed, self.known_failures
         )
     }
 }

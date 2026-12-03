@@ -572,6 +572,126 @@ fn the_references_look_only_at_files_that_import_the_declaration() {
     );
 }
 
+/// A check of an importer covers the files it imports, `.test` blocks and all,
+/// and a failed check is made again once a file it read has changed.
+#[test]
+fn the_references_cover_what_an_importer_reads_and_retry_a_mended_file() {
+    let library = "import { equal as == } from builtins;\n\
+                   \n\
+                   pub fn helper() -> i64 { 1 }.test({ assert(helper() == 1); })\n";
+    let inner = "import { helper } from \"./a_library.aipl\";\n\
+                 \n\
+                 pub fn inner() -> i64 { helper() }.test({ helper(); })\n";
+    let outer = "import { inner } from \"./b_inner.aipl\";\n\
+                 \n\
+                 fn outer() -> i64 { inner() }\n";
+    let user = "import { helper } from \"./a_library.aipl\";\n\
+                import { gone } from \"./gone.aipl\";\n\
+                \n\
+                fn user() -> i64 { helper() }\n";
+    let workspace = Workspace::new(
+        "importers-first-references",
+        &[
+            ("a_library.aipl", library),
+            ("b_inner.aipl", inner),
+            ("c_outer.aipl", outer),
+            ("d_user.aipl", user),
+        ],
+    );
+    let mut server = opened(&workspace, "a_library.aipl");
+    let root = fs::canonicalize(&workspace.dir).expect("resolve workspace");
+    request(
+        &mut server,
+        "initialize",
+        json!({ "rootUri": format!("file://{}", root.display()) }),
+    );
+    let uri = workspace.uri("a_library.aipl");
+    let from = cursor_on(library, "helper() -> i64");
+    let at = |file: &str, text: &str, snippet: &str, past| {
+        triple(&workspace.uri(file), past_start(text, snippet, past))
+    };
+    let found = references_at(&mut server, &uri, from.clone(), false);
+    for expected in [
+        at("a_library.aipl", library, "helper() ==", 0),
+        at("b_inner.aipl", inner, "helper() }.test", 0),
+        at("b_inner.aipl", inner, "helper(); })", 0),
+    ] {
+        assert!(found.contains(&expected), "{expected:?} in {found:?}");
+    }
+
+    // `d_user.aipl` imports a file that is not there, so its check failed.
+    let user_use = at("d_user.aipl", user, "helper() }", 0);
+    assert!(!found.contains(&user_use), "{found:?}");
+    let mended = "import { helper } from \"./a_library.aipl\";\n\
+                  \n\
+                  fn user() -> i64 { helper() }\n";
+    fs::write(workspace.path("d_user.aipl"), mended).expect("write");
+    let found = references_at(&mut server, &uri, from, false);
+    let user_use = at("d_user.aipl", mended, "helper() }", 0);
+    assert!(found.contains(&user_use), "{found:?}");
+}
+
+/// A program that imports a builtin loads its source, but does not cover the
+/// workspace's own copy of it: that is checked for itself.
+#[test]
+fn the_references_look_into_a_builtins_own_source_that_a_check_loaded() {
+    let height = include_str!("../../crates/aipl-mono/src/builtin_height.aipl");
+    let main = "import { height, len, wrapping_add as + } from builtins;\n\
+                \n\
+                fn count(grid: i64[,]) -> u64 { grid.height() + [1].len() }\n";
+    let workspace = Workspace::new(
+        "builtin-source-references",
+        &[("a_main.aipl", main), ("builtin_height.aipl", height)],
+    );
+    let mut server = opened(&workspace, "a_main.aipl");
+    let root = fs::canonicalize(&workspace.dir).expect("resolve workspace");
+    request(
+        &mut server,
+        "initialize",
+        json!({ "rootUri": format!("file://{}", root.display()) }),
+    );
+    let uri = workspace.uri("a_main.aipl");
+    let found = references_at(&mut server, &uri, past_start(main, ".len()", 1), false);
+    let own = workspace.uri("builtin_height.aipl");
+    assert!(found.iter().any(|(file, ..)| *file == own), "{found:?}");
+}
+
+/// An importer's check does not hold what the `.test` blocks of the files it
+/// imports name, so such a file is checked for itself.
+#[test]
+fn the_references_include_the_test_blocks_of_an_imported_file() {
+    let base = "pub fn target() -> i64 { 1 }\n";
+    let middle = "import { target } from \"./a_base.aipl\";\n\
+                  \n\
+                  pub fn middle() -> i64 { 2 }.test({ target(); })\n";
+    let top = "import { target } from \"./a_base.aipl\";\n\
+               import { middle } from \"./b_middle.aipl\";\n\
+               \n\
+               fn top() -> i64 { middle(); target() }\n";
+    let workspace = Workspace::new(
+        "imported-test-references",
+        &[
+            ("a_base.aipl", base),
+            ("b_middle.aipl", middle),
+            ("c_top.aipl", top),
+        ],
+    );
+    let mut server = opened(&workspace, "a_base.aipl");
+    let root = fs::canonicalize(&workspace.dir).expect("resolve workspace");
+    request(
+        &mut server,
+        "initialize",
+        json!({ "rootUri": format!("file://{}", root.display()) }),
+    );
+    let uri = workspace.uri("a_base.aipl");
+    let found = references_at(&mut server, &uri, cursor_on(base, "target"), false);
+    let used = triple(
+        &workspace.uri("b_middle.aipl"),
+        past_start(middle, "target(); })", 0),
+    );
+    assert!(found.contains(&used), "{found:?}");
+}
+
 /// A builtin is named by the files that import it, and no others.
 #[test]
 fn the_references_of_a_builtin_look_at_the_files_that_import_it() {

@@ -125,6 +125,55 @@ impl ImportGraph {
         found
     }
 
+    /// Every file of the graph, each before the files it imports. Files that
+    /// import each other have no such order, and come in some fixed one.
+    pub fn importers_first(&self) -> Vec<&Path> {
+        let mut paths: Vec<&Path> = self.files.keys().map(PathBuf::as_path).collect();
+        paths.sort();
+        let mut seen = HashSet::new();
+        let mut order = Vec::new();
+        for path in paths {
+            self.imported_first(path, &mut seen, &mut order);
+        }
+        order.reverse();
+        order
+    }
+
+    /// Add to `order` the files `path` leads to and then `path`, each once.
+    fn imported_first<'a>(
+        &'a self,
+        path: &'a Path,
+        seen: &mut HashSet<&'a Path>,
+        order: &mut Vec<&'a Path>,
+    ) {
+        let Some(imports) = self.files.get(path) else {
+            return;
+        };
+        if !seen.insert(path) {
+            return;
+        }
+        let mut targets: Vec<&PathBuf> = imports.files.iter().collect();
+        targets.sort();
+        for target in targets {
+            self.imported_first(target, seen, order);
+        }
+        order.push(path);
+    }
+
+    /// `file` and every file it imports, directly or through others, including
+    /// one that is not in the graph: what a program rooted at `file` reads.
+    pub fn sources_of(&self, file: &Path) -> HashSet<PathBuf> {
+        let mut found = HashSet::new();
+        let mut pending: Vec<&Path> = vec![file];
+        while let Some(next) = pending.pop() {
+            if found.insert(next.to_path_buf()) {
+                let imports = self.files.get(next).map(|imports| &imports.files);
+                pending.extend(imports.into_iter().flatten().map(PathBuf::as_path));
+            }
+        }
+        found
+    }
+
     /// Which files could name any of `declarations`, as `navigation` knows them.
     /// A name that can only be written in its own file adds none.
     pub fn reach(&self, declarations: &[Site], navigation: &Navigation) -> Reach {
@@ -210,6 +259,25 @@ mod tests {
         let broken = ("middle.aipl", "import { base } from \"./base.aipl\";\nfn (");
         let graph = graph(&[BASE, broken, TOP], &mut analyses);
         assert_eq!(dependents(&graph, "base.aipl"), ["base.aipl"]);
+    }
+
+    #[test]
+    fn an_importer_comes_before_what_it_imports() {
+        let graph = graph(&[BASE, MIDDLE, TOP], &mut Analyses::default());
+        let order = graph.importers_first();
+        assert_eq!(
+            order,
+            ["/w/top.aipl", "/w/middle.aipl", "/w/base.aipl"].map(Path::new)
+        );
+    }
+
+    #[test]
+    fn files_that_import_each_other_are_all_in_the_order() {
+        let one = ("one.aipl", "import { b } from \"./two.aipl\";\n");
+        let two = ("two.aipl", "import { a } from \"./one.aipl\";\n");
+        let graph = graph(&[one, two, APART], &mut Analyses::default());
+        assert_eq!(graph.importers_first().len(), 3);
+        assert_eq!(graph.sources_of(Path::new("/w/one.aipl")).len(), 2);
     }
 
     /// A file the list does not name is read when one of them imports it.
