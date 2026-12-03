@@ -519,6 +519,7 @@ case_tests! {
     cases_lints_allow_marker_scope = "cases/lints/allow_marker_scope",
     cases_lints_allow_squelch = "cases/lints/allow_squelch",
     cases_loops_continue_statement = "cases/loops/continue_statement",
+    cases_loops_err_continue_position = "cases/loops/err_continue_position",
     cases_loops_err_loops = "cases/loops/err_loops",
     cases_loops_errors_err_for_body_stmt_then_expr = "cases/loops/errors/err_for_body_stmt_then_expr",
     cases_loops_errors_err_for_body_trailing_expr = "cases/loops/errors/err_for_body_trailing_expr",

@@ -120,8 +120,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
-  make builtin_table a constant (or maybe make all no-arg-no-effect functions into constants?)
-  make desugar able to return error for e.g. "continue is not supported in this position"
+  maybe make all no-arg-no-effect functions into constants
   without_continues (and other lowering steps) should be implemented as refinements and continue_not_lowered shouldn't be a lint it should just fall out of the refinement
   Still lowered at parse time:
     - while (let p = e) { .. } becomes a mut flag around a While and an if let. This is lower_while_let.

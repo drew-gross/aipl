@@ -1,0 +1,11 @@
+# A `continue` with no loop it can be moved out of is refused where it is written.
+
+fn f() {
+    continue;
+}
+--- check --compile ---
+error: `continue` is not supported in this position
+ --> ./tests/cases/loops/err_continue_position.aipl:4:5
+  |
+4 |     continue;
+  |     ^^^^^^^^^

@@ -16,13 +16,16 @@ import {
     Right,
     Span,
     as_case,
+    collect_ok,
     contains,
     equal as ==,
     extend,
+    find_map,
     first,
     fold,
     greater_than as >,
     is_empty,
+    join,
     len,
     logical_and as &&,
     logical_not as !,
@@ -84,6 +87,7 @@ import {
     WrittenName,
     WrittenNames,
     WrittenStruct,
+    at,
     binder_span,
     expr,
     ident,
@@ -94,7 +98,9 @@ import {
     num,
     show_expr,
     struct_written,
+    subexprs,
 } from "./expr.aipl";
+import { ParseError } from "./grammar.aipl";
 import {
     CaseParam,
     Const,
@@ -133,9 +139,56 @@ import {
 import { Named as TyNamed } from "./ty.aipl";
 import { without_continues } from "./without_continues.aipl";
 
-# `self` with every destructuring form lowered, in every expression it holds.
-pub fn desugar(self: Program) -> Program {
-    SuperProgram { items: self.items$desugared_item(), doc: self.doc }
+# `self` with every destructuring form lowered, in every expression it holds, or the first
+# `continue` that cannot be.
+pub fn desugar(self: Program) -> Program!ParseError {
+    if (let some(span) = self.items$expressions().join().find_map(stray_continue)) {
+        return err(continue_refused(span));
+    };
+    ok(SuperProgram { items: self.items$desugared_item(), doc: self.doc })
+}
+
+# The same for one expression.
+pub fn desugared(self: Expr) -> CoreExpr!ParseError {
+    match (self.stray_continue()) {
+        some(span) => err(continue_refused(span)),
+        none => ok(self.lowered_expr()),
+    }
+}.test({
+    assert(ident("x").desugared()? == ident("x"));
+
+    // A `continue` with no loop to move it out of is refused where it is written.
+    let stray = expr(Seq(at(Continue, 3..11), ident("a")));
+    assert(stray.desugared()!? == ParseError {
+        message: "`continue` is not supported in this position",
+        span: 3..11,
+    });
+})
+
+fn continue_refused(span: Span) -> ParseError {
+    message: "`continue` is not supported in this position",
+    span,
+}
+
+# Where the first `continue` under `self` that cannot be moved out of its loop is written: one
+# outside a loop, in a closure, or where moving what follows it would copy that.
+fn stray_continue(self: Expr) -> Span? {
+    let kind = self.kind.with_continues_lifted();
+    match (kind) {
+        Continue => some(self.span),
+        _ => Expr { ..self, kind }.subexprs().find_map(stray_continue),
+    }
+}
+
+# Every expression a declaration holds at its top.
+fn expressions(self: Item) -> Expr[] {
+    match (self) {
+        LoweredFn(f) => [..f.sig.params$default.collect_ok(), f.body],
+        Struct(s) => s.fields$default.collect_ok(),
+        Variant(v) => v.cases$payload.join()$default.collect_ok(),
+        Const(c) => [c.value],
+        _ => [],
+    }
 }
 
 fn desugared_item(self: Item) -> Item {
@@ -143,17 +196,17 @@ fn desugared_item(self: Item) -> Item {
         LoweredFn(f) => LoweredFn(f.desugared_function()),
         Struct(s) => Struct(StructDecl {
             ..s,
-            fields: s.fields.map(|f| FieldDecl { ..f, default: f.default$desugared() }),
+            fields: s.fields.map(|f| FieldDecl { ..f, default: f.default$lowered_expr() }),
         }),
         Variant(v) => Variant(VariantDecl { ..v, cases: v.cases$desugared_case() }),
-        Const(c) => Const(ConstDecl { ..c, value: c.value.desugared() }),
+        Const(c) => Const(ConstDecl { ..c, value: c.value.lowered_expr() }),
         _ => self,
     }
 }
 
 fn desugared_case(self: VariantCase) -> VariantCase {
     ..self,
-    payload: self.payload.map(|slot| CaseParam { ..slot, default: slot.default$desugared() }),
+    payload: self.payload.map(|slot| CaseParam { ..slot, default: slot.default$lowered_expr() }),
 }
 
 # A function whose destructured parameters are bound off their synthetic
@@ -163,14 +216,14 @@ fn desugared_case(self: VariantCase) -> VariantCase {
 fn desugared_function(self: Function) -> Function {
     let plain = self.sig.params.map(|p| Param {
         ..p,
-        default: p.default$desugared(),
+        default: p.default$lowered_expr(),
         binding: Name(p.binding.name_at(p.name_span)),
     });
     Function {
         ..self,
         sig: Signature { ..self.sig, params: plain },
         body: self.sig.params.fold(
-            self.body.desugared(),
+            self.body.lowered_expr(),
             |result, p| { bind_one_param(p, result) },
             direction=Right,
         ),
@@ -198,42 +251,41 @@ fn with_continues_lifted(self: ExprKind) -> ExprKind {
     }
 }
 
-# `self` and every expression under it, the destructuring forms lowered.
-pub fn desugared(self: Expr) -> CoreExpr {
+# `self` and every expression under it, the destructuring forms lowered. It cannot fail: what
+# there is to refuse is `desugared`'s to find first.
+fn lowered_expr(self: Expr) -> CoreExpr {
     let kind = self.kind.with_continues_lifted();
     let written = self.written.value_or(WrittenNames {});
     match (kind) {
         LetPattern(binding, value, body) => let_pattern(
             binding,
-            value.desugared(),
-            body.desugared(),
+            value.lowered_expr(),
+            body.lowered_expr(),
             written,
         ),
         ForPattern(binding, iterable, body, index) => for_pattern(
             binding,
-            iterable.desugared(),
-            body.desugared(),
+            iterable.lowered_expr(),
+            body.lowered_expr(),
             index,
             written,
         ),
         ProviderShim(provider, args, body) => random_shim(
             provider,
-            args$desugared(),
-            body.desugared(),
+            args$lowered_expr(),
+            body.lowered_expr(),
             self.span,
         ),
         Range(start, end) => {
             let span = self.span;
             let bounds: CoreFieldInit[] = [
-                FieldInit { name: "start", value: start.desugared() },
-                FieldInit { name: "end", value: end.desugared() },
+                FieldInit { name: "start", value: start.lowered_expr() },
+                FieldInit { name: "end", value: end.lowered_expr() },
             ];
             core_at(Construct("__builtin_Span", bounds), span)
         },
-        // A `continue` that `without_continues` could not move (outside a loop, in a closure, or
-        // where moving what follows would copy it) is a call to a function no one can define, since
-        // `continue` is a keyword, so the program is refused where the `continue` is written.
-        Continue => core_at(Call(Spelled("continue"), [], false, Unresolved), self.span),
+        // Refused by `desugared` and `desugar` before anything is lowered.
+        Continue => core_at(Unit, self.span),
         Matches(scrutinee, arms) => {
             let span = self.span;
 
@@ -253,19 +305,19 @@ pub fn desugared(self: Expr) -> CoreExpr {
                 body: core_at(Bool(false), span),
                 span,
             });
-            core_at(Match(scrutinee.desugared(), lowered), span)
+            core_at(Match(scrutinee.lowered_expr(), lowered), span)
         },
         Interpolation(value) => {
-            let rendered = value.desugared();
+            let rendered = value.lowered_expr();
             core_at(Call(Synthesized, [rendered], false, TemplateInterp), rendered.span)
         },
         FieldProjection(receiver, name) => receiver
-            .desugared()
+            .lowered_expr()
             .projected(self, |element: CoreExpr| core_at(Field(element, name), self.span)),
         MethodProjection(receiver, name, args) => {
-            let lowered = args$desugared();
+            let lowered = args$lowered_expr();
             receiver
-                .desugared()
+                .lowered_expr()
                 .projected(
                     self,
                     |element: CoreExpr| core_at(
@@ -274,34 +326,34 @@ pub fn desugared(self: Expr) -> CoreExpr {
                     ),
                 )
         },
-        _ => core_with_kind(self, mapped(kind, desugared)).with_binders_lowered(),
+        _ => core_with_kind(self, mapped(kind, lowered_expr)).with_binders_lowered(),
     }
 }.test({
     // A range is the `Span` construct.
     assert(
         expr(Range(ident("a"), ident("b")))
-            .desugared()
+            .lowered_expr()
             .show_expr() == "Construct(__builtin_Span, [start: a, end: b])",
     );
 
     // An interpolation is the `__template_interp` call.
-    assert(expr(Interpolation(ident("x"))).desugared().show_expr() == "<TemplateInterp>(x)");
+    assert(expr(Interpolation(ident("x"))).lowered_expr().show_expr() == "<TemplateInterp>(x)");
 
     // A projection is a `map` over a lambda whose element is named for where the projection is.
     assert(
         expr(FieldProjection(ident("p"), "x"))
-            .desugared()
+            .lowered_expr()
             .show_expr() == "p.<Map>(Lambda([__map$0_0], __map$0_0.x))",
     );
     assert(
         expr(MethodProjection(ident("p"), "f", [ident("a")]))
-            .desugared()
+            .lowered_expr()
             .show_expr() == "p.<Map>(Lambda([__map$0_0], __map$0_0.f(a)))",
     );
 
     // The element sits where the step's name is written, so an error about it points at the name.
     let named = expr(FieldProjection(ident("p"), "x")).named_at(5..6);
-    let Call(_, arguments, _, _) = named.desugared().kind.as_case::<Call>()?;
+    let Call(_, arguments, _, _) = named.lowered_expr().kind.as_case::<Call>()?;
     let Lambda(_, step, _) = arguments[1]?.kind.as_case::<Lambda>()?;
     assert(step.name_span == 5..6);
     let Field(element, _) = step.kind.as_case::<Field>()?;
@@ -311,7 +363,7 @@ pub fn desugared(self: Expr) -> CoreExpr {
     let tuple = expr(LetPattern(ByTuple(["a", "b"]), ident("v"), ident("a")));
     assert(
         tuple
-            .desugared()
+            .lowered_expr()
             .show_expr() == "Let(__tpat$0, v, Let(a, __tpat$0._0, Let(b, __tpat$0._1, a)))",
     );
 
@@ -324,17 +376,17 @@ pub fn desugared(self: Expr) -> CoreExpr {
     ));
     assert(
         record
-            .desugared()
+            .lowered_expr()
             .show_expr() == "Let(__spat$0: P, v, Let(x, __spat$0.x, Let(b, __spat$0.y, b)))",
     );
     let mutable = expr(LetPattern(ByStruct("P", ["x"], ["x"], true), ident("v"), ident("x")));
-    assert(mutable.desugared().show_expr() == "Let(__spat$0: P, v, Mut(x, __spat$0.x, x))");
+    assert(mutable.lowered_expr().show_expr() == "Let(__spat$0: P, v, Mut(x, __spat$0.x, x))");
 
     // A case pattern reads each name with a `match` of its own.
     let arm = expr(LetPattern(ByCase("Pair", ["a", "b"]), ident("v"), ident("a")));
     assert(
         arm
-            .desugared()
+            .lowered_expr()
             .show_expr() == "Let(__cpat$0, v, Let(a, Match(__cpat$0, [Pair(a, _) => a]), Let(b, Match(__cpat$0, [Pair(_, b) => b]), a)))",
     );
 
@@ -346,10 +398,7 @@ pub fn desugared(self: Expr) -> CoreExpr {
             expr(Seq(ident("rest"), num(0))),
         )),
     ));
-    assert(skipping.desugared().show_expr() == "While(b, Seq(If(c, (), Seq(rest, ())), 0))");
-
-    // One that cannot move stays, as a call nothing defines, which refuses the program.
-    assert(expr(Continue).desugared().show_expr() == "continue()");
+    assert(skipping.lowered_expr().show_expr() == "While(b, Seq(If(c, (), Seq(rest, ())), 0))");
 
     // `matches` is the `match` of its alternatives, each `true`, and a `_ => false` after them.
     let test = expr(Matches(
@@ -359,38 +408,38 @@ pub fn desugared(self: Expr) -> CoreExpr {
             MatchArm { pattern: Ctor("B", ignore_payload=true), body: ident("true"), span: 0..0 },
         ],
     ));
-    assert(test.desugared().show_expr() == "Match(v, [A => true, B(..) => true, _ => false])");
+    assert(test.lowered_expr().show_expr() == "Match(v, [A => true, B(..) => true, _ => false])");
 
     // A loop over a pattern is a loop over a temporary with the reads in front of
     // the body; an index rides along.
     let looped = expr(ForPattern(ByTuple(["a", "b"]), ident("xs"), ident("a"), index=some("i")));
     assert(
         looped
-            .desugared()
+            .lowered_expr()
             .show_expr() == "For([i], __fpat$0, xs, Let(a, __fpat$0._0, Let(b, __fpat$0._1, a)))",
     );
 
     // A plain name is a binding that takes nothing apart: the `let` or loop itself.
     assert(
         expr(LetPattern(Name("a"), ident("v"), ident("a")))
-            .desugared()
+            .lowered_expr()
             .show_expr() == "Let(a, v, a)",
     );
     assert(
         expr(ForPattern(Name("a"), ident("xs"), ident("a"), index=some("i")))
-            .desugared()
+            .lowered_expr()
             .show_expr() == "For([i], a, xs, a)",
     );
 
     // An alias is the value bound to its name, with the inner binding read off that name.
     assert(
         expr(LetPattern(Alias("p", ByStruct("P", ["x"], ["x"], false)), ident("v"), ident("x")))
-            .desugared()
+            .lowered_expr()
             .show_expr() == "Let(p: P, v, Let(x, p.x, x))",
     );
     assert(
         expr(ForPattern(Alias("p", ByCase("W", ["c"])), ident("xs"), ident("c")))
-            .desugared()
+            .lowered_expr()
             .show_expr() == "For(p, xs, Let(c, Match(p, [W(c) => c]), c))",
     );
 
@@ -403,15 +452,15 @@ pub fn desugared(self: Expr) -> CoreExpr {
     };
     assert(
         expr(IfLet(inside, ident("v"), ident("z")))
-            .desugared()
+            .lowered_expr()
             .show_expr() == "IfLet([__npat$4_0] => Let(__spat$4_0: P, __npat$4_0, Let(x, __spat$4_0.x, x)), v, z)",
     );
 
     // The forms are lowered wherever they sit.
     let nested = expr(Seq(tuple, ident("z")));
-    assert(nested.desugared().show_expr().contains("__tpat$0"));
-    assert(!nested.desugared().show_expr().contains("LetPattern"));
-    assert(ident("x").desugared() == ident("x"));
+    assert(nested.lowered_expr().show_expr().contains("__tpat$0"));
+    assert(!nested.lowered_expr().show_expr().contains("LetPattern"));
+    assert(ident("x").lowered_expr() == ident("x"));
 })
 
 # `self`, a node whose children are already lowered, with the binders its patterns write

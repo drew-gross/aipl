@@ -5077,7 +5077,7 @@ pub fn lower_aipl_pattern(src: str) -> Pat!ParseError {
 # block holding a keyword statement — that slice is next, and a block that holds
 # one refuses rather than dropping it.
 pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
-    ok(as_expr(parse(src, lex_lossless(src)?, aipl_grammar(), "expr")?, 0..src.len())?.desugared())
+    ok(as_expr(parse(src, lex_lossless(src)?, aipl_grammar(), "expr")?, 0..src.len())?.desugared()?)
 }.test({
     // Literals, and the identifier that is not one. A float literal is kept as written, and
     // a call on an integer or a range over integers is not one.
@@ -5369,7 +5369,7 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
 # so what comes back is an ordinary expression and the assertions read as the
 # desugarings they are.
 pub fn lower_aipl_block(src: str) -> Expr!ParseError {
-    ok(lower_aipl_block_surface(src)?.desugared())
+    ok(lower_aipl_block_surface(src)?.desugared()?)
 }
 
 # `lower_aipl_block`, before the destructuring forms are lowered: the tree the
@@ -5512,7 +5512,7 @@ pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
     assert(
         block_dump(
             "{ for (let x : xs) { if (c) { if (d) { continue; }; }; h(); } }",
-        ) == "Seq(For(x, xs, Seq(If(c, Seq(If(d, Seq(continue(), ()), ()), ()), ()), Seq(h(), 0))), ())",
+        ) == "error: `continue` is not supported in this position",
     );
     // A `let .. else` may continue its loop as it may return: the names it binds are valid below it.
     assert(
@@ -5774,7 +5774,7 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     ok(
         as_program(parse(text, lex_lossless(text)?, aipl_grammar(), "program")?, 0..text.len())?
             .hoist_test_fns()
-            .desugar(),
+            .desugar()?,
     )
 }.test({
     // A lowered program as text, one item per line, or the refusal that stopped it.
@@ -6378,7 +6378,11 @@ let PREPARED_GRAMMAR: Prepared<AiplTok, Ast>!ParseError = prepare(aipl_grammar()
 # never lowered: the errors come back instead.
 pub fn aipl_parse_file(src: str) -> LoweredFile!ParseFailure {
     let ParsedFile { program, allows, type_uses } = aipl_parse_surface_file(src)?;
-    ok(LoweredFile { program: program.hoist_test_fns().desugar(), allows, type_uses })
+    ok(LoweredFile {
+        program: program.hoist_test_fns().desugar().map_err(failure)?,
+        allows,
+        type_uses,
+    })
 }
 
 # `aipl_parse_file`, stopping before the destructuring forms are lowered: the

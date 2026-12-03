@@ -12,9 +12,9 @@
 # (a `continue` that is the last thing an arm does costs no copy). A name the moved code mentions
 # that an arm or `let` on the way binds anew would change meaning, so that is refused too.
 #
-# A body that cannot be rewritten is handed back as it is, `continue`s and all, and a lint reports
-# each one. A loop inside the body has been rewritten already, when it was built, and a closure's
-# `continue` is not the loop's: neither is looked into.
+# A body that cannot be rewritten is handed back as it is, `continue`s and all, and `desugar`
+# refuses the first. A loop inside the body has been rewritten already, when it was built, and a
+# closure's `continue` is not the loop's: neither is looked into.
 #
 # The loop's body ends in a synthetic `0` (see `lower_loop_inner`), which marks where the body ends
 # and is every path's value; a path that was a `continue` is that `0` too.

@@ -27,9 +27,9 @@
             <a class="anchor" href="#item-desugar">desugar</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn desugar(self: Program) -&#62; Program</code></pre>
+          <pre class="signature"><code>pub fn desugar(self: Program) -&#62; Program!ParseError</code></pre>
 
-          <div class="doc"><p><code>self</code> with every destructuring form lowered, in every expression it holds.</p></div>
+          <div class="doc"><p><code>self</code> with every destructuring form lowered, in every expression it holds, or the first <code>continue</code> that cannot be.</p></div>
 
 
 
@@ -42,9 +42,9 @@
             <a class="anchor" href="#item-desugared">desugared</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn desugared(self: Expr) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>pub fn desugared(self: Expr) -&#62; CoreExpr!ParseError</code></pre>
 
-          <div class="doc"><p><code>self</code> and every expression under it, the destructuring forms lowered.</p></div>
+          <div class="doc"><p>The same for one expression.</p></div>
 
 
 
@@ -164,6 +164,51 @@
         <p class="note">Not importable from another file.</p>
 
 
+        <section class="item" id="item-continue_refused">
+          <h3>
+            <a class="anchor" href="#item-continue_refused">continue_refused</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn continue_refused(span: Span) -&#62; ParseError</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-stray_continue">
+          <h3>
+            <a class="anchor" href="#item-stray_continue">stray_continue</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn stray_continue(self: Expr) -&#62; Span?</code></pre>
+
+          <div class="doc"><p>Where the first <code>continue</code> under <code>self</code> that cannot be moved out of its loop is written: one outside a loop, in a closure, or where moving what follows it would copy that.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-expressions">
+          <h3>
+            <a class="anchor" href="#item-expressions">expressions</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn expressions(self: Item) -&#62; Expr[]</code></pre>
+
+          <div class="doc"><p>Every expression a declaration holds at its top.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-desugared_item">
           <h3>
             <a class="anchor" href="#item-desugared_item">desugared_item</a>
@@ -224,6 +269,21 @@
 
 
 
+        <section class="item" id="item-lowered_expr">
+          <h3>
+            <a class="anchor" href="#item-lowered_expr">lowered_expr</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn lowered_expr(self: Expr) -&#62; CoreExpr</code></pre>
+
+          <div class="doc"><p><code>self</code> and every expression under it, the destructuring forms lowered. It cannot fail: what there is to refuse is <code>desugared</code>'s to find first.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-with_binders_lowered">
           <h3>
             <a class="anchor" href="#item-with_binders_lowered">with_binders_lowered</a>
@@ -244,7 +304,7 @@
             <a class="anchor" href="#item-core_with_kind">core_with_kind</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn core_with_kind(__spat$15333: Expr, kind: CoreKind) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn core_with_kind(__spat$16853: Expr, kind: CoreKind) -&#62; CoreExpr</code></pre>
 
           <div class="doc"><p><code>base</code> with another kind: its spans and source stay.</p></div>
 
@@ -373,7 +433,7 @@
             <a class="anchor" href="#item-projected">projected</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn projected(self: CoreExpr, __spat$23224: Expr, step: (CoreExpr) -&#62; CoreExpr) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn projected(self: CoreExpr, __spat$24744: Expr, step: (CoreExpr) -&#62; CoreExpr) -&#62; CoreExpr</code></pre>
 
           <div class="doc"><p>What <code>receiver$step</code> means: <code>receiver.map(|e| step)</code>, where <code>step</code> is the projection written against the element <code>e</code>, which sits where the step's name is written so an error about it points at the name. The element's name has a <code>$</code> in it, so no source can spell it and an argument of the step can never mean it by accident; it carries the projection's span, so no two projections of a function name their element alike.</p></div>
 
@@ -641,7 +701,7 @@
             <a class="anchor" href="#item-bind_one_param">bind_one_param</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn bind_one_param(__spat$35254: Param, body: CoreExpr) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn bind_one_param(__spat$36774: Param, body: CoreExpr) -&#62; CoreExpr</code></pre>
 
           <div class="doc"><p>A destructured parameter's bindings in front of <code>body</code>: the case's payload, or the struct's fields, read off the parameter itself. Folded from the right by the caller so they come out in source order.</p></div>
 

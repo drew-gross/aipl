@@ -21,7 +21,7 @@
 # The formatter lays a file out from its tokens, and parses it only to refuse one that does
 # not parse.
 
-import { Span, contains, equal as ==, is_empty, len, logical_not as ! } from builtins;
+import { Span, contains, equal as ==, is_empty, len, logical_not as !, map_err } from builtins;
 import { baked } from "./bake.aipl";
 import { desugar } from "./desugar.aipl";
 import {
@@ -47,8 +47,9 @@ struct PartialLoad { program: Program, lints: FilledHit[], type_uses: Span[] = [
 pub fn parse_and_partial_load(src: str) -> PartialLoad!ParseFailure {
     let ParsedFile { program, allows, type_uses } = aipl_parse_surface_file(src)?;
     let hoisted = program.hoist_test_fns();
+    let program = hoisted.promote_type_vars().desugar().map_err(|e| ParseFailure { errors: [e] })?;
     ok(PartialLoad {
-        program: hoisted.promote_type_vars().desugar(),
+        program,
         lints: squelch(src, allows, lint(hoisted.resolve_callees())),
         type_uses,
     })
