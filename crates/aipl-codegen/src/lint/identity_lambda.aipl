@@ -39,13 +39,13 @@ import {
 import { is_operator_name } from "../is_operator_name.aipl";
 import { Function } from "../item.aipl";
 import { LintHit, lint_function_messages, lint_message } from "./lint_hit.aipl";
-import { projections } from "./use_field_projection.aipl";
+import { use_field_projection } from "./use_field_projection.aipl";
 
 # A hit for each lambda in the program that only forwards its arguments.
-pub fn identity_lambda(function: Function) -> LintHit[] {
+pub fn identity_lambda(Function { body }) -> LintHit[] {
     // The lambdas the projection advice already covers are not advised on again.
-    let advised = function.projections()$lambda.collect_ok();
-    function.body
+    let advised = body.descendants_of_kind::<Call>()$kind$use_field_projection().collect_ok()$span;
+    body
         .descendants_of_kind::<Lambda>()
         .map(|lambda: Expr<Lambda>| { lambda.forwarded(advised) })
         .collect_ok()

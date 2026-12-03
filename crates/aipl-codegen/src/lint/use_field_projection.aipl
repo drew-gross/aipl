@@ -21,10 +21,8 @@
 # sequence from an optional; `$` maps either, as `map` does.
 
 import {
-    Span,
     any,
     as_case,
-    collect_ok,
     drop_first,
     equal as ==,
     first,
@@ -35,139 +33,113 @@ import {
     logical_or as ||,
 } from builtins;
 import { Map, is_method_callable } from "../builtin_table.aipl";
-import {
-    Call,
-    Expr,
-    Field,
-    Ident,
-    Lambda,
-    descendants_of_kind,
-    synthesized_name,
-    written,
-} from "../expr.aipl";
+import { Call, Expr, Field, Ident, Lambda, synthesized_name, written } from "../expr.aipl";
 import { is_operator_name } from "../is_operator_name.aipl";
-import { Function } from "../item.aipl";
 import { operand_text } from "./expr_text.aipl";
 import { mentions_any } from "./field_uses.aipl";
-import { LintHit, lint_function_messages, lint_message } from "./lint_hit.aipl";
+import { lint_with_messages } from "./lint.aipl";
+import { LintHit, lint_message } from "./lint_hit.aipl";
 import { slot_shown } from "./places.aipl";
 
-# A hit for each `map` in the program whose function is a `$` projection.
-pub fn use_field_projection(function: Function) -> LintHit[] { function.projections()$hit }.test({
+# The advice for the call `self`, when it is a `map` whose function is a `$` projection, at that
+# function.
+pub fn use_field_projection(self: Call) -> LintHit? {
+    let Call(_, [receiver, argument], _, Map) = self else { return none; };
+    let items = receiver.operand_text();
+    if (let Ident(function, callee) = argument.kind) {
+        if (!callee.is_method_callable()) { return none; };
+        return some(lint_message(
+            `"map" over the function "{function}" — write "{items}${function}()"`,
+            span=argument.span,
+        ));
+    };
+    let Lambda([parameter], body, []) = argument.kind else { return none; };
+    if (parameter.ty.is_some()) { return none; };
+    let steps = body.chain(parameter.synthesized_name())?;
+    if (steps.is_empty()) { return none; };
+    some(lint_message(
+        `"map" with a lambda that only uses a member of its argument — write "{items}{steps.join()}"`,
+        span=argument.span,
+    ))
+}.test({
     // A member read, a method call with arguments, a chain, a builtin and a function name.
-    assert(lint_function_messages(
+    assert(lint_with_messages(
         "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { xs.map(|p| p.name) }",
-        use_field_projection,
+        "use_field_projection",
     )? == [`"map" with a lambda that only uses a member of its argument — write "xs$name"`]);
-    assert(lint_function_messages(
+    assert(lint_with_messages(
         "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { xs.map(|p| p.f(1, 2)) }",
-        use_field_projection,
+        "use_field_projection",
     )? == [`"map" with a lambda that only uses a member of its argument — write "xs$f(...)"`]);
-    assert(lint_function_messages(
+    assert(lint_with_messages(
         "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { xs.map(|p| p.a.f().c) }",
-        use_field_projection,
+        "use_field_projection",
     )? == [`"map" with a lambda that only uses a member of its argument — write "xs$a$f()$c"`]);
-    assert(lint_function_messages(
+    assert(lint_with_messages(
         "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { ys.map(|n| to_str(n)) }",
-        use_field_projection,
+        "use_field_projection",
     )? == [`"map" with a lambda that only uses a member of its argument — write "ys$to_str()"`]);
-    assert(lint_function_messages(
+    assert(lint_with_messages(
         "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { ys.map(shout) }",
-        use_field_projection,
+        "use_field_projection",
     )? == [`"map" over the function "shout" — write "ys$shout()"`]);
-    assert(lint_function_messages(
+    assert(lint_with_messages(
         "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { g().map(|p| p.name) }",
-        use_field_projection,
+        "use_field_projection",
     )? == [`"map" with a lambda that only uses a member of its argument — write "g()$name"`]);
 
     // Not a step `$` can make: an annotated parameter, the parameter used twice, an operator,
     // a function from elsewhere, and a `map` the file never imported.
     assert(
-        lint_function_messages(
+        lint_with_messages(
             "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { xs.map(|p: P| p.name) }",
-            use_field_projection,
+            "use_field_projection",
         )?.is_empty(),
     );
     assert(
-        lint_function_messages(
+        lint_with_messages(
             "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { xs.map(|p| p.f(p)) }",
-            use_field_projection,
+            "use_field_projection",
         )?.is_empty(),
     );
 
     // A `$` inside the lambda maps its own receiver, so it is not a step of the outer chain.
     assert(
-        lint_function_messages(
+        lint_with_messages(
             "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { xs.map(|p| p.name$shout().len()) }",
-            use_field_projection,
+            "use_field_projection",
         )?.is_empty(),
     );
 
     // A form the parser lowered to a call is no step: `p[1, 2]` reads a grid cell.
     assert(
-        lint_function_messages(
+        lint_with_messages(
             "fn f(xs: i64[,][]) -> i64 { xs.map(|g| g[1, 2]) }",
-            use_field_projection,
+            "use_field_projection",
         )?.is_empty(),
     );
 
     // A name that is no method of this file (`g` is nothing declared here), and a lambda that is not
     // a `map`'s argument.
     assert(
-        lint_function_messages(
+        lint_with_messages(
             "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { ys.map(g) }",
-            use_field_projection,
+            "use_field_projection",
         )?.is_empty(),
     );
     assert(
-        lint_function_messages(
+        lint_with_messages(
             """struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { xs.filter(|p| p.name == "a") }""",
-            use_field_projection,
+            "use_field_projection",
         )?.is_empty(),
     );
     assert(
-        lint_function_messages(
+        lint_with_messages(
             "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { xs.map(|n| n + 1) }",
-            use_field_projection,
+            "use_field_projection",
         )?.is_empty(),
     );
 })
-
-# What the rule says about a `map` call, and the span of the lambda it advised on (none for a
-# function name), so that a lint about lambdas can leave that lambda alone.
-struct Projection { hit: LintHit, lambda: Span? }
-
-# The [`Projection`] of each `map` in `self`.
-pub fn projections(self: Function) -> Projection[] {
-    self.body.descendants_of_kind::<Call>()$projection().collect_ok()
-}
-
-# `self` as the projection for `recv.map(arg)`, if `arg` is a function name or a lambda `$` can say.
-fn projection(self: Expr<Call>) -> Projection? {
-    let Call(_, [receiver, argument], _, Map) = self.kind else { return none; };
-    let items = receiver.operand_text();
-    if (let Ident(function, callee) = argument.kind) {
-        if (!callee.is_method_callable()) { return none; };
-        return some(Projection {
-            hit: lint_message(
-                `"map" over the function "{function}" — write "{items}${function}()"`,
-                span=argument.span,
-            ),
-            lambda: none,
-        });
-    };
-    let Lambda([parameter], body, []) = argument.kind else { return none; };
-    if (parameter.ty.is_some()) { return none; };
-    let steps = body.chain(parameter.synthesized_name())?;
-    if (steps.is_empty()) { return none; };
-    some(Projection {
-        hit: lint_message(
-            `"map" with a lambda that only uses a member of its argument — write "{items}{steps.join()}"`,
-            span=argument.span,
-        ),
-        lambda: some(argument.span),
-    })
-}
 
 # The `$` steps `self` is made of, outermost last, when it is `parameter` taken through member
 # reads and calls and nothing else; `none` otherwise. A call has to be one `$` can make —

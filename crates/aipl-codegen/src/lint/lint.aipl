@@ -137,7 +137,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "return_loop_find_if", run: OfFunction(return_loop_find_if) },
         Lint { name: "return_loop_any_all", run: OfFunction(return_loop_any_all) },
         Lint { name: "identity_lambda", run: OfFunction(identity_lambda) },
-        Lint { name: "use_field_projection", run: OfFunction(use_field_projection) },
+        Lint { name: "use_field_projection", run: OfCall(use_field_projection) },
         Lint { name: "push_loop_zip_with", run: OfFunction(push_loop_zip_with) },
         Lint { name: "assert_some_equal", run: OfCall(assert_some_equal) },
         Lint { name: "match_assert_false_error_of", run: OfMatch(match_assert_false_error_of) },

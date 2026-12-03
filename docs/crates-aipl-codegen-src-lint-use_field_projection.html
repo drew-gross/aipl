@@ -27,39 +27,9 @@
             <a class="anchor" href="#item-use_field_projection">use_field_projection</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn use_field_projection(function: Function) -&#62; LintHit[]</code></pre>
+          <pre class="signature"><code>pub fn use_field_projection(self: Call) -&#62; LintHit?</code></pre>
 
-          <div class="doc"><p>A hit for each <code>map</code> in the program whose function is a <code>$</code> projection.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-Projection">
-          <h3>
-            <a class="anchor" href="#item-Projection">Projection</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct Projection</code></pre>
-
-          <div class="doc"><p>What the rule says about a <code>map</code> call, and the span of the lambda it advised on (none for a function name), so that a lint about lambdas can leave that lambda alone.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-projections">
-          <h3>
-            <a class="anchor" href="#item-projections">projections</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>pub fn projections(self: Function) -&#62; Projection[]</code></pre>
-
-          <div class="doc"><p>The [<code>Projection</code>] of each <code>map</code> in <code>self</code>.</p></div>
+          <div class="doc"><p>The advice for the call <code>self</code>, when it is a <code>map</code> whose function is a <code>$</code> projection, at that function.</p></div>
 
 
 
@@ -72,21 +42,6 @@
       <section class="group private">
         <h2 id="private">Private</h2>
         <p class="note">Not importable from another file.</p>
-
-
-        <section class="item" id="item-projection">
-          <h3>
-            <a class="anchor" href="#item-projection">projection</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn projection(self: Expr&#60;Call&#62;) -&#62; Projection?</code></pre>
-
-          <div class="doc"><p><code>self</code> as the projection for <code>recv.map(arg)</code>, if <code>arg</code> is a function name or a lambda <code>$</code> can say.</p></div>
-
-
-
-        </section>
-
 
 
         <section class="item" id="item-chain">
