@@ -474,6 +474,8 @@ pub mod ast {
         /// Each top-level constant the file declares: where its name is written,
         /// and the global name its uses mean.
         pub constants: Vec<ImportSite>,
+        /// Where the name of each of those not declared `pub` is written.
+        pub private_constants: Vec<Span>,
         /// Each use of a constant in the file. The loader replaces a use with the
         /// constant's value, so this is what says where it was written.
         pub constant_uses: Vec<ImportSite>,

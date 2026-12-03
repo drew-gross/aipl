@@ -405,8 +405,9 @@ impl Server {
     /// that shares its spelling, and two structs with a field of the same name
     /// are told apart by the type the field is read off.
     ///
-    /// A local binding's uses are all in its own file, so the document's own
-    /// analysis lists them and nothing else is looked at.
+    /// A name that can only be written in its own file (a local binding, or a
+    /// function or constant that is not `pub`) has its uses listed by the
+    /// document's own analysis, and nothing else is looked at.
     ///
     /// For any other name, looks through the analysis of every open document, which covers the files
     /// each one imports, and then through every other file of the workspace that
@@ -433,7 +434,7 @@ impl Server {
         let uri = uri_of(&params["textDocument"]);
         let here = self.current_navigation(&uri, &text)?;
         // Every one of them: a shorthand field is a local and a field at once.
-        if declarations.iter().all(|site| here.is_local(site)) {
+        if declarations.iter().all(|site| here.is_file_local(site)) {
             let mut sites: Vec<Site> = declarations
                 .iter()
                 .flat_map(|declaration| here.uses_of(declaration))

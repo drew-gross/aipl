@@ -476,6 +476,55 @@ fn the_references_of_a_local_look_no_further_than_its_file() {
     );
 }
 
+/// A function or constant that is not `pub` can only be named in its own file.
+/// A `pub` one can be imported, so a file that spells it and does not compile
+/// is in the way.
+#[test]
+fn the_references_of_a_private_declaration_look_no_further_than_its_file() {
+    let main = "let LIMIT = 3;\n\
+                \n\
+                pub let SHARED = 4;\n\
+                \n\
+                fn helper() -> i64 { LIMIT }\n\
+                \n\
+                pub fn entry() -> i64 { helper() }\n";
+    let broken = "fn bad() -> i64 { helper(LIMIT, SHARED, entry) + missing }\n";
+    let workspace = Workspace::new(
+        "private-references",
+        &[("main.aipl", main), ("broken.aipl", broken)],
+    );
+    let mut server = opened(&workspace, "main.aipl");
+    open(&mut server, &workspace.uri("broken.aipl"), broken);
+    analysed(&mut server, &workspace, "main.aipl");
+    analysed(&mut server, &workspace, "broken.aipl");
+    let uri = workspace.uri("main.aipl");
+    let at = |snippet: &str, past| triple(&uri, past_start(main, snippet, past));
+
+    assert_eq!(
+        references_at(&mut server, &uri, cursor_on(main, "LIMIT = 3"), true),
+        vec![at("LIMIT = 3", 0), at("LIMIT }", 0)]
+    );
+    assert_eq!(
+        references_at(&mut server, &uri, cursor_on(main, "helper() -> i64"), true),
+        vec![at("helper() -> i64", 0), at("helper() }", 0)]
+    );
+    for (declaration, name) in [("SHARED = 4", "SHARED"), ("entry() -> i64", "entry")] {
+        let error = request_error(
+            &mut server,
+            "textDocument/references",
+            json!({
+                "textDocument": { "uri": uri },
+                "position": cursor_on(main, declaration),
+                "context": { "includeDeclaration": true },
+            }),
+        );
+        assert!(
+            error.starts_with(&format!("cannot list every use of `{name}`")),
+            "{error}"
+        );
+    }
+}
+
 #[test]
 fn the_references_of_a_function_are_its_calls() {
     let (workspace, mut server) = shared_name("the_references_of_a_func");

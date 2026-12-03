@@ -54,6 +54,8 @@ pub(crate) struct Navigation {
     binders: Vec<Site>,
     /// The names of keyword parameters: those with a default, which a call names.
     keyword_parameters: Vec<Site>,
+    /// The names of the functions and constants not declared `pub`.
+    private: Vec<Site>,
     /// The text of every file the program was built from, as the checker saw it,
     /// because a span means nothing against any other version of its file.
     sources: HashMap<PathBuf, String>,
@@ -129,6 +131,7 @@ impl Navigation {
         let mut declarations: Vec<Site> = Vec::new();
         let mut binders: Vec<Site> = Vec::new();
         let mut keyword_parameters: Vec<Site> = Vec::new();
+        let mut private: Vec<Site> = Vec::new();
         // The items that declare type parameters, with where each starts in its
         // file: an item runs from its name to the next item's, so a type
         // parameter written in an annotation belongs to the item it sits in.
@@ -149,6 +152,9 @@ impl Navigation {
                             span: f.name.span.clone(),
                         };
                         functions.insert(&f.name, site.clone());
+                        if !f.visibility.is_pub() {
+                            private.push(site.clone());
+                        }
                         declarations.push(site);
                     }
                     // A parameter is a place to jump to whether or not the body
@@ -274,6 +280,10 @@ impl Navigation {
         let mut constants: HashMap<&str, Site> = HashMap::new();
         for source in program.sources.iter().filter(|s| !s.path.is_empty()) {
             let file = resolved(Path::new(&source.path));
+            private.extend(source.private_constants.iter().map(|span| Site {
+                file: file.clone(),
+                span: span.clone(),
+            }));
             for constant in &source.constants {
                 let site = Site {
                     file: file.clone(),
@@ -489,6 +499,7 @@ impl Navigation {
             declarations,
             binders,
             keyword_parameters,
+            private,
             sources,
         }
     }
@@ -546,12 +557,15 @@ impl Navigation {
         }
     }
 
-    /// Whether `declaration` binds a name that can only be written in its own
-    /// file: a `let`, a loop or pattern binder, or a parameter that is not a
+    /// Whether the name `declaration` declares can only be written in its own
+    /// file. That is so of a function or constant that is not `pub`, and of a
+    /// binding: a `let`, a loop or pattern binder, or a parameter that is not a
     /// keyword parameter (one that is can be named by a call in another file).
     /// Only a binding some use reads is known to be one.
-    pub fn is_local(&self, declaration: &Site) -> bool {
-        self.binders.contains(declaration) && !self.keyword_parameters.contains(declaration)
+    pub fn is_file_local(&self, declaration: &Site) -> bool {
+        let binding =
+            self.binders.contains(declaration) && !self.keyword_parameters.contains(declaration);
+        binding || self.private.contains(declaration)
     }
 
     /// The source `file` had when the program was checked.

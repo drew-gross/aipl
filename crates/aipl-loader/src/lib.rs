@@ -792,6 +792,14 @@ fn load_queue(
                         _ => None,
                     })
                     .collect(),
+                private_constants: file
+                    .items
+                    .iter()
+                    .filter_map(|item| match item {
+                        Item::Const(c) if !c.is_pub => Some(c.name.span.clone()),
+                        _ => None,
+                    })
+                    .collect(),
                 constant_uses: constant_uses
                     .iter()
                     .filter(|(item, _)| {

@@ -216,3 +216,4 @@ loader:
 lsp:
   find-references is slow: staged plan in LSP_REFERENCES_SPEED.md
   lsp resolves the declaration name of `descendants_of_kind` in expr.aipl to the field `definition` in builtin_table.aipl (go-to-refs lists that field's uses); likely a resolution from another file attributed to the root (`file_of` in navigation.rs), unverified
+  find-references of a keyword parameter of a private function still scans the workspace; only its own file can name it (`Navigation::is_file_local`)

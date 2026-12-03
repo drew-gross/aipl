@@ -5,8 +5,10 @@
 `textDocument/references` (`Server::references` and `Server::scan_workspace`,
 `crates/aipl-lsp/src/server.rs`) works like this:
 
-1. Resolve the name under the cursor to its declarations, from the document's `Navigation`. A
-   local binding is answered from it, and the steps below are for every other name.
+1. Resolve the name under the cursor to its declarations, from the document's `Navigation`. A name
+   that can only be written in its own file (`Navigation::is_file_local`: a local binding, or a
+   function or constant that is not `pub`) is answered from it, and the steps below are for every
+   other name.
 2. Check, on demand, every open document that mentions the name.
 3. `scan_workspace`: take every `.aipl` file under the workspace roots that mentions the name as a
    whole word and is not covered by an analysis already held, and check them one at a time, in path
@@ -15,7 +17,7 @@
 
 What makes it slow:
 
-- The candidates are chosen by spelling alone. A private function with a common name scans every
+- The candidates are chosen by spelling alone: a `pub` name that is a common word scans every
   file that says it. The repository holds about 1,200 `.aipl` files, most of them test cases.
 - A check (`check` in `server.rs`) loads and parses the whole import tree, then runs
   `aipl_codegen::frontend` twice: on the program, and on `build_test_program` of it.
@@ -33,12 +35,12 @@ request's phases to stderr. Run it after each stage and add a column. Times are 
 12-core Mac with 18 GB, load average 4 to 12 from other work, so read differences under
 about 20% as noise.
 
-| request | before: cold | before: repeated | locals skip the scan: cold | repeated |
-|---|---|---|---|---|
-| local (`local` in `lint/constant_alias.aipl`) | 19.5s | 0.15s | under 0.01s | under 0.01s |
-| private function (`alias_hit`, same file) | 0.07s | 0.07s | 0.23s | 0.07s |
-| `pub` function of `expr.aipl` (`descendants_of_kind`) | 18.4s | 0.08s | 18.8s | 0.20s |
-| builtin (`len`) | 51.1s | 8.6s | 51.3s | 9.2s |
+| request | before: cold | before: repeated | locals skip the scan: cold | repeated | private names skip it: cold | repeated |
+|---|---|---|---|---|---|---|
+| local (`local` in `lint/constant_alias.aipl`) | 19.5s | 0.15s | under 0.01s | under 0.01s | under 0.01s | under 0.01s |
+| private function (`alias_hit`, same file) | 0.07s | 0.07s | 0.23s | 0.07s | under 0.01s | under 0.01s |
+| `pub` function of `expr.aipl` (`descendants_of_kind`) | 18.4s | 0.08s | 18.8s | 0.20s | 19.1s | 0.09s |
+| builtin (`len`) | 51.1s | 8.6s | 51.3s | 9.2s | 52.8s | 9.0s |
 
 The cold runs by phase, before:
 
@@ -55,8 +57,7 @@ What they say:
 - A large file costs about 9s to check: the `pub` function needed only two checks.
 - Failed files are the whole of a repeated request: 8.6s for `len` (19 files), checked again every
   time.
-- `alias_hit` is spelled in one file only, so it shows no scan. A private function with a common
-  name would pay what the local does.
+- `alias_hit` is spelled in one file only, so it showed no scan even before.
 - The server holds about 0.4 to 0.6 GB after a request.
 
 ## Committed decisions
@@ -78,21 +79,7 @@ What they say:
 
 ## Stages
 
-Stages 2, 3 and 4 are independent of each other. 5, 6 and 7 are too, but 8 should follow them.
-
-### 2. Do not scan for what cannot be used elsewhere
-
-Goal: a private declaration, like a local, costs no workspace scan.
-
-- [ ] References of a function or constant that is not `pub` are answered from the document's own
-  analysis, as a local's are (`Navigation::is_local`).
-- [ ] Open documents that cannot refer to the declaration are neither checked nor able to fail the
-      request.
-- [ ] A test in `tests/suites/lsp.rs`, with a broken file elsewhere that mentions the name.
-
-Watch: a keyword parameter is named by calls, in other files when its function is `pub`. Structs,
-variants, fields and cases have no `pub`, so this does not cover them. A shorthand field has two
-declarations (field and local), and only one of them is local.
+Stages 3 and 4 are independent of each other. 5, 6 and 7 are too, but 8 should follow them.
 
 ### 3. Only check files that import the declaration
 
@@ -101,6 +88,8 @@ Goal: candidates are the declaring file and the files that import it, directly o
 - [ ] An import graph of the workspace built from parses alone, reusing `Analyses`.
 - [ ] `scan_workspace` takes its candidates from it, keeping the word test.
 - [ ] A declaration in a builtin selects the files that import that builtin.
+- [ ] Open documents that cannot refer to the declaration are neither checked nor able to fail the
+      request.
 - [ ] Tests: a use reached only through an intermediate import (a field of a returned value) is
       found; an unrelated file with the same word is not checked.
 
@@ -162,5 +151,5 @@ loop. `Server` does no I/O of its own; keep the worker in `lib.rs` as diagnostic
 
 ## Done when
 
-Stages 2 to 8 are in, and the four measured requests meet the target the user sets. The script
+Stages 3 to 8 are in, and the four measured requests meet the target the user sets. The script
 `scripts/measure_references.py` is deleted with this plan.
