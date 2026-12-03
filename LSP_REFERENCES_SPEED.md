@@ -5,7 +5,8 @@
 `textDocument/references` (`Server::references` and `Server::scan_workspace`,
 `crates/aipl-lsp/src/server.rs`) works like this:
 
-1. Resolve the name under the cursor to its declarations, from the document's `Navigation`.
+1. Resolve the name under the cursor to its declarations, from the document's `Navigation`. A
+   local binding is answered from it, and the steps below are for every other name.
 2. Check, on demand, every open document that mentions the name.
 3. `scan_workspace`: take every `.aipl` file under the workspace roots that mentions the name as a
    whole word and is not covered by an analysis already held, and check them one at a time, in path
@@ -14,8 +15,8 @@
 
 What makes it slow:
 
-- The candidates are chosen by spelling alone. A local named `text` scans every file that says
-  `text`. The repository holds about 1,200 `.aipl` files, most of them test cases.
+- The candidates are chosen by spelling alone. A private function with a common name scans every
+  file that says it. The repository holds about 1,200 `.aipl` files, most of them test cases.
 - A check (`check` in `server.rs`) loads and parses the whole import tree, then runs
   `aipl_codegen::frontend` twice: on the program, and on `build_test_program` of it.
 - Checking a file covers everything it imports, but path order often checks a library before the
@@ -32,14 +33,14 @@ request's phases to stderr. Run it after each stage and add a column. Times are 
 12-core Mac with 18 GB, load average 4 to 12 from other work, so read differences under
 about 20% as noise.
 
-| request | before: cold | before: repeated |
-|---|---|---|
-| local (`local` in `lint/constant_alias.aipl`) | 19.5s | 0.15s |
-| private function (`alias_hit`, same file) | 0.07s | 0.07s |
-| `pub` function of `expr.aipl` (`descendants_of_kind`) | 18.4s | 0.08s |
-| builtin (`len`) | 51.1s | 8.6s |
+| request | before: cold | before: repeated | locals skip the scan: cold | repeated |
+|---|---|---|---|---|
+| local (`local` in `lint/constant_alias.aipl`) | 19.5s | 0.15s | under 0.01s | under 0.01s |
+| private function (`alias_hit`, same file) | 0.07s | 0.07s | 0.23s | 0.07s |
+| `pub` function of `expr.aipl` (`descendants_of_kind`) | 18.4s | 0.08s | 18.8s | 0.20s |
+| builtin (`len`) | 51.1s | 8.6s | 51.3s | 9.2s |
 
-The cold runs by phase:
+The cold runs by phase, before:
 
 | request | candidates | checked | failed | load | frontend | test frontend | navigation |
 |---|---|---|---|---|---|---|---|
@@ -81,15 +82,15 @@ Stages 2, 3 and 4 are independent of each other. 5, 6 and 7 are too, but 8 shoul
 
 ### 2. Do not scan for what cannot be used elsewhere
 
-Goal: a local, or a private declaration, costs no workspace scan.
+Goal: a private declaration, like a local, costs no workspace scan.
 
-- [ ] References of a local binding are answered from the document's own analysis.
-- [ ] The same for a function or constant that is not `pub`.
+- [ ] References of a function or constant that is not `pub` are answered from the document's own
+  analysis, as a local's are (`Navigation::is_local`).
 - [ ] Open documents that cannot refer to the declaration are neither checked nor able to fail the
       request.
-- [ ] Tests in `tests/suites/lsp.rs` for each, with a broken file elsewhere that mentions the name.
+- [ ] A test in `tests/suites/lsp.rs`, with a broken file elsewhere that mentions the name.
 
-Watch: a parameter of a `pub` function is used by keyword arguments in other files. Structs,
+Watch: a keyword parameter is named by calls, in other files when its function is `pub`. Structs,
 variants, fields and cases have no `pub`, so this does not cover them. A shorthand field has two
 declarations (field and local), and only one of them is local.
 

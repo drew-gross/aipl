@@ -405,7 +405,10 @@ impl Server {
     /// that shares its spelling, and two structs with a field of the same name
     /// are told apart by the type the field is read off.
     ///
-    /// Looks through the analysis of every open document, which covers the files
+    /// A local binding's uses are all in its own file, so the document's own
+    /// analysis lists them and nothing else is looked at.
+    ///
+    /// For any other name, looks through the analysis of every open document, which covers the files
     /// each one imports, and then through every other file of the workspace that
     /// mentions the name (see [`Server::scan_workspace`]), so the list is the
     /// project's and not only what happens to be open. An open document whose
@@ -428,9 +431,24 @@ impl Server {
             .as_bool()
             .unwrap_or(true);
         let uri = uri_of(&params["textDocument"]);
+        let here = self.current_navigation(&uri, &text)?;
+        // Every one of them: a shorthand field is a local and a field at once.
+        if declarations.iter().all(|site| here.is_local(site)) {
+            let mut sites: Vec<Site> = declarations
+                .iter()
+                .flat_map(|declaration| here.uses_of(declaration))
+                .collect();
+            if include_declaration {
+                sites.extend(declarations.iter().cloned());
+            }
+            sites.sort_by(|a, b| (&a.file, a.span.start).cmp(&(&b.file, b.span.start)));
+            sites.dedup();
+            return Ok(Value::Array(
+                sites.iter().map(|site| location(here, site)).collect(),
+            ));
+        }
         let started = Instant::now();
-        let name = self
-            .current_navigation(&uri, &text)?
+        let name = here
             .source(&declarations[0].file)
             .and_then(|source| source.get(declarations[0].span.clone()))
             .unwrap_or_default()

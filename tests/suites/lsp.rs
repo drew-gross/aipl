@@ -426,6 +426,56 @@ fn the_references_include_files_that_are_not_open() {
     }
 }
 
+/// A local, a positional parameter included, is only written in its own file, so
+/// a file that does not compile and spells the same word is no obstacle to
+/// listing its uses. A keyword parameter is named by calls, so that file is.
+#[test]
+fn the_references_of_a_local_look_no_further_than_its_file() {
+    let main = "import { wrapping_add as + } from builtins;\n\
+                \n\
+                fn sum(first: i64, step: i64 = 1) -> i64 {\n\
+                \u{20}   let total = first + step;\n\
+                \u{20}   total + total\n\
+                }\n";
+    let broken = "fn bad(first: i64) -> i64 { let total = step; first + missing }\n";
+    let workspace = Workspace::new(
+        "local-references",
+        &[("main.aipl", main), ("broken.aipl", broken)],
+    );
+    let mut server = opened(&workspace, "main.aipl");
+    open(&mut server, &workspace.uri("broken.aipl"), broken);
+    analysed(&mut server, &workspace, "main.aipl");
+    analysed(&mut server, &workspace, "broken.aipl");
+    let uri = workspace.uri("main.aipl");
+    let at = |snippet: &str, past| triple(&uri, past_start(main, snippet, past));
+
+    assert_eq!(
+        references_at(&mut server, &uri, cursor_on(main, "total = first"), true),
+        vec![
+            at("total = first", 0),
+            at("total + total", 0),
+            at("total + total", 8)
+        ]
+    );
+    assert_eq!(
+        references_at(&mut server, &uri, cursor_on(main, "first: i64"), false),
+        vec![at("first + step", 0)]
+    );
+    let error = request_error(
+        &mut server,
+        "textDocument/references",
+        json!({
+            "textDocument": { "uri": uri },
+            "position": cursor_on(main, "step: i64"),
+            "context": { "includeDeclaration": true },
+        }),
+    );
+    assert!(
+        error.starts_with("cannot list every use of `step`"),
+        "{error}"
+    );
+}
+
 #[test]
 fn the_references_of_a_function_are_its_calls() {
     let (workspace, mut server) = shared_name("the_references_of_a_func");

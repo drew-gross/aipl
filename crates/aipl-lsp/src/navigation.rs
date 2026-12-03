@@ -52,6 +52,8 @@ pub(crate) struct Navigation {
     declarations: Vec<Site>,
     /// The names that bind a local some use reads: a `let`, a `for`, a pattern's binder.
     binders: Vec<Site>,
+    /// The names of keyword parameters: those with a default, which a call names.
+    keyword_parameters: Vec<Site>,
     /// The text of every file the program was built from, as the checker saw it,
     /// because a span means nothing against any other version of its file.
     sources: HashMap<PathBuf, String>,
@@ -126,6 +128,7 @@ impl Navigation {
         let mut constructor_params: HashMap<(String, String), Site> = HashMap::new();
         let mut declarations: Vec<Site> = Vec::new();
         let mut binders: Vec<Site> = Vec::new();
+        let mut keyword_parameters: Vec<Site> = Vec::new();
         // The items that declare type parameters, with where each starts in its
         // file: an item runs from its name to the next item's, so a type
         // parameter written in an annotation belongs to the item it sits in.
@@ -157,6 +160,9 @@ impl Navigation {
                                 span: param.name_span.0.clone(),
                             };
                             parameters.insert((&f.name, &param.name), site.clone());
+                            if param.default.is_some() {
+                                keyword_parameters.push(site.clone());
+                            }
                             declarations.push(site);
                         }
                     }
@@ -482,6 +488,7 @@ impl Navigation {
             uses,
             declarations,
             binders,
+            keyword_parameters,
             sources,
         }
     }
@@ -537,6 +544,14 @@ impl Navigation {
             Some(site) => Under::Declared(vec![site.clone()]),
             None => Under::Nothing,
         }
+    }
+
+    /// Whether `declaration` binds a name that can only be written in its own
+    /// file: a `let`, a loop or pattern binder, or a parameter that is not a
+    /// keyword parameter (one that is can be named by a call in another file).
+    /// Only a binding some use reads is known to be one.
+    pub fn is_local(&self, declaration: &Site) -> bool {
+        self.binders.contains(declaration) && !self.keyword_parameters.contains(declaration)
     }
 
     /// The source `file` had when the program was checked.
