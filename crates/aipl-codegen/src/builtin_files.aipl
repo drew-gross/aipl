@@ -25,6 +25,7 @@ import {
 } from builtins;
 import {
     Any,
+    BUILTIN_TABLE,
     BuiltinEntry,
     Callee,
     Count,
@@ -84,7 +85,6 @@ import {
     SplitMap,
     ToDict,
     builtin_imported,
-    builtin_table,
     table_entry,
 } from "./builtin_table.aipl";
 import { Call, Expr, Let, LetMut, descendants, descendants_of_kind } from "./expr.aipl";
@@ -97,7 +97,7 @@ import { Ty, show_ty } from "./ty.aipl";
 fn builtin_exporting(self: BuiltinEntry[], library: str, name: str) -> BuiltinEntry? {
     self.find_if(|entry| entry.library == library && entry.exports.contains(name))
 }.test({
-    let table = builtin_table();
+    let table = BUILTIN_TABLE;
     assert(table.builtin_exporting("builtins", "Key")?.import_name == "read_key");
     assert(table.builtin_exporting("builtins", "Nothing") == none);
 })
@@ -108,7 +108,7 @@ pub fn imported_callee(self: BuiltinEntry[], library: str, name: str) -> Callee?
     let spelled = self.builtin_imported(library, name);
     (if (spelled == none) { self.builtin_exporting(library, name) } else { spelled })$arm
 }.test({
-    let table = builtin_table();
+    let table = BUILTIN_TABLE;
     assert(table.imported_callee("builtins", "len")? == Len);
     assert(table.imported_callee("builtins", "Key")? == ReadKey);
     assert(table.imported_callee("sets", "len") == none);

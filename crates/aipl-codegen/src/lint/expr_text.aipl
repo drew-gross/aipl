@@ -32,6 +32,7 @@ import {
 } from builtins;
 import {
     Assert,
+    BUILTIN_TABLE,
     Callee,
     ErrorOf,
     RandomSeed,
@@ -40,7 +41,6 @@ import {
     TemplateInterp,
     Trace,
     WithOrSelf,
-    builtin_table,
 } from "../builtin_table.aipl";
 import {
     ArrayLit,
@@ -382,7 +382,7 @@ fn internal_name(self: Callee) -> str {
         RandomSeed => "__random_seed",
         RandomSeedFromClock => "__random_seed_from_clock",
         WithOrSelf => "__with_or_self",
-        _ => if (let some(entry) = builtin_table().find_if(|entry| entry.arm == self)) {
+        _ => if (let some(entry) = BUILTIN_TABLE.find_if(|entry| entry.arm == self)) {
             `__builtin_{entry.import_name}`
         } else {
             self.case_name()

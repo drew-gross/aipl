@@ -54,9 +54,9 @@ import {
 } from builtins;
 import { companions, imported_callee, mentions_grid, syntax_builtins } from "./builtin_files.aipl";
 import {
+    BUILTIN_TABLE,
     BuiltinEntry,
     Callee,
-    builtin_table,
     callee_implemented_in,
     compiler_source_of,
     embedded_source,
@@ -144,7 +144,7 @@ pub fn load_files(
     project_root: str?,
     builtin_dir: str,
 ) !read_files -> LoadedFile[]!Diagnostic[] {
-    let table = builtin_table();
+    let table = BUILTIN_TABLE;
     // The texts the caller handed over, which a file importing one does not read from anywhere.
     let supplied = roots.collect_arms::<Text>()$path;
 
