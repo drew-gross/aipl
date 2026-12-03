@@ -75,36 +75,23 @@ import {
     MapReduce,
     MapToDict,
     Maximum,
-    Measure,
     Minimum,
     NotEqual,
     ReadKey,
     Reduce,
-    Some,
     Sort,
     Split,
     SplitMap,
     ToDict,
-    User,
     builtin_imported,
     builtin_table,
+    table_entry,
 } from "./builtin_table.aipl";
 import { Call, Expr, Let, LetMut, descendants, descendants_of_kind } from "./expr.aipl";
 import { ParseFailure } from "./grammar_aipl.aipl";
 import { Const, Item, LoweredFn, Struct, Variant } from "./item.aipl";
 import { parse_and_partial_load } from "./parse_and_partial_load.aipl";
 import { Ty, show_ty } from "./ty.aipl";
-
-# The builtin `callee` is, or none for anything that is not importable: a user function, `some`,
-# an intrinsic.
-pub fn builtin_of(self: BuiltinEntry[], callee: Callee) -> BuiltinEntry? {
-    self.find_if(|entry| entry.arm == callee)
-}.test({
-    let table = builtin_table();
-    assert(table.builtin_of(Len)?.import_name == "len");
-    assert(table.builtin_of(Some) == none);
-    assert(table.builtin_of(User("f", false)) == none);
-})
 
 # The builtin of `library` whose source exports `name` — a type or a case — or none.
 fn builtin_exporting(self: BuiltinEntry[], library: str, name: str) -> BuiltinEntry? {
@@ -125,32 +112,6 @@ pub fn imported_callee(self: BuiltinEntry[], library: str, name: str) -> Callee?
     assert(table.imported_callee("builtins", "len")? == Len);
     assert(table.imported_callee("builtins", "Key")? == ReadKey);
     assert(table.imported_callee("sets", "len") == none);
-})
-
-# The file of `self`'s AIPL source, for a builtin that has one.
-fn source_file(self: BuiltinEntry) -> str? {
-    match (self.definition) {
-        Written(file) => some(file),
-        Declared | Described(..) => none,
-    }
-}
-
-# The builtin whose AIPL source is the file named `file`.
-pub fn implemented_in(self: BuiltinEntry[], file: str) -> BuiltinEntry? {
-    self.find_if(|entry| entry.source_file() == some(file))
-}.test({
-    let table = builtin_table();
-    assert(table.implemented_in("builtin_measure.aipl")?.arm == Measure);
-    assert(table.implemented_in("nothing.aipl") == none);
-})
-
-# The file of `callee`'s AIPL source, if it is a builtin written in AIPL.
-pub fn source_file_of(self: BuiltinEntry[], callee: Callee) -> str? {
-    self.builtin_of(callee)?.source_file()
-}.test({
-    let table = builtin_table();
-    assert(table.source_file_of(Measure)? == "builtin_measure.aipl");
-    assert(table.source_file_of(Len) == none);
 })
 
 # The expressions an item holds that nothing else holds: a function's body and its parameters'
@@ -180,22 +141,21 @@ fn callee(self: Expr<Call>) -> Callee {
 
 # The AIPL-implemented builtins `self` calls without importing them: the ones its syntax is
 # written as, such as `v[row, column]`'s `grid_get`.
-pub fn syntax_builtins(self: Item[], table: BuiltinEntry[]) -> Callee[] {
-    self.calls().filter(|callee| table.builtin_of(callee) != none)
+pub fn syntax_builtins(self: Item[]) -> Callee[] {
+    self.calls().filter(|callee| callee.table_entry() != none)
 }.test({
-    let table = builtin_table();
     fn items(src: str) -> Item[]!ParseFailure { ok(parse_and_partial_load(src)?.program.items) }
 
     // A call the syntax makes of a builtin: `g[0, 0]` is `grid_get`. Once each, and not a call
     // written by name, which is the file's imports to resolve.
-    assert(items("fn f(g: i64[,]) -> i64? { g[0, 0] }")?.syntax_builtins(table) == [GridGet]);
-    assert(items("fn f(g: i64[,]) -> i64? { g[0, 0].value_or(g[1, 1]?) }")?.syntax_builtins(
-        table,
-    ) == [GridGet]);
-    assert(items("fn f(n: i64) -> i64 { len([n]) }")?.syntax_builtins(table).is_empty());
+    assert(items("fn f(g: i64[,]) -> i64? { g[0, 0] }")?.syntax_builtins() == [GridGet]);
+    assert(items("fn f(g: i64[,]) -> i64? { g[0, 0].value_or(g[1, 1]?) }")?.syntax_builtins() == [
+        GridGet,
+    ]);
+    assert(items("fn f(n: i64) -> i64 { len([n]) }")?.syntax_builtins().is_empty());
     // In a parameter's default, a field's default and a constant's value as well as a body.
-    assert(items("fn f(g: i64[,], n: i64? = g[0, 0]) { }")?.syntax_builtins(table) == [GridGet]);
-    assert(items("let N = g[0, 0];")?.syntax_builtins(table) == [GridGet]);
+    assert(items("fn f(g: i64[,], n: i64? = g[0, 0]) { }")?.syntax_builtins() == [GridGet]);
+    assert(items("let N = g[0, 0];")?.syntax_builtins() == [GridGet]);
 })
 
 # Whether `self` names a grid type anywhere a type is written: a signature, a struct or variant

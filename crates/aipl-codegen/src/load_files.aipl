@@ -52,20 +52,15 @@ import {
     to_dict,
     value_or_err,
 } from builtins;
-import {
-    companions,
-    implemented_in,
-    imported_callee,
-    mentions_grid,
-    source_file_of,
-    syntax_builtins,
-} from "./builtin_files.aipl";
+import { companions, imported_callee, mentions_grid, syntax_builtins } from "./builtin_files.aipl";
 import {
     BuiltinEntry,
     Callee,
     builtin_table,
+    callee_implemented_in,
     compiler_source_of,
-    embedded_in,
+    embedded_source,
+    source_file,
 } from "./builtin_table.aipl";
 import { Expr, Str } from "./expr.aipl";
 import {
@@ -193,9 +188,11 @@ pub fn load_files(
             Text(_, source) => ok(source),
             // A builtin's text is the table's: no file on the disk is read for one. A builtin the
             // table has none for is a bug in the compiler, not something a program can fix.
-            Builtin(..) => table
-                .embedded_in(path.file_label())
-                .value_or_err("the compiler carries no source for this builtin"),
+            Builtin(..) => (if (let some(callee) = callee_implemented_in(path.file_label())) {
+                callee.embedded_source()
+            } else {
+                none
+            }).value_or_err("the compiler carries no source for this builtin"),
             // What a builtin imports by path is the table's too, when the file asking is a builtin
             // or one of those: the same name in a program's own imports is read from the disk.
             Read(..) => if (next.imported_by().is_some_and(|by| exempt.contains(by.importer))) {
@@ -270,7 +267,7 @@ pub fn load_files(
         // same names, and the same IR, from one run to the next.
         let wanted = [..present, ..companions(present, mentions_grid)]
             .distinct()
-            .map(|callee| table.source_file_of(callee))
+            .map(source_file)
             .collect_ok()
             .map(|file| `{builtin_dir}/{file}`)
             .sort()
@@ -499,11 +496,11 @@ fn reached(self: LoadedFile, table: BuiltinEntry[], is_builtin: bool) -> Callee[
         .join()
         .collect_ok();
     let implemented = if (is_builtin) {
-        table.implemented_in(self.path.file_label())
+        callee_implemented_in(self.path.file_label())
     } else {
         none
     };
-    [..imported, ..self.syntax_builtins, ..implemented$arm]
+    [..imported, ..self.syntax_builtins, ..implemented]
 }
 
 # Whether `self` is an AIPL-implemented builtin's source: `aipl-mono/src/builtin_<name>.aipl`.
@@ -692,7 +689,7 @@ fn prepared(path: str, source: str, items: Item[], type_uses: Span[]) -> LoadedF
         index: 0,
         source,
         mentions_grid: declarations.mentions_grid(),
-        syntax_builtins: declarations.syntax_builtins(builtin_table()),
+        syntax_builtins: declarations.syntax_builtins(),
         items: declarations,
         imports: imports$resolved(path),
         type_uses,

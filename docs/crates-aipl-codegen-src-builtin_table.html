@@ -1232,14 +1232,59 @@
 
 
 
-        <section class="item" id="item-embedded_in">
+        <section class="item" id="item-table_entry">
           <h3>
-            <a class="anchor" href="#item-embedded_in">embedded_in</a>
+            <a class="anchor" href="#item-table_entry">table_entry</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn embedded_in(self: BuiltinEntry[], file: str) -&#62; str?</code></pre>
+          <pre class="signature"><code>pub fn table_entry(self: Callee) -&#62; BuiltinEntry?</code></pre>
 
-          <div class="doc"><p>The text of the file <code>file</code>, when the table carries it for the builtin it defines.</p></div>
+          <div class="doc"><p>The table's row for <code>self</code>, or none for anything that is not importable: a user function, <code>some</code>, an intrinsic.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-source_file">
+          <h3>
+            <a class="anchor" href="#item-source_file">source_file</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn source_file(self: Callee) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The file of <code>self</code>'s AIPL source, if it is a builtin written in AIPL.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-embedded_source">
+          <h3>
+            <a class="anchor" href="#item-embedded_source">embedded_source</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn embedded_source(self: Callee) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The text of <code>self</code>'s AIPL source, when the table carries it: the compiler then needs no copy of the file on its disk to load the builtin.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-callee_implemented_in">
+          <h3>
+            <a class="anchor" href="#item-callee_implemented_in">callee_implemented_in</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn callee_implemented_in(file: str) -&#62; Callee?</code></pre>
+
+          <div class="doc"><p>The builtin whose AIPL source is the file named <code>file</code>.</p></div>
 
 
 

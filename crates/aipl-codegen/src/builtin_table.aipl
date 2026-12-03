@@ -307,18 +307,42 @@ struct BuiltinEntry {
     source: str? = none,
 }
 
-# The text of the file `file`, when the table carries it for the builtin it defines.
-pub fn embedded_in(self: BuiltinEntry[], file: str) -> str? {
-    match (self.find_if(|entry| entry.definition == Written(file))) {
-        some(BuiltinEntry { source }) => source,
-        none => none,
+# The table's row for `self`, or none for anything that is not importable: a user function, `some`,
+# an intrinsic.
+pub fn table_entry(self: Callee) -> BuiltinEntry? {
+    builtin_table().find_if(|entry| entry.arm == self)
+}.test({
+    assert(Len.table_entry()?.import_name == "len");
+    assert(Some.table_entry() == none);
+    assert(User("f", false).table_entry() == none);
+})
+
+# The file of `self`'s AIPL source, if it is a builtin written in AIPL.
+pub fn source_file(self: Callee) -> str? {
+    match (self.table_entry()?.definition) {
+        Written(file) => some(file),
+        Declared | Described(..) => none,
     }
 }.test({
-    let table = builtin_table();
-    assert(table.embedded_in("builtin_find_if.aipl")?.contains("`find_if`"));
-    // A builtin whose file the table does not carry, and a file no builtin has.
-    assert(table.embedded_in("builtin_len.aipl") == none);
-    assert(table.embedded_in("builtin_nothing.aipl") == none);
+    assert(Measure.source_file()? == "builtin_measure.aipl");
+    assert(Len.source_file() == none);
+    assert(User("f", false).source_file() == none);
+})
+
+# The text of `self`'s AIPL source, when the table carries it: the compiler then needs no copy of
+# the file on its disk to load the builtin.
+pub fn embedded_source(self: Callee) -> str? { self.table_entry()?.source }.test({
+    assert(FindIf.embedded_source()?.contains("`find_if`"));
+    // A builtin whose file the table does not carry.
+    assert(Len.embedded_source() == none);
+})
+
+# The builtin whose AIPL source is the file named `file`.
+pub fn callee_implemented_in(file: str) -> Callee? {
+    builtin_table().find_if(|entry| entry.definition == Written(file))$arm
+}.test({
+    assert(callee_implemented_in("builtin_measure.aipl")? == Measure);
+    assert(callee_implemented_in("nothing.aipl") == none);
 })
 
 embed CST_SOURCE: str from "../../aipl-codegen/src/cst.aipl";

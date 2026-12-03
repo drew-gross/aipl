@@ -120,6 +120,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  make builtin_table a constant (or maybe make all no-arg-no-effect functions into constants?)
   make desugar able to return error for e.g. "continue is not supported in this position"
   without_continues (and other lowering steps) should be implemented as refinements and continue_not_lowered shouldn't be a lint it should just fall out of the refinement
   Still lowered at parse time:
@@ -747,7 +748,11 @@ design:
   apis should express intent
 
 optimizations:
-  do some memory optimizations, json parsing tests are blowing the stack
+  memory optimizations:
+    auto-box large objects
+    auto-box large variant arms
+    bit-pack bools
+    bit-pack optional flag when multiple optionals are in the same struct
   zip should reuse buffers (somehow). When it was ported to aipl it lost that optimization
   dead code elimination
   dead store elimination

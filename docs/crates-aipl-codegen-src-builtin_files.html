@@ -22,21 +22,6 @@
         <h2 id="public">Public</h2>
 
 
-        <section class="item" id="item-builtin_of">
-          <h3>
-            <a class="anchor" href="#item-builtin_of">builtin_of</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>pub fn builtin_of(self: BuiltinEntry[], callee: Callee) -&#62; BuiltinEntry?</code></pre>
-
-          <div class="doc"><p>The builtin <code>callee</code> is, or none for anything that is not importable: a user function, <code>some</code>, an intrinsic.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-imported_callee">
           <h3>
             <a class="anchor" href="#item-imported_callee">imported_callee</a>
@@ -52,42 +37,12 @@
 
 
 
-        <section class="item" id="item-implemented_in">
-          <h3>
-            <a class="anchor" href="#item-implemented_in">implemented_in</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>pub fn implemented_in(self: BuiltinEntry[], file: str) -&#62; BuiltinEntry?</code></pre>
-
-          <div class="doc"><p>The builtin whose AIPL source is the file named <code>file</code>.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-source_file_of">
-          <h3>
-            <a class="anchor" href="#item-source_file_of">source_file_of</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>pub fn source_file_of(self: BuiltinEntry[], callee: Callee) -&#62; str?</code></pre>
-
-          <div class="doc"><p>The file of <code>callee</code>'s AIPL source, if it is a builtin written in AIPL.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-syntax_builtins">
           <h3>
             <a class="anchor" href="#item-syntax_builtins">syntax_builtins</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn syntax_builtins(self: Item[], table: BuiltinEntry[]) -&#62; Callee[]</code></pre>
+          <pre class="signature"><code>pub fn syntax_builtins(self: Item[]) -&#62; Callee[]</code></pre>
 
           <div class="doc"><p>The AIPL-implemented builtins <code>self</code> calls without importing them: the ones its syntax is written as, such as <code>v[row, column]</code>'s <code>grid_get</code>.</p></div>
 
@@ -142,21 +97,6 @@
           <pre class="signature"><code>fn builtin_exporting(self: BuiltinEntry[], library: str, name: str) -&#62; BuiltinEntry?</code></pre>
 
           <div class="doc"><p>The builtin of <code>library</code> whose source exports <code>name</code> — a type or a case — or none.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-source_file">
-          <h3>
-            <a class="anchor" href="#item-source_file">source_file</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn source_file(self: BuiltinEntry) -&#62; str?</code></pre>
-
-          <div class="doc"><p>The file of <code>self</code>'s AIPL source, for a builtin that has one.</p></div>
 
 
 
