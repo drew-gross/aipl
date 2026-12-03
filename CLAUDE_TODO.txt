@@ -214,6 +214,6 @@ loader:
   keep file paths project-relative end to end: the loader canonicalizes the roots and project root (aipl-loader/src/lib.rs), `load_files` works on absolute paths, then `location_label`/`root_label` (file_labels.aipl, and the Rust `label`) strip the root again. Identity for dedup (`files.loaded`) and disk-read-vs-supplied (`is_absolute`) would need a normalized relative form; symlinks and `..` out of the project are the hard cases
 
 lsp:
-  find-references is slow: staged plan in LSP_REFERENCES_SPEED.md
+  index changes on disk that no editor save announces (e.g. git checkout): watch the workspace's files; today the next request checks them itself
   lsp resolves the declaration name of `descendants_of_kind` in expr.aipl to the field `definition` in builtin_table.aipl (go-to-refs lists that field's uses); likely a resolution from another file attributed to the root (`file_of` in navigation.rs), unverified
   find-references of a keyword parameter of a private function still scans the workspace; only its own file can name it (`Navigation::is_file_local`)
