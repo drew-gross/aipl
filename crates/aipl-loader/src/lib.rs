@@ -17,6 +17,7 @@ mod kwargs;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use aipl_syntax::ast::Callee;
 use aipl_syntax::ast::{
@@ -85,7 +86,7 @@ pub fn load_program_checked(root: &Path, project_root: &Path) -> Result<Program,
         &root_canon,
         project_root.canonicalize().ok().as_deref(),
         ImportedTests::Dropped,
-        &mut ParseCache::default(),
+        &ParseCache::default(),
     )
 }
 
@@ -118,7 +119,7 @@ pub fn load_program_overlay(
         &root_canon,
         project_root.and_then(|p| p.canonicalize().ok()).as_deref(),
         ImportedTests::Dropped,
-        &mut ParseCache::default(),
+        &ParseCache::default(),
     )
 }
 
@@ -130,7 +131,7 @@ pub fn load_program_overlay(
 pub fn load_program_with_all_tests(
     root: &Path,
     source: &str,
-    cache: &mut ParseCache,
+    cache: &ParseCache,
 ) -> Result<Program, Diagnostics> {
     require_source_extension(root)?;
     let root_canon = canonicalize(root)?;
@@ -172,7 +173,7 @@ pub fn load_program_str(source: &str) -> Result<Program, Diagnostics> {
         &root,
         None,
         ImportedTests::Dropped,
-        &mut ParseCache::default(),
+        &ParseCache::default(),
     )
 }
 
@@ -243,16 +244,20 @@ pub fn load_program_sources_embedding(
         Path::new(root_name),
         None,
         ImportedTests::Dropped,
-        &mut ParseCache::default(),
+        &ParseCache::default(),
     )
 }
 
 /// What a host keeps of the files it has loaded, so that a later load parses
-/// only those whose text has changed. For loads with no project root.
+/// only those whose text has changed. For loads with no project root. Loads on
+/// several threads may share one.
 #[derive(Default)]
 pub struct ParseCache {
-    files: std::collections::HashMap<PathBuf, ParsedFile>,
+    files: Mutex<Parses>,
 }
+
+/// The files a [`ParseCache`] holds at one moment, by path.
+pub type Parses = HashMap<PathBuf, Arc<ParsedFile>>;
 
 /// A file as it was parsed from `source`.
 pub struct ParsedFile {
@@ -265,25 +270,28 @@ pub struct ParsedFile {
 }
 
 impl ParseCache {
-    pub fn files(&self) -> impl Iterator<Item = (&Path, &ParsedFile)> {
-        self.files.iter().map(|(path, file)| (path.as_path(), file))
+    /// What is held now.
+    fn snapshot(&self) -> Parses {
+        self.lock().clone()
     }
 
-    /// Give each of `files` that was not parsed, its text being the one held,
-    /// what was parsed from that text, and keep what was parsed of the rest.
-    fn settle(&mut self, files: &mut [LoadedFile]) {
+    /// Give each of `files` that was not parsed, its text being the one `given`
+    /// holds, what was parsed from that text, and keep what was parsed of the
+    /// rest. `given` is what the load of `files` was told was parsed before.
+    fn settle(&self, given: &Parses, files: &mut [LoadedFile]) {
+        let mut held = self.lock();
         for file in files {
-            match self.files.get(&file.path) {
-                Some(held) if held.source == file.source => {
-                    file.items = held.items.clone();
-                    file.type_uses = held.type_uses.clone();
+            match given.get(&file.path) {
+                Some(parsed) if parsed.source == file.source => {
+                    file.items = parsed.items.clone();
+                    file.type_uses = parsed.type_uses.clone();
                 }
                 // What an `embed` reads is another file's text.
                 _ if file.embeds => {
-                    self.files.remove(&file.path);
+                    held.remove(&file.path);
                 }
                 _ => {
-                    let held = ParsedFile {
+                    let parsed = ParsedFile {
                         source: file.source.clone(),
                         imports: file.imports.clone(),
                         mentions_grid: file.mentions_grid,
@@ -291,10 +299,15 @@ impl ParseCache {
                         items: file.items.clone(),
                         type_uses: file.type_uses.clone(),
                     };
-                    self.files.insert(file.path.clone(), held);
+                    held.insert(file.path.clone(), Arc::new(parsed));
                 }
             }
         }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Parses> {
+        // An entry is put in whole, so a panic leaves nothing half-written.
+        self.files.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -375,7 +388,7 @@ impl Pending {
 /// (see [`set_load_files_hook`]). Given the roots, the project root and the directory the
 /// AIPL-implemented builtins' sources are in; no native fallback.
 type LoadFilesHook =
-    fn(&[Pending], Option<&Path>, &Path, &ParseCache) -> Result<Vec<LoadedFile>, Diagnostics>;
+    fn(&[Pending], Option<&Path>, &Path, &Parses) -> Result<Vec<LoadedFile>, Diagnostics>;
 
 static LOAD_FILES_HOOK: std::sync::OnceLock<LoadFilesHook> = std::sync::OnceLock::new();
 
@@ -412,15 +425,16 @@ fn builtin_root(project_root: Option<&Path>) -> PathBuf {
 fn load_files(
     project_root: Option<&Path>,
     queue: Vec<Pending>,
-    cache: &mut ParseCache,
+    cache: &ParseCache,
 ) -> Result<BTreeMap<PathBuf, LoadedFile>, Diagnostics> {
     let hook = LOAD_FILES_HOOK.get().expect(
         "load_files hook not installed before loading a program \
          (call install_parser_hooks first)",
     );
     let builtin_dir = aipl_syntax::builtin::Builtin::source_dir(&builtin_root(project_root));
-    let mut files = hook(&queue, project_root, &builtin_dir, cache)?;
-    cache.settle(&mut files);
+    let given = cache.snapshot();
+    let mut files = hook(&queue, project_root, &builtin_dir, &given)?;
+    cache.settle(&given, &mut files);
     Ok(files
         .into_iter()
         .map(|file| (file.path.clone(), file))
@@ -442,7 +456,7 @@ fn load_queue(
     root: &Path,
     project_root: Option<&Path>,
     imported_tests: ImportedTests,
-    cache: &mut ParseCache,
+    cache: &ParseCache,
 ) -> Result<Program, Diagnostics> {
     let files = load_files(project_root, queue, cache)?;
     refuse_sectioned_imports(project_root, &files)?;

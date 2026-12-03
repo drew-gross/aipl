@@ -15,7 +15,9 @@
    when it is a builtin). A file that does not parse is not in the graph.
 4. `scan_workspace`: take every file the reach admits that mentions the name as a whole word and is
    not covered by an analysis already held, and check them one at a time, importers first. A failed
-   check is not repeated until a file it reads changes.
+   check is not repeated until a file it reads changes. Up to four threads (`SCAN_THREADS`)
+   check at once, a candidate that an earlier running check reads waiting for it; outcomes are
+   settled in candidate order.
 5. Collect the uses from every analysis held.
 
 What makes it slow:
@@ -37,12 +39,12 @@ request's phases to stderr. Run it after each stage and add a column. Times are 
 12-core Mac with 18 GB, load average 4 to 12 from other work, so read differences under
 about 20% as noise.
 
-| request | before: cold | before: repeated | locals skip the scan: cold | repeated | private names skip it: cold | repeated | import graph: cold | repeated | importers first, one frontend run: cold | repeated | parse cache: cold | repeated |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| local (`local` in `lint/constant_alias.aipl`) | 19.5s | 0.15s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s |
-| private function (`alias_hit`, same file) | 0.07s | 0.07s | 0.23s | 0.07s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s |
-| `pub` function of `expr.aipl` (`descendants_of_kind`) | 18.4s | 0.08s | 18.8s | 0.20s | 19.1s | 0.09s | 26.0s | 0.11s | 18.7s | 0.10s | 15.9s | 0.10s |
-| builtin (`len`) | 51.1s | 8.6s | 51.3s | 9.2s | 52.8s | 9.0s | 66.8s | 9.1s | 40.9s | 0.25s | 26.7s | 0.26s |
+| request | before: cold | before: repeated | locals skip the scan: cold | repeated | private names skip it: cold | repeated | import graph: cold | repeated | importers first, one frontend run: cold | repeated | parse cache: cold | repeated | four threads: cold | repeated |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| local (`local` in `lint/constant_alias.aipl`) | 19.5s | 0.15s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s |
+| private function (`alias_hit`, same file) | 0.07s | 0.07s | 0.23s | 0.07s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s |
+| `pub` function of `expr.aipl` (`descendants_of_kind`) | 18.4s | 0.08s | 18.8s | 0.20s | 19.1s | 0.09s | 26.0s | 0.11s | 18.7s | 0.10s | 15.9s | 0.10s | 13.7s | 0.20s |
+| builtin (`len`) | 51.1s | 8.6s | 51.3s | 9.2s | 52.8s | 9.0s | 66.8s | 9.1s | 40.9s | 0.25s | 26.7s | 0.26s | 17.8s | 0.36s |
 
 The import graph column was taken at a higher load (8 to 19): each check ran about 30% slower
 than before. With the graph, `len` has 217 candidates, 191 checked and 16 failed (254, 209 and 19
@@ -57,6 +59,15 @@ sources. Its `len` request checks 218 of 246 candidates, loading for 22.5s and i
 With the parse cache, taken at a load of 15 to 19, `len` loads for 8.3s (22.5s without) and the
 `pub` function for 3.9s (6.5s); the frontend times are as before. The server holds the same 0.5 to
 0.6 GB.
+
+With four threads the same files are checked as with one (218 for `len`, 2 for the `pub`
+function), and the server holds about 0.8 GB. The phase times in the log are summed over the
+threads. Checking 38 files, outside the server:
+
+| threads | 1 | 2 | 4 | 8 |
+|---|---|---|---|---|
+| wall-clock | 54s | 30s | 19s | 13s |
+| peak memory | 0.45 GB | 0.63 GB | 0.97 GB | 2.0 GB |
 
 The cold runs by phase, before:
 
@@ -92,24 +103,8 @@ What they say:
 ## Open questions
 
 - **How fast is fast enough?** For the user to settle from the measurements.
-- **Can the frontend run on several threads of one process?** The dogfooded engine and several
-  compiler caches are thread-local; stage 5 starts by finding out what a second thread costs in
-  time and memory.
 
 ## Stages
-
-Stage 8 should follow stage 5.
-
-### 5. Check in parallel
-
-Goal: independent candidates are checked on several threads.
-
-- [ ] Measure the time and memory of checks on 2, 4 and 8 threads.
-- [ ] A bounded pool, each thread with `WORKER_STACK`; a panic still costs only its file.
-- [ ] Results do not depend on which thread finishes first.
-
-Watch: coverage is only known as checks finish, so pick files whose imports do not overlap, or
-accept some repeated coverage.
 
 ### 8. Index ahead of the request
 
@@ -128,5 +123,5 @@ loop. `Server` does no I/O of its own; keep the worker in `lib.rs` as diagnostic
 
 ## Done when
 
-Stages 5 and 8 are in, and the four measured requests meet the target the user sets. The script
+Stage 8 is in, and the four measured requests meet the target the user sets. The script
 `scripts/measure_references.py` is deleted with this plan.

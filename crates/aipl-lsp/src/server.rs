@@ -20,9 +20,11 @@
 
 use aipl_loader::ParseCache;
 use std::collections::hash_map::DefaultHasher;
+use std::collections::{BTreeMap, BTreeSet};
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
+use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use aipl_index::SymbolKind;
@@ -581,9 +583,9 @@ impl Server {
     /// state is what [`Server::references`] reports on. Kept analyses are dropped
     /// when any file they were built from has changed.
     ///
-    /// The check is the compiler's whole frontend, so it runs on a large stack
-    /// ([`on_large_stack`]), and a file it panics on is left out like one that does
-    /// not compile.
+    /// The check is the compiler's whole frontend, so it runs on large stacks, on
+    /// up to [`SCAN_THREADS`] threads, and a file it panics on is left out like one
+    /// that does not compile. The result is that of checking one file at a time.
     fn scan_workspace(
         &mut self,
         name: &str,
@@ -616,7 +618,6 @@ impl Server {
             .filter_map(|document| document.path.as_deref().map(resolved))
             .collect();
         self.failed.retain(|_, failure| failure.is_current());
-        let failed = &mut self.failed;
         let workspace: HashSet<&Path> = workspace.iter().map(PathBuf::as_path).collect();
         let candidates: Vec<(PathBuf, String)> = graph
             .importers_first()
@@ -637,33 +638,71 @@ impl Server {
         if candidates.is_empty() {
             return stats;
         }
-        let scanned = &mut self.scanned;
-        let scan = || {
-            for (path, text) in candidates {
-                if covered.contains(&path) {
-                    continue;
-                }
-                if failed.contains_key(&path) {
-                    stats.known_failures += 1;
-                    continue;
-                }
+        let threads_to_run = candidates.len();
+        let scan = Mutex::new(Scan {
+            graph,
+            covered,
+            scanned: &mut self.scanned,
+            failed: &mut self.failed,
+            unstarted: (0..candidates.len()).collect(),
+            running: BTreeMap::new(),
+            waiting: BTreeMap::new(),
+            settled: 0,
+            stats,
+            candidates,
+        });
+        // Told whenever a check ends, which may free a candidate to be started.
+        let ended = Condvar::new();
+        let parsed = &self.parsed;
+        let work = || {
+            let mut held = lock(&scan);
+            loop {
+                let (index, path, text) = match held.take() {
+                    Next::Done => return,
+                    Next::Wait => {
+                        held = ended.wait(held).unwrap_or_else(PoisonError::into_inner);
+                        continue;
+                    }
+                    Next::Check(index) => {
+                        let (path, text) = held.candidates[index].clone();
+                        (index, path, text)
+                    }
+                };
+                drop(held);
                 // Read before the check, so that a change made during it is seen.
                 let failure = Failure::new(graph.sources_of(&path));
-                stats.checked += 1;
+                let mut times = CheckTimes::default();
                 let checked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    check(&path, &text, &mut self.parsed, &mut stats.times)
+                    check(&path, &text, parsed, &mut times)
                 }));
-                if let Ok(Ok(navigation)) = checked {
-                    covered.extend(navigation.covered().cloned());
-                    scanned.insert(path, navigation);
-                } else {
-                    stats.failed += 1;
-                    failed.insert(path, failure);
-                }
+                held = lock(&scan);
+                held.running.remove(&index);
+                held.stats.checked += 1;
+                held.stats.times.add(&times);
+                let outcome = match checked {
+                    Ok(Ok(navigation)) => Outcome::Checked(Box::new(navigation)),
+                    _ => Outcome::Failed(failure),
+                };
+                held.settle(index, outcome);
+                ended.notify_all();
             }
         };
-        on_large_stack("aipl-lsp workspace scan", scan);
-        stats
+        let threads = std::thread::available_parallelism()
+            .map_or(1, |cores| cores.get())
+            .min(SCAN_THREADS)
+            .min(threads_to_run);
+        std::thread::scope(|scope| {
+            for _ in 0..threads {
+                std::thread::Builder::new()
+                    .name("aipl-lsp workspace scan".to_string())
+                    .stack_size(crate::WORKER_STACK)
+                    .spawn_scoped(scope, work)
+                    .expect("spawn a workspace scan thread");
+            }
+        });
+        scan.into_inner()
+            .unwrap_or_else(PoisonError::into_inner)
+            .stats
     }
 
     fn hover(&mut self, params: &Value) -> Value {
@@ -1006,7 +1045,7 @@ pub(crate) fn analyse(snapshot: &Snapshot) -> Analysis {
     let (found, typed) = match check(
         &snapshot.path,
         &snapshot.text,
-        &mut ParseCache::default(),
+        &ParseCache::default(),
         &mut CheckTimes::default(),
     ) {
         Ok(navigation) => (
@@ -1055,7 +1094,7 @@ pub fn diagnostics(snapshot: &Snapshot) -> Value {
 fn check(
     path: &Path,
     text: &str,
-    parsed: &mut ParseCache,
+    parsed: &ParseCache,
     times: &mut CheckTimes,
 ) -> Result<Navigation, Diagnostics> {
     let program = timed(&mut times.load, || {
@@ -1071,12 +1110,21 @@ fn check(
     }))
 }
 
-/// The time [`check`] has spent in each of its phases, summed over its calls.
+/// The time [`check`] has spent in each of its phases, summed over its calls, on
+/// whichever threads they ran.
 #[derive(Debug, Default)]
 struct CheckTimes {
     load: Duration,
     frontend: Duration,
     navigation: Duration,
+}
+
+impl CheckTimes {
+    fn add(&mut self, other: &CheckTimes) {
+        self.load += other.load;
+        self.frontend += other.frontend;
+        self.navigation += other.navigation;
+    }
 }
 
 /// Run `work`, adding the time it takes to `total`.
@@ -1116,6 +1164,120 @@ fn saved_hash(path: &Path) -> Option<u64> {
     let mut hasher = DefaultHasher::new();
     text.hash(&mut hasher);
     Some(hasher.finish())
+}
+
+/// How many threads at most check the files of one [`Server::scan_workspace`].
+/// Each holds a compiler of its own, so memory grows with them.
+const SCAN_THREADS: usize = 4;
+
+/// What came of one candidate of a scan.
+enum Outcome {
+    /// Already covered when its turn came.
+    Covered,
+    /// Failed before, and reads what it read then.
+    KnownFailure,
+    Checked(Box<Navigation>),
+    Failed(Failure),
+}
+
+/// A scan under way, shared by its threads. Checks end in any order; their
+/// outcomes are settled in the order of the candidates, so that what is kept is
+/// what checking them one at a time would keep.
+struct Scan<'a> {
+    graph: &'a ImportGraph,
+    /// The files to check, each with its text.
+    candidates: Vec<(PathBuf, String)>,
+    covered: HashSet<PathBuf>,
+    scanned: &'a mut HashMap<PathBuf, Navigation>,
+    failed: &'a mut HashMap<PathBuf, Failure>,
+    /// The candidates not yet started or skipped.
+    unstarted: BTreeSet<usize>,
+    /// What each check now running reads, by its candidate's index.
+    running: BTreeMap<usize, HashSet<PathBuf>>,
+    /// The outcomes that wait for an earlier candidate's, by index.
+    waiting: BTreeMap<usize, Outcome>,
+    /// How many candidates have been settled.
+    settled: usize,
+    stats: ScanStats,
+}
+
+/// What a thread of a scan is to do.
+enum Next {
+    Check(usize),
+    /// Every candidate left may be covered by a check now running.
+    Wait,
+    Done,
+}
+
+impl Scan<'_> {
+    /// Start the first candidate that no earlier check, running or ended, is
+    /// likely to cover, settling on the way those that need no check.
+    fn take(&mut self) -> Next {
+        for index in self.unstarted.clone() {
+            let path = &self.candidates[index].0;
+            let skipped = if self.covered.contains(path) {
+                Some(Outcome::Covered)
+            } else if self.failed.contains_key(path) {
+                Some(Outcome::KnownFailure)
+            } else {
+                None
+            };
+            if let Some(outcome) = skipped {
+                self.unstarted.remove(&index);
+                self.settle(index, outcome);
+                continue;
+            }
+            let read_by_running = self
+                .running
+                .range(..index)
+                .any(|(_, sources)| sources.contains(path));
+            let covered_by_waiting = self.waiting.range(..index).any(|(_, outcome)| {
+                matches!(outcome, Outcome::Checked(navigation)
+                    if navigation.covered().any(|file| file == path))
+            });
+            if read_by_running || covered_by_waiting {
+                continue;
+            }
+            let sources = self.graph.sources_of(path);
+            self.unstarted.remove(&index);
+            self.running.insert(index, sources);
+            return Next::Check(index);
+        }
+        if self.unstarted.is_empty() {
+            Next::Done
+        } else {
+            Next::Wait
+        }
+    }
+
+    fn settle(&mut self, index: usize, outcome: Outcome) {
+        self.waiting.insert(index, outcome);
+        while let Some(outcome) = self.waiting.remove(&self.settled) {
+            let path = &self.candidates[self.settled].0;
+            self.settled += 1;
+            // An earlier candidate's check covered this one while it was being
+            // checked.
+            if self.covered.contains(path) {
+                continue;
+            }
+            match outcome {
+                Outcome::Covered => {}
+                Outcome::KnownFailure => self.stats.known_failures += 1,
+                Outcome::Checked(navigation) => {
+                    self.covered.extend(navigation.covered().cloned());
+                    self.scanned.insert(path.clone(), *navigation);
+                }
+                Outcome::Failed(failure) => {
+                    self.stats.failed += 1;
+                    self.failed.insert(path.clone(), failure);
+                }
+            }
+        }
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// What one [`Server::scan_workspace`] did.
