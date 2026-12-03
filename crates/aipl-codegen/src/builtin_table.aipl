@@ -382,12 +382,11 @@ pub fn compiler_source_of(file: str) -> str? {
 pub fn builtin_imported(self: BuiltinEntry[], library: str, name: str) -> BuiltinEntry? {
     self.find_if(|entry| entry.library == library && entry.import_name == name)
 }.test({
-    let table = BUILTIN_TABLE;
-    assert(table.builtin_imported("builtins", "len")$arm? == Len);
-    assert(table.builtin_imported("sets", "union")$arm? == Union);
-    assert(table.builtin_imported("json", "parse")$arm? == ParseJson);
-    assert(table.builtin_imported("sets", "len") == none);
-    assert(table.builtin_imported("builtins", "__builtin_len") == none);
+    assert(BUILTIN_TABLE.builtin_imported("builtins", "len")$arm? == Len);
+    assert(BUILTIN_TABLE.builtin_imported("sets", "union")$arm? == Union);
+    assert(BUILTIN_TABLE.builtin_imported("json", "parse")$arm? == ParseJson);
+    assert(BUILTIN_TABLE.builtin_imported("sets", "len") == none);
+    assert(BUILTIN_TABLE.builtin_imported("builtins", "__builtin_len") == none);
 })
 
 # The table the lints read: the importable builtins, and the operator builtins that Rust resolves
@@ -1639,11 +1638,14 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
 
 # `BUILTIN_TABLE`, as a function: what the embedding FFI can call.
 pub fn builtin_table() -> BuiltinEntry[] { BUILTIN_TABLE }.test({
-    let table = BUILTIN_TABLE;
     // Each builtin is listed once.
-    assert(table$arm.distinct() == table$arm);
-    assert(table[0]? == BuiltinEntry { arm: Print, import_name: "print", definition: Declared });
+    assert(BUILTIN_TABLE$arm.distinct() == BUILTIN_TABLE$arm);
+    assert(BUILTIN_TABLE[0]? == BuiltinEntry {
+        arm: Print,
+        import_name: "print",
+        definition: Declared,
+    });
     // The builtins only the compiler reaches are marked, and the rest are public.
-    assert(!table.builtin_imported("builtins", "reserve")?.public);
-    assert(table.builtin_imported("builtins", "len")?.public);
+    assert(!BUILTIN_TABLE.builtin_imported("builtins", "reserve")?.public);
+    assert(BUILTIN_TABLE.builtin_imported("builtins", "len")?.public);
 })

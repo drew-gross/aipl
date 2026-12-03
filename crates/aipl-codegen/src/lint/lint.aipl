@@ -26,6 +26,7 @@ import { case_of_equal_matches } from "./case_of_equal_matches.aipl";
 import { char_set_literal } from "./char_set_literal.aipl";
 import { compare_empty_array } from "./compare_empty_array.aipl";
 import { compound_assign } from "./compound_assign.aipl";
+import { constant_alias } from "./constant_alias.aipl";
 import { constant_name } from "./constant_name.aipl";
 import { constant_needs_type } from "./constant_needs_type.aipl";
 import { destructure } from "./destructure.aipl";
@@ -113,6 +114,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "reserved_call_arity", run: OfFunction(reserved_call_arity) },
         Lint { name: "destructure", run: OfFunction(destructure) },
         Lint { name: "unused_binding", run: OfFunction(unused_binding) },
+        Lint { name: "constant_alias", run: OfFunction(constant_alias) },
         Lint { name: "fn_body_type_stutter", run: OfFunction(fn_body_type_stutter) },
         Lint { name: "match_is_some_and", run: OfMatch(match_is_some_and) },
         Lint { name: "match_value_or", run: OfMatch(match_value_or) },

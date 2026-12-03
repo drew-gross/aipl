@@ -144,7 +144,6 @@ pub fn load_files(
     project_root: str?,
     builtin_dir: str,
 ) !read_files -> LoadedFile[]!Diagnostic[] {
-    let table = BUILTIN_TABLE;
     // The texts the caller handed over, which a file importing one does not read from anywhere.
     let supplied = roots.collect_arms::<Text>()$path;
 
@@ -259,7 +258,10 @@ pub fn load_files(
         // import, and one already loaded or queued is skipped when its turn comes. A
         // file that follows can add to what is reached, which is why this is asked
         // after each one: the companions need every file's imports to decide.
-        set present = [..present, ..loaded.reached(table, builtin_paths.contains(path))].distinct();
+        set present = [
+            ..present,
+            ..loaded.reached(BUILTIN_TABLE, builtin_paths.contains(path)),
+        ].distinct();
         set mentions_grid = mentions_grid || loaded.mentions_grid;
 
         // In an order of their own: a file's index is its place in the load order and

@@ -97,9 +97,8 @@ import { Ty, show_ty } from "./ty.aipl";
 fn builtin_exporting(self: BuiltinEntry[], library: str, name: str) -> BuiltinEntry? {
     self.find_if(|entry| entry.library == library && entry.exports.contains(name))
 }.test({
-    let table = BUILTIN_TABLE;
-    assert(table.builtin_exporting("builtins", "Key")?.import_name == "read_key");
-    assert(table.builtin_exporting("builtins", "Nothing") == none);
+    assert(BUILTIN_TABLE.builtin_exporting("builtins", "Key")?.import_name == "read_key");
+    assert(BUILTIN_TABLE.builtin_exporting("builtins", "Nothing") == none);
 })
 
 # The callee of the builtin an import of `name` from `library` brings in: the builtin spelled that
@@ -108,10 +107,9 @@ pub fn imported_callee(self: BuiltinEntry[], library: str, name: str) -> Callee?
     let spelled = self.builtin_imported(library, name);
     (if (spelled == none) { self.builtin_exporting(library, name) } else { spelled })$arm
 }.test({
-    let table = BUILTIN_TABLE;
-    assert(table.imported_callee("builtins", "len")? == Len);
-    assert(table.imported_callee("builtins", "Key")? == ReadKey);
-    assert(table.imported_callee("sets", "len") == none);
+    assert(BUILTIN_TABLE.imported_callee("builtins", "len")? == Len);
+    assert(BUILTIN_TABLE.imported_callee("builtins", "Key")? == ReadKey);
+    assert(BUILTIN_TABLE.imported_callee("sets", "len") == none);
 })
 
 # The expressions an item holds that nothing else holds: a function's body and its parameters'

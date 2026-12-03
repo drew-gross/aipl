@@ -6,7 +6,6 @@
 # (`MAX`, `S_KEYWORD`, `HTTP_2`).
 
 import {
-    any,
     contains,
     ends_with,
     equal as ==,
@@ -20,11 +19,16 @@ import {
 } from builtins;
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { ConstDecl } from "../item.aipl";
-import { LintHit, OfConstant, lint_message, lint_program_hits, shown } from "./lint_hit.aipl";
-
-let CAPITALS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-
-let SMALL: str = "abcdefghijklmnopqrstuvwxyz";
+import {
+    CAPITALS,
+    LintHit,
+    OfConstant,
+    SMALL,
+    is_screaming_snake_case,
+    lint_message,
+    lint_program_hits,
+    shown,
+} from "./lint_hit.aipl";
 
 # The hit for the constant `self` when its name is not ALL_CAPS, at the name.
 pub fn constant_name(self: ConstDecl) -> LintHit? {
@@ -48,19 +52,6 @@ pub fn constant_name(self: ConstDecl) -> LintHit? {
     // No capital at all, and a lowercase letter among capitals.
     assert(hits("let _ = 1;")?.len() == 1);
     assert(hits("let MAXx = 1;")?.len() == 1);
-})
-
-# At least one capital letter, and no lowercase one.
-fn is_screaming_snake_case(self: str) -> bool {
-    self.any(|c| CAPITALS.contains(c)) && !self.any(|c| SMALL.contains(c))
-}.test({
-    assert("MAX".is_screaming_snake_case());
-    assert("S_KEYWORD".is_screaming_snake_case());
-    assert("HTTP_2".is_screaming_snake_case());
-    assert(!"max".is_screaming_snake_case());
-    assert(!"Max".is_screaming_snake_case());
-    assert(!"_".is_screaming_snake_case());
-    assert(!"_1".is_screaming_snake_case());
 })
 
 # `self` as it would be written in ALL_CAPS: a capital after the first character gets an

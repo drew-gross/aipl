@@ -70,7 +70,6 @@ fn template_pat(delim: str, escapes: #{char}) -> Pat {
 # header.
 pub fn aipl_tmlanguage() -> str {
     let Expansion { pats, entries } = rule_pats(aipl_rules(), ESCAPE_SCOPE);
-    let ident = IDENT_REGEX;
     let main: Pat[] = [
         // These four come before the lexical patterns so that a tie at one
         // position goes to the more specific one: `fn` here rather than as a
@@ -78,10 +77,15 @@ pub fn aipl_tmlanguage() -> str {
         // that starts *later* never loses to them — TextMate takes the earliest
         // match first — so a `fn` inside a comment or a string is still comment
         // or string.
-        decl_pat("fn", ident, "keyword.declaration.function.aipl", "entity.name.function.aipl"),
+        decl_pat(
+            "fn",
+            IDENT_REGEX,
+            "keyword.declaration.function.aipl",
+            "entity.name.function.aipl",
+        ),
         decl_pat(
             "struct",
-            ident,
+            IDENT_REGEX,
             "keyword.declaration.struct.aipl",
             "entity.name.type.struct.aipl",
         ),

@@ -6,6 +6,7 @@ import {
     any,
     collect_arms,
     collect_ok,
+    contains,
     distinct,
     equal as ==,
     extend,
@@ -16,6 +17,7 @@ import {
     is_nonempty,
     join,
     len,
+    logical_and as &&,
     logical_not as !,
     map,
     not_equal as !=,
@@ -660,4 +662,22 @@ fn quoted_list(self: str[]) -> str {
     assert(["a"].quoted_list() == "`a`");
     assert(["a", "b"].quoted_list() == "`a` and `b`");
     assert(["a", "b", "c"].quoted_list() == "`a`, `b` and `c`");
+})
+
+# The letters, by case: a name is ALL_CAPS when it has one of the first and none of the second.
+pub let CAPITALS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+pub let SMALL: str = "abcdefghijklmnopqrstuvwxyz";
+
+# At least one capital letter, and no lowercase one: how a top-level constant is named.
+pub fn is_screaming_snake_case(self: str) -> bool {
+    self.any(|c| CAPITALS.contains(c)) && !self.any(|c| SMALL.contains(c))
+}.test({
+    assert("MAX".is_screaming_snake_case());
+    assert("S_KEYWORD".is_screaming_snake_case());
+    assert("HTTP_2".is_screaming_snake_case());
+    assert(!"max".is_screaming_snake_case());
+    assert(!"Max".is_screaming_snake_case());
+    assert(!"_".is_screaming_snake_case());
+    assert(!"_1".is_screaming_snake_case());
 })
