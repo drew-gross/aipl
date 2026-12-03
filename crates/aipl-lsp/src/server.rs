@@ -27,6 +27,7 @@ use aipl_syntax::{Diagnostics, Error};
 use serde_json::{json, Value};
 
 use crate::analysis::Analyses;
+use crate::import_graph::{FileImports, ImportGraph, Reach};
 use crate::navigation::{Navigation, Site, Under};
 use crate::text::{path_to_uri, uri_to_path, LineIndex};
 use crate::workspace::{aipl_files, mentions_word};
@@ -99,6 +100,9 @@ pub struct Server {
     /// What has been worked out about files, so a request about text it has seen
     /// does not do that work again.
     analyses: Analyses,
+    /// The parses of workspace files as saved, which is what the import graph is
+    /// built from. Apart from [`Server::analyses`], which follows the buffers.
+    saved: Analyses,
     /// What the type checker made of each open document, by URI — see
     /// [`Typed`]. Written by [`Server::record`] when the diagnostics worker
     /// finishes a check.
@@ -454,18 +458,41 @@ impl Server {
             .and_then(|source| source.get(declarations[0].span.clone()))
             .unwrap_or_default()
             .to_string();
-        let stale: Vec<String> = self
+        let workspace: Vec<PathBuf> = aipl_files(&self.roots)
+            .iter()
+            .map(|path| resolved(path))
+            .collect();
+        let mut graph_time = Duration::ZERO;
+        let graph = timed(&mut graph_time, || {
+            ImportGraph::new(&workspace, &mut self.saved, &|path| {
+                std::fs::read_to_string(path).ok()
+            })
+        });
+        let reach = graph.reach(&declarations, self.current_navigation(&uri, &text)?);
+        // The open documents that could refer to the name. One that does not
+        // parse could, for all that can be told.
+        let relevant: HashSet<String> = self
             .documents
             .iter()
             .filter(|(_, document)| mentions_word(&document.text, &name))
+            .filter(|(_, document)| {
+                let Some(path) = &document.path else {
+                    return true;
+                };
+                FileImports::of(path, &document.text, &mut self.analyses)
+                    .is_none_or(|imports| reach.admits(&resolved(path), &imports))
+            })
             .map(|(other_uri, _)| other_uri.clone())
             .collect();
-        for other_uri in stale {
-            self.ensure_analysed(&other_uri);
+        for other_uri in &relevant {
+            self.ensure_analysed(other_uri);
         }
-        let scan = self.scan_workspace(&name);
+        let scan = self.scan_workspace(&name, &workspace, &graph, &reach);
         // To stderr, where the editor keeps the server's log.
-        eprintln!("references `{name}`: {:.2?}; {scan}", started.elapsed());
+        eprintln!(
+            "references `{name}`: {:.2?}; import graph {graph_time:.2?}; {scan}",
+            started.elapsed()
+        );
         let here = self.current_navigation(&uri, &text)?;
 
         let mut locations: Vec<(PathBuf, usize, Value)> = Vec::new();
@@ -493,7 +520,7 @@ impl Server {
                         }
                     }
                 }
-                _ if !mentions_word(&document.text, &name) => {}
+                _ if !relevant.contains(other_uri) => {}
                 // A file documenting a builtin holds no program, so it has no uses to list.
                 _ if document
                     .path
@@ -531,6 +558,9 @@ impl Server {
     /// analysis already covers, keeping what each check found in
     /// [`Server::scanned`].
     ///
+    /// Of the `workspace` files, one is checked only if `reach` admits it by
+    /// what `graph` says it imports, which leaves out a file that does not parse.
+    ///
     /// A file is covered when an open document's analysis, or a kept one, was
     /// built from it: checking a program checks every file it imports, so one
     /// check often settles several. A file that does not mention `name` is never
@@ -541,7 +571,13 @@ impl Server {
     /// The check is the compiler's whole frontend, so it runs on a large stack
     /// ([`on_large_stack`]), and a file it panics on is left out like one that does
     /// not compile.
-    fn scan_workspace(&mut self, name: &str) -> ScanStats {
+    fn scan_workspace(
+        &mut self,
+        name: &str,
+        workspace: &[PathBuf],
+        graph: &ImportGraph,
+        reach: &Reach,
+    ) -> ScanStats {
         let mut stats = ScanStats::default();
         let documents = &self.documents;
         let read = |path: &Path| source_in(documents, path);
@@ -566,10 +602,15 @@ impl Server {
             .values()
             .filter_map(|document| document.path.as_deref().map(resolved))
             .collect();
-        let candidates: Vec<(PathBuf, String)> = aipl_files(&self.roots)
+        let candidates: Vec<(PathBuf, String)> = workspace
             .iter()
-            .map(|path| resolved(path))
-            .filter(|path| !covered.contains(path) && !open.contains(path))
+            .filter(|path| !covered.contains(*path) && !open.contains(*path))
+            .filter(|path| {
+                graph
+                    .imports(path)
+                    .is_some_and(|imports| reach.admits(path, imports))
+            })
+            .cloned()
             .filter_map(|path| {
                 let text = read(&path)?;
                 mentions_word(&text, name).then_some((path, text))

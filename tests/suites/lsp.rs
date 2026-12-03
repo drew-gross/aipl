@@ -437,7 +437,8 @@ fn the_references_of_a_local_look_no_further_than_its_file() {
                 \u{20}   let total = first + step;\n\
                 \u{20}   total + total\n\
                 }\n";
-    let broken = "fn bad(first: i64) -> i64 { let total = step; first + missing }\n";
+    let broken = "import { sum } from \"./main.aipl\";\n\
+                  fn bad(first: i64) -> i64 { let total = step; first + missing }\n";
     let workspace = Workspace::new(
         "local-references",
         &[("main.aipl", main), ("broken.aipl", broken)],
@@ -488,7 +489,8 @@ fn the_references_of_a_private_declaration_look_no_further_than_its_file() {
                 fn helper() -> i64 { LIMIT }\n\
                 \n\
                 pub fn entry() -> i64 { helper() }\n";
-    let broken = "fn bad() -> i64 { helper(LIMIT, SHARED, entry) + missing }\n";
+    let broken = "import { SHARED, entry } from \"./main.aipl\";\n\
+                  fn bad() -> i64 { helper(LIMIT, SHARED, entry) + missing }\n";
     let workspace = Workspace::new(
         "private-references",
         &[("main.aipl", main), ("broken.aipl", broken)],
@@ -522,6 +524,86 @@ fn the_references_of_a_private_declaration_look_no_further_than_its_file() {
             error.starts_with(&format!("cannot list every use of `{name}`")),
             "{error}"
         );
+    }
+}
+
+/// Only a file that imports the declaring one, directly or through others, can
+/// name what it declares. A field is read off a value got through a file in
+/// between; a file that only spells the same word is not looked at, so it is no
+/// obstacle even when it does not compile.
+#[test]
+fn the_references_look_only_at_files_that_import_the_declaration() {
+    let base = "pub fn make() -> Pair { first: 1 }\n\
+                \n\
+                struct Pair { first: i64 }\n";
+    let middle = "import { Pair, make } from \"./base.aipl\";\n\
+                  \n\
+                  pub fn made() -> Pair { make() }\n";
+    let top = "import { made } from \"./middle.aipl\";\n\
+               \n\
+               fn main() { let pair = made(); let first = pair.first; first; }\n";
+    let apart = "fn bad() -> i64 { first + missing }\n";
+    let workspace = Workspace::new(
+        "import-graph-references",
+        &[
+            ("base.aipl", base),
+            ("middle.aipl", middle),
+            ("top.aipl", top),
+            ("apart.aipl", apart),
+        ],
+    );
+    let mut server = opened(&workspace, "base.aipl");
+    let root = fs::canonicalize(&workspace.dir).expect("resolve workspace");
+    request(
+        &mut server,
+        "initialize",
+        json!({ "rootUri": format!("file://{}", root.display()) }),
+    );
+    open(&mut server, &workspace.uri("apart.aipl"), apart);
+    analysed(&mut server, &workspace, "apart.aipl");
+    let uri = workspace.uri("base.aipl");
+    let found = references_at(&mut server, &uri, cursor_on(base, "first: i64"), false);
+    assert!(
+        found.contains(&triple(
+            &workspace.uri("top.aipl"),
+            past_start(top, "pair.first", 5)
+        )),
+        "{found:?}"
+    );
+}
+
+/// A builtin is named by the files that import it, and no others.
+#[test]
+fn the_references_of_a_builtin_look_at_the_files_that_import_it() {
+    let main = "import { len } from builtins;\n\
+                \n\
+                fn count(values: i64[]) -> u64 { values.len() }\n";
+    let user = "import { len } from builtins;\n\
+                \n\
+                fn size(text: str) -> u64 { text.len() }\n";
+    let apart = "fn bad() -> i64 { len + missing }\n";
+    let workspace = Workspace::new(
+        "builtin-references",
+        &[
+            ("main.aipl", main),
+            ("user.aipl", user),
+            ("apart.aipl", apart),
+        ],
+    );
+    let mut server = opened(&workspace, "main.aipl");
+    let root = fs::canonicalize(&workspace.dir).expect("resolve workspace");
+    request(
+        &mut server,
+        "initialize",
+        json!({ "rootUri": format!("file://{}", root.display()) }),
+    );
+    open(&mut server, &workspace.uri("apart.aipl"), apart);
+    analysed(&mut server, &workspace, "apart.aipl");
+    let uri = workspace.uri("main.aipl");
+    let found = references_at(&mut server, &uri, past_start(main, ".len()", 1), false);
+    for (file, text, at) in [("main.aipl", main, ".len()"), ("user.aipl", user, ".len()")] {
+        let used = triple(&workspace.uri(file), past_start(text, at, 1));
+        assert!(found.contains(&used), "{file}: {found:?}");
     }
 }
 

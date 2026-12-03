@@ -56,6 +56,8 @@ pub(crate) struct Navigation {
     keyword_parameters: Vec<Site>,
     /// The names of the functions and constants not declared `pub`.
     private: Vec<Site>,
+    /// The places standing for builtins, each with the builtin's name (`len`, `parse_json`).
+    builtins: Vec<(Site, String)>,
     /// The text of every file the program was built from, as the checker saw it,
     /// because a span means nothing against any other version of its file.
     sources: HashMap<PathBuf, String>,
@@ -132,6 +134,7 @@ impl Navigation {
         let mut binders: Vec<Site> = Vec::new();
         let mut keyword_parameters: Vec<Site> = Vec::new();
         let mut private: Vec<Site> = Vec::new();
+        let mut builtins: Vec<(Site, String)> = Vec::new();
         // The items that declare type parameters, with where each starts in its
         // file: an item runs from its name to the next item's, so a type
         // parameter written in an annotation belongs to the item it sits in.
@@ -396,7 +399,7 @@ impl Navigation {
             }
             for import in &source.imports {
                 let found = match import.target.strip_prefix("__builtin_") {
-                    Some(builtin) => builtin_found(builtin, &mut sources)
+                    Some(builtin) => builtin_found(builtin, &mut sources, &mut builtins)
                         .or_else(|| builtin_type(&import.target).map(Found::Native)),
                     // A case is imported by its constructor's name, `Case@Variant`.
                     None => functions
@@ -453,7 +456,7 @@ impl Navigation {
                     .cloned()
                     .map(Found::Declared),
                 Target::Function(name) => match name.strip_prefix("__builtin_") {
-                    Some(builtin) => builtin_found(builtin, &mut sources),
+                    Some(builtin) => builtin_found(builtin, &mut sources, &mut builtins),
                     None => functions.get(name.as_str()).cloned().map(Found::Declared),
                 },
                 Target::Local(span) => {
@@ -500,6 +503,7 @@ impl Navigation {
             binders,
             keyword_parameters,
             private,
+            builtins,
             sources,
         }
     }
@@ -568,6 +572,12 @@ impl Navigation {
         binding || self.private.contains(declaration)
     }
 
+    /// The name of the builtin `declaration` is the place of, if it is one.
+    pub fn builtin_named(&self, declaration: &Site) -> Option<&str> {
+        let (_, name) = self.builtins.iter().find(|(site, _)| site == declaration)?;
+        Some(name)
+    }
+
     /// The source `file` had when the program was checked.
     pub fn source(&self, file: &Path) -> Option<&str> {
         self.sources.get(file).map(String::as_str)
@@ -617,9 +627,14 @@ fn builtin_type(global: &str) -> Option<String> {
 
 /// A builtin written in AIPL is a place to jump to; a native one goes to a file of its
 /// documentation.
-fn builtin_found(name: &str, sources: &mut HashMap<PathBuf, String>) -> Option<Found> {
+/// The place found is added to `builtins` with the name.
+fn builtin_found(
+    name: &str,
+    sources: &mut HashMap<PathBuf, String>,
+    builtins: &mut Vec<(Site, String)>,
+) -> Option<Found> {
     let builtin = aipl_index::builtin_canonical(name)?;
-    Some(match builtin.file {
+    let found = match builtin.file {
         // The compiler carries the file's text, so the place to open is a copy of it.
         Some((file, source)) => {
             let file = resolved(&crate::builtin_docs::source_file(
@@ -641,5 +656,9 @@ fn builtin_found(name: &str, sources: &mut HashMap<PathBuf, String>) -> Option<F
             }
             None => Found::Native(name.to_string()),
         },
-    })
+    };
+    if let Found::Declared(site) = &found {
+        builtins.push((site.clone(), name.to_string()));
+    }
+    Some(found)
 }
