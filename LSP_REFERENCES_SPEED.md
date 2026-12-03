@@ -31,6 +31,10 @@ What makes it slow:
   (`Navigation::covered`), which is checked for itself.
 - A kept `Navigation` is dropped when any file it was built from changes.
 - A request runs while holding the server's lock, so nothing else is answered during a scan.
+- After `initialized`, and again after a save, the diagnostics thread indexes the workspace when it
+  has nothing else to do (`Server::index_step`): it parses the files for the import graph, then
+  checks, one at a time and importers first, each file that nothing covers. A check runs without the
+  server's lock. A change on disk that no save announces is not indexed.
 
 ## Measurements
 
@@ -39,12 +43,12 @@ request's phases to stderr. Run it after each stage and add a column. Times are 
 12-core Mac with 18 GB, load average 4 to 12 from other work, so read differences under
 about 20% as noise.
 
-| request | before: cold | before: repeated | locals skip the scan: cold | repeated | private names skip it: cold | repeated | import graph: cold | repeated | importers first, one frontend run: cold | repeated | parse cache: cold | repeated | four threads: cold | repeated |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| local (`local` in `lint/constant_alias.aipl`) | 19.5s | 0.15s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s |
-| private function (`alias_hit`, same file) | 0.07s | 0.07s | 0.23s | 0.07s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s |
-| `pub` function of `expr.aipl` (`descendants_of_kind`) | 18.4s | 0.08s | 18.8s | 0.20s | 19.1s | 0.09s | 26.0s | 0.11s | 18.7s | 0.10s | 15.9s | 0.10s | 13.7s | 0.20s |
-| builtin (`len`) | 51.1s | 8.6s | 51.3s | 9.2s | 52.8s | 9.0s | 66.8s | 9.1s | 40.9s | 0.25s | 26.7s | 0.26s | 17.8s | 0.36s |
+| request | before: cold | before: repeated | locals skip the scan: cold | repeated | private names skip it: cold | repeated | import graph: cold | repeated | importers first, one frontend run: cold | repeated | parse cache: cold | repeated | four threads: cold | repeated | indexed ahead: cold | repeated |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| local (`local` in `lint/constant_alias.aipl`) | 19.5s | 0.15s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s |
+| private function (`alias_hit`, same file) | 0.07s | 0.07s | 0.23s | 0.07s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | 0.01s | under 0.01s |
+| `pub` function of `expr.aipl` (`descendants_of_kind`) | 18.4s | 0.08s | 18.8s | 0.20s | 19.1s | 0.09s | 26.0s | 0.11s | 18.7s | 0.10s | 15.9s | 0.10s | 13.7s | 0.20s | 0.47s | 0.42s |
+| builtin (`len`) | 51.1s | 8.6s | 51.3s | 9.2s | 52.8s | 9.0s | 66.8s | 9.1s | 40.9s | 0.25s | 26.7s | 0.26s | 17.8s | 0.36s | 0.46s | 0.44s |
 
 The import graph column was taken at a higher load (8 to 19): each check ran about 30% slower
 than before. With the graph, `len` has 217 candidates, 191 checked and 16 failed (254, 209 and 19
@@ -68,6 +72,10 @@ threads. Checking 38 files, outside the server:
 |---|---|---|---|---|
 | wall-clock | 54s | 30s | 19s | 13s |
 | peak memory | 0.45 GB | 0.63 GB | 0.97 GB | 2.0 GB |
+
+With the index, the 1,026 files checked take 44s to 50s on one thread after startup, and the
+server then holds 0.65 GB. A `len` request made before the index has got anywhere takes 17.8s, as
+without one. The script waits for the index; `--no-index` measures without.
 
 The cold runs by phase, before:
 
@@ -104,24 +112,7 @@ What they say:
 
 - **How fast is fast enough?** For the user to settle from the measurements.
 
-## Stages
-
-### 8. Index ahead of the request
-
-Goal: a first request after startup, or after a save, finds the analyses ready.
-
-- [ ] A background worker checks the workspace after `initialize`, without holding the server's
-      lock during a check, and yields to diagnostics.
-- [ ] After a save, the analyses built from the saved file are rebuilt in the background.
-- [ ] A request that arrives mid-index waits for or does only what it needs.
-- [ ] The import graph is built at startup, so no request pays its 5s of parsing.
-- [ ] Memory held by the index measured on this repository.
-
-Watch: today an analysis goes stale as soon as a file it was built from differs from the open
-buffer, while the loader reads imports from disk. An unsaved imported file must not make the worker
-loop. `Server` does no I/O of its own; keep the worker in `lib.rs` as diagnostics is.
-
 ## Done when
 
-Stage 8 is in, and the four measured requests meet the target the user sets. The script
+The four measured requests meet the target the user sets. The script
 `scripts/measure_references.py` is deleted with this plan.

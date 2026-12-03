@@ -4,10 +4,11 @@ Run from the repository root, after `cargo build --release`:
 
     python3 scripts/measure_references.py
 
-Each request gets a fresh server, is made once the document's own check is in ("cold"), and then
-made again ("repeated"). The server's own timing lines are printed after each.
+Each request gets a fresh server, is made once the document's own check is in and the workspace is
+indexed ("cold"), and then made again ("repeated"). The server's own timing lines are printed after
+each. With `--no-index` the server is not told it is initialized, so it indexes nothing.
 """
-import json, os, subprocess, tempfile, time
+import json, os, subprocess, sys, tempfile, time
 
 root = os.getcwd()
 binary = os.path.join(root, "target/release/aipl")
@@ -55,10 +56,15 @@ for number, (label, file, snippet, past) in enumerate(REQUESTS):
                               stderr=open(log, "w"), cwd=root)
     send(server, {"id": 0, "method": "initialize", "params": {"rootUri": "file://" + root}})
     until(server, lambda m: m.get("id") == 0)
+    indexes = "--no-index" not in sys.argv
+    if indexes:
+        send(server, {"method": "initialized", "params": {}})
     send(server, {"method": "textDocument/didOpen", "params": {"textDocument": {
         "uri": uri, "languageId": "aipl", "version": 1, "text": text}}})
     # Wait for the document's own check, as an editor has had time to.
     until(server, lambda m: m.get("method") == "textDocument/publishDiagnostics")
+    while indexes and "\nindex:" not in "\n" + open(log).read():
+        time.sleep(0.2)
     print(f"== {label}", flush=True)
     for run, name in ((1, "cold"), (2, "repeated")):
         started = time.monotonic()

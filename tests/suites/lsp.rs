@@ -2177,3 +2177,66 @@ fn a_builtins_own_file_goes_to_what_its_function_uses() {
         );
     }
 }
+
+/// The index checks what no request has asked about yet, importers first, so
+/// that a request finds it done; after a save it checks again what read the saved
+/// file, and nothing else. An unsaved buffer does not set it going again.
+#[test]
+fn the_index_checks_the_workspace_ahead_of_the_references() {
+    let library = "pub fn helper() -> i64 { 1 }\n";
+    let user = "import { helper } from \"./a_library.aipl\";\n\
+                \n\
+                fn user() -> i64 { helper() }\n";
+    let apart = "fn apart() -> i64 { 2 }\n";
+    let workspace = Workspace::new(
+        "index",
+        &[
+            ("a_library.aipl", library),
+            ("b_user.aipl", user),
+            ("c_apart.aipl", apart),
+        ],
+    );
+    let root = fs::canonicalize(&workspace.dir).expect("resolve workspace");
+    aipl::install_parser_hooks();
+    let mut server = Server::new();
+    request(
+        &mut server,
+        "initialize",
+        json!({ "rootUri": format!("file://{}", root.display()) }),
+    );
+    assert!(notify(&mut server, "initialized", json!({})).index);
+    // `b_user.aipl`'s check covers the library it imports.
+    assert_eq!(server.index(), 2);
+
+    let uri = workspace.uri("a_library.aipl");
+    open(&mut server, &uri, library);
+    let found = references_at(&mut server, &uri, cursor_on(library, "helper"), false);
+    let in_user = |at| triple(&workspace.uri("b_user.aipl"), at);
+    assert_eq!(
+        found,
+        vec![
+            in_user(cursor_on(user, "helper }")),
+            in_user(past_start(user, "helper() }", 0)),
+        ]
+    );
+
+    let save = json!({ "textDocument": { "uri": uri } });
+    assert!(notify(&mut server, "textDocument/didSave", save.clone()).index);
+    assert_eq!(
+        server.index(),
+        0,
+        "nothing changed, and the library is open"
+    );
+
+    fs::write(
+        workspace.path("a_library.aipl"),
+        format!("{library}// More.\n"),
+    )
+    .expect("save the library");
+    change(&mut server, &uri, 2, &format!("{library}// More.\n"));
+    notify(&mut server, "textDocument/didSave", save);
+    assert_eq!(server.index(), 1, "only the file that reads the library");
+
+    change(&mut server, &uri, 3, &format!("{library}// Unsaved.\n"));
+    assert_eq!(server.index(), 0);
+}

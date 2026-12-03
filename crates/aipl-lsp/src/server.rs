@@ -20,11 +20,11 @@
 
 use aipl_loader::ParseCache;
 use std::collections::hash_map::DefaultHasher;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use aipl_index::SymbolKind;
@@ -94,6 +94,8 @@ pub struct Reaction {
     /// The URI whose diagnostics are now stale. The transport debounces these;
     /// the server only says that something changed.
     pub recheck: Option<String>,
+    /// There is indexing to do: see [`Server::index_step`].
+    pub index: bool,
     /// The client sent `exit`.
     pub exit: bool,
 }
@@ -121,9 +123,12 @@ pub struct Server {
     /// The workspace files a check failed on, each with what it would be checked
     /// from again: see [`Failure`].
     failed: HashMap<PathBuf, Failure>,
-    /// What was parsed for the checks the references have made, so that each
-    /// file those load is parsed once for each text it has.
-    parsed: ParseCache,
+    /// What was parsed for the checks the references and the index have made,
+    /// so that each file those load is parsed once for each text it has. Shared
+    /// with a check that runs without the server.
+    parsed: Arc<ParseCache>,
+    /// What is left to do of checking the workspace ahead of the requests.
+    indexing: Indexing,
     /// The diagnostics of a check a request ran itself, by URI, with the text
     /// they are for: not yet published, and no longer worth computing again.
     /// Dropped by anything that makes the check stale — see
@@ -152,6 +157,13 @@ impl Server {
                 self.roots = workspace_roots(params);
                 reply(id, initialize_result())
             }
+            "initialized" => {
+                self.start_index();
+                Reaction {
+                    index: true,
+                    ..Reaction::default()
+                }
+            }
             "shutdown" => reply(id, Value::Null),
             "exit" => Reaction {
                 exit: true,
@@ -173,7 +185,11 @@ impl Server {
             "textDocument/didSave" => {
                 let uri = uri_of(&params["textDocument"]);
                 self.checked_on_demand.remove(&uri);
-                recheck(uri)
+                self.start_index();
+                Reaction {
+                    index: true,
+                    ..recheck(uri)
+                }
             }
             "textDocument/didClose" => {
                 let uri = uri_of(&params["textDocument"]);
@@ -205,6 +221,164 @@ impl Server {
                 None => Reaction::default(),
             },
         }
+    }
+
+    /// Set out to check, ahead of any request, every workspace file that no
+    /// current analysis covers. [`Server::index_step`] does the work.
+    fn start_index(&mut self) {
+        let workspace = workspace_files(&self.roots);
+        self.indexing = Indexing::Parsing {
+            unparsed: workspace.clone(),
+            workspace,
+            started: Instant::now(),
+        };
+    }
+
+    /// Do the next piece of indexing that needs the server: little enough that a
+    /// request does not wait on it. A check is the long part, and is handed back
+    /// to be run without the server.
+    ///
+    /// The workspace is parsed first, for its import graph, which a request then
+    /// finds built. Its files are then checked importers first.
+    pub(crate) fn index_step(&mut self) -> IndexStep {
+        match std::mem::take(&mut self.indexing) {
+            Indexing::Idle => IndexStep::Done,
+            Indexing::Parsing {
+                workspace,
+                mut unparsed,
+                started,
+            } => {
+                if let Some(path) = unparsed.pop() {
+                    if let Ok(text) = std::fs::read_to_string(&path) {
+                        FileImports::of(&path, &text, &mut self.saved);
+                    }
+                    self.indexing = Indexing::Parsing {
+                        workspace,
+                        unparsed,
+                        started,
+                    };
+                } else {
+                    let graph = saved_graph(&workspace, &mut self.saved);
+                    let documents = &self.documents;
+                    self.scanned.retain(|_, navigation| {
+                        navigation.is_current(&|path| source_in(documents, path))
+                    });
+                    self.failed.retain(|_, failure| failure.is_current());
+                    let workspace: HashSet<&PathBuf> = workspace.iter().collect();
+                    let queue = graph
+                        .importers_first()
+                        .into_iter()
+                        .map(Path::to_path_buf)
+                        .filter(|path| workspace.contains(path))
+                        .collect();
+                    self.indexing = Indexing::Checking {
+                        graph,
+                        queue,
+                        checked: 0,
+                        started,
+                    };
+                }
+                IndexStep::Again
+            }
+            Indexing::Checking {
+                graph,
+                mut queue,
+                checked,
+                started,
+            } => {
+                let covered = self.covered();
+                let open = self.open_files();
+                while let Some(path) = queue.pop_front() {
+                    if covered.contains(&path)
+                        || open.contains(&path)
+                        || self.failed.contains_key(&path)
+                    {
+                        continue;
+                    }
+                    let Ok(text) = std::fs::read_to_string(&path) else {
+                        continue;
+                    };
+                    let job = IndexJob {
+                        // Read before the check, so that a change made during it
+                        // is seen.
+                        failure: Failure::new(graph.sources_of(&path)),
+                        parsed: Arc::clone(&self.parsed),
+                        path,
+                        text,
+                    };
+                    self.indexing = Indexing::Checking {
+                        graph,
+                        queue,
+                        checked: checked + 1,
+                        started,
+                    };
+                    return IndexStep::Check(Box::new(job));
+                }
+                // To stderr, where the editor keeps the server's log.
+                eprintln!(
+                    "index: {checked} files checked in {:.2?}",
+                    started.elapsed()
+                );
+                IndexStep::Done
+            }
+        }
+    }
+
+    /// Keep what a check of the index found.
+    pub(crate) fn record_index(&mut self, indexed: Indexed) {
+        match indexed.navigation {
+            Some(navigation) => {
+                self.scanned.insert(indexed.path, navigation);
+            }
+            None => {
+                self.failed.insert(indexed.path, indexed.failure);
+            }
+        }
+    }
+
+    /// Run the whole index in one step — what a caller with nothing else to do
+    /// wants, and what the tests use. Returns how many checks it made.
+    pub fn index(&mut self) -> usize {
+        let mut checks = 0;
+        loop {
+            match self.index_step() {
+                IndexStep::Done => return checks,
+                IndexStep::Again => {}
+                IndexStep::Check(job) => {
+                    checks += 1;
+                    let indexed = on_large_stack("aipl-lsp index", || job.run());
+                    self.record_index(indexed);
+                }
+            }
+        }
+    }
+
+    /// The files whose uses of names a kept analysis, or a current one of an
+    /// open document, holds.
+    fn covered(&self) -> HashSet<PathBuf> {
+        let open = self.typed.iter().filter_map(|(uri, typed)| match typed {
+            Typed::Ready { text, navigation }
+                if self
+                    .documents
+                    .get(uri)
+                    .is_some_and(|document| document.text == *text) =>
+            {
+                Some(navigation)
+            }
+            _ => None,
+        });
+        self.scanned
+            .values()
+            .chain(open)
+            .flat_map(|navigation| navigation.covered().cloned())
+            .collect()
+    }
+
+    fn open_files(&self) -> HashSet<PathBuf> {
+        self.documents
+            .values()
+            .filter_map(|document| document.path.as_deref().map(resolved))
+            .collect()
     }
 
     /// Take a copy of one document to check, so that the check — which is the
@@ -469,16 +643,9 @@ impl Server {
             .and_then(|source| source.get(declarations[0].span.clone()))
             .unwrap_or_default()
             .to_string();
-        let workspace: Vec<PathBuf> = aipl_files(&self.roots)
-            .iter()
-            .map(|path| resolved(path))
-            .collect();
+        let workspace = workspace_files(&self.roots);
         let mut graph_time = Duration::ZERO;
-        let graph = timed(&mut graph_time, || {
-            ImportGraph::new(&workspace, &mut self.saved, &|path| {
-                std::fs::read_to_string(path).ok()
-            })
-        });
+        let graph = timed(&mut graph_time, || saved_graph(&workspace, &mut self.saved));
         let reach = graph.reach(&declarations, self.current_navigation(&uri, &text)?);
         // The open documents that could refer to the name. One that does not
         // parse could, for all that can be told.
@@ -598,25 +765,9 @@ impl Server {
         let read = |path: &Path| source_in(documents, path);
         self.scanned
             .retain(|_, navigation| navigation.is_current(&read));
-        let mut covered: HashSet<PathBuf> = self
-            .scanned
-            .values()
-            .flat_map(|navigation| navigation.covered().cloned())
-            .collect();
-        for (uri, typed) in &self.typed {
-            if let (Typed::Ready { navigation, .. }, true) = (
-                typed,
-                documents
-                    .get(uri)
-                    .is_some_and(|document| document.text == typed.text()),
-            ) {
-                covered.extend(navigation.covered().cloned());
-            }
-        }
-        let open: HashSet<PathBuf> = documents
-            .values()
-            .filter_map(|document| document.path.as_deref().map(resolved))
-            .collect();
+        let covered = self.covered();
+        let open = self.open_files();
+        let read = |path: &Path| source_in(&self.documents, path);
         self.failed.retain(|_, failure| failure.is_current());
         let workspace: HashSet<&Path> = workspace.iter().map(PathBuf::as_path).collect();
         let candidates: Vec<(PathBuf, String)> = graph
@@ -653,7 +804,7 @@ impl Server {
         });
         // Told whenever a check ends, which may free a candidate to be started.
         let ended = Condvar::new();
-        let parsed = &self.parsed;
+        let parsed: &ParseCache = &self.parsed;
         let work = || {
             let mut held = lock(&scan);
             loop {
@@ -820,6 +971,83 @@ impl Server {
             "newText": formatted,
         }])
     }
+}
+
+/// Every `.aipl` file of the workspace, by its resolved path.
+fn workspace_files(roots: &[PathBuf]) -> Vec<PathBuf> {
+    aipl_files(roots)
+        .iter()
+        .map(|path| resolved(path))
+        .collect()
+}
+
+/// The import graph of `workspace` as saved. `saved` keeps the parses.
+fn saved_graph(workspace: &[PathBuf], saved: &mut Analyses) -> ImportGraph {
+    ImportGraph::new(workspace, saved, &|path| std::fs::read_to_string(path).ok())
+}
+
+/// How far the index has got.
+#[derive(Default)]
+enum Indexing {
+    #[default]
+    Idle,
+    /// Parsing the files of `workspace`, for the import graph.
+    Parsing {
+        workspace: Vec<PathBuf>,
+        unparsed: Vec<PathBuf>,
+        started: Instant,
+    },
+    /// Checking the files of `queue` that nothing covers by their turn.
+    Checking {
+        graph: ImportGraph,
+        queue: VecDeque<PathBuf>,
+        checked: usize,
+        started: Instant,
+    },
+}
+
+/// What [`Server::index_step`] leaves to be done.
+pub(crate) enum IndexStep {
+    Done,
+    /// Take another step.
+    Again,
+    /// Run this check and give [`Server::record_index`] what comes of it.
+    Check(Box<IndexJob>),
+}
+
+/// A check the index is to make, which needs nothing of the server.
+pub(crate) struct IndexJob {
+    path: PathBuf,
+    text: String,
+    failure: Failure,
+    parsed: Arc<ParseCache>,
+}
+
+impl IndexJob {
+    /// Make the check, on a thread with a stack of [`crate::WORKER_STACK`]. A
+    /// panic of the compiler counts as the check failing.
+    pub fn run(self) -> Indexed {
+        let checked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            check(
+                &self.path,
+                &self.text,
+                &self.parsed,
+                &mut CheckTimes::default(),
+            )
+        }));
+        Indexed {
+            path: self.path,
+            navigation: checked.ok().and_then(Result::ok),
+            failure: self.failure,
+        }
+    }
+}
+
+/// What came of an [`IndexJob`].
+pub(crate) struct Indexed {
+    path: PathBuf,
+    navigation: Option<Navigation>,
+    failure: Failure,
 }
 
 /// Run `work` on a thread with the stack the diagnostics worker has, because the

@@ -63,7 +63,7 @@ mod workspace;
 use std::collections::BTreeSet;
 use std::io::{self, Stdout};
 use std::panic::AssertUnwindSafe;
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -77,6 +77,10 @@ pub use server::{Reaction, Server};
 /// one per character; short enough that it still feels like a response to what
 /// you just typed.
 pub const DEBOUNCE: Duration = Duration::from_millis(300);
+
+/// How long the indexing stands aside after a step that held the server, so a
+/// request waiting for it gets in.
+const INDEX_PAUSE: Duration = Duration::from_millis(1);
 
 /// Stack for the diagnostics worker, matching what the CLI gives its own
 /// worker: codegen and the checker recurse per AST node, deep enough to
@@ -102,7 +106,7 @@ pub fn serve_stdio() -> io::Result<()> {
         .spawn({
             let server = Arc::clone(&server);
             let output = Arc::clone(&output);
-            move || publish_diagnostics(pending, &server, &output)
+            move || work(pending, &server, &output)
         })?;
 
     let input = io::stdin();
@@ -112,11 +116,14 @@ pub fn serve_stdio() -> io::Result<()> {
         if let Some(reply) = reaction.message {
             send(&output, &reply)?;
         }
+        // The worker only ends when `stale` is dropped, so a send can fail only
+        // if it panicked — in which case diagnostics are over but navigation
+        // still works, and dropping the request is right.
         if let Some(uri) = reaction.recheck {
-            // The worker only ends when `stale` is dropped, so a send can fail
-            // only if it panicked — in which case diagnostics are over but
-            // navigation still works, and dropping the request is right.
-            let _ = stale.send(uri);
+            let _ = stale.send(Some(uri));
+        }
+        if reaction.index {
+            let _ = stale.send(None);
         }
         if reaction.exit {
             break;
@@ -161,52 +168,105 @@ fn handle(server: &Mutex<Server>, message: &Value) -> Reaction {
     }
 }
 
-/// Recompute and publish diagnostics for whatever has gone stale, once the
-/// edits stop arriving.
+/// The background work: diagnostics for whatever has gone stale, once the edits
+/// stop arriving, and the index when there is nothing else to do.
 ///
-/// Each batch is collected into a set, so a document edited twenty times while
-/// the worker was busy is checked once.
-fn publish_diagnostics(pending: Receiver<String>, server: &Mutex<Server>, output: &Mutex<Stdout>) {
-    while let Ok(first) = pending.recv() {
+/// A message is the URI of a stale document, or `None` for indexing to do. The
+/// index is taken a step at a time, so diagnostics wait for one check of it at
+/// most.
+fn work(pending: Receiver<Option<String>>, server: &Mutex<Server>, output: &Mutex<Stdout>) {
+    let mut indexing = false;
+    loop {
+        let first = if indexing {
+            match pending.try_recv() {
+                Ok(message) => message,
+                Err(TryRecvError::Empty) => {
+                    indexing = index_step(server);
+                    continue;
+                }
+                Err(TryRecvError::Disconnected) => return,
+            }
+        } else {
+            match pending.recv() {
+                Ok(message) => message,
+                Err(_) => return,
+            }
+        };
+        let Some(first) = first else {
+            indexing = true;
+            continue;
+        };
+        // Each batch is collected into a set, so a document edited twenty times
+        // while the worker was busy is checked once.
         let mut stale = BTreeSet::new();
         stale.insert(first);
         // Keep collecting until nothing has arrived for `DEBOUNCE`. A
         // disconnect ends the wait too, and the batch in hand is still worth
-        // publishing — the outer `recv` then ends the loop.
+        // publishing — the next receive then ends the loop.
         while let Ok(next) = pending.recv_timeout(DEBOUNCE) {
-            stale.insert(next);
-        }
-        for uri in stale {
-            // Copy the document out, then let go of the server: the check
-            // below is the whole frontend, and a request arriving mid-check
-            // must not wait for it.
-            let (checked, snapshot) = {
-                let mut server = lock(server);
-                (server.take_checked(&uri), server.snapshot(&uri))
-            };
-            if let Some(message) = checked {
-                if send(output, &message).is_err() {
-                    return;
+            match next {
+                Some(uri) => {
+                    stale.insert(uri);
                 }
-                continue;
+                None => indexing = true,
             }
-            let Some(snapshot) = snapshot else {
-                continue;
-            };
-            // A panic in the frontend costs this document's diagnostics, not
-            // the worker: the next edit gets another try.
-            let Ok(analysis) =
-                std::panic::catch_unwind(AssertUnwindSafe(|| server::analyse(&snapshot)))
-            else {
-                continue;
-            };
-            let message = lock(server).record(analysis);
-            if send(output, &message).is_err() {
-                // The client is gone. Nothing left to publish to.
-                return;
-            }
+        }
+        if publish_diagnostics(stale, server, output).is_err() {
+            // The client is gone. Nothing left to publish to.
+            return;
         }
     }
+}
+
+/// Take one step of the index, and whether there are more. A check runs without
+/// the server. A panic costs the step.
+fn index_step(server: &Mutex<Server>) -> bool {
+    let step = std::panic::catch_unwind(AssertUnwindSafe(|| lock(server).index_step()));
+    match step {
+        Ok(server::IndexStep::Done) | Err(_) => false,
+        Ok(server::IndexStep::Again) => {
+            std::thread::sleep(INDEX_PAUSE);
+            true
+        }
+        Ok(server::IndexStep::Check(job)) => {
+            let indexed = job.run();
+            lock(server).record_index(indexed);
+            true
+        }
+    }
+}
+
+fn publish_diagnostics(
+    stale: BTreeSet<String>,
+    server: &Mutex<Server>,
+    output: &Mutex<Stdout>,
+) -> io::Result<()> {
+    for uri in stale {
+        // Copy the document out, then let go of the server: the check
+        // below is the whole frontend, and a request arriving mid-check
+        // must not wait for it.
+        let (checked, snapshot) = {
+            let mut server = lock(server);
+            (server.take_checked(&uri), server.snapshot(&uri))
+        };
+        if let Some(message) = checked {
+            send(output, &message)?;
+            continue;
+        }
+        let Some(snapshot) = snapshot else {
+            continue;
+        };
+        // A panic in the frontend costs this document's diagnostics, not
+        // the worker: the next edit gets another try.
+        let Ok(analysis) =
+            std::panic::catch_unwind(AssertUnwindSafe(|| server::analyse(&snapshot)))
+        else {
+            continue;
+        };
+        let message = lock(server).record(analysis);
+        send(output, &message)?;
+    }
+    Ok(())
 }
 
 /// Take a lock, ignoring poisoning.
