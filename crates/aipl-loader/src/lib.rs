@@ -459,7 +459,6 @@ fn load_queue(
     cache: &ParseCache,
 ) -> Result<Program, Diagnostics> {
     let files = load_files(project_root, queue, cache)?;
-    refuse_sectioned_imports(project_root, &files)?;
 
     // A failure of the whole load, with the files as a diagnostic names them; and one of the file
     // `path`, tagged with it so a renderer looks its spans up there.
@@ -2260,47 +2259,6 @@ fn refuse_sectioned_root(root: &Path) -> Result<(), Error> {
     }
 }
 
-/// Refuse every import of a file that has `--- section ---` blocks — see [`first_section_name`] —
-/// the first in load order being the one reported. This includes the entry, when something it
-/// imports imports it back.
-fn refuse_sectioned_imports(
-    project_root: Option<&Path>,
-    files: &BTreeMap<PathBuf, LoadedFile>,
-) -> Result<(), Diagnostics> {
-    let mut in_load_order: Vec<(&PathBuf, &LoadedFile)> = files.iter().collect();
-    in_load_order.sort_by_key(|(_, file)| file.index);
-    for (importer, file) in in_load_order {
-        for import in &file.imports {
-            let ResolvedImport::FromFile {
-                from,
-                written,
-                span,
-                ..
-            } = import
-            else {
-                continue;
-            };
-            let Some(name) = files
-                .get(from)
-                .and_then(|imported| first_section_name(&imported.source))
-            else {
-                continue;
-            };
-            let error = Error::at(
-                format!(
-                    "import {:?}: that file has a `--- {name} ---` section, which makes it a case \
-                     of its own, and a file with sections cannot be imported — move what is shared \
-                     into a file without sections",
-                    written
-                ),
-                span.clone(),
-            );
-            return Err(attributed(project_root, files, importer, error));
-        }
-    }
-    Ok(())
-}
-
 fn canonicalize(path: &Path) -> Result<PathBuf, Error> {
     path.canonicalize()
         .map_err(|e| Error::msg(format!("resolve {}: {e}", path.display())))
@@ -2332,20 +2290,6 @@ mod tests {
         // A non-digit inside what should be the index.
         assert_eq!(unmangled_name("__m3a__x"), "__m3a__x");
     }
-}
-
-/// `err`, a failure of the file `importer` among `files`: tagged with that file.
-fn attributed(
-    project_root: Option<&Path>,
-    files: &BTreeMap<PathBuf, LoadedFile>,
-    importer: &Path,
-    err: Error,
-) -> Diagnostics {
-    let err = match files.get(importer) {
-        Some(file) => err.in_file(file.index),
-        None => err,
-    };
-    Diagnostics::new(vec![err], file_table(project_root, files, None))
 }
 
 /// The files of a load as a diagnostic names them: by index, with the label and text each

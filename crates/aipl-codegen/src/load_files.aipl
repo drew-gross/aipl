@@ -32,6 +32,7 @@ import {
     equal as ==,
     extend,
     filter,
+    first,
     get,
     insert_key,
     is_empty,
@@ -49,6 +50,7 @@ import {
     read_file_to_string,
     reverse,
     sort,
+    split,
     starts_with,
     to_dict,
     value_or_err,
@@ -85,6 +87,8 @@ import {
     Path,
 } from "./item.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
+import { parse_test_section_header } from "./parse_test_section_header.aipl";
+import { split_test_sections } from "./split_test_sections.aipl";
 
 # Where a file waiting to be loaded was asked for.
 struct ImportedBy { importer: str, written: str, span: Span }
@@ -327,7 +331,13 @@ pub fn load_files(
     // Every import of a source the caller supplied has to name one that was.
     set errors.extend(escapes);
     set errors.extend(unprovided(files, failed));
-    if (errors.is_nonempty()) { err(errors) } else { ok(files) }
+    if (errors.is_nonempty()) { return err(errors); };
+
+    // Only of a program that loaded is it asked whether it imports a file with sections.
+    match (files.sectioned_import(project_root)) {
+        some(refused) => err([refused]),
+        none => ok(files),
+    }
 }.test({
     // Reads are what each test says they are.
     shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
@@ -491,6 +501,22 @@ pub fn load_files(
             load_files([Text("./lib.aipl", "fn f() { }"), known], none, "/b")?[0]?.items.len() == 1,
         );
 
+        // A file with sections cannot be imported, the root included when something it imports
+        // imports it back. The first such import in load order is the one reported.
+        let sectioned = load_files(
+            [
+                Text("./main.aipl", """import { f } from "./lib.aipl"; fn g() { f() }"""),
+                Text("./lib.aipl", "pub fn f() { }\n\n--- stdout ---\n"),
+            ],
+            none,
+            "/b",
+        )!?;
+        assert(sectioned$message == [
+            """import "./lib.aipl": that file has a `--- stdout ---` section, which makes it a case of its own, and a file with sections cannot be imported — move what is shared into a file without sections""",
+        ]);
+        assert(sectioned$span == [some(18..30)]);
+        assert(sectioned$file.collect_ok()$path == ["./main.aipl"]);
+
         // A syntax error is in the file that has it.
         assert(load_files([Text("./main.aipl", "fn ")], none, "/b")!?$file.collect_ok()$path == [
             "./main.aipl",
@@ -533,6 +559,40 @@ fn imported_by(self: Pending) -> ImportedBy? {
         Text(..) | Builtin(..) | Data(..) | Cached(..) => none,
     }
 }
+
+# The first import, in load order, of a file that has `--- section ---` blocks, as the problem it
+# is. A file with sections is a case of its own, checked against them with its own companions: a
+# load that took it in would run its code and silently drop the sections, its `.test` blocks and its
+# `file:` companions.
+fn sectioned_import(self: LoadedFile[], project_root: str?) -> Diagnostic? {
+    let sources: #{str: str} = self.map(|file| (file.path, file.source)).to_dict();
+    for (let importer : self) {
+        for (let dependency : importer.imports.collect_arms::<FromFile>()) {
+            let some(source) = sources.get(dependency.target) else { continue; };
+            let some(name) = source.first_section_name() else { continue; };
+            return some(in_file(
+                file_source(importer.path, importer.source, project_root),
+                `import "{dependency.written}": that file has a \`--- {name} ---\` section, which makes it a case of its own, and a file with sections cannot be imported — move what is shared into a file without sections`,
+                dependency.span,
+            ));
+        }
+    }
+    none
+}
+
+# The name of the first `--- section ---` of `self`, a file's text.
+fn first_section_name(self: str) -> str? {
+    // A marker starts at column 0, so most files need no section scan.
+    if (!self.starts_with("---") && !self.contains("\n---")) { return none; };
+    let (_, sections) = split_test_sections(self);
+    parse_test_section_header(sections.split("\n").first()?)
+}.test({
+    assert("fn f() { }\n--- stdout ---\nx\n".first_section_name()? == "stdout");
+    assert("--- report ---".first_section_name()? == "report");
+    assert("fn f() { }".first_section_name() == none);
+    // Dashes that mark no section.
+    assert("fn f() { }\n---\n".first_section_name() == none);
+})
 
 # The file `self` holds for `path`, when `source` is the text it was parsed from.
 fn unchanged(self: #{str: LoadedFile}, path: str, source: str) -> LoadedFile? {

@@ -226,6 +226,36 @@
 
 
 
+        <section class="item" id="item-sectioned_import">
+          <h3>
+            <a class="anchor" href="#item-sectioned_import">sectioned_import</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn sectioned_import(self: LoadedFile[], project_root: str?) -&#62; Diagnostic?</code></pre>
+
+          <div class="doc"><p>The first import, in load order, of a file that has <code>--- section ---</code> blocks, as the problem it is. A file with sections is a case of its own, checked against them with its own companions: a load that took it in would run its code and silently drop the sections, its <code>.test</code> blocks and its <code>file:</code> companions.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-first_section_name">
+          <h3>
+            <a class="anchor" href="#item-first_section_name">first_section_name</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn first_section_name(self: str) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The name of the first <code>--- section ---</code> of <code>self</code>, a file's text.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-unchanged">
           <h3>
             <a class="anchor" href="#item-unchanged">unchanged</a>

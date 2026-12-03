@@ -498,6 +498,7 @@ json:
   at byte error should say at index (for 0/1 based indexing clarity)
 
 types:
+  make some way to make functions work on both maps and lists, e.g. filter can filter out non-matching values of dicts or lets (view lists as indexed by their index? Maybe a "bag" type that represents a collection without caring about order? (bag isn't quite right, it means multiset))
   rust-style one writer at a time thing that works through closures i.e. if a function returns a closure that mutates it's argument, the caller can no longer mutate the argument
   add a "matches" function that replaces is_ident and similar
   functions with keyword arguments:
@@ -579,6 +580,7 @@ grammar:
   can `semicolon` 2nd arm be a plain refuse as long it's only used in last position in a OneOf? Maybe an Expect() can be an implicit Refuse for situations like this?
 
 utilities:
+  collect_arms() variant for dicts, or maybe just make collect_arms() work for dicts.
   is_uppsercase (with fast single-bit check)
   fields.filter(|field| field != name) should have a builtin
   set_a.any(|name| set_b.contains(name)) should have a builtin (intersects?)
