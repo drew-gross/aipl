@@ -16,6 +16,7 @@
 //! | [`text`] | byte offsets ↔ line/character, paths ↔ `file://` URIs |
 //! | `analysis` | what has been worked out about each file, kept between requests |
 //! | `builtin_docs` | the file a builtin with no source is documented in, for go-to-definition to land on |
+//! | `import_graph` | which files of the workspace import which, from parses alone |
 //! | `workspace` | which `.aipl` files a workspace holds |
 //! | [`server`] | the requests, and the open documents they are answered against |
 //! | [`serve_stdio`] | the loop that wires those to a pipe, and the diagnostics worker |
@@ -52,6 +53,7 @@
 
 mod analysis;
 mod builtin_docs;
+mod import_graph;
 pub mod jsonrpc;
 mod navigation;
 pub mod server;
