@@ -18,6 +18,7 @@
 //! resolved names its own way would answer a question the compiler does not
 //! ask, and the two would drift.
 
+use aipl_loader::ParseCache;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
@@ -118,6 +119,9 @@ pub struct Server {
     /// The workspace files a check failed on, each with what it would be checked
     /// from again: see [`Failure`].
     failed: HashMap<PathBuf, Failure>,
+    /// What was parsed for the checks the references have made, so that each
+    /// file those load is parsed once for each text it has.
+    parsed: ParseCache,
     /// The diagnostics of a check a request ran itself, by URI, with the text
     /// they are for: not yet published, and no longer worth computing again.
     /// Dropped by anything that makes the check stale — see
@@ -647,7 +651,7 @@ impl Server {
                 let failure = Failure::new(graph.sources_of(&path));
                 stats.checked += 1;
                 let checked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    check(&path, &text, &mut stats.times)
+                    check(&path, &text, &mut self.parsed, &mut stats.times)
                 }));
                 if let Ok(Ok(navigation)) = checked {
                     covered.extend(navigation.covered().cloned());
@@ -999,7 +1003,12 @@ pub(crate) fn analyse(snapshot: &Snapshot) -> Analysis {
             },
         };
     }
-    let (found, typed) = match check(&snapshot.path, &snapshot.text, &mut CheckTimes::default()) {
+    let (found, typed) = match check(
+        &snapshot.path,
+        &snapshot.text,
+        &mut ParseCache::default(),
+        &mut CheckTimes::default(),
+    ) {
         Ok(navigation) => (
             Vec::new(),
             Typed::Ready {
@@ -1043,9 +1052,14 @@ pub fn diagnostics(snapshot: &Snapshot) -> Value {
 /// after the checker — monomorphization, optimization, Cranelift — none of
 /// which reports anything an editor can point at, and all of which costs more
 /// than the rest put together.
-fn check(path: &Path, text: &str, times: &mut CheckTimes) -> Result<Navigation, Diagnostics> {
+fn check(
+    path: &Path,
+    text: &str,
+    parsed: &mut ParseCache,
+    times: &mut CheckTimes,
+) -> Result<Navigation, Diagnostics> {
     let program = timed(&mut times.load, || {
-        aipl_loader::load_program_with_all_tests(path, text)
+        aipl_loader::load_program_with_all_tests(path, text, parsed)
     })?;
     let found = |errors| Diagnostics::new(errors, program.sources.clone());
     // One run: it types the function each `.test` and `.benchmark` block is, as

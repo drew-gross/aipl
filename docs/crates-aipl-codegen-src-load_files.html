@@ -44,7 +44,7 @@
           </h3>
           <pre class="signature"><code>variant Pending</code></pre>
 
-          <div class="doc"><p>A file the loader has yet to load: one to read from the disk, one whose text it was given, or the source of an AIPL-implemented builtin, which is read from the disk and loaded as that builtin. <code>Data</code> is not one to load but text the host supplies for a file that a loaded one may <code>embed</code>.</p></div>
+          <div class="doc"><p>A file the loader has yet to load: one to read from the disk, one whose text it was given, or the source of an AIPL-implemented builtin, which is read from the disk and loaded as that builtin. <code>Data</code> and <code>Cached</code> are not ones to load: <code>Data</code> is text the host supplies for a file that a loaded one may <code>embed</code>, and <code>Cached</code> is what the host holds of a file parsed before.</p></div>
 
 
 
@@ -66,6 +66,11 @@
             </li>
 
             <li id="item-Data"><code>Data(path: str, source: str)</code>
+
+
+            </li>
+
+            <li id="item-Cached"><code>Cached(path: str, source: str, imports: ResolvedImport[], mentions_grid: bool, syntax_builtins: Callee[])</code>
 
 
             </li>
@@ -214,6 +219,36 @@
           <pre class="signature"><code>fn imported_by(self: Pending) -&#62; ImportedBy?</code></pre>
 
           <div class="doc"><p>Where a pending load was asked for, when an import asked for it.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-unchanged">
+          <h3>
+            <a class="anchor" href="#item-unchanged">unchanged</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn unchanged(self: #{str: LoadedFile}, path: str, source: str) -&#62; LoadedFile?</code></pre>
+
+          <div class="doc"><p>The file <code>self</code> holds for <code>path</code>, when <code>source</code> is the text it was parsed from.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-stub">
+          <h3>
+            <a class="anchor" href="#item-stub">stub</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn stub(path: str, source: str, imports: ResolvedImport[], mentions_grid: bool, syntax_builtins: Callee[]) -&#62; LoadedFile</code></pre>
+
+          <div class="doc"><p>A file known without its <code>items</code> and <code>type_uses</code>.</p></div>
 
 
 

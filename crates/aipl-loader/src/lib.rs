@@ -85,6 +85,7 @@ pub fn load_program_checked(root: &Path, project_root: &Path) -> Result<Program,
         &root_canon,
         project_root.canonicalize().ok().as_deref(),
         ImportedTests::Dropped,
+        &mut ParseCache::default(),
     )
 }
 
@@ -117,14 +118,20 @@ pub fn load_program_overlay(
         &root_canon,
         project_root.and_then(|p| p.canonicalize().ok()).as_deref(),
         ImportedTests::Dropped,
+        &mut ParseCache::default(),
     )
 }
 
 /// [`load_program_overlay`], keeping the test code of every imported file that is
 /// not a builtin's, as the root's is kept. What a tool resolves in such a program
 /// covers all that is written in those files. It is not a program to run the
-/// tests of: they are every file's.
-pub fn load_program_with_all_tests(root: &Path, source: &str) -> Result<Program, Diagnostics> {
+/// tests of: they are every file's. A file whose text `cache` holds is not
+/// parsed again.
+pub fn load_program_with_all_tests(
+    root: &Path,
+    source: &str,
+    cache: &mut ParseCache,
+) -> Result<Program, Diagnostics> {
     require_source_extension(root)?;
     let root_canon = canonicalize(root)?;
     load_queue(
@@ -135,6 +142,7 @@ pub fn load_program_with_all_tests(root: &Path, source: &str) -> Result<Program,
         &root_canon,
         None,
         ImportedTests::Kept,
+        cache,
     )
 }
 
@@ -164,6 +172,7 @@ pub fn load_program_str(source: &str) -> Result<Program, Diagnostics> {
         &root,
         None,
         ImportedTests::Dropped,
+        &mut ParseCache::default(),
     )
 }
 
@@ -229,7 +238,64 @@ pub fn load_program_sources_embedding(
         path: PathBuf::from(name),
         source: text.to_string(),
     }));
-    load_queue(queue, Path::new(root_name), None, ImportedTests::Dropped)
+    load_queue(
+        queue,
+        Path::new(root_name),
+        None,
+        ImportedTests::Dropped,
+        &mut ParseCache::default(),
+    )
+}
+
+/// What a host keeps of the files it has loaded, so that a later load parses
+/// only those whose text has changed. For loads with no project root.
+#[derive(Default)]
+pub struct ParseCache {
+    files: std::collections::HashMap<PathBuf, ParsedFile>,
+}
+
+/// A file as it was parsed from `source`.
+pub struct ParsedFile {
+    pub source: String,
+    pub imports: Vec<ResolvedImport>,
+    pub mentions_grid: bool,
+    pub syntax_builtins: Vec<Callee>,
+    items: Vec<Item>,
+    type_uses: Vec<Span>,
+}
+
+impl ParseCache {
+    pub fn files(&self) -> impl Iterator<Item = (&Path, &ParsedFile)> {
+        self.files.iter().map(|(path, file)| (path.as_path(), file))
+    }
+
+    /// Give each of `files` that was not parsed, its text being the one held,
+    /// what was parsed from that text, and keep what was parsed of the rest.
+    fn settle(&mut self, files: &mut [LoadedFile]) {
+        for file in files {
+            match self.files.get(&file.path) {
+                Some(held) if held.source == file.source => {
+                    file.items = held.items.clone();
+                    file.type_uses = held.type_uses.clone();
+                }
+                // What an `embed` reads is another file's text.
+                _ if file.embeds => {
+                    self.files.remove(&file.path);
+                }
+                _ => {
+                    let held = ParsedFile {
+                        source: file.source.clone(),
+                        imports: file.imports.clone(),
+                        mentions_grid: file.mentions_grid,
+                        syntax_builtins: file.syntax_builtins.clone(),
+                        items: file.items.clone(),
+                        type_uses: file.type_uses.clone(),
+                    };
+                    self.files.insert(file.path.clone(), held);
+                }
+            }
+        }
+    }
 }
 
 /// A file, loaded.
@@ -258,10 +324,13 @@ pub struct LoadedFile {
     /// [`aipl_syntax::is_internal_builtin`] may be imported, and where a `pub fn` is named by its
     /// builtin's canonical name.
     pub builtin: bool,
+    /// Whether the file has an `embed`.
+    pub embeds: bool,
 }
 
 /// One `import { ... } from ...;` of a file. `span` is where the source is named, for a diagnostic
 /// about the import as a whole.
+#[derive(Clone)]
 pub enum ResolvedImport {
     /// `from "./other.aipl"`: another file, `from` resolved to a canonical path and `written` the
     /// path as the importer wrote it.
@@ -305,7 +374,8 @@ impl Pending {
 /// What loads the files of a program: the dogfooded `load_files`, run through the embedding FFI
 /// (see [`set_load_files_hook`]). Given the roots, the project root and the directory the
 /// AIPL-implemented builtins' sources are in; no native fallback.
-type LoadFilesHook = fn(&[Pending], Option<&Path>, &Path) -> Result<Vec<LoadedFile>, Diagnostics>;
+type LoadFilesHook =
+    fn(&[Pending], Option<&Path>, &Path, &ParseCache) -> Result<Vec<LoadedFile>, Diagnostics>;
 
 static LOAD_FILES_HOOK: std::sync::OnceLock<LoadFilesHook> = std::sync::OnceLock::new();
 
@@ -342,13 +412,15 @@ fn builtin_root(project_root: Option<&Path>) -> PathBuf {
 fn load_files(
     project_root: Option<&Path>,
     queue: Vec<Pending>,
+    cache: &mut ParseCache,
 ) -> Result<BTreeMap<PathBuf, LoadedFile>, Diagnostics> {
     let hook = LOAD_FILES_HOOK.get().expect(
         "load_files hook not installed before loading a program \
          (call install_parser_hooks first)",
     );
     let builtin_dir = aipl_syntax::builtin::Builtin::source_dir(&builtin_root(project_root));
-    let files = hook(&queue, project_root, &builtin_dir)?;
+    let mut files = hook(&queue, project_root, &builtin_dir, cache)?;
+    cache.settle(&mut files);
     Ok(files
         .into_iter()
         .map(|file| (file.path.clone(), file))
@@ -370,8 +442,9 @@ fn load_queue(
     root: &Path,
     project_root: Option<&Path>,
     imported_tests: ImportedTests,
+    cache: &mut ParseCache,
 ) -> Result<Program, Diagnostics> {
-    let files = load_files(project_root, queue)?;
+    let files = load_files(project_root, queue, cache)?;
     refuse_sectioned_imports(project_root, &files)?;
 
     // A failure of the whole load, with the files as a diagnostic names them; and one of the file

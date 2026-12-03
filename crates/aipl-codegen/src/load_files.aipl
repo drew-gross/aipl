@@ -34,6 +34,7 @@ import {
     filter,
     get,
     insert_key,
+    is_empty,
     is_nonempty,
     is_some_and,
     join,
@@ -90,12 +91,22 @@ struct ImportedBy { importer: str, written: str, span: Span }
 
 # A file the loader has yet to load: one to read from the disk, one whose text it was given, or the
 # source of an AIPL-implemented builtin, which is read from the disk and loaded as that builtin.
-# `Data` is not one to load but text the host supplies for a file that a loaded one may `embed`.
+# `Data` and `Cached` are not ones to load: `Data` is text the host supplies for a file that a
+# loaded one may `embed`, and `Cached` is what the host holds of a file parsed before.
 variant Pending =
     | Read(path: str, imported_by: ImportedBy?)
     | Text(path: str, source: str)
     | Builtin(path: str)
     | Data(path: str, source: str)
+    // A file with no `embed`, as it was parsed from `source`. If that is still its text it is not
+    // parsed again, and comes back with no `items` and no `type_uses`, which the host holds.
+    | Cached(
+        path: str,
+        source: str,
+        imports: ResolvedImport[],
+        mentions_grid: bool,
+        syntax_builtins: Callee[]
+    )
 
 # One `import { .. } from ..` of a file, with where it comes from resolved. `span` is where the
 # source is named, for a diagnostic about the import as a whole.
@@ -149,8 +160,18 @@ pub fn load_files(
 
     // The files to load as the builtins they implement, whether or not they are loaded yet. A
     // builtin's own file, given as a root, is the builtin it implements.
-    mut builtin_paths = roots$path().filter(is_builtin_impl_path);
-    mut queue = roots.filter(|root| !matches (root) { Data(..) }).reverse();
+    let loadable = roots.filter(|root| !matches (root) { Data(..) | Cached(..) });
+    mut builtin_paths = loadable$path().filter(is_builtin_impl_path);
+    mut queue = loadable.reverse();
+
+    // What the host holds of files parsed before, by path.
+    let cached: #{str: LoadedFile} = roots
+        .collect_arms::<Cached>()
+        .map(|file| (
+            file.path,
+            stub(file.path, file.source, file.imports, file.mentions_grid, file.syntax_builtins),
+        ))
+        .to_dict();
 
     // The files the host supplied for an `embed` to read, by path.
     let data: #{str: str} = roots
@@ -199,7 +220,7 @@ pub fn load_files(
             } else {
                 read_file_to_string(path)
             },
-            Data(..) => read_file_to_string(path),
+            Data(..) | Cached(..) => read_file_to_string(path),
         };
         if (let err(message) = read) {
             set results.insert_key(
@@ -214,7 +235,11 @@ pub fn load_files(
         if (is_exempt) { set exempt.push(path); };
 
         // Parsed, and what it embeds read in: the one place a file's text comes from another file.
-        let result = match (load_source(project_root, path, source)) {
+        let parsed = match (cached.unchanged(path, source)) {
+            some(known) => ok(known),
+            none => load_source(project_root, path, source),
+        };
+        let result = match (parsed) {
             ok(parsed) => parsed.with_embeds(project_root, is_exempt, data),
             err(found) => err(found),
         };
@@ -446,6 +471,26 @@ pub fn load_files(
             ]);
         };
 
+        // A file cached with the text it still has is not parsed (this text does not parse), and
+        // what it imports is still followed. One whose text has changed is parsed.
+        let known = Cached(
+            "./lib.aipl",
+            "fn (",
+            [FromFile([], "./dependency.aipl", "./dependency.aipl", 0..0)],
+            false,
+            [],
+        );
+        let reused = load_files(
+            [Text("./lib.aipl", "fn ("), Text("./dependency.aipl", "pub fn f() { }"), known],
+            none,
+            "/b",
+        )?;
+        assert(reused$path == ["./lib.aipl", "./dependency.aipl"]);
+        assert(reused[0]?.items.is_empty());
+        assert(
+            load_files([Text("./lib.aipl", "fn f() { }"), known], none, "/b")?[0]?.items.len() == 1,
+        );
+
         // A syntax error is in the file that has it.
         assert(load_files([Text("./main.aipl", "fn ")], none, "/b")!?$file.collect_ok()$path == [
             "./main.aipl",
@@ -473,7 +518,11 @@ pub fn load_files(
 # The file a pending load is of.
 fn path(self: Pending) -> str {
     match (self) {
-        Read(path, _) | Text(path, _) | Builtin(path) | Data(path, _) => path,
+        Read(path, _)
+        | Text(path, _)
+        | Builtin(path)
+        | Data(path, _)
+        | Cached(path, _, _, _, _) => path,
     }
 }
 
@@ -481,8 +530,33 @@ fn path(self: Pending) -> str {
 fn imported_by(self: Pending) -> ImportedBy? {
     match (self) {
         Read(_, imported_by) => imported_by,
-        Text(..) | Builtin(..) | Data(..) => none,
+        Text(..) | Builtin(..) | Data(..) | Cached(..) => none,
     }
+}
+
+# The file `self` holds for `path`, when `source` is the text it was parsed from.
+fn unchanged(self: #{str: LoadedFile}, path: str, source: str) -> LoadedFile? {
+    let file = self.get(path)?;
+    if (file.source == source) { some(file) } else { none }
+}
+
+# A file known without its `items` and `type_uses`.
+fn stub(
+    path: str,
+    source: str,
+    imports: ResolvedImport[],
+    mentions_grid: bool,
+    syntax_builtins: Callee[],
+) -> LoadedFile {
+    path,
+    index: 0,
+    source,
+    items: [],
+    imports,
+    mentions_grid,
+    syntax_builtins,
+    type_uses: [],
+    builtin: false,
 }
 
 # The AIPL-implemented builtins `self` reaches: every one it imports, the ones its syntax is

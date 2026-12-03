@@ -80,10 +80,10 @@
 ; struct __m123__FilledHit 48 message@0:str span@24:__builtin_Span squelchable@40:bool
 ; struct __m81__ParseFailure 24 errors@0:__m109__ParseError[]
 ; struct __m109__ParseError 40 message@0:str span@24:__builtin_Span
-; variant __m203__Pending 104 Read(8:str,32:__m203__ImportedBy?) Text(8:str,32:str) Builtin(8:str) Data(8:str,32:str)
+; variant __m203__Pending 112 Read(8:str,32:__m203__ImportedBy?) Text(8:str,32:str) Builtin(8:str) Data(8:str,32:str) Cached(8:str,32:str,56:__m203__ResolvedImport[],80:bool,88:__m52__Callee[])
 ; struct __m203__ImportedBy 64 importer@0:str written@24:str span@48:__builtin_Span
-; struct __m203__LoadedFile 168 path@0:str index@24:u64 source@32:str items@56:__m103__SuperItem[] imports@80:__m203__ResolvedImport[] mentions_grid@104:bool syntax_builtins@112:__m52__Callee[] type_uses@136:__builtin_Span[] builtin@160:bool
 ; variant __m203__ResolvedImport 96 FromFile(8:__m103__ImportName[],32:str,56:str,80:__builtin_Span) FromLibrary(8:__m103__ImportName[],32:str,56:__builtin_Span)
+; struct __m203__LoadedFile 168 path@0:str index@24:u64 source@32:str items@56:__m103__SuperItem[] imports@80:__m203__ResolvedImport[] mentions_grid@104:bool syntax_builtins@112:__m52__Callee[] type_uses@136:__builtin_Span[] builtin@160:bool
 ; struct __m203__Diagnostic 128 message@0:str span@24:__builtin_Span? file@48:__m203__FileSource?
 ; struct __m203__FileSource 72 label@0:str path@24:str source@48:str
 ; struct __m206__FmtError 40 message@0:str span@24:__builtin_Span
@@ -751,4 +751,4 @@
 ; data 581 __tostr_lit_107 66616c7365
 
 ; __m52__builtin_table
-; source-fingerprint 11392611808630720184
+; source-fingerprint 5838777052162618276

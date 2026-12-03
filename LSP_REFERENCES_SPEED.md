@@ -23,7 +23,8 @@ What makes it slow:
 - The candidates are chosen by spelling alone: a `pub` name that is a common word scans every
   file that says it. The repository holds about 1,200 `.aipl` files, most of them test cases.
 - A check (`check` in `server.rs`) loads and parses the whole import tree, test blocks included
-  (`load_program_with_all_tests`), and runs `aipl_codegen::frontend` on it once.
+  (`load_program_with_all_tests`), and runs `aipl_codegen::frontend` on it once. The server's
+  `ParseCache` spares it the parse of a file whose text has not changed, except one with an `embed`.
 - A check covers the files its program reads, except one loaded as a builtin
   (`Navigation::covered`), which is checked for itself.
 - A kept `Navigation` is dropped when any file it was built from changes.
@@ -36,12 +37,12 @@ request's phases to stderr. Run it after each stage and add a column. Times are 
 12-core Mac with 18 GB, load average 4 to 12 from other work, so read differences under
 about 20% as noise.
 
-| request | before: cold | before: repeated | locals skip the scan: cold | repeated | private names skip it: cold | repeated | import graph: cold | repeated | importers first, one frontend run: cold | repeated |
-|---|---|---|---|---|---|---|---|---|---|---|
-| local (`local` in `lint/constant_alias.aipl`) | 19.5s | 0.15s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s |
-| private function (`alias_hit`, same file) | 0.07s | 0.07s | 0.23s | 0.07s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s |
-| `pub` function of `expr.aipl` (`descendants_of_kind`) | 18.4s | 0.08s | 18.8s | 0.20s | 19.1s | 0.09s | 26.0s | 0.11s | 18.7s | 0.10s |
-| builtin (`len`) | 51.1s | 8.6s | 51.3s | 9.2s | 52.8s | 9.0s | 66.8s | 9.1s | 40.9s | 0.25s |
+| request | before: cold | before: repeated | locals skip the scan: cold | repeated | private names skip it: cold | repeated | import graph: cold | repeated | importers first, one frontend run: cold | repeated | parse cache: cold | repeated |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| local (`local` in `lint/constant_alias.aipl`) | 19.5s | 0.15s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s |
+| private function (`alias_hit`, same file) | 0.07s | 0.07s | 0.23s | 0.07s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s |
+| `pub` function of `expr.aipl` (`descendants_of_kind`) | 18.4s | 0.08s | 18.8s | 0.20s | 19.1s | 0.09s | 26.0s | 0.11s | 18.7s | 0.10s | 15.9s | 0.10s |
+| builtin (`len`) | 51.1s | 8.6s | 51.3s | 9.2s | 52.8s | 9.0s | 66.8s | 9.1s | 40.9s | 0.25s | 26.7s | 0.26s |
 
 The import graph column was taken at a higher load (8 to 19): each check ran about 30% slower
 than before. With the graph, `len` has 217 candidates, 191 checked and 16 failed (254, 209 and 19
@@ -52,6 +53,10 @@ The last column finds 897 uses of `len` and 55 of `descendants_of_kind`, where t
 before it found 804 and 49: they missed uses in `.test` blocks of imported files and in builtin
 sources. Its `len` request checks 218 of 246 candidates, loading for 22.5s and in the frontend for
 12.6s.
+
+With the parse cache, taken at a load of 15 to 19, `len` loads for 8.3s (22.5s without) and the
+`pub` function for 3.9s (6.5s); the frontend times are as before. The server holds the same 0.5 to
+0.6 GB.
 
 The cold runs by phase, before:
 
@@ -93,7 +98,7 @@ What they say:
 
 ## Stages
 
-Stages 5 and 6 are independent of each other, but 8 should follow them.
+Stage 8 should follow stage 5.
 
 ### 5. Check in parallel
 
@@ -106,17 +111,6 @@ Goal: independent candidates are checked on several threads.
 Watch: coverage is only known as checks finish, so pick files whose imports do not overlap, or
 accept some repeated coverage.
 
-### 6. Parse each file once
-
-Goal: a file imported by many candidates is parsed once per distinct text.
-
-- [ ] The loader takes a cache of parsed files from its host, keyed by path and text.
-- [ ] The server keeps one across requests.
-
-Watch: what the loader mangles or rewrites depends on the file's index in its program, so cache what
-comes before that. Loading is AIPL (`load_files.aipl`), so this may change the FFI surface and need
-the staged IR flow.
-
 ### 8. Index ahead of the request
 
 Goal: a first request after startup, or after a save, finds the analyses ready.
@@ -125,7 +119,7 @@ Goal: a first request after startup, or after a save, finds the analyses ready.
       lock during a check, and yields to diagnostics.
 - [ ] After a save, the analyses built from the saved file are rebuilt in the background.
 - [ ] A request that arrives mid-index waits for or does only what it needs.
-- [ ] The import graph is built at startup, so no request pays its 5.7s of parsing.
+- [ ] The import graph is built at startup, so no request pays its 5s of parsing.
 - [ ] Memory held by the index measured on this repository.
 
 Watch: today an analysis goes stale as soon as a file it was built from differs from the open
@@ -134,5 +128,5 @@ loop. `Server` does no I/O of its own; keep the worker in `lib.rs` as diagnostic
 
 ## Done when
 
-Stages 5, 6 and 8 are in, and the four measured requests meet the target the user sets. The script
+Stages 5 and 8 are in, and the four measured requests meet the target the user sets. The script
 `scripts/measure_references.py` is deleted with this plan.

@@ -3178,6 +3178,7 @@ fn load_files(
     roots: &[aipl_loader::Pending],
     project_root: Option<&Path>,
     builtin_dir: &Path,
+    cache: &aipl_loader::ParseCache,
 ) -> Result<Vec<aipl_loader::LoadedFile>, Diagnostics> {
     use aipl_loader::Pending;
     let text = |path: &Path| FfiValue::Str(path.to_string_lossy().into_owned());
@@ -3198,6 +3199,11 @@ fn load_files(
                         vec![text(path), FfiValue::Str(source.clone())],
                     ),
                 })
+                .chain(
+                    cache
+                        .files()
+                        .map(|(path, file)| ffi_ast::cached_file(path, file)),
+                )
                 .collect(),
         ),
         FfiValue::Opt(project_root.map(|root| Box::new(text(root)))),

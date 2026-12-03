@@ -133,7 +133,84 @@ fn loaded_file(v: &FfiValue) -> R<aipl_loader::LoadedFile> {
         })?,
         type_uses: each(field(v, "type_uses")?, span)?,
         builtin: flag(field(v, "builtin")?)?,
+        embeds: has_embed(field(v, "items")?)?,
     })
+}
+
+fn has_embed(items: &FfiValue) -> R<bool> {
+    let found = each(items, |item| {
+        let (case, payload) = variant(item)?;
+        Ok(case == "Const"
+            && maybe(field(at(payload, 0, case)?, "embedded")?, |_| Ok(()))?.is_some())
+    })?;
+    Ok(found.contains(&true))
+}
+
+/// The `Cached` case of the AIPL `Pending`: a file parsed before.
+pub fn cached_file(path: &std::path::Path, file: &aipl_loader::ParsedFile) -> FfiValue {
+    let text = |s: &str| FfiValue::Str(s.to_string());
+    let array = |values: Vec<FfiValue>| FfiValue::Array(values);
+    let case = |name: &str, payload| FfiValue::Variant(name.to_string(), payload);
+    let span = |span: &Span| {
+        FfiValue::Struct(vec![
+            ("start".to_string(), FfiValue::Int(span.start as i64)),
+            ("end".to_string(), FfiValue::Int(span.end as i64)),
+        ])
+    };
+    let names = |names: &[ast::ImportName]| {
+        array(
+            names
+                .iter()
+                .map(|name| {
+                    let alias = name.alias.as_deref().map(|alias| Box::new(text(alias)));
+                    FfiValue::Struct(vec![
+                        ("name".to_string(), text(&name.name)),
+                        ("alias".to_string(), FfiValue::Opt(alias)),
+                        ("span".to_string(), span(&name.span)),
+                    ])
+                })
+                .collect(),
+        )
+    };
+    let imports = file.imports.iter().map(|import| match import {
+        aipl_loader::ResolvedImport::FromFile {
+            names: imported,
+            from,
+            written,
+            span: at,
+        } => case(
+            "FromFile",
+            vec![
+                names(imported),
+                text(&from.to_string_lossy()),
+                text(written),
+                span(at),
+            ],
+        ),
+        aipl_loader::ResolvedImport::FromLibrary {
+            names: imported,
+            library,
+            span: at,
+        } => case(
+            "FromLibrary",
+            vec![names(imported), text(library), span(at)],
+        ),
+    });
+    // An AIPL `Callee` case is named as the arm that stands for it is.
+    let callees = file
+        .syntax_builtins
+        .iter()
+        .map(|callee| case(&format!("{callee:?}"), Vec::new()));
+    case(
+        "Cached",
+        vec![
+            text(&path.to_string_lossy()),
+            text(&file.source),
+            array(imports.collect()),
+            FfiValue::Int(file.mentions_grid.into()),
+            array(callees.collect()),
+        ],
+    )
 }
 
 fn resolved_import(v: &FfiValue) -> R<aipl_loader::ResolvedImport> {
