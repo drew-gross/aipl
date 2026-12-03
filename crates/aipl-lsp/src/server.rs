@@ -20,6 +20,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use aipl_index::SymbolKind;
 use aipl_syntax::{Diagnostics, Error};
@@ -427,6 +428,7 @@ impl Server {
             .as_bool()
             .unwrap_or(true);
         let uri = uri_of(&params["textDocument"]);
+        let started = Instant::now();
         let name = self
             .current_navigation(&uri, &text)?
             .source(&declarations[0].file)
@@ -442,7 +444,9 @@ impl Server {
         for other_uri in stale {
             self.ensure_analysed(&other_uri);
         }
-        self.scan_workspace(&name);
+        let scan = self.scan_workspace(&name);
+        // To stderr, where the editor keeps the server's log.
+        eprintln!("references `{name}`: {:.2?}; {scan}", started.elapsed());
         let here = self.current_navigation(&uri, &text)?;
 
         let mut locations: Vec<(PathBuf, usize, Value)> = Vec::new();
@@ -518,7 +522,8 @@ impl Server {
     /// The check is the compiler's whole frontend, so it runs on a large stack
     /// ([`on_large_stack`]), and a file it panics on is left out like one that does
     /// not compile.
-    fn scan_workspace(&mut self, name: &str) {
+    fn scan_workspace(&mut self, name: &str) -> ScanStats {
+        let mut stats = ScanStats::default();
         let documents = &self.documents;
         let read = |path: &Path| source_in(documents, path);
         self.scanned
@@ -551,8 +556,9 @@ impl Server {
                 mentions_word(&text, name).then_some((path, text))
             })
             .collect();
+        stats.candidates = candidates.len();
         if candidates.is_empty() {
-            return;
+            return stats;
         }
         let scanned = &mut self.scanned;
         let scan = || {
@@ -560,15 +566,20 @@ impl Server {
                 if covered.contains(&path) {
                     continue;
                 }
-                let checked =
-                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| check(&path, &text)));
+                stats.checked += 1;
+                let checked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    check(&path, &text, &mut stats.times)
+                }));
                 if let Ok(Ok(navigation)) = checked {
                     covered.extend(navigation.files().cloned());
                     scanned.insert(path, navigation);
+                } else {
+                    stats.failed += 1;
                 }
             }
         };
         on_large_stack("aipl-lsp workspace scan", scan);
+        stats
     }
 
     fn hover(&mut self, params: &Value) -> Value {
@@ -908,7 +919,7 @@ pub(crate) fn analyse(snapshot: &Snapshot) -> Analysis {
             },
         };
     }
-    let (found, typed) = match check(&snapshot.path, &snapshot.text) {
+    let (found, typed) = match check(&snapshot.path, &snapshot.text, &mut CheckTimes::default()) {
         Ok(navigation) => (
             Vec::new(),
             Typed::Ready {
@@ -952,16 +963,67 @@ pub fn diagnostics(snapshot: &Snapshot) -> Value {
 /// after the checker — monomorphization, optimization, Cranelift — none of
 /// which reports anything an editor can point at, and all of which costs more
 /// than the rest put together.
-fn check(path: &Path, text: &str) -> Result<Navigation, Diagnostics> {
-    let program = aipl_loader::load_program_overlay(path, None, text)?;
+fn check(path: &Path, text: &str, times: &mut CheckTimes) -> Result<Navigation, Diagnostics> {
+    let program = timed(&mut times.load, || {
+        aipl_loader::load_program_overlay(path, None, text)
+    })?;
     let found = |errors| Diagnostics::new(errors, program.sources.clone());
-    let frontend = aipl_codegen::frontend(&program).map_err(found)?;
+    let frontend =
+        timed(&mut times.frontend, || aipl_codegen::frontend(&program)).map_err(found)?;
     // The `.test` blocks are checked as functions of their own when tests run, and
     // are names the author writes like any other, so they are part of what the
     // compiler resolves here.
-    let tests =
-        aipl_codegen::frontend(&aipl_codegen::build_test_program(&program)).map_err(found)?;
-    Ok(Navigation::new(&[&frontend, &tests], path, text))
+    let tests = timed(&mut times.test_frontend, || {
+        aipl_codegen::frontend(&aipl_codegen::build_test_program(&program))
+    })
+    .map_err(found)?;
+    Ok(timed(&mut times.navigation, || {
+        Navigation::new(&[&frontend, &tests], path, text)
+    }))
+}
+
+/// The time [`check`] has spent in each of its phases, summed over its calls.
+#[derive(Debug, Default)]
+struct CheckTimes {
+    load: Duration,
+    frontend: Duration,
+    test_frontend: Duration,
+    navigation: Duration,
+}
+
+/// Run `work`, adding the time it takes to `total`.
+fn timed<T>(total: &mut Duration, work: impl FnOnce() -> T) -> T {
+    let started = Instant::now();
+    let result = work();
+    *total += started.elapsed();
+    result
+}
+
+/// What one [`Server::scan_workspace`] did.
+#[derive(Debug, Default)]
+struct ScanStats {
+    candidates: usize,
+    checked: usize,
+    failed: usize,
+    times: CheckTimes,
+}
+
+impl std::fmt::Display for ScanStats {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let CheckTimes {
+            load,
+            frontend,
+            test_frontend,
+            navigation,
+        } = &self.times;
+        write!(
+            out,
+            "scan: {} candidates, {} checked, {} failed; load {load:.2?}, \
+             frontend {frontend:.2?}, test frontend {test_frontend:.2?}, \
+             navigation {navigation:.2?}",
+            self.candidates, self.checked, self.failed
+        )
+    }
 }
 
 /// One compiler [`Error`] as an LSP diagnostic.
