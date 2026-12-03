@@ -656,14 +656,15 @@ fn the_references_look_into_a_builtins_own_source_that_a_check_loaded() {
     assert!(found.iter().any(|(file, ..)| *file == own), "{found:?}");
 }
 
-/// An importer's check does not hold what the `.test` blocks of the files it
-/// imports name, so such a file is checked for itself.
+/// An importer's check holds what the `.test` and `.benchmark` blocks of the
+/// files it imports name: here `c_top.aipl`'s is the one check made of
+/// `b_middle.aipl`.
 #[test]
 fn the_references_include_the_test_blocks_of_an_imported_file() {
     let base = "pub fn target() -> i64 { 1 }\n";
     let middle = "import { target } from \"./a_base.aipl\";\n\
                   \n\
-                  pub fn middle() -> i64 { 2 }.test({ target(); })\n";
+                  pub fn middle() -> i64 { 2 }.test({ target(); }).benchmark({ target(); })\n";
     let top = "import { target } from \"./a_base.aipl\";\n\
                import { middle } from \"./b_middle.aipl\";\n\
                \n\
@@ -685,11 +686,17 @@ fn the_references_include_the_test_blocks_of_an_imported_file() {
     );
     let uri = workspace.uri("a_base.aipl");
     let found = references_at(&mut server, &uri, cursor_on(base, "target"), false);
-    let used = triple(
-        &workspace.uri("b_middle.aipl"),
-        past_start(middle, "target(); })", 0),
-    );
-    assert!(found.contains(&used), "{found:?}");
+    for block in [".test({ target()", ".benchmark({ target()"] {
+        let used = triple(
+            &workspace.uri("b_middle.aipl"),
+            past_start(
+                middle,
+                block,
+                block.find("target").expect("in the block") as u64,
+            ),
+        );
+        assert!(found.contains(&used), "{block}: {found:?}");
+    }
 }
 
 /// A builtin is named by the files that import it, and no others.

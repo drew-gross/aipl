@@ -84,6 +84,7 @@ pub fn load_program_checked(root: &Path, project_root: &Path) -> Result<Program,
         vec![Pending::root(&root_canon)],
         &root_canon,
         project_root.canonicalize().ok().as_deref(),
+        ImportedTests::Dropped,
     )
 }
 
@@ -115,7 +116,35 @@ pub fn load_program_overlay(
         }],
         &root_canon,
         project_root.and_then(|p| p.canonicalize().ok()).as_deref(),
+        ImportedTests::Dropped,
     )
+}
+
+/// [`load_program_overlay`], keeping the test code of every imported file that is
+/// not a builtin's, as the root's is kept. What a tool resolves in such a program
+/// covers all that is written in those files. It is not a program to run the
+/// tests of: they are every file's.
+pub fn load_program_with_all_tests(root: &Path, source: &str) -> Result<Program, Diagnostics> {
+    require_source_extension(root)?;
+    let root_canon = canonicalize(root)?;
+    load_queue(
+        vec![Pending::Text {
+            path: root_canon.clone(),
+            source: source.to_string(),
+        }],
+        &root_canon,
+        None,
+        ImportedTests::Kept,
+    )
+}
+
+/// What becomes of the test code of a file loaded for a program that is not its
+/// own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ImportedTests {
+    Dropped,
+    /// Except a builtin file's.
+    Kept,
 }
 
 /// Like [`load_program`] but with the root file's source supplied in memory
@@ -134,6 +163,7 @@ pub fn load_program_str(source: &str) -> Result<Program, Diagnostics> {
         }],
         &root,
         None,
+        ImportedTests::Dropped,
     )
 }
 
@@ -199,7 +229,7 @@ pub fn load_program_sources_embedding(
         path: PathBuf::from(name),
         source: text.to_string(),
     }));
-    load_queue(queue, Path::new(root_name), None)
+    load_queue(queue, Path::new(root_name), None, ImportedTests::Dropped)
 }
 
 /// A file, loaded.
@@ -339,6 +369,7 @@ fn load_queue(
     queue: Vec<Pending>,
     root: &Path,
     project_root: Option<&Path>,
+    imported_tests: ImportedTests,
 ) -> Result<Program, Diagnostics> {
     let files = load_files(project_root, queue)?;
     refuse_sectioned_imports(project_root, &files)?;
@@ -701,9 +732,9 @@ fn load_queue(
     for (path, file) in &files {
         let is_root = path == root;
         let view = &full_views[path];
+        let keeps_tests = is_root || (imported_tests == ImportedTests::Kept && !file.builtin);
         for item in &file.items {
-            // A file loaded for a program that is not its own keeps none of its tests.
-            if !is_root && is_test_code(item) {
+            if !keeps_tests && is_test_code(item) {
                 continue;
             }
             if let Item::Fn(f) = item {

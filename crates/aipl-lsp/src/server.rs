@@ -1045,20 +1045,15 @@ pub fn diagnostics(snapshot: &Snapshot) -> Value {
 /// than the rest put together.
 fn check(path: &Path, text: &str, times: &mut CheckTimes) -> Result<Navigation, Diagnostics> {
     let program = timed(&mut times.load, || {
-        aipl_loader::load_program_overlay(path, None, text)
+        aipl_loader::load_program_with_all_tests(path, text)
     })?;
     let found = |errors| Diagnostics::new(errors, program.sources.clone());
+    // One run: it types the function each `.test` and `.benchmark` block is, as
+    // it does every other, so the names in them are resolved with the rest.
     let frontend =
         timed(&mut times.frontend, || aipl_codegen::frontend(&program)).map_err(found)?;
-    // The `.test` blocks are checked as functions of their own when tests run, and
-    // are names the author writes like any other, so they are part of what the
-    // compiler resolves here.
-    let tests = timed(&mut times.test_frontend, || {
-        aipl_codegen::frontend(&aipl_codegen::build_test_program(&program))
-    })
-    .map_err(found)?;
     Ok(timed(&mut times.navigation, || {
-        Navigation::new(&[&frontend, &tests], path, text)
+        Navigation::new(&frontend, path, text)
     }))
 }
 
@@ -1067,7 +1062,6 @@ fn check(path: &Path, text: &str, times: &mut CheckTimes) -> Result<Navigation, 
 struct CheckTimes {
     load: Duration,
     frontend: Duration,
-    test_frontend: Duration,
     navigation: Duration,
 }
 
@@ -1126,13 +1120,12 @@ impl std::fmt::Display for ScanStats {
         let CheckTimes {
             load,
             frontend,
-            test_frontend,
             navigation,
         } = &self.times;
         write!(
             out,
             "scan: {} candidates, {} checked, {} failed, {} known to fail; load {load:.2?}, \
-             frontend {frontend:.2?}, test frontend {test_frontend:.2?}, \
+             frontend {frontend:.2?}, \
              navigation {navigation:.2?}",
             self.candidates, self.checked, self.failed, self.known_failures
         )

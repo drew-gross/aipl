@@ -14,19 +14,18 @@
    name the declaration (those that import its file, directly or through others, or that import it
    when it is a builtin). A file that does not parse is not in the graph.
 4. `scan_workspace`: take every file the reach admits that mentions the name as a whole word and is
-   not covered by an analysis already held, and check them one at a time, in path order.
+   not covered by an analysis already held, and check them one at a time, importers first. A failed
+   check is not repeated until a file it reads changes.
 5. Collect the uses from every analysis held.
 
 What makes it slow:
 
 - The candidates are chosen by spelling alone: a `pub` name that is a common word scans every
   file that says it. The repository holds about 1,200 `.aipl` files, most of them test cases.
-- A check (`check` in `server.rs`) loads and parses the whole import tree, then runs
-  `aipl_codegen::frontend` twice: on the program, and on `build_test_program` of it.
-- Checking a file covers everything it imports, but path order often checks a library before the
-  files that import it.
-- Only successful checks are kept in `Server::scanned`, so a file that does not compile (every
-  error fixture) is checked again by every request that makes it a candidate.
+- A check (`check` in `server.rs`) loads and parses the whole import tree, test blocks included
+  (`load_program_with_all_tests`), and runs `aipl_codegen::frontend` on it once.
+- A check covers the files its program reads, except one loaded as a builtin
+  (`Navigation::covered`), which is checked for itself.
 - A kept `Navigation` is dropped when any file it was built from changes.
 - A request runs while holding the server's lock, so nothing else is answered during a scan.
 
@@ -37,17 +36,22 @@ request's phases to stderr. Run it after each stage and add a column. Times are 
 12-core Mac with 18 GB, load average 4 to 12 from other work, so read differences under
 about 20% as noise.
 
-| request | before: cold | before: repeated | locals skip the scan: cold | repeated | private names skip it: cold | repeated | import graph: cold | repeated |
-|---|---|---|---|---|---|---|---|---|
-| local (`local` in `lint/constant_alias.aipl`) | 19.5s | 0.15s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s |
-| private function (`alias_hit`, same file) | 0.07s | 0.07s | 0.23s | 0.07s | under 0.01s | under 0.01s | under 0.01s | under 0.01s |
-| `pub` function of `expr.aipl` (`descendants_of_kind`) | 18.4s | 0.08s | 18.8s | 0.20s | 19.1s | 0.09s | 26.0s | 0.11s |
-| builtin (`len`) | 51.1s | 8.6s | 51.3s | 9.2s | 52.8s | 9.0s | 66.8s | 9.1s |
+| request | before: cold | before: repeated | locals skip the scan: cold | repeated | private names skip it: cold | repeated | import graph: cold | repeated | importers first, one frontend run: cold | repeated |
+|---|---|---|---|---|---|---|---|---|---|---|
+| local (`local` in `lint/constant_alias.aipl`) | 19.5s | 0.15s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s |
+| private function (`alias_hit`, same file) | 0.07s | 0.07s | 0.23s | 0.07s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s | under 0.01s |
+| `pub` function of `expr.aipl` (`descendants_of_kind`) | 18.4s | 0.08s | 18.8s | 0.20s | 19.1s | 0.09s | 26.0s | 0.11s | 18.7s | 0.10s |
+| builtin (`len`) | 51.1s | 8.6s | 51.3s | 9.2s | 52.8s | 9.0s | 66.8s | 9.1s | 40.9s | 0.25s |
 
 The import graph column was taken at a higher load (8 to 19): each check ran about 30% slower
 than before. With the graph, `len` has 217 candidates, 191 checked and 16 failed (254, 209 and 19
 without), and the `pub` function has the same 13 and 2. A first request spends 5.7s building the
 graph, and a later one under 0.1s.
+
+The last column finds 897 uses of `len` and 55 of `descendants_of_kind`, where the columns
+before it found 804 and 49: they missed uses in `.test` blocks of imported files and in builtin
+sources. Its `len` request checks 218 of 246 candidates, loading for 22.5s and in the frontend for
+12.6s.
 
 The cold runs by phase, before:
 
@@ -72,6 +76,9 @@ What they say:
 - **Measure after each stage**, on the same requests (see "Measurements").
 - **Skipping work must not lose a use.** Each filter is conservative: a file whose relevance cannot
   be decided stays a candidate.
+- **The language server may report more diagnostics than a build of the file**: it checks the test
+  blocks of imported files, to resolve the names in them. The aim is eventually to show every
+  diagnostic while all the features keep working.
 - **Order of work: do less, then do it faster, then do it ahead of time.** Pre-indexing is last,
   since its cost is whatever the earlier stages leave.
 - **All of these are wanted**: scope filters, import-graph filter, check ordering, parallel checks,
@@ -86,22 +93,7 @@ What they say:
 
 ## Stages
 
-Stages 5, 6 and 7 are independent of each other, but 8 should follow them.
-
-### 4. Check as few programs as possible
-
-Goal: no file is checked that another check in the same request covers, and no failure is repeated.
-
-- [ ] Candidates are checked importers-first (the roots of the `ImportGraph`). Import cycles must not drop anything.
-- [ ] A failed check is remembered with the texts it read, and not repeated until one changes.
-
-Watch: a failing importer covers nothing, so the files it imports still need checks of their own.
-
-Watch: an importer's check holds less than a check of the file itself. The `.test` blocks of an
-imported file are not loaded, and a builtin's own function is not recorded. (A file checked itself
-can also hold less: a generic function is only checked when something reaches it.) For `len`:
-the order before this stage found 804 uses in 51s; importers first, with only loaded builtins
-left uncovered, finds 857 in 48s; leaving files with tests uncovered too finds 897 in 282s.
+Stages 5 and 6 are independent of each other, but 8 should follow them.
 
 ### 5. Check in parallel
 
@@ -125,16 +117,6 @@ Watch: what the loader mangles or rewrites depends on the file's index in its pr
 comes before that. Loading is AIPL (`load_files.aipl`), so this may change the FFI surface and need
 the staged IR flow.
 
-### 7. One frontend run per check
-
-Goal: the names in `.test` and `.benchmark` blocks are resolved by the same run as the rest.
-
-- [ ] A frontend entry that resolves the program and its test bodies together.
-- [ ] `check` in `server.rs` uses it; navigation in test blocks is unchanged.
-
-Watch: this is a compiler change (`lowered_for_check`, `pin_behind`), and diagnostics from test
-blocks must not start or stop appearing. Skip nothing in `a_field_read_in_a_test_block_goes_to_the_field`.
-
 ### 8. Index ahead of the request
 
 Goal: a first request after startup, or after a save, finds the analyses ready.
@@ -152,5 +134,5 @@ loop. `Server` does no I/O of its own; keep the worker in `lib.rs` as diagnostic
 
 ## Done when
 
-Stages 4 to 8 are in, and the four measured requests meet the target the user sets. The script
+Stages 5, 6 and 8 are in, and the four measured requests meet the target the user sets. The script
 `scripts/measure_references.py` is deleted with this plan.

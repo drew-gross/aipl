@@ -61,9 +61,9 @@ pub(crate) struct Navigation {
     /// The text of every file the program was built from, as the checker saw it,
     /// because a span means nothing against any other version of its file.
     sources: HashMap<PathBuf, String>,
-    /// The files whose names this may not all hold, as it would with the file as
-    /// the root: one with `.test` blocks, which are loaded for the root alone,
-    /// and one loaded as a builtin, whose builtin function is not recorded.
+    /// The files loaded as builtins, whose names this may not all hold, as it
+    /// would with the file as the root: its builtin function is not recorded, and
+    /// its tests are not loaded.
     partial: HashSet<PathBuf>,
 }
 
@@ -86,8 +86,8 @@ impl Navigation {
     /// source names while every other file's are mangled with the file's index,
     /// which is how a name is traced back to a file (see
     /// [`aipl_syntax::mangled_file_index`]).
-    pub fn new(frontends: &[&Frontend], root: &std::path::Path, root_text: &str) -> Navigation {
-        let program = &frontends[0].program;
+    pub fn new(frontend: &Frontend, root: &std::path::Path, root_text: &str) -> Navigation {
+        let program = &frontend.program;
         let root = resolved(root);
         let mut sources: HashMap<PathBuf, String> = program
             .sources
@@ -125,7 +125,7 @@ impl Navigation {
         };
 
         // The file `builtin_x.aipl` declares `__builtin_x` when it is loaded as a builtin.
-        let mut partial: HashSet<PathBuf> = files
+        let partial: HashSet<PathBuf> = files
             .iter()
             .flatten()
             .filter(|file| **file != root)
@@ -139,14 +139,6 @@ impl Navigation {
             })
             .cloned()
             .collect();
-        // Told from the text, since the blocks are not in the program to be found.
-        partial.extend(
-            sources
-                .iter()
-                .filter(|(file, text)| **file != root && text.contains("test("))
-                .map(|(file, _)| file.clone()),
-        );
-
         let mut functions: HashMap<&str, Site> = HashMap::new();
         let mut parameters: HashMap<(&str, &str), Site> = HashMap::new();
         let mut structs: HashMap<&str, Site> = HashMap::new();
@@ -166,9 +158,9 @@ impl Navigation {
         // file: an item runs from its name to the next item's, so a type
         // parameter written in an annotation belongs to the item it sits in.
         let mut item_starts: HashMap<PathBuf, Vec<(usize, Vec<&TypeParam>)>> = HashMap::new();
-        for item in frontends.iter().flat_map(|f| &f.program.items) {
+        for item in &frontend.program.items {
             match item {
-                Item::Fn(f) if f.name.starts_with("__test") => {}
+                Item::Fn(f) if aipl_loader::unmangled_name(&f.name).starts_with("__test") => {}
                 Item::Fn(f) => {
                     if let Some(file) = file_of(&f.name).filter(|_| written(&f.name.span)) {
                         item_starts
@@ -453,7 +445,7 @@ impl Navigation {
                 }
             }
         }
-        for resolution in frontends.iter().flat_map(|f| &f.resolutions) {
+        for resolution in &frontend.resolutions {
             let Some(file) = file_of(&resolution.in_fn) else {
                 continue;
             };
@@ -506,8 +498,7 @@ impl Navigation {
                 ));
             }
         }
-        // The program and its test program share every non-test function, so
-        // the same finding can arrive twice.
+        // The same finding can arrive more than once.
         uses.sort_by(|a, b| {
             (&a.0.file, a.0.span.start, a.0.span.end).cmp(&(
                 &b.0.file,
