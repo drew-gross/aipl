@@ -121,6 +121,8 @@ pub struct Import {
     /// The builtin library it came from (`builtins`, `json`), or `None` for a file.
     pub library: Option<String>,
     pub span: Span,
+    /// Where the import's source is written: the quoted path, or the library's name.
+    pub source_span: Span,
 }
 
 /// Everything one file says.
@@ -640,6 +642,7 @@ fn imports(program: &Program) -> Vec<Import> {
                 from: from.clone(),
                 library: library.clone(),
                 span: n.span.clone(),
+                source_span: decl.source_span.clone(),
             });
         }
     }

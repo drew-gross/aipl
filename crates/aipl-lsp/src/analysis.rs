@@ -101,6 +101,26 @@ impl Analyses {
         Some((self.index.file(path)?, source))
     }
 
+    /// The file that the import path written at `offset` of `text` names, when
+    /// the cursor is on the quoted path of an import (or just after it).
+    ///
+    /// Needs only the parse, so it answers for a file that does not type-check.
+    /// A text that does not parse has no answer: the last good one's spans are
+    /// not this text's.
+    pub fn imported_file_at(&mut self, path: &Path, text: &str, offset: usize) -> Option<PathBuf> {
+        let (file, source) = self.file(path, text)?;
+        if source != text {
+            return None;
+        }
+        let from = file
+            .imports
+            .iter()
+            .find(|i| i.source_span.start <= offset && offset <= i.source_span.end)?
+            .from
+            .as_ref()?;
+        Some(path.parent().unwrap_or(Path::new("")).join(from))
+    }
+
     /// The identifier at `offset` in `text`, with its span.
     ///
     /// A cursor sitting immediately after a name counts as being in it — that is

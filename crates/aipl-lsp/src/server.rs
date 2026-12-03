@@ -346,7 +346,21 @@ impl Server {
         }
     }
 
+    /// Where the name under the cursor is declared, or, on the path of an
+    /// import, the start of the file it names.
     fn definition(&mut self, params: &Value) -> Result<Value, String> {
+        if let Some((path, text, offset)) = locate(&self.documents, params) {
+            if let Some(target) = self.analyses.imported_file_at(path, text, offset) {
+                if source_in(&self.documents, &target).is_none() {
+                    return Err(format!("there is no file at {}", target.display()));
+                }
+                let start = json!({ "line": 0, "character": 0 });
+                return Ok(json!({
+                    "uri": path_to_uri(&resolved(&target)),
+                    "range": { "start": start, "end": start },
+                }));
+            }
+        }
         let (under, path, text, offset) = self.under(params)?;
         match under {
             Under::Declared(sites) => {

@@ -523,6 +523,44 @@ fn an_import_goes_to_what_it_imports() {
     assert_eq!(location["range"]["start"], cursor_on(UTIL, "add(a: i64"));
 }
 
+/// The quoted path of an import goes to the start of the file it names, whether
+/// or not the importing file type-checks.
+#[test]
+fn an_import_path_goes_to_the_file() {
+    let main = "import { add } from \"./util.aipl\";\n\
+                import { gone } from \"./missing.aipl\";\n\
+                fn main() { add(true, 1); }\n";
+    let workspace = Workspace::new(
+        "import-path-definition",
+        &[("main.aipl", main), ("util.aipl", UTIL)],
+    );
+    let mut server = opened(&workspace, "main.aipl");
+    let start = json!({ "line": 0, "character": 0 });
+    for (from, past) in [("\"./util", 0), ("util.aipl", 2), ("\"./util.aipl\"", 13)] {
+        let location = definition_at(
+            &mut server,
+            &workspace.uri("main.aipl"),
+            past_start(main, from, past),
+        );
+        assert_eq!(
+            location,
+            json!({
+                "uri": workspace.uri("util.aipl"),
+                "range": { "start": start, "end": start },
+            })
+        );
+    }
+    let error = request_error(
+        &mut server,
+        "textDocument/definition",
+        json!({
+            "textDocument": { "uri": workspace.uri("main.aipl") },
+            "position": cursor_on(main, "missing"),
+        }),
+    );
+    assert!(error.starts_with("there is no file at "), "{error}");
+}
+
 /// A request for a document the compiler has not checked at its current text
 /// checks it then, rather than failing until the background check arrives.
 #[test]
