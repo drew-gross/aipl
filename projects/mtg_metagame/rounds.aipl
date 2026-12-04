@@ -191,7 +191,7 @@ pub fn slot_label(self: u64) -> str {
 })
 
 # The wins and losses a player had going into a round of the main event, draws left out: `7-1`.
-struct Bracket { win: i64, loss: i64 }
+pub struct Bracket { win: i64, loss: i64 }
 
 # `self` as written: `7-1`.
 pub fn bracket_text(self: Bracket) -> str { `{self.win}-{self.loss}` }.test({

@@ -44,7 +44,7 @@ test({
 --- file: shapes.aipl ---
 import { wrapping_add as + } from builtins;
 
-variant Shape = Circle(i64) | Rect(i64, i64) | Empty
+pub variant Shape = Circle(i64) | Rect(i64, i64) | Empty
 
 pub fn area(self: Shape) -> i64 {
     match (self) {

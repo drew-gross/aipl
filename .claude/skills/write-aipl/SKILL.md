@@ -18,8 +18,8 @@ import { parse, Json } from json;                          // a builtin *library
 import { tabulate } from tabulate;
 # Doc comment: `#` lines directly above the item. `//` is a plain comment.
 pub fn f<T: any>(self: T[], n: i64 = 0, sep: str* = []) !prints -> T? { .. }.test({ assert(..); })
-struct P { x: i64, y: i64 = 0 }
-variant Shape = Circle(r: i64) | Square(i64) | Empty
+pub struct P { x: i64, y: i64 = 0 }            // only `pub` items are importable, types too
+pub variant Shape = Circle(r: i64) | Square(i64) | Empty   // `pub` exports every case
 ```
 - A parameter takes `# ..` doc lines of its own, above it inside the parentheses (one per line once any has them): `fn f(\n    # What it is.\n    n: i64,\n)`; `aipl doc` prints them as `f.n`, the docs site and hover list them.
 - Unused imports are errors. `.test`/`.benchmark` blocks follow the body; helper `fn`s inside a block come first.
@@ -50,7 +50,7 @@ xs$f()  ≡ xs.map(|e| e.f())      xs$field  ≡ xs.map(|e| e.field)
 - `return` inside a lambda leaves the lambda.
 - `continue;` ends the iteration of the innermost loop (`for`, `while`, `while (let ..)`): write the guard first and the rest of the body flat. It is rewritten so the rest moves into the arm that falls through, so it must end an arm of an `if`/`match` statement in the body, with at most one arm falling through when code follows; not in a closure. A `let .. else { continue; };` is such a guard. One that cannot be moved fails as `call to undefined fn "continue"`.
 - An array pattern may stand inside a ctor or tuple pattern (`let TupleLit([left, right]) = e else { .. };`, `Pair([a, b]) => ..`), but without a trailing `..`; `return` not allowed inside a match arm expression; a bare `none` can't be a tuple slot.
-- Struct patterns rename with `as` (`P { x as px }`, `Pushes { elements, rest as end }`), not `x: px`. A struct pattern names only the fields it reads (`let P { x } = p;` ignores the rest); `field as _` is refused. `struct`/`variant` are never `pub`. No `is_none`: write `!o.is_some()`.
+- Struct patterns rename with `as` (`P { x as px }`, `Pushes { elements, rest as end }`), not `x: px`. A struct pattern names only the fields it reads (`let P { x } = p;` ignores the rest); `field as _` is refused. No `is_none`: write `!o.is_some()`.
 - The case of `as_case`/`collect_arms` is a type argument: `x.as_case::<Circle>()` (`Circle?`), `xs.collect_arms::<Circle>()` (`Circle[]`); the constructor as an argument is refused. A case is a type, so `c: Circle` takes one, and its payload slots are fields: a named one by its name (`c.r`, `let Circle { r } = c;`), an unnamed one by position (`c.0`, `xs.collect_arms::<Circle>()$0`).
 - `fn f<V: variant, A: arm of V>(..)` is generic over one case of `V`; write it as a type argument (`xs.f::<Circle>()`, or `::<Shape, Circle>`) when no argument says which.
 - A type argument can refine a generic struct's parameter: `self: Expr<Assign>` holds an `Expr` whose `kind` is known to be an `Assign` (what `body.descendants_of_kind::<Assign>()` returns), and a parameter is destructured in place with the arguments before the fields, `fn f(Expr<Assign> { kind })`; then `let Assign(target, value, _) = kind;` needs no `else`.

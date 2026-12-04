@@ -37,21 +37,6 @@
 
 
 
-        <section class="item" id="item-Spelling">
-          <h3>
-            <a class="anchor" href="#item-Spelling">Spelling</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct Spelling</code></pre>
-
-          <div class="doc"><p>One way of spelling a value, and what it costs: the escapes it needs, whether it is a block, and whether it changes the token's family (quotes to backticks or back). <code>text</code> is the spelling itself.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-retemplate">
           <h3>
             <a class="anchor" href="#item-retemplate">retemplate</a>
@@ -226,6 +211,21 @@
           <pre class="signature"><code>fn block_ok(self: str, delim: char) -&#62; bool</code></pre>
 
           <div class="doc"><p>Whether a one-line <code>value</code> can be the content of a single-line block opened and closed by three <code>delim</code>s: it must not start or end with the delimiter or contain the triple (the block's scan would close early), must not start with a space (de-denting strips it), and must hold no control character (a block has no escapes to spell one with).</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Spelling">
+          <h3>
+            <a class="anchor" href="#item-Spelling">Spelling</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Spelling</code></pre>
+
+          <div class="doc"><p>One way of spelling a value, and what it costs: the escapes it needs, whether it is a block, and whether it changes the token's family (quotes to backticks or back). <code>text</code> is the spelling itself.</p></div>
 
 
 

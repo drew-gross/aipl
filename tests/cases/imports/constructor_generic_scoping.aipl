@@ -26,6 +26,6 @@ test({
     """);
 })
 --- file: opt.aipl ---
-variant Opt<T> = Some(T) | Nothing
+pub variant Opt<T> = Some(T) | Nothing
 
 pub fn unwrap_or(o: Opt<i64>, d: i64) -> i64 { match (o) { Some(v) => v, Nothing => d } }

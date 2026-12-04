@@ -67,7 +67,7 @@ import { Builtin, Need, Request, Spelling, is_builtin_named, spelled } from "./s
 
 # A hit a lint finds, written for the file it was found in. `squelchable` is whether an `#[allow]`
 # on the hit's line keeps it: a hit about something a marker cannot reach is not.
-struct FilledHit { message: str, span: Span, squelchable: bool = true }
+pub struct FilledHit { message: str, span: Span, squelchable: bool = true }
 
 # A hit at `span`.
 pub fn hit(message: str, span: Span) -> FilledHit { message, span }.test({
@@ -83,10 +83,10 @@ pub fn hit(message: str, span: Span) -> FilledHit { message, span }.test({
 # The `span` is where the hit points. A lint that says nothing about it leaves it empty (an empty
 # span is no location), and the framework that ran the lint over a node points the hit at the whole
 # node (`run_lints`), or over a function at the function's name ([`unfilled_hits`]).
-struct LintHit { named: Named[], tail: str, span: Span = 0..0, squelchable: bool = true }
+pub struct LintHit { named: Named[], tail: str, span: Span = 0..0, squelchable: bool = true }
 
 # Some text and what its message goes on to name.
-struct Named { text: str, builtin: Need }
+pub struct Named { text: str, builtin: Need }
 
 # An unfilled hit at `span` for a message `before` + the builtin's spelling + `after`.
 pub fn unfilled(
@@ -352,7 +352,7 @@ pub fn functions(self: Program) -> Function[] {
 # (`tail_matches`). A lint of the kind reads the kind's payload; one that needs the node itself (its
 # source, or its span) is the `Node` case, and a tail match is always the node. What each says is a
 # list of hits, one hit or an optional one (`-> LintHit*`).
-variant LintRun =
+pub variant LintRun =
     | OfFunction((Function) -> LintHit*)
     | OfCall((Call) -> LintHit*)
     | OfMatch((Match) -> LintHit*)
@@ -368,10 +368,10 @@ variant LintRun =
 
 # A lint of the program rather than of one function, by what it reads: the whole program, or each
 # constant declaration in it, which the framework finds so the lint takes the declaration itself.
-variant ProgramRun = OfProgram((Program) -> LintHit*) | OfConstant((ConstDecl) -> LintHit*)
+pub variant ProgramRun = OfProgram((Program) -> LintHit*) | OfConstant((ConstDecl) -> LintHit*)
 
 # A program lint, under the name of its file.
-struct ProgramLint { name: str, run: ProgramRun }
+pub struct ProgramLint { name: str, run: ProgramRun }
 
 # What each of `lints` says of `self`: a lint of one kind of declaration is run over every one of
 # that kind, and what it says points at the declaration's name unless it points somewhere in
@@ -422,7 +422,7 @@ pub fn lint_program_hits(src: str, run: ProgramRun) -> LintHit[]!ParseFailure {
 }
 
 # A lint, under the name of its file.
-struct Lint { name: str, run: LintRun }
+pub struct Lint { name: str, run: LintRun }
 
 # What each of `lints` says of `self`: a lint of one kind of node is run over every node of that
 # kind

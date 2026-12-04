@@ -22,81 +22,6 @@
         <h2 id="public">Public</h2>
 
 
-        <section class="item" id="item-Far">
-          <h3>
-            <a class="anchor" href="#item-Far">Far</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct Far</code></pre>
-
-          <div class="doc"><p>The furthest failure seen so far: the token position nothing could be matched at, and the deduped labels of everything that <em>was</em> expected there.</p><p>This is the reified form of what an LR table gives you for free — the state's expected-symbol set — and it is why <code>Production.expect_as</code> exists: under ordered choice a more specific alternative can fail deeper than the one that was really meant, so a label collapsing a family of rules to one word (&quot;an expression&quot;) is what keeps the message readable.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-Slip">
-          <h3>
-            <a class="anchor" href="#item-Slip">Slip</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct Slip</code></pre>
-
-          <div class="doc"><p>One <code>Expect</code> that found its rule absent: where it was wanted (a token index), what could have stood there, and the bracket left open at that point, if one was — the three things <code>error_at</code> words an error from, held until the source is at hand to word it with. The same three a <code>Missing</code> marker in the tree carries.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-Abort">
-          <h3>
-            <a class="anchor" href="#item-Abort">Abort</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct Abort</code></pre>
-
-          <div class="doc"><p>Why the driver stopped rather than missed: the error, and every <code>Expect</code> that had been recorded before it. <code>?</code> carries it out of whatever was in the middle of matching, which is how a <code>Refuse</code> ends a parse — and why the recorded ones ride on it, since the frames it unwinds are the only other place they were held.</p><p><code>input</code> says whose fault it is. A <code>Refuse</code> is the input's: the error is an error in the source and is reported with the recorded ones. Anything else (an unresolved reference, a rule that would loop) is the grammar's, and is the call's own failure.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-Step">
-          <h3>
-            <a class="anchor" href="#item-Step">Step</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct Step</code></pre>
-
-          <div class="doc"><p>One rule's result at one position: whether it matched, where it left off, the CST children it contributed to its parent, and the furthest failure so far.</p><p><code>hit: false</code> is an ordinary non-match — the caller backtracks and tries something else — and is <em>not</em> an error. An <code>Abort</code> is reserved for what no alternative could fix: a malformed grammar, or a <code>Refuse</code>.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-Parser">
-          <h3>
-            <a class="anchor" href="#item-Parser">Parser</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct Parser&#60;K: variant, A: any&#62;</code></pre>
-
-          <div class="doc"><p>What the driver parses against: the tokens, the trivia the lexer set aside, the linked productions, and <code>end</code> — one byte past the source's last byte.</p><p>The source itself is <em>not</em> here. Every token carries its own text (a <code>SpanStr</code>, see <code>lexer.aipl</code>), so matching a rule spelling reads the token and nothing else. <code>end</code> is all that remains of the source: the empty span at end of input, which <code>error_at</code> reports when a rule ran off the token list and there is no token to point at.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-parse_cst">
           <h3>
             <a class="anchor" href="#item-parse_cst">parse_cst</a>
@@ -231,75 +156,57 @@
         </section>
 
 
-
-        <section class="item" id="item-Tok">
-          <h3>
-            <a class="anchor" href="#item-Tok">Tok</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant Tok</code></pre>
-
-          <p class="undocumented">Undocumented.</p>
-
-
-
-          <ul class="cases">
-
-            <li id="item-Word"><code>Word(str)</code>
-
-
-            </li>
-
-            <li id="item-Num"><code>Num(str)</code>
-
-
-            </li>
-
-            <li id="item-Punct"><code>Punct</code>
-
-
-            </li>
-
-          </ul>
-
-        </section>
-
-
-
-        <section class="item" id="item-Node">
-          <h3>
-            <a class="anchor" href="#item-Node">Node</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant Node</code></pre>
-
-          <p class="undocumented">Undocumented.</p>
-
-
-
-          <ul class="cases">
-
-            <li id="item-Atom"><code>Atom(str)</code>
-
-
-            </li>
-
-            <li id="item-List"><code>List(Node[])</code>
-
-
-            </li>
-
-          </ul>
-
-        </section>
-
-
       </section>
 
 
       <section class="group private">
         <h2 id="private">Private</h2>
         <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-Far">
+          <h3>
+            <a class="anchor" href="#item-Far">Far</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Far</code></pre>
+
+          <div class="doc"><p>The furthest failure seen so far: the token position nothing could be matched at, and the deduped labels of everything that <em>was</em> expected there.</p><p>This is the reified form of what an LR table gives you for free — the state's expected-symbol set — and it is why <code>Production.expect_as</code> exists: under ordered choice a more specific alternative can fail deeper than the one that was really meant, so a label collapsing a family of rules to one word (&quot;an expression&quot;) is what keeps the message readable.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Slip">
+          <h3>
+            <a class="anchor" href="#item-Slip">Slip</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Slip</code></pre>
+
+          <div class="doc"><p>One <code>Expect</code> that found its rule absent: where it was wanted (a token index), what could have stood there, and the bracket left open at that point, if one was — the three things <code>error_at</code> words an error from, held until the source is at hand to word it with. The same three a <code>Missing</code> marker in the tree carries.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Abort">
+          <h3>
+            <a class="anchor" href="#item-Abort">Abort</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Abort</code></pre>
+
+          <div class="doc"><p>Why the driver stopped rather than missed: the error, and every <code>Expect</code> that had been recorded before it. <code>?</code> carries it out of whatever was in the middle of matching, which is how a <code>Refuse</code> ends a parse — and why the recorded ones ride on it, since the frames it unwinds are the only other place they were held.</p><p><code>input</code> says whose fault it is. A <code>Refuse</code> is the input's: the error is an error in the source and is reported with the recorded ones. Anything else (an unresolved reference, a rule that would loop) is the grammar's, and is the call's own failure.</p></div>
+
+
+
+        </section>
+
 
 
         <section class="item" id="item-grammar_fault">
@@ -325,6 +232,36 @@
           <pre class="signature"><code>fn refused(error: ParseError, __spat$6783: Far) -&#62; Abort</code></pre>
 
           <div class="doc"><p>The <code>Abort</code> for a refusal: an error in the input, with what <code>far</code> had recorded.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Step">
+          <h3>
+            <a class="anchor" href="#item-Step">Step</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Step</code></pre>
+
+          <div class="doc"><p>One rule's result at one position: whether it matched, where it left off, the CST children it contributed to its parent, and the furthest failure so far.</p><p><code>hit: false</code> is an ordinary non-match — the caller backtracks and tries something else — and is <em>not</em> an error. An <code>Abort</code> is reserved for what no alternative could fix: a malformed grammar, or a <code>Refuse</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Parser">
+          <h3>
+            <a class="anchor" href="#item-Parser">Parser</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Parser&#60;K: variant, A: any&#62;</code></pre>
+
+          <div class="doc"><p>What the driver parses against: the tokens, the trivia the lexer set aside, the linked productions, and <code>end</code> — one byte past the source's last byte.</p><p>The source itself is <em>not</em> here. Every token carries its own text (a <code>SpanStr</code>, see <code>lexer.aipl</code>), so matching a rule spelling reads the token and nothing else. <code>end</code> is all that remains of the source: the empty span at end of input, which <code>error_at</code> reports when a rule ran off the token list and there is no token to point at.</p></div>
 
 
 
@@ -1236,7 +1173,7 @@
             <a class="anchor" href="#item-finished">finished</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn finished&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, src: str, __spat$57874: Step) -&#62; Recovered!ParseError</code></pre>
+          <pre class="signature"><code>fn finished&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, src: str, __spat$57882: Step) -&#62; Recovered!ParseError</code></pre>
 
           <div class="doc"><p>What a parse that ran to a result made of it: the tree and its errors, or the failure that ended it with the <code>Expect</code>s met on the way.</p></div>
 
@@ -1251,7 +1188,7 @@
             <a class="anchor" href="#item-stopped">stopped</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn stopped&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, src: str, __spat$59177: Abort) -&#62; Recovered!ParseError</code></pre>
+          <pre class="signature"><code>fn stopped&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, src: str, __spat$59185: Abort) -&#62; Recovered!ParseError</code></pre>
 
           <div class="doc"><p>A parse that a <code>Refuse</code> ended: the input's error, after the <code>Expect</code>s met before it. Anything else that aborts is the grammar's fault, and the call's.</p></div>
 
@@ -1341,7 +1278,7 @@
             <a class="anchor" href="#item-lower_children">lower_children</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lower_children&#60;K: variant, A: any&#62;(src: str, __spat$64599: Parts, prods: Production&#60;K, A&#62;[]) -&#62; A[]!ParseError</code></pre>
+          <pre class="signature"><code>fn lower_children&#60;K: variant, A: any&#62;(src: str, __spat$64607: Parts, prods: Production&#60;K, A&#62;[]) -&#62; A[]!ParseError</code></pre>
 
           <div class="doc"><p>The children in <code>parts</code> lowered, in order. <code>parts</code> is the one walk of a node's direct kids (<code>Cst.parts</code>), which splices groups away, so a production that wraps a bracket pair hands its <code>build</code> the same children it would without one — and walking once is what stops each <code>build</code> from rebuilding the same list.</p></div>
 
@@ -1361,6 +1298,40 @@
           <div class="doc"><p>The single lowered child a <code>Kid</code> lowering declared, or a refusal naming what the node actually matched. Reaching this is a grammar bug rather than a bad program — the rule and its <code>build</code> disagree about the production's shape — so the message says both sides and leaves it there. A lowering that reads a child is the one place that disagreement can surface, and saying it once here is what spares every <code>Kid</code> lowering from checking.</p></div>
 
 
+
+        </section>
+
+
+
+        <section class="item" id="item-Tok">
+          <h3>
+            <a class="anchor" href="#item-Tok">Tok</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant Tok</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Word"><code>Word(str)</code>
+
+
+            </li>
+
+            <li id="item-Num"><code>Num(str)</code>
+
+
+            </li>
+
+            <li id="item-Punct"><code>Punct</code>
+
+
+            </li>
+
+          </ul>
 
         </section>
 
@@ -1396,12 +1367,41 @@
 
 
 
+        <section class="item" id="item-Node">
+          <h3>
+            <a class="anchor" href="#item-Node">Node</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant Node</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Atom"><code>Atom(str)</code>
+
+
+            </li>
+
+            <li id="item-List"><code>List(Node[])</code>
+
+
+            </li>
+
+          </ul>
+
+        </section>
+
+
+
         <section class="item" id="item-build_node">
           <h3>
             <a class="anchor" href="#item-build_node">build_node</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn build_node(src: str, __spat$105107: Parts, kids: Node[]) -&#62; Node</code></pre>
+          <pre class="signature"><code>fn build_node(src: str, __spat$105115: Parts, kids: Node[]) -&#62; Node</code></pre>
 
           <div class="doc"><p>The lowering every fixture production uses: a node with no interior children is a leaf carrying its text, anything else a branch carrying its children.</p></div>
 

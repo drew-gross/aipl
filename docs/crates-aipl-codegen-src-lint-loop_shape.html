@@ -73,22 +73,6 @@ none
 
 
 
-        <section class="item" id="item-SearchLoop">
-          <h3>
-            <a class="anchor" href="#item-SearchLoop">SearchLoop</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct SearchLoop</code></pre>
-
-          <div class="doc"><p>A loop that returns from inside when an element passes a test:</p><pre><code>for (let variable : iterable) { if (condition) { return returned; }; }  rest
-</code></pre><p><code>index</code> is the second binder of an indexed loop, and <code>statement</code> is the <code>return</code>. What the loop returns and what it falls through to are the lint's to read.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-search_loops">
           <h3>
             <a class="anchor" href="#item-search_loops">search_loops</a>
@@ -149,6 +133,22 @@ none
           <pre class="signature"><code>fn is_block_tail(self: Expr) -&#62; bool</code></pre>
 
           <div class="doc"><p>Whether <code>self</code> is what the parser ends a statement-only block with: <code>()</code> for an ordinary block, and an <code>0</code> with no location of its own — the loop expression's result — for a loop body, which may not end in a value of its own at all. The loop's zero is told from a written one by its empty span, the way <code>redundant_slice_bound</code> tells an elided slice bound from a typed one.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-SearchLoop">
+          <h3>
+            <a class="anchor" href="#item-SearchLoop">SearchLoop</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct SearchLoop</code></pre>
+
+          <div class="doc"><p>A loop that returns from inside when an element passes a test:</p><pre><code>for (let variable : iterable) { if (condition) { return returned; }; }  rest
+</code></pre><p><code>index</code> is the second binder of an indexed loop, and <code>statement</code> is the <code>return</code>. What the loop returns and what it falls through to are the lint's to read.</p></div>
 
 
 

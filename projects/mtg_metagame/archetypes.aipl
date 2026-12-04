@@ -35,7 +35,7 @@ import { has, to_array, to_set, union } from sets;
 # An identifier with a `parent` names a sub-archetype of the archetype with that name: it is only
 # asked of the decks that archetype claimed, and it asks only what tells it from the parent's
 # other sub-archetypes.
-struct Identifier {
+pub struct Identifier {
     name: str,
     cards: str[],
     not_cards: str[] = [],
@@ -136,7 +136,7 @@ fn identifies(self: Identifier, Holdings { main, held }) -> bool {
 # An archetype a deck is: one an identifier names (`Meta`), or, when none did, `Other`, carrying
 # the deck's own name. Every `Other` deck is one category of the format's decks that are none
 # of its archetypes; the name is what the deck was called.
-variant Archetype = Meta(name: str) | Other(name: str)
+pub variant Archetype = Meta(name: str) | Other(name: str)
 
 # How `self` reads in a report.
 pub fn label(self: Archetype) -> str {

@@ -15,11 +15,11 @@ test({
 --- file: field_default_global_names_lib.aipl ---
 import { equal as == } from builtins;
 
-variant Edge = Front | Back
+pub variant Edge = Front | Back
 
 struct Point { x: i64 }
 
-struct Box { name: str, side: Edge = Back, start: Point = Point { x: 0 } }
+pub struct Box { name: str, side: Edge = Back, start: Point = Point { x: 0 } }
 
 pub fn make() -> Box { name: "b" }.test({
     assert(make().side == Back);

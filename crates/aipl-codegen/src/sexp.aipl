@@ -9,7 +9,7 @@ import { parse_sexp } from "./grammar_sexp.aipl";
 # The AST an S-expression lowers to: a bare atom, or a list of them. Recursive
 # through an array, so a `Sexp` is a refcounted heap block — the shape a
 # `build` function value had to be proven able to return.
-variant Sexp = Atom(str) | List(Sexp[])
+pub variant Sexp = Atom(str) | List(Sexp[])
 
 # `self` printed back as S-expression source, in the one canonical spelling:
 # atoms as themselves, a list as its elements joined by single spaces.

@@ -628,65 +628,6 @@
 
 
 
-        <section class="item" id="item-ParsedBody">
-          <h3>
-            <a class="anchor" href="#item-ParsedBody">ParsedBody</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant ParsedBody</code></pre>
-
-          <div class="doc"><p>A parsed function body, before the return type is in scope to name the struct the shorthand constructs. Parser-local: by the time a <code>Function</code> is built the sugar is gone.</p></div>
-
-
-
-          <ul class="cases">
-
-            <li id="item-Block"><code>Block(Expr)</code>
-
-
-            </li>
-
-            <li id="item-Construct"><code>Construct(FieldInit[], Span)</code>
-
-
-            </li>
-
-          </ul>
-
-        </section>
-
-
-
-        <section class="item" id="item-ParsedParam">
-          <h3>
-            <a class="anchor" href="#item-ParsedParam">ParsedParam</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct ParsedParam</code></pre>
-
-          <div class="doc"><p>A parameter as written, before the destructuring form is taken apart. <code>fields</code> is empty for every ordinary parameter and holds the pattern's field names for <code>Point { x, y }</code>, whose <code>Param</code> is the synthetic scrutinee the function's own lowering then binds those fields off. <code>names</code> is what each field is bound <em>as</em>, one per field: the field's own name, or the one written after <code>as</code> in <code>Point { x as px, y }</code>.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-FnAttr">
-          <h3>
-            <a class="anchor" href="#item-FnAttr">FnAttr</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct FnAttr</code></pre>
-
-          <div class="doc"><p>One <code>.test({ .. })</code> attribute: its block, and the span of the attribute name, which is where a duplicate is reported.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-show_program">
           <h3>
             <a class="anchor" href="#item-show_program">show_program</a>
@@ -917,6 +858,80 @@
       <section class="group private">
         <h2 id="private">Private</h2>
         <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-ParsedBody">
+          <h3>
+            <a class="anchor" href="#item-ParsedBody">ParsedBody</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant ParsedBody</code></pre>
+
+          <div class="doc"><p>A parsed function body, before the return type is in scope to name the struct the shorthand constructs. Parser-local: by the time a <code>Function</code> is built the sugar is gone.</p></div>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Block"><code>Block(Expr)</code>
+
+
+            </li>
+
+            <li id="item-Construct"><code>Construct(FieldInit[], Span)</code>
+
+
+            </li>
+
+          </ul>
+
+        </section>
+
+
+
+        <section class="item" id="item-ParsedParam">
+          <h3>
+            <a class="anchor" href="#item-ParsedParam">ParsedParam</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct ParsedParam</code></pre>
+
+          <div class="doc"><p>A parameter as written, before the destructuring form is taken apart. <code>fields</code> is empty for every ordinary parameter and holds the pattern's field names for <code>Point { x, y }</code>, whose <code>Param</code> is the synthetic scrutinee the function's own lowering then binds those fields off. <code>names</code> is what each field is bound <em>as</em>, one per field: the field's own name, or the one written after <code>as</code> in <code>Point { x as px, y }</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-FnAttr">
+          <h3>
+            <a class="anchor" href="#item-FnAttr">FnAttr</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct FnAttr</code></pre>
+
+          <div class="doc"><p>One <code>.test({ .. })</code> attribute: its block, and the span of the attribute name, which is where a duplicate is reported.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-show_pub">
+          <h3>
+            <a class="anchor" href="#item-show_pub">show_pub</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn show_pub(is_pub: bool) -&#62; str</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
 
 
         <section class="item" id="item-show_fn">

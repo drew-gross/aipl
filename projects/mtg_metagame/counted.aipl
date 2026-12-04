@@ -12,7 +12,7 @@ import {
 } from builtins;
 
 # `name` and its `count`.
-struct Counted { name: str, count: u64 }
+pub struct Counted { name: str, count: u64 }
 
 # `self` ranked: larger counts first, and equal counts in name order.
 pub fn ranked(self: Counted[]) -> Counted[] {

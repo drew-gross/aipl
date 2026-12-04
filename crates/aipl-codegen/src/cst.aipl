@@ -50,7 +50,7 @@ import {
 # to word the error once it has the source. It is not a token and not a child, so
 # every walk below passes over it exactly as it does trivia, and a tree holding one
 # is a tree of broken input: to find more errors in, and never to lower.
-variant Cst =
+pub variant Cst =
     | Leaf(Span)
     | Trivia(Span)
     | Tree(u64, Cst[])
@@ -252,7 +252,7 @@ fn last_leaf(self: Cst) -> Span? {
 # `tok_span`, `text`. Those stay lazy: each is asked at most once per lowering,
 # so precomputing them would only move the same work earlier, and the ones that
 # walk the whole subtree would then be paid by the lowerings that never ask.
-struct Parts { cst: Cst, children: Cst[], tokens: Span[] }
+pub struct Parts { cst: Cst, children: Cst[], tokens: Span[] }
 
 # `self` as the `Parts` a lowering is handed: one walk of its direct kids,
 # splitting them into the interior children and the token leaves.
@@ -344,7 +344,7 @@ fn split_kid(acc: Parts, kid: Cst) -> Parts {
 # is every `Lit`, `Term` and `Named`. A `Maybe` or a `Many` contributes as many
 # slots as it matched kids, so a rule holding one does not line up position for
 # position and its `build` still reads `children` and `tokens`.
-variant Slot = Tok(Span) | Sub(u64)
+pub variant Slot = Tok(Span) | Sub(u64)
 
 # `self`'s direct kids in source order — the positional view a `build` matches
 # on in place of deducing its shape.

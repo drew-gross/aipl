@@ -231,21 +231,6 @@
 
 
 
-        <section class="item" id="item-Item">
-          <h3>
-            <a class="anchor" href="#item-Item">Item</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct Item</code></pre>
-
-          <div class="doc"><p>One scoped rule reduced to what the merge below needs: its pattern, its scope, the regex when the pattern is a plain <code>Match</code>, and whether it has to become a named entry.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-rule_pats">
           <h3>
             <a class="anchor" href="#item-rule_pats">rule_pats</a>
@@ -338,7 +323,7 @@
             <a class="anchor" href="#item-tm_json">tm_json</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn tm_json(__spat$25880: Tm) -&#62; str</code></pre>
+          <pre class="signature"><code>pub fn tm_json(__spat$25896: Tm) -&#62; str</code></pre>
 
           <div class="doc"><p><code>g</code> as the <code>.tmLanguage.json</code> text an editor extension ships: two-space indented, one trailing newline. Generated files are read in diffs, so the layout is fixed and deterministic rather than minified.</p></div>
 
@@ -358,30 +343,6 @@
           <div class="doc"><p><code>s</code> as a JSON string literal, quotes included: backslashes and double quotes escaped, and the three whitespace control characters spelled as <code>\\n</code>, <code>\\t</code> and <code>\\r</code>. Nothing else in a generated grammar needs escaping — the regexes carry backslashes by the handful, which is the case that matters.</p></div>
 
 
-
-        </section>
-
-
-
-        <section class="item" id="item-Kind">
-          <h3>
-            <a class="anchor" href="#item-Kind">Kind</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant Kind</code></pre>
-
-          <p class="undocumented">Undocumented.</p>
-
-
-
-          <ul class="cases">
-
-            <li id="item-Punct"><code>Punct</code>
-
-
-            </li>
-
-          </ul>
 
         </section>
 
@@ -529,6 +490,21 @@
 
 
 
+        <section class="item" id="item-Item">
+          <h3>
+            <a class="anchor" href="#item-Item">Item</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Item</code></pre>
+
+          <div class="doc"><p>One scoped rule reduced to what the merge below needs: its pattern, its scope, the regex when the pattern is a plain <code>Match</code>, and whether it has to become a named entry.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-items_of">
           <h3>
             <a class="anchor" href="#item-items_of">items_of</a>
@@ -639,7 +615,7 @@
             <a class="anchor" href="#item-entry_json">entry_json</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn entry_json(__spat$28384: Entry) -&#62; str</code></pre>
+          <pre class="signature"><code>fn entry_json(__spat$28400: Entry) -&#62; str</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -749,6 +725,30 @@
           <p class="undocumented">Undocumented.</p>
 
 
+
+        </section>
+
+
+
+        <section class="item" id="item-Kind">
+          <h3>
+            <a class="anchor" href="#item-Kind">Kind</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant Kind</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Punct"><code>Punct</code>
+
+
+            </li>
+
+          </ul>
 
         </section>
 

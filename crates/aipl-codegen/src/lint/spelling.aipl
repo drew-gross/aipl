@@ -47,14 +47,14 @@ import { Function, Import, ImportDecl, Item, LoweredFn, local } from "../item.ai
 import { operator_named_forms, operator_spellings } from "../operator_named_forms.aipl";
 
 # What a lint's advice needs the file to have: a builtin, by its tag.
-variant Need = Builtin(callee: Callee)
+pub variant Need = Builtin(callee: Callee)
 
 # An import that makes a [`Spelling`] available: the item to import from `library`, as the import
 # list writes it (`wrapping_increment as ++`).
-struct Request { library: str, item: str }
+pub struct Request { library: str, item: str }
 
 # What the file writes for a [`Need`], and the import it has still to make, if any.
-struct Spelling { text: str, request: Request? }
+pub struct Spelling { text: str, request: Request? }
 
 # Whether `self` asks for the builtin whose import name is `name`. `table` is the builtin table.
 pub fn is_builtin_named(

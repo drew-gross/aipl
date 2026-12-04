@@ -30,4 +30,4 @@ test({
     """);
 })
 --- file: shapes.aipl ---
-variant Shape = Circle(i64) | Empty
+pub variant Shape = Circle(i64) | Empty

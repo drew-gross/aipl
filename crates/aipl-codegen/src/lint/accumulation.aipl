@@ -63,7 +63,7 @@ import { Builtin } from "./spelling.aipl";
 # A binding `name` seeded at `seed` (annotated as `annotation`, when it is) and filled
 # by the loop right after it, which binds each element as `variable` (and its position
 # as `index`, for the two-binder form) and runs `body` for it.
-struct SeededLoop {
+pub struct SeededLoop {
     name: str,
     annotation: Ty?,
     seed: Expr,
@@ -253,7 +253,7 @@ pub fn accumulation(self: SeededLoop, adder: Callee) -> Accumulation? {
 
 # What `adder` adds to `acc`, and what follows, when `self` is `set acc.adder(element);
 # rest` — `acc = adder(acc, element)` — and nothing else.
-struct Pushed { element: Expr, rest: Expr }
+pub struct Pushed { element: Expr, rest: Expr }
 
 pub fn pushed(self: Expr, acc: str, adder: Callee) -> Pushed? {
     let Assign(target, value, rest) = self.kind.as_case::<Assign>()?;

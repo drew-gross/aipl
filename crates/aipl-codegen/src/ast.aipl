@@ -71,7 +71,7 @@ import { Exclusion as ExclusionNode, Ty as TyNode, Unit } from "./ty.aipl";
 # constructor pattern's slot list — each slot a pattern — and whether it was
 # written `..`, which is what `Pat`'s `Ctor`/`Nested` need and no node of its
 # own.
-variant Ast =
+pub variant Ast =
     | Ty(TyNode)
     | Tys(TyNode[])
     | Exclusions(ExclusionNode[])

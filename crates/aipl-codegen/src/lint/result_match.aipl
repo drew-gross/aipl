@@ -25,7 +25,7 @@ import { names_case, payload_binders } from "./option_match.aipl";
 
 # A `match` of exactly an `ok(ok_binder)` arm and an `err(err_binder)` arm, in either
 # order: the value matched, and each arm's binder and body.
-struct ResultMatch {
+pub struct ResultMatch {
     scrutinee: Expr,
     ok_binder: str,
     ok_body: Expr,

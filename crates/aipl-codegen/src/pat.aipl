@@ -22,9 +22,9 @@ import {
 # included) or a literal. It holds no expression, so a pattern cannot hold a node of the
 # expression tree; the Rust side reads each as the identifier or literal expression
 # codegen compiles.
-struct PatElement { kind: ElementKind, span: Span }
+pub struct PatElement { kind: ElementKind, span: Span }
 
-variant ElementKind = Binder(str) | Text(str) | Letter(char) | Number(i64)
+pub variant ElementKind = Binder(str) | Text(str) | Letter(char) | Number(i64)
 
 # `aipl_syntax::ast::Pattern`, less its `Bind` case. Its `Ctor` case is a
 # struct variant there and a named payload here, which is as close as the two
@@ -37,7 +37,7 @@ variant ElementKind = Binder(str) | Text(str) | Letter(char) | Number(i64)
 # name in a nested slot binds or names a case is decided on the Rust side
 # (`Pattern::normalized`, the `Bind` case this declaration lacks), by the same
 # rule `is_binder_name` states here.
-variant Pat =
+pub variant Pat =
     # A constructor whose slots are all plain binder names — `some(v)`,
     # `Pair(a, b)` — or a bare name (`none`, `Nil`), or the `Ctor(..)` form that
     # matches a case and ignores what it carries. The two optional slots are

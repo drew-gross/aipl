@@ -698,6 +698,7 @@ fn items() -> Production<AiplTok, Ast>[] {
     let test_tail: Rule<AiplTok> = Maybe(Then([Lit(";"), Named("test_body")]));
 
     let struct_decl: Rule<AiplTok> = Then([
+        Maybe(Lit("pub")),
         Lit("struct"),
         Term(Name),
         Named("type_params"),
@@ -721,6 +722,7 @@ fn items() -> Production<AiplTok, Ast>[] {
     // it; doc lines after the last case are the next item's, since no `|`
     // follows them.
     let variant_decl: Rule<AiplTok> = Then([
+        Maybe(Lit("pub")),
         Lit("variant"),
         Term(Name),
         Named("type_params"),
@@ -741,6 +743,7 @@ fn items() -> Production<AiplTok, Ast>[] {
     // `ty_head` keeps `variant V = A B` from also expecting every suffix a type
     // can take.
     let refinement_decl: Rule<AiplTok> = Then([
+        Maybe(Lit("pub")),
         Lit("variant"),
         Term(Name),
         Named("type_params"),
@@ -3331,6 +3334,11 @@ fn same_bindings(heads: Pat[], subs: Cst[], tsp: Span) -> Pat[]!ParseError {
 // that decode the same bytes on the way in, because a `build` is handed the
 // source and a span and has to strip the delimiters for itself.
 
+# The name of a type declaration: the token after its keyword, which `pub` may precede.
+fn type_name_tok(self: Parts, is_pub: bool, fallback: Span) -> Span {
+    if (is_pub) { self.tokens[2].value_or(fallback) } else { self.second_tok(fallback) }
+}
+
 # Whether a declaration's own tokens open with `pub`.
 fn starts_pub(toks: str[]) -> bool { toks.starts_with(["pub"]) }
 
@@ -4408,8 +4416,10 @@ fn unknown_attr(name: str) -> str {
 
 fn lower_struct_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
+    let is_pub = starts_pub(node.own_texts(src));
     ok(AStruct(StructDecl {
-        name: span_str(src, node.second_tok(sp)),
+        name: span_str(src, node.type_name_tok(is_pub, sp)),
+        is_pub,
         // The `item` production is what has the docs; this one is reached
         // through it, so the slot is filled in there.
         doc: none,
@@ -4485,8 +4495,10 @@ fn lower_variant_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         });
         set after = at.end;
     }
+    let is_pub = starts_pub(node.own_texts(src));
     ok(AVariant(VariantDecl {
-        name: span_str(src, node.second_tok(sp)),
+        name: span_str(src, node.type_name_tok(is_pub, sp)),
+        is_pub,
         doc: none,
         type_vars: as_type_params(kid(kids, 0, sp)?, sp)?,
         cases,
@@ -4505,8 +4517,10 @@ fn lower_refinement_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             set target = TyWithout(target, left_out);
         }
     }
+    let is_pub = starts_pub(node.own_texts(src));
     ok(ARefinement(RefinementDecl {
-        name: span_str(src, node.second_tok(sp)),
+        name: span_str(src, node.type_name_tok(is_pub, sp)),
+        is_pub,
         doc: none,
         type_vars: as_type_params(kid(kids, 0, sp)?, sp)?,
         target,
@@ -6057,6 +6071,12 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
 
     // Declarations.
     assert(program_dump("struct P { x: i64, y: i64 = 0 }") == "struct P(x: i64, y: i64 = 0)");
+
+    // A type is `pub` as a function is.
+    assert(program_dump("pub struct P { x: i64 }") == "pub struct P(x: i64)");
+    assert(program_dump("pub variant V = A | B") == "pub variant V(A | B)");
+    assert(program_dump("pub variant W = V without C") == "pub variant W = Without(V, C)");
+    assert(program_dump("# Docs.\npub variant V = A") == "doc(Docs.) pub variant V(A)");
     assert(
         program_dump(
             "struct B<T: any, U: variant> { v: T, w: U }",
@@ -6337,7 +6357,7 @@ pub fn aipl_program(src: str) -> Program!ParseError { lower_aipl_program(src) }.
 # production ever sees one, and the loader's lint pass still needs them to drop
 # a hit squelched on the same line. They ride out on the return value rather
 # than through a sink the caller has to arm first.
-struct ParsedFile { program: WrittenProgram, allows: Span[], type_uses: Span[] = [] }
+pub struct ParsedFile { program: WrittenProgram, allows: Span[], type_uses: Span[] = [] }
 
 # A file parsed and lowered: its attributes are functions of their own and its destructuring
 # forms are bound.
@@ -6351,7 +6371,7 @@ struct LoweredFile { program: Program, allows: Span[], type_uses: Span[] = [] }
 # Only syntax errors recover. A lexing failure, trailing whitespace, a build that
 # refuses (a duplicate `.test`) and a `Refuse` each end the parse where they are,
 # and are the last error, after those met before them.
-struct ParseFailure { errors: ParseError[] }
+pub struct ParseFailure { errors: ParseError[] }
 
 # `e` as the failure it is by itself.
 fn failure(e: ParseError) -> ParseFailure { errors: [e] }

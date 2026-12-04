@@ -28,7 +28,7 @@ import {
 # function it names takes `self` first, so `recv.f(..)` can call it), or `Local` where a local
 # holding a function
 # hides the name. `Unresolved` is what the parser writes, before `resolve_callees` decides.
-variant Callee =
+pub variant Callee =
     | Print
     | Put
     | Split
@@ -307,7 +307,7 @@ variant BuiltinDefinition = Written(file: str) | Declared | Described(signature:
 # `ParseJson`, in `json`); `exports` are the other names its source makes importable; `library` is
 # the namespace an import names; `public` is whether user code may import it (an internal builtin
 # is one only the compiler's own sources and passes reach).
-struct BuiltinEntry {
+pub struct BuiltinEntry {
     arm: Callee,
     import_name: str,
     definition: BuiltinDefinition,

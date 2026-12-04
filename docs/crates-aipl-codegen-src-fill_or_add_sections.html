@@ -20,21 +20,6 @@
         <h2 id="public">Public</h2>
 
 
-        <section class="item" id="item-Walk">
-          <h3>
-            <a class="anchor" href="#item-Walk">Walk</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct Walk</code></pre>
-
-          <div class="doc"><p>The state threaded through the line walk: the rewritten file so far, whether the current line is inside an old body being dropped, and the fills that haven't met their header yet (whatever is left gets appended at the end).</p><p>The fills are a dict, section name to body, which is what they <em>are</em>: one body per section, looked up by name. They were a <code>Fill { section, body }[]</code>, which had to be searched for the name on every line of every file, filtered to drop a match, and could hold two bodies for one section with nothing to say which of them won.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-fill_or_add_sections">
           <h3>
             <a class="anchor" href="#item-fill_or_add_sections">fill_or_add_sections</a>
@@ -71,6 +56,21 @@
       <section class="group private">
         <h2 id="private">Private</h2>
         <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-Walk">
+          <h3>
+            <a class="anchor" href="#item-Walk">Walk</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Walk</code></pre>
+
+          <div class="doc"><p>The state threaded through the line walk: the rewritten file so far, whether the current line is inside an old body being dropped, and the fills that haven't met their header yet (whatever is left gets appended at the end).</p><p>The fills are a dict, section name to body, which is what they <em>are</em>: one body per section, looked up by name. They were a <code>Fill { section, body }[]</code>, which had to be searched for the name on every line of every file, filtered to drop a match, and could hold two bodies for one section with nothing to say which of them won.</p></div>
+
+
+
+        </section>
+
 
 
         <section class="item" id="item-step">

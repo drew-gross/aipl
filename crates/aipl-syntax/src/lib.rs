@@ -561,6 +561,8 @@ pub mod ast {
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct RefinementDecl {
         pub name: SpanStr,
+        /// Declared `pub`: importable by other files, like a `pub fn`.
+        pub is_pub: bool,
         /// The `# ..` doc comment above the declaration, lines joined with
         /// newlines. `None` when it carries none.
         pub doc: Option<String>,
@@ -933,6 +935,8 @@ pub mod ast {
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct StructDecl {
         pub name: SpanStr,
+        /// Declared `pub`: importable by other files, like a `pub fn`.
+        pub is_pub: bool,
         /// The `# ..` doc comment above the declaration, lines joined with
         /// newlines. `None` when it carries none.
         pub doc: Option<String>,
@@ -969,6 +973,8 @@ pub mod ast {
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct VariantDecl {
         pub name: SpanStr,
+        /// Declared `pub`: importable by other files, like a `pub fn`.
+        pub is_pub: bool,
         /// The `# ..` doc comment above the declaration, lines joined with
         /// newlines. `None` when it carries none.
         pub doc: Option<String>,
@@ -4793,6 +4799,7 @@ fn arm_type_decls(program: &mut ast::Program) -> Vec<ast::RefinementDecl> {
                     )
                 });
             out.push(ast::RefinementDecl {
+                is_pub: false,
                 name: ast::SpanStr {
                     text: key,
                     span: case.name.span.clone(),

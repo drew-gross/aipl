@@ -1149,6 +1149,7 @@ impl TProgram {
                         doc: f.doc.clone(),
                     }),
                     TItem::Struct(s) => Item::Struct(StructDecl {
+                        is_pub: false,
                         name: s.name.clone(),
                         doc: s.doc.clone(),
                         type_vars: s.type_vars.iter().map(TTypeParam::erase).collect(),
@@ -1163,6 +1164,7 @@ impl TProgram {
                             .collect(),
                     }),
                     TItem::Variant(v) => Item::Variant(VariantDecl {
+                        is_pub: false,
                         name: v.name.clone(),
                         doc: v.doc.clone(),
                         type_vars: v.type_vars.iter().map(TTypeParam::erase).collect(),

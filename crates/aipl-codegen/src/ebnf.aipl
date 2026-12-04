@@ -420,7 +420,11 @@ fn level_text(precs: Prec[], power: u64) -> str {
 # token and cannot match empty — a dead rule, and the seed a fixed point starts
 # from — and a literal names only what a rule contributes (`First { kinds: #{k}
 # }`, `First { nullable: true }`).
-struct First<K: variant> { kinds: #{Case<K>} = #{}, texts: #{str} = #{}, nullable: bool = false }
+pub struct First<K: variant> {
+    kinds: #{Case<K>} = #{},
+    texts: #{str} = #{},
+    nullable: bool = false,
+}
 
 # Everything either of `self` and `other` can begin with — the union of both
 # sets, nullable when either is: what a choice between the two can begin with,

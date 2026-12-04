@@ -73,9 +73,9 @@ import { to_set } from sets;
 # `StrStyle`. A `Triple`/`TripleBacktick` literal's value is de-dented in the
 # emit; a `Quoted`/`Backtick` one is single-line and only escape-decoded. The
 # style lets the autoformatter recover the original spelling from the value.
-variant StrStyle = Quoted | TripleQuoted | Backtick | TripleBacktick
+pub variant StrStyle = Quoted | TripleQuoted | Backtick | TripleBacktick
 
-variant AiplTok =
+pub variant AiplTok =
     | Space
     | LineComment
     | BlockComment

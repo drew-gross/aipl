@@ -36,7 +36,7 @@ import { lint_function_messages, lint_message } from "./lint_hit.aipl";
 
 # A constructor pattern for a case of a variant the program declares: its name, and
 # the names it binds (none for `K(..)` or a case with no payload).
-struct CasePattern { case: str, bindings: str[] }
+pub struct CasePattern { case: str, bindings: str[] }
 
 # `self` as a [`CasePattern`], when it is one. `some`, `none`, `ok` and `err` are
 # optionals and results rather than cases of a declared variant, and a bare lowercase

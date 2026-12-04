@@ -22,6 +22,28 @@
         <h2 id="public">Public</h2>
 
 
+        <section class="item" id="item-parse_spec">
+          <h3>
+            <a class="anchor" href="#item-parse_spec">parse_spec</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn parse_spec(src: str) -&#62; Spec!str</code></pre>
+
+          <div class="doc"><p>Parses a case file into its <code>Spec</code>: the entry-point source (everything before the first <code>--- name ---</code> marker) plus one field per section. Section bodies have their trailing newlines stripped. Unknown section names, a malformed <code>exit code</code>, and an invalid companion path are errors rather than silent omissions — a mistyped marker would otherwise drop an expectation and the case would pass for the wrong reason.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
         <section class="item" id="item-Entry">
           <h3>
             <a class="anchor" href="#item-Entry">Entry</a>
@@ -65,28 +87,6 @@
 
         </section>
 
-
-
-        <section class="item" id="item-parse_spec">
-          <h3>
-            <a class="anchor" href="#item-parse_spec">parse_spec</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>pub fn parse_spec(src: str) -&#62; Spec!str</code></pre>
-
-          <div class="doc"><p>Parses a case file into its <code>Spec</code>: the entry-point source (everything before the first <code>--- name ---</code> marker) plus one field per section. Section bodies have their trailing newlines stripped. Unknown section names, a malformed <code>exit code</code>, and an invalid companion path are errors rather than silent omissions — a mistyped marker would otherwise drop an expectation and the case would pass for the wrong reason.</p></div>
-
-
-
-        </section>
-
-
-      </section>
-
-
-      <section class="group private">
-        <h2 id="private">Private</h2>
-        <p class="note">Not importable from another file.</p>
 
 
         <section class="item" id="item-finalize">

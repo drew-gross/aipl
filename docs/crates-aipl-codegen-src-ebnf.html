@@ -22,40 +22,6 @@
         <h2 id="public">Public</h2>
 
 
-        <section class="item" id="item-Ctx">
-          <h3>
-            <a class="anchor" href="#item-Ctx">Ctx</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant Ctx</code></pre>
-
-          <div class="doc"><p>Where a rule sits in its parent, which is all that decides whether it needs parentheses. <code>Alt</code> is a production's whole right-hand side, where nothing binds looser and even a choice renders bare; <code>Seq</code> is one element of a sequence, where a choice needs parentheses but a nested sequence does not (concatenation is associative, so it flattens); <code>Item</code> is the operand of a postfix <code>?</code>/<code>*</code>/<code>+</code>, where both need them.</p></div>
-
-
-
-          <ul class="cases">
-
-            <li id="item-Alt"><code>Alt</code>
-
-
-            </li>
-
-            <li id="item-Seq"><code>Seq</code>
-
-
-            </li>
-
-            <li id="item-Item"><code>Item</code>
-
-
-            </li>
-
-          </ul>
-
-        </section>
-
-
-
         <section class="item" id="item-ebnf">
           <h3>
             <a class="anchor" href="#item-ebnf">ebnf</a>
@@ -180,75 +146,46 @@
         </section>
 
 
-
-        <section class="item" id="item-Tok">
-          <h3>
-            <a class="anchor" href="#item-Tok">Tok</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant Tok</code></pre>
-
-          <p class="undocumented">Undocumented.</p>
-
-
-
-          <ul class="cases">
-
-            <li id="item-Num"><code>Num(str)</code>
-
-
-            </li>
-
-            <li id="item-Name"><code>Name(str)</code>
-
-
-            </li>
-
-            <li id="item-Punct"><code>Punct</code>
-
-
-            </li>
-
-          </ul>
-
-        </section>
-
-
-
-        <section class="item" id="item-Node">
-          <h3>
-            <a class="anchor" href="#item-Node">Node</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant Node</code></pre>
-
-          <p class="undocumented">Undocumented.</p>
-
-
-
-          <ul class="cases">
-
-            <li id="item-Leaf"><code>Leaf(str)</code>
-
-
-            </li>
-
-            <li id="item-List"><code>List(Node[])</code>
-
-
-            </li>
-
-          </ul>
-
-        </section>
-
-
       </section>
 
 
       <section class="group private">
         <h2 id="private">Private</h2>
         <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-Ctx">
+          <h3>
+            <a class="anchor" href="#item-Ctx">Ctx</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant Ctx</code></pre>
+
+          <div class="doc"><p>Where a rule sits in its parent, which is all that decides whether it needs parentheses. <code>Alt</code> is a production's whole right-hand side, where nothing binds looser and even a choice renders bare; <code>Seq</code> is one element of a sequence, where a choice needs parentheses but a nested sequence does not (concatenation is associative, so it flattens); <code>Item</code> is the operand of a postfix <code>?</code>/<code>*</code>/<code>+</code>, where both need them.</p></div>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Alt"><code>Alt</code>
+
+
+            </li>
+
+            <li id="item-Seq"><code>Seq</code>
+
+
+            </li>
+
+            <li id="item-Item"><code>Item</code>
+
+
+            </li>
+
+          </ul>
+
+        </section>
+
 
 
         <section class="item" id="item-prod_line">
@@ -456,6 +393,69 @@
           <div class="doc"><p>The fixed point itself, over an already-linked grammar. Split out because the loop reads whole productions and <code>link</code> returns a whole grammar, and a <code>let</code> binding that only ever has its fields read is a lint.</p></div>
 
 
+
+        </section>
+
+
+
+        <section class="item" id="item-Tok">
+          <h3>
+            <a class="anchor" href="#item-Tok">Tok</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant Tok</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Num"><code>Num(str)</code>
+
+
+            </li>
+
+            <li id="item-Name"><code>Name(str)</code>
+
+
+            </li>
+
+            <li id="item-Punct"><code>Punct</code>
+
+
+            </li>
+
+          </ul>
+
+        </section>
+
+
+
+        <section class="item" id="item-Node">
+          <h3>
+            <a class="anchor" href="#item-Node">Node</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant Node</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Leaf"><code>Leaf(str)</code>
+
+
+            </li>
+
+            <li id="item-List"><code>List(Node[])</code>
+
+
+            </li>
+
+          </ul>
 
         </section>
 

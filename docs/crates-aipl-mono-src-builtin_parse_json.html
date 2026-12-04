@@ -22,45 +22,6 @@
         <h2 id="public">Public</h2>
 
 
-        <section class="item" id="item-JsonTok">
-          <h3>
-            <a class="anchor" href="#item-JsonTok">JsonTok</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant JsonTok</code></pre>
-
-          <div class="doc"><p>The token kinds: three terminal classes that carry meaning, and one bare kind for the punctuation the grammar matches by <code>Lit</code>.</p><p><code>Str</code> keeps its delimiter-stripped contents (the lexer's <code>Delimited</code> computes them), but the concrete tree holds <em>spans</em>, not values — so lowering reads the quoted source text back out and strips it itself. The payload is what makes a string token tell itself apart from a number, which is all <code>Term</code> needs.</p></div>
-
-
-
-          <ul class="cases">
-
-            <li id="item-Str"><code>Str(str)</code>
-
-
-            </li>
-
-            <li id="item-Num"><code>Num</code>
-
-
-            </li>
-
-            <li id="item-Kw"><code>Kw</code>
-
-
-            </li>
-
-            <li id="item-Punct"><code>Punct</code>
-
-
-            </li>
-
-          </ul>
-
-        </section>
-
-
-
         <section class="item" id="item-Json">
           <h3>
             <a class="anchor" href="#item-Json">Json</a>
@@ -175,6 +136,45 @@
       <section class="group private">
         <h2 id="private">Private</h2>
         <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-JsonTok">
+          <h3>
+            <a class="anchor" href="#item-JsonTok">JsonTok</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant JsonTok</code></pre>
+
+          <div class="doc"><p>The token kinds: three terminal classes that carry meaning, and one bare kind for the punctuation the grammar matches by <code>Lit</code>.</p><p><code>Str</code> keeps its delimiter-stripped contents (the lexer's <code>Delimited</code> computes them), but the concrete tree holds <em>spans</em>, not values — so lowering reads the quoted source text back out and strips it itself. The payload is what makes a string token tell itself apart from a number, which is all <code>Term</code> needs.</p></div>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Str"><code>Str(str)</code>
+
+
+            </li>
+
+            <li id="item-Num"><code>Num</code>
+
+
+            </li>
+
+            <li id="item-Kw"><code>Kw</code>
+
+
+            </li>
+
+            <li id="item-Punct"><code>Punct</code>
+
+
+            </li>
+
+          </ul>
+
+        </section>
+
 
 
         <section class="item" id="item-json_rules">

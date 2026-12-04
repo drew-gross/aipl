@@ -25,69 +25,6 @@ atom  -&gt; Num | &quot;(&quot; expr &quot;)&quot;
         <h2 id="public">Public</h2>
 
 
-        <section class="item" id="item-CalcTok">
-          <h3>
-            <a class="anchor" href="#item-CalcTok">CalcTok</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant CalcTok</code></pre>
-
-          <div class="doc"><p>Two token kinds: digit runs, and every one-character operator or bracket. The grammar tells the operators apart by <code>Literal</code>, so their kind never has to. (Imported unaliased, against the usual <code>Literal as Lit</code>: this grammar's own AST already calls a case <code>Lit</code>, and an import colliding with a local is a hard error. The alias is a convention, not a requirement.)</p></div>
-
-
-
-          <ul class="cases">
-
-            <li id="item-Num"><code>Num</code>
-
-
-            </li>
-
-            <li id="item-Punct"><code>Punct</code>
-
-
-            </li>
-
-          </ul>
-
-        </section>
-
-
-
-        <section class="item" id="item-Calc">
-          <h3>
-            <a class="anchor" href="#item-Calc">Calc</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant Calc</code></pre>
-
-          <div class="doc"><p>The AST. <code>Bin</code> carries the operator's spelling rather than a case per operator — the grammar already lists them in its <code>Prec</code> table, and one arm in <code>eval_calc</code> per spelling keeps the two in step without a third enumeration.</p></div>
-
-
-
-          <ul class="cases">
-
-            <li id="item-Lit"><code>Lit(i64)</code>
-
-
-            </li>
-
-            <li id="item-Neg"><code>Neg(Calc)</code>
-
-
-            </li>
-
-            <li id="item-Bin"><code>Bin(str, Calc, Calc)</code>
-
-
-            </li>
-
-          </ul>
-
-        </section>
-
-
-
         <section class="item" id="item-calc_grammar">
           <h3>
             <a class="anchor" href="#item-calc_grammar">calc_grammar</a>
@@ -183,6 +120,69 @@ atom  -&gt; Num | &quot;(&quot; expr &quot;)&quot;
       <section class="group private">
         <h2 id="private">Private</h2>
         <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-CalcTok">
+          <h3>
+            <a class="anchor" href="#item-CalcTok">CalcTok</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant CalcTok</code></pre>
+
+          <div class="doc"><p>Two token kinds: digit runs, and every one-character operator or bracket. The grammar tells the operators apart by <code>Literal</code>, so their kind never has to. (Imported unaliased, against the usual <code>Literal as Lit</code>: this grammar's own AST already calls a case <code>Lit</code>, and an import colliding with a local is a hard error. The alias is a convention, not a requirement.)</p></div>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Num"><code>Num</code>
+
+
+            </li>
+
+            <li id="item-Punct"><code>Punct</code>
+
+
+            </li>
+
+          </ul>
+
+        </section>
+
+
+
+        <section class="item" id="item-Calc">
+          <h3>
+            <a class="anchor" href="#item-Calc">Calc</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant Calc</code></pre>
+
+          <div class="doc"><p>The AST. <code>Bin</code> carries the operator's spelling rather than a case per operator — the grammar already lists them in its <code>Prec</code> table, and one arm in <code>eval_calc</code> per spelling keeps the two in step without a third enumeration.</p></div>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Lit"><code>Lit(i64)</code>
+
+
+            </li>
+
+            <li id="item-Neg"><code>Neg(Calc)</code>
+
+
+            </li>
+
+            <li id="item-Bin"><code>Bin(str, Calc, Calc)</code>
+
+
+            </li>
+
+          </ul>
+
+        </section>
+
 
 
         <section class="item" id="item-CALC_RULES">

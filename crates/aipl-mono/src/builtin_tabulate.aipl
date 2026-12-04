@@ -42,7 +42,7 @@ fn rule(
 
 # A column of a table: what its header says, and the side its cells are padded on: `Right` (the
 # default) leaves the text on the left, and `Left` puts it on the right, as for numbers.
-struct Column { header: str, side: Direction = Right }
+pub struct Column { header: str, side: Direction = Right }
 
 # One row's line: each cell padded to a width, on a side, between `|`s. A row with more cells than
 # there are `(width, side)` pairs is cut off at the last pair.

@@ -25,7 +25,7 @@ import {
     wrapping_mul_assign as *=,
 } from builtins;
 
-variant Element =
+pub variant Element =
     | Column(
         children: Element[],
         spacing: u64 = 8,

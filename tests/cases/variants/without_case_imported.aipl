@@ -31,10 +31,10 @@ test({
 })
 --- file: solids.aipl ---
 # Shapes with an escape hatch.
-variant Shape = Circle(i64) | Square(i64) | Dot
+pub variant Shape = Circle(i64) | Square(i64) | Dot
 
 # The shapes with something to measure.
-variant Solid = Shape without Dot
+pub variant Solid = Shape without Dot
 
 pub fn measure(s: Solid) -> i64 {
     match (s) {

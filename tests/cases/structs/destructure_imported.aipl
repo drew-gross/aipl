@@ -30,6 +30,6 @@ test({
     """);
 })
 --- file: destructure_imported_lib.aipl ---
-struct Rec { a: i64, b: i64 }
+pub struct Rec { a: i64, b: i64 }
 
 pub fn make() -> Rec { a: 4, b: 5 }

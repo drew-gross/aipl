@@ -24,10 +24,10 @@ test({
     assert(out == "11\n");
 })
 --- file: color.aipl ---
-variant Color = A | B
+pub variant Color = A | B
 
 pub fn hue(self: Color) -> i64 { match (self) { A => 1, B => 2 } }
 --- file: size.aipl ---
-variant Size = A | C
+pub variant Size = A | C
 
 pub fn size_rank(self: Size) -> i64 { match (self) { A => 10, C => 20 } }

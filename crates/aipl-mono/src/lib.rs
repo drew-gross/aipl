@@ -234,6 +234,7 @@ pub fn lower_ctor_refs(program: &Program) -> Program {
                 })
             }
             Item::Struct(s) => Item::Struct(StructDecl {
+                is_pub: s.is_pub,
                 name: s.name.clone(),
                 doc: s.doc.clone(),
                 type_vars: s.type_vars.clone(),
@@ -615,6 +616,7 @@ pub fn lower_tuples(program: &Program) -> Program {
                 })
             }
             Item::Struct(s) => Item::Struct(StructDecl {
+                is_pub: s.is_pub,
                 name: s.name.clone(),
                 doc: s.doc.clone(),
                 type_vars: s.type_vars.clone(),
@@ -628,6 +630,7 @@ pub fn lower_tuples(program: &Program) -> Program {
                     .collect(),
             }),
             Item::Variant(v) => Item::Variant(VariantDecl {
+                is_pub: v.is_pub,
                 name: v.name.clone(),
                 doc: v.doc.clone(),
                 type_vars: v.type_vars.clone(),
@@ -660,6 +663,7 @@ pub fn lower_tuples(program: &Program) -> Program {
         .into_iter()
         .map(|name| {
             Item::Struct(StructDecl {
+                is_pub: false,
                 doc: None,
                 type_vars: tuple_template_vars(&name),
                 fields: fields_map.remove(&name).unwrap(),
@@ -1199,6 +1203,7 @@ impl GenericLowerer {
                 });
             }
             self.synth.push(Item::Struct(StructDecl {
+                is_pub: false,
                 doc: None,
                 name: aipl_syntax::SpanStr::synthetic(name.clone()),
                 type_vars: Vec::new(),
@@ -1225,6 +1230,7 @@ impl GenericLowerer {
                 });
             }
             self.synth.push(Item::Variant(VariantDecl {
+                is_pub: false,
                 doc: None,
                 name: aipl_syntax::SpanStr::synthetic(name.clone()),
                 type_vars: Vec::new(),
@@ -1459,6 +1465,7 @@ pub fn lower_generics(program: &Program) -> Result<Program, Error> {
                 Item::Struct(s) if s.is_generic() => item.clone(),
                 Item::Variant(v) if v.is_generic() => item.clone(),
                 Item::Struct(s) => Item::Struct(StructDecl {
+                    is_pub: s.is_pub,
                     doc: s.doc.clone(),
                     name: s.name.clone(),
                     type_vars: Vec::new(),
@@ -1479,6 +1486,7 @@ pub fn lower_generics(program: &Program) -> Result<Program, Error> {
                         .collect::<Result<_, Error>>()?,
                 }),
                 Item::Variant(v) => Item::Variant(VariantDecl {
+                    is_pub: v.is_pub,
                     doc: v.doc.clone(),
                     name: v.name.clone(),
                     type_vars: Vec::new(),
@@ -1924,6 +1932,7 @@ pub fn monomorphize(
         .syn_structs
         .drain()
         .map(|(name, fields)| StructDecl {
+            is_pub: false,
             doc: None,
             name: aipl_syntax::SpanStr::synthetic(name),
             type_vars: Vec::new(),
@@ -1941,6 +1950,7 @@ pub fn monomorphize(
         .syn_variants
         .drain()
         .map(|(name, cases)| VariantDecl {
+            is_pub: false,
             doc: None,
             name: aipl_syntax::SpanStr::synthetic(name),
             type_vars: Vec::new(),

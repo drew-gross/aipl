@@ -491,7 +491,7 @@
             <a class="anchor" href="#item-show_style">show_style</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn show_style(__spat$29232: ListStyle) -&#62; str</code></pre>
+          <pre class="signature"><code>pub fn show_style(__spat$29280: ListStyle) -&#62; str</code></pre>
 
           <div class="doc"><p>A <code>ListStyle</code> as the literal that builds it, defaults left out — <code>ListStyle {}</code> for the default style.</p></div>
 
@@ -526,69 +526,6 @@
           <div class="doc"><p><code>g</code> with every rule reference resolved: each <code>Named(name)</code> rewritten to the <code>NamedIdx(index)</code> of the production it names, so the driver resolves a reference by indexing rather than by comparing strings. Fails when a reference names no production, or when two productions share a name.</p><p>Idempotent — a <code>NamedIdx</code> passes through — so a grammar may be linked once and reused, or handed to <code>parse</code> unlinked and linked per call.</p></div>
 
 
-
-        </section>
-
-
-
-        <section class="item" id="item-Kind">
-          <h3>
-            <a class="anchor" href="#item-Kind">Kind</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant Kind</code></pre>
-
-          <div class="doc"><p>A token-kind type and an AST type for the <code>.test</code> block above. A real consumer declares its own pair; these exist because a <code>Grammar&lt;K, A&gt;</code> cannot be written down without both. (<code>Kind</code> rather than a <code>Kind</code> <em>constructor</em>: a constructor colliding with another top-level name in the same file is silently dropped.)</p></div>
-
-
-
-          <ul class="cases">
-
-            <li id="item-Atom"><code>Atom(str)</code>
-
-
-            </li>
-
-            <li id="item-Open"><code>Open</code>
-
-
-            </li>
-
-            <li id="item-Close"><code>Close</code>
-
-
-            </li>
-
-          </ul>
-
-        </section>
-
-
-
-        <section class="item" id="item-Node">
-          <h3>
-            <a class="anchor" href="#item-Node">Node</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant Node</code></pre>
-
-          <p class="undocumented">Undocumented.</p>
-
-
-
-          <ul class="cases">
-
-            <li id="item-Leaf"><code>Leaf(str)</code>
-
-
-            </li>
-
-            <li id="item-List"><code>List(Node[])</code>
-
-
-            </li>
-
-          </ul>
 
         </section>
 
@@ -784,6 +721,69 @@
 
           </ul>
 
+
+        </section>
+
+
+
+        <section class="item" id="item-Kind">
+          <h3>
+            <a class="anchor" href="#item-Kind">Kind</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant Kind</code></pre>
+
+          <div class="doc"><p>A token-kind type and an AST type for the <code>.test</code> block above. A real consumer declares its own pair; these exist because a <code>Grammar&lt;K, A&gt;</code> cannot be written down without both. (<code>Kind</code> rather than a <code>Kind</code> <em>constructor</em>: a constructor colliding with another top-level name in the same file is silently dropped.)</p></div>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Atom"><code>Atom(str)</code>
+
+
+            </li>
+
+            <li id="item-Open"><code>Open</code>
+
+
+            </li>
+
+            <li id="item-Close"><code>Close</code>
+
+
+            </li>
+
+          </ul>
+
+        </section>
+
+
+
+        <section class="item" id="item-Node">
+          <h3>
+            <a class="anchor" href="#item-Node">Node</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant Node</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Leaf"><code>Leaf(str)</code>
+
+
+            </li>
+
+            <li id="item-List"><code>List(Node[])</code>
+
+
+            </li>
+
+          </ul>
 
         </section>
 

@@ -230,21 +230,6 @@
 
 
 
-        <section class="item" id="item-SlotWalk">
-          <h3>
-            <a class="anchor" href="#item-SlotWalk">SlotWalk</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct SlotWalk</code></pre>
-
-          <div class="doc"><p>The slot list being built, and how many interior children have been numbered.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-slot_text">
           <h3>
             <a class="anchor" href="#item-slot_text">slot_text</a>
@@ -377,7 +362,7 @@
             <a class="anchor" href="#item-through">through</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn through(self: Span, __spat$5732: Span) -&#62; Span</code></pre>
+          <pre class="signature"><code>fn through(self: Span, __spat$5736: Span) -&#62; Span</code></pre>
 
           <div class="doc"><p>The span from <code>self</code>'s start through the other span's end — what two ends of a node, a first leaf and a last, cover between them. Nothing is checked about the order: a second span that ends before <code>self</code> starts gives a span that ends before it starts, exactly as <code>a.start..b.end</code> spelled out would.</p></div>
 
@@ -486,6 +471,21 @@
           <pre class="signature"><code>fn split_kid(acc: Parts, kid: Cst) -&#62; Parts</code></pre>
 
           <div class="doc"><p>One kid onto the accumulator: a token leaf contributes its span, an interior node contributes itself, trivia contributes nothing, and a group contributes whatever its three runs hold — which is the splice that makes it transparent.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-SlotWalk">
+          <h3>
+            <a class="anchor" href="#item-SlotWalk">SlotWalk</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct SlotWalk</code></pre>
+
+          <div class="doc"><p>The slot list being built, and how many interior children have been numbered.</p></div>
 
 
 

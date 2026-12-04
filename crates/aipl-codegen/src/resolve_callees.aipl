@@ -132,7 +132,7 @@ import { operator_named_forms, operator_spellings } from "./operator_named_forms
 import { pat_bindings } from "./pat.aipl";
 
 # The tree the lints are handed: a program whose every call says what it is to.
-variant ResolvedProgram = Program without Unresolved throughout
+pub variant ResolvedProgram = Program without Unresolved throughout
 
 variant ResolvedItem = Item without Unresolved throughout
 

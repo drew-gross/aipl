@@ -462,7 +462,7 @@ struct FileScope {
 ///
 /// Three passes over the files. The first gives each file a *local view*: the names it defines,
 /// mapped to their global ones (mangled, or for the root the original), and which of them another
-/// file may import: `pub` functions and every type. The second extends each view with what the file
+/// file may import: the `pub` ones. The second extends each view with what the file
 /// imports, checking that each name exists and that imports collide neither with the file's own
 /// items nor with each other. The third rewrites every item through its file's view into the one
 /// merged program, then expands what only the loader may (constants, named refinements, keyword
@@ -488,8 +488,8 @@ fn load_queue(
 
     // Pass 1: local view — names defined in the file map to their
     // (mangled or, for root, original) global names. Also record which
-    // names another file may *import*: `pub` functions and all types
-    // (structs/variants). A non-`pub` function is file-private.
+    // names another file may *import*: the `pub` declarations. The rest are
+    // file-private.
     let mut scopes: HashMap<&PathBuf, FileScope> = HashMap::new();
     // A variant's global name → its case names, for resolving `V.A` paths.
     let mut ctor_cases: HashMap<String, Vec<String>> = HashMap::new();
@@ -505,9 +505,9 @@ fn load_queue(
                     f.name.span.clone(),
                     f.visibility.is_pub(),
                 ),
-                Item::Struct(s) => (s.name.text.clone(), s.name.span.clone(), true),
-                Item::Variant(v) => (v.name.text.clone(), v.name.span.clone(), true),
-                Item::Refinement(r) => (r.name.text.clone(), r.name.span.clone(), true),
+                Item::Struct(s) => (s.name.text.clone(), s.name.span.clone(), s.is_pub),
+                Item::Variant(v) => (v.name.text.clone(), v.name.span.clone(), v.is_pub),
+                Item::Refinement(r) => (r.name.text.clone(), r.name.span.clone(), r.is_pub),
                 Item::Const(c) => (c.name.text.clone(), c.name.span.clone(), c.is_pub),
                 Item::Import(_) => unreachable!("imports stripped during load"),
             };
@@ -542,7 +542,7 @@ fn load_queue(
                 exports.insert(name);
             }
         }
-        // A variant's cases become importable constructors bound to the
+        // A variant's cases become constructors, importable when it is, bound to the
         // variant-qualified global `Case@VariantGlobal`. The defining file
         // gets each case in its own view (so `A` works there directly);
         // other files reach it via `import { A }` or `V.A`. A case name that
@@ -551,6 +551,7 @@ fn load_queue(
         // `V.A` — so a bare use can never silently pick one.
         let mut case_target: HashMap<String, String> = HashMap::new();
         let mut ambiguous: HashSet<String> = HashSet::new();
+        let mut public_cases: HashSet<String> = HashSet::new();
         for item in &file.items {
             if let Item::Variant(v) = item {
                 // Both concrete and generic variants scope their constructors
@@ -565,6 +566,9 @@ fn load_queue(
                         case_target.insert(c.clone(), format!("{c}@{vglobal}"));
                     }
                 }
+                if v.is_pub {
+                    public_cases.extend(cases.iter().cloned());
+                }
                 for c in &v.cases {
                     spans
                         .entry(c.name.text.clone())
@@ -578,7 +582,9 @@ fn load_queue(
                 continue;
             }
             view.insert(case.clone(), qualified);
-            exports.insert(case);
+            if public_cases.contains(&case) {
+                exports.insert(case);
+            }
         }
         scopes.insert(
             path,
@@ -617,7 +623,7 @@ fn load_queue(
                         ));
                     };
                     // The name exists in the source file, but only `pub`
-                    // functions (and types) may be imported.
+                    // declarations may be imported.
                     if !from_scope.is_some_and(|s| s.exports.contains(&n.name)) {
                         return Err(Error::at(
                             format!(
@@ -711,10 +717,11 @@ fn load_queue(
                 // A type or case the builtin's source defines: the name it has
                 // in that file, which is loaded because this file imports it.
                 let source = builtin.source_path(&builtin_root(project_root));
-                let found = source
-                    .as_ref()
-                    .and_then(|p| scopes.get(p))
-                    .and_then(|s| s.local_view.get(&n.name));
+                let found = source.as_ref().and_then(|p| scopes.get(p)).and_then(|s| {
+                    s.local_view
+                        .get(&n.name)
+                        .filter(|_| s.exports.contains(&n.name))
+                });
                 match found {
                     Some(mangled) => mangled.clone(),
                     None => {
@@ -1484,6 +1491,7 @@ fn rewrite_item(
             doc: f.doc.clone(),
         }),
         Item::Struct(s) => Item::Struct(StructDecl {
+            is_pub: s.is_pub,
             name: s.name.renamed(
                 view.get(&*s.name)
                     .cloned()
@@ -1512,6 +1520,7 @@ fn rewrite_item(
                 .collect(),
         }),
         Item::Variant(v) => Item::Variant(aipl_syntax::ast::VariantDecl {
+            is_pub: v.is_pub,
             name: v.name.renamed(
                 view.get(&*v.name)
                     .cloned()
@@ -1560,6 +1569,7 @@ fn rewrite_item(
         // target may name imported types, exactly as a variant's payloads do.
         // The case it excludes is a bare case name, which is never mangled.
         Item::Refinement(r) => Item::Refinement(aipl_syntax::ast::RefinementDecl {
+            is_pub: r.is_pub,
             name: r.name.renamed(
                 view.get(&*r.name)
                     .cloned()

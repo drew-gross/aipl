@@ -89,10 +89,10 @@ variant JsonTok = Str(str) | Num | Kw | Punct
 
 # The AST. `Number` keeps the source spelling (see the header); an `Object` keeps
 # its members in source order, a repeated key included.
-variant Json = Null | Bool(bool) | Number(str) | String(str) | Array(Json[]) | Object(Member[])
+pub variant Json = Null | Bool(bool) | Number(str) | String(str) | Array(Json[]) | Object(Member[])
 
 # One `"key": value` pair of an object.
-struct Member { key: str, value: Json }
+pub struct Member { key: str, value: Json }
 
 # Whitespace is recorded as **trivia** rather than skipped, so the concrete tree
 # covers every byte of the source and reconstructs it exactly. JSON has no

@@ -22,40 +22,6 @@
         <h2 id="public">Public</h2>
 
 
-        <section class="item" id="item-Piece">
-          <h3>
-            <a class="anchor" href="#item-Piece">Piece</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant Piece</code></pre>
-
-          <div class="doc"><p>One child of a node, reduced to what layout needs from it.</p><p>Whitespace never becomes a piece: the formatter decides the spacing, so the author's is read only where it changes meaning — which is the flag on a comment, and nowhere else.</p></div>
-
-
-
-          <ul class="cases">
-
-            <li id="item-Tok"><code>Tok(str)</code>
-
-
-            </li>
-
-            <li id="item-Node"><code>Node(Doc, str, str)</code>
-
-
-            </li>
-
-            <li id="item-Note"><code>Note(str, bool)</code>
-
-
-            </li>
-
-          </ul>
-
-        </section>
-
-
-
         <section class="item" id="item-format_cst">
           <h3>
             <a class="anchor" href="#item-format_cst">format_cst</a>
@@ -133,36 +99,38 @@
         </section>
 
 
+      </section>
 
-        <section class="item" id="item-Item">
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-Piece">
           <h3>
-            <a class="anchor" href="#item-Item">Item</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct Item</code></pre>
-
-          <div class="doc"><p>One item of a bracketed list: its layout, and what a sorted list orders it by.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-FKind">
-          <h3>
-            <a class="anchor" href="#item-FKind">FKind</a>
+            <a class="anchor" href="#item-Piece">Piece</a>
             <span class="kind kind-variant">variant</span>
           </h3>
-          <pre class="signature"><code>variant FKind</code></pre>
+          <pre class="signature"><code>variant Piece</code></pre>
 
-          <p class="undocumented">Undocumented.</p>
+          <div class="doc"><p>One child of a node, reduced to what layout needs from it.</p><p>Whitespace never becomes a piece: the formatter decides the spacing, so the author's is read only where it changes meaning — which is the flag on a comment, and nowhere else.</p></div>
 
 
 
           <ul class="cases">
 
-            <li id="item-Word"><code>Word</code>
+            <li id="item-Tok"><code>Tok(str)</code>
+
+
+            </li>
+
+            <li id="item-Node"><code>Node(Doc, str, str)</code>
+
+
+            </li>
+
+            <li id="item-Note"><code>Note(str, bool)</code>
 
 
             </li>
@@ -171,13 +139,6 @@
 
         </section>
 
-
-      </section>
-
-
-      <section class="group private">
-        <h2 id="private">Private</h2>
-        <p class="note">Not importable from another file.</p>
 
 
         <section class="item" id="item-fmt_node">
@@ -405,6 +366,21 @@
 
 
 
+        <section class="item" id="item-Item">
+          <h3>
+            <a class="anchor" href="#item-Item">Item</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Item</code></pre>
+
+          <div class="doc"><p>One item of a bracketed list: its layout, and what a sorted list orders it by.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-list_items">
           <h3>
             <a class="anchor" href="#item-list_items">list_items</a>
@@ -430,6 +406,30 @@
           <div class="doc"><p>One item, laid out and keyed.</p></div>
 
 
+
+        </section>
+
+
+
+        <section class="item" id="item-FKind">
+          <h3>
+            <a class="anchor" href="#item-FKind">FKind</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant FKind</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Word"><code>Word</code>
+
+
+            </li>
+
+          </ul>
 
         </section>
 

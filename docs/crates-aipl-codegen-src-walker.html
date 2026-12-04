@@ -22,6 +22,43 @@
         <h2 id="public">Public</h2>
 
 
+        <section class="item" id="item-FmtError">
+          <h3>
+            <a class="anchor" href="#item-FmtError">FmtError</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct FmtError</code></pre>
+
+          <div class="doc"><p>A formatter failure. Mirrors <code>lexer.aipl</code>'s <code>LexError</code>; the Rust walker's span-less <code>Error::msg</code> case (past the last token) becomes a message carrying &quot;(at end of input)&quot; with an empty span at EOF — see <code>err_here</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-format_program">
+          <h3>
+            <a class="anchor" href="#item-format_program">format_program</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn format_program(src: str, width: u64) -&#62; str!FmtError</code></pre>
+
+          <div class="doc"><p>Format <code>src</code> at <code>width</code>, from source text to laid-out source text: lex it, walk the tokens into a <code>Doc</code>, then print. This is the whole formatter as far as the Rust side is concerned — arrays cannot cross the FFI as arguments, so the token stream is produced here rather than marshalled in.</p><p>The caller still owns the surrounding steps that are not layout: splitting off trailing <code>--- section ---</code> blocks, stripping trailing whitespace, validating with the real parser, and the token-preservation check.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
         <section class="item" id="item-FmtKind">
           <h3>
             <a class="anchor" href="#item-FmtKind">FmtKind</a>
@@ -179,277 +216,6 @@
 
         </section>
 
-
-
-        <section class="item" id="item-FmtError">
-          <h3>
-            <a class="anchor" href="#item-FmtError">FmtError</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct FmtError</code></pre>
-
-          <div class="doc"><p>A formatter failure. Mirrors <code>lexer.aipl</code>'s <code>LexError</code>; the Rust walker's span-less <code>Error::msg</code> case (past the last token) becomes a message carrying &quot;(at end of input)&quot; with an empty span at EOF — see <code>err_here</code>.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-ListStyle">
-          <h3>
-            <a class="anchor" href="#item-ListStyle">ListStyle</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant ListStyle</code></pre>
-
-          <div class="doc"><p>The bracket pair (and flat-mode edge spacing) of a comma list. Braces that read as words get inner spaces when flat (<code>{ a, b }</code>); the rest hug their contents (<code>(a, b)</code>, <code>[a]</code>, <code>#{a}</code>, <code>&lt;T: any&gt;</code>). Type-position lists (<code>TyParens</code>, <code>Angles</code>) take no trailing comma when broken — the grammar doesn't allow one there.</p></div>
-
-
-
-          <ul class="cases">
-
-            <li id="item-Parens"><code>Parens</code>
-
-
-            </li>
-
-            <li id="item-Brackets"><code>Brackets</code>
-
-
-            </li>
-
-            <li id="item-HashBraces"><code>HashBraces</code>
-
-
-            </li>
-
-            <li id="item-DescBraces"><code>DescBraces</code>
-
-
-            </li>
-
-            <li id="item-AscBraces"><code>AscBraces</code>
-
-
-            </li>
-
-            <li id="item-SpacedBraces"><code>SpacedBraces</code>
-
-
-            </li>
-
-            <li id="item-Angles"><code>Angles</code>
-
-
-            </li>
-
-            <li id="item-TyParens"><code>TyParens</code>
-
-
-            </li>
-
-            <li id="item-Exclusions"><code>Exclusions</code>
-
-
-            </li>
-
-            <li id="item-SpacedBracesNoTrailing"><code>SpacedBracesNoTrailing</code>
-
-
-            </li>
-
-          </ul>
-
-        </section>
-
-
-
-        <section class="item" id="item-ListShape">
-          <h3>
-            <a class="anchor" href="#item-ListShape">ListShape</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct ListShape</code></pre>
-
-          <div class="doc"><p>A style's brackets and the two layout bits, unpacked. The Rust version returns a 4-tuple from a <code>match</code>; a struct names the bits at the use site.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-format_program">
-          <h3>
-            <a class="anchor" href="#item-format_program">format_program</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>pub fn format_program(src: str, width: u64) -&#62; str!FmtError</code></pre>
-
-          <div class="doc"><p>Format <code>src</code> at <code>width</code>, from source text to laid-out source text: lex it, walk the tokens into a <code>Doc</code>, then print. This is the whole formatter as far as the Rust side is concerned — arrays cannot cross the FFI as arguments, so the token stream is produced here rather than marshalled in.</p><p>The caller still owns the surrounding steps that are not layout: splitting off trailing <code>--- section ---</code> blocks, stripping trailing whitespace, validating with the real parser, and the token-preservation check.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-WImport">
-          <h3>
-            <a class="anchor" href="#item-WImport">WImport</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct WImport</code></pre>
-
-          <div class="doc"><p>One import, plus the key <code>program</code> will order it by.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-VCase">
-          <h3>
-            <a class="anchor" href="#item-VCase">VCase</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct VCase</code></pre>
-
-          <div class="doc"><p>One variant case: its leading comments (rendered above it) and the case itself.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-WCases">
-          <h3>
-            <a class="anchor" href="#item-WCases">WCases</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct WCases</code></pre>
-
-          <p class="undocumented">Undocumented.</p>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-ImportEntry">
-          <h3>
-            <a class="anchor" href="#item-ImportEntry">ImportEntry</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct ImportEntry</code></pre>
-
-          <div class="doc"><p>One hoisted import: the statement, and the key <code>program</code> orders it by.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-WProgram">
-          <h3>
-            <a class="anchor" href="#item-WProgram">WProgram</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct WProgram</code></pre>
-
-          <p class="undocumented">Undocumented.</p>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-WEntries">
-          <h3>
-            <a class="anchor" href="#item-WEntries">WEntries</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct WEntries</code></pre>
-
-          <div class="doc"><p>A block's entries, plus the offset the next blank-line decision measures from.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-WNames">
-          <h3>
-            <a class="anchor" href="#item-WNames">WNames</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct WNames</code></pre>
-
-          <div class="doc"><p>A bare comma-separated identifier list up to (not consuming) <code>end</code> — binder names and constructor-pattern bindings, which are names rather than types.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-Seg">
-          <h3>
-            <a class="anchor" href="#item-Seg">Seg</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct Seg</code></pre>
-
-          <div class="doc"><p>One postfix segment, tagged so a long chain can break before each <em>call</em> rather than exploding an inner argument list.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-WSegs">
-          <h3>
-            <a class="anchor" href="#item-WSegs">WSegs</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct WSegs</code></pre>
-
-          <p class="undocumented">Undocumented.</p>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-WSeg">
-          <h3>
-            <a class="anchor" href="#item-WSeg">WSeg</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct WSeg</code></pre>
-
-          <p class="undocumented">Undocumented.</p>
-
-
-
-        </section>
-
-
-      </section>
-
-
-      <section class="group private">
-        <h2 id="private">Private</h2>
-        <p class="note">Not importable from another file.</p>
 
 
         <section class="item" id="item-new_walker">
@@ -683,9 +449,93 @@
             <a class="anchor" href="#item-take_comment">take_comment</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn take_comment(self: W, __spat$14567: Span) -&#62; W</code></pre>
+          <pre class="signature"><code>fn take_comment(self: W, __spat$14571: Span) -&#62; W</code></pre>
 
           <div class="doc"><p>Consume comment <code>c</code>: step past it and mark it as the last thing emitted. The Rust <code>pop_front</code> + <code>last_end</code> update, as one move.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-ListStyle">
+          <h3>
+            <a class="anchor" href="#item-ListStyle">ListStyle</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant ListStyle</code></pre>
+
+          <div class="doc"><p>The bracket pair (and flat-mode edge spacing) of a comma list. Braces that read as words get inner spaces when flat (<code>{ a, b }</code>); the rest hug their contents (<code>(a, b)</code>, <code>[a]</code>, <code>#{a}</code>, <code>&lt;T: any&gt;</code>). Type-position lists (<code>TyParens</code>, <code>Angles</code>) take no trailing comma when broken — the grammar doesn't allow one there.</p></div>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Parens"><code>Parens</code>
+
+
+            </li>
+
+            <li id="item-Brackets"><code>Brackets</code>
+
+
+            </li>
+
+            <li id="item-HashBraces"><code>HashBraces</code>
+
+
+            </li>
+
+            <li id="item-DescBraces"><code>DescBraces</code>
+
+
+            </li>
+
+            <li id="item-AscBraces"><code>AscBraces</code>
+
+
+            </li>
+
+            <li id="item-SpacedBraces"><code>SpacedBraces</code>
+
+
+            </li>
+
+            <li id="item-Angles"><code>Angles</code>
+
+
+            </li>
+
+            <li id="item-TyParens"><code>TyParens</code>
+
+
+            </li>
+
+            <li id="item-Exclusions"><code>Exclusions</code>
+
+
+            </li>
+
+            <li id="item-SpacedBracesNoTrailing"><code>SpacedBracesNoTrailing</code>
+
+
+            </li>
+
+          </ul>
+
+        </section>
+
+
+
+        <section class="item" id="item-ListShape">
+          <h3>
+            <a class="anchor" href="#item-ListShape">ListShape</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct ListShape</code></pre>
+
+          <div class="doc"><p>A style's brackets and the two layout bits, unpacked. The Rust version returns a 4-tuple from a <code>match</code>; a struct names the bits at the use site.</p></div>
 
 
 
@@ -961,6 +811,21 @@
           <pre class="signature"><code>fn with_last(self: Doc[], d: Doc) -&#62; Doc[]</code></pre>
 
           <div class="doc"><p>Replace the last element of <code>self</code> — how the block builder rewrites the entry it just pushed (AIPL has no <code>last_mut</code>).</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-WImport">
+          <h3>
+            <a class="anchor" href="#item-WImport">WImport</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct WImport</code></pre>
+
+          <div class="doc"><p>One import, plus the key <code>program</code> will order it by.</p></div>
 
 
 
@@ -1253,6 +1118,36 @@
 
 
 
+        <section class="item" id="item-VCase">
+          <h3>
+            <a class="anchor" href="#item-VCase">VCase</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct VCase</code></pre>
+
+          <div class="doc"><p>One variant case: its leading comments (rendered above it) and the case itself.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-WCases">
+          <h3>
+            <a class="anchor" href="#item-WCases">WCases</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct WCases</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-variant_item">
           <h3>
             <a class="anchor" href="#item-variant_item">variant_item</a>
@@ -1288,7 +1183,7 @@
             <a class="anchor" href="#item-refinement_item">refinement_item</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn refinement_item(self: W, name: str, params: Doc) -&#62; WDoc!FmtError</code></pre>
+          <pre class="signature"><code>fn refinement_item(self: W, opening: Doc) -&#62; WDoc!FmtError</code></pre>
 
           <div class="doc"><p><code>variant V = Base without C</code>: the refined type, laid out as any type is, so a <code>without (A, B)</code> list breaks when the line is too long.</p></div>
 
@@ -1396,6 +1291,36 @@
           <pre class="signature"><code>fn variant_body(cases: VCase[]) -&#62; Doc[]</code></pre>
 
           <div class="doc"><p>The cases laid out: the first sits inline after <code>=</code>; each later one is preceded by a <code>Line</code> and its <code>| </code> separator, with its leading comments above it. The first case's <code>| </code> is an <code>IfBroken</code>, so it appears only in the broken layout — the same normalization a list's trailing comma gets, just at the other end.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-ImportEntry">
+          <h3>
+            <a class="anchor" href="#item-ImportEntry">ImportEntry</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct ImportEntry</code></pre>
+
+          <div class="doc"><p>One hoisted import: the statement, and the key <code>program</code> orders it by.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-WProgram">
+          <h3>
+            <a class="anchor" href="#item-WProgram">WProgram</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct WProgram</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
 
 
 
@@ -1516,6 +1441,21 @@
           <pre class="signature"><code>fn item(self: W) -&#62; WDoc!FmtError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-pub_head">
+          <h3>
+            <a class="anchor" href="#item-pub_head">pub_head</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn pub_head(self: W) -&#62; WDocs</code></pre>
+
+          <div class="doc"><p>The <code>pub</code> a declaration opens with, if it does, as the start of its layout.</p></div>
 
 
 
@@ -1733,6 +1673,21 @@
 
 
 
+        <section class="item" id="item-WEntries">
+          <h3>
+            <a class="anchor" href="#item-WEntries">WEntries</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct WEntries</code></pre>
+
+          <div class="doc"><p>A block's entries, plus the offset the next blank-line decision measures from.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-block">
           <h3>
             <a class="anchor" href="#item-block">block</a>
@@ -1813,7 +1768,7 @@
             <a class="anchor" href="#item-range_has_stmt">range_has_stmt</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn range_has_stmt(self: W, __spat$66087: Span) -&#62; bool</code></pre>
+          <pre class="signature"><code>fn range_has_stmt(self: W, __spat$66025: Span) -&#62; bool</code></pre>
 
           <div class="doc"><p>Whether any token in <code>[lo, hi)</code> is a <code>;</code> or a <code>fn</code>. A loop, not recursion: this scans every token of a block, so on a large one the recursive form ran the native stack out (AIPL does not guarantee tail-call elimination).</p></div>
 
@@ -2083,6 +2038,21 @@
 
 
 
+        <section class="item" id="item-WNames">
+          <h3>
+            <a class="anchor" href="#item-WNames">WNames</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct WNames</code></pre>
+
+          <div class="doc"><p>A bare comma-separated identifier list up to (not consuming) <code>end</code> — binder names and constructor-pattern bindings, which are names rather than types.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-field_binder_list">
           <h3>
             <a class="anchor" href="#item-field_binder_list">field_binder_list</a>
@@ -2104,6 +2074,51 @@
             <span class="kind kind-fn">fn</span>
           </h3>
           <pre class="signature"><code>fn ident_list(self: W, end: str, acc0: str[]) -&#62; WNames</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Seg">
+          <h3>
+            <a class="anchor" href="#item-Seg">Seg</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Seg</code></pre>
+
+          <div class="doc"><p>One postfix segment, tagged so a long chain can break before each <em>call</em> rather than exploding an inner argument list.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-WSegs">
+          <h3>
+            <a class="anchor" href="#item-WSegs">WSegs</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct WSegs</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-WSeg">
+          <h3>
+            <a class="anchor" href="#item-WSeg">WSeg</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct WSeg</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 

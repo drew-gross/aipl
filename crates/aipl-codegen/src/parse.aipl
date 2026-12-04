@@ -1269,7 +1269,7 @@ pub fn parse_cst<K: variant, A: any>(
 #
 # A fault in the grammar itself — an unresolved reference, a rule that would loop
 # — is not the input's, and is the `!ParseError` of the call.
-struct Recovered { cst: Cst?, errors: ParseError[] }
+pub struct Recovered { cst: Cst?, errors: ParseError[] }
 
 # `parse_cst` that goes on past a missing `Expect`: the tree it recovered to, and
 # every error found on the way — see `Recovered`. Links `g` as `parse_cst` does.
@@ -1294,7 +1294,7 @@ pub fn parse_cst_recovering<K: variant, A: any>(
 # and matches every production it reaches; the parse is identical, only slower.
 # Analysis is a cost worth paying exactly once per grammar and never once per
 # source.
-struct Prepared<K: variant, A: any> {
+pub struct Prepared<K: variant, A: any> {
     grammar: LinkedGrammar<K, A>,
     firsts: First<K>[],
     labels: #{str}[],

@@ -490,6 +490,7 @@ fn set_order(v: &FfiValue) -> R<ast::SetOrder> {
 fn struct_decl(v: &FfiValue) -> R<ast::StructDecl> {
     Ok(ast::StructDecl {
         name: span_str(field(v, "name")?)?,
+        is_pub: flag(field(v, "is_pub")?)?,
         doc: maybe(field(v, "doc")?, text)?,
         type_vars: each(field(v, "type_vars")?, type_param)?,
         fields: each(field(v, "fields")?, field_decl)?,
@@ -513,6 +514,7 @@ fn field_decl(v: &FfiValue) -> R<ast::FieldDecl> {
 fn variant_decl(v: &FfiValue) -> R<ast::VariantDecl> {
     Ok(ast::VariantDecl {
         name: span_str(field(v, "name")?)?,
+        is_pub: flag(field(v, "is_pub")?)?,
         doc: maybe(field(v, "doc")?, text)?,
         type_vars: each(field(v, "type_vars")?, type_param)?,
         cases: each(field(v, "cases")?, variant_case)?,
@@ -522,6 +524,7 @@ fn variant_decl(v: &FfiValue) -> R<ast::VariantDecl> {
 fn refinement_decl(v: &FfiValue) -> R<ast::RefinementDecl> {
     Ok(ast::RefinementDecl {
         name: span_str(field(v, "name")?)?,
+        is_pub: flag(field(v, "is_pub")?)?,
         doc: maybe(field(v, "doc")?, text)?,
         type_vars: each(field(v, "type_vars")?, type_param)?,
         target: ty(field(v, "target")?)?,

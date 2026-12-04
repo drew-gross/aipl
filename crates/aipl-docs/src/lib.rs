@@ -714,10 +714,10 @@ mod tests {
 
 import { print } from builtins;
 
-struct Point { x: i64, y: i64 }
+pub struct Point { x: i64, y: i64 }
 
 # A shape.
-variant Shape =
+pub variant Shape =
     # A circle of radius `r`.
     | Circle(r: i64)
     | Empty

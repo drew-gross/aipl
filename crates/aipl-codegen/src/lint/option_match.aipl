@@ -37,7 +37,7 @@ import { lint_function_messages, lint_message } from "./lint_hit.aipl";
 
 # A `match` of exactly a `some(binder)` arm and a `none` arm, in either order: the
 # value matched, the name the payload is bound to, and the two arms' bodies.
-struct OptionMatch { scrutinee: Expr, binder: str, some_body: Expr, none_body: Expr }
+pub struct OptionMatch { scrutinee: Expr, binder: str, some_body: Expr, none_body: Expr }
 
 # `self` as an [`OptionMatch`], when it is one. `some` binds exactly its payload and
 # `none` binds nothing; a catch-all, a third arm, `some(..)` or a payload-less `some`

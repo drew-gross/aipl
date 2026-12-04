@@ -19,17 +19,17 @@ import { Card, Deck, Record, add_records } from "./metagame.aipl";
 
 # The decks that played one number of copies of a card: `copies` of it, how many `decks` there were,
 # and their `record` added up.
-struct Tally { copies: u64, decks: u64, record: Record }
+pub struct Tally { copies: u64, decks: u64, record: Record }
 
 # One card of the hull: the `section` it is listed under, its `name`, and a tally for each number of
 # copies the decks played, fewest first (none of it among them, when some deck did not play it). A
 # card of the main deck is counted by its main-deck copies, and one of the sideboard by its
 # sideboard
 # copies.
-struct HullCard { section: str, name: str, tallies: Tally[] }
+pub struct HullCard { section: str, name: str, tallies: Tally[] }
 
 # The hull of an archetype: its cards, and the `baseline` record of all its decks.
-struct Hull { baseline: Record, cards: HullCard[] }
+pub struct Hull { baseline: Record, cards: HullCard[] }
 
 # The name of the part of a deck that its cards are listed under when they are in the sideboard.
 let SIDEBOARD = "Sideboard";

@@ -27,7 +27,7 @@ import { Generic, Named, Ty, Unit, show_ty } from "./ty.aipl";
 #
 # Parser-local: the AST has no statement node, so this shape exists only between
 # the production and the fold.
-variant Stmt =
+pub variant Stmt =
     | Let(name: str, name_span: Span, ty: Ty?, value: Expr)
     | Mut(name: str, name_span: Span, ty: Ty?, value: Expr)
     # `let (a, b) = v;`, `let Case(a) = v;`, `let T { x } = v;` and the `mut` struct
@@ -59,18 +59,18 @@ variant Stmt =
 # A parsed function body, before the return type is in scope to name the struct
 # the shorthand constructs. Parser-local: by the time a `Function` is built the
 # sugar is gone.
-variant ParsedBody = Block(Expr) | Construct(FieldInit[], Span)
+pub variant ParsedBody = Block(Expr) | Construct(FieldInit[], Span)
 
 # One function attribute, `.test({ .. })` or `.benchmark({ .. })`: which one
 # (`name`), its block, the functions declared inside the block, and the span of
 # the attribute name, which is where a duplicate is reported.
-struct FnAttr { name: str, body: Expr, fns: Function[], span: Span }
+pub struct FnAttr { name: str, body: Expr, fns: Function[], span: Span }
 
 # A `.test` block's contents as its production hands them up: the functions
 # declared in it, and the statement chain — `none` while nothing has followed
 # yet, which is how `test_tail` tells "the expression before the `;` was the
 # block's value" from "the rest of the block follows".
-struct TestBlock { fns: Function[], body: Expr? }
+pub struct TestBlock { fns: Function[], body: Expr? }
 
 # The body, with the struct-literal shorthand resolved. What it builds is
 # exactly the `EConstruct` the long form parses to, so nothing downstream of the

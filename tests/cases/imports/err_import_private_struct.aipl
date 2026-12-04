@@ -1,0 +1,13 @@
+# A struct is importable only when it is `pub`, as a function is.
+
+import { P } from "./types.aipl";
+
+fn keep(p: P) -> P { p }
+--- file: types.aipl ---
+struct P { x: i64 }
+--- check --compile ---
+error: "P" is private; mark it `pub` in types.aipl to import it
+ --> ./tests/cases/imports/err_import_private_struct.aipl:3:10
+  |
+3 | import { P } from "./types.aipl";
+  |          ^

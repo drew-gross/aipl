@@ -1,0 +1,15 @@
+# The cases of a variant that is not `pub` are not importable either.
+
+import { A } from "./types.aipl";
+
+fn make() {
+    A;
+}
+--- file: types.aipl ---
+variant V = A | B
+--- check --compile ---
+error: "A" is private; mark it `pub` in types.aipl to import it
+ --> ./tests/cases/imports/err_import_private_case.aipl:3:10
+  |
+3 | import { A } from "./types.aipl";
+  |          ^

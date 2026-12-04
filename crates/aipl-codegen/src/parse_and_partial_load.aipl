@@ -40,7 +40,7 @@ import { resolve_callees } from "./resolve_callees.aipl";
 
 # A file as far as the loader has been ported: the program, and the lint errors it
 # has: the hits no `#[allow]` squelches, and the markers that squelch nothing.
-struct PartialLoad { program: Program, lints: FilledHit[], type_uses: Span[] = [] }
+pub struct PartialLoad { program: Program, lints: FilledHit[], type_uses: Span[] = [] }
 
 # `aipl_parse_surface_file`, then the steps of loading that happen per file and need
 # nothing from any other.

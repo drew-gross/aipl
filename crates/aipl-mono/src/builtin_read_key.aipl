@@ -6,7 +6,7 @@
 import { drop_first, equal as ==, first, not_equal as !=, push, read_byte } from builtins;
 
 # One key press: an arrow key, or the byte of any other key.
-variant Key = UpArrow | DownArrow | LeftArrow | RightArrow | Other(u8)
+pub variant Key = UpArrow | DownArrow | LeftArrow | RightArrow | Other(u8)
 
 # The first two bytes of an arrow key's three, `ESC [ A` for up.
 let ESCAPE: u8 = 27;

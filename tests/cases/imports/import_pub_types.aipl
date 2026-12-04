@@ -1,0 +1,28 @@
+# A `pub` type is importable, and a `pub` variant makes every one of its cases importable.
+
+import { equal as ==, wrapping_add as + } from builtins;
+import { Circle, Point, Round, Shape, Square } from "./types.aipl";
+
+fn area(shape: Shape) -> i64 {
+    match (shape) {
+        Circle(r) => r,
+        Square(p) => p.x + p.y,
+    }
+}.test({
+    assert(area(Circle(2)) == 2);
+    assert(area(Square(Point { x: 3, y: 4 })) == 7);
+})
+
+fn radius(shape: Round) -> i64 {
+    match (shape) {
+        Circle(r) => r,
+    }
+}.test({
+    assert(radius(Circle(5)) == 5);
+})
+--- file: types.aipl ---
+pub struct Point { x: i64, y: i64 }
+
+pub variant Shape = Circle(i64) | Square(Point)
+
+pub variant Round = Shape without Square

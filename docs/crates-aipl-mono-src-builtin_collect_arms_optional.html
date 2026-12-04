@@ -20,6 +20,28 @@
         <h2 id="public">Public</h2>
 
 
+        <section class="item" id="item-collect_arms_optional">
+          <h3>
+            <a class="anchor" href="#item-collect_arms_optional">collect_arms_optional</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn collect_arms_optional&#60;T: variant&#62;(self: T?, arm: Case&#60;T&#62;) -&#62; T?</code></pre>
+
+          <div class="doc"><p><code>self</code> if what it carries is the case <code>arm</code>, and otherwise <code>none</code>.</p><p>The form of <code>collect_arms</code> for an optional receiver. The checker types a call of <code>collect_arms</code> and emits this builtin for it, so no file names it but this one's own tests.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
         <section class="item" id="item-Shape">
           <h3>
             <a class="anchor" href="#item-Shape">Shape</a>
@@ -53,23 +75,7 @@
         </section>
 
 
-
-        <section class="item" id="item-collect_arms_optional">
-          <h3>
-            <a class="anchor" href="#item-collect_arms_optional">collect_arms_optional</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>pub fn collect_arms_optional&#60;T: variant&#62;(self: T?, arm: Case&#60;T&#62;) -&#62; T?</code></pre>
-
-          <div class="doc"><p><code>self</code> if what it carries is the case <code>arm</code>, and otherwise <code>none</code>.</p><p>The form of <code>collect_arms</code> for an optional receiver. The checker types a call of <code>collect_arms</code> and emits this builtin for it, so no file names it but this one's own tests.</p></div>
-
-
-
-        </section>
-
-
       </section>
-
 
 
     </main>

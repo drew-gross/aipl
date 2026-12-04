@@ -46,7 +46,7 @@ import { trim_end_while } from "./trim_end_while.aipl";
 # A layout tree: the layouts a printer may choose from, with the width limit
 # deciding which. Each `Group` renders flat when it fits and breaks otherwise,
 # and every other case says what it contributes in each of those two states.
-variant Doc =
+pub variant Doc =
     # A verbatim literal. A multi-line one forces a break.
     | Text(str)
     # A sequence, laid out in order.

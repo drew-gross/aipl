@@ -5,7 +5,7 @@
 
 import { wrapping_add as +, wrapping_mul as * } from builtins;
 
-struct Rect { width: i64, height: i64 }
+pub struct Rect { width: i64, height: i64 }
 
 fn area(Rect { width, height }) -> i64 { width * height }
 

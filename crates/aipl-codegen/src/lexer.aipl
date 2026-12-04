@@ -73,7 +73,7 @@ import { has, to_set } from sets;
 # offset (a `str` is text, and two equal strings from different places are
 # equal), so the span rides alongside. That costs 16 bytes over a bare `str`,
 # and buys every function downstream one parameter instead of two.
-struct SpanStr { text: str, span: Span }
+pub struct SpanStr { text: str, span: Span }
 
 # `src[at]` paired with `at` — the only way a `SpanStr` is made, so its
 # text-matches-span invariant holds by construction. Slicing clamps, so an
@@ -114,7 +114,7 @@ pub fn span_str(src: str, at: Span) -> SpanStr { text: src[at], span: at }.test(
 # The text is carried rather than recovered by slicing (`src[t.span]`, as it
 # used to be) so that holding a token is enough: a parser does not thread the
 # source alongside its token list just to read a token back.
-struct Token<K> { kind: K, text: SpanStr }
+pub struct Token<K> { kind: K, text: SpanStr }
 
 # How a rule turns its matched token into a kind `K`: a fixed set of options.
 #
@@ -124,7 +124,7 @@ struct Token<K> { kind: K, text: SpanStr }
 # content, and numeric `Int`/`Float` runs, whose emit parses the digits itself).
 # The two never overlap — a matcher either strips delimiters or has none — so
 # one notion serves both, always handing over the meaningful content.
-variant Emit<K> =
+pub variant Emit<K> =
     # A finished kind for a valueless token: punctuation, an operator.
     | Bare(K)
     # Applies a constructor to the token's content string.
@@ -141,7 +141,7 @@ variant Emit<K> =
 
 # Why a lex failed: what went wrong, and the span of the offending source
 # (absolute into the lexed string — slice it to show the offender).
-struct LexError { message: str, span: Span }
+pub struct LexError { message: str, span: Span }
 
 # One token shape, as plain data. Char classes and fixed spellings are both
 # spelled as strings (class membership via `contains`, a spelling matched
@@ -163,7 +163,7 @@ struct LexError { message: str, span: Span }
 # char literal is likewise not a matcher: a consumer lexes it as a single-quoted
 # `Delimited` string and enforces the one-char shape in a `Try` emit (see
 # `lex_aipl.aipl`'s `char_lit_emit`).
-variant Matcher =
+pub variant Matcher =
     # A maximal run of chars in `cont`. `first` restricts what may *open* the
     # run and defaults to `cont`, so the usual shape — one class for the whole
     # token — is a single argument (`CharRun(digits)`, and whitespace runs),
@@ -359,7 +359,7 @@ struct ModeFrame { mode: i64, open: Span, unterminated: str }
 # apart as separate descriptions. Empty means "not highlighted", which is what a
 # `skip` rule wants. The same hint on the syntactic half is
 # `Production.scope` in `grammar.aipl`.
-struct TokenRule<K> {
+pub struct TokenRule<K> {
     matcher: Matcher,
     emit: Emit<K>,
     skip: bool = false,
@@ -386,7 +386,7 @@ struct TokenRule<K> {
 # What `lex` returns: the emitted tokens, and the trivia side-channel — the
 # recorded matches of every `trivia: true` rule, in source order. Silent
 # `skip` matches appear in neither.
-struct LexResult<K> { tokens: Token<K>[], trivia: Token<K>[] }
+pub struct LexResult<K> { tokens: Token<K>[], trivia: Token<K>[] }
 
 # `self` with every `skip` rule turned into a `trivia` rule: nothing is
 # dropped, so every byte of a lexed source is accounted for by some token or
@@ -1036,7 +1036,7 @@ fn toks(tokens: Token<Kind>[]) -> LexResult<Kind> { tokens, trivia: [] }
 # side-channel. `TokenRule.scope` exists so that one rule set describes a
 # language's lexical structure *once*, for the lexer and the highlighter both;
 # this is that hint read per token rather than per rule.
-struct ScopeSpan { span: Span, scope: str }
+pub struct ScopeSpan { span: Span, scope: str }
 
 # What a drive of the rule set should gather. One loop serves every consumer, and
 # this is what keeps each from paying for the others: a parse wants tokens and

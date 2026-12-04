@@ -4,7 +4,7 @@
 import { equal as == } from builtins;
 
 # The primitive types, `aipl_syntax::ast::Primitive` case for case.
-variant Prim = I8 | I16 | I32 | I64 | U8 | U16 | U32 | U64 | Bool | Char | Str
+pub variant Prim = I8 | I16 | I32 | I64 | U8 | U16 | U32 | U64 | Bool | Char | Str
 
 # The spelling that names this primitive in source. The inverse of
 # `prim_from_name`, and the two are asserted to round-trip below.

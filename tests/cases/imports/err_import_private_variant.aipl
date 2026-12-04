@@ -1,0 +1,13 @@
+# A variant is importable only when it is `pub`, as a function is.
+
+import { V } from "./types.aipl";
+
+fn keep(v: V) -> V { v }
+--- file: types.aipl ---
+variant V = A | B
+--- check --compile ---
+error: "V" is private; mark it `pub` in types.aipl to import it
+ --> ./tests/cases/imports/err_import_private_variant.aipl:3:10
+  |
+3 | import { V } from "./types.aipl";
+  |          ^

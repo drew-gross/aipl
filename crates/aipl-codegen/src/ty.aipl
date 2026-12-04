@@ -9,7 +9,7 @@ import { I64, Prim, Str, prim_name } from "./prim.aipl";
 # A type parameter is written as an ordinary identifier and reaches the parser's
 # output as `Named`; `promoted` is what turns the ones a declaration declared
 # into `TypeVar`s afterwards.
-variant Ty =
+pub variant Ty =
     | Unit
     | Primitive(Prim)
     | Named(str)
@@ -32,7 +32,7 @@ variant Ty =
 # checker knows how to exclude: the empty array literal, `[]`, or a case of a
 # variant, by its declared name, or such a case left out of everything the type holds
 # too (`C throughout`).
-variant Exclusion = EmptyArray | NamedCase(str) | Throughout(str)
+pub variant Exclusion = EmptyArray | NamedCase(str) | Throughout(str)
 
 # The excluded value as the user writes it after `without`.
 pub fn show_exclusion(self: Exclusion) -> str {
@@ -50,7 +50,7 @@ pub fn show_exclusion(self: Exclusion) -> str {
 # How a set orders its elements: `#{T}` promises no order, `#>{T}` walks
 # largest first, `#<{T}` smallest first. The two ordered forms require an `ord`
 # element type; all three are distinct types.
-variant SetOrder = Unordered | Desc | Asc
+pub variant SetOrder = Unordered | Desc | Asc
 
 # The dump suffix for an order: nothing for the unordered set, so the plain
 # `Set(i64)` reads as it always has.

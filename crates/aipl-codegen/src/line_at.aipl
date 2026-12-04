@@ -7,7 +7,7 @@ import {
     wrapping_increment as ++,
 } from builtins;
 
-struct LineAt { line: u64, span: Span }
+pub struct LineAt { line: u64, span: Span }
 
 # The error renderer's line locator: the compiler calls this through the FFI
 # (see `install_parser_hooks`) when rendering an error with a span. Given

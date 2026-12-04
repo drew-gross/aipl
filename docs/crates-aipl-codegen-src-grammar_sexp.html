@@ -24,35 +24,6 @@ item -&gt; Atom | list
         <h2 id="public">Public</h2>
 
 
-        <section class="item" id="item-SexpKind">
-          <h3>
-            <a class="anchor" href="#item-SexpKind">SexpKind</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant SexpKind</code></pre>
-
-          <div class="doc"><p>The token kinds. One terminal class carrying its text, and one bare kind for the parentheses — the grammar matches those by <code>Lit</code>, so their kind never has to be distinguished.</p></div>
-
-
-
-          <ul class="cases">
-
-            <li id="item-Atom"><code>Atom(str)</code>
-
-
-            </li>
-
-            <li id="item-Punct"><code>Punct</code>
-
-
-            </li>
-
-          </ul>
-
-        </section>
-
-
-
         <section class="item" id="item-sexp_grammar">
           <h3>
             <a class="anchor" href="#item-sexp_grammar">sexp_grammar</a>
@@ -118,6 +89,35 @@ item -&gt; Atom | list
       <section class="group private">
         <h2 id="private">Private</h2>
         <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-SexpKind">
+          <h3>
+            <a class="anchor" href="#item-SexpKind">SexpKind</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant SexpKind</code></pre>
+
+          <div class="doc"><p>The token kinds. One terminal class carrying its text, and one bare kind for the parentheses — the grammar matches those by <code>Lit</code>, so their kind never has to be distinguished.</p></div>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Atom"><code>Atom(str)</code>
+
+
+            </li>
+
+            <li id="item-Punct"><code>Punct</code>
+
+
+            </li>
+
+          </ul>
+
+        </section>
+
 
 
         <section class="item" id="item-sexp_rules">

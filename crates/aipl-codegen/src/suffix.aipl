@@ -32,7 +32,7 @@ import { Ty, Unit as UnitTy } from "./ty.aipl";
 # A tuple index is a `Field`: `p.0` is the field named `_0`, which is how the
 # AST spells it and why nothing downstream has to know tuples have a second
 # syntax for their fields.
-variant Suffix =
+pub variant Suffix =
     | Field(SpanStr)
     | Method(name: SpanStr, args: Expr[])
     | MethodTyped(name: SpanStr, tys: Ty[], args: Expr[])

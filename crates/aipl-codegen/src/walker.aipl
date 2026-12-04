@@ -125,7 +125,7 @@ struct WDocs { w: W, docs: Doc[] }
 # A formatter failure. Mirrors `lexer.aipl`'s `LexError`; the Rust walker's
 # span-less `Error::msg` case (past the last token) becomes a message carrying
 # "(at end of input)" with an empty span at EOF — see `err_here`.
-struct FmtError { message: str, span: Span }
+pub struct FmtError { message: str, span: Span }
 
 fn new_walker(src: str, toks: FmtTok[], comments: Span[]) -> W {
     src,
@@ -935,16 +935,17 @@ struct WCases { w: W, cases: VCase[] }
 # A case's leading comment or `# ..` doc lines sit above it and, being hard
 # lines, force the broken layout.
 fn variant_item(self: W) -> WDoc!FmtError {
-    let n = self.expect("variant")?.w.bump();
+    let head = self.pub_head();
+    let n = head.w.expect("variant")?.w.bump();
     let tps = n.w.type_params()?;
     let eq = tps.w.expect("=")?.w;
-    if (eq.refinement_follows()) { return eq.refinement_item(n.text, tps.doc); };
+    let opening = Concat([..head.docs, Text(`variant {n.text}`), tps.doc]);
+    if (eq.refinement_follows()) { return eq.refinement_item(opening); };
     let cs = eq.variant_cases([])?;
     ok(WDoc {
         w: cs.w,
         doc: group(Concat([
-            Text(`variant {n.text}`),
-            tps.doc,
+            opening,
             Text(" ="),
             Indent(Concat([Line, Concat(variant_body(cs.cases))])),
         ])),
@@ -961,13 +962,10 @@ fn refinement_follows(self: W) -> bool {
 
 # `variant V = Base without C`: the refined type, laid out as any type is, so a
 # `without (A, B)` list breaks when the line is too long.
-fn refinement_item(self: W, name: str, params: Doc) -> WDoc!FmtError {
+fn refinement_item(self: W, opening: Doc) -> WDoc!FmtError {
     let t = self.ty()?;
     let tc = t.w.trailing_comment();
-    ok(WDoc {
-        w: tc.w,
-        doc: group(Concat([Text(`variant {name}`), params, Text(" = "), t.doc, tc.doc])),
-    })
+    ok(WDoc { w: tc.w, doc: group(Concat([opening, Text(" = "), t.doc, tc.doc])) })
 }
 
 # Each case carries its own leading comments, its `# ..` doc lines and any
@@ -1259,26 +1257,30 @@ fn item(self: W) -> WDoc!FmtError {
     };
     let t = self.peek_text();
 
-    // `pub` leads a function or a constant, so which one it is takes the token
-    // after it.
+    // `pub` leads any declaration, so which one it is takes the token after it.
     let kind = if (t == "pub") { self.peek_text_n(1) } else { t };
     if (kind == "let") { return self.const_item(); };
     if (kind == "embed") { return self.embed_item(); };
+    if (kind == "struct") { return self.struct_item(); };
+    if (kind == "variant") { return self.variant_item(); };
     if (t == "pub" || t == "fn") { return self.fn_item(); };
     if (t == "test" || t == "benchmark") { return self.test_item(); };
-    if (t == "struct") { return self.struct_item(); };
-    if (t == "variant") { return self.variant_item(); };
     err(self.err_here(`formatter: expected an item (fn/struct/variant/let/import), found "{t}"`))
+}
+
+# The `pub` a declaration opens with, if it does, as the start of its layout.
+fn pub_head(self: W) -> WDocs {
+    if (self.peek_text() == "pub") {
+        WDocs { w: self.bump().w, docs: [Text("pub ")] }
+    } else {
+        WDocs { w: self, docs: [] }
+    }
 }
 
 # `pub let NAME: T = <literal>;` — one line, always: the value is a literal, so
 # there is nothing here that could want breaking.
 fn const_item(self: W) -> WDoc!FmtError {
-    let head = if (self.peek_text() == "pub") {
-        WDocs { w: self.bump().w, docs: [Text("pub ")] }
-    } else {
-        WDocs { w: self, docs: [] }
-    };
+    let head = self.pub_head();
     let n = head.w.expect("let")?.w.bump();
     let annotated = n.w.peek_text() == ":";
     let ty = if (annotated) {
@@ -1296,11 +1298,7 @@ fn const_item(self: W) -> WDoc!FmtError {
 
 # `pub embed NAME: T from "path";` — one line, always, as a constant is.
 fn embed_item(self: W) -> WDoc!FmtError {
-    let head = if (self.peek_text() == "pub") {
-        WDocs { w: self.bump().w, docs: [Text("pub ")] }
-    } else {
-        WDocs { w: self, docs: [] }
-    };
+    let head = self.pub_head();
     let n = head.w.expect("embed")?.w.bump();
     let ty = n.w.expect(":")?.w.ty()?;
     let path = ty.w.expect("from")?.w.bump();
@@ -1319,11 +1317,7 @@ fn test_item(self: W) -> WDoc!FmtError {
 }
 
 fn fn_item(self: W) -> WDoc!FmtError {
-    let head = if (self.peek_text() == "pub") {
-        WDocs { w: self.bump().w, docs: [Text("pub ")] }
-    } else {
-        WDocs { w: self, docs: [] }
-    };
+    let head = self.pub_head();
     let n = head.w.expect("fn")?.w.bump();
     let tps = n.w.type_params()?;
     let params = tps.w.expect("(")?.w.params_until(")", [])?;
@@ -1544,13 +1538,15 @@ fn spaced_default(self: W, acc: Doc[]) -> WDocs!FmtError {
 }
 
 fn struct_item(self: W) -> WDoc!FmtError {
-    let n = self.expect("struct")?.w.bump();
+    let head = self.pub_head();
+    let n = head.w.expect("struct")?.w.bump();
     let tps = n.w.type_params()?;
     let fields = tps.w.expect("{")?.w.struct_fields([])?;
     let closed = fields.w.expect("}")?.w;
     ok(WDoc {
         w: closed,
         doc: Concat([
+            ..head.docs,
             Text(`struct {n.text}`),
             tps.doc,
             Text(" "),
@@ -3846,6 +3842,13 @@ fn walker_of(src: str) -> W!FmtError {
         walker_of("struct S { a : i64 }")?.struct_item().rendered(100)? == "struct S { a: i64 }",
     );
     assert(walker_of("struct S { }")?.struct_item().rendered(100)? == "struct S {}");
+    assert(walker_of("pub  struct  S { }")?.item().rendered(100)? == "pub struct S {}");
+    assert(walker_of("pub  variant  V = A | B")?.item().rendered(100)? == "pub variant V = A | B");
+    assert(
+        walker_of("pub  variant  W = V without A")?
+            .item()
+            .rendered(100)? == "pub variant W = V without A",
+    );
     assert(
         walker_of("struct S < T > { a : T , b : str }")?
             .struct_item()

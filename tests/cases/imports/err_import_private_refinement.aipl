@@ -1,0 +1,15 @@
+# A named refinement is importable only when it is `pub`, whatever it refines.
+
+import { W } from "./types.aipl";
+
+fn keep(w: W) -> W { w }
+--- file: types.aipl ---
+pub variant V = A | B
+
+variant W = V without B
+--- check --compile ---
+error: "W" is private; mark it `pub` in types.aipl to import it
+ --> ./tests/cases/imports/err_import_private_refinement.aipl:3:10
+  |
+3 | import { W } from "./types.aipl";
+  |          ^

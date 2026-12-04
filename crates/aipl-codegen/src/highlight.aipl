@@ -80,7 +80,7 @@ import { has, set_map, to_set, union } from sets;
 
 # One TextMate pattern, as data. Four shapes, which is every shape the grammars
 # generated here use and every shape the oracle interprets.
-variant Pat =
+pub variant Pat =
     // Paint what `regex` matches. An empty scope matches and paints nothing,
     // which is only useful inside a region.
     | Match(str, str)
@@ -105,7 +105,7 @@ variant Pat =
     | Include(str)
 
 # One named repository entry: a list of patterns tried in order.
-struct Entry { name: str, pats: Pat[] }
+pub struct Entry { name: str, pats: Pat[] }
 
 # A whole TextMate grammar. `top` is the pattern list applied to a file, and
 # `repo` the named entries it and they reach through `Include` — including the
@@ -115,7 +115,7 @@ struct Entry { name: str, pats: Pat[] }
 # `note` becomes the top-level `comment` key, which the format reserves for
 # exactly this and every consumer ignores. A generated file that does not say it
 # is generated gets hand-edited, so it is not optional in practice.
-struct Tm {
+pub struct Tm {
     name: str,
     scope_name: str,
     file_types: str[],
@@ -415,7 +415,7 @@ fn entry_name(scope: str) -> str { scope.split(".").drop_last().join(sep="-") }
 # entries some of them need names for. A self-referential region can only be
 # written as a named entry that includes itself, so the expansion cannot be a
 # bare pattern list.
-struct Expansion { pats: Pat[], entries: Entry[] }
+pub struct Expansion { pats: Pat[], entries: Entry[] }
 
 # One scoped rule reduced to what the merge below needs: its pattern, its
 # scope, the regex when the pattern is a plain `Match`, and whether it has to

@@ -535,7 +535,7 @@ fn the_references_of_a_private_declaration_look_no_further_than_its_file() {
 fn the_references_look_only_at_files_that_import_the_declaration() {
     let base = "pub fn make() -> Pair { first: 1 }\n\
                 \n\
-                struct Pair { first: i64 }\n";
+                pub struct Pair { first: i64 }\n";
     let middle = "import { Pair, make } from \"./base.aipl\";\n\
                   \n\
                   pub fn made() -> Pair { make() }\n";
@@ -1878,9 +1878,9 @@ fn definition_starts(server: &mut Server, uri: &str, text: &str, snippet: &str) 
     }
 }
 
-const SHAPES_LIBRARY: &str = "variant Shape = Circle(r: i64) | Square(side: i64)\n\
+const SHAPES_LIBRARY: &str = "pub variant Shape = Circle(r: i64) | Square(side: i64)\n\
                               \n\
-                              variant Round = Shape without Square\n";
+                              pub variant Round = Shape without Square\n";
 
 const SHAPES_MAIN: &str = "import { Circle, Round, Shape } from \"./library.aipl\";\n\
                            \n\

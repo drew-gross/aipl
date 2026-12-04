@@ -48,7 +48,7 @@ import { pat_bindings } from "../pat.aipl";
 # How a name is used inside an expression. `mentions == field_reads` is the whole
 # question: it says the value itself is never used, only its parts, which is
 # exactly when a pattern can replace it.
-struct Uses {
+pub struct Uses {
     mentions: u64,
     field_reads: u64,
     // The distinct fields read, in first-read order — the order the advised

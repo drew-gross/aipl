@@ -243,55 +243,6 @@
 
 
 
-        <section class="item" id="item-Transition">
-          <h3>
-            <a class="anchor" href="#item-Transition">Transition</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant Transition</code></pre>
-
-          <div class="doc"><p>What matching a rule does to the lexer's mode stack.</p><p>A rule set is otherwise context-free at the token level: the rules are tried in order at every position, so the same bytes always lex the same way. That is what keeps a rule set plain data — and it is not enough for a language where the same bytes mean different things in different places, which is any language with string interpolation: in <code>`a{x}b`</code> the <code>b</code> is template text and the <code>x</code> is an identifier, and only what came before tells them apart.</p><p>A <strong>mode</strong> is a named subset of the rules, named by a <code>u64</code> the caller assigns. The lexer is always in one and only its rules are tried, so a rule can be invisible outside the context it belongs to. <code>Push</code> enters a mode and <code>Pop</code> leaves it.</p><p>The <strong>stack</strong> is what makes contexts nest. A single &quot;current mode&quot; could say where the lexer is but not what it returns to when the context ends; a stack answers both, at any depth. <code>{</code> inside a template pushes, and the <code>}</code> that balances it pops back into the template — and a template inside <em>that</em> interpolation simply pushes again. Nothing here counts depth: the stack is the depth.</p><p><code>Pop</code> at the base mode stays at the base rather than running off the bottom. A stray closer is a syntax error for a parser to report against a token, not a lexical one — the lexer's job is to hand over the tokens.</p></div>
-
-
-
-          <ul class="cases">
-
-            <li id="item-Stay"><code>Stay</code>
-
-
-            </li>
-
-            <li id="item-Push"><code>Push(i64)</code>
-
-
-            </li>
-
-            <li id="item-Pop"><code>Pop</code>
-
-
-            </li>
-
-          </ul>
-
-        </section>
-
-
-
-        <section class="item" id="item-ModeFrame">
-          <h3>
-            <a class="anchor" href="#item-ModeFrame">ModeFrame</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct ModeFrame</code></pre>
-
-          <div class="doc"><p>One entry of the mode stack: the mode, where the token that pushed it started, and that rule's <code>unterminated</code> message. The span and the message are carried so that a mode still open at the end of the source is reported against its <em>opener</em> — which is where a reader has to go to fix it — rather than against the whole remaining source.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-TokenRule">
           <h3>
             <a class="anchor" href="#item-TokenRule">TokenRule</a>
@@ -337,130 +288,6 @@
 
 
 
-        <section class="item" id="item-StepResult">
-          <h3>
-            <a class="anchor" href="#item-StepResult">StepResult</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct StepResult&#60;K: any&#62;</code></pre>
-
-          <div class="doc"><p>One lexing step's outcome: the one token the winning rule produced, whether that token is trivia, and the position just past the consumed text. <code>end</code> staying at the step's start means no rule matched.</p><p><strong>One token, or none — never two.</strong> A rule is a token rule or a <code>trivia</code> rule, and a <code>skip</code> rule is neither, so a step yields at most one token either way. That is why <code>trivia</code> is a flag on the token rather than a second token field: two optionals could represent &quot;both at once&quot;, which no step can produce, and the invariant then lived in this comment instead of in the type.</p><p>It cost real bytes, too. <code>Token&lt;AiplTok&gt;</code> is 80 wide, so a second <code>Token&lt;K&gt;?</code> field put 88 more bytes inline in a struct that is built and returned at every position of every lex — 248 bytes against 168 for this shape.</p><p>Both fields were <code>Token&lt;K&gt;[]</code> before struct fields could be optionals of structs, when an array of nought-or-one was the only way to spell &quot;maybe a token&quot;. Before that they were arrays for a stronger reason: <code>Matcher::Template</code> emitted a whole head/interpolation/tail run from a single step, and it was the only matcher that ever emitted more than one token. Modes replaced it, and each piece of a template is now its own step.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-Starts">
-          <h3>
-            <a class="anchor" href="#item-Starts">Starts</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct Starts</code></pre>
-
-          <div class="doc"><p>The bytes a matcher can start a match with: any of <code>chars</code>, or, with <code>any</code>, any byte at all (a matcher whose first byte is whatever the text there is). It is the question &quot;could this rule match here&quot; asked of one byte instead of a whole scan, so it errs only on the side of yes: a byte outside it can never start a match, and a byte inside may still decline.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-Kind">
-          <h3>
-            <a class="anchor" href="#item-Kind">Kind</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant Kind</code></pre>
-
-          <div class="doc"><p>A concrete token-kind variant for the <code>.test</code> block below — one example of the per-language <code>K</code> a caller pins <code>Token&lt;K&gt;</code>/<code>TokenRule&lt;K&gt;</code> to. Each arm is a kind; value-bearing kinds carry their content (<code>Int(i64)</code>, <code>Str(str)</code>, the template segments), text-recovered kinds are bare (their text is sliced from the span). A real consumer writes its own such variant.</p></div>
-
-
-
-          <ul class="cases">
-
-            <li id="item-Ws"><code>Ws</code>
-
-
-            </li>
-
-            <li id="item-Ident"><code>Ident(str)</code>
-
-
-            </li>
-
-            <li id="item-IntTok"><code>IntTok(i64)</code>
-
-
-            </li>
-
-            <li id="item-Digits"><code>Digits</code>
-
-
-            </li>
-
-            <li id="item-Op"><code>Op</code>
-
-
-            </li>
-
-            <li id="item-Kw"><code>Kw</code>
-
-
-            </li>
-
-            <li id="item-Punct"><code>Punct</code>
-
-
-            </li>
-
-            <li id="item-Dot"><code>Dot</code>
-
-
-            </li>
-
-            <li id="item-FloatTok"><code>FloatTok</code>
-
-
-            </li>
-
-            <li id="item-Str"><code>Str(str)</code>
-
-
-            </li>
-
-            <li id="item-Raw"><code>Raw(str)</code>
-
-
-            </li>
-
-            <li id="item-Block"><code>Block(str)</code>
-
-
-            </li>
-
-            <li id="item-Comment"><code>Comment</code>
-
-
-            </li>
-
-            <li id="item-Allow"><code>Allow</code>
-
-
-            </li>
-
-            <li id="item-Tpl"><code>Tpl(str)</code>
-
-
-            </li>
-
-          </ul>
-
-        </section>
-
-
-
         <section class="item" id="item-ScopeSpan">
           <h3>
             <a class="anchor" href="#item-ScopeSpan">ScopeSpan</a>
@@ -469,55 +296,6 @@
           <pre class="signature"><code>struct ScopeSpan</code></pre>
 
           <div class="doc"><p>Lexes <code>self</code> into a <code>LexResult</code>: the flat token list, plus the trivia side-channel, as described by the ordered <code>rules</code>. At each position the first rule whose matcher matches claims the token (so order is priority — keywords before identifiers, floats before ints); a <code>skip: true</code> rule consumes its match without producing anything (whitespace), and a <code>trivia: true</code> rule records its matches in the side-channel instead of the token stream (comments, lint markers). Lexing fails with an <code>err</code> — a <code>LexError</code> carrying a message and the offending span — when a byte matches no rule or a matcher sees invalid input outright (an unterminated <code>Delimited</code> token). One token's span and the scope its rule declares — the highlighting side-channel. <code>TokenRule.scope</code> exists so that one rule set describes a language's lexical structure <em>once</em>, for the lexer and the highlighter both; this is that hint read per token rather than per rule.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-Collect">
-          <h3>
-            <a class="anchor" href="#item-Collect">Collect</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant Collect</code></pre>
-
-          <div class="doc"><p>What a drive of the rule set should gather. One loop serves every consumer, and this is what keeps each from paying for the others: a parse wants tokens and does not care what colour they are, the highlighter's oracle wants the reverse, and <code>lex_kinds</code> wants neither span nor trivia.</p></div>
-
-
-
-          <ul class="cases">
-
-            <li id="item-Tokens"><code>Tokens</code>
-
-
-            </li>
-
-            <li id="item-Scopes"><code>Scopes</code>
-
-
-            </li>
-
-            <li id="item-Kinds"><code>Kinds</code>
-
-
-            </li>
-
-          </ul>
-
-        </section>
-
-
-
-        <section class="item" id="item-LexAll">
-          <h3>
-            <a class="anchor" href="#item-LexAll">LexAll</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct LexAll&#60;K: any&#62;</code></pre>
-
-          <div class="doc"><p>Everything a drive can produce. Whichever arrays the <code>Collect</code> did not ask for stay empty, and each entry point takes the one it wanted — so the three views can never disagree about what matched where, because there is one loop behind all of them.</p></div>
 
 
 
@@ -577,6 +355,40 @@
         <p class="note">Not importable from another file.</p>
 
 
+        <section class="item" id="item-Transition">
+          <h3>
+            <a class="anchor" href="#item-Transition">Transition</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant Transition</code></pre>
+
+          <div class="doc"><p>What matching a rule does to the lexer's mode stack.</p><p>A rule set is otherwise context-free at the token level: the rules are tried in order at every position, so the same bytes always lex the same way. That is what keeps a rule set plain data — and it is not enough for a language where the same bytes mean different things in different places, which is any language with string interpolation: in <code>`a{x}b`</code> the <code>b</code> is template text and the <code>x</code> is an identifier, and only what came before tells them apart.</p><p>A <strong>mode</strong> is a named subset of the rules, named by a <code>u64</code> the caller assigns. The lexer is always in one and only its rules are tried, so a rule can be invisible outside the context it belongs to. <code>Push</code> enters a mode and <code>Pop</code> leaves it.</p><p>The <strong>stack</strong> is what makes contexts nest. A single &quot;current mode&quot; could say where the lexer is but not what it returns to when the context ends; a stack answers both, at any depth. <code>{</code> inside a template pushes, and the <code>}</code> that balances it pops back into the template — and a template inside <em>that</em> interpolation simply pushes again. Nothing here counts depth: the stack is the depth.</p><p><code>Pop</code> at the base mode stays at the base rather than running off the bottom. A stray closer is a syntax error for a parser to report against a token, not a lexical one — the lexer's job is to hand over the tokens.</p></div>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Stay"><code>Stay</code>
+
+
+            </li>
+
+            <li id="item-Push"><code>Push(i64)</code>
+
+
+            </li>
+
+            <li id="item-Pop"><code>Pop</code>
+
+
+            </li>
+
+          </ul>
+
+        </section>
+
+
+
         <section class="item" id="item-transition">
           <h3>
             <a class="anchor" href="#item-transition">transition</a>
@@ -602,6 +414,21 @@
             </li>
 
           </ul>
+
+
+        </section>
+
+
+
+        <section class="item" id="item-ModeFrame">
+          <h3>
+            <a class="anchor" href="#item-ModeFrame">ModeFrame</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct ModeFrame</code></pre>
+
+          <div class="doc"><p>One entry of the mode stack: the mode, where the token that pushed it started, and that rule's <code>unterminated</code> message. The span and the message are carried so that a mode still open at the end of the source is reported against its <em>opener</em> — which is where a reader has to go to fix it — rather than against the whole remaining source.</p></div>
+
 
 
         </section>
@@ -1035,6 +862,21 @@
 
 
 
+        <section class="item" id="item-StepResult">
+          <h3>
+            <a class="anchor" href="#item-StepResult">StepResult</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct StepResult&#60;K: any&#62;</code></pre>
+
+          <div class="doc"><p>One lexing step's outcome: the one token the winning rule produced, whether that token is trivia, and the position just past the consumed text. <code>end</code> staying at the step's start means no rule matched.</p><p><strong>One token, or none — never two.</strong> A rule is a token rule or a <code>trivia</code> rule, and a <code>skip</code> rule is neither, so a step yields at most one token either way. That is why <code>trivia</code> is a flag on the token rather than a second token field: two optionals could represent &quot;both at once&quot;, which no step can produce, and the invariant then lived in this comment instead of in the type.</p><p>It cost real bytes, too. <code>Token&lt;AiplTok&gt;</code> is 80 wide, so a second <code>Token&lt;K&gt;?</code> field put 88 more bytes inline in a struct that is built and returned at every position of every lex — 248 bytes against 168 for this shape.</p><p>Both fields were <code>Token&lt;K&gt;[]</code> before struct fields could be optionals of structs, when an array of nought-or-one was the only way to spell &quot;maybe a token&quot;. Before that they were arrays for a stronger reason: <code>Matcher::Template</code> emitted a whole head/interpolation/tail run from a single step, and it was the only matcher that ever emitted more than one token. Modes replaced it, and each piece of a template is now its own step.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-step_result">
           <h3>
             <a class="anchor" href="#item-step_result">step_result</a>
@@ -1100,6 +942,21 @@
             </li>
 
           </ul>
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Starts">
+          <h3>
+            <a class="anchor" href="#item-Starts">Starts</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Starts</code></pre>
+
+          <div class="doc"><p>The bytes a matcher can start a match with: any of <code>chars</code>, or, with <code>any</code>, any byte at all (a matcher whose first byte is whatever the text there is). It is the question &quot;could this rule match here&quot; asked of one byte instead of a whole scan, so it errs only on the side of yes: a byte outside it can never start a match, and a byte inside may still decline.</p></div>
+
 
 
         </section>
@@ -1212,6 +1069,100 @@
 
 
 
+        <section class="item" id="item-Kind">
+          <h3>
+            <a class="anchor" href="#item-Kind">Kind</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant Kind</code></pre>
+
+          <div class="doc"><p>A concrete token-kind variant for the <code>.test</code> block below — one example of the per-language <code>K</code> a caller pins <code>Token&lt;K&gt;</code>/<code>TokenRule&lt;K&gt;</code> to. Each arm is a kind; value-bearing kinds carry their content (<code>Int(i64)</code>, <code>Str(str)</code>, the template segments), text-recovered kinds are bare (their text is sliced from the span). A real consumer writes its own such variant.</p></div>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Ws"><code>Ws</code>
+
+
+            </li>
+
+            <li id="item-Ident"><code>Ident(str)</code>
+
+
+            </li>
+
+            <li id="item-IntTok"><code>IntTok(i64)</code>
+
+
+            </li>
+
+            <li id="item-Digits"><code>Digits</code>
+
+
+            </li>
+
+            <li id="item-Op"><code>Op</code>
+
+
+            </li>
+
+            <li id="item-Kw"><code>Kw</code>
+
+
+            </li>
+
+            <li id="item-Punct"><code>Punct</code>
+
+
+            </li>
+
+            <li id="item-Dot"><code>Dot</code>
+
+
+            </li>
+
+            <li id="item-FloatTok"><code>FloatTok</code>
+
+
+            </li>
+
+            <li id="item-Str"><code>Str(str)</code>
+
+
+            </li>
+
+            <li id="item-Raw"><code>Raw(str)</code>
+
+
+            </li>
+
+            <li id="item-Block"><code>Block(str)</code>
+
+
+            </li>
+
+            <li id="item-Comment"><code>Comment</code>
+
+
+            </li>
+
+            <li id="item-Allow"><code>Allow</code>
+
+
+            </li>
+
+            <li id="item-Tpl"><code>Tpl(str)</code>
+
+
+            </li>
+
+          </ul>
+
+        </section>
+
+
+
         <section class="item" id="item-toks">
           <h3>
             <a class="anchor" href="#item-toks">toks</a>
@@ -1220,6 +1171,55 @@
           <pre class="signature"><code>fn toks(tokens: Token&#60;Kind&#62;[]) -&#62; LexResult&#60;Kind&#62;</code></pre>
 
           <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Collect">
+          <h3>
+            <a class="anchor" href="#item-Collect">Collect</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant Collect</code></pre>
+
+          <div class="doc"><p>What a drive of the rule set should gather. One loop serves every consumer, and this is what keeps each from paying for the others: a parse wants tokens and does not care what colour they are, the highlighter's oracle wants the reverse, and <code>lex_kinds</code> wants neither span nor trivia.</p></div>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Tokens"><code>Tokens</code>
+
+
+            </li>
+
+            <li id="item-Scopes"><code>Scopes</code>
+
+
+            </li>
+
+            <li id="item-Kinds"><code>Kinds</code>
+
+
+            </li>
+
+          </ul>
+
+        </section>
+
+
+
+        <section class="item" id="item-LexAll">
+          <h3>
+            <a class="anchor" href="#item-LexAll">LexAll</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct LexAll&#60;K: any&#62;</code></pre>
+
+          <div class="doc"><p>Everything a drive can produce. Whichever arrays the <code>Collect</code> did not ask for stay empty, and each entry point takes the one it wanted — so the three views can never disagree about what matched where, because there is one loop behind all of them.</p></div>
 
 
 

@@ -19,7 +19,7 @@ import { close_window, next_event, show_view, show_window } from gui;
 
 # What the window can tell the program: a request to close it or to quit, that it is gone, or that
 # the button with a key was clicked.
-variant Event = CloseRequested | QuitRequested | Closed | Clicked(str)
+pub variant Event = CloseRequested | QuitRequested | Closed | Clicked(str)
 
 # `text`, as `next_event` gives it, as the event it names, or what is wrong with it.
 pub fn parse_event(text: str) -> Event!str {

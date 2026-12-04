@@ -89,13 +89,13 @@ import {
 import { to_set, union_all } from sets;
 
 # `name_span` is where the parameter's name is written in the `<..>` list.
-struct TypeParam { name: str, bound: Bound, default: Ty?, name_span: Span = 0..0 }
+pub struct TypeParam { name: str, bound: Bound, default: Ty?, name_span: Span = 0..0 }
 
 # Where an import takes its names from: another file, the main builtin library (`from
 # builtins`), or one of the other builtin libraries (`from json`).
-variant ImportSource = Path(path: str) | Builtins | Library(name: str)
+pub variant ImportSource = Path(path: str) | Builtins | Library(name: str)
 
-struct ImportName { name: str, alias: str?, span: Span }
+pub struct ImportName { name: str, alias: str?, span: Span }
 
 # The name an import binds in the importing file: the alias if given, else the
 # exported name.
@@ -105,13 +105,13 @@ pub fn local(self: ImportName) -> str { self.alias.value_or(self.name) }.test({
     assert(ImportName { ..plain, alias: some("each") }.local() == "each");
 })
 
-struct ImportDecl { names: ImportName[], source: ImportSource, source_span: Span }
+pub struct ImportDecl { names: ImportName[], source: ImportSource, source_span: Span }
 
 # One declared parameter. `ty` is the type the *body* sees, which is not always
 # the one written: a variadic `x: T*` / `x: T+` stores the sequence type, and a
 # `k?: T` stores `T?` with `implicit_some` recording that the call site passes
 # a bare `T`.
-struct Param {
+pub struct Param {
     // What the parameter binds: a name, or a destructuring (`fn f(Point { x, y })`),
     // which is a parameter of the pattern's type with no name of its own. The names
     // are bound off it at the top of the body when `desugar.aipl` lowers it, after
@@ -158,7 +158,7 @@ pub fn pattern_reads(self: Param) -> Read[] {
 # How many arguments a parameter takes at a call site: one, or — for a
 # variadic — zero or more (`T*`) or one or more (`T+`). Mirrors
 # `aipl_syntax::ast::Arity`.
-variant Arity = One | ZeroOrMore | OneOrMore | ReturnsMany
+pub variant Arity = One | ZeroOrMore | OneOrMore | ReturnsMany
 
 # The marker written after a parameter's type: nothing, `*` or `+`.
 pub fn arity_marker(self: Arity) -> str {
@@ -173,7 +173,7 @@ pub fn arity_marker(self: Arity) -> str {
     assert(OneOrMore.arity_marker() == "+");
 })
 
-struct Signature {
+pub struct Signature {
     type_vars: TypeParam[],
     params: Param[],
     effects: str[],
@@ -199,7 +199,7 @@ struct Signature {
 #   body is the block.
 # - `BlockCarrier`: the function a top-level `benchmark({ .. })` hangs from, which exists only to
 #   carry it.
-variant Visibility =
+pub variant Visibility =
     | Public
     | Private
     | EntryPoint
@@ -254,7 +254,7 @@ pub fn tested(self: Visibility) -> str? {
 # `shorthand_body` records that `body` was written as the `{ field: value }`
 # shorthand rather than a literal naming its type; the two parse to the same
 # `Construct`.
-struct Function {
+pub struct Function {
     name: SpanStr,
     visibility: Visibility,
     sig: Signature,
@@ -268,21 +268,31 @@ struct Function {
 # attribute. The helpers are plain `Function`s, so a block cannot hold another. The
 # parser hands them over here and `hoist_test_fns` moves each to a top-level function
 # under a name only the test can reach.
-struct Attributes { test_body: Expr?, test_fns: Function[] = [], benchmark: BenchmarkBlock? = none }
+pub struct Attributes {
+    test_body: Expr?,
+    test_fns: Function[] = [],
+    benchmark: BenchmarkBlock? = none,
+}
 
 # One `.benchmark({ .. })` attribute: its block, the functions declared inside
 # the block (helpers private to it, as in a `.test` block), and the span of the
 # attribute name, which is where a diagnostic about the attribute points.
-struct BenchmarkBlock { body: Expr, fns: Function[], span: Span }
+pub struct BenchmarkBlock { body: Expr, fns: Function[], span: Span }
 
-struct FieldDecl { name: SpanStr, ty: Ty, default: Expr? }
+pub struct FieldDecl { name: SpanStr, ty: Ty, default: Expr? }
 
-struct StructDecl { name: SpanStr, doc: str?, type_vars: TypeParam[], fields: FieldDecl[] }
+pub struct StructDecl {
+    name: SpanStr,
+    doc: str?,
+    type_vars: TypeParam[],
+    fields: FieldDecl[],
+    is_pub: bool = false,
+}
 
 # One payload slot of a variant case. A positional slot has no name; the three
 # named forms differ only in whether they carry a default and whether the `?`
 # moved onto the name.
-struct CaseParam {
+pub struct CaseParam {
     name: str?,
     ty: Ty,
     default: Expr?,
@@ -295,14 +305,26 @@ struct CaseParam {
     returns_many: bool = false,
 }
 
-struct VariantCase { name: SpanStr, doc: str?, payload: CaseParam[] }
+pub struct VariantCase { name: SpanStr, doc: str?, payload: CaseParam[] }
 
-struct VariantDecl { name: SpanStr, doc: str?, type_vars: TypeParam[], cases: VariantCase[] }
+pub struct VariantDecl {
+    name: SpanStr,
+    doc: str?,
+    type_vars: TypeParam[],
+    cases: VariantCase[],
+    is_pub: bool = false,
+}
 
 # `variant Name = V without C`: a variant refined by leaving cases out, named.
 # `target` is always the `Without` it spells. The loader substitutes it for every
 # mention of the name and drops the declaration, so nothing past it sees one.
-struct RefinementDecl { name: SpanStr, doc: str?, type_vars: TypeParam[], target: Ty }
+pub struct RefinementDecl {
+    name: SpanStr,
+    doc: str?,
+    type_vars: TypeParam[],
+    target: Ty,
+    is_pub: bool = false,
+}
 
 # A top-level `pub let NAME: T = <literal>;`. The loader substitutes each use
 # with the literal and drops the declaration, so nothing past it sees a
@@ -312,7 +334,7 @@ struct RefinementDecl { name: SpanStr, doc: str?, type_vars: TypeParam[], target
 # An `embed NAME: str from "./file";` is a constant too, whose literal is the text of the file: the
 # parser gives it an empty `str` for `value` and the file it names in `embedded`, and `load_files`,
 # which is what reads files, puts the text in `value`.
-struct ConstDecl {
+pub struct ConstDecl {
     name: SpanStr,
     is_pub: bool,
     ty: Ty?,
@@ -323,12 +345,12 @@ struct ConstDecl {
 }
 
 # The file an `embed` takes its text from: the path as written, and where it is written.
-struct Embedding { path: str, span: Span }
+pub struct Embedding { path: str, span: Span }
 
 # A top-level item, at either stage. It is used directly only by what works at both;
 # everything else takes the refinement for its stage. The cases are named apart from every
 # other variant's because a refinement leaves out a case by name, anywhere it can be.
-variant SuperItem =
+pub variant SuperItem =
     | WrittenFn(Function, Attributes)
     | LoweredFn(Function)
     | Struct(StructDecl)
@@ -338,11 +360,11 @@ variant SuperItem =
     | Const(ConstDecl)
 
 # An item as the parser writes it: a function carries its attributes.
-variant WrittenItem = SuperItem without LoweredFn
+pub variant WrittenItem = SuperItem without LoweredFn
 
 # An item once the attributes are functions of their own: what hoisting produces and
 # every pass after it reads.
-variant Item = SuperItem without WrittenFn
+pub variant Item = SuperItem without WrittenFn
 
 # `aipl_syntax::ast::Program`, less its `sources` map: a single parsed file has
 # none, and the loader fills one in when it flattens several files together.
@@ -351,14 +373,14 @@ variant Item = SuperItem without WrittenFn
 # blank line detaches from whatever follows, so it documents no declaration.
 # `none` for a file that opens with anything else, and for every program a pass
 # builds or the loader flattens, neither of which is one file.
-struct SuperProgram { items: SuperItem[], doc: str? }
+pub struct SuperProgram { items: SuperItem[], doc: str? }
 
 # A program as the parser writes it: every function carries its attributes.
-variant WrittenProgram = SuperProgram without LoweredFn throughout
+pub variant WrittenProgram = SuperProgram without LoweredFn throughout
 
 # A program once the attributes are functions of their own, which is what every pass after
 # hoisting reads.
-variant Program = SuperProgram without WrittenFn throughout
+pub variant Program = SuperProgram without WrittenFn throughout
 
 # A parsed function body, before the return type is in scope to name the struct
 # the shorthand constructs. Parser-local: by the time a `Function` is built the
@@ -387,9 +409,9 @@ pub fn show_item(self: SuperItem) -> str {
     match (self) {
         WrittenFn(f, attributes) => `{show_fn(f)}{show_attributes(attributes)}`,
         LoweredFn(f) => show_fn(f),
-        Struct(s) => `{show_doc(s.doc)}struct {s.name.text}{show_type_params(s.type_vars)}({s.fields$show_field_decl().join(sep=", ")})`,
-        Variant(v) => `{show_doc(v.doc)}variant {v.name.text}{show_type_params(v.type_vars)}({v.cases$show_case().join(sep=" | ")})`,
-        Refinement(r) => `{show_doc(r.doc)}variant {r.name.text}{show_type_params(r.type_vars)} = {r.target.show_ty()}`,
+        Struct(s) => `{show_doc(s.doc)}{show_pub(s.is_pub)}struct {s.name.text}{show_type_params(s.type_vars)}({s.fields$show_field_decl().join(sep=", ")})`,
+        Variant(v) => `{show_doc(v.doc)}{show_pub(v.is_pub)}variant {v.name.text}{show_type_params(v.type_vars)}({v.cases$show_case().join(sep=" | ")})`,
+        Refinement(r) => `{show_doc(r.doc)}{show_pub(r.is_pub)}variant {r.name.text}{show_type_params(r.type_vars)} = {r.target.show_ty()}`,
         Import(d) => `import [{d.names$show_import_name().join(sep=", ")}] from {show_import_source(d.source)}`,
         Const(c) => match (c.embedded) {
             some(Embedding { path }) => `{show_doc(c.doc)}embed {c.name.text}{show_const_ty(c.ty)} from "{path}"`,
@@ -424,6 +446,11 @@ pub fn show_item(self: SuperItem) -> str {
         target: Without(Named("V"), NamedCase("C")),
     };
     assert(Refinement(r).show_item() == "variant W = Without(V, C)");
+})
+
+fn show_pub(is_pub: bool) -> str { if (is_pub) { "pub " } else { "" } }.test({
+    assert(show_pub(true) == "pub ");
+    assert(show_pub(false) == "");
 })
 
 fn show_fn(self: Function) -> str {

@@ -11,7 +11,7 @@
 import { equal as ==, len, repeat, saturating_sub as -, to_str } from builtins;
 
 # The side of the text that `pad` adds its padding to.
-variant Direction = Left | Right
+pub variant Direction = Left | Right
 
 # `self` made `width` long by adding `with` to the `dir` side of it: `"ab".pad(5)` is
 # `"ab   "`, `"ab".pad(5, dir=Left)` is `"   ab"`, and `"7".pad(3, with='0', dir=Left)` is

@@ -81,7 +81,7 @@ import { to_array } from sets;
 # `K` is what `kind` is known to be. A bare `Expr` is `Expr<ExprKind>`, a node of any kind;
 # `Expr<Assign>` is one known to be an `Assign`, as `descendants_of_kind` returns, so its
 # kind is taken apart with no other case to handle. It goes wherever an `Expr` does.
-struct Expr<K = ExprKind> {
+pub struct Expr<K = ExprKind> {
     kind: K,
     span: Span,
     value_span: Span,
@@ -97,7 +97,7 @@ struct Expr<K = ExprKind> {
 # `name_span` is where the field name is written in `T { name: v }` or the
 # shorthand `T { name }`; empty for a spread and for a synthesized init. `shorthand` is
 # whether it is written as the shorthand, whose value is the identifier the field is named for.
-struct FieldInit { name: str, value: Expr, name_span: Span = 0..0, shorthand: bool = false }
+pub struct FieldInit { name: str, value: Expr, name_span: Span = 0..0, shorthand: bool = false }
 
 # One parameter of a lambda. `ty` is the annotation from `|x: i64| ..`, absent
 # for the bare `|x| ..` form.
@@ -107,12 +107,12 @@ struct FieldInit { name: str, value: Expr, name_span: Span = 0..0, shorthand: bo
 # has no name of its own. `desugar.aipl` lowers a destructuring to a parameter
 # called `synthesized_name` and the names bound off it at the top of the body; after
 # that the binding is always a `Name`.
-struct LambdaParam { binding: Binding, ty: Ty?, span: Span, written: WrittenNames? = none }
+pub struct LambdaParam { binding: Binding, ty: Ty?, span: Span, written: WrittenNames? = none }
 
 # One entry of the capture list in front of a lambda, `[mut total, mut n = 0] |x| ..`: a variable
 # the closure mutates. Without an initializer it names a variable of the enclosing function, which
 # the closure takes over; with one it is state the closure starts with and owns.
-struct Capture { name: str, init: Expr?, span: Span }
+pub struct Capture { name: str, init: Expr?, span: Span }
 
 # The name of the parameter `self` lowers to: see `name_at`.
 pub fn synthesized_name(self: LambdaParam) -> str { self.binding.name_at(self.span) }.test({
@@ -150,11 +150,11 @@ pub fn name_at(self: Binding, Span { start }) -> str {
 })
 
 # One name as it is written in a pattern, and where.
-struct WrittenName { text: str, span: Span }
+pub struct WrittenName { text: str, span: Span }
 
 # The fields a struct pattern `T { a, b as c }` reads, in order, and the names it
 # binds them as — `a` and `a` for a field bound under its own name.
-struct WrittenStruct { fields: WrittenName[], binders: WrittenName[] }
+pub struct WrittenStruct { fields: WrittenName[], binders: WrittenName[] }
 
 # The names a pattern spells and where, so a language server can point at them.
 # `Pat` keeps names as text, which is all the compiler needs; this is the part of
@@ -163,7 +163,7 @@ struct WrittenStruct { fields: WrittenName[], binders: WrittenName[] }
 # `cases` are the constructors the pattern names, `binders` the names it binds
 # (outside any struct pattern), and `structs` one entry per struct pattern, in
 # source order.
-struct WrittenNames {
+pub struct WrittenNames {
     cases: WrittenName[] = [],
     binders: WrittenName[] = [],
     structs: WrittenStruct[] = [],
@@ -210,7 +210,7 @@ pub fn struct_written(self: WrittenNames, i: u64) -> WrittenStruct {
 # One arm of a `match`, and the `then` half of an `if let`. Its span is the
 # *pattern's*, so a diagnostic points at what selected the arm rather than at
 # everything it does. `written` is where the pattern's names are written.
-struct MatchArm { pattern: Pat, body: Expr, span: Span, written: WrittenNames? = none }
+pub struct MatchArm { pattern: Pat, body: Expr, span: Span, written: WrittenNames? = none }
 
 # Where `self`'s pattern writes its names; nothing for an arm a pass made up.
 pub fn names_written(self: MatchArm) -> WrittenNames {
@@ -241,7 +241,7 @@ pub fn names_written(self: MatchArm) -> WrittenNames {
 # form (a template's concatenation, an assertion's rewrite, a grid read) has none, and is to the
 # function its `callee` says. The name a function needs to be linked under is made from the
 # callee where it is needed, not recorded on the call.
-variant CallName = Spelled(text: str) | Synthesized
+pub variant CallName = Spelled(text: str) | Synthesized
 
 # The name a file wrote for the call, or `none` for a call the compiler made.
 pub fn written(self: CallName) -> str? {
@@ -254,7 +254,7 @@ pub fn written(self: CallName) -> str? {
     assert(Synthesized.written() == none);
 })
 
-variant ExprKind =
+pub variant ExprKind =
     | Num(i64)
     | Bool(bool)
     | Str(str)
@@ -361,7 +361,7 @@ variant ExprKind =
 # positions, so only the names are kept; a case's payload is bound in order; a
 # struct names the fields it reads and what each is bound as, and `mutable` is
 # the `mut T { .. } = v` form.
-variant Binding =
+pub variant Binding =
     | Name(name: str)
     | ByTuple(names: str[])
     | ByCase(case_name: str, names: str[])
@@ -998,7 +998,7 @@ pub fn promoted_annotations(self: Expr, vars: str[]) -> Expr {
 })
 
 # A field read off a plain name: `base.field`.
-struct Read { field: str, base: str }
+pub struct Read { field: str, base: str }
 
 # `self` and every expression under it, outermost first.
 pub fn descendants(self: Expr) -> Expr[] { [self, ..self.subexprs()$descendants().join()] }.test({

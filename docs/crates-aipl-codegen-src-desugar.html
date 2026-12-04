@@ -51,111 +51,6 @@
         </section>
 
 
-
-        <section class="item" id="item-Found">
-          <h3>
-            <a class="anchor" href="#item-Found">Found</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct Found</code></pre>
-
-          <div class="doc"><p>A struct pattern taken out of a pattern: the binder that stands in for it, what it destructures, and the name of the temporary its fields are read off.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-Lifted">
-          <h3>
-            <a class="anchor" href="#item-Lifted">Lifted</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct Lifted</code></pre>
-
-          <div class="doc"><p>A pattern with its struct patterns replaced, and what they were, in order.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-LiftedAll">
-          <h3>
-            <a class="anchor" href="#item-LiftedAll">LiftedAll</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct LiftedAll</code></pre>
-
-          <div class="doc"><p>The same for a list of patterns.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-CoreExpr">
-          <h3>
-            <a class="anchor" href="#item-CoreExpr">CoreExpr</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant CoreExpr = Expr without LetPattern throughout without ForPattern throughout without ProviderShim throughout without FieldProjection throughout without MethodProjection throughout without Interpolation throughout without Range throughout without Matches throughout without Continue throughout</code></pre>
-
-          <div class="doc"><p>The tree every pass after this one is handed: an expression with none of the surface forms <code>desugared</code> lowers anywhere in it.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-CoreKind">
-          <h3>
-            <a class="anchor" href="#item-CoreKind">CoreKind</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant CoreKind = ExprKind without LetPattern throughout without ForPattern throughout without ProviderShim throughout without FieldProjection throughout without MethodProjection throughout without Interpolation throughout without Range throughout without Matches throughout without Continue throughout</code></pre>
-
-          <p class="undocumented">Undocumented.</p>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-CoreFieldInit">
-          <h3>
-            <a class="anchor" href="#item-CoreFieldInit">CoreFieldInit</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant CoreFieldInit = FieldInit without LetPattern throughout without ForPattern throughout without ProviderShim throughout without FieldProjection throughout without MethodProjection throughout without Interpolation throughout without Range throughout without Matches throughout without Continue throughout</code></pre>
-
-          <p class="undocumented">Undocumented.</p>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-CoreMatchArm">
-          <h3>
-            <a class="anchor" href="#item-CoreMatchArm">CoreMatchArm</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant CoreMatchArm = MatchArm without LetPattern throughout without ForPattern throughout without ProviderShim throughout without FieldProjection throughout without MethodProjection throughout without Interpolation throughout without Range throughout without Matches throughout without Continue throughout</code></pre>
-
-          <p class="undocumented">Undocumented.</p>
-
-
-
-        </section>
-
-
       </section>
 
 
@@ -374,6 +269,51 @@
 
 
 
+        <section class="item" id="item-Found">
+          <h3>
+            <a class="anchor" href="#item-Found">Found</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Found</code></pre>
+
+          <div class="doc"><p>A struct pattern taken out of a pattern: the binder that stands in for it, what it destructures, and the name of the temporary its fields are read off.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Lifted">
+          <h3>
+            <a class="anchor" href="#item-Lifted">Lifted</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Lifted</code></pre>
+
+          <div class="doc"><p>A pattern with its struct patterns replaced, and what they were, in order.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-LiftedAll">
+          <h3>
+            <a class="anchor" href="#item-LiftedAll">LiftedAll</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct LiftedAll</code></pre>
+
+          <div class="doc"><p>The same for a list of patterns.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-lifted">
           <h3>
             <a class="anchor" href="#item-lifted">lifted</a>
@@ -419,6 +359,66 @@
             <span class="kind kind-fn">fn</span>
           </h3>
           <pre class="signature"><code>fn lifted_all(self: Pat[], tag: u64, taken: u64, written: WrittenNames) -&#62; LiftedAll</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-CoreExpr">
+          <h3>
+            <a class="anchor" href="#item-CoreExpr">CoreExpr</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant CoreExpr = Expr without LetPattern throughout without ForPattern throughout without ProviderShim throughout without FieldProjection throughout without MethodProjection throughout without Interpolation throughout without Range throughout without Matches throughout without Continue throughout</code></pre>
+
+          <div class="doc"><p>The tree every pass after this one is handed: an expression with none of the surface forms <code>desugared</code> lowers anywhere in it.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-CoreKind">
+          <h3>
+            <a class="anchor" href="#item-CoreKind">CoreKind</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant CoreKind = ExprKind without LetPattern throughout without ForPattern throughout without ProviderShim throughout without FieldProjection throughout without MethodProjection throughout without Interpolation throughout without Range throughout without Matches throughout without Continue throughout</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-CoreFieldInit">
+          <h3>
+            <a class="anchor" href="#item-CoreFieldInit">CoreFieldInit</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant CoreFieldInit = FieldInit without LetPattern throughout without ForPattern throughout without ProviderShim throughout without FieldProjection throughout without MethodProjection throughout without Interpolation throughout without Range throughout without Matches throughout without Continue throughout</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-CoreMatchArm">
+          <h3>
+            <a class="anchor" href="#item-CoreMatchArm">CoreMatchArm</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant CoreMatchArm = MatchArm without LetPattern throughout without ForPattern throughout without ProviderShim throughout without FieldProjection throughout without MethodProjection throughout without Interpolation throughout without Range throughout without Matches throughout without Continue throughout</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
