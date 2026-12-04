@@ -11,6 +11,7 @@
 # it through the embedding FFI; the lints read it as `Callee`.
 
 import {
+    any,
     contains,
     distinct,
     equal as ==,
@@ -18,6 +19,7 @@ import {
     len,
     logical_and as &&,
     logical_not as !,
+    wrapping_sub as -,
 } from builtins;
 
 # What a call is to. The importable builtins have a case each, named as the Rust `Callee` arm is;
@@ -345,6 +347,21 @@ pub fn embedded_source(self: Callee) -> str? { self.table_entry()?.source }.test
     assert(FindIf.embedded_source()?.contains("`find_if`"));
     // A builtin whose file the table does not carry.
     assert(Len.embedded_source() == none);
+})
+
+# The name every call to a builtin carries, `__builtin_<name>`, when the file named `file` is the
+# AIPL source of the builtin an import list spells `name`.
+pub fn canonical_name(file: str, name: str) -> str? {
+    let written = Written(file);
+    if (BUILTIN_TABLE.any(|entry| entry.definition == written && entry.import_name == name)) {
+        some(`__{file[..file.len() - ".aipl".len()]}`)
+    } else {
+        none
+    }
+}.test({
+    assert(canonical_name("builtin_parse_json.aipl", "parse")? == "__builtin_parse_json");
+    assert(canonical_name("builtin_measure.aipl", "other") == none);
+    assert(canonical_name("nothing.aipl", "measure") == none);
 })
 
 # The builtin whose AIPL source is the file named `file`.

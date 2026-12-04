@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-codegen/src/load_files.aipl</code></h1>
 
-      <div class="module-doc"><p>Every file of the program a queue of roots starts: the files in it, the files they import, the AIPL-implemented builtins all of those reach, and so on until nothing new is wanted. A file is read, parsed and linted, scanned for what it imports, and what it imports is queued. What comes back is every file in the order it was loaded, a file's index being its place in that order; it is in the name of everything the file defines (<code>__m&lt;N&gt;__f</code>).</p><p>A file's text is read here, as it is wanted, which is the one place the loader touches a disk; everything else works on source text and the names of the files it came from. A <code>Pending</code> that has its text needs no read, and a name that is a relative path is a source the caller supplied, which is never on a disk.</p><p>The queue is a stack, and a file's imports are queued in reverse, so the files are visited in the order a depth-first walk of their imports would.</p><p><strong>Builtins.</strong> As each file loads, the AIPL-implemented builtins the files so far reach are queued like its imports: every one a loaded file imports (the builtins' own files included, so the set closes over what they import in turn), the ones its syntax is written as, and their companions, which passes after the checker introduce without any file naming them. A builtin already loaded or queued is skipped when its turn comes. A builtin file's own tests are dropped when the program is flattened, as they are not that program's to run.</p></div>
+      <div class="module-doc"><p>Every file of the program a queue of roots starts: the files in it, the files they import, the AIPL-implemented builtins all of those reach, and so on until nothing new is wanted. A file is read, parsed and linted, scanned for what it imports, and what it imports is queued. What comes back is every file in the order it was loaded, a file's index being its place in that order; it is in the name of everything the file defines (<code>__m&lt;N&gt;__f</code>). Each file also comes back with the names it defines itself, mapped to their global ones, which is the root's own names for the root.</p><p>A file's text is read here, as it is wanted, which is the one place the loader touches a disk; everything else works on source text and the names of the files it came from. A <code>Pending</code> that has its text needs no read, and a name that is a relative path is a source the caller supplied, which is never on a disk.</p><p>The queue is a stack, and a file's imports are queued in reverse, so the files are visited in the order a depth-first walk of their imports would.</p><p><strong>Builtins.</strong> As each file loads, the AIPL-implemented builtins the files so far reach are queued like its imports: every one a loaded file imports (the builtins' own files included, so the set closes over what they import in turn), the ones its syntax is written as, and their companions, which passes after the checker introduce without any file naming them. A builtin already loaded or queued is skipped when its turn comes. A builtin file's own tests are dropped when the program is flattened, as they are not that program's to run.</p></div>
 
 
 
@@ -27,7 +27,7 @@
             <a class="anchor" href="#item-load_files">load_files</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn load_files(roots: Pending[], project_root: str?, builtin_dir: str) !read_files -&#62; LoadedFile[]!Diagnostic[]</code></pre>
+          <pre class="signature"><code>pub fn load_files(roots: Pending[], root: str, project_root: str?, builtin_dir: str) !read_files -&#62; LoadedFile[]!Diagnostic[]</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -92,7 +92,7 @@
 
             </li>
 
-            <li id="item-Cached"><code>Cached(path: str, source: str, imports: ResolvedImport[], mentions_grid: bool, syntax_builtins: Callee[])</code>
+            <li id="item-Cached"><code>Cached(path: str, source: str, imports: ResolvedImport[], mentions_grid: bool, syntax_builtins: Callee[], declarations: Declaration[])</code>
 
 
             </li>
@@ -136,6 +136,51 @@
 
 
 
+        <section class="item" id="item-Declaration">
+          <h3>
+            <a class="anchor" href="#item-Declaration">Declaration</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Declaration</code></pre>
+
+          <div class="doc"><p>What a file declares under one name, as far as other files are concerned. It is known as soon as the file is parsed.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Local">
+          <h3>
+            <a class="anchor" href="#item-Local">Local</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Local</code></pre>
+
+          <div class="doc"><p>A name a file defines: the global one it stands for, where it is declared, and whether another file may import it.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-VariantCases">
+          <h3>
+            <a class="anchor" href="#item-VariantCases">VariantCases</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct VariantCases</code></pre>
+
+          <div class="doc"><p>A variant, by its global name, with the names of its cases.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-LoadedFile">
           <h3>
             <a class="anchor" href="#item-LoadedFile">LoadedFile</a>
@@ -159,6 +204,21 @@
           <pre class="signature"><code>struct FileSource</code></pre>
 
           <div class="doc"><p>One file as a diagnostic names it.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Note">
+          <h3>
+            <a class="anchor" href="#item-Note">Note</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Note</code></pre>
+
+          <div class="doc"><p>A second place a problem points at, in the same file.</p></div>
 
 
 
@@ -276,7 +336,7 @@
             <a class="anchor" href="#item-stub">stub</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn stub(path: str, source: str, imports: ResolvedImport[], mentions_grid: bool, syntax_builtins: Callee[]) -&#62; LoadedFile</code></pre>
+          <pre class="signature"><code>fn stub(path: str, source: str, imports: ResolvedImport[], mentions_grid: bool, syntax_builtins: Callee[], declarations: Declaration[]) -&#62; LoadedFile</code></pre>
 
           <div class="doc"><p>A file known without its <code>items</code> and <code>type_uses</code>.</p></div>
 
@@ -429,6 +489,51 @@
           <pre class="signature"><code>fn prepared(path: str, source: str, items: Item[], type_uses: Span[]) -&#62; LoadedFile</code></pre>
 
           <div class="doc"><p>The file <code>items</code> is: its declarations, and what it imports by path (resolved against <code>path</code>) and from builtin libraries.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-declaration">
+          <h3>
+            <a class="anchor" href="#item-declaration">declaration</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn declaration(self: Item) -&#62; Declaration?</code></pre>
+
+          <div class="doc"><p>What <code>self</code> declares, unless it is an import.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-global_name">
+          <h3>
+            <a class="anchor" href="#item-global_name">global_name</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn global_name(name: str, is_root: bool, index: u64) -&#62; str</code></pre>
+
+          <div class="doc"><p>The global name of what <code>self</code>, the file with <code>index</code>, calls <code>name</code>. The root's names are kept.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-scoped">
+          <h3>
+            <a class="anchor" href="#item-scoped">scoped</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn scoped(self: LoadedFile, root: str, project_root: str?) -&#62; LoadedFile!Diagnostic</code></pre>
+
+          <div class="doc"><p><code>self</code> with its <code>locals</code> and <code>variants</code>, or the problem of a name it declares twice.</p><p>A builtin's <code>pub fn</code> is the builtin: it has the canonical name every call to the builtin carries.</p><p>A variant's cases are names of the file too, importable when the variant is, and bound to the variant-qualified global <code>Case@VariantGlobal</code>. A case whose name something else in the file has, another variant's case included, is left out, so that a bare use can never silently pick one.</p></div>
 
 
 

@@ -2,7 +2,8 @@
 # AIPL-implemented builtins all of those reach, and so on until nothing new is wanted. A file is
 # read, parsed and linted, scanned for what it imports, and what it imports is queued. What comes
 # back is every file in the order it was loaded, a file's index being its place in that order; it is
-# in the name of everything the file defines (`__m<N>__f`).
+# in the name of everything the file defines (`__m<N>__f`). Each file also comes back with the
+# names it defines itself, mapped to their global ones, which is the root's own names for the root.
 #
 # A file's text is read here, as it is wanted, which is the one place the loader touches a disk;
 # everything else works on source text and the names of the files it came from. A `Pending` that
@@ -27,6 +28,7 @@ import {
     collect_some,
     contains,
     contains_key,
+    count_if,
     distinct,
     drop_last,
     ends_with,
@@ -54,7 +56,10 @@ import {
     split,
     starts_with,
     to_dict,
+    try_map,
+    value_or,
     value_or_err,
+    wrapping_add as +,
 } from builtins;
 import { companions, imported_callee, mentions_grid, syntax_builtins } from "./builtin_files.aipl";
 import {
@@ -62,6 +67,7 @@ import {
     BuiltinEntry,
     Callee,
     callee_implemented_in,
+    canonical_name,
     compiler_source_of,
     embedded_source,
     source_file,
@@ -85,8 +91,14 @@ import {
     ImportName,
     Item,
     Library,
+    LoweredFn,
     Path,
+    Public,
+    Refinement,
+    Struct,
+    Variant,
 } from "./item.aipl";
+import { SpanStr } from "./lexer.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { parse_test_section_header } from "./parse_test_section_header.aipl";
 import { split_test_sections } from "./split_test_sections.aipl";
@@ -110,7 +122,8 @@ variant Pending =
         source: str,
         imports: ResolvedImport[],
         mentions_grid: bool,
-        syntax_builtins: Callee[]
+        syntax_builtins: Callee[],
+        declarations: Declaration[]
     )
 
 # One `import { .. } from ..` of a file, with where it comes from resolved. `span` is where the
@@ -121,6 +134,23 @@ variant ResolvedImport =
     | FromFile(names: ImportName[], target: str, written: str, span: Span)
     # From a builtin library (`builtins`, `json`).
     | FromLibrary(names: ImportName[], library: str, span: Span)
+
+# What a file declares under one name, as far as other files are concerned. It is known as soon as
+# the file is parsed.
+struct Declaration {
+    name: SpanStr,
+    public: bool,
+    function: bool,
+    // A variant's case names, and none for anything else.
+    cases: SpanStr[],
+}
+
+# A name a file defines: the global one it stands for, where it is declared, and whether another
+# file may import it.
+struct Local { name: str, global: str, span: Span, exported: bool }
+
+# A variant, by its global name, with the names of its cases.
+struct VariantCases { global: str, cases: str[] }
 
 # A file, loaded.
 struct LoadedFile {
@@ -139,13 +169,21 @@ struct LoadedFile {
     type_uses: Span[],
     // Whether the file was loaded as the AIPL-implemented builtin it implements.
     builtin: bool,
+    declarations: Declaration[],
+    // The names the file defines, and the variants among them: known once the file's place in the
+    // load order is.
+    locals: Local[] = [],
+    variants: VariantCases[] = [],
 }
 
 # One file as a diagnostic names it.
 struct FileSource { label: str, path: str, source: str }
 
+# A second place a problem points at, in the same file.
+struct Note { message: str, span: Span }
+
 # A problem found while loading, in `file` unless it is in none.
-struct Diagnostic { message: str, span: Span?, file: FileSource? }
+struct Diagnostic { message: str, span: Span?, file: FileSource?, note: Note? = none }
 
 # The compiler source `path` names as the table has it, else the file on the disk.
 fn table_text_or_disk(path: str) !read_files -> str!str {
@@ -157,6 +195,8 @@ fn table_text_or_disk(path: str) !read_files -> str!str {
 
 pub fn load_files(
     roots: Pending[],
+    // The file whose names are kept as written.
+    root: str,
     project_root: str?,
     builtin_dir: str,
 ) !read_files -> LoadedFile[]!Diagnostic[] {
@@ -174,7 +214,14 @@ pub fn load_files(
         .collect_arms::<Cached>()
         .map(|file| (
             file.path,
-            stub(file.path, file.source, file.imports, file.mentions_grid, file.syntax_builtins),
+            stub(
+                file.path,
+                file.source,
+                file.imports,
+                file.mentions_grid,
+                file.syntax_builtins,
+                file.declarations,
+            ),
         ))
         .to_dict();
 
@@ -337,7 +384,7 @@ pub fn load_files(
     // Only of a program that loaded is it asked whether it imports a file with sections.
     match (results.sectioned_import(project_root)) {
         some(refused) => err([refused]),
-        none => ok(files),
+        none => files.try_map(|file| file.scoped(root, project_root).map_err(|found| [found])),
     }
 }.test({
     // Reads are what each test says they are.
@@ -348,6 +395,7 @@ pub fn load_files(
                 Text("./main.aipl", """import { f } from "./lib.aipl"; fn g() { f() }"""),
                 Text("./lib.aipl", "pub fn f() { }"),
             ],
+            "./main.aipl",
             none,
             "/builtins",
         )?;
@@ -372,6 +420,7 @@ pub fn load_files(
                         """import { a } from "./a.aipl"; import { b } from "./b.aipl"; fn g() { a(); b() }""",
                     ),
                 ],
+                "./main.aipl",
                 some("/p"),
                 "/builtins",
             )?;
@@ -383,6 +432,7 @@ pub fn load_files(
         // refuses every read.
         let reached = load_files(
             [Text("./main.aipl", "import { first } from builtins; fn g() { [1].first(); }")],
+            "./main.aipl",
             none,
             "/builtins",
         )?;
@@ -394,6 +444,7 @@ pub fn load_files(
         // is a test of the stack frames as much as of the loader.
         let json = load_files(
             [Text("./main.aipl", """import { parse } from json; fn g() { parse("1"); }""")],
+            "./main.aipl",
             none,
             "/builtins",
         )?;
@@ -407,6 +458,7 @@ pub fn load_files(
         // A relative import that no supplied source answers is reported, with the sources there are.
         assert(load_files(
             [Text("./main.aipl", """import { f } from "./gone.aipl"; fn g() { f() }""")],
+            "./main.aipl",
             none,
             "/b",
         )!?$message == [
@@ -417,6 +469,7 @@ pub fn load_files(
         // shim would answer a read with a different message.
         assert(load_files(
             [Text("/p/main.aipl", """import { f } from "../x.aipl"; fn g() { f() }""")],
+            "./main.aipl",
             some("/p"),
             "/b",
         )!?$message == [
@@ -425,6 +478,7 @@ pub fn load_files(
         // A directory that only starts with the root's name is outside it.
         assert(load_files(
             [Text("/p/main.aipl", """import { f } from "../pp/x.aipl"; fn g() { f() }""")],
+            "./main.aipl",
             some("/p"),
             "/b",
         )!?$message == [
@@ -434,11 +488,13 @@ pub fn load_files(
         shim read_files { read_file_to_string = |path| ok("pub fn f() { }") } {
             assert(load_files(
                 [Text("/p/sub/main.aipl", """import { f } from "../lib.aipl"; fn g() { f() }""")],
+                "./main.aipl",
                 some("/p"),
                 "/b",
             )?$path == ["/p/sub/main.aipl", "/p/lib.aipl"]);
             assert(load_files(
                 [Text("/p/main.aipl", """import { f } from "../x.aipl"; fn g() { f() }""")],
+                "./main.aipl",
                 none,
                 "/b",
             )?$path == ["/p/main.aipl", "/x.aipl"]);
@@ -452,6 +508,7 @@ pub fn load_files(
                         """import { f } from "../../aipl-codegen/src/x.aipl"; pub fn x() { f() }""",
                     ),
                 ],
+                "./main.aipl",
                 some("/p"),
                 "/b",
             )?
@@ -463,6 +520,7 @@ pub fn load_files(
         shim read_files { read_file_to_string = |path| err("No such file") } {
             assert(load_files(
                 [Text("/p/main.aipl", """import { f } from "./gone.aipl"; fn g() { f() }""")],
+                "./main.aipl",
                 some("/p"),
                 "/b",
             )!? == [
@@ -477,9 +535,12 @@ pub fn load_files(
                 },
             ]);
             // A root with no importer is reported alone.
-            assert(load_files([Read("/p/main.aipl", none)], none, "/b")!?$message == [
-                "read /p/main.aipl: No such file",
-            ]);
+            assert(load_files(
+                [Read("/p/main.aipl", none)],
+                "./main.aipl",
+                none,
+                "/b",
+            )!?$message == ["read /p/main.aipl: No such file"]);
         };
 
         // A file cached with the text it still has is not parsed (this text does not parse), and
@@ -490,16 +551,23 @@ pub fn load_files(
             [FromFile([], "./dependency.aipl", "./dependency.aipl", 0..0)],
             false,
             [],
+            [],
         );
         let reused = load_files(
             [Text("./lib.aipl", "fn ("), Text("./dependency.aipl", "pub fn f() { }"), known],
+            "./main.aipl",
             none,
             "/b",
         )?;
         assert(reused$path == ["./lib.aipl", "./dependency.aipl"]);
         assert(reused[0]?.items.is_empty());
         assert(
-            load_files([Text("./lib.aipl", "fn f() { }"), known], none, "/b")?[0]?.items.len() == 1,
+            load_files(
+                [Text("./lib.aipl", "fn f() { }"), known],
+                "./main.aipl",
+                none,
+                "/b",
+            )?[0]?.items.len() == 1,
         );
 
         // A file with sections cannot be imported, the root included when something it imports
@@ -509,6 +577,7 @@ pub fn load_files(
                 Text("./main.aipl", """import { f } from "./lib.aipl"; fn g() { f() }"""),
                 Text("./lib.aipl", "pub fn f() { }\n\n--- stdout ---\n"),
             ],
+            "./main.aipl",
             none,
             "/b",
         )!?;
@@ -519,9 +588,10 @@ pub fn load_files(
         assert(sectioned$file.collect_some()$path == ["./main.aipl"]);
 
         // A syntax error is in the file that has it.
-        assert(load_files([Text("./main.aipl", "fn ")], none, "/b")!?$file.collect_some()$path == [
-            "./main.aipl",
-        ]);
+        assert(load_files([Text("./main.aipl", "fn ")], "./main.aipl", none, "/b")!?
+            $file
+            .collect_some()
+            $path == ["./main.aipl"]);
 
         // A file that fails does not end the load: the problems of every file are reported, and a
         // file that could not be loaded is reported once however many import it.
@@ -533,6 +603,7 @@ pub fn load_files(
                     Text("/p/c.aipl", """import { x } from "/p/gone.aipl"; fn g() { x() }"""),
                     Text("/p/d.aipl", """import { x } from "/p/gone.aipl"; fn h() { x() }"""),
                 ],
+                "./main.aipl",
                 some("/p"),
                 "/b",
             )!?;
@@ -549,7 +620,7 @@ fn path(self: Pending) -> str {
         | Text(path, _)
         | Builtin(path)
         | Data(path, _)
-        | Cached(path, _, _, _, _) => path,
+        | Cached(path, _, _, _, _, _) => path,
     }
 }
 
@@ -608,6 +679,7 @@ fn stub(
     imports: ResolvedImport[],
     mentions_grid: bool,
     syntax_builtins: Callee[],
+    declarations: Declaration[],
 ) -> LoadedFile {
     path,
     index: 0,
@@ -618,6 +690,7 @@ fn stub(
     syntax_builtins,
     type_uses: [],
     builtin: false,
+    declarations,
 }
 
 # The AIPL-implemented builtins `self` reaches: every one it imports, the ones its syntax is
@@ -725,13 +798,14 @@ fn with_embeds(
 }.test({
     shim read_files { read_file_to_string = |path| ok(`contents of {path}`) } {
         let source = `embed TEXT: str from "./data.txt";`;
-        let loaded = load_files([Text("/p/main.aipl", source)], some("/p"), "/b")?;
+        let loaded = load_files([Text("/p/main.aipl", source)], "./main.aipl", some("/p"), "/b")?;
         assert(loaded[0]?.items.collect_arms::<Const>()$0$value$kind == [
             Str("contents of /p/data.txt"),
         ]);
         // A host that supplies sources names the files they may embed.
         let supplied_data = load_files(
             [Text("./main.aipl", source), Data("./data.txt", "supplied text")],
+            "./main.aipl",
             none,
             "/b",
         )?;
@@ -741,7 +815,12 @@ fn with_embeds(
         ]);
         // Climbing out of the root is refused as an import is, and a missing file is reported.
         let outside = `embed TEXT: str from "../data.txt";`;
-        assert(load_files([Text("/p/main.aipl", outside)], some("/p"), "/b")!?$message == [
+        assert(load_files(
+            [Text("/p/main.aipl", outside)],
+            "./main.aipl",
+            some("/p"),
+            "/b",
+        )!?$message == [
             `embed "../data.txt": it is outside the project root, and a build reads nothing outside it`,
         ]);
     };
@@ -831,8 +910,159 @@ fn prepared(path: str, source: str, items: Item[], type_uses: Span[]) -> LoadedF
         imports: imports$resolved(path),
         type_uses,
         builtin: false,
+        declarations: declarations$declaration().collect_some(),
     }
 }
+
+# What `self` declares, unless it is an import.
+fn declaration(self: Item) -> Declaration? {
+    match (self) {
+        LoweredFn(f) => some(Declaration {
+            name: f.name,
+            public: f.visibility == Public,
+            function: true,
+            cases: [],
+        }),
+        Struct(s) => some(Declaration {
+            name: s.name,
+            public: s.is_pub,
+            function: false,
+            cases: [],
+        }),
+        Variant(v) => some(Declaration {
+            name: v.name,
+            public: v.is_pub,
+            function: false,
+            cases: v.cases$name,
+        }),
+        Refinement(r) => some(Declaration {
+            name: r.name,
+            public: r.is_pub,
+            function: false,
+            cases: [],
+        }),
+        Const(c) => some(Declaration {
+            name: c.name,
+            public: c.is_pub,
+            function: false,
+            cases: [],
+        }),
+        Import(..) => none,
+    }
+}
+
+# The global name of what `self`, the file with `index`, calls `name`. The root's names are kept.
+fn global_name(name: str, is_root: bool, index: u64) -> str {
+    if (is_root) { name } else { `__m{index}__{name}` }
+}.test({
+    assert(global_name("f", true, 3) == "f");
+    assert(global_name("f", false, 3) == "__m3__f");
+})
+
+# `self` with its `locals` and `variants`, or the problem of a name it declares twice.
+#
+# A builtin's `pub fn` is the builtin: it has the canonical name every call to the builtin carries.
+#
+# A variant's cases are names of the file too, importable when the variant is, and bound to the
+# variant-qualified global `Case@VariantGlobal`. A case whose name something else in the file has,
+# another variant's case included, is left out, so that a bare use can never silently pick one.
+fn scoped(self: LoadedFile, root: str, project_root: str?) -> LoadedFile!Diagnostic {
+    let is_root = self.path == root;
+    mut locals: Local[] = [];
+    // `locals` by name.
+    mut named: #{str: Local} = #{};
+    for (let declared : self.declarations) {
+        let name = declared.name.text;
+        if (let some(first) = named.get(name)) {
+            return err(Diagnostic {
+                message: `{self.path.root_label(project_root)}: duplicate top-level item "{name}"`,
+                span: some(declared.name.span),
+                file: some(file_source(self.path, self.source, project_root)),
+                note: some(Note { message: `"{name}" first defined here`, span: first.span }),
+            });
+        };
+        let canonical = if (self.builtin && declared.function && declared.public) {
+            canonical_name(self.path.file_label(), name)
+        } else {
+            none
+        };
+        let local = Local {
+            name,
+            global: canonical.value_or(global_name(name, is_root, self.index)),
+            span: declared.name.span,
+            exported: declared.public,
+        };
+        set locals.push(local);
+        set named.insert_key(name, local);
+    }
+
+    let types = self.declarations.filter(|declared| declared.cases.is_nonempty());
+    let case_names = types.map(|declared| declared.cases$text).join();
+    mut variants: VariantCases[] = [];
+    for (let declared : types) {
+        let global = global_name(declared.name.text, is_root, self.index);
+        for (let case : declared.cases) {
+            let name = case.text;
+            if (!named.contains_key(name) && case_names.count_if(|other| other == name) == 1) {
+                let local = Local {
+                    name,
+                    global: `{name}@{global}`,
+                    span: case.span,
+                    exported: declared.public,
+                };
+                set locals.push(local);
+                set named.insert_key(name, local);
+            };
+        }
+        set variants.push(VariantCases { global, cases: declared.cases$text });
+    }
+
+    ok(LoadedFile { ..self, locals, variants })
+}.test({
+    fn at(name: str, start: u64) -> SpanStr { text: name, span: start..start + 1 }
+    fn file(declarations: Declaration[]) -> LoadedFile {
+        ..stub("/p/a.aipl", "0123456789", [], false, [], declarations),
+        index: 2,
+    }
+    let function = Declaration { name: at("f", 0), public: true, function: true, cases: [] };
+    let variant_v = Declaration {
+        name: at("V", 1),
+        public: true,
+        function: false,
+        cases: [at("A", 2), at("B", 3), at("f", 4)],
+    };
+    let variant_w = Declaration {
+        name: at("W", 5),
+        public: false,
+        function: false,
+        cases: [at("B", 6), at("C", 7)],
+    };
+
+    // A case named as an item is, or as another case, is left out of the bare names.
+    let LoadedFile { locals, variants } = file([function, variant_v, variant_w]).scoped(
+        "/p/main.aipl",
+        none,
+    )?;
+    assert(locals$name == ["f", "V", "W", "A", "C"]);
+    assert(locals$global == ["__m2__f", "__m2__V", "__m2__W", "A@__m2__V", "C@__m2__W"]);
+    assert(locals$exported == [true, true, false, true, false]);
+    assert(variants == [
+        VariantCases { global: "__m2__V", cases: ["A", "B", "f"] },
+        VariantCases { global: "__m2__W", cases: ["B", "C"] },
+    ]);
+    // The root keeps its names.
+    assert(file([function]).scoped("/p/a.aipl", none)?.locals$global == ["f"]);
+
+    // The second declaration of a name is the problem, and the first is noted.
+    let again = Declaration { name: at("f", 8), public: false, function: true, cases: [] };
+    let Diagnostic { message, span, note } = file([function, again]).scoped(
+        "/p/a.aipl",
+        some("/p"),
+    )!?;
+    assert(message == `./a.aipl: duplicate top-level item "f"`);
+    assert(span? == 8..9);
+    assert(note? == Note { message: `"f" first defined here`, span: 0..1 });
+})
 
 # `self`, an import of the file at `path`, with its source resolved: a path against `path`.
 fn resolved(self: ImportDecl, path: str) -> ResolvedImport {

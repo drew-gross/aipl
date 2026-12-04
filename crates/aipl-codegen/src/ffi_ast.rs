@@ -134,6 +134,30 @@ fn loaded_file(v: &FfiValue) -> R<aipl_loader::LoadedFile> {
         type_uses: each(field(v, "type_uses")?, span)?,
         builtin: flag(field(v, "builtin")?)?,
         embeds: has_embed(field(v, "items")?)?,
+        declarations: each(field(v, "declarations")?, declaration)?,
+        locals: each(field(v, "locals")?, |local| {
+            Ok(aipl_loader::Local {
+                name: text(field(local, "name")?)?,
+                global: text(field(local, "global")?)?,
+                span: span(field(local, "span")?)?,
+                exported: flag(field(local, "exported")?)?,
+            })
+        })?,
+        variants: each(field(v, "variants")?, |declared| {
+            Ok(aipl_loader::VariantCases {
+                global: text(field(declared, "global")?)?,
+                cases: each(field(declared, "cases")?, text)?,
+            })
+        })?,
+    })
+}
+
+fn declaration(v: &FfiValue) -> R<aipl_loader::Declaration> {
+    Ok(aipl_loader::Declaration {
+        name: span_str(field(v, "name")?)?,
+        public: flag(field(v, "public")?)?,
+        function: flag(field(v, "function")?)?,
+        cases: each(field(v, "cases")?, span_str)?,
     })
 }
 
@@ -196,6 +220,26 @@ pub fn cached_file(path: &std::path::Path, file: &aipl_loader::ParsedFile) -> Ff
             vec![names(imported), text(library), span(at)],
         ),
     });
+    let name = |name: &ast::SpanStr| {
+        FfiValue::Struct(vec![
+            ("text".to_string(), text(&name.text)),
+            ("span".to_string(), span(&name.span)),
+        ])
+    };
+    let declarations = file.declarations.iter().map(|declared| {
+        FfiValue::Struct(vec![
+            ("name".to_string(), name(&declared.name)),
+            ("public".to_string(), FfiValue::Int(declared.public.into())),
+            (
+                "function".to_string(),
+                FfiValue::Int(declared.function.into()),
+            ),
+            (
+                "cases".to_string(),
+                array(declared.cases.iter().map(name).collect()),
+            ),
+        ])
+    });
     // An AIPL `Callee` case is named as the arm that stands for it is.
     let callees = file
         .syntax_builtins
@@ -209,6 +253,7 @@ pub fn cached_file(path: &std::path::Path, file: &aipl_loader::ParsedFile) -> Ff
             array(imports.collect()),
             FfiValue::Int(file.mentions_grid.into()),
             array(callees.collect()),
+            array(declarations.collect()),
         ],
     )
 }
@@ -247,6 +292,11 @@ fn load_failure(v: &FfiValue, entry: &str) -> R<aipl_syntax::Diagnostics> {
     let found = each(v, |error| {
         let mut out = aipl_syntax::Error::msg(text(field(error, "message")?)?);
         out.span = maybe(field(error, "span")?, span)?;
+        if let Some((message, at)) = maybe(field(error, "note")?, |note| {
+            Ok((text(field(note, "message")?)?, span(field(note, "span")?)?))
+        })? {
+            out = out.with_note(message, at);
+        }
         Ok((out, maybe(field(error, "file")?, source_of)?))
     })?;
     let mut files = vec![ast::FileSource {

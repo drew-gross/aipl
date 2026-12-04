@@ -3186,6 +3186,7 @@ pub fn install_parser_hooks() {
 /// embedding FFI, which reads the files it is asked for itself. No native fallback.
 fn load_files(
     roots: &[aipl_loader::Pending],
+    root: &Path,
     project_root: Option<&Path>,
     builtin_dir: &Path,
     parsed: &aipl_loader::Parses,
@@ -3216,6 +3217,7 @@ fn load_files(
                 )
                 .collect(),
         ),
+        text(root),
         FfiValue::Opt(project_root.map(|root| Box::new(text(root)))),
         text(builtin_dir),
     ];

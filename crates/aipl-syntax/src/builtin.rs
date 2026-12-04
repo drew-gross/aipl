@@ -237,15 +237,6 @@ impl Builtin {
         out
     }
 
-    /// The builtin whose AIPL source is the file at `path` and whose library spelling is
-    /// `name`: what a builtin's file means by its `pub fn`.
-    pub fn implemented_by(path: &std::path::Path, name: &str) -> Option<&'static Builtin> {
-        let file = path.file_name()?.to_str()?;
-        Builtin::all().iter().find(|b| {
-            b.name() == name && matches!(b.definition, Definition::Aipl { file: f } if f == file)
-        })
-    }
-
     /// The builtin whose AIPL source is the file at `path`, judged by its file
     /// name.
     pub fn implemented_at(path: &std::path::Path) -> Option<&'static Builtin> {

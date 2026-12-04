@@ -265,6 +265,7 @@ pub struct ParsedFile {
     pub imports: Vec<ResolvedImport>,
     pub mentions_grid: bool,
     pub syntax_builtins: Vec<Callee>,
+    pub declarations: Vec<Declaration>,
     items: Vec<Item>,
     type_uses: Vec<Span>,
 }
@@ -296,6 +297,7 @@ impl ParseCache {
                         imports: file.imports.clone(),
                         mentions_grid: file.mentions_grid,
                         syntax_builtins: file.syntax_builtins.clone(),
+                        declarations: file.declarations.clone(),
                         items: file.items.clone(),
                         type_uses: file.type_uses.clone(),
                     };
@@ -309,6 +311,31 @@ impl ParseCache {
         // An entry is put in whole, so a panic leaves nothing half-written.
         self.files.lock().unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+/// What a file declares under one name (`Declaration` in `load_files.aipl`).
+#[derive(Clone)]
+pub struct Declaration {
+    pub name: aipl_syntax::SpanStr,
+    pub public: bool,
+    pub function: bool,
+    /// A variant's case names, and none for anything else.
+    pub cases: Vec<aipl_syntax::SpanStr>,
+}
+
+/// A name a file defines: the global one it stands for, where it is declared, and whether another
+/// file may import it.
+pub struct Local {
+    pub name: String,
+    pub global: String,
+    pub span: Span,
+    pub exported: bool,
+}
+
+/// A variant, by its global name, with the names of its cases.
+pub struct VariantCases {
+    pub global: String,
+    pub cases: Vec<String>,
 }
 
 /// A file, loaded.
@@ -339,6 +366,11 @@ pub struct LoadedFile {
     pub builtin: bool,
     /// Whether the file has an `embed`.
     pub embeds: bool,
+    pub declarations: Vec<Declaration>,
+    /// The names the file defines.
+    pub locals: Vec<Local>,
+    /// The variants among them.
+    pub variants: Vec<VariantCases>,
 }
 
 /// One `import { ... } from ...;` of a file. `span` is where the source is named, for a diagnostic
@@ -388,7 +420,7 @@ impl Pending {
 /// (see [`set_load_files_hook`]). Given the roots, the project root and the directory the
 /// AIPL-implemented builtins' sources are in; no native fallback.
 type LoadFilesHook =
-    fn(&[Pending], Option<&Path>, &Path, &Parses) -> Result<Vec<LoadedFile>, Diagnostics>;
+    fn(&[Pending], &Path, Option<&Path>, &Path, &Parses) -> Result<Vec<LoadedFile>, Diagnostics>;
 
 static LOAD_FILES_HOOK: std::sync::OnceLock<LoadFilesHook> = std::sync::OnceLock::new();
 
@@ -421,8 +453,10 @@ fn builtin_root(project_root: Option<&Path>) -> PathBuf {
 /// Every file of the program that `queue` starts, by path: the files in it, the files they import,
 /// and the AIPL-implemented builtins all of those reach. The work is the dogfooded `load_files`
 /// (`load_files.aipl`): this is the one place the loader's AIPL meets a disk, and it only hands
-/// over the roots, the project root and where the builtins' sources are.
+/// over the roots, which of them keeps its names, the project root and where the builtins' sources
+/// are.
 fn load_files(
+    root: &Path,
     project_root: Option<&Path>,
     queue: Vec<Pending>,
     cache: &ParseCache,
@@ -433,7 +467,7 @@ fn load_files(
     );
     let builtin_dir = aipl_syntax::builtin::Builtin::source_dir(&builtin_root(project_root));
     let given = cache.snapshot();
-    let mut files = hook(&queue, project_root, &builtin_dir, &given)?;
+    let mut files = hook(&queue, root, project_root, &builtin_dir, &given)?;
     cache.settle(&given, &mut files);
     Ok(files
         .into_iter()
@@ -460,9 +494,9 @@ struct FileScope {
 /// Load the program `queue` starts and flatten it into one [`Program`], `root` being the file whose
 /// items keep their names.
 ///
-/// Three passes over the files. The first gives each file a *local view*: the names it defines,
-/// mapped to their global ones (mangled, or for the root the original), and which of them another
-/// file may import: the `pub` ones. The second extends each view with what the file
+/// Three passes over the files. The first, made by `load_files`, gives each file a *local view*: the
+/// names it defines, mapped to their global ones (mangled, or for the root the original), and which
+/// of them another file may import: the `pub` ones. The second extends each view with what the file
 /// imports, checking that each name exists and that imports collide neither with the file's own
 /// items nor with each other. The third rewrites every item through its file's view into the one
 /// merged program, then expands what only the loader may (constants, named refinements, keyword
@@ -474,7 +508,7 @@ fn load_queue(
     imported_tests: ImportedTests,
     cache: &ParseCache,
 ) -> Result<Program, Diagnostics> {
-    let files = load_files(project_root, queue, cache)?;
+    let files = load_files(root, project_root, queue, cache)?;
 
     // A failure of the whole load, with the files as a diagnostic names them; and one of the file
     // `path`, tagged with it so a renderer looks its spans up there.
@@ -486,114 +520,28 @@ fn load_queue(
         })
     };
 
-    // Pass 1: local view — names defined in the file map to their
-    // (mangled or, for root, original) global names. Also record which
-    // names another file may *import*: the `pub` declarations. The rest are
-    // file-private.
+    // Pass 1, the local view of each file, is `load_files`'s: gather it by name.
     let mut scopes: HashMap<&PathBuf, FileScope> = HashMap::new();
     // A variant's global name → its case names, for resolving `V.A` paths.
     let mut ctor_cases: HashMap<String, Vec<String>> = HashMap::new();
     for (path, file) in &files {
-        let is_root = path == root;
-        let mut view = HashMap::new();
-        let mut exports = HashSet::new();
-        let mut spans: HashMap<String, Span> = HashMap::new();
-        for item in &file.items {
-            let (name, name_span, importable) = match item {
-                Item::Fn(f) => (
-                    f.name.text.clone(),
-                    f.name.span.clone(),
-                    f.visibility.is_pub(),
-                ),
-                Item::Struct(s) => (s.name.text.clone(), s.name.span.clone(), s.is_pub),
-                Item::Variant(v) => (v.name.text.clone(), v.name.span.clone(), v.is_pub),
-                Item::Refinement(r) => (r.name.text.clone(), r.name.span.clone(), r.is_pub),
-                Item::Const(c) => (c.name.text.clone(), c.name.span.clone(), c.is_pub),
-                Item::Import(_) => unreachable!("imports stripped during load"),
-            };
-            // Loaded as the builtin it implements, the file's `pub fn` *is*
-            // `__builtin_<name>`: every call to the builtin carries that
-            // name, and a reference from inside the file — a recursive call,
-            // or the file's own tests — resolves to it through this view.
-            let canonical = match item {
-                Item::Fn(f) if file.builtin && f.visibility.is_pub() => {
-                    aipl_syntax::builtin::Builtin::implemented_by(path, &name)
-                        .map(|b| b.callee.name().to_string())
-                }
-                _ => None,
-            };
-            let mangled = canonical.unwrap_or_else(|| mangle(is_root, file.index, &name));
-            if view.insert(name.clone(), mangled).is_some() {
-                let first = spans.get(&name).cloned();
-                let mut err = Error::at(
-                    format!(
-                        "{}: duplicate top-level item \"{name}\"",
-                        label(project_root, path)
-                    ),
-                    name_span,
-                );
-                if let Some(first) = first {
-                    err = err.with_note(format!("\"{name}\" first defined here"), first);
-                }
-                return Err(failure(path, err));
-            }
-            spans.insert(name.clone(), name_span);
-            if importable {
-                exports.insert(name);
+        let mut scope = FileScope::default();
+        for local in &file.locals {
+            scope
+                .local_view
+                .insert(local.name.clone(), local.global.clone());
+            scope
+                .local_spans
+                .insert(local.name.clone(), local.span.clone());
+            if local.exported {
+                scope.exports.insert(local.name.clone());
             }
         }
-        // A variant's cases become constructors, importable when it is, bound to the
-        // variant-qualified global `Case@VariantGlobal`. The defining file
-        // gets each case in its own view (so `A` works there directly);
-        // other files reach it via `import { A }` or `V.A`. A case name that
-        // isn't unique in the file (two variants share it, or it collides
-        // with a fn/type) is left out of the bare view — reachable only as
-        // `V.A` — so a bare use can never silently pick one.
-        let mut case_target: HashMap<String, String> = HashMap::new();
-        let mut ambiguous: HashSet<String> = HashSet::new();
-        let mut public_cases: HashSet<String> = HashSet::new();
-        for item in &file.items {
-            if let Item::Variant(v) = item {
-                // Both concrete and generic variants scope their constructors
-                // by import; for a generic variant the qualified `Case@Template`
-                // is later re-qualified to the chosen instance by the monomorphizer.
-                let vglobal = mangle(is_root, file.index, &v.name);
-                let cases: Vec<String> = v.cases.iter().map(|c| c.name.text.clone()).collect();
-                for c in &cases {
-                    if view.contains_key(c) || case_target.contains_key(c) {
-                        ambiguous.insert(c.clone());
-                    } else {
-                        case_target.insert(c.clone(), format!("{c}@{vglobal}"));
-                    }
-                }
-                if v.is_pub {
-                    public_cases.extend(cases.iter().cloned());
-                }
-                for c in &v.cases {
-                    spans
-                        .entry(c.name.text.clone())
-                        .or_insert_with(|| c.name.span.clone());
-                }
-                ctor_cases.insert(vglobal, cases);
-            }
-        }
-        for (case, qualified) in case_target {
-            if ambiguous.contains(&case) {
-                continue;
-            }
-            view.insert(case.clone(), qualified);
-            if public_cases.contains(&case) {
-                exports.insert(case);
-            }
-        }
-        scopes.insert(
-            path,
-            FileScope {
-                local_view: view,
-                exports,
-                local_spans: spans,
-                ..FileScope::default()
-            },
+        scopes.insert(path, scope);
+        ctor_cases.extend(
+            file.variants
+                .iter()
+                .map(|variant| (variant.global.clone(), variant.cases.clone())),
         );
     }
 
