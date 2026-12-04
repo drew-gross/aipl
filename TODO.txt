@@ -120,6 +120,9 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  combine BUILTIN_SIGNATURES into builtin table
+  why isn't tys.map(show_ty) in expr.aipl hitting the use_field_projection lint? (turns out it needs post-resolution lints so that it knows the fn is callable as a method)
+  names_grid is unrelaible because it uses show_ty - any type that has Grid as a substring will match. It should compare with the actual type, not it's string form.
   make a let-else variant that lets you do let ok(thing) = val else { /* use the error here */ }
   maybe make all no-arg-no-effect functions into constants
   without_continues (and other lowering steps) should be implemented as refinements and continue_not_lowered shouldn't be a lint it should just fall out of the refinement
@@ -615,7 +618,6 @@ skills:
   make a "likely reruns" skill that describes when to preemptively run which tests to refill and avoid extra runs of handoff (note: better caching may make this partly unnecessary)
 
 lint:
-  why isn't tys.map(show_ty) in expr.aipl hitting the use_field_projection lint?
   some lints would work better if they knew whether an identifier was a type or a variable
   match_bool_is_case: inline advice() and use the actual scrutinee instead of the "<value>" placeholder
   Concat(ds) => ds.is_empty() should lint to Concat([]) => true, similarly Call(_, [arguments], _, CaseOf) => arguments.len() == 1 to Call(_, [_], _, CaseOf) => true,

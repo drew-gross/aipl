@@ -40,7 +40,6 @@ import {
     insert_key,
     is_empty,
     is_nonempty,
-    is_some_and,
     join,
     last,
     len,
@@ -106,14 +105,18 @@ import { split_test_sections } from "./split_test_sections.aipl";
 # Where a file waiting to be loaded was asked for.
 struct ImportedBy { importer: str, written: str, span: Span }
 
-# A file the loader has yet to load: one to read from the disk, one whose text it was given, or the
-# source of an AIPL-implemented builtin, which is read from the disk and loaded as that builtin.
+# A file the loader has yet to load: one to read from the disk, one whose text it was given, the
+# source of an AIPL-implemented builtin, whose text the compiler carries and which is loaded as that
+# builtin, or what such a source imports by path, whose text is the compiler's where it carries it.
 # `Data` and `Cached` are not ones to load: `Data` is text the host supplies for a file that a
 # loaded one may `embed`, and `Cached` is what the host holds of a file parsed before.
 variant Pending =
     | Read(path: str, imported_by: ImportedBy?)
     | Text(path: str, source: str)
     | Builtin(path: str)
+    // What a builtin imports by path, or what such a file imports in turn. The same path in a
+    // program's own imports is a `Read`: the compiler's text answers only the compiler.
+    | FromCompiler(path: str, imported_by: ImportedBy?)
     | Data(path: str, source: str)
     // A file with no `embed`, as it was parsed from `source`. If that is still its text it is not
     // parsed again, and comes back with no `items` and no `type_uses`, which the host holds.
@@ -185,14 +188,6 @@ struct Note { message: str, span: Span }
 # A problem found while loading, in `file` unless it is in none.
 struct Diagnostic { message: str, span: Span?, file: FileSource?, note: Note? = none }
 
-# The compiler source `path` names as the table has it, else the file on the disk.
-fn table_text_or_disk(path: str) !read_files -> str!str {
-    match (compiler_source_of(path.file_label())) {
-        some(source) => ok(source),
-        none => read_file_to_string(path),
-    }
-}
-
 pub fn load_files(
     roots: Pending[],
     // The file whose names are kept as written.
@@ -238,11 +233,8 @@ pub fn load_files(
     mut results: #{str: LoadedFile!Diagnostic[]} = #{};
 
     // A build reads nothing outside the project root, so an import that leaves it is a problem of the
-    // file that writes it, and is not followed. The builtins are exempt for now, and so is whatever
-    // they import: a builtin's source lives with the compiler, and one of them imports the
-    // compiler's own sources by path.
+    // file that writes it, and is not followed.
     mut escapes: Diagnostic[] = [];
-    mut exempt: str[] = [];
 
     // What the files so far reach, for the builtins they call without any file naming them.
     mut present: Callee[] = [];
@@ -258,21 +250,17 @@ pub fn load_files(
         // cannot be read has its problem recorded in its place.
         let read = match (next) {
             Text(_, source) => ok(source),
-            // A builtin's text is the table's: no file on the disk is read for one. A builtin the
+            // The compiler's text is the table's: no file on the disk is read for it. A file the
             // table has none for is a bug in the compiler, not something a program can fix.
             Builtin(..) => (if (let some(callee) = callee_implemented_in(path.file_label())) {
                 callee.embedded_source()
             } else {
                 none
             }).value_or_err("the compiler carries no source for this builtin"),
-            // What a builtin imports by path is the table's too, when the file asking is a builtin
-            // or one of those: the same name in a program's own imports is read from the disk.
-            Read(..) => if (next.imported_by().is_some_and(|by| exempt.contains(by.importer))) {
-                table_text_or_disk(path)
-            } else {
-                read_file_to_string(path)
-            },
-            Data(..) | Cached(..) => read_file_to_string(path),
+            FromCompiler(..) => compiler_source_of(path.file_label()).value_or_err(
+                "the compiler carries no source for this file",
+            ),
+            Read(..) | Data(..) | Cached(..) => read_file_to_string(path),
         };
         if (let err(message) = read) {
             set results.insert_key(
@@ -282,9 +270,6 @@ pub fn load_files(
             continue;
         };
         let ok(source) = read else { continue; };
-        let importer_exempt = next.imported_by().is_some_and(|by| exempt.contains(by.importer));
-        let is_exempt = importer_exempt || builtin_paths.contains(path);
-        if (is_exempt) { set exempt.push(path); };
 
         // Parsed, and what it embeds read in: the one place a file's text comes from another file.
         let parsed = match (cached.unchanged(path, source)) {
@@ -292,43 +277,44 @@ pub fn load_files(
             none => load_source(project_root, path, source),
         };
         let result = match (parsed) {
-            ok(parsed) => parsed.with_embeds(project_root, is_exempt, data),
+            ok(parsed) => parsed.with_embeds(project_root, data),
             err(found) => err(found),
         };
         set results.insert_key(path, result);
         let ok(loaded) = result else { continue; };
 
         let imports = loaded.imports.collect_arms::<FromFile>();
-        if (!is_exempt) {
-            for (let dependency : imports.filter(|dependency| dependency.target.leaves(
-                project_root,
-            ))) {
-                set escapes.push(Diagnostic {
-                    message: `import "{dependency.written}" leaves the project root, and a build reads nothing outside it`,
-                    span: some(dependency.span),
-                    file: some(file_source(path, loaded.source, project_root)),
-                });
-            }
-        };
+        for (let dependency : imports.filter(|dependency| dependency.target.leaves(project_root))) {
+            set escapes.push(Diagnostic {
+                message: `import "{dependency.written}" leaves the project root, and a build reads nothing outside it`,
+                span: some(dependency.span),
+                file: some(file_source(path, loaded.source, project_root)),
+            });
+        }
 
         // Only a file that can be read is queued: a source the caller supplied takes its turn where
         // it was queued, whoever imports it, and a relative name that no source answers is reported
         // once the rest are in.
+        let compilers = matches (next) { Builtin(..) | FromCompiler(..) } || builtin_paths.contains(
+            path,
+        );
         for (let dependency : imports
             .filter(
                 |dependency| dependency.target.is_absolute() && !supplied.contains(
                     dependency.target,
-                ) && (is_exempt || !dependency.target.leaves(project_root)),
+                ) && !dependency.target.leaves(project_root),
             )
             .reverse()) {
-            set queue.push(Read(
-                dependency.target,
-                some(ImportedBy {
-                    importer: path,
-                    written: dependency.written,
-                    span: dependency.span,
-                }),
-            ));
+            let imported_by = some(ImportedBy {
+                importer: path,
+                written: dependency.written,
+                span: dependency.span,
+            });
+            set queue.push(if (compilers) {
+                FromCompiler(dependency.target, imported_by)
+            } else {
+                Read(dependency.target, imported_by)
+            });
         }
 
         // The AIPL-implemented builtins the files so far reach are queued like any
@@ -451,9 +437,19 @@ pub fn load_files(
         assert(json$path.any(|path| path.ends_with("/cst.aipl")));
         assert(json.filter(|file| file.path.ends_with("/cst.aipl"))$builtin == [false]);
 
-        // What a builtin imports by path is the table's text too, with every read refused.
-        assert(table_text_or_disk("/b/../../aipl-codegen/src/cst.aipl")?.contains("Cst"));
-        assert(table_text_or_disk("/p/other.aipl") == err("unexpected read of /p/other.aipl"));
+        // What a builtin imports by path is the table's text too, and one the table lacks is not
+        // looked for on the disk: no read is attempted.
+        assert(load_files(
+            [
+                Text(
+                    "/r/crates/aipl-mono/src/builtin_x.aipl",
+                    """import { f } from "./other.aipl"; pub fn x() { f() }""",
+                ),
+            ],
+            "/r/crates/aipl-mono/src/builtin_x.aipl",
+            none,
+            "/b",
+        )!?$message == [`import "./other.aipl": the compiler carries no source for this file`]);
 
         // A relative import that no supplied source answers is reported, with the sources there are.
         assert(load_files(
@@ -484,6 +480,20 @@ pub fn load_files(
         )!?$message == [
             `import "../pp/x.aipl" leaves the project root, and a build reads nothing outside it`,
         ]);
+        // A builtin's own file, named from outside the root, is held to it as any file is.
+        assert(load_files(
+            [
+                Text(
+                    "/r/crates/aipl-mono/src/builtin_x.aipl",
+                    """import { f } from "../../aipl-codegen/src/x.aipl"; pub fn x() { f() }""",
+                ),
+            ],
+            "/r/crates/aipl-mono/src/builtin_x.aipl",
+            some("/p"),
+            "/b",
+        )!?$message == [
+            `import "../../aipl-codegen/src/x.aipl" leaves the project root, and a build reads nothing outside it`,
+        ]);
         // Climbing within the root is fine, and so is any import when there is no root.
         shim read_files { read_file_to_string = |path| ok("pub fn f() { }") } {
             assert(load_files(
@@ -498,22 +508,6 @@ pub fn load_files(
                 none,
                 "/b",
             )?$path == ["/p/main.aipl", "/x.aipl"]);
-
-            // A builtin's source is the compiler's, not the project's, and what it imports comes
-            // with it.
-            assert(load_files(
-                [
-                    Text(
-                        "/r/crates/aipl-mono/src/builtin_x.aipl",
-                        """import { f } from "../../aipl-codegen/src/x.aipl"; pub fn x() { f() }""",
-                    ),
-                ],
-                "./main.aipl",
-                some("/p"),
-                "/b",
-            )?
-                $path
-                .contains("/r/crates/aipl-codegen/src/x.aipl"));
         };
 
         // A file that cannot be read is reported where it is imported, in the importing file.
@@ -619,6 +613,7 @@ fn path(self: Pending) -> str {
         Read(path, _)
         | Text(path, _)
         | Builtin(path)
+        | FromCompiler(path, _)
         | Data(path, _)
         | Cached(path, _, _, _, _, _) => path,
     }
@@ -627,7 +622,7 @@ fn path(self: Pending) -> str {
 # Where a pending load was asked for, when an import asked for it.
 fn imported_by(self: Pending) -> ImportedBy? {
     match (self) {
-        Read(_, imported_by) => imported_by,
+        Read(_, imported_by) | FromCompiler(_, imported_by) => imported_by,
         Text(..) | Builtin(..) | Data(..) | Cached(..) => none,
     }
 }
@@ -752,11 +747,10 @@ fn unreadable(
 # `self`, a loaded file, with the text of each file it embeds in place of the empty literal the
 # parser left, or every problem with them. A file is read like an import is followed: relative to
 # the
-# file that names it, and not from outside the project root unless the file is `exempt`.
+# file that names it, and not from outside the project root.
 fn with_embeds(
     self: LoadedFile,
     project_root: str?,
-    exempt: bool,
     data: #{str: str},
 ) !read_files -> LoadedFile!Diagnostic[] {
     mut items: Item[] = [];
@@ -773,7 +767,7 @@ fn with_embeds(
         let target = import_path(self.path, written);
         let text = if (!target.is_absolute()) {
             data.get(target).value_or_err("a source the host supplied has no file to read")
-        } else if (!exempt && target.leaves(project_root)) {
+        } else if (target.leaves(project_root)) {
             err("it is outside the project root, and a build reads nothing outside it")
         } else {
             read_file_to_string(target)

@@ -66,7 +66,7 @@
           </h3>
           <pre class="signature"><code>variant Pending</code></pre>
 
-          <div class="doc"><p>A file the loader has yet to load: one to read from the disk, one whose text it was given, or the source of an AIPL-implemented builtin, which is read from the disk and loaded as that builtin. <code>Data</code> and <code>Cached</code> are not ones to load: <code>Data</code> is text the host supplies for a file that a loaded one may <code>embed</code>, and <code>Cached</code> is what the host holds of a file parsed before.</p></div>
+          <div class="doc"><p>A file the loader has yet to load: one to read from the disk, one whose text it was given, the source of an AIPL-implemented builtin, whose text the compiler carries and which is loaded as that builtin, or what such a source imports by path, whose text is the compiler's where it carries it. <code>Data</code> and <code>Cached</code> are not ones to load: <code>Data</code> is text the host supplies for a file that a loaded one may <code>embed</code>, and <code>Cached</code> is what the host holds of a file parsed before.</p></div>
 
 
 
@@ -83,6 +83,11 @@
             </li>
 
             <li id="item-Builtin"><code>Builtin(path: str)</code>
+
+
+            </li>
+
+            <li id="item-FromCompiler"><code>FromCompiler(path: str, imported_by: ImportedBy?)</code>
 
 
             </li>
@@ -241,21 +246,6 @@
 
 
 
-        <section class="item" id="item-table_text_or_disk">
-          <h3>
-            <a class="anchor" href="#item-table_text_or_disk">table_text_or_disk</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn table_text_or_disk(path: str) !read_files -&#62; str!str</code></pre>
-
-          <div class="doc"><p>The compiler source <code>path</code> names as the table has it, else the file on the disk.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-path">
           <h3>
             <a class="anchor" href="#item-path">path</a>
@@ -396,9 +386,9 @@
             <a class="anchor" href="#item-with_embeds">with_embeds</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn with_embeds(self: LoadedFile, project_root: str?, exempt: bool, data: #{str: str}) !read_files -&#62; LoadedFile!Diagnostic[]</code></pre>
+          <pre class="signature"><code>fn with_embeds(self: LoadedFile, project_root: str?, data: #{str: str}) !read_files -&#62; LoadedFile!Diagnostic[]</code></pre>
 
-          <div class="doc"><p><code>self</code>, a loaded file, with the text of each file it embeds in place of the empty literal the parser left, or every problem with them. A file is read like an import is followed: relative to the file that names it, and not from outside the project root unless the file is <code>exempt</code>.</p></div>
+          <div class="doc"><p><code>self</code>, a loaded file, with the text of each file it embeds in place of the empty literal the parser left, or every problem with them. A file is read like an import is followed: relative to the file that names it, and not from outside the project root.</p></div>
 
 
 

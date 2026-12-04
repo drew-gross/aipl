@@ -751,8 +751,7 @@ The principle is the design; these are the places the implementation does not ye
   and a different one when it is not.
 - **The builtins are not project files.** The compiler carries the text of every builtin's `.aipl`
   source in its builtin table, and of the compiler sources the one that imports by path
-  (`builtin_parse_json.aipl`) reaches, and reads none from a disk. They are exempt from the import
-  boundary below, as is anything a builtin imports.
+  (`builtin_parse_json.aipl`) reaches, and reads none from a disk.
 - **The import boundary is lexical.** An import that resolves outside the project root is refused
   where it is written, but the check reads the path, not the disk: a symlink inside the root that
   points outside is not seen. A file named on the command line is read wherever it is, and only the
