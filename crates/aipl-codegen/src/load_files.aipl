@@ -356,10 +356,12 @@ pub fn load_files(
     if (errors.is_nonempty()) { return err(errors); };
 
     // Only of a program that loaded is it asked whether it imports a file with sections.
-    match (results.sectioned_import(project_root)) {
-        some(refused) => err([refused]),
-        none => files.try_map(|file| file.scoped(root, project_root).map_err(|found| [found])),
+    let loaded = results.collect_ok();
+    for (let file : files) {
+        set errors.extend(file.sectioned_imports(loaded, project_root));
     }
+    if (errors.is_nonempty()) { return err(errors); };
+    files.try_map(|file| file.scoped(root, project_root).map_err(|found| [found]))
 }.test({
     // Reads are what each test says they are.
     shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
@@ -552,11 +554,15 @@ pub fn load_files(
         );
 
         // A file with sections cannot be imported, the root included when something it imports
-        // imports it back. The first such import in load order is the one reported.
+        // imports it back. Every such import is reported.
         let sectioned = load_files(
             [
-                Text("./main.aipl", """import { f } from "./lib.aipl"; fn g() { f() }"""),
+                Text(
+                    "./main.aipl",
+                    """import { f } from "./lib.aipl"; import { h } from "./other.aipl"; fn g() { f(); h() }""",
+                ),
                 Text("./lib.aipl", "pub fn f() { }\n\n--- stdout ---\n"),
+                Text("./other.aipl", "pub fn h() { }\n\n--- report ---\n"),
             ],
             "./main.aipl",
             none,
@@ -564,9 +570,10 @@ pub fn load_files(
         )!?;
         assert(sectioned$message == [
             """import "./lib.aipl": that file has a `--- stdout ---` section, which makes it a case of its own, and a file with sections cannot be imported — move what is shared into a file without sections""",
+            """import "./other.aipl": that file has a `--- report ---` section, which makes it a case of its own, and a file with sections cannot be imported — move what is shared into a file without sections""",
         ]);
-        assert(sectioned$span == [some(18..30)]);
-        assert(sectioned$file.collect_some()$path == ["./main.aipl"]);
+        assert(sectioned$span == [some(18..30), some(50..64)]);
+        assert(sectioned$file.collect_some()$path == ["./main.aipl", "./main.aipl"]);
 
         // A syntax error is in the file that has it.
         assert(load_files([Text("./main.aipl", "fn ")], "./main.aipl", none, "/b")!?
@@ -614,24 +621,26 @@ fn imported_by(self: Pending) -> ImportedBy? {
     }
 }
 
-# The first import, in load order, of a file that has `--- section ---` blocks, as the problem it
-# is. A file with sections is a case of its own, checked against them with its own companions: a
-# load that took it in would run its code and silently drop the sections, its `.test` blocks and its
-# `file:` companions.
-fn sectioned_import(self: #{str: LoadedFile!Diagnostic[]}, project_root: str?) -> Diagnostic? {
-    let files = self.collect_ok();
-    for (let importer : files) {
-        for (let dependency : importer.imports.collect_arms::<FromFile>()) {
-            let some(imported) = files.get(dependency.target) else { continue; };
-            let some(name) = imported.source.first_section_name() else { continue; };
-            return some(in_file(
-                file_source(importer.path, importer.source, project_root),
-                `import "{dependency.written}": that file has a \`--- {name} ---\` section, which makes it a case of its own, and a file with sections cannot be imported — move what is shared into a file without sections`,
-                dependency.span,
-            ));
-        }
+# The imports `self` makes of a file in `files` that has `--- section ---` blocks, each as the
+# problem it is. A file with sections is a case of its own, checked against them with its own
+# companions: a load that took it in would run its code and silently drop the sections, its `.test`
+# blocks and its `file:` companions.
+fn sectioned_imports(
+    self: LoadedFile,
+    files: #{str: LoadedFile},
+    project_root: str?,
+) -> Diagnostic[] {
+    mut found: Diagnostic[] = [];
+    for (let dependency : self.imports.collect_arms::<FromFile>()) {
+        let some(imported) = files.get(dependency.target) else { continue; };
+        let some(name) = imported.source.first_section_name() else { continue; };
+        set found.push(in_file(
+            file_source(self.path, self.source, project_root),
+            `import "{dependency.written}": that file has a \`--- {name} ---\` section, which makes it a case of its own, and a file with sections cannot be imported — move what is shared into a file without sections`,
+            dependency.span,
+        ));
     }
-    none
+    found
 }
 
 # The name of the first `--- section ---` of `self`, a file's text.

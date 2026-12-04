@@ -276,14 +276,14 @@
 
 
 
-        <section class="item" id="item-sectioned_import">
+        <section class="item" id="item-sectioned_imports">
           <h3>
-            <a class="anchor" href="#item-sectioned_import">sectioned_import</a>
+            <a class="anchor" href="#item-sectioned_imports">sectioned_imports</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn sectioned_import(self: #{str: LoadedFile!Diagnostic[]}, project_root: str?) -&#62; Diagnostic?</code></pre>
+          <pre class="signature"><code>fn sectioned_imports(self: LoadedFile, files: #{str: LoadedFile}, project_root: str?) -&#62; Diagnostic[]</code></pre>
 
-          <div class="doc"><p>The first import, in load order, of a file that has <code>--- section ---</code> blocks, as the problem it is. A file with sections is a case of its own, checked against them with its own companions: a load that took it in would run its code and silently drop the sections, its <code>.test</code> blocks and its <code>file:</code> companions.</p></div>
+          <div class="doc"><p>The imports <code>self</code> makes of a file in <code>files</code> that has <code>--- section ---</code> blocks, each as the problem it is. A file with sections is a case of its own, checked against them with its own companions: a load that took it in would run its code and silently drop the sections, its <code>.test</code> blocks and its <code>file:</code> companions.</p></div>
 
 
 

@@ -586,6 +586,7 @@ grammar:
   can `semicolon` 2nd arm be a plain refuse as long it's only used in last position in a OneOf? Maybe an Expect() can be an implicit Refuse for situations like this?
 
 utilities:
+  all_ok_or_errors with signature (T!E)[] -> T[]!E[]
   partition_arms that turns a T[] into (U[], (T without U)[])
   is_uppsercase (with fast single-bit check)
   fields.filter(|field| field != name) should have a builtin
