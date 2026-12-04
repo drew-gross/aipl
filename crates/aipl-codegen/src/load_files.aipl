@@ -876,27 +876,19 @@ fn in_file(file: FileSource, message: str, span: Span) -> Diagnostic {
     file: some(file),
 }
 
-# `source`, the file at `path` with `index`: parsed and linted, with what it imports resolved
-# against it.
+# `source`, the text of the file at `path`: parsed and linted, split into what it declares and what
+# it imports, by path (resolved against `path`) or from a builtin library.
 fn load_source(project_root: str?, path: str, source: str) -> LoadedFile!Diagnostic[] {
     let file = file_source(path, source, project_root);
     let PartialLoad { program, lints, type_uses } = parse_and_bake(
         source,
         path.location_label(project_root),
     ).map_err(|failure| failure.errors.map(|error| in_file(file, error.message, error.span)))?;
-    if (lints.is_nonempty()) {
-        err(lints.map(|hit| in_file(file, hit.message, hit.span)))
-    } else {
-        ok(prepared(path, source, program.items, type_uses))
-    }
-}
+    if (lints.is_nonempty()) { return err(lints.map(|hit| in_file(file, hit.message, hit.span))); };
 
-# The file `items` is: its declarations, and what it imports by path (resolved against `path`) and
-# from builtin libraries.
-fn prepared(path: str, source: str, items: Item[], type_uses: Span[]) -> LoadedFile {
     mut declarations: (Item without Import)[] = [];
     mut imports: ImportDecl[] = [];
-    for (let item : items) {
+    for (let item : program.items) {
         match (item) {
             Import(decl) => {
                 set imports.push(decl);
@@ -906,7 +898,7 @@ fn prepared(path: str, source: str, items: Item[], type_uses: Span[]) -> LoadedF
             },
         };
     }
-    LoadedFile {
+    ok(LoadedFile {
         path,
         // Its place in the load order, which `load_files` gives it once the order is known.
         index: 0,
@@ -918,7 +910,7 @@ fn prepared(path: str, source: str, items: Item[], type_uses: Span[]) -> LoadedF
         type_uses,
         builtin: false,
         declarations: declarations$declaration(),
-    }
+    })
 }
 
 # What `self` declares.

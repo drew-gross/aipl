@@ -581,7 +581,7 @@ grammar:
   can `semicolon` 2nd arm be a plain refuse as long it's only used in last position in a OneOf? Maybe an Expect() can be an implicit Refuse for situations like this?
 
 utilities:
-  collect_arms() variant for dicts, or maybe just make collect_arms() work for dicts.
+  partition_arms that turns a T[] into (U[], (T without U)[])
   is_uppsercase (with fast single-bit check)
   fields.filter(|field| field != name) should have a builtin
   set_a.any(|name| set_b.contains(name)) should have a builtin (intersects?)
@@ -615,6 +615,7 @@ skills:
   make a "likely reruns" skill that describes when to preemptively run which tests to refill and avoid extra runs of handoff (note: better caching may make this partly unnecessary)
 
 lint:
+  why isn't tys.map(show_ty) in expr.aipl hitting the use_field_projection lint?
   some lints would work better if they knew whether an identifier was a type or a variable
   match_bool_is_case: inline advice() and use the actual scrutinee instead of the "<value>" placeholder
   Concat(ds) => ds.is_empty() should lint to Concat([]) => true, similarly Call(_, [arguments], _, CaseOf) => arguments.len() == 1 to Call(_, [_], _, CaseOf) => true,

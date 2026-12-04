@@ -473,22 +473,7 @@
           </h3>
           <pre class="signature"><code>fn load_source(project_root: str?, path: str, source: str) -&#62; LoadedFile!Diagnostic[]</code></pre>
 
-          <div class="doc"><p><code>source</code>, the file at <code>path</code> with <code>index</code>: parsed and linted, with what it imports resolved against it.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-prepared">
-          <h3>
-            <a class="anchor" href="#item-prepared">prepared</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn prepared(path: str, source: str, items: Item[], type_uses: Span[]) -&#62; LoadedFile</code></pre>
-
-          <div class="doc"><p>The file <code>items</code> is: its declarations, and what it imports by path (resolved against <code>path</code>) and from builtin libraries.</p></div>
+          <div class="doc"><p><code>source</code>, the text of the file at <code>path</code>: parsed and linted, split into what it declares and what it imports, by path (resolved against <code>path</code>) or from a builtin library.</p></div>
 
 
 
