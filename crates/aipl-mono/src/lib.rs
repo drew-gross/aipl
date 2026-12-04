@@ -1113,7 +1113,7 @@ impl GenericLowerer {
             // A refinement parameter takes cases, which are not a type to hold to it.
             if tv.bound != aipl_syntax::ast::Bound::Cases && !tv.bound.accepts(arg, &is_variant) {
                 let subject = format!("{kind} {:?}", typing::display(base));
-                let why = format!("but it is {}", aipl_syntax::type_name(arg));
+                let why = format!("it was given type \"{}\"", aipl_syntax::type_name(arg));
                 return Err(Error::msg(typing::bound_missed(
                     &subject, &tv.name, tv.bound, &why,
                 )));

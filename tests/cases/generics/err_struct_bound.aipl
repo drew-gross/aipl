@@ -11,13 +11,13 @@ fn unbounded<U: any>(u: U) {
     Sorted { item: u };
 }
 --- check --compile ---
-error: struct "Sorted": type parameter "T" requires "ord" (an integer, a `char` or a `str`), but field "item" makes it bool
+error: struct "Sorted": type parameter "T" requires bound "ord", but field "item" has type "bool"
  --> ./tests/cases/generics/err_struct_bound.aipl:6:20
   |
 6 |     Sorted { item: true };
   |                    ^^^^
 
-error: struct "Sorted": type parameter "T" requires "ord" (an integer, a `char` or a `str`), but field "item" makes it the enclosing "U", which is declared "any"
+error: struct "Sorted": type parameter "T" requires bound "ord", but field "item" has type "U", whose bound is "any"
   --> ./tests/cases/generics/err_struct_bound.aipl:11:20
    |
 11 |     Sorted { item: u };

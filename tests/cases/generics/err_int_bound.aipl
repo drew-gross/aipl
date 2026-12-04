@@ -10,19 +10,19 @@ fn subject() {
     identity("text");
 }
 --- check --compile ---
-error: fn "identity": type parameter "T" requires "int" (an integer), but argument "x" makes it the enclosing "T", which is declared "ord"
+error: fn "identity": type parameter "T" requires bound "int", but argument "x" has type "T", whose bound is "ord"
  --> ./tests/cases/generics/err_int_bound.aipl:6:44
   |
 6 | fn needs_int<T: ord>(x: T) -> T { identity(x) }
   |                                            ^
 
-error: fn "identity": type parameter "T" requires "int" (an integer), but argument "x" makes it char
+error: fn "identity": type parameter "T" requires bound "int", but argument "x" has type "char"
  --> ./tests/cases/generics/err_int_bound.aipl:9:14
   |
 9 |     identity('a');
   |              ^^^
 
-error: fn "identity": type parameter "T" requires "int" (an integer), but argument "x" makes it str
+error: fn "identity": type parameter "T" requires bound "int", but argument "x" has type "str"
   --> ./tests/cases/generics/err_int_bound.aipl:10:14
    |
 10 |     identity("text");

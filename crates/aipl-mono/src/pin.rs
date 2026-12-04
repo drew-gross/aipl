@@ -1581,7 +1581,7 @@ fn check_type_param_defaults(p: &Pinner, f: &Function) -> Res<()> {
                 if !tp.bound.accepts(default, &is_variant) {
                     return reject(
                         format!(
-                            "fn {:?}: type parameter {:?} requires \"{}\", but its default {} \
+                            "fn {:?}: type parameter {:?} requires bound \"{}\", but its default {} \
                              is not one",
                             display(&f.name.text),
                             tp.name,
@@ -1806,14 +1806,12 @@ impl Pinner<'_> {
             return;
         }
         let given = match (enclosing, have) {
-            (Some(v), Some(have)) => {
-                format!("the enclosing {v:?}, which is declared \"{}\"", have.name())
-            }
-            _ => aipl_syntax::type_name(ty).to_string(),
+            (Some(v), Some(have)) => format!("type {v:?}, whose bound is \"{}\"", have.name()),
+            _ => format!("type \"{}\"", aipl_syntax::type_name(ty)),
         };
         let why = match from {
-            Some(source) => format!("but {} makes it {given}", source.what),
-            None => format!("but it is {given}"),
+            Some(source) => format!("{} has {given}", source.what),
+            None => format!("it was given {given}"),
         };
         self.errors.push(Error::at(
             crate::typing::bound_missed(subject, param, need, &why),

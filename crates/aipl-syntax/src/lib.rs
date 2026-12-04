@@ -690,17 +690,6 @@ pub mod ast {
             }
         }
 
-        /// What [`Bound::accepts`] accepts, in words, for error messages.
-        pub fn expects(&self) -> &'static str {
-            match self {
-                Bound::Any => "any type",
-                Bound::Ord => "an integer, a `char` or a `str`",
-                Bound::Int => "an integer",
-                Bound::Variant => "a variant",
-                Bound::Cases => "a set of cases",
-            }
-        }
-
         /// Does `ty` satisfy this bound? `Any` accepts everything; `Ord`
         /// accepts only the primitives usable with `<`/`>` — integers and
         /// `char`; `Int` accepts only the integers.

@@ -7,13 +7,13 @@ fn subject() {
     Both("one", "two");
 }
 --- check --compile ---
-error: variant "Number": type parameter "T" requires "int" (an integer), but argument "value" makes it bool
+error: variant "Number": type parameter "T" requires bound "int", but argument "value" has type "bool"
  --> ./tests/cases/generics/err_variant_bound.aipl:6:8
   |
 6 |     Is(true);
   |        ^^^^
 
-error: variant "Number": type parameter "T" requires "int" (an integer), but argument 1 makes it str
+error: variant "Number": type parameter "T" requires bound "int", but argument 1 has type "str"
  --> ./tests/cases/generics/err_variant_bound.aipl:7:10
   |
 7 |     Both("one", "two");

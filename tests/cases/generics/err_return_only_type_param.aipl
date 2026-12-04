@@ -17,7 +17,7 @@ error: fn "empty" takes a type from where its result goes, and nothing here says
 10 |     let unpinned = empty(); #[allow]
    |                    ^^^^^^^
 
-error: fn "nothing": type parameter "T" requires "int" (an integer), but it is str
+error: fn "nothing": type parameter "T" requires bound "int", but it was given type "str"
   --> ./tests/cases/generics/err_return_only_type_param.aipl:11:22
    |
 11 |     let text: str? = nothing("x"); #[allow]

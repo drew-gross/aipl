@@ -4,7 +4,7 @@ struct Sorted<T: ord> { item: T }
 
 struct Holder { flag: Sorted<bool> }
 --- check --compile ---
-error: struct "Sorted": type parameter "T" requires "ord" (an integer, a `char` or a `str`), but it is bool
+error: struct "Sorted": type parameter "T" requires bound "ord", but it was given type "bool"
  --> ./tests/cases/generics/err_struct_bound_annotation.aipl:5:8
   |
 5 | struct Holder { flag: Sorted<bool> }

@@ -21,18 +21,18 @@ What exists to build on:
   `fold_lengths_pinned`, `fold_extends_pinned`, `typed_function_calls`, `typed_infer`, and
   `kwargs` in the loader.
 
-- A bound not met is reported where the type is chosen, with what the bound accepts
-  (`bound_missed` in `typing.rs`, worded from `Bound::expects`): by `Pinner::require_bound` for
+- A bound not met is reported where the type is chosen, naming the bound and the type
+  (`bound_missed` in `typing.rs`): by `Pinner::require_bound` for
   calls, literals, constructors and types written in generic code, and by
   `GenericLowerer::check_bounds` for a written type with no type variable in it. A new bound is
-  covered by giving it `accepts` and `expects`.
+  covered by giving it `accepts`.
 - A requirement that no bound expresses is not reported at the call: `contains` on functions says
   `equality is not supported for type () -> i64`, with no location.
 
 ## Committed decisions
 
 - **A bound not met is an error where the type is chosen** (the call, the literal, the annotation),
-  saying which bound, what it accepts and what it was given.
+  saying which bound and what type it was given.
 
 - **The syntax is a bound on a constructor parameter:**
   `fn filter<C: filterable, T: any>(self: C<T>, pred: (T) -> bool) -> C<T>`.

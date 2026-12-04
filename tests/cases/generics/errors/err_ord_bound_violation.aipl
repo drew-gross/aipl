@@ -10,7 +10,7 @@ fn subject() -> i64 {
     0
 }
 --- check --compile ---
-error: fn "identity": type parameter "T" requires "ord" (an integer, a `char` or a `str`), but argument "x" makes it Point
+error: fn "identity": type parameter "T" requires bound "ord", but argument "x" has type "Point"
  --> ./tests/cases/generics/errors/err_ord_bound_violation.aipl:9:14
   |
 9 |     identity(Point { x: 1, y: 2 });

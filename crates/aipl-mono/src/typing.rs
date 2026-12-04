@@ -1431,9 +1431,8 @@ pub(crate) fn bound_missed(
     why: &str,
 ) -> String {
     format!(
-        "{subject}: type parameter {param:?} requires \"{}\" ({}), {why}",
-        need.name(),
-        need.expects()
+        "{subject}: type parameter {param:?} requires bound \"{}\", but {why}",
+        need.name()
     )
 }
 

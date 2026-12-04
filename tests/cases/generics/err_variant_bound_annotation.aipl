@@ -11,7 +11,7 @@ fn subject() -> bool {
     }
 }
 --- check --compile ---
-error: variant "Number": type parameter "T" requires "int" (an integer), but it is str
+error: variant "Number": type parameter "T" requires bound "int", but it was given type "str"
  --> ./tests/cases/generics/err_variant_bound_annotation.aipl:7:32
   |
 7 |     let nothing: Number<str> = Missing;

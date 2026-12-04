@@ -16,25 +16,25 @@ fn subject() {
     each([false]);
 }
 --- check --compile ---
-error: fn "ordered": type parameter "T" requires "ord" (an integer, a `char` or a `str`), but argument "x" makes it bool
+error: fn "ordered": type parameter "T" requires bound "ord", but argument "x" has type "bool"
   --> ./tests/cases/generics/err_bound_at_argument.aipl:13:16
    |
 13 |     ordered(1, true);
    |                ^^^^
 
-error: fn "integral": type parameter "T" requires "int" (an integer), but argument "x" makes it char
+error: fn "integral": type parameter "T" requires bound "int", but argument "x" has type "char"
   --> ./tests/cases/generics/err_bound_at_argument.aipl:14:14
    |
 14 |     integral('a');
    |              ^^^
 
-error: fn "varied": type parameter "T" requires "variant" (a variant), but argument "x" makes it i64
+error: fn "varied": type parameter "T" requires bound "variant", but argument "x" has type "i64"
   --> ./tests/cases/generics/err_bound_at_argument.aipl:15:12
    |
 15 |     varied(1);
    |            ^
 
-error: fn "each": type parameter "T" requires "ord" (an integer, a `char` or a `str`), but argument "xs" makes it bool
+error: fn "each": type parameter "T" requires bound "ord", but argument "xs" has type "bool"
   --> ./tests/cases/generics/err_bound_at_argument.aipl:16:10
    |
 16 |     each([false]);

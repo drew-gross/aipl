@@ -6,7 +6,7 @@ import { same_case } from builtins;
 
 fn subject() -> i64 { if (same_case(1, 2)) { 1 } else { 0 } }
 --- check --compile ---
-error: fn "same_case": type parameter "T" requires "variant" (a variant), but argument "self" makes it i64
+error: fn "same_case": type parameter "T" requires bound "variant", but argument "self" has type "i64"
  --> ./tests/cases/variants/err_same_case_not_variant.aipl:7:37
   |
 7 | fn subject() -> i64 { if (same_case(1, 2)) { 1 } else { 0 } }
