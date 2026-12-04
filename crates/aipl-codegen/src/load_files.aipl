@@ -346,30 +346,23 @@ pub fn load_files(
         set queue.extend(wanted.reverse().map(Builtin));
     }
 
-    // The files that parsed, in order, and every file's problems. A file is a builtin when it was
-    // asked for as one, whichever way it was reached first.
+    // The files that parsed, in order, and every file's problems, those it has with the other files
+    // among them: every import of a source the caller supplied has to name one that was, and none
+    // may name a file with sections. A file is a builtin when it was asked for as one, whichever way
+    // it was reached first.
     mut files: LoadedFile[] = [];
     mut errors: Diagnostic[] = [];
     for (let path, result : results) {
         set errors.extend(result.errors);
         if (let some(file) = result.file) {
+            set errors.extend(file.unprovided_imports(results, supplied, project_root));
+            set errors.extend(file.sectioned_imports(results, project_root));
             set files.push(LoadedFile {
                 ..file,
                 index: files.len(),
                 builtin: builtin_paths.contains(path),
             });
         };
-    }
-
-    // Every import of a source the caller supplied has to name one that was.
-    for (let file : files) {
-        set errors.extend(file.unprovided_imports(results, supplied, project_root));
-    }
-    if (errors.is_nonempty()) { return err(errors); };
-
-    // Only of a program that loaded is it asked whether it imports a file with sections.
-    for (let file : files) {
-        set errors.extend(file.sectioned_imports(results, project_root));
     }
     if (errors.is_nonempty()) { return err(errors); };
     files.try_map(|file| file.scoped(root, project_root).map_err(|found| [found]))

@@ -504,6 +504,7 @@ json:
   at byte error should say at index (for 0/1 based indexing clarity)
 
 types:
+  Need some sort of let-else syntax where the matched valued is availble in the else block, refined. Maybe something like let ok(x) = x else err(e) { return foo(e) };
   make some way to make functions work on both maps and lists, e.g. filter can filter out non-matching values of dicts or lets (view lists as indexed by their index? Maybe a "bag" type that represents a collection without caring about order? (bag isn't quite right, it means multiset))
   rust-style one writer at a time thing that works through closures i.e. if a function returns a closure that mutates it's argument, the caller can no longer mutate the argument
   add a "matches" function that replaces is_ident and similar
