@@ -894,10 +894,17 @@ fn load_source(project_root: str?, path: str, source: str) -> LoadedFile!Diagnos
 # The file `items` is: its declarations, and what it imports by path (resolved against `path`) and
 # from builtin libraries.
 fn prepared(path: str, source: str, items: Item[], type_uses: Span[]) -> LoadedFile {
-    let declarations = items.filter(|item| !matches (item) { Import(..) });
+    mut declarations: (Item without Import)[] = [];
     mut imports: ImportDecl[] = [];
     for (let item : items) {
-        if (let Import(decl) = item) { set imports.push(decl); };
+        match (item) {
+            Import(decl) => {
+                set imports.push(decl);
+            },
+            _ => {
+                set declarations.push(item);
+            },
+        };
     }
     LoadedFile {
         path,
@@ -910,44 +917,28 @@ fn prepared(path: str, source: str, items: Item[], type_uses: Span[]) -> LoadedF
         imports: imports$resolved(path),
         type_uses,
         builtin: false,
-        declarations: declarations$declaration().collect_some(),
+        declarations: declarations$declaration(),
     }
 }
 
-# What `self` declares, unless it is an import.
-fn declaration(self: Item) -> Declaration? {
+# What `self` declares.
+fn declaration(self: Item without Import) -> Declaration {
     match (self) {
-        LoweredFn(f) => some(Declaration {
+        LoweredFn(f) => Declaration {
             name: f.name,
             public: f.visibility == Public,
             function: true,
             cases: [],
-        }),
-        Struct(s) => some(Declaration {
-            name: s.name,
-            public: s.is_pub,
-            function: false,
-            cases: [],
-        }),
-        Variant(v) => some(Declaration {
+        },
+        Struct(s) => Declaration { name: s.name, public: s.is_pub, function: false, cases: [] },
+        Variant(v) => Declaration {
             name: v.name,
             public: v.is_pub,
             function: false,
             cases: v.cases$name,
-        }),
-        Refinement(r) => some(Declaration {
-            name: r.name,
-            public: r.is_pub,
-            function: false,
-            cases: [],
-        }),
-        Const(c) => some(Declaration {
-            name: c.name,
-            public: c.is_pub,
-            function: false,
-            cases: [],
-        }),
-        Import(..) => none,
+        },
+        Refinement(r) => Declaration { name: r.name, public: r.is_pub, function: false, cases: [] },
+        Const(c) => Declaration { name: c.name, public: c.is_pub, function: false, cases: [] },
     }
 }
 
