@@ -23,8 +23,8 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::typing::{
-    check_result_inspected, display, no_outer_assign, optional_map_signature, span_map_signature,
-    undeclared_effect_message, Pos, ValueForm,
+    check_result_inspected, display, filter_signature, no_outer_assign, optional_map_signature,
+    span_map_signature, undeclared_effect_message, Pos, ValueForm,
 };
 use aipl_syntax::ast::{
     Callee, Capture, Expr, ExprKind, Function, Item, Pattern, Primitive, Program, Signature, Type,
@@ -5658,12 +5658,14 @@ impl Pinner<'_> {
     fn spread_operand(&mut self, e: &Expr, callee: &Callee, args: &[Expr]) -> Res<Option<Expr>> {
         use aipl_syntax::ast::{MatchArm, WrittenNames};
         // The in-place form appends to the literal's own accumulator, a name no program can write.
-        let appends = matches!(callee, Callee::Extend | Callee::ExtendMap)
-            && matches!(args.first().map(|a| &a.kind), Some(ExprKind::Ident(n)) if n.starts_with("__spread$"));
+        let appends = matches!(
+            callee,
+            Callee::Extend | Callee::ExtendMap | Callee::ExtendFilter
+        ) && matches!(args.first().map(|a| &a.kind), Some(ExprKind::Ident(n)) if n.starts_with("__spread$"));
         let slot = match callee {
             Callee::SpreadLen | Callee::ArrReserve => 0,
             Callee::ArrConcat => 1,
-            Callee::Extend | Callee::ExtendMap if appends => 1,
+            Callee::Extend | Callee::ExtendMap | Callee::ExtendFilter if appends => 1,
             _ => return Ok(None),
         };
         let Some(operand) = args.get(slot) else {
@@ -5731,13 +5733,19 @@ impl Pinner<'_> {
         if !optional {
             return Ok(None);
         }
-        // `extend_map(acc, optional, f)` appends what `optional.map(f)` holds.
-        if *callee == Callee::ExtendMap {
+        // `extend_map(acc, optional, f)` appends what `optional.map(f)` holds, and
+        // `extend_filter` what `optional.filter(f)` does.
+        let applied = match callee {
+            Callee::ExtendMap => Some(Callee::Map),
+            Callee::ExtendFilter => Some(Callee::Filter),
+            _ => None,
+        };
+        if let Some(applied) = applied {
             let [accumulator, receiver, function] = args else {
                 return Ok(None);
             };
             let mapped = Expr::new(
-                ExprKind::Call(Callee::Map, vec![receiver.clone(), function.clone()], true),
+                ExprKind::Call(applied, vec![receiver.clone(), function.clone()], true),
                 e.span.clone(),
             );
             return Ok(Some(Expr::new(
@@ -5951,9 +5959,9 @@ impl Pinner<'_> {
                     _ => return gap("to_set on this receiver", &e.span),
                 };
                 let order = self.table.fresh_order();
-                let ty = It::Set(Box::new(elem), order);
+                let ty = It::Set(Box::new(elem.clone()), order);
                 self.validations.push((ty.clone(), e.span.clone()));
-                return Ok(call(vec![x], ty, self));
+                return Ok(call_with(vec![elem], vec![x], ty, self));
             }
             Callee::ToArray if args.len() == 1 => {
                 let x = self.expr(&args[0])?;
@@ -6367,6 +6375,15 @@ impl Pinner<'_> {
         };
         self.resolve(&e.name_span, function_target(name));
         let mut sig = sig.sig;
+        // What the call is of in the typed tree, where the receiver's type picks a builtin other
+        // than the one named.
+        let mut emitted = callee.clone();
+        if *callee == Callee::Filter && args.len() == 2 {
+            let receiver = self.expr(&args[0])?;
+            if let Some((form, shaped)) = self.filter_form(&receiver.ty, &sig) {
+                (emitted, sig) = (form, shaped);
+            }
+        }
         // `(row, column).is_in_bounds_of(grid)`, and `grid.try_set((row, column), value)`.
         if *callee == Callee::IsInBoundsOf && args.len() == 2 {
             let index = self.expr(&args[0])?;
@@ -6627,7 +6644,7 @@ impl Pinner<'_> {
         };
         Ok(self.node(
             K::Call {
-                callee: callee.clone(),
+                callee: emitted,
                 type_args,
                 args: typed_args,
                 method_style,
@@ -6635,6 +6652,39 @@ impl Pinner<'_> {
             ret,
             e,
         ))
+    }
+
+    /// The builtin that filters a `receiver` that is a set, a dict or an optional, and the
+    /// signature a call of it is typed against; `None` for anything else, which `filter`'s own
+    /// signature judges.
+    fn filter_form(
+        &mut self,
+        receiver: &It,
+        array_form: &Signature,
+    ) -> Option<(Callee, Signature)> {
+        use aipl_syntax::ast::SetOrder;
+        let var = |name: &str| Box::new(Type::TypeVar(name.to_string()));
+        let (form, receiver, names): (_, _, &[&str]) = match self.table.shallow(receiver) {
+            It::Set(_, order) => {
+                // An order nothing has decided yet is no order.
+                let (form, order) = match order {
+                    Ord::Known(PinnedOrder::Asc) => (Callee::FilterSetAscending, SetOrder::Asc),
+                    Ord::Known(PinnedOrder::Desc) => (Callee::FilterSetDescending, SetOrder::Desc),
+                    Ord::Known(PinnedOrder::Unordered) | Ord::Var(_) => {
+                        (Callee::FilterSet, SetOrder::Unordered)
+                    }
+                };
+                (form, Type::Set(var("T"), order), &["T"])
+            }
+            It::Dict(..) => (
+                Callee::FilterDict,
+                Type::Dict(var("K"), var("V")),
+                &["K", "V"],
+            ),
+            It::Opt(_) => (Callee::FilterOptional, Type::Optional(var("T")), &["T"]),
+            _ => return None,
+        };
+        Some((form, filter_signature(array_form, receiver, names)))
     }
 
     /// An argument to a `(A) -> T*` parameter, whose type `expected` is the function as the body

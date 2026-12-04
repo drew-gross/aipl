@@ -3736,7 +3736,9 @@ fn __builtin_insert_key<K: any, V: any>(
 # on the receiver's type; this signature is the array form the declaration
 # language can spell.
 fn __builtin_map<T: any, U: any>(self: T[], f: (T) -> U) -> U[] { [] }
-# The elements for which `pred` is true, in order.
+# The elements for which `pred` is true, in order. A set, a dict (judged by its values, each
+# kept under its key) and an optional can be filtered too, and give back their own type; this
+# signature is the array form the declaration language can spell.
 fn __builtin_filter<T: any>(self: T[], pred: (T) -> bool) -> T[] { self }
 # `self.filter(keep).map(f)` in one pass over the elements, instead of one pass
 # each with an array between them. Written by the compiler's operation-fusion

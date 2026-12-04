@@ -1,0 +1,17 @@
+import { equal as ==, not_equal as !=, push } from builtins;
+import { to_set } from sets;
+
+# The form of `filter` for a descending set receiver. The checker types a call of `filter` and emits
+# this
+# builtin for it, so no file names it but this one's own tests.
+pub fn filter_set_descending<T: any>(self: #>{T}, pred: (T) -> bool) -> #>{T} {
+    // The loop's advice would be `filter`, which is what is being written here.
+    mut kept: T[] = []; #[allow]
+    for (let x : self) {
+        if (pred(x)) { set kept.push(x); };
+    }
+    kept.to_set()
+}.test({
+    assert(#>{3, 1, 2}.filter_set_descending(|x| x != 2) == #>{3, 1});
+    assert(#>{"a", "b"}.filter_set_descending(|x| true) == #>{"b", "a"});
+})

@@ -756,6 +756,31 @@ pub(crate) fn optional_map_signature(array_form: &Signature) -> Signature {
     sig
 }
 
+/// `filter` over `receiver`, a set, dict or optional type of the signature's own type variables
+/// `names`: the predicate sees the last of them, and the result is the receiver's type.
+pub(crate) fn filter_signature(
+    array_form: &Signature,
+    receiver: Type,
+    names: &[&str],
+) -> Signature {
+    let mut sig = array_form.clone();
+    let template = sig.type_vars[0].clone();
+    sig.type_vars = names
+        .iter()
+        .map(|name| aipl_syntax::ast::TypeParam {
+            name: name.to_string(),
+            ..template.clone()
+        })
+        .collect();
+    let seen = Type::TypeVar(names[names.len() - 1].to_string());
+    if let Some(Type::Fn(params, ..)) = sig.params.get_mut(1).map(|p| &mut p.ty) {
+        params[0] = seen;
+    }
+    sig.params[0].ty = receiver.clone();
+    sig.return_ty = Some(receiver);
+    sig
+}
+
 /// `map` over a [`Span`]: the array form with the span as the receiver and the
 /// `u64` index as the element, keeping the array result.
 ///

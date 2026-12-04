@@ -1,0 +1,20 @@
+# A predicate that does not fit the receiver is reported as `filter`'s.
+
+import { equal as ==, filter } from builtins;
+
+fn subject() {
+    #{"a": 1}.filter(|v| v == "a");
+    some(1).filter(|v| v);
+}
+--- check --compile ---
+error: "==" between i64 and str: both sides must be the same type
+ --> ./tests/cases/builtins/err_filter_predicate.aipl:6:26
+  |
+6 |     #{"a": 1}.filter(|v| v == "a");
+  |                          ^^^^^^^^
+
+error: lambda body returns i64, but bool was expected
+ --> ./tests/cases/builtins/err_filter_predicate.aipl:7:24
+  |
+7 |     some(1).filter(|v| v);
+  |                        ^

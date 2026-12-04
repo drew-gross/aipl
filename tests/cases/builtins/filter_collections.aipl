@@ -1,0 +1,49 @@
+# `filter` over a set, a dict and an optional: the result is the receiver's type, with the values
+# the predicate holds for.
+
+import {
+    equal as ==,
+    extend,
+    filter,
+    greater_than as >,
+    heap_str,
+    len,
+    logical_not as !,
+    push,
+} from builtins;
+import { to_array } from sets;
+
+fn long(self: str) -> bool { self.len() > 3 }.test({
+    assert("four".long());
+    assert(!"one".long());
+})
+
+test({
+    // A set, of values that own memory.
+    assert(#{heap_str("seven"), heap_str("one"), heap_str("three")}.filter(long) == #{
+        "seven",
+        "three",
+    });
+
+    // An ordered set keeps its order.
+    assert(#<{3, 1, 2}.filter(|x| x > 1).to_array() == [2, 3]);
+    assert(#>{3, 1, 2}.filter(|x| x > 1).to_array() == [3, 2]);
+
+    // A dict is filtered by its values, and keeps their keys.
+    let ages = #{heap_str("ada"): heap_str("thirty"), heap_str("bo"): heap_str("two")};
+    assert(ages.filter(long) == #{"ada": "thirty"});
+    // The receiver is not changed.
+    assert(ages.len() == 2);
+
+    // An optional is kept or dropped.
+    assert(some(heap_str("three")).filter(long)? == "three");
+    assert(some(heap_str("one")).filter(long) == none);
+    assert(none.filter(long) == none);
+
+    // A filtered optional spreads and extends as the optional it is.
+    assert([1, ..some(2).filter(|x| x > 1), ..some(0).filter(|x| x > 1)] == [1, 2]);
+    mut out = [1];
+    set out.extend(some(5).filter(|x| x > 1));
+    set out.push(6);
+    assert(out == [1, 5, 6]);
+})

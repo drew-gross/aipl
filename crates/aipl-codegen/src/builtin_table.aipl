@@ -179,6 +179,11 @@ variant Callee =
     | Union
     | UnionAll
     | SetMap
+    | FilterSet
+    | FilterSetAscending
+    | FilterSetDescending
+    | FilterDict
+    | FilterOptional
     | Difference
     | Intersection
     | Insert
@@ -590,6 +595,16 @@ embed REPEAT_SOURCE: str from "../../aipl-mono/src/builtin_repeat.aipl";
 embed REVERSE_FIND_MAP_SOURCE: str from "../../aipl-mono/src/builtin_reverse_find_map.aipl";
 
 embed SET_MAP_SOURCE: str from "../../aipl-mono/src/builtin_set_map.aipl";
+
+embed FILTER_SET_SOURCE: str from "../../aipl-mono/src/builtin_filter_set.aipl";
+
+embed FILTER_SET_ASCENDING_SOURCE: str from "../../aipl-mono/src/builtin_filter_set_ascending.aipl";
+
+embed FILTER_SET_DESCENDING_SOURCE: str from "../../aipl-mono/src/builtin_filter_set_descending.aipl";
+
+embed FILTER_DICT_SOURCE: str from "../../aipl-mono/src/builtin_filter_dict.aipl";
+
+embed FILTER_OPTIONAL_SOURCE: str from "../../aipl-mono/src/builtin_filter_optional.aipl";
 
 embed SORT_BY_SOURCE: str from "../../aipl-mono/src/builtin_sort_by.aipl";
 
@@ -1309,6 +1324,41 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
         definition: Written("builtin_set_map.aipl"),
         source: some(SET_MAP_SOURCE),
         library: "sets",
+    },
+    BuiltinEntry {
+        arm: FilterSet,
+        import_name: "filter_set",
+        definition: Written("builtin_filter_set.aipl"),
+        source: some(FILTER_SET_SOURCE),
+        public: false,
+    },
+    BuiltinEntry {
+        arm: FilterSetAscending,
+        import_name: "filter_set_ascending",
+        definition: Written("builtin_filter_set_ascending.aipl"),
+        source: some(FILTER_SET_ASCENDING_SOURCE),
+        public: false,
+    },
+    BuiltinEntry {
+        arm: FilterSetDescending,
+        import_name: "filter_set_descending",
+        definition: Written("builtin_filter_set_descending.aipl"),
+        source: some(FILTER_SET_DESCENDING_SOURCE),
+        public: false,
+    },
+    BuiltinEntry {
+        arm: FilterDict,
+        import_name: "filter_dict",
+        definition: Written("builtin_filter_dict.aipl"),
+        source: some(FILTER_DICT_SOURCE),
+        public: false,
+    },
+    BuiltinEntry {
+        arm: FilterOptional,
+        import_name: "filter_optional",
+        definition: Written("builtin_filter_optional.aipl"),
+        source: some(FILTER_OPTIONAL_SOURCE),
+        public: false,
     },
     BuiltinEntry {
         arm: Difference,

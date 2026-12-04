@@ -49,8 +49,13 @@ import {
     ExtendMap,
     ExtendOptional,
     Filter,
+    FilterDict,
     FilterMap,
     FilterMapReduce,
+    FilterOptional,
+    FilterSet,
+    FilterSetAscending,
+    FilterSetDescending,
     FindIf,
     First,
     GreaterThan,
@@ -242,6 +247,14 @@ pub fn companions(present: Callee[], mentions_grid: bool) -> Callee[] {
         // The folder rewrites an `extend` or a spread of these into the `extend_*` builtins.
         (has(Map), ExtendMap),
         (has(Filter), ExtendFilter),
+        // The checker emits these for a `filter` of something other than an array.
+        (has(Filter), FilterSet),
+        (has(Filter), FilterSetAscending),
+        (has(Filter), FilterSetDescending),
+        (has(Filter), FilterDict),
+        (has(Filter), FilterOptional),
+        // A spread of an optional's `filter` is an `extend_filter` until its type is known.
+        (has(ExtendFilter), FilterOptional),
         (has(FilterMap), ExtendFilterMap),
         (has(IntParse), IntParseUnsigned),
         (mentions_grid, GridFrom),

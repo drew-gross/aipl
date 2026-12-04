@@ -296,6 +296,13 @@ pub enum Callee {
     /// array so the result's length is always the receiver's. `Map` has no set
     /// form: a set result would shorten whenever `f` collided two elements.
     SetMap,
+    /// `filter` over a set, a dict by value, or an optional: what the checker emits for a call of
+    /// [`Callee::Filter`] on such a receiver, the ordered sets keeping their order.
+    FilterSet,
+    FilterSetAscending,
+    FilterSetDescending,
+    FilterDict,
+    FilterOptional,
     /// `difference(self: #{T}, other: #{T}) -> #{T}` — the elements of `self` that `other`
     /// does not hold.
     Difference,
@@ -626,6 +633,11 @@ impl Callee {
         Callee::Union,
         Callee::UnionAll,
         Callee::SetMap,
+        Callee::FilterSet,
+        Callee::FilterSetAscending,
+        Callee::FilterSetDescending,
+        Callee::FilterDict,
+        Callee::FilterOptional,
         Callee::Difference,
         Callee::Intersection,
         Callee::Insert,
@@ -878,6 +890,11 @@ impl Callee {
             Callee::Union => "__builtin_union",
             Callee::UnionAll => "__builtin_union_all",
             Callee::SetMap => "__builtin_set_map",
+            Callee::FilterSet => "__builtin_filter_set",
+            Callee::FilterSetAscending => "__builtin_filter_set_ascending",
+            Callee::FilterSetDescending => "__builtin_filter_set_descending",
+            Callee::FilterDict => "__builtin_filter_dict",
+            Callee::FilterOptional => "__builtin_filter_optional",
             Callee::Difference => "__builtin_difference",
             Callee::Intersection => "__builtin_intersection",
             Callee::Insert => "__builtin_insert",

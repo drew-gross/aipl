@@ -1,0 +1,17 @@
+import { equal as ==, insert_key } from builtins;
+
+# The entries whose value `pred` holds for, each under its key.
+#
+# The form of `filter` for a dict receiver. The checker types a call of `filter` and emits this
+# builtin for it, so no file names it but this one's own tests.
+pub fn filter_dict<K: any, V: any>(self: #{K: V}, pred: (V) -> bool) -> #{K: V} {
+    mut kept: #{K: V} = #{};
+    for (let key, value : self) {
+        if (pred(value)) { set kept.insert_key(key, value); };
+    }
+    kept
+}.test({
+    assert(#{"a": 1, "b": 2}.filter_dict(|v| v == 2) == #{"b": 2});
+    assert(#{1: "x", 2: "y"}.filter_dict(|v| true) == #{1: "x", 2: "y"});
+    assert(#{1: "x"}.filter_dict(|v| false) == #{});
+})

@@ -1,0 +1,17 @@
+import { equal as ==, not_equal as !=, push } from builtins;
+import { to_set } from sets;
+
+# The form of `filter` for a set receiver. The checker types a call of `filter` and emits this
+# builtin for it, so no file names it but this one's own tests.
+pub fn filter_set<T: any>(self: #{T}, pred: (T) -> bool) -> #{T} {
+    // The loop's advice would be `filter`, which is what is being written here.
+    mut kept: T[] = []; #[allow]
+    for (let x : self) {
+        if (pred(x)) { set kept.push(x); };
+    }
+    kept.to_set()
+}.test({
+    assert(#{1, 2, 3}.filter_set(|x| x != 2) == #{1, 3});
+    assert(#{"a", "b"}.filter_set(|x| x == "b") == #{"b"});
+    assert(#{1}.filter_set(|x| false) == #{});
+})

@@ -2,13 +2,16 @@
 
 ## Context
 
-`filter` is a native builtin on arrays only: `__builtin_filter<T: any>(self: T[], pred) -> T[]`
-(`BUILTIN_SIGNATURES` in `crates/aipl-syntax/src/lib.rs`), lowered by `lower_filter`
-(`crates/aipl-mono/src/typed_higher_order.rs`). `collect_arms`
+`filter` takes an array, a set, a dict (judged by its values) or an optional and gives back the
+same type. Its signature, `__builtin_filter<T: any>(self: T[], pred) -> T[]` (`BUILTIN_SIGNATURES`
+in `crates/aipl-syntax/src/lib.rs`), says only the array form, which `lower_filter`
+(`crates/aipl-mono/src/typed_higher_order.rs`) lowers. For the other receivers
+`Pinner::filter_form` types the call against a signature made for it and emits an internal AIPL
+builtin (`builtin_filter_{set,set_ascending,set_descending,dict,optional}.aipl`), so a
+`Callee::Filter` in the typed tree is always an array's. `collect_arms`
 (`crates/aipl-mono/src/builtin_collect_arms.aipl`) is a `filter` over a `T[]`, and the checker types
-a call of it more precisely than its signature (`refine_collected_arms` in `pin.rs`). A set, a
-dict's values and an optional can have elements dropped too, and no signature can say "any of
-these, and the same one back".
+a call of it more precisely than its signature (`refine_collected_arms` in `pin.rs`). No signature
+can say "any of these, and the same one back".
 
 What exists to build on:
 
@@ -17,10 +20,6 @@ What exists to build on:
 - Bounds are `Bound` in `aipl-syntax`, named by `bound_from_name`
   (`crates/aipl-codegen/src/bound.aipl`).
 - `map` already takes an optional receiver as well as an array, dispatched on the receiver's type.
-- Several passes take a `Callee::Filter` argument to be an array: `fuse_pinned`,
-  `fold_lengths_pinned`, `fold_extends_pinned`, `typed_function_calls`, `typed_infer`, and
-  `kwargs` in the loader.
-
 - A bound not met is reported where the type is chosen, naming the bound and the type
   (`bound_missed` in `typing.rs`): by `Pinner::require_bound` for
   calls, literals, constructors and types written in generic code, and by
@@ -49,18 +48,7 @@ What exists to build on:
 
 ## Stages
 
-1 to 3 each depend on the one before. 5 depends on none of them.
-
-### 1. `filter` on sets, dicts and optionals
-
-Goal: `x.filter(p)` works for each filterable type, with no new syntax.
-
-- [ ] The checker accepts each receiver and types the result as the receiver.
-- [ ] Lowering for set, dict and optional receivers.
-- [ ] Each pass listed above acts only on an array `filter`.
-- [ ] A case per receiver type, heap elements and keys included.
-
-Watch: `filter` is fused with `map`, `first` and `extend`; a set or dict receiver must not be.
+2 and 3 each depend on the one before. 5 depends on neither.
 
 ### 2. `C: filterable` in a user's signature
 
@@ -105,4 +93,4 @@ the bound.
 
 ## Done when
 
-Stages 1, 2, 3 and 5 are in.
+Stages 2, 3 and 5 are in.

@@ -1,0 +1,14 @@
+import { equal as == } from builtins;
+
+# `self` if `pred` holds for what it carries, and otherwise `none`.
+#
+# The form of `filter` for an optional receiver. The checker types a call of `filter` and emits this
+# builtin for it, so no file names it but this one's own tests.
+pub fn filter_optional<T: any>(self: T?, pred: (T) -> bool) -> T? {
+    if (let some(value) = self) { if (pred(value)) { return self; }; };
+    none
+}.test({
+    assert(some(1).filter_optional(|x| x == 1)? == 1);
+    assert(some("a").filter_optional(|x| x == "b") == none);
+    assert(none.filter_optional(|x| x == 1) == none);
+})
