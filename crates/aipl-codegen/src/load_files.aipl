@@ -630,17 +630,18 @@ fn sectioned_imports(
     files: #{str: LoadedFile},
     project_root: str?,
 ) -> Diagnostic[] {
-    mut found: Diagnostic[] = [];
-    for (let dependency : self.imports.collect_arms::<FromFile>()) {
-        let some(imported) = files.get(dependency.target) else { continue; };
-        let some(name) = imported.source.first_section_name() else { continue; };
-        set found.push(in_file(
-            file_source(self.path, self.source, project_root),
-            `import "{dependency.written}": that file has a \`--- {name} ---\` section, which makes it a case of its own, and a file with sections cannot be imported — move what is shared into a file without sections`,
-            dependency.span,
-        ));
-    }
-    found
+    self.imports
+        .collect_arms::<FromFile>()
+        .map(|dependency| {
+            let imported = files.get(dependency.target)?;
+            let name = imported.source.first_section_name()?;
+            some(in_file(
+                file_source(self.path, self.source, project_root),
+                `import "{dependency.written}": that file has a \`--- {name} ---\` section, which makes it a case of its own, and a file with sections cannot be imported — move what is shared into a file without sections`,
+                dependency.span,
+            ))
+        })
+        .collect_some()
 }
 
 # The name of the first `--- section ---` of `self`, a file's text.

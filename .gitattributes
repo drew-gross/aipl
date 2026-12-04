@@ -10,6 +10,8 @@
 #
 # To read one anyway: `git diff --text -- '*.clif'`.
 *.clif -diff
+# The artifact's header, regenerated along with it.
+crates/aipl-codegen/src/dogfood.manifest -diff
 docs/** -diff
 
 # Each project under `projects/` carries the compiler that builds it

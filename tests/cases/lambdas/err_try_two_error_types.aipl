@@ -1,0 +1,25 @@
+# Two `?`s in one lambda leave it with one error type.
+
+import { equal as ==, len, map } from builtins;
+
+fn text(n: i64) -> i64!str { ok(n) }
+
+fn number(n: i64) -> i64!i64 { ok(n) }
+
+test({
+    assert(
+        [1]
+            .map(|x| {
+                let a = text(x)?;
+                number(a)?;
+                ok(a)
+            })
+            .len() == 1,
+    );
+})
+--- check --compile ---
+error: `?` propagates a different error (i64 is not str)
+  --> ./tests/cases/lambdas/err_try_two_error_types.aipl:14:17
+   |
+14 |                 number(a)?;
+   |                 ^^^^^^^^^^

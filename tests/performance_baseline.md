@@ -132,7 +132,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | crates/aipl-codegen/src/lint/value_or_compare | 35905 | 6051100 | 933218 | 22768585 | 11881536 |
 | crates/aipl-codegen/src/lint/value_or_same_literal | 33287 | 5971015 | 977862 | 24958074 | 11724260 |
 | crates/aipl-codegen/src/lint/with_value_or_self | 28406 | 5216704 | 971712 | 17524931 | 11717680 |
-| crates/aipl-codegen/src/load_files | 7181605 | 581035199 | 20755690 | 4257957801 | 12540500 |
+| crates/aipl-codegen/src/load_files | 7181616 | 581037575 | 20755690 | 4257970789 | 12545796 |
 | crates/aipl-codegen/src/normalize_output | 16 | 880 | 143 | 2578 | 2512 |
 | crates/aipl-codegen/src/operator_named_forms | 17 | 1744 | 1232 | 5768 | 14920 |
 | crates/aipl-codegen/src/parse | 8760 | 936266 | 146351 | 5241698 | 779140 |
@@ -603,6 +603,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/lambdas/pass_onward | 1 | 64 | 64 | 622 | 1460 |
 | tests/cases/lambdas/recursive_hof | 0 | 0 | 0 | 62 | 236 |
 | tests/cases/lambdas/try_error_inferred | 12 | 942 | 910 | 3556 | 15004 |
+| tests/cases/lambdas/try_return_type | 6 | 272 | 336 | 1406 | 8296 |
 | tests/cases/lambdas/two_lambda_args | 4 | 210 | 210 | 547 | 2592 |
 | tests/cases/lambdas/value_lambda_inferred | 24 | 1440 | 944 | 1535 | 5140 |
 | tests/cases/lambdas/zip_concat_minimal | 11 | 936 | 880 | 2126 | 7188 |

@@ -37,6 +37,7 @@ docs:
   struct fields (`tabulate`'s `Column { header, side }`) have no docs of their own, as a parameter and a variant slot now do; the `# ..` above a field is not read
 
 function values:
+  a lambda whose return type only its body says does not wrap a bare tail into the optional its `?` made it (`|x| { half(x)?; 7 }` is "returns i64, but _? was expected"; write `some(7)`)
   `set x.push(v)` on a cell variable reads the cell into a local (rc 2) and writes it back, so the push copies the array each time; a `cell_take` that leaves the cell empty while the local holds the value would make it in place
   `supported` (typed_infer.rs) accepts any function-typed name that is not a global function as a local; check it names one
   closures that mutate what they capture (`[mut x] |a| { set x += a; }`, type `(A) mut -> ()`, called `f(a);`) share the variable with the code that made them: a read or write of a captured `mut` local is a cell_get/cell_set; a closure is an ordinary variant case holding the cell handle; a parameter cannot be captured; a plain read of a cell variable in a closure that does not list it is refused as any `mut` capture is

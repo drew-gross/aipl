@@ -1,0 +1,49 @@
+# A `?` in a lambda leaves the lambda. Where nothing else says what the lambda returns, the `?`
+# does: an optional's `?` makes it an optional, a result's a result with the same error.
+
+import {
+    equal as ==,
+    greater_than as >,
+    map,
+    saturating_divide as /,
+    wrapping_add as +,
+} from builtins;
+
+fn half(n: i64) -> i64? { if (n > 1) { some(n / 2) } else { none } }
+
+fn checked(n: i64) -> i64!str { if (n > 1) { ok(n) } else { err("small") } }
+
+test({
+    assert([4, 1].map(|x| {
+        let h = half(x)?;
+        some(h + 1)
+    }) == [some(3), none]);
+    assert([some(1), none].map(|x| some(x?)) == [some(1), none]);
+
+    let results = [4, 1].map(|x| {
+        let n = checked(x)?;
+        ok(n + 1)
+    });
+    assert(results[0]? == ok(5));
+    assert(results[1]?!? == "small");
+
+    // A lambda with annotated parameters has a return type of its own, whatever the function it
+    // is written in returns.
+    let wrapped = |x: i64?| { some(x?) };
+    assert(wrapped(some(1))? == 1);
+    assert(wrapped(none) == none);
+    // The body says what it wraps: with no declared type, a bare tail is not made an optional.
+    let seven = |x: i64?| {
+        x?;
+        some(7)
+    };
+    assert(seven(some(1))? == 7);
+    assert(seven(none) == none);
+    // `return` leaves the lambda too.
+    let early = |x: i64| {
+        if (x > 1) { return "big"; };
+        "small"
+    };
+    assert(early(2) == "big");
+    assert(early(0) == "small");
+})

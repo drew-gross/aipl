@@ -3559,8 +3559,23 @@ impl Pinner<'_> {
             }
             ExprKind::Try(x) => {
                 let x = self.expr(x)?;
+                let operand = self.known(&x.ty, &x.span)?;
+                // A lambda's return type may be for its body to say: the operand's kind is the
+                // only one `?` can leave it with.
+                if let It::Var(_) = self.table.shallow(&self.ret) {
+                    let left_with = match &operand {
+                        It::Opt(_) => Some(It::Opt(Box::new(self.fresh()))),
+                        It::Res(_, err) => Some(It::Res(Box::new(self.fresh()), err.clone())),
+                        _ => None,
+                    };
+                    if let Some(left_with) = left_with {
+                        let ret = self.ret.clone();
+                        self.agree(&ret, &left_with)
+                            .or_else(|m| reject(format!("`?` does not fit here ({m})"), &e.span))?;
+                    }
+                }
                 let ret = self.known(&self.ret.clone(), &e.span)?;
-                let ty = match (self.known(&x.ty, &x.span)?, ret) {
+                let ty = match (operand, ret) {
                     (It::Opt(t) | It::Res(t, _), _) if self.in_test => *t,
                     (It::Opt(t), It::Opt(_)) => *t,
                     (It::Res(t, err), It::Res(_, want)) => {
@@ -3714,16 +3729,30 @@ impl Pinner<'_> {
                 // the lambda's.
                 let saved_effects = std::mem::take(&mut self.effects);
                 let saved_inferring = self.inferring.replace(Vec::new());
+                // What a `?` or `return` in the body leaves is the lambda, so what they say of the
+                // return type is of its own. One that mutates what it captured returns nothing.
+                let ret = if captures.is_empty() {
+                    self.fresh()
+                } else {
+                    It::Unit
+                };
+                let saved_ret = std::mem::replace(&mut self.ret, ret.clone());
                 let scoped = self.scoped(scope, |p| p.expr(body));
+                self.ret = saved_ret;
                 let performed = std::mem::replace(&mut self.inferring, saved_inferring);
                 self.effects = saved_effects;
                 self.in_test = saved_test;
                 self.restore_captures(taken.saved);
                 let (saved, body) = scoped?;
                 self.restore(saved);
-                // A closure that mutates what it captured returns nothing.
                 let returns = if captures.is_empty() {
-                    body.ty.clone()
+                    // With no `?` or `return` to say otherwise, the body's type is what returns.
+                    if let It::Var(_) = self.table.shallow(&ret) {
+                        body.ty.clone()
+                    } else {
+                        self.coerce_expr(&body, &ret, &body.span, Site::Lambda)?;
+                        ret
+                    }
                 } else {
                     self.unit_body(&body)?;
                     self.finish_captures(captures, &body)?;
