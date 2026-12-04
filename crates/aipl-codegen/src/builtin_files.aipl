@@ -7,7 +7,7 @@
 
 import {
     any,
-    collect_ok,
+    collect_some,
     contains,
     distinct,
     equal as ==,
@@ -32,6 +32,8 @@ import {
     CollectArmsDict,
     CollectArmsOptional,
     CollectArmsSet,
+    CollectOk,
+    CollectOkDict,
     Count,
     CountIf,
     CountIfIsAtLeast,
@@ -125,9 +127,9 @@ pub fn imported_callee(self: BuiltinEntry[], library: str, name: str) -> Callee?
 # defaults, a field's or a case slot's default, a constant's value.
 fn roots(self: Item) -> Expr[] {
     match (self) {
-        LoweredFn(f) => [..f.sig.params$default.collect_ok(), f.body],
-        Struct(s) => s.fields$default.collect_ok(),
-        Variant(v) => v.cases$payload.join()$default.collect_ok(),
+        LoweredFn(f) => [..f.sig.params$default.collect_some(), f.body],
+        Struct(s) => s.fields$default.collect_some(),
+        Variant(v) => v.cases$payload.join()$default.collect_some(),
         Const(c) => [c.value],
         Refinement(..) | Import(..) => [],
     }
@@ -260,6 +262,7 @@ pub fn companions(present: Callee[], mentions_grid: bool) -> Callee[] {
         // A spread of an optional's `filter` is an `extend_filter` until its type is known.
         (has(ExtendFilter), FilterOptional),
         // As `filter`'s forms are, and each calls the `filter` of its receiver.
+        (has(CollectOk), CollectOkDict),
         (has(CollectArms), CollectArmsSet),
         (has(CollectArms), CollectArmsDict),
         (has(CollectArms), CollectArmsOptional),

@@ -6,7 +6,7 @@
 import {
     ExecResult,
     IEEE754Float64 as Float,
-    collect_ok,
+    collect_some,
     equal as ==,
     execute_program,
     extend,
@@ -470,7 +470,7 @@ pub fn decode_metagame(self: Json) -> Metagame!str {
     games.check_decks_exist(decoded)?;
     ok(Metagame {
         name: self.text_field("name")?,
-        tournament_ids: self.list_field("tournament_ids")?$scalar_text().collect_ok(),
+        tournament_ids: self.list_field("tournament_ids")?$scalar_text().collect_some(),
         decks: decoded,
         games,
     })

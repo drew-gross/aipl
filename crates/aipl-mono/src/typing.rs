@@ -800,6 +800,19 @@ pub(crate) fn collect_arms_signature(
     sig
 }
 
+/// `collect_ok` over a dict: from the array form's `T` and `E`, a dict of results under a key `K`
+/// in, and a dict of what succeeded out.
+pub(crate) fn collect_ok_dict_signature(array_form: &Signature) -> Signature {
+    let var = |name: &str| Box::new(Type::TypeVar(name.to_string()));
+    let mut sig = array_form.clone();
+    let mut key = sig.type_vars[0].clone();
+    key.name = "K".to_string();
+    sig.type_vars.insert(0, key);
+    sig.params[0].ty = Type::Dict(var("K"), Box::new(Type::Result(var("T"), var("E"))));
+    sig.return_ty = Some(Type::Dict(var("K"), var("T")));
+    sig
+}
+
 /// `map` over a [`Span`]: the array form with the span as the receiver and the
 /// `u64` index as the element, keeping the array result.
 ///

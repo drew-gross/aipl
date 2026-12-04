@@ -14,7 +14,7 @@
 # formatter to where it squelches nothing.
 
 import {
-    collect_ok,
+    collect_some,
     equal as ==,
     is_empty,
     is_whitespace,
@@ -35,7 +35,7 @@ import { LintHit, lint_message } from "./lint_hit.aipl";
 # The hits for the arms of the match `self` whose block holds nothing but its value.
 pub fn arm_block_value(self: Expr) -> LintHit[] {
     let Match(_, arms) = self.kind else { return []; };
-    arms$block_hit(self).collect_ok()
+    arms$block_hit(self).collect_some()
 }.test({
     assert(lint_with_messages(
         "fn f(x: i64) -> i64 { match (x) { 0 => { 1 }, _ => 2 } }",

@@ -30,7 +30,7 @@
 
 import {
     as_case,
-    collect_ok,
+    collect_some,
     contains,
     equal as ==,
     is_empty,
@@ -58,7 +58,7 @@ import { lone_statement } from "./loop_shape.aipl";
 # A hit for each array the program seeds empty and fills with a loop pairing two arrays by
 # position.
 pub fn push_loop_zip_with(Function { body }) -> LintHit[] {
-    body.indexed_seeded_loops()$zip_hit().collect_ok()
+    body.indexed_seeded_loops()$zip_hit().collect_some()
 }.test({
     // The loop the lint is about, pushing `pushed` for each pair.
     fn pairing(pushed: str) -> str {

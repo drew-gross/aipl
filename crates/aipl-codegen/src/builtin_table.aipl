@@ -134,6 +134,7 @@ variant Callee =
     | CollectArms
     | AsCase
     | CollectOk
+    | CollectSome
     | MapFindIf
     | MapJoin
     | JoinIsNonempty
@@ -187,6 +188,7 @@ variant Callee =
     | CollectArmsSet
     | CollectArmsDict
     | CollectArmsOptional
+    | CollectOkDict
     | Difference
     | Intersection
     | Insert
@@ -472,6 +474,10 @@ embed CARTESIAN_PRODUCT_SOURCE: str from "../../aipl-mono/src/builtin_cartesian_
 embed COLLECT_ARMS_SOURCE: str from "../../aipl-mono/src/builtin_collect_arms.aipl";
 
 embed COLLECT_OK_SOURCE: str from "../../aipl-mono/src/builtin_collect_ok.aipl";
+
+embed COLLECT_SOME_SOURCE: str from "../../aipl-mono/src/builtin_collect_some.aipl";
+
+embed COLLECT_OK_DICT_SOURCE: str from "../../aipl-mono/src/builtin_collect_ok_dict.aipl";
 
 embed COUNT_SOURCE: str from "../../aipl-mono/src/builtin_count.aipl";
 
@@ -1152,6 +1158,19 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
         import_name: "collect_ok",
         definition: Written("builtin_collect_ok.aipl"),
         source: some(COLLECT_OK_SOURCE),
+    },
+    BuiltinEntry {
+        arm: CollectSome,
+        import_name: "collect_some",
+        definition: Written("builtin_collect_some.aipl"),
+        source: some(COLLECT_SOME_SOURCE),
+    },
+    BuiltinEntry {
+        arm: CollectOkDict,
+        import_name: "collect_ok_dict",
+        definition: Written("builtin_collect_ok_dict.aipl"),
+        source: some(COLLECT_OK_DICT_SOURCE),
+        public: false,
     },
     BuiltinEntry {
         arm: MapFindIf,

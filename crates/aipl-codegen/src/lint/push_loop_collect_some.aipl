@@ -1,4 +1,4 @@
-# The `push_loop_collect_ok` lint:
+# The `push_loop_collect_some` lint:
 #
 #     mut out = [];
 #     for (let x : xs) {
@@ -8,7 +8,7 @@
 #     }
 #
 # — an array seeded empty and filled by a loop that asks something of each element and
-# pushes only the answers that exist. That is `xs.map(|x| f(x)).collect_ok()` (no `map`
+# pushes only the answers that exist. That is `xs.map(|x| f(x)).collect_some()` (no `map`
 # first when the loop variable is the optional itself), with a `.map(|v| g(v))` after it
 # when what is pushed is more than the bound name: one expression that says the array
 # *is* the answers, rather than a loop the reader has to run to find out that nothing
@@ -26,7 +26,7 @@
 
 import {
     as_case,
-    collect_ok,
+    collect_some,
     equal as ==,
     is_empty,
     is_nonempty,
@@ -35,7 +35,7 @@ import {
     not_equal as !=,
     only,
 } from builtins;
-import { Callee, CollectOk, Map, Push } from "../builtin_table.aipl";
+import { Callee, CollectSome, Map, Push } from "../builtin_table.aipl";
 import { ArrayLit, IfLet, LetMut, Unit, is_ident } from "../expr.aipl";
 import { is_liftable, pipeline_hit, plain_seeded_loop, pushed } from "./accumulation.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
@@ -45,7 +45,7 @@ import { names_case, payload_binders } from "./option_match.aipl";
 
 # The hit for the array the binding `self` seeds, when it seeds it empty and a loop pushes the
 # answers that exist onto it.
-pub fn push_loop_collect_ok(self: LetMut) -> LintHit? {
+pub fn push_loop_collect_some(self: LetMut) -> LintHit? {
     let looped = self.plain_seeded_loop()?;
     let ArrayLit(elements) = looped.seed.kind.as_case::<ArrayLit>()?;
     if (elements.is_nonempty()) { return none; };
@@ -72,27 +72,27 @@ pub fn push_loop_collect_ok(self: LetMut) -> LintHit? {
     some(looped.pipeline_hit(
         "filled by this loop with the answers that exist and nothing else",
         "",
-        [asks, some((CollectOk, "()")), maps].collect_ok(),
+        [asks, some((CollectSome, "()")), maps].collect_some(),
     ))
 }.test({
     // An answer asked of each element and mapped, asked only, and the optionals themselves.
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(v) = f(x)) { set out.push(g(v)); }; } out }",
-        "push_loop_collect_ok",
+        "push_loop_collect_some",
     )?.shown() == [
-        `"out" is seeded empty and filled by this loop with the answers that exist and nothing else — write "mut out = xs.Builtin(Map)(|x| ..).Builtin(CollectOk)().Builtin(Map)(|v| ..);" and drop the loop`,
+        `"out" is seeded empty and filled by this loop with the answers that exist and nothing else — write "mut out = xs.Builtin(Map)(|x| ..).Builtin(CollectSome)().Builtin(Map)(|v| ..);" and drop the loop`,
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(v) = f(x)) { set out.push(v); }; } out }",
-        "push_loop_collect_ok",
+        "push_loop_collect_some",
     )?.shown() == [
-        `"out" is seeded empty and filled by this loop with the answers that exist and nothing else — write "mut out = xs.Builtin(Map)(|x| ..).Builtin(CollectOk)();" and drop the loop`,
+        `"out" is seeded empty and filled by this loop with the answers that exist and nothing else — write "mut out = xs.Builtin(Map)(|x| ..).Builtin(CollectSome)();" and drop the loop`,
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(v) = x) { set out.push(v); }; } out }",
-        "push_loop_collect_ok",
+        "push_loop_collect_some",
     )?.shown() == [
-        `"out" is seeded empty and filled by this loop with the answers that exist and nothing else — write "mut out = xs.Builtin(CollectOk)();" and drop the loop`,
+        `"out" is seeded empty and filled by this loop with the answers that exist and nothing else — write "mut out = xs.Builtin(CollectSome)();" and drop the loop`,
     ]);
 
     // Imports the file lacks are named once, and an alias is followed; a range is its own
@@ -104,43 +104,43 @@ pub fn push_loop_collect_ok(self: LetMut) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(v) = f(x)) { set out.push(v); } else { g(); }; } out }",
-            "push_loop_collect_ok",
+            "push_loop_collect_some",
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(..) = f(x)) { set out.push(x); }; } out }",
-            "push_loop_collect_ok",
+            "push_loop_collect_some",
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[] { mut out = []; for (let i, x : xs) { if (let some(v) = f(x)) { set out.push(v); }; } out }",
-            "push_loop_collect_ok",
+            "push_loop_collect_some",
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(v) = f(x)) { set out.push(out.len()); }; } out }",
-            "push_loop_collect_ok",
+            "push_loop_collect_some",
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(v) = f(out)) { set out.push(v); }; } out }",
-            "push_loop_collect_ok",
+            "push_loop_collect_some",
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { g(x); if (let some(v) = f(x)) { set out.push(v); }; } out }",
-            "push_loop_collect_ok",
+            "push_loop_collect_some",
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[] { mut out = [1]; for (let x : xs) { if (let some(v) = f(x)) { set out.push(v); }; } out }",
-            "push_loop_collect_ok",
+            "push_loop_collect_some",
         )?.is_empty(),
     );
 
@@ -148,13 +148,13 @@ pub fn push_loop_collect_ok(self: LetMut) -> LintHit? {
     assert(
         lint_with_unfilled(
             """fn show(xs: i64[]) -> str { xs$to_str().join(sep=",") }""",
-            "push_loop_collect_ok",
+            "push_loop_collect_some",
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             """fn show_u(xs: u64[]) -> str { xs$to_str().join(sep=",") }""",
-            "push_loop_collect_ok",
+            "push_loop_collect_some",
         )?.is_empty(),
     );
     // An `else` that does something: the pipeline has nowhere to put it.
@@ -173,7 +173,7 @@ pub fn push_loop_collect_ok(self: LetMut) -> LintHit? {
                     out
                 }
             """,
-            "push_loop_collect_ok",
+            "push_loop_collect_some",
         )?.is_empty(),
     );
     // The loop does something else as well.
@@ -189,7 +189,7 @@ pub fn push_loop_collect_ok(self: LetMut) -> LintHit? {
                     out
                 }
             """,
-            "push_loop_collect_ok",
+            "push_loop_collect_some",
         )?.is_empty(),
     );
 
@@ -206,7 +206,7 @@ pub fn push_loop_collect_ok(self: LetMut) -> LintHit? {
                     out
                 }
             """,
-            "push_loop_collect_ok",
+            "push_loop_collect_some",
         )?.is_empty(),
     );
     // An indexed loop: `map` has no index to pass.
@@ -221,12 +221,12 @@ pub fn push_loop_collect_ok(self: LetMut) -> LintHit? {
                     out
                 }
             """,
-            "push_loop_collect_ok",
+            "push_loop_collect_some",
         )?.is_empty(),
     );
 
     // Shapes the lint flags, and what it says of them.
-    // The answers kept as they are: a `map` of the question, then `collect_ok`.
+    // The answers kept as they are: a `map` of the question, then `collect_some`.
 
     // The answers changed on the way in.
 

@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-codegen/src/lint/accumulation.aipl</code></h1>
 
-      <div class="module-doc"><p>What the lints on a binding seeded and then filled by the loop that follows it (<code>push_loop_pipeline</code>, <code>extend_loop_map_join</code>, <code>push_loop_collect_ok</code>, <code>union_loop_union_all</code>) share: recognising the seed and the loop, and phrasing the pipeline that loop is. For an array filled with one expression per element:</p><pre><code>mut out = [];
+      <div class="module-doc"><p>What the lints on a binding seeded and then filled by the loop that follows it (<code>push_loop_pipeline</code>, <code>extend_loop_map_join</code>, <code>push_loop_collect_some</code>, <code>union_loop_union_all</code>) share: recognising the seed and the loop, and phrasing the pipeline that loop is. For an array filled with one expression per element:</p><pre><code>mut out = [];
 for (let x : xs) {
     if (keep(x)) {
         set out.push(f(x));

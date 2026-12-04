@@ -36,7 +36,7 @@
 
 import {
     as_case,
-    collect_ok,
+    collect_some,
     contains,
     equal as ==,
     is_empty,
@@ -65,9 +65,9 @@ pub fn char_set_literal(self: Expr) -> LintHit? {
 
     // Every element a char *literal*: that is what makes this a char set without asking the type
     // checker (lints run before it), and what lets the advice name the string it would become.
-    let characters = elements$character().collect_ok();
+    let characters = elements$character().collect_some();
     if (characters.len() != elements.len()) { return none; };
-    let spelled = characters$spelling().collect_ok();
+    let spelled = characters$spelling().collect_some();
     if (spelled.len() != characters.len()) { return none; };
     some(unfilled(
         ToSet,

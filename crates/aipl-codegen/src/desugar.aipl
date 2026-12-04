@@ -16,7 +16,7 @@ import {
     Right,
     Span,
     as_case,
-    collect_ok,
+    collect_some,
     contains,
     equal as ==,
     extend,
@@ -183,9 +183,9 @@ fn stray_continue(self: Expr) -> Span? {
 # Every expression a declaration holds at its top.
 fn expressions(self: Item) -> Expr[] {
     match (self) {
-        LoweredFn(f) => [..f.sig.params$default.collect_ok(), f.body],
-        Struct(s) => s.fields$default.collect_ok(),
-        Variant(v) => v.cases$payload.join()$default.collect_ok(),
+        LoweredFn(f) => [..f.sig.params$default.collect_some(), f.body],
+        Struct(s) => s.fields$default.collect_some(),
+        Variant(v) => v.cases$payload.join()$default.collect_some(),
         Const(c) => [c.value],
         _ => [],
     }

@@ -6,7 +6,7 @@
 #
 # The hit cannot be squelched: a marker would leave an assertion nothing runs.
 
-import { collect_ok, equal as ==, is_empty } from builtins;
+import { collect_some, equal as ==, is_empty } from builtins;
 import { Call, Expr, Spelled, descendants_of_kind } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { Function, is_test_code } from "../item.aipl";
@@ -15,7 +15,7 @@ import { LintHit, lint_function_unfilled, lint_message, shown } from "./lint_hit
 # A hit for each call of `assert` in `self`, when `self` is not test code.
 pub fn assert_outside_test(Function { visibility, body }) -> LintHit[] {
     if (visibility.is_test_code()) { return []; };
-    body.descendants_of_kind::<Call>()$assertion().collect_ok()
+    body.descendants_of_kind::<Call>()$assertion().collect_some()
 }.test({
     fn said(src: str) -> str[]!ParseFailure {
         ok(lint_function_unfilled(src, assert_outside_test)?.shown())

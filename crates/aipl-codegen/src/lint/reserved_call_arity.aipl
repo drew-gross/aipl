@@ -5,7 +5,7 @@
 #
 # The hit cannot be squelched: a marker would leave a call the rewrite does not understand.
 
-import { collect_ok, equal as ==, is_empty, len } from builtins;
+import { collect_some, equal as ==, is_empty, len } from builtins;
 import { Call, Expr, Spelled, descendants_of_kind } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { Function } from "../item.aipl";
@@ -13,7 +13,7 @@ import { LintHit, lint_function_unfilled, lint_message, shown } from "./lint_hit
 
 # A hit for each call in `self` of a reserved name that has other than one argument.
 pub fn reserved_call_arity(Function { body }) -> LintHit[] {
-    body.descendants_of_kind::<Call>()$arity_hit().collect_ok()
+    body.descendants_of_kind::<Call>()$arity_hit().collect_some()
 }.test({
     fn said(src: str) -> str[]!ParseFailure {
         ok(lint_function_unfilled(src, reserved_call_arity)?.shown())

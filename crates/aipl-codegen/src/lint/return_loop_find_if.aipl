@@ -33,7 +33,7 @@
 # occupies one line, and it is the line that makes this a search for the first match.
 
 import {
-    collect_ok,
+    collect_some,
     equal as ==,
     is_empty,
     is_some,
@@ -74,7 +74,7 @@ pub fn return_loop_find_if(Function { body }) -> LintHit[] {
                 found.statement.span,
             ))
         })
-        .collect_ok()
+        .collect_some()
 }.test({
     // The `return` is what the advice points at, with the loop dropped and `none` at the
     // end of the block or returned.

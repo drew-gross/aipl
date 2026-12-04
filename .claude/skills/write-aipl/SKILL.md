@@ -46,7 +46,7 @@ xs$f()  ≡ xs.map(|e| e.f())      xs$field  ≡ xs.map(|e| e.field)
 - Blocks: statements end in `;`, optional trailing expression is the value. A construct used as a value
   (`let v = match ..`) may not assign to outer bindings; as a statement (`match ..;`) it may.
 - `.join(sep=", ", final_sep=" and ", only_sep=" and ")` writes English lists; `leading_sep=true` / `trailing_sep=true` write `sep` before the first part and after the last (`cells.join(sep="|", leading_sep=true, trailing_sep=true)` is `"|a|b|"`). `T?[]` flattens with
-  `.collect_ok()` (`xs$f().collect_ok()`); a function that finds at most one thing returns `T?`, never `T[]`.
+  `.collect_some()` (`xs$f().collect_some()`); a function that finds at most one thing returns `T?`, never `T[]`.
 - `return` inside a lambda leaves the lambda.
 - `continue;` ends the iteration of the innermost loop (`for`, `while`, `while (let ..)`): write the guard first and the rest of the body flat. It is rewritten so the rest moves into the arm that falls through, so it must end an arm of an `if`/`match` statement in the body, with at most one arm falling through when code follows; not in a closure. A `let .. else { continue; };` is such a guard. One that cannot be moved fails as `call to undefined fn "continue"`.
 - An array pattern may stand inside a ctor or tuple pattern (`let TupleLit([left, right]) = e else { .. };`, `Pair([a, b]) => ..`), but without a trailing `..`; `return` not allowed inside a match arm expression; a bare `none` can't be a tuple slot.
@@ -71,7 +71,8 @@ less_than_or_equal greater_than_or_equal`; `&& ||` `logical_and logical_or`; `!`
 - **text/chars**: print put to_str split words trim pad trim_while starts_with ends_with contains is_digit to_digit is_space is_whitespace is_all_whitespace int_parse int_parse_unsigned inline_str heap_str rope_str
 - **arrays**: distinct (first-appearance order; `==`, so not floats) len is_empty is_nonempty first last only push extend reserve reverse sort sort_by drop_first drop_last drop_n drop_last_n remove_index zip (`xs.zip(ys, with=|x, y| { .. })` combines each pair; without `with` it makes the pair) intersperse repeat range tuple_windows cartesian_product
 - `filter` and `collect_arms` also take a set, a dict (by value, keys kept) or an optional, and return the same kind.
-- **query/fold**: map filter filter_map map_join map_reduce reduce fold (`xs.fold(init, |acc, x| { .. }, direction=Right)`; `direction` defaults to `Left`) opt_fold find_if find_index find_map any all count count_if count_while join collect_ok try_map split_map
+- `collect_some` turns `T?[]` into `T[]`; `collect_ok` keeps the `ok` values of a `(T!E)[]` or a `#{K: T!E}` (keys kept).
+- **query/fold**: map filter filter_map map_join map_reduce reduce fold (`xs.fold(init, |acc, x| { .. }, direction=Right)`; `direction` defaults to `Left`) opt_fold find_if find_index find_map any all count count_if count_while join collect_some collect_ok try_map split_map
 - **optional/result**: value_or value_or_err error_of is_some is_some_and is_none_or is_err_and map_ok map_err
 - **dicts**: to_dict get contains_key insert_key remove_key map_to_dict (`set d.insert_key(k, v);` adds or replaces; a result is a fine dict value, array element, optional core or struct field, written in parentheses as an element: `#{str: T!E}`, `(T!E)[]`, `(T!E)?`; iterating a dict gives its entries in insertion order, which nothing promises)
 - **sets** (`import { .. } from sets;`, not `builtins`): to_set to_array union union_all has difference intersection set_map

@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">253 files, 2564 items.</p>
+      <p class="summary">255 files, 2570 items.</p>
 
       <ul class="files">
 
@@ -159,7 +159,7 @@
           <p class="file-summary">Every importable builtin: which callee it is, where its signature and documentation come from, what else its source exports, and the library an import takes it from.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-builtin_table.html#private">110 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-builtin_table.html#private">112 private</a></span>
 
 
           <ul class="items">
@@ -2166,7 +2166,7 @@
         <li>
           <a class="file" href="crates-aipl-codegen-src-lint-accumulation.html">crates/aipl-codegen/src/lint/accumulation.aipl</a>
 
-          <p class="file-summary">What the lints on a binding seeded and then filled by the loop that follows it (<code>push_loop_pipeline</code>, <code>extend_loop_map_join</code>, <code>push_loop_collect_ok</code>, <code>union_loop_union_all</code>) share: recognising the seed and the loop, and phrasing the pipeline that loop is. For an array filled with one expression per element:</p>
+          <p class="file-summary">What the lints on a binding seeded and then filled by the loop that follows it (<code>push_loop_pipeline</code>, <code>extend_loop_map_join</code>, <code>push_loop_collect_some</code>, <code>union_loop_union_all</code>) share: recognising the seed and the loop, and phrasing the pipeline that loop is. For an array filled with one expression per element:</p>
 
 
           <span class="private-count"><a href="crates-aipl-codegen-src-lint-accumulation.html#private">5 private</a></span>
@@ -3518,16 +3518,16 @@
         </li>
 
         <li>
-          <a class="file" href="crates-aipl-codegen-src-lint-push_loop_collect_ok.html">crates/aipl-codegen/src/lint/push_loop_collect_ok.aipl</a>
+          <a class="file" href="crates-aipl-codegen-src-lint-push_loop_collect_some.html">crates/aipl-codegen/src/lint/push_loop_collect_some.aipl</a>
 
-          <p class="file-summary">The <code>push_loop_collect_ok</code> lint:</p>
+          <p class="file-summary">The <code>push_loop_collect_some</code> lint:</p>
 
 
 
           <ul class="items">
 
             <li>
-              <a href="crates-aipl-codegen-src-lint-push_loop_collect_ok.html#item-push_loop_collect_ok"><code>push_loop_collect_ok</code></a>
+              <a href="crates-aipl-codegen-src-lint-push_loop_collect_some.html#item-push_loop_collect_some"><code>push_loop_collect_some</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -5252,14 +5252,46 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_collect_ok.html">crates/aipl-mono/src/builtin_collect_ok.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>collect_ok</code> builtin. The loader names this function by the canonical name <code>__builtin_collect_ok</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.collect_ok()</code> resolves through the ordinary generic machinery.</p>
-
 
 
           <ul class="items">
 
             <li>
               <a href="crates-aipl-mono-src-builtin_collect_ok.html#item-collect_ok"><code>collect_ok</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-mono-src-builtin_collect_ok_dict.html">crates/aipl-mono/src/builtin_collect_ok_dict.aipl</a>
+
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_collect_ok_dict.html#item-collect_ok_dict"><code>collect_ok_dict</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-mono-src-builtin_collect_some.html">crates/aipl-mono/src/builtin_collect_some.aipl</a>
+
+          <p class="file-summary">The AIPL implementation of the <code>collect_some</code> builtin. The loader names this function by the canonical name <code>__builtin_collect_some</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.collect_some()</code> resolves through the ordinary generic machinery.</p>
+
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_collect_some.html#item-collect_some"><code>collect_some</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 

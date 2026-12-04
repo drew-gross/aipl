@@ -12,7 +12,7 @@
 
 import {
     as_case,
-    collect_ok,
+    collect_some,
     contains,
     equal as ==,
     is_empty,
@@ -35,7 +35,7 @@ import {
 
 # A hit for each `let` under `self` whose value is just a constant, at the value.
 pub fn constant_alias(Function { body }) -> LintHit[] {
-    body.descendants_of_kind::<Let>()$alias_hit().collect_ok()
+    body.descendants_of_kind::<Let>()$alias_hit().collect_some()
 }.test({
     fn said(src: str) -> str[]!ParseFailure {
         ok(lint_function_unfilled(src, constant_alias)?.shown())

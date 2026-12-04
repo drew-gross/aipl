@@ -5,7 +5,7 @@ import {
     Span,
     any,
     collect_arms,
-    collect_ok,
+    collect_some,
     contains,
     distinct,
     equal as ==,
@@ -141,14 +141,14 @@ pub fn at(self: LintHit, span: Span) -> LintHit {
 # `self` as the hit it is for a file that writes each thing it names as `spell` says, or `none`
 # when some of them cannot be written: the advice is dropped.
 pub fn filled_with(self: LintHit, spell: (Need) -> Spelling?) -> FilledHit? {
-    let spellings = self.named.map(|part| spell(part.builtin)).collect_ok();
+    let spellings = self.named.map(|part| spell(part.builtin)).collect_some();
     if (spellings.len() != self.named.len()) { return none; };
     let text = zip(
         self.named,
         spellings,
         with=|part: Named, spelling: Spelling| { `{part.text}{spelling.text}` },
     ).join();
-    let requests = spellings$request.collect_ok().distinct();
+    let requests = spellings$request.collect_some().distinct();
     let libraries = requests$library.distinct();
     let hint = if (requests.is_nonempty()) {
         `, importing {libraries.map(|library| `{requests.filter(|request| request.library == library)$item.quoted_list()} from {library}`).join(sep=", ", final_sep=" and ", only_sep=" and ")}`
@@ -249,7 +249,7 @@ pub fn filled_assuming(self: LintHit, spelled: str?) -> str {
 pub fn filled(self: LintHit[], items: Item[]) -> FilledHit[] {
     if (self.is_empty()) { return []; };
     let table = lint_table();
-    self$filled_with(|need| need.spelled(items, table)).collect_ok()
+    self$filled_with(|need| need.spelled(items, table)).collect_some()
 }.test({
     let items = aipl_parse_surface_file(
         "import { as_case as isa } from builtins;",

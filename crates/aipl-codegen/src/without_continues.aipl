@@ -21,7 +21,7 @@
 
 import {
     any,
-    collect_ok,
+    collect_some,
     equal as ==,
     greater_than as >,
     len,
@@ -245,7 +245,7 @@ fn lifted(self: Expr, rest: Expr) -> Expr? {
             none
         } else {
             // An arm that cannot take `rest` is missing from the result, which is how it is told.
-            let moved = arms$lifted_arm(rest.unit_tail()).collect_ok();
+            let moved = arms$lifted_arm(rest.unit_tail()).collect_some();
             if (moved.len() != arms.len()) {
                 none
             } else {

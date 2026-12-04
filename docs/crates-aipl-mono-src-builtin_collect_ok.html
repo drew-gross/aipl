@@ -14,8 +14,6 @@
 
       <h1><code>crates/aipl-mono/src/builtin_collect_ok.aipl</code></h1>
 
-      <div class="module-doc"><p>The AIPL implementation of the <code>collect_ok</code> builtin. The loader names this function by the canonical name <code>__builtin_collect_ok</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.collect_ok()</code> resolves through the ordinary generic machinery.</p><p>It is the other half of a map whose function may decline: <code>xs$read()</code> is a <code>T?[]</code>, one slot per element, and this keeps the answers. The elements stay in order, and the result is no longer than the receiver. A loop that pushes only when <code>if (let some(v) = f(x))</code> matches is this, written the long way.</p></div>
-
 
 
       <section class="group">
@@ -27,9 +25,9 @@
             <a class="anchor" href="#item-collect_ok">collect_ok</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn collect_ok&#60;T: any&#62;(self: T?[]) -&#62; T[]</code></pre>
+          <pre class="signature"><code>pub fn collect_ok&#60;T: any, E: any&#62;(self: T!E[]) -&#62; T[]</code></pre>
 
-          <div class="doc"><p>The values inside the <code>some</code> elements of <code>self</code>, in order; the <code>none</code>s are dropped.</p></div>
+          <div class="doc"><p>The values inside the <code>ok</code> elements of <code>self</code>, in order; the <code>err</code>s are dropped.</p><p>A dict of results can be collected from too: it keeps the entries that are <code>ok</code>, each under its key. See <code>collect_some</code> for optionals.</p></div>
 
 
 

@@ -3,7 +3,7 @@
 # straight back from one that rebuilds it.
 
 import {
-    collect_ok,
+    collect_some,
     equal as ==,
     first,
     is_empty,
@@ -55,7 +55,7 @@ pub fn result_match(self: Match(scrutinee, arms)) -> ResultMatch? {
                 .descendants_of_kind::<Match>()
                 $kind
                 $result_match()
-                .collect_ok()
+                .collect_some()
                 .map(|m| lint_message(`{m.ok_binder} {m.err_binder}`, span=0..0)),
         )
     }
@@ -121,7 +121,7 @@ fn ok_arm_flags(body: str) -> str!ParseFailure {
             .descendants_of_kind::<Match>()
             $kind
             $result_match()
-            .collect_ok()
+            .collect_some()
             .map(|m| lint_message(
                 `{m.ok_body.passes_through(Ok, m.ok_binder)} {m.ok_body.rebuilds(Ok, m.ok_binder)}`,
                 span=0..0,

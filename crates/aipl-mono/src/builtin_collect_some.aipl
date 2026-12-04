@@ -1,0 +1,30 @@
+# The AIPL implementation of the `collect_some` builtin. The loader names this
+# function by the canonical name `__builtin_collect_some` (see
+# `aipl_syntax::aipl_builtins`), so a user's `xs.collect_some()` resolves through
+# the ordinary generic machinery.
+#
+# It is the other half of a map whose function may decline: `xs$read()` is a
+# `T?[]`, one slot per element, and this keeps the answers. The elements stay in
+# order, and the result is no longer than the receiver. A loop that pushes only
+# when `if (let some(v) = f(x))` matches is this, written the long way.
+
+import { equal as ==, int_parse, is_empty, push } from builtins;
+
+# The values inside the `some` elements of `self`, in order; the `none`s are dropped.
+pub fn collect_some<T: any>(self: T?[]) -> T[] {
+    mut out: T[] = [];
+    for (let x : self) {
+        let some(v) = x else { continue; };
+        set out.push(v);
+    }
+    out
+}.test({
+    assert([some(1), none, some(3)].collect_some() == [1, 3]);
+    // Every slot declines, or there are none to ask: nothing is kept.
+    assert([none, none].collect_some().is_empty());
+    assert([].collect_some().is_empty());
+    // Free-call form, and a heap element.
+    assert(collect_some([some("a"), none, some("b")]) == ["a", "b"]);
+    // The usual partner: a map whose function may decline.
+    assert(["1", "x", "3"]$int_parse().collect_some() == [1, 3]);
+})

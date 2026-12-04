@@ -14,7 +14,7 @@
 import {
     as_case,
     collect_arms,
-    collect_ok,
+    collect_some,
     contains,
     equal as ==,
     filter,
@@ -211,9 +211,9 @@ fn callees_called(self: Item[]) -> Callee[] {
 # struct field's default, a variant case slot's default, a constant's value.
 fn expressions(self: Item) -> Expr[] {
     match (self) {
-        LoweredFn(f) => [f.body, ..f.sig.params$default.collect_ok()],
-        Struct(s) => s.fields$default.collect_ok(),
-        Variant(v) => v.cases$payload.join()$default.collect_ok(),
+        LoweredFn(f) => [f.body, ..f.sig.params$default.collect_some()],
+        Struct(s) => s.fields$default.collect_some(),
+        Variant(v) => v.cases$payload.join()$default.collect_some(),
         Const(c) => [c.value],
         _ => [],
     }
@@ -271,7 +271,7 @@ pub fn resolved_with_builtins(self: Expr, names: str[]) -> ResolvedExpr {
     let imported = names
         .map(|name| ImportName { name, alias: none, span: 0..0 })
         $imported_pair("builtins", table)
-        .collect_ok()
+        .collect_some()
         .to_dict();
     self.resolved(imported, [])
 }.test({
@@ -294,7 +294,7 @@ pub fn imported_callees(self: Item[]) -> #{str: Callee} {
 # The file's own functions that take `self` first, as `(name, callee)`: a call to one can be written
 # `recv.f(..)`.
 fn own_method_pairs(self: Item[]) -> (str, Callee)[] {
-    self.collect_arms::<LoweredFn>()$method_pair().collect_ok()
+    self.collect_arms::<LoweredFn>()$method_pair().collect_some()
 }
 
 fn method_pair(self: LoweredFn(Function { sig, name })) -> (str, Callee)? {
@@ -308,7 +308,7 @@ fn imported_pairs(self: Import(ImportDecl { names, source }), table: BuiltinEntr
 )[] {
     source
         .builtin_library()
-        .map(|library| names$imported_pair(library, table).collect_ok())
+        .map(|library| names$imported_pair(library, table).collect_some())
         .value_or([])
 }
 

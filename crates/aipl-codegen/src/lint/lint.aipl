@@ -84,7 +84,7 @@ import { match_only } from "./match_only.aipl";
 import { match_value_or } from "./match_value_or.aipl";
 import { match_value_or_err } from "./match_value_or_err.aipl";
 import { push_array_literal } from "./push_array_literal.aipl";
-import { push_loop_collect_ok } from "./push_loop_collect_ok.aipl";
+import { push_loop_collect_some } from "./push_loop_collect_some.aipl";
 import { push_loop_pipeline } from "./push_loop_pipeline.aipl";
 import { push_loop_zip_with } from "./push_loop_zip_with.aipl";
 import { redundant_slice_bound } from "./redundant_slice_bound.aipl";
@@ -130,7 +130,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "let_else_only", run: OfTailMatches(let_else_only) },
         Lint { name: "match_only", run: OfMatch(match_only) },
         Lint { name: "push_loop_pipeline", run: OfLetMut(push_loop_pipeline) },
-        Lint { name: "push_loop_collect_ok", run: OfLetMut(push_loop_collect_ok) },
+        Lint { name: "push_loop_collect_some", run: OfLetMut(push_loop_collect_some) },
         Lint { name: "extend_loop_map_join", run: OfFunction(extend_loop_map_join) },
         Lint { name: "union_loop_union_all", run: OfFunction(union_loop_union_all) },
         Lint { name: "push_array_literal", run: OfFunction(push_array_literal) },

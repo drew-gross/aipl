@@ -3,7 +3,7 @@
 
 import {
     as_case,
-    collect_ok,
+    collect_some,
     contains,
     equal as ==,
     is_empty,
@@ -61,7 +61,7 @@ pub fn option_match(self: Match(scrutinee, arms)) -> OptionMatch? {
                 .descendants_of_kind::<Match>()
                 $kind
                 $option_match()
-                .collect_ok()
+                .collect_some()
                 .map(|m| lint_message(`{m.binder} {m.scrutinee.receiver_text()}`, span=0..0)),
         )
     }

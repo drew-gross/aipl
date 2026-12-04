@@ -29,7 +29,7 @@
 # that makes this a search for the first match.
 
 import {
-    collect_ok,
+    collect_some,
     equal as ==,
     find_index,
     is_empty,
@@ -66,7 +66,7 @@ pub fn return_loop_find_index(Function { body }) -> LintHit[] {
                 found.statement.span,
             ))
         })
-        .collect_ok()
+        .collect_some()
 }.test({
     // The `return` is what the advice points at, with `none` at the end of the block or
     // returned.

@@ -17,7 +17,7 @@
 import {
     Span,
     any,
-    collect_ok,
+    collect_some,
     contains,
     equal as ==,
     is_empty,
@@ -89,12 +89,12 @@ pub fn unused_binding(Function { body }) -> LintHit[] {
             .descendants_of_kind::<Let>()
             $kind
             .map(|Let(name, _, value, inner)| unused_in(name, value.span, inner))
-            .collect_ok(),
+            .collect_some(),
         ..body
             .descendants_of_kind::<LetMut>()
             $kind
             .map(|LetMut(name, _, value, inner)| unused_in(name, value.span, inner))
-            .collect_ok(),
+            .collect_some(),
     ]
 }.test({
     // Never mentioned: flagged, `mut` too.

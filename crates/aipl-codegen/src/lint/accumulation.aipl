@@ -1,5 +1,5 @@
 # What the lints on a binding seeded and then filled by the loop that follows it
-# (`push_loop_pipeline`, `extend_loop_map_join`, `push_loop_collect_ok`,
+# (`push_loop_pipeline`, `extend_loop_map_join`, `push_loop_collect_some`,
 # `union_loop_union_all`) share: recognising the seed and the loop, and phrasing the
 # pipeline that loop is. For an array filled with one expression per element:
 #
@@ -19,7 +19,7 @@
 
 import {
     as_case,
-    collect_ok,
+    collect_some,
     drop_last,
     equal as ==,
     filter,
@@ -79,7 +79,7 @@ struct SeededLoop {
 # `map` and `filter` pass each element and have no index to pass with it, so the rewrite
 # would silently drop whatever the body did with it. [`indexed_seeded_loops`] has those.
 pub fn seeded_loops(self: Expr) -> SeededLoop[] {
-    self.descendants_of_kind::<LetMut>()$kind$plain_seeded_loop().collect_ok()
+    self.descendants_of_kind::<LetMut>()$kind$plain_seeded_loop().collect_some()
 }.test({
     assert(seeded_names("{ mut a = []; for (let x : xs) { g(x); } a }")? == ["a"]);
 
@@ -101,7 +101,7 @@ pub fn indexed_seeded_loops(self: Expr) -> SeededLoop[] {
         .descendants_of_kind::<LetMut>()
         $kind
         $seeded_loop()
-        .collect_ok()
+        .collect_some()
         .filter(|l| l.index.is_some())
 }.test({
     assert(indexed_names("{ mut a = []; for (let i, x : xs) { g(x); } a }")? == ["a"]);
@@ -145,7 +145,7 @@ struct Accumulation { seeded: SeededLoop, guard: Expr?, added: Expr }
 # `adder` — the builtin that adds to it (`Push`, `Extend`), however the file spells it, and
 # not a *user* function that happens to share the name.
 pub fn accumulations(self: Expr, adder: Callee) -> Accumulation[] {
-    self.seeded_loops()$accumulation(adder).collect_ok()
+    self.seeded_loops()$accumulation(adder).collect_some()
 }.test({
     assert(block_accumulations(
         "{ mut out = []; for (let x : xs) { set out.push(f(x)); } out }",
@@ -318,7 +318,7 @@ pub fn element_stages(self: Accumulation) -> (Callee, str)[] {
     let lambda = `(|{self.seeded.variable}| ..)`;
     let filter: (Callee, str)? = if (self.guard.is_some()) { some((Filter, lambda)) } else { none };
     let map: (Callee, str)? = if (self.maps()) { some((Map, lambda)) } else { none };
-    [filter, map].collect_ok()
+    [filter, map].collect_some()
 }
 
 # The hit for an array filled by one loop that is the pipeline of `stages` over its

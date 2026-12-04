@@ -1,0 +1,20 @@
+# `collect_ok` keeps what succeeded, from an array of results or a dict of them, and
+# `collect_some` keeps what an array of optionals holds.
+
+import { collect_ok, collect_some, equal as ==, heap_str, len } from builtins;
+
+test({
+    let found: (str!str)[] = [ok(heap_str("one")), err(heap_str("lost")), ok(heap_str("two"))];
+    assert(found.collect_ok() == ["one", "two"]);
+
+    // A dict keeps each value that succeeded under its key.
+    let named: #{str: str!str} = #{
+        heap_str("a"): ok(heap_str("kept")),
+        heap_str("b"): err(heap_str("lost")),
+    };
+    assert(named.collect_ok() == #{"a": "kept"});
+    // The receiver is not changed.
+    assert(named.len() == 2);
+
+    assert([some(heap_str("one")), none].collect_some() == ["one"]);
+})

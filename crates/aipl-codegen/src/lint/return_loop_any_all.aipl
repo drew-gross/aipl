@@ -38,7 +38,7 @@
 import {
     all,
     any,
-    collect_ok,
+    collect_some,
     equal as ==,
     greater_than as >,
     is_empty,
@@ -108,7 +108,7 @@ pub fn return_loop_any_all(Function { body }) -> LintHit[] {
                 found.statement.span,
             ))
         })
-        .collect_ok()
+        .collect_some()
 }.test({
     // Some element passing, and every element passing with the negation lifted off, with
     // the fall-through a tail or a `return`.

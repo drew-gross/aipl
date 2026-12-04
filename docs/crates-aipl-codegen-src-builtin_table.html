@@ -560,6 +560,11 @@
 
             </li>
 
+            <li id="item-CollectSome"><code>CollectSome</code>
+
+
+            </li>
+
             <li id="item-MapFindIf"><code>MapFindIf</code>
 
 
@@ -821,6 +826,11 @@
             </li>
 
             <li id="item-CollectArmsOptional"><code>CollectArmsOptional</code>
+
+
+            </li>
+
+            <li id="item-CollectOkDict"><code>CollectOkDict</code>
 
 
             </li>
@@ -1864,6 +1874,19 @@
         source: some(COLLECT_OK_SOURCE),
     },
     BuiltinEntry {
+        arm: CollectSome,
+        import_name: &#34;collect_some&#34;,
+        definition: Written(&#34;builtin_collect_some.aipl&#34;),
+        source: some(COLLECT_SOME_SOURCE),
+    },
+    BuiltinEntry {
+        arm: CollectOkDict,
+        import_name: &#34;collect_ok_dict&#34;,
+        definition: Written(&#34;builtin_collect_ok_dict.aipl&#34;),
+        source: some(COLLECT_OK_DICT_SOURCE),
+        public: false,
+    },
+    BuiltinEntry {
         arm: MapFindIf,
         import_name: &#34;map_find_if&#34;,
         definition: Written(&#34;builtin_map_find_if.aipl&#34;),
@@ -2612,6 +2635,36 @@
             <span class="kind kind-const">let</span>
           </h3>
           <pre class="signature"><code>let COLLECT_OK_SOURCE: str = &#34;../../aipl-mono/src/builtin_collect_ok.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-COLLECT_SOME_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-COLLECT_SOME_SOURCE">COLLECT_SOME_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let COLLECT_SOME_SOURCE: str = &#34;../../aipl-mono/src/builtin_collect_some.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-COLLECT_OK_DICT_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-COLLECT_OK_DICT_SOURCE">COLLECT_OK_DICT_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let COLLECT_OK_DICT_SOURCE: str = &#34;../../aipl-mono/src/builtin_collect_ok_dict.aipl&#34;</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 

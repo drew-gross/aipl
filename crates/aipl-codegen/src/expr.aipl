@@ -7,7 +7,7 @@ import {
     as_case,
     case_name,
     case_of,
-    collect_ok,
+    collect_some,
     equal as ==,
     filter,
     find_if,
@@ -908,7 +908,7 @@ pub fn subexprs(self: Expr) -> Expr[] {
         | TypeArgs(x, _)
         | Spread(x)
         | Shim(_, _, x) => [x],
-        Lambda(_, body, captures) => [body, ..captures$init.collect_ok()],
+        Lambda(_, body, captures) => [body, ..captures$init.collect_some()],
         Construct(_, inits) => inits$value,
         DictLit(pairs) => pairs$to_array().join(),
         Seq(a, b)
@@ -1040,7 +1040,7 @@ pub fn read(self: Expr) -> Read? {
 # read for each time it is read — the reads a destructuring pattern makes
 # included, since taking a field apart is reading it.
 pub fn field_reads(self: Expr) -> Read[] {
-    [..self.descendants()$read().collect_ok(), ..self.descendants()$pattern_reads().join()]
+    [..self.descendants()$read().collect_some(), ..self.descendants()$pattern_reads().join()]
 }.test({
     let reads = expr(Seq(
         expr(Field(ident("p"), "a")),

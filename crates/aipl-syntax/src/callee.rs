@@ -219,6 +219,7 @@ pub enum Callee {
     CollectArms,
     AsCase,
     CollectOk,
+    CollectSome,
     MapFindIf,
     MapJoin,
     JoinIsNonempty,
@@ -307,6 +308,8 @@ pub enum Callee {
     CollectArmsSet,
     CollectArmsDict,
     CollectArmsOptional,
+    /// [`Callee::CollectOk`] over a dict.
+    CollectOkDict,
     /// `difference(self: #{T}, other: #{T}) -> #{T}` — the elements of `self` that `other`
     /// does not hold.
     Difference,
@@ -592,6 +595,8 @@ impl Callee {
         Callee::CollectArms,
         Callee::AsCase,
         Callee::CollectOk,
+        Callee::CollectSome,
+        Callee::CollectOkDict,
         Callee::MapFindIf,
         Callee::MapJoin,
         Callee::JoinIsNonempty,
@@ -850,6 +855,7 @@ impl Callee {
             Callee::CollectArms => "__builtin_collect_arms",
             Callee::AsCase => "__builtin_as_case",
             Callee::CollectOk => "__builtin_collect_ok",
+            Callee::CollectSome => "__builtin_collect_some",
             Callee::MapFindIf => "__builtin_map_find_if",
             Callee::MapJoin => "__builtin_map_join",
             Callee::JoinIsNonempty => "__builtin_join_is_nonempty",
@@ -905,6 +911,7 @@ impl Callee {
             Callee::CollectArmsSet => "__builtin_collect_arms_set",
             Callee::CollectArmsDict => "__builtin_collect_arms_dict",
             Callee::CollectArmsOptional => "__builtin_collect_arms_optional",
+            Callee::CollectOkDict => "__builtin_collect_ok_dict",
             Callee::Difference => "__builtin_difference",
             Callee::Intersection => "__builtin_intersection",
             Callee::Insert => "__builtin_insert",

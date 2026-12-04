@@ -70,7 +70,7 @@
 import {
     Span,
     as_case,
-    collect_ok,
+    collect_some,
     contains,
     equal as ==,
     extend,
@@ -128,7 +128,7 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
             .map(|Let(name, annotation, value, inner)| {
                 binding_hit(name, annotation, value, inner, reads)
             })
-            .collect_ok(),
+            .collect_some(),
         ..body
             .descendants_of_kind::<LetPattern>()
             $kind

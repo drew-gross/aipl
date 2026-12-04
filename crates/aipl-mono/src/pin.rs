@@ -23,8 +23,9 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::typing::{
-    check_result_inspected, collect_arms_signature, display, filter_signature, no_outer_assign,
-    optional_map_signature, span_map_signature, undeclared_effect_message, Pos, ValueForm,
+    check_result_inspected, collect_arms_signature, collect_ok_dict_signature, display,
+    filter_signature, no_outer_assign, optional_map_signature, span_map_signature,
+    undeclared_effect_message, Pos, ValueForm,
 };
 use aipl_syntax::ast::{
     Callee, Capture, Expr, ExprKind, Function, Item, Pattern, Primitive, Program, Signature, Type,
@@ -6392,7 +6393,12 @@ impl Pinner<'_> {
         // What the call is of in the typed tree, where the receiver's type picks a builtin other
         // than the one named.
         let mut emitted = callee.clone();
-        if matches!(callee, Callee::Filter | Callee::CollectArms) && args.len() == 2 {
+        let arity = match callee {
+            Callee::Filter | Callee::CollectArms => Some(2),
+            Callee::CollectOk => Some(1),
+            _ => None,
+        };
+        if arity == Some(args.len()) {
             let receiver = self.expr(&args[0])?;
             if let Some((form, shaped)) = self.collection_form(callee, &receiver.ty, &sig) {
                 (emitted, sig) = (form, shaped);
@@ -6668,8 +6674,8 @@ impl Pinner<'_> {
         ))
     }
 
-    /// The builtin that does `callee`, `filter` or `collect_arms`, to a `receiver` that is a set,
-    /// a dict or an optional, and the signature a call of it is typed against; `None` for anything
+    /// The builtin that does `callee`, `filter`, `collect_arms` or `collect_ok`, to a `receiver`
+    /// that its own signature does not take, and the signature a call of it is typed against; `None` for anything
     /// else, which `callee`'s own signature judges.
     fn collection_form(
         &mut self,
@@ -6677,6 +6683,12 @@ impl Pinner<'_> {
         receiver: &It,
         array_form: &Signature,
     ) -> Option<(Callee, Signature)> {
+        if *callee == Callee::CollectOk {
+            if !matches!(self.table.shallow(receiver), It::Dict(..)) {
+                return None;
+            }
+            return Some((Callee::CollectOkDict, collect_ok_dict_signature(array_form)));
+        }
         if *callee == Callee::CollectArms {
             let var = |name: &str| Box::new(Type::TypeVar(name.to_string()));
             let (form, receiver, key) = match self.table.shallow(receiver) {

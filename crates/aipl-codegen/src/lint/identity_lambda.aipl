@@ -15,7 +15,7 @@ import {
     all,
     any,
     as_case,
-    collect_ok,
+    collect_some,
     contains,
     equal as ==,
     is_empty,
@@ -44,11 +44,16 @@ import { use_field_projection } from "./use_field_projection.aipl";
 # A hit for each lambda in the program that only forwards its arguments.
 pub fn identity_lambda(Function { body }) -> LintHit[] {
     // The lambdas the projection advice already covers are not advised on again.
-    let advised = body.descendants_of_kind::<Call>()$kind$use_field_projection().collect_ok()$span;
+    let advised = body
+        .descendants_of_kind::<Call>()
+        $kind
+        $use_field_projection()
+        .collect_some()
+        $span;
     body
         .descendants_of_kind::<Lambda>()
         .map(|lambda: Expr<Lambda>| { lambda.forwarded(advised) })
-        .collect_ok()
+        .collect_some()
 }.test({
     // A lambda that only forwards its arguments is the function itself, anywhere.
     assert(lint_function_messages(

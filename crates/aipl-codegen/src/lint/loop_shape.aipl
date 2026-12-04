@@ -11,7 +11,7 @@
 
 import {
     as_case,
-    collect_ok,
+    collect_some,
     equal as ==,
     is_empty,
     is_some,
@@ -111,7 +111,7 @@ struct SearchLoop {
 # The body is an else-less `if` around a lone `return`: an `else`, or a second
 # statement, is work a searching builtin has nowhere to put.
 pub fn search_loops(self: Expr) -> SearchLoop[] {
-    self.descendants_of_kind::<Seq>()$kind$search_loop().collect_ok()
+    self.descendants_of_kind::<Seq>()$kind$search_loop().collect_some()
 }.test({
     assert(search_variables("{ for (let x : xs) { if (c(x)) { return some(x); }; } none }")? == [
         "x",

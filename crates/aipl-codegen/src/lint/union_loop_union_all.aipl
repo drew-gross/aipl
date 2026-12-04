@@ -46,7 +46,7 @@
 
 import {
     as_case,
-    collect_ok,
+    collect_some,
     equal as ==,
     first,
     is_empty,
@@ -77,7 +77,7 @@ import { to_set, union, union_all } from sets;
 
 # A hit for each set the program seeds empty and grows with a loop of `union`s.
 pub fn union_loop_union_all(Function { body }) -> LintHit[] {
-    body.seeded_loops()$unioned().collect_ok()
+    body.seeded_loops()$unioned().collect_some()
 }.test({
     // A set at a time, mapped or as it is, in either operand order.
     assert(lint_function_unfilled(
@@ -502,6 +502,6 @@ fn unioned(self: SeededLoop) -> LintHit? {
     some(self.pipeline_hit(
         `unioned into by this loop {how} and nothing else`,
         self.annotation.map(|annotation| `: {annotation.type_text()}`).value_or(""),
-        [maps, some((fold, "()"))].collect_ok(),
+        [maps, some((fold, "()"))].collect_some(),
     ))
 }

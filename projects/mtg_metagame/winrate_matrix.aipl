@@ -4,7 +4,7 @@
 
 import {
     IEEE754Float64 as Float,
-    collect_ok,
+    collect_some,
     count_if,
     distinct,
     equal as ==,
@@ -372,7 +372,7 @@ pub fn winrate_matrix(decks: Deck[], games: Match[], identifiers: Identifier[]) 
     let slot_count = slot_count(last_rounds);
     let seen = observations(decks, games, identifiers, last_rounds)?;
     let placed = games$slot_of(last_rounds);
-    let brackets = seen$bracket.collect_ok().distinct().sort_by(is_above);
+    let brackets = seen$bracket.collect_some().distinct().sort_by(is_above);
     // Every deck with where it sits and where its list is, to group by archetype and sub-archetype.
     let listed = decks.try_map(|deck| {
         let placement = deck.placement_of(identifiers)?;
@@ -392,7 +392,7 @@ pub fn winrate_matrix(decks: Deck[], games: Match[], identifiers: Identifier[]) 
     // Each archetype's sub-archetypes, most decks first, in the order of the archetypes.
     mut sub_archetypes: SubArchetype[] = [];
     for (let parent, archetype : names) {
-        let subs = placements.filter(|each| each.archetype == archetype)$sub.collect_ok();
+        let subs = placements.filter(|each| each.archetype == archetype)$sub.collect_some();
         let counted = subs
             .distinct()
             .map(|sub| Counted { name: sub, count: subs.count_if(|each| each == sub) })

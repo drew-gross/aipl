@@ -6,14 +6,14 @@
 #
 # The hit points at the value.
 
-import { as_case, collect_ok, equal as ==, is_empty, not_equal as != } from builtins;
+import { as_case, collect_some, equal as ==, is_empty, not_equal as != } from builtins;
 import { Construct, FieldInit, Ident } from "../expr.aipl";
 import { lint_str } from "./lint.aipl";
 import { LintHit, lint_message } from "./lint_hit.aipl";
 
 # A hit for each field of the struct literal `self` (its kind) that is set to a name it shares.
 pub fn field_init_shorthand(self: Construct(name, inits)) -> LintHit[] {
-    inits$spelled_out().collect_ok()
+    inits$spelled_out().collect_some()
 }.test({
     // `lint_str` runs every lint, so the snippets return a type other than the literal's: `-> P { P { .. } }`
     // is `fn_body_type_stutter`'s.
