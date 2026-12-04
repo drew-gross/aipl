@@ -1422,6 +1422,21 @@ impl DeclTables<'_> {
     }
 }
 
+/// The message for a type given to the type parameter `param` of `subject` that misses the
+/// bound `need`, `why` saying what was given.
+pub(crate) fn bound_missed(
+    subject: &str,
+    param: &str,
+    need: aipl_syntax::ast::Bound,
+    why: &str,
+) -> String {
+    format!(
+        "{subject}: type parameter {param:?} requires \"{}\" ({}), {why}",
+        need.name(),
+        need.expects()
+    )
+}
+
 /// Whether `t`, as a user wrote it, is a type that may appear there: it names a type that
 /// exists, an element is something an array/optional/set/dict may hold, a refinement excludes
 /// something its base has. `type_params` are the type variables in scope; `ctx` begins the

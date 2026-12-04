@@ -1,0 +1,18 @@
+# A generic variant's bound holds where a binding's type names it, even for a case that carries
+# nothing.
+
+variant Number<T: int> = Is(T) | Missing
+
+fn subject() -> bool {
+    let nothing: Number<str> = Missing;
+    match (nothing) {
+        Is(..) => true,
+        Missing => false,
+    }
+}
+--- check --compile ---
+error: variant "Number": type parameter "T" requires "int" (an integer), but it is str
+ --> ./tests/cases/generics/err_variant_bound_annotation.aipl:7:32
+  |
+7 |     let nothing: Number<str> = Missing;
+  |                                ^^^^^^^

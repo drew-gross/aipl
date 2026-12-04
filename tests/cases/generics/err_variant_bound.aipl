@@ -1,0 +1,20 @@
+# A generic variant's bound holds at a constructor's argument.
+
+variant Number<T: int> = Is(value: T) | Both(T, T) | Missing
+
+fn subject() {
+    Is(true);
+    Both("one", "two");
+}
+--- check --compile ---
+error: variant "Number": type parameter "T" requires "int" (an integer), but argument "value" makes it bool
+ --> ./tests/cases/generics/err_variant_bound.aipl:6:8
+  |
+6 |     Is(true);
+  |        ^^^^
+
+error: variant "Number": type parameter "T" requires "int" (an integer), but argument 1 makes it str
+ --> ./tests/cases/generics/err_variant_bound.aipl:7:10
+  |
+7 |     Both("one", "two");
+  |          ^^^^^

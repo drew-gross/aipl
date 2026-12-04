@@ -1,0 +1,26 @@
+# Types that meet the bounds of a generic struct and variant, written and built.
+
+import { equal as == } from builtins;
+
+struct Sorted<T: ord> { item: T }
+
+variant Number<T: int> = Is(T) | Missing
+
+fn item(self: Sorted<str>) -> str { self.item }.test({
+    assert(Sorted { item: "a" }.item() == "a");
+})
+
+# A bound passes on to what is built of the enclosing parameter: `int` meets `ord`.
+fn sorted<U: int>(u: U) -> Sorted<U> { item: u }.test({
+    assert(sorted(2).item == 2);
+})
+
+fn or_zero(self: Number<u8>) -> u8 {
+    match (self) {
+        Is(n) => n,
+        Missing => 0,
+    }
+}.test({
+    assert(Is(3).or_zero() == 3);
+    assert(Missing.or_zero() == 0);
+})

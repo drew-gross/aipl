@@ -1,0 +1,41 @@
+# A bound a call misses is reported at the argument that chose the type, saying what the bound
+# accepts: for each bound, and for a type chosen by an array's element.
+
+fn ordered<T: ord>(first: i64, x: T) -> (i64, T) { (first, x) }
+
+fn integral<T: int>(x: T) -> T { x }
+
+fn varied<T: variant>(x: T) -> T { x }
+
+fn each<T: ord>(xs: T[]) -> T[] { xs }
+
+fn subject() {
+    ordered(1, true);
+    integral('a');
+    varied(1);
+    each([false]);
+}
+--- check --compile ---
+error: fn "ordered": type parameter "T" requires "ord" (an integer, a `char` or a `str`), but argument "x" makes it bool
+  --> ./tests/cases/generics/err_bound_at_argument.aipl:13:16
+   |
+13 |     ordered(1, true);
+   |                ^^^^
+
+error: fn "integral": type parameter "T" requires "int" (an integer), but argument "x" makes it char
+  --> ./tests/cases/generics/err_bound_at_argument.aipl:14:14
+   |
+14 |     integral('a');
+   |              ^^^
+
+error: fn "varied": type parameter "T" requires "variant" (a variant), but argument "x" makes it i64
+  --> ./tests/cases/generics/err_bound_at_argument.aipl:15:12
+   |
+15 |     varied(1);
+   |            ^
+
+error: fn "each": type parameter "T" requires "ord" (an integer, a `char` or a `str`), but argument "xs" makes it bool
+  --> ./tests/cases/generics/err_bound_at_argument.aipl:16:10
+   |
+16 |     each([false]);
+   |          ^^^^^^^

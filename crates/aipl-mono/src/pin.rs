@@ -684,13 +684,13 @@ struct Pinner<'a> {
     /// Each generic call's type arguments, checked once the body is done: see [`CallRecord`].
     calls: Vec<CallRecord>,
     /// Generic struct constructions, whose type arguments must be pinned by their fields.
-    constructions: Vec<(String, Vec<It>, Span)>,
+    constructions: Vec<Construction>,
     /// The arm parameters of the calls made so far, which must have been settled by the end:
     /// the function called, the parameter, its slot and the call.
     arm_slots: Vec<(String, String, String, Span)>,
     /// Generic variant constructions, whose type arguments must come from their payload, the
     /// expected type or an annotation.
-    variant_constructions: Vec<(String, Vec<It>, Span)>,
+    variant_constructions: Vec<Construction>,
     /// The bound of each of this function's type variables.
     own_bounds: HashMap<String, aipl_syntax::ast::Bound>,
     /// Type arguments written at the call about to be typed (`f::<u8>(x)`).
@@ -749,7 +749,45 @@ struct CallRecord {
     /// is.
     result_only: Vec<bool>,
     defaults: Vec<Option<Type>>,
+    /// What at the call says what each variable is, where something written does.
+    from: Vec<Option<Source>>,
     span: Span,
+}
+
+/// The written thing a type argument is taken from: what it is called in a message (`argument "x"`,
+/// `field "a"`), and where it is.
+#[derive(Clone)]
+struct Source {
+    what: String,
+    span: Span,
+}
+
+/// A generic struct's or variant's construction, held like a [`CallRecord`].
+struct Construction {
+    name: String,
+    vars: Vec<It>,
+    from: Vec<Option<Source>>,
+    span: Span,
+}
+
+/// For each of `type_vars`, the first of `slots` (each a declared type, what it is called and
+/// where it was given) whose type mentions it.
+fn sources(
+    type_vars: &[aipl_syntax::ast::TypeParam],
+    slots: &[(&Type, String, Span)],
+) -> Vec<Option<Source>> {
+    type_vars
+        .iter()
+        .map(|tv| {
+            slots
+                .iter()
+                .find(|(ty, _, _)| crate::typing::mentions_type_named(ty, &tv.name))
+                .map(|(_, what, span)| Source {
+                    what: what.clone(),
+                    span: span.clone(),
+                })
+        })
+        .collect()
 }
 
 /// What pinning a program produced.
@@ -858,6 +896,7 @@ pub fn pin_behind(program: &Program, declarations: usize) -> Pinned {
         if position == declarations {
             declared = items.len();
         }
+        failures.extend(declared_bound_errors(&decls, item));
         match item {
             Item::Fn(f) => match pin_function(&decls, f) {
                 Ok(t) => items.push(TItem::Fn(t)),
@@ -914,6 +953,35 @@ pub fn pin_behind(program: &Program, declarations: usize) -> Pinned {
         instances: decls.instances.take(),
         resolutions: aipl_syntax::resolution::settled(decls.resolutions.take()),
     }
+}
+
+/// Every type argument in a struct's or variant's declaration that misses its bound, each with
+/// the declaration's name.
+fn declared_bound_errors(decls: &Decls, item: &Item) -> Vec<(String, Failure)> {
+    let (name, type_vars, types): (_, _, Vec<(&Type, &Span)>) = match item {
+        Item::Struct(s) => (
+            &s.name,
+            &s.type_vars,
+            s.fields.iter().map(|f| (&f.ty, &s.name.span)).collect(),
+        ),
+        Item::Variant(v) => (
+            &v.name,
+            &v.type_vars,
+            v.cases
+                .iter()
+                .flat_map(|c| c.payload.iter().map(|slot| (&slot.ty, &c.name.span)))
+                .collect(),
+        ),
+        _ => return Vec::new(),
+    };
+    let mut p = pinner_for(decls, &name.text, type_vars, &[]);
+    for (ty, span) in types {
+        p.check_applications(ty, span);
+    }
+    p.errors
+        .into_iter()
+        .map(|error| (name.text.clone(), Failure::Rejected(error)))
+        .collect()
 }
 
 /// The first written type in a concrete struct or variant declaration that may not appear there.
@@ -1173,6 +1241,13 @@ fn pin_slot_default(
 
 fn pin_function(decls: &Decls, f: &Function) -> Result<TFunction, Vec<Failure>> {
     let mut p = pinner_for(decls, &f.name.text, &f.sig.type_vars, &f.sig.effects);
+    for param in &f.sig.params {
+        let at = written(&param.name_span.0).unwrap_or_else(|| f.name.span.clone());
+        p.check_applications(&param.ty, &at);
+    }
+    if let Some(ret) = &f.sig.return_ty {
+        p.check_applications(ret, &f.name.span);
+    }
     let result = pin_function_in(&mut p, decls, f);
     with_recovered(p.errors, result)
 }
@@ -1549,6 +1624,7 @@ impl Pinner<'_> {
         for (ty, span) in std::mem::take(&mut self.validations) {
             let written = self.refined_type(&ty);
             self.decls.validate(&written, &names, &ctx, &span)?;
+            self.check_applications(&written, &span);
         }
         let calls = std::mem::take(&mut self.calls);
         for rec in &calls {
@@ -1561,9 +1637,6 @@ impl Pinner<'_> {
                 }
             }
         }
-        let is_variant = |n: &str| {
-            self.decls.variants.contains_key(n) || self.decls.generic_variants.contains_key(n)
-        };
         for rec in &calls {
             for (i, var) in rec.vars.iter().enumerate() {
                 // A number nothing pins is the default number, and meets its bound as that.
@@ -1589,43 +1662,14 @@ impl Pinner<'_> {
                 }
                 // A bound is about the type, not what it is refined to.
                 let ty = aipl_syntax::unrefined(&self.refined_type(var)).clone();
-                let need = rec.bounds[i];
-                let ok = match &ty {
-                    Type::TypeVar(v) => {
-                        let have = self
-                            .own_bounds
-                            .get(v)
-                            .copied()
-                            .unwrap_or(aipl_syntax::ast::Bound::Any);
-                        need == aipl_syntax::ast::Bound::Any
-                            || have == need
-                            || (need == aipl_syntax::ast::Bound::Ord
-                                && have == aipl_syntax::ast::Bound::Int)
-                    }
-                    other => need.accepts(other, &is_variant),
-                };
-                if !ok {
-                    let why = match &ty {
-                        Type::TypeVar(v) => format!(
-                            "but the enclosing {v:?} is declared \"{}\"",
-                            self.own_bounds
-                                .get(v)
-                                .copied()
-                                .unwrap_or(aipl_syntax::ast::Bound::Any)
-                                .name()
-                        ),
-                        other => format!("but was inferred as {}", aipl_syntax::type_name(other)),
-                    };
-                    self.errors.push(Error::at(
-                        format!(
-                            "fn {:?}: type parameter {:?} requires \"{}\", {why}",
-                            rec.callee,
-                            rec.names[i],
-                            need.name()
-                        ),
-                        rec.span.clone(),
-                    ));
-                }
+                self.require_bound(
+                    &format!("fn {:?}", rec.callee),
+                    &rec.names[i],
+                    rec.bounds[i],
+                    &ty,
+                    rec.from[i].as_ref(),
+                    &rec.span,
+                );
             }
         }
         for (target, span) in std::mem::take(&mut self.narrows) {
@@ -1650,8 +1694,15 @@ impl Pinner<'_> {
                 ));
             }
         }
-        for (name, vars, span) in std::mem::take(&mut self.constructions) {
-            let tvs = &self.decls.generic_structs[&name].type_vars;
+        for Construction {
+            name,
+            vars,
+            from,
+            span,
+        } in std::mem::take(&mut self.constructions)
+        {
+            let tvs = self.decls.generic_structs[&name].type_vars.clone();
+            self.require_bounds("struct", &name, &tvs, &vars, &from, &span);
             if let Some(i) = vars.iter().position(|v| match self.table.shallow(v) {
                 // A number nothing else pins is the default number.
                 It::Var(x) => self.table.slots[x].kind == Kind::Any,
@@ -1670,8 +1721,15 @@ impl Pinner<'_> {
                 }
             }
         }
-        for (name, vars, span) in std::mem::take(&mut self.variant_constructions) {
-            let tvs = &self.decls.generic_variants[&name].type_vars;
+        for Construction {
+            name,
+            vars,
+            from,
+            span,
+        } in std::mem::take(&mut self.variant_constructions)
+        {
+            let tvs = self.decls.generic_variants[&name].type_vars.clone();
+            self.require_bounds("variant", &name, &tvs, &vars, &from, &span);
             if let Some(i) = vars.iter().position(|v| match self.table.shallow(v) {
                 // A number nothing else pins is the default number.
                 It::Var(x) => self.table.slots[x].kind == Kind::Any,
@@ -1693,6 +1751,118 @@ impl Pinner<'_> {
             }
         }
         Ok(())
+    }
+
+    /// Hold each type argument of a construction of `name`, a generic struct or variant (`kind`),
+    /// to its parameter's bound. One nothing has settled is left alone.
+    fn require_bounds(
+        &mut self,
+        kind: &str,
+        name: &str,
+        type_vars: &[aipl_syntax::ast::TypeParam],
+        vars: &[It],
+        from: &[Option<Source>],
+        span: &Span,
+    ) {
+        for ((tv, var), from) in type_vars.iter().zip(vars).zip(from) {
+            if matches!(self.table.shallow(var), It::Var(x) if self.table.slots[x].kind == Kind::Any)
+            {
+                continue;
+            }
+            let ty = aipl_syntax::unrefined(&self.refined_type(var)).clone();
+            let subject = format!("{kind} {:?}", display(name));
+            self.require_bound(&subject, &tv.name, tv.bound, &ty, from.as_ref(), span);
+        }
+    }
+
+    /// Report `ty`, taken for the type parameter `param` of `subject`, if it does not meet the
+    /// bound `need`: at what gave it, when `from` says, and else at `span`.
+    fn require_bound(
+        &mut self,
+        subject: &str,
+        param: &str,
+        need: aipl_syntax::ast::Bound,
+        ty: &Type,
+        from: Option<&Source>,
+        span: &Span,
+    ) {
+        use aipl_syntax::ast::Bound;
+        // A name of the enclosing declaration meets what its own bound does.
+        let enclosing = match ty {
+            Type::TypeVar(v) => Some(v),
+            Type::Named(v) if self.own_bounds.contains_key(v) => Some(v),
+            _ => None,
+        };
+        let have = enclosing.map(|v| self.own_bounds.get(v).copied().unwrap_or(Bound::Any));
+        let met = match have {
+            Some(have) => {
+                need == Bound::Any || have == need || (need == Bound::Ord && have == Bound::Int)
+            }
+            None => need.accepts(ty, &|n| {
+                self.decls.variants.contains_key(n) || self.decls.generic_variants.contains_key(n)
+            }),
+        };
+        if met {
+            return;
+        }
+        let given = match (enclosing, have) {
+            (Some(v), Some(have)) => {
+                format!("the enclosing {v:?}, which is declared \"{}\"", have.name())
+            }
+            _ => aipl_syntax::type_name(ty).to_string(),
+        };
+        let why = match from {
+            Some(source) => format!("but {} makes it {given}", source.what),
+            None => format!("but it is {given}"),
+        };
+        self.errors.push(Error::at(
+            crate::typing::bound_missed(subject, param, need, &why),
+            from.map_or_else(|| span.clone(), |source| source.span.clone()),
+        ));
+    }
+
+    /// Hold the type arguments written in `t`, a type written at `span`, to the bounds of the
+    /// structs and variants they are given to.
+    fn check_applications(&mut self, t: &Type, span: &Span) {
+        match t {
+            Type::Case(t) | Type::Optional(t) | Type::Array(t) => self.check_applications(t, span),
+            Type::Set(t, _) | Type::Without(t, _) => self.check_applications(t, span),
+            Type::Dict(a, b) | Type::Result(a, b) => {
+                self.check_applications(a, span);
+                self.check_applications(b, span);
+            }
+            Type::Fn(params, ret, _, _) => {
+                for t in params.iter().chain([&**ret]) {
+                    self.check_applications(t, span);
+                }
+            }
+            Type::Tuple(ts) => {
+                for t in ts {
+                    self.check_applications(t, span);
+                }
+            }
+            Type::Generic(name, args) => {
+                let (kind, type_vars) = if let Some(s) = self.decls.generic_structs.get(name) {
+                    ("struct", s.type_vars.clone())
+                } else if let Some(v) = self.decls.generic_variants.get(name) {
+                    ("variant", v.type_vars.clone())
+                } else {
+                    ("", Vec::new())
+                };
+                for (tv, arg) in type_vars.iter().zip(args) {
+                    // A refinement parameter takes cases, which are not a type to hold to it.
+                    if tv.bound != aipl_syntax::ast::Bound::Cases {
+                        let subject = format!("{kind} {:?}", display(name));
+                        let arg = aipl_syntax::unrefined(arg).clone();
+                        self.require_bound(&subject, &tv.name, tv.bound, &arg, None, span);
+                    }
+                }
+                for t in args {
+                    self.check_applications(t, span);
+                }
+            }
+            _ => {}
+        }
     }
 
     fn finish(&mut self, body: TExpr<It>, span: &Span) -> Res<TExpr<Ty>> {
@@ -2727,6 +2897,7 @@ impl Pinner<'_> {
                             &format!("fn {:?}", display(&self.fn_name)),
                             &v.span,
                         )?;
+                        self.check_applications(t, &v.span);
                         let t = self.lower(t, &HashMap::new(), &e.span)?;
                         let v = self.value_arg(v, &t)?;
                         self.coerce_expr(&v, &t, &v.span, Site::Binding(name))?;
@@ -2972,8 +3143,20 @@ impl Pinner<'_> {
                         .iter()
                         .map(|f| (f.name.text.clone(), f.ty.clone(), f.default.is_some()))
                         .collect();
-                    self.constructions
-                        .push((name.clone(), vars.clone(), e.span.clone()));
+                    let slots: Vec<(&Type, String, Span)> = inits
+                        .iter()
+                        .filter_map(|init| {
+                            let field = t.fields.iter().find(|f| f.name.text == init.name.text)?;
+                            let what = format!("field {:?}", init.name.text);
+                            Some((&field.ty, what, init.value.span.clone()))
+                        })
+                        .collect();
+                    self.constructions.push(Construction {
+                        name: name.clone(),
+                        vars: vars.clone(),
+                        from: sources(&t.type_vars, &slots),
+                        span: e.span.clone(),
+                    });
                     (fields, map, It::Gen(name.clone(), vars))
                 } else {
                     let mut msg = format!("unknown struct {name:?}");
@@ -4017,8 +4200,12 @@ impl Pinner<'_> {
                 .map(|c| c.payload.len())
                 .unwrap_or(0);
             if payload == 0 {
-                self.variant_constructions
-                    .push((base.clone(), vars.clone(), e.span.clone()));
+                self.variant_constructions.push(Construction {
+                    name: base.clone(),
+                    vars: vars.clone(),
+                    from: vec![None; vars.len()],
+                    span: e.span.clone(),
+                });
             }
             let v = It::Gen(base, vars);
             let ty = if payload == 0 {
@@ -4086,6 +4273,7 @@ impl Pinner<'_> {
                     })
                     .collect(),
                 defaults: sig.type_vars.iter().map(|t| t.default.clone()).collect(),
+                from: vec![None; sig.type_vars.len()],
                 span: span.clone(),
             });
         }
@@ -6062,8 +6250,25 @@ impl Pinner<'_> {
                 self.coerce_expr(&t, &pty, &t.span, "a constructor argument")?;
                 typed.push(t);
             }
-            self.variant_constructions
-                .push((base.clone(), vars.clone(), e.span.clone()));
+            let slots: Vec<(&Type, String, Span)> = case
+                .payload
+                .iter()
+                .zip(args)
+                .enumerate()
+                .map(|(i, (slot, arg))| {
+                    let what = match &slot.name {
+                        Some(name) => format!("argument {name:?}"),
+                        None => format!("argument {}", i + 1),
+                    };
+                    (&slot.ty, what, arg.span.clone())
+                })
+                .collect();
+            self.variant_constructions.push(Construction {
+                name: base.clone(),
+                vars: vars.clone(),
+                from: sources(&tmpl.type_vars, &slots),
+                span: e.span.clone(),
+            });
             return Ok(call(typed, It::Gen(base, vars), self));
         }
         // A variant constructor `Case@Variant(..)`.
@@ -6220,6 +6425,17 @@ impl Pinner<'_> {
             self.require_effect(display(name), effect, &e.span, false)?;
         }
         let (ptys, ret, type_args) = self.instantiate(name, &sig, &e.span)?;
+        if !sig.type_vars.is_empty() {
+            let slots: Vec<(&Type, String, Span)> = sig
+                .params
+                .iter()
+                .zip(args)
+                .map(|(p, a)| (&p.ty, format!("argument {:?}", p.name), a.span.clone()))
+                .collect();
+            if let Some(record) = self.calls.last_mut() {
+                record.from = sources(&sig.type_vars, &slots);
+            }
+        }
         // Plain arguments first, so a closure is typed knowing what the others pinned.
         let mut slots: Vec<Option<TExpr<It>>> = vec![None; args.len()];
         for pass in 0..2 {

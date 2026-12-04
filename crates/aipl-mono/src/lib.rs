@@ -1049,6 +1049,9 @@ struct GenericLowerer {
     synth: Vec<Item>,
     /// Instance names already synthesized (dedup + recursion guard).
     seen: HashSet<String>,
+    /// The names of the program's variants, generic ones included, which is what the
+    /// `variant` bound asks.
+    variant_names: HashSet<String>,
     /// Type variables that are abstract in the type currently being lowered —
     /// the enclosing generic function's parameters. A generic application whose
     /// arguments mention one of these (`Box<T>` inside `fn f<T>(..)`) is *not*
@@ -1078,8 +1081,45 @@ impl GenericLowerer {
             variant_templates,
             synth: Vec::new(),
             seen: HashSet::new(),
+            variant_names: program
+                .items
+                .iter()
+                .filter_map(|item| match item {
+                    Item::Variant(v) => Some(v.name.text.clone()),
+                    _ => None,
+                })
+                .collect(),
             abstract_vars: Vec::new(),
         }
+    }
+
+    /// Refuse a type argument of the application of `base` to the concrete `args` that misses
+    /// its parameter's bound.
+    fn check_bounds(&self, base: &str, args: &[Type]) -> Result<(), Error> {
+        let (kind, type_vars) = if let Some(s) = self.struct_templates.get(base) {
+            ("struct", &s.type_vars)
+        } else if let Some(v) = self.variant_templates.get(base) {
+            ("variant", &v.type_vars)
+        } else {
+            return Ok(());
+        };
+        // An instance of a generic variant is named for its template, ahead of a `$`.
+        let is_variant = |n: &str| {
+            let template = n.split('$').next().unwrap_or(n);
+            self.variant_names.contains(n) || self.variant_templates.contains_key(template)
+        };
+        for (tv, arg) in type_vars.iter().zip(args) {
+            let arg = aipl_syntax::unrefined(arg);
+            // A refinement parameter takes cases, which are not a type to hold to it.
+            if tv.bound != aipl_syntax::ast::Bound::Cases && !tv.bound.accepts(arg, &is_variant) {
+                let subject = format!("{kind} {:?}", typing::display(base));
+                let why = format!("but it is {}", aipl_syntax::type_name(arg));
+                return Err(Error::msg(typing::bound_missed(
+                    &subject, &tv.name, tv.bound, &why,
+                )));
+            }
+        }
+        Ok(())
     }
 
     /// Resolve every generic application in `t` to a synthetic `Named` type,
@@ -1138,6 +1178,7 @@ impl GenericLowerer {
     /// type variables and recursively lowers the resulting field/payload types
     /// (so a field of a nested generic type instantiates that one too).
     fn instantiate(&mut self, base: &str, args: &[Type]) -> Result<String, Error> {
+        self.check_bounds(base, args)?;
         let name = typing::generic_instance_name(base, args);
         if self.seen.contains(&name) {
             return Ok(name);

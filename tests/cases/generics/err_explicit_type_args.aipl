@@ -42,7 +42,7 @@ error: fn "identity" arg 0: expected str, got i64
 18 |     identity::<str>(5);
    |                     ^
 
-error: fn "nothing": type parameter "T" requires "int", but was inferred as str
+error: fn "nothing": type parameter "T" requires "int" (an integer), but it is str
   --> ./tests/cases/generics/err_explicit_type_args.aipl:15:5
    |
 15 |     nothing::<str>("x");

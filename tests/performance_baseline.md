@@ -486,6 +486,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/generics/bare_type_param | 0 | 0 | 0 | 45 | 240 |
 | tests/cases/generics/bound_propagation | 17 | 1097 | 1097 | 3386 | 8344 |
 | tests/cases/generics/count_elements | 1 | 17 | 17 | 394 | 936 |
+| tests/cases/generics/declaration_bounds | 0 | 0 | 0 | 166 | 892 |
 | tests/cases/generics/declared_param_literal_fit | 0 | 0 | 0 | 232 | 820 |
 | tests/cases/generics/emit_builder | 7 | 610 | 610 | 1725 | 6444 |
 | tests/cases/generics/emit_builder_multi | 10 | 857 | 857 | 2260 | 8176 |

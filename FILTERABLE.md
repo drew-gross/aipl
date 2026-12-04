@@ -21,11 +21,11 @@ What exists to build on:
   `fold_lengths_pinned`, `fold_extends_pinned`, `typed_function_calls`, `typed_infer`, and
   `kwargs` in the loader.
 
-- A function call whose type argument misses its bound is reported at the call
-  (`Pinner::settle` in `pin.rs`): `fn "f": type parameter "T" requires "ord", but was inferred as
-  bool`. It names neither the argument at fault nor what the bound accepts.
-- A struct's bounds are not checked: with `struct P<T: ord>`, both `P { a: true }` and the
-  annotation `P<bool>` are accepted.
+- A bound not met is reported where the type is chosen, with what the bound accepts
+  (`bound_missed` in `typing.rs`, worded from `Bound::expects`): by `Pinner::require_bound` for
+  calls, literals, constructors and types written in generic code, and by
+  `GenericLowerer::check_bounds` for a written type with no type variable in it. A new bound is
+  covered by giving it `accepts` and `expects`.
 - A requirement that no bound expresses is not reported at the call: `contains` on functions says
   `equality is not supported for type () -> i64`, with no location.
 
@@ -49,8 +49,7 @@ What exists to build on:
 
 ## Stages
 
-1 to 3 each depend on the one before. 4 comes before 2, so that `filterable` is reported by it,
-and before 5, for the same reason.
+1 to 3 each depend on the one before. 5 depends on none of them.
 
 ### 1. `filter` on sets, dicts and optionals
 
@@ -87,16 +86,6 @@ Goal: `filter` and `collect_arms` are declared with the new syntax.
 
 Watch: a narrowed set or dict keeps the same values, so no entries can merge.
 
-### 4. Bound errors
-
-Goal: every bound is checked, and a miss is explained where the type is chosen.
-
-- [ ] The message names the argument at fault, with its span, and what the bound accepts.
-- [ ] Struct and variant bounds are checked at literals, constructor calls and annotations.
-- [ ] A case for each bound, met and missed, for functions, structs and variants.
-
-Watch: existing sources may hold struct bound violations that nothing has reported.
-
 ### 5. The `eq` bound
 
 Goal: a signature says when it needs `==`, and a type without it is refused where it is chosen.
@@ -116,4 +105,4 @@ the bound.
 
 ## Done when
 
-Stages 1 to 5 are in.
+Stages 1, 2, 3 and 5 are in.
