@@ -22838,6 +22838,11 @@ fn compile_expr_inner<M: Module>(
                     args,
                     ..
                 } => !matches!(args.first().map(|a| &a.kind), Some(TExprKind::Field(..))),
+                // A dict loop's read of a pair is an address into the dict.
+                TExprKind::Call {
+                    callee: Callee::DictKeyAt | Callee::DictValueAt,
+                    ..
+                } => false,
                 TExprKind::Call { .. } => true,
                 _ => false,
             };

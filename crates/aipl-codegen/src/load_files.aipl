@@ -186,9 +186,7 @@ struct Diagnostic { message: str, span: Span?, file: FileSource?, note: Note? = 
 
 # What came of trying to load a file: the file, where it could be read and parsed, and every problem
 # found in it. A file may have both.
-variant FileResult =
-    // A variant of one case, not a struct: looping over a dict of structs leaks.
-    | Tried(file: LoadedFile?, errors: Diagnostic[])
+struct FileResult { file: LoadedFile?, errors: Diagnostic[] }
 
 pub fn load_files(
     roots: Pending[],
@@ -254,14 +252,17 @@ pub fn load_files(
         if (let err(message) = read) {
             set results.insert_key(
                 path,
-                Tried(none, [unreadable(path, next.imported_by(), message, results, project_root)]),
+                FileResult {
+                    file: none,
+                    errors: [unreadable(path, next.imported_by(), message, results, project_root)],
+                },
             );
             continue;
         };
         let ok(source) = read else { continue; };
 
         let parsed = match (cached.unchanged(path, source)) {
-            some(known) => Tried(some(known), []),
+            some(known) => FileResult { file: some(known), errors: [] },
             none => load_source(project_root, path, source),
         };
         let some(unembedded) = parsed.file else {
@@ -292,7 +293,10 @@ pub fn load_files(
                 `import "{dependency.written}" leaves the project root, and a build reads nothing outside it`,
                 dependency.span,
             ));
-        set results.insert_key(path, Tried(some(loaded), [..found, ..escapes]));
+        set results.insert_key(
+            path,
+            FileResult { file: some(loaded), errors: [..found, ..escapes] },
+        );
 
         // Only a file that can be read is queued: a source the caller supplied takes its turn where
         // it was queued, whoever imports it, and a relative name that no source answers is reported
@@ -892,10 +896,10 @@ fn load_source(project_root: str?, path: str, source: str) -> FileResult {
     let PartialLoad { program, lints, type_uses } = match (parsed) {
         ok(load) => load,
         err(failure) => {
-            return Tried(
-                none,
-                failure.errors.map(|error| in_file(file, error.message, error.span)),
-            );
+            return FileResult {
+                file: none,
+                errors: failure.errors.map(|error| in_file(file, error.message, error.span)),
+            };
         },
     };
 
@@ -923,7 +927,7 @@ fn load_source(project_root: str?, path: str, source: str) -> FileResult {
         builtin: false,
         declarations: declarations$declaration(),
     };
-    Tried(some(loaded), lints.map(|hit| in_file(file, hit.message, hit.span)))
+    FileResult { file: some(loaded), errors: lints.map(|hit| in_file(file, hit.message, hit.span)) }
 }
 
 # What `self` declares.

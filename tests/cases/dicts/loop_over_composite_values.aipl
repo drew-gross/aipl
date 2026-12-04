@@ -1,0 +1,39 @@
+# A loop over a dict reads its values where they are held: reading a field of one leaves the dict's
+# as it was, and nothing is leaked.
+
+import { equal as ==, insert_key, len, wrapping_add as +, wrapping_add_assign as += } from builtins;
+
+struct R { errors: str[] }
+
+fn long(n: i64) -> str { `a string long enough to be on the heap {n}` }
+
+fn count(d: #{str: R}) -> u64 {
+    mut n: u64 = 0;
+    for (let r : d) {
+        set n += r.errors.len();
+    }
+    n
+}
+
+fn count_pairs(d: #{str: (str, str[])}) -> u64 {
+    mut n: u64 = 0;
+    for (let key, pair : d) {
+        let (_, errors) = pair;
+        set n += errors.len() + key.len();
+    }
+    n
+}
+
+test({
+    mut structs: #{str: R} = #{};
+    set structs.insert_key("a", R { errors: [long(1)] });
+    set structs.insert_key("b", R { errors: [long(2), long(3)] });
+    assert(count(structs) == 3);
+    // The values are still whole for a second walk.
+    assert(count(structs) == 3);
+
+    mut tuples: #{str: (str, str[])} = #{};
+    set tuples.insert_key("a", (long(4), [long(5)]));
+    assert(count_pairs(tuples) == 2);
+    assert(count_pairs(tuples) == 2);
+})

@@ -132,7 +132,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | crates/aipl-codegen/src/lint/value_or_compare | 35905 | 6051100 | 933218 | 22768585 | 11881536 |
 | crates/aipl-codegen/src/lint/value_or_same_literal | 33287 | 5971015 | 977862 | 24958074 | 11724260 |
 | crates/aipl-codegen/src/lint/with_value_or_self | 28406 | 5216704 | 971712 | 17524931 | 11717680 |
-| crates/aipl-codegen/src/load_files | 7182876 | 583265116 | 20748274 | 4258907748 | 12556876 |
+| crates/aipl-codegen/src/load_files | 7182876 | 583264940 | 20747762 | 4258874609 | 12554516 |
 | crates/aipl-codegen/src/normalize_output | 16 | 880 | 143 | 2578 | 2512 |
 | crates/aipl-codegen/src/operator_named_forms | 17 | 1744 | 1232 | 5768 | 14920 |
 | crates/aipl-codegen/src/parse | 8760 | 936266 | 146351 | 5241698 | 779140 |
@@ -432,6 +432,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/dicts/equality | 12 | 864 | 864 | 1135 | 4560 |
 | tests/cases/dicts/insert_key | 6 | 544 | 736 | 830 | 3660 |
 | tests/cases/dicts/iteration | 95 | 6106 | 2521 | 7232 | 15240 |
+| tests/cases/dicts/loop_over_composite_values | 16 | 981 | 1029 | 1766 | 5848 |
 | tests/cases/dicts/remove_key | 74 | 5804 | 5396 | 10650 | 23840 |
 | tests/cases/dicts/to_dict | 23 | 1558 | 1702 | 3394 | 12252 |
 | tests/cases/dicts/values | 13 | 892 | 284 | 1944 | 10356 |
