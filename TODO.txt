@@ -120,6 +120,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  companions() seems like it should be unnecessary, though maybe that requires doing parsing of the fused-to files during optimization?
   combine BUILTIN_SIGNATURES into builtin table
   why isn't tys.map(show_ty) in expr.aipl hitting the use_field_projection lint? (turns out it needs post-resolution lints so that it knows the fn is callable as a method)
   names_grid is unrelaible because it uses show_ty - any type that has Grid as a substring will match. It should compare with the actual type, not it's string form.
@@ -337,6 +338,7 @@ char:
   make non-ascii lits e.g. VT and 0xFF spellable (for is_whitespace), but also separate types for strings that can contain those
 
 lsp:
+  integrate file watcher so that llms changing a file doesn't result in stale go tos
   go-to-refs for builtins should work
   "this document does not compile" error should name he document
   warm the cache in the background on start and on edit

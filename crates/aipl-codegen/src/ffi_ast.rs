@@ -125,7 +125,6 @@ fn loaded_file(v: &FfiValue) -> R<aipl_loader::LoadedFile> {
         source: text(field(v, "source")?)?,
         items: each(field(v, "items")?, item)?,
         imports: each(field(v, "imports")?, resolved_import)?,
-        mentions_grid: flag(field(v, "mentions_grid")?)?,
         syntax_builtins: each(field(v, "syntax_builtins")?, |callee| {
             let (case, _) = variant(callee)?;
             ast::Callee::from_case_name(case)
@@ -251,7 +250,6 @@ pub fn cached_file(path: &std::path::Path, file: &aipl_loader::ParsedFile) -> Ff
             text(&path.to_string_lossy()),
             text(&file.source),
             array(imports.collect()),
-            FfiValue::Int(file.mentions_grid.into()),
             array(callees.collect()),
             array(declarations.collect()),
         ],

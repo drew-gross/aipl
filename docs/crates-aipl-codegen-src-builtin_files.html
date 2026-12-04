@@ -44,22 +44,7 @@
           </h3>
           <pre class="signature"><code>pub fn syntax_builtins(self: Item[]) -&#62; Callee[]</code></pre>
 
-          <div class="doc"><p>The AIPL-implemented builtins <code>self</code> calls without importing them: the ones its syntax is written as, such as <code>v[row, column]</code>'s <code>grid_get</code>.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-mentions_grid">
-          <h3>
-            <a class="anchor" href="#item-mentions_grid">mentions_grid</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>pub fn mentions_grid(self: Item[]) -&#62; bool</code></pre>
-
-          <div class="doc"><p>Whether <code>self</code> names a grid type anywhere a type is written: a signature, a struct or variant declaration, or a <code>let</code> annotation — the places that make a grid operation of an index, a literal or a <code>try_set</code>. Errs toward yes.</p></div>
+          <div class="doc"><p>The AIPL-implemented builtins <code>self</code> may call without importing them: the ones its syntax is written as, such as <code>v[row, column]</code>'s <code>grid_get</code>, and every grid one when it names a grid type, since which of its indexes and literals are grid operations is only known from the types.</p></div>
 
 
 
@@ -72,9 +57,9 @@
             <a class="anchor" href="#item-companions">companions</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn companions(present: Callee[], mentions_grid: bool) -&#62; Callee[]</code></pre>
+          <pre class="signature"><code>pub fn companions(present: Callee[]) -&#62; Callee[]</code></pre>
 
-          <div class="doc"><p>The AIPL-implemented builtins a program reaching <code>present</code> may come to call without naming them: what a pass after the checker rewrites a call into. A fusion of two calls needs both (<code>map</code> then <code>find_if</code> becomes <code>map_find_if</code>); a lowering needs the one it lowers (a reduction becomes <code>reduce</code>, a grid operation one of the grid builtins, <code>extend</code> of an optional <code>extend_optional</code>, an unsigned <code>int_parse</code> <code>int_parse_unsigned</code>).</p><p>The loader loads these with the program, since nothing it reads names them. A pass that introduces a builtin must have a rule here: the monomorphizer refuses a call to one the program does not hold.</p></div>
+          <div class="doc"><p>The AIPL-implemented builtins a program reaching <code>present</code> may come to call without naming them: what a pass after the checker rewrites a call into. A fusion of two calls needs both (<code>map</code> then <code>find_if</code> becomes <code>map_find_if</code>); a lowering needs the one it lowers (a reduction becomes <code>reduce</code>, <code>extend</code> of an optional <code>extend_optional</code>, an unsigned <code>int_parse</code> <code>int_parse_unsigned</code>).</p><p>The loader loads these with the program, since nothing it reads names them. A pass that introduces a builtin must have a rule here: the monomorphizer refuses a call to one the program does not hold.</p></div>
 
 
 
@@ -157,6 +142,21 @@
           <pre class="signature"><code>fn callee(self: Expr&#60;Call&#62;) -&#62; Callee</code></pre>
 
           <div class="doc"><p>The callee of a call.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-mentions_grid">
+          <h3>
+            <a class="anchor" href="#item-mentions_grid">mentions_grid</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn mentions_grid(self: Item[]) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> names a grid type anywhere a type is written: a signature, a struct or variant declaration, or a <code>let</code> annotation — the places that make a grid operation of an index, a literal or a <code>try_set</code>. Errs toward yes.</p></div>
 
 
 

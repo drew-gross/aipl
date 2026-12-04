@@ -263,7 +263,6 @@ pub type Parses = HashMap<PathBuf, Arc<ParsedFile>>;
 pub struct ParsedFile {
     pub source: String,
     pub imports: Vec<ResolvedImport>,
-    pub mentions_grid: bool,
     pub syntax_builtins: Vec<Callee>,
     pub declarations: Vec<Declaration>,
     items: Vec<Item>,
@@ -295,7 +294,6 @@ impl ParseCache {
                     let parsed = ParsedFile {
                         source: file.source.clone(),
                         imports: file.imports.clone(),
-                        mentions_grid: file.mentions_grid,
                         syntax_builtins: file.syntax_builtins.clone(),
                         declarations: file.declarations.clone(),
                         items: file.items.clone(),
@@ -352,11 +350,8 @@ pub struct LoadedFile {
     pub items: Vec<Item>,
     /// The file's `import { ... } from ...;` declarations, each with where it comes from resolved.
     pub imports: Vec<ResolvedImport>,
-    /// Whether the file writes a grid type, which makes grid operations of its
-    /// indexes and literals.
-    pub mentions_grid: bool,
-    /// The AIPL-implemented builtins the file calls without importing them: the
-    /// ones its syntax is written as, such as `v[row, column]`'s `grid_get`.
+    /// The AIPL-implemented builtins the file may call without importing them: the ones its syntax
+    /// is written as, such as `v[row, column]`'s `grid_get`.
     pub syntax_builtins: Vec<Callee>,
     /// Every token written inside a type annotation, from the parser.
     pub type_uses: Vec<Span>,

@@ -80,11 +80,11 @@
 ; struct __m131__FilledHit 48 message@0:str span@24:__builtin_Span squelchable@40:bool
 ; struct __m89__ParseFailure 24 errors@0:__m117__ParseError[]
 ; struct __m117__ParseError 40 message@0:str span@24:__builtin_Span
-; variant __m211__Pending 136 Read(8:str,32:__m211__ImportedBy?) Text(8:str,32:str) Builtin(8:str) FromCompiler(8:str,32:__m211__ImportedBy?) Data(8:str,32:str) Cached(8:str,32:str,56:__m211__ResolvedImport[],80:bool,88:__m57__Callee[],112:__m211__Declaration[])
+; variant __m211__Pending 128 Read(8:str,32:__m211__ImportedBy?) Text(8:str,32:str) Builtin(8:str) FromCompiler(8:str,32:__m211__ImportedBy?) Data(8:str,32:str) Cached(8:str,32:str,56:__m211__ResolvedImport[],80:__m57__Callee[],104:__m211__Declaration[])
 ; struct __m211__ImportedBy 64 importer@0:str written@24:str span@48:__builtin_Span
 ; variant __m211__ResolvedImport 96 FromFile(8:__m111__ImportName[],32:str,56:str,80:__builtin_Span) FromLibrary(8:__m111__ImportName[],32:str,56:__builtin_Span)
 ; struct __m211__Declaration 80 name@0:__m73__SpanStr public@40:bool function@48:bool cases@56:__m73__SpanStr[]
-; struct __m211__LoadedFile 240 path@0:str index@24:u64 source@32:str items@56:__m111__SuperItem[] imports@80:__m211__ResolvedImport[] mentions_grid@104:bool syntax_builtins@112:__m57__Callee[] type_uses@136:__builtin_Span[] builtin@160:bool declarations@168:__m211__Declaration[] locals@192:__m211__Local[] variants@216:__m211__VariantCases[]
+; struct __m211__LoadedFile 232 path@0:str index@24:u64 source@32:str items@56:__m111__SuperItem[] imports@80:__m211__ResolvedImport[] syntax_builtins@104:__m57__Callee[] type_uses@128:__builtin_Span[] builtin@152:bool declarations@160:__m211__Declaration[] locals@184:__m211__Local[] variants@208:__m211__VariantCases[]
 ; struct __m211__Local 72 name@0:str global@24:str span@48:__builtin_Span exported@64:bool
 ; struct __m211__VariantCases 48 global@0:str cases@24:str[]
 ; struct __m211__Diagnostic 176 message@0:str span@24:__builtin_Span? file@48:__m211__FileSource? note@128:__m211__Note?
@@ -779,4 +779,4 @@
 ; data 605 __tostr_lit_107 66616c7365
 
 ; __m57__builtin_table
-; source-fingerprint 3395887430749317866
+; source-fingerprint 2097661898673566112

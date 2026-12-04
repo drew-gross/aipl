@@ -148,29 +148,39 @@ fn callee(self: Expr<Call>) -> Callee {
     callee
 }
 
-# The AIPL-implemented builtins `self` calls without importing them: the ones its syntax is
-# written as, such as `v[row, column]`'s `grid_get`.
+# The AIPL-implemented builtins `self` may call without importing them: the ones its syntax is
+# written as, such as `v[row, column]`'s `grid_get`, and every grid one when it names a grid type,
+# since which of its indexes and literals are grid operations is only known from the types.
 pub fn syntax_builtins(self: Item[]) -> Callee[] {
-    self.calls().filter(|callee| callee.table_entry() != none)
+    let written = self.calls().filter(|callee| callee.table_entry() != none);
+    if (self.mentions_grid()) {
+        [..written, GridFrom, GridGet, GridTrySet, GridIsInBoundsOf].distinct()
+    } else {
+        written
+    }
 }.test({
     fn items(src: str) -> Item[]!ParseFailure { ok(parse_and_partial_load(src)?.program.items) }
 
     // A call the syntax makes of a builtin: `g[0, 0]` is `grid_get`. Once each, and not a call
     // written by name, which is the file's imports to resolve.
-    assert(items("fn f(g: i64[,]) -> i64? { g[0, 0] }")?.syntax_builtins() == [GridGet]);
-    assert(items("fn f(g: i64[,]) -> i64? { g[0, 0].value_or(g[1, 1]?) }")?.syntax_builtins() == [
+    assert(items("fn f() { g[0, 0].value_or(g[1, 1]?); }")?.syntax_builtins() == [GridGet]);
+    // Naming a grid type brings every grid builtin.
+    assert(items("fn f(g: i64[,]) -> i64? { g[0, 0] }")?.syntax_builtins() == [
         GridGet,
+        GridFrom,
+        GridTrySet,
+        GridIsInBoundsOf,
     ]);
     assert(items("fn f(n: i64) -> i64 { len([n]) }")?.syntax_builtins().is_empty());
     // In a parameter's default, a field's default and a constant's value as well as a body.
-    assert(items("fn f(g: i64[,], n: i64? = g[0, 0]) { }")?.syntax_builtins() == [GridGet]);
+    assert(items("fn f(g: i64, n: i64? = g[0, 0]) { }")?.syntax_builtins() == [GridGet]);
     assert(items("let N = g[0, 0];")?.syntax_builtins() == [GridGet]);
 })
 
 # Whether `self` names a grid type anywhere a type is written: a signature, a struct or variant
 # declaration, or a `let` annotation — the places that make a grid operation of an index, a
 # literal or a `try_set`. Errs toward yes.
-pub fn mentions_grid(self: Item[]) -> bool {
+fn mentions_grid(self: Item[]) -> bool {
     self.any(declares_grid) || self.roots_of().any(annotates_grid)
 }.test({
     fn items(src: str) -> Item[]!ParseFailure { ok(parse_and_partial_load(src)?.program.items) }
@@ -207,13 +217,13 @@ fn annotates_grid(self: Expr) -> bool {
 # The AIPL-implemented builtins a program reaching `present` may come to call without naming
 # them: what a pass after the checker rewrites a call into. A fusion of two calls needs both
 # (`map` then `find_if` becomes `map_find_if`); a lowering needs the one it lowers (a reduction
-# becomes `reduce`, a grid operation one of the grid builtins, `extend` of an optional
+# becomes `reduce`, `extend` of an optional
 # `extend_optional`, an unsigned `int_parse` `int_parse_unsigned`).
 #
 # The loader loads these with the program, since nothing it reads names them. A pass that
 # introduces a builtin must have a rule here: the monomorphizer refuses a call to one the program
 # does not hold.
-pub fn companions(present: Callee[], mentions_grid: bool) -> Callee[] {
+pub fn companions(present: Callee[]) -> Callee[] {
     let has = |callee: Callee| { present.contains(callee) };
     // The reductions: `minimum` and `maximum`, each `reduce` with a step.
     let reduction = has(Minimum) || has(Maximum);
@@ -271,10 +281,6 @@ pub fn companions(present: Callee[], mentions_grid: bool) -> Callee[] {
         (has(CollectArms), FilterOptional),
         (has(FilterMap), ExtendFilterMap),
         (has(IntParse), IntParseUnsigned),
-        (mentions_grid, GridFrom),
-        (mentions_grid, GridGet),
-        (mentions_grid, GridTrySet),
-        (mentions_grid, GridIsInBoundsOf),
     ];
     mut found: Callee[] = [];
     for (let (applies, callee) : rules) {
@@ -282,11 +288,11 @@ pub fn companions(present: Callee[], mentions_grid: bool) -> Callee[] {
     }
     found.distinct()
 }.test({
-    assert(companions([], false).is_empty());
-    assert(companions([Map, FindIf], false) == [MapFindIf, ExtendMap]);
-    assert(companions([Minimum], false) == [Reduce]);
-    assert(companions([Sort, First], false) == [Reduce]);
-    assert(companions([Count], false) == [
+    assert(companions([]).is_empty());
+    assert(companions([Map, FindIf]) == [MapFindIf, ExtendMap]);
+    assert(companions([Minimum]) == [Reduce]);
+    assert(companions([Sort, First]) == [Reduce]);
+    assert(companions([Count]) == [
         CountIsLessThan,
         CountIsAtMost,
         CountIsGreaterThan,
@@ -294,5 +300,4 @@ pub fn companions(present: Callee[], mentions_grid: bool) -> Callee[] {
         CountIsEqual,
         CountIsNotEqual,
     ]);
-    assert(companions([], true) == [GridFrom, GridGet, GridTrySet, GridIsInBoundsOf]);
 })
