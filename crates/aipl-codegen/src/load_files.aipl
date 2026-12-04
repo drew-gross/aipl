@@ -24,7 +24,6 @@ import {
     Span,
     any,
     collect_arms,
-    collect_ok,
     collect_some,
     contains,
     contains_key,
@@ -185,6 +184,12 @@ struct Note { message: str, span: Span }
 # A problem found while loading, in `file` unless it is in none.
 struct Diagnostic { message: str, span: Span?, file: FileSource?, note: Note? = none }
 
+# What came of trying to load a file: the file, where it could be read and parsed, and every problem
+# found in it. A file may have both.
+variant FileResult =
+    // A variant of one case, not a struct: looping over a dict of structs leaks.
+    | Tried(file: LoadedFile?, errors: Diagnostic[])
+
 pub fn load_files(
     roots: Pending[],
     // The file whose names are kept as written.
@@ -217,12 +222,9 @@ pub fn load_files(
         .to_dict();
 
     // What came of each file tried, by path, so that every file there is a problem in is reported
-    // and one that failed is not tried again when another imports it. Its imports are unknown.
-    // Iterating a dict hands back its entries in the order they went in, which is the order the
-    // files were tried in.
-    mut results: #{str: LoadedFile!Diagnostic[]} = #{};
-
-    mut errors: Diagnostic[] = [];
+    // and none is tried again when another imports it. Iterating a dict hands back its entries in
+    // the order they went in, which is the order the files were tried in.
+    mut results: #{str: FileResult} = #{};
 
     // What the files so far reach, for the builtins they call without any file naming them.
     mut present: Callee[] = [];
@@ -252,35 +254,45 @@ pub fn load_files(
         if (let err(message) = read) {
             set results.insert_key(
                 path,
-                err([unreadable(path, next.imported_by(), message, results, project_root)]),
+                Tried(none, [unreadable(path, next.imported_by(), message, results, project_root)]),
             );
             continue;
         };
         let ok(source) = read else { continue; };
 
-        // Parsed, and what it embeds read in: the one place a file's text comes from another file.
         let parsed = match (cached.unchanged(path, source)) {
-            some(known) => ok(known),
+            some(known) => Tried(some(known), []),
             none => load_source(project_root, path, source),
         };
-        let result = match (parsed) {
-            ok(parsed) => parsed.with_embeds(project_root, data),
-            err(found) => err(found),
+        let some(unembedded) = parsed.file else {
+            set results.insert_key(path, parsed);
+            continue;
         };
-        set results.insert_key(path, result);
-        let ok(loaded) = result else { continue; };
 
+        // What it embeds read in: the one place a file's text comes from another file. A file with a
+        // problem is still followed, so that the problems of what it imports are reported with it.
+        mut loaded = unembedded;
+        mut found = parsed.errors;
+        match (unembedded.with_embeds(project_root, data)) {
+            ok(embedded) => {
+                set loaded = embedded;
+            },
+            err(problems) => {
+                set found.extend(problems);
+            },
+        };
         let imports = loaded.imports.collect_arms::<FromFile>();
 
         // A build reads nothing outside the project root, so an import that leaves it is a problem of
         // the file that writes it, and is not followed.
-        for (let dependency : imports.filter(|dependency| dependency.target.leaves(project_root))) {
-            set errors.push(Diagnostic {
-                message: `import "{dependency.written}" leaves the project root, and a build reads nothing outside it`,
-                span: some(dependency.span),
-                file: some(file_source(path, loaded.source, project_root)),
-            });
-        }
+        let escapes = imports
+            .filter(|dependency| dependency.target.leaves(project_root))
+            .map(|dependency| in_file(
+                file_source(path, loaded.source, project_root),
+                `import "{dependency.written}" leaves the project root, and a build reads nothing outside it`,
+                dependency.span,
+            ));
+        set results.insert_key(path, Tried(some(loaded), [..found, ..escapes]));
 
         // Only a file that can be read is queued: a source the caller supplied takes its turn where
         // it was queued, whoever imports it, and a relative name that no source answers is reported
@@ -330,21 +342,18 @@ pub fn load_files(
         set queue.extend(wanted.reverse().map(Builtin));
     }
 
-    // The files that loaded, in order, and the problems of those that did not. A file is a builtin
-    // when it was asked for as one, whichever way it was reached first.
+    // The files that parsed, in order, and every file's problems. A file is a builtin when it was
+    // asked for as one, whichever way it was reached first.
     mut files: LoadedFile[] = [];
-    for (let path, outcome : results) {
-        match (outcome) {
-            ok(file) => {
-                set files.push(LoadedFile {
-                    ..file,
-                    index: files.len(),
-                    builtin: builtin_paths.contains(path),
-                });
-            },
-            err(found) => {
-                set errors.extend(found);
-            },
+    mut errors: Diagnostic[] = [];
+    for (let path, result : results) {
+        set errors.extend(result.errors);
+        if (let some(file) = result.file) {
+            set files.push(LoadedFile {
+                ..file,
+                index: files.len(),
+                builtin: builtin_paths.contains(path),
+            });
         };
     }
 
@@ -355,9 +364,8 @@ pub fn load_files(
     if (errors.is_nonempty()) { return err(errors); };
 
     // Only of a program that loaded is it asked whether it imports a file with sections.
-    let loaded = results.collect_ok();
     for (let file : files) {
-        set errors.extend(file.sectioned_imports(loaded, project_root));
+        set errors.extend(file.sectioned_imports(results, project_root));
     }
     if (errors.is_nonempty()) { return err(errors); };
     files.try_map(|file| file.scoped(root, project_root).map_err(|found| [found]))
@@ -447,6 +455,17 @@ pub fn load_files(
             none,
             "/b",
         )!?$message == [
+            `imported module "gone.aipl" was not provided to compile_sources. Sources: ["./main.aipl"]`,
+        ]);
+
+        // A file with a problem is still followed, so what it imports is checked in the same load.
+        assert(load_files(
+            [Text("./main.aipl", """import { f } from "./gone.aipl"; fn g() { trace(); f() }""")],
+            "./main.aipl",
+            none,
+            "/b",
+        )!?$message == [
+            "`trace` takes exactly one argument: the expression to print (got 0)",
             `imported module "gone.aipl" was not provided to compile_sources. Sources: ["./main.aipl"]`,
         ]);
 
@@ -620,19 +639,19 @@ fn imported_by(self: Pending) -> ImportedBy? {
     }
 }
 
-# The imports `self` makes of a file in `files` that has `--- section ---` blocks, each as the
+# The imports `self` makes of a file in `results` that has `--- section ---` blocks, each as the
 # problem it is. A file with sections is a case of its own, checked against them with its own
 # companions: a load that took it in would run its code and silently drop the sections, its `.test`
 # blocks and its `file:` companions.
 fn sectioned_imports(
     self: LoadedFile,
-    files: #{str: LoadedFile},
+    results: #{str: FileResult},
     project_root: str?,
 ) -> Diagnostic[] {
     self.imports
         .collect_arms::<FromFile>()
         .map(|dependency| {
-            let imported = files.get(dependency.target)?;
+            let imported = results.get(dependency.target)?.file?;
             let name = imported.source.first_section_name()?;
             some(in_file(
                 file_source(self.path, self.source, project_root),
@@ -722,16 +741,16 @@ fn unreadable(
     path: str,
     imported_by: ImportedBy?,
     message: str,
-    results: #{str: LoadedFile!Diagnostic[]},
+    results: #{str: FileResult},
     project_root: str?,
 ) -> Diagnostic {
     match (imported_by) {
         some(ImportedBy { importer, written, span }) => Diagnostic {
             message: `import "{written}": {message}`,
             span: some(span),
-            file: match (results.get(importer)) {
-                some(ok(file)) => some(file_source(file.path, file.source, project_root)),
-                some(err(..)) | none => none,
+            file: match (results.get(importer)$file) {
+                some(some(file)) => some(file_source(file.path, file.source, project_root)),
+                some(none) | none => none,
             },
         },
         none => Diagnostic { message: `read {path}: {message}`, span: none, file: none },
@@ -834,7 +853,7 @@ fn leaves(self: str, root: str?) -> bool {
 # the sources there are.
 fn unprovided_imports(
     self: LoadedFile,
-    tried: #{str: LoadedFile!Diagnostic[]},
+    tried: #{str: FileResult},
     supplied: str[],
     project_root: str?,
 ) -> Diagnostic[] {
@@ -865,14 +884,20 @@ fn in_file(file: FileSource, message: str, span: Span) -> Diagnostic {
 }
 
 # `source`, the text of the file at `path`: parsed and linted, split into what it declares and what
-# it imports, by path (resolved against `path`) or from a builtin library.
-fn load_source(project_root: str?, path: str, source: str) -> LoadedFile!Diagnostic[] {
+# it imports, by path (resolved against `path`) or from a builtin library. A file with lint hits
+# comes back with them; one that does not parse is only its problems.
+fn load_source(project_root: str?, path: str, source: str) -> FileResult {
     let file = file_source(path, source, project_root);
-    let PartialLoad { program, lints, type_uses } = parse_and_bake(
-        source,
-        path.location_label(project_root),
-    ).map_err(|failure| failure.errors.map(|error| in_file(file, error.message, error.span)))?;
-    if (lints.is_nonempty()) { return err(lints.map(|hit| in_file(file, hit.message, hit.span))); };
+    let parsed = parse_and_bake(source, path.location_label(project_root));
+    let PartialLoad { program, lints, type_uses } = match (parsed) {
+        ok(load) => load,
+        err(failure) => {
+            return Tried(
+                none,
+                failure.errors.map(|error| in_file(file, error.message, error.span)),
+            );
+        },
+    };
 
     mut declarations: (Item without Import)[] = [];
     mut imports: ImportDecl[] = [];
@@ -886,7 +911,7 @@ fn load_source(project_root: str?, path: str, source: str) -> LoadedFile!Diagnos
             },
         };
     }
-    ok(LoadedFile {
+    let loaded = LoadedFile {
         path,
         // Its place in the load order, which `load_files` gives it once the order is known.
         index: 0,
@@ -897,7 +922,8 @@ fn load_source(project_root: str?, path: str, source: str) -> LoadedFile!Diagnos
         type_uses,
         builtin: false,
         declarations: declarations$declaration(),
-    })
+    };
+    Tried(some(loaded), lints.map(|hit| in_file(file, hit.message, hit.span)))
 }
 
 # What `self` declares.
