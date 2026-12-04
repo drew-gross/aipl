@@ -441,6 +441,22 @@ fn load_files(
         .collect())
 }
 
+/// The names one file of a load can see, and where it got them.
+#[derive(Default)]
+struct FileScope {
+    /// The names the file defines, mapped to their global ones.
+    local_view: HashMap<String, String>,
+    /// Which of those names another file may import.
+    exports: HashSet<String>,
+    /// Where each of the file's own items is named, so an import that collides with one can point
+    /// back at the definition.
+    local_spans: HashMap<String, Span>,
+    /// `local_view` extended with what the file imports.
+    full_view: HashMap<String, String>,
+    /// Each imported name's span, with the global name it resolved to.
+    import_sites: Vec<aipl_syntax::ast::ImportSite>,
+}
+
 /// Load the program `queue` starts and flatten it into one [`Program`], `root` being the file whose
 /// items keep their names.
 ///
@@ -474,11 +490,7 @@ fn load_queue(
     // (mangled or, for root, original) global names. Also record which
     // names another file may *import*: `pub` functions and all types
     // (structs/variants). A non-`pub` function is file-private.
-    let mut local_views: HashMap<&PathBuf, HashMap<String, String>> = HashMap::new();
-    let mut importables: HashMap<&PathBuf, HashSet<String>> = HashMap::new();
-    // Where each file's local items are named, so a later import that
-    // collides with one can point back at the definition.
-    let mut local_spans: HashMap<&PathBuf, HashMap<String, Span>> = HashMap::new();
+    let mut scopes: HashMap<&PathBuf, FileScope> = HashMap::new();
     // A variant's global name → its case names, for resolving `V.A` paths.
     let mut ctor_cases: HashMap<String, Vec<String>> = HashMap::new();
     for (path, file) in &files {
@@ -568,20 +580,22 @@ fn load_queue(
             view.insert(case.clone(), qualified);
             exports.insert(case);
         }
-        local_views.insert(path, view);
-        importables.insert(path, exports);
-        local_spans.insert(path, spans);
+        scopes.insert(
+            path,
+            FileScope {
+                local_view: view,
+                exports,
+                local_spans: spans,
+                ..FileScope::default()
+            },
+        );
     }
 
     // Pass 2: full view — extend each file's view with names it
     // explicitly imported. Validate that each imported name actually
     // exists, and that imports don't collide with locals or other
     // imports.
-    let mut full_views: HashMap<&PathBuf, HashMap<String, String>> = local_views.clone();
-    let mut import_sites: HashMap<PathBuf, Vec<aipl_syntax::ast::ImportSite>> = HashMap::new();
     for (path, file) in &files {
-        // Need a mutable ref to this file's view; do the lookups first
-        // to satisfy the borrow checker.
         // For each imported name, resolve the *exported* name in the source
         // file's view, but bind it locally under its alias (or the name
         // itself). `(local, span, mangled)`.
@@ -593,10 +607,10 @@ fn load_queue(
                 ResolvedImport::FromLibrary { .. } => None,
             })
             .flat_map(|(names, from)| {
-                let from_view = local_views.get(from);
-                let from_exports = importables.get(from);
+                let from_scope = scopes.get(from);
                 names.iter().map(move |n| {
-                    let Some(mangled) = from_view.and_then(|v| v.get(&n.name).cloned()) else {
+                    let Some(mangled) = from_scope.and_then(|s| s.local_view.get(&n.name).cloned())
+                    else {
                         return Err(Error::at(
                             format!("\"{}\" is not exported by {}", n.name, file_label(from)),
                             n.span.clone(),
@@ -604,7 +618,7 @@ fn load_queue(
                     };
                     // The name exists in the source file, but only `pub`
                     // functions (and types) may be imported.
-                    if !from_exports.is_some_and(|s| s.contains(&n.name)) {
+                    if !from_scope.is_some_and(|s| s.exports.contains(&n.name)) {
                         return Err(Error::at(
                             format!(
                                 "\"{}\" is private; mark it `pub` in {} to import it",
@@ -620,10 +634,12 @@ fn load_queue(
             .collect::<Result<_, _>>()
             .map_err(|e| failure(path, e))?;
 
-        let view = full_views.get_mut(path).expect("local view present");
+        let scope = &scopes[path];
+        let mut view = scope.local_view.clone();
+        let mut import_sites = Vec::new();
         // Spans of names already brought in by an import (path or builtin),
         // so a later conflicting import can point back at the first one.
-        // A collision with a local item points at `local_spans` instead.
+        // A collision with a local item points at `scope.local_spans` instead.
         let mut import_spans: HashMap<String, Span> = HashMap::new();
         for (local, span, mangled) in resolved {
             let mangled_for_site = mangled.clone();
@@ -636,17 +652,14 @@ fn load_queue(
                         &local,
                         span,
                         import_spans.get(&local).cloned(),
-                        local_spans[path].get(&local).cloned(),
+                        scope.local_spans.get(&local).cloned(),
                     ),
                 ));
             }
-            import_sites
-                .entry(path.clone())
-                .or_default()
-                .push(aipl_syntax::ast::ImportSite {
-                    span: span.clone(),
-                    target: mangled_for_site.clone(),
-                });
+            import_sites.push(aipl_syntax::ast::ImportSite {
+                span: span.clone(),
+                target: mangled_for_site.clone(),
+            });
             import_spans.insert(local, span);
         }
 
@@ -700,8 +713,8 @@ fn load_queue(
                 let source = builtin.source_path(&builtin_root(project_root));
                 let found = source
                     .as_ref()
-                    .and_then(|p| local_views.get(p))
-                    .and_then(|v| v.get(&n.name));
+                    .and_then(|p| scopes.get(p))
+                    .and_then(|s| s.local_view.get(&n.name));
                 match found {
                     Some(mangled) => mangled.clone(),
                     None => {
@@ -787,13 +800,10 @@ fn load_queue(
                     };
                 return Err(failure(path, Error::at(message, n.span.clone())));
             };
-            import_sites
-                .entry(path.clone())
-                .or_default()
-                .push(aipl_syntax::ast::ImportSite {
-                    span: n.span.clone(),
-                    target: canonical.clone(),
-                });
+            import_sites.push(aipl_syntax::ast::ImportSite {
+                span: n.span.clone(),
+                target: canonical.clone(),
+            });
             if view.insert(local.to_string(), canonical).is_some() {
                 return Err(failure(
                     path,
@@ -803,12 +813,15 @@ fn load_queue(
                         local,
                         n.span.clone(),
                         import_spans.get(local).cloned(),
-                        local_spans[path].get(local).cloned(),
+                        scope.local_spans.get(local).cloned(),
                     ),
                 ));
             }
             import_spans.insert(local.to_string(), n.span.clone());
         }
+        let scope = scopes.get_mut(path).expect("scoped in pass 1");
+        scope.full_view = view;
+        scope.import_sites = import_sites;
     }
 
     // Pass 3: gate operator usage against each file's view (every imported
@@ -817,7 +830,7 @@ fn load_queue(
     let mut merged = Vec::new();
     for (path, file) in &files {
         let is_root = path == root;
-        let view = &full_views[path];
+        let view = &scopes[path].full_view;
         let keeps_tests = is_root || (imported_tests == ImportedTests::Kept && !file.builtin);
         for item in &file.items {
             if !keeps_tests && is_test_code(item) {
@@ -894,10 +907,10 @@ fn load_queue(
                 label: diagnostic_label(path, project_root),
                 source: file.source.clone(),
                 path: path.to_string_lossy().into_owned(),
-                imports: import_sites.get(path).cloned().unwrap_or_default(),
-                type_uses: type_sites(file, &full_views[path]),
+                imports: scopes[path].import_sites.clone(),
+                type_uses: type_sites(file, &scopes[path].full_view),
                 type_var_uses: type_var_sites(file),
-                exclusion_uses: exclusion_sites(file, &full_views[path]),
+                exclusion_uses: exclusion_sites(file, &scopes[path].full_view),
                 constants: file
                     .items
                     .iter()
