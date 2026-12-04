@@ -411,14 +411,14 @@
 
 
 
-        <section class="item" id="item-unprovided">
+        <section class="item" id="item-unprovided_imports">
           <h3>
-            <a class="anchor" href="#item-unprovided">unprovided</a>
+            <a class="anchor" href="#item-unprovided_imports">unprovided_imports</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn unprovided(files: LoadedFile[], failed: str[]) -&#62; Diagnostic[]</code></pre>
+          <pre class="signature"><code>fn unprovided_imports(self: LoadedFile, tried: #{str: LoadedFile!Diagnostic[]}, supplied: str[], project_root: str?) -&#62; Diagnostic[]</code></pre>
 
-          <div class="doc"><p>Every import of a file that was never supplied and so is not loaded, in load order.</p></div>
+          <div class="doc"><p>The imports <code>self</code> makes of a source the caller was to supply and did not, each as the problem it is. <code>tried</code> is by the path of every file there was an attempt to load, and <code>supplied</code> the paths of the sources there are.</p></div>
 
 
 

@@ -222,9 +222,7 @@ pub fn load_files(
     // files were tried in.
     mut results: #{str: LoadedFile!Diagnostic[]} = #{};
 
-    // A build reads nothing outside the project root, so an import that leaves it is a problem of the
-    // file that writes it, and is not followed.
-    mut escapes: Diagnostic[] = [];
+    mut errors: Diagnostic[] = [];
 
     // What the files so far reach, for the builtins they call without any file naming them.
     mut present: Callee[] = [];
@@ -273,8 +271,11 @@ pub fn load_files(
         let ok(loaded) = result else { continue; };
 
         let imports = loaded.imports.collect_arms::<FromFile>();
+
+        // A build reads nothing outside the project root, so an import that leaves it is a problem of
+        // the file that writes it, and is not followed.
         for (let dependency : imports.filter(|dependency| dependency.target.leaves(project_root))) {
-            set escapes.push(Diagnostic {
+            set errors.push(Diagnostic {
                 message: `import "{dependency.written}" leaves the project root, and a build reads nothing outside it`,
                 span: some(dependency.span),
                 file: some(file_source(path, loaded.source, project_root)),
@@ -332,8 +333,6 @@ pub fn load_files(
     // The files that loaded, in order, and the problems of those that did not. A file is a builtin
     // when it was asked for as one, whichever way it was reached first.
     mut files: LoadedFile[] = [];
-    mut failed: str[] = [];
-    mut errors: Diagnostic[] = [];
     for (let path, outcome : results) {
         match (outcome) {
             ok(file) => {
@@ -345,14 +344,14 @@ pub fn load_files(
             },
             err(found) => {
                 set errors.extend(found);
-                set failed.push(path);
             },
         };
     }
 
     // Every import of a source the caller supplied has to name one that was.
-    set errors.extend(escapes);
-    set errors.extend(unprovided(files, failed));
+    for (let file : files) {
+        set errors.extend(file.unprovided_imports(results, supplied, project_root));
+    }
     if (errors.is_nonempty()) { return err(errors); };
 
     // Only of a program that loaded is it asked whether it imports a file with sections.
@@ -448,7 +447,7 @@ pub fn load_files(
             none,
             "/b",
         )!?$message == [
-            `main.aipl: imported module "gone.aipl" was not provided to compile_sources. Sources: ["./main.aipl"]`,
+            `imported module "gone.aipl" was not provided to compile_sources. Sources: ["./main.aipl"]`,
         ]);
 
         // An import that leaves the project root is refused where it is written, and never read: the
@@ -830,25 +829,25 @@ fn leaves(self: str, root: str?) -> bool {
     assert(!"./x.aipl".leaves(some("/p")));
 })
 
-# Every import of a file that was never supplied and so is not loaded, in load order.
-fn unprovided(files: LoadedFile[], failed: str[]) -> Diagnostic[] {
-    let settled = [..files$path, ..failed];
-    files
-        .map(
-            |file| file.imports
-                .collect_arms::<FromFile>()
-                .filter(
-                    |dependency| !dependency.target.is_absolute() && !settled.contains(
-                        dependency.target,
-                    ),
-                )
-                .map(|dependency| Diagnostic {
-                    message: `{file.path.file_label()}: imported module "{dependency.target.file_label()}" was not provided to compile_sources. Sources: {files$path.sort()}`,
-                    span: none,
-                    file: none,
-                }),
+# The imports `self` makes of a source the caller was to supply and did not, each as the problem it
+# is. `tried` is by the path of every file there was an attempt to load, and `supplied` the paths of
+# the sources there are.
+fn unprovided_imports(
+    self: LoadedFile,
+    tried: #{str: LoadedFile!Diagnostic[]},
+    supplied: str[],
+    project_root: str?,
+) -> Diagnostic[] {
+    self.imports
+        .collect_arms::<FromFile>()
+        .filter(
+            |dependency| !dependency.target.is_absolute() && !tried.contains_key(dependency.target),
         )
-        .join()
+        .map(|dependency| in_file(
+            file_source(self.path, self.source, project_root),
+            `imported module "{dependency.target.file_label()}" was not provided to compile_sources. Sources: {supplied.sort()}`,
+            dependency.span,
+        ))
 }
 
 # The file at `path` with text `source`, as a diagnostic names it.

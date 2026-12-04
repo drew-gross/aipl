@@ -1309,7 +1309,7 @@ fn compile_sources_rejects_a_missing_module() {
     );
     let errs = err.err().expect("Should err");
     assert_eq!(errs.len(), 1);
-    assert_eq!(errs[0].message, "calc.aipl: imported module \"mathlib.aipl\" was not provided to compile_sources. Sources: [\"./ffi_fixtures/calc.aipl\"]");
+    assert_eq!(errs[0].message, "imported module \"mathlib.aipl\" was not provided to compile_sources. Sources: [\"./ffi_fixtures/calc.aipl\"]");
 }
 
 #[test]
