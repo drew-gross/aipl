@@ -1,0 +1,15 @@
+import { case_of, equal as ==, filter } from builtins;
+
+# What the tests collect from.
+variant Shape = Circle(i64) | Square(i64) | Dot
+
+# The values of `self` that are the case `arm`.
+#
+# The form of `collect_arms` for a set receiver. The checker types a call of `collect_arms` and
+# emits this builtin for it, so no file names it but this one's own tests.
+pub fn collect_arms_set<T: variant>(self: #{T}, arm: Case<T>) -> #{T} {
+    self.filter(|x| x.case_of() == arm)
+}.test({
+    assert(#{Circle(1), Square(2), Dot}.collect_arms_set(Circle) == #{Circle(1)});
+    assert(#{Dot}.collect_arms_set(Square) == #{});
+})

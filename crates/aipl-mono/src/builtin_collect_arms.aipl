@@ -24,7 +24,8 @@ variant Shape = Circle(i64) | Square(i64) | Dot
 
 # The elements of `self` that are the case `arm`, in order. `arm` is a constructor
 # name, payload-carrying or not: `shapes.collect_arms::<Circle>()`. An array with none
-# of that case gives an empty one.
+# of that case gives an empty one. A set, a dict (judged by its values, each kept under its key)
+# and an optional can be collected from too, and give back their own kind, narrowed the same way.
 #
 # See `filter` for keeping elements by an arbitrary predicate, and `case_of` for
 # reading which case a single value is.

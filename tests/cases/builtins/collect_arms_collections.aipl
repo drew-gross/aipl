@@ -1,0 +1,31 @@
+# `collect_arms` over a set, a dict and an optional: the result is the receiver's type, holding
+# only the case collected, which its type says.
+
+import { collect_arms, equal as ==, get, heap_str, len } from builtins;
+
+variant Shape = Circle(r: str) | Square(i64) | Dot
+
+fn radius(self: Circle) -> str { self.r }
+
+test({
+    let circle = Circle(heap_str("wide"));
+
+    // A set. Each element is known to be a `Circle`, so its radius is a field.
+    let circles = #{circle, Square(2), Dot}.collect_arms::<Circle>();
+    assert(circles.len() == 1);
+    for (let c : circles) {
+        assert(c.radius() == "wide");
+    }
+
+    // A dict, by its values.
+    let named = #{heap_str("a"): circle, heap_str("b"): Dot};
+    let found = named.collect_arms::<Circle>();
+    assert(found.len() == 1);
+    assert(found.get("a")?.radius() == "wide");
+    // The receiver is not changed.
+    assert(named.len() == 2);
+
+    // An optional.
+    assert(some(circle).collect_arms::<Circle>()?.radius() == "wide");
+    assert(some(Square(1)).collect_arms::<Circle>() == none);
+})

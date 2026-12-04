@@ -781,6 +781,25 @@ pub(crate) fn filter_signature(
     sig
 }
 
+/// `collect_arms` over `receiver`, a set, dict or optional type of the variant `T`, with a dict's
+/// key `K` when `keyed`: the result is the receiver's type.
+pub(crate) fn collect_arms_signature(
+    array_form: &Signature,
+    receiver: Type,
+    keyed: bool,
+) -> Signature {
+    let mut sig = array_form.clone();
+    if keyed {
+        let mut key = sig.type_vars[0].clone();
+        key.name = "K".to_string();
+        key.bound = aipl_syntax::ast::Bound::Any;
+        sig.type_vars.insert(0, key);
+    }
+    sig.params[0].ty = receiver.clone();
+    sig.return_ty = Some(receiver);
+    sig
+}
+
 /// `map` over a [`Span`]: the array form with the span as the receiver and the
 /// `u64` index as the element, keeping the array result.
 ///

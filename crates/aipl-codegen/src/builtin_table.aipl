@@ -184,6 +184,9 @@ variant Callee =
     | FilterSetDescending
     | FilterDict
     | FilterOptional
+    | CollectArmsSet
+    | CollectArmsDict
+    | CollectArmsOptional
     | Difference
     | Intersection
     | Insert
@@ -605,6 +608,12 @@ embed FILTER_SET_DESCENDING_SOURCE: str from "../../aipl-mono/src/builtin_filter
 embed FILTER_DICT_SOURCE: str from "../../aipl-mono/src/builtin_filter_dict.aipl";
 
 embed FILTER_OPTIONAL_SOURCE: str from "../../aipl-mono/src/builtin_filter_optional.aipl";
+
+embed COLLECT_ARMS_SET_SOURCE: str from "../../aipl-mono/src/builtin_collect_arms_set.aipl";
+
+embed COLLECT_ARMS_DICT_SOURCE: str from "../../aipl-mono/src/builtin_collect_arms_dict.aipl";
+
+embed COLLECT_ARMS_OPTIONAL_SOURCE: str from "../../aipl-mono/src/builtin_collect_arms_optional.aipl";
 
 embed SORT_BY_SOURCE: str from "../../aipl-mono/src/builtin_sort_by.aipl";
 
@@ -1358,6 +1367,27 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
         import_name: "filter_optional",
         definition: Written("builtin_filter_optional.aipl"),
         source: some(FILTER_OPTIONAL_SOURCE),
+        public: false,
+    },
+    BuiltinEntry {
+        arm: CollectArmsSet,
+        import_name: "collect_arms_set",
+        definition: Written("builtin_collect_arms_set.aipl"),
+        source: some(COLLECT_ARMS_SET_SOURCE),
+        public: false,
+    },
+    BuiltinEntry {
+        arm: CollectArmsDict,
+        import_name: "collect_arms_dict",
+        definition: Written("builtin_collect_arms_dict.aipl"),
+        source: some(COLLECT_ARMS_DICT_SOURCE),
+        public: false,
+    },
+    BuiltinEntry {
+        arm: CollectArmsOptional,
+        import_name: "collect_arms_optional",
+        definition: Written("builtin_collect_arms_optional.aipl"),
+        source: some(COLLECT_ARMS_OPTIONAL_SOURCE),
         public: false,
     },
     BuiltinEntry {

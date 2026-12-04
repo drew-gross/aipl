@@ -303,6 +303,10 @@ pub enum Callee {
     FilterSetDescending,
     FilterDict,
     FilterOptional,
+    /// [`Callee::CollectArms`] over the same receivers.
+    CollectArmsSet,
+    CollectArmsDict,
+    CollectArmsOptional,
     /// `difference(self: #{T}, other: #{T}) -> #{T}` — the elements of `self` that `other`
     /// does not hold.
     Difference,
@@ -638,6 +642,9 @@ impl Callee {
         Callee::FilterSetDescending,
         Callee::FilterDict,
         Callee::FilterOptional,
+        Callee::CollectArmsSet,
+        Callee::CollectArmsDict,
+        Callee::CollectArmsOptional,
         Callee::Difference,
         Callee::Intersection,
         Callee::Insert,
@@ -895,6 +902,9 @@ impl Callee {
             Callee::FilterSetDescending => "__builtin_filter_set_descending",
             Callee::FilterDict => "__builtin_filter_dict",
             Callee::FilterOptional => "__builtin_filter_optional",
+            Callee::CollectArmsSet => "__builtin_collect_arms_set",
+            Callee::CollectArmsDict => "__builtin_collect_arms_dict",
+            Callee::CollectArmsOptional => "__builtin_collect_arms_optional",
             Callee::Difference => "__builtin_difference",
             Callee::Intersection => "__builtin_intersection",
             Callee::Insert => "__builtin_insert",

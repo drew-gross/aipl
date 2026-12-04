@@ -2,16 +2,15 @@
 
 ## Context
 
-`filter` takes an array, a set, a dict (judged by its values) or an optional and gives back the
-same type. Its signature, `__builtin_filter<T: any>(self: T[], pred) -> T[]` (`BUILTIN_SIGNATURES`
-in `crates/aipl-syntax/src/lib.rs`), says only the array form, which `lower_filter`
-(`crates/aipl-mono/src/typed_higher_order.rs`) lowers. For the other receivers
-`Pinner::filter_form` types the call against a signature made for it and emits an internal AIPL
-builtin (`builtin_filter_{set,set_ascending,set_descending,dict,optional}.aipl`), so a
-`Callee::Filter` in the typed tree is always an array's. `collect_arms`
-(`crates/aipl-mono/src/builtin_collect_arms.aipl`) is a `filter` over a `T[]`, and the checker types
-a call of it more precisely than its signature (`refine_collected_arms` in `pin.rs`). No signature
-can say "any of these, and the same one back".
+`filter` and `collect_arms` take an array, a set, a dict (judged by its values) or an optional and
+give back the same kind. Their signatures say only the array form. `filter`'s is native
+(`BUILTIN_SIGNATURES` in `crates/aipl-syntax/src/lib.rs`, lowered by `lower_filter`);
+`collect_arms` is AIPL over `filter` (`crates/aipl-mono/src/builtin_collect_arms.aipl`). For the
+other receivers `Pinner::collection_form` types the call against a signature made for it and emits
+an internal AIPL builtin (`builtin_filter_*.aipl`, `builtin_collect_arms_*.aipl`), so a
+`Callee::Filter` or `Callee::CollectArms` in the typed tree is always an array's.
+`refine_collected_arms` narrows the element of every one of them. No signature can say "any of
+these, and the same one back".
 
 What exists to build on:
 
@@ -67,10 +66,9 @@ into the artifact.
 Goal: `filter` and `collect_arms` are declared with the new syntax.
 
 - [ ] `__builtin_filter`'s signature in `BUILTIN_SIGNATURES`.
-- [ ] `collect_arms` is `<C: filterable, T: variant>(self: C<T>, arm: Case<T>) -> C<T>`, with tests
-      on a set, a dict and an optional.
-- [ ] `refine_collected_arms` narrows the element of every filterable type.
-- [ ] The `write-aipl` skill and the docs say what is filterable.
+- [ ] `collect_arms` is `<C: filterable, T: variant>(self: C<T>, arm: Case<T>) -> C<T>`, and the
+      forms made for the other receivers go.
+- [ ] The docs say what is filterable.
 
 Watch: a narrowed set or dict keeps the same values, so no entries can merge.
 

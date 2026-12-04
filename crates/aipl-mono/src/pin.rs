@@ -23,8 +23,8 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::typing::{
-    check_result_inspected, display, filter_signature, no_outer_assign, optional_map_signature,
-    span_map_signature, undeclared_effect_message, Pos, ValueForm,
+    check_result_inspected, collect_arms_signature, display, filter_signature, no_outer_assign,
+    optional_map_signature, span_map_signature, undeclared_effect_message, Pos, ValueForm,
 };
 use aipl_syntax::ast::{
     Callee, Capture, Expr, ExprKind, Function, Item, Pattern, Primitive, Program, Signature, Type,
@@ -4726,9 +4726,23 @@ impl Pinner<'_> {
         variant: &It,
     ) -> Res<It> {
         let shallow = self.table.shallow(&ret);
-        let (element, wrap): (It, fn(It) -> It) = match &shallow {
-            It::Arr(elem) => ((**elem).clone(), |t| It::Arr(Box::new(t))),
-            It::Opt(elem) => ((**elem).clone(), |t| It::Opt(Box::new(t))),
+        let (element, wrap): (It, Box<dyn Fn(It) -> It>) = match &shallow {
+            It::Arr(elem) => ((**elem).clone(), Box::new(|t| It::Arr(Box::new(t)))),
+            It::Opt(elem) => ((**elem).clone(), Box::new(|t| It::Opt(Box::new(t)))),
+            It::Set(elem, order) => {
+                let order = *order;
+                (
+                    (**elem).clone(),
+                    Box::new(move |t| It::Set(Box::new(t), order)),
+                )
+            }
+            It::Dict(key, value) => {
+                let key = key.clone();
+                (
+                    (**value).clone(),
+                    Box::new(move |t| It::Dict(key.clone(), Box::new(t))),
+                )
+            }
             _ => return Ok(ret),
         };
         // The element is the variant, or a generic struct holding it as a type argument
@@ -6378,9 +6392,9 @@ impl Pinner<'_> {
         // What the call is of in the typed tree, where the receiver's type picks a builtin other
         // than the one named.
         let mut emitted = callee.clone();
-        if *callee == Callee::Filter && args.len() == 2 {
+        if matches!(callee, Callee::Filter | Callee::CollectArms) && args.len() == 2 {
             let receiver = self.expr(&args[0])?;
-            if let Some((form, shaped)) = self.filter_form(&receiver.ty, &sig) {
+            if let Some((form, shaped)) = self.collection_form(callee, &receiver.ty, &sig) {
                 (emitted, sig) = (form, shaped);
             }
         }
@@ -6625,7 +6639,7 @@ impl Pinner<'_> {
             _ => ret,
         };
         let case_param = ptys.iter().position(|p| {
-            let (It::Case(v), It::Arr(e) | It::Opt(e)) =
+            let (It::Case(v), It::Arr(e) | It::Opt(e) | It::Set(e, _) | It::Dict(_, e)) =
                 (self.table.shallow(p), self.table.shallow(&ret))
             else {
                 return false;
@@ -6654,14 +6668,33 @@ impl Pinner<'_> {
         ))
     }
 
-    /// The builtin that filters a `receiver` that is a set, a dict or an optional, and the
-    /// signature a call of it is typed against; `None` for anything else, which `filter`'s own
-    /// signature judges.
-    fn filter_form(
+    /// The builtin that does `callee`, `filter` or `collect_arms`, to a `receiver` that is a set,
+    /// a dict or an optional, and the signature a call of it is typed against; `None` for anything
+    /// else, which `callee`'s own signature judges.
+    fn collection_form(
         &mut self,
+        callee: &Callee,
         receiver: &It,
         array_form: &Signature,
     ) -> Option<(Callee, Signature)> {
+        if *callee == Callee::CollectArms {
+            let var = |name: &str| Box::new(Type::TypeVar(name.to_string()));
+            let (form, receiver, key) = match self.table.shallow(receiver) {
+                It::Set(..) => (
+                    Callee::CollectArmsSet,
+                    Type::Set(var("T"), aipl_syntax::ast::SetOrder::Unordered),
+                    false,
+                ),
+                It::Dict(..) => (
+                    Callee::CollectArmsDict,
+                    Type::Dict(var("K"), var("T")),
+                    true,
+                ),
+                It::Opt(_) => (Callee::CollectArmsOptional, Type::Optional(var("T")), false),
+                _ => return None,
+            };
+            return Some((form, collect_arms_signature(array_form, receiver, key)));
+        }
         use aipl_syntax::ast::SetOrder;
         let var = |name: &str| Box::new(Type::TypeVar(name.to_string()));
         let (form, receiver, names): (_, _, &[&str]) = match self.table.shallow(receiver) {
