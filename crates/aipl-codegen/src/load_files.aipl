@@ -28,24 +28,29 @@ import {
     contains,
     contains_key,
     count_if,
+    distinct,
     drop_last,
     ends_with,
     equal as ==,
     extend,
     filter,
+    find_if,
     first,
     get,
+    index,
     insert_key,
     is_empty,
     is_nonempty,
     join,
     last,
     len,
+    less_than_or_equal as <=,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
     map,
     map_err,
+    not_equal as !=,
     partition_arms,
     push,
     read_file_to_string,
@@ -64,6 +69,8 @@ import {
     BUILTIN_TABLE,
     BuiltinEntry,
     Callee,
+    Len,
+    builtin_imported,
     callee_implemented_in,
     canonical_name,
     compiler_source_of,
@@ -97,6 +104,7 @@ import {
     Variant,
 } from "./item.aipl";
 import { SpanStr } from "./lexer.aipl";
+import { operator_named_forms, operator_spellings } from "./operator_named_forms.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { parse_test_section_header } from "./parse_test_section_header.aipl";
 import { split_test_sections } from "./split_test_sections.aipl";
@@ -142,8 +150,37 @@ struct Declaration {
 # file may import it.
 struct Local { name: str, global: str, span: Span, exported: bool }
 
+# One file's `locals`, by name.
+struct FileLocals { named: #{str: Local} }
+
+# What the file at `path` calls `name`.
+fn local_of(self: #{str: FileLocals}, path: str, name: str) -> Local? {
+    let FileLocals { named } = self.get(path)?;
+    named.get(name)
+}.test({
+    let files = #{
+        "a": FileLocals {
+            named: #{"f": Local { name: "f", global: "g", span: 0..1, exported: true }},
+        },
+    };
+    assert(files.local_of("a", "f")$global? == "g");
+    assert(files.local_of("a", "h")$global == none);
+    assert(files.local_of("b", "f")$global == none);
+})
+
 # A variant, by its global name, with the names of its cases.
 struct VariantCases { global: str, cases: str[] }
+
+# What a name stands for in a file: a global name, the builtin an import brings in, or the
+# implementation of the operator the named builtin provides. The host knows what the last two are
+# called.
+variant Target = Named(global: str) | OfBuiltin(callee: Callee) | OfOperator(name: str)
+
+# A name a file can use, and what it stands for.
+struct Binding { name: str, target: Target }
+
+# An imported name where it is written, and what it stands for.
+struct ImportSite { span: Span, target: Target }
 
 # A file, loaded.
 struct LoadedFile {
@@ -165,6 +202,10 @@ struct LoadedFile {
     // load order is.
     locals: Local[] = [],
     variants: VariantCases[] = [],
+    // Every name the file can use, its own and the imported ones, and where each import is: known
+    // once every file has its `locals`.
+    view: Binding[] = [],
+    import_sites: ImportSite[] = [],
 }
 
 # One file as a diagnostic names it.
@@ -359,7 +400,15 @@ pub fn load_files(
         };
     }
     if (errors.is_nonempty()) { return err(errors); };
-    files.try_map(|file| file.scoped(root, project_root).map_err(|found| [found]))
+    let scoped_files = files.try_map(
+        |file| file.scoped(root, project_root).map_err(|found| [found]),
+    )?;
+    let locals = scoped_files
+        .map(|file| (file.path, FileLocals { named: file.locals.index(|local| local.name) }))
+        .to_dict();
+    scoped_files.try_map(
+        |file| file.viewed(locals, builtin_dir, project_root).map_err(|found| [found]),
+    )
 }.test({
     // Reads are what each test says they are.
     shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
@@ -384,7 +433,7 @@ pub fn load_files(
         shim read_files {
             read_file_to_string = |path| {
                 set read.push(path);
-                ok("")
+                ok("pub fn a() { } pub fn b() { }")
             },
         } {
             let files = load_files(
@@ -912,6 +961,275 @@ fn global_name(name: str, is_root: bool, index: u64) -> str {
     assert(global_name("f", true, 3) == "f");
     assert(global_name("f", false, 3) == "__m3__f");
 })
+
+# `self`, which has its `locals`, with its `view` and `import_sites`, or the first problem with
+# what it imports. `locals` holds every file's, by path and then name.
+#
+# An import by path takes a name the other file declares `pub`. One from a builtin library takes a
+# builtin of that library, an operator's named form, a type or case that the builtin's own file
+# declares, or a builtin type. No name may be bound twice.
+fn viewed(
+    self: LoadedFile,
+    locals: #{str: FileLocals},
+    builtin_dir: str,
+    project_root: str?,
+) -> LoadedFile!Diagnostic {
+    let file = file_source(self.path, self.source, project_root);
+    let label = self.path.root_label(project_root);
+
+    // The names imported by path, all of them resolved before any is bound.
+    mut resolved: (ImportName, str)[] = [];
+    for (let dependency : self.imports.collect_arms::<FromFile>()) {
+        for (let imported : dependency.names) {
+            let name = imported.name;
+            let source_file = dependency.target.file_label();
+            let some(local) = locals.local_of(dependency.target, name) else {
+                return err(in_file(
+                    file,
+                    `"{name}" is not exported by {source_file}`,
+                    imported.span,
+                ));
+            };
+            if (!local.exported) {
+                return err(in_file(
+                    file,
+                    // Joined, as a template cannot hold a backtick.
+                    [
+                        `"{name}" is private; mark it `,
+                        "`pub`",
+                        ` in {source_file} to import it`,
+                    ].join(sep=""),
+                    imported.span,
+                ));
+            };
+            set resolved.push((imported, local.global));
+        }
+    }
+
+    // Where each of the file's own names is declared, and where each imported one is first
+    // imported.
+    let declared = self.locals.map(|local| (local.name, local.span)).to_dict();
+    mut imported_at: #{str: Span} = #{};
+    mut view: #{str: Target} = self.locals.map(|local| (local.name, Named(local.global))).to_dict();
+    mut sites: ImportSite[] = [];
+    for (let (imported, global) : resolved) {
+        let local = imported.alias.value_or(imported.name);
+        if (view.contains_key(local)) {
+            return err(import_conflict(
+                file,
+                label,
+                "import",
+                local,
+                imported.span,
+                imported_at.get(local),
+                declared.get(local),
+            ));
+        };
+        set view.insert_key(local, Named(global));
+        set sites.push(ImportSite { span: imported.span, target: Named(global) });
+        set imported_at.insert_key(local, imported.span);
+    }
+
+    for (let bringing : self.imports.collect_arms::<FromLibrary>()) {
+        let library = bringing.library;
+        for (let imported : bringing.names) {
+            let libraries = ["builtins", ..BUILTIN_TABLE$library].distinct();
+            if (!libraries.contains(library)) {
+                let known = libraries.join(sep=", ");
+                return err(in_file(
+                    file,
+                    `there is no builtin library named "{library}"; the libraries are {known}`,
+                    bringing.span,
+                ));
+            };
+            let name = imported.name;
+            let local = imported.alias.value_or(name);
+            let ok(target) = builtin_target(
+                library,
+                name,
+                local,
+                self.builtin,
+                locals,
+                builtin_dir,
+            ) else (err(message)) {
+                return err(in_file(file, message, imported.span));
+            };
+            set sites.push(ImportSite { span: imported.span, target });
+            if (view.contains_key(local)) {
+                return err(import_conflict(
+                    file,
+                    label,
+                    "builtin import",
+                    local,
+                    imported.span,
+                    imported_at.get(local),
+                    declared.get(local),
+                ));
+            };
+            set view.insert_key(local, target);
+            set imported_at.insert_key(local, imported.span);
+        }
+    }
+
+    mut bindings: Binding[] = [];
+    for (let name, target : view) {
+        set bindings.push(Binding { name, target });
+    }
+    // The view holds everything the `locals` said, so they are not carried back to the host.
+    ok(LoadedFile { ..self, locals: [], view: bindings, import_sites: sites })
+}
+
+# What `import { name as local } from library;` binds `local` to, in a file that is a builtin's own
+# or not, or what is wrong with it. `library` is one there is.
+fn builtin_target(
+    library: str,
+    name: str,
+    local: str,
+    in_builtin: bool,
+    locals: #{str: FileLocals},
+    builtin_dir: str,
+) -> Target!str {
+    // A type or case the builtin's source defines: the name it has in that file, which is loaded
+    // because this one imports it.
+    if (let some(entry) = BUILTIN_TABLE.find_if(|entry| entry.library == library && entry.exports.contains(
+        name,
+    ))) {
+        let exported = match (entry.definition) {
+            Written(written) => locals.local_of(`{builtin_dir}/{written}`, name),
+            Declared | Described(..) => none,
+        };
+        let Local { global } = exported
+            .filter(|local| local.exported)
+            .value_or_err(`"{name}" is not exported by its builtin`)?;
+        return ok(Named(global));
+    };
+
+    // A named operator builtin may be renamed to an ordinary name, but an operator spelling must
+    // be the one it provides: the import list is what tells a reader what each operator does.
+    let operator = operator_spellings().find_if(
+        |spelling| spelling.operator_named_forms().contains(name),
+    );
+    if (let some(spelling) = operator) {
+        if (library == "builtins") {
+            if (local != name && local != spelling && local.operator_named_forms().is_nonempty()) {
+                return err(
+                    `"{name}" provides the operator "{spelling}", so it cannot be imported as "{local}" — write "{name} as {spelling}"`,
+                );
+            };
+            return ok(OfOperator(name));
+        };
+    };
+    if (let some(entry) = BUILTIN_TABLE.builtin_imported(library, name)) {
+        // Reserved for the builtins' own implementations.
+        return if (!entry.public && !in_builtin) {
+            err(
+                `"{name}" is internal to the builtins' implementation and not available to programs`,
+            )
+        } else {
+            ok(OfBuiltin(entry.arm))
+        };
+    };
+    if (is_builtin_type(name) && library == name.builtin_type_library()) {
+        return ok(Named(`__builtin_{name}`));
+    };
+    // Imported from the wrong library: say which one holds it.
+    let holding = BUILTIN_TABLE
+        .find_if(|entry| entry.import_name == name || entry.exports.contains(name))
+        $library;
+    let elsewhere = match (holding) {
+        some(found) => some(found),
+        none => (if (is_builtin_type(name)) { some(name.builtin_type_library()) } else { none }),
+    };
+    let other = elsewhere.value_or_err(`"{name}" is not a builtin`)?;
+    if (other == library) { return err(`"{name}" is not a builtin`); };
+    // Joined, as a template cannot hold a backtick.
+    let statement = `import \{ {name} \} from {other};`;
+    err([
+        `"{name}" is not in the {library} library; import it from {other}: `,
+        "`",
+        statement,
+        "`",
+    ].join(sep=""))
+}.test({
+    fn target(library: str, name: str, local: str) -> Target!str {
+        builtin_target(library, name, local, false, #{}, "/b")
+    }
+    assert(target("builtins", "len", "len")? == OfBuiltin(Len));
+    assert(target("builtins", "equal", "==")? == OfOperator("equal"));
+    assert(target("builtins", "Span", "Span")? == Named("__builtin_Span"));
+    assert(target("network", "HttpHeader", "HttpHeader")? == Named("__builtin_HttpHeader"));
+    assert(target("sets", "len", "len") == err(
+        "\"len\" is not in the sets library; import it from builtins: `import { len } from builtins;`",
+    ));
+    assert(target("builtins", "nothing", "nothing") == err(`"nothing" is not a builtin`));
+    assert(target("builtins", "wrapping_add", "-") == err(
+        `"wrapping_add" provides the operator "+", so it cannot be imported as "-" — write "wrapping_add as +"`,
+    ));
+})
+
+# Whether `name` is a type the builtins offer to an import. Mirrors `IMPORTABLE_BUILTIN_TYPES` in
+# `aipl-syntax`.
+fn is_builtin_type(name: str) -> bool {
+    [
+        "Span",
+        "ExecResult",
+        "Measurement",
+        "Grid",
+        "RandomProvider",
+        "HttpResponse",
+        "HttpHeader",
+        "IEEE754Float32",
+        "IEEE754Float64",
+    ].contains(name)
+}.test({
+    assert(is_builtin_type("Grid"));
+    assert(!is_builtin_type("len"));
+})
+
+# The library a builtin type is imported from. Mirrors `builtin_type_library` in `aipl-syntax`.
+fn builtin_type_library(self: str) -> str {
+    if (self == "HttpResponse" || self == "HttpHeader") { "network" } else { "builtins" }
+}.test({
+    assert("HttpResponse".builtin_type_library() == "network");
+    assert("Span".builtin_type_library() == "builtins");
+})
+
+# The problem of binding `local`, imported at `span`, when it is bound already: by the import at
+# `prior`, or by the file's own declaration at `local_item`. `kind` is the sort of import it is, and
+# `label` names the file.
+fn import_conflict(
+    file: FileSource,
+    label: str,
+    kind: str,
+    local: str,
+    span: Span,
+    prior: Span?,
+    local_item: Span?,
+) -> Diagnostic {
+    match (prior) {
+        // The later import is pointed at and the earlier one noted, whichever was resolved first,
+        // so that the message reads in source order.
+        some(other) => {
+            let (first, second) = if (other.start <= span.start) {
+                (other, span)
+            } else {
+                (span, other)
+            };
+            Diagnostic {
+                message: `{label}: {kind} "{local}" conflicts with another import`,
+                span: some(second),
+                file: some(file),
+                note: some(Note { message: `"{local}" first imported here`, span: first }),
+            }
+        },
+        none => Diagnostic {
+            message: `{label}: {kind} "{local}" conflicts with a local item`,
+            span: some(span),
+            file: some(file),
+            note: local_item.map(|item| Note { message: `"{local}" defined here`, span: item }),
+        },
+    }
+}
 
 # `self` with its `locals` and `variants`, or the problem of a name it declares twice.
 #

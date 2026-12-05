@@ -71,6 +71,7 @@ import {
 } from "./lint_hit.aipl";
 import { map_constant_repeat } from "./map_constant_repeat.aipl";
 import { map_find_if_some } from "./map_find_if_some.aipl";
+import { map_pair_to_dict } from "./map_pair_to_dict.aipl";
 import { match_assert_false_error_of } from "./match_assert_false_error_of.aipl";
 import { match_bool_arms_matches } from "./match_bool_arms_matches.aipl";
 import { match_case_as_case } from "./match_case_as_case.aipl";
@@ -159,6 +160,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "value_or_same_literal", run: OfCall(value_or_same_literal) },
         Lint { name: "map_constant_repeat", run: OfCall(map_constant_repeat) },
         Lint { name: "map_find_if_some", run: OfCall(map_find_if_some) },
+        Lint { name: "map_pair_to_dict", run: OfCall(|call| [..call.map_pair_to_dict()]) },
         Lint { name: "with_value_or_self", run: OfCall(with_value_or_self) },
         Lint { name: "case_of_equal_matches", run: OfCall(case_of_equal_matches) },
         Lint { name: "len_gt_zero", run: OfCall(len_gt_zero) },

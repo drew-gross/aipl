@@ -225,3 +225,6 @@ lsp:
 sets: a generic builtin can build a set of an element type that is refused when written (`s.set_map(f)` with `f` returning `str?`, so `#{str?}`): it compiles and silently loses elements; the checker should refuse the instance
 sets: spreading an unordered set into an array literal (`[..s]`) passes the checker and fails in codegen with an internal name (`binding "$inl184_$arr": expected T[], got #{T}`)
 handoff: a loader change that alters load order needs two IR regenerations (the first is built by the old loader); the gate regenerates once, then fails at the final run with checked_in_ir_is_current. Regenerate until the fingerprint settles
+language: a template literal cannot hold a backtick, so `load_files.aipl` joins an array to build messages that quote code
+language: a dict cannot be a dict or optional value (`#{str: #{str: T}}`), so `load_files.aipl` wraps the inner one in `FileLocals`
+loader: `load_files.aipl` mirrors `IMPORTABLE_BUILTIN_TYPES` and `builtin_type_library` from aipl-syntax; have the Rust side read the AIPL ones

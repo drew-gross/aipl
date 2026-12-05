@@ -166,6 +166,36 @@
 
 
 
+        <section class="item" id="item-FileLocals">
+          <h3>
+            <a class="anchor" href="#item-FileLocals">FileLocals</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct FileLocals</code></pre>
+
+          <div class="doc"><p>One file's <code>locals</code>, by name.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-local_of">
+          <h3>
+            <a class="anchor" href="#item-local_of">local_of</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn local_of(self: #{str: FileLocals}, path: str, name: str) -&#62; Local?</code></pre>
+
+          <div class="doc"><p>What the file at <code>path</code> calls <code>name</code>.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-VariantCases">
           <h3>
             <a class="anchor" href="#item-VariantCases">VariantCases</a>
@@ -174,6 +204,70 @@
           <pre class="signature"><code>struct VariantCases</code></pre>
 
           <div class="doc"><p>A variant, by its global name, with the names of its cases.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Target">
+          <h3>
+            <a class="anchor" href="#item-Target">Target</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant Target</code></pre>
+
+          <div class="doc"><p>What a name stands for in a file: a global name, the builtin an import brings in, or the implementation of the operator the named builtin provides. The host knows what the last two are called.</p></div>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Named"><code>Named(global: str)</code>
+
+
+            </li>
+
+            <li id="item-OfBuiltin"><code>OfBuiltin(callee: Callee)</code>
+
+
+            </li>
+
+            <li id="item-OfOperator"><code>OfOperator(name: str)</code>
+
+
+            </li>
+
+          </ul>
+
+        </section>
+
+
+
+        <section class="item" id="item-Binding">
+          <h3>
+            <a class="anchor" href="#item-Binding">Binding</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Binding</code></pre>
+
+          <div class="doc"><p>A name a file can use, and what it stands for.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-ImportSite">
+          <h3>
+            <a class="anchor" href="#item-ImportSite">ImportSite</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct ImportSite</code></pre>
+
+          <div class="doc"><p>An imported name where it is written, and what it stands for.</p></div>
 
 
 
@@ -489,6 +583,81 @@
           <pre class="signature"><code>fn global_name(name: str, is_root: bool, index: u64) -&#62; str</code></pre>
 
           <div class="doc"><p>The global name of what <code>self</code>, the file with <code>index</code>, calls <code>name</code>. The root's names are kept.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-viewed">
+          <h3>
+            <a class="anchor" href="#item-viewed">viewed</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn viewed(self: LoadedFile, locals: #{str: FileLocals}, builtin_dir: str, project_root: str?) -&#62; LoadedFile!Diagnostic</code></pre>
+
+          <div class="doc"><p><code>self</code>, which has its <code>locals</code>, with its <code>view</code> and <code>import_sites</code>, or the first problem with what it imports. <code>locals</code> holds every file's, by path and then name.</p><p>An import by path takes a name the other file declares <code>pub</code>. One from a builtin library takes a builtin of that library, an operator's named form, a type or case that the builtin's own file declares, or a builtin type. No name may be bound twice.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-builtin_target">
+          <h3>
+            <a class="anchor" href="#item-builtin_target">builtin_target</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn builtin_target(library: str, name: str, local: str, in_builtin: bool, locals: #{str: FileLocals}, builtin_dir: str) -&#62; Target!str</code></pre>
+
+          <div class="doc"><p>What <code>import { name as local } from library;</code> binds <code>local</code> to, in a file that is a builtin's own or not, or what is wrong with it. <code>library</code> is one there is.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-is_builtin_type">
+          <h3>
+            <a class="anchor" href="#item-is_builtin_type">is_builtin_type</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn is_builtin_type(name: str) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>name</code> is a type the builtins offer to an import. Mirrors <code>IMPORTABLE_BUILTIN_TYPES</code> in <code>aipl-syntax</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-builtin_type_library">
+          <h3>
+            <a class="anchor" href="#item-builtin_type_library">builtin_type_library</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn builtin_type_library(self: str) -&#62; str</code></pre>
+
+          <div class="doc"><p>The library a builtin type is imported from. Mirrors <code>builtin_type_library</code> in <code>aipl-syntax</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-import_conflict">
+          <h3>
+            <a class="anchor" href="#item-import_conflict">import_conflict</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn import_conflict(file: FileSource, label: str, kind: str, local: str, span: Span, prior: Span?, local_item: Span?) -&#62; Diagnostic</code></pre>
+
+          <div class="doc"><p>The problem of binding <code>local</code>, imported at <code>span</code>, when it is bound already: by the import at <code>prior</code>, or by the file's own declaration at <code>local_item</code>. <code>kind</code> is the sort of import it is, and <code>label</code> names the file.</p></div>
 
 
 

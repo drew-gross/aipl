@@ -381,15 +381,6 @@ pub struct Declaration {
     pub cases: Vec<aipl_syntax::SpanStr>,
 }
 
-/// A name a file defines: the global one it stands for, where it is declared, and whether another
-/// file may import it.
-pub struct Local {
-    pub name: String,
-    pub global: String,
-    pub span: Span,
-    pub exported: bool,
-}
-
 /// A variant, by its global name, with the names of its cases.
 pub struct VariantCases {
     pub global: String,
@@ -423,7 +414,11 @@ pub struct LoadedFile {
     pub embeds: bool,
     pub declarations: Vec<Declaration>,
     /// The names the file defines.
-    pub locals: Vec<Local>,
+    /// Every name the file can use, its own and the imported ones, with the global name each
+    /// stands for.
+    pub view: HashMap<String, String>,
+    /// Each imported name where it is written, with what it stands for.
+    pub import_sites: Vec<aipl_syntax::ast::ImportSite>,
     /// The variants among them.
     pub variants: Vec<VariantCases>,
 }
@@ -545,32 +540,12 @@ fn load_files(
         .collect())
 }
 
-/// The names one file of a load can see, and where it got them.
-#[derive(Default)]
-struct FileScope {
-    /// The names the file defines, mapped to their global ones.
-    local_view: HashMap<String, String>,
-    /// Which of those names another file may import.
-    exports: HashSet<String>,
-    /// Where each of the file's own items is named, so an import that collides with one can point
-    /// back at the definition.
-    local_spans: HashMap<String, Span>,
-    /// `local_view` extended with what the file imports.
-    full_view: HashMap<String, String>,
-    /// Each imported name's span, with the global name it resolved to.
-    import_sites: Vec<aipl_syntax::ast::ImportSite>,
-}
-
 /// Load the program `queue` starts and flatten it into one [`Program`], `root` being the file whose
 /// items keep their names.
 ///
-/// Three passes over the files. The first, made by `load_files`, gives each file a *local view*: the
-/// names it defines, mapped to their global ones (mangled, or for the root the original), and which
-/// of them another file may import: the `pub` ones. The second extends each view with what the file
-/// imports, checking that each name exists and that imports collide neither with the file's own
-/// items nor with each other. The third rewrites every item through its file's view into the one
-/// merged program, then expands what only the loader may (constants, named refinements, keyword
-/// arguments).
+/// `load_files` gives each file its *view*: every name it can use, mapped to the global one it
+/// stands for. This rewrites every item through its file's view into the one merged program, then
+/// expands what only the loader may (constants, named refinements, keyword arguments).
 fn load_queue(
     queue: Vec<Pending>,
     root: &Path,
@@ -590,272 +565,20 @@ fn load_queue(
         })
     };
 
-    // Pass 1, the local view of each file, is `load_files`'s: gather it by name.
-    let mut scopes: HashMap<&PathBuf, FileScope> = HashMap::new();
     // A variant's global name → its case names, for resolving `V.A` paths.
-    let mut ctor_cases: HashMap<String, Vec<String>> = HashMap::new();
-    for (path, file) in &files {
-        let mut scope = FileScope::default();
-        for local in &file.locals {
-            scope
-                .local_view
-                .insert(local.name.clone(), local.global.clone());
-            scope
-                .local_spans
-                .insert(local.name.clone(), local.span.clone());
-            if local.exported {
-                scope.exports.insert(local.name.clone());
-            }
-        }
-        scopes.insert(path, scope);
-        ctor_cases.extend(
-            file.variants
-                .iter()
-                .map(|variant| (variant.global.clone(), variant.cases.clone())),
-        );
-    }
+    let ctor_cases: HashMap<String, Vec<String>> = files
+        .values()
+        .flat_map(|file| &file.variants)
+        .map(|variant| (variant.global.clone(), variant.cases.clone()))
+        .collect();
 
-    // Pass 2: full view — extend each file's view with names it
-    // explicitly imported. Validate that each imported name actually
-    // exists, and that imports don't collide with locals or other
-    // imports.
-    for (path, file) in &files {
-        // For each imported name, resolve the *exported* name in the source
-        // file's view, but bind it locally under its alias (or the name
-        // itself). `(local, span, mangled)`.
-        let resolved: Vec<(String, Span, String)> = file
-            .imports
-            .iter()
-            .filter_map(|imp| match imp {
-                ResolvedImport::FromFile { names, from, .. } => Some((names, from)),
-                ResolvedImport::FromLibrary { .. } => None,
-            })
-            .flat_map(|(names, from)| {
-                let from_scope = scopes.get(from);
-                names.iter().map(move |n| {
-                    let Some(mangled) = from_scope.and_then(|s| s.local_view.get(&n.name).cloned())
-                    else {
-                        return Err(Error::at(
-                            format!("\"{}\" is not exported by {}", n.name, file_label(from)),
-                            n.span.clone(),
-                        ));
-                    };
-                    // The name exists in the source file, but only `pub`
-                    // declarations may be imported.
-                    if !from_scope.is_some_and(|s| s.exports.contains(&n.name)) {
-                        return Err(Error::at(
-                            format!(
-                                "\"{}\" is private; mark it `pub` in {} to import it",
-                                n.name,
-                                file_label(from),
-                            ),
-                            n.span.clone(),
-                        ));
-                    }
-                    Ok((n.local().to_string(), n.span.clone(), mangled))
-                })
-            })
-            .collect::<Result<_, _>>()
-            .map_err(|e| failure(path, e))?;
-
-        let scope = &scopes[path];
-        let mut view = scope.local_view.clone();
-        let mut import_sites = Vec::new();
-        // Spans of names already brought in by an import (path or builtin),
-        // so a later conflicting import can point back at the first one.
-        // A collision with a local item points at `scope.local_spans` instead.
-        let mut import_spans: HashMap<String, Span> = HashMap::new();
-        for (local, span, mangled) in resolved {
-            let mangled_for_site = mangled.clone();
-            if view.insert(local.clone(), mangled).is_some() {
-                return Err(failure(
-                    path,
-                    import_conflict(
-                        label(project_root, path),
-                        "import",
-                        &local,
-                        span,
-                        import_spans.get(&local).cloned(),
-                        scope.local_spans.get(&local).cloned(),
-                    ),
-                ));
-            }
-            import_sites.push(aipl_syntax::ast::ImportSite {
-                span: span.clone(),
-                target: mangled_for_site.clone(),
-            });
-            import_spans.insert(local, span);
-        }
-
-        // Builtin imports map the name to its reserved canonical form
-        // (e.g. `len` -> `__builtin_len`), which codegen recognizes.
-        // Validate each name is actually a builtin and doesn't clash
-        // with a local item or another import.
-        let library_names = file
-            .imports
-            .iter()
-            .filter_map(|imp| match imp {
-                ResolvedImport::FromLibrary {
-                    names,
-                    library,
-                    span,
-                } => Some((names, library, span)),
-                ResolvedImport::FromFile { .. } => None,
-            })
-            .flat_map(|(names, library, span)| names.iter().map(move |n| (n, library, span)));
-        for (n, library, source_span) in library_names {
-            let local = n.local();
-            let library = library.as_str();
-            if !aipl_syntax::builtin::Builtin::is_library(library) {
-                return Err(failure(
-                    path,
-                    Error::at(
-                        format!(
-                            "there is no builtin library named \"{library}\"; the libraries are {}",
-                            aipl_syntax::builtin::Builtin::libraries().join(", ")
-                        ),
-                        source_span.clone(),
-                    ),
-                ));
-            }
-            // Operator imports resolve into the view like any other name,
-            // so the duplicate-import conflict check below covers them too
-            // (including an operator imported both from builtins and as a
-            // function — its view slot is already taken by the path import
-            // resolved above). An operator aliased to a user function maps
-            // to that function instead and is dispatched to a call.
-            //
-            // A *bare* operator spelling (`import { + }`) never reaches
-            // here: the grammar refuses it during the parse, with the
-            // aliases to write instead (`bare_operator_import` in
-            // `grammar_aipl.aipl`), so `n.name` is always a name.
-            let canonical = if let Some(builtin) =
-                aipl_syntax::builtin::Builtin::exporting_name_in(library, &n.name)
-            {
-                // A type or case the builtin's source defines: the name it has
-                // in that file, which is loaded because this file imports it.
-                let source = builtin.source_path(&builtin_root(project_root));
-                let found = source.as_ref().and_then(|p| scopes.get(p)).and_then(|s| {
-                    s.local_view
-                        .get(&n.name)
-                        .filter(|_| s.exports.contains(&n.name))
-                });
-                match found {
-                    Some(mangled) => mangled.clone(),
-                    None => {
-                        return Err(failure(
-                            path,
-                            Error::at(
-                                format!("\"{}\" is not exported by its builtin", n.name),
-                                n.span.clone(),
-                            ),
-                        ))
-                    }
-                }
-            } else if let (true, Some((op, canonical_impl))) = (
-                library == aipl_syntax::builtin::MAIN_LIBRARY,
-                aipl_syntax::operator_builtin(&n.name),
-            ) {
-                // A named operator builtin may be renamed to an ordinary name,
-                // but an operator spelling must be the one it provides: the
-                // import list is what tells a reader what each operator does,
-                // and `wrapping_add as -` would make `a - b` an addition.
-                if local != n.name && aipl_syntax::is_operator_name(local) && local != op {
-                    return Err(failure(
-                        path,
-                        Error::at(
-                            format!(
-                                "\"{}\" provides the operator \"{op}\", so it cannot be \
-                                 imported as \"{local}\" — write \"{} as {op}\"",
-                                n.name, n.name
-                            ),
-                            n.span.clone(),
-                        ),
-                    ));
-                }
-                // The view maps the operator spelling to the reserved `__builtin_*`
-                // impl, so a use of the operator resolves (in `rewrite_expr`)
-                // to a call to that impl — codegen intrinsifies it. Different
-                // builtins on the same operator (`wrapping_add`/`saturating_add`
-                // → `+`) thus dispatch to different impls, spelling-agnostically.
-                // Imported bare (`import { equal }`), the name binds to the
-                // same canonical as the aliased form, so it is callable as an
-                // ordinary function: `equal(a, b)`. That does *not* make the
-                // operator itself available — `a == b` still needs
-                // `equal as ==`, because gating looks up the operator's
-                // spelling in the view and a bare import adds only its name.
-                canonical_impl.to_string()
-            } else if let Some(builtin) =
-                aipl_syntax::builtin::Builtin::named_in(library, &n.name).map(|b| b.callee.clone())
-            {
-                // Reserved for the builtins' own implementations until
-                // it is decided whether programs get it.
-                if aipl_syntax::is_internal_builtin(&builtin) && !file.builtin {
-                    return Err(failure(
-                        path,
-                        Error::at(
-                            format!(
-                                "\"{}\" is internal to the builtins' implementation \
-                                     and not available to programs",
-                                n.name
-                            ),
-                            n.span.clone(),
-                        ),
-                    ));
-                }
-                builtin.name().to_string()
-            } else if let (true, Some(canonical)) = (
-                library == aipl_syntax::builtin_type_library(&n.name),
-                aipl_syntax::builtin_type_canonical(&n.name),
-            ) {
-                canonical
-            } else {
-                // Imported from the wrong library: say which one holds it.
-                let message =
-                    match aipl_syntax::builtin::Builtin::library_of(&n.name).or_else(|| {
-                        aipl_syntax::builtin_type_canonical(&n.name)
-                            .map(|_| aipl_syntax::builtin_type_library(&n.name))
-                    }) {
-                        Some(elsewhere) if elsewhere != library => format!(
-                            "\"{}\" is not in the {library} library; import it from {elsewhere}: \
-                         `import {{ {} }} from {elsewhere};`",
-                            n.name, n.name
-                        ),
-                        _ => format!("\"{}\" is not a builtin", n.name),
-                    };
-                return Err(failure(path, Error::at(message, n.span.clone())));
-            };
-            import_sites.push(aipl_syntax::ast::ImportSite {
-                span: n.span.clone(),
-                target: canonical.clone(),
-            });
-            if view.insert(local.to_string(), canonical).is_some() {
-                return Err(failure(
-                    path,
-                    import_conflict(
-                        label(project_root, path),
-                        "builtin import",
-                        local,
-                        n.span.clone(),
-                        import_spans.get(local).cloned(),
-                        scope.local_spans.get(local).cloned(),
-                    ),
-                ));
-            }
-            import_spans.insert(local.to_string(), n.span.clone());
-        }
-        let scope = scopes.get_mut(path).expect("scoped in pass 1");
-        scope.full_view = view;
-        scope.import_sites = import_sites;
-    }
-
-    // Pass 3: gate operator usage against each file's view (every imported
+    // Gate operator usage against each file's view (every imported
     // operator — builtin or function-aliased — is a view key), then rewrite
     // item bodies using that view, collecting into one Program.
     let mut merged = Vec::new();
     for (path, file) in &files {
         let is_root = path == root;
-        let view = &scopes[path].full_view;
+        let view = &file.view;
         let keeps_tests = is_root || (imported_tests == ImportedTests::Kept && !file.builtin);
         for item in &file.items {
             if !keeps_tests && is_test_code(item) {
@@ -932,10 +655,10 @@ fn load_queue(
                 label: diagnostic_label(path, project_root),
                 source: file.source.clone(),
                 path: path.to_string_lossy().into_owned(),
-                imports: scopes[path].import_sites.clone(),
-                type_uses: type_sites(file, &scopes[path].full_view),
+                imports: file.import_sites.clone(),
+                type_uses: type_sites(file, &file.view),
                 type_var_uses: type_var_sites(file),
-                exclusion_uses: exclusion_sites(file, &scopes[path].full_view),
+                exclusion_uses: exclusion_sites(file, &file.view),
                 constants: file
                     .items
                     .iter()
@@ -2221,49 +1944,6 @@ pub(crate) fn file_label(path: &Path) -> String {
         .to_str()
         .expect("Filename was invalid unicode")
         .to_string()
-}
-
-/// Build the "import conflicts" error. When the colliding name was a previous
-/// *import* (`prior` carries its span), point at both — the new import as the
-/// primary caret and the earlier one as a `note:`. A collision with a local
-/// item points the primary caret at the import and a `note:` at the item's
-/// name (`local_item`). `kind` is the import flavor for the message (`"import"`
-/// or `"builtin import"`); `label` names the file both spans index.
-fn import_conflict(
-    label: String,
-    kind: &str,
-    local: &str,
-    span: Span,
-    prior: Option<Span>,
-    local_item: Option<Span>,
-) -> Error {
-    match prior {
-        // Point the primary caret at the *later* (duplicate) import and the
-        // `note:` at the *earlier* one, regardless of which the loader happened
-        // to resolve first — so the message reads in source order (rustc-style).
-        Some(p) => {
-            let (first, dup) = if p.start <= span.start {
-                (p, span)
-            } else {
-                (span, p)
-            };
-            Error::at(
-                format!("{label}: {kind} \"{local}\" conflicts with another import"),
-                dup,
-            )
-            .with_note(format!("\"{local}\" first imported here"), first)
-        }
-        None => {
-            let error = Error::at(
-                format!("{label}: {kind} \"{local}\" conflicts with a local item"),
-                span,
-            );
-            match local_item {
-                Some(item) => error.with_note(format!("\"{local}\" defined here"), item),
-                None => error,
-            }
-        }
-    }
 }
 
 /// The name of the first `--- section ---` that `src` has, if it has one. A file with sections is

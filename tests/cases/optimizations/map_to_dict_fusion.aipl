@@ -8,7 +8,7 @@
 
 import { equal as ==, get, len, map, to_dict, wrapping_add as +, wrapping_mul as * } from builtins;
 
-fn by_square(xs: i64[]) -> #{i64: i64} { xs.map(|x| (x * x, x)).to_dict() }
+fn by_square(xs: i64[]) -> #{i64: i64} { xs.map(|x| (x * x, x)).to_dict() } #[allow]
 
 fn by_square_twice(xs: i64[]) -> u64 {
     let pairs = xs.map(|x| (x * x, x));

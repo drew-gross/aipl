@@ -134,12 +134,18 @@ fn loaded_file(v: &FfiValue) -> R<aipl_loader::LoadedFile> {
         builtin: flag(field(v, "builtin")?)?,
         embeds: has_embed(field(v, "items")?)?,
         declarations: each(field(v, "declarations")?, declaration)?,
-        locals: each(field(v, "locals")?, |local| {
-            Ok(aipl_loader::Local {
-                name: text(field(local, "name")?)?,
-                global: text(field(local, "global")?)?,
-                span: span(field(local, "span")?)?,
-                exported: flag(field(local, "exported")?)?,
+        view: each(field(v, "view")?, |binding| {
+            Ok((
+                text(field(binding, "name")?)?,
+                target(field(binding, "target")?)?,
+            ))
+        })?
+        .into_iter()
+        .collect(),
+        import_sites: each(field(v, "import_sites")?, |site| {
+            Ok(ast::ImportSite {
+                span: span(field(site, "span")?)?,
+                target: target(field(site, "target")?)?,
             })
         })?,
         variants: each(field(v, "variants")?, |declared| {
@@ -148,6 +154,29 @@ fn loaded_file(v: &FfiValue) -> R<aipl_loader::LoadedFile> {
                 cases: each(field(declared, "cases")?, text)?,
             })
         })?,
+    })
+}
+
+/// The global name an AIPL `Target` stands for.
+fn target(v: &FfiValue) -> R<String> {
+    let (case, payload) = variant(v)?;
+    let value = at(payload, 0, case)?;
+    Ok(match case {
+        "Named" => text(value)?,
+        "OfBuiltin" => {
+            let (callee, _) = variant(value)?;
+            ast::Callee::from_case_name(callee)
+                .ok_or_else(|| format!("an import of {callee}, which is no function"))?
+                .name()
+                .to_string()
+        }
+        "OfOperator" => {
+            let name = text(value)?;
+            let (_, callee) = aipl_syntax::operator_builtin(&name)
+                .ok_or_else(|| format!("an import of {name}, which provides no operator"))?;
+            callee.name().to_string()
+        }
+        other => return Err(format!("no Target case {other}")),
     })
 }
 
@@ -259,6 +288,8 @@ pub fn cached_file(path: &std::path::Path, file: &aipl_loader::ParsedFile) -> Ff
         // Worked out afresh by each load.
         field("locals", array(Vec::new())),
         field("variants", array(Vec::new())),
+        field("view", array(Vec::new())),
+        field("import_sites", array(Vec::new())),
     ])
 }
 

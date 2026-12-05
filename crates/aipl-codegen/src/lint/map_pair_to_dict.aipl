@@ -1,0 +1,74 @@
+# The `map_pair_to_dict` lint:
+#
+#     xs.map(|x| (key, x)).to_dict()
+#
+# — pairing each element with a key of it, to look it up by, is `xs.index(|x| key)`.
+#
+# The element has to be the pair's second part exactly as it is: a field of it, or anything else
+# made from it, is a dict of other values. The hit points at the lambda.
+
+import { equal as ==, is_empty, logical_not as !, not_equal as !=, only } from builtins;
+import { IndexBy, Map, ToDict } from "../builtin_table.aipl";
+import { Call, Lambda, TupleLit, is_ident, synthesized_name } from "../expr.aipl";
+import { expr_text, operand_text } from "./expr_text.aipl";
+import { lint_with_unfilled } from "./lint.aipl";
+import { LintHit, Named, shown } from "./lint_hit.aipl";
+import { Builtin } from "./spelling.aipl";
+
+# The hit for the call `self`, when it is a `to_dict` of a `map` pairing each element with a key.
+pub fn map_pair_to_dict(self: Call(_, arguments, _, callee)) -> LintHit? {
+    if (callee != ToDict) { return none; };
+    let mapped = arguments.only()?;
+    let Call(_, [receiver, lambda], _, inner) = mapped.kind else { return none; };
+    if (inner != Map) { return none; };
+
+    let Lambda([parameter], body, []) = lambda.kind else { return none; };
+    let TupleLit([key, value]) = body.kind else { return none; };
+    let name = parameter.synthesized_name();
+    if (!value.kind.is_ident(name)) { return none; };
+    some(LintHit {
+        named: [
+            Named { text: `"`, builtin: Builtin(Map) },
+            Named { text: `" pairing each element with a key, then "`, builtin: Builtin(ToDict) },
+            Named {
+                text: `", is an index by that key — write "{receiver.operand_text()}.`,
+                builtin: Builtin(IndexBy),
+            },
+        ],
+        tail: `(|{name}| {key.expr_text()})"`,
+        span: lambda.span,
+    })
+}.test({
+    // The key is any expression of the element.
+    assert(lint_with_unfilled(
+        "fn f() { xs.map(|x| (x.name, x)).to_dict() }",
+        "map_pair_to_dict",
+    )?.shown() == [
+        `"Builtin(Map)" pairing each element with a key, then "Builtin(ToDict)", is an index by that key — write "xs.Builtin(IndexBy)(|x| x.name)"`,
+    ]);
+
+    // Not the shape: a value made from the element, the element as the key, another name as the
+    // value, a function that is not a lambda, and a `map` with no `to_dict` of it.
+    assert(
+        lint_with_unfilled(
+            "fn f() { xs.map(|x| (x.name, x.span)).to_dict() }",
+            "map_pair_to_dict",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f() { xs.map(|x| (x, g(x))).to_dict() }",
+            "map_pair_to_dict",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f() { xs.map(|x| (x, y)).to_dict() }",
+            "map_pair_to_dict",
+        )?.is_empty(),
+    );
+    assert(lint_with_unfilled("fn f() { xs.map(g).to_dict() }", "map_pair_to_dict")?.is_empty());
+    assert(
+        lint_with_unfilled("fn f() { xs.map(|x| (x.name, x)) }", "map_pair_to_dict")?.is_empty(),
+    );
+})
