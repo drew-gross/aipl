@@ -1644,6 +1644,46 @@ fn the_cli_serves_the_protocol_over_a_pipe() {
     );
 }
 
+/// A client that shows work-done progress is told what the indexing is doing, from its
+/// beginning to its end.
+#[test]
+fn the_server_reports_the_progress_of_indexing() {
+    let workspace = Workspace::new("progress", &[("util.aipl", UTIL), ("main.aipl", ROOT)]);
+    let mut child = Command::new(env!("CARGO_BIN_EXE_aipl"))
+        .arg("lsp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("spawn `aipl lsp`");
+    let mut stdin = child.stdin.take().expect("stdin");
+    let mut stdout = std::io::BufReader::new(child.stdout.take().expect("stdout"));
+    for message in [
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "rootUri": workspace.uri(""),
+            "capabilities": {"window": {"workDoneProgress": true}},
+        }}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+    ] {
+        aipl::lsp::jsonrpc::write_message(&mut stdin, &message).expect("write");
+    }
+    let mut kinds = Vec::new();
+    while kinds.last().map(String::as_str) != Some("end") {
+        let message = aipl::lsp::jsonrpc::read_message(&mut stdout)
+            .expect("read")
+            .expect("a message before the indexing ends");
+        if message["method"] == "$/progress" {
+            let kind = message["params"]["value"]["kind"].as_str().expect("a kind");
+            // Every report is of one kind to this test, however many there are.
+            if kinds.last().map(String::as_str) != Some(kind) {
+                kinds.push(kind.to_string());
+            }
+        }
+    }
+    assert_eq!(kinds, ["begin", "report", "end"]);
+    drop(stdin);
+    assert!(child.wait().expect("wait").success());
+}
+
 /// `--stdio` is a client announcing the transport, and is accepted. Anything
 /// else is a person running this by hand expecting output, and is told so
 /// rather than left waiting on a pipe that will never carry a message.

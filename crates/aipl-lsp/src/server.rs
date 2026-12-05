@@ -131,6 +131,8 @@ pub struct Server {
     /// Whether the client reports changes to files, those made outside the
     /// editor included.
     watching: bool,
+    /// Whether the client shows work-done progress.
+    shows_progress: bool,
     /// What is left to do of checking the workspace ahead of the requests.
     indexing: Indexing,
     /// The diagnostics of a check a request ran itself, by URI, with the text
@@ -166,6 +168,8 @@ impl Server {
                 self.watching = params["capabilities"]["workspace"]["didChangeWatchedFiles"]
                     ["dynamicRegistration"]
                     == Value::Bool(true);
+                self.shows_progress =
+                    params["capabilities"]["window"]["workDoneProgress"] == Value::Bool(true);
                 reply(id, initialize_result())
             }
             "initialized" => {
@@ -252,6 +256,31 @@ impl Server {
         }
     }
 
+    pub(crate) fn shows_progress(&self) -> bool {
+        self.shows_progress
+    }
+
+    /// How far the indexing has got, as a message and a percentage of the checking: `None`
+    /// when there is none to do.
+    pub(crate) fn index_progress(&self) -> Option<(String, Option<u64>)> {
+        match &self.indexing {
+            Indexing::Idle => None,
+            Indexing::Parsing {
+                workspace,
+                unparsed,
+                ..
+            } => {
+                let parsed = workspace.len() - unparsed.len();
+                Some((format!("reading {parsed}/{}", workspace.len()), None))
+            }
+            Indexing::Checking { queue, total, .. } => {
+                let reached = total - queue.len();
+                let percentage = (reached * 100).checked_div(*total).unwrap_or(100);
+                Some((format!("{reached}/{total}"), Some(percentage as u64)))
+            }
+        }
+    }
+
     /// The cache a check may use. A client that does not report changes gets an
     /// empty one each time, since nothing would invalidate what it kept.
     fn parses(&self) -> Arc<ParseCache> {
@@ -304,7 +333,7 @@ impl Server {
                     });
                     self.failed.retain(|_, failure| failure.is_current());
                     let workspace: HashSet<&PathBuf> = workspace.iter().collect();
-                    let queue = graph
+                    let queue: VecDeque<PathBuf> = graph
                         .importers_first()
                         .into_iter()
                         .map(Path::to_path_buf)
@@ -312,6 +341,7 @@ impl Server {
                         .collect();
                     self.indexing = Indexing::Checking {
                         graph,
+                        total: queue.len(),
                         queue,
                         checked: 0,
                         started,
@@ -322,6 +352,7 @@ impl Server {
             Indexing::Checking {
                 graph,
                 mut queue,
+                total,
                 checked,
                 started,
             } => {
@@ -348,6 +379,7 @@ impl Server {
                     self.indexing = Indexing::Checking {
                         graph,
                         queue,
+                        total,
                         checked: checked + 1,
                         started,
                     };
@@ -1041,6 +1073,8 @@ enum Indexing {
     Checking {
         graph: ImportGraph,
         queue: VecDeque<PathBuf>,
+        /// How long `queue` was to begin with.
+        total: usize,
         checked: usize,
         started: Instant,
     },
@@ -1064,6 +1098,11 @@ pub(crate) struct IndexJob {
 }
 
 impl IndexJob {
+    /// The file the check is of.
+    pub(crate) fn path(&self) -> &Path {
+        &self.path
+    }
+
     /// Make the check, on a thread with a stack of [`crate::WORKER_STACK`]. A
     /// panic of the compiler counts as the check failing.
     pub fn run(self) -> Indexed {

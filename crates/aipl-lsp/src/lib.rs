@@ -17,6 +17,7 @@
 //! | `analysis` | what has been worked out about each file, kept between requests |
 //! | `builtin_docs` | the file a builtin with no source is documented in, for go-to-definition to land on |
 //! | `import_graph` | which files of the workspace import which, from parses alone |
+//! | `progress` | the messages saying what the background work is doing |
 //! | `workspace` | which `.aipl` files a workspace holds |
 //! | [`server`] | the requests, and the open documents they are answered against |
 //! | [`serve_stdio`] | the loop that wires those to a pipe, and the diagnostics worker |
@@ -56,6 +57,7 @@ mod builtin_docs;
 mod import_graph;
 pub mod jsonrpc;
 mod navigation;
+mod progress;
 pub mod server;
 pub mod text;
 mod workspace;
@@ -63,11 +65,14 @@ mod workspace;
 use std::collections::BTreeSet;
 use std::io::{self, Stdout};
 use std::panic::AssertUnwindSafe;
+use std::path::Path;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::{json, Value};
+
+use progress::Progress;
 
 pub use server::{Reaction, Server};
 
@@ -176,12 +181,20 @@ fn handle(server: &Mutex<Server>, message: &Value) -> Reaction {
 /// most.
 fn work(pending: Receiver<Option<String>>, server: &Mutex<Server>, output: &Mutex<Stdout>) {
     let mut indexing = false;
+    // Made at the first message to the worker, by which time the client has said whether it
+    // shows progress.
+    let mut shown: Option<Shown> = None;
     loop {
         let first = if indexing {
             match pending.try_recv() {
                 Ok(message) => message,
                 Err(TryRecvError::Empty) => {
-                    indexing = index_step(server);
+                    // `indexing` is only set by a message, which made `shown`.
+                    let Some(shown) = &mut shown else { return };
+                    match index_step(server, output, &mut shown.index) {
+                        Ok(more) => indexing = more,
+                        Err(_) => return,
+                    }
                     continue;
                 }
                 Err(TryRecvError::Disconnected) => return,
@@ -192,6 +205,13 @@ fn work(pending: Receiver<Option<String>>, server: &Mutex<Server>, output: &Mute
                 Err(_) => return,
             }
         };
+        let shown = shown.get_or_insert_with(|| {
+            let supported = lock(server).shows_progress();
+            Shown {
+                index: Progress::new("index", "Indexing", supported),
+                check: Progress::new("check", "Checking", supported),
+            }
+        });
         let Some(first) = first else {
             indexing = true;
             continue;
@@ -211,35 +231,64 @@ fn work(pending: Receiver<Option<String>>, server: &Mutex<Server>, output: &Mute
                 None => indexing = true,
             }
         }
-        if publish_diagnostics(stale, server, output).is_err() {
+        if publish_diagnostics(stale, server, output, &mut shown.check).is_err() {
             // The client is gone. Nothing left to publish to.
             return;
         }
     }
 }
 
+/// What the worker has the editor showing.
+struct Shown {
+    index: Progress,
+    check: Progress,
+}
+
 /// Take one step of the index, and whether there are more. A check runs without
 /// the server. A panic costs the step.
-fn index_step(server: &Mutex<Server>) -> bool {
-    let step = std::panic::catch_unwind(AssertUnwindSafe(|| lock(server).index_step()));
-    match step {
-        Ok(server::IndexStep::Done) | Err(_) => false,
-        Ok(server::IndexStep::Again) => {
-            std::thread::sleep(INDEX_PAUSE);
-            true
+fn index_step(
+    server: &Mutex<Server>,
+    output: &Mutex<Stdout>,
+    progress: &mut Progress,
+) -> io::Result<bool> {
+    let (step, status) = {
+        let mut server = lock(server);
+        let step = std::panic::catch_unwind(AssertUnwindSafe(|| server.index_step()));
+        (step, server.index_progress())
+    };
+    let more = !matches!(step, Ok(server::IndexStep::Done) | Err(_));
+    let messages = match status {
+        Some((mut message, percentage)) if more => {
+            if let Ok(server::IndexStep::Check(job)) = &step {
+                message = format!("{message} {}", file_name(job.path()));
+            }
+            progress.report(&message, percentage)
         }
+        _ => progress.end(),
+    };
+    // Ahead of the check, which is what the message is about.
+    send_all(output, &messages)?;
+    match step {
+        Ok(server::IndexStep::Done) | Err(_) => {}
+        Ok(server::IndexStep::Again) => std::thread::sleep(INDEX_PAUSE),
         Ok(server::IndexStep::Check(job)) => {
             let indexed = job.run();
             lock(server).record_index(indexed);
-            true
         }
     }
+    Ok(more)
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map_or_else(String::new, |name| name.to_string_lossy().into_owned())
 }
 
 fn publish_diagnostics(
     stale: BTreeSet<String>,
     server: &Mutex<Server>,
     output: &Mutex<Stdout>,
+    progress: &mut Progress,
 ) -> io::Result<()> {
     for uri in stale {
         // Copy the document out, then let go of the server: the check
@@ -256,15 +305,19 @@ fn publish_diagnostics(
         let Some(snapshot) = snapshot else {
             continue;
         };
+        let name = text::uri_to_path(&uri).map_or_else(String::new, |path| file_name(&path));
+        send_all(output, &progress.report(&name, None))?;
         // A panic in the frontend costs this document's diagnostics, not
         // the worker: the next edit gets another try.
         let Ok(analysis) =
             std::panic::catch_unwind(AssertUnwindSafe(|| server::analyse(&snapshot)))
         else {
+            send_all(output, &progress.end())?;
             continue;
         };
         let message = lock(server).record(analysis);
         send(output, &message)?;
+        send_all(output, &progress.end())?;
     }
     Ok(())
 }
@@ -279,6 +332,12 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn send_all(output: &Mutex<Stdout>, messages: &[Value]) -> io::Result<()> {
+    messages
+        .iter()
+        .try_for_each(|message| send(output, message))
 }
 
 fn send(output: &Mutex<Stdout>, message: &Value) -> io::Result<()> {
