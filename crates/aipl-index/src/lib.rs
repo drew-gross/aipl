@@ -89,15 +89,17 @@ pub struct Symbol {
     pub name_span: Span,
     /// For a [`SymbolKind::Case`], the variant it belongs to.
     pub parent: Option<String>,
-    /// For a [`SymbolKind::Case`] whose payload documents any of its slots, or a
-    /// [`SymbolKind::Function`] that documents any of its parameters: every slot or
-    /// parameter, in order, as it is spelled in `detail`, with its own `# ..`
+    /// For a [`SymbolKind::Case`] whose payload documents any of its slots, a
+    /// [`SymbolKind::Function`] that documents any of its parameters, or a
+    /// [`SymbolKind::Struct`] that documents any of its fields: every slot, parameter or
+    /// field, in order, as it is spelled in `detail`, with its own `# ..`
     /// lines. Empty for every other kind — and for one that documents none, so a docs
     /// page lists them only where there is something to say.
     pub slots: Vec<Slot>,
 }
 
-/// One payload slot of a documented case, or parameter of a documented function — see
+/// One payload slot of a documented case, parameter of a documented function, or field of a
+/// documented struct — see
 /// [`Symbol::slots`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Slot {
@@ -413,6 +415,25 @@ fn symbols(program: &Program, src: &str) -> Vec<Symbol> {
                 });
             }
             Item::Struct(s) => {
+                // The fields are listed one by one only when one has docs of its own, as a
+                // function's parameters are.
+                let slots = if s.fields.iter().any(|f| f.doc.is_some()) {
+                    s.fields
+                        .iter()
+                        .map(|f| Slot {
+                            detail: slot_detail(
+                                Some(&f.name.text),
+                                &f.ty,
+                                false,
+                                f.default.as_ref(),
+                                src,
+                            ),
+                            doc: f.doc.clone(),
+                        })
+                        .collect()
+                } else {
+                    Vec::new()
+                };
                 out.push(Symbol {
                     name: s.name.text.clone(),
                     kind: SymbolKind::Struct,
@@ -421,7 +442,7 @@ fn symbols(program: &Program, src: &str) -> Vec<Symbol> {
                     is_pub: s.is_pub,
                     name_span: s.name.span.clone(),
                     parent: None,
-                    slots: Vec::new(),
+                    slots,
                 });
             }
             Item::Variant(v) => {
@@ -854,6 +875,29 @@ fn helper(n: i64) !prints -> i64 {
         // A nullary case is just its name — and the one after a payload case,
         // which is where a naive `|` scan would drift.
         assert_eq!(idx.define("Empty").expect("Empty").detail, "Empty");
+    }
+
+    /// A struct's fields are listed, each with its own docs, once any field has
+    /// them; a struct with undocumented fields lists none.
+    #[test]
+    fn a_struct_lists_its_fields_when_one_is_documented() {
+        hosted();
+        let src = "struct Point {\n    # Across.\n    x: i64,\n    y: i64 = 0,\n}\nstruct Plain { x: i64 }\n";
+        let idx = FileIndex::parse("src/s.aipl", src).expect("indexes");
+        assert_eq!(
+            idx.define("Point").expect("Point").slots,
+            vec![
+                Slot {
+                    detail: "x: i64".to_string(),
+                    doc: Some("Across.".to_string()),
+                },
+                Slot {
+                    detail: "y: i64 = 0".to_string(),
+                    doc: None,
+                },
+            ]
+        );
+        assert!(idx.define("Plain").expect("Plain").slots.is_empty());
     }
 
     /// A case's slots are listed, each with its own docs, once any slot has

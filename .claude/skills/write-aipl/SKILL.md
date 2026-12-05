@@ -16,7 +16,7 @@ import { map, wrapping_add as +, equal as == } from builtins;   // operators: al
 import { helper, Struct } from "./other.aipl";
 import { parse, Json } from json;                          // a builtin *library*: a bare word, where a path is quoted
 import { tabulate } from tabulate;
-# Doc comment: `#` lines directly above the item. `//` is a plain comment.
+# Doc comment: `#` lines directly above the item (or a struct field, variant case, payload slot or parameter). `//` is a plain comment.
 pub fn f<T: any>(self: T[], n: i64 = 0, sep: str* = []) !prints -> T? { .. }.test({ assert(..); })
 pub struct P { x: i64, y: i64 = 0 }            // only `pub` items are importable, types too
 pub variant Shape = Circle(r: i64) | Square(i64) | Empty   // `pub` exports every case

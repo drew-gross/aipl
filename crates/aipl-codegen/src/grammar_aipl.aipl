@@ -707,6 +707,7 @@ fn items() -> Production<AiplTok, Ast>[] {
         Many(Named("field_decl"), sep=Lit(","), nested_in=BRACES, spaced=true),
     ]);
     let field_decl: Rule<AiplTok> = Then([
+        Many(Term(DocComment)),
         Term(Name),
         Lit(":"),
         Named("ty"),
@@ -4482,24 +4483,17 @@ fn lower_struct_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 
 fn lower_field_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
-
-    // Five positions is `name: T = default`, three is `name: T` — the rule's
-    // two alternatives, told apart by their own shape. Counting interior
-    // children and reading the first own token are the same question asked
-    // sideways, and an arm per alternative is the rule read back.
-    match (node.slots()) {
-        [n, _, t, _, d] => ok(AFieldDecl(FieldDecl {
-            name: n.slot_name(src, sp),
-            ty: as_ty(slot_kid(t, kids, sp)?, sp)?,
-            default: some(slot_expr(d, kids, sp)?),
-        })),
-        [n, _, t] => ok(AFieldDecl(FieldDecl {
-            name: n.slot_name(src, sp),
-            ty: as_ty(slot_kid(t, kids, sp)?, sp)?,
-            default: none,
-        })),
-        _ => err(ParseError { message: "a field declaration matched no alternative", span: sp }),
-    }
+    let own = node.own_texts(src);
+    // The name is the first of the rule's own tokens past the `# ..` lines.
+    let some(name) = node.tokens.find_if(|t| !src[t].starts_with('#')) else {
+        return err(ParseError { message: "a field declaration has no name", span: sp });
+    };
+    ok(AFieldDecl(FieldDecl {
+        name: span_str(src, name),
+        ty: as_ty(kid(kids, 0, sp)?, sp)?,
+        doc: doc_block(own.filter(|t| t.starts_with('#'))),
+        default: if (kids.len() == 2) { some(kid_expr(kids, 1, sp)?) } else { none },
+    }))
 }
 
 # The lowered child a slot names, or a refusal — `kid`'s counterpart for a
@@ -6126,6 +6120,17 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
 
     // A type is `pub` as a function is.
     assert(program_dump("pub struct P { x: i64 }") == "pub struct P(x: i64)");
+    // A field takes `# ..` lines of its own.
+    assert(
+        program_dump("""
+            struct P {
+                # across
+                # and more
+                x: i64,
+                y: i64 = 0,
+            }
+        """) == "struct P(doc(across\nand more) x: i64, y: i64 = 0)",
+    );
     assert(program_dump("pub variant V = A | B") == "pub variant V(A | B)");
     assert(program_dump("pub variant W = V without C") == "pub variant W = Without(V, C)");
     assert(program_dump("# Docs.\npub variant V = A") == "doc(Docs.) pub variant V(A)");
@@ -6786,7 +6791,7 @@ pub fn aipl_parses(src: str) -> bool {
     assert(
         why(
             "struct P {\n    x: i64,\n",
-        ) == "expected Name or `}`, found end of input (`{` at line 1 is never closed)",
+        ) == "expected DocComment, Name, or `}`, found end of input (`{` at line 1 is never closed)",
     );
 
     // The innermost open bracket is the one named, and its own line is the one

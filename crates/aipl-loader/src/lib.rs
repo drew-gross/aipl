@@ -1257,6 +1257,7 @@ fn rewrite_item(
                         .default
                         .as_ref()
                         .map(|d| rewrite_root(d, view, sc, &HashSet::new())),
+                    doc: fd.doc.clone(),
                 })
                 .collect(),
         }),

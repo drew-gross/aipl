@@ -110,7 +110,6 @@ fn joins_lines_and_keeps_blank_ones() {
 fn is_refused_anywhere_but_in_front_of_a_declaration() {
     for src in [
         "fn f() {\n    # not here\n    g();\n}",
-        "struct P {\n    # nor here\n    x: i64,\n}",
         "fn f() -> i64 {\n    1\n}\n# trailing, documenting nothing\n",
     ] {
         let message = err(src);
@@ -132,6 +131,18 @@ fn attaches_to_a_parameter() {
     assert_eq!(f.doc.as_deref(), Some("The fn."));
     let docs: Vec<Option<&str>> = f.sig.params.iter().map(|p| p.doc.as_deref()).collect();
     assert_eq!(docs, [Some("The count."), None]);
+}
+
+/// A struct field takes `# ..` lines of its own, which land on `FieldDecl::doc`.
+#[test]
+fn attaches_to_a_struct_field() {
+    let program = parse("struct P {\n    # Across.\n    x: i64,\n    y: i64,\n}");
+    let Item::Struct(s) = program.items.into_iter().next().expect("an item") else {
+        panic!("a struct");
+    };
+    assert_eq!(s.doc, None);
+    let docs: Vec<Option<&str>> = s.fields.iter().map(|f| f.doc.as_deref()).collect();
+    assert_eq!(docs, [Some("Across."), None]);
 }
 
 /// `//` comments are untouched — including the `////////` section banners this

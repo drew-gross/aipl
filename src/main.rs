@@ -1540,6 +1540,14 @@ fn doc_cmd(args: &[String]) -> Result<(), String> {
                 }
             }
         }
+        // A struct's fields are printed as `Struct.field`, as a function's parameters are.
+        if let aipl::ast::Item::Struct(s) = item {
+            for field in &s.fields {
+                if let Some(doc) = &field.doc {
+                    print_doc(&format!("{}.{}", s.name, field.name), doc);
+                }
+            }
+        }
         // A variant's cases carry docs of their own, printed as `Variant.Case`
         // so a case reads as the alternative of its type that it is.
         if let aipl::ast::Item::Variant(v) = item {

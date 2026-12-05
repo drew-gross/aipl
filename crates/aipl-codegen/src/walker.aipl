@@ -1560,9 +1560,10 @@ fn struct_fields(self: W, acc0: Doc[]) -> WDocs!FmtError {
     mut acc = acc0;
     while (w.more_before("}")) {
         let l = w.lead();
-        let f = l.w.bump();
+        let docs = l.w.doc_lines([]);
+        let f = docs.w.bump();
         let t = f.w.expect(":")?.w.ty()?;
-        let base = [l.doc, Text(f.text), Text(": "), t.doc];
+        let base = [l.doc, ..docs.docs, Text(f.text), Text(": "), t.doc];
         let d = if (t.w.peek_text() == "=") {
             t.w.spaced_default(base)?
         } else {
@@ -3865,6 +3866,12 @@ fn walker_of(src: str) -> W!FmtError {
         walker_of("pub  variant  W = V without A")?
             .item()
             .rendered(100)? == "pub variant W = V without A",
+    );
+    // A field's `# ..` lines stay above it, which breaks the list.
+    assert(
+        walker_of("struct S {\n# Across.\na : i64 , b : str }")?
+            .struct_item()
+            .rendered(100)? == "struct S {\n    # Across.\n    a: i64,\n    b: str,\n}\n",
     );
     assert(
         walker_of("struct S < T > { a : T , b : str }")?

@@ -1041,6 +1041,7 @@ pub struct TFieldDecl {
     pub name: SpanStr,
     pub ty: Ty,
     pub default: Option<TExpr<Ty>>,
+    pub doc: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1160,6 +1161,7 @@ impl TProgram {
                                 name: field.name.clone(),
                                 ty: field.ty.to_type(),
                                 default: field.default.as_ref().map(TExpr::erase),
+                                doc: field.doc.clone(),
                             })
                             .collect(),
                     }),

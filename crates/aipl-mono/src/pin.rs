@@ -1069,6 +1069,7 @@ fn pin_struct(decls: &Decls, s: &aipl_syntax::ast::StructDecl) -> Res<Option<TSt
             name: f.name.clone(),
             ty,
             default,
+            doc: f.doc.clone(),
         });
     }
     Ok(Some(TStructDecl {

@@ -592,6 +592,7 @@ fn field_decl(v: &FfiValue) -> R<ast::FieldDecl> {
         },
         ty: ty(field(v, "ty")?)?,
         default: maybe(field(v, "default")?, expr)?,
+        doc: maybe(field(v, "doc")?, text)?,
     })
 }
 

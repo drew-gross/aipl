@@ -832,6 +832,7 @@ fn lt_ty(
                             name: aipl_syntax::SpanStr::synthetic(format!("_{i}")),
                             ty: Type::TypeVar(tuple_var_name(i)),
                             default: None,
+                            doc: None,
                         })
                         .collect();
                     fields_map.insert(name.clone(), fs);
@@ -850,6 +851,7 @@ fn lt_ty(
                         name: aipl_syntax::SpanStr::synthetic(format!("_{i}")),
                         ty: instance_named(ty),
                         default: None,
+                        doc: None,
                     })
                     .collect();
                 fields_map.insert(name.clone(), fs);
@@ -1200,6 +1202,7 @@ impl GenericLowerer {
                     name: fd.name.clone(),
                     ty,
                     default: fd.default.clone(),
+                    doc: fd.doc.clone(),
                 });
             }
             self.synth.push(Item::Struct(StructDecl {
@@ -1481,6 +1484,7 @@ pub fn lower_generics(program: &Program) -> Result<Program, Error> {
                                     .map(|d| lc.lower_expr(d))
                                     .transpose()?,
                                 name: fd.name.clone(),
+                                doc: fd.doc.clone(),
                             })
                         })
                         .collect::<Result<_, Error>>()?,
@@ -1942,6 +1946,7 @@ pub fn monomorphize(
                     name: aipl_syntax::SpanStr::synthetic(fname),
                     ty,
                     default: None,
+                    doc: None,
                 })
                 .collect(),
         })

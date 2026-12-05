@@ -302,11 +302,13 @@ fn struct_with_fields() {
                 name: SpanStr::synthetic("x"),
                 ty: i64_ty(),
                 default: None,
+                doc: None,
             },
             FieldDecl {
                 name: SpanStr::synthetic("y"),
                 ty: i64_ty(),
                 default: None,
+                doc: None,
             },
         ]
     );

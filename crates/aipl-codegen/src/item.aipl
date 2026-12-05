@@ -280,7 +280,7 @@ pub struct Attributes {
 # attribute name, which is where a diagnostic about the attribute points.
 pub struct BenchmarkBlock { body: Expr, fns: Function[], span: Span }
 
-pub struct FieldDecl { name: SpanStr, ty: Ty, default: Expr? }
+pub struct FieldDecl { name: SpanStr, ty: Ty, default: Expr?, doc: str? = none }
 
 pub struct StructDecl {
     name: SpanStr,
@@ -507,7 +507,7 @@ fn show_param(self: Param) -> str {
 fn show_default(self: Expr?) -> str { self.map(|e| ` = {e.show_expr()}`).value_or("") }
 
 fn show_field_decl(self: FieldDecl) -> str {
-    `{self.name.text}: {self.ty.show_ty()}{show_default(self.default)}`
+    `{show_doc(self.doc)}{self.name.text}: {self.ty.show_ty()}{show_default(self.default)}`
 }
 
 fn show_case(self: VariantCase) -> str {

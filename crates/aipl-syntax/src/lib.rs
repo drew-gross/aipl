@@ -963,6 +963,8 @@ pub mod ast {
         pub name: SpanStr,
         pub ty: Type,
         pub default: Option<Expr>,
+        /// The field's `# ..` lines, joined with newlines.
+        pub doc: Option<String>,
     }
 
     /// `variant Shape = Circle(i64) | Rect(i64, i64) | Empty;` — a tagged sum

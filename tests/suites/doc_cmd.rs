@@ -125,3 +125,13 @@ fn scaled(
         "scaled\n    Scales.\n\nscaled.by\n    How many times over.\n\n"
     );
 }
+
+/// A struct's documented fields print as `Struct.field`, under the struct.
+#[test]
+fn prints_field_docs() {
+    let out = run_doc_named(
+        "fields",
+        "# A point.\nstruct Point {\n    # Across.\n    x: i64,\n    y: i64,\n}\n",
+    );
+    assert_eq!(out, "Point\n    A point.\n\nPoint.x\n    Across.\n\n");
+}
