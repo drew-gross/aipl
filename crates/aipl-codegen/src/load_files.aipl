@@ -989,12 +989,7 @@ fn viewed(
             if (!local.exported) {
                 return err(in_file(
                     file,
-                    // Joined, as a template cannot hold a backtick.
-                    [
-                        `"{name}" is private; mark it `,
-                        "`pub`",
-                        ` in {source_file} to import it`,
-                    ].join(sep=""),
+                    `"{name}" is private; mark it \`pub\` in {source_file} to import it`,
                     imported.span,
                 ));
             };
@@ -1138,14 +1133,9 @@ fn builtin_target(
     };
     let other = elsewhere.value_or_err(`"{name}" is not a builtin`)?;
     if (other == library) { return err(`"{name}" is not a builtin`); };
-    // Joined, as a template cannot hold a backtick.
-    let statement = `import \{ {name} \} from {other};`;
-    err([
-        `"{name}" is not in the {library} library; import it from {other}: `,
-        "`",
-        statement,
-        "`",
-    ].join(sep=""))
+    err(
+        `"{name}" is not in the {library} library; import it from {other}: \`import \{ {name} \} from {other};\``,
+    )
 }.test({
     fn target(library: str, name: str, local: str) -> Target!str {
         builtin_target(library, name, local, false, #{}, "/b")

@@ -1,0 +1,80 @@
+# The `join_literals` lint:
+#
+#     ["a ", `{b} `, "c"].join()
+#
+# — a list written out as literals and templates, joined with nothing or a literal between them,
+# is
+# one literal. A template holds a backtick (`\``) as readily as any other character.
+#
+# The hit points at the first element.
+
+import {
+    all,
+    as_case,
+    drop_first,
+    equal as ==,
+    first,
+    is_empty,
+    logical_and as &&,
+    logical_not as !,
+    logical_or as ||,
+    not_equal as !=,
+} from builtins;
+import { Join, TemplateConcat } from "../builtin_table.aipl";
+import { ArrayLit, Call, Expr, KwArg, Str } from "../expr.aipl";
+import { lint_with_messages } from "./lint.aipl";
+import { LintHit, lint_message } from "./lint_hit.aipl";
+
+# Whether `self` is a string literal or a template.
+fn is_text_literal(self: Expr) -> bool {
+    match (self.kind) {
+        Str(..) => true,
+        Call(_, _, _, callee) => callee == TemplateConcat,
+        _ => false,
+    }
+}
+
+# Whether `self`, the arguments of a `join` after its receiver, put a literal or nothing between
+# the elements.
+fn is_literal_separator(self: Expr[]) -> bool {
+    self.all(|argument| match (argument.kind) {
+        KwArg(name, value, _) => name == "sep" && value.is_text_literal(),
+        _ => argument.is_text_literal(),
+    })
+}
+
+# The hit for the call `self`, when it joins a list of literals.
+pub fn join_literals(self: Call(_, arguments, _, callee)) -> LintHit? {
+    if (callee != Join) { return none; };
+    let ArrayLit(elements) = arguments.first()?.kind.as_case::<ArrayLit>()?;
+    let [first, ..] = elements else { return none; };
+    if (!elements.all(is_text_literal) || !arguments.drop_first().is_literal_separator()) {
+        return none;
+    };
+    some(lint_message(
+        "a joined list of literals is one literal — write it as a single string or template",
+        span=first.span,
+    ))
+}.test({
+    let hit = [
+        "a joined list of literals is one literal — write it as a single string or template",
+    ];
+    assert(lint_with_messages("""fn f() { ["a", `b {c}`].join() }""", "join_literals")? == hit);
+    assert(lint_with_messages("""fn f() { ["a", "b"].join(sep=", ") }""", "join_literals")? == hit);
+
+    // Not the shape: an element or a separator that is computed, a spread, a list that is not
+    // written out, an empty one, and a last separator of its own.
+    assert(lint_with_messages("""fn f() { ["a", b].join() }""", "join_literals")?.is_empty());
+    assert(
+        lint_with_messages("""fn f() { ["a", "b"].join(sep=s) }""", "join_literals")?.is_empty(),
+    );
+    assert(lint_with_messages("""fn f() { ["a", ..b].join() }""", "join_literals")?.is_empty());
+    assert(lint_with_messages("fn f() { xs.join() }", "join_literals")?.is_empty());
+    assert(lint_with_messages("fn f() { [].join() }", "join_literals")?.is_empty());
+    assert(
+        lint_with_messages(
+            """fn f() { ["a", "b"].join(sep=", ", final_sep=" and ") }""",
+            "join_literals",
+        )?.is_empty(),
+    );
+})

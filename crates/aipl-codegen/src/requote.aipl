@@ -246,7 +246,7 @@ pub fn requote(self: str) -> str {
 
     // A raw template holds a backtick verbatim, so it is where a value with
     // both quotes and backticks goes.
-    assert(requote(`"\\"\`b\`\\""`) == ["```", ```"`b`"```, "```"].join());
+    assert(requote(`"\\"\`b\`\\""`) == """```"`b`"```""");
 
     // A block whose value holds a newline stays as written; so does a
     // single-line literal with a newline escape, save for the `"`/`` ` `` swap.
@@ -428,7 +428,7 @@ pub fn retemplate(
     assert(retemplate(true, ["""\{a\} """, ""], ["x"]) == """`\{a\} {x}`""");
     // A raw segment with a backslash or backtick would need escapes: stays raw.
     assert(retemplate(true, ["""C:\dir """, ""], ["x"]) == """```C:\dir {x}```""");
-    assert(retemplate(true, ["`code` ", ""], ["x"]) == ["```", "`code` {x}", "```"].join());
+    assert(retemplate(true, ["`code` ", ""], ["x"]) == "````code` {x}```");
 
     // A single segment whose escapes are all backslashes goes raw and sheds
     // them; one with a control-character or backtick escape has nowhere to

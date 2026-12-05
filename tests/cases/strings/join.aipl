@@ -5,11 +5,15 @@
 import { equal as ==, join, split } from builtins;
 
 fn rejoin(s: str, sep: str) -> str { s.split(sep).join(sep=sep) }.test({
-    assert(["a", "b", "c"].join(sep="hi") == "ahibhic");
-    assert(["a", "b", "c"].join(sep="") == "abc"); // empty separator
-    assert(["solo"].join(sep=", ") == "solo"); // single element: no separator
+    assert(["a", "b", "c"].join(sep="hi") == "ahibhic"); #[allow]
+    // empty separator
+    assert(["a", "b", "c"].join(sep="") == "abc"); #[allow]
+    // single element: no separator
+    assert(["solo"].join(sep=", ") == "solo"); #[allow]
     assert(join([], sep=", ") == ""); // empty array
-    assert(["", "x", ""].join(sep="-") == "-x-"); // empty parts are kept
-    assert(["one", "two"].join(sep=" big sep ") == "one big sep two"); // heap result
+    // empty parts are kept
+    assert(["", "x", ""].join(sep="-") == "-x-"); #[allow]
+    // heap result
+    assert(["one", "two"].join(sep=" big sep ") == "one big sep two"); #[allow]
     assert(rejoin("a,bb,ccc", ",") == "a,bb,ccc"); // split then join round-trips
 })

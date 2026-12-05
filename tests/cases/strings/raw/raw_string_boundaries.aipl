@@ -16,9 +16,9 @@ test({
             set out = `{out}{text}`;
         },
     } {
-        print(["[", "", "]"].join());
-        print(["[", "", "]"].join());
-        print(["[", "kept  ", "]"].join());
+        print(["[", "", "]"].join()); #[allow]
+        print(["[", "", "]"].join()); #[allow]
+        print(["[", "kept  ", "]"].join()); #[allow]
     };
     assert(out == """
         []

@@ -39,6 +39,7 @@ import { import_non_aipl_file } from "./import_non_aipl_file.aipl";
 import { interp_literal } from "./interp_literal.aipl";
 import { interp_to_str } from "./interp_to_str.aipl";
 import { is_empty_longhand } from "./is_empty_longhand.aipl";
+import { join_literals } from "./join_literals.aipl";
 import { len_gt_zero } from "./len_gt_zero.aipl";
 import { let_else_as_case } from "./let_else_as_case.aipl";
 import { let_else_only } from "./let_else_only.aipl";
@@ -160,6 +161,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "value_or_same_literal", run: OfCall(value_or_same_literal) },
         Lint { name: "map_constant_repeat", run: OfCall(map_constant_repeat) },
         Lint { name: "map_find_if_some", run: OfCall(map_find_if_some) },
+        Lint { name: "join_literals", run: OfCall(|call| [..call.join_literals()]) },
         Lint { name: "map_pair_to_dict", run: OfCall(|call| [..call.map_pair_to_dict()]) },
         Lint { name: "with_value_or_self", run: OfCall(with_value_or_self) },
         Lint { name: "case_of_equal_matches", run: OfCall(case_of_equal_matches) },

@@ -26,6 +26,6 @@ fn row(cells: str[]) -> str { cells.join(sep="|", leading_sep=true, trailing_sep
     assert([[true], [false]].join(sep=false, trailing_sep=true) == [true, false, false, false]);
     assert([[1]][..0].join(sep=0, leading_sep=true, trailing_sep=true).is_empty());
     // Chosen at run time.
-    let wanted = ["a"].join(sep="-") == "a";
+    let wanted = ["a"].join(sep="-") == "a"; #[allow]
     assert(["a"].join(sep="-", leading_sep=wanted) == "-a");
 })
