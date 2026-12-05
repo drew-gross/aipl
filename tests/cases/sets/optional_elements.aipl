@@ -1,0 +1,37 @@
+# A set holds optionals, told apart by their structural `==`: one `none`, and one `some` of each
+# value.
+
+import { collect_some, equal as ==, len, print, to_str } from builtins;
+import { difference, has, set_map, to_set, union } from sets;
+
+struct Point { x: i64 }
+
+fn named(self: str) -> str? { if (self == "skip") { none } else { some(`{self} on the heap`) } }
+
+# `main`, as the leak gate holds an instrumented run to freeing what the sets own.
+fn main() !prints {
+    let found = #{"a rather long first name", "skip", "a rather long second name"}.set_map(named);
+    print(to_str(found.len()));
+    print(to_str(found.collect_some().len()));
+    print(to_str(found.has(none)));
+    print(to_str(found.has(named("a rather long first name"))));
+
+    // Built from equal heap values, which are one element.
+    let twice = [named("one"), none, named("one"), none].to_set();
+    print(to_str(twice.len()));
+    print(to_str(found.union(twice).len()));
+    print(to_str(found.difference(twice).len()));
+
+    print(to_str(#{some(Point { x: 1 }), some(Point { x: 1 }), none}.len()));
+    print(to_str(#{some(some(1)), some(none), none, some(some(1))}.len()));
+}
+--- stdout ---
+3
+2
+true
+true
+2
+4
+2
+2
+3

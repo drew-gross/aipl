@@ -3,7 +3,7 @@ import { to_set } from sets;
 
 fn bag(xs: F64[]) -> #{F64} { xs.to_set() }
 --- check --compile ---
-error: fn "bag": a set element must be an integer (i8..i64, u8..u64), bool, char, str, struct or variant, got IEEE754Float64
+error: fn "bag": a set element must be an integer (i8..i64, u8..u64), bool, char, str, struct or variant, or an optional of one, got IEEE754Float64
  --> ./tests/cases/floats/err_float_set.aipl:4:4
   |
 4 | fn bag(xs: F64[]) -> #{F64} { xs.to_set() }

@@ -55,7 +55,6 @@ import {
     push,
     read_file_to_string,
     reverse,
-    sort,
     split,
     starts_with,
     to_dict,
@@ -109,7 +108,7 @@ import { operator_named_forms, operator_spellings } from "./operator_named_forms
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { parse_test_section_header } from "./parse_test_section_header.aipl";
 import { split_test_sections } from "./split_test_sections.aipl";
-import { has, to_set, union } from sets;
+import { has, set_map, to_set, union } from sets;
 
 # Where a file waiting to be loaded was asked for.
 struct ImportedBy { importer: str, written: str, span: Span }
@@ -369,14 +368,16 @@ pub fn load_files(
         // In an order of their own: a file's index is its place in the load order and
         // is in the name of everything it defines, so the same program must get the
         // same names, and the same IR, from one run to the next.
-        // A loop, as an unordered set maps only to a set, which cannot hold an optional.
-        mut files: str[] = []; #[allow]
-        for (let callee : #{..present, ..companions(present)}) {
-            if (let some(file) = source_file(callee)) { set files.push(`{builtin_dir}/{file}`); };
+        let wanted_builtins = #{..present, ..companions(present)}
+            .set_map(source_file)
+            .collect_some()
+            .map(|file| `{builtin_dir}/{file}`)
+            .filter(|path| !builtin_paths.has(path))
+            .to_set();
+        set builtin_paths.union(wanted_builtins);
+        for (let path : wanted_builtins) {
+            set queue.push(Builtin(path));
         }
-        let wanted = files.sort().filter(|path| !builtin_paths.has(path));
-        set builtin_paths.union(wanted.to_set());
-        set queue.extend(wanted.reverse().map(Builtin));
     }
 
     // The files that parsed, in order, and every file's problems, those it has with the other files

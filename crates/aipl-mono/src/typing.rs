@@ -305,11 +305,12 @@ impl<'a> TypeValidator<'a> {
     /// The cases of a variant-typed value: a concrete named variant, or an
     /// (abstract) generic-variant application `Emit<K>` (template cases with its
     /// type variables substituted). Lets a `match` on such a value resolve.
-    /// Whether `t` can be a set's element: a scalar or `str`, or a struct or
-    /// variant, whose elements are told apart by its structural `==`.
+    /// Whether `t` can be a set's element: a scalar or `str`, or a struct, variant
+    /// or optional of one of these, whose elements are told apart by structural `==`.
     fn is_set_member(&self, t: &Type) -> bool {
         is_set_elem(t)
             || match t {
+                Type::Optional(inner) => self.is_set_member(inner),
                 Type::Named(n) => {
                     self.struct_fields(n).is_some() || self.variant_cases(n).is_some()
                 }
@@ -532,7 +533,7 @@ impl TypeValidator<'_> {
                     check_ordered_elem(inner, *order, type_params, ctx)
                 } else {
                     Err(Error::msg(format!(
-                        "{ctx}: a set element must be an integer (i8..i64, u8..u64), bool, char, str, struct or variant, got {}",
+                        "{ctx}: a set element must be an integer (i8..i64, u8..u64), bool, char, str, struct or variant, or an optional of one, got {}",
                         tyname(inner)
                     )))
                 }

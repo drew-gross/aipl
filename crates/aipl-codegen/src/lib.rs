@@ -13443,11 +13443,16 @@ fn array_drop_fn_addr<M: Module>(
     fn_addr_or_zero(builder, module, id)
 }
 
-/// Whether `elem` is a struct or variant, which a set holds by comparing whole
-/// values with the type's structural equality.
+/// Whether `elem` is a struct, variant or optional, which a set holds by comparing
+/// whole values with the type's structural equality.
 fn is_composite_set_elem(elem: &ConcreteType, structs: &HashMap<String, TypeDef>) -> bool {
-    matches!(elem, ConcreteType::Named(n)
-        if structs.get(n).is_some_and(|d| d.as_struct().is_some() || d.as_variant().is_some()))
+    match elem {
+        ConcreteType::Optional(_) => true,
+        ConcreteType::Named(n) => structs
+            .get(n)
+            .is_some_and(|d| d.as_struct().is_some() || d.as_variant().is_some()),
+        _ => false,
+    }
 }
 
 /// The address of the function a set of `elem` compares two elements with, or
@@ -24581,7 +24586,7 @@ fn compile_expr_inner<M: Module>(
                         if !is_set_elem(&t) && !is_composite_set_elem(&t, structs) {
                             return Err(Error::at(
                                 format!(
-                                    "set elements must be an integer (i8..i64, u8..u64), bool, char, str, struct or variant, got {}",
+                                    "set elements must be an integer (i8..i64, u8..u64), bool, char, str, struct or variant, or an optional of one, got {}",
                                     type_name(&t)
                                 ),
                                 el.span.clone(),

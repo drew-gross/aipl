@@ -396,18 +396,28 @@ impl Table {
                 }
                 self.unify(r1, r2)
             }
-            _ => Err(format!("{} is not {}", self.show(&a), self.show(&b))),
+            _ => Err(format!(
+                "{} is not {}",
+                self.show_unsettled(&a),
+                self.show_unsettled(&b)
+            )),
         }
     }
 
     /// `t` as a pinned type. A variable nothing constrained takes its kind's default.
     fn resolve(&self, t: &It) -> Ty {
-        let boxed = |t: &It| Box::new(self.resolve(t));
+        self.resolve_or(t, None)
+    }
+
+    /// [`Self::resolve`], with `unknown`, when given, standing for a variable that nothing
+    /// constrained to any kind of type, in place of the default.
+    fn resolve_or(&self, t: &It, unknown: Option<&Ty>) -> Ty {
+        let boxed = |t: &It| Box::new(self.resolve_or(t, unknown));
         match self.shallow(t) {
             It::Unit => Ty::Unit,
             It::Prim(p) => Ty::Primitive(p),
             It::Named(n) => Ty::Named(n),
-            It::Without(t, _) => self.resolve(&t),
+            It::Without(t, _) => self.resolve_or(&t, unknown),
             It::Case(t) => Ty::Case(boxed(&t)),
             It::Rigid(v) => Ty::Var(v),
             It::Opt(t) => Ty::Optional(boxed(&t)),
@@ -421,7 +431,7 @@ impl Table {
                 },
             ),
             It::Gen(base, args) => {
-                let args: Vec<Ty> = args.iter().map(|a| self.resolve(a)).collect();
+                let args: Vec<Ty> = args.iter().map(|a| self.resolve_or(a, unknown)).collect();
                 if args.iter().any(Ty::mentions_var) {
                     Ty::Generic(base, args)
                 } else {
@@ -437,7 +447,7 @@ impl Table {
             It::Dict(k, v) => Ty::Dict(boxed(&k), boxed(&v)),
             It::Res(a, b) => Ty::Result(boxed(&a), boxed(&b)),
             It::Fn(ps, r, effects, mutating) => Ty::Fn(
-                ps.iter().map(|p| self.resolve(p)).collect(),
+                ps.iter().map(|p| self.resolve_or(p, unknown)).collect(),
                 boxed(&r),
                 effects,
                 mutating,
@@ -445,6 +455,7 @@ impl Table {
             It::Var(v) => match self.slots[v].kind {
                 Kind::Float => Ty::Primitive(Primitive::F64),
                 Kind::Any if self.slots[v].diverges => Ty::Never,
+                Kind::Any if unknown.is_some() => unknown.expect("just checked").clone(),
                 Kind::Int | Kind::Any => Ty::Primitive(Primitive::I64),
                 Kind::Brace => Ty::Set(
                     Box::new(Ty::Primitive(Primitive::I64)),
@@ -456,6 +467,12 @@ impl Table {
 
     fn show(&self, t: &It) -> String {
         aipl_syntax::type_name(&self.resolve(t).to_type())
+    }
+
+    /// [`Self::show`], with `_` for a type nothing constrained rather than its default.
+    fn show_unsettled(&self, t: &It) -> String {
+        let unknown = Ty::Var("_".to_string());
+        aipl_syntax::type_name(&self.resolve_or(t, Some(&unknown)).to_type())
     }
 }
 
