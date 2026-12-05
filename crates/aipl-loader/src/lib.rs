@@ -69,13 +69,18 @@ pub fn load_program(root: &Path) -> Result<Program, Diagnostics> {
 pub fn load_program_rooted(root: &Path, project_root: &Path) -> Result<Program, Diagnostics> {
     let root_canon = canonicalize(root)?;
     refuse_sectioned_root(&root_canon)?;
-    load_program_checked(root, project_root)
+    load_program_checked(root, project_root, &ParseCache::default())
 }
 
 /// [`load_program_rooted`] for the file `aipl check` was pointed at, which is the one file that may
 /// have `--- section ---` blocks: they are what it is checked against. Every file it imports is
 /// still refused if it has any.
-pub fn load_program_checked(root: &Path, project_root: &Path) -> Result<Program, Diagnostics> {
+/// A file `cache` holds is neither read nor parsed.
+pub fn load_program_checked(
+    root: &Path,
+    project_root: &Path,
+    cache: &ParseCache,
+) -> Result<Program, Diagnostics> {
     require_source_extension(root)?;
     let root_canon = canonicalize(root)?;
     // The project root is canonicalized so it shares a spelling with the file paths it is
@@ -86,7 +91,7 @@ pub fn load_program_checked(root: &Path, project_root: &Path) -> Result<Program,
         &root_canon,
         project_root.canonicalize().ok().as_deref(),
         ImportedTests::Dropped,
-        &ParseCache::default(),
+        cache,
     )
 }
 
@@ -250,8 +255,9 @@ pub fn load_program_sources_embedding(
 
 /// What a host keeps of the files it has loaded, so that a later load neither
 /// reads nor parses them. The host answers for it being current: it calls
-/// [`ParseCache::invalidate`] for each file that changes. For loads with no
-/// project root. Loads on several threads may share one.
+/// [`ParseCache::invalidate`] for each file that changes. The loads sharing one
+/// all have the same project root, or none, since what is parsed of a file names
+/// it relative to that. Loads on several threads may share one.
 #[derive(Default)]
 pub struct ParseCache {
     held: Mutex<Held>,
@@ -295,10 +301,13 @@ impl ParseCache {
     /// What is held now that a load of `queue` may use, and how many
     /// invalidations there had been. A file `queue` supplies another text for
     /// is left out.
-    fn snapshot(&self, queue: &[Pending]) -> (u64, Parses) {
+    fn snapshot(&self, queue: &[Pending], builtin_dir: &Path) -> (u64, Parses) {
         let held = self.lock();
         let mut files = held.files.clone();
         for pending in queue {
+            if is_builtin_root(pending, builtin_dir) {
+                files.remove(pending.path());
+            }
             if let Pending::Text { path, source } = pending {
                 if files
                     .get(path)
@@ -314,7 +323,14 @@ impl ParseCache {
     /// Give each of `files` that came from `given` what was parsed of it, and
     /// keep what was parsed of the rest. `given` and `since` are what
     /// [`ParseCache::snapshot`] returned for the load of `queue`.
-    fn settle(&self, since: u64, given: &Parses, queue: &[Pending], files: &mut [LoadedFile]) {
+    fn settle(
+        &self,
+        since: u64,
+        given: &Parses,
+        queue: &[Pending],
+        builtin_dir: &Path,
+        files: &mut [LoadedFile],
+    ) {
         let mut held = self.lock();
         for file in files {
             if let Some(parsed) = given.get(&file.path) {
@@ -331,7 +347,10 @@ impl ParseCache {
                 .invalidated
                 .iter()
                 .any(|(path, &at)| at > since && file.path.starts_with(path));
-            if supplied || file.embeds || outdated {
+            let builtin_root = queue.iter().any(|pending| {
+                pending.path() == file.path && is_builtin_root(pending, builtin_dir)
+            });
+            if supplied || builtin_root || file.embeds || outdated {
                 continue;
             }
             let parsed = ParsedFile {
@@ -445,11 +464,26 @@ pub enum Pending {
 }
 
 impl Pending {
+    fn path(&self) -> &Path {
+        match self {
+            Pending::Read { path } | Pending::Text { path, .. } | Pending::Data { path, .. } => {
+                path
+            }
+        }
+    }
+
     fn root(path: &Path) -> Pending {
         Pending::Read {
             path: path.to_path_buf(),
         }
     }
+}
+
+/// Whether `pending` is a builtin's own file, loaded as a root. Its text is the
+/// one it has on the disk, where the same path loaded as a builtin has the text
+/// the compiler carries, so neither may stand in for the other.
+fn is_builtin_root(pending: &Pending, builtin_dir: &Path) -> bool {
+    pending.path().starts_with(builtin_dir)
 }
 
 /// What loads the files of a program: the dogfooded `load_files`, run through the embedding FFI
@@ -502,9 +536,9 @@ fn load_files(
          (call install_parser_hooks first)",
     );
     let builtin_dir = aipl_syntax::builtin::Builtin::source_dir(&builtin_root(project_root));
-    let (since, given) = cache.snapshot(&queue);
+    let (since, given) = cache.snapshot(&queue, &builtin_dir);
     let mut files = hook(&queue, root, project_root, &builtin_dir, &given)?;
-    cache.settle(since, &given, &queue, &mut files);
+    cache.settle(since, &given, &queue, &builtin_dir, &mut files);
     Ok(files
         .into_iter()
         .map(|file| (file.path.clone(), file))

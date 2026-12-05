@@ -100,6 +100,31 @@ fn bare_check_runs_every_file_under_the_working_directory() {
 }
 
 #[test]
+fn files_in_a_batch_that_import_the_same_file_all_check() {
+    let library = "pub fn helper() -> i64 { 1 }\n";
+    let user =
+        "import { equal as == } from builtins;\nimport { helper } from \"./library.aipl\";\n\n\
+                fn a() -> i64 { helper() }.test({\n    assert(a() == 1);\n})\n";
+    // One worker, so the files after the first use what was parsed for it.
+    let (stdout, stderr, code) = check_tree(
+        "shared_import",
+        &[
+            ("a.aipl", user),
+            ("b.aipl", user),
+            ("library.aipl", library),
+        ],
+        &["--jobs", "1"],
+    );
+    assert_eq!(
+        stdout,
+        "./a.aipl:\n    a: 1 assertion passed\n./b.aipl:\n    a: 1 assertion passed\n\
+         3 files, 2 tests: 2 passed, 0 failed\n"
+    );
+    assert_eq!(stderr, "");
+    assert_eq!(code, 0);
+}
+
+#[test]
 fn batch_failures_name_the_file_they_came_from() {
     let (stdout, _stderr, code) = check_tree(
         "attribute",

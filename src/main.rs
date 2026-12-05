@@ -463,6 +463,7 @@ fn check_file(
     parts: Parts,
     run: &mut TestRun,
     dbg: DebugOptions,
+    parsed: &loader::ParseCache,
 ) -> Result<Checked, String> {
     let render = |e| render_err_at(&staged.entry, label, e);
     if let (Some(section_label), Some(_)) = (section_label, &spec.errors) {
@@ -488,7 +489,8 @@ fn check_file(
             ran_tests: false,
         });
     }
-    let program = loader::load_program_checked(&staged.entry, &staged.root).map_err(render)?;
+    let program =
+        loader::load_program_checked(&staged.entry, &staged.root, parsed).map_err(render)?;
     // A `.benchmark` block can be wrong in a way its types and effects do not
     // say; that is reported up front, like a type error, and nothing runs.
     let faults = aipl::benchmark_diagnostics(&program);
@@ -852,8 +854,17 @@ fn check_resolved(
     parts: Parts,
     run: &mut TestRun,
     dbg: DebugOptions,
+    parsed: &loader::ParseCache,
 ) -> Result<Checked, String> {
     let section_label = sections.then(|| section_label(path, project_root));
+    // A file with companions is rooted in its own scratch directory, so nothing parsed for it
+    // is of use to another file, nor theirs to it.
+    let own = loader::ParseCache::default();
+    let parsed = if spec.extra_files.is_empty() {
+        parsed
+    } else {
+        &own
+    };
     let mut checked = in_staged_dir(path, spec, project_root, |staged| {
         check_file(
             staged,
@@ -864,6 +875,7 @@ fn check_resolved(
             parts,
             run,
             dbg,
+            parsed,
         )
     })??;
     // The `check` sections for parts this run left out. A file that holds a `check --compile` section is a
@@ -977,6 +989,7 @@ fn check_path(
     baseline: Option<&sections::Baseline>,
     parts: Parts,
     dbg: DebugOptions,
+    parsed: &loader::ParseCache,
 ) -> CheckResult {
     // The parts the file's own `check` sections pin are run for the sections (see
     // `check_resolved`), not here: a section that records a failing run must not fail the file.
@@ -1018,6 +1031,9 @@ fn check_path(
     } else {
         Formatting::Clean
     };
+    if formatting == Formatting::Rewritten {
+        parsed.invalidate(path);
+    }
     // Formatting moved the lines a recorded diagnostic names, so what follows reads the new text.
     if formatting == Formatting::Rewritten && spec.is_some() {
         spec = Some(spec_of(&src, label));
@@ -1035,6 +1051,7 @@ fn check_path(
                 parts,
                 &mut run,
                 dbg,
+                parsed,
             )
         })
     } else {
@@ -1052,6 +1069,9 @@ fn check_path(
     let outcome = outcome.map(|mut checked| {
         if fix {
             apply_fixes(path, &mut checked);
+            if !checked.fixed.is_empty() {
+                parsed.invalidate(path);
+            }
         }
         checked
     });
@@ -1222,6 +1242,10 @@ fn check_cmd(args: &[String]) -> ExitCode {
         std::sync::Mutex::new((0..resolved.len()).map(|_| None).collect());
     let ready = std::sync::Condvar::new();
 
+    // What each file imports is parsed once for the whole batch. It takes the files to stay as
+    // they are meanwhile, but for what `--fix` rewrites.
+    let parsed = loader::ParseCache::default();
+
     let mut totals = BatchTotals::default();
     let mut passed = true;
     std::thread::scope(|scope| {
@@ -1257,6 +1281,7 @@ fn check_cmd(args: &[String]) -> ExitCode {
                                     baseline.as_ref(),
                                     parts,
                                     dbg,
+                                    &parsed,
                                 )
                             }));
                         let result = checked.unwrap_or_else(|panic| {
@@ -1420,7 +1445,8 @@ fn report_file(
 ) -> Result<aipl::perf::PerfStats, String> {
     let render = |e| render_err_at(&staged.entry, label, e);
     // A report is what a file's `--- report ---` section is checked against.
-    let program = loader::load_program_checked(&staged.entry, &staged.root).map_err(render)?;
+    let program = loader::load_program_checked(&staged.entry, &staged.root, &Default::default())
+        .map_err(render)?;
     let stem = staged
         .entry
         .file_stem()
