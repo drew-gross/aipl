@@ -226,8 +226,15 @@ pub fn load_files(
     // the order they went in, which is the order the files were tried in.
     mut results: #{str: FileResult} = #{};
 
-    // What the files so far reach, for the builtins they call without any file naming them.
-    mut present: #{Callee} = #{};
+    // What the files so far reach, for the builtins they call without any file naming them. A root
+    // that is a builtin's own file defines its builtin rather than importing it, so that one starts
+    // out here, for the sake of its companions.
+    mut present = loadable
+        $path()
+        .filter(is_builtin_impl_path)
+        .map(|path| callee_implemented_in(path.file_label()))
+        .collect_some()
+        .to_set();
     while (let some(next) = queue.last()) {
         set queue = queue.drop_last();
 
@@ -333,7 +340,7 @@ pub fn load_files(
         // import, and one already loaded or queued is skipped when its turn comes. A
         // file that follows can add to what is reached, which is why this is asked
         // after each one: the companions need every file's imports to decide.
-        set present.union(loaded.reached(BUILTIN_TABLE, builtin_paths.has(path)));
+        set present.union(loaded.reached(BUILTIN_TABLE));
 
         // In an order of their own: a file's index is its place in the load order and
         // is in the name of everything it defines, so the same program must get the
@@ -691,10 +698,9 @@ fn stub(
     declarations,
 }
 
-# The AIPL-implemented builtins `self` reaches: every one it imports, the ones its syntax is
-# written as, and, when it is a builtin's own file, the one it implements (the root of `aipl check`
-# defines its builtin rather than importing it).
-fn reached(self: LoadedFile, table: BuiltinEntry[], is_builtin: bool) -> #{Callee} {
+# The builtins `self` reaches, however each is implemented: every one it imports, and the ones its
+# syntax is written as.
+fn reached(self: LoadedFile, table: BuiltinEntry[]) -> #{Callee} {
     let imported = self.imports
         .collect_arms::<FromLibrary>()
         .map(|bringing| bringing.names.map(|name| table.imported_callee(
@@ -703,12 +709,7 @@ fn reached(self: LoadedFile, table: BuiltinEntry[], is_builtin: bool) -> #{Calle
         )))
         .join()
         .collect_some();
-    let implemented = if (is_builtin) {
-        callee_implemented_in(self.path.file_label())
-    } else {
-        none
-    };
-    [..imported, ..self.syntax_builtins, ..implemented].to_set()
+    [..imported, ..self.syntax_builtins].to_set()
 }
 
 # Whether `self` is an AIPL-implemented builtin's source: `aipl-mono/src/builtin_<name>.aipl`.

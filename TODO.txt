@@ -1020,6 +1020,7 @@ vscode:
   discoverServer is a terrible idea. The vscode extension should operator on the principle of aipl projects are expected to check in the compiler (this is awkward for this project, for now just have it get the one from the wc project I guess?)
 
 handoff:
+  regenerate until stable
   I have some new guidance for handoff: when making a change that require the "bootstrap" flow, rather than running handoff twice, regenerate the ir manually and only run handoff on the new IR. This is a modification of the previous guidance to not hand-drive handoff, not a revocation of it, this exception applies because the run-handoff-twice approach ends up running some slow stages twice and I'd like to shortcut that specifically.
   maybe make handoff regenerated staged IR first, to avoid having to run many of the tests twice?
   make a "background handoff" mode to run when I'm playing games

@@ -341,9 +341,9 @@
             <a class="anchor" href="#item-reached">reached</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn reached(self: LoadedFile, table: BuiltinEntry[], is_builtin: bool) -&#62; #{Callee}</code></pre>
+          <pre class="signature"><code>fn reached(self: LoadedFile, table: BuiltinEntry[]) -&#62; #{Callee}</code></pre>
 
-          <div class="doc"><p>The AIPL-implemented builtins <code>self</code> reaches: every one it imports, the ones its syntax is written as, and, when it is a builtin's own file, the one it implements (the root of <code>aipl check</code> defines its builtin rather than importing it).</p></div>
+          <div class="doc"><p>The builtins <code>self</code> reaches, however each is implemented: every one it imports, and the ones its syntax is written as.</p></div>
 
 
 

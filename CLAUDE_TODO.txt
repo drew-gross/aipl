@@ -224,3 +224,4 @@ lsp:
   find-references of a keyword parameter of a private function still scans the workspace; only its own file can name it (`Navigation::is_file_local`)
 sets: a generic builtin can build a set of an element type that is refused when written (`s.set_map(f)` with `f` returning `str?`, so `#{str?}`): it compiles and silently loses elements; the checker should refuse the instance
 sets: spreading an unordered set into an array literal (`[..s]`) passes the checker and fails in codegen with an internal name (`binding "$inl184_$arr": expected T[], got #{T}`)
+handoff: a loader change that alters load order needs two IR regenerations (the first is built by the old loader); the gate regenerates once, then fails at the final run with checked_in_ir_is_current. Regenerate until the fingerprint settles
