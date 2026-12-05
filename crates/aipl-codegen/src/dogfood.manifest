@@ -19,7 +19,7 @@
 ; entry parse_spec 94 str -> __m81__Spec!str
 ; entry parse_and_partial_load 92 str -> __m208__PartialLoad!__m83__ParseFailure
 ; entry parse_and_bake 93 str str -> __m208__PartialLoad!__m83__ParseFailure
-; entry load_files 90 __m212__Pending[] str str? str -> __m212__LoadedFile[]!__m212__Diagnostic[]
+; entry load_files 90 __m212__Pending[] str str? str #{str:__m212__LoadedFile} -> __m212__LoadedFile[]!__m212__Diagnostic[]
 ; entry root_label 82 str str? -> str
 ; entry test_fn_name 85 str -> str
 ; entry format_source 86 str u64 -> str!__m216__FmtError
@@ -80,11 +80,11 @@
 ; struct __m125__FilledHit 48 message@0:str span@24:__builtin_Span squelchable@40:bool
 ; struct __m83__ParseFailure 24 errors@0:__m111__ParseError[]
 ; struct __m111__ParseError 40 message@0:str span@24:__builtin_Span
-; variant __m212__Pending 128 Read(8:str,32:__m212__ImportedBy?) Text(8:str,32:str) Builtin(8:str) FromCompiler(8:str,32:__m212__ImportedBy?) Data(8:str,32:str) Cached(8:str,32:str,56:__m212__ResolvedImport[],80:__m50__Callee[],104:__m212__Declaration[])
+; variant __m212__Pending 104 Read(8:str,32:__m212__ImportedBy?) Text(8:str,32:str) Builtin(8:str) FromCompiler(8:str,32:__m212__ImportedBy?) Data(8:str,32:str)
 ; struct __m212__ImportedBy 64 importer@0:str written@24:str span@48:__builtin_Span
+; struct __m212__LoadedFile 232 path@0:str index@24:u64 source@32:str items@56:__m105__SuperItem[] imports@80:__m212__ResolvedImport[] syntax_builtins@104:__m50__Callee[] type_uses@128:__builtin_Span[] builtin@152:bool declarations@160:__m212__Declaration[] locals@184:__m212__Local[] variants@208:__m212__VariantCases[]
 ; variant __m212__ResolvedImport 96 FromFile(8:__m105__ImportName[],32:str,56:str,80:__builtin_Span) FromLibrary(8:__m105__ImportName[],32:str,56:__builtin_Span)
 ; struct __m212__Declaration 80 name@0:__m67__SpanStr public@40:bool function@48:bool cases@56:__m67__SpanStr[]
-; struct __m212__LoadedFile 232 path@0:str index@24:u64 source@32:str items@56:__m105__SuperItem[] imports@80:__m212__ResolvedImport[] syntax_builtins@104:__m50__Callee[] type_uses@128:__builtin_Span[] builtin@152:bool declarations@160:__m212__Declaration[] locals@184:__m212__Local[] variants@208:__m212__VariantCases[]
 ; struct __m212__Local 72 name@0:str global@24:str span@48:__builtin_Span exported@64:bool
 ; struct __m212__VariantCases 48 global@0:str cases@24:str[]
 ; struct __m212__Diagnostic 176 message@0:str span@24:__builtin_Span? file@48:__m212__FileSource? note@128:__m212__Note?
@@ -783,4 +783,4 @@
 ; data 610 __tostr_lit_107 66616c7365
 
 ; __m50__builtin_table
-; source-fingerprint 9911325991796118326
+; source-fingerprint 1316538518432692243

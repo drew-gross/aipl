@@ -27,7 +27,7 @@
             <a class="anchor" href="#item-load_files">load_files</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn load_files(roots: Pending[], root: str, project_root: str?, builtin_dir: str) !read_files -&#62; LoadedFile[]!Diagnostic[]</code></pre>
+          <pre class="signature"><code>pub fn load_files(roots: Pending[], root: str, project_root: str?, builtin_dir: str, cached: #{str: LoadedFile} = #{}) !read_files -&#62; LoadedFile[]!Diagnostic[]</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -66,7 +66,7 @@
           </h3>
           <pre class="signature"><code>variant Pending</code></pre>
 
-          <div class="doc"><p>A file the loader has yet to load: one to read from the disk, one whose text it was given, the source of an AIPL-implemented builtin, whose text the compiler carries and which is loaded as that builtin, or what such a source imports by path, whose text is the compiler's where it carries it. <code>Data</code> and <code>Cached</code> are not ones to load: <code>Data</code> is text the host supplies for a file that a loaded one may <code>embed</code>, and <code>Cached</code> is what the host holds of a file parsed before.</p></div>
+          <div class="doc"><p>A file the loader has yet to load: one to read from the disk, one whose text it was given, the source of an AIPL-implemented builtin, whose text the compiler carries and which is loaded as that builtin, or what such a source imports by path, whose text is the compiler's where it carries it. <code>Data</code> is not one to load: it is text the host supplies for a file that a loaded one may <code>embed</code>.</p></div>
 
 
 
@@ -93,11 +93,6 @@
             </li>
 
             <li id="item-Data"><code>Data(path: str, source: str)</code>
-
-
-            </li>
-
-            <li id="item-Cached"><code>Cached(path: str, source: str, imports: ResolvedImport[], syntax_builtins: Callee[], declarations: Declaration[])</code>
 
 
             </li>

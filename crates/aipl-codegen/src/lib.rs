@@ -3212,16 +3212,17 @@ fn load_files(
                         vec![text(path), FfiValue::Str(source.clone())],
                     ),
                 })
-                .chain(
-                    parsed
-                        .iter()
-                        .map(|(path, file)| ffi_ast::cached_file(path, file)),
-                )
                 .collect(),
         ),
         text(root),
         FfiValue::Opt(project_root.map(|root| Box::new(text(root)))),
         text(builtin_dir),
+        FfiValue::Dict(
+            parsed
+                .iter()
+                .map(|(path, file)| (text(path), ffi_ast::cached_file(path, file)))
+                .collect(),
+        ),
     ];
     // The entry is the first root; a problem in it is file 0 of the table a failure returns.
     let entry = roots

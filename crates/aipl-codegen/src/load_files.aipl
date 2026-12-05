@@ -108,8 +108,8 @@ struct ImportedBy { importer: str, written: str, span: Span }
 # A file the loader has yet to load: one to read from the disk, one whose text it was given, the
 # source of an AIPL-implemented builtin, whose text the compiler carries and which is loaded as that
 # builtin, or what such a source imports by path, whose text is the compiler's where it carries it.
-# `Data` and `Cached` are not ones to load: `Data` is text the host supplies for a file that a
-# loaded one may `embed`, and `Cached` is what the host holds of a file parsed before.
+# `Data` is not one to load: it is text the host supplies for a file that a loaded one may
+# `embed`.
 variant Pending =
     | Read(path: str, imported_by: ImportedBy?)
     | Text(path: str, source: str)
@@ -118,16 +118,6 @@ variant Pending =
     // program's own imports is a `Read`: the compiler's text answers only the compiler.
     | FromCompiler(path: str, imported_by: ImportedBy?)
     | Data(path: str, source: str)
-    // A file with no `embed`, as it was parsed from `source`, which is taken to be its text still:
-    // whoever holds it drops it when the file changes. It is neither read nor parsed, and comes back
-    // with no `items` and no `type_uses`, which the host holds.
-    | Cached(
-        path: str,
-        source: str,
-        imports: ResolvedImport[],
-        syntax_builtins: Callee[],
-        declarations: Declaration[]
-    )
 
 # One `import { .. } from ..` of a file, with where it comes from resolved. `span` is where the
 # source is named, for a diagnostic about the import as a whole.
@@ -196,24 +186,19 @@ pub fn load_files(
     root: str,
     project_root: str?,
     builtin_dir: str,
+    // The files with no `embed` that the host holds as parsed before, by path, without their
+    // `items` and `type_uses`. Each is taken to be as its file still is: it is neither read nor
+    // parsed if the load comes to it, and comes back as given.
+    cached: #{str: LoadedFile} = #{},
 ) !read_files -> LoadedFile[]!Diagnostic[] {
     // The texts the caller handed over, which a file importing one does not read from anywhere.
     let supplied = roots.collect_arms::<Text>()$path.to_set();
 
     // The files to load as the builtins they implement, whether or not they are loaded yet. A
     // builtin's own file, given as a root, is the builtin it implements.
-    let loadable = roots.filter(|root| !matches (root) { Data(..) | Cached(..) });
+    let loadable = roots.filter(|root| !matches (root) { Data(..) });
     mut builtin_paths = loadable$path().filter(is_builtin_impl_path).to_set();
     mut queue = loadable.reverse();
-
-    // What the host holds of files parsed before, by path.
-    let cached: #{str: LoadedFile} = roots
-        .collect_arms::<Cached>()
-        .map(|file| (
-            file.path,
-            stub(file.path, file.source, file.imports, file.syntax_builtins, file.declarations),
-        ))
-        .to_dict();
 
     // The files the host supplied for an `embed` to read, by path.
     let data: #{str: str} = roots
@@ -260,7 +245,7 @@ pub fn load_files(
                 FromCompiler(..) => compiler_source_of(path.file_label()).value_or_err(
                     "the compiler carries no source for this file",
                 ),
-                Read(..) | Data(..) | Cached(..) => read_file_to_string(path),
+                Read(..) | Data(..) => read_file_to_string(path),
             }
         };
         let ok(source) = read else (err(message)) {
@@ -553,7 +538,7 @@ pub fn load_files(
 
         // A cached file is neither read nor parsed, and what it imports is still followed. Its
         // text does not parse, and the text supplied for it is not looked at.
-        let known = Cached(
+        let known = stub(
             "./lib.aipl",
             "fn (",
             [FromFile([], "./dependency.aipl", "./dependency.aipl", 0..0)],
@@ -561,14 +546,11 @@ pub fn load_files(
             [],
         );
         let reused = load_files(
-            [
-                Text("./lib.aipl", "pub fn f() { }"),
-                Text("./dependency.aipl", "pub fn f() { }"),
-                known,
-            ],
+            [Text("./lib.aipl", "pub fn f() { }"), Text("./dependency.aipl", "pub fn f() { }")],
             "./main.aipl",
             none,
             "/b",
+            cached=#{"./lib.aipl": known},
         )?;
         assert(reused$path == ["./lib.aipl", "./dependency.aipl"]);
         assert(reused[0]?.source == "fn (");
@@ -629,8 +611,7 @@ fn path(self: Pending) -> str {
         | Text(path, _)
         | Builtin(path)
         | FromCompiler(path, _)
-        | Data(path, _)
-        | Cached(path, _, _, _, _) => path,
+        | Data(path, _) => path,
     }
 }
 
@@ -638,7 +619,7 @@ fn path(self: Pending) -> str {
 fn imported_by(self: Pending) -> ImportedBy? {
     match (self) {
         Read(_, imported_by) | FromCompiler(_, imported_by) => imported_by,
-        Text(..) | Builtin(..) | Data(..) | Cached(..) => none,
+        Text(..) | Builtin(..) | Data(..) => none,
     }
 }
 

@@ -169,7 +169,8 @@ fn has_embed(items: &FfiValue) -> R<bool> {
     Ok(found.contains(&true))
 }
 
-/// The `Cached` case of the AIPL `Pending`: a file parsed before.
+/// A file parsed before, as the AIPL `LoadedFile` that `load_files` takes it as:
+/// without its `items` and `type_uses`.
 pub fn cached_file(path: &std::path::Path, file: &aipl_loader::ParsedFile) -> FfiValue {
     let text = |s: &str| FfiValue::Str(s.to_string());
     let array = |values: Vec<FfiValue>| FfiValue::Array(values);
@@ -244,16 +245,18 @@ pub fn cached_file(path: &std::path::Path, file: &aipl_loader::ParsedFile) -> Ff
         .syntax_builtins
         .iter()
         .map(|callee| case(&format!("{callee:?}"), Vec::new()));
-    case(
-        "Cached",
-        vec![
-            text(&path.to_string_lossy()),
-            text(&file.source),
-            array(imports.collect()),
-            array(callees.collect()),
-            array(declarations.collect()),
-        ],
-    )
+    let field = |name: &str, value| (name.to_string(), value);
+    FfiValue::Struct(vec![
+        field("path", text(&path.to_string_lossy())),
+        field("index", FfiValue::Int(0)),
+        field("source", text(&file.source)),
+        field("items", array(Vec::new())),
+        field("imports", array(imports.collect())),
+        field("syntax_builtins", array(callees.collect())),
+        field("type_uses", array(Vec::new())),
+        field("builtin", FfiValue::Int(0)),
+        field("declarations", array(declarations.collect())),
+    ])
 }
 
 fn resolved_import(v: &FfiValue) -> R<aipl_loader::ResolvedImport> {
