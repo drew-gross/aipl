@@ -148,8 +148,44 @@ none
           <pre class="signature"><code>struct SearchLoop</code></pre>
 
           <div class="doc"><p>A loop that returns from inside when an element passes a test:</p><pre><code>for (let variable : iterable) { if (condition) { return returned; }; }  rest
-</code></pre><p><code>index</code> is the second binder of an indexed loop, and <code>statement</code> is the <code>return</code>. What the loop returns and what it falls through to are the lint's to read.</p></div>
+</code></pre><p>What the loop returns and what it falls through to are the lint's to read.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>variable: str</code>
+
+            </li>
+
+            <li><code>index: str?</code>
+
+              <div class="doc"><p>The second binder of an indexed loop.</p></div>
+
+            </li>
+
+            <li><code>iterable: Expr</code>
+
+            </li>
+
+            <li><code>condition: Expr</code>
+
+            </li>
+
+            <li><code>statement: Expr</code>
+
+              <div class="doc"><p>The <code>return</code>.</p></div>
+
+            </li>
+
+            <li><code>returned: Expr</code>
+
+            </li>
+
+            <li><code>rest: Expr</code>
+
+            </li>
+
+          </ul>
 
 
         </section>

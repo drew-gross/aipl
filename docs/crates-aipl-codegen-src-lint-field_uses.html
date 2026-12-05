@@ -32,6 +32,30 @@
           <div class="doc"><p>How a name is used inside an expression. <code>mentions == field_reads</code> is the whole question: it says the value itself is never used, only its parts, which is exactly when a pattern can replace it.</p></div>
 
 
+          <ul class="slots">
+
+            <li><code>mentions: u64</code>
+
+            </li>
+
+            <li><code>field_reads: u64</code>
+
+            </li>
+
+            <li><code>fields: str[]</code>
+
+              <div class="doc"><p>The distinct fields read, in first-read order — the order the advised pattern lists them in.</p></div>
+
+            </li>
+
+            <li><code>shadowed: bool</code>
+
+              <div class="doc"><p>Whether something inside the expression rebinds the name, which splits the mentions between two values this walk cannot tell apart.</p></div>
+
+            </li>
+
+          </ul>
+
 
         </section>
 

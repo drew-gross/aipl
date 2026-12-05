@@ -44,8 +44,24 @@
           </h3>
           <pre class="signature"><code>struct Recovered</code></pre>
 
-          <div class="doc"><p>What a parse that recovers from <code>Expect</code>s found: every error, in source order, and the tree when the parse reached the end of the input.</p><p><code>cst</code> is <code>none</code> exactly when the parse could not finish — the input ran out of grammar before it ran out of tokens, no rule matched at all, or a <code>Refuse</code> ended it. The last error is then that failure, the one a plain <code>parse_cst</code> would have reported, and any before it are <code>Expect</code>s met on the way there. A tree that is present may still be a tree of <em>broken</em> input (<code>errors</code> is not empty): it stands in the place of the missing text without holding it, so it is for finding more errors and for tools that want a best-effort shape — never for lowering.</p><p>What is in <code>errors</code> depends on whether there is a tree. With one, exactly the <code>Expect</code>s on the path the parse took: a miss recorded down an alternative that was then abandoned is not an error in the input, and the tree (which the alternative took its markers with it out of) is how that is known. Without one, every miss the parse met, abandoned paths included — there is no path to say which were the right ones, and for a parse that has already failed an error that is not quite the reader's is better than the one it hid.</p><p>A fault in the grammar itself — an unresolved reference, a rule that would loop — is not the input's, and is the <code>!ParseError</code> of the call.</p></div>
+          <div class="doc"><p>What a parse that recovers from <code>Expect</code>s found.</p><p>A fault in the grammar itself — an unresolved reference, a rule that would loop — is not the input's, and is the <code>!ParseError</code> of the call.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>cst: Cst?</code>
+
+              <div class="doc"><p>The tree, when the parse reached the end of the input. <code>none</code> exactly when the parse could not finish — the input ran out of grammar before it ran out of tokens, no rule matched at all, or a <code>Refuse</code> ended it. The last error is then that failure, the one a plain <code>parse_cst</code> would have reported, and any before it are <code>Expect</code>s met on the way there. A tree that is present may still be a tree of <em>broken</em> input (<code>errors</code> is not empty): it stands in the place of the missing text without holding it, so it is for finding more errors and for tools that want a best-effort shape — never for lowering.</p></div>
+
+            </li>
+
+            <li><code>errors: ParseError[]</code>
+
+              <div class="doc"><p>Every error, in source order. What is in it depends on whether there is a tree. With one, exactly the <code>Expect</code>s on the path the parse took: a miss recorded down an alternative that was then abandoned is not an error in the input, and the tree (which the alternative took its markers with it out of) is how that is known. Without one, every miss the parse met, abandoned paths included — there is no path to say which were the right ones, and for a parse that has already failed an error that is not quite the reader's is better than the one it hid.</p></div>
+
+            </li>
+
+          </ul>
 
 
         </section>
@@ -174,6 +190,28 @@
           <div class="doc"><p>The furthest failure seen so far: the token position nothing could be matched at, and the deduped labels of everything that <em>was</em> expected there.</p><p>This is the reified form of what an LR table gives you for free — the state's expected-symbol set — and it is why <code>Production.expect_as</code> exists: under ordered choice a more specific alternative can fail deeper than the one that was really meant, so a label collapsing a family of rules to one word (&quot;an expression&quot;) is what keeps the message readable.</p></div>
 
 
+          <ul class="slots">
+
+            <li><code>pos: u64</code>
+
+            </li>
+
+            <li><code>expected: str[]</code>
+
+            </li>
+
+            <li><code>unclosed: Span[] = []</code>
+
+            </li>
+
+            <li><code>recorded: Slip[] = []</code>
+
+              <div class="doc"><p><code>recorded</code> is every <code>Expect</code> that found its rule missing so far, in the order the parse met them — kept here, with the furthest failure, because this is the one thing that travels with a parse through a miss as well as a hit. Which of them <em>belong</em> to the parse that finally succeeds is not this list's to say (a path abandoned after recording one is still in it); the tree knows that, through its <code>Missing</code> markers. This is what there is when there is no tree: a parse that missed, or was stopped. See <code>recovered_errors</code>.</p></div>
+
+            </li>
+
+          </ul>
+
 
         </section>
 
@@ -201,8 +239,30 @@
           </h3>
           <pre class="signature"><code>struct Abort</code></pre>
 
-          <div class="doc"><p>Why the driver stopped rather than missed: the error, and every <code>Expect</code> that had been recorded before it. <code>?</code> carries it out of whatever was in the middle of matching, which is how a <code>Refuse</code> ends a parse — and why the recorded ones ride on it, since the frames it unwinds are the only other place they were held.</p><p><code>input</code> says whose fault it is. A <code>Refuse</code> is the input's: the error is an error in the source and is reported with the recorded ones. Anything else (an unresolved reference, a rule that would loop) is the grammar's, and is the call's own failure.</p></div>
+          <div class="doc"><p>Why the driver stopped rather than missed. <code>?</code> carries it out of whatever was in the middle of matching, which is how a <code>Refuse</code> ends a parse.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>error: ParseError</code>
+
+              <div class="doc"><p>The error that stopped it.</p></div>
+
+            </li>
+
+            <li><code>recorded: Slip[]</code>
+
+              <div class="doc"><p>Every <code>Expect</code> that had been recorded before the error. They ride here since the frames <code>?</code> unwinds are the only other place they were held.</p></div>
+
+            </li>
+
+            <li><code>input: bool</code>
+
+              <div class="doc"><p>Whose fault it is. A <code>Refuse</code> is the input's: the error is an error in the source and is reported with the recorded ones. Anything else (an unresolved reference, a rule that would loop) is the grammar's, and is the call's own failure.</p></div>
+
+            </li>
+
+          </ul>
 
 
         </section>
@@ -229,7 +289,7 @@
             <a class="anchor" href="#item-refused">refused</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn refused(error: ParseError, __spat$6783: Far) -&#62; Abort</code></pre>
+          <pre class="signature"><code>fn refused(error: ParseError, __spat$6785: Far) -&#62; Abort</code></pre>
 
           <div class="doc"><p>The <code>Abort</code> for a refusal: an error in the input, with what <code>far</code> had recorded.</p></div>
 
@@ -246,8 +306,36 @@
           </h3>
           <pre class="signature"><code>struct Step</code></pre>
 
-          <div class="doc"><p>One rule's result at one position: whether it matched, where it left off, the CST children it contributed to its parent, and the furthest failure so far.</p><p><code>hit: false</code> is an ordinary non-match — the caller backtracks and tries something else — and is <em>not</em> an error. An <code>Abort</code> is reserved for what no alternative could fix: a malformed grammar, or a <code>Refuse</code>.</p></div>
+          <div class="doc"><p>One rule's result at one position.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>hit: bool</code>
+
+              <div class="doc"><p>Whether the rule matched. <code>false</code> is an ordinary non-match — the caller backtracks and tries something else — and is <em>not</em> an error. An <code>Abort</code> is reserved for what no alternative could fix: a malformed grammar, or a <code>Refuse</code>.</p></div>
+
+            </li>
+
+            <li><code>pos: u64</code>
+
+              <div class="doc"><p>Where the rule left off.</p></div>
+
+            </li>
+
+            <li><code>kids: Cst[]</code>
+
+              <div class="doc"><p>The CST children it contributed to its parent.</p></div>
+
+            </li>
+
+            <li><code>far: Far</code>
+
+              <div class="doc"><p>The furthest failure so far.</p></div>
+
+            </li>
+
+          </ul>
 
 
         </section>
@@ -261,8 +349,54 @@
           </h3>
           <pre class="signature"><code>struct Parser&#60;K: variant, A: any&#62;</code></pre>
 
-          <div class="doc"><p>What the driver parses against: the tokens, the trivia the lexer set aside, the linked productions, and <code>end</code> — one byte past the source's last byte.</p><p>The source itself is <em>not</em> here. Every token carries its own text (a <code>SpanStr</code>, see <code>lexer.aipl</code>), so matching a rule spelling reads the token and nothing else. <code>end</code> is all that remains of the source: the empty span at end of input, which <code>error_at</code> reports when a rule ran off the token list and there is no token to point at.</p></div>
+          <div class="doc"><p>What the driver parses against.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>toks: Token&#60;K&#62;[]</code>
+
+              <div class="doc"><p>The tokens. Every one carries its own text (a <code>SpanStr</code>, see <code>lexer.aipl</code>), so matching a rule spelling reads the token and nothing else: the source itself is not needed here.</p></div>
+
+            </li>
+
+            <li><code>attached: Cst[][]</code>
+
+              <div class="doc"><p>The CST children consuming each token contributes — the trivia in front of it, then its own leaf — computed once by <code>attach_trivia</code>. See <code>leaf_at</code>.</p></div>
+
+            </li>
+
+            <li><code>trailing: Cst[]</code>
+
+              <div class="doc"><p>The trivia after the last token, which no token consumption can pick up.</p></div>
+
+            </li>
+
+            <li><code>prods: LinkedProduction&#60;K, A&#62;[]</code>
+
+              <div class="doc"><p>The linked productions.</p></div>
+
+            </li>
+
+            <li><code>end: u64</code>
+
+              <div class="doc"><p>One byte past the source's last byte. It is all that remains of the source: the empty span at end of input, which <code>error_at</code> reports when a rule ran off the token list and there is no token to point at.</p></div>
+
+            </li>
+
+            <li><code>firsts: First&#60;K&#62;[]</code>
+
+              <div class="doc"><p>The FIRST set of each production, in <code>prods</code> order — what <code>match_prod</code> asks before descending. Computed once per parse (<code>first_sets</code>, a fixed point over the grammar) and never during one.</p></div>
+
+            </li>
+
+            <li><code>labels: #{str}[]</code>
+
+              <div class="doc"><p>The expectation labels each production would record on failing at its own first token — what makes pruning invisible to error messages. See <code>label_sets</code>.</p></div>
+
+            </li>
+
+          </ul>
 
 
         </section>
@@ -1173,7 +1307,7 @@
             <a class="anchor" href="#item-finished">finished</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn finished&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, src: str, __spat$57898: Step) -&#62; Recovered!ParseError</code></pre>
+          <pre class="signature"><code>fn finished&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, src: str, __spat$57954: Step) -&#62; Recovered!ParseError</code></pre>
 
           <div class="doc"><p>What a parse that ran to a result made of it: the tree and its errors, or the failure that ended it with the <code>Expect</code>s met on the way.</p></div>
 
@@ -1188,7 +1322,7 @@
             <a class="anchor" href="#item-stopped">stopped</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn stopped&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, src: str, __spat$59201: Abort) -&#62; Recovered!ParseError</code></pre>
+          <pre class="signature"><code>fn stopped&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, src: str, __spat$59257: Abort) -&#62; Recovered!ParseError</code></pre>
 
           <div class="doc"><p>A parse that a <code>Refuse</code> ended: the input's error, after the <code>Expect</code>s met before it. Anything else that aborts is the grammar's fault, and the call's.</p></div>
 
@@ -1278,7 +1412,7 @@
             <a class="anchor" href="#item-lower_children">lower_children</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lower_children&#60;K: variant, A: any&#62;(src: str, __spat$64623: Parts, prods: Production&#60;K, A&#62;[]) -&#62; A[]!ParseError</code></pre>
+          <pre class="signature"><code>fn lower_children&#60;K: variant, A: any&#62;(src: str, __spat$64679: Parts, prods: Production&#60;K, A&#62;[]) -&#62; A[]!ParseError</code></pre>
 
           <div class="doc"><p>The children in <code>parts</code> lowered, in order. <code>parts</code> is the one walk of a node's direct kids (<code>Cst.parts</code>), which splices groups away, so a production that wraps a bracket pair hands its <code>build</code> the same children it would without one — and walking once is what stops each <code>build</code> from rebuilding the same list.</p></div>
 
@@ -1401,7 +1535,7 @@
             <a class="anchor" href="#item-build_node">build_node</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn build_node(src: str, __spat$105131: Parts, kids: Node[]) -&#62; Node</code></pre>
+          <pre class="signature"><code>fn build_node(src: str, __spat$105187: Parts, kids: Node[]) -&#62; Node</code></pre>
 
           <div class="doc"><p>The lowering every fixture production uses: a node with no interior children is a leaf carrying its text, anything else a branch carrying its children.</p></div>
 

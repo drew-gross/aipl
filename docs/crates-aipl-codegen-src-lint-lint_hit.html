@@ -29,8 +29,26 @@
           </h3>
           <pre class="signature"><code>struct FilledHit</code></pre>
 
-          <div class="doc"><p>A hit a lint finds, written for the file it was found in. <code>squelchable</code> is whether an <code>#[allow]</code> on the hit's line keeps it: a hit about something a marker cannot reach is not.</p></div>
+          <div class="doc"><p>A hit a lint finds, written for the file it was found in.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>message: str</code>
+
+            </li>
+
+            <li><code>span: Span</code>
+
+            </li>
+
+            <li><code>squelchable: bool = true</code>
+
+              <div class="doc"><p>Whether an <code>#[allow]</code> on the hit's line keeps it: a hit about something a marker cannot reach is not.</p></div>
+
+            </li>
+
+          </ul>
 
 
         </section>
@@ -59,8 +77,30 @@
           </h3>
           <pre class="signature"><code>struct LintHit</code></pre>
 
-          <div class="doc"><p>A hit whose message names builtins the way the file that was linted spells them. A lint cannot say how: it reads one function, and the spelling is in the import list, so it reports the message in parts — each stretch of text followed by the builtin its rewrite uses, then a closing stretch — and the framework writes each in the way the file can take (see <code>spelling.aipl</code>), adding the import the file lacks.</p><p>The <code>span</code> is where the hit points. A lint that says nothing about it leaves it empty (an empty span is no location), and the framework that ran the lint over a node points the hit at the whole node (<code>run_lints</code>), or over a function at the function's name ([<code>unfilled_hits</code>]).</p></div>
+          <div class="doc"><p>A hit whose message names builtins the way the file that was linted spells them. A lint cannot say how: it reads one function, and the spelling is in the import list, so it reports the message in parts — each stretch of text followed by the builtin its rewrite uses, then a closing stretch — and the framework writes each in the way the file can take (see <code>spelling.aipl</code>), adding the import the file lacks.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>named: Named[]</code>
+
+            </li>
+
+            <li><code>tail: str</code>
+
+            </li>
+
+            <li><code>span: Span = 0..0</code>
+
+              <div class="doc"><p>Where the hit points. A lint that says nothing about it leaves it empty (an empty span is no location), and the framework that ran the lint over a node points the hit at the whole node (<code>run_lints</code>), or over a function at the function's name ([<code>unfilled_hits</code>]).</p></div>
+
+            </li>
+
+            <li><code>squelchable: bool = true</code>
+
+            </li>
+
+          </ul>
 
 
         </section>

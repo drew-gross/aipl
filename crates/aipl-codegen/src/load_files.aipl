@@ -104,6 +104,7 @@ import {
     Variant,
 } from "./item.aipl";
 import { SpanStr } from "./lexer.aipl";
+import { OperatorProblem, operator_problem } from "./operator_gate.aipl";
 import { operator_named_forms, operator_spellings } from "./operator_named_forms.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { parse_test_section_header } from "./parse_test_section_header.aipl";
@@ -1068,6 +1069,28 @@ fn viewed(
             };
             set view.insert_key(local, target);
             set imported_at.insert_key(local, imported.span);
+        }
+    }
+
+    // Operators are imported to be used, wherever in the file's functions and their parameters'
+    // defaults one is written. A cached file has no items here, and was held to this as it was
+    // first loaded.
+    mut bound: #{str: str?} = #{};
+    for (let name, target : view) {
+        set bound.insert_key(
+            name,
+            match (target) {
+                OfOperator(builtin) => some(builtin),
+                Named(..) | OfBuiltin(..) => none,
+            },
+        );
+    }
+    for (let item : self.items) {
+        let LoweredFn(f) = item else { continue; };
+        for (let body : [f.body, ..f.sig.params$default.collect_some()]) {
+            if (let some(OperatorProblem { message, span }) = operator_problem(body, bound)) {
+                return err(in_file(file, message, span));
+            };
         }
     }
 

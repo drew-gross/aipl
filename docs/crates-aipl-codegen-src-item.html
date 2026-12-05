@@ -29,8 +29,30 @@
           </h3>
           <pre class="signature"><code>struct TypeParam</code></pre>
 
-          <div class="doc"><p><code>name_span</code> is where the parameter's name is written in the <code>&lt;..&gt;</code> list.</p></div>
+          <p class="undocumented">Undocumented.</p>
 
+
+          <ul class="slots">
+
+            <li><code>name: str</code>
+
+            </li>
+
+            <li><code>bound: Bound</code>
+
+            </li>
+
+            <li><code>default: Ty?</code>
+
+            </li>
+
+            <li><code>name_span: Span = 0..0</code>
+
+              <div class="doc"><p>Where the parameter's name is written in the <code>&lt;..&gt;</code> list.</p></div>
+
+            </li>
+
+          </ul>
 
 
         </section>
@@ -123,8 +145,60 @@
           </h3>
           <pre class="signature"><code>struct Param</code></pre>
 
-          <div class="doc"><p>One declared parameter. <code>ty</code> is the type the <em>body</em> sees, which is not always the one written: a variadic <code>x: T*</code> / <code>x: T+</code> stores the sequence type, and a <code>k?: T</code> stores <code>T?</code> with <code>implicit_some</code> recording that the call site passes a bare <code>T</code>.</p></div>
+          <div class="doc"><p>One declared parameter.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>binding: Binding</code>
+
+              <div class="doc"><p>What the parameter binds: a name, or a destructuring (<code>fn f(Point { x, y })</code>), which is a parameter of the pattern's type with no name of its own. The names are bound off it at the top of the body when <code>desugar.aipl</code> lowers it, after which the binding is always a <code>Name</code>.</p></div>
+
+            </li>
+
+            <li><code>ty: Ty</code>
+
+              <div class="doc"><p>The type the <em>body</em> sees, which is not always the one written: a variadic <code>x: T*</code> / <code>x: T+</code> stores the sequence type, and a <code>k?: T</code> stores <code>T?</code>.</p></div>
+
+            </li>
+
+            <li><code>mutable: bool</code>
+
+            </li>
+
+            <li><code>arity: Arity</code>
+
+            </li>
+
+            <li><code>default: Expr?</code>
+
+            </li>
+
+            <li><code>implicit_some: bool</code>
+
+              <div class="doc"><p>Records a <code>k?: T</code>, whose call site passes a bare <code>T</code>.</p></div>
+
+            </li>
+
+            <li><code>written: WrittenNames? = none</code>
+
+              <div class="doc"><p>The names a destructuring spells and where, for the language server.</p></div>
+
+            </li>
+
+            <li><code>name_span: Span = 0..0</code>
+
+              <div class="doc"><p>Where the binding is written; empty for one a pass made up.</p></div>
+
+            </li>
+
+            <li><code>doc: str? = none</code>
+
+              <div class="doc"><p>The <code># ..</code> lines written above the parameter.</p></div>
+
+            </li>
+
+          </ul>
 
 
         </section>
@@ -224,6 +298,32 @@
 
           <p class="undocumented">Undocumented.</p>
 
+
+          <ul class="slots">
+
+            <li><code>type_vars: TypeParam[]</code>
+
+            </li>
+
+            <li><code>params: Param[]</code>
+
+            </li>
+
+            <li><code>effects: str[]</code>
+
+            </li>
+
+            <li><code>return_ty: Ty?</code>
+
+            </li>
+
+            <li><code>is_method: bool</code>
+
+              <div class="doc"><p>Whether the first parameter is named <code>self</code>, which is what makes <code>recv.f(..)</code> a call of it.</p></div>
+
+            </li>
+
+          </ul>
 
 
         </section>
@@ -341,8 +441,38 @@
           </h3>
           <pre class="signature"><code>struct Function</code></pre>
 
-          <div class="doc"><p>A function with nothing attached: what hoisting leaves, and every helper declared inside a block. Its <code>.test</code> and <code>.benchmark</code> attributes, as written, are an [<code>Attributes</code>].</p><p><code>shorthand_body</code> records that <code>body</code> was written as the <code>{ field: value }</code> shorthand rather than a literal naming its type; the two parse to the same <code>Construct</code>.</p></div>
+          <div class="doc"><p>A function with nothing attached: what hoisting leaves, and every helper declared inside a block. Its <code>.test</code> and <code>.benchmark</code> attributes, as written, are an [<code>Attributes</code>].</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>name: SpanStr</code>
+
+            </li>
+
+            <li><code>visibility: Visibility</code>
+
+            </li>
+
+            <li><code>sig: Signature</code>
+
+            </li>
+
+            <li><code>body: Expr</code>
+
+            </li>
+
+            <li><code>shorthand_body: bool = false</code>
+
+              <div class="doc"><p>Records that <code>body</code> was written as the <code>{ field: value }</code> shorthand rather than a literal naming its type; the two parse to the same <code>Construct</code>.</p></div>
+
+            </li>
+
+            <li><code>doc: str?</code>
+
+            </li>
+
+          </ul>
 
 
         </section>
@@ -356,8 +486,30 @@
           </h3>
           <pre class="signature"><code>struct Attributes</code></pre>
 
-          <div class="doc"><p>What a function carries as written: its <code>.test({ .. })</code> block, the functions declared inside it — helpers private to the test, never <code>pub</code> — and its <code>.benchmark({ .. })</code> attribute. The helpers are plain <code>Function</code>s, so a block cannot hold another. The parser hands them over here and <code>hoist_test_fns</code> moves each to a top-level function under a name only the test can reach.</p></div>
+          <div class="doc"><p>What a function carries as written. The parser hands them over here and <code>hoist_test_fns</code> moves each declared function to a top-level one under a name only the test can reach.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>test_body: Expr?</code>
+
+              <div class="doc"><p>The <code>.test({ .. })</code> block.</p></div>
+
+            </li>
+
+            <li><code>test_fns: Function[] = []</code>
+
+              <div class="doc"><p>The functions declared inside the block — helpers private to the test, never <code>pub</code>. They are plain <code>Function</code>s, so a block cannot hold another.</p></div>
+
+            </li>
+
+            <li><code>benchmark: BenchmarkBlock? = none</code>
+
+              <div class="doc"><p>The <code>.benchmark({ .. })</code> attribute.</p></div>
+
+            </li>
+
+          </ul>
 
 
         </section>
@@ -419,6 +571,42 @@
           <div class="doc"><p>One payload slot of a variant case. A positional slot has no name; the three named forms differ only in whether they carry a default and whether the <code>?</code> moved onto the name.</p></div>
 
 
+          <ul class="slots">
+
+            <li><code>name: str?</code>
+
+            </li>
+
+            <li><code>ty: Ty</code>
+
+            </li>
+
+            <li><code>default: Expr?</code>
+
+            </li>
+
+            <li><code>implicit_some: bool</code>
+
+            </li>
+
+            <li><code>doc: str?</code>
+
+            </li>
+
+            <li><code>name_span: Span = 0..0</code>
+
+              <div class="doc"><p>Where the slot's name is written; empty for a bare slot.</p></div>
+
+            </li>
+
+            <li><code>returns_many: bool = false</code>
+
+              <div class="doc"><p><code>f: (A) -&gt; T*</code>: <code>ty</code> is the function as an arm sees it, returning <code>T[]</code>; a construction may hand it one returning <code>T</code> or <code>T?</code> too.</p></div>
+
+            </li>
+
+          </ul>
+
 
         </section>
 
@@ -461,8 +649,34 @@
           </h3>
           <pre class="signature"><code>struct RefinementDecl</code></pre>
 
-          <div class="doc"><p><code>variant Name = V without C</code>: a variant refined by leaving cases out, named. <code>target</code> is always the <code>Without</code> it spells. The loader substitutes it for every mention of the name and drops the declaration, so nothing past it sees one.</p></div>
+          <div class="doc"><p><code>variant Name = V without C</code>: a variant refined by leaving cases out, named. The loader substitutes the target for every mention of the name and drops the declaration, so nothing past it sees one.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>name: SpanStr</code>
+
+            </li>
+
+            <li><code>doc: str?</code>
+
+            </li>
+
+            <li><code>type_vars: TypeParam[]</code>
+
+            </li>
+
+            <li><code>target: Ty</code>
+
+              <div class="doc"><p>Always the <code>Without</code> the declaration spells.</p></div>
+
+            </li>
+
+            <li><code>is_pub: bool = false</code>
+
+            </li>
+
+          </ul>
 
 
         </section>
@@ -476,8 +690,42 @@
           </h3>
           <pre class="signature"><code>struct ConstDecl</code></pre>
 
-          <div class="doc"><p>A top-level <code>pub let NAME: T = &lt;literal&gt;;</code>. The loader substitutes each use with the literal and drops the declaration, so nothing past it sees a constant. <code>name</code> carries its own span, which is what the diagnostics checking a constant's two rules point at — ALL_CAPS, and a literal value.</p><p>An <code>embed NAME: str from &quot;./file&quot;;</code> is a constant too, whose literal is the text of the file: the parser gives it an empty <code>str</code> for <code>value</code> and the file it names in <code>embedded</code>, and <code>load_files</code>, which is what reads files, puts the text in <code>value</code>.</p></div>
+          <div class="doc"><p>A top-level <code>pub let NAME: T = &lt;literal&gt;;</code>. The loader substitutes each use with the literal and drops the declaration, so nothing past it sees a constant.</p><p>An <code>embed NAME: str from &quot;./file&quot;;</code> is a constant too, whose literal is the text of the file.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>name: SpanStr</code>
+
+              <div class="doc"><p>Carries its own span, which is what the diagnostics checking a constant's two rules point at — ALL_CAPS, and a literal value.</p></div>
+
+            </li>
+
+            <li><code>is_pub: bool</code>
+
+            </li>
+
+            <li><code>ty: Ty?</code>
+
+            </li>
+
+            <li><code>value: Expr</code>
+
+              <div class="doc"><p>The literal. For an <code>embed</code>, the parser gives it an empty <code>str</code>, and <code>load_files</code>, which is what reads files, puts the file's text here.</p></div>
+
+            </li>
+
+            <li><code>doc: str?</code>
+
+            </li>
+
+            <li><code>embedded: Embedding? = none</code>
+
+              <div class="doc"><p>The file an <code>embed</code> names. Last so a declaration built before it decodes as the plain constant it was.</p></div>
+
+            </li>
+
+          </ul>
 
 
         </section>
@@ -590,8 +838,22 @@
           </h3>
           <pre class="signature"><code>struct SuperProgram</code></pre>
 
-          <div class="doc"><p><code>aipl_syntax::ast::Program</code>, less its <code>sources</code> map: a single parsed file has none, and the loader fills one in when it flattens several files together.</p><p><code>doc</code> is the file's own documentation — the <code># ..</code> block at the top that a blank line detaches from whatever follows, so it documents no declaration. <code>none</code> for a file that opens with anything else, and for every program a pass builds or the loader flattens, neither of which is one file.</p></div>
+          <div class="doc"><p><code>aipl_syntax::ast::Program</code>, less its <code>sources</code> map: a single parsed file has none, and the loader fills one in when it flattens several files together.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>items: SuperItem[]</code>
+
+            </li>
+
+            <li><code>doc: str?</code>
+
+              <div class="doc"><p>The file's own documentation — the <code># ..</code> block at the top that a blank line detaches from whatever follows, so it documents no declaration. <code>none</code> for a file that opens with anything else, and for every program a pass builds or the loader flattens, neither of which is one file.</p></div>
+
+            </li>
+
+          </ul>
 
 
         </section>
@@ -896,8 +1158,34 @@
           </h3>
           <pre class="signature"><code>struct ParsedParam</code></pre>
 
-          <div class="doc"><p>A parameter as written, before the destructuring form is taken apart. <code>fields</code> is empty for every ordinary parameter and holds the pattern's field names for <code>Point { x, y }</code>, whose <code>Param</code> is the synthetic scrutinee the function's own lowering then binds those fields off. <code>names</code> is what each field is bound <em>as</em>, one per field: the field's own name, or the one written after <code>as</code> in <code>Point { x as px, y }</code>.</p></div>
+          <div class="doc"><p>A parameter as written, before the destructuring form is taken apart.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>param: Param</code>
+
+              <div class="doc"><p>For <code>Point { x, y }</code>, the synthetic scrutinee the function's own lowering binds the fields off.</p></div>
+
+            </li>
+
+            <li><code>fields: str[]</code>
+
+              <div class="doc"><p>The pattern's field names for <code>Point { x, y }</code>; empty for every ordinary parameter.</p></div>
+
+            </li>
+
+            <li><code>names: str[]</code>
+
+              <div class="doc"><p>What each field is bound <em>as</em>, one per field: the field's own name, or the one written after <code>as</code> in <code>Point { x as px, y }</code>.</p></div>
+
+            </li>
+
+            <li><code>span: Span</code>
+
+            </li>
+
+          </ul>
 
 
         </section>

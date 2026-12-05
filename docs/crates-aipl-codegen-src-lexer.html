@@ -59,8 +59,24 @@
           </h3>
           <pre class="signature"><code>struct Token&#60;K: any&#62;</code></pre>
 
-          <div class="doc"><p>What a token is: its <code>kind</code> — a caller-defined value carrying whatever the matched token means, produced by the rule's <code>emit</code> (see <code>Emit</code>) — and its <code>text</code>, the raw source it covers plus the span it covers (see <code>SpanStr</code>). A language pins <code>K</code> to its own <code>variant</code> whose arms <em>are</em> the token kinds, each carrying that kind's content (<code>Int(i64)</code>, <code>Str(str)</code>, a bare <code>Plus</code>, …) — rather than a stringly-typed label plus a separate value.</p><p>The text is carried rather than recovered by slicing (<code>src[t.span]</code>, as it used to be) so that holding a token is enough: a parser does not thread the source alongside its token list just to read a token back.</p></div>
+          <div class="doc"><p>What a token is.</p><p>A language pins <code>K</code> to its own <code>variant</code> whose arms <em>are</em> the token kinds, each carrying that kind's content (<code>Int(i64)</code>, <code>Str(str)</code>, a bare <code>Plus</code>, …) — rather than a stringly-typed label plus a separate value.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>kind: K</code>
+
+              <div class="doc"><p>A caller-defined value carrying whatever the matched token means, produced by the rule's <code>emit</code> (see <code>Emit</code>).</p></div>
+
+            </li>
+
+            <li><code>text: SpanStr</code>
+
+              <div class="doc"><p>The raw source the token covers plus the span it covers (see <code>SpanStr</code>). Carried rather than recovered by slicing so that holding a token is enough: a parser does not thread the source alongside its token list just to read a token back.</p></div>
+
+            </li>
+
+          </ul>
 
 
         </section>
@@ -250,8 +266,64 @@
           </h3>
           <pre class="signature"><code>struct TokenRule&#60;K: any&#62;</code></pre>
 
-          <div class="doc"><p>One prioritized entry of a rule set: the shape to match, how to turn a match into a kind (<code>emit</code>), and what becomes of its matches. A plain rule emits a token; <code>skip: true</code> consumes matches silently (whitespace); <code>trivia: true</code> consumes them but records each in the result's trivia side-channel — for matches a later pass wants located but not parsed, like comments (a formatter re-attaches them) or lint markers (<code>#[allow]</code>). Set at most one of the two flags (<code>skip</code> wins when both are set). Every rule of one set builds the same <code>K</code>. <code>unterminated</code> overrides the message used when this rule's token runs off the end of the source (a <code>Delimited</code>/<code>Between</code>/<code>Nested</code> scan that never closes), or that this rule's mode is still open there (see <code>Transition</code>). Empty means &quot;use the built-in default&quot; (a generic &quot;unterminated delimited token&quot;) — so a rule can name its token in the diagnostic (<code>&quot;unterminated string literal&quot;</code>) without every rule having to.</p><p><code>mode</code> and <code>go</code> are the rule's place in, and effect on, the lexer's mode stack — see <code>Transition</code>. A rule set that mentions neither is entirely in the base mode, which is how every rule set that predates modes keeps working.</p><p><code>scope</code> is the TextMate scope a syntax highlighter should paint this rule's matches — <code>&quot;keyword.control.aipl&quot;</code>, <code>&quot;string.quoted.double.aipl&quot;</code>. <code>lex</code> ignores it entirely: it is carried here so that one rule set describes a language's lexical structure <em>once</em>, for the lexer and the highlighter both (<code>highlight.aipl</code> generates the second from it), rather than the two drifting apart as separate descriptions. Empty means &quot;not highlighted&quot;, which is what a <code>skip</code> rule wants. The same hint on the syntactic half is <code>Production.scope</code> in <code>grammar.aipl</code>.</p></div>
+          <div class="doc"><p>One prioritized entry of a rule set. Every rule of one set builds the same <code>K</code>.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>matcher: Matcher</code>
+
+              <div class="doc"><p>The shape to match.</p></div>
+
+            </li>
+
+            <li><code>emit: Emit&#60;K&#62;</code>
+
+              <div class="doc"><p>How to turn a match into a kind. A plain rule emits a token.</p></div>
+
+            </li>
+
+            <li><code>skip: bool = false</code>
+
+              <div class="doc"><p>Consume matches silently (whitespace). Set at most one of <code>skip</code> and <code>trivia</code> (<code>skip</code> wins when both are set).</p></div>
+
+            </li>
+
+            <li><code>trivia: bool = false</code>
+
+              <div class="doc"><p>Consume matches but record each in the result's trivia side-channel — for matches a later pass wants located but not parsed, like comments (a formatter re-attaches them) or lint markers (<code>#[allow]</code>).</p></div>
+
+            </li>
+
+            <li><code>unterminated: str = &#34;&#34;</code>
+
+              <div class="doc"><p>Overrides the message used when this rule's token runs off the end of the source (a <code>Delimited</code>/<code>Between</code>/<code>Nested</code> scan that never closes), or when this rule's mode is still open there (see <code>Transition</code>). Empty means &quot;use the built-in default&quot; (a generic &quot;unterminated delimited token&quot;) — so a rule can name its token in the diagnostic (<code>&quot;unterminated string literal&quot;</code>) without every rule having to.</p></div>
+
+            </li>
+
+            <li><code>scope: str = &#34;&#34;</code>
+
+              <div class="doc"><p>The TextMate scope a syntax highlighter should paint this rule's matches — <code>&quot;keyword.control.aipl&quot;</code>, <code>&quot;string.quoted.double.aipl&quot;</code>. <code>lex</code> ignores it entirely: it is carried here so that one rule set describes a language's lexical structure <em>once</em>, for the lexer and the highlighter both (<code>highlight.aipl</code> generates the second from it), rather than the two drifting apart as separate descriptions. Empty means &quot;not highlighted&quot;, which is what a <code>skip</code> rule wants. The same hint on the syntactic half is <code>Production.scope</code> in <code>grammar.aipl</code>.</p></div>
+
+            </li>
+
+            <li><code>mode: i64 = 0</code>
+
+              <div class="doc"><p>Which mode this rule belongs to — see <code>Transition</code>. <code>0</code> is the base mode a lex starts in, so a rule set that never mentions modes is entirely in it and behaves exactly as it did before modes existed.</p></div>
+
+            </li>
+
+            <li><code>push: i64 = -1</code>
+
+              <div class="doc"><p>What matching this rule does to the mode stack: <code>push</code> the mode named, or <code>pop</code> the innermost one. A negative <code>push</code> is &quot;no push&quot; rather than 0, because 0 is the base mode and pushing it is a real thing to want — it is how a mode re-enters the ordinary rules for a nested construct, the way a template's <code>{</code> re-enters them for its interpolation. Set at most one (<code>push</code> wins when both are set), the same terms as <code>skip</code>/<code>trivia</code> above; the pair is read as one decision by <code>transition</code>. A <code>skip</code> rule transitions too: consuming a match silently and changing mode are independent.</p></div>
+
+            </li>
+
+            <li><code>pop: bool = false</code>
+
+            </li>
+
+          </ul>
 
 
         </section>
@@ -869,8 +941,48 @@
           </h3>
           <pre class="signature"><code>struct StepResult&#60;K: any&#62;</code></pre>
 
-          <div class="doc"><p>One lexing step's outcome: the one token the winning rule produced, whether that token is trivia, and the position just past the consumed text. <code>end</code> staying at the step's start means no rule matched.</p><p><strong>One token, or none — never two.</strong> A rule is a token rule or a <code>trivia</code> rule, and a <code>skip</code> rule is neither, so a step yields at most one token either way. That is why <code>trivia</code> is a flag on the token rather than a second token field: two optionals could represent &quot;both at once&quot;, which no step can produce, and the invariant then lived in this comment instead of in the type.</p><p>It cost real bytes, too. <code>Token&lt;AiplTok&gt;</code> is 80 wide, so a second <code>Token&lt;K&gt;?</code> field put 88 more bytes inline in a struct that is built and returned at every position of every lex — 248 bytes against 168 for this shape.</p><p>Both fields were <code>Token&lt;K&gt;[]</code> before struct fields could be optionals of structs, when an array of nought-or-one was the only way to spell &quot;maybe a token&quot;. Before that they were arrays for a stronger reason: <code>Matcher::Template</code> emitted a whole head/interpolation/tail run from a single step, and it was the only matcher that ever emitted more than one token. Modes replaced it, and each piece of a template is now its own step.</p></div>
+          <div class="doc"><p>One lexing step's outcome.</p><p><strong>One token, or none — never two.</strong> A rule is a token rule or a <code>trivia</code> rule, and a <code>skip</code> rule is neither, so a step yields at most one token either way. That is why <code>trivia</code> is a flag on the token rather than a second token field: two optionals could represent &quot;both at once&quot;, which no step can produce, and the invariant then lived in this comment instead of in the type.</p><p>It cost real bytes, too. <code>Token&lt;AiplTok&gt;</code> is 80 wide, so a second <code>Token&lt;K&gt;?</code> field put 88 more bytes inline in a struct that is built and returned at every position of every lex — 248 bytes against 168 for this shape.</p><p>Both fields were <code>Token&lt;K&gt;[]</code> before struct fields could be optionals of structs, when an array of nought-or-one was the only way to spell &quot;maybe a token&quot;. Before that they were arrays for a stronger reason: <code>Matcher::Template</code> emitted a whole head/interpolation/tail run from a single step, and it was the only matcher that ever emitted more than one token. Modes replaced it, and each piece of a template is now its own step.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>token: Token&#60;K&#62;? = none</code>
+
+            </li>
+
+            <li><code>trivia: bool = false</code>
+
+              <div class="doc"><p>Whether <code>token</code> is trivia — the winning rule's own <code>trivia</code> flag, carried out so the collectors can route it without re-reading the rule.</p></div>
+
+            </li>
+
+            <li><code>end: u64</code>
+
+              <div class="doc"><p>The position just past the consumed text. Staying at the step's start means no rule matched.</p></div>
+
+            </li>
+
+            <li><code>push: i64 = -1</code>
+
+              <div class="doc"><p>The winning rule's <code>push</code>/<code>pop</code> and the message it names an unclosed mode with, carried out to <code>lex</code>, which owns the stack. Defaulted, so a <code>StepResult</code> built for &quot;nothing matched&quot; says nothing about modes.</p></div>
+
+            </li>
+
+            <li><code>pop: bool = false</code>
+
+            </li>
+
+            <li><code>unterminated: str = &#34;&#34;</code>
+
+            </li>
+
+            <li><code>scope: str = &#34;&#34;</code>
+
+              <div class="doc"><p>The winning rule's <code>scope</code>, for the highlighting side-channel — see <code>lex_scoped</code>. Here rather than on <code>Token</code> because a token is compared whole all over this file's tests, and what a <em>highlighter</em> wants painted is no part of what a token <em>is</em>.</p></div>
+
+            </li>
+
+          </ul>
 
 
         </section>

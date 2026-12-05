@@ -135,8 +135,36 @@
           </h3>
           <pre class="signature"><code>struct FnAttr</code></pre>
 
-          <div class="doc"><p>One function attribute, <code>.test({ .. })</code> or <code>.benchmark({ .. })</code>: which one (<code>name</code>), its block, the functions declared inside the block, and the span of the attribute name, which is where a duplicate is reported.</p></div>
+          <div class="doc"><p>One function attribute, <code>.test({ .. })</code> or <code>.benchmark({ .. })</code>.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>name: str</code>
+
+              <div class="doc"><p>Which one it is.</p></div>
+
+            </li>
+
+            <li><code>body: Expr</code>
+
+              <div class="doc"><p>Its block.</p></div>
+
+            </li>
+
+            <li><code>fns: Function[]</code>
+
+              <div class="doc"><p>The functions declared inside the block.</p></div>
+
+            </li>
+
+            <li><code>span: Span</code>
+
+              <div class="doc"><p>The span of the attribute name, which is where a duplicate is reported.</p></div>
+
+            </li>
+
+          </ul>
 
 
         </section>

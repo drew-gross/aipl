@@ -163,8 +163,26 @@
           </h3>
           <pre class="signature"><code>struct Parts</code></pre>
 
-          <div class="doc"><p>What a <code>Mk</code>/<code>TryMk</code> lowering is handed: the node that matched, and the two lists every lowering reads off it — its interior children and its own token spans — already computed.</p><p>They are precomputed because they used to be three separate walks of the same kids. <code>lower_node</code> asked for the children, then the <code>build</code> asked for the own tokens, and more than half of them asked for the own <em>texts</em> as well; each ask rebuilt the flattened kid list from scratch, and rebuilt it by allocating a one-element array per kid and joining them. One walk fills both lists, and measured against the old shape on a nine-kid node it is a little under four times faster.</p><p><code>cst</code> is the node itself, for the accessors that have to descend — <code>span</code>, <code>tok_span</code>, <code>text</code>. Those stay lazy: each is asked at most once per lowering, so precomputing them would only move the same work earlier, and the ones that walk the whole subtree would then be paid by the lowerings that never ask.</p></div>
+          <div class="doc"><p>What a <code>Mk</code>/<code>TryMk</code> lowering is handed: the node that matched, and the two lists every lowering reads off it — its interior children and its own token spans — already computed.</p><p>They are precomputed because they used to be three separate walks of the same kids. <code>lower_node</code> asked for the children, then the <code>build</code> asked for the own tokens, and more than half of them asked for the own <em>texts</em> as well; each ask rebuilt the flattened kid list from scratch, and rebuilt it by allocating a one-element array per kid and joining them. One walk fills both lists, and measured against the old shape on a nine-kid node it is a little under four times faster.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>cst: Cst</code>
+
+              <div class="doc"><p>The node itself, for the accessors that have to descend — <code>span</code>, <code>tok_span</code>, <code>text</code>. Those stay lazy: each is asked at most once per lowering, so precomputing them would only move the same work earlier, and the ones that walk the whole subtree would then be paid by the lowerings that never ask.</p></div>
+
+            </li>
+
+            <li><code>children: Cst[]</code>
+
+            </li>
+
+            <li><code>tokens: Span[]</code>
+
+            </li>
+
+          </ul>
 
 
         </section>

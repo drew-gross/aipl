@@ -225,8 +225,36 @@
           </h3>
           <pre class="signature"><code>struct Spelling</code></pre>
 
-          <div class="doc"><p>One way of spelling a value, and what it costs: the escapes it needs, whether it is a block, and whether it changes the token's family (quotes to backticks or back). <code>text</code> is the spelling itself.</p></div>
+          <div class="doc"><p>One way of spelling a value, and what it costs.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>cost: u64</code>
+
+              <div class="doc"><p>The escapes it needs.</p></div>
+
+            </li>
+
+            <li><code>block: bool</code>
+
+              <div class="doc"><p>Whether it is a block.</p></div>
+
+            </li>
+
+            <li><code>foreign: bool</code>
+
+              <div class="doc"><p>Whether it changes the token's family (quotes to backticks or back).</p></div>
+
+            </li>
+
+            <li><code>text: str</code>
+
+              <div class="doc"><p>The spelling itself.</p></div>
+
+            </li>
+
+          </ul>
 
 
         </section>

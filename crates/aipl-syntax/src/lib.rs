@@ -2987,32 +2987,6 @@ pub fn inherit_set_order(ret: Type, params: &[Type], args: &[Type]) -> Type {
     }
 }
 
-/// How many operands the canonical `__builtin_*` impl of an operator takes, or
-/// `None` when the name is not one. Used to check the arity of a bare
-/// operator-builtin *call* (`equal(a, b)`), which no signature covers because
-/// these are intrinsified rather than emitted.
-pub fn operator_arity(canonical: &Callee) -> Option<usize> {
-    match canonical {
-        Callee::LogicalNot => Some(1),
-        Callee::WrappingAdd
-        | Callee::SaturatingAdd
-        | Callee::WrappingSub
-        | Callee::SaturatingSub
-        | Callee::WrappingMul
-        | Callee::FloatAdd
-        | Callee::FloatSub
-        | Callee::FloatMul
-        | Callee::FloatDivide
-        | Callee::FloatEqual
-        | Callee::FloatNotEqual
-        | Callee::FloatLessThan
-        | Callee::FloatGreaterThan
-        | Callee::FloatLessThanOrEqual
-        | Callee::FloatGreaterThanOrEqual => Some(2),
-        _ => binop_for_builtin(canonical).map(|_| 2),
-    }
-}
-
 /// The named builtins that provide `op`, in [`OPERATOR_BUILTINS`] order —
 /// non-empty exactly when `op` is an operator spelling, which is how the lints
 /// tell an operator call from a named one.

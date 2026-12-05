@@ -1255,8 +1255,52 @@
           </h3>
           <pre class="signature"><code>struct BuiltinEntry</code></pre>
 
-          <div class="doc"><p><code>source</code> is the text of the builtin's own file when the table carries it: the compiler then needs no copy of the file on its disk to load the builtin.</p><p><code>arm</code> is the callee as a case; <code>import_name</code> is the spelling inside its library (<code>parse</code> for <code>ParseJson</code>, in <code>json</code>); <code>exports</code> are the other names its source makes importable; <code>library</code> is the namespace an import names; <code>public</code> is whether user code may import it (an internal builtin is one only the compiler's own sources and passes reach).</p></div>
+          <div class="doc"><p>One builtin, as the compiler's table of them describes it.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>arm: Callee</code>
+
+              <div class="doc"><p>The callee as a case.</p></div>
+
+            </li>
+
+            <li><code>import_name: str</code>
+
+              <div class="doc"><p>The spelling inside its library (<code>parse</code> for <code>ParseJson</code>, in <code>json</code>).</p></div>
+
+            </li>
+
+            <li><code>definition: BuiltinDefinition</code>
+
+            </li>
+
+            <li><code>exports: str[] = []</code>
+
+              <div class="doc"><p>The other names its source makes importable.</p></div>
+
+            </li>
+
+            <li><code>library: str = &#34;builtins&#34;</code>
+
+              <div class="doc"><p>The namespace an import names.</p></div>
+
+            </li>
+
+            <li><code>public: bool = true</code>
+
+              <div class="doc"><p>Whether user code may import it (an internal builtin is one only the compiler's own sources and passes reach).</p></div>
+
+            </li>
+
+            <li><code>source: str? = none</code>
+
+              <div class="doc"><p>The text of the builtin's own file when the table carries it: the compiler then needs no copy of the file on its disk to load the builtin.</p></div>
+
+            </li>
+
+          </ul>
 
 
         </section>

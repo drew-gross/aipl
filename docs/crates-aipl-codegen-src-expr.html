@@ -44,8 +44,32 @@
           </h3>
           <pre class="signature"><code>struct FieldInit</code></pre>
 
-          <div class="doc"><p>One field of a struct literal. A <code>..base</code> spread rides as an init with an empty name whose <em>value</em> is the <code>Spread</code> — the value is what identifies it, exactly as an array-literal spread is identified by being a spread element.</p><p><code>name_span</code> is where the field name is written in <code>T { name: v }</code> or the shorthand <code>T { name }</code>; empty for a spread and for a synthesized init. <code>shorthand</code> is whether it is written as the shorthand, whose value is the identifier the field is named for.</p></div>
+          <div class="doc"><p>One field of a struct literal. A <code>..base</code> spread rides as an init with an empty name whose <em>value</em> is the <code>Spread</code> — the value is what identifies it, exactly as an array-literal spread is identified by being a spread element.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>name: str</code>
+
+            </li>
+
+            <li><code>value: Expr</code>
+
+            </li>
+
+            <li><code>name_span: Span = 0..0</code>
+
+              <div class="doc"><p>Where the field name is written in <code>T { name: v }</code> or the shorthand <code>T { name }</code>; empty for a spread and for a synthesized init.</p></div>
+
+            </li>
+
+            <li><code>shorthand: bool = false</code>
+
+              <div class="doc"><p>Whether it is written as the shorthand, whose value is the identifier the field is named for.</p></div>
+
+            </li>
+
+          </ul>
 
 
         </section>
@@ -59,8 +83,32 @@
           </h3>
           <pre class="signature"><code>struct LambdaParam</code></pre>
 
-          <div class="doc"><p>One parameter of a lambda. <code>ty</code> is the annotation from <code>|x: i64| ..</code>, absent for the bare <code>|x| ..</code> form.</p><p><code>binding</code> is what the parameter binds: a plain name (<code>|x| ..</code>) or the destructuring it was written as (<code>|Point { x, y }| ..</code>, <code>|(a, b)| ..</code>), which has no name of its own. <code>desugar.aipl</code> lowers a destructuring to a parameter called <code>synthesized_name</code> and the names bound off it at the top of the body; after that the binding is always a <code>Name</code>.</p></div>
+          <div class="doc"><p>One parameter of a lambda.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>binding: Binding</code>
+
+              <div class="doc"><p>What the parameter binds: a plain name (<code>|x| ..</code>) or the destructuring it was written as (<code>|Point { x, y }| ..</code>, <code>|(a, b)| ..</code>), which has no name of its own. <code>desugar.aipl</code> lowers a destructuring to a parameter called <code>synthesized_name</code> and the names bound off it at the top of the body; after that the binding is always a <code>Name</code>.</p></div>
+
+            </li>
+
+            <li><code>ty: Ty?</code>
+
+              <div class="doc"><p>The annotation from <code>|x: i64| ..</code>, absent for the bare <code>|x| ..</code> form.</p></div>
+
+            </li>
+
+            <li><code>span: Span</code>
+
+            </li>
+
+            <li><code>written: WrittenNames? = none</code>
+
+            </li>
+
+          </ul>
 
 
         </section>
@@ -102,7 +150,7 @@
             <a class="anchor" href="#item-name_at">name_at</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$5951: Span) -&#62; str</code></pre>
+          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$5960: Span) -&#62; str</code></pre>
 
           <div class="doc"><p>The name of the variable a parameter bound as <code>self</code> is lowered to, for a parameter that starts at <code>span</code>: the name it was written with, and for a destructuring built from where it starts, which no source can spell.</p></div>
 
@@ -149,8 +197,30 @@
           </h3>
           <pre class="signature"><code>struct WrittenNames</code></pre>
 
-          <div class="doc"><p>The names a pattern spells and where, so a language server can point at them. <code>Pat</code> keeps names as text, which is all the compiler needs; this is the part of the source it drops.</p><p><code>cases</code> are the constructors the pattern names, <code>binders</code> the names it binds (outside any struct pattern), and <code>structs</code> one entry per struct pattern, in source order.</p></div>
+          <div class="doc"><p>The names a pattern spells and where, so a language server can point at them. <code>Pat</code> keeps names as text, which is all the compiler needs; this is the part of the source it drops.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>cases: WrittenName[] = []</code>
+
+              <div class="doc"><p>The constructors the pattern names.</p></div>
+
+            </li>
+
+            <li><code>binders: WrittenName[] = []</code>
+
+              <div class="doc"><p>The names it binds, outside any struct pattern.</p></div>
+
+            </li>
+
+            <li><code>structs: WrittenStruct[] = []</code>
+
+              <div class="doc"><p>One entry per struct pattern, in source order.</p></div>
+
+            </li>
+
+          </ul>
 
 
         </section>
@@ -209,8 +279,32 @@
           </h3>
           <pre class="signature"><code>struct MatchArm</code></pre>
 
-          <div class="doc"><p>One arm of a <code>match</code>, and the <code>then</code> half of an <code>if let</code>. Its span is the <em>pattern's</em>, so a diagnostic points at what selected the arm rather than at everything it does. <code>written</code> is where the pattern's names are written.</p></div>
+          <div class="doc"><p>One arm of a <code>match</code>, and the <code>then</code> half of an <code>if let</code>.</p></div>
 
+
+          <ul class="slots">
+
+            <li><code>pattern: Pat</code>
+
+            </li>
+
+            <li><code>body: Expr</code>
+
+            </li>
+
+            <li><code>span: Span</code>
+
+              <div class="doc"><p>The <em>pattern's</em> span, so a diagnostic points at what selected the arm rather than at everything it does.</p></div>
+
+            </li>
+
+            <li><code>written: WrittenNames? = none</code>
+
+              <div class="doc"><p>Where the pattern's names are written.</p></div>
+
+            </li>
+
+          </ul>
 
 
         </section>

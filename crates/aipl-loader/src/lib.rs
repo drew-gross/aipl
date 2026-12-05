@@ -572,9 +572,7 @@ fn load_queue(
         .map(|variant| (variant.global.clone(), variant.cases.clone()))
         .collect();
 
-    // Gate operator usage against each file's view (every imported
-    // operator — builtin or function-aliased — is a view key), then rewrite
-    // item bodies using that view, collecting into one Program.
+    // Rewrite item bodies through each file's view, collecting into one Program.
     let mut merged = Vec::new();
     for (path, file) in &files {
         let is_root = path == root;
@@ -583,16 +581,6 @@ fn load_queue(
         for item in &file.items {
             if !keeps_tests && is_test_code(item) {
                 continue;
-            }
-            if let Item::Fn(f) = item {
-                check_operators(&f.body, view).map_err(|e| failure(path, e))?;
-                // Keyword-parameter defaults are expressions too — an
-                // operator used in one needs this file's import.
-                for p in &f.sig.params {
-                    if let Some(d) = &p.default {
-                        check_operators(d, view).map_err(|e| failure(path, e))?;
-                    }
-                }
             }
             let rewritten = rewrite_item(item, view, &ctor_cases).map_err(|e| failure(path, e))?;
             merged.push(rewritten);
@@ -949,151 +937,6 @@ fn splice_constants(
     for kid in e.children_mut() {
         splice_constants(kid, values, uses);
     }
-}
-
-/// Reject any operator used in `e` whose spelling isn't imported by the file —
-/// operators must be imported to be used. Every imported operator (a builtin
-/// like `==` / `wrapping_add as +`, or a function aliased to an operator) is a
-/// key in the file's `view`, so membership there is exactly "imported".
-fn check_operators(e: &Expr, view: &HashMap<String, String>) -> Result<(), Error> {
-    let require = |spelling: &str, span| -> Result<(), Error> {
-        if view.contains_key(spelling) {
-            Ok(())
-        } else {
-            // *No* operator has a bare spelling — each is a named builtin
-            // aliased to the operator — so the hint is always `name as op`,
-            // generated from `OPERATOR_BUILTINS` rather than restated here. It
-            // used to name the flavored operators by hand and fall through to the
-            // bare spelling for the rest, which advised `import { == }` — itself
-            // a hard error. The first named form is the one suggested, which for
-            // the pluggable-semantics operators is the wrapping flavor: what a
-            // file that has not thought about overflow wants.
-            let hint = match aipl_syntax::operator_named_forms(spelling).first() {
-                Some(name) => format!("{name} as {spelling}"),
-                None => spelling.to_string(),
-            };
-            Err(Error::at(
-                format!("operator \"{spelling}\" must be imported: add `import {{ {hint} }} from builtins;`"),
-                span,
-            ))
-        }
-    };
-    match &e.kind {
-        // A shim's bindings are bare names; operators can only be in its body.
-        ExprKind::Shim(_, _, body) => check_operators(body, view)?,
-        // Unary `-` is the one operator with no named builtin behind it, so it
-        // is still a node of its own and still gated here by hand. Every other
-        // operator is a `Call` named for its spelling and gated in that arm.
-        ExprKind::Neg(x) => {
-            require("-", e.span.clone())?;
-            check_operators(x, view)?;
-        }
-        ExprKind::Field(x, _)
-        | ExprKind::Try(x)
-        | ExprKind::Return(x)
-        | ExprKind::KwArg(_, x, _)
-        | ExprKind::TypeArgs(x, _)
-        | ExprKind::Spread(x) => check_operators(x, view)?,
-        // An `Assign` LHS is a place (idents/fields only), so it can't
-        // contain an operator — only the value and body need walking.
-        ExprKind::Seq(a, b)
-        | ExprKind::Index(a, b)
-        | ExprKind::Let(_, _, a, b)
-        | ExprKind::LetMut(_, _, a, b)
-        | ExprKind::Assign(_, a, b)
-        | ExprKind::For(_, _, a, b)
-        | ExprKind::While(a, b) => {
-            check_operators(a, view)?;
-            check_operators(b, view)?;
-        }
-        ExprKind::If(a, b, c) => {
-            check_operators(a, view)?;
-            check_operators(b, view)?;
-            check_operators(c, view)?;
-        }
-        ExprKind::Slice(a, b, c) => {
-            check_operators(a, view)?;
-            check_operators(b, view)?;
-            if let Some(c) = c {
-                check_operators(c, view)?;
-            }
-        }
-        ExprKind::Call(callee, args, _) => {
-            // Before resolution every source-spelled callee is a `User`; the
-            // compiler's own arms (`some`, the template intrinsics) name no
-            // operator and take no import.
-            let name = callee.user().unwrap_or_default();
-            // An operator use is a call named for the spelling written, so the
-            // gate is one membership test on the callee. This replaces a `Binop`
-            // arm and a `Not` arm that asked the same question of their own node
-            // kinds — the operator having no node of its own is exactly what
-            // collapses the three into one.
-            if aipl_syntax::is_operator_name(name) {
-                require(name, e.span.clone())?;
-            }
-            // A bare-imported operator builtin is called like any function, but
-            // its arity is the operator's — and no signature covers it (these are
-            // intrinsified rather than emitted), so a miscount has to be rejected
-            // here rather than surfacing as a call to a function that does not
-            // exist.
-            if let Some(arity) = view
-                .get(name)
-                .and_then(|t| Callee::from_canonical(t))
-                .and_then(|c| aipl_syntax::operator_arity(&c))
-            {
-                if args.len() != arity {
-                    return Err(Error::at(
-                        format!(
-                            "{name:?} takes {arity} argument{}, got {}",
-                            if arity == 1 { "" } else { "s" },
-                            args.len()
-                        ),
-                        e.span.clone(),
-                    ));
-                }
-            }
-            for a in args {
-                check_operators(a, view)?;
-            }
-        }
-        ExprKind::ArrayLit(args) | ExprKind::SetLit(args, _) | ExprKind::TupleLit(args) => {
-            for a in args {
-                check_operators(a, view)?;
-            }
-        }
-        ExprKind::DictLit(pairs) => {
-            for (k, v) in pairs {
-                check_operators(k, view)?;
-                check_operators(v, view)?;
-            }
-        }
-        ExprKind::Construct(_, inits) => {
-            for i in inits {
-                check_operators(&i.value, view)?;
-            }
-        }
-        ExprKind::Match(s, arms) => {
-            check_operators(s, view)?;
-            for a in arms {
-                check_operators(&a.body, view)?;
-            }
-        }
-        ExprKind::IfLet(arm, s, else_b) => {
-            check_operators(s, view)?;
-            check_operators(&arm.body, view)?;
-            check_operators(else_b, view)?;
-        }
-        ExprKind::Lambda(_, body, _) => check_operators(body, view)?,
-        ExprKind::Num(_)
-        | ExprKind::Float(_)
-        | ExprKind::Bool(_)
-        | ExprKind::Str(_)
-        | ExprKind::Char(_)
-        | ExprKind::None
-        | ExprKind::Unit
-        | ExprKind::Ident(_) => {}
-    }
-    Ok(())
 }
 
 fn mangle(is_root: bool, file_index: u32, name: &str) -> String {

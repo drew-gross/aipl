@@ -1,0 +1,105 @@
+# Operators are imported to be used: what is wrong with the first use of one a file has not
+# imported, or of an imported operator builtin called with the wrong number of arguments.
+
+import {
+    Span,
+    contains,
+    contains_key,
+    equal as ==,
+    find_if,
+    first,
+    get,
+    len,
+    logical_and as &&,
+    logical_not as !,
+    map,
+    value_or,
+} from builtins;
+import { Expr, subexprs } from "./expr.aipl";
+import { is_operator_name } from "./is_operator_name.aipl";
+import { LoweredFn } from "./item.aipl";
+import { operator_named_forms, operator_spellings } from "./operator_named_forms.aipl";
+import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
+
+# A use of an operator that the file's imports do not allow, at the expression using it.
+pub struct OperatorProblem { message: str, span: Span }
+
+# The first problem in `body`, outermost and leftmost first. `bound` has every name the file can
+# use, each with the operator builtin it stands for when it stands for one.
+pub fn operator_problem(body: Expr, bound: #{str: str?}) -> OperatorProblem? {
+    let here = match (body.kind) {
+        // Unary `-` is the one operator with no named builtin, so it is a node of its own.
+        Neg(..) => unimported("-", bound),
+        Call(Spelled(name), args, _, _) => (if (name.is_operator_name() && !bound.contains_key(
+            name,
+        )) {
+            unimported(name, bound)
+        } else {
+            miscounted(name, args.len(), bound)
+        }),
+        _ => none,
+    };
+    if (let some(message) = here) { return some(OperatorProblem { message, span: body.span }); };
+    for (let child : body.subexprs()) {
+        if (let some(problem) = operator_problem(child, bound)) { return some(problem); };
+    }
+    none
+}.test({
+    fn problem(source: str, bound: #{str: str?}) -> str? {
+        let parsed = parse_and_bake(source, "t.aipl");
+        let ok(PartialLoad { program }) = parsed else (err(..)) { return some("does not parse"); };
+        for (let item : program.items) {
+            if (let LoweredFn(f) = item) {
+                if (let some(found) = operator_problem(f.body, bound)) {
+                    return some(found.message);
+                };
+            };
+        }
+        none
+    }
+
+    let missing = """operator "==" must be imported: add `import { equal as == } from builtins;`""";
+    assert(problem("fn f() { g(1 == 2) }", #{})? == missing);
+    assert(problem("fn f() { g(1 == 2) }", #{"==": some("equal")}) == none);
+    assert(
+        problem(
+            "fn f(x: i64) { -x }",
+            #{},
+        )? == """operator "-" must be imported: add `import { wrapping_sub as - } from builtins;`""",
+    );
+    // A function of the file's own, under an operator's spelling, is imported all the same.
+    assert(problem("fn f() { 1 == 2 }", #{"==": none}) == none);
+    // An operator builtin called by name takes as many arguments as the operator does.
+    let called = #{"equal": some("equal"), "not": some("logical_not")};
+    assert(problem("fn f() { equal(1) }", called)? == `"equal" takes 2 arguments, got 1`);
+    assert(problem("fn f() { not(true, false) }", called)? == `"not" takes 1 argument, got 2`);
+    assert(problem("fn f() { 1.equal(2) }", called) == none);
+})
+
+fn unimported(spelling: str, bound: #{str: str?}) -> str? {
+    if (bound.contains_key(spelling)) { return none; };
+
+    // No operator has a bare spelling, so the advice is always `name as op`. The first named form
+    // is the one suggested.
+    let hint = spelling
+        .operator_named_forms()
+        .first()
+        .map(|name| `{name} as {spelling}`)
+        .value_or(spelling);
+    some(`operator "{spelling}" must be imported: add \`import \{ {hint} \} from builtins;\``)
+}
+
+# What is wrong with calling `name` with `count` arguments, when it stands for an operator builtin
+# of another arity. No signature covers these, which are compiled in place rather than emitted.
+fn miscounted(name: str, count: u64, bound: #{str: str?}) -> str? {
+    let builtin = bound.get(name)??;
+    let spelling = operator_spellings().find_if(
+        |spelling| spelling.operator_named_forms().contains(builtin),
+    )?;
+    // The step and compound forms are not checked here.
+    if (["++", "--", "+=", "-=", "*=", "/="].contains(spelling)) { return none; };
+    let arity: u64 = if (spelling == "!") { 1 } else { 2 };
+    if (count == arity) { return none; };
+    let plural = if (arity == 1) { "" } else { "s" };
+    some(`"{name}" takes {arity} argument{plural}, got {count}`)
+}
