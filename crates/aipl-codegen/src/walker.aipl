@@ -105,11 +105,11 @@ struct W {
     toks: FmtTok[],
     comments: Span[],
     pos: u64,
-    // Index of the next undrained comment. The Rust walker pops from a
-    // `VecDeque`; an index needs no queue (and AIPL arrays have no `pop`).
+    # Index of the next undrained comment. The Rust walker pops from a
+    # `VecDeque`; an index needs no queue (and AIPL arrays have no `pop`).
     cpos: u64,
-    // End offset of the last consumed token or comment — what the blank-line and
-    // same-line (trailing comment) decisions measure from.
+    # End offset of the last consumed token or comment — what the blank-line and
+    # same-line (trailing comment) decisions measure from.
     last_end: u64,
 }
 

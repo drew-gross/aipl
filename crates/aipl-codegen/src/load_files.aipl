@@ -142,7 +142,7 @@ struct Declaration {
     name: SpanStr,
     public: bool,
     function: bool,
-    // A variant's case names, and none for anything else.
+    # A variant's case names, and none for anything else.
     cases: SpanStr[],
 }
 
@@ -190,21 +190,21 @@ struct LoadedFile {
     path: str,
     index: u64,
     source: str,
-    // The file's declarations, less its imports.
+    # The file's declarations, less its imports.
     items: Item[],
     imports: ResolvedImport[],
-    // The AIPL-implemented builtins the file may call without importing them (see
-    // `syntax_builtins`).
+    # The AIPL-implemented builtins the file may call without importing them (see
+    # `syntax_builtins`).
     syntax_builtins: Callee[],
-    // Every token written inside a type annotation, from the parser.
+    # Every token written inside a type annotation, from the parser.
     type_uses: Span[],
-    // Whether the file was loaded as the AIPL-implemented builtin it implements.
+    # Whether the file was loaded as the AIPL-implemented builtin it implements.
     builtin: bool,
     declarations: Declaration[],
-    // The variants the file defines: known once its place in the load order is.
+    # The variants the file defines: known once its place in the load order is.
     variants: VariantCases[] = [],
-    // Every name the file can use, its own and the imported ones, and where each import is: known
-    // once every file's own names are.
+    # Every name the file can use, its own and the imported ones, and where each import is: known
+    # once every file's own names are.
     view: Binding[] = [],
     import_sites: ImportSite[] = [],
 }

@@ -15994,50 +15994,50 @@ struct Cx<'a> {
 struct ElemRc {
     fns: HashMap<ConcreteType, (FuncId, FuncId)>,
     pending: Vec<(ConcreteType, FuncId, FuncId)>,
-    // Per-`(key, value)` drop/retain helpers for a dict's pair-array elements (a
-    // pair is `[key][value]`, so its cleanup releases the key *and* the value).
+    /// Per-`(key, value)` drop/retain helpers for a dict's pair-array elements (a
+    /// pair is `[key][value]`, so its cleanup releases the key *and* the value).
     pair_fns: HashMap<(ConcreteType, ConcreteType), (FuncId, FuncId)>,
     pair_pending: Vec<(ConcreteType, ConcreteType, FuncId, FuncId)>,
-    // Per-type `to_str` rendering helpers: `__to_str_<n>(value) -> str`. Maps a
-    // type to its function id; `tostr_pending` lists the ones still to be
-    // defined (with the type to render). One function per type, so the rendering
-    // IR is generated once instead of inlined at every `to_str` site.
+    /// Per-type `to_str` rendering helpers: `__to_str_<n>(value) -> str`. Maps a
+    /// type to its function id; `tostr_pending` lists the ones still to be
+    /// defined (with the type to render). One function per type, so the rendering
+    /// IR is generated once instead of inlined at every `to_str` site.
     tostr_fns: HashMap<ConcreteType, FuncId>,
     tostr_pending: Vec<(ConcreteType, FuncId)>,
-    // Per-error-type test-fail helpers: `__test_try_fail_<n>(payload)`. A `?` on
-    // an err inside a `.test` body calls this (passing the err payload) instead
-    // of inlining the render + `aipl_test_fail` + rendered-str drop at every `?`
-    // site — so each site is just "read payload, call helper". Keyed by the err
-    // type; `test_fail_pending` lists the ones still to be defined.
+    /// Per-error-type test-fail helpers: `__test_try_fail_<n>(payload)`. A `?` on
+    /// an err inside a `.test` body calls this (passing the err payload) instead
+    /// of inlining the render + `aipl_test_fail` + rendered-str drop at every `?`
+    /// site — so each site is just "read payload, call helper". Keyed by the err
+    /// type; `test_fail_pending` lists the ones still to be defined.
     test_fail_fns: HashMap<ConcreteType, FuncId>,
     test_fail_pending: Vec<(ConcreteType, FuncId)>,
-    // Per-type structural-equality helpers: `__eq_<n>(lv, rv) -> i64`. A `==`/`!=`
-    // (or a nested comparison) on a composite type calls its helper instead of
-    // inlining the whole structural comparison at every site. Keyed by the type
-    // itself; `eq_pending` lists the ones still to be defined. Defining one can
-    // request further helpers (its composite fields/elements), so the drain
-    // loops until `eq_pending` is empty.
+    /// Per-type structural-equality helpers: `__eq_<n>(lv, rv) -> i64`. A `==`/`!=`
+    /// (or a nested comparison) on a composite type calls its helper instead of
+    /// inlining the whole structural comparison at every site. Keyed by the type
+    /// itself; `eq_pending` lists the ones still to be defined. Defining one can
+    /// request further helpers (its composite fields/elements), so the drain
+    /// loops until `eq_pending` is empty.
     eq_fns: HashMap<ConcreteType, FuncId>,
     eq_pending: Vec<(ConcreteType, FuncId)>,
-    // Per-boxed-type payload drop helpers: `__rec_drop_<n>(payload_ptr)`. Stored
-    // in each boxed block's header and called by the runtime when the block is
-    // freed; it releases the payload's contained values (weak-dec'ing same-group
-    // children, normal-dropping everything else). Keyed by the boxed type's
-    // name. Defining one recurses only through function calls (never re-inlining
-    // a recursive type), so a single drain suffices — but a body may request
-    // *other* generated helpers (an array element helper for a `List[]` field),
-    // so it's drained before those.
+    /// Per-boxed-type payload drop helpers: `__rec_drop_<n>(payload_ptr)`. Stored
+    /// in each boxed block's header and called by the runtime when the block is
+    /// freed; it releases the payload's contained values (weak-dec'ing same-group
+    /// children, normal-dropping everything else). Keyed by the boxed type's
+    /// name. Defining one recurses only through function calls (never re-inlining
+    /// a recursive type), so a single drain suffices — but a body may request
+    /// *other* generated helpers (an array element helper for a `List[]` field),
+    /// so it's drained before those.
     rec_drop_fns: HashMap<String, FuncId>,
     rec_drop_pending: Vec<(String, FuncId)>,
     ctr: u32,
-    // Every generated helper symbol handed out so far. The names carry the type
-    // they serve (`__to_str_Point`), which reads far better in a disassembly or
-    // an `aipl report` than a bare counter — but two distinct
-    // types can mangle to one fragment (`arr[]` and the generic instance
-    // `arr<arr>` both give `arr$arr`), and `Module::declare_function` hands back
-    // the *same* `FuncId` for a repeated name+signature, which would silently
-    // fuse two types' helpers. So every name is checked here and disambiguated
-    // with the counter if it's taken.
+    /// Every generated helper symbol handed out so far. The names carry the type
+    /// they serve (`__to_str_Point`), which reads far better in a disassembly or
+    /// an `aipl report` than a bare counter — but two distinct
+    /// types can mangle to one fragment (`arr[]` and the generic instance
+    /// `arr<arr>` both give `arr$arr`), and `Module::declare_function` hands back
+    /// the *same* `FuncId` for a repeated name+signature, which would silently
+    /// fuse two types' helpers. So every name is checked here and disambiguated
+    /// with the counter if it's taken.
     used_symbols: HashSet<String>,
 }
 

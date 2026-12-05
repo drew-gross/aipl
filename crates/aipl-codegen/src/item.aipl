@@ -113,21 +113,21 @@ pub struct ImportDecl { names: ImportName[], source: ImportSource, source_span: 
 # `k?: T` stores `T?` with `implicit_some` recording that the call site passes
 # a bare `T`.
 pub struct Param {
-    // What the parameter binds: a name, or a destructuring (`fn f(Point { x, y })`),
-    // which is a parameter of the pattern's type with no name of its own. The names
-    // are bound off it at the top of the body when `desugar.aipl` lowers it, after
-    // which the binding is always a `Name`.
+    # What the parameter binds: a name, or a destructuring (`fn f(Point { x, y })`),
+    # which is a parameter of the pattern's type with no name of its own. The names
+    # are bound off it at the top of the body when `desugar.aipl` lowers it, after
+    # which the binding is always a `Name`.
     binding: Binding,
     ty: Ty,
     mutable: bool,
     arity: Arity,
     default: Expr?,
     implicit_some: bool,
-    // The names a destructuring spells and where, for the language server.
+    # The names a destructuring spells and where, for the language server.
     written: WrittenNames? = none,
-    // Where the binding is written; empty for one a pass made up.
+    # Where the binding is written; empty for one a pass made up.
     name_span: Span = 0..0,
-    // The `# ..` lines written above the parameter.
+    # The `# ..` lines written above the parameter.
     doc: str? = none,
 }
 
@@ -179,7 +179,7 @@ pub struct Signature {
     params: Param[],
     effects: str[],
     return_ty: Ty?,
-    // Whether the first parameter is named `self`, which is what makes `recv.f(..)` a call of it.
+    # Whether the first parameter is named `self`, which is what makes `recv.f(..)` a call of it.
     is_method: bool,
 }
 
@@ -299,10 +299,10 @@ pub struct CaseParam {
     default: Expr?,
     implicit_some: bool,
     doc: str?,
-    // Where the slot's name is written; empty for a bare slot.
+    # Where the slot's name is written; empty for a bare slot.
     name_span: Span = 0..0,
-    // `f: (A) -> T*`: `ty` is the function as an arm sees it, returning `T[]`; a construction may
-    // hand it one returning `T` or `T?` too.
+    # `f: (A) -> T*`: `ty` is the function as an arm sees it, returning `T[]`; a construction may
+    # hand it one returning `T` or `T?` too.
     returns_many: bool = false,
 }
 

@@ -353,13 +353,13 @@ fn unescape(raw: &[u8], out: &mut [u8]) -> Result<usize, &'static str> {
 struct Objc {
     get_class: unsafe extern "C" fn(*const c_char) -> Id,
     register_selector: unsafe extern "C" fn(*const c_char) -> Selector,
-    // `objc_msgSend`. Its real signature is whatever the selector's method has, so each call
-    // casts it to that: see `send!`.
+    /// `objc_msgSend`. Its real signature is whatever the selector's method has, so each call
+    /// casts it to that: see `send!`.
     send: *const c_void,
     pool_push: unsafe extern "C" fn() -> *mut c_void,
     pool_pop: unsafe extern "C" fn(*mut c_void),
-    // `objc_allocateClassPair`, `class_addMethod` and `objc_registerClassPair`, which make the
-    // class whose methods hear the window's requests.
+    /// `objc_allocateClassPair`, `class_addMethod` and `objc_registerClassPair`, which make the
+    /// class whose methods hear the window's requests.
     allocate_class: unsafe extern "C" fn(Id, *const c_char, usize) -> Id,
     add_method: unsafe extern "C" fn(Id, Selector, *const c_void, *const c_char) -> i8,
     register_class: unsafe extern "C" fn(Id),
@@ -480,19 +480,19 @@ fn clamped(wanted: f64, least: f64, most: f64) -> f64 {
 // Makes the views a view's lines describe, a line at a time.
 struct Builder<'o> {
     objc: &'o Objc,
-    // What a button's clicks are sent to: the delegate, and its method for them.
+    /// What a button's clicks are sent to: the delegate, and its method for them.
     delegate: Id,
     clicked: Selector,
-    // Room for a text with its escapes read.
+    /// Room for a text with its escapes read.
     scratch: *mut u8,
     scratch_length: usize,
-    // The containers a line may go under: the one at each depth above the line last added.
+    /// The containers a line may go under: the one at each depth above the line last added.
     open: [Id; MAX_DEPTH],
-    // How much padding each of them has, which a separator is kept inside.
+    /// How much padding each of them has, which a separator is kept inside.
     padding: [f64; MAX_DEPTH],
     count: usize,
     root: Id,
-    // The glyph the root asks to have as the application's icon, or `null`.
+    /// The glyph the root asks to have as the application's icon, or `null`.
     icon: Id,
 }
 
@@ -966,11 +966,11 @@ struct Gui {
     objc: Objc,
     application: Id,
     delegate: Id,
-    // The delegate's method for a button's clicks.
+    /// The delegate's method for a button's clicks.
     clicked: Selector,
-    // `null` before the first view and after the window has been closed.
+    /// `null` before the first view and after the window has been closed.
     window: Id,
-    // `NSDefaultRunLoopMode`.
+    /// `NSDefaultRunLoopMode`.
     mode: Id,
 }
 

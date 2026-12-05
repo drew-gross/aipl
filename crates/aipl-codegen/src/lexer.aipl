@@ -366,19 +366,19 @@ pub struct TokenRule<K> {
     trivia: bool = false,
     unterminated: str = "",
     scope: str = "",
-    // Which mode this rule belongs to — see `Transition`. `0` is the base mode a
-    // lex starts in, so a rule set that never mentions modes is entirely in it
-    // and behaves exactly as it did before modes existed.
+    # Which mode this rule belongs to — see `Transition`. `0` is the base mode a
+    # lex starts in, so a rule set that never mentions modes is entirely in it
+    # and behaves exactly as it did before modes existed.
     mode: i64 = 0,
-    // What matching this rule does to the mode stack: `push` the mode named, or
-    // `pop` the innermost one. A negative `push` is "no push" rather than 0,
-    // because 0 is the base mode and pushing it is a real thing to want — it is
-    // how a mode re-enters the ordinary rules for a nested construct, the way a
-    // template's `{` re-enters them for its interpolation. Set at most one
-    // (`push` wins when both are set), the same terms as `skip`/`trivia` above;
-    // the pair is read as one decision by `transition`. A `skip` rule
-    // transitions too: consuming a match silently and changing mode are
-    // independent.
+    # What matching this rule does to the mode stack: `push` the mode named, or
+    # `pop` the innermost one. A negative `push` is "no push" rather than 0,
+    # because 0 is the base mode and pushing it is a real thing to want — it is
+    # how a mode re-enters the ordinary rules for a nested construct, the way a
+    # template's `{` re-enters them for its interpolation. Set at most one
+    # (`push` wins when both are set), the same terms as `skip`/`trivia` above;
+    # the pair is read as one decision by `transition`. A `skip` rule
+    # transitions too: consuming a match silently and changing mode are
+    # independent.
     push: i64 = -1,
     pop: bool = false,
 }
@@ -778,20 +778,20 @@ fn apply_emit<K>(
 # piece of a template is now its own step.
 struct StepResult<K> {
     token: Token<K>? = none,
-    // Whether `token` is trivia — the winning rule's own `trivia` flag, carried
-    // out so the collectors can route it without re-reading the rule.
+    # Whether `token` is trivia — the winning rule's own `trivia` flag, carried
+    # out so the collectors can route it without re-reading the rule.
     trivia: bool = false,
     end: u64,
-    // The winning rule's `push`/`pop` and the message it names an unclosed mode
-    // with, carried out to `lex`, which owns the stack. Defaulted, so a
-    // `StepResult` built for "nothing matched" says nothing about modes.
+    # The winning rule's `push`/`pop` and the message it names an unclosed mode
+    # with, carried out to `lex`, which owns the stack. Defaulted, so a
+    # `StepResult` built for "nothing matched" says nothing about modes.
     push: i64 = -1,
     pop: bool = false,
     unterminated: str = "",
-    // The winning rule's `scope`, for the highlighting side-channel — see
-    // `lex_scoped`. Here rather than on `Token` because a token is compared
-    // whole all over this file's tests, and what a *highlighter* wants painted
-    // is no part of what a token *is*.
+    # The winning rule's `scope`, for the highlighting side-channel — see
+    # `lex_scoped`. Here rather than on `Token` because a token is compared
+    # whole all over this file's tests, and what a *highlighter* wants painted
+    # is no part of what a token *is*.
     scope: str = "",
 }
 

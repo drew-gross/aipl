@@ -52,11 +52,11 @@ import { pat_bindings } from "../pat.aipl";
 pub struct Uses {
     mentions: u64,
     field_reads: u64,
-    // The distinct fields read, in first-read order — the order the advised
-    // pattern lists them in.
+    # The distinct fields read, in first-read order — the order the advised
+    # pattern lists them in.
     fields: str[],
-    // Whether something inside the expression rebinds the name, which splits the
-    // mentions between two values this walk cannot tell apart.
+    # Whether something inside the expression rebinds the name, which splits the
+    # mentions between two values this walk cannot tell apart.
     shadowed: bool,
 }
 

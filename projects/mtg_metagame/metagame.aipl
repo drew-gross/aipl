@@ -76,9 +76,9 @@ pub struct Deck {
     name: str = "",
     pilot: str = "",
     tournament: str = "",
-    // Where the decklist can be read, as its source gave it; empty when it did not.
+    # Where the decklist can be read, as its source gave it; empty when it did not.
     url: str = "",
-    // How its matches came out at the tournament, a round whose games came to 0-0-0 not counted.
+    # How its matches came out at the tournament, a round whose games came to 0-0-0 not counted.
     record: Record = Record {},
     maindeck: Card[] = [],
     sideboard: Card[] = [],

@@ -157,17 +157,16 @@ import { to_set, union, union_all } from sets;
 # was really meant, so a label collapsing a family of rules to one word ("an
 # expression") is what keeps the message readable.
 struct Far {
-    //
-    // `recorded` is every `Expect` that found its rule missing so far, in the order the
-    // parse met them — kept here, with the furthest failure, because this is the one
-    // thing that travels with a parse through a miss as well as a hit. Which of them
-    // *belong* to the parse that finally succeeds is not this list's to say (a path
-    // abandoned after recording one is still in it); the tree knows that, through its
-    // `Missing` markers. This is what there is when there is no tree: a parse that
-    // missed, or was stopped. See `recovered_errors`.
     pos: u64,
     expected: str[],
     unclosed: Span[] = [],
+    # `recorded` is every `Expect` that found its rule missing so far, in the order the
+    # parse met them — kept here, with the furthest failure, because this is the one
+    # thing that travels with a parse through a miss as well as a hit. Which of them
+    # *belong* to the parse that finally succeeds is not this list's to say (a path
+    # abandoned after recording one is still in it); the tree knows that, through its
+    # `Missing` markers. This is what there is when there is no tree: a parse that
+    # missed, or was stopped. See `recovered_errors`.
     recorded: Slip[] = [],
 }
 
@@ -216,20 +215,20 @@ struct Step { hit: bool, pos: u64, kids: Cst[], far: Far }
 # there is no token to point at.
 struct Parser<K: variant, A: any> {
     toks: Token<K>[],
-    // The CST children consuming each token contributes — the trivia in front of
-    // it, then its own leaf — computed once by `attach_trivia`. See `leaf_at`.
+    # The CST children consuming each token contributes — the trivia in front of
+    # it, then its own leaf — computed once by `attach_trivia`. See `leaf_at`.
     attached: Cst[][],
-    // The trivia after the last token, which no token consumption can pick up.
+    # The trivia after the last token, which no token consumption can pick up.
     trailing: Cst[],
     prods: LinkedProduction<K, A>[],
     end: u64,
-    // The FIRST set of each production, in `prods` order — what `match_prod`
-    // asks before descending. Computed once per parse (`first_sets`, a fixed
-    // point over the grammar) and never during one.
+    # The FIRST set of each production, in `prods` order — what `match_prod`
+    # asks before descending. Computed once per parse (`first_sets`, a fixed
+    # point over the grammar) and never during one.
     firsts: First<K>[],
-    // The expectation labels each production would record on failing at its own
-    // first token — what makes pruning invisible to error messages. See
-    // `label_sets`.
+    # The expectation labels each production would record on failing at its own
+    # first token — what makes pruning invisible to error messages. See
+    # `label_sets`.
     labels: #{str}[],
 }
 
