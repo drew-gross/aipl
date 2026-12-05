@@ -349,14 +349,17 @@ impl FnKwInfo {
 /// The name a variant case's constructor is called by after loader rewriting:
 /// the variant-qualified `Case@Variant`. Shared so the registration and the
 /// write-back agree on one spelling.
-/// The builtins that take a case: `x.as_case::<Circle>()` and
-/// `xs.collect_arms::<Circle>()`.
+/// The builtins that take a case: `x.as_case::<Circle>()`, `xs.collect_arms::<Circle>()` and
+/// `xs.partition_arms::<Circle>()`.
 fn short_name(callee: &Callee) -> &str {
     callee.name().trim_start_matches("__builtin_")
 }
 
 fn takes_case(callee: &Callee) -> bool {
-    matches!(callee, Callee::AsCase | Callee::CollectArms)
+    matches!(
+        callee,
+        Callee::AsCase | Callee::CollectArms | Callee::PartitionArms
+    )
 }
 
 fn ctor_name(v: &VariantDecl, c: &VariantCase) -> String {

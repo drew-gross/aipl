@@ -1,0 +1,42 @@
+# The AIPL implementation of the `partition_arms` builtin. The loader names this function by the
+# canonical name `__builtin_partition_arms` (see `aipl_syntax::aipl_builtins`).
+#
+# The body returns two `T[]`s, but a call is typed more precisely: the checker reads the case off
+# the type argument and types the first array as `T` without every other case, and the second as `T`
+# without that one (see `refine_partitioned_arms` in `aipl-mono`).
+#
+# No lint steers callers here: a loop that sorts elements into two arrays by case may do other work
+# in either branch.
+
+import { case_of, equal as ==, is_empty, len, push } from builtins;
+
+# What the tests partition.
+variant Shape = Circle(i64) | Square(i64) | Dot
+
+# The elements of `self` that are the case `arm`, and those that are not, each in their order in
+# `self`: `let (circles, others) = shapes.partition_arms::<Circle>();`.
+#
+# See `collect_arms` where only the elements of the case are wanted.
+pub fn partition_arms<T: variant>(self: T[], arm: Case<T>) -> (T[], T[]) {
+    mut matched: T[] = [];
+    mut rest: T[] = [];
+    for (let x : self) {
+        if (x.case_of() == arm) {
+            set matched.push(x);
+        } else {
+            set rest.push(x);
+        };
+    }
+    (matched, rest)
+}.test({
+    let (circles, others) = [Circle(1), Square(2), Dot, Circle(3)].partition_arms::<Circle>();
+    assert(circles == [Circle(1), Circle(3)]);
+    assert(others == [Square(2), Dot]);
+    // Nothing of that case, and nothing but it.
+    let (none_found, all) = [Dot, Dot].partition_arms::<Circle>();
+    assert(none_found.is_empty());
+    assert(all.len() == 2);
+    let (dots, no_others) = partition_arms::<Dot>([Dot]);
+    assert(dots.len() == 1);
+    assert(no_others.is_empty());
+})

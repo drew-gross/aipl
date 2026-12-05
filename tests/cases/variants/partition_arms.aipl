@@ -1,0 +1,22 @@
+# `partition_arms` types each side by what it can hold: the first is the case, so its payload is
+# taken without a `match`, and a `match` on the second needs no arm for it.
+
+import { equal as ==, partition_arms, push } from builtins;
+
+variant Shape = Circle(i64) | Square(i64) | Dot
+
+# A parameter that takes no circle.
+fn side(self: Shape without Circle) -> i64 {
+    match (self) {
+        Square(length) => length,
+        Dot => 0,
+    }
+}.test({
+    let (circles, others) = [Circle(1), Square(2), Dot, Circle(3)].partition_arms::<Circle>();
+    mut radii: i64[] = [];
+    for (let Circle(radius) : circles) {
+        set radii.push(radius);
+    }
+    assert(radii == [1, 3]);
+    assert(others$side() == [2, 0]);
+})

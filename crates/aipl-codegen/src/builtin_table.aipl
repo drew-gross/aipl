@@ -134,6 +134,7 @@ pub variant Callee =
     | CountIf
     | FindIf
     | CollectArms
+    | PartitionArms
     | AsCase
     | CollectOk
     | CollectSome
@@ -489,6 +490,8 @@ embed AS_CASE_SOURCE: str from "../../aipl-mono/src/builtin_as_case.aipl";
 embed CARTESIAN_PRODUCT_SOURCE: str from "../../aipl-mono/src/builtin_cartesian_product.aipl";
 
 embed COLLECT_ARMS_SOURCE: str from "../../aipl-mono/src/builtin_collect_arms.aipl";
+
+embed PARTITION_ARMS_SOURCE: str from "../../aipl-mono/src/builtin_partition_arms.aipl";
 
 embed COLLECT_OK_SOURCE: str from "../../aipl-mono/src/builtin_collect_ok.aipl";
 
@@ -1163,6 +1166,12 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
         import_name: "collect_arms",
         definition: Written("builtin_collect_arms.aipl"),
         source: some(COLLECT_ARMS_SOURCE),
+    },
+    BuiltinEntry {
+        arm: PartitionArms,
+        import_name: "partition_arms",
+        definition: Written("builtin_partition_arms.aipl"),
+        source: some(PARTITION_ARMS_SOURCE),
     },
     BuiltinEntry {
         arm: AsCase,

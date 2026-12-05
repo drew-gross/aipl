@@ -4748,12 +4748,35 @@ impl Pinner<'_> {
         }
     }
 
+    /// The type of `xs.partition_arms::<Circle>()`: the array of the elements that are the case,
+    /// and the array of those that are not, each typed as the variant less what it cannot hold.
+    fn refine_partitioned_arms(
+        &mut self,
+        ret: It,
+        arm: &Expr,
+        builtin: &str,
+        variant: &It,
+    ) -> Res<It> {
+        let It::Gen(tuple, sides) = self.table.shallow(&ret) else {
+            return Ok(ret);
+        };
+        let [matched, rest] = sides.as_slice() else {
+            return Ok(It::Gen(tuple, sides));
+        };
+        let matched = self.refine_collected_arms(matched.clone(), arm, builtin, variant, true)?;
+        let rest = self.refine_collected_arms(rest.clone(), arm, builtin, variant, false)?;
+        Ok(It::Gen(tuple, vec![matched, rest]))
+    }
+
+    /// `ret`, a collection of the variant, with its elements typed as the case `arm` names where
+    /// `of_the_case`, and as every other case where not.
     fn refine_collected_arms(
         &mut self,
         ret: It,
         arm: &Expr,
         builtin: &str,
         variant: &It,
+        of_the_case: bool,
     ) -> Res<It> {
         let shallow = self.table.shallow(&ret);
         let (element, wrap): (It, Box<dyn Fn(It) -> It>) = match &shallow {
@@ -4823,7 +4846,7 @@ impl Pinner<'_> {
         }
         let refined = cases
             .iter()
-            .filter(|(c, _)| c != case)
+            .filter(|(c, _)| (c != case) == of_the_case)
             .fold(elem, |acc, (c, _)| {
                 It::Without(
                     Box::new(acc),
@@ -6673,6 +6696,21 @@ impl Pinner<'_> {
             }
             _ => ret,
         };
+        if *callee == Callee::PartitionArms {
+            if let It::Case(variant) = self.table.shallow(&ptys[1]) {
+                let ret = self.refine_partitioned_arms(ret, &args[1], name, &variant)?;
+                return Ok(self.node(
+                    K::Call {
+                        callee: emitted,
+                        type_args,
+                        args: typed_args,
+                        method_style,
+                    },
+                    ret,
+                    e,
+                ));
+            }
+        }
         let case_param = ptys.iter().position(|p| {
             let (It::Case(v), It::Arr(e) | It::Opt(e) | It::Set(e, _) | It::Dict(_, e)) =
                 (self.table.shallow(p), self.table.shallow(&ret))
@@ -6687,7 +6725,7 @@ impl Pinner<'_> {
                 let It::Case(variant) = self.table.shallow(&ptys[i]) else {
                     unreachable!("found as a `Case` above")
                 };
-                self.refine_collected_arms(ret, &args[i], name, &variant)?
+                self.refine_collected_arms(ret, &args[i], name, &variant, true)?
             }
             None => ret,
         };

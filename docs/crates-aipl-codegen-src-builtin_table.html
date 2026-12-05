@@ -550,6 +550,11 @@
 
             </li>
 
+            <li id="item-PartitionArms"><code>PartitionArms</code>
+
+
+            </li>
+
             <li id="item-AsCase"><code>AsCase</code>
 
 
@@ -1843,6 +1848,12 @@
         source: some(COLLECT_ARMS_SOURCE),
     },
     BuiltinEntry {
+        arm: PartitionArms,
+        import_name: &#34;partition_arms&#34;,
+        definition: Written(&#34;builtin_partition_arms.aipl&#34;),
+        source: some(PARTITION_ARMS_SOURCE),
+    },
+    BuiltinEntry {
         arm: AsCase,
         import_name: &#34;as_case&#34;,
         definition: Written(&#34;builtin_as_case.aipl&#34;),
@@ -2635,6 +2646,21 @@
             <span class="kind kind-const">let</span>
           </h3>
           <pre class="signature"><code>let COLLECT_ARMS_SOURCE: str = &#34;../../aipl-mono/src/builtin_collect_arms.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-PARTITION_ARMS_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-PARTITION_ARMS_SOURCE">PARTITION_ARMS_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let PARTITION_ARMS_SOURCE: str = &#34;../../aipl-mono/src/builtin_partition_arms.aipl&#34;</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
