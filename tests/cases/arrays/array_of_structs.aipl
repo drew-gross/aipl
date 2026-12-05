@@ -23,8 +23,8 @@ test({
         print(to_str(pts)); // [Point { x: 1, y: 2 }, Point { x: 3, y: 4 }]
         print(to_str(pts[1])); // some(Point { x: 3, y: 4 })
         mut sx = 0;
-        for (let p : pts) {
-            set sx += p.x;
+        for (let Point { x } : pts) {
+            set sx += x;
         }
         print(to_str(sx)); // 4
 

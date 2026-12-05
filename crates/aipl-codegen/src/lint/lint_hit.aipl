@@ -436,18 +436,18 @@ pub fn run_lints(self: Function, lints: Lint[]) -> LintHit[] {
                 set hits.extend(lint_run(self));
             },
             OfCall(lint_run) => {
-                for (let node : body.descendants_of_kind::<Call>()) {
-                    set hits.extend(lint_run(node.kind)$at(node.span));
+                for (let Expr { kind, span } : body.descendants_of_kind::<Call>()) {
+                    set hits.extend(lint_run(kind)$at(span));
                 }
             },
             OfMatch(lint_run) => {
-                for (let node : body.descendants_of_kind::<Match>()) {
-                    set hits.extend(lint_run(node.kind)$at(node.span));
+                for (let Expr { kind, span } : body.descendants_of_kind::<Match>()) {
+                    set hits.extend(lint_run(kind)$at(span));
                 }
             },
             OfMatchIn(lint_run) => {
-                for (let node : body.descendants_of_kind::<Match>()) {
-                    set hits.extend(lint_run(node.kind, self)$at(node.span));
+                for (let Expr { kind, span } : body.descendants_of_kind::<Match>()) {
+                    set hits.extend(lint_run(kind, self)$at(span));
                 }
             },
             OfMatchNode(lint_run) => {
@@ -461,8 +461,8 @@ pub fn run_lints(self: Function, lints: Lint[]) -> LintHit[] {
                 }
             },
             OfAssign(lint_run) => {
-                for (let node : body.descendants_of_kind::<Assign>()) {
-                    set hits.extend(lint_run(node.kind)$at(node.span));
+                for (let Expr { kind, span } : body.descendants_of_kind::<Assign>()) {
+                    set hits.extend(lint_run(kind)$at(span));
                 }
             },
             OfSetLitNode(lint_run) => {
@@ -471,23 +471,23 @@ pub fn run_lints(self: Function, lints: Lint[]) -> LintHit[] {
                 }
             },
             OfInterpolation(lint_run) => {
-                for (let node : body.descendants_of_kind::<Interpolation>()) {
-                    set hits.extend(lint_run(node.kind)$at(node.span));
+                for (let Expr { kind, span } : body.descendants_of_kind::<Interpolation>()) {
+                    set hits.extend(lint_run(kind)$at(span));
                 }
             },
             OfSlice(lint_run) => {
-                for (let node : body.descendants_of_kind::<Slice>()) {
-                    set hits.extend(lint_run(node.kind)$at(node.span));
+                for (let Expr { kind, span } : body.descendants_of_kind::<Slice>()) {
+                    set hits.extend(lint_run(kind)$at(span));
                 }
             },
             OfConstruct(lint_run) => {
-                for (let node : body.descendants_of_kind::<Construct>()) {
-                    set hits.extend(lint_run(node.kind)$at(node.span));
+                for (let Expr { kind, span } : body.descendants_of_kind::<Construct>()) {
+                    set hits.extend(lint_run(kind)$at(span));
                 }
             },
             OfLetMut(lint_run) => {
-                for (let node : body.descendants_of_kind::<LetMut>()) {
-                    set hits.extend(lint_run(node.kind)$at(node.span));
+                for (let Expr { kind, span } : body.descendants_of_kind::<LetMut>()) {
+                    set hits.extend(lint_run(kind)$at(span));
                 }
             },
         };

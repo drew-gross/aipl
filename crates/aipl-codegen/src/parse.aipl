@@ -347,13 +347,13 @@ fn leaf_at<K: variant, A: any>(p: Parser<K, A>, i: u64) -> Cst[] { p.attached[i]
 fn attach_trivia<K: variant>(toks: Token<K>[], trivia: Token<K>[]) -> (Cst[][], Cst[]) {
     mut attached: Cst[][] = [];
     mut j: u64 = 0;
-    for (let t : toks) {
+    for (let Token { text } : toks) {
         mut run: Cst[] = [];
-        while (trivia_starts_before(trivia, j, t.text.span.start)) {
+        while (trivia_starts_before(trivia, j, text.span.start)) {
             set run.push(Trivia(trivia_span(trivia, j)));
             set j++;
         }
-        set run.push(Leaf(t.text.span));
+        set run.push(Leaf(text.span));
         set attached.push(run);
     }
     mut trailing: Cst[] = [];
@@ -493,10 +493,10 @@ fn refusal<K: variant, A: any>(
 fn matched_text<K: variant>(toks: Token<K>[]) -> str {
     mut out = "";
     mut prev_end: u64 = 0;
-    for (let i, t : toks) {
-        if (i != 0 && prev_end < t.text.span.start) { set out.extend(" "); };
-        set out.extend(t.text.text);
-        set prev_end = t.text.span.end;
+    for (let i, Token { text } : toks) {
+        if (i != 0 && prev_end < text.span.start) { set out.extend(" "); };
+        set out.extend(text.text);
+        set prev_end = text.span.end;
     }
     out
 }

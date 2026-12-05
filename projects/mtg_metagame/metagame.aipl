@@ -421,9 +421,9 @@ pub fn unknown_deck(id: str) -> str {
 # match that names one that is not otherwise.
 fn check_decks_exist(self: Match[], decks: Deck[]) -> !str {
     let known: #{str} = decks$deck_id.to_set();
-    for (let each : self) {
-        if (!known.has(each.first_deck_id)) { return err(unknown_deck(each.first_deck_id)); };
-        if (!known.has(each.second_deck_id)) { return err(unknown_deck(each.second_deck_id)); };
+    for (let Match { first_deck_id, second_deck_id } : self) {
+        if (!known.has(first_deck_id)) { return err(unknown_deck(first_deck_id)); };
+        if (!known.has(second_deck_id)) { return err(unknown_deck(second_deck_id)); };
     }
     ok()
 }.test({

@@ -486,22 +486,22 @@ fn token_fingerprint(lexed: LexResult<AiplTok>) -> TokenFingerprint {
     mut in_import = false;
     // Whether each template open at this point is raw, innermost last.
     mut raw_templates: bool[] = [];
-    for (let t : lexed.tokens.filter(|t| !t.kind.is_layout())) {
-        let value = token_value(t.kind, raw_templates.last().value_or(false));
-        if (let TemplateOpen(style) = t.kind) {
+    for (let Token { kind } : lexed.tokens.filter(|t| !t.kind.is_layout())) {
+        let value = token_value(kind, raw_templates.last().value_or(false));
+        if (let TemplateOpen(style) = kind) {
             set raw_templates.push(style == TripleBacktick);
-        } else if (let TplClose = t.kind) {
+        } else if (let TplClose = kind) {
             set raw_templates = raw_templates.drop_last();
         };
         if (in_import) {
             set statement.push(value);
-            if (let Semi = t.kind) {
+            if (let Semi = kind) {
                 set imports.push(import_signature(statement));
                 set statement = [];
                 set in_import = false;
             };
         } else {
-            if (let Import = t.kind) {
+            if (let Import = kind) {
                 set in_import = true;
                 set statement = [value];
             } else {

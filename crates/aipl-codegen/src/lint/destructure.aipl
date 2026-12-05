@@ -1,5 +1,5 @@
 # The `destructure` lint: a name that a pattern could take apart, because the value
-# itself is never used — only its fields are. Three places bind such a name, and
+# itself is never used — only its fields are. Four places bind such a name, and
 # the argument is the same for each:
 #
 #     fn f(p: Point) { .. p.x .. p.y .. }        fn f(Point { x, y }) { .. x .. y .. }
@@ -10,6 +10,9 @@
 # - **A `let`** of a plain name, with or without an annotation. A `mut` binding is a
 #   different question — whether it should be `mut` at all — and answering it here
 #   would advise a rewrite that changes more than the spelling.
+# - **A `for` loop's element**, bound by name: `for (let p : xs) { p.x }` is
+#   `for (let Point { x } : xs) { x }`. Its type is not written, so the advice leaves
+#   it as a placeholder. The index of `for (let i, x : xs)` is a number.
 # - **A slot of a pattern**: the payload of a case, a position of a tuple, bound by a
 #   parameter, a `let` or a `for`. The slot's type is not written anywhere in the
 #   file, so the advice leaves it as a placeholder.
@@ -96,6 +99,7 @@ import {
     ByTuple,
     Construct,
     Expr,
+    For,
     ForPattern,
     IfLet,
     Let,
@@ -148,6 +152,11 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
             })
             .join(),
         ..body
+            .descendants_of_kind::<For>()
+            $kind
+            .map(|For(name, _, loop_body, _)| loop_hit(name, loop_body, reads))
+            .collect_some(),
+        ..body
             .descendants_of_kind::<ForPattern>()
             $kind
             .map(|ForPattern(pattern, iterable, loop_body, _)| {
@@ -186,6 +195,42 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
     assert(
         lint_function_messages(
             "fn f(mut p: Pair) -> i64 { let Pair(a, b) = p; a + b }",
+            destructure,
+        )?.is_empty(),
+    );
+
+    // ---- the element of a `for` ----
+    assert(lint_function_messages(
+        "fn f(ps: Point[]) { for (let p : ps) { g(p.x + p.y); } }",
+        destructure,
+    )? == [element_message("p", "<Type>", ["x", "y"])]);
+    assert(lint_function_messages(
+        "fn f(ps: Point[]) { for (let p : ps) { let Point { x } = p; g(x); } }",
+        destructure,
+    )? == [element_opening_message("p", "Point", ["x"])]);
+    // The index of the two-binder form is not the element.
+    assert(lint_function_messages(
+        "fn f(ps: Point[]) { for (let i, p : ps) { g(i, p.x); } }",
+        destructure,
+    )? == [element_message("p", "<Type>", ["x"])]);
+
+    // Not the shape: the element is used whole, a field's name is taken, or the field is read
+    // off another value too.
+    assert(
+        lint_function_messages(
+            "fn f(ps: Point[]) { for (let p : ps) { g(p, p.x); } }",
+            destructure,
+        )?.is_empty(),
+    );
+    assert(
+        lint_function_messages(
+            "fn f(ps: Point[], x: i64) { for (let p : ps) { g(p.x + x); } }",
+            destructure,
+        )?.is_empty(),
+    );
+    assert(
+        lint_function_messages(
+            "fn f(ps: Point[], qs: Point[]) { for (let p : ps) { g(p.x); } for (let q : qs) { g(q.x); } }",
             destructure,
         )?.is_empty(),
     );
@@ -523,8 +568,8 @@ variant Taken = Fields(str[]) | Opening(Span, str, str[])
 
 # Where a name is bound, and what the advice says about it: a parameter of a
 # struct type, a `let` with the struct its annotation names, or a slot of a case
-# pattern (a tuple's has no case) over these names.
-variant Place = Parameter(str) | Bound(str?) | Slot(str?, str[])
+# pattern (a tuple's has no case) over these names, or the element of a `for`.
+variant Place = Parameter(str) | Bound(str?) | Slot(str?, str[]) | Element
 
 # How `name` is taken apart in `scope`, when it is.
 fn taken_apart(
@@ -636,6 +681,14 @@ fn binding_hit(name: str, annotation: Ty?, value: Expr, inner: Expr, reads: Read
     some(lint_message(advice(Bound(written), name, taken), span=value.span))
 }
 
+# The hit for a `for` loop's element `name`, used in `body`.
+fn loop_hit(name: str, body: Expr, reads: Read[]) -> LintHit? {
+    // The parser's own temporaries are not the author's to rewrite, and `_` binds nothing.
+    if (name == "_" || name.contains("$")) { return none; };
+    let taken = body.taken_apart(name, reads, none, none)?;
+    some(lint_message(advice(Element, name, taken), span=body.span))
+}
+
 # The hits for the slots of `pattern`, the names it binds over `scope`, at `at`.
 fn slot_hits(
     self: Binding,
@@ -730,6 +783,10 @@ fn advice(
             Fields(fields) => binding_message(name, fields, annotation.value_or("<Type>")),
             Opening(_, named, fields) => binding_opening_message(name, named, fields),
         },
+        Element => match (taken) {
+            Fields(fields) => element_message(name, "<Type>", fields),
+            Opening(_, named, fields) => element_opening_message(name, named, fields),
+        },
         Slot(case_name, names) => match (taken) {
             Fields(fields) => slot_message(
                 name,
@@ -780,6 +837,16 @@ fn binding_message(name: str, fields: str[], ty: str) -> str {
 # What is said of the binding `name` that a `let` right under it takes apart.
 fn binding_opening_message(name: str, ty: str, fields: str[]) -> str {
     `"{name}" is only taken apart by a destructuring \`let\` — destructure the binding instead: "let {ty} \{ {fields.join(sep=", ")} \} = ..."`
+}
+
+# What is said of a loop's element `name`, whose `fields` are the ones read.
+fn element_message(name: str, ty: str, fields: str[]) -> str {
+    `only the fields of "{name}" are read — destructure it in the loop instead: "for (let {ty} \{ {fields.join(sep=", ")} \} : ...)"`
+}
+
+# What is said of a loop's element `name` that a `let` opening the body takes apart.
+fn element_opening_message(name: str, ty: str, fields: str[]) -> str {
+    `"{name}" is only taken apart by a destructuring \`let\` — destructure it in the loop instead: "for (let {ty} \{ {fields.join(sep=", ")} \} : ...)"`
 }
 
 # What is said of the slot `name`, whose pattern would read `rewritten`.

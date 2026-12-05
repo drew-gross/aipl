@@ -21,8 +21,8 @@ fn total(self: Tree) -> i64 {
 
 fn sum_holders(hs: Holder[]) -> i64 {
     mut acc = 0;
-    for (let h : hs) {
-        set acc = acc + h.tag + h.tree.total();
+    for (let Holder { tag, tree } : hs) {
+        set acc = acc + tag + tree.total();
     }
     acc
 }

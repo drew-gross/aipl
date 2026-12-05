@@ -52,11 +52,11 @@ test({
             set out = `{out}{text}`;
         },
     } {
-        for (let r : [Rule { emit: OfStr(IdentA) }, Rule { emit: OfInt(NumA) }]) {
-            print(show_a(run_a(r.emit, "aa", 7)));
+        for (let Rule { emit } : [Rule { emit: OfStr(IdentA) }, Rule { emit: OfInt(NumA) }]) {
+            print(show_a(run_a(emit, "aa", 7)));
         }
-        for (let r : [Rule { emit: OfStr(WordB) }, Rule { emit: Bare(PlusB) }]) {
-            print(show_b(run_b(r.emit, "bb", 0)));
+        for (let Rule { emit } : [Rule { emit: OfStr(WordB) }, Rule { emit: Bare(PlusB) }]) {
+            print(show_b(run_b(emit, "bb", 0)));
         }
     };
     assert(out == """

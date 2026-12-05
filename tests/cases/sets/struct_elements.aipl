@@ -77,8 +77,8 @@ test({
             set out = `{out}{text}`;
         },
     } {
-        for (let p : corners()) {
-            print(`{p.x},{p.y}`);
+        for (let Point { x, y } : corners()) {
+            print(`{x},{y}`);
         }
         print(`{labels().len()} {sources().len()}`);
         print(`{corners() == corners().union(corners())}`);

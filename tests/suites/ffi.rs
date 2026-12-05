@@ -817,8 +817,8 @@ pub fn somes(xs: i64?[]) -> i64 {
 }
 pub fn span_total(ss: Span[]) -> i64 {
     mut n = 0;
-    for (let s : ss) {
-        set n += s.end - s.start;
+    for (let Span { start, end } : ss) {
+        set n += end - start;
     }
     n
 }

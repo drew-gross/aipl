@@ -268,8 +268,8 @@ pub fn share_text(self: Record, total: u64) -> str {
 # The total of what `self` says about how its row's archetype did against its column's.
 fn record_of(self: Observation[]) -> Record {
     mut total = Record {};
-    for (let each : self) {
-        set total = add_records(total, each.result.as_record());
+    for (let Observation { result } : self) {
+        set total = add_records(total, result.as_record());
     }
     total
 }.test({

@@ -937,8 +937,8 @@ fn candidates(
     c: char,
 ) -> u64[] {
     mut found: u64[] = [];
-    for (let i, first : firsts) {
-        if (first.any || first.chars.has(c)) { set found.push(i); };
+    for (let i, Starts { any, chars } : firsts) {
+        if (any || chars.has(c)) { set found.push(i); };
     }
     found
 }.test({

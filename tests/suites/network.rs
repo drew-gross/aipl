@@ -15,15 +15,15 @@ use std::time::Duration;
 /// Prints what `http_get` gave for the URL it is passed, one fact to a line, and exits 0 for any
 /// response and 1 when there was none. The timeout is short so the slow route fails quickly.
 const PROGRAM: &str = r#"import { print } from builtins;
-import { http_get } from network;
+import { http_get, HttpHeader } from network;
 
 fn main(args: str[]) !prints !http_get -> i64 {
     let some(url) = args[0] else { return 2; };
     match (url.http_get(timeout_seconds=1)) {
         ok(response) => {
             print(`status {response.status}`);
-            for (let header : response.headers) {
-                print(`{header.name}: {header.value}`);
+            for (let HttpHeader { name, value } : response.headers) {
+                print(`{name}: {value}`);
             }
             print(`body [{response.body}]`);
             0

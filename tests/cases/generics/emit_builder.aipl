@@ -42,8 +42,8 @@ test({
             Rule { emit: OfInt(Num) },
             Rule { emit: Bare(Plus) },
         ];
-        for (let r : rules) {
-            print(show(run(r.emit, "hi", 42)));
+        for (let Rule { emit } : rules) {
+            print(show(run(emit, "hi", 42)));
         }
     };
     assert(out == """

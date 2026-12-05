@@ -343,22 +343,18 @@ pub fn load_files(
         let compilers = matches (next) { Builtin(..) | FromCompiler(..) } || builtin_paths.has(
             path,
         );
-        for (let dependency : imports
+        for (let FromFile { written, span, target } : imports
             .filter(
                 |dependency| dependency.target.is_absolute() && !supplied.has(
                     dependency.target,
                 ) && !dependency.target.leaves(project_root),
             )
             .reverse()) {
-            let imported_by = some(ImportedBy {
-                importer: path,
-                written: dependency.written,
-                span: dependency.span,
-            });
+            let imported_by = some(ImportedBy { importer: path, written, span });
             set queue.push(if (compilers) {
-                FromCompiler(dependency.target, imported_by)
+                FromCompiler(target, imported_by)
             } else {
-                Read(dependency.target, imported_by)
+                Read(target, imported_by)
             });
         }
 

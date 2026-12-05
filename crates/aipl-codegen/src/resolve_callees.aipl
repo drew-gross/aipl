@@ -521,13 +521,9 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: str[]) -> Res
         Seq(first, rest) => Seq(first.resolved(imported, locals), rest.resolved(imported, locals)),
         Return(x) => Return(x.resolved(imported, locals)),
         Lambda(params, body, written) => {
-            mut captures: (Capture without Unresolved throughout)[] = []; #[allow]
-            for (let c : written) {
-                set captures.push(Capture {
-                    name: c.name,
-                    init: c.init$resolved(imported, locals),
-                    span: c.span,
-                });
+            mut captures: (Capture without Unresolved throughout)[] = [];
+            for (let Capture { name, init, span } : written) {
+                set captures.push(Capture { name, init: init$resolved(imported, locals), span });
             }
             Lambda(
                 params,

@@ -9,8 +9,8 @@ fn long(n: i64) -> str { `a string long enough to be on the heap {n}` }
 
 fn count(d: #{str: R}) -> u64 {
     mut n: u64 = 0;
-    for (let r : d) {
-        set n += r.errors.len();
+    for (let R { errors } : d) {
+        set n += errors.len();
     }
     n
 }

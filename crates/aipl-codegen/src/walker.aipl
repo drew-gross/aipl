@@ -1101,15 +1101,15 @@ fn case_params(self: W, acc0: Doc[]) -> WDocs!FmtError {
 # the same normalization a list's trailing comma gets, just at the other end.
 fn variant_body(cases: VCase[]) -> Doc[] {
     mut out = [];
-    for (let i, c : cases) {
+    for (let i, VCase { lead, body } : cases) {
         if (0 < i) { set out.push(Line); };
-        set out.push(c.lead);
+        set out.push(lead);
         if (0 < i) {
             set out.push(Text("| "));
         } else {
             set out.push(IfBroken("| "));
         };
-        set out.push(c.body);
+        set out.push(body);
     }
     out
 }

@@ -442,13 +442,13 @@ pub fn rule_pats<K>(
 ) -> Expansion {
     mut pats: Pat[] = [];
     mut entries: Entry[] = [];
-    for (let it : merge_runs(items_of(rules, esc_scope))) {
-        if (it.named) {
-            let name = entry_name(it.scope);
-            set entries.push(Entry { name, pats: [it.pat] });
+    for (let Item { named, scope, pat } : merge_runs(items_of(rules, esc_scope))) {
+        if (named) {
+            let name = entry_name(scope);
+            set entries.push(Entry { name, pats: [pat] });
             set pats.push(Include(name));
         } else {
-            set pats.push(it.pat);
+            set pats.push(pat);
         };
     }
     Expansion { pats, entries }

@@ -185,8 +185,8 @@ fn paths(self: Expr) -> u64 {
 
 fn arm_paths(self: MatchArm[]) -> u64 {
     mut total: u64 = 0;
-    for (let arm : self) {
-        set total += arm.body.paths();
+    for (let MatchArm { body } : self) {
+        set total += body.paths();
     }
     total
 }
