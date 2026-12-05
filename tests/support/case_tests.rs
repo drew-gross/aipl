@@ -815,6 +815,7 @@ case_tests! {
     cases_strings_trim_in_place = "cases/strings/trim_in_place",
     cases_structs_array_of_boxed_field_structs = "cases/structs/array_of_boxed_field_structs",
     cases_structs_boxed_field_with_array = "cases/structs/boxed_field_with_array",
+    cases_structs_default_empty_dict = "cases/structs/default_empty_dict",
     cases_structs_defaults = "cases/structs/defaults",
     cases_structs_destructure = "cases/structs/destructure",
     cases_structs_destructure_imported = "cases/structs/destructure_imported",

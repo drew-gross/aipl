@@ -286,7 +286,6 @@ pub fn cached_file(path: &std::path::Path, file: &aipl_loader::ParsedFile) -> Ff
         field("builtin", FfiValue::Int(0)),
         field("declarations", array(declarations.collect())),
         // Worked out afresh by each load.
-        field("locals", array(Vec::new())),
         field("variants", array(Vec::new())),
         field("view", array(Vec::new())),
         field("import_sites", array(Vec::new())),

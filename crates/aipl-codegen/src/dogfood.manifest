@@ -82,10 +82,9 @@
 ; struct __m111__ParseError 40 message@0:str span@24:__builtin_Span
 ; variant __m214__Pending 104 Read(8:str,32:__m214__ImportedBy?) Text(8:str,32:str) Builtin(8:str) FromCompiler(8:str,32:__m214__ImportedBy?) Data(8:str,32:str)
 ; struct __m214__ImportedBy 64 importer@0:str written@24:str span@48:__builtin_Span
-; struct __m214__LoadedFile 280 path@0:str index@24:u64 source@32:str items@56:__m105__SuperItem[] imports@80:__m214__ResolvedImport[] syntax_builtins@104:__m50__Callee[] type_uses@128:__builtin_Span[] builtin@152:bool declarations@160:__m214__Declaration[] locals@184:__m214__Local[] variants@208:__m214__VariantCases[] view@232:__m214__Binding[] import_sites@256:__m214__ImportSite[]
+; struct __m214__LoadedFile 256 path@0:str index@24:u64 source@32:str items@56:__m105__SuperItem[] imports@80:__m214__ResolvedImport[] syntax_builtins@104:__m50__Callee[] type_uses@128:__builtin_Span[] builtin@152:bool declarations@160:__m214__Declaration[] variants@184:__m214__VariantCases[] view@208:__m214__Binding[] import_sites@232:__m214__ImportSite[]
 ; variant __m214__ResolvedImport 96 FromFile(8:__m105__ImportName[],32:str,56:str,80:__builtin_Span) FromLibrary(8:__m105__ImportName[],32:str,56:__builtin_Span)
 ; struct __m214__Declaration 80 name@0:__m67__SpanStr public@40:bool function@48:bool cases@56:__m67__SpanStr[]
-; struct __m214__Local 72 name@0:str global@24:str span@48:__builtin_Span exported@64:bool
 ; struct __m214__VariantCases 48 global@0:str cases@24:str[]
 ; struct __m214__Binding 72 name@0:str target@24:__m214__Target
 ; variant __m214__Target 48 Named(8:str) OfBuiltin(8:__m50__Callee) OfOperator(8:str)
@@ -801,4 +800,4 @@
 ; data 625 __tostr_lit_107 66616c7365
 
 ; __m50__builtin_table
-; source-fingerprint 17923270417991076401
+; source-fingerprint 15122518960677053747

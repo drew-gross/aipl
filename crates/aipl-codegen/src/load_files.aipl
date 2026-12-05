@@ -182,6 +182,9 @@ struct Binding { name: str, target: Target }
 # An imported name where it is written, and what it stands for.
 struct ImportSite { span: Span, target: Target }
 
+# A file whose place in the load order is known, with the names it defines.
+struct ScopedFile { file: LoadedFile, locals: #{str: Local} }
+
 # A file, loaded.
 struct LoadedFile {
     path: str,
@@ -198,12 +201,10 @@ struct LoadedFile {
     // Whether the file was loaded as the AIPL-implemented builtin it implements.
     builtin: bool,
     declarations: Declaration[],
-    // The names the file defines, and the variants among them: known once the file's place in the
-    // load order is.
-    locals: Local[] = [],
+    // The variants the file defines: known once its place in the load order is.
     variants: VariantCases[] = [],
     // Every name the file can use, its own and the imported ones, and where each import is: known
-    // once every file has its `locals`.
+    // once every file's own names are.
     view: Binding[] = [],
     import_sites: ImportSite[] = [],
 }
@@ -400,10 +401,12 @@ pub fn load_files(
         |file| file.scoped(root, project_root).map_err(|found| [found]),
     )?;
     let locals = scoped_files
-        .map(|file| (file.path, FileLocals { named: file.locals.index(|local| local.name) }))
+        .map(|ScopedFile { file, locals }| (file.path, FileLocals { named: locals }))
         .to_dict();
     scoped_files.try_map(
-        |file| file.viewed(locals, builtin_dir, project_root).map_err(|found| [found]),
+        |ScopedFile { file, locals as own }| file
+            .viewed(own, locals, builtin_dir, project_root)
+            .map_err(|found| [found]),
     )
 }.test({
     // Reads are what each test says they are.
@@ -958,7 +961,7 @@ fn global_name(name: str, is_root: bool, index: u64) -> str {
     assert(global_name("f", false, 3) == "__m3__f");
 })
 
-# `self`, which has its `locals`, with its `view` and `import_sites`, or the first problem with
+# `self` with its `view` and `import_sites`, or the first problem with
 # what it imports. `locals` holds every file's, by path and then name.
 #
 # An import by path takes a name the other file declares `pub`. One from a builtin library takes a
@@ -966,6 +969,8 @@ fn global_name(name: str, is_root: bool, index: u64) -> str {
 # declares, or a builtin type. No name may be bound twice.
 fn viewed(
     self: LoadedFile,
+    // The names this file defines.
+    own: #{str: Local},
     locals: #{str: FileLocals},
     builtin_dir: str,
     project_root: str?,
@@ -999,9 +1004,11 @@ fn viewed(
 
     // Where each of the file's own names is declared, and where each imported one is first
     // imported.
-    let declared = self.locals.map(|local| (local.name, local.span)).to_dict();
     mut imported_at: #{str: Span} = #{};
-    mut view: #{str: Target} = self.locals.map(|local| (local.name, Named(local.global))).to_dict();
+    mut view: #{str: Target} = #{};
+    for (let Local { name, global } : own) {
+        set view.insert_key(name, Named(global));
+    }
     mut sites: ImportSite[] = [];
     for (let (imported, global) : resolved) {
         let local = imported.alias.value_or(imported.name);
@@ -1013,7 +1020,7 @@ fn viewed(
                 local,
                 imported.span,
                 imported_at.get(local),
-                declared.get(local),
+                own.get(local)$span,
             ));
         };
         set view.insert_key(local, Named(global));
@@ -1054,7 +1061,7 @@ fn viewed(
                     local,
                     imported.span,
                     imported_at.get(local),
-                    declared.get(local),
+                    own.get(local)$span,
                 ));
             };
             set view.insert_key(local, target);
@@ -1066,8 +1073,7 @@ fn viewed(
     for (let name, target : view) {
         set bindings.push(Binding { name, target });
     }
-    // The view holds everything the `locals` said, so they are not carried back to the host.
-    ok(LoadedFile { ..self, locals: [], view: bindings, import_sites: sites })
+    ok(LoadedFile { ..self, view: bindings, import_sites: sites })
 }
 
 # What `import { name as local } from library;` binds `local` to, in a file that is a builtin's own
@@ -1217,21 +1223,20 @@ fn import_conflict(
     }
 }
 
-# `self` with its `locals` and `variants`, or the problem of a name it declares twice.
+# `self` with its `variants`, beside the names it defines, or the problem of a name it declares
+# twice.
 #
 # A builtin's `pub fn` is the builtin: it has the canonical name every call to the builtin carries.
 #
 # A variant's cases are names of the file too, importable when the variant is, and bound to the
 # variant-qualified global `Case@VariantGlobal`. A case whose name something else in the file has,
 # another variant's case included, is left out, so that a bare use can never silently pick one.
-fn scoped(self: LoadedFile, root: str, project_root: str?) -> LoadedFile!Diagnostic {
+fn scoped(self: LoadedFile, root: str, project_root: str?) -> ScopedFile!Diagnostic {
     let is_root = self.path == root;
-    mut locals: Local[] = [];
-    // `locals` by name.
-    mut named: #{str: Local} = #{};
+    mut locals: #{str: Local} = #{};
     for (let declared : self.declarations) {
         let name = declared.name.text;
-        if (let some(first) = named.get(name)) {
+        if (let some(first) = locals.get(name)) {
             return err(Diagnostic {
                 message: `{self.path.root_label(project_root)}: duplicate top-level item "{name}"`,
                 span: some(declared.name.span),
@@ -1250,8 +1255,7 @@ fn scoped(self: LoadedFile, root: str, project_root: str?) -> LoadedFile!Diagnos
             span: declared.name.span,
             exported: declared.public,
         };
-        set locals.push(local);
-        set named.insert_key(name, local);
+        set locals.insert_key(name, local);
     }
 
     let types = self.declarations.filter(|declared| declared.cases.is_nonempty());
@@ -1261,22 +1265,30 @@ fn scoped(self: LoadedFile, root: str, project_root: str?) -> LoadedFile!Diagnos
         let global = global_name(declared.name.text, is_root, self.index);
         for (let case : declared.cases) {
             let name = case.text;
-            if (!named.contains_key(name) && case_names.count_if(|other| other == name) == 1) {
+            if (!locals.contains_key(name) && case_names.count_if(|other| other == name) == 1) {
                 let local = Local {
                     name,
                     global: `{name}@{global}`,
                     span: case.span,
                     exported: declared.public,
                 };
-                set locals.push(local);
-                set named.insert_key(name, local);
+                set locals.insert_key(name, local);
             };
         }
         set variants.push(VariantCases { global, cases: declared.cases$text });
     }
 
-    ok(LoadedFile { ..self, locals, variants })
+    ok(ScopedFile { file: LoadedFile { ..self, variants }, locals })
 }.test({
+    // The locals of `self`, in the order they were named. The lint takes the loop for a copy,
+    // but `self` is a dict, which has no spelling as an array of its values.
+    fn listed(self: #{str: Local}) -> Local[] {
+        mut found: Local[] = []; #[allow]
+        for (let local : self) {
+            set found.push(local);
+        }
+        found
+    }
     fn at(name: str, start: u64) -> SpanStr { text: name, span: start..start + 1 }
     fn file(declarations: Declaration[]) -> LoadedFile {
         ..stub("/p/a.aipl", "0123456789", [], [], declarations),
@@ -1297,19 +1309,20 @@ fn scoped(self: LoadedFile, root: str, project_root: str?) -> LoadedFile!Diagnos
     };
 
     // A case named as an item is, or as another case, is left out of the bare names.
-    let LoadedFile { locals, variants } = file([function, variant_v, variant_w]).scoped(
+    let ScopedFile { file as scoped_file, locals } = file([function, variant_v, variant_w]).scoped(
         "/p/main.aipl",
         none,
     )?;
-    assert(locals$name == ["f", "V", "W", "A", "C"]);
-    assert(locals$global == ["__m2__f", "__m2__V", "__m2__W", "A@__m2__V", "C@__m2__W"]);
-    assert(locals$exported == [true, true, false, true, false]);
-    assert(variants == [
+    let named = locals.listed();
+    assert(named$name == ["f", "V", "W", "A", "C"]);
+    assert(named$global == ["__m2__f", "__m2__V", "__m2__W", "A@__m2__V", "C@__m2__W"]);
+    assert(named$exported == [true, true, false, true, false]);
+    assert(scoped_file.variants == [
         VariantCases { global: "__m2__V", cases: ["A", "B", "f"] },
         VariantCases { global: "__m2__W", cases: ["B", "C"] },
     ]);
     // The root keeps its names.
-    assert(file([function]).scoped("/p/a.aipl", none)?.locals$global == ["f"]);
+    assert(file([function]).scoped("/p/a.aipl", none)?.locals.listed()$global == ["f"]);
 
     // The second declaration of a name is the problem, and the first is noted.
     let again = Declaration { name: at("f", 8), public: false, function: true, cases: [] };

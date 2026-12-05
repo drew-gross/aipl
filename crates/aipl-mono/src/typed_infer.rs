@@ -398,6 +398,10 @@ impl Mono<'_> {
             (K::DictLit(pairs), Type::Dict(..)) if pairs.is_empty() => {
                 TExprKind::DictLit(Vec::new())
             }
+            // An empty `#{}` is written the same for a dict as for a set.
+            (K::SetLit(elems, _), Type::Dict(..)) if elems.is_empty() => {
+                TExprKind::DictLit(Vec::new())
+            }
             // A nullary constructor of the variant the field holds.
             (K::Ident(n), Type::Named(variant))
                 if self.ctors.get(n).is_some_and(|v| v == variant)

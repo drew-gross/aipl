@@ -15,7 +15,6 @@ import {
     equal as ==,
     first,
     is_empty,
-    logical_and as &&,
     logical_not as !,
     logical_or as ||,
     not_equal as !=,
@@ -38,7 +37,7 @@ fn is_text_literal(self: Expr) -> bool {
 # the elements.
 fn is_literal_separator(self: Expr[]) -> bool {
     self.all(|argument| match (argument.kind) {
-        KwArg(name, value, _) => name == "sep" && value.is_text_literal(),
+        KwArg("sep", value, _) => value.is_text_literal(),
         _ => argument.is_text_literal(),
     })
 }

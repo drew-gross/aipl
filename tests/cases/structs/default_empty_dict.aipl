@@ -1,0 +1,16 @@
+# A dict field's `#{}` default fills in when a construction omits the field.
+
+import { equal as ==, get, insert_key, is_empty } from builtins;
+
+struct Table { rows: #{str: i64} = #{}, name: str }
+
+test({
+    mut table = Table { name: "a" };
+    assert(table.rows.is_empty());
+    set table.rows.insert_key("x", 1);
+    assert(table.rows.get("x")? == 1);
+
+    // The struct is a dict value like any other.
+    let tables = #{"a": Table { name: "a" }};
+    assert(tables.get("a")?.rows.is_empty());
+})
