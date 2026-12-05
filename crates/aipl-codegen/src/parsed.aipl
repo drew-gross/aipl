@@ -10,6 +10,7 @@ import {
     Construct as ConstructExpr,
     Expr,
     FieldInit,
+    MatchArm,
     WrittenNames,
     at,
     num,
@@ -37,7 +38,14 @@ pub variant Stmt =
     # `let PATTERN = value else { .. };` — the rest of the block runs with the
     # pattern's names bound when `value` matches, and `otherwise` (which returns)
     # when it does not.
-    | LetElse(pattern: Pat, value: Expr, otherwise: Expr, span: Span, written: WrittenNames)
+    | LetElse(
+        pattern: Pat,
+        value: Expr,
+        otherwise: Expr,
+        span: Span,
+        written: WrittenNames,
+        on_error: MatchArm? = none
+    )
     | Assign(lhs: Expr, value: Expr, span: Span)
     | For(name: str, name_span: Span, index: str?, iterable: Expr, body: Expr, span: Span)
     # A loop that takes each element apart with a pattern, as written; `span` runs

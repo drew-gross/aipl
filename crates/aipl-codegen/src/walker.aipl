@@ -1754,9 +1754,20 @@ fn let_tail(self: W, head: Doc) -> WDoc!FmtError {
         let done = v.w.expect(";")?.w;
         return ok(WDoc { w: done, doc: Concat([head, v.doc, Text(";")]) });
     };
-    let handler = v.w.bump().w.block_laid_out(true)?;
+    let after = v.w.bump().w;
+    // `else (err(e)) { .. }`: the pattern the block takes the value as.
+    let taken = if (after.peek_text() == "(") {
+        let p = after.bump().w.pattern()?;
+        WDoc { w: p.w.expect(")")?.w, doc: Concat([Text("("), p.doc, Text(") ")]) }
+    } else {
+        WDoc { w: after, doc: Text("") }
+    };
+    let handler = taken.w.block_laid_out(true)?;
     let done = handler.w.expect(";")?.w;
-    ok(WDoc { w: done, doc: group(Concat([head, v.doc, Text(" else "), handler.doc, Text(";")])) })
+    ok(WDoc {
+        w: done,
+        doc: group(Concat([head, v.doc, Text(" else "), taken.doc, handler.doc, Text(";")])),
+    })
 }.test({
     // A pattern that can fail takes an `else` block, which stays on the line when
     // it fits and a lone statement is all it holds.
@@ -1764,6 +1775,12 @@ fn let_tail(self: W, head: Doc) -> WDoc!FmtError {
         walker_of("let  some ( v )  =  o  else  {  return  none ;  } ;")?
             .let_stmt()
             .rendered(100)? == "let some(v) = o else { return none; };",
+    );
+    // The pattern an `else` takes the value as stays between the two.
+    assert(
+        walker_of("let  ok ( v )  =  r  else  ( err ( e ) )  {  return  e ;  } ;")?
+            .let_stmt()
+            .rendered(100)? == "let ok(v) = r else (err(e)) { return e; };",
     );
     // A pattern the plain forms cannot lay out goes through `pattern`.
     assert(

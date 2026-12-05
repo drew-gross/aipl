@@ -29,6 +29,7 @@ import {
     len,
     logical_and as &&,
     logical_not as !,
+    logical_or as ||,
     map,
     not_equal as !=,
     push,
@@ -69,6 +70,7 @@ import {
     Lambda,
     LambdaParam,
     Let,
+    LetElse,
     LetMut,
     LetPattern,
     Match,
@@ -76,6 +78,7 @@ import {
     Matches,
     MethodProjection,
     Name,
+    Num,
     ProviderShim,
     Range,
     Seq,
@@ -137,7 +140,7 @@ import {
     pat_bindings,
 } from "./pat.aipl";
 import { Named as TyNamed } from "./ty.aipl";
-import { without_continues } from "./without_continues.aipl";
+import { tail_marker, unit_tail, without_continues } from "./without_continues.aipl";
 
 # `self` with every destructuring form lowered, in every expression it holds, or the first
 # `continue` that cannot be.
@@ -263,6 +266,20 @@ fn lowered_expr(self: Expr) -> CoreExpr {
             body.lowered_expr(),
             written,
         ),
+        // A `match` of the two arms. Where the rest of the block is worth nothing (a
+        // statement-ending block, or the end of a loop's body, which has no span) the `match`
+        // is a statement and that end follows it.
+        LetElse(arm, value, otherwise) => {
+            let end = arm.body.tail_marker();
+            let statement = end.kind == Unit || (end.kind == Num(0) && end.span == 0..0);
+            let rest = if (statement) {
+                MatchArm { ..arm, body: arm.body.unit_tail() }
+            } else {
+                arm
+            };
+            let matched = Expr { ..self, kind: Match(value, [rest, otherwise]) }.lowered_expr();
+            if (statement) { core_at(Seq(matched, end.lowered_expr()), self.span) } else { matched }
+        },
         ForPattern(binding, iterable, body, index) => for_pattern(
             binding,
             iterable.lowered_expr(),
@@ -680,6 +697,7 @@ fn lifted_all(self: Pat[], tag: u64, taken: u64, written: WrittenNames) -> Lifte
 # The tree every pass after this one is handed: an expression with none of the surface forms
 # `desugared` lowers anywhere in it.
 variant CoreExpr = Expr without (
+    LetElse,
     LetPattern,
     ForPattern,
     ProviderShim,
@@ -692,6 +710,7 @@ variant CoreExpr = Expr without (
 ) throughout
 
 variant CoreKind = ExprKind without (
+    LetElse,
     LetPattern,
     ForPattern,
     ProviderShim,
@@ -704,6 +723,7 @@ variant CoreKind = ExprKind without (
 ) throughout
 
 variant CoreFieldInit = FieldInit without (
+    LetElse,
     LetPattern,
     ForPattern,
     ProviderShim,
@@ -716,6 +736,7 @@ variant CoreFieldInit = FieldInit without (
 ) throughout
 
 variant CoreMatchArm = MatchArm without (
+    LetElse,
     LetPattern,
     ForPattern,
     ProviderShim,

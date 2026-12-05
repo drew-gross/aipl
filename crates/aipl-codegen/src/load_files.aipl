@@ -887,14 +887,11 @@ fn in_file(file: FileSource, message: str, span: Span) -> Diagnostic {
 fn load_source(project_root: str?, path: str, source: str) -> FileResult {
     let file = file_source(path, source, project_root);
     let parsed = parse_and_bake(source, path.location_label(project_root));
-    let PartialLoad { program, lints, type_uses } = match (parsed) {
-        ok(load) => load,
-        err(failure) => {
-            return FileResult {
-                file: none,
-                errors: failure.errors.map(|error| in_file(file, error.message, error.span)),
-            };
-        },
+    let ok(PartialLoad { program, lints, type_uses }) = parsed else (err(failure)) {
+        return FileResult {
+            file: none,
+            errors: failure.errors.map(|error| in_file(file, error.message, error.span)),
+        };
     };
 
     let (imports, declarations) = program.items.partition_arms::<Import>();

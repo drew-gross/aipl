@@ -52,7 +52,7 @@
 
             </li>
 
-            <li id="item-LetElse"><code>LetElse(pattern: Pat, value: Expr, otherwise: Expr, span: Span, written: WrittenNames)</code>
+            <li id="item-LetElse"><code>LetElse(pattern: Pat, value: Expr, otherwise: Expr, span: Span, written: WrittenNames, on_error: MatchArm? = none)</code>
 
               <div class="doc"><p><code>let PATTERN = value else { .. };</code> — the rest of the block runs with the pattern's names bound when <code>value</code> matches, and <code>otherwise</code> (which returns) when it does not.</p></div>
 

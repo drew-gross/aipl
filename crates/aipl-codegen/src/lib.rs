@@ -2205,6 +2205,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./lint/result_match.aipl",
     "./lint/match_map_err.aipl",
     "./lint/match_map_err_try.aipl",
+    "./lint/match_let_else.aipl",
     "./lint/match_map_ok.aipl",
     "./lint/match_only.aipl",
     "./lint/case_match.aipl",

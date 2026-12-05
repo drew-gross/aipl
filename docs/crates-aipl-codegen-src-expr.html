@@ -390,6 +390,13 @@
 
             </li>
 
+            <li id="item-LetElse"><code>LetElse(MatchArm, Expr, MatchArm)</code>
+
+              <div class="doc"><p><code>let ok(x) = y else (err(e)) { .. };</code>: the arm whose body is the rest of the block, the value, and the arm the <code>else</code> is. Lowered by <code>desugar.aipl</code> to a <code>match</code>.</p></div>
+
+
+            </li>
+
             <li id="item-ArrayLit"><code>ArrayLit(Expr[])</code>
 
 

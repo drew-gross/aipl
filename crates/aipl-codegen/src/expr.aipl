@@ -288,6 +288,9 @@ pub variant ExprKind =
     | None
     | Match(Expr, MatchArm[])
     | IfLet(MatchArm, Expr, Expr)
+    # `let ok(x) = y else (err(e)) { .. };`: the arm whose body is the rest of the block, the
+    # value, and the arm the `else` is. Lowered by `desugar.aipl` to a `match`.
+    | LetElse(MatchArm, Expr, MatchArm)
     | ArrayLit(Expr[])
     | Spread(Expr)
     | SetLit(Expr[], SetOrder)
@@ -423,6 +426,7 @@ pub fn show_expr(self: Expr) -> str {
         None => "none",
         Match(e, arms) => `Match({e.show_expr()}, [{show_arms(arms)}])`,
         IfLet(arm, e, f) => `IfLet({arm.show_arm()}, {e.show_expr()}, {f.show_expr()})`,
+        LetElse(arm, e, other) => `LetElse({arm.show_arm()}, {e.show_expr()}, {other.show_arm()})`,
         ArrayLit(es) => `[{show_exprs(es)}]`,
         Spread(e) => `..{e.show_expr()}`,
         SetLit(es, o) => `Set([{show_exprs(es)}]{o.show_order()})`,
@@ -736,6 +740,11 @@ pub fn mapped<X: cases>(
             f(scrutinee),
             f(else_branch),
         ),
+        LetElse(arm, scrutinee, otherwise) => LetElse(
+            MatchArm { ..arm, body: f(arm.body) },
+            f(scrutinee),
+            MatchArm { ..otherwise, body: f(otherwise.body) },
+        ),
         ArrayLit(elements) => ArrayLit(elements.map(f)),
         Spread(x) => Spread(f(x)),
         SetLit(elements, order) => SetLit(elements.map(f), order),
@@ -922,6 +931,7 @@ pub fn subexprs(self: Expr) -> Expr[] {
         Assign(a, b, c) | If(a, b, c) => [a, b, c],
         Match(scrutinee, arms) | Matches(scrutinee, arms) => [scrutinee, ..arms$body],
         IfLet(arm, scrutinee, else_branch) => [scrutinee, arm.body, else_branch],
+        LetElse(arm, scrutinee, otherwise) => [scrutinee, arm.body, otherwise.body],
         Slice(receiver, start, end) => [
             receiver,
             ..start.map(|bound| [bound]).value_or([]),

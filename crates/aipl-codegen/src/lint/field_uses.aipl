@@ -31,6 +31,7 @@ import {
     Ident,
     Lambda,
     Let,
+    LetElse,
     LetMut,
     LetPattern,
     Match,
@@ -166,6 +167,9 @@ fn rebinds(self: Expr, name: str) -> bool {
             |p| p.binding.binders().contains(name),
         ) || captures.any(|c| c.init != none && c.name == name),
         Match(_, arms) => arms.any(|arm| arm.pattern.pat_bindings().contains(name)),
+        LetElse(arm, _, otherwise) => [arm, otherwise].any(
+            |a| a.pattern.pat_bindings().contains(name),
+        ),
         _ => false,
     }
 }

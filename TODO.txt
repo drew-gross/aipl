@@ -124,7 +124,6 @@ misc cleanup:
   combine BUILTIN_SIGNATURES into builtin table
   why isn't tys.map(show_ty) in expr.aipl hitting the use_field_projection lint? (turns out it needs post-resolution lints so that it knows the fn is callable as a method)
   names_grid is unrelaible because it uses show_ty - any type that has Grid as a substring will match. It should compare with the actual type, not it's string form.
-  make a let-else variant that lets you do let ok(thing) = val else { /* use the error here */ }
   maybe make all no-arg-no-effect functions into constants
   without_continues (and other lowering steps) should be implemented as refinements and continue_not_lowered shouldn't be a lint it should just fall out of the refinement
   Still lowered at parse time:

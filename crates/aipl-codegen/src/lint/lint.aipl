@@ -76,6 +76,7 @@ import { match_bool_arms_matches } from "./match_bool_arms_matches.aipl";
 import { match_case_as_case } from "./match_case_as_case.aipl";
 import { match_case_try_as_case } from "./match_case_try_as_case.aipl";
 import { match_is_some_and } from "./match_is_some_and.aipl";
+import { match_let_else } from "./match_let_else.aipl";
 import { match_map_err } from "./match_map_err.aipl";
 import { match_map_err_try } from "./match_map_err_try.aipl";
 import { match_map_ok } from "./match_map_ok.aipl";
@@ -128,6 +129,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "match_case_try_as_case", run: OfTailMatches(match_case_try_as_case) },
         Lint { name: "let_else_as_case", run: OfTailMatches(let_else_as_case) },
         Lint { name: "let_else_only", run: OfTailMatches(let_else_only) },
+        Lint { name: "match_let_else", run: OfFunction(match_let_else) },
         Lint { name: "match_only", run: OfMatch(match_only) },
         Lint { name: "push_loop_pipeline", run: OfLetMut(push_loop_pipeline) },
         Lint { name: "push_loop_collect_some", run: OfLetMut(push_loop_collect_some) },

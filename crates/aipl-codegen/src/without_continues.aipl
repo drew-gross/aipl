@@ -46,6 +46,7 @@ import {
     IfLet,
     Lambda,
     Let,
+    LetElse,
     LetMut,
     LetPattern,
     Match,
@@ -177,6 +178,7 @@ fn paths(self: Expr) -> u64 {
         If(_, then, otherwise) => then.paths() + otherwise.paths(),
         IfLet(arm, _, otherwise) => arm.body.paths() + otherwise.paths(),
         Match(_, arms) => arms.arm_paths(),
+        LetElse(arm, _, otherwise) => arm.body.paths() + otherwise.body.paths(),
         _ => 1,
     }
 }
@@ -241,6 +243,14 @@ fn lifted(self: Expr, rest: Expr) -> Expr? {
             let moved_else = otherwise.lifted(inner)?;
             some(self.followed_by_end(IfLet(moved_arm, scrutinee, moved_else), rest))
         },
+        LetElse(arm, scrutinee, otherwise) => if (scrutinee.has_continue()) {
+            none
+        } else {
+            let inner = rest.unit_tail();
+            let moved_arm = arm.lifted_arm(inner)?;
+            let moved_else = otherwise.lifted_arm(inner)?;
+            some(self.followed_by_end(LetElse(moved_arm, scrutinee, moved_else), rest))
+        },
         Match(scrutinee, arms) => if (scrutinee.has_continue()) {
             none
         } else {
@@ -266,8 +276,12 @@ fn followed_by_end(self: Expr, kind: ExprKind, rest: Expr) -> Expr {
 
 # `self` with the `0` it ends in made worth nothing: a statement's arms all are, so that the
 # statement can be one.
-fn unit_tail(self: Expr) -> Expr {
+pub fn unit_tail(self: Expr) -> Expr {
     match (self.kind) {
+        LetElse(arm, value, otherwise) => Expr {
+            ..self,
+            kind: LetElse(MatchArm { ..arm, body: arm.body.unit_tail() }, value, otherwise),
+        },
         Seq(a, b) => Expr { ..self, kind: Seq(a, b.unit_tail()) },
         Let(name, ty, value, body) => Expr { ..self, kind: Let(name, ty, value, body.unit_tail()) },
         LetMut(name, ty, value, body) => Expr {
@@ -288,8 +302,9 @@ fn unit_tail(self: Expr) -> Expr {
 }
 
 # What `self` ends in: the end of the body, or the `()` an arm is worth.
-fn tail_marker(self: Expr) -> Expr {
+pub fn tail_marker(self: Expr) -> Expr {
     match (self.kind) {
+        LetElse(arm, _, _) => arm.body.tail_marker(),
         Seq(_, body)
         | Let(_, _, _, body)
         | LetMut(_, _, _, body)

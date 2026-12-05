@@ -99,6 +99,7 @@ import {
     ForPattern,
     IfLet,
     Let,
+    LetElse,
     LetPattern,
     MatchArm,
     Name,
@@ -138,6 +139,13 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
             .descendants_of_kind::<IfLet>()
             $kind
             .map(|IfLet(arm, _, _)| { arm.array_slot_hits() })
+            .join(),
+        ..body
+            .descendants_of_kind::<LetElse>()
+            $kind
+            .map(|LetElse(arm, _, otherwise)| {
+                [..arm.array_slot_hits(), ..otherwise.array_slot_hits()]
+            })
             .join(),
         ..body
             .descendants_of_kind::<ForPattern>()

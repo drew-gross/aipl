@@ -33,6 +33,7 @@ import {
     KwArg,
     Lambda,
     Let,
+    LetElse,
     LetMut,
     LetPattern,
     Match,
@@ -585,6 +586,10 @@ pub fn own_names(self: Expr) -> #{str} {
         // `if (let P = e)` is one arm without the `match`; its pattern names a
         // constructor just as an arm's does.
         IfLet(arm, _, _) => arm.pattern.ctor_names(),
+        LetElse(arm, _, otherwise) => #{
+            ..arm.pattern.ctor_names(),
+            ..otherwise.pattern.ctor_names(),
+        },
         // A destructuring `let` or `for` names the struct or case it takes apart.
         LetPattern(binding, _, _) | ForPattern(binding, _, _, _) => binding.destructure_names(),
         Num(..)

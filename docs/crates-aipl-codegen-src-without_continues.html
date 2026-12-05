@@ -52,6 +52,36 @@
         </section>
 
 
+
+        <section class="item" id="item-unit_tail">
+          <h3>
+            <a class="anchor" href="#item-unit_tail">unit_tail</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn unit_tail(self: Expr) -&#62; Expr</code></pre>
+
+          <div class="doc"><p><code>self</code> with the <code>0</code> it ends in made worth nothing: a statement's arms all are, so that the statement can be one.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-tail_marker">
+          <h3>
+            <a class="anchor" href="#item-tail_marker">tail_marker</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn tail_marker(self: Expr) -&#62; Expr</code></pre>
+
+          <div class="doc"><p>What <code>self</code> ends in: the end of the body, or the <code>()</code> an arm is worth.</p></div>
+
+
+
+        </section>
+
+
       </section>
 
 
@@ -143,36 +173,6 @@
           <pre class="signature"><code>fn followed_by_end(self: Expr, kind: ExprKind, rest: Expr) -&#62; Expr</code></pre>
 
           <div class="doc"><p>The branching statement <code>self</code> rebuilt as <code>kind</code>, with what follows it in the body already inside its arms, so only the end of the body is left to come after: the statement is then a statement, its arms all being worth nothing, whose value is <code>rest</code>'s own end.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-unit_tail">
-          <h3>
-            <a class="anchor" href="#item-unit_tail">unit_tail</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn unit_tail(self: Expr) -&#62; Expr</code></pre>
-
-          <div class="doc"><p><code>self</code> with the <code>0</code> it ends in made worth nothing: a statement's arms all are, so that the statement can be one.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-tail_marker">
-          <h3>
-            <a class="anchor" href="#item-tail_marker">tail_marker</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn tail_marker(self: Expr) -&#62; Expr</code></pre>
-
-          <div class="doc"><p>What <code>self</code> ends in: the end of the body, or the <code>()</code> an arm is worth.</p></div>
 
 
 

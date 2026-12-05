@@ -52,6 +52,21 @@
 
 
 
+        <section class="item" id="item-diverges">
+          <h3>
+            <a class="anchor" href="#item-diverges">diverges</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn diverges(self: Expr) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether running <code>self</code> always ends in a <code>return</code> or a <code>continue</code>: it is one, or a sequence one of whose steps is, or a branching form each of whose branches is.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-aipl_source">
           <h3>
             <a class="anchor" href="#item-aipl_source">aipl_source</a>
@@ -814,7 +829,7 @@
             <a class="anchor" href="#item-matches_expr">matches_expr</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn matches_expr(__spat$77433: Parts, kids: Ast[], src: str, tsp: Span, sp: Span) -&#62; Expr!ParseError</code></pre>
+          <pre class="signature"><code>fn matches_expr(__spat$77582: Parts, kids: Ast[], src: str, tsp: Span, sp: Span) -&#62; Expr!ParseError</code></pre>
 
           <div class="doc"><p><code>matches (e) { P | Q }</code>: the scrutinee, and one arm per alternative with <code>true</code> for its body. The <code>false</code> of the other cases is <code>desugar.aipl</code>'s to add. An alternative binds no name, since nothing reads it: it says <code>..</code> or <code>_</code> for what it does not care about.</p></div>
 
@@ -874,7 +889,7 @@
             <a class="anchor" href="#item-shim_head">shim_head</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn shim_head(src: str, __spat$80364: Parts, sp: Span) -&#62; ShimHead!ParseError</code></pre>
+          <pre class="signature"><code>fn shim_head(src: str, __spat$80513: Parts, sp: Span) -&#62; ShimHead!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -1488,14 +1503,29 @@ shim random seeded_with_clock() { body }
 
 
 
-        <section class="item" id="item-diverges">
+        <section class="item" id="item-let_else_error">
           <h3>
-            <a class="anchor" href="#item-diverges">diverges</a>
+            <a class="anchor" href="#item-let_else_error">let_else_error</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn diverges(self: Expr) -&#62; bool</code></pre>
+          <pre class="signature"><code>fn let_else_error(pattern: Pat, value: Expr, on_error: MatchArm, sp: Span, written: WrittenNames) -&#62; Ast!ParseError</code></pre>
 
-          <div class="doc"><p>Whether running <code>self</code> always ends in a <code>return</code> or a <code>continue</code>: it is one, or a sequence one of whose steps is, or a branching form each of whose branches is.</p></div>
+          <div class="doc"><p><code>let ok(..) = value else (err(..)) { .. };</code>: a <code>let .. else</code> whose block takes the error.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-is_case_of">
+          <h3>
+            <a class="anchor" href="#item-is_case_of">is_case_of</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn is_case_of(self: Pat, name: str) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> is a pattern of the case <code>name</code> that takes its payload apart.</p></div>
 
 
 
@@ -1587,7 +1617,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-is_plain_index">is_plain_index</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn is_plain_index(__spat$121785: Expr) -&#62; bool</code></pre>
+          <pre class="signature"><code>fn is_plain_index(__spat$123678: Expr) -&#62; bool</code></pre>
 
           <div class="doc"><p>Whether <code>e</code> is cheap and pure enough to read more than once.</p></div>
 
@@ -1932,14 +1962,14 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-written_in">written_in</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn written_in(__spat$138897: Parts, src: str, skip: u64, stop: str, bare_is_case: bool) -&#62; WrittenNames</code></pre>
+          <pre class="signature"><code>fn written_in(__spat$140948: Parts, src: str, skip: u64, stop: str, bare_is_case: bool) -&#62; WrittenNames</code></pre>
 
           <div class="doc"><p>The names written in the tokens of <code>node</code> after its first <code>skip</code> and before the first <code>stop</code>.</p></div>
 
 
           <ul class="slots">
 
-            <li><code>__spat$138897: Parts</code>
+            <li><code>__spat$140948: Parts</code>
 
             </li>
 
@@ -2958,7 +2988,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-doc_lines_between">doc_lines_between</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$187883: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
+          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$189934: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
 
           <div class="doc"><p>The <code># ..</code> lines among <code>node</code>'s own tokens that start in <code>lo..hi</code>.</p></div>
 
@@ -2969,7 +2999,7 @@ if (let some(..) = target[__iset$N]) {
 
             </li>
 
-            <li><code>__spat$187883: Parts</code>
+            <li><code>__spat$189934: Parts</code>
 
             </li>
 

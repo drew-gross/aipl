@@ -23,6 +23,7 @@ import {
     If,
     IfLet,
     Let,
+    LetElse,
     LetMut,
     LetPattern,
     Match,
@@ -118,6 +119,7 @@ pub fn tail_matches(self: Expr) -> Expr[] {
         | Assign(_, _, rest) => rest.tail_matches(),
         If(_, then, otherwise) => [..then.tail_matches(), ..otherwise.tail_matches()],
         IfLet(arm, _, otherwise) => [self, ..arm.body.tail_matches(), ..otherwise.tail_matches()],
+        LetElse(arm, _, otherwise) => [..arm.body.tail_matches(), ..otherwise.body.tail_matches()],
         Match(_, arms) => [self, ..arms$body$tail_matches().join()],
         _ => [],
     }
