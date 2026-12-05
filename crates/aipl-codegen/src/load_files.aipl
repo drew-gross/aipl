@@ -250,7 +250,7 @@ pub fn load_files(
             ),
             Read(..) | Data(..) | Cached(..) => read_file_to_string(path),
         };
-        if (let err(message) = read) {
+        let ok(source) = read else (err(message)) {
             set results.insert_key(
                 path,
                 FileResult {
@@ -260,7 +260,6 @@ pub fn load_files(
             );
             continue;
         };
-        let ok(source) = read else { continue; };
 
         let parsed = match (cached.unchanged(path, source)) {
             some(known) => FileResult { file: some(known), errors: [] },
