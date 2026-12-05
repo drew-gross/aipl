@@ -2045,6 +2045,7 @@ pub const DOGFOOD_EMBEDDED_FILES: &[&str] = &[
     "aipl-mono/src/builtin_map_reduce.aipl",
     "aipl-mono/src/builtin_map_to_dict.aipl",
     "aipl-mono/src/builtin_index_by.aipl",
+    "aipl-mono/src/builtin_values.aipl",
     "aipl-mono/src/builtin_measure.aipl",
     "aipl-mono/src/builtin_nonempty_first.aipl",
     "aipl-mono/src/builtin_nonempty_last.aipl",

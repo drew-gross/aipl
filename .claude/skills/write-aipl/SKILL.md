@@ -75,7 +75,7 @@ less_than_or_equal greater_than_or_equal`; `&& ||` `logical_and logical_or`; `!`
 - `collect_some` turns `T?[]` into `T[]`; `collect_ok` keeps the `ok` values of a `(T!E)[]` or a `#{K: T!E}` (keys kept).
 - **query/fold**: map filter filter_map map_join map_reduce reduce fold (`xs.fold(init, |acc, x| { .. }, direction=Right)`; `direction` defaults to `Left`) opt_fold find_if find_index find_map any all count count_if count_while join collect_some collect_ok try_map split_map
 - **optional/result**: value_or value_or_err error_of is_some is_some_and is_none_or is_err_and map_ok map_err
-- **dicts**: to_dict index get contains_key insert_key remove_key map_to_dict (`set d.insert_key(k, v);` adds or replaces; a result is a fine dict value, array element, optional core or struct field, written in parentheses as an element: `#{str: T!E}`, `(T!E)[]`, `(T!E)?`; iterating a dict gives its entries in insertion order, which nothing promises)
+- **dicts**: to_dict index values get contains_key insert_key remove_key map_to_dict (`set d.insert_key(k, v);` adds or replaces; a result is a fine dict value, array element, optional core or struct field, written in parentheses as an element: `#{str: T!E}`, `(T!E)[]`, `(T!E)?`; iterating a dict gives its entries in insertion order, which nothing promises)
 - **sets** (`import { .. } from sets;`, not `builtins`): to_set to_array union union_all has difference intersection set_map
 - **variants**: as_case case_of case_name same_case collect_arms partition_arms (`let (matched, rest) = xs.partition_arms::<Circle>();` → `(Circle[], (Shape without Circle)[])`)
 - **grids**: grid_of grid_from grid_get grid_try_set width height is_in_bounds_of

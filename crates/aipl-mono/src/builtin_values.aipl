@@ -1,0 +1,24 @@
+# The AIPL implementation of the `values` builtin. The loader names this function by the canonical
+# name `__builtin_values` (see `aipl_syntax::builtin`), so a user's `d.values()` resolves through
+# the ordinary generic machinery — the in-file name is only for this file's own tests, which read
+# exactly like user code.
+
+import { equal as ==, is_empty, push } from builtins;
+
+# The values of `self`, one for each key, in the order iterating the dict gives them.
+#
+# Callable as a method (`by_name.values()`).
+pub fn values<K: any, V: any>(self: #{K: V}) -> V[] {
+    // The lint takes the loop for a copy of `self`, which is a dict and not an array.
+    mut out: V[] = []; #[allow]
+    for (let value : self) {
+        set out.push(value);
+    }
+    out
+}.test({
+    assert(#{"a": 1, "b": 2}.values() == [1, 2]); // method form
+    assert(values(#{1: "x"}) == ["x"]); // free-call form
+    assert(#{"a": 1, "b": 1}.values() == [1, 1]); // equal values are each kept
+    let none_yet: #{str: i64} = #{};
+    assert(none_yet.values().is_empty()); // empty
+})

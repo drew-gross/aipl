@@ -3820,7 +3820,7 @@ fn __builtin_try_set<T: any>(
 // NOTE: `all`, `grid_of`, `words`, `cartesian_product`, `count_while`, `count_if`, `count_if_is_less_than` and its five siblings, `find_if`, `only`, `remove_index`, `collect_arms`, `partition_arms`, `as_case`, `collect_ok`, `collect_some`, `find_index`, `find_map`, `map_find_if`, `map_join`,
 // `join_is_nonempty`, `join_is_empty`, `reduce`, `repeat`, `map_reduce`, `filter_map_reduce`, `split_map`, `reverse_find_map`, `nonempty_first`, `nonempty_last`, `ensure_nonempty`,
 // `is_all_whitespace`, `is_some_and`, `is_none_or`, `int_parse`, `trim_while`, `try_map`,
-// `extend_optional`, `inline_str`, `measure`, `range`, `set_map`, `difference`, `intersection`, `insert`, `parse_json`, `to_dict`, `map_to_dict`, `index`, `tuple_windows`, `union_all`, `zip`, `render`, `distinct`, `tabulate`, `pad`,
+// `extend_optional`, `inline_str`, `measure`, `range`, `set_map`, `difference`, `intersection`, `insert`, `parse_json`, `to_dict`, `map_to_dict`, `index`, `values`, `tuple_windows`, `union_all`, `zip`, `render`, `distinct`, `tabulate`, `pad`,
 // `value_or`, and `value_or_err` are
 // *not* declared here — they're implemented in AIPL (`aipl-mono/src/builtin_*.aipl`),
 // which is the single source of both their body and their signature: the loader

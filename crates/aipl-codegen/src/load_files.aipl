@@ -62,6 +62,7 @@ import {
     try_map,
     value_or,
     value_or_err,
+    values,
     wrapping_add as +,
 } from builtins;
 import { companions, imported_callee, syntax_builtins } from "./builtin_files.aipl";
@@ -1280,15 +1281,6 @@ fn scoped(self: LoadedFile, root: str, project_root: str?) -> ScopedFile!Diagnos
 
     ok(ScopedFile { file: LoadedFile { ..self, variants }, locals })
 }.test({
-    // The locals of `self`, in the order they were named. The lint takes the loop for a copy,
-    // but `self` is a dict, which has no spelling as an array of its values.
-    fn listed(self: #{str: Local}) -> Local[] {
-        mut found: Local[] = []; #[allow]
-        for (let local : self) {
-            set found.push(local);
-        }
-        found
-    }
     fn at(name: str, start: u64) -> SpanStr { text: name, span: start..start + 1 }
     fn file(declarations: Declaration[]) -> LoadedFile {
         ..stub("/p/a.aipl", "0123456789", [], [], declarations),
@@ -1313,7 +1305,7 @@ fn scoped(self: LoadedFile, root: str, project_root: str?) -> ScopedFile!Diagnos
         "/p/main.aipl",
         none,
     )?;
-    let named = locals.listed();
+    let named = locals.values();
     assert(named$name == ["f", "V", "W", "A", "C"]);
     assert(named$global == ["__m2__f", "__m2__V", "__m2__W", "A@__m2__V", "C@__m2__W"]);
     assert(named$exported == [true, true, false, true, false]);
@@ -1322,7 +1314,7 @@ fn scoped(self: LoadedFile, root: str, project_root: str?) -> ScopedFile!Diagnos
         VariantCases { global: "__m2__W", cases: ["B", "C"] },
     ]);
     // The root keeps its names.
-    assert(file([function]).scoped("/p/a.aipl", none)?.locals.listed()$global == ["f"]);
+    assert(file([function]).scoped("/p/a.aipl", none)?.locals.values()$global == ["f"]);
 
     // The second declaration of a name is the problem, and the first is noted.
     let again = Declaration { name: at("f", 8), public: false, function: true, cases: [] };

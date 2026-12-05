@@ -202,6 +202,7 @@ pub variant Callee =
     | ToDict
     | MapToDict
     | IndexBy
+    | Values
     | Hash
     | Min
     | Max
@@ -595,6 +596,8 @@ embed MAP_OK_SOURCE: str from "../../aipl-mono/src/builtin_map_ok.aipl";
 embed MAP_REDUCE_SOURCE: str from "../../aipl-mono/src/builtin_map_reduce.aipl";
 
 embed INDEX_BY_SOURCE: str from "../../aipl-mono/src/builtin_index_by.aipl";
+
+embed VALUES_SOURCE: str from "../../aipl-mono/src/builtin_values.aipl";
 
 embed MAP_TO_DICT_SOURCE: str from "../../aipl-mono/src/builtin_map_to_dict.aipl";
 
@@ -1480,6 +1483,12 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
         import_name: "index",
         definition: Written("builtin_index_by.aipl"),
         source: some(INDEX_BY_SOURCE),
+    },
+    BuiltinEntry {
+        arm: Values,
+        import_name: "values",
+        definition: Written("builtin_values.aipl"),
+        source: some(VALUES_SOURCE),
     },
     BuiltinEntry { arm: Hash, import_name: "hash", definition: Declared },
     BuiltinEntry { arm: Min, import_name: "min", definition: Declared },

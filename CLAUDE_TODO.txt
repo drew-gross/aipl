@@ -227,4 +227,4 @@ sets: spreading an unordered set into an array literal (`[..s]`) passes the chec
 handoff: a loader change that alters load order needs two IR regenerations (the first is built by the old loader); the gate regenerates once, then fails at the final run with checked_in_ir_is_current. Regenerate until the fingerprint settles
 language: a dict cannot be a dict or optional value (`#{str: #{str: T}}`), so `load_files.aipl` wraps the inner one in `FileLocals`
 loader: `load_files.aipl` mirrors `IMPORTABLE_BUILTIN_TYPES` and `builtin_type_library` from aipl-syntax; have the Rust side read the AIPL ones
-lint: the accumulation lint tells a loop pushing a dict's values into an array to assign the dict instead
+lint: the accumulation lint tells a loop pushing a dict's values into an array to assign the dict instead of `.values()` (`builtin_values.aipl` is `#[allow]`ed)
