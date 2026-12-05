@@ -321,21 +321,6 @@
 
 
 
-        <section class="item" id="item-unchanged">
-          <h3>
-            <a class="anchor" href="#item-unchanged">unchanged</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn unchanged(self: #{str: LoadedFile}, path: str, source: str) -&#62; LoadedFile?</code></pre>
-
-          <div class="doc"><p>The file <code>self</code> holds for <code>path</code>, when <code>source</code> is the text it was parsed from.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-stub">
           <h3>
             <a class="anchor" href="#item-stub">stub</a>
@@ -356,7 +341,7 @@
             <a class="anchor" href="#item-reached">reached</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn reached(self: LoadedFile, table: BuiltinEntry[], is_builtin: bool) -&#62; Callee[]</code></pre>
+          <pre class="signature"><code>fn reached(self: LoadedFile, table: BuiltinEntry[], is_builtin: bool) -&#62; #{Callee}</code></pre>
 
           <div class="doc"><p>The AIPL-implemented builtins <code>self</code> reaches: every one it imports, the ones its syntax is written as, and, when it is a builtin's own file, the one it implements (the root of <code>aipl check</code> defines its builtin rather than importing it).</p></div>
 
@@ -431,7 +416,7 @@
             <a class="anchor" href="#item-unprovided_imports">unprovided_imports</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn unprovided_imports(self: LoadedFile, tried: #{str: FileResult}, supplied: str[], project_root: str?) -&#62; Diagnostic[]</code></pre>
+          <pre class="signature"><code>fn unprovided_imports(self: LoadedFile, tried: #{str: FileResult}, supplied: #{str}, project_root: str?) -&#62; Diagnostic[]</code></pre>
 
           <div class="doc"><p>The imports <code>self</code> makes of a source the caller was to supply and did not, each as the problem it is. <code>tried</code> is by the path of every file there was an attempt to load, and <code>supplied</code> the paths of the sources there are.</p></div>
 

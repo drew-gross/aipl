@@ -126,8 +126,8 @@ pub fn load_program_overlay(
 /// [`load_program_overlay`], keeping the test code of every imported file that is
 /// not a builtin's, as the root's is kept. What a tool resolves in such a program
 /// covers all that is written in those files. It is not a program to run the
-/// tests of: they are every file's. A file whose text `cache` holds is not
-/// parsed again.
+/// tests of: they are every file's. A file `cache` holds is neither
+/// read nor parsed.
 pub fn load_program_with_all_tests(
     root: &Path,
     source: &str,
@@ -248,12 +248,23 @@ pub fn load_program_sources_embedding(
     )
 }
 
-/// What a host keeps of the files it has loaded, so that a later load parses
-/// only those whose text has changed. For loads with no project root. Loads on
-/// several threads may share one.
+/// What a host keeps of the files it has loaded, so that a later load neither
+/// reads nor parses them. The host answers for it being current: it calls
+/// [`ParseCache::invalidate`] for each file that changes. For loads with no
+/// project root. Loads on several threads may share one.
 #[derive(Default)]
 pub struct ParseCache {
-    files: Mutex<Parses>,
+    held: Mutex<Held>,
+}
+
+#[derive(Default)]
+struct Held {
+    files: Parses,
+    /// How many invalidations there have been.
+    invalidations: u64,
+    /// Each invalidated path, with the count as it was invalidated, so that a
+    /// load that was running then keeps nothing of what it read there.
+    invalidated: HashMap<PathBuf, u64>,
 }
 
 /// The files a [`ParseCache`] holds at one moment, by path.
@@ -270,44 +281,74 @@ pub struct ParsedFile {
 }
 
 impl ParseCache {
-    /// What is held now.
-    fn snapshot(&self) -> Parses {
-        self.lock().clone()
+    /// Forget the file at `path`, or every file under it, whose text may no
+    /// longer be what was parsed. `path` is spelled as a load spells it:
+    /// canonical.
+    pub fn invalidate(&self, path: &Path) {
+        let mut held = self.lock();
+        held.invalidations += 1;
+        let now = held.invalidations;
+        held.invalidated.insert(path.to_path_buf(), now);
+        held.files.retain(|file, _| !file.starts_with(path));
     }
 
-    /// Give each of `files` that was not parsed, its text being the one `given`
-    /// holds, what was parsed from that text, and keep what was parsed of the
-    /// rest. `given` is what the load of `files` was told was parsed before.
-    fn settle(&self, given: &Parses, files: &mut [LoadedFile]) {
-        let mut held = self.lock();
-        for file in files {
-            match given.get(&file.path) {
-                Some(parsed) if parsed.source == file.source => {
-                    file.items = parsed.items.clone();
-                    file.type_uses = parsed.type_uses.clone();
-                }
-                // What an `embed` reads is another file's text.
-                _ if file.embeds => {
-                    held.remove(&file.path);
-                }
-                _ => {
-                    let parsed = ParsedFile {
-                        source: file.source.clone(),
-                        imports: file.imports.clone(),
-                        syntax_builtins: file.syntax_builtins.clone(),
-                        declarations: file.declarations.clone(),
-                        items: file.items.clone(),
-                        type_uses: file.type_uses.clone(),
-                    };
-                    held.insert(file.path.clone(), Arc::new(parsed));
+    /// What is held now that a load of `queue` may use, and how many
+    /// invalidations there had been. A file `queue` supplies another text for
+    /// is left out.
+    fn snapshot(&self, queue: &[Pending]) -> (u64, Parses) {
+        let held = self.lock();
+        let mut files = held.files.clone();
+        for pending in queue {
+            if let Pending::Text { path, source } = pending {
+                if files
+                    .get(path)
+                    .is_some_and(|parsed| parsed.source != *source)
+                {
+                    files.remove(path);
                 }
             }
         }
+        (held.invalidations, files)
     }
 
-    fn lock(&self) -> MutexGuard<'_, Parses> {
+    /// Give each of `files` that came from `given` what was parsed of it, and
+    /// keep what was parsed of the rest. `given` and `since` are what
+    /// [`ParseCache::snapshot`] returned for the load of `queue`.
+    fn settle(&self, since: u64, given: &Parses, queue: &[Pending], files: &mut [LoadedFile]) {
+        let mut held = self.lock();
+        for file in files {
+            if let Some(parsed) = given.get(&file.path) {
+                file.items = parsed.items.clone();
+                file.type_uses = parsed.type_uses.clone();
+                continue;
+            }
+            // A supplied text need not be the file's, and what an `embed` reads
+            // is another file's text.
+            let supplied = queue
+                .iter()
+                .any(|pending| matches!(pending, Pending::Text { path, .. } if *path == file.path));
+            let outdated = held
+                .invalidated
+                .iter()
+                .any(|(path, &at)| at > since && file.path.starts_with(path));
+            if supplied || file.embeds || outdated {
+                continue;
+            }
+            let parsed = ParsedFile {
+                source: file.source.clone(),
+                imports: file.imports.clone(),
+                syntax_builtins: file.syntax_builtins.clone(),
+                declarations: file.declarations.clone(),
+                items: file.items.clone(),
+                type_uses: file.type_uses.clone(),
+            };
+            held.files.insert(file.path.clone(), Arc::new(parsed));
+        }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Held> {
         // An entry is put in whole, so a panic leaves nothing half-written.
-        self.files.lock().unwrap_or_else(PoisonError::into_inner)
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -461,9 +502,9 @@ fn load_files(
          (call install_parser_hooks first)",
     );
     let builtin_dir = aipl_syntax::builtin::Builtin::source_dir(&builtin_root(project_root));
-    let given = cache.snapshot();
+    let (since, given) = cache.snapshot(&queue);
     let mut files = hook(&queue, root, project_root, &builtin_dir, &given)?;
-    cache.settle(&given, &mut files);
+    cache.settle(since, &given, &queue, &mut files);
     Ok(files
         .into_iter()
         .map(|file| (file.path.clone(), file))

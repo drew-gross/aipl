@@ -28,7 +28,6 @@ import {
     contains,
     contains_key,
     count_if,
-    distinct,
     drop_last,
     ends_with,
     equal as ==,
@@ -101,6 +100,7 @@ import { SpanStr } from "./lexer.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { parse_test_section_header } from "./parse_test_section_header.aipl";
 import { split_test_sections } from "./split_test_sections.aipl";
+import { has, to_set, union } from sets;
 
 # Where a file waiting to be loaded was asked for.
 struct ImportedBy { importer: str, written: str, span: Span }
@@ -118,8 +118,9 @@ variant Pending =
     // program's own imports is a `Read`: the compiler's text answers only the compiler.
     | FromCompiler(path: str, imported_by: ImportedBy?)
     | Data(path: str, source: str)
-    // A file with no `embed`, as it was parsed from `source`. If that is still its text it is not
-    // parsed again, and comes back with no `items` and no `type_uses`, which the host holds.
+    // A file with no `embed`, as it was parsed from `source`, which is taken to be its text still:
+    // whoever holds it drops it when the file changes. It is neither read nor parsed, and comes back
+    // with no `items` and no `type_uses`, which the host holds.
     | Cached(
         path: str,
         source: str,
@@ -197,12 +198,12 @@ pub fn load_files(
     builtin_dir: str,
 ) !read_files -> LoadedFile[]!Diagnostic[] {
     // The texts the caller handed over, which a file importing one does not read from anywhere.
-    let supplied = roots.collect_arms::<Text>()$path;
+    let supplied = roots.collect_arms::<Text>()$path.to_set();
 
     // The files to load as the builtins they implement, whether or not they are loaded yet. A
     // builtin's own file, given as a root, is the builtin it implements.
     let loadable = roots.filter(|root| !matches (root) { Data(..) | Cached(..) });
-    mut builtin_paths = loadable$path().filter(is_builtin_impl_path);
+    mut builtin_paths = loadable$path().filter(is_builtin_impl_path).to_set();
     mut queue = loadable.reverse();
 
     // What the host holds of files parsed before, by path.
@@ -226,7 +227,7 @@ pub fn load_files(
     mut results: #{str: FileResult} = #{};
 
     // What the files so far reach, for the builtins they call without any file naming them.
-    mut present: Callee[] = [];
+    mut present: #{Callee} = #{};
     while (let some(next) = queue.last()) {
         set queue = queue.drop_last();
 
@@ -234,21 +235,26 @@ pub fn load_files(
         let path = next.path();
         if (results.contains_key(path)) { continue; };
 
-        // The text of the file: the one the caller gave, or what is read from the disk. A file that
-        // cannot be read has its problem recorded in its place.
-        let read = match (next) {
-            Text(_, source) => ok(source),
-            // The compiler's text is the table's: no file on the disk is read for it. A file the
-            // table has none for is a bug in the compiler, not something a program can fix.
-            Builtin(..) => (if (let some(callee) = callee_implemented_in(path.file_label())) {
-                callee.embedded_source()
-            } else {
-                none
-            }).value_or_err("the compiler carries no source for this builtin"),
-            FromCompiler(..) => compiler_source_of(path.file_label()).value_or_err(
-                "the compiler carries no source for this file",
-            ),
-            Read(..) | Data(..) | Cached(..) => read_file_to_string(path),
+        // The text of the file: the one it was parsed from before, the one the caller gave, or what
+        // is read from the disk. A file that cannot be read has its problem recorded in its place.
+        let known = cached.get(path);
+        let read = if (let some(file) = known) {
+            ok(file.source)
+        } else {
+            match (next) {
+                Text(_, source) => ok(source),
+                // The compiler's text is the table's: no file on the disk is read for it. A file the
+                // table has none for is a bug in the compiler, not something a program can fix.
+                Builtin(..) => (if (let some(callee) = callee_implemented_in(path.file_label())) {
+                    callee.embedded_source()
+                } else {
+                    none
+                }).value_or_err("the compiler carries no source for this builtin"),
+                FromCompiler(..) => compiler_source_of(path.file_label()).value_or_err(
+                    "the compiler carries no source for this file",
+                ),
+                Read(..) | Data(..) | Cached(..) => read_file_to_string(path),
+            }
         };
         let ok(source) = read else (err(message)) {
             set results.insert_key(
@@ -261,8 +267,8 @@ pub fn load_files(
             continue;
         };
 
-        let parsed = match (cached.unchanged(path, source)) {
-            some(known) => FileResult { file: some(known), errors: [] },
+        let parsed = match (known) {
+            some(file) => FileResult { file: some(file), errors: [] },
             none => load_source(project_root, path, source),
         };
         let some(unembedded) = parsed.file else {
@@ -301,12 +307,12 @@ pub fn load_files(
         // Only a file that can be read is queued: a source the caller supplied takes its turn where
         // it was queued, whoever imports it, and a relative name that no source answers is reported
         // once the rest are in.
-        let compilers = matches (next) { Builtin(..) | FromCompiler(..) } || builtin_paths.contains(
+        let compilers = matches (next) { Builtin(..) | FromCompiler(..) } || builtin_paths.has(
             path,
         );
         for (let dependency : imports
             .filter(
-                |dependency| dependency.target.is_absolute() && !supplied.contains(
+                |dependency| dependency.target.is_absolute() && !supplied.has(
                     dependency.target,
                 ) && !dependency.target.leaves(project_root),
             )
@@ -327,22 +333,18 @@ pub fn load_files(
         // import, and one already loaded or queued is skipped when its turn comes. A
         // file that follows can add to what is reached, which is why this is asked
         // after each one: the companions need every file's imports to decide.
-        set present = [
-            ..present,
-            ..loaded.reached(BUILTIN_TABLE, builtin_paths.contains(path)),
-        ].distinct();
+        set present.union(loaded.reached(BUILTIN_TABLE, builtin_paths.has(path)));
 
         // In an order of their own: a file's index is its place in the load order and
         // is in the name of everything it defines, so the same program must get the
         // same names, and the same IR, from one run to the next.
-        let wanted = [..present, ..companions(present)]
-            .distinct()
-            .map(source_file)
-            .collect_some()
-            .map(|file| `{builtin_dir}/{file}`)
-            .sort()
-            .filter(|path| !builtin_paths.contains(path));
-        set builtin_paths.extend(wanted);
+        // A loop, as an unordered set maps only to a set, which cannot hold an optional.
+        mut files: str[] = []; #[allow]
+        for (let callee : #{..present, ..companions(present)}) {
+            if (let some(file) = source_file(callee)) { set files.push(`{builtin_dir}/{file}`); };
+        }
+        let wanted = files.sort().filter(|path| !builtin_paths.has(path));
+        set builtin_paths.union(wanted.to_set());
         set queue.extend(wanted.reverse().map(Builtin));
     }
 
@@ -360,7 +362,7 @@ pub fn load_files(
             set files.push(LoadedFile {
                 ..file,
                 index: files.len(),
-                builtin: builtin_paths.contains(path),
+                builtin: builtin_paths.has(path),
             });
         };
     }
@@ -452,7 +454,7 @@ pub fn load_files(
             none,
             "/b",
         )!?$message == [
-            `imported module "gone.aipl" was not provided to compile_sources. Sources: ["./main.aipl"]`,
+            """imported module "gone.aipl" was not provided to compile_sources. Sources: {"./main.aipl"}""",
         ]);
 
         // A file with a problem is still followed, so what it imports is checked in the same load.
@@ -463,7 +465,7 @@ pub fn load_files(
             "/b",
         )!?$message == [
             "`trace` takes exactly one argument: the expression to print (got 0)",
-            `imported module "gone.aipl" was not provided to compile_sources. Sources: ["./main.aipl"]`,
+            """imported module "gone.aipl" was not provided to compile_sources. Sources: {"./main.aipl"}""",
         ]);
 
         // An import that leaves the project root is refused where it is written, and never read: the
@@ -542,8 +544,8 @@ pub fn load_files(
             )!?$message == ["read /p/main.aipl: No such file"]);
         };
 
-        // A file cached with the text it still has is not parsed (this text does not parse), and
-        // what it imports is still followed. One whose text has changed is parsed.
+        // A cached file is neither read nor parsed, and what it imports is still followed. Its
+        // text does not parse, and the text supplied for it is not looked at.
         let known = Cached(
             "./lib.aipl",
             "fn (",
@@ -552,21 +554,18 @@ pub fn load_files(
             [],
         );
         let reused = load_files(
-            [Text("./lib.aipl", "fn ("), Text("./dependency.aipl", "pub fn f() { }"), known],
+            [
+                Text("./lib.aipl", "pub fn f() { }"),
+                Text("./dependency.aipl", "pub fn f() { }"),
+                known,
+            ],
             "./main.aipl",
             none,
             "/b",
         )?;
         assert(reused$path == ["./lib.aipl", "./dependency.aipl"]);
+        assert(reused[0]?.source == "fn (");
         assert(reused[0]?.items.is_empty());
-        assert(
-            load_files(
-                [Text("./lib.aipl", "fn f() { }"), known],
-                "./main.aipl",
-                none,
-                "/b",
-            )?[0]?.items.len() == 1,
-        );
 
         // A file with sections cannot be imported, the root included when something it imports
         // imports it back. Every such import is reported.
@@ -673,12 +672,6 @@ fn first_section_name(self: str) -> str? {
     assert("fn f() { }\n---\n".first_section_name() == none);
 })
 
-# The file `self` holds for `path`, when `source` is the text it was parsed from.
-fn unchanged(self: #{str: LoadedFile}, path: str, source: str) -> LoadedFile? {
-    let file = self.get(path)?;
-    if (file.source == source) { some(file) } else { none }
-}
-
 # A file known without its `items` and `type_uses`.
 fn stub(
     path: str,
@@ -701,7 +694,7 @@ fn stub(
 # The AIPL-implemented builtins `self` reaches: every one it imports, the ones its syntax is
 # written as, and, when it is a builtin's own file, the one it implements (the root of `aipl check`
 # defines its builtin rather than importing it).
-fn reached(self: LoadedFile, table: BuiltinEntry[], is_builtin: bool) -> Callee[] {
+fn reached(self: LoadedFile, table: BuiltinEntry[], is_builtin: bool) -> #{Callee} {
     let imported = self.imports
         .collect_arms::<FromLibrary>()
         .map(|bringing| bringing.names.map(|name| table.imported_callee(
@@ -715,7 +708,7 @@ fn reached(self: LoadedFile, table: BuiltinEntry[], is_builtin: bool) -> Callee[
     } else {
         none
     };
-    [..imported, ..self.syntax_builtins, ..implemented]
+    [..imported, ..self.syntax_builtins, ..implemented].to_set()
 }
 
 # Whether `self` is an AIPL-implemented builtin's source: `aipl-mono/src/builtin_<name>.aipl`.
@@ -851,7 +844,7 @@ fn leaves(self: str, root: str?) -> bool {
 fn unprovided_imports(
     self: LoadedFile,
     tried: #{str: FileResult},
-    supplied: str[],
+    supplied: #{str},
     project_root: str?,
 ) -> Diagnostic[] {
     self.imports
@@ -861,7 +854,7 @@ fn unprovided_imports(
         )
         .map(|dependency| in_file(
             file_source(self.path, self.source, project_root),
-            `imported module "{dependency.target.file_label()}" was not provided to compile_sources. Sources: {supplied.sort()}`,
+            `imported module "{dependency.target.file_label()}" was not provided to compile_sources. Sources: {supplied}`,
             dependency.span,
         ))
 }

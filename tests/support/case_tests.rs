@@ -719,6 +719,7 @@ case_tests! {
     cases_sets_err_ordered_mismatch = "cases/sets/err_ordered_mismatch",
     cases_sets_err_ordered_pairs = "cases/sets/err_ordered_pairs",
     cases_sets_err_ordered_struct_elem = "cases/sets/err_ordered_struct_elem",
+    cases_sets_err_set_for_array_param = "cases/sets/err_set_for_array_param",
     cases_sets_err_sets = "cases/sets/err_sets",
     cases_sets_err_to_array_unordered = "cases/sets/err_to_array_unordered",
     cases_sets_err_to_set_tuple_elem = "cases/sets/err_to_set_tuple_elem",

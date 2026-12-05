@@ -20,7 +20,6 @@ import {
     logical_or as ||,
     map,
     not_equal as !=,
-    push,
     value_or,
 } from builtins;
 import {
@@ -103,6 +102,7 @@ import { ParseFailure } from "./grammar_aipl.aipl";
 import { Const, Item, LoweredFn, Struct, Variant } from "./item.aipl";
 import { parse_and_partial_load } from "./parse_and_partial_load.aipl";
 import { Ty, show_ty } from "./ty.aipl";
+import { has, insert } from sets;
 
 # The builtin of `library` whose source exports `name` — a type or a case — or none.
 fn builtin_exporting(self: BuiltinEntry[], library: str, name: str) -> BuiltinEntry? {
@@ -223,81 +223,96 @@ fn annotates_grid(self: Expr) -> bool {
 # The loader loads these with the program, since nothing it reads names them. A pass that
 # introduces a builtin must have a rule here: the monomorphizer refuses a call to one the program
 # does not hold.
-pub fn companions(present: Callee[]) -> Callee[] {
-    let has = |callee: Callee| { present.contains(callee) };
+pub fn companions(present: #{Callee}) -> #{Callee} {
     // The reductions: `minimum` and `maximum`, each `reduce` with a step.
-    let reduction = has(Minimum) || has(Maximum);
-    let filters = has(Filter) || has(FilterMap);
+    let reduction = present.has(Minimum) || present.has(Maximum);
+    let filters = present.has(Filter) || present.has(FilterMap);
     let rules: (bool, Callee)[] = [
-        (has(Map) && has(FindIf), MapFindIf),
-        (has(Map) && has(Join), MapJoin),
-        (has(Map) && has(ToDict), MapToDict),
-        (has(Join) && has(IsNonempty), JoinIsNonempty),
-        (has(Join) && has(IsEmpty), JoinIsEmpty),
-        (has(Split) && has(Map), SplitMap),
+        (present.has(Map) && present.has(FindIf), MapFindIf),
+        (present.has(Map) && present.has(Join), MapJoin),
+        (present.has(Map) && present.has(ToDict), MapToDict),
+        (present.has(Join) && present.has(IsNonempty), JoinIsNonempty),
+        (present.has(Join) && present.has(IsEmpty), JoinIsEmpty),
+        (present.has(Split) && present.has(Map), SplitMap),
         (reduction, Reduce),
         // `xs.sort().first()` / `.last()` become `minimum` / `maximum`, which are reductions.
-        (has(Sort) && (has(First) || has(Last)), Reduce),
-        (reduction && has(Map), MapReduce),
+        (present.has(Sort) && (present.has(First) || present.has(Last)), Reduce),
+        (reduction && present.has(Map), MapReduce),
         (reduction && filters, FilterMapReduce),
         (filters, CountIf),
         // `xs.filter(p).first()` / `.last()` become a `find_if`.
-        (has(Filter) && (has(First) || has(Last)), FindIf),
+        (present.has(Filter) && (present.has(First) || present.has(Last)), FindIf),
         // `xs.filter(p).is_nonempty()` / `.is_empty()` become an `any`.
-        (filters && (has(IsEmpty) || has(IsNonempty)), Any),
+        (filters && (present.has(IsEmpty) || present.has(IsNonempty)), Any),
         // `xs.count_if(p) <op> n` stops counting once the answer is settled; each comparison, in
         // either operand order, is its own builtin.
-        (has(CountIf) && (has(LessThan) || has(GreaterThan)), CountIfIsLessThan),
-        (has(CountIf) && (has(LessThanOrEqual) || has(GreaterThanOrEqual)), CountIfIsAtMost),
-        (has(CountIf) && (has(LessThan) || has(GreaterThan)), CountIfIsGreaterThan),
-        (has(CountIf) && (has(LessThanOrEqual) || has(GreaterThanOrEqual)), CountIfIsAtLeast),
-        (has(CountIf) && has(Equal), CountIfIsEqual),
-        (has(CountIf) && has(NotEqual), CountIfIsNotEqual),
-        (has(Count), CountIsLessThan),
-        (has(Count), CountIsAtMost),
-        (has(Count), CountIsGreaterThan),
-        (has(Count), CountIsAtLeast),
-        (has(Count), CountIsEqual),
-        (has(Count), CountIsNotEqual),
-        (has(Extend), ExtendOptional),
+        (
+            present.has(CountIf) && (present.has(LessThan) || present.has(GreaterThan)),
+            CountIfIsLessThan,
+        ),
+        (
+            present.has(CountIf) && (present.has(LessThanOrEqual) || present.has(
+                GreaterThanOrEqual,
+            )),
+            CountIfIsAtMost,
+        ),
+        (
+            present.has(CountIf) && (present.has(LessThan) || present.has(GreaterThan)),
+            CountIfIsGreaterThan,
+        ),
+        (
+            present.has(CountIf) && (present.has(LessThanOrEqual) || present.has(
+                GreaterThanOrEqual,
+            )),
+            CountIfIsAtLeast,
+        ),
+        (present.has(CountIf) && present.has(Equal), CountIfIsEqual),
+        (present.has(CountIf) && present.has(NotEqual), CountIfIsNotEqual),
+        (present.has(Count), CountIsLessThan),
+        (present.has(Count), CountIsAtMost),
+        (present.has(Count), CountIsGreaterThan),
+        (present.has(Count), CountIsAtLeast),
+        (present.has(Count), CountIsEqual),
+        (present.has(Count), CountIsNotEqual),
+        (present.has(Extend), ExtendOptional),
         // The folder rewrites an `extend` or a spread of these into the `extend_*` builtins.
-        (has(Map), ExtendMap),
-        (has(Filter), ExtendFilter),
+        (present.has(Map), ExtendMap),
+        (present.has(Filter), ExtendFilter),
         // The checker emits these for a `filter` of something other than an array.
-        (has(Filter), FilterSet),
-        (has(Filter), FilterSetAscending),
-        (has(Filter), FilterSetDescending),
-        (has(Filter), FilterDict),
-        (has(Filter), FilterOptional),
+        (present.has(Filter), FilterSet),
+        (present.has(Filter), FilterSetAscending),
+        (present.has(Filter), FilterSetDescending),
+        (present.has(Filter), FilterDict),
+        (present.has(Filter), FilterOptional),
         // A spread of an optional's `filter` is an `extend_filter` until its type is known.
-        (has(ExtendFilter), FilterOptional),
+        (present.has(ExtendFilter), FilterOptional),
         // As `filter`'s forms are, and each calls the `filter` of its receiver.
-        (has(CollectOk), CollectOkDict),
-        (has(CollectArms), CollectArmsSet),
-        (has(CollectArms), CollectArmsDict),
-        (has(CollectArms), CollectArmsOptional),
-        (has(CollectArms), FilterSet),
-        (has(CollectArms), FilterDict),
-        (has(CollectArms), FilterOptional),
-        (has(FilterMap), ExtendFilterMap),
-        (has(IntParse), IntParseUnsigned),
+        (present.has(CollectOk), CollectOkDict),
+        (present.has(CollectArms), CollectArmsSet),
+        (present.has(CollectArms), CollectArmsDict),
+        (present.has(CollectArms), CollectArmsOptional),
+        (present.has(CollectArms), FilterSet),
+        (present.has(CollectArms), FilterDict),
+        (present.has(CollectArms), FilterOptional),
+        (present.has(FilterMap), ExtendFilterMap),
+        (present.has(IntParse), IntParseUnsigned),
     ];
-    mut found: Callee[] = [];
+    mut found: #{Callee} = #{};
     for (let (applies, callee) : rules) {
-        if (applies) { set found.push(callee); };
+        if (applies) { set found.insert(callee); };
     }
-    found.distinct()
+    found
 }.test({
-    assert(companions([]).is_empty());
-    assert(companions([Map, FindIf]) == [MapFindIf, ExtendMap]);
-    assert(companions([Minimum]) == [Reduce]);
-    assert(companions([Sort, First]) == [Reduce]);
-    assert(companions([Count]) == [
+    assert(companions(#{}).is_empty());
+    assert(companions(#{Map, FindIf}) == #{MapFindIf, ExtendMap});
+    assert(companions(#{Minimum}) == #{Reduce});
+    assert(companions(#{Sort, First}) == #{Reduce});
+    assert(companions(#{Count}) == #{
         CountIsLessThan,
         CountIsAtMost,
         CountIsGreaterThan,
         CountIsAtLeast,
         CountIsEqual,
         CountIsNotEqual,
-    ]);
+    });
 })

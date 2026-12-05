@@ -124,9 +124,13 @@ pub struct Server {
     /// from again: see [`Failure`].
     failed: HashMap<PathBuf, Failure>,
     /// What was parsed for the checks the references and the index have made,
-    /// so that each file those load is parsed once for each text it has. Shared
-    /// with a check that runs without the server.
+    /// so that each file those load is parsed once until it changes. Shared
+    /// with a check that runs without the server. Only used through
+    /// [`Server::parses`].
     parsed: Arc<ParseCache>,
+    /// Whether the client reports changes to files, those made outside the
+    /// editor included.
+    watching: bool,
     /// What is left to do of checking the workspace ahead of the requests.
     indexing: Indexing,
     /// The diagnostics of a check a request ran itself, by URI, with the text
@@ -149,15 +153,35 @@ impl Server {
     /// A *notification* it does not implement is ignored, which is what the
     /// protocol asks for.
     pub fn handle(&mut self, message: &Value) -> Reaction {
-        let method = message["method"].as_str().unwrap_or_default();
+        // A message with no method answers a request of this server's own, and
+        // needs nothing done.
+        let Some(method) = message["method"].as_str() else {
+            return Reaction::default();
+        };
         let id = message.get("id").cloned();
         let params = &message["params"];
         match method {
             "initialize" => {
                 self.roots = workspace_roots(params);
+                self.watching = params["capabilities"]["workspace"]["didChangeWatchedFiles"]
+                    ["dynamicRegistration"]
+                    == Value::Bool(true);
                 reply(id, initialize_result())
             }
             "initialized" => {
+                self.start_index();
+                Reaction {
+                    message: self.watching.then(watch_sources),
+                    index: true,
+                    ..Reaction::default()
+                }
+            }
+            "workspace/didChangeWatchedFiles" => {
+                for change in params["changes"].as_array().into_iter().flatten() {
+                    if let Some(path) = change["uri"].as_str().and_then(uri_to_path) {
+                        self.parsed.invalidate(&resolved_though_gone(&path));
+                    }
+                }
                 self.start_index();
                 Reaction {
                     index: true,
@@ -185,6 +209,11 @@ impl Server {
             "textDocument/didSave" => {
                 let uri = uri_of(&params["textDocument"]);
                 self.checked_on_demand.remove(&uri);
+                // Ahead of the watcher's report, which may come after the index
+                // has read the file.
+                if let Some(path) = uri_to_path(&uri) {
+                    self.parsed.invalidate(&resolved_though_gone(&path));
+                }
                 self.start_index();
                 Reaction {
                     index: true,
@@ -220,6 +249,16 @@ impl Server {
                 },
                 None => Reaction::default(),
             },
+        }
+    }
+
+    /// The cache a check may use. A client that does not report changes gets an
+    /// empty one each time, since nothing would invalidate what it kept.
+    fn parses(&self) -> Arc<ParseCache> {
+        if self.watching {
+            Arc::clone(&self.parsed)
+        } else {
+            Arc::default()
         }
     }
 
@@ -302,7 +341,7 @@ impl Server {
                         // Read before the check, so that a change made during it
                         // is seen.
                         failure: Failure::new(graph.sources_of(&path)),
-                        parsed: Arc::clone(&self.parsed),
+                        parsed: self.parses(),
                         path,
                         text,
                     };
@@ -790,6 +829,7 @@ impl Server {
             return stats;
         }
         let threads_to_run = candidates.len();
+        let parses = self.parses();
         let scan = Mutex::new(Scan {
             graph,
             covered,
@@ -804,7 +844,7 @@ impl Server {
         });
         // Told whenever a check ends, which may free a candidate to be started.
         let ended = Condvar::new();
-        let parsed: &ParseCache = &self.parsed;
+        let parsed: &ParseCache = &parses;
         let work = || {
             let mut held = lock(&scan);
             loop {
@@ -1125,6 +1165,29 @@ fn source_in(documents: &HashMap<String, Document>, path: &Path) -> Option<Strin
 /// saved, and not a reason to refuse to answer about it.
 pub(crate) fn resolved(path: &Path) -> PathBuf {
     std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// [`resolved`] for a path that may have just been deleted: its directory is
+/// resolved when the file itself cannot be.
+fn resolved_though_gone(path: &Path) -> PathBuf {
+    match (path.parent(), path.file_name()) {
+        (Some(parent), Some(name)) if !path.exists() => resolved(parent).join(name),
+        _ => resolved(path),
+    }
+}
+
+/// The request that the client report each change to a source file.
+fn watch_sources() -> Value {
+    json!({
+        "jsonrpc": "2.0",
+        "id": "watch-sources",
+        "method": "client/registerCapability",
+        "params": { "registrations": [{
+            "id": "watch-sources",
+            "method": "workspace/didChangeWatchedFiles",
+            "registerOptions": { "watchers": [{ "globPattern": "**/*.aipl" }] },
+        }] },
+    })
 }
 
 /// Whether two paths name the same file.

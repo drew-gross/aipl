@@ -631,6 +631,65 @@ fn the_references_cover_what_an_importer_reads_and_retry_a_mended_file() {
     assert!(found.contains(&user_use), "{found:?}");
 }
 
+/// A client that can report file changes is asked to, and what it reports is
+/// loaded afresh: until then a file once loaded is taken to be as it was.
+#[test]
+fn a_change_the_client_reports_replaces_what_was_loaded() {
+    let library = "pub fn helper() -> i64 { 1 }\n";
+    let user = "import { helper } from \"./a_library.aipl\";\n\
+                \n\
+                fn user() -> i64 { helper() }\n";
+    let workspace = Workspace::new(
+        "watched-files",
+        &[("a_library.aipl", library), ("b_user.aipl", user)],
+    );
+    aipl::install_parser_hooks();
+    let mut server = Server::new();
+    let root = fs::canonicalize(&workspace.dir).expect("resolve workspace");
+    request(
+        &mut server,
+        "initialize",
+        json!({
+            "rootUri": format!("file://{}", root.display()),
+            "capabilities": { "workspace": {
+                "didChangeWatchedFiles": { "dynamicRegistration": true },
+            } },
+        }),
+    );
+    let registration = notify(&mut server, "initialized", json!({}))
+        .message
+        .expect("a request to watch the files");
+    assert_eq!(registration["method"], json!("client/registerCapability"));
+    // The client's answer needs none of its own.
+    let answered = server.handle(&json!({
+        "jsonrpc": "2.0", "id": registration["id"], "result": null,
+    }));
+    assert!(answered.message.is_none(), "{:?}", answered.message);
+
+    // The importer stays closed, so its checks are made with what was kept.
+    let uri = workspace.uri("a_library.aipl");
+    open(&mut server, &uri, library);
+    let user_use = triple(
+        &workspace.uri("b_user.aipl"),
+        past_start(user, "helper() }", 0),
+    );
+    let found = references_at(&mut server, &uri, cursor_on(library, "helper()"), false);
+    assert!(found.contains(&user_use), "{found:?}");
+
+    // The declaration moves down a line. A use in the importer is found only if
+    // its check sees the declaration where it now is.
+    let moved = "\npub fn helper() -> i64 { 1 }\n";
+    fs::write(workspace.path("a_library.aipl"), moved).expect("write");
+    change(&mut server, &uri, 2, moved);
+    notify(
+        &mut server,
+        "workspace/didChangeWatchedFiles",
+        json!({ "changes": [{ "uri": uri, "type": 2 }] }),
+    );
+    let found = references_at(&mut server, &uri, cursor_on(moved, "helper()"), false);
+    assert!(found.contains(&user_use), "{found:?}");
+}
+
 /// A program that imports a builtin loads its source, but does not cover the
 /// workspace's own copy of it: that is checked for itself.
 #[test]

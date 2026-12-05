@@ -222,3 +222,5 @@ lsp:
   index changes on disk that no editor save announces (e.g. git checkout): watch the workspace's files; today the next request checks them itself
   lsp resolves the declaration name of `descendants_of_kind` in expr.aipl to the field `definition` in builtin_table.aipl (go-to-refs lists that field's uses); likely a resolution from another file attributed to the root (`file_of` in navigation.rs), unverified
   find-references of a keyword parameter of a private function still scans the workspace; only its own file can name it (`Navigation::is_file_local`)
+sets: a generic builtin can build a set of an element type that is refused when written (`s.set_map(f)` with `f` returning `str?`, so `#{str?}`): it compiles and silently loses elements; the checker should refuse the instance
+sets: spreading an unordered set into an array literal (`[..s]`) passes the checker and fails in codegen with an internal name (`binding "$inl184_$arr": expected T[], got #{T}`)

@@ -4,25 +4,25 @@
 ;   cargo test --test dogfood -- --ignored dogfood_ir::fill_dogfood_ir
 ; array-abi narrow
 ; set-abi wide
-; entry parse_test_section_header 96 str -> str?
-; entry strip_test_sections 98 str -> str
-; entry split_test_sections 97 str -> __tuple$str$str
-; entry caret_block 81 str __builtin_Span str -> str
-; entry fill_or_add_sections_file 84 str #{str:str} -> unit!Error
-; entry normalize_output 92 str -> str
-; entry int_fits 88 i64 str -> bool
-; entry is_operator_name 89 str -> bool
-; entry builtin_table 80 -> __m57__BuiltinEntry[]
-; entry aipl_token_scopes 90 str -> __m73__ScopeSpan[]!__m73__LexError
-; entry find_files 85 str str -> str[]!Error
-; entry companion_files 82 str -> __m86__Companion[]!str
-; entry parse_spec 95 str -> __m87__Spec!str
-; entry parse_and_partial_load 93 str -> __m208__PartialLoad!__m89__ParseFailure
-; entry parse_and_bake 94 str str -> __m208__PartialLoad!__m89__ParseFailure
-; entry load_files 91 __m212__Pending[] str str? str -> __m212__LoadedFile[]!__m212__Diagnostic[]
-; entry root_label 83 str str? -> str
-; entry test_fn_name 86 str -> str
-; entry format_source 87 str u64 -> str!__m216__FmtError
+; entry parse_test_section_header 95 str -> str?
+; entry strip_test_sections 97 str -> str
+; entry split_test_sections 96 str -> __tuple$str$str
+; entry caret_block 80 str __builtin_Span str -> str
+; entry fill_or_add_sections_file 83 str #{str:str} -> unit!Error
+; entry normalize_output 91 str -> str
+; entry int_fits 87 i64 str -> bool
+; entry is_operator_name 88 str -> bool
+; entry builtin_table 79 -> __m57__BuiltinEntry[]
+; entry aipl_token_scopes 89 str -> __m73__ScopeSpan[]!__m73__LexError
+; entry find_files 84 str str -> str[]!Error
+; entry companion_files 81 str -> __m86__Companion[]!str
+; entry parse_spec 94 str -> __m87__Spec!str
+; entry parse_and_partial_load 92 str -> __m208__PartialLoad!__m89__ParseFailure
+; entry parse_and_bake 93 str str -> __m208__PartialLoad!__m89__ParseFailure
+; entry load_files 90 __m212__Pending[] str str? str -> __m212__LoadedFile[]!__m212__Diagnostic[]
+; entry root_label 82 str str? -> str
+; entry test_fn_name 85 str -> str
+; entry format_source 86 str u64 -> str!__m216__FmtError
 ; struct __tuple$str$str 48 _0@0:str _1@24:str
 ; struct __builtin_Span 16 start@0:u64 end@8:u64
 ; struct __m57__BuiltinEntry 208 arm@0:__m57__Callee import_name@40:str definition@64:__m57__BuiltinDefinition exports@120:str[] library@144:str public@168:bool source@176:str?
@@ -106,71 +106,70 @@
 ; import 12 aipl_arr_retain_str
 ; import 13 aipl_arr_retain_warr
 ; import 14 aipl_arr_reversed
-; import 15 aipl_arr_set_drop
-; import 16 aipl_arr_settle
-; import 17 aipl_arr_sort
-; import 18 aipl_arr_splice_from
-; import 19 aipl_arr_truncate
-; import 20 aipl_arr_window
-; import 21 aipl_arr_with_cap
-; import 22 aipl_arr_writable
-; import 23 aipl_array_dec
-; import 24 aipl_char_at
-; import 25 aipl_char_to_str
-; import 26 aipl_concat
-; import 27 aipl_const_on_exit
-; import 28 aipl_const_peek
-; import 29 aipl_const_slot
-; import 30 aipl_dec
-; import 31 aipl_dict_contains_key
-; import 32 aipl_dict_get
-; import 33 aipl_dict_remove
-; import 34 aipl_dict_set
-; import 35 aipl_i64_len
-; import 36 aipl_inc
-; import 37 aipl_list_files
-; import 38 aipl_read_file_to_string
-; import 39 aipl_rec_alloc
-; import 40 aipl_rec_dec_strong
-; import 41 aipl_rec_dec_weak
-; import 42 aipl_rec_inc_strong
-; import 43 aipl_rec_inc_weak
-; import 44 aipl_set_contains
-; import 45 aipl_set_contains_by
-; import 46 aipl_set_insert
-; import 47 aipl_set_insert_by
-; import 48 aipl_set_union
-; import 49 aipl_set_union_by
-; import 50 aipl_shim_get
-; import 51 aipl_str_alloc
-; import 52 aipl_str_append
-; import 53 aipl_str_cmp
-; import 54 aipl_str_contains
-; import 55 aipl_str_data
-; import 56 aipl_str_ends_with
-; import 57 aipl_str_ends_with_char
-; import 58 aipl_str_eq
-; import 59 aipl_str_grew
-; import 60 aipl_str_iter_init
-; import 61 aipl_str_iter_next
-; import 62 aipl_str_join_edged
-; import 63 aipl_str_push_byte
-; import 64 aipl_str_reserve
-; import 65 aipl_str_slice
-; import 66 aipl_str_split
-; import 67 aipl_str_split_iter_init
-; import 68 aipl_str_split_iter_next
-; import 69 aipl_str_split_len
-; import 70 aipl_str_starts_with
-; import 71 aipl_str_starts_with_at
-; import 72 aipl_str_starts_with_char
-; import 73 aipl_str_write_ptr
-; import 74 aipl_trim
-; import 75 aipl_u64_len
-; import 76 aipl_write_bytes
-; import 77 aipl_write_i64
-; import 78 aipl_write_string_to_file
-; import 79 aipl_write_u64
+; import 15 aipl_arr_settle
+; import 16 aipl_arr_sort
+; import 17 aipl_arr_splice_from
+; import 18 aipl_arr_truncate
+; import 19 aipl_arr_window
+; import 20 aipl_arr_with_cap
+; import 21 aipl_arr_writable
+; import 22 aipl_array_dec
+; import 23 aipl_char_at
+; import 24 aipl_char_to_str
+; import 25 aipl_concat
+; import 26 aipl_const_on_exit
+; import 27 aipl_const_peek
+; import 28 aipl_const_slot
+; import 29 aipl_dec
+; import 30 aipl_dict_contains_key
+; import 31 aipl_dict_get
+; import 32 aipl_dict_remove
+; import 33 aipl_dict_set
+; import 34 aipl_i64_len
+; import 35 aipl_inc
+; import 36 aipl_list_files
+; import 37 aipl_read_file_to_string
+; import 38 aipl_rec_alloc
+; import 39 aipl_rec_dec_strong
+; import 40 aipl_rec_dec_weak
+; import 41 aipl_rec_inc_strong
+; import 42 aipl_rec_inc_weak
+; import 43 aipl_set_contains
+; import 44 aipl_set_contains_by
+; import 45 aipl_set_insert
+; import 46 aipl_set_insert_by
+; import 47 aipl_set_union
+; import 48 aipl_set_union_by
+; import 49 aipl_shim_get
+; import 50 aipl_str_alloc
+; import 51 aipl_str_append
+; import 52 aipl_str_cmp
+; import 53 aipl_str_contains
+; import 54 aipl_str_data
+; import 55 aipl_str_ends_with
+; import 56 aipl_str_ends_with_char
+; import 57 aipl_str_eq
+; import 58 aipl_str_grew
+; import 59 aipl_str_iter_init
+; import 60 aipl_str_iter_next
+; import 61 aipl_str_join_edged
+; import 62 aipl_str_push_byte
+; import 63 aipl_str_reserve
+; import 64 aipl_str_slice
+; import 65 aipl_str_split
+; import 66 aipl_str_split_iter_init
+; import 67 aipl_str_split_iter_next
+; import 68 aipl_str_split_len
+; import 69 aipl_str_starts_with
+; import 70 aipl_str_starts_with_at
+; import 71 aipl_str_starts_with_char
+; import 72 aipl_str_write_ptr
+; import 73 aipl_trim
+; import 74 aipl_u64_len
+; import 75 aipl_write_bytes
+; import 76 aipl_write_i64
+; import 77 aipl_write_string_to_file
+; import 78 aipl_write_u64
 ; data 0 __arr_8cf59a8bfca461bd ffffffffffffff7f
 ; data 1 __str_219a2bad09872dd6 3d00000000000000ffffffffffffff7f6066696c653a602073656374696f6e206e65656473206120706174683a20602d2d2d2066696c653a20706174682f746f2f69742e6169706c202d2d2d60
 ; data 2 __str_32b28194152d3b6f 2c00000000000000ffffffffffffff7f75736520222f2220286e6f7420225c222920696e202266696c653a222073656374696f6e2070617468733a20
@@ -674,9 +673,9 @@
 ; data 500 __str_0112fa653480b236 2f00000000000000ffffffffffffff7f61207472656520776974682061206d697373696e6720746f6b656e2063616e6e6f7420626520666f726d6174746564
 ; data 501 __str_1566feaeb8f7c9b0 3800000000000000ffffffffffffff7f666f726d61747465723a20756e7465726d696e617465642074656d706c617465206c69746572616c20696e20746f6b656e2073747265616d
 ; data 502 __str_9d964e2f2ec8a6c6 2a00000000000000ffffffffffffff7f666f726d61747465723a20657870656374656420616e2065787072657373696f6e2c20666f756e642022
-; data 503 __tostr_lit_0 5b
+; data 503 __tostr_lit_0 7b
 ; data 504 __tostr_lit_1 2c20
-; data 505 __tostr_lit_2 5d
+; data 505 __tostr_lit_2 7d
 ; data 506 __tostr_lit_3 5370616365
 ; data 507 __tostr_lit_4 4c696e65436f6d6d656e74
 ; data 508 __tostr_lit_5 426c6f636b436f6d6d656e74
@@ -784,4 +783,4 @@
 ; data 610 __tostr_lit_107 66616c7365
 
 ; __m57__builtin_table
-; source-fingerprint 4342733093662217160
+; source-fingerprint 476791165616135126

@@ -2651,6 +2651,11 @@ impl Pinner<'_> {
     fn adapt_receiver(&mut self, callee: &Callee, param: &It, arg: &It) -> Result<bool, String> {
         let (p, a) = (self.table.shallow(param), self.table.shallow(arg));
         let It::Arr(elem) = &p else { return Ok(false) };
+        // Only a builtin reads a sequence from something else: a declared function takes what
+        // its signature says.
+        if matches!(callee, Callee::User(_)) {
+            return Ok(false);
+        }
         match &a {
             It::Prim(Primitive::Str) => self.table.unify(elem, &It::Prim(Primitive::Char))?,
             It::Set(e, _) => self.agree(e, elem)?,
@@ -6491,7 +6496,7 @@ impl Pinner<'_> {
                              element in, and over a set it could not keep that promise",
                             aipl_syntax::type_name(&self.refined_type(&first.ty))
                         ),
-                        &args[0].span,
+                        e.name_span.as_deref().unwrap_or(&args[0].span),
                     );
                 }
                 _ => {}

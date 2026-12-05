@@ -1,0 +1,15 @@
+# A set is not an array: a declared function's array parameter does not take one.
+
+import { len } from builtins;
+
+fn size(xs: i64[]) -> u64 { xs.len() }
+
+fn main() {
+    size(#{1});
+}
+--- check --compile ---
+error: fn "size" arg 0: expected i64[], got #{i64}
+ --> ./tests/cases/sets/err_set_for_array_param.aipl:8:10
+  |
+8 |     size(#{1});
+  |          ^^^^
