@@ -26,22 +26,22 @@ import { Card, Deck } from "./metagame.aipl";
 import { Json, parse } from json;
 import { has, to_array, to_set, union } from sets;
 
-# What it takes for a deck to be an archetype, as its identifier in the original wrote it.
-# `cards` must all be in the main deck or the sideboard, none of `not_cards` may be, one of
-# `any_cards` must be if there are any, `maindeck_cards` must all be in the main deck, and none of
-# `not_maindeck_cards` may be (the sideboard does not count). An identifier that asks for nothing
-# matches every deck, as it does there.
-#
-# An identifier with a `parent` names a sub-archetype of the archetype with that name: it is only
-# asked of the decks that archetype claimed, and it asks only what tells it from the parent's
-# other sub-archetypes.
+# What it takes for a deck to be an archetype, as its identifier in the original wrote it. An
+# identifier that asks for nothing matches every deck, as it does there.
 pub struct Identifier {
     name: str,
+    # Must all be in the main deck or the sideboard.
     cards: str[],
+    # None of these may be in the main deck or the sideboard.
     not_cards: str[] = [],
+    # One of these must be, if there are any.
     any_cards: str[] = [],
+    # Must all be in the main deck.
     maindeck_cards: str[] = [],
+    # None of these may be in the main deck (the sideboard does not count).
     not_maindeck_cards: str[] = [],
+    # The archetype this one names a sub-archetype of: it is only asked of the decks that archetype
+    # claimed, and it asks only what tells it from the parent's other sub-archetypes.
     parent: str? = none,
 }
 

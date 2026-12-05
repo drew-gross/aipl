@@ -1447,10 +1447,9 @@ fn is_builtin_type(s: &str) -> bool {
 /// name as a value (e.g. `map(xs, double)`), while a local variable of the same
 /// name still resolves to the local. Names introduced by a binder are added to
 /// `locals` for that binder's sub-scope only.
-/// Constructor-resolution context for [`rewrite_expr`], alongside the file's
-/// `view`: `ctor_cases` maps a variant's global name to its case names, for
-/// resolving `V.A` paths.
+/// Constructor-resolution context for [`rewrite_expr`], alongside the file's `view`.
 struct Scope<'a> {
+    /// Maps a variant's global name to its case names, for resolving `V.A` paths.
     ctor_cases: &'a HashMap<String, Vec<String>>,
 }
 

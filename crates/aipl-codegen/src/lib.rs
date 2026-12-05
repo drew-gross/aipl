@@ -1621,12 +1621,12 @@ impl StructLayout {
 /// Byte offset of a variant's payload region, past its 8-byte tag.
 const VARIANT_PAYLOAD_OFFSET: u32 = 8;
 
-/// Layout of a `variant` (sum) type: an inline `{ tag, payload }` composite. The
-/// tag (a case's index) sits at offset 0; each case's payload is laid out like a
-/// struct starting at `VARIANT_PAYLOAD_OFFSET`. All cases share that region, so
-/// `size` = tag + the widest case's payload.
+/// Layout of a `variant` (sum) type: an inline `{ tag, payload }` composite. The tag (a case's
+/// index) sits at offset 0; each case's payload is laid out like a struct starting at
+/// `VARIANT_PAYLOAD_OFFSET`.
 struct VariantLayout {
     cases: Vec<VariantCaseLayout>,
+    /// Tag + the widest case's payload, since all cases share the payload region.
     size: u32,
     /// Recursive-type flags, exactly as on [`StructLayout`].
     boxed: bool,
@@ -15862,13 +15862,12 @@ impl LiteralKind {
 /// span-based `__str_<start>_<end>` name shifted on every earlier edit, churning
 /// the whole data section (and the checked-in dogfood IR) for a change that
 /// touched none of the literals.
-///
-/// `used_names` guards the astronomically rare case of two *different* contents
-/// hashing to the same name: the second is disambiguated with a numeric suffix
-/// so it can never silently alias the first literal's bytes.
 #[derive(Default)]
 struct Literals {
     by_content: HashMap<(LiteralKind, Box<[u8]>), DataId>,
+    /// Guards the astronomically rare case of two *different* contents hashing to the same name:
+    /// the second is disambiguated with a numeric suffix so it can never silently alias the first
+    /// literal's bytes.
     used_names: HashSet<String>,
 }
 
@@ -15913,13 +15912,13 @@ impl Literals {
     }
 }
 
-/// Read-only context threaded through `compile_expr` unchanged on almost every
-/// recursive call. Bundling it keeps the call sites short; the only field that
-/// varies (when a binding comes into scope) is `env`, set via
-/// `Cx { env: &new_env, ..cx }`. It's `Copy` (all shared refs), so passing it
-/// by value and spreading it is cheap.
+/// Read-only context threaded through `compile_expr` unchanged on almost every recursive call.
+/// Bundling it keeps the call sites short. It's `Copy` (all shared refs), so passing it by value
+/// and spreading it is cheap.
 #[derive(Clone, Copy)]
 struct Cx<'a> {
+    /// The only field that varies (when a binding comes into scope), set via `Cx { env: &new_env,
+    /// ..cx }`.
     env: &'a Env,
     funcs: &'a HashMap<String, FuncInfo>,
     structs: &'a HashMap<String, TypeDef>,
@@ -15987,12 +15986,12 @@ struct Cx<'a> {
     stable: &'a HashSet<Value>,
 }
 
-/// Per-element-type array drop/retain helpers, generated on demand. `fns` maps a
-/// type name to its `(drop, retain)` function ids; `pending` lists the ones
-/// still to be defined (with the element type to loop over).
+/// Per-element-type array drop/retain helpers, and the other per-type helpers, generated on demand.
 #[derive(Default)]
 struct ElemRc {
+    /// Maps a type to its `(drop, retain)` function ids.
     fns: HashMap<ConcreteType, (FuncId, FuncId)>,
+    /// The `fns` still to be defined (with the element type to loop over).
     pending: Vec<(ConcreteType, FuncId, FuncId)>,
     /// Per-`(key, value)` drop/retain helpers for a dict's pair-array elements (a
     /// pair is `[key][value]`, so its cleanup releases the key *and* the value).

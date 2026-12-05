@@ -93,21 +93,28 @@ pub struct Expr<K = ExprKind> {
 # One field of a struct literal. A `..base` spread rides as an init with an
 # empty name whose *value* is the `Spread` — the value is what identifies it,
 # exactly as an array-literal spread is identified by being a spread element.
-#
-# `name_span` is where the field name is written in `T { name: v }` or the
-# shorthand `T { name }`; empty for a spread and for a synthesized init. `shorthand` is
-# whether it is written as the shorthand, whose value is the identifier the field is named for.
-pub struct FieldInit { name: str, value: Expr, name_span: Span = 0..0, shorthand: bool = false }
+pub struct FieldInit {
+    name: str,
+    value: Expr,
+    # Where the field name is written in `T { name: v }` or the shorthand `T { name }`; empty for a
+    # spread and for a synthesized init.
+    name_span: Span = 0..0,
+    # Whether it is written as the shorthand, whose value is the identifier the field is named for.
+    shorthand: bool = false,
+}
 
-# One parameter of a lambda. `ty` is the annotation from `|x: i64| ..`, absent
-# for the bare `|x| ..` form.
-#
-# `binding` is what the parameter binds: a plain name (`|x| ..`) or the
-# destructuring it was written as (`|Point { x, y }| ..`, `|(a, b)| ..`), which
-# has no name of its own. `desugar.aipl` lowers a destructuring to a parameter
-# called `synthesized_name` and the names bound off it at the top of the body; after
-# that the binding is always a `Name`.
-pub struct LambdaParam { binding: Binding, ty: Ty?, span: Span, written: WrittenNames? = none }
+# One parameter of a lambda.
+pub struct LambdaParam {
+    # What the parameter binds: a plain name (`|x| ..`) or the destructuring it was written as
+    # (`|Point { x, y }| ..`, `|(a, b)| ..`), which has no name of its own. `desugar.aipl` lowers a
+    # destructuring to a parameter called `synthesized_name` and the names bound off it at the top
+    # of the body; after that the binding is always a `Name`.
+    binding: Binding,
+    # The annotation from `|x: i64| ..`, absent for the bare `|x| ..` form.
+    ty: Ty?,
+    span: Span,
+    written: WrittenNames? = none,
+}
 
 # One entry of the capture list in front of a lambda, `[mut total, mut n = 0] |x| ..`: a variable
 # the closure mutates. Without an initializer it names a variable of the enclosing function, which
@@ -156,16 +163,14 @@ pub struct WrittenName { text: str, span: Span }
 # binds them as — `a` and `a` for a field bound under its own name.
 pub struct WrittenStruct { fields: WrittenName[], binders: WrittenName[] }
 
-# The names a pattern spells and where, so a language server can point at them.
-# `Pat` keeps names as text, which is all the compiler needs; this is the part of
-# the source it drops.
-#
-# `cases` are the constructors the pattern names, `binders` the names it binds
-# (outside any struct pattern), and `structs` one entry per struct pattern, in
-# source order.
+# The names a pattern spells and where, so a language server can point at them. `Pat` keeps names as
+# text, which is all the compiler needs; this is the part of the source it drops.
 pub struct WrittenNames {
+    # The constructors the pattern names.
     cases: WrittenName[] = [],
+    # The names it binds, outside any struct pattern.
     binders: WrittenName[] = [],
+    # One entry per struct pattern, in source order.
     structs: WrittenStruct[] = [],
 }
 
@@ -207,10 +212,16 @@ pub fn struct_written(self: WrittenNames, i: u64) -> WrittenStruct {
     assert(names.struct_written(1).fields.is_empty());
 })
 
-# One arm of a `match`, and the `then` half of an `if let`. Its span is the
-# *pattern's*, so a diagnostic points at what selected the arm rather than at
-# everything it does. `written` is where the pattern's names are written.
-pub struct MatchArm { pattern: Pat, body: Expr, span: Span, written: WrittenNames? = none }
+# One arm of a `match`, and the `then` half of an `if let`.
+pub struct MatchArm {
+    pattern: Pat,
+    body: Expr,
+    # The *pattern's* span, so a diagnostic points at what selected the arm rather than at
+    # everything it does.
+    span: Span,
+    # Where the pattern's names are written.
+    written: WrittenNames? = none,
+}
 
 # Where `self`'s pattern writes its names; nothing for an arm a pass made up.
 pub fn names_written(self: MatchArm) -> WrittenNames {

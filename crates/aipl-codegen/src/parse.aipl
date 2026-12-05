@@ -176,16 +176,19 @@ struct Far {
 # hand to word it with. The same three a `Missing` marker in the tree carries.
 struct Slip { pos: u64, expected: str[], unclosed: Span[] }
 
-# Why the driver stopped rather than missed: the error, and every `Expect` that had
-# been recorded before it. `?` carries it out of whatever was in the middle of
-# matching, which is how a `Refuse` ends a parse — and why the recorded ones ride
-# on it, since the frames it unwinds are the only other place they were held.
-#
-# `input` says whose fault it is. A `Refuse` is the input's: the error is an error
-# in the source and is reported with the recorded ones. Anything else (an
-# unresolved reference, a rule that would loop) is the grammar's, and is the call's
-# own failure.
-struct Abort { error: ParseError, recorded: Slip[], input: bool }
+# Why the driver stopped rather than missed. `?` carries it out of whatever was in the middle of
+# matching, which is how a `Refuse` ends a parse.
+struct Abort {
+    # The error that stopped it.
+    error: ParseError,
+    # Every `Expect` that had been recorded before the error. They ride here since the frames `?`
+    # unwinds are the only other place they were held.
+    recorded: Slip[],
+    # Whose fault it is. A `Refuse` is the input's: the error is an error in the source and is
+    # reported with the recorded ones. Anything else (an unresolved reference, a rule that would
+    # loop) is the grammar's, and is the call's own failure.
+    input: bool,
+}
 
 # The `Abort` for a fault in the grammar, which no recorded error is about.
 fn grammar_fault(message: str) -> Abort {
@@ -197,30 +200,35 @@ fn grammar_fault(message: str) -> Abort {
 # The `Abort` for a refusal: an error in the input, with what `far` had recorded.
 fn refused(error: ParseError, Far { recorded }) -> Abort { error, recorded, input: true }
 
-# One rule's result at one position: whether it matched, where it left off, the
-# CST children it contributed to its parent, and the furthest failure so far.
-#
-# `hit: false` is an ordinary non-match — the caller backtracks and tries
-# something else — and is *not* an error. An `Abort` is reserved for what no
-# alternative could fix: a malformed grammar, or a `Refuse`.
-struct Step { hit: bool, pos: u64, kids: Cst[], far: Far }
+# One rule's result at one position.
+struct Step {
+    # Whether the rule matched. `false` is an ordinary non-match — the caller backtracks and tries
+    # something else — and is *not* an error. An `Abort` is reserved for what no alternative could
+    # fix: a malformed grammar, or a `Refuse`.
+    hit: bool,
+    # Where the rule left off.
+    pos: u64,
+    # The CST children it contributed to its parent.
+    kids: Cst[],
+    # The furthest failure so far.
+    far: Far,
+}
 
-# What the driver parses against: the tokens, the trivia the lexer set aside,
-# the linked productions, and `end` — one byte past the source's last byte.
-#
-# The source itself is *not* here. Every token carries its own text (a
-# `SpanStr`, see `lexer.aipl`), so matching a rule spelling reads the token and
-# nothing else. `end` is all that remains of the source: the empty span at end
-# of input, which `error_at` reports when a rule ran off the token list and
-# there is no token to point at.
+# What the driver parses against.
 struct Parser<K: variant, A: any> {
+    # The tokens. Every one carries its own text (a `SpanStr`, see `lexer.aipl`), so matching a rule
+    # spelling reads the token and nothing else: the source itself is not needed here.
     toks: Token<K>[],
     # The CST children consuming each token contributes — the trivia in front of
     # it, then its own leaf — computed once by `attach_trivia`. See `leaf_at`.
     attached: Cst[][],
     # The trivia after the last token, which no token consumption can pick up.
     trailing: Cst[],
+    # The linked productions.
     prods: LinkedProduction<K, A>[],
+    # One byte past the source's last byte. It is all that remains of the source: the empty span at
+    # end of input, which `error_at` reports when a rule ran off the token list and there is no
+    # token to point at.
     end: u64,
     # The FIRST set of each production, in `prods` order — what `match_prod`
     # asks before descending. Computed once per parse (`first_sets`, a fixed
@@ -1247,28 +1255,28 @@ pub fn parse_cst<K: variant, A: any>(
     parse_prepared(src, lexed, prep, start)
 }
 
-# What a parse that recovers from `Expect`s found: every error, in source order,
-# and the tree when the parse reached the end of the input.
+# What a parse that recovers from `Expect`s found.
 #
-# `cst` is `none` exactly when the parse could not finish — the input ran out of
-# grammar before it ran out of tokens, no rule matched at all, or a `Refuse` ended
-# it. The last error is then that failure, the one a plain `parse_cst` would have
-# reported, and any before it are `Expect`s met on the way there. A tree that is
-# present may still be a tree of *broken* input (`errors` is not empty): it stands
-# in the place of the missing text without holding it, so it is for finding more
-# errors and for tools that want a best-effort shape — never for lowering.
-#
-# What is in `errors` depends on whether there is a tree. With one, exactly the
-# `Expect`s on the path the parse took: a miss recorded down an alternative that
-# was then abandoned is not an error in the input, and the tree (which the
-# alternative took its markers with it out of) is how that is known. Without one,
-# every miss the parse met, abandoned paths included — there is no path to say
-# which were the right ones, and for a parse that has already failed an error
-# that is not quite the reader's is better than the one it hid.
-#
-# A fault in the grammar itself — an unresolved reference, a rule that would loop
-# — is not the input's, and is the `!ParseError` of the call.
-pub struct Recovered { cst: Cst?, errors: ParseError[] }
+# A fault in the grammar itself — an unresolved reference, a rule that would loop — is not the
+# input's, and is the `!ParseError` of the call.
+pub struct Recovered {
+    # The tree, when the parse reached the end of the input. `none` exactly when the parse could not
+    # finish — the input ran out of grammar before it ran out of tokens, no rule matched at all,
+    # or
+    # a `Refuse` ended it. The last error is then that failure, the one a plain `parse_cst` would
+    # have reported, and any before it are `Expect`s met on the way there. A tree that is present
+    # may still be a tree of *broken* input (`errors` is not empty): it stands in the place of the
+    # missing text without holding it, so it is for finding more errors and for tools that want a
+    # best-effort shape — never for lowering.
+    cst: Cst?,
+    # Every error, in source order. What is in it depends on whether there is a tree. With one,
+    # exactly the `Expect`s on the path the parse took: a miss recorded down an alternative that was
+    # then abandoned is not an error in the input, and the tree (which the alternative took its
+    # markers with it out of) is how that is known. Without one, every miss the parse met, abandoned
+    # paths included — there is no path to say which were the right ones, and for a parse that has
+    # already failed an error that is not quite the reader's is better than the one it hid.
+    errors: ParseError[],
+}
 
 # `parse_cst` that goes on past a missing `Expect`: the tree it recovered to, and
 # every error found on the way — see `Recovered`. Links `g` as `parse_cst` does.

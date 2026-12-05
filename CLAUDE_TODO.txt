@@ -228,3 +228,4 @@ handoff: a loader change that alters load order needs two IR regenerations (the 
 language: a dict cannot be a dict or optional value (`#{str: #{str: T}}`), so `load_files.aipl` wraps the inner one in `FileLocals`
 loader: `load_files.aipl` mirrors `IMPORTABLE_BUILTIN_TYPES` and `builtin_type_library` from aipl-syntax; have the Rust side read the AIPL ones
 lint: the accumulation lint tells a loop pushing a dict's values into an array to assign the dict instead of `.values()` (`builtin_values.aipl` is `#[allow]`ed)
+comments: `lex`'s doc block (lexer.aipl) sits on `ScopeSpan`; `rewrite_expr`'s (aipl-loader) on `Scope`; `fresh`-argument doc (aipl-mono) on `ArgShape`

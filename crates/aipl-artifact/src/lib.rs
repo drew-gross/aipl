@@ -46,13 +46,14 @@ pub enum TypeLine {
     Variant(String),
 }
 
-/// One FFI-callable function the artifact exposes (a `; entry` line). `params`
-/// and `ret` are the raw FFI type tags; this crate never interprets them.
+/// One FFI-callable function the artifact exposes (a `; entry` line).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
     pub name: String,
     pub id: u32,
+    /// The raw FFI type tags of the parameters; this crate never interprets them.
     pub params: Vec<String>,
+    /// The raw FFI type tag of the result, likewise uninterpreted.
     pub ret: String,
 }
 

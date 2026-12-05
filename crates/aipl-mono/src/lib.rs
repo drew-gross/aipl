@@ -2367,43 +2367,40 @@ pub struct MonoProgram {
     pub shim_cells: Vec<ConcreteType>,
 }
 
-/// How a *single parameter* is specialized in an instance — the per-parameter
-/// markers the mangled name encodes. A parameter can carry more than one at once
-/// (e.g. a single owned `char[]`-kept-as-`str` parameter is both `owned` and
-/// `str_kept`), so these are independent flags rather than one tag.
-///
-/// - `owned`: the caller moves its sole ref in (`$own{i}`).
-/// - `str_kept`: a `char[]` parameter passed a `str`, kept as `str` — not
-///   materialized; the body operates on the str directly (`$s{i}`).
-/// - `set_kept`: a `T[]` parameter passed a set, kept as that set type (its
-///   order recorded here) — the body walks and measures the set directly, which
-///   is all a read-only generic does with a sequence (`$k{i}`).
-/// - `concat`: a `str` parameter passed a *concat-str* argument (see
-///   [`aipl_syntax::CONCAT_STR`]); retyped to the concat sentinel, producing a
-///   distinct concat-specialized instance (`$c{i}`).
-/// - `variadic`: a variadic (`T*`) parameter's argument shape — `Elem` / `Opt`
-///   specialize to a single element / an optional element (`$ve{i}` / `$vo{i}`),
-///   while `Seq` (the default, and every non-variadic parameter) takes the
-///   sequence form. The processing loop retypes an `Elem`/`Opt` parameter and
-///   prepends a prologue rebuilding the sequence the body iterates, so codegen
-///   sees only concrete, non-variadic parameters.
+/// How a *single parameter* is specialized in an instance — the per-parameter markers the mangled
+/// name encodes. A parameter can carry more than one at once (e.g. a single owned
+/// `char[]`-kept-as-`str` parameter is both `owned` and `str_kept`), so these are independent flags
+/// rather than one tag.
 #[derive(Default, Clone)]
 struct ParamSpec {
+    /// The caller moves its sole ref in (`$own{i}`).
     owned: bool,
+    /// A `char[]` parameter passed a `str`, kept as `str` — not materialized; the body operates on
+    /// the str directly (`$s{i}`).
     str_kept: bool,
+    /// A `T[]` parameter passed a set, kept as that set type (its order recorded here) — the body
+    /// walks and measures the set directly, which is all a read-only generic does with a sequence
+    /// (`$k{i}`).
     set_kept: Option<aipl_syntax::ast::SetOrder>,
+    /// A `str` parameter passed a *concat-str* argument (see [`aipl_syntax::CONCAT_STR`]); retyped
+    /// to the concat sentinel, producing a distinct concat-specialized instance (`$c{i}`).
     concat: bool,
+    /// A variadic (`T*`) parameter's argument shape — `Elem` / `Opt` specialize to a single element
+    /// / an optional element (`$ve{i}` / `$vo{i}`), while `Seq` (the default, and every
+    /// non-variadic parameter) takes the sequence form. The processing loop retypes an `Elem`/`Opt`
+    /// parameter and prepends a prologue rebuilding the sequence the body iterates, so codegen sees
+    /// only concrete, non-variadic parameters.
     variadic: VShape,
 }
 
-/// How an instance specializes its template's signature — everything that
-/// distinguishes it from a plain borrow instance, and that the mangled name
-/// encodes. Bundled so `enqueue_full` (and `Instance`) take one argument.
-/// `type_args` is per *type variable* (in `type_vars` order; empty for a concrete
-/// fn); `params` is per *parameter* (indexed by position — see [`ParamSpec`]).
+/// How an instance specializes its template's signature — everything that distinguishes it from a
+/// plain borrow instance, and that the mangled name encodes. Bundled so `enqueue_full` (and
+/// `Instance`) take one argument.
 #[derive(Default, Clone)]
 struct ParamSpecs {
+    /// Per *type variable*, in `type_vars` order; empty for a concrete fn.
     type_args: Vec<Type>,
+    /// Per *parameter*, indexed by position (see [`ParamSpec`]).
     params: Vec<ParamSpec>,
 }
 
@@ -2419,11 +2416,13 @@ impl ParamSpecs {
     }
 }
 
-/// A pending specialization: the `template` (a concrete fn or a generic), how it
-/// specializes (`specs`), and the `mangled` name it'll be emitted under.
+/// A pending specialization.
 struct Instance {
+    /// A concrete fn or a generic.
     template: String,
+    /// How it specializes the template.
     specs: ParamSpecs,
+    /// The name it'll be emitted under.
     mangled: String,
 }
 

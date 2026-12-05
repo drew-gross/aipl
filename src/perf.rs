@@ -334,13 +334,9 @@ pub fn leak_check(
     }))
 }
 
-/// Measured performance statistics for a case run. `instructions` is the CLIF instructions
-/// executed; `binary_size` is the byte length of the compiler-emitted (non-
-/// instrumented) object — the machine code produced for the program, excluding
-/// the separately-linked runtime. All are deterministic for a fixed toolchain
-/// (codegen emits from ordered work-lists, not HashMap iteration), though
-/// `binary_size` is target-specific (machine code + object format), unlike the
-/// others.
+/// Measured performance statistics for a case run. All are deterministic for a fixed toolchain
+/// (codegen emits from ordered work-lists, not HashMap iteration), though `binary_size` is
+/// target-specific (machine code + object format), unlike the others.
 #[derive(Clone, PartialEq, Eq)]
 pub struct PerfStats {
     pub allocations: u64,
@@ -351,7 +347,10 @@ pub struct PerfStats {
     ///
     /// `0` when the stats being parsed did not carry it.
     pub peak_live_bytes: u64,
+    /// The CLIF instructions executed.
     pub instructions: u64,
+    /// The byte length of the compiler-emitted (non-instrumented) object — the machine code
+    /// produced for the program, excluding the separately-linked runtime.
     pub binary_size: BinSizes,
     /// Every function the program ran or emitted code for, sorted by name — the
     /// `functions:` block. Compiled AIPL functions and runtime builtins share
@@ -362,16 +361,13 @@ pub struct PerfStats {
     pub functions: Vec<FnStat>,
 }
 
-/// One `functions:` entry. `calls` is how many times the function was *entered*
-/// during the run (from the instrumented build's counters), `bytes` how much
-/// code it occupies in the emitted object.
+/// One `functions:` entry.
 ///
-/// The two are worth reading together, and neither alone tells the story. Call
-/// counts are what the `instructions executed` metric cannot see: a call into
-/// the runtime is one CLIF instruction however much work it does, so a builtin's
-/// count is the only sign of work crossing that boundary. Byte sizes are what
-/// monomorphization did: every emitted function appears, so a change in what
-/// gets specialized shows up here as an added or removed entry.
+/// The two counts are worth reading together, and neither alone tells the story. Call counts are
+/// what the `instructions executed` metric cannot see: a call into the runtime is one CLIF
+/// instruction however much work it does, so a builtin's count is the only sign of work crossing
+/// that boundary. Byte sizes are what monomorphization did: every emitted function appears, so a
+/// change in what gets specialized shows up here as an added or removed entry.
 #[derive(Clone, PartialEq, Eq)]
 pub struct FnStat {
     pub name: String,
@@ -512,18 +508,18 @@ impl PerfStats {
     }
 }
 
-/// The object's `binary size` and where it goes. `code` is the executable
-/// `__text`, `data` the read-only literal sections (string literals, …), and
-/// `metadata` everything else in the object file — headers, the symbol + string
-/// tables, relocations, and padding (i.e. `total - code - data`). The split is
-/// deterministic for a fixed toolchain (like `total` itself) and is often
-/// dominated by `metadata`: AIPL's long mangled symbol names and per-function
-/// relocations cost more than the machine code for small programs.
+/// The object's `binary size` and where it goes. The split is deterministic for a fixed toolchain
+/// (like `total` itself) and is often dominated by `metadata`: AIPL's long mangled symbol names and
+/// per-function relocations cost more than the machine code for small programs.
 #[derive(Clone, PartialEq, Eq)]
 pub struct BinSizes {
     pub total: u64,
+    /// The executable `__text`.
     pub code: u64,
+    /// The read-only literal sections (string literals, …).
     pub data: u64,
+    /// Everything else in the object file — headers, the symbol + string tables, relocations, and
+    /// padding (i.e. `total - code - data`).
     pub metadata: u64,
 }
 

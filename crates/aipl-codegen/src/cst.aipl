@@ -247,12 +247,15 @@ fn last_leaf(self: Cst) -> Span? {
 # one-element array per kid and joining them. One walk fills both lists, and
 # measured against the old shape on a nine-kid node it is a little under four
 # times faster.
-#
-# `cst` is the node itself, for the accessors that have to descend — `span`,
-# `tok_span`, `text`. Those stay lazy: each is asked at most once per lowering,
-# so precomputing them would only move the same work earlier, and the ones that
-# walk the whole subtree would then be paid by the lowerings that never ask.
-pub struct Parts { cst: Cst, children: Cst[], tokens: Span[] }
+pub struct Parts {
+    # The node itself, for the accessors that have to descend — `span`, `tok_span`, `text`. Those
+    # stay lazy: each is asked at most once per lowering, so precomputing them would only move the
+    # same work earlier, and the ones that walk the whole subtree would then be paid by the
+    # lowerings that never ask.
+    cst: Cst,
+    children: Cst[],
+    tokens: Span[],
+}
 
 # `self` as the `Parts` a lowering is handed: one walk of its direct kids,
 # splitting them into the interior children and the token leaves.

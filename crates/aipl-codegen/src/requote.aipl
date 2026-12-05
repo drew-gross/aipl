@@ -305,10 +305,17 @@ fn block_ok(self: str, delim: char) -> bool {
     assert(!"`a`".block_ok('`'));
 })
 
-# One way of spelling a value, and what it costs: the escapes it needs, whether
-# it is a block, and whether it changes the token's family (quotes to backticks
-# or back). `text` is the spelling itself.
-struct Spelling { cost: u64, block: bool, foreign: bool, text: str }
+# One way of spelling a value, and what it costs.
+struct Spelling {
+    # The escapes it needs.
+    cost: u64,
+    # Whether it is a block.
+    block: bool,
+    # Whether it changes the token's family (quotes to backticks or back).
+    foreign: bool,
+    # The spelling itself.
+    text: str,
+}
 
 # The better of `self` and `other`: fewer escapes, then not a block, then the
 # family the token already has — `self` on a tie, so the caller's order is the

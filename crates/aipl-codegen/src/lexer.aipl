@@ -104,17 +104,20 @@ pub fn span_str(src: str, at: Span) -> SpanStr { text: src[at], span: at }.test(
     }
 })
 
-# What a token is: its `kind` — a caller-defined value carrying whatever the
-# matched token means, produced by the rule's `emit` (see `Emit`) — and its
-# `text`, the raw source it covers plus the span it covers (see `SpanStr`).
-# A language pins `K` to its own `variant` whose arms *are* the token kinds,
-# each carrying that kind's content (`Int(i64)`, `Str(str)`, a bare `Plus`, …) —
-# rather than a stringly-typed label plus a separate value.
+# What a token is.
 #
-# The text is carried rather than recovered by slicing (`src[t.span]`, as it
-# used to be) so that holding a token is enough: a parser does not thread the
-# source alongside its token list just to read a token back.
-pub struct Token<K> { kind: K, text: SpanStr }
+# A language pins `K` to its own `variant` whose arms *are* the token kinds, each carrying that
+# kind's content (`Int(i64)`, `Str(str)`, a bare `Plus`, …) — rather than a stringly-typed label
+# plus a separate value.
+pub struct Token<K> {
+    # A caller-defined value carrying whatever the matched token means, produced by the rule's
+    # `emit` (see `Emit`).
+    kind: K,
+    # The raw source the token covers plus the span it covers (see `SpanStr`). Carried rather than
+    # recovered by slicing so that holding a token is enough: a parser does not thread the source
+    # alongside its token list just to read a token back.
+    text: SpanStr,
+}
 
 # How a rule turns its matched token into a kind `K`: a fixed set of options.
 #
@@ -332,39 +335,33 @@ fn transition(
 # the whole remaining source.
 struct ModeFrame { mode: i64, open: Span, unterminated: str }
 
-# One prioritized entry of a rule set: the shape to match, how to turn a match
-# into a kind (`emit`), and what becomes of its matches. A plain rule emits a
-# token; `skip: true` consumes matches silently (whitespace); `trivia: true`
-# consumes them but records each in the result's trivia side-channel — for
-# matches a later pass wants located but not parsed, like comments (a formatter
-# re-attaches them) or lint markers (`#[allow]`). Set at most one of the two
-# flags (`skip` wins when both are set). Every rule of one set builds the same
-# `K`.
-# `unterminated` overrides the message used when this rule's token runs off the
-# end of the source (a `Delimited`/`Between`/`Nested` scan that never closes), or
-# that this rule's mode is still open there (see `Transition`). Empty means "use
-# the built-in default" (a generic "unterminated delimited token") — so a rule
-# can name its token in the diagnostic (`"unterminated string literal"`) without
-# every rule having to.
-#
-# `mode` and `go` are the rule's place in, and effect on, the lexer's mode stack
-# — see `Transition`. A rule set that mentions neither is entirely in the base
-# mode, which is how every rule set that predates modes keeps working.
-#
-# `scope` is the TextMate scope a syntax highlighter should paint this rule's
-# matches — `"keyword.control.aipl"`, `"string.quoted.double.aipl"`. `lex`
-# ignores it entirely: it is carried here so that one rule set describes a
-# language's lexical structure *once*, for the lexer and the highlighter both
-# (`highlight.aipl` generates the second from it), rather than the two drifting
-# apart as separate descriptions. Empty means "not highlighted", which is what a
-# `skip` rule wants. The same hint on the syntactic half is
-# `Production.scope` in `grammar.aipl`.
+# One prioritized entry of a rule set. Every rule of one set builds the same `K`.
 pub struct TokenRule<K> {
+    # The shape to match.
     matcher: Matcher,
+    # How to turn a match into a kind. A plain rule emits a token.
     emit: Emit<K>,
+    # Consume matches silently (whitespace). Set at most one of `skip` and `trivia` (`skip` wins
+    # when both are set).
     skip: bool = false,
+    # Consume matches but record each in the result's trivia side-channel — for matches a later
+    # pass
+    # wants located but not parsed, like comments (a formatter re-attaches them) or lint markers
+    # (`#[allow]`).
     trivia: bool = false,
+    # Overrides the message used when this rule's token runs off the end of the source (a
+    # `Delimited`/`Between`/`Nested` scan that never closes), or when this rule's mode is still open
+    # there (see `Transition`). Empty means "use the built-in default" (a generic "unterminated
+    # delimited token") — so a rule can name its token in the diagnostic (`"unterminated string
+    # literal"`) without every rule having to.
     unterminated: str = "",
+    # The TextMate scope a syntax highlighter should paint this rule's matches —
+    # `"keyword.control.aipl"`, `"string.quoted.double.aipl"`. `lex` ignores it entirely: it is
+    # carried here so that one rule set describes a language's lexical structure *once*, for the
+    # lexer and the highlighter both (`highlight.aipl` generates the second from it), rather than
+    # the two drifting apart as separate descriptions. Empty means "not highlighted", which is what
+    # a `skip` rule wants. The same hint on the syntactic half is `Production.scope` in
+    # `grammar.aipl`.
     scope: str = "",
     # Which mode this rule belongs to — see `Transition`. `0` is the base mode a
     # lex starts in, so a rule set that never mentions modes is entirely in it
@@ -755,9 +752,7 @@ fn apply_emit<K>(
     }
 }
 
-# One lexing step's outcome: the one token the winning rule produced, whether
-# that token is trivia, and the position just past the consumed text. `end`
-# staying at the step's start means no rule matched.
+# One lexing step's outcome.
 #
 # **One token, or none — never two.** A rule is a token rule or a `trivia` rule,
 # and a `skip` rule is neither, so a step yields at most one token either way.
@@ -781,6 +776,7 @@ struct StepResult<K> {
     # Whether `token` is trivia — the winning rule's own `trivia` flag, carried
     # out so the collectors can route it without re-reading the rule.
     trivia: bool = false,
+    # The position just past the consumed text. Staying at the step's start means no rule matched.
     end: u64,
     # The winning rule's `push`/`pop` and the message it names an unclosed mode
     # with, carried out to `lex`, which owns the stack. Defaulted, so a

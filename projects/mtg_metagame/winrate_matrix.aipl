@@ -63,17 +63,18 @@ import {
     slot_of,
 } from "./rounds.aipl";
 
-# One match, from the point of view of an archetype the player's deck is, against an archetype
-# the opponent's deck is. `slot` is where the match's round falls counting back from the end of its
-# tournament, if it does, and `bracket` the player's record going into it, if it is a numbered round
-# and the player's history says (see `rounds.aipl`). `player_sub` is the sub-archetype of `player`
-# the player's deck is, if it has one.
+# One match, from the point of view of an archetype the player's deck is, against an archetype the
+# opponent's deck is.
 struct Observation {
     player: str,
     opponent: str,
     result: Result,
+    # Where the match's round falls counting back from the end of its tournament, if it does.
     slot: u64?,
+    # The player's record going into the match, if it is a numbered round and the player's history
+    # says (see `rounds.aipl`).
     bracket: Bracket?,
+    # The sub-archetype of `player` the player's deck is, if it has one.
     player_sub: str? = none,
 }
 
@@ -280,10 +281,15 @@ fn record_of(self: Observation[]) -> Record {
     assert([win, loss, draw, win].record_of() == Record { win: 2, loss: 1, draw: 1 });
 })
 
-# How one archetype did against another, or against all: `record` is overall, `rounds` has the
-# record in each slot (see `rounds.aipl`), indexed by slot, and `brackets` the record at each
-# bracket of the metagame, indexed alike.
-pub struct Cell { record: Record, rounds: Record[], brackets: Record[] }
+# How one archetype did against another, or against all.
+pub struct Cell {
+    # The record overall.
+    record: Record,
+    # The record in each slot (see `rounds.aipl`), indexed by slot.
+    rounds: Record[],
+    # The record at each bracket of the metagame, indexed alike.
+    brackets: Record[],
+}
 
 # The cell of `self`.
 fn cell_of(
@@ -317,28 +323,30 @@ fn cell_of(
     });
 })
 
-# How each archetype did against each other one. `names` are the archetypes, most decks first, and
-# `rows` has a row for each, each with a cell for each of `names`: how the row's archetype did
-# against the column's, or `none` where they are the same archetype. Such a pairing holds every
-# match between two decks of it from both sides, so it says nothing. `overall` has how each of
-# `names` did against every archetype, its own included: a mirror match is one win and one loss,
-# which pulls the archetype's overall rate toward even as it does at an event.
-#
-# `definitions` says in a line what makes a deck each of `names` (empty for `Other`). `counts` is
-# how many decks each of `names` has, out of `total` decks. `slots` names the slots
-# rounds fall in, finals first, `slot_matches` is how many of the metagame's `matches` fall in each,
-# and each cell's `rounds` is indexed alike. `brackets` are the records going into a round that
-# some archetype had, highest first, and each cell's `brackets` is indexed alike.
+# How each archetype did against each other one.
 pub struct Matrix {
+    # The archetypes, most decks first.
     names: str[],
+    # A line for each of `names` saying what makes a deck it (empty for `Other`).
     definitions: str[],
+    # How many decks each of `names` has.
     counts: u64[],
+    # How many decks there are.
     total: u64,
+    # Names the slots rounds fall in, finals first. Each cell's `rounds` is indexed alike.
     slots: str[],
+    # How many of the metagame's `matches` fall in each slot.
     slot_matches: u64[],
     games: u64,
+    # The records going into a round that some archetype had, highest first. Each cell's `brackets`
+    # is indexed alike.
     brackets: Bracket[],
+    # A row for each of `names`, each with a cell for each of `names`: how the row's archetype did
+    # against the column's, or `none` where they are the same archetype. Such a pairing holds every
+    # match between two decks of it from both sides, so it says nothing.
     rows: Cell?[][],
+    # How each of `names` did against every archetype, its own included: a mirror match is one win
+    # and one loss, which pulls the archetype's overall rate toward even as it does at an event.
     overall: Cell[],
     sub_archetypes: SubArchetype[] = [],
     decklists: DeckLink[][] = [],
@@ -350,15 +358,19 @@ pub struct Matrix {
 # to read it, and how its matches came out.
 pub struct DeckLink { pilot: str, name: str, event: str, url: str, record: Record }
 
-# How one sub-archetype did: of the archetype `parent` (an index into the matrix's `names`) it is
-# named `name`, said in a line by `definition`, and has `count` decks. `cells` has the cell against
-# each of the matrix's archetypes, in order, and `overall` the one against all of them.
+# How one sub-archetype did.
 pub struct SubArchetype {
+    # The archetype it is of, as an index into the matrix's `names`.
     parent: u64,
+    # Its name.
     name: str,
+    # Says in a line what makes a deck it.
     definition: str,
+    # How many decks it has.
     count: u64,
+    # The cell against each of the matrix's archetypes, in order.
     cells: Cell?[],
+    # The cell against all of them.
     overall: Cell,
     decks: DeckLink[] = [],
     hull: Hull = Hull { baseline: Record {}, cards: [] },

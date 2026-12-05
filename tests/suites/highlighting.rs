@@ -28,16 +28,17 @@ use handoff::protocol::Fill;
 use regex::Regex;
 use serde_json::Value;
 
-/// One compiled pattern from the tmLanguage JSON. `match` patterns set
-/// `match_re`; `begin`/`end` patterns set `begin_re`/`end_re` and hold
-/// nested pattern refs. Includes stay as references so self-referential
+/// One compiled pattern from the tmLanguage JSON. Includes stay as references so self-referential
 /// rules (e.g. nested block comments) don't blow up compilation.
 struct Pattern {
     name: Option<String>,
     /// Per-capture-group scope name (capture index 0 = whole match).
     captures: HashMap<usize, String>,
+    /// Set by a `match` pattern.
     match_re: Option<Regex>,
+    /// Set by a `begin`/`end` pattern, which also holds nested pattern refs.
     begin_re: Option<Regex>,
+    /// Set by a `begin`/`end` pattern.
     end_re: Option<Regex>,
     /// Scope assigned to the content between `begin` and `end`.
     content_name: Option<String>,
@@ -176,10 +177,10 @@ fn compile_re(src: &str, kind: &str) -> Regex {
         .unwrap_or_else(|e| panic!("invalid {kind} regex {src:?}: {e}"))
 }
 
-/// Scope at each byte: the deepest scope stack assigned by the grammar.
-/// `scopes[i]` is the list of scope names active at byte `i`, outermost
-/// first. Bytes the grammar didn't match get just `[source.aipl]`.
 struct Highlight {
+    /// The deepest scope stack the grammar assigned at each byte: `scopes[i]` is the list of scope
+    /// names active at byte `i`, outermost first. Bytes the grammar didn't match get just
+    /// `[source.aipl]`.
     scopes: Vec<Vec<String>>,
 }
 

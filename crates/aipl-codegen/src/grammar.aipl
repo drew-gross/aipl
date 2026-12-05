@@ -82,10 +82,15 @@ pub fn failure_message(self: str!ParseError) -> str {
     assert(parsed.failure_message() == "unexpectedly parsed: (a b)");
 })
 
-# One precedence level of a `Climb`: the operators that share it, how tightly
-# they bind (`power`, higher wins), and whether they associate to the right.
-# Levels are matched in order, so a spelling belongs to exactly one.
-pub struct Prec { power: u64, right: bool, ops: str[] }
+# One precedence level of a `Climb`: the operators that share it. Levels are matched in order, so a
+# spelling belongs to exactly one.
+pub struct Prec {
+    # How tightly they bind; higher wins.
+    power: u64,
+    # Whether they associate to the right.
+    right: bool,
+    ops: str[],
+}
 
 # One rule shape, as plain data. Ordered choice makes this a PEG, not a CFG:
 # `OneOf` commits to the first alternative that matches, so alternatives are
@@ -342,10 +347,7 @@ pub variant Build<A: any> =
     # Nothing at all: the value itself — a keyword production.
     | Const(A)
 
-# How a bracketed list lays out: what separates its items, whether the brackets
-# take inner spaces while the list stays on one line (`{ a, b }` against
-# `(a, b)`), and whether a separator is written after the last item once it
-# breaks.
+# How a bracketed list lays out.
 #
 # The brackets themselves are not here: they are the `open` and `close` rules of
 # the repetition this style belongs to, matched from the source like anything
@@ -355,23 +357,25 @@ pub variant Build<A: any> =
 # holding one thing rather than a list — `(expr)` — is the same shape with no
 # separator ever reached.
 #
-# `sorted` is the one decision that is not about where the items go but which
-# order they go in: the printer orders them by their leading token rather than
-# keeping the author's order. A JSON object's members, an import's names.
-#
-# `wraps: false` is the group that is a bracket pair and nothing more. A block
-# `{ .. }` is one: it is a pair the parser should know about, so an unclosed brace
-# is reported against the brace that opened it, but its contents are statements
-# rather than a list and breaking them at a width is not what a formatter does
-# with them. Such a group lays out `Inline`, like any other run of children.
-#
-# In the `nested_in` shorthand it is not written by hand: a `Many` bounded at one
-# item is not a list, so `desugar` reads `wraps: false` off `max=1`.
+# In the `nested_in` shorthand it is not written by hand: a `Many` bounded at one item is not a
+# list, so `desugar` reads `wraps: false` off `max=1`.
 pub struct ListStyle {
+    # What separates the items.
     sep: str = ",",
+    # Whether the brackets take inner spaces while the list stays on one line (`{ a, b }` against
+    # `(a, b)`).
     spaced: bool = false,
+    # The one decision that is not about where the items go but which order they go in: the printer
+    # orders them by their leading token rather than keeping the author's order. A JSON object's
+    # members, an import's names.
     sorted: bool = false,
+    # Whether a separator is written after the last item once the list breaks.
     trailing: bool = true,
+    # `false` is the group that is a bracket pair and nothing more. A block `{ .. }` is one: it is a
+    # pair the parser should know about, so an unclosed brace is reported against the brace that
+    # opened it, but its contents are statements rather than a list and breaking them at a width is
+    # not what a formatter does with them. Such a group lays out `Inline`, like any other run of
+    # children.
     wraps: bool = true,
 }
 
@@ -402,46 +406,47 @@ pub variant Layout =
     | Inline
 
 # One named production: its rule, and what each downstream pass needs from it.
-#
-# `name` is both the reference target (`Named("expr")`) and the CST node's name.
-# `expect_as` is the label an error blames when this production fails having
-# matched nothing — the reified form of the LR parser's `SYMBOL_DISPLAY_NAMES`,
-# which collapses `expr`/`term`/`unary`/`atom` to one word. Empty means
-# *transparent*: a plumbing production never surfaces in a message, and the
-# finer expectations from inside it are what the reader sees. `scope` is the
-# highlighter hint; it is carried, not yet consumed. `layout` is how the
-# formatter joins what this production matched.
-#
-# `layout` has no default, unlike the two hints above it, and that is the
-# compiler's decision rather than the design's: a struct field's default must be
-# a literal, and `Layout` has no literal form. A bare `= Inline` is refused
-# ("unknown identifier"), `Layout?` is refused as a field type because `Layout`
-# is not recursive and so is not boxed, and a `= inline()` call *is* accepted but
-# is then resolved in every file that constructs a `Production` — so a grammar
-# that never mentions layout would have to import a function it never names, and
-# the error when it forgets points at an unrelated line. Spelling the layout out
-# is the honest version of that, and a grammar saying how each production prints
-# beside how it parses is the whole point of the field.
 pub struct Production<K: variant, A: any> {
+    # Both the reference target (`Named("expr")`) and the CST node's name.
     name: str,
     rule: Rule<K>,
     build: Build<A>,
+    # The label an error blames when this production fails having matched nothing — the reified
+    # form
+    # of the LR parser's `SYMBOL_DISPLAY_NAMES`, which collapses `expr`/`term`/`unary`/`atom` to one
+    # word. Empty means *transparent*: a plumbing production never surfaces in a message, and the
+    # finer expectations from inside it are what the reader sees.
     expect_as: str = "",
+    # The highlighter hint; it is carried, not yet consumed.
     scope: str = "",
+    # How the formatter joins what this production matched.
+    #
+    # It has no default, unlike the two hints above it, and that is the compiler's decision rather
+    # than the design's: a struct field's default must be a literal, and `Layout` has no literal
+    # form. A bare `= Inline` is refused ("unknown identifier"), `Layout?` is refused as a field
+    # type because `Layout` is not recursive and so is not boxed, and a `= inline()` call *is*
+    # accepted but is then resolved in every file that constructs a `Production` — so a grammar
+    # that
+    # never mentions layout would have to import a function it never names, and the error when it
+    # forgets points at an unrelated line. Spelling the layout out is the honest version of that,
+    # and a grammar saying how each production prints beside how it parses is the whole point of the
+    # field.
     layout: Layout,
 }
 
-# A whole language: its productions, in order. Position is identity — a
-# `NamedIdx` and a `Tree` both name a production by its index here — so the
-# order of this array is part of a linked grammar's meaning.
-#
-# `groups` is the same idea for bracket pairs: `link` collects every bracketed
-# `ListStyle` into it, in the order the rules mention them, and stamps the rule
-# with the entry's index. A `Group` node then carries that index rather
-# than a style, which keeps the CST as free of layout as it is of production
-# names. It is empty on an unlinked grammar and written only by `link`, so no
-# grammar file ever spells it out.
-pub struct Grammar<K: variant, A: any> { prods: Production<K, A>[], groups: ListStyle[] = [] }
+# A whole language.
+pub struct Grammar<K: variant, A: any> {
+    # Its productions, in order. Position is identity — a `NamedIdx` and a `Tree` both name a
+    # production by its index here — so the order of this array is part of a linked grammar's
+    # meaning.
+    prods: Production<K, A>[],
+    # The same idea for bracket pairs: `link` collects every bracketed `ListStyle` into it, in the
+    # order the rules mention them, and stamps the rule with the entry's index. A `Group` node then
+    # carries that index rather than a style, which keeps the CST as free of layout as it is of
+    # production names. It is empty on an unlinked grammar and written only by `link`, so no grammar
+    # file ever spells it out.
+    groups: ListStyle[] = [],
+}
 
 # A rule with no `Named` reference left in it, at any depth: what `link` returns. It is a
 # `Rule` at run time, and a `LinkedRule` goes wherever a `Rule` is wanted; the other way needs

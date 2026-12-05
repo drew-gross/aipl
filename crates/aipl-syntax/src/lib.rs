@@ -485,12 +485,14 @@ pub mod ast {
         pub keyword_uses: Vec<KeywordUse>,
     }
 
-    /// One keyword argument's name, written at `span` in a call of `callee`
-    /// (a function's global name), for its parameter `param`.
+    /// One keyword argument's name, as written in a call.
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct KeywordUse {
+        /// Where the name is written.
         pub span: Span,
+        /// The called function's global name.
         pub callee: String,
+        /// The parameter of `callee` it names.
         pub param: String,
     }
 
@@ -615,13 +617,14 @@ pub mod ast {
         pub source_span: Span,
     }
 
-    /// One name in an `import { .. }` list: the exported `name`, optionally bound
-    /// under a different local `alias` (`name as alias`). The `span` covers the
-    /// imported name for diagnostics.
+    /// One name in an `import { .. }` list.
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct ImportName {
+        /// The exported name.
         pub name: String,
+        /// The different local name it is bound under (`name as alias`), if any.
         pub alias: Option<String>,
+        /// Covers the imported name, for diagnostics.
         pub span: Span,
     }
 

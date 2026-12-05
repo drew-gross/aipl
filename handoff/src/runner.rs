@@ -126,17 +126,16 @@ fn timeout_from_env() -> Option<Duration> {
     (secs > 0).then(|| Duration::from_secs(secs))
 }
 
-/// One step's captured output, with the two streams kept apart.
-///
-/// They carry different things once a step runs under [`Cmd::json`]: **stdout**
-/// is the JSON event stream, **stderr** is the human view — including the one
-/// fact the JSON cannot express, an abnormal exit. `merged` is both in arrival
-/// order, for the saved failure log and for steps that emit no JSON at all
-/// (`cargo fmt`, the `--no-run` builds).
+/// One step's captured output, with the two streams kept apart: they carry different things once a
+/// step runs under [`Cmd::json`].
 #[derive(Default)]
 pub struct Output {
+    /// The JSON event stream.
     pub stdout: String,
+    /// The human view — including the one fact the JSON cannot express, an abnormal exit.
     pub stderr: String,
+    /// Both streams in arrival order, for the saved failure log and for steps that emit no JSON at
+    /// all (`cargo fmt`, the `--no-run` builds).
     pub merged: String,
 }
 

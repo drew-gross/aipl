@@ -53,19 +53,21 @@ pub struct Record { win: i64 = 0, loss: i64 = 0, draw: i64 = 0 }
 # One line of a decklist: a card, how many copies, and its type line category.
 pub struct Card { name: str, count: u64 = 1, card_type: str = "" }
 
-# One round played between two decks, at the tournament named `tournament`. `result` and `record`
-# are the first deck's: the second deck's are the other way round. `round` is the round's label,
-# `Round 3` or `Quarterfinals`. `first_before` and `second_before` are what each deck's matches
-# came to before this round, byes included, or `none` for a second deck whose own history does not
-# have the round.
+# One round played between two decks.
 pub struct Match {
     first_deck_id: str,
     second_deck_id: str,
+    # The name of the tournament it was played at.
     tournament: str = "",
+    # What the first deck's matches came to before this round, byes included.
     first_before: Record,
+    # The same for the second deck, or `none` when its own history does not have the round.
     second_before: Record? = none,
+    # The first deck's result: the second deck's is the other way round.
     result: Result,
+    # The first deck's record: the second deck's is the other way round.
     record: Record,
+    # The round's label, `Round 3` or `Quarterfinals`.
     round: str = "",
 }
 
@@ -94,9 +96,14 @@ pub fn all_cards(self: Deck) -> Card[] { [..self.maindeck, ..self.sideboard] }.t
 })
 
 # The decks of one or more tournaments and the matches they played. A match is held once, whichever
-# deck's history it came from; one whose opponent is not named (a bye) is not held. `name` is the
-# file it was loaded from.
-pub struct Metagame { name: str, tournament_ids: str[], decks: Deck[], games: Match[] }
+# deck's history it came from; one whose opponent is not named (a bye) is not held.
+pub struct Metagame {
+    # The file it was loaded from.
+    name: str,
+    tournament_ids: str[],
+    decks: Deck[],
+    games: Match[],
+}
 
 # `a` and `b` counted together.
 pub fn add_records(a: Record, b: Record) -> Record {

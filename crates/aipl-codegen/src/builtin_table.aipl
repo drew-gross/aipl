@@ -304,21 +304,22 @@ pub fn is_method_callable(self: Callee) -> bool {
 
 variant BuiltinDefinition = Written(file: str) | Declared | Described(signature: str, doc: str)
 
-# `source` is the text of the builtin's own file when the table carries it: the compiler then needs
-# no
-# copy of the file on its disk to load the builtin.
-#
-# `arm` is the callee as a case; `import_name` is the spelling inside its library (`parse` for
-# `ParseJson`, in `json`); `exports` are the other names its source makes importable; `library` is
-# the namespace an import names; `public` is whether user code may import it (an internal builtin
-# is one only the compiler's own sources and passes reach).
+# One builtin, as the compiler's table of them describes it.
 pub struct BuiltinEntry {
+    # The callee as a case.
     arm: Callee,
+    # The spelling inside its library (`parse` for `ParseJson`, in `json`).
     import_name: str,
     definition: BuiltinDefinition,
+    # The other names its source makes importable.
     exports: str[] = [],
+    # The namespace an import names.
     library: str = "builtins",
+    # Whether user code may import it (an internal builtin is one only the compiler's own sources
+    # and passes reach).
     public: bool = true,
+    # The text of the builtin's own file when the table carries it: the compiler then needs no copy
+    # of the file on its disk to load the builtin.
     source: str? = none,
 }
 

@@ -69,10 +69,17 @@ pub variant Stmt =
 # sugar is gone.
 pub variant ParsedBody = Block(Expr) | Construct(FieldInit[], Span)
 
-# One function attribute, `.test({ .. })` or `.benchmark({ .. })`: which one
-# (`name`), its block, the functions declared inside the block, and the span of
-# the attribute name, which is where a duplicate is reported.
-pub struct FnAttr { name: str, body: Expr, fns: Function[], span: Span }
+# One function attribute, `.test({ .. })` or `.benchmark({ .. })`.
+pub struct FnAttr {
+    # Which one it is.
+    name: str,
+    # Its block.
+    body: Expr,
+    # The functions declared inside the block.
+    fns: Function[],
+    # The span of the attribute name, which is where a duplicate is reported.
+    span: Span,
+}
 
 # A `.test` block's contents as its production hands them up: the functions
 # declared in it, and the statement chain — `none` while nothing has followed

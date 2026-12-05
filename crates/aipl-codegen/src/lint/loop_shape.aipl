@@ -94,13 +94,14 @@ pub fn iterable_text(self: Expr) -> str {
 #
 #     for (let variable : iterable) { if (condition) { return returned; }; }  rest
 #
-# `index` is the second binder of an indexed loop, and `statement` is the `return`.
 # What the loop returns and what it falls through to are the lint's to read.
 struct SearchLoop {
     variable: str,
+    # The second binder of an indexed loop.
     index: str?,
     iterable: Expr,
     condition: Expr,
+    # The `return`.
     statement: Expr,
     returned: Expr,
     rest: Expr,

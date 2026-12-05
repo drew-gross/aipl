@@ -15,19 +15,18 @@ use crate::sections::Finding;
 
 /// Which parts of `check` a run performs. With none selected on the command line, all of them.
 ///
-/// - `format`: the file against the canonical format (and, with `--fix`, rewriting it).
-/// - `compile`: loading and compiling, so every diagnostic a file earns: syntax and type errors,
-///   lints, the `.benchmark` refusals and the `trace(..)` refusal. Nothing runs.
-/// - `tests`: also running the `.test` blocks (and holding that run to freeing what it allocates).
-/// - `benchmarks`: also running the `.benchmark` blocks.
-///
 /// Running a part needs the file to compile, so `tests` and `benchmarks` report compile failures
 /// too; the selectors differ in what runs, not in what is reported about a file that cannot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Parts {
+    /// The file against the canonical format (and, with `--fix`, rewriting it).
     pub format: bool,
+    /// Loading and compiling, so every diagnostic a file earns: syntax and type errors, lints, the
+    /// `.benchmark` refusals and the `trace(..)` refusal. Nothing runs.
     pub compile: bool,
+    /// Also running the `.test` blocks (and holding that run to freeing what it allocates).
     pub tests: bool,
+    /// Also running the `.benchmark` blocks.
     pub benchmarks: bool,
 }
 

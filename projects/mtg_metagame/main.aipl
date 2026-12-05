@@ -78,10 +78,15 @@ fn cards_listing(args: str[]) !read_files !execute_program -> str!str {
     ok(card_counts(decks)$card_line().join(sep="\n"))
 }
 
-# What `winrate` was asked: the metagame, the archetype list to classify its decks with, and where
-# it
-# writes its page (`none` for the default, named after the metagame).
-struct DeckOptions { metagame: str, archetypes: str, output: str? }
+# What `winrate` was asked.
+struct DeckOptions {
+    # The metagame.
+    metagame: str,
+    # The archetype list to classify its decks with.
+    archetypes: str,
+    # Where it writes its page (`none` for the default, named after the metagame).
+    output: str?,
+}
 
 # The options of `winrate` in `args`: at most one metagame (the default one when none is named),
 # `--archetypes <config>` and `--output <file>`, in any order.

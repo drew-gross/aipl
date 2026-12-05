@@ -89,8 +89,13 @@ import {
 } from "./ty.aipl";
 import { to_set, union_all } from sets;
 
-# `name_span` is where the parameter's name is written in the `<..>` list.
-pub struct TypeParam { name: str, bound: Bound, default: Ty?, name_span: Span = 0..0 }
+pub struct TypeParam {
+    name: str,
+    bound: Bound,
+    default: Ty?,
+    # Where the parameter's name is written in the `<..>` list.
+    name_span: Span = 0..0,
+}
 
 # Where an import takes its names from: another file, the main builtin library (`from
 # builtins`), or one of the other builtin libraries (`from json`).
@@ -108,20 +113,20 @@ pub fn local(self: ImportName) -> str { self.alias.value_or(self.name) }.test({
 
 pub struct ImportDecl { names: ImportName[], source: ImportSource, source_span: Span }
 
-# One declared parameter. `ty` is the type the *body* sees, which is not always
-# the one written: a variadic `x: T*` / `x: T+` stores the sequence type, and a
-# `k?: T` stores `T?` with `implicit_some` recording that the call site passes
-# a bare `T`.
+# One declared parameter.
 pub struct Param {
     # What the parameter binds: a name, or a destructuring (`fn f(Point { x, y })`),
     # which is a parameter of the pattern's type with no name of its own. The names
     # are bound off it at the top of the body when `desugar.aipl` lowers it, after
     # which the binding is always a `Name`.
     binding: Binding,
+    # The type the *body* sees, which is not always the one written: a variadic `x: T*` / `x: T+`
+    # stores the sequence type, and a `k?: T` stores `T?`.
     ty: Ty,
     mutable: bool,
     arity: Arity,
     default: Expr?,
+    # Records a `k?: T`, whose call site passes a bare `T`.
     implicit_some: bool,
     # The names a destructuring spells and where, for the language server.
     written: WrittenNames? = none,
@@ -251,27 +256,26 @@ pub fn tested(self: Visibility) -> str? {
 
 # A function with nothing attached: what hoisting leaves, and every helper declared inside
 # a block. Its `.test` and `.benchmark` attributes, as written, are an [`Attributes`].
-#
-# `shorthand_body` records that `body` was written as the `{ field: value }`
-# shorthand rather than a literal naming its type; the two parse to the same
-# `Construct`.
 pub struct Function {
     name: SpanStr,
     visibility: Visibility,
     sig: Signature,
     body: Expr,
+    # Records that `body` was written as the `{ field: value }` shorthand rather than a literal
+    # naming its type; the two parse to the same `Construct`.
     shorthand_body: bool = false,
     doc: str?,
 }
 
-# What a function carries as written: its `.test({ .. })` block, the functions declared
-# inside it — helpers private to the test, never `pub` — and its `.benchmark({ .. })`
-# attribute. The helpers are plain `Function`s, so a block cannot hold another. The
-# parser hands them over here and `hoist_test_fns` moves each to a top-level function
-# under a name only the test can reach.
+# What a function carries as written. The parser hands them over here and `hoist_test_fns` moves
+# each declared function to a top-level one under a name only the test can reach.
 pub struct Attributes {
+    # The `.test({ .. })` block.
     test_body: Expr?,
+    # The functions declared inside the block — helpers private to the test, never `pub`. They are
+    # plain `Function`s, so a block cannot hold another.
     test_fns: Function[] = [],
+    # The `.benchmark({ .. })` attribute.
     benchmark: BenchmarkBlock? = none,
 }
 
@@ -316,32 +320,35 @@ pub struct VariantDecl {
     is_pub: bool = false,
 }
 
-# `variant Name = V without C`: a variant refined by leaving cases out, named.
-# `target` is always the `Without` it spells. The loader substitutes it for every
-# mention of the name and drops the declaration, so nothing past it sees one.
+# `variant Name = V without C`: a variant refined by leaving cases out, named. The loader
+# substitutes the target for every mention of the name and drops the declaration, so nothing past it
+# sees one.
 pub struct RefinementDecl {
     name: SpanStr,
     doc: str?,
     type_vars: TypeParam[],
+    # Always the `Without` the declaration spells.
     target: Ty,
     is_pub: bool = false,
 }
 
-# A top-level `pub let NAME: T = <literal>;`. The loader substitutes each use
-# with the literal and drops the declaration, so nothing past it sees a
-# constant. `name` carries its own span, which is what the diagnostics checking
-# a constant's two rules point at — ALL_CAPS, and a literal value.
+# A top-level `pub let NAME: T = <literal>;`. The loader substitutes each use with the literal and
+# drops the declaration, so nothing past it sees a constant.
 #
-# An `embed NAME: str from "./file";` is a constant too, whose literal is the text of the file: the
-# parser gives it an empty `str` for `value` and the file it names in `embedded`, and `load_files`,
-# which is what reads files, puts the text in `value`.
+# An `embed NAME: str from "./file";` is a constant too, whose literal is the text of the file.
 pub struct ConstDecl {
+    # Carries its own span, which is what the diagnostics checking a constant's two rules point at
+    # —
+    # ALL_CAPS, and a literal value.
     name: SpanStr,
     is_pub: bool,
     ty: Ty?,
+    # The literal. For an `embed`, the parser gives it an empty `str`, and `load_files`, which is
+    # what reads files, puts the file's text here.
     value: Expr,
     doc: str?,
-    // Last so a declaration built before it decodes as the plain constant it was.
+    # The file an `embed` names. Last so a declaration built before it decodes as the plain constant
+    # it was.
     embedded: Embedding? = none,
 }
 
@@ -367,14 +374,16 @@ pub variant WrittenItem = SuperItem without LoweredFn
 # every pass after it reads.
 pub variant Item = SuperItem without WrittenFn
 
-# `aipl_syntax::ast::Program`, less its `sources` map: a single parsed file has
-# none, and the loader fills one in when it flattens several files together.
-#
-# `doc` is the file's own documentation — the `# ..` block at the top that a
-# blank line detaches from whatever follows, so it documents no declaration.
-# `none` for a file that opens with anything else, and for every program a pass
-# builds or the loader flattens, neither of which is one file.
-pub struct SuperProgram { items: SuperItem[], doc: str? }
+# `aipl_syntax::ast::Program`, less its `sources` map: a single parsed file has none, and the loader
+# fills one in when it flattens several files together.
+pub struct SuperProgram {
+    items: SuperItem[],
+    # The file's own documentation — the `# ..` block at the top that a blank line detaches from
+    # whatever follows, so it documents no declaration. `none` for a file that opens with anything
+    # else, and for every program a pass builds or the loader flattens, neither of which is one
+    # file.
+    doc: str?,
+}
 
 # A program as the parser writes it: every function carries its attributes.
 pub variant WrittenProgram = SuperProgram without LoweredFn throughout
@@ -389,12 +398,17 @@ pub variant Program = SuperProgram without WrittenFn throughout
 variant ParsedBody = Block(Expr) | Construct(FieldInit[], Span)
 
 # A parameter as written, before the destructuring form is taken apart.
-# `fields` is empty for every ordinary parameter and holds the pattern's field
-# names for `Point { x, y }`, whose `Param` is the synthetic scrutinee the
-# function's own lowering then binds those fields off. `names` is what each field
-# is bound *as*, one per field: the field's own name, or the one written after
-# `as` in `Point { x as px, y }`.
-struct ParsedParam { param: Param, fields: str[], names: str[], span: Span }
+struct ParsedParam {
+    # For `Point { x, y }`, the synthetic scrutinee the function's own lowering binds the fields
+    # off.
+    param: Param,
+    # The pattern's field names for `Point { x, y }`; empty for every ordinary parameter.
+    fields: str[],
+    # What each field is bound *as*, one per field: the field's own name, or the one written after
+    # `as` in `Point { x as px, y }`.
+    names: str[],
+    span: Span,
+}
 
 # One `.test({ .. })` attribute: its block, and the span of the attribute name,
 # which is where a duplicate is reported.

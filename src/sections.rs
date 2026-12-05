@@ -34,15 +34,13 @@ use crate::{DebugOptions, Diagnostics, Error, SpecFields};
 use handoff::protocol::Fill;
 
 /// One way a file disagrees with its recorded sections.
-///
-/// `fix` is the section body that would make the finding go away — `(section
-/// name, new body)`, in the form `aipl check --fix` writes back — when there is
-/// one. A mismatch always has: the section should say what the file now does.
-/// Things no rewrite can repair (an expected file that was never written, a
-/// `main` that does not exist, a leak, two sections that contradict each other)
-/// have none, and stay failures under `--fix`.
 pub struct Finding {
     pub message: String,
+    /// The section body that would make the finding go away — `(section name, new body)`, in the
+    /// form `aipl check --fix` writes back — when there is one. A mismatch always has: the section
+    /// should say what the file now does. Things no rewrite can repair (an expected file that was
+    /// never written, a `main` that does not exist, a leak, two sections that contradict each
+    /// other) have none, and stay failures under `--fix`.
     pub fix: Option<(String, String)>,
 }
 

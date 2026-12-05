@@ -65,9 +65,14 @@ import {
 import { tail_matches } from "./case_match.aipl";
 import { Builtin, Need, Request, Spelling, is_builtin_named, spelled } from "./spelling.aipl";
 
-# A hit a lint finds, written for the file it was found in. `squelchable` is whether an `#[allow]`
-# on the hit's line keeps it: a hit about something a marker cannot reach is not.
-pub struct FilledHit { message: str, span: Span, squelchable: bool = true }
+# A hit a lint finds, written for the file it was found in.
+pub struct FilledHit {
+    message: str,
+    span: Span,
+    # Whether an `#[allow]` on the hit's line keeps it: a hit about something a marker cannot reach
+    # is not.
+    squelchable: bool = true,
+}
 
 # A hit at `span`.
 pub fn hit(message: str, span: Span) -> FilledHit { message, span }.test({
@@ -79,11 +84,15 @@ pub fn hit(message: str, span: Span) -> FilledHit { message, span }.test({
 # list, so it reports the message in parts — each stretch of text followed by the
 # builtin its rewrite uses, then a closing stretch — and the framework writes each in
 # the way the file can take (see `spelling.aipl`), adding the import the file lacks.
-#
-# The `span` is where the hit points. A lint that says nothing about it leaves it empty (an empty
-# span is no location), and the framework that ran the lint over a node points the hit at the whole
-# node (`run_lints`), or over a function at the function's name ([`unfilled_hits`]).
-pub struct LintHit { named: Named[], tail: str, span: Span = 0..0, squelchable: bool = true }
+pub struct LintHit {
+    named: Named[],
+    tail: str,
+    # Where the hit points. A lint that says nothing about it leaves it empty (an empty span is no
+    # location), and the framework that ran the lint over a node points the hit at the whole node
+    # (`run_lints`), or over a function at the function's name ([`unfilled_hits`]).
+    span: Span = 0..0,
+    squelchable: bool = true,
+}
 
 # Some text and what its message goes on to name.
 pub struct Named { text: str, builtin: Need }

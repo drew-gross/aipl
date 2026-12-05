@@ -107,20 +107,21 @@ pub variant Pat =
 # One named repository entry: a list of patterns tried in order.
 pub struct Entry { name: str, pats: Pat[] }
 
-# A whole TextMate grammar. `top` is the pattern list applied to a file, and
-# `repo` the named entries it and they reach through `Include` — including the
-# conventional `main`, which is where a language's own patterns live so that a
-# string interpolation can include the whole language back into itself.
-#
-# `note` becomes the top-level `comment` key, which the format reserves for
-# exactly this and every consumer ignores. A generated file that does not say it
-# is generated gets hand-edited, so it is not optional in practice.
+# A whole TextMate grammar.
 pub struct Tm {
     name: str,
     scope_name: str,
     file_types: str[],
+    # The pattern list applied to a file.
     top: Pat[],
+    # The named entries `top` and they reach through `Include` — including the conventional
+    # `main`,
+    # which is where a language's own patterns live so that a string interpolation can include the
+    # whole language back into itself.
     repo: Entry[],
+    # Becomes the top-level `comment` key, which the format reserves for exactly this and every
+    # consumer ignores. A generated file that does not say it is generated gets hand-edited, so it
+    # is not optional in practice.
     note: str = "",
 }
 
