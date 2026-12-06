@@ -522,6 +522,11 @@ impl Site<'_> {
             Site::Result(f) => format!(
                 "fn {f:?}: body returns {given}, but the declared return type is {wanted}{hint}"
             ),
+            // The temporary a struct pattern reads its fields off is named by the compiler; what
+            // the author wrote is the pattern, which names the struct.
+            Site::Binding(n) if n.starts_with(aipl_syntax::DESTRUCTURE_BASE_PREFIX) => {
+                format!("the pattern destructures {wanted}, but its value is {given}{hint}")
+            }
             Site::Binding(n) => {
                 format!("binding {n:?} is declared {wanted}, but its value is {given}{hint}")
             }

@@ -14,7 +14,7 @@ fn f() -> i64 {
     x
 }
 --- check --compile ---
-error: binding "__spat$376" is declared Q, but its value is P
+error: the pattern destructures Q, but its value is P
   --> ./tests/cases/structs/err_destructure_wrong_struct.aipl:13:19
    |
 13 |     let Q { x } = make();

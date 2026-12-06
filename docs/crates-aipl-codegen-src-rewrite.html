@@ -76,7 +76,7 @@
             <a class="anchor" href="#item-rewrite_item">rewrite_item</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn rewrite_item(self: Item, r: Resolve) -&#62; Item</code></pre>
+          <pre class="signature"><code>pub fn rewrite_item(self: Declared, r: Resolve) -&#62; Declared</code></pre>
 
           <div class="doc"><p>Rewrite one item.</p></div>
 
@@ -308,7 +308,7 @@
             <a class="anchor" href="#item-qualifier">qualifier</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn qualifier(__spat$13870: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
+          <pre class="signature"><code>fn qualifier(__spat$14088: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
 
           <div class="doc"><p>The variant a bare <code>V</code> names, if <code>V.member</code> is one of its cases and <code>V</code> is not a local.</p></div>
 

@@ -84,10 +84,10 @@ import {
     CaseParam,
     Const,
     ConstDecl,
+    Declared,
     FieldDecl,
     Function,
     Import,
-    Item,
     LoweredFn,
     Param,
     Refinement,
@@ -203,7 +203,7 @@ fn global(self: Resolve, name: str) -> str? { self.names.get(name)$global_text()
 fn resolved_name(self: Resolve, name: str) -> str { self.global(name).value_or(name) }
 
 # Rewrite one item.
-pub fn rewrite_item(self: Item, r: Resolve) -> Item {
+pub fn rewrite_item(self: Declared, r: Resolve) -> Declared {
     match (self) {
         LoweredFn(f) => LoweredFn(rewrite_function(f, r)),
         Struct(s) => Struct(rewrite_struct(s, r)),
@@ -222,7 +222,6 @@ pub fn rewrite_item(self: Item, r: Resolve) -> Item {
             ty: c.ty$rewrite_ty(r, []),
             value: rewrite_expr(c.value, r, #{}),
         }),
-        Import(..) => self,
     }
 }.test({
     fn resolve() -> Resolve {
@@ -238,7 +237,16 @@ pub fn rewrite_item(self: Item, r: Resolve) -> Item {
         let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else (err(..)) {
             return ["does not parse"];
         };
-        program.items$rewrite_item(resolve())$show_item()
+        mut shown: str[] = [];
+        for (let item : program.items) {
+            match (item) {
+                Import(..) => {},
+                _ => {
+                    set shown.push(item.rewrite_item(resolve()).show_item());
+                },
+            };
+        }
+        shown
     }
     // A function's name, and a call to a name that is not in view.
     assert(rewritten("fn f() -> i64 { g() }") == ["fn __m1__f() -> i64 = g()"]);

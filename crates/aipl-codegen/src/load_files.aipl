@@ -51,7 +51,6 @@ import {
     map,
     map_err,
     not_equal as !=,
-    partition_arms,
     push,
     read_file_to_string,
     reverse,
@@ -90,11 +89,11 @@ import {
     Builtins,
     Const,
     ConstDecl,
+    Declared,
     Embedding,
     Import,
     ImportDecl,
     ImportName,
-    Item,
     Library,
     LoweredFn,
     Path,
@@ -189,7 +188,7 @@ struct LoadedFile {
     index: u64,
     source: str,
     # The file's declarations, less its imports.
-    items: Item[],
+    items: Declared[],
     imports: ResolvedImport[],
     # The AIPL-implemented builtins the file may call without importing them (see
     # `syntax_builtins`).
@@ -200,7 +199,7 @@ struct LoadedFile {
     builtin: bool,
     declarations: Declaration[],
     # The file's items with every name in them resolved through `view`: known once `view` is.
-    rewritten: Item[] = [],
+    rewritten: Declared[] = [],
     # The variants the file defines: known once its place in the load order is.
     variants: VariantCases[] = [],
     # Every name the file can use, its own and the imported ones, and where each import is: known
@@ -411,10 +410,8 @@ pub fn load_files(
             .map_err(|found| [found]),
     )?;
     mut ctor_cases: #{str: str[]} = #{};
-    for (let LoadedFile { variants } : viewed_files) {
-        for (let VariantCases { global, cases } : variants) {
-            set ctor_cases.insert_key(global, cases);
-        }
+    for (let VariantCases { global, cases } : viewed_files$variants.join()) {
+        set ctor_cases.insert_key(global, cases);
     }
     ok(viewed_files$with_rewritten(ctor_cases))
 }.test({
@@ -799,7 +796,7 @@ fn with_embeds(
     project_root: str?,
     data: #{str: str},
 ) !read_files -> LoadedFile!Diagnostic[] {
-    mut items: Item[] = [];
+    mut items: Declared[] = [];
     mut problems: Diagnostic[] = [];
     for (let item : self.items) {
         let Const(declared) = item else {
@@ -929,7 +926,18 @@ fn load_source(project_root: str?, path: str, source: str) -> FileResult {
         };
     };
 
-    let (imports, declarations) = program.items.partition_arms::<Import>();
+    mut imports: ImportDecl[] = [];
+    mut declarations: Declared[] = [];
+    for (let item : program.items) {
+        match (item) {
+            Import(declared) => {
+                set imports.push(declared);
+            },
+            _ => {
+                set declarations.push(item);
+            },
+        };
+    }
     let loaded = LoadedFile {
         path,
         // Its place in the load order, which `load_files` gives it once the order is known.
@@ -937,7 +945,7 @@ fn load_source(project_root: str?, path: str, source: str) -> FileResult {
         source,
         syntax_builtins: declarations.syntax_builtins(),
         items: declarations,
-        imports: imports$0$resolved(path),
+        imports: imports$resolved(path),
         type_uses,
         builtin: false,
         declarations: declarations$declaration(),
@@ -946,7 +954,7 @@ fn load_source(project_root: str?, path: str, source: str) -> FileResult {
 }
 
 # What `self` declares.
-fn declaration(self: Item without Import) -> Declaration {
+fn declaration(self: Declared) -> Declaration {
     match (self) {
         LoweredFn(f) => Declaration {
             name: f.name,

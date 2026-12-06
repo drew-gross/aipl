@@ -1,0 +1,18 @@
+# A `for` pattern takes apart each element, so looping over an array of arrays with a struct
+# pattern names the struct where the element is an array of them; the error describes the
+# pattern, not the temporary the compiler reads its fields off.
+
+struct P { x: i64 }
+
+fn f(groups: P[][]) -> i64 {
+    for (let P { x } : groups) {
+        return x;
+    }
+    0
+}
+--- check --compile ---
+error: the pattern destructures P, but its value is P[]
+ --> ./tests/cases/structs/err_for_destructure_array_of_arrays.aipl:8:24
+  |
+8 |     for (let P { x } : groups) {
+  |                        ^^^^^^

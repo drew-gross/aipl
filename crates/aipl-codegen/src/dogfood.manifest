@@ -22,7 +22,7 @@
 ; entry load_files 91 __m216__Pending[] str str? str #{str:__m216__LoadedFile} -> __m216__LoadedFile[]!__m216__Diagnostic[]
 ; entry root_label 83 str str? -> str
 ; entry test_fn_name 86 str -> str
-; entry format_source 87 str u64 -> str!__m222__FmtError
+; entry format_source 87 str u64 -> str!__m221__FmtError
 ; struct __tuple$str$str 48 _0@0:str _1@24:str
 ; struct __builtin_Span 16 start@0:u64 end@8:u64
 ; struct __m55__BuiltinEntry 208 arm@0:__m55__Callee import_name@40:str definition@64:__m55__BuiltinDefinition exports@120:str[] library@144:str public@168:bool source@176:str?
@@ -92,7 +92,7 @@
 ; struct __m216__Diagnostic 176 message@0:str span@24:__builtin_Span? file@48:__m216__FileSource? note@128:__m216__Note?
 ; struct __m216__FileSource 72 label@0:str path@24:str source@48:str
 ; struct __m216__Note 40 message@0:str span@24:__builtin_Span
-; struct __m222__FmtError 40 message@0:str span@24:__builtin_Span
+; struct __m221__FmtError 40 message@0:str span@24:__builtin_Span
 ; import 0 aipl_arr_drop_opt_str
 ; import 1 aipl_arr_drop_str
 ; import 2 aipl_arr_drop_warr
@@ -803,4 +803,4 @@
 ; data 627 __tostr_lit_107 66616c7365
 
 ; __m55__builtin_table
-; source-fingerprint 8173033576580175831
+; source-fingerprint 5621773241915263582

@@ -374,6 +374,9 @@ pub variant WrittenItem = SuperItem without LoweredFn
 # every pass after it reads.
 pub variant Item = SuperItem without WrittenFn
 
+# An item of a loaded file: what is declared, its imports already taken out and held apart.
+pub variant Declared = Item without Import
+
 # `aipl_syntax::ast::Program`, less its `sources` map: a single parsed file has none, and the loader
 # fills one in when it flattens several files together.
 pub struct SuperProgram {
