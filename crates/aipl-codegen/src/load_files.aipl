@@ -51,6 +51,7 @@ import {
     map,
     map_err,
     not_equal as !=,
+    partition_arms,
     push,
     read_file_to_string,
     reverse,
@@ -926,18 +927,7 @@ fn load_source(project_root: str?, path: str, source: str) -> FileResult {
         };
     };
 
-    mut imports: ImportDecl[] = [];
-    mut declarations: Declared[] = [];
-    for (let item : program.items) {
-        match (item) {
-            Import(declared) => {
-                set imports.push(declared);
-            },
-            _ => {
-                set declarations.push(item);
-            },
-        };
-    }
+    let (imports, declarations) = program.items.partition_arms::<Import>();
     let loaded = LoadedFile {
         path,
         // Its place in the load order, which `load_files` gives it once the order is known.
@@ -945,7 +935,7 @@ fn load_source(project_root: str?, path: str, source: str) -> FileResult {
         source,
         syntax_builtins: declarations.syntax_builtins(),
         items: declarations,
-        imports: imports$resolved(path),
+        imports: imports$0$resolved(path),
         type_uses,
         builtin: false,
         declarations: declarations$declaration(),

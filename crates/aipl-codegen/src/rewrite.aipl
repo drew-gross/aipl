@@ -20,6 +20,7 @@ import {
     logical_or as ||,
     map,
     push,
+    reject_arms,
     split,
     value_or,
     wrapping_sub as -,
@@ -237,16 +238,7 @@ pub fn rewrite_item(self: Declared, r: Resolve) -> Declared {
         let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else (err(..)) {
             return ["does not parse"];
         };
-        mut shown: str[] = [];
-        for (let item : program.items) {
-            match (item) {
-                Import(..) => {},
-                _ => {
-                    set shown.push(item.rewrite_item(resolve()).show_item());
-                },
-            };
-        }
-        shown
+        program.items.reject_arms::<Import>()$rewrite_item(resolve())$show_item()
     }
     // A function's name, and a call to a name that is not in view.
     assert(rewritten("fn f() -> i64 { g() }") == ["fn __m1__f() -> i64 = g()"]);

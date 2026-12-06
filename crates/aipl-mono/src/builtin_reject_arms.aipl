@@ -1,0 +1,47 @@
+# The AIPL implementation of the `reject_arms` builtin. The loader names this
+# function by the canonical name `__builtin_reject_arms` (see
+# `aipl_syntax::aipl_builtins`), so a user's `xs.reject_arms::<Circle>()` resolves
+# through the ordinary generic machinery — the in-file name `reject_arms` is only
+# for this file's own tests, which read exactly like user code.
+#
+# What the body returns is a `T[]`, but a call in a user's file is typed more
+# precisely than that: the checker reads the case off the constructor reference
+# passed as `arm` and types the result as an array of `T` *without that case* (see
+# `refine_collected_arms` in `aipl-mono`), as it types the second half of
+# `partition_arms`. The elements are the same values either way — the refinement
+# costs nothing at run time — but a `match` on one needs no arm for the case that was
+# rejected, and the elements go wherever the variant less that case is taken.
+
+import { case_of, equal as ==, filter, is_empty, len, not_equal as != } from builtins;
+
+# What the tests reject from.
+variant Shape = Circle(i64) | Square(i64) | Dot
+
+# The elements of `self` that are not the case `arm`, in order. `arm` is a constructor
+# name, payload-carrying or not: `shapes.reject_arms::<Circle>()`. An array with only that
+# case gives an empty one.
+#
+# See `collect_arms` for keeping the elements of a case instead, and `partition_arms` for
+# both halves at once.
+pub fn reject_arms<T: variant>(self: T[], arm: Case<T>) -> T[] {
+    self.filter(|x| x.case_of() != arm)
+}.test({
+    // The result is typed less the case, so a `match` needs no arm for it.
+    fn weight(self: Shape without Circle) -> i64 {
+        match (self) {
+            Square(w) => w,
+            Dot => 0,
+        }
+    }
+    let shapes = [Circle(1), Square(2), Dot, Circle(3), Dot];
+    assert(shapes.reject_arms::<Circle>() == [Square(2), Dot, Dot]);
+    assert(shapes.reject_arms::<Square>().len() == 4);
+    assert(shapes.reject_arms::<Dot>() == [Circle(1), Square(2), Circle(3)]);
+    assert(shapes.reject_arms::<Circle>()$weight() == [2, 0, 0]);
+    // The function-call form is the same call.
+    assert(reject_arms::<Square>(shapes).len() == 4);
+    // Nothing of any other case.
+    assert([Dot, Dot].reject_arms::<Dot>().is_empty());
+    let empty: Shape[] = [];
+    assert(empty.reject_arms::<Dot>().is_empty());
+})

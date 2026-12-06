@@ -34,6 +34,8 @@
 //!    regeneration that would have fixed it. Doing it here costs no extra suite
 //!    run: the discovery run below becomes the corpus validation that step 5
 //!    would otherwise have run separately.
+//!    `cargo handoff --regen-ir` is the sequence up to here and no further: format, build, and the
+//!    artifact brought current, for a bootstrap round that needs the next edit to see it.
 //! 2. Discovery run: the suite's non-case tests under nextest, and the corpus as
 //!    `aipl check` (a thread per core), each file held to its sections and its
 //!    baseline row ([`corpus_run`]). Three outcomes:
@@ -134,6 +136,8 @@ fn main() {
         [] => {}
         // Asks only what the start of the gate asks of the machine, before it does anything.
         ["--probe-environment"] => probe_environment(),
+        // The start of the gate, up to the live artifact being current, and nothing after it.
+        ["--regen-ir"] => handoff(Mode::RegenerateIr),
         _ => {
             // Refused rather than ignored: the gate is a several-minute run that
             // formats and rewrites files, and `cargo handoff --help` silently
@@ -145,11 +149,11 @@ fn main() {
             std::process::exit(2);
         }
     }
-    handoff();
+    handoff(Mode::Full);
 }
 
 const USAGE: &str = "\
-usage: cargo handoff [--probe-environment]
+usage: cargo handoff [--probe-environment | --regen-ir]
 
 Runs the pre-handoff gate: format, test, regenerate what a run proved stale, and
 confirm green. `HANDOFF_STEP_TIMEOUT` and `HANDOFF_VERBOSE` tune it (see the module
@@ -159,7 +163,25 @@ which roughly doubles its time. There is no way past the refusal: the tree is wh
 to fix.
 
 `--probe-environment` makes that check and nothing else: it prints what the gate
-would print, exits 2 when the gate would refuse, and exits 0 otherwise.";
+would print, exits 2 when the gate would refuse, and exits 0 otherwise.
+
+`--regen-ir` runs the gate as far as step 1b — format, build, and bring the live dogfood
+artifact up to date with the dogfooded sources — and stops. It is not a handoff: nothing
+has been run against the new artifact, so what it leaves is a candidate promoted unproven.
+It is for the round of a bootstrap in which the next edit needs the artifact to know
+something (a new builtin, an entry the Rust side calls), and a full run would spend its
+corpus discovery on a tree about to change again. If the artifact turns out bad, `git
+checkout` of `dogfood.o` and `dogfood.manifest` is the undo; the next `cargo handoff` is
+what validates it.";
+
+/// How much of the gate a run is.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    /// Every step.
+    Full,
+    /// Up to and including step 1b.
+    RegenerateIr,
+}
 
 /// Target selection for every whole-suite step.
 ///
@@ -495,7 +517,7 @@ fn probe_environment() -> ! {
     std::process::exit(0);
 }
 
-fn handoff() -> ! {
+fn handoff(mode: Mode) -> ! {
     let repo = repo_root();
     std::env::set_current_dir(&repo).expect("repo root is a directory");
 
@@ -679,6 +701,20 @@ fn handoff() -> ! {
                 r.fail("compile", &detail);
             }
         }
+    }
+
+    if mode == Mode::RegenerateIr {
+        let note = if regenerated_ir {
+            "the live dogfood artifact is regenerated and promoted, and the tree rebuilt against it"
+        } else {
+            "the live dogfood artifact is already current; nothing was regenerated"
+        };
+        eprintln!(
+            "\n{GREEN}{BOLD}IR READY{OFF} {note}\n{DIM}(not a handoff: nothing ran against it; \
+             `cargo handoff` validates it){OFF}"
+        );
+        r.timing_report();
+        std::process::exit(0);
     }
 
     // --- 2. Discovery run --------------------------------------------------

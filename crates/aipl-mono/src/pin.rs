@@ -6753,7 +6753,9 @@ impl Pinner<'_> {
                 let It::Case(variant) = self.table.shallow(&ptys[i]) else {
                     unreachable!("found as a `Case` above")
                 };
-                self.refine_collected_arms(ret, &args[i], name, &variant, true)?
+                // `reject_arms` keeps what is not the case; the others, what is.
+                let of_the_case = *callee != Callee::RejectArms;
+                self.refine_collected_arms(ret, &args[i], name, &variant, of_the_case)?
             }
             None => ret,
         };

@@ -350,7 +350,7 @@ impl FnKwInfo {
 /// the variant-qualified `Case@Variant`. Shared so the registration and the
 /// write-back agree on one spelling.
 /// The builtins that take a case: `x.as_case::<Circle>()`, `xs.collect_arms::<Circle>()` and
-/// `xs.partition_arms::<Circle>()`.
+/// `xs.partition_arms::<Circle>()` and `xs.reject_arms::<Circle>()`.
 fn short_name(callee: &Callee) -> &str {
     callee.name().trim_start_matches("__builtin_")
 }
@@ -358,7 +358,7 @@ fn short_name(callee: &Callee) -> &str {
 fn takes_case(callee: &Callee) -> bool {
     matches!(
         callee,
-        Callee::AsCase | Callee::CollectArms | Callee::PartitionArms
+        Callee::AsCase | Callee::CollectArms | Callee::PartitionArms | Callee::RejectArms
     )
 }
 

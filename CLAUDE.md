@@ -103,6 +103,17 @@ pay for the corpus twice; it reorders steps that depend on each other, and the
 breakage that follows looks exactly like a real bug, so you then debug your own
 sequencing.
 
+**The one sanctioned shortcut: `cargo handoff --regen-ir`.** A bootstrap round —
+the next edit needs the live dogfood artifact to know something, such as a new
+builtin or an entry the Rust side calls — does not need a corpus run first. This
+mode runs the gate's own start (format, build, and step 1b: regenerate, validate
+and promote the artifact, then rebuild against it) and stops with `IR READY`,
+about two minutes against twelve. It is not a handoff: nothing has run against the
+promoted artifact, so a bad one shows only as odd failures later. Finish the task
+with a full `cargo handoff`, which validates it; if it does not, `git checkout`
+of `dogfood.o` and `dogfood.manifest` is the undo. Use it instead of hand-driving
+`fill_staged_ir`, never beside it.
+
 **Never pipe a long-running command through a filter.** Run it bare:
 
     cargo handoff

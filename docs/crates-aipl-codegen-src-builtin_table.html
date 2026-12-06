@@ -555,6 +555,11 @@
 
             </li>
 
+            <li id="item-RejectArms"><code>RejectArms</code>
+
+
+            </li>
+
             <li id="item-AsCase"><code>AsCase</code>
 
 
@@ -1908,6 +1913,12 @@
         source: some(PARTITION_ARMS_SOURCE),
     },
     BuiltinEntry {
+        arm: RejectArms,
+        import_name: &#34;reject_arms&#34;,
+        definition: Written(&#34;builtin_reject_arms.aipl&#34;),
+        source: some(REJECT_ARMS_SOURCE),
+    },
+    BuiltinEntry {
         arm: AsCase,
         import_name: &#34;as_case&#34;,
         definition: Written(&#34;builtin_as_case.aipl&#34;),
@@ -2727,6 +2738,21 @@
             <span class="kind kind-const">let</span>
           </h3>
           <pre class="signature"><code>let PARTITION_ARMS_SOURCE: str = &#34;../../aipl-mono/src/builtin_partition_arms.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-REJECT_ARMS_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-REJECT_ARMS_SOURCE">REJECT_ARMS_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let REJECT_ARMS_SOURCE: str = &#34;../../aipl-mono/src/builtin_reject_arms.aipl&#34;</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
