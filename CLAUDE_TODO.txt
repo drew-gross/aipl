@@ -211,6 +211,10 @@ typed tree: `text.map(f)`, `text.map(|c| ..)` and `text$f()` on a `str` receiver
 typed tree: the "typed route declined fn" error names no construct, so finding the offending expression means truncating the body by hand (a function nothing calls is never processed, so a bisect needs a test that calls it)
 
 loader:
+  `load_files` still takes `cached` (an empty dict now that the host holds no parses) and `stub` builds files for it; delete both with the host passing one argument fewer (two IR regenerations: AIPL first, then the caller)
+  the item rewrite's last step, `separate_item_roots` (aipl-loader), still runs in Rust because `Names` and `distinct_binders` are Rust; port them and move the step into `rewrite.aipl`
+  `rewrite.aipl` renders a builtin target's canonical name from the table (`canonical_text`); the Rust `Callee::name()` is the other source of the same name, with nothing asserting they agree beyond the corpus
+  the AIPL rewrite is done for every item, test code of imported files included, which the loader then drops; pass whether to keep imported tests (a bootstrap round) so it is not rewritten
   `is_const_literal` (aipl-loader, for substituting constants) and the `constant_needs_type` lint hold the same rule; once substitution is AIPL the lint's `is_const_literal` is the only one
   keep file paths project-relative end to end: the loader canonicalizes the roots and project root (aipl-loader/src/lib.rs), `load_files` works on absolute paths, then `location_label`/`root_label` (file_labels.aipl, and the Rust `label`) strip the root again. Identity for dedup (`files.loaded`) and disk-read-vs-supplied (`is_absolute`) would need a normalized relative form; symlinks and `..` out of the project are the hard cases
 
@@ -228,4 +232,4 @@ handoff: a loader change that alters load order needs two IR regenerations (the 
 language: a dict cannot be a dict or optional value (`#{str: #{str: T}}`), so `load_files.aipl` wraps the inner one in `FileLocals`
 loader: `load_files.aipl` mirrors `IMPORTABLE_BUILTIN_TYPES` and `builtin_type_library` from aipl-syntax; have the Rust side read the AIPL ones
 lint: the accumulation lint tells a loop pushing a dict's values into an array to assign the dict instead of `.values()` (`builtin_values.aipl` is `#[allow]`ed)
-comments: `lex`'s doc block (lexer.aipl) sits on `ScopeSpan`; `rewrite_expr`'s (aipl-loader) on `Scope`; `fresh`-argument doc (aipl-mono) on `ArgShape`
+comments: `lex`'s doc block (lexer.aipl) sits on `ScopeSpan`; `fresh`-argument doc (aipl-mono) on `ArgShape`

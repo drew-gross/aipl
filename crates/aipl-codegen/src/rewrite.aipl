@@ -1,0 +1,681 @@
+# Items rewritten through their file's view: every name a file wrote becomes the global name it
+# stands for, so the items of all the files can be put together in one program.
+
+import {
+    any,
+    as_case,
+    contains,
+    drop_first,
+    equal as ==,
+    filter,
+    find_if,
+    first,
+    get,
+    is_nonempty,
+    is_some,
+    is_some_and,
+    len,
+    logical_and as &&,
+    logical_not as !,
+    logical_or as ||,
+    map,
+    push,
+    split,
+    value_or,
+    wrapping_sub as -,
+} from builtins;
+import { BUILTIN_TABLE, BuiltinEntry, Callee, Len, Local, table_entry } from "./builtin_table.aipl";
+import {
+    ArrayLit,
+    Assign,
+    Bool,
+    Call,
+    Capture,
+    Char,
+    Construct,
+    Continue,
+    DictLit,
+    Expr,
+    ExprKind,
+    Field,
+    FieldInit,
+    FieldProjection,
+    FloatLit,
+    For,
+    ForPattern,
+    Ident,
+    If,
+    IfLet,
+    Index,
+    Interpolation,
+    KwArg,
+    Lambda,
+    LambdaParam,
+    Let,
+    LetElse,
+    LetMut,
+    LetPattern,
+    Match,
+    MatchArm,
+    Matches,
+    MethodProjection,
+    Neg,
+    None,
+    Num,
+    ProviderShim,
+    Range,
+    Return,
+    Seq,
+    SetLit,
+    Shim,
+    Slice,
+    Spelled,
+    Spread,
+    Str,
+    Try,
+    TupleLit,
+    TypeArgs,
+    Unit,
+    While,
+    synthesized_name as lambda_param_name,
+    written,
+} from "./expr.aipl";
+import {
+    CaseParam,
+    Const,
+    ConstDecl,
+    FieldDecl,
+    Function,
+    Import,
+    Item,
+    LoweredFn,
+    Param,
+    Refinement,
+    RefinementDecl,
+    Signature,
+    Struct,
+    StructDecl,
+    TypeParam,
+    Variant,
+    VariantCase,
+    VariantDecl,
+    show_item,
+    synthesized_name as param_name,
+} from "./item.aipl";
+import { SpanStr } from "./lexer.aipl";
+import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
+import { Ctor, Pat, is_binder_name, pat_bindings } from "./pat.aipl";
+import {
+    Any,
+    Array as TyArray,
+    Case,
+    Dict,
+    Fn as TyFn,
+    Generic,
+    Named as TyNamed,
+    Optional,
+    Primitive,
+    Result,
+    Set as TySet,
+    Tuple as TyTuple,
+    Ty,
+    TypeVar,
+    Unit as TyUnit,
+    Without,
+} from "./ty.aipl";
+import { has, to_set, union } from sets;
+
+# What a name stands for in a file: a global name, the builtin an import brings in, or the
+# implementation of the operator the named builtin provides. The host knows what the last two are
+# called.
+pub variant Target = Named(global: str) | OfBuiltin(callee: Callee) | OfOperator(name: str)
+
+# What a file's names resolve through: every name the file can use and what it stands for, and the
+# cases of every variant of the program, by the variant's global name.
+pub struct Resolve { names: #{str: Target}, ctor_cases: #{str: str[]} }
+
+# The name every call to the builtin in `self` carries.
+fn canonical_text(self: BuiltinEntry) -> str {
+    match (self.definition) {
+        Written(file) => `__{file[..file.len() - ".aipl".len()]}`,
+        Declared | Described(..) => `__builtin_{self.import_name}`,
+    }
+}.test({
+    assert(
+        BUILTIN_TABLE
+            .find_if(|entry| entry.import_name == "len")?
+            .canonical_text() == "__builtin_len",
+    );
+    assert(
+        BUILTIN_TABLE
+            .find_if(|entry| entry.import_name == "find_if")?
+            .canonical_text() == "__builtin_find_if",
+    );
+})
+
+# The named builtin whose implementation the operator builtin `self` runs: the step and compound
+# forms share the plain operator's, the rest are their own. Mirrors `OPERATOR_BUILTINS` in
+# `aipl-syntax`.
+fn operator_implementation(self: str) -> str {
+    match (self) {
+        "wrapping_increment" | "wrapping_add_assign" => "wrapping_add",
+        "saturating_increment" | "saturating_add_assign" => "saturating_add",
+        "wrapping_decrement" | "wrapping_sub_assign" => "wrapping_sub",
+        "saturating_decrement" | "saturating_sub_assign" => "saturating_sub",
+        "wrapping_mul_assign" => "wrapping_mul",
+        "saturating_divide_assign" => "saturating_divide",
+        _ => self,
+    }
+}.test({
+    assert("wrapping_increment".operator_implementation() == "wrapping_add");
+    assert("saturating_divide_assign".operator_implementation() == "saturating_divide");
+    assert("equal".operator_implementation() == "equal");
+})
+
+# The global name `self` is written as in the rewritten program.
+fn global_text(self: Target) -> str {
+    match (self) {
+        Named(global) => global,
+        OfBuiltin(callee) => callee.table_entry()$canonical_text().value_or(""),
+        OfOperator(name) => {
+            let implementation = name.operator_implementation();
+            BUILTIN_TABLE
+                .find_if(|entry| entry.library == "builtins" && entry.import_name == implementation)
+                $canonical_text()
+                .value_or("")
+        },
+    }
+}.test({
+    assert(Named("__m3__f").global_text() == "__m3__f");
+    assert(OfOperator("equal").global_text() == "__builtin_equal");
+    assert(OfOperator("wrapping_increment").global_text() == "__builtin_wrapping_add");
+    assert(OfOperator("float_add").global_text() == "__builtin_float_add");
+})
+
+# The global name the file's `name` stands for, or none for a name it cannot use.
+fn global(self: Resolve, name: str) -> str? { self.names.get(name)$global_text() }.test({
+    let resolve = Resolve { names: #{"f": Named("__m1__f")}, ctor_cases: #{} };
+    assert(resolve.global("f")? == "__m1__f");
+    assert(resolve.global("g") == none);
+})
+
+# The name `self` stands for, or itself when the file cannot use it.
+fn resolved_name(self: Resolve, name: str) -> str { self.global(name).value_or(name) }
+
+# Rewrite one item.
+pub fn rewrite_item(self: Item, r: Resolve) -> Item {
+    match (self) {
+        LoweredFn(f) => LoweredFn(rewrite_function(f, r)),
+        Struct(s) => Struct(rewrite_struct(s, r)),
+        Variant(v) => Variant(rewrite_variant(v, r)),
+        Refinement(d) => Refinement(RefinementDecl {
+            ..d,
+            name: rewrite_name(d.name, r),
+            type_vars: rewrite_type_params(d.type_vars, r),
+            target: rewrite_ty(d.target, r, d.type_vars),
+        }),
+        // A constant's value is rewritten too: `"…".to_set()` is admitted as a constant, so a value
+        // can name a builtin, and the name has to resolve before the uses are substituted.
+        Const(c) => Const(ConstDecl {
+            ..c,
+            name: rewrite_name(c.name, r),
+            ty: c.ty$rewrite_ty(r, []),
+            value: rewrite_expr(c.value, r, #{}),
+        }),
+        Import(..) => self,
+    }
+}.test({
+    fn resolve() -> Resolve {
+        names: #{
+            "f": Named("__m1__f"),
+            "Shape": Named("__m1__Shape"),
+            "Circle": Named("Circle@__m1__Shape"),
+            "len": OfBuiltin(Len),
+        },
+        ctor_cases: #{"__m1__Shape": ["Circle"]},
+    }
+    fn rewritten(source: str) -> str[] {
+        let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else (err(..)) {
+            return ["does not parse"];
+        };
+        program.items$rewrite_item(resolve())$show_item()
+    }
+    // A function's name, and a call to a name that is not in view.
+    assert(rewritten("fn f() -> i64 { g() }") == ["fn __m1__f() -> i64 = g()"]);
+    // A parameter shadows a global of its name, so a name that is in no view stays as written.
+    assert(rewritten("fn h(k: (i64) -> i64) -> i64 { k(1) }") == [
+        "fn h(k: Fn([i64], i64)) -> i64 = k(1)",
+    ]);
+    // An imported builtin is called by its canonical name.
+    assert(rewritten("fn h(xs: i64[]) -> i64 { xs.len() }") == [
+        "fn h(xs: Array(i64)) -> i64 = xs.__builtin_len()",
+    ]);
+    // A case in a pattern is qualified by its variant, bare or written `V.A`.
+    assert(rewritten("fn h(s: Shape) -> i64 { match (s) { Circle => 1, Shape.Circle => 2 } }") == [
+        "fn h(s: __m1__Shape) -> i64 = Match(s, [Circle@__m1__Shape => 1, Circle@__m1__Shape => 2])",
+    ]);
+    assert(rewritten("fn h() -> Shape { Shape.Circle }") == [
+        "fn h() -> __m1__Shape = Circle@__m1__Shape",
+    ]);
+    // A `let` shadows a global of its name.
+    assert(rewritten("fn h(g: (i64) -> i64) -> i64 { let f = 1; f }") == [
+        "fn h(g: Fn([i64], i64)) -> i64 = Let(f, 1, f)",
+    ]);
+    assert(rewritten("fn h(xs: i64[]) -> i64 { xs.map(|x| f(x)).len() }") == [
+        "fn h(xs: Array(i64)) -> i64 = xs.map(Lambda([x], __m1__f(x))).__builtin_len()",
+    ]);
+})
+
+fn rewrite_name(self: SpanStr, r: Resolve) -> SpanStr { ..self, text: r.resolved_name(self.text) }
+
+# `params` with each default type resolved through the view, as every other type a declaration
+# names is: a default may name a type the declaring file imports or declares, which the file that
+# uses the default does not see under that name.
+fn rewrite_type_params(self: TypeParam[], r: Resolve) -> TypeParam[] {
+    self$rewrite_type_param(r, self)
+}
+
+fn rewrite_type_param(self: TypeParam, r: Resolve, all_params: TypeParam[]) -> TypeParam {
+    ..self,
+    default: self.default$rewrite_ty(r, all_params),
+}
+
+fn rewrite_function(f: Function, r: Resolve) -> Function {
+    // A keyword parameter's default is spliced into call sites, possibly in other files, so its
+    // global references resolve through the declaring file's view now. The parameters declared
+    // before it are its locals: a default may name one (`fn f(a: T, b: T = a)`), and such a name
+    // refers to the parameter even when a global of the same name is in view. Parameters from this
+    // one on are deliberately not locals, so a forward or self reference stays an ordinary name for
+    // the keyword-argument expansion to refuse.
+    mut earlier: #{str} = #{};
+    mut params: Param[] = [];
+    for (let p : f.sig.params) {
+        let default = if (let some(d) = p.default) {
+            some(rewrite_expr(d, r, earlier))
+        } else {
+            none
+        };
+        // The merged program keeps no parameter docs.
+        set params.push(Param {
+            ..p,
+            ty: rewrite_ty(p.ty, r, f.sig.type_vars),
+            default,
+            doc: none,
+        });
+        set earlier = earlier.union(#{p.param_name()});
+    }
+    Function {
+        ..f,
+        name: rewrite_name(f.name, r),
+        sig: Signature {
+            ..f.sig,
+            type_vars: rewrite_type_params(f.sig.type_vars, r),
+            params,
+            return_ty: f.sig.return_ty$rewrite_ty(r, f.sig.type_vars),
+        },
+        // Parameters are locals: they shadow any global of the same name.
+        body: rewrite_expr(f.body, r, f.sig.params$param_name().to_set()),
+    }
+}
+
+fn rewrite_struct(s: StructDecl, r: Resolve) -> StructDecl {
+    ..s,
+    name: rewrite_name(s.name, r),
+    type_vars: rewrite_type_params(s.type_vars, r),
+    // A field default is spliced into every construction site, possibly in another file, so its
+    // global references resolve through this file's view now. No field is a local to it: a
+    // default reads no other field.
+    fields: s.fields$rewrite_field(r, s.type_vars),
+}
+
+fn rewrite_field(self: FieldDecl, r: Resolve, type_vars: TypeParam[]) -> FieldDecl {
+    ..self,
+    ty: rewrite_ty(self.ty, r, type_vars),
+    default: self.default$rewrite_expr(r, #{}),
+}
+
+fn rewrite_variant(v: VariantDecl, r: Resolve) -> VariantDecl {
+    ..v,
+    name: rewrite_name(v.name, r),
+    type_vars: rewrite_type_params(v.type_vars, r),
+    cases: v.cases$rewrite_case(r, v.type_vars),
+}
+
+fn rewrite_case(self: VariantCase, r: Resolve, type_vars: TypeParam[]) -> VariantCase {
+    // A payload default is rewritten as a keyword parameter's is: the named slots declared before
+    // it are its locals.
+    mut earlier: #{str} = #{};
+    mut payload: CaseParam[] = [];
+    for (let slot : self.payload) {
+        let default = if (let some(d) = slot.default) {
+            some(rewrite_expr(d, r, earlier))
+        } else {
+            none
+        };
+        set payload.push(CaseParam { ..slot, ty: rewrite_ty(slot.ty, r, type_vars), default });
+        if (let some(name) = slot.name) { set earlier = earlier.union(#{name}); };
+    }
+    VariantCase { ..self, payload }
+}
+
+# `self` with every name it writes resolved through the view. `type_vars` are the type parameters
+# in scope, which are local names, not global ones.
+fn rewrite_ty(self: Ty, r: Resolve, type_vars: TypeParam[]) -> Ty {
+    match (self) {
+        // Nothing here names anything.
+        TyUnit | Primitive(..) | Any | TypeVar(..) => self,
+        Case(inner) => Case(rewrite_ty(inner, r, type_vars)),
+        // `Error` is the ambient builtin type; any other name is a struct or variant of some file.
+        TyNamed(name) => if (name == "Error") { self } else { TyNamed(r.resolved_name(name)) },
+        Optional(inner) => Optional(rewrite_ty(inner, r, type_vars)),
+        TyArray(inner) => TyArray(rewrite_ty(inner, r, type_vars)),
+        Without(base, excluded) => Without(rewrite_ty(base, r, type_vars), excluded),
+        TySet(inner, order) => TySet(rewrite_ty(inner, r, type_vars), order),
+        Dict(key, value) => Dict(rewrite_ty(key, r, type_vars), rewrite_ty(value, r, type_vars)),
+        Result(ok, error) => Result(rewrite_ty(ok, r, type_vars), rewrite_ty(error, r, type_vars)),
+        TyFn(params, ret, effects, mutating) => TyFn(
+            params$rewrite_ty(r, type_vars),
+            rewrite_ty(ret, r, type_vars),
+            effects,
+            mutating=mutating,
+        ),
+        TyTuple(elements) => TyTuple(elements$rewrite_ty(r, type_vars)),
+        // `Foo<A, B>`: the template's name is a user struct or variant unless it is a type
+        // parameter in scope.
+        Generic(name, args) => Generic(
+            if (type_vars.any(|var| var.name == name)) { name } else { r.resolved_name(name) },
+            args$rewrite_ty(r, type_vars),
+        ),
+    }
+}
+
+# The variant a bare `V` names, if `V.member` is one of its cases and `V` is not a local.
+fn qualifier(Expr { kind }, member: str, r: Resolve, locals: #{str}) -> str? {
+    let Ident(name, _) = kind.as_case::<Ident>()?;
+    if (locals.has(name)) { return none; };
+    let owner = r.global(name)?;
+    if (r.ctor_cases.get(owner).is_some_and(|cases| cases.contains(member))) {
+        some(owner)
+    } else {
+        none
+    }
+}
+
+# A constructor name in a pattern as the variant-qualified global, as a call's is: a bare `A`
+# resolves through the view when it is a case, and `V.A` resolves `V` to its variant. The builtin
+# constructors, patterns that are not constructors and a name out of scope are left as written, the
+# last for the checker to refuse.
+fn rewrite_pattern(self: Pat, r: Resolve) -> Pat {
+    match (self) {
+        Ctor(name, bindings, ignore_payload) => constructor_pattern(
+            name,
+            bindings,
+            ignore_payload,
+            r,
+        ),
+        // A constructor over nothing but binders and `_` is the plain one: the grammar leaves it
+        // nested when a slot is `_`.
+        Nested(name, args) => plain_binders(args)
+            .map(|bindings| constructor_pattern(name, bindings, false, r))
+            .value_or(self),
+        Str(..)
+        | Char(..)
+        | Array(..)
+        | ArrayRest(..)
+        | ArrayNested(..)
+        | Wildcard
+        | Tuple(..)
+        | Int(..)
+        | Struct(..) => self,
+    }
+}
+
+fn constructor_pattern(name: str, bindings: str[], ignore_payload: bool, r: Resolve) -> Pat {
+    if (["some", "ok", "err", "none"].contains(name)) {
+        return Ctor(name, bindings=bindings, ignore_payload=ignore_payload);
+    };
+    Ctor(
+        r.qualified_constructor(name).value_or(name),
+        bindings=bindings,
+        ignore_payload=ignore_payload,
+    )
+}
+
+# The names `args` bind, when every one is a plain binder or `_`.
+fn plain_binders(args: Pat[]) -> str[]? {
+    mut names: str[] = [];
+    for (let arg : args) {
+        if (matches (arg) { Wildcard }) {
+            set names.push("_");
+            continue;
+        };
+        let Ctor(name, bindings, ignore_payload) = arg else { return none; };
+        if (bindings.is_nonempty() || ignore_payload || !name.is_binder_name()) { return none; };
+        set names.push(name);
+    }
+    some(names)
+}
+
+# The variant-qualified global `name` stands for as a constructor, if it does.
+fn qualified_constructor(self: Resolve, name: str) -> str? {
+    let parts = name.split(".");
+    if (parts.len() == 2) {
+        let [owner, member] = parts else { return none; };
+        let global = self.global(owner)?;
+        if (self.ctor_cases.get(global).is_some_and(|cases| cases.contains(member))) {
+            some(`{member}@{global}`)
+        } else {
+            none
+        }
+    } else {
+        // A view entry that is a constructor is `Case@Variant`; a same-named function or type is an
+        // ordinary global name and no pattern here.
+        self.global(name).filter(|global| global.contains("@"))
+    }
+}
+
+# `arm` with its pattern resolved and its body rewritten, the binders of the pattern being locals
+# of the body.
+fn rewrite_arm(self: MatchArm, r: Resolve, locals: #{str}) -> MatchArm {
+    ..self,
+    pattern: rewrite_pattern(self.pattern, r),
+    body: rewrite_expr(self.body, r, locals.union(self.pattern.pat_bindings().to_set())),
+}
+
+# `self` with every global reference resolved through the view. `locals` are the names bound in the
+# enclosing scope (parameters, `let`, `for`, lambda and `match` binders): a bare identifier is a
+# global only when no local shadows it, which is what lets a function be named as a value
+# (`xs.map(double)`) while a local of the same name is still the local.
+fn rewrite_expr(self: Expr, r: Resolve, locals: #{str}) -> Expr {
+    ..self,
+    kind: rewrite_kind(self.kind, r, locals),
+}
+
+fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
+    match (kind) {
+        Num(..) | FloatLit(..) | Bool(..) | Str(..) | Char(..) | Unit | None => kind,
+        Ident(name, callee) => if (locals.has(name)) {
+            kind
+        } else {
+            Ident(r.resolved_name(name), callee=callee)
+        },
+        // A call the compiler made has no name to resolve; only its arguments are rewritten.
+        Call(name, args, method_style, callee) => match (name.written()) {
+            some(text) => rewrite_call(text, args, method_style, callee, r, locals),
+            none => Call(name, args$rewrite_expr(r, locals), method_style, callee),
+        },
+        Construct(name, fields) => Construct(r.resolved_name(name), fields$rewrite_init(r, locals)),
+        Field(object, field) => match (qualifier(object, field, r, locals)) {
+            // `V.A`: a case without a payload, used as a value.
+            some(owner) => Ident(`{field}@{owner}`),
+            none => Field(rewrite_expr(object, r, locals), field),
+        },
+        // The binders of an arm's pattern are locals of its body.
+        Match(scrutinee, arms) => Match(
+            rewrite_expr(scrutinee, r, locals),
+            arms$rewrite_arm(r, locals),
+        ),
+        // The pattern's binders scope over the `then` branch only, not the scrutinee or the `else`.
+        IfLet(arm, scrutinee, otherwise) => IfLet(
+            rewrite_arm(arm, r, locals),
+            rewrite_expr(scrutinee, r, locals),
+            rewrite_expr(otherwise, r, locals),
+        ),
+        Neg(inner) => Neg(rewrite_expr(inner, r, locals)),
+        If(cond, then_branch, else_branch) => If(
+            rewrite_expr(cond, r, locals),
+            rewrite_expr(then_branch, r, locals),
+            rewrite_expr(else_branch, r, locals),
+        ),
+        // The name is a local of the body, not of the value; the annotation names a type in this
+        // file's view.
+        Let(name, ty, value, body) => Let(
+            name,
+            ty$rewrite_ty(r, []),
+            rewrite_expr(value, r, locals),
+            rewrite_expr(body, r, locals.union(#{name})),
+        ),
+        LetMut(name, ty, value, body) => LetMut(
+            name,
+            ty$rewrite_ty(r, []),
+            rewrite_expr(value, r, locals),
+            rewrite_expr(body, r, locals.union(#{name})),
+        ),
+        // The target is rooted at a `let mut` binding, always a local, so it is left as written.
+        Assign(target, value, body) => Assign(
+            target,
+            rewrite_expr(value, r, locals),
+            rewrite_expr(body, r, locals),
+        ),
+        // The element and, in the two-binder form, the index scope over the body.
+        For(name, iterable, body, index) => For(
+            name,
+            rewrite_expr(iterable, r, locals),
+            rewrite_expr(body, r, loop_locals(locals, name, index)),
+            index=index,
+        ),
+        While(cond, body) => While(rewrite_expr(cond, r, locals), rewrite_expr(body, r, locals)),
+        // A shim's bound functions are global references; a local cannot shadow one, since a shim
+        // binds a function and locals never name one here.
+        Shim(effect, bindings, body) => Shim(
+            effect,
+            bindings$rewrite_binding(r),
+            rewrite_expr(body, r, locals),
+        ),
+        ArrayLit(elements) => ArrayLit(elements$rewrite_expr(r, locals)),
+        SetLit(elements, order) => SetLit(elements$rewrite_expr(r, locals), order),
+        TupleLit(elements) => TupleLit(elements$rewrite_expr(r, locals)),
+        DictLit(pairs) => DictLit(pairs$rewrite_pair(r, locals)),
+        Index(object, index) => Index(
+            rewrite_expr(object, r, locals),
+            rewrite_expr(index, r, locals),
+        ),
+        Slice(object, start, end) => Slice(
+            rewrite_expr(object, r, locals),
+            start$rewrite_expr(r, locals),
+            end$rewrite_expr(r, locals),
+        ),
+        Try(inner) => Try(rewrite_expr(inner, r, locals)),
+        TypeArgs(inner, types) => TypeArgs(rewrite_expr(inner, r, locals), types$rewrite_ty(r, [])),
+        Spread(inner) => Spread(rewrite_expr(inner, r, locals)),
+        // The keyword names the callee's parameter, not a global: only the value is rewritten.
+        KwArg(name, value, forwarded) => KwArg(name, rewrite_expr(value, r, locals), forwarded),
+        Seq(first_part, rest) => Seq(
+            rewrite_expr(first_part, r, locals),
+            rewrite_expr(rest, r, locals),
+        ),
+        Return(value) => Return(rewrite_expr(value, r, locals)),
+        // Written syntax that lowering has already replaced by the time items reach the loader.
+        LetElse(..)
+        | LetPattern(..)
+        | ForPattern(..)
+        | ProviderShim(..)
+        | FieldProjection(..)
+        | MethodProjection(..)
+        | Interpolation(..)
+        | Range(..)
+        | Matches(..)
+        | Continue => kind,
+        // The parameters are locals of the body, and so are the captures that start with a value of
+        // their own; a capture's initializer is evaluated outside the lambda.
+        Lambda(params, body, captures) => Lambda(
+            params$rewrite_param(r),
+            rewrite_expr(
+                body,
+                r,
+                locals
+                    .union(params$lambda_param_name().to_set())
+                    .union(captures.filter(|capture| capture.init.is_some())$name.to_set()),
+            ),
+            captures=captures$rewrite_capture(r, locals),
+        ),
+    }
+}
+
+# The locals of a loop's body: the element and, in the two-binder form, the index.
+fn loop_locals(locals: #{str}, name: str, index: str?) -> #{str} {
+    match (index) {
+        some(i) => locals.union(#{name, i}),
+        none => locals.union(#{name}),
+    }
+}.test({
+    assert(loop_locals(#{"a"}, "x", none) == #{"a", "x"});
+    assert(loop_locals(#{"a"}, "x", some("i")) == #{"a", "x", "i"});
+})
+
+fn rewrite_init(self: FieldInit, r: Resolve, locals: #{str}) -> FieldInit {
+    ..self,
+    value: rewrite_expr(self.value, r, locals),
+}
+
+fn rewrite_binding(self: (str, str), r: Resolve) -> (str, str) { (self.0, r.resolved_name(self.1)) }
+
+fn rewrite_pair(self: (Expr, Expr), r: Resolve, locals: #{str}) -> (Expr, Expr) {
+    (rewrite_expr(self.0, r, locals), rewrite_expr(self.1, r, locals))
+}
+
+# A lambda parameter's annotation names a type in this file's view.
+fn rewrite_param(self: LambdaParam, r: Resolve) -> LambdaParam {
+    ..self,
+    ty: self.ty$rewrite_ty(r, []),
+}
+
+fn rewrite_capture(self: Capture, r: Resolve, locals: #{str}) -> Capture {
+    ..self,
+    init: self.init$rewrite_expr(r, locals),
+}
+
+# A call to `name`, written in the file.
+fn rewrite_call(
+    name: str,
+    args: Expr[],
+    method_style: bool,
+    callee: Callee,
+    r: Resolve,
+    locals: #{str},
+) -> ExprKind {
+    // `V.A(args)` parses as a method call whose receiver is the type name `V`: when the receiver is
+    // a variant the view resolves and `name` is one of its cases, it is the qualified constructor
+    // `A@V` with no receiver.
+    if (method_style) {
+        if (let some(receiver) = args.first()) {
+            if (let some(owner) = qualifier(receiver, name, r, locals)) {
+                return Call(
+                    Spelled(`{name}@{owner}`),
+                    args.drop_first()$rewrite_expr(r, locals),
+                    false,
+                    callee,
+                );
+            };
+        };
+    };
+
+    // A call through a local that holds a function. Every global is spelled differently from its
+    // source by now (mangled, or an imported builtin's canonical name) except the root file's own
+    // functions, which keep theirs, so a local of that spelling is the one called: it is recorded as
+    // one, and no global can then be taken for it or it for a global.
+    if (locals.has(name) && r.resolved_name(name) == name) {
+        return Call(Spelled(name), args$rewrite_expr(r, locals), method_style, Local(name));
+    };
+    Call(Spelled(r.resolved_name(name)), args$rewrite_expr(r, locals), method_style, callee)
+}

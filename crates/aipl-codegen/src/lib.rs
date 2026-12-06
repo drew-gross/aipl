@@ -2140,6 +2140,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./operator_named_forms.aipl",
     "./is_operator_name.aipl",
     "./operator_gate.aipl",
+    "./rewrite.aipl",
     "./builtin_table.aipl",
     "./resolve_callees.aipl",
     "./lexer.aipl",
@@ -3196,7 +3197,6 @@ fn load_files(
     root: &Path,
     project_root: Option<&Path>,
     builtin_dir: &Path,
-    parsed: &aipl_loader::Parses,
 ) -> Result<Vec<aipl_loader::LoadedFile>, Diagnostics> {
     use aipl_loader::Pending;
     let text = |path: &Path| FfiValue::Str(path.to_string_lossy().into_owned());
@@ -3222,12 +3222,8 @@ fn load_files(
         text(root),
         FfiValue::Opt(project_root.map(|root| Box::new(text(root)))),
         text(builtin_dir),
-        FfiValue::Dict(
-            parsed
-                .iter()
-                .map(|(path, file)| (text(path), ffi_ast::cached_file(path, file)))
-                .collect(),
-        ),
+        // The files held as parsed before: none, every file is read and parsed by each load.
+        FfiValue::Dict(Vec::new()),
     ];
     // The entry is the first root; a problem in it is file 0 of the table a failure returns.
     let entry = roots

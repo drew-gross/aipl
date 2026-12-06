@@ -102,12 +102,14 @@ import {
     Refinement,
     Struct,
     Variant,
+    show_item,
 } from "./item.aipl";
 import { SpanStr } from "./lexer.aipl";
 import { OperatorProblem, operator_problem } from "./operator_gate.aipl";
 import { operator_named_forms, operator_spellings } from "./operator_named_forms.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { parse_test_section_header } from "./parse_test_section_header.aipl";
+import { Named, OfBuiltin, OfOperator, Resolve, Target, rewrite_item } from "./rewrite.aipl";
 import { split_test_sections } from "./split_test_sections.aipl";
 import { has, set_map, to_set, union } from sets;
 
@@ -172,11 +174,6 @@ fn local_of(self: #{str: FileLocals}, path: str, name: str) -> Local? {
 # A variant, by its global name, with the names of its cases.
 struct VariantCases { global: str, cases: str[] }
 
-# What a name stands for in a file: a global name, the builtin an import brings in, or the
-# implementation of the operator the named builtin provides. The host knows what the last two are
-# called.
-variant Target = Named(global: str) | OfBuiltin(callee: Callee) | OfOperator(name: str)
-
 # A name a file can use, and what it stands for.
 struct Binding { name: str, target: Target }
 
@@ -202,6 +199,8 @@ struct LoadedFile {
     # Whether the file was loaded as the AIPL-implemented builtin it implements.
     builtin: bool,
     declarations: Declaration[],
+    # The file's items with every name in them resolved through `view`: known once `view` is.
+    rewritten: Item[] = [],
     # The variants the file defines: known once its place in the load order is.
     variants: VariantCases[] = [],
     # Every name the file can use, its own and the imported ones, and where each import is: known
@@ -406,11 +405,18 @@ pub fn load_files(
     let locals = scoped_files
         .map(|ScopedFile { file, locals }| (file.path, FileLocals { named: locals }))
         .to_dict();
-    scoped_files.try_map(
+    let viewed_files = scoped_files.try_map(
         |ScopedFile { file, locals as own }| file
             .viewed(own, locals, builtin_dir, project_root)
             .map_err(|found| [found]),
-    )
+    )?;
+    mut ctor_cases: #{str: str[]} = #{};
+    for (let LoadedFile { variants } : viewed_files) {
+        for (let VariantCases { global, cases } : variants) {
+            set ctor_cases.insert_key(global, cases);
+        }
+    }
+    ok(viewed_files$with_rewritten(ctor_cases))
 }.test({
     // Reads are what each test says they are.
     shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
@@ -429,6 +435,10 @@ pub fn load_files(
         assert(supplied$builtin == [false, false]);
         assert(supplied[0]?.imports.collect_arms::<FromFile>()$target == ["./lib.aipl"]);
         assert(supplied[0]?.imports.collect_arms::<FromFile>()$written == ["./lib.aipl"]);
+
+        // Each file's items are resolved through its view: the root keeps its names, and what it
+        // imports is the global name of the other file's item.
+        assert(supplied[0]?.rewritten$show_item() == ["fn g() = __m1__f()"]);
 
         // A file is read when it is imported by path, depth-first.
         mut read: str[] = [];
@@ -1100,6 +1110,30 @@ fn viewed(
     }
     ok(LoadedFile { ..self, view: bindings, import_sites: sites })
 }
+
+# `self` with its items resolved through its view. `ctor_cases` has the cases of every variant of
+# the program, by the variant's global name.
+fn with_rewritten(self: LoadedFile, ctor_cases: #{str: str[]}) -> LoadedFile {
+    mut names: #{str: Target} = #{};
+    for (let Binding { name, target } : self.view) {
+        set names.insert_key(name, target);
+    }
+    let resolve = Resolve { names, ctor_cases };
+    LoadedFile { ..self, rewritten: self.items$rewrite_item(resolve) }
+}.test({
+    let file = LoadedFile {
+        path: "./f.aipl",
+        index: 1,
+        source: "",
+        items: [],
+        imports: [],
+        syntax_builtins: [],
+        type_uses: [],
+        builtin: false,
+        declarations: [],
+    };
+    assert(file.with_rewritten(#{}).rewritten.is_empty());
+})
 
 # What `import { name as local } from library;` binds `local` to, in a file that is a builtin's own
 # or not, or what is wrong with it. `library` is one there is.

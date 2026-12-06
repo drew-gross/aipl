@@ -18,13 +18,12 @@
 //! resolved names its own way would answer a question the compiler does not
 //! ask, and the two would drift.
 
-use aipl_loader::ParseCache;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use aipl_index::SymbolKind;
@@ -123,11 +122,6 @@ pub struct Server {
     /// The workspace files a check failed on, each with what it would be checked
     /// from again: see [`Failure`].
     failed: HashMap<PathBuf, Failure>,
-    /// What was parsed for the checks the references and the index have made,
-    /// so that each file those load is parsed once until it changes. Shared
-    /// with a check that runs without the server. Only used through
-    /// [`Server::parses`].
-    parsed: Arc<ParseCache>,
     /// Whether the client reports changes to files, those made outside the
     /// editor included.
     watching: bool,
@@ -181,11 +175,6 @@ impl Server {
                 }
             }
             "workspace/didChangeWatchedFiles" => {
-                for change in params["changes"].as_array().into_iter().flatten() {
-                    if let Some(path) = change["uri"].as_str().and_then(uri_to_path) {
-                        self.parsed.invalidate(&resolved_though_gone(&path));
-                    }
-                }
                 self.start_index();
                 Reaction {
                     index: true,
@@ -213,11 +202,6 @@ impl Server {
             "textDocument/didSave" => {
                 let uri = uri_of(&params["textDocument"]);
                 self.checked_on_demand.remove(&uri);
-                // Ahead of the watcher's report, which may come after the index
-                // has read the file.
-                if let Some(path) = uri_to_path(&uri) {
-                    self.parsed.invalidate(&resolved_though_gone(&path));
-                }
                 self.start_index();
                 Reaction {
                     index: true,
@@ -278,16 +262,6 @@ impl Server {
                 let percentage = (reached * 100).checked_div(*total).unwrap_or(100);
                 Some((format!("{reached}/{total}"), Some(percentage as u64)))
             }
-        }
-    }
-
-    /// The cache a check may use. A client that does not report changes gets an
-    /// empty one each time, since nothing would invalidate what it kept.
-    fn parses(&self) -> Arc<ParseCache> {
-        if self.watching {
-            Arc::clone(&self.parsed)
-        } else {
-            Arc::default()
         }
     }
 
@@ -372,7 +346,6 @@ impl Server {
                         // Read before the check, so that a change made during it
                         // is seen.
                         failure: Failure::new(graph.sources_of(&path)),
-                        parsed: self.parses(),
                         path,
                         text,
                     };
@@ -861,7 +834,6 @@ impl Server {
             return stats;
         }
         let threads_to_run = candidates.len();
-        let parses = self.parses();
         let scan = Mutex::new(Scan {
             graph,
             covered,
@@ -876,7 +848,6 @@ impl Server {
         });
         // Told whenever a check ends, which may free a candidate to be started.
         let ended = Condvar::new();
-        let parsed: &ParseCache = &parses;
         let work = || {
             let mut held = lock(&scan);
             loop {
@@ -896,7 +867,7 @@ impl Server {
                 let failure = Failure::new(graph.sources_of(&path));
                 let mut times = CheckTimes::default();
                 let checked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    check(&path, &text, parsed, &mut times)
+                    check(&path, &text, &mut times)
                 }));
                 held = lock(&scan);
                 held.running.remove(&index);
@@ -1094,7 +1065,6 @@ pub(crate) struct IndexJob {
     path: PathBuf,
     text: String,
     failure: Failure,
-    parsed: Arc<ParseCache>,
 }
 
 impl IndexJob {
@@ -1107,12 +1077,7 @@ impl IndexJob {
     /// panic of the compiler counts as the check failing.
     pub fn run(self) -> Indexed {
         let checked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            check(
-                &self.path,
-                &self.text,
-                &self.parsed,
-                &mut CheckTimes::default(),
-            )
+            check(&self.path, &self.text, &mut CheckTimes::default())
         }));
         Indexed {
             path: self.path,
@@ -1204,15 +1169,6 @@ fn source_in(documents: &HashMap<String, Document>, path: &Path) -> Option<Strin
 /// saved, and not a reason to refuse to answer about it.
 pub(crate) fn resolved(path: &Path) -> PathBuf {
     std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
-}
-
-/// [`resolved`] for a path that may have just been deleted: its directory is
-/// resolved when the file itself cannot be.
-fn resolved_though_gone(path: &Path) -> PathBuf {
-    match (path.parent(), path.file_name()) {
-        (Some(parent), Some(name)) if !path.exists() => resolved(parent).join(name),
-        _ => resolved(path),
-    }
 }
 
 /// The request that the client report each change to a source file.
@@ -1372,12 +1328,7 @@ pub(crate) fn analyse(snapshot: &Snapshot) -> Analysis {
             },
         };
     }
-    let (found, typed) = match check(
-        &snapshot.path,
-        &snapshot.text,
-        &ParseCache::default(),
-        &mut CheckTimes::default(),
-    ) {
+    let (found, typed) = match check(&snapshot.path, &snapshot.text, &mut CheckTimes::default()) {
         Ok(navigation) => (
             Vec::new(),
             Typed::Ready {
@@ -1421,14 +1372,9 @@ pub fn diagnostics(snapshot: &Snapshot) -> Value {
 /// after the checker — monomorphization, optimization, Cranelift — none of
 /// which reports anything an editor can point at, and all of which costs more
 /// than the rest put together.
-fn check(
-    path: &Path,
-    text: &str,
-    parsed: &ParseCache,
-    times: &mut CheckTimes,
-) -> Result<Navigation, Diagnostics> {
+fn check(path: &Path, text: &str, times: &mut CheckTimes) -> Result<Navigation, Diagnostics> {
     let program = timed(&mut times.load, || {
-        aipl_loader::load_program_with_all_tests(path, text, parsed)
+        aipl_loader::load_program_with_all_tests(path, text)
     })?;
     let found = |errors| Diagnostics::new(errors, program.sources.clone());
     // One run: it types the function each `.test` and `.benchmark` block is, as

@@ -14,16 +14,12 @@
 
 mod kwargs;
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use aipl_syntax::ast::Callee;
-use aipl_syntax::ast::{
-    Expr, ExprKind, FieldInit, Function, ImportName, Item, LambdaParam, MatchArm, Param, Pattern,
-    Program, Signature, StructDecl, Type, TypeParam,
-};
+use aipl_syntax::ast::{Expr, ExprKind, ImportName, Item, Program, Type};
 use aipl_syntax::{Diagnostics, Error, Span};
 
 /// The extension an AIPL source file carries, without the dot.
@@ -69,18 +65,13 @@ pub fn load_program(root: &Path) -> Result<Program, Diagnostics> {
 pub fn load_program_rooted(root: &Path, project_root: &Path) -> Result<Program, Diagnostics> {
     let root_canon = canonicalize(root)?;
     refuse_sectioned_root(&root_canon)?;
-    load_program_checked(root, project_root, &ParseCache::default())
+    load_program_checked(root, project_root)
 }
 
 /// [`load_program_rooted`] for the file `aipl check` was pointed at, which is the one file that may
 /// have `--- section ---` blocks: they are what it is checked against. Every file it imports is
 /// still refused if it has any.
-/// A file `cache` holds is neither read nor parsed.
-pub fn load_program_checked(
-    root: &Path,
-    project_root: &Path,
-    cache: &ParseCache,
-) -> Result<Program, Diagnostics> {
+pub fn load_program_checked(root: &Path, project_root: &Path) -> Result<Program, Diagnostics> {
     require_source_extension(root)?;
     let root_canon = canonicalize(root)?;
     // The project root is canonicalized so it shares a spelling with the file paths it is
@@ -91,7 +82,6 @@ pub fn load_program_checked(
         &root_canon,
         project_root.canonicalize().ok().as_deref(),
         ImportedTests::Dropped,
-        cache,
     )
 }
 
@@ -124,20 +114,14 @@ pub fn load_program_overlay(
         &root_canon,
         project_root.and_then(|p| p.canonicalize().ok()).as_deref(),
         ImportedTests::Dropped,
-        &ParseCache::default(),
     )
 }
 
 /// [`load_program_overlay`], keeping the test code of every imported file that is
 /// not a builtin's, as the root's is kept. What a tool resolves in such a program
 /// covers all that is written in those files. It is not a program to run the
-/// tests of: they are every file's. A file `cache` holds is neither
-/// read nor parsed.
-pub fn load_program_with_all_tests(
-    root: &Path,
-    source: &str,
-    cache: &ParseCache,
-) -> Result<Program, Diagnostics> {
+/// tests of: they are every file's.
+pub fn load_program_with_all_tests(root: &Path, source: &str) -> Result<Program, Diagnostics> {
     require_source_extension(root)?;
     let root_canon = canonicalize(root)?;
     load_queue(
@@ -148,7 +132,6 @@ pub fn load_program_with_all_tests(
         &root_canon,
         None,
         ImportedTests::Kept,
-        cache,
     )
 }
 
@@ -178,7 +161,6 @@ pub fn load_program_str(source: &str) -> Result<Program, Diagnostics> {
         &root,
         None,
         ImportedTests::Dropped,
-        &ParseCache::default(),
     )
 }
 
@@ -244,131 +226,7 @@ pub fn load_program_sources_embedding(
         path: PathBuf::from(name),
         source: text.to_string(),
     }));
-    load_queue(
-        queue,
-        Path::new(root_name),
-        None,
-        ImportedTests::Dropped,
-        &ParseCache::default(),
-    )
-}
-
-/// What a host keeps of the files it has loaded, so that a later load neither
-/// reads nor parses them. The host answers for it being current: it calls
-/// [`ParseCache::invalidate`] for each file that changes. The loads sharing one
-/// all have the same project root, or none, since what is parsed of a file names
-/// it relative to that. Loads on several threads may share one.
-#[derive(Default)]
-pub struct ParseCache {
-    held: Mutex<Held>,
-}
-
-#[derive(Default)]
-struct Held {
-    files: Parses,
-    /// How many invalidations there have been.
-    invalidations: u64,
-    /// Each invalidated path, with the count as it was invalidated, so that a
-    /// load that was running then keeps nothing of what it read there.
-    invalidated: HashMap<PathBuf, u64>,
-}
-
-/// The files a [`ParseCache`] holds at one moment, by path.
-pub type Parses = HashMap<PathBuf, Arc<ParsedFile>>;
-
-/// A file as it was parsed from `source`.
-pub struct ParsedFile {
-    pub source: String,
-    pub imports: Vec<ResolvedImport>,
-    pub syntax_builtins: Vec<Callee>,
-    pub declarations: Vec<Declaration>,
-    items: Vec<Item>,
-    type_uses: Vec<Span>,
-}
-
-impl ParseCache {
-    /// Forget the file at `path`, or every file under it, whose text may no
-    /// longer be what was parsed. `path` is spelled as a load spells it:
-    /// canonical.
-    pub fn invalidate(&self, path: &Path) {
-        let mut held = self.lock();
-        held.invalidations += 1;
-        let now = held.invalidations;
-        held.invalidated.insert(path.to_path_buf(), now);
-        held.files.retain(|file, _| !file.starts_with(path));
-    }
-
-    /// What is held now that a load of `queue` may use, and how many
-    /// invalidations there had been. A file `queue` supplies another text for
-    /// is left out.
-    fn snapshot(&self, queue: &[Pending], builtin_dir: &Path) -> (u64, Parses) {
-        let held = self.lock();
-        let mut files = held.files.clone();
-        for pending in queue {
-            if is_builtin_root(pending, builtin_dir) {
-                files.remove(pending.path());
-            }
-            if let Pending::Text { path, source } = pending {
-                if files
-                    .get(path)
-                    .is_some_and(|parsed| parsed.source != *source)
-                {
-                    files.remove(path);
-                }
-            }
-        }
-        (held.invalidations, files)
-    }
-
-    /// Give each of `files` that came from `given` what was parsed of it, and
-    /// keep what was parsed of the rest. `given` and `since` are what
-    /// [`ParseCache::snapshot`] returned for the load of `queue`.
-    fn settle(
-        &self,
-        since: u64,
-        given: &Parses,
-        queue: &[Pending],
-        builtin_dir: &Path,
-        files: &mut [LoadedFile],
-    ) {
-        let mut held = self.lock();
-        for file in files {
-            if let Some(parsed) = given.get(&file.path) {
-                file.items = parsed.items.clone();
-                file.type_uses = parsed.type_uses.clone();
-                continue;
-            }
-            // A supplied text need not be the file's, and what an `embed` reads
-            // is another file's text.
-            let supplied = queue
-                .iter()
-                .any(|pending| matches!(pending, Pending::Text { path, .. } if *path == file.path));
-            let outdated = held
-                .invalidated
-                .iter()
-                .any(|(path, &at)| at > since && file.path.starts_with(path));
-            let builtin_root = queue.iter().any(|pending| {
-                pending.path() == file.path && is_builtin_root(pending, builtin_dir)
-            });
-            if supplied || builtin_root || file.embeds || outdated {
-                continue;
-            }
-            let parsed = ParsedFile {
-                source: file.source.clone(),
-                imports: file.imports.clone(),
-                syntax_builtins: file.syntax_builtins.clone(),
-                declarations: file.declarations.clone(),
-                items: file.items.clone(),
-                type_uses: file.type_uses.clone(),
-            };
-            held.files.insert(file.path.clone(), Arc::new(parsed));
-        }
-    }
-
-    fn lock(&self) -> MutexGuard<'_, Held> {
-        // An entry is put in whole, so a panic leaves nothing half-written.
-        self.held.lock().unwrap_or_else(PoisonError::into_inner)
-    }
+    load_queue(queue, Path::new(root_name), None, ImportedTests::Dropped)
 }
 
 /// What a file declares under one name (`Declaration` in `load_files.aipl`).
@@ -410,9 +268,10 @@ pub struct LoadedFile {
     /// [`aipl_syntax::is_internal_builtin`] may be imported, and where a `pub fn` is named by its
     /// builtin's canonical name.
     pub builtin: bool,
-    /// Whether the file has an `embed`.
-    pub embeds: bool,
     pub declarations: Vec<Declaration>,
+    /// [`LoadedFile::items`] with every name resolved through [`LoadedFile::view`], by the
+    /// dogfooded loader.
+    pub rewritten: Vec<Item>,
     /// The names the file defines.
     /// Every name the file can use, its own and the imported ones, with the global name each
     /// stands for.
@@ -459,14 +318,6 @@ pub enum Pending {
 }
 
 impl Pending {
-    fn path(&self) -> &Path {
-        match self {
-            Pending::Read { path } | Pending::Text { path, .. } | Pending::Data { path, .. } => {
-                path
-            }
-        }
-    }
-
     fn root(path: &Path) -> Pending {
         Pending::Read {
             path: path.to_path_buf(),
@@ -474,18 +325,11 @@ impl Pending {
     }
 }
 
-/// Whether `pending` is a builtin's own file, loaded as a root. Its text is the
-/// one it has on the disk, where the same path loaded as a builtin has the text
-/// the compiler carries, so neither may stand in for the other.
-fn is_builtin_root(pending: &Pending, builtin_dir: &Path) -> bool {
-    pending.path().starts_with(builtin_dir)
-}
-
 /// What loads the files of a program: the dogfooded `load_files`, run through the embedding FFI
 /// (see [`set_load_files_hook`]). Given the roots, the project root and the directory the
 /// AIPL-implemented builtins' sources are in; no native fallback.
 type LoadFilesHook =
-    fn(&[Pending], &Path, Option<&Path>, &Path, &Parses) -> Result<Vec<LoadedFile>, Diagnostics>;
+    fn(&[Pending], &Path, Option<&Path>, &Path) -> Result<Vec<LoadedFile>, Diagnostics>;
 
 static LOAD_FILES_HOOK: std::sync::OnceLock<LoadFilesHook> = std::sync::OnceLock::new();
 
@@ -524,16 +368,13 @@ fn load_files(
     root: &Path,
     project_root: Option<&Path>,
     queue: Vec<Pending>,
-    cache: &ParseCache,
 ) -> Result<BTreeMap<PathBuf, LoadedFile>, Diagnostics> {
     let hook = LOAD_FILES_HOOK.get().expect(
         "load_files hook not installed before loading a program \
          (call install_parser_hooks first)",
     );
     let builtin_dir = aipl_syntax::builtin::Builtin::source_dir(&builtin_root(project_root));
-    let (since, given) = cache.snapshot(&queue, &builtin_dir);
-    let mut files = hook(&queue, root, project_root, &builtin_dir, &given)?;
-    cache.settle(since, &given, &queue, &builtin_dir, &mut files);
+    let files = hook(&queue, root, project_root, &builtin_dir)?;
     Ok(files
         .into_iter()
         .map(|file| (file.path.clone(), file))
@@ -551,9 +392,8 @@ fn load_queue(
     root: &Path,
     project_root: Option<&Path>,
     imported_tests: ImportedTests,
-    cache: &ParseCache,
 ) -> Result<Program, Diagnostics> {
-    let files = load_files(root, project_root, queue, cache)?;
+    let files = load_files(root, project_root, queue)?;
 
     // A failure of the whole load, with the files as a diagnostic names them; and one of the file
     // `path`, tagged with it so a renderer looks its spans up there.
@@ -572,18 +412,17 @@ fn load_queue(
         .map(|variant| (variant.global.clone(), variant.cases.clone()))
         .collect();
 
-    // Rewrite item bodies through each file's view, collecting into one Program.
+    // Each file's items, resolved through its view by `load_files`, collected into one Program.
     let mut merged = Vec::new();
     for (path, file) in &files {
-        let is_root = path == root;
-        let view = &file.view;
-        let keeps_tests = is_root || (imported_tests == ImportedTests::Kept && !file.builtin);
-        for item in &file.items {
+        let keeps_tests = *path == root || (imported_tests == ImportedTests::Kept && !file.builtin);
+        for item in &file.rewritten {
             if !keeps_tests && is_test_code(item) {
                 continue;
             }
-            let rewritten = rewrite_item(item, view, &ctor_cases).map_err(|e| failure(path, e))?;
-            merged.push(rewritten);
+            let mut item = item.clone();
+            separate_item_roots(&mut item);
+            merged.push(item);
         }
     }
     // Every reference is a final global name by now, so a constant's uses
@@ -964,352 +803,36 @@ pub fn unmangled_name(name: &str) -> &str {
     }
 }
 
-/// Resolve a match pattern's constructor name to its variant-qualified global —
-/// the pattern analog of the construction rewriting in [`rewrite_expr`]. A bare
-/// `A` resolves through the file's `view` (an imported or same-file case); a
-/// `V.A` path resolves `V` to its variant and qualifies its case. Builtin
-/// constructors (`some`/`ok`/`err`/`none`) and non-constructor patterns are left
-/// as-is; an out-of-scope constructor is left bare for the checker to reject.
-fn resolve_pattern(pat: &Pattern, view: &HashMap<String, String>, sc: &Scope) -> Pattern {
-    let Pattern::Ctor {
-        name,
-        bindings,
-        ignore_payload,
-    } = pat
-    else {
-        return pat.clone();
-    };
-    if matches!(name.as_str(), "some" | "ok" | "err" | "none") {
-        return pat.clone();
+/// [`separate_alternatives`] for each root expression of `item`: a function's body, the default of
+/// a parameter, of a field or of a case's slot, and a constant's value.
+fn separate_item_roots(item: &mut Item) {
+    fn separate(e: &mut Expr) {
+        let mut names = aipl_syntax::Names::of_expr(e);
+        separate_alternatives(e, &mut names);
     }
-    let resolved = if let Some((v, a)) = name.split_once('.') {
-        view.get(v)
-            .filter(|g| {
-                sc.ctor_cases
-                    .get(*g)
-                    .is_some_and(|cs| cs.iter().any(|c| c == a))
-            })
-            .map(|g| format!("{a}@{g}"))
-    } else {
-        // A view entry that is a constructor is `Case@Variant` (only ctors carry
-        // `@`); a same-named function/type resolves to a plain mangled name and
-        // is not a valid pattern here, so leave it bare for the checker.
-        view.get(name).filter(|t| t.contains('@')).cloned()
-    };
-    Pattern::Ctor {
-        name: resolved.unwrap_or_else(|| name.clone()),
-        bindings: bindings.clone(),
-        ignore_payload: *ignore_payload,
+    match item {
+        Item::Fn(f) => {
+            f.sig
+                .params
+                .iter_mut()
+                .filter_map(|p| p.default.as_mut())
+                .for_each(separate);
+            separate(&mut f.body);
+        }
+        Item::Struct(s) => s
+            .fields
+            .iter_mut()
+            .filter_map(|field| field.default.as_mut())
+            .for_each(separate),
+        Item::Variant(v) => v
+            .cases
+            .iter_mut()
+            .flat_map(|case| &mut case.payload)
+            .filter_map(|slot| slot.default.as_mut())
+            .for_each(separate),
+        Item::Const(c) => separate(&mut c.value),
+        Item::Refinement(_) | Item::Import(_) => {}
     }
-}
-
-/// Rewrite one item's global references through `view`.
-fn rewrite_item(
-    item: &Item,
-    view: &HashMap<String, String>,
-    ctor_cases: &HashMap<String, Vec<String>>,
-) -> Result<Item, Error> {
-    let sc = &Scope { ctor_cases };
-    Ok(match item {
-        Item::Fn(f) => Item::Fn(Function {
-            name: f.name.renamed(
-                view.get(&*f.name)
-                    .cloned()
-                    .unwrap_or_else(|| f.name.text.clone()),
-            ),
-            visibility: f.visibility.clone(),
-            sig: Signature {
-                // Generic type-var names are local type variables, not global
-                // items — leave them untouched when rewriting signature types.
-                type_vars: rewrite_type_params(&f.sig.type_vars, view),
-                case_params: f.sig.case_params.clone(),
-                arm_params: f.sig.arm_params.clone(),
-                params: {
-                    // A keyword parameter's default is spliced into *call
-                    // sites* (possibly in other files), so its global
-                    // references must resolve through the declaring file's
-                    // view now. The parameters declared *before* it are its
-                    // locals: a default may name one (`fn f(a: T, b: T = a)`),
-                    // and such a name refers to the parameter even when a
-                    // global of the same name is in view — the call site binds
-                    // it to that argument. Parameters from this one on are
-                    // deliberately *not* locals, so a forward or self
-                    // reference stays an ordinary name for
-                    // `kwargs::FnKwInfo::from_sig` to reject.
-                    let mut earlier: HashSet<String> = HashSet::new();
-                    let mut params = Vec::with_capacity(f.sig.params.len());
-                    for p in &f.sig.params {
-                        params.push(Param {
-                            doc: None,
-                            name_span: p.name_span.clone(),
-                            name: p.name.clone(),
-                            ty: rewrite_type(&p.ty, view, &f.sig.type_vars),
-                            mutable: p.mutable,
-                            arity: p.arity,
-                            default: p
-                                .default
-                                .as_ref()
-                                .map(|d| rewrite_root(d, view, sc, &earlier)),
-                            implicit_some: p.implicit_some,
-                        });
-                        earlier.insert(p.name.clone());
-                    }
-                    params
-                },
-                effects: f.sig.effects.clone(),
-                return_ty: f
-                    .sig
-                    .return_ty
-                    .as_ref()
-                    .map(|t| rewrite_type(t, view, &f.sig.type_vars)),
-            },
-            // Parameters are locals — they shadow any global of the same name,
-            // so an ident referring to a parameter is never rewritten.
-            body: rewrite_root(
-                &f.body,
-                view,
-                sc,
-                &f.sig.params.iter().map(|p| p.name.clone()).collect(),
-            ),
-            // Documentation is plain text — no global references to rewrite.
-            doc: f.doc.clone(),
-        }),
-        Item::Struct(s) => Item::Struct(StructDecl {
-            is_pub: s.is_pub,
-            name: s.name.renamed(
-                view.get(&*s.name)
-                    .cloned()
-                    .unwrap_or_else(|| s.name.text.clone()),
-            ),
-            // Documentation is plain text — no global references to rewrite.
-            doc: s.doc.clone(),
-            type_vars: rewrite_type_params(&s.type_vars, view),
-            // Field types may reference the struct's own type variables (`T`);
-            // pass them so they're left un-rewritten.
-            fields: s
-                .fields
-                .iter()
-                .map(|fd| aipl_syntax::ast::FieldDecl {
-                    name: fd.name.clone(),
-                    ty: rewrite_type(&fd.ty, view, &s.type_vars),
-                    // A field default is spliced into every construction site, possibly in
-                    // another file, so its global references resolve through this file's
-                    // view now, as a keyword parameter's default does. No field is a local
-                    // to it: a default reads no other field.
-                    default: fd
-                        .default
-                        .as_ref()
-                        .map(|d| rewrite_root(d, view, sc, &HashSet::new())),
-                    doc: fd.doc.clone(),
-                })
-                .collect(),
-        }),
-        Item::Variant(v) => Item::Variant(aipl_syntax::ast::VariantDecl {
-            is_pub: v.is_pub,
-            name: v.name.renamed(
-                view.get(&*v.name)
-                    .cloned()
-                    .unwrap_or_else(|| v.name.text.clone()),
-            ),
-            doc: v.doc.clone(),
-            type_vars: rewrite_type_params(&v.type_vars, view),
-            cases: v
-                .cases
-                .iter()
-                .map(|c| aipl_syntax::ast::VariantCase {
-                    name: c.name.clone(),
-                    doc: c.doc.clone(),
-                    payload: {
-                        // A payload default is rewritten exactly as a keyword
-                        // parameter's is: the *named* slots declared before it
-                        // are its locals (a default may read one, and the
-                        // construction site binds it to the argument passed
-                        // there), so a global of the same name doesn't capture
-                        // it. Slots from this one on are deliberately left out,
-                        // so a forward or self reference stays an ordinary name
-                        // for `kwargs::FnKwInfo::from_params` to reject.
-                        let mut earlier: HashSet<String> = HashSet::new();
-                        let mut slots = Vec::with_capacity(c.payload.len());
-                        for slot in &c.payload {
-                            slots.push(aipl_syntax::ast::CaseParam {
-                                name: slot.name.clone(),
-                                ty: rewrite_type(&slot.ty, view, &v.type_vars),
-                                default: slot
-                                    .default
-                                    .as_ref()
-                                    .map(|d| rewrite_root(d, view, sc, &earlier)),
-                                implicit_some: slot.implicit_some,
-                                returns_many: slot.returns_many,
-                                doc: slot.doc.clone(),
-                                name_span: slot.name_span.clone(),
-                            });
-                            earlier.extend(slot.name.clone());
-                        }
-                        slots
-                    },
-                })
-                .collect(),
-        }),
-        // A refinement's own name becomes the global it stands for and its
-        // target may name imported types, exactly as a variant's payloads do.
-        // The case it excludes is a bare case name, which is never mangled.
-        Item::Refinement(r) => Item::Refinement(aipl_syntax::ast::RefinementDecl {
-            is_pub: r.is_pub,
-            name: r.name.renamed(
-                view.get(&*r.name)
-                    .cloned()
-                    .unwrap_or_else(|| r.name.text.clone()),
-            ),
-            doc: r.doc.clone(),
-            type_vars: rewrite_type_params(&r.type_vars, view),
-            target: rewrite_type(&r.target, view, &r.type_vars),
-        }),
-        // A constant's own name becomes the global it stands for, and its
-        // annotation may name an imported type. Its *value* is rewritten too:
-        // `"…".to_set()` is admitted as a constant, so a value can name a
-        // builtin, and the name has to resolve here — substitution happens
-        // after this pass, so anything left unresolved would reach the use site
-        // as an unknown function.
-        Item::Const(c) => Item::Const(aipl_syntax::ast::ConstDecl {
-            name: c.name.renamed(
-                view.get(&*c.name)
-                    .cloned()
-                    .unwrap_or_else(|| c.name.text.clone()),
-            ),
-            ty: c.ty.as_ref().map(|t| rewrite_type(t, view, &[])),
-            value: rewrite_root(&c.value, view, sc, &std::collections::HashSet::new()),
-            ..c.clone()
-        }),
-        Item::Import(_) => unreachable!("imports stripped during load"),
-    })
-}
-
-/// `params` with each default type resolved through `view`, as every other type a declaration
-/// names is: a default may name a type the declaring file imports or declares, which the file
-/// that uses the default does not see under that name.
-fn rewrite_type_params(params: &[TypeParam], view: &HashMap<String, String>) -> Vec<TypeParam> {
-    params
-        .iter()
-        .map(|p| TypeParam {
-            default: p.default.as_ref().map(|d| rewrite_type(d, view, params)),
-            ..p.clone()
-        })
-        .collect()
-}
-
-fn rewrite_type(t: &Type, view: &HashMap<String, String>, type_vars: &[TypeParam]) -> Type {
-    match t {
-        // Primitives, Unit, and the compiler pseudo-types carry no name to
-        // resolve — pass through unchanged.
-        Type::Unit => Type::Unit,
-        Type::Primitive(p) => Type::Primitive(*p),
-        Type::Any => Type::Any,
-        Type::Unknown => Type::Unknown,
-        Type::ConcatStr => Type::ConcatStr,
-        // `Case<V>` names `V`, which resolves through the view like any other
-        // type name — importing the variant is what puts its cases in scope.
-        Type::Case(v) => Type::Case(Box::new(rewrite_type(v, view, type_vars))),
-        // Already promoted by `promote_type_vars` at the end of parsing: a type
-        // parameter is bound by its own declaration, so there is no name to
-        // resolve through the file's view.
-        Type::TypeVar(v) => Type::TypeVar(v.clone()),
-        Type::Named(s) => {
-            if is_builtin_type(s) {
-                // Builtin type (`Error`) → keep as-is.
-                Type::Named(s.clone())
-            } else {
-                // User-defined struct/variant name → look up the mangled name
-                // through the file's view.
-                let resolved = view.get(s).cloned().unwrap_or_else(|| s.clone());
-                match aipl_syntax::float_primitive_of_canonical(&resolved) {
-                    Some(float) => Type::Primitive(float),
-                    None => Type::Named(resolved),
-                }
-            }
-        }
-        Type::Optional(inner) => Type::Optional(Box::new(rewrite_type(inner, view, type_vars))),
-        Type::Array(inner) => Type::Array(Box::new(rewrite_type(inner, view, type_vars))),
-        Type::Without(base, x) => {
-            Type::Without(Box::new(rewrite_type(base, view, type_vars)), x.clone())
-        }
-        Type::Set(inner, o) => Type::Set(Box::new(rewrite_type(inner, view, type_vars)), *o),
-        Type::Dict(k, v) => Type::Dict(
-            Box::new(rewrite_type(k, view, type_vars)),
-            Box::new(rewrite_type(v, view, type_vars)),
-        ),
-        Type::Result(ok, err) => Type::Result(
-            Box::new(rewrite_type(ok, view, type_vars)),
-            Box::new(rewrite_type(err, view, type_vars)),
-        ),
-        Type::Fn(params, ret, effects, mutating) => Type::Fn(
-            params
-                .iter()
-                .map(|p| rewrite_type(p, view, type_vars))
-                .collect(),
-            Box::new(rewrite_type(ret, view, type_vars)),
-            effects.clone(),
-            *mutating,
-        ),
-        Type::Tuple(elems) => Type::Tuple(
-            elems
-                .iter()
-                .map(|e| rewrite_type(e, view, type_vars))
-                .collect(),
-        ),
-        // `Foo<A, B>` — rewrite the template's base name through the view (it's
-        // a user struct/variant), and each type argument recursively.
-        Type::Generic(name, args) => {
-            let base = if type_vars.iter().any(|v| v.name == *name) {
-                name.clone()
-            } else {
-                view.get(name).cloned().unwrap_or_else(|| name.clone())
-            };
-            Type::Generic(
-                base,
-                args.iter()
-                    .map(|a| rewrite_type(a, view, type_vars))
-                    .collect(),
-            )
-        }
-    }
-}
-
-/// Whether a [`Type::Named`] spelling is an ambient builtin that must not be
-/// rewritten through a file's import view. Primitives are now [`Type::Primitive`]
-/// (never reach here), so the only such name is the builtin `Error` type.
-fn is_builtin_type(s: &str) -> bool {
-    s == aipl_syntax::ERROR
-}
-
-/// Rewrite an expression's global references through the file's `view`.
-///
-/// `locals` is the set of names bound in the enclosing scope (function
-/// parameters, `let`/`for`/lambda/`match` bindings). A bare [`ExprKind::Ident`]
-/// is rewritten to its global mangled name only when it is *not* shadowed by a
-/// local — this is what lets a function (or imported builtin) be referenced by
-/// name as a value (e.g. `map(xs, double)`), while a local variable of the same
-/// name still resolves to the local. Names introduced by a binder are added to
-/// `locals` for that binder's sub-scope only.
-/// Constructor-resolution context for [`rewrite_expr`], alongside the file's `view`.
-struct Scope<'a> {
-    /// Maps a variant's global name to its case names, for resolving `V.A` paths.
-    ctor_cases: &'a HashMap<String, Vec<String>>,
-}
-
-/// [`rewrite_expr`] for the root of a function body, a default or a constant. Once the whole of
-/// it is rewritten, an arm that stands for several alternatives (`A | B => body`) and so holds a
-/// copy of another arm's body is given binders of its own, named against everything the root
-/// holds.
-fn rewrite_root(
-    e: &Expr,
-    view: &HashMap<String, String>,
-    sc: &Scope,
-    locals: &HashSet<String>,
-) -> Expr {
-    let mut out = rewrite_expr(e, view, sc, locals);
-    let mut names = aipl_syntax::Names::of_expr(&out);
-    separate_alternatives(&mut out, &mut names);
-    out
 }
 
 /// Give each arm of every `match` in `e` that holds the same body as an earlier arm binders of
@@ -1324,342 +847,6 @@ fn separate_alternatives(e: &mut Expr, names: &mut aipl_syntax::Names) {
                 arms[i].body = aipl_syntax::distinct_binders(&arms[i].body, names);
             }
         }
-    }
-}
-
-fn rewrite_expr(
-    e: &Expr,
-    view: &HashMap<String, String>,
-    sc: &Scope,
-    locals: &HashSet<String>,
-) -> Expr {
-    // Extend `locals` with a freshly-bound name for a nested scope.
-    let with = |name: &str| -> HashSet<String> {
-        let mut s = locals.clone();
-        s.insert(name.to_string());
-        s
-    };
-    // A loop binds its element and, in the two-binder form, its index; both
-    // scope over the body.
-    let with_loop = |name: &str, index: &Option<String>| -> HashSet<String> {
-        let mut s = with(name);
-        if let Some(i) = index {
-            s.insert(i.clone());
-        }
-        s
-    };
-    let kind = match &e.kind {
-        ExprKind::Num(_)
-        | ExprKind::Float(_)
-        | ExprKind::Bool(_)
-        | ExprKind::Str(_)
-        | ExprKind::Char(_)
-        | ExprKind::Unit
-        | ExprKind::None => e.kind.clone(),
-        // A shim's bound functions are global references like any other, so
-        // they resolve through the view (a local can't shadow them: a shim
-        // binds a *function*, and locals never name one here).
-        ExprKind::Shim(effect, bindings, body) => ExprKind::Shim(
-            effect.clone(),
-            bindings
-                .iter()
-                .map(|(op, f)| {
-                    let resolved = view.get(f).cloned().unwrap_or_else(|| f.clone());
-                    (op.clone(), resolved)
-                })
-                .collect(),
-            Box::new(rewrite_expr(body, view, sc, locals)),
-        ),
-        // A bare ident: resolve it to a global only if it isn't a local. This is
-        // how a function or imported builtin used as a value (`map(xs, f)`)
-        // reaches its mangled/canonical name; a shadowing local is left alone.
-        ExprKind::Ident(name) => match view.get(name) {
-            Some(mangled) if !locals.contains(name) => ExprKind::Ident(mangled.clone()),
-            _ => e.kind.clone(),
-        },
-        // A callee the compiler already knows (`some`, a template intrinsic)
-        // has no name to resolve; only its arguments are rewritten.
-        ExprKind::Call(callee, args, method_style) if callee.user().is_none() => ExprKind::Call(
-            callee.clone(),
-            args.iter()
-                .map(|a| rewrite_expr(a, view, sc, locals))
-                .collect(),
-            *method_style,
-        ),
-        ExprKind::Call(callee, args, method_style) => {
-            let Callee::User(name) = callee else {
-                unreachable!("a known callee takes the arm above")
-            };
-            // `V.A(args)` — a variant-qualified constructor call. It parses as a
-            // method call whose receiver is the variant *type* name `V`; detect a
-            // non-local `V` the view resolves to a variant with a case `name`, and
-            // rewrite to the qualified constructor `A@Vglobal` (dropping the type
-            // receiver). Anything else is an ordinary call / method call.
-            let qualified = if *method_style {
-                args.first().and_then(|first| match &first.kind {
-                    ExprKind::Ident(recv) if !locals.contains(recv) => view
-                        .get(recv)
-                        .filter(|g| sc.ctor_cases.get(*g).is_some_and(|cs| cs.contains(name)))
-                        .cloned(),
-                    _ => None,
-                })
-            } else {
-                None
-            };
-            match qualified {
-                Some(vglobal) => ExprKind::Call(
-                    Callee::User(format!("{name}@{vglobal}")),
-                    args[1..]
-                        .iter()
-                        .map(|a| rewrite_expr(a, view, sc, locals))
-                        .collect(),
-                    false,
-                ),
-                // A call through a local holding a function value. Every global
-                // reaches here spelled differently from its source — mangled, or
-                // an imported builtin's canonical name — except the root file's
-                // own functions, which keep theirs. A local of that spelling is
-                // the one such a call means (the checker has always held it to
-                // being a function), so it is the local that is called, and it is
-                // recorded as one: no global can then be taken for it, nor it for
-                // a global.
-                None if locals.contains(name) && view.get(name).is_none_or(|g| g == name) => {
-                    ExprKind::Call(
-                        Callee::Local(name.clone()),
-                        args.iter()
-                            .map(|a| rewrite_expr(a, view, sc, locals))
-                            .collect(),
-                        *method_style,
-                    )
-                }
-                // A bare-imported operator builtin (`import { concat }` then
-                // `concat(a, b)`) needs nothing special: its canonical is a real
-                // `__builtin_*`, the same one the operator spelling resolves to,
-                // so both spellings land on this one line and are the same
-                // program. (They used to diverge — the canonical was a marker, so
-                // the call had to be lowered back into the primitive node the
-                // operator produced.)
-                None => ExprKind::Call(
-                    Callee::resolve(view.get(name).cloned().unwrap_or_else(|| name.clone())),
-                    args.iter()
-                        .map(|a| rewrite_expr(a, view, sc, locals))
-                        .collect(),
-                    *method_style,
-                ),
-            }
-        }
-        ExprKind::Construct(name, fields) => ExprKind::Construct(
-            view.get(name).cloned().unwrap_or_else(|| name.clone()),
-            fields
-                .iter()
-                .map(|fi| FieldInit {
-                    name: fi.name.clone(),
-                    value: rewrite_expr(&fi.value, view, sc, locals),
-                })
-                .collect(),
-        ),
-        ExprKind::Field(obj, field) => {
-            // `V.A` — a nullary variant-qualified constructor used as a value
-            // (`V.Empty`), the no-argument analog of the `V.A(args)` call above.
-            let qualified = match &obj.kind {
-                ExprKind::Ident(recv) if !locals.contains(recv) => view
-                    .get(recv)
-                    .filter(|g| sc.ctor_cases.get(*g).is_some_and(|cs| cs.contains(field)))
-                    .cloned(),
-                _ => None,
-            };
-            match qualified {
-                Some(vglobal) => ExprKind::Ident(format!("{field}@{vglobal}")),
-                None => {
-                    ExprKind::Field(Box::new(rewrite_expr(obj, view, sc, locals)), field.clone())
-                }
-            }
-        }
-        ExprKind::Match(scrutinee, arms) => {
-            // The arm bindings (e.g. `v` in `some(v)`, `w`/`h` in `Rect(w, h)`)
-            // are locals in that arm. The constructor name is a pattern keyword,
-            // not a global reference, so it isn't rewritten.
-            let new_arms = arms
-                .iter()
-                .map(|arm| {
-                    let mut arm_locals = locals.clone();
-                    for b in arm.pattern.bindings() {
-                        arm_locals.insert(b.clone());
-                    }
-                    MatchArm {
-                        written: arm.written.clone(),
-                        pattern: resolve_pattern(&arm.pattern, view, sc),
-                        body: rewrite_expr(&arm.body, view, sc, &arm_locals),
-                        span: arm.span.clone(),
-                    }
-                })
-                .collect::<Vec<MatchArm>>();
-            ExprKind::Match(
-                Box::new(rewrite_expr(scrutinee, view, sc, locals)),
-                new_arms,
-            )
-        }
-        // The pattern's bindings are locals for `arm.body` (the `then` branch)
-        // only — not `scrutinee`, and not `else_b` — exactly the scoping one
-        // `Match` arm's bindings get.
-        ExprKind::IfLet(arm, scrutinee, else_b) => {
-            let mut then_locals = locals.clone();
-            for b in arm.pattern.bindings() {
-                then_locals.insert(b.clone());
-            }
-            let new_arm = MatchArm {
-                written: arm.written.clone(),
-                pattern: resolve_pattern(&arm.pattern, view, sc),
-                body: rewrite_expr(&arm.body, view, sc, &then_locals),
-                span: arm.span.clone(),
-            };
-            ExprKind::IfLet(
-                Box::new(new_arm),
-                Box::new(rewrite_expr(scrutinee, view, sc, locals)),
-                Box::new(rewrite_expr(else_b, view, sc, locals)),
-            )
-        }
-        ExprKind::Neg(inner) => ExprKind::Neg(Box::new(rewrite_expr(inner, view, sc, locals))),
-        ExprKind::If(cond, then_b, else_b) => ExprKind::If(
-            Box::new(rewrite_expr(cond, view, sc, locals)),
-            Box::new(rewrite_expr(then_b, view, sc, locals)),
-            Box::new(rewrite_expr(else_b, view, sc, locals)),
-        ),
-        // `name` binds a local for `body` (but not for `value`).
-        // A `let x: T = ..` annotation names a type in *this* file's view, so it
-        // is rewritten like a lambda parameter's annotation (no type vars in
-        // expression position).
-        ExprKind::Let(name, ty, value, body) => ExprKind::Let(
-            name.clone(),
-            ty.as_ref().map(|t| rewrite_type(t, view, &[])),
-            Box::new(rewrite_expr(value, view, sc, locals)),
-            Box::new(rewrite_expr(body, view, sc, &with(name))),
-        ),
-        ExprKind::LetMut(name, ty, value, body) => ExprKind::LetMut(
-            name.clone(),
-            ty.as_ref().map(|t| rewrite_type(t, view, &[])),
-            Box::new(rewrite_expr(value, view, sc, locals)),
-            Box::new(rewrite_expr(body, view, sc, &with(name))),
-        ),
-        // `set lhs = value; body` — the LHS is rooted at a binding from an
-        // enclosing `let mut` (always a local, never an imported alias), so it
-        // needs no rewriting; the name stays a local in both `value` and `body`.
-        ExprKind::Assign(lhs, value, body) => ExprKind::Assign(
-            lhs.clone(),
-            Box::new(rewrite_expr(value, view, sc, locals)),
-            Box::new(rewrite_expr(body, view, sc, locals)),
-        ),
-        ExprKind::For(var, index, iterable, body) => ExprKind::For(
-            var.clone(),
-            index.clone(),
-            Box::new(rewrite_expr(iterable, view, sc, locals)),
-            Box::new(rewrite_expr(body, view, sc, &with_loop(var, index))),
-        ),
-        // `while` binds nothing; both condition and body see the same scope.
-        ExprKind::While(cond, body) => ExprKind::While(
-            Box::new(rewrite_expr(cond, view, sc, locals)),
-            Box::new(rewrite_expr(body, view, sc, locals)),
-        ),
-        ExprKind::ArrayLit(elems) => ExprKind::ArrayLit(
-            elems
-                .iter()
-                .map(|e| rewrite_expr(e, view, sc, locals))
-                .collect(),
-        ),
-        ExprKind::SetLit(elems, o) => ExprKind::SetLit(
-            elems
-                .iter()
-                .map(|e| rewrite_expr(e, view, sc, locals))
-                .collect(),
-            *o,
-        ),
-        ExprKind::TupleLit(elems) => ExprKind::TupleLit(
-            elems
-                .iter()
-                .map(|e| rewrite_expr(e, view, sc, locals))
-                .collect(),
-        ),
-        ExprKind::DictLit(pairs) => ExprKind::DictLit(
-            pairs
-                .iter()
-                .map(|(k, v)| {
-                    (
-                        rewrite_expr(k, view, sc, locals),
-                        rewrite_expr(v, view, sc, locals),
-                    )
-                })
-                .collect(),
-        ),
-        ExprKind::Index(obj, index) => ExprKind::Index(
-            Box::new(rewrite_expr(obj, view, sc, locals)),
-            Box::new(rewrite_expr(index, view, sc, locals)),
-        ),
-        ExprKind::Slice(obj, start, end) => ExprKind::Slice(
-            Box::new(rewrite_expr(obj, view, sc, locals)),
-            Box::new(rewrite_expr(start, view, sc, locals)),
-            end.as_ref()
-                .map(|e| Box::new(rewrite_expr(e, view, sc, locals))),
-        ),
-        ExprKind::Try(e) => ExprKind::Try(Box::new(rewrite_expr(e, view, sc, locals))),
-        ExprKind::TypeArgs(e, tys) => ExprKind::TypeArgs(
-            Box::new(rewrite_expr(e, view, sc, locals)),
-            tys.iter().map(|t| rewrite_type(t, view, &[])).collect(),
-        ),
-        ExprKind::Spread(e) => ExprKind::Spread(Box::new(rewrite_expr(e, view, sc, locals))),
-        // The keyword name refers to the callee's parameter, not a global —
-        // only the value is rewritten.
-        ExprKind::KwArg(name, value, fwd) => ExprKind::KwArg(
-            name.clone(),
-            Box::new(rewrite_expr(value, view, sc, locals)),
-            *fwd,
-        ),
-        ExprKind::Seq(first, rest) => ExprKind::Seq(
-            Box::new(rewrite_expr(first, view, sc, locals)),
-            Box::new(rewrite_expr(rest, view, sc, locals)),
-        ),
-        ExprKind::Return(value) => {
-            ExprKind::Return(Box::new(rewrite_expr(value, view, sc, locals)))
-        }
-        // Lambda params are locals in the body; their optional type annotations
-        // may reference structs, so rewrite those through the view.
-        ExprKind::Lambda(params, body, captures) => {
-            let mut inner = locals.clone();
-            for p in params {
-                inner.insert(p.name.clone());
-            }
-            for c in captures.iter().filter(|c| c.init.is_some()) {
-                inner.insert(c.name.clone());
-            }
-            let captures = captures
-                .iter()
-                .map(|c| aipl_syntax::ast::Capture {
-                    name: c.name.clone(),
-                    init: c.init.as_ref().map(|i| rewrite_expr(i, view, sc, locals)),
-                    span: c.span.clone(),
-                })
-                .collect();
-            ExprKind::Lambda(
-                params
-                    .iter()
-                    .map(|p| LambdaParam {
-                        name: p.name.clone(),
-                        ty: p.ty.as_ref().map(|t| rewrite_type(t, view, &[])),
-                        span: p.span.clone(),
-                    })
-                    .collect(),
-                Box::new(rewrite_expr(body, view, sc, &inner)),
-                captures,
-            )
-        }
-    };
-    Expr {
-        kind,
-        span: e.span.clone(),
-        ty: None,
-        // Carried over with `span`: the parser recorded it, and rewriting a
-        // name or qualifying a path moves no text.
-        value_span: e.value_span.clone(),
-        name_span: e.name_span.clone(),
     }
 }
 

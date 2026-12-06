@@ -135,7 +135,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | crates/aipl-codegen/src/lint/value_or_compare | 36304 | 6105828 | 937762 | 22892567 | 12170336 |
 | crates/aipl-codegen/src/lint/value_or_same_literal | 33348 | 6009527 | 982502 | 25026790 | 12012616 |
 | crates/aipl-codegen/src/lint/with_value_or_self | 28467 | 5251184 | 976352 | 17588975 | 12006036 |
-| crates/aipl-codegen/src/load_files | 7141283 | 551995763 | 20126136 | 4149340314 | 12964912 |
+| crates/aipl-codegen/src/load_files | 7201839 | 560271537 | 20149992 | 4208321303 | 13124700 |
 | crates/aipl-codegen/src/normalize_output | 16 | 880 | 143 | 2578 | 2512 |
 | crates/aipl-codegen/src/operator_gate | 26887 | 4541636 | 886628 | 11643477 | 12509464 |
 | crates/aipl-codegen/src/operator_named_forms | 17 | 1744 | 1232 | 5768 | 14920 |
@@ -151,6 +151,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | crates/aipl-codegen/src/reindent_block | 74 | 4321 | 573 | 18452 | 15184 |
 | crates/aipl-codegen/src/requote | 535 | 35884 | 2343 | 172176 | 62276 |
 | crates/aipl-codegen/src/resolve_callees | 45401 | 7834120 | 1416872 | 34702503 | 9630592 |
+| crates/aipl-codegen/src/rewrite | 31375 | 5006280 | 942153 | 17314553 | 12644644 |
 | crates/aipl-codegen/src/sexp | 11865 | 935888 | 251680 | 10581376 | 296016 |
 | crates/aipl-codegen/src/source_loc | 16 | 982 | 982 | 1343 | 2776 |
 | crates/aipl-codegen/src/source_text | 33 | 5352 | 4200 | 5663 | 85848 |

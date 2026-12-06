@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>crates/aipl-codegen/src/rewrite.aipl — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1><code>crates/aipl-codegen/src/rewrite.aipl</code></h1>
+
+      <div class="module-doc"><p>Items rewritten through their file's view: every name a file wrote becomes the global name it stands for, so the items of all the files can be put together in one program.</p></div>
+
+
+
+      <section class="group">
+        <h2 id="public">Public</h2>
+
+
+        <section class="item" id="item-Target">
+          <h3>
+            <a class="anchor" href="#item-Target">Target</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant Target</code></pre>
+
+          <div class="doc"><p>What a name stands for in a file: a global name, the builtin an import brings in, or the implementation of the operator the named builtin provides. The host knows what the last two are called.</p></div>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Named"><code>Named(global: str)</code>
+
+
+            </li>
+
+            <li id="item-OfBuiltin"><code>OfBuiltin(callee: Callee)</code>
+
+
+            </li>
+
+            <li id="item-OfOperator"><code>OfOperator(name: str)</code>
+
+
+            </li>
+
+          </ul>
+
+        </section>
+
+
+
+        <section class="item" id="item-Resolve">
+          <h3>
+            <a class="anchor" href="#item-Resolve">Resolve</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Resolve</code></pre>
+
+          <div class="doc"><p>What a file's names resolve through: every name the file can use and what it stands for, and the cases of every variant of the program, by the variant's global name.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rewrite_item">
+          <h3>
+            <a class="anchor" href="#item-rewrite_item">rewrite_item</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn rewrite_item(self: Item, r: Resolve) -&#62; Item</code></pre>
+
+          <div class="doc"><p>Rewrite one item.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-canonical_text">
+          <h3>
+            <a class="anchor" href="#item-canonical_text">canonical_text</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn canonical_text(self: BuiltinEntry) -&#62; str</code></pre>
+
+          <div class="doc"><p>The name every call to the builtin in <code>self</code> carries.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-operator_implementation">
+          <h3>
+            <a class="anchor" href="#item-operator_implementation">operator_implementation</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn operator_implementation(self: str) -&#62; str</code></pre>
+
+          <div class="doc"><p>The named builtin whose implementation the operator builtin <code>self</code> runs: the step and compound forms share the plain operator's, the rest are their own. Mirrors <code>OPERATOR_BUILTINS</code> in <code>aipl-syntax</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-global_text">
+          <h3>
+            <a class="anchor" href="#item-global_text">global_text</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn global_text(self: Target) -&#62; str</code></pre>
+
+          <div class="doc"><p>The global name <code>self</code> is written as in the rewritten program.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-global">
+          <h3>
+            <a class="anchor" href="#item-global">global</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn global(self: Resolve, name: str) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The global name the file's <code>name</code> stands for, or none for a name it cannot use.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-resolved_name">
+          <h3>
+            <a class="anchor" href="#item-resolved_name">resolved_name</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn resolved_name(self: Resolve, name: str) -&#62; str</code></pre>
+
+          <div class="doc"><p>The name <code>self</code> stands for, or itself when the file cannot use it.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rewrite_name">
+          <h3>
+            <a class="anchor" href="#item-rewrite_name">rewrite_name</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rewrite_name(self: SpanStr, r: Resolve) -&#62; SpanStr</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rewrite_type_params">
+          <h3>
+            <a class="anchor" href="#item-rewrite_type_params">rewrite_type_params</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rewrite_type_params(self: TypeParam[], r: Resolve) -&#62; TypeParam[]</code></pre>
+
+          <div class="doc"><p><code>params</code> with each default type resolved through the view, as every other type a declaration names is: a default may name a type the declaring file imports or declares, which the file that uses the default does not see under that name.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rewrite_type_param">
+          <h3>
+            <a class="anchor" href="#item-rewrite_type_param">rewrite_type_param</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rewrite_type_param(self: TypeParam, r: Resolve, all_params: TypeParam[]) -&#62; TypeParam</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rewrite_function">
+          <h3>
+            <a class="anchor" href="#item-rewrite_function">rewrite_function</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rewrite_function(f: Function, r: Resolve) -&#62; Function</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rewrite_struct">
+          <h3>
+            <a class="anchor" href="#item-rewrite_struct">rewrite_struct</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rewrite_struct(s: StructDecl, r: Resolve) -&#62; StructDecl</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rewrite_field">
+          <h3>
+            <a class="anchor" href="#item-rewrite_field">rewrite_field</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rewrite_field(self: FieldDecl, r: Resolve, type_vars: TypeParam[]) -&#62; FieldDecl</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rewrite_variant">
+          <h3>
+            <a class="anchor" href="#item-rewrite_variant">rewrite_variant</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rewrite_variant(v: VariantDecl, r: Resolve) -&#62; VariantDecl</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rewrite_case">
+          <h3>
+            <a class="anchor" href="#item-rewrite_case">rewrite_case</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rewrite_case(self: VariantCase, r: Resolve, type_vars: TypeParam[]) -&#62; VariantCase</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rewrite_ty">
+          <h3>
+            <a class="anchor" href="#item-rewrite_ty">rewrite_ty</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rewrite_ty(self: Ty, r: Resolve, type_vars: TypeParam[]) -&#62; Ty</code></pre>
+
+          <div class="doc"><p><code>self</code> with every name it writes resolved through the view. <code>type_vars</code> are the type parameters in scope, which are local names, not global ones.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-qualifier">
+          <h3>
+            <a class="anchor" href="#item-qualifier">qualifier</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn qualifier(__spat$13870: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The variant a bare <code>V</code> names, if <code>V.member</code> is one of its cases and <code>V</code> is not a local.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rewrite_pattern">
+          <h3>
+            <a class="anchor" href="#item-rewrite_pattern">rewrite_pattern</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rewrite_pattern(self: Pat, r: Resolve) -&#62; Pat</code></pre>
+
+          <div class="doc"><p>A constructor name in a pattern as the variant-qualified global, as a call's is: a bare <code>A</code> resolves through the view when it is a case, and <code>V.A</code> resolves <code>V</code> to its variant. The builtin constructors, patterns that are not constructors and a name out of scope are left as written, the last for the checker to refuse.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-constructor_pattern">
+          <h3>
+            <a class="anchor" href="#item-constructor_pattern">constructor_pattern</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn constructor_pattern(name: str, bindings: str[], ignore_payload: bool, r: Resolve) -&#62; Pat</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-plain_binders">
+          <h3>
+            <a class="anchor" href="#item-plain_binders">plain_binders</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn plain_binders(args: Pat[]) -&#62; str[]?</code></pre>
+
+          <div class="doc"><p>The names <code>args</code> bind, when every one is a plain binder or <code>_</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-qualified_constructor">
+          <h3>
+            <a class="anchor" href="#item-qualified_constructor">qualified_constructor</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn qualified_constructor(self: Resolve, name: str) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The variant-qualified global <code>name</code> stands for as a constructor, if it does.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rewrite_arm">
+          <h3>
+            <a class="anchor" href="#item-rewrite_arm">rewrite_arm</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rewrite_arm(self: MatchArm, r: Resolve, locals: #{str}) -&#62; MatchArm</code></pre>
+
+          <div class="doc"><p><code>arm</code> with its pattern resolved and its body rewritten, the binders of the pattern being locals of the body.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rewrite_expr">
+          <h3>
+            <a class="anchor" href="#item-rewrite_expr">rewrite_expr</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rewrite_expr(self: Expr, r: Resolve, locals: #{str}) -&#62; Expr</code></pre>
+
+          <div class="doc"><p><code>self</code> with every global reference resolved through the view. <code>locals</code> are the names bound in the enclosing scope (parameters, <code>let</code>, <code>for</code>, lambda and <code>match</code> binders): a bare identifier is a global only when no local shadows it, which is what lets a function be named as a value (<code>xs.map(double)</code>) while a local of the same name is still the local.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rewrite_kind">
+          <h3>
+            <a class="anchor" href="#item-rewrite_kind">rewrite_kind</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -&#62; ExprKind</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-loop_locals">
+          <h3>
+            <a class="anchor" href="#item-loop_locals">loop_locals</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn loop_locals(locals: #{str}, name: str, index: str?) -&#62; #{str}</code></pre>
+
+          <div class="doc"><p>The locals of a loop's body: the element and, in the two-binder form, the index.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rewrite_init">
+          <h3>
+            <a class="anchor" href="#item-rewrite_init">rewrite_init</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rewrite_init(self: FieldInit, r: Resolve, locals: #{str}) -&#62; FieldInit</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rewrite_binding">
+          <h3>
+            <a class="anchor" href="#item-rewrite_binding">rewrite_binding</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rewrite_binding(self: (str, str), r: Resolve) -&#62; (str, str)</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rewrite_pair">
+          <h3>
+            <a class="anchor" href="#item-rewrite_pair">rewrite_pair</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rewrite_pair(self: (Expr, Expr), r: Resolve, locals: #{str}) -&#62; (Expr, Expr)</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rewrite_param">
+          <h3>
+            <a class="anchor" href="#item-rewrite_param">rewrite_param</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rewrite_param(self: LambdaParam, r: Resolve) -&#62; LambdaParam</code></pre>
+
+          <div class="doc"><p>A lambda parameter's annotation names a type in this file's view.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rewrite_capture">
+          <h3>
+            <a class="anchor" href="#item-rewrite_capture">rewrite_capture</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rewrite_capture(self: Capture, r: Resolve, locals: #{str}) -&#62; Capture</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rewrite_call">
+          <h3>
+            <a class="anchor" href="#item-rewrite_call">rewrite_call</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rewrite_call(name: str, args: Expr[], method_style: bool, callee: Callee, r: Resolve, locals: #{str}) -&#62; ExprKind</code></pre>
+
+          <div class="doc"><p>A call to <code>name</code>, written in the file.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

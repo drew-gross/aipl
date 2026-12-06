@@ -132,8 +132,12 @@ fn loaded_file(v: &FfiValue) -> R<aipl_loader::LoadedFile> {
         })?,
         type_uses: each(field(v, "type_uses")?, span)?,
         builtin: flag(field(v, "builtin")?)?,
-        embeds: has_embed(field(v, "items")?)?,
         declarations: each(field(v, "declarations")?, declaration)?,
+        // A load that predates the field has none.
+        rewritten: match v_field(v, "rewritten") {
+            Some(items) => each(items, item)?,
+            None => Vec::new(),
+        },
         view: each(field(v, "view")?, |binding| {
             Ok((
                 text(field(binding, "name")?)?,
@@ -187,109 +191,6 @@ fn declaration(v: &FfiValue) -> R<aipl_loader::Declaration> {
         function: flag(field(v, "function")?)?,
         cases: each(field(v, "cases")?, span_str)?,
     })
-}
-
-fn has_embed(items: &FfiValue) -> R<bool> {
-    let found = each(items, |item| {
-        let (case, payload) = variant(item)?;
-        Ok(case == "Const"
-            && maybe(field(at(payload, 0, case)?, "embedded")?, |_| Ok(()))?.is_some())
-    })?;
-    Ok(found.contains(&true))
-}
-
-/// A file parsed before, as the AIPL `LoadedFile` that `load_files` takes it as:
-/// without its `items` and `type_uses`.
-pub fn cached_file(path: &std::path::Path, file: &aipl_loader::ParsedFile) -> FfiValue {
-    let text = |s: &str| FfiValue::Str(s.to_string());
-    let array = |values: Vec<FfiValue>| FfiValue::Array(values);
-    let case = |name: &str, payload| FfiValue::Variant(name.to_string(), payload);
-    let span = |span: &Span| {
-        FfiValue::Struct(vec![
-            ("start".to_string(), FfiValue::Int(span.start as i64)),
-            ("end".to_string(), FfiValue::Int(span.end as i64)),
-        ])
-    };
-    let names = |names: &[ast::ImportName]| {
-        array(
-            names
-                .iter()
-                .map(|name| {
-                    let alias = name.alias.as_deref().map(|alias| Box::new(text(alias)));
-                    FfiValue::Struct(vec![
-                        ("name".to_string(), text(&name.name)),
-                        ("alias".to_string(), FfiValue::Opt(alias)),
-                        ("span".to_string(), span(&name.span)),
-                    ])
-                })
-                .collect(),
-        )
-    };
-    let imports = file.imports.iter().map(|import| match import {
-        aipl_loader::ResolvedImport::FromFile {
-            names: imported,
-            from,
-            written,
-            span: at,
-        } => case(
-            "FromFile",
-            vec![
-                names(imported),
-                text(&from.to_string_lossy()),
-                text(written),
-                span(at),
-            ],
-        ),
-        aipl_loader::ResolvedImport::FromLibrary {
-            names: imported,
-            library,
-            span: at,
-        } => case(
-            "FromLibrary",
-            vec![names(imported), text(library), span(at)],
-        ),
-    });
-    let name = |name: &ast::SpanStr| {
-        FfiValue::Struct(vec![
-            ("text".to_string(), text(&name.text)),
-            ("span".to_string(), span(&name.span)),
-        ])
-    };
-    let declarations = file.declarations.iter().map(|declared| {
-        FfiValue::Struct(vec![
-            ("name".to_string(), name(&declared.name)),
-            ("public".to_string(), FfiValue::Int(declared.public.into())),
-            (
-                "function".to_string(),
-                FfiValue::Int(declared.function.into()),
-            ),
-            (
-                "cases".to_string(),
-                array(declared.cases.iter().map(name).collect()),
-            ),
-        ])
-    });
-    // An AIPL `Callee` case is named as the arm that stands for it is.
-    let callees = file
-        .syntax_builtins
-        .iter()
-        .map(|callee| case(&format!("{callee:?}"), Vec::new()));
-    let field = |name: &str, value| (name.to_string(), value);
-    FfiValue::Struct(vec![
-        field("path", text(&path.to_string_lossy())),
-        field("index", FfiValue::Int(0)),
-        field("source", text(&file.source)),
-        field("items", array(Vec::new())),
-        field("imports", array(imports.collect())),
-        field("syntax_builtins", array(callees.collect())),
-        field("type_uses", array(Vec::new())),
-        field("builtin", FfiValue::Int(0)),
-        field("declarations", array(declarations.collect())),
-        // Worked out afresh by each load.
-        field("variants", array(Vec::new())),
-        field("view", array(Vec::new())),
-        field("import_sites", array(Vec::new())),
-    ])
 }
 
 fn resolved_import(v: &FfiValue) -> R<aipl_loader::ResolvedImport> {
@@ -675,7 +576,15 @@ fn ty(v: &FfiValue) -> R<ast::Type> {
     Ok(match case {
         "Unit" => T::Unit,
         "Primitive" => T::Primitive(primitive(at(payload, 0, case)?)?),
-        "Named" => T::Named(text(at(payload, 0, case)?)?),
+        // A float is a builtin type a file imports, so the loader's rewrite names it by its
+        // canonical name and the checker is given the primitive it stands for.
+        "Named" => {
+            let name = text(at(payload, 0, case)?)?;
+            match aipl_syntax::float_primitive_of_canonical(&name) {
+                Some(float) => T::Primitive(float),
+                None => T::Named(name),
+            }
+        }
         "Case" => T::Case(one(0)?),
         "TypeVar" => T::TypeVar(text(at(payload, 0, case)?)?),
         "Optional" => T::Optional(one(0)?),
@@ -871,7 +780,14 @@ fn call_callee(name: &FfiValue, callee: &FfiValue) -> R<ast::Callee> {
         return Ok(ast::Callee::resolve(written.clone()));
     }
     match variant(name)? {
-        ("Spelled", payload) => Ok(ast::Callee::resolve(text(at(payload, 0, "Spelled")?)?)),
+        // A call through a local that holds a function says so in its callee.
+        ("Spelled", payload) => {
+            let written = text(at(payload, 0, "Spelled")?)?;
+            match variant(callee)? {
+                ("Local", _) => Ok(ast::Callee::Local(written)),
+                _ => Ok(ast::Callee::resolve(written)),
+            }
+        }
         ("Synthesized", _) => {
             let (case, _) = variant(callee)?;
             ast::Callee::from_case_name(case)

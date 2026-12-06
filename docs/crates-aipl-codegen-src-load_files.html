@@ -233,40 +233,6 @@
 
 
 
-        <section class="item" id="item-Target">
-          <h3>
-            <a class="anchor" href="#item-Target">Target</a>
-            <span class="kind kind-variant">variant</span>
-          </h3>
-          <pre class="signature"><code>variant Target</code></pre>
-
-          <div class="doc"><p>What a name stands for in a file: a global name, the builtin an import brings in, or the implementation of the operator the named builtin provides. The host knows what the last two are called.</p></div>
-
-
-
-          <ul class="cases">
-
-            <li id="item-Named"><code>Named(global: str)</code>
-
-
-            </li>
-
-            <li id="item-OfBuiltin"><code>OfBuiltin(callee: Callee)</code>
-
-
-            </li>
-
-            <li id="item-OfOperator"><code>OfOperator(name: str)</code>
-
-
-            </li>
-
-          </ul>
-
-        </section>
-
-
-
         <section class="item" id="item-Binding">
           <h3>
             <a class="anchor" href="#item-Binding">Binding</a>
@@ -365,6 +331,12 @@
             </li>
 
             <li><code>declarations: Declaration[]</code>
+
+            </li>
+
+            <li><code>rewritten: Item[] = []</code>
+
+              <div class="doc"><p>The file's items with every name in them resolved through <code>view</code>: known once <code>view</code> is.</p></div>
 
             </li>
 
@@ -699,6 +671,21 @@
           <pre class="signature"><code>fn viewed(self: LoadedFile, own: #{str: Local}, locals: #{str: FileLocals}, builtin_dir: str, project_root: str?) -&#62; LoadedFile!Diagnostic</code></pre>
 
           <div class="doc"><p><code>self</code> with its <code>view</code> and <code>import_sites</code>, or the first problem with what it imports. <code>locals</code> holds every file's, by path and then name.</p><p>An import by path takes a name the other file declares <code>pub</code>. One from a builtin library takes a builtin of that library, an operator's named form, a type or case that the builtin's own file declares, or a builtin type. No name may be bound twice.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-with_rewritten">
+          <h3>
+            <a class="anchor" href="#item-with_rewritten">with_rewritten</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn with_rewritten(self: LoadedFile, ctor_cases: #{str: str[]}) -&#62; LoadedFile</code></pre>
+
+          <div class="doc"><p><code>self</code> with its items resolved through its view. <code>ctor_cases</code> has the cases of every variant of the program, by the variant's global name.</p></div>
 
 
 
