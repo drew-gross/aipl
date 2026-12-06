@@ -2335,6 +2335,7 @@ pub const DOGFOOD_ENTRIES: &[&str] = &[
     "int_fits",
     "is_operator_name",
     "builtin_table",
+    "operator_entries",
     "aipl_token_scopes",
     "find_files",
     "companion_files",
@@ -3063,6 +3064,50 @@ pub fn builtin_table() -> Vec<aipl_syntax::builtin::TableRow> {
     })
 }
 
+/// The builtins that provide an operator, from the dogfooded AIPL `operator_entries`: each as its
+/// import name, the operator it is imported as, and the case name of the callee whose implementation
+/// it runs. No native fallback; panics if it can't be called.
+pub fn operator_table() -> Vec<(String, String, String)> {
+    fn text(value: &FfiValue) -> String {
+        match value {
+            FfiValue::Str(s) => s.clone(),
+            other => panic!("dogfooded operator_entries() text: {other:?}"),
+        }
+    }
+    fn field<'a>(fields: &'a [(String, FfiValue)], name: &str) -> &'a FfiValue {
+        match fields.iter().find(|(n, _)| n == name) {
+            Some((_, value)) => value,
+            None => panic!("dogfooded operator_entries() BuiltinEntry has no `{name}`"),
+        }
+    }
+    fn arm(value: &FfiValue) -> String {
+        match value {
+            FfiValue::Variant(case, payload) if payload.is_empty() => case.clone(),
+            other => panic!("dogfooded operator_entries() callee: {other:?}"),
+        }
+    }
+    DOGFOOD_ENGINE.with(|comp| match comp.call_values("operator_entries", &[]) {
+        Ok(FfiValue::Array(rows)) => rows
+            .iter()
+            .map(|row| {
+                let FfiValue::Struct(fields) = row else {
+                    panic!("dogfooded operator_entries() row: {row:?}")
+                };
+                let operator = match field(fields, "operator") {
+                    FfiValue::Opt(Some(operator)) => text(operator),
+                    other => panic!("dogfooded operator_entries() operator: {other:?}"),
+                };
+                let implementation = match field(fields, "implementation") {
+                    FfiValue::Opt(Some(callee)) => arm(callee),
+                    _ => arm(field(fields, "arm")),
+                };
+                (text(field(fields, "import_name")), operator, implementation)
+            })
+            .collect(),
+        other => panic!("dogfooded operator_entries() call: {other:?}"),
+    })
+}
+
 /// The dogfooded function-name constructor (`test_fn_name`): `f` to the name it is
 /// given. No native fallback.
 fn fn_name_of(entry: &str, f: &str) -> String {
@@ -3187,6 +3232,7 @@ pub fn install_parser_hooks() {
     aipl_syntax::set_is_operator_name_hook(is_operator_name);
     aipl_syntax::set_fn_names_hook(test_fn_name);
     aipl_syntax::builtin::set_table_hook(builtin_table);
+    aipl_syntax::set_operator_table_hook(operator_table);
     aipl_loader::set_load_files_hook(load_files);
     aipl_loader::set_root_label_hook(root_label);
 }

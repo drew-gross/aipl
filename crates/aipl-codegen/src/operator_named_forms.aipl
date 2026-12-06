@@ -1,4 +1,14 @@
-import { all, equal as ==, is_empty, is_nonempty } from builtins;
+import {
+    all,
+    collect_some,
+    distinct,
+    equal as ==,
+    filter,
+    is_empty,
+    is_nonempty,
+    len,
+} from builtins;
+import { operator_entries } from "./builtin_table.aipl";
 
 # The named builtins that provide the operator `self` — the names it is
 # imported under (`wrapping_add as +`) — in the order the compiler declares
@@ -6,35 +16,10 @@ import { all, equal as ==, is_empty, is_nonempty } from builtins;
 # more than one semantics every flavor is listed, and the first is the one a
 # diagnostic suggests first.
 #
-# Mirrors `OPERATOR_BUILTINS` in `aipl-syntax`, which is where the compiler
-# itself reads the pairing from; the two tables are kept in the same order so a
-# diff between them reads line for line. `is_operator_name` is this table's
-# question of whether the answer is empty, so the AIPL side states the pairing
-# once.
+# Read off the builtin table, where each builtin that provides an operator says so.
+# `is_operator_name` is the question of whether the answer is empty.
 pub fn operator_named_forms(self: str) -> str[] {
-    match (self) {
-        "+" => ["wrapping_add", "saturating_add", "float_add"],
-        "-" => ["wrapping_sub", "saturating_sub", "float_sub"],
-        "*" => ["wrapping_mul", "float_mul"],
-        "++" => ["wrapping_increment", "saturating_increment"],
-        "--" => ["wrapping_decrement", "saturating_decrement"],
-        "+=" => ["wrapping_add_assign", "saturating_add_assign"],
-        "-=" => ["wrapping_sub_assign", "saturating_sub_assign"],
-        "*=" => ["wrapping_mul_assign"],
-        "/=" => ["saturating_divide_assign"],
-        "==" => ["equal", "float_equal"],
-        "!=" => ["not_equal", "float_not_equal"],
-        "<" => ["less_than", "float_less_than"],
-        ">" => ["greater_than", "float_greater_than"],
-        "<=" => ["less_than_or_equal", "float_less_than_or_equal"],
-        ">=" => ["greater_than_or_equal", "float_greater_than_or_equal"],
-        "&&" => ["logical_and"],
-        "||" => ["logical_or"],
-        "!" => ["logical_not"],
-        "/" => ["saturating_divide", "float_div"],
-        "%" => ["saturating_remainder"],
-        _ => [],
-    }
+    operator_entries().filter(|entry| entry.operator == some(self))$import_name
 }.test({
     // Two flavors, in the order the compiler declares them.
     assert("+".operator_named_forms() == ["wrapping_add", "saturating_add", "float_add"]);
@@ -53,31 +38,9 @@ pub fn operator_named_forms(self: str) -> str[] {
     assert("".operator_named_forms().is_empty());
 })
 
-# Every operator spelling that has named forms, in the order `operator_named_forms` lists them. A
+# Every operator spelling that has named forms, in the order the table first gives them. A
 # name that provides an operator is found by asking each of these.
-pub fn operator_spellings() -> str[] {
-    [
-        "+",
-        "-",
-        "*",
-        "++",
-        "--",
-        "+=",
-        "-=",
-        "*=",
-        "/=",
-        "==",
-        "!=",
-        "<",
-        ">",
-        "<=",
-        ">=",
-        "&&",
-        "||",
-        "!",
-        "/",
-        "%",
-    ]
-}.test({
+pub fn operator_spellings() -> str[] { operator_entries()$operator.collect_some().distinct() }.test({
     assert(operator_spellings().all(|spelling| spelling.operator_named_forms().is_nonempty()));
+    assert(operator_spellings().len() == 20);
 })

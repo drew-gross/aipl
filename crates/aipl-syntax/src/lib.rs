@@ -1822,7 +1822,7 @@ pub mod ast {
     ///
     /// Variants name the **builtin** an operator resolves to, never the spelling
     /// a source file imported it as — `Eq`, not `==`. Which alias a file
-    /// writes is a property of its import list (`OPERATOR_BUILTINS`); after
+    /// writes is a property of its import list (the builtin table); after
     /// import resolution nothing downstream can tell, because there is no
     /// operator left to tell about.
     ///
@@ -2823,99 +2823,55 @@ pub fn flex_int_ty(e: &ast::Expr, ety: &Type, other: &Type) -> Type {
     }
 }
 
-/// Every named operator builtin: `(builtin name, operator spelling, canonical
-/// impl)`. The operator spelling is what the name must be aliased to on import
-/// (`import { wrapping_add as + } from builtins;`), and the canonical impl is
-/// the reserved `__builtin_*` function a use of that operator resolves to
-/// (intrinsified by codegen).
+/// Every named operator builtin: `(builtin name, operator spelling, canonical impl)`, read from the
+/// builtin table (`builtin_table.aipl`, where each builtin that provides an operator says so). The
+/// operator spelling is what the name must be aliased to on import
+/// (`import { wrapping_add as + } from builtins;`), and the canonical impl is the reserved
+/// `__builtin_*` function a use of that operator resolves to (intrinsified by codegen).
 ///
-/// Several builtins may provide the same operator (`wrapping_add`/
-/// `saturating_add` both give `+`), which is what lets a file pick the semantics
-/// it wants: the operator use dispatches on the resolved impl, not the spelling.
-/// And several may share one impl — `wrapping_increment` is `++` over the same
-/// `__builtin_wrapping_add` that `wrapping_add` gives `+`, since `set n++;` is
-/// an add of `1`. That shared impl is exactly what makes two spellings
-/// comparable: the increment lint pairs a file's `+` with the `++` of matching
-/// semantics by looking for the flavor with the same impl.
+/// Several builtins may provide the same operator (`wrapping_add`/`saturating_add` both give `+`),
+/// which is what lets a file pick the semantics it wants: the operator use dispatches on the resolved
+/// impl, not the spelling. And several may share one impl: `wrapping_increment` is `++` over the same
+/// `__builtin_wrapping_add` that `wrapping_add` gives `+`, since `set n++;` is an add of `1`. That
+/// shared impl is exactly what makes two spellings comparable: the increment lint pairs a file's `+`
+/// with the `++` of matching semantics by looking for the flavor with the same impl.
 ///
-/// This table is the single place operator builtins are declared — extend it
-/// (not per-operator special-cases) to add flavors.
-const OPERATOR_BUILTINS: &[(&str, &str, Callee)] = &[
-    ("wrapping_add", "+", Callee::WrappingAdd),
-    ("saturating_add", "+", Callee::SaturatingAdd),
-    ("wrapping_sub", "-", Callee::WrappingSub),
-    ("saturating_sub", "-", Callee::SaturatingSub),
-    ("wrapping_mul", "*", Callee::WrappingMul),
-    ("wrapping_increment", "++", Callee::WrappingAdd),
-    ("saturating_increment", "++", Callee::SaturatingAdd),
-    ("wrapping_decrement", "--", Callee::WrappingSub),
-    ("saturating_decrement", "--", Callee::SaturatingSub),
-    // The compound assignments, `set n += e;`. Each is its own named builtin
-    // rather than a second alias of the plain one, exactly as `++` is
-    // `wrapping_increment` and not `wrapping_add`: a name maps to one operator
-    // here, and the separate name is what a file's import list shows.
-    //
-    // Where the plain operator has a callable `__builtin_*` impl the compound
-    // form shares it, which is what lets the lint pair a file's `+` with the
-    // `+=` of matching semantics (the same trick `matching_increment` uses).
-    // `/=` has nothing to share — `saturating_divide`'s canonical is the marker
-    // `/` — so its own spelling is the marker, and the loader collapses the
-    // variant to `BinOp::Div` after gating.
-    ("wrapping_add_assign", "+=", Callee::WrappingAdd),
-    ("saturating_add_assign", "+=", Callee::SaturatingAdd),
-    ("wrapping_sub_assign", "-=", Callee::WrappingSub),
-    ("saturating_sub_assign", "-=", Callee::SaturatingSub),
-    ("wrapping_mul_assign", "*=", Callee::WrappingMul),
-    ("saturating_divide_assign", "/=", Callee::SaturatingDivide),
-    // The operators with a single semantics. They are listed here so that *every*
-    // operator is imported the same way when it is imported *as an operator*:
-    // `name as op`. Reading an import list then tells you which operators a file
-    // uses and, where it matters, which flavor, without the reader having to
-    // know which operators happen to be ambiguous.
-    //
-    // They have only one flavor, so there is nothing for the view to dispatch
-    // between — but the canonical is still a real `__builtin_*`, exactly as the
-    // multi-flavor operators' are. That uniformity is the point: **after import
-    // resolution an operator use is an ordinary call**, and no pass downstream of
-    // the loader has to know an operator was involved. These canonicals used to be
-    // the operator spelling itself — a *marker* rather than a callable name — which
-    // is what forced the loader to lower a bare `equal(a, b)` back into a
-    // primitive node so the call and the operator stayed one program. With a real
-    // canonical both spellings simply resolve to the same callee and that special
-    // case is gone.
-    ("equal", "==", Callee::Equal),
-    ("not_equal", "!=", Callee::NotEqual),
-    ("less_than", "<", Callee::LessThan),
-    ("greater_than", ">", Callee::GreaterThan),
-    ("less_than_or_equal", "<=", Callee::LessThanOrEqual),
-    ("greater_than_or_equal", ">=", Callee::GreaterThanOrEqual),
-    ("logical_and", "&&", Callee::LogicalAnd),
-    ("logical_or", "||", Callee::LogicalOr),
-    ("logical_not", "!", Callee::LogicalNot),
-    ("saturating_divide", "/", Callee::SaturatingDivide),
-    ("saturating_remainder", "%", Callee::SaturatingRemainder),
-    // The IEEE 754 operations: the float types never mix with the integers, so each
-    // operation has a name of its own, listed after the integer ones so a diagnostic
-    // that suggests an import offers the integer spelling first.
-    ("float_add", "+", Callee::FloatAdd),
-    ("float_sub", "-", Callee::FloatSub),
-    ("float_mul", "*", Callee::FloatMul),
-    ("float_div", "/", Callee::FloatDivide),
-    ("float_equal", "==", Callee::FloatEqual),
-    ("float_not_equal", "!=", Callee::FloatNotEqual),
-    ("float_less_than", "<", Callee::FloatLessThan),
-    ("float_greater_than", ">", Callee::FloatGreaterThan),
-    (
-        "float_less_than_or_equal",
-        "<=",
-        Callee::FloatLessThanOrEqual,
-    ),
-    (
-        "float_greater_than_or_equal",
-        ">=",
-        Callee::FloatGreaterThanOrEqual,
-    ),
-];
+/// The table lists the integer forms of an operator before the float ones, which is the order a
+/// diagnostic suggests them in. Where the plain operator has a callable `__builtin_*` impl a compound
+/// or step form shares it; `/=` shares `saturating_divide`'s.
+fn operator_builtins() -> &'static [(&'static str, &'static str, Callee)] {
+    static TABLE: std::sync::OnceLock<Vec<(&'static str, &'static str, Callee)>> =
+        std::sync::OnceLock::new();
+    TABLE.get_or_init(|| {
+        fn leak(text: String) -> &'static str {
+            Box::leak(text.into_boxed_str())
+        }
+        let hook = OPERATOR_TABLE_HOOK.get().expect(
+            "operator table hook not installed before reading the operators \
+             (call install_parser_hooks first)",
+        );
+        hook()
+            .into_iter()
+            .map(|(name, operator, implementation)| {
+                let callee = Callee::from_case_name(&implementation).unwrap_or_else(|| {
+                    panic!("the builtins table names `{implementation}`, which `Callee` has no arm for")
+                });
+                (leak(name), leak(operator), callee)
+            })
+            .collect()
+    })
+}
+
+/// The hook that reads the operator builtins, installed by the compiler with
+/// [`set_operator_table_hook`]: the dogfooded `operator_entries`, run through the embedding FFI.
+/// No native fallback.
+static OPERATOR_TABLE_HOOK: std::sync::OnceLock<fn() -> Vec<(String, String, String)>> =
+    std::sync::OnceLock::new();
+
+/// Install the operator table hook. Idempotent: the first install wins.
+pub fn set_operator_table_hook(hook: fn() -> Vec<(String, String, String)>) {
+    let _ = OPERATOR_TABLE_HOOK.set(hook);
+}
 
 /// The single [`BinOp`] a canonical `__builtin_*` impl performs, for the
 /// operators that have exactly one — the comparisons, the logical pair,
@@ -2987,7 +2943,7 @@ pub fn inherit_set_order(ret: Type, params: &[Type], args: &[Type]) -> Type {
     }
 }
 
-/// The named builtins that provide `op`, in [`OPERATOR_BUILTINS`] order —
+/// The named builtins that provide `op`, in [`operator_builtins`] order —
 /// non-empty exactly when `op` is an operator spelling, which is how the lints
 /// tell an operator call from a named one.
 ///
@@ -2996,7 +2952,7 @@ pub fn inherit_set_order(ret: Type, params: &[Type], args: &[Type]) -> Type {
 /// pairing from the dogfooded `operator_named_forms.aipl`), so nothing here
 /// generates that message any more.
 pub fn operator_named_forms(op: &str) -> Vec<&'static str> {
-    OPERATOR_BUILTINS
+    operator_builtins()
         .iter()
         .filter(|(_, o, _)| *o == op)
         .map(|(n, _, _)| *n)
@@ -3004,9 +2960,9 @@ pub fn operator_named_forms(op: &str) -> Vec<&'static str> {
 }
 
 /// If `name` is a named operator builtin, the `(operator, canonical impl)` it
-/// provides — see [`OPERATOR_BUILTINS`].
+/// provides — see [`operator_builtins`].
 pub fn operator_builtin(name: &str) -> Option<(&'static str, &'static Callee)> {
-    OPERATOR_BUILTINS
+    operator_builtins()
         .iter()
         .find(|(n, _, _)| *n == name)
         .map(|(_, op, canonical)| (*op, canonical))

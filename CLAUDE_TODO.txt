@@ -33,9 +33,6 @@ without (refinements; goal: `desugared` returns an Expr that cannot hold LetPatt
   `desugared` returns CoreExpr (Expr without LetPattern/ForPattern/ProviderShim throughout), checked. Left: pass the type on (the passes after desugar still take plain Expr: parse_and_partial_load, the loader's bake, ffi_ast), then drop their dead LetPattern/ForPattern/ProviderShim arms where the input is CoreExpr; the three alias chains (Core*) want a `without` comma list or one-step stacking; helpers generic over `<X: cases>` need a shallow `V without X` use to name their variant (a deep use on a variant base could name it too), and a closure that builds a literal is not held to the clean type (`.map(|x| Lit {..})` loses it, so loops/#[allow] in `mapped`); a tuple-typed annotation drops refinements of its elements; `{ field: value }` shorthand into a refinement alias; a bound slot can show as `$X#n` in some messages; a `match` whose arms mix plain and refined values
   once those hold: annotate `desugared`, then drop the dead LetPattern/ForPattern/ProviderShim arms downstream of desugar (item.aipl own_names, expr.aipl helpers shared with the surface); check ffi_ast.rs still decodes it. Same for Binding and Param::pattern
 
-docs:
-  struct fields (`tabulate`'s `Column { header, side }`) have no docs of their own, as a parameter and a variant slot now do; the `# ..` above a field is not read
-
 function values:
   a lambda whose return type only its body says does not wrap a bare tail into the optional its `?` made it (`|x| { half(x)?; 7 }` is "returns i64, but _? was expected"; write `some(7)`)
   `set x.push(v)` on a cell variable reads the cell into a local (rc 2) and writes it back, so the push copies the array each time; a `cell_take` that leaves the cell empty while the local holds the value would make it in place
@@ -65,7 +62,7 @@ error messages (regressions when the pinner replaced the checker's reporting; th
   lost hints: `unknown type "Span"` no longer says the type is a builtin and how to import it; an unimported variant constructor no longer says it isn't in scope / to import it or write `Variant.A`
   `unknown type "X"` in a signature lost the `fn "area":` context, and for an imported signature it is reported twice (at the call and at the declaration)
   bare `any` in a return type: was "declare <T: any> and return T", now `body returns any$1[], but the declared return type is any$2[]` (internal names, span moved off the type)
-  desugared names leak: `binding "__spat$376" is declared Q, but its value is P` (destructure, for-destructure) and `binding "__spread_base$0" ...` (spread) lost "two structs that merely share field names are not interchangeable"
+  desugared names leak: a spread of the wrong struct says `binding "__spread_base$0" is declared Q, but its value is P`; the destructure messages no longer leak `__spat$N` but, like the spread, lost "two structs that merely share field names are not interchangeable"
   `without []` mismatches: `its value is i64[]: nothing shows it is not []` says nothing a user can act on (was `its value is []`); a refinement is dropped from one side (`body returns Shape, ... Shape without Square without Dot`, `Shape has no constructor "Circle"`, `field access on non-struct value of type Shape` lost "(only Circle)"); `nonempty_first` lost "expects a non-empty array"
   builtins that take several shapes now name one: `len/map/zip_with/union expects ...` became `fn "map" arg 0: expected i64[], got i64` (map also takes an optional or a Span; union wants a set; the element type i64 is invented from the literal)
   a slice of a non-array reports `fn "len" arg 0: expected i64[], got i64` (the user never called len); `slice end: expected i64, got char` and a `Span` field mismatch became `an index must be an integer, got X` (lost slice/field context)
@@ -93,6 +90,7 @@ effects / shims:
   shim bindings cannot name a helper fn declared in a `.test` block (hoisted name is not resolved); cases use closures instead
 
 check:
+  a failed `assert(a == b)` should print what `a` and `b` were. Not at bake time: a generic helper taking both sides changes how `==` types them (refinements, set orders, integer literals), and interpolating needs `to_str` to render `Case<..>` and function values, which is a compile error today. Do it after typing (a pass over the typed tree sees final types and can skip what cannot render), or bind only non-literal sides at bake time once `to_str` renders those
   `.benchmark` blocks run in another process, so `check` counts them in its totals and prints their failures but gives them no row in the per-file listing; the assertion tally needs to cross back from the instrumented run
   converted print-and-compare tests carry ~10-50 extra allocations from the capture shim; where a function only printed out of convenience, make it return its value
   `aipl doc` unchecked against the placeholder function behind a top-level `test`/`benchmark` (private fns aren't listed, so probably fine)
@@ -137,9 +135,6 @@ mtg_metagame workarounds:
   `str[i]` is a byte (invalid UTF-8 chars show as �); fine for scanning, but no char iteration by code point
 
 join: `aipl_str_join` / `aipl_arr_join` (arr24.rs, the JIT symbol table, aipl-artifact's signatures) are the old ABI the checked-in dogfood.o still calls; codegen now emits the `_edged` entries, so after the next IR regeneration delete the old ones and let the `_edged` pair take their names
-
-handoff:
-  handoff's ir_is_behind_sources reads only crates/aipl-codegen/src/*.aipl (read_dir is not recursive), so an edit under lint/ does not trigger the pre-discovery IR regeneration; the gate then fails on a stale project compiler it cannot refill. It should walk the directory, or take the list from DOGFOOD_SOURCE_FILES
 
 parser library perf (builtin parse_json, 10MB: lex 0.77s / parse_cst 1.1s / lower 0.7s, vs ~1s for a hand-written parser; ~10 allocations and ~8k instructions per token):
   match_* thread a Step {kids, far: Far{3 arrays}} by value through every rule: refcount traffic on Far's arrays is ~30% of the parse
@@ -191,9 +186,6 @@ optimizer / destination-passing:
   leading-spread literals (`[..xs.map(f).join(), b]`) still build then copy
   unchecked push (Round 3 of the $into project)
 
-diagnostics:
-  spreading an optional into an array leaks the internal message "len expects an array, got i64?"
-
 codegen/types:
   `let gap = to_str(c).repeat(n);` then `match (d) { A => `{gap}{s}`, B => `{s}{gap}` }` renders gap as `['x', 'x']` (a char array) instead of its text; `let gap: str = ..` avoids it (builtin_pad.aipl carries the annotation). Likely the sunk/inlined `repeat` loses its str-ness in the interpolation
 
@@ -223,7 +215,6 @@ types:
   `filterable` bound so filter/collect_arms take lists, sets, dicts and optionals: staged plan in FILTERABLE.md
 
 lsp:
-  index changes on disk that no editor save announces (e.g. git checkout): watch the workspace's files; today the next request checks them itself
   lsp resolves the declaration name of `descendants_of_kind` in expr.aipl to the field `definition` in builtin_table.aipl (go-to-refs lists that field's uses); likely a resolution from another file attributed to the root (`file_of` in navigation.rs), unverified
   find-references of a keyword parameter of a private function still scans the workspace; only its own file can name it (`Navigation::is_file_local`)
 sets: a generic builtin can build a set of an element type that is refused when written (`s.set_map(f)` with `f` returning an array, so `#{i64[]}`); the checker should refuse the instance

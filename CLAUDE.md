@@ -652,12 +652,14 @@ would both answer `Add` and the flavor would be lost.
 | `%` | `saturating_remainder` | `&&` | `logical_and` |
 | `!` | `logical_not` | `\|\|` | `logical_or` |
 
-`OPERATOR_BUILTINS` (`crates/aipl-syntax/src/lib.rs`) is where the compiler
-declares these — extend it rather than adding a per-operator special case. The
-dogfooded side reads the same pairing from `operator_named_forms.aipl`
-(`crates/aipl-codegen/src/`), kept in the same order so the two diff line for
-line; `is_operator_name` is that table asked whether it has an answer. A new
-operator or flavor goes in both.
+The builtin table (`builtin_table.aipl`, `crates/aipl-codegen/src/`) is where
+the compiler declares these: a builtin that provides an operator carries
+`operator: some("==")`, and `implementation` when it runs another builtin's
+(`wrapping_increment` runs `wrapping_add`'s). Extend it rather than adding a
+per-operator special case. The Rust side reads the rows (`operator_builtin`,
+`operator_named_forms` in `aipl-syntax`) and the AIPL side asks the table
+(`operator_named_forms.aipl`, `is_operator_name`), so a new operator or flavor
+is one entry, listed after the flavors a diagnostic should suggest first.
 
 A bare operator import (`import { + }`) is refused by the **parser**, not the
 loader: `import_name` in `grammar_aipl.aipl` matches the operator and then

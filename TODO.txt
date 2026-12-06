@@ -930,7 +930,8 @@ loops:
   allow loops over spans to be i64, probably by using flex ints? maybe by allowing a type in the let?
 
 assert:
-  lets have assert baking detect when the assert is A == B and print the contents of A and B. (powerassert style)
+  fancier, powerasssert inspired assert printing. Needs:
+    to_str on any type (or maybe to_debug_str?)
   assert should show the column number as well as line number
   assert should not cause the test to stop, we can keep running the subsequent lines in most cases (e.g. past write file effects at least until all effects are shimmed) and then it gets baked into a return, not an abort. Then there is no such thing as ABORTING_BUILTINS
 

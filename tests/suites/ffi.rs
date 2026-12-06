@@ -1403,6 +1403,43 @@ fn the_builtins_table_lists_the_importable_callees() {
     }
 }
 
+/// The operator builtins the AIPL table lists, each with the operator and implementation it names, in
+/// the order a diagnostic suggests them.
+#[test]
+fn the_builtins_table_lists_the_operator_builtins() {
+    aipl::codegen::install_parser_hooks();
+    use aipl_syntax::ast::Callee;
+    let rows = aipl::codegen::operator_table();
+    let mut operators: Vec<&str> = rows.iter().map(|(_, op, _)| op.as_str()).collect();
+    operators.sort();
+    operators.dedup();
+    let declared: usize = operators
+        .iter()
+        .map(|op| aipl_syntax::operator_named_forms(op).len())
+        .sum();
+    assert_eq!(rows.len(), declared);
+    assert_eq!(rows.len(), 36);
+    for (name, operator, implementation) in &rows {
+        let (declared_operator, declared_impl) =
+            aipl_syntax::operator_builtin(name).unwrap_or_else(|| panic!("{name}"));
+        assert_eq!(operator, declared_operator, "{name}");
+        assert_eq!(
+            Callee::from_case_name(implementation).as_ref(),
+            Some(declared_impl),
+            "{name}"
+        );
+    }
+    // The order a diagnostic suggests them in.
+    for op in operators {
+        let table: Vec<&str> = rows
+            .iter()
+            .filter(|(_, o, _)| o == op)
+            .map(|(n, _, _)| n.as_str())
+            .collect();
+        assert_eq!(table, aipl_syntax::operator_named_forms(op), "{op}");
+    }
+}
+
 #[test]
 fn a_builtin_is_found_by_callee_and_by_name() {
     aipl::codegen::install_parser_hooks();

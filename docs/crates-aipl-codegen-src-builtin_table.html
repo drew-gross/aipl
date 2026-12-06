@@ -1020,6 +1020,51 @@
 
             </li>
 
+            <li id="item-Equal"><code>Equal</code>
+
+
+            </li>
+
+            <li id="item-NotEqual"><code>NotEqual</code>
+
+
+            </li>
+
+            <li id="item-LessThan"><code>LessThan</code>
+
+
+            </li>
+
+            <li id="item-GreaterThan"><code>GreaterThan</code>
+
+
+            </li>
+
+            <li id="item-LessThanOrEqual"><code>LessThanOrEqual</code>
+
+
+            </li>
+
+            <li id="item-GreaterThanOrEqual"><code>GreaterThanOrEqual</code>
+
+
+            </li>
+
+            <li id="item-LogicalAnd"><code>LogicalAnd</code>
+
+
+            </li>
+
+            <li id="item-LogicalOr"><code>LogicalOr</code>
+
+
+            </li>
+
+            <li id="item-LogicalNot"><code>LogicalNot</code>
+
+
+            </li>
+
             <li id="item-FloatAdd"><code>FloatAdd</code>
 
 
@@ -1066,51 +1111,6 @@
             </li>
 
             <li id="item-FloatGreaterThanOrEqual"><code>FloatGreaterThanOrEqual</code>
-
-
-            </li>
-
-            <li id="item-Equal"><code>Equal</code>
-
-
-            </li>
-
-            <li id="item-NotEqual"><code>NotEqual</code>
-
-
-            </li>
-
-            <li id="item-LessThan"><code>LessThan</code>
-
-
-            </li>
-
-            <li id="item-GreaterThan"><code>GreaterThan</code>
-
-
-            </li>
-
-            <li id="item-LessThanOrEqual"><code>LessThanOrEqual</code>
-
-
-            </li>
-
-            <li id="item-GreaterThanOrEqual"><code>GreaterThanOrEqual</code>
-
-
-            </li>
-
-            <li id="item-LogicalAnd"><code>LogicalAnd</code>
-
-
-            </li>
-
-            <li id="item-LogicalOr"><code>LogicalOr</code>
-
-
-            </li>
-
-            <li id="item-LogicalNot"><code>LogicalNot</code>
 
 
             </li>
@@ -1299,6 +1299,18 @@
 
             </li>
 
+            <li><code>operator: str? = none</code>
+
+              <div class="doc"><p>The operator a file imports it as (<code>equal as ==</code>), for a builtin that provides one.</p></div>
+
+            </li>
+
+            <li><code>implementation: Callee? = none</code>
+
+              <div class="doc"><p>The builtin whose implementation an operator builtin runs when it is not its own: <code>++</code> and <code>+=</code> run the plain <code>+</code>'s. See <code>implemented_by</code>.</p></div>
+
+            </li>
+
             <li><code>source: str? = none</code>
 
               <div class="doc"><p>The text of the builtin's own file when the table carries it: the compiler then needs no copy of the file on its disk to load the builtin.</p></div>
@@ -1306,6 +1318,36 @@
             </li>
 
           </ul>
+
+
+        </section>
+
+
+
+        <section class="item" id="item-implemented_by">
+          <h3>
+            <a class="anchor" href="#item-implemented_by">implemented_by</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn implemented_by(self: BuiltinEntry) -&#62; Callee</code></pre>
+
+          <div class="doc"><p>The builtin whose implementation the builtin <code>self</code> runs: its own, unless it is an operator's step or compound form, which runs the plain operator's.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-operator_entries">
+          <h3>
+            <a class="anchor" href="#item-operator_entries">operator_entries</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn operator_entries() -&#62; BuiltinEntry[]</code></pre>
+
+          <div class="doc"><p>Every builtin that provides an operator, in the order a diagnostic suggests them: the integer forms before the float ones, the step and compound forms last.</p></div>
+
 
 
         </section>
@@ -1417,6 +1459,92 @@
 
 
 
+        <section class="item" id="item-STEP_AND_COMPOUND_OPERATORS">
+          <h3>
+            <a class="anchor" href="#item-STEP_AND_COMPOUND_OPERATORS">STEP_AND_COMPOUND_OPERATORS</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>pub let STEP_AND_COMPOUND_OPERATORS: BuiltinEntry[] = [
+    BuiltinEntry {
+        arm: WrappingIncrement,
+        import_name: &#34;wrapping_increment&#34;,
+        definition: Declared,
+        operator: some(&#34;++&#34;),
+        implementation: some(WrappingAdd),
+    },
+    BuiltinEntry {
+        arm: SaturatingIncrement,
+        import_name: &#34;saturating_increment&#34;,
+        definition: Declared,
+        operator: some(&#34;++&#34;),
+        implementation: some(SaturatingAdd),
+    },
+    BuiltinEntry {
+        arm: WrappingDecrement,
+        import_name: &#34;wrapping_decrement&#34;,
+        definition: Declared,
+        operator: some(&#34;--&#34;),
+        implementation: some(WrappingSub),
+    },
+    BuiltinEntry {
+        arm: SaturatingDecrement,
+        import_name: &#34;saturating_decrement&#34;,
+        definition: Declared,
+        operator: some(&#34;--&#34;),
+        implementation: some(SaturatingSub),
+    },
+    BuiltinEntry {
+        arm: WrappingAddAssign,
+        import_name: &#34;wrapping_add_assign&#34;,
+        definition: Declared,
+        operator: some(&#34;+=&#34;),
+        implementation: some(WrappingAdd),
+    },
+    BuiltinEntry {
+        arm: SaturatingAddAssign,
+        import_name: &#34;saturating_add_assign&#34;,
+        definition: Declared,
+        operator: some(&#34;+=&#34;),
+        implementation: some(SaturatingAdd),
+    },
+    BuiltinEntry {
+        arm: WrappingSubAssign,
+        import_name: &#34;wrapping_sub_assign&#34;,
+        definition: Declared,
+        operator: some(&#34;-=&#34;),
+        implementation: some(WrappingSub),
+    },
+    BuiltinEntry {
+        arm: SaturatingSubAssign,
+        import_name: &#34;saturating_sub_assign&#34;,
+        definition: Declared,
+        operator: some(&#34;-=&#34;),
+        implementation: some(SaturatingSub),
+    },
+    BuiltinEntry {
+        arm: WrappingMulAssign,
+        import_name: &#34;wrapping_mul_assign&#34;,
+        definition: Declared,
+        operator: some(&#34;*=&#34;),
+        implementation: some(WrappingMul),
+    },
+    BuiltinEntry {
+        arm: SaturatingDivideAssign,
+        import_name: &#34;saturating_divide_assign&#34;,
+        definition: Declared,
+        operator: some(&#34;/=&#34;),
+        implementation: some(SaturatingDivide),
+    },
+]</code></pre>
+
+          <div class="doc"><p>The operator builtins whose arm is not one Rust has: the step and compound forms, each of which runs the plain operator's builtin (<code>implementation</code>). A file imports each under its operator (<code>wrapping_increment as ++</code>), so a lint can say which one a call is, and what to advise, without the written name.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-lint_table">
           <h3>
             <a class="anchor" href="#item-lint_table">lint_table</a>
@@ -1424,7 +1552,7 @@
           </h3>
           <pre class="signature"><code>pub fn lint_table() -&#62; BuiltinEntry[]</code></pre>
 
-          <div class="doc"><p>The table the lints read: the importable builtins, and the operator builtins that Rust resolves to another's callee. Each is a builtin the file imports under its operator (<code>wrapping_increment as ++</code>), so a lint can say which one a call is, and what to advise, without the written name.</p></div>
+          <div class="doc"><p>The table the lints read: the importable builtins, and the step and compound operator builtins.</p></div>
 
 
 
@@ -2267,6 +2395,7 @@
     BuiltinEntry {
         arm: WrappingAdd,
         import_name: &#34;wrapping_add&#34;,
+        operator: some(&#34;+&#34;),
         definition: Described(
             &#34;fn wrapping_add&#60;T: int&#62;(a: T, b: T) -&#62; T&#34;,
             &#34;Addition that wraps around on overflow. Import it as the operator: `wrapping_add as +`.&#34;,
@@ -2275,6 +2404,7 @@
     BuiltinEntry {
         arm: SaturatingAdd,
         import_name: &#34;saturating_add&#34;,
+        operator: some(&#34;+&#34;),
         definition: Described(
             &#34;fn saturating_add&#60;T: int&#62;(a: T, b: T) -&#62; T&#34;,
             &#34;Addition that stops at the type&#39;s largest value on overflow. Import it as the operator: `saturating_add as +`.&#34;,
@@ -2283,6 +2413,7 @@
     BuiltinEntry {
         arm: WrappingSub,
         import_name: &#34;wrapping_sub&#34;,
+        operator: some(&#34;-&#34;),
         definition: Described(
             &#34;fn wrapping_sub&#60;T: int&#62;(a: T, b: T) -&#62; T&#34;,
             &#34;Subtraction that wraps around on overflow. Import it as the operator: `wrapping_sub as -`.&#34;,
@@ -2291,6 +2422,7 @@
     BuiltinEntry {
         arm: SaturatingSub,
         import_name: &#34;saturating_sub&#34;,
+        operator: some(&#34;-&#34;),
         definition: Described(
             &#34;fn saturating_sub&#60;T: int&#62;(a: T, b: T) -&#62; T&#34;,
             &#34;Subtraction that stops at the type&#39;s smallest value on overflow. Import it as the operator: `saturating_sub as -`.&#34;,
@@ -2299,6 +2431,7 @@
     BuiltinEntry {
         arm: WrappingMul,
         import_name: &#34;wrapping_mul&#34;,
+        operator: some(&#34;*&#34;),
         definition: Described(
             &#34;fn wrapping_mul&#60;T: int&#62;(a: T, b: T) -&#62; T&#34;,
             &#34;Multiplication that wraps around on overflow. Import it as the operator: `wrapping_mul as *`.&#34;,
@@ -2307,6 +2440,7 @@
     BuiltinEntry {
         arm: SaturatingDivide,
         import_name: &#34;saturating_divide&#34;,
+        operator: some(&#34;/&#34;),
         definition: Described(
             &#34;fn saturating_divide&#60;T: int&#62;(a: T, b: T) -&#62; T&#34;,
             &#34;Division that never traps: it saturates where the result would not fit. Import it as the operator: `saturating_divide as /`.&#34;,
@@ -2315,6 +2449,7 @@
     BuiltinEntry {
         arm: SaturatingRemainder,
         import_name: &#34;saturating_remainder&#34;,
+        operator: some(&#34;%&#34;),
         definition: Described(
             &#34;fn saturating_remainder&#60;T: int&#62;(a: T, b: T) -&#62; T&#34;,
             &#34;The remainder of division, never trapping. Import it as the operator: `saturating_remainder as %`.&#34;,
@@ -2365,88 +2500,9 @@
         public: false,
     },
     BuiltinEntry {
-        arm: FloatAdd,
-        import_name: &#34;float_add&#34;,
-        definition: Described(
-            &#34;fn float_add&#60;T: float&#62;(a: T, b: T) -&#62; T&#34;,
-            &#34;Addition of IEEE 754 floats of one type; floats and integers never mix. Import it as the operator: `float_add as +`.&#34;,
-        ),
-    },
-    BuiltinEntry {
-        arm: FloatSub,
-        import_name: &#34;float_sub&#34;,
-        definition: Described(
-            &#34;fn float_sub&#60;T: float&#62;(a: T, b: T) -&#62; T&#34;,
-            &#34;Subtraction of IEEE 754 floats of one type; floats and integers never mix. Import it as the operator: `float_sub as -`.&#34;,
-        ),
-    },
-    BuiltinEntry {
-        arm: FloatMul,
-        import_name: &#34;float_mul&#34;,
-        definition: Described(
-            &#34;fn float_mul&#60;T: float&#62;(a: T, b: T) -&#62; T&#34;,
-            &#34;Multiplication of IEEE 754 floats of one type; floats and integers never mix. Import it as the operator: `float_mul as *`.&#34;,
-        ),
-    },
-    BuiltinEntry {
-        arm: FloatDivide,
-        import_name: &#34;float_div&#34;,
-        definition: Described(
-            &#34;fn float_div&#60;T: float&#62;(a: T, b: T) -&#62; T&#34;,
-            &#34;Division of IEEE 754 floats of one type; floats and integers never mix. Import it as the operator: `float_div as /`.&#34;,
-        ),
-    },
-    BuiltinEntry {
-        arm: FloatEqual,
-        import_name: &#34;float_equal&#34;,
-        definition: Described(
-            &#34;fn float_equal&#60;T: float&#62;(a: T, b: T) -&#62; bool&#34;,
-            &#34;Whether the two floats are equal (false when either is NaN). Import it as the operator: `float_equal as ==`.&#34;,
-        ),
-    },
-    BuiltinEntry {
-        arm: FloatNotEqual,
-        import_name: &#34;float_not_equal&#34;,
-        definition: Described(
-            &#34;fn float_not_equal&#60;T: float&#62;(a: T, b: T) -&#62; bool&#34;,
-            &#34;Whether the two floats differ (true when either is NaN). Import it as the operator: `float_not_equal as !=`.&#34;,
-        ),
-    },
-    BuiltinEntry {
-        arm: FloatLessThan,
-        import_name: &#34;float_less_than&#34;,
-        definition: Described(
-            &#34;fn float_less_than&#60;T: float&#62;(a: T, b: T) -&#62; bool&#34;,
-            &#34;Whether `a` is less than `b` (false when either is NaN). Import it as the operator: `float_less_than as &#60;`.&#34;,
-        ),
-    },
-    BuiltinEntry {
-        arm: FloatGreaterThan,
-        import_name: &#34;float_greater_than&#34;,
-        definition: Described(
-            &#34;fn float_greater_than&#60;T: float&#62;(a: T, b: T) -&#62; bool&#34;,
-            &#34;Whether `a` is greater than `b` (false when either is NaN). Import it as the operator: `float_greater_than as &#62;`.&#34;,
-        ),
-    },
-    BuiltinEntry {
-        arm: FloatLessThanOrEqual,
-        import_name: &#34;float_less_than_or_equal&#34;,
-        definition: Described(
-            &#34;fn float_less_than_or_equal&#60;T: float&#62;(a: T, b: T) -&#62; bool&#34;,
-            &#34;Whether `a` is less than or equal to `b` (false when either is NaN). Import it as the operator: `float_less_than_or_equal as &#60;=`.&#34;,
-        ),
-    },
-    BuiltinEntry {
-        arm: FloatGreaterThanOrEqual,
-        import_name: &#34;float_greater_than_or_equal&#34;,
-        definition: Described(
-            &#34;fn float_greater_than_or_equal&#60;T: float&#62;(a: T, b: T) -&#62; bool&#34;,
-            &#34;Whether `a` is greater than or equal to `b` (false when either is NaN). Import it as the operator: `float_greater_than_or_equal as &#62;=`.&#34;,
-        ),
-    },
-    BuiltinEntry {
         arm: Equal,
         import_name: &#34;equal&#34;,
+        operator: some(&#34;==&#34;),
         definition: Described(
             &#34;fn equal&#60;T: any&#62;(a: T, b: T) -&#62; bool&#34;,
             &#34;Whether the two values are equal. Import it as the operator: `equal as ==`.&#34;,
@@ -2455,6 +2511,7 @@
     BuiltinEntry {
         arm: NotEqual,
         import_name: &#34;not_equal&#34;,
+        operator: some(&#34;!=&#34;),
         definition: Described(
             &#34;fn not_equal&#60;T: any&#62;(a: T, b: T) -&#62; bool&#34;,
             &#34;Whether the two values differ. Import it as the operator: `not_equal as !=`.&#34;,
@@ -2463,6 +2520,7 @@
     BuiltinEntry {
         arm: LessThan,
         import_name: &#34;less_than&#34;,
+        operator: some(&#34;&#60;&#34;),
         definition: Described(
             &#34;fn less_than&#60;T: ord&#62;(a: T, b: T) -&#62; bool&#34;,
             &#34;Whether `a` is less than `b`. Import it as the operator: `less_than as &#60;`.&#34;,
@@ -2471,6 +2529,7 @@
     BuiltinEntry {
         arm: GreaterThan,
         import_name: &#34;greater_than&#34;,
+        operator: some(&#34;&#62;&#34;),
         definition: Described(
             &#34;fn greater_than&#60;T: ord&#62;(a: T, b: T) -&#62; bool&#34;,
             &#34;Whether `a` is greater than `b`. Import it as the operator: `greater_than as &#62;`.&#34;,
@@ -2479,6 +2538,7 @@
     BuiltinEntry {
         arm: LessThanOrEqual,
         import_name: &#34;less_than_or_equal&#34;,
+        operator: some(&#34;&#60;=&#34;),
         definition: Described(
             &#34;fn less_than_or_equal&#60;T: ord&#62;(a: T, b: T) -&#62; bool&#34;,
             &#34;Whether `a` is less than or equal to `b`. Import it as the operator: `less_than_or_equal as &#60;=`.&#34;,
@@ -2487,6 +2547,7 @@
     BuiltinEntry {
         arm: GreaterThanOrEqual,
         import_name: &#34;greater_than_or_equal&#34;,
+        operator: some(&#34;&#62;=&#34;),
         definition: Described(
             &#34;fn greater_than_or_equal&#60;T: ord&#62;(a: T, b: T) -&#62; bool&#34;,
             &#34;Whether `a` is greater than or equal to `b`. Import it as the operator: `greater_than_or_equal as &#62;=`.&#34;,
@@ -2495,6 +2556,7 @@
     BuiltinEntry {
         arm: LogicalAnd,
         import_name: &#34;logical_and&#34;,
+        operator: some(&#34;&#38;&#38;&#34;),
         definition: Described(
             &#34;fn logical_and(a: bool, b: bool) -&#62; bool&#34;,
             &#34;Whether both are true; `b` is not evaluated when `a` is false. Import it as the operator: `logical_and as &#38;&#38;`.&#34;,
@@ -2503,6 +2565,7 @@
     BuiltinEntry {
         arm: LogicalOr,
         import_name: &#34;logical_or&#34;,
+        operator: some(&#34;||&#34;),
         definition: Described(
             &#34;fn logical_or(a: bool, b: bool) -&#62; bool&#34;,
             &#34;Whether either is true; `b` is not evaluated when `a` is true. Import it as the operator: `logical_or as ||`.&#34;,
@@ -2511,9 +2574,100 @@
     BuiltinEntry {
         arm: LogicalNot,
         import_name: &#34;logical_not&#34;,
+        operator: some(&#34;!&#34;),
         definition: Described(
             &#34;fn logical_not(a: bool) -&#62; bool&#34;,
             &#34;Whether `a` is false. Import it as the operator: `logical_not as !`.&#34;,
+        ),
+    },
+    BuiltinEntry {
+        arm: FloatAdd,
+        import_name: &#34;float_add&#34;,
+        operator: some(&#34;+&#34;),
+        definition: Described(
+            &#34;fn float_add&#60;T: float&#62;(a: T, b: T) -&#62; T&#34;,
+            &#34;Addition of IEEE 754 floats of one type; floats and integers never mix. Import it as the operator: `float_add as +`.&#34;,
+        ),
+    },
+    BuiltinEntry {
+        arm: FloatSub,
+        import_name: &#34;float_sub&#34;,
+        operator: some(&#34;-&#34;),
+        definition: Described(
+            &#34;fn float_sub&#60;T: float&#62;(a: T, b: T) -&#62; T&#34;,
+            &#34;Subtraction of IEEE 754 floats of one type; floats and integers never mix. Import it as the operator: `float_sub as -`.&#34;,
+        ),
+    },
+    BuiltinEntry {
+        arm: FloatMul,
+        import_name: &#34;float_mul&#34;,
+        operator: some(&#34;*&#34;),
+        definition: Described(
+            &#34;fn float_mul&#60;T: float&#62;(a: T, b: T) -&#62; T&#34;,
+            &#34;Multiplication of IEEE 754 floats of one type; floats and integers never mix. Import it as the operator: `float_mul as *`.&#34;,
+        ),
+    },
+    BuiltinEntry {
+        arm: FloatDivide,
+        import_name: &#34;float_div&#34;,
+        operator: some(&#34;/&#34;),
+        definition: Described(
+            &#34;fn float_div&#60;T: float&#62;(a: T, b: T) -&#62; T&#34;,
+            &#34;Division of IEEE 754 floats of one type; floats and integers never mix. Import it as the operator: `float_div as /`.&#34;,
+        ),
+    },
+    BuiltinEntry {
+        arm: FloatEqual,
+        import_name: &#34;float_equal&#34;,
+        operator: some(&#34;==&#34;),
+        definition: Described(
+            &#34;fn float_equal&#60;T: float&#62;(a: T, b: T) -&#62; bool&#34;,
+            &#34;Whether the two floats are equal (false when either is NaN). Import it as the operator: `float_equal as ==`.&#34;,
+        ),
+    },
+    BuiltinEntry {
+        arm: FloatNotEqual,
+        import_name: &#34;float_not_equal&#34;,
+        operator: some(&#34;!=&#34;),
+        definition: Described(
+            &#34;fn float_not_equal&#60;T: float&#62;(a: T, b: T) -&#62; bool&#34;,
+            &#34;Whether the two floats differ (true when either is NaN). Import it as the operator: `float_not_equal as !=`.&#34;,
+        ),
+    },
+    BuiltinEntry {
+        arm: FloatLessThan,
+        import_name: &#34;float_less_than&#34;,
+        operator: some(&#34;&#60;&#34;),
+        definition: Described(
+            &#34;fn float_less_than&#60;T: float&#62;(a: T, b: T) -&#62; bool&#34;,
+            &#34;Whether `a` is less than `b` (false when either is NaN). Import it as the operator: `float_less_than as &#60;`.&#34;,
+        ),
+    },
+    BuiltinEntry {
+        arm: FloatGreaterThan,
+        import_name: &#34;float_greater_than&#34;,
+        operator: some(&#34;&#62;&#34;),
+        definition: Described(
+            &#34;fn float_greater_than&#60;T: float&#62;(a: T, b: T) -&#62; bool&#34;,
+            &#34;Whether `a` is greater than `b` (false when either is NaN). Import it as the operator: `float_greater_than as &#62;`.&#34;,
+        ),
+    },
+    BuiltinEntry {
+        arm: FloatLessThanOrEqual,
+        import_name: &#34;float_less_than_or_equal&#34;,
+        operator: some(&#34;&#60;=&#34;),
+        definition: Described(
+            &#34;fn float_less_than_or_equal&#60;T: float&#62;(a: T, b: T) -&#62; bool&#34;,
+            &#34;Whether `a` is less than or equal to `b` (false when either is NaN). Import it as the operator: `float_less_than_or_equal as &#60;=`.&#34;,
+        ),
+    },
+    BuiltinEntry {
+        arm: FloatGreaterThanOrEqual,
+        import_name: &#34;float_greater_than_or_equal&#34;,
+        operator: some(&#34;&#62;=&#34;),
+        definition: Described(
+            &#34;fn float_greater_than_or_equal&#60;T: float&#62;(a: T, b: T) -&#62; bool&#34;,
+            &#34;Whether `a` is greater than or equal to `b` (false when either is NaN). Import it as the operator: `float_greater_than_or_equal as &#62;=`.&#34;,
         ),
     },
 ]</code></pre>
