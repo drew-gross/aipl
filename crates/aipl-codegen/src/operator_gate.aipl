@@ -1,14 +1,16 @@
-# Operators are imported to be used: what is wrong with the first use of one a file has not
-# imported, or of an imported operator builtin called with the wrong number of arguments.
+# Operators are imported to be used: what is wrong with each use of one a file has not imported,
+# or of an imported operator builtin called with the wrong number of arguments.
 
 import {
     Span,
+    collect_arms,
     contains,
     contains_key,
     equal as ==,
     find_if,
     first,
     get,
+    join,
     len,
     logical_and as &&,
     logical_not as !,
@@ -24,9 +26,9 @@ import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 # A use of an operator that the file's imports do not allow, at the expression using it.
 pub struct OperatorProblem { message: str, span: Span }
 
-# The first problem in `body`, outermost and leftmost first. `bound` has every name the file can
+# Every problem in `body`, outermost and leftmost first. `bound` has every name the file can
 # use, each with the operator builtin it stands for when it stands for one.
-pub fn operator_problem(body: Expr, bound: #{str: str?}) -> OperatorProblem? {
+pub fn operator_problems(body: Expr, bound: #{str: str?}) -> OperatorProblem[] {
     let here = match (body.kind) {
         // Unary `-` is the one operator with no named builtin, so it is a node of its own.
         Neg(..) => unimported("-", bound),
@@ -39,27 +41,30 @@ pub fn operator_problem(body: Expr, bound: #{str: str?}) -> OperatorProblem? {
         }),
         _ => none,
     };
-    if (let some(message) = here) { return some(OperatorProblem { message, span: body.span }); };
-    for (let child : body.subexprs()) {
-        if (let some(problem) = operator_problem(child, bound)) { return some(problem); };
-    }
-    none
+    [
+        ..here.map(|message| OperatorProblem { message, span: body.span }),
+        ..body.subexprs().map(|child| operator_problems(child, bound)).join(),
+    ]
 }.test({
-    fn problem(source: str, bound: #{str: str?}) -> str? {
+    fn problems(source: str, bound: #{str: str?}) -> str[] {
         let parsed = parse_and_bake(source, "t.aipl");
-        let ok(PartialLoad { program }) = parsed else (err(..)) { return some("does not parse"); };
-        for (let item : program.items) {
-            if (let LoweredFn(f) = item) {
-                if (let some(found) = operator_problem(f.body, bound)) {
-                    return some(found.message);
-                };
-            };
-        }
-        none
+        let ok(PartialLoad { program }) = parsed else (err(..)) { return ["does not parse"]; };
+        program.items
+            .collect_arms::<LoweredFn>()
+            $0
+            .map(|f| operator_problems(f.body, bound)$message)
+            .join()
     }
+    fn problem(source: str, bound: #{str: str?}) -> str? { problems(source, bound).first() }
 
     let missing = """operator "==" must be imported: add `import { equal as == } from builtins;`""";
     assert(problem("fn f() { g(1 == 2) }", #{})? == missing);
+    // Every use is reported, outermost and leftmost first.
+    assert(problems("fn f(x: i64) { g(1 == 2, -x != 4) }", #{}) == [
+        missing,
+        """operator "!=" must be imported: add `import { not_equal as != } from builtins;`""",
+        """operator "-" must be imported: add `import { wrapping_sub as - } from builtins;`""",
+    ]);
     assert(problem("fn f() { g(1 == 2) }", #{"==": some("equal")}) == none);
     assert(
         problem(

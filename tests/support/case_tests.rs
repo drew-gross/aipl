@@ -436,6 +436,7 @@ case_tests! {
     cases_imports_err_operator_builtin_bare_arity = "cases/imports/err_operator_builtin_bare_arity",
     cases_imports_err_operator_imported_twice = "cases/imports/err_operator_imported_twice",
     cases_imports_err_operator_not_imported = "cases/imports/err_operator_not_imported",
+    cases_imports_err_operators_not_imported_all = "cases/imports/err_operators_not_imported_all",
     cases_imports_err_type_error_in_imported_file = "cases/imports/err_type_error_in_imported_file",
     cases_imports_err_unknown_type_in_imported_signature = "cases/imports/err_unknown_type_in_imported_signature",
     cases_imports_import_alias = "cases/imports/import_alias",

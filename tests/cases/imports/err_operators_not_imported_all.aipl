@@ -1,0 +1,25 @@
+# Every operator the file's imports do not allow is reported, in the order they are first written.
+# Each is reported once, at its first use, however often it is used again: `<` three times across
+# `f` and `g`, `+` three times in `f`, and `*` once.
+
+fn f(a: i64, b: i64) -> i64 { if (a < b) { a + b } else if (a < 2 * b) { a + b + b } else { b } }
+
+fn g(a: i64, b: i64) -> bool { a < b }
+--- check --compile ---
+error: operator "<" must be imported: add `import { less_than as < } from builtins;`
+ --> ./tests/cases/imports/err_operators_not_imported_all.aipl:5:35
+  |
+5 | fn f(a: i64, b: i64) -> i64 { if (a < b) { a + b } else if (a < 2 * b) { a + b + b } else { b } }
+  |                                   ^^^^^
+
+error: operator "+" must be imported: add `import { wrapping_add as + } from builtins;`
+ --> ./tests/cases/imports/err_operators_not_imported_all.aipl:5:44
+  |
+5 | fn f(a: i64, b: i64) -> i64 { if (a < b) { a + b } else if (a < 2 * b) { a + b + b } else { b } }
+  |                                            ^^^^^
+
+error: operator "*" must be imported: add `import { wrapping_mul as * } from builtins;`
+ --> ./tests/cases/imports/err_operators_not_imported_all.aipl:5:65
+  |
+5 | fn f(a: i64, b: i64) -> i64 { if (a < b) { a + b } else if (a < 2 * b) { a + b + b } else { b } }
+  |                                                                 ^^^^^

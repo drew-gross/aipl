@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-codegen/src/operator_gate.aipl</code></h1>
 
-      <div class="module-doc"><p>Operators are imported to be used: what is wrong with the first use of one a file has not imported, or of an imported operator builtin called with the wrong number of arguments.</p></div>
+      <div class="module-doc"><p>Operators are imported to be used: what is wrong with each use of one a file has not imported, or of an imported operator builtin called with the wrong number of arguments.</p></div>
 
 
 
@@ -37,14 +37,14 @@
 
 
 
-        <section class="item" id="item-operator_problem">
+        <section class="item" id="item-operator_problems">
           <h3>
-            <a class="anchor" href="#item-operator_problem">operator_problem</a>
+            <a class="anchor" href="#item-operator_problems">operator_problems</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn operator_problem(body: Expr, bound: #{str: str?}) -&#62; OperatorProblem?</code></pre>
+          <pre class="signature"><code>pub fn operator_problems(body: Expr, bound: #{str: str?}) -&#62; OperatorProblem[]</code></pre>
 
-          <div class="doc"><p>The first problem in <code>body</code>, outermost and leftmost first. <code>bound</code> has every name the file can use, each with the operator builtin it stands for when it stands for one.</p></div>
+          <div class="doc"><p>Every problem in <code>body</code>, outermost and leftmost first. <code>bound</code> has every name the file can use, each with the operator builtin it stands for when it stands for one.</p></div>
 
 
 
