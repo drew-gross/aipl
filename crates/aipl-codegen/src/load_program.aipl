@@ -6,9 +6,11 @@ import {
     as_case,
     collect_arms,
     collect_some,
+    contains,
     contains_key,
     equal as ==,
     filter,
+    find_if,
     get,
     insert_key,
     is_empty,
@@ -18,6 +20,8 @@ import {
     logical_not as !,
     logical_or as ||,
     map,
+    map_err,
+    map_ok,
     not_equal as !=,
     push,
     sort_by,
@@ -26,32 +30,45 @@ import {
 import { Unresolved } from "./builtin_table.aipl";
 import { Call, Expr, Ident, Spelled, descendants, map_subexprs } from "./expr.aipl";
 import {
-    CaseParam,
     Const,
     Declared,
-    FieldDecl,
     Function,
     LoweredFn,
-    Param,
     Private,
     Refinement,
     Signature,
     Struct,
-    StructDecl,
     Variant,
-    VariantCase,
-    VariantDecl,
     constant_initializer_name,
     is_const_literal,
     is_test_code,
+    map_roots,
+    roots,
     show_item,
 } from "./item.aipl";
 import { SpanStr } from "./lexer.aipl";
-import { Diagnostic, LoadedFile, Pending, Text, load_files } from "./load_files.aipl";
+import { Diagnostic, LoadedFile, Pending, Text, file_source, load_files } from "./load_files.aipl";
+import { Expanded, RefinementFault, expand_refinements } from "./refinements.aipl";
 
 # Where a constant is used, for the language server and the unused-constant check: the global name
 # of the item holding the use, the name as written there, and the constant it names.
 struct ConstantUse { holder: str, span: Span, target: str }
+
+# `self`, a refinement that cannot be expanded, as a problem in the file that declares it, when one
+# does: an arm type's declaration is the program's, and no file's.
+fn diagnosed_in(self: RefinementFault, files: LoadedFile[], project_root: str?) -> Diagnostic {
+    let declaring = files.find_if(|file| file.rewritten
+        .collect_arms::<Refinement>()
+        $0
+        $name
+        $text
+        .contains(self.name));
+    Diagnostic {
+        message: self.message,
+        span: some(self.span),
+        file: declaring.map(|file| file_source(file.path, file.source, project_root)),
+    }
+}
 
 # What a load makes: the files it read, in the order they were loaded, and the items of all of them
 # as one list.
@@ -72,7 +89,12 @@ pub fn load_program(
     builtin_dir: str,
 ) !read_files -> LoadedProgram!Diagnostic[] {
     let files = load_files(roots, root, project_root, builtin_dir)?;
-    let Substituted { items, constant_uses } = files.merged_items(root).substitute_constants();
+    let Substituted { items as substituted, constant_uses } = files
+        .merged_items(root)
+        .substitute_constants();
+    let Expanded { items } = substituted
+        .expand_refinements()
+        .map_err(|fault| [fault.diagnosed_in(files, project_root)])?;
     ok(LoadedProgram { files, items, constant_uses })
 }.test({
     shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
@@ -116,6 +138,34 @@ pub fn load_program(
         )?;
         assert(items.len() == 1);
         assert(constant_uses$target == ["VOWELS"]);
+    };
+
+    // A named refinement is its target wherever it is written, and its declaration is gone; one
+    // that breaks the rules is a problem in the file that declares it.
+    shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
+        let LoadedProgram { items } = load_program(
+            [Text("./main.aipl", "variant V = A | B variant W = V without B fn f(x: W) { }")],
+            "./main.aipl",
+            none,
+            "/builtins",
+        )?;
+        assert(items$show_item() == ["variant V(A | B)", "fn f(x: Without(V, B)) = ()"]);
+        let refused = load_program(
+            [Text("./main.aipl", "variant V = A | B variant W = V without Z")],
+            "./main.aipl",
+            none,
+            "/builtins",
+        );
+        assert(
+            refused.map_ok(|loaded| loaded.items.len()).map_err(|found| found$message) == err([
+                `"W" leaves out "Z", but V has no such case`,
+            ]),
+        );
+        assert(
+            refused
+                .map_ok(|loaded| loaded.items.len())
+                .map_err(|found| found$file.collect_some()$label) == err(["./main.aipl"]),
+        );
     };
 
     // Files are put together in the order of their paths, and each keeps its tests.
@@ -238,54 +288,6 @@ fn spliced(self: Expr, values: #{str: Expr}) -> Expr {
             self
         },
         _ => self.map_subexprs(|child| child.spliced(values)),
-    }
-}
-
-# The expressions a declaration holds at its roots: a function's body and the defaults of its
-# parameters, the defaults of a struct's fields, and of the payload slots of a variant's cases. A
-# default is spliced into call sites, so a constant used in one is substituted here like any other
-# use.
-fn roots(self: Declared) -> Expr[] {
-    match (self) {
-        LoweredFn(f) => [..f.sig.params$default.collect_some(), f.body],
-        Struct(s) => s.fields$default.collect_some(),
-        Variant(v) => v.cases.map(|case| case.payload$default.collect_some()).join(),
-        Refinement(..) | Const(..) => [],
-    }
-}
-
-# `self` with `f` applied to each of its roots, in place.
-fn map_roots(self: Declared, f: (Expr) -> Expr) -> Declared {
-    match (self) {
-        LoweredFn(function) => LoweredFn(Function {
-            ..function,
-            sig: Signature {
-                ..function.sig,
-                params: function.sig.params.map(|param| Param {
-                    ..param,
-                    default: param.default.map(f),
-                }),
-            },
-            body: f(function.body),
-        }),
-        Struct(declared) => Struct(StructDecl {
-            ..declared,
-            fields: declared.fields.map(|field| FieldDecl {
-                ..field,
-                default: field.default.map(f),
-            }),
-        }),
-        Variant(declared) => Variant(VariantDecl {
-            ..declared,
-            cases: declared.cases.map(|case| VariantCase {
-                ..case,
-                payload: case.payload.map(|slot| CaseParam {
-                    ..slot,
-                    default: slot.default.map(f),
-                }),
-            }),
-        }),
-        Refinement(..) | Const(..) => self,
     }
 }
 

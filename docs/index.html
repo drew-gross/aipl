@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">266 files, 2685 items.</p>
+      <p class="summary">267 files, 2709 items.</p>
 
       <ul class="files">
 
@@ -1769,6 +1769,16 @@
 
             <li>
               <a href="crates-aipl-codegen-src-item.html#item-item_names"><code>item_names</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-item.html#item-roots"><code>roots</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-item.html#item-map_roots"><code>map_roots</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -3927,7 +3937,7 @@
           <p class="file-summary">Every file of the program a queue of roots starts: the files in it, the files they import, the AIPL-implemented builtins all of those reach, and so on until nothing new is wanted. A file is read, parsed and linted, scanned for what it imports, and what it imports is queued. What comes back is every file in the order it was loaded, a file's index being its place in that order; it is in the name of everything the file defines (<code>__m&lt;N&gt;__f</code>). Each file also comes back with the names it defines itself, mapped to their global ones, which is the root's own names for the root.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-load_files.html#private">38 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-load_files.html#private">36 private</a></span>
 
 
           <ul class="items">
@@ -3943,12 +3953,22 @@
             </li>
 
             <li>
+              <a href="crates-aipl-codegen-src-load_files.html#item-FileSource"><code>FileSource</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
               <a href="crates-aipl-codegen-src-load_files.html#item-Diagnostic"><code>Diagnostic</code></a>
               <span class="kind kind-struct">struct</span>
             </li>
 
             <li>
               <a href="crates-aipl-codegen-src-load_files.html#item-load_files"><code>load_files</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-load_files.html#item-file_source"><code>file_source</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -3962,7 +3982,7 @@
           <p class="file-summary">A program loaded: every file <code>load_files</code> reads, and their items put together into the one list a program is, with the top-level constants substituted away.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-load_program.html#private">14 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-load_program.html#private">13 private</a></span>
 
 
           <ul class="items">
@@ -4335,6 +4355,41 @@
 
             <li>
               <a href="crates-aipl-codegen-src-promote_type_vars.html#item-promote_type_vars"><code>promote_type_vars</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-codegen-src-refinements.html">crates/aipl-codegen/src/refinements.aipl</a>
+
+          <p class="file-summary">Named refinements (<code>variant W = V without C</code>) expanded away: every mention of one replaced by the type it stands for, and the declarations dropped, so nothing past the loader knows a type can have a second name.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-codegen-src-refinements.html#private">19 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-refinements.html#item-RefinementFault"><code>RefinementFault</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-refinements.html#item-ExpandedRefinement"><code>ExpandedRefinement</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-refinements.html#item-Expanded"><code>Expanded</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-refinements.html#item-expand_refinements"><code>expand_refinements</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 

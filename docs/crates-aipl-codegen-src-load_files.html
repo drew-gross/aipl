@@ -151,6 +151,21 @@
 
 
 
+        <section class="item" id="item-FileSource">
+          <h3>
+            <a class="anchor" href="#item-FileSource">FileSource</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct FileSource</code></pre>
+
+          <div class="doc"><p>One file as a diagnostic names it.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-Diagnostic">
           <h3>
             <a class="anchor" href="#item-Diagnostic">Diagnostic</a>
@@ -174,6 +189,21 @@
           <pre class="signature"><code>pub fn load_files(roots: Pending[], root: str, project_root: str?, builtin_dir: str, cached: #{str: LoadedFile} = #{}) !read_files -&#62; LoadedFile[]!Diagnostic[]</code></pre>
 
           <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-file_source">
+          <h3>
+            <a class="anchor" href="#item-file_source">file_source</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn file_source(path: str, source: str, project_root: str?) -&#62; FileSource</code></pre>
+
+          <div class="doc"><p>The file at <code>path</code> with text <code>source</code>, as a diagnostic names it.</p></div>
 
 
 
@@ -378,21 +408,6 @@
 
 
 
-        <section class="item" id="item-FileSource">
-          <h3>
-            <a class="anchor" href="#item-FileSource">FileSource</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct FileSource</code></pre>
-
-          <div class="doc"><p>One file as a diagnostic names it.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-Note">
           <h3>
             <a class="anchor" href="#item-Note">Note</a>
@@ -581,21 +596,6 @@
           <pre class="signature"><code>fn unprovided_imports(self: LoadedFile, tried: #{str: FileResult}, supplied: #{str}, project_root: str?) -&#62; Diagnostic[]</code></pre>
 
           <div class="doc"><p>The imports <code>self</code> makes of a source the caller was to supply and did not, each as the problem it is. <code>tried</code> is by the path of every file there was an attempt to load, and <code>supplied</code> the paths of the sources there are.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-file_source">
-          <h3>
-            <a class="anchor" href="#item-file_source">file_source</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn file_source(path: str, source: str, project_root: str?) -&#62; FileSource</code></pre>
-
-          <div class="doc"><p>The file at <code>path</code> with text <code>source</code>, as a diagnostic names it.</p></div>
 
 
 

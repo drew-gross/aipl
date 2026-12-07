@@ -2274,6 +2274,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./builtin_files.aipl",
     "./load_files.aipl",
     "./load_program.aipl",
+    "./refinements.aipl",
     // The formatter: `format_source` is the whole pipeline, and its walker
     // parses with the same `aipl_parse_file` every compile calls — which is why
     // it lives in this artifact rather than one of its own. It used to have

@@ -59,6 +59,21 @@
 
 
 
+        <section class="item" id="item-diagnosed_in">
+          <h3>
+            <a class="anchor" href="#item-diagnosed_in">diagnosed_in</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn diagnosed_in(self: RefinementFault, files: LoadedFile[], project_root: str?) -&#62; Diagnostic</code></pre>
+
+          <div class="doc"><p><code>self</code>, a refinement that cannot be expanded, as a problem in the file that declares it, when one does: an arm type's declaration is the program's, and no file's.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-LoadedProgram">
           <h3>
             <a class="anchor" href="#item-LoadedProgram">LoadedProgram</a>
@@ -175,36 +190,6 @@
           <pre class="signature"><code>fn spliced(self: Expr, values: #{str: Expr}) -&#62; Expr</code></pre>
 
           <div class="doc"><p><code>self</code> with each use of a constant in <code>values</code> replaced by its value, keeping the use's own spans so that a diagnostic about the value points at where it was written.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-roots">
-          <h3>
-            <a class="anchor" href="#item-roots">roots</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn roots(self: Declared) -&#62; Expr[]</code></pre>
-
-          <div class="doc"><p>The expressions a declaration holds at its roots: a function's body and the defaults of its parameters, the defaults of a struct's fields, and of the payload slots of a variant's cases. A default is spliced into call sites, so a constant used in one is substituted here like any other use.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-map_roots">
-          <h3>
-            <a class="anchor" href="#item-map_roots">map_roots</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn map_roots(self: Declared, f: (Expr) -&#62; Expr) -&#62; Declared</code></pre>
-
-          <div class="doc"><p><code>self</code> with <code>f</code> applied to each of its roots, in place.</p></div>
 
 
 

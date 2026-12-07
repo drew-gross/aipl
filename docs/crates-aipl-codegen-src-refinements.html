@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>crates/aipl-codegen/src/refinements.aipl — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1><code>crates/aipl-codegen/src/refinements.aipl</code></h1>
+
+      <div class="module-doc"><p>Named refinements (<code>variant W = V without C</code>) expanded away: every mention of one replaced by the type it stands for, and the declarations dropped, so nothing past the loader knows a type can have a second name.</p><p>A refinement may refine another (<code>variant X = W without D</code>), so each target is expanded against the rest, and one that reaches itself is refused. The arm type of a variant's case (<code>Case@Variant</code>, what the loader resolves a case's name to where a type goes) is expanded the same way, from declarations the program never wrote: it is its variant less every other case, which is the type <code>xs.collect_arms::&lt;Case&gt;()</code> has for its elements.</p></div>
+
+
+
+      <section class="group">
+        <h2 id="public">Public</h2>
+
+
+        <section class="item" id="item-RefinementFault">
+          <h3>
+            <a class="anchor" href="#item-RefinementFault">RefinementFault</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct RefinementFault</code></pre>
+
+          <div class="doc"><p>A refinement that cannot be expanded, or whose target breaks the rules of one: the name of its declaration, what is wrong, and where the declaration is written.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-ExpandedRefinement">
+          <h3>
+            <a class="anchor" href="#item-ExpandedRefinement">ExpandedRefinement</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct ExpandedRefinement</code></pre>
+
+          <div class="doc"><p>A refinement declaration with its target expanded.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Expanded">
+          <h3>
+            <a class="anchor" href="#item-Expanded">Expanded</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Expanded</code></pre>
+
+          <div class="doc"><p><code>self</code> with the declarations gone and every mention expanded, and each declaration's own target as it expands, used or not.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-expand_refinements">
+          <h3>
+            <a class="anchor" href="#item-expand_refinements">expand_refinements</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn expand_refinements(self: Declared[]) -&#62; Expanded!RefinementFault</code></pre>
+
+          <div class="doc"><p><code>self</code> with every named refinement replaced by what it stands for. The declarations' own targets are expanded first, in the order they are written, then every use, so which of several faults is reported does not depend on a map. A declaration that nothing mentions leaves no type behind for the checker to validate, so each is held here to the rules for a <code>variant W = V without C</code>: what it refines must be a variant, and each case it leaves out one that variant has. The checker holds a written <code>V without C</code> to the same rules.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-settled">
+          <h3>
+            <a class="anchor" href="#item-settled">settled</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn settled(self: Ty, decls: #{str: RefinementDecl}) -&#62; Ty</code></pre>
+
+          <div class="doc"><p><code>self</code> as it stands once every refinement in it is expanded, or as it is when one cannot be.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-expanded">
+          <h3>
+            <a class="anchor" href="#item-expanded">expanded</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn expanded(self: Ty, decls: #{str: RefinementDecl}, stack: str[]) -&#62; Ty!RefinementFault</code></pre>
+
+          <div class="doc"><p><code>self</code> with every refinement in it replaced, recursively. <code>stack</code> holds the refinements being expanded, which is how a cycle is told from a chain.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-pair_expanded">
+          <h3>
+            <a class="anchor" href="#item-pair_expanded">pair_expanded</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn pair_expanded(first: Ty, second: Ty, decls: #{str: RefinementDecl}, stack: str[]) -&#62; (Ty, Ty)!RefinementFault</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-fn_expanded">
+          <h3>
+            <a class="anchor" href="#item-fn_expanded">fn_expanded</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn fn_expanded(params: Ty[], returned: Ty, effects: str[], mutating: bool, decls: #{str: RefinementDecl}, stack: str[]) -&#62; Ty!RefinementFault</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-generic_use">
+          <h3>
+            <a class="anchor" href="#item-generic_use">generic_use</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn generic_use(self: Ty, name: str, args: Ty[], decls: #{str: RefinementDecl}, stack: str[]) -&#62; Ty!RefinementFault</code></pre>
+
+          <div class="doc"><p><code>self</code>, the type <code>Generic(name, args)</code>, expanded: its arguments first, then itself when <code>name</code> is a refinement.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-refinement_use">
+          <h3>
+            <a class="anchor" href="#item-refinement_use">refinement_use</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn refinement_use(self: Ty, name: str, args: Ty[], decls: #{str: RefinementDecl}, stack: str[]) -&#62; Ty!RefinementFault</code></pre>
+
+          <div class="doc"><p><code>self</code>, a mention of <code>name</code> given <code>args</code>, replaced by the target of the refinement of that name, if it is one.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-substituted">
+          <h3>
+            <a class="anchor" href="#item-substituted">substituted</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn substituted(self: Ty, types: #{str: Ty}) -&#62; Ty</code></pre>
+
+          <div class="doc"><p><code>self</code> with each type variable of <code>types</code> replaced by its type.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-qualified_names">
+          <h3>
+            <a class="anchor" href="#item-qualified_names">qualified_names</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn qualified_names(self: Ty) -&#62; str[]</code></pre>
+
+          <div class="doc"><p>The names written in <code>self</code> that are an arm type's, <code>Case@Variant</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-arm_type_decls">
+          <h3>
+            <a class="anchor" href="#item-arm_type_decls">arm_type_decls</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn arm_type_decls(self: Declared[]) -&#62; RefinementDecl[]</code></pre>
+
+          <div class="doc"><p>The declarations of the arm types <code>self</code> writes. Only the ones it mentions are declared, found by reading every type it holds. A generic variant's arm type takes the variant's own type arguments (<code>Some&lt;i64&gt;</code>), which is what declaring it with the variant's type parameters makes it do.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-arm_type_decl">
+          <h3>
+            <a class="anchor" href="#item-arm_type_decl">arm_type_decl</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn arm_type_decl(self: VariantDecl, case: VariantCase) -&#62; RefinementDecl</code></pre>
+
+          <div class="doc"><p>The declaration of the arm type of <code>case</code>, a case of <code>self</code>: <code>self</code> less every other case, folded in declaration order as <code>collect_arms</code> types its result, so the two spell one type.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-target_fault">
+          <h3>
+            <a class="anchor" href="#item-target_fault">target_fault</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn target_fault(self: ExpandedRefinement, cases: #{str: str[]}) -&#62; RefinementFault?</code></pre>
+
+          <div class="doc"><p>What is wrong with the target of <code>self</code>, a refinement that has been expanded, when anything is. <code>cases</code> has the case names of each variant, by name. A target is its base less some exclusions, the outermost first.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Peeled">
+          <h3>
+            <a class="anchor" href="#item-Peeled">Peeled</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Peeled</code></pre>
+
+          <div class="doc"><p>What a target leaves out of what: the type <code>base</code> less each of <code>excluded</code>, outermost first.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-peeled">
+          <h3>
+            <a class="anchor" href="#item-peeled">peeled</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn peeled(self: Ty) -&#62; Peeled</code></pre>
+
+          <div class="doc"><p><code>self</code> as the type it refines and what it leaves out of it.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-types">
+          <h3>
+            <a class="anchor" href="#item-types">types</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn types(self: Declared[]) -&#62; Ty[]</code></pre>
+
+          <div class="doc"><p>Every type <code>self</code> writes or records: the signatures, fields and payload slots of each item first, then the annotations inside the bodies, in the order <code>map_types</code> visits them.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-signature_types">
+          <h3>
+            <a class="anchor" href="#item-signature_types">signature_types</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn signature_types(self: Declared) -&#62; Ty[]</code></pre>
+
+          <div class="doc"><p>The types in the declaration <code>self</code> itself, apart from its bodies.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-own_types">
+          <h3>
+            <a class="anchor" href="#item-own_types">own_types</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn own_types(self: Expr) -&#62; Ty[]</code></pre>
+
+          <div class="doc"><p>The types <code>self</code>, one expression, writes of its own: an annotation, a lambda's parameters', and the arguments of a call's type arguments.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-map_types">
+          <h3>
+            <a class="anchor" href="#item-map_types">map_types</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn map_types(self: Declared, f: (Ty) -&#62; Ty) -&#62; Declared</code></pre>
+
+          <div class="doc"><p><code>self</code> with <code>f</code> applied to every type it writes, in the order <code>types</code> reads them.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-with_signature_types">
+          <h3>
+            <a class="anchor" href="#item-with_signature_types">with_signature_types</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn with_signature_types(self: Declared, f: (Ty) -&#62; Ty) -&#62; Declared</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-map_expr_types">
+          <h3>
+            <a class="anchor" href="#item-map_expr_types">map_expr_types</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn map_expr_types(self: Expr, f: (Ty) -&#62; Ty) -&#62; Expr</code></pre>
+
+          <div class="doc"><p><code>self</code> with <code>f</code> applied to every type written in it or under it.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

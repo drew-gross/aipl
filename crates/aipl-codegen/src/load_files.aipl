@@ -210,7 +210,7 @@ pub struct LoadedFile {
 }
 
 # One file as a diagnostic names it.
-struct FileSource { label: str, path: str, source: str }
+pub struct FileSource { label: str, path: str, source: str }
 
 # A second place a problem points at, in the same file.
 struct Note { message: str, span: Span }
@@ -406,8 +406,10 @@ pub fn load_files(
         .map(|ScopedFile { file, locals }| (file.path, FileLocals { named: locals }))
         .to_dict();
     let viewed_files = scoped_files.try_map(|ScopedFile { file, locals as own }| {
-        let viewed = file.viewed(own, locals, builtin_dir, project_root).map_err(|found| [found])?;
-        viewed.operator_gated(project_root)
+        file
+            .viewed(own, locals, builtin_dir, project_root)
+            .map_err(|found| [found])?
+            .operator_gated(project_root)
     })?;
     let ctor_cases: #{str: str[]} = viewed_files
         $variants
@@ -901,7 +903,7 @@ fn unprovided_imports(
 }
 
 # The file at `path` with text `source`, as a diagnostic names it.
-fn file_source(path: str, source: str, project_root: str?) -> FileSource {
+pub fn file_source(path: str, source: str, project_root: str?) -> FileSource {
     label: path.root_label(project_root),
     path,
     source,

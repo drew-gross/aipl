@@ -5,6 +5,7 @@
 
 import {
     Span,
+    collect_some,
     equal as ==,
     is_empty,
     join,
@@ -812,5 +813,53 @@ pub fn item_names(self: Item) -> #{str} {
         Const(c) => #{..c.ty.optional_ty_names(), ..c.value.names_in()},
         Refinement(r) => r.target.ty_names(),
         Import(..) => #{},
+    }
+}
+
+# The expressions a declaration holds at its roots: a function's body and the defaults of its
+# parameters, the defaults of a struct's fields, and of the payload slots of a variant's cases. A
+# default is spliced into call sites, so a constant used in one is substituted here like any other
+# use.
+pub fn roots(self: Declared) -> Expr[] {
+    match (self) {
+        LoweredFn(f) => [..f.sig.params$default.collect_some(), f.body],
+        Struct(s) => s.fields$default.collect_some(),
+        Variant(v) => v.cases.map(|case| case.payload$default.collect_some()).join(),
+        Refinement(..) | Const(..) => [],
+    }
+}
+
+# `self` with `f` applied to each of its roots, in place.
+pub fn map_roots(self: Declared, f: (Expr) -> Expr) -> Declared {
+    match (self) {
+        LoweredFn(function) => LoweredFn(Function {
+            ..function,
+            sig: Signature {
+                ..function.sig,
+                params: function.sig.params.map(|param| Param {
+                    ..param,
+                    default: param.default.map(f),
+                }),
+            },
+            body: f(function.body),
+        }),
+        Struct(declared) => Struct(StructDecl {
+            ..declared,
+            fields: declared.fields.map(|field| FieldDecl {
+                ..field,
+                default: field.default.map(f),
+            }),
+        }),
+        Variant(declared) => Variant(VariantDecl {
+            ..declared,
+            cases: declared.cases.map(|case| VariantCase {
+                ..case,
+                payload: case.payload.map(|slot| CaseParam {
+                    ..slot,
+                    default: slot.default.map(f),
+                }),
+            }),
+        }),
+        Refinement(..) | Const(..) => self,
     }
 }

@@ -19,7 +19,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use aipl_syntax::ast::Callee;
-use aipl_syntax::ast::{Expr, ExprKind, ImportName, Item, Program, Type};
+use aipl_syntax::ast::{Expr, ExprKind, ImportName, Item, Program};
 use aipl_syntax::{Diagnostics, Error, Span};
 
 /// The extension an AIPL source file carries, without the dot.
@@ -392,57 +392,9 @@ fn load_queue(
     // A failure of the whole load, with the files as a diagnostic names them; and one of the file
     // `path`, tagged with it so a renderer looks its spans up there.
     let fail = |error: Error| Diagnostics::new(vec![error], file_table(project_root, &files, None));
-    let failure = |path: &Path, error: Error| {
-        fail(match files.get(path) {
-            Some(file) => error.in_file(file.index),
-            None => error,
-        })
-    };
-
-    // A variant's global name → its case names, for resolving `V.A` paths.
-    let ctor_cases: HashMap<String, Vec<String>> = files
-        .values()
-        .flat_map(|file| &file.variants)
-        .map(|variant| (variant.global.clone(), variant.cases.clone()))
-        .collect();
-
     // Each item's `match` arms that hold the same body get binders of their own.
     let mut merged = merged;
     merged.iter_mut().for_each(separate_item_roots);
-    // A named refinement is its target wherever it is written, so it is
-    // expanded away here, for the same reason: nothing past the loader
-    // should have to know a type can have a second name. Its diagnostics
-    // name the declaration, which is attributed to the file that holds it.
-    let mut expanded = Program {
-        items: merged,
-        sources: Vec::new(),
-        doc: None,
-    };
-    let declared = aipl_syntax::expand_refinements(&mut expanded).and_then(|declared| {
-        declared
-            .iter()
-            .try_for_each(|d| {
-                check_refinement_target(d, &ctor_cases).map_err(|e| (d.name.text.clone(), e))
-            })
-            .map(|()| declared)
-    });
-    if let Err((name, err)) = declared {
-        let path = files
-            .iter()
-            .find(|(path, file)| {
-                let is_root = *path == root;
-                file.items.iter().any(|item| {
-                    matches!(item, Item::Refinement(r)
-                        if mangle(is_root, file.index, &r.name.text) == name)
-                })
-            })
-            .map(|(path, _)| path.clone());
-        return Err(match path {
-            Some(path) => failure(&path, err),
-            None => fail(err),
-        });
-    }
-    let merged = expanded.items;
     // Resolve keyword arguments (and fill omitted keyword parameters from
     // their defaults) now that every reference is a final global name —
     // after this, calls are fully positional and no `ExprKind::KwArg`
@@ -520,74 +472,6 @@ fn load_queue(
     .map_err(fail)?;
     aipl_syntax::fill_type_defaults(&mut program);
     Ok(program)
-}
-
-/// The rules a `variant W = V without C` declaration is held to, on its target
-/// once expanded: what it refines must be a variant, and each case it leaves out
-/// one that variant has. The checker holds a *written* `V without C` to the same
-/// rules, but it only sees the types that are used, and a declaration nothing
-/// mentions would otherwise go unchecked.
-fn check_refinement_target(
-    decl: &aipl_syntax::ExpandedRefinement,
-    ctor_cases: &HashMap<String, Vec<String>>,
-) -> Result<(), Error> {
-    let mut base = &decl.target;
-    let mut excluded = Vec::new();
-    while let Type::Without(inner, x) = base {
-        excluded.push(x);
-        base = inner;
-    }
-    let cases = match base {
-        Type::Named(v) | Type::Generic(v, _) => ctor_cases.get(v),
-        _ => None,
-    };
-    // `C throughout` reaches into what a struct holds, so a struct may be its base; the
-    // checker's validation of the expanded type says whether anything in it can hold a `C`.
-    if cases.is_none()
-        && !excluded.is_empty()
-        && excluded
-            .iter()
-            .all(|x| matches!(x, aipl_syntax::ast::Exclusion::Throughout(_)))
-    {
-        return Ok(());
-    }
-    let Some(cases) = cases else {
-        return Err(Error::at(
-            format!(
-                "{:?} refines {}, which is not a variant",
-                decl.name.text,
-                aipl_syntax::type_name(base)
-            ),
-            decl.name.span.clone(),
-        ));
-    };
-    for x in excluded {
-        match x {
-            aipl_syntax::ast::Exclusion::NamedCase(case) if !cases.contains(case) => {
-                return Err(Error::at(
-                    format!(
-                        "{:?} leaves out {case:?}, but {} has no such case",
-                        decl.name.text,
-                        aipl_syntax::type_name(base)
-                    ),
-                    decl.name.span.clone(),
-                ));
-            }
-            aipl_syntax::ast::Exclusion::NamedCase(_)
-            | aipl_syntax::ast::Exclusion::Throughout(_) => {}
-            aipl_syntax::ast::Exclusion::EmptyArray => {
-                return Err(Error::at(
-                    format!(
-                        "{:?} refines {}, a variant, and `without []` excludes the empty array",
-                        decl.name.text,
-                        aipl_syntax::type_name(base)
-                    ),
-                    decl.name.span.clone(),
-                ));
-            }
-        }
-    }
-    Ok(())
 }
 
 fn mangle(is_root: bool, file_index: u32, name: &str) -> String {

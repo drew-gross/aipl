@@ -1,0 +1,593 @@
+# Named refinements (`variant W = V without C`) expanded away: every mention of one replaced by the
+# type it stands for, and the declarations dropped, so nothing past the loader knows a type can have
+# a second name.
+#
+# A refinement may refine another (`variant X = W without D`), so each target is expanded against
+# the
+# rest, and one that reaches itself is refused. The arm type of a variant's case (`Case@Variant`,
+# what
+# the loader resolves a case's name to where a type goes) is expanded the same way, from
+# declarations
+# the program never wrote: it is its variant less every other case, which is the type
+# `xs.collect_arms::<Case>()` has for its elements.
+
+import {
+    Span,
+    all,
+    collect_arms,
+    collect_some,
+    contains,
+    contains_key,
+    equal as ==,
+    filter,
+    find_map,
+    fold,
+    get,
+    index,
+    is_empty,
+    is_nonempty,
+    join,
+    len,
+    less_than as <,
+    logical_and as &&,
+    logical_not as !,
+    map,
+    map_err,
+    map_ok,
+    not_equal as !=,
+    partition_arms,
+    sort_by,
+    to_dict,
+    try_map,
+    value_or,
+    zip,
+} from builtins;
+import {
+    Expr,
+    Lambda,
+    LambdaParam,
+    Let,
+    LetMut,
+    TypeArgs,
+    descendants,
+    map_subexprs,
+} from "./expr.aipl";
+import {
+    CaseParam,
+    Const,
+    ConstDecl,
+    Declared,
+    FieldDecl,
+    Function,
+    Import,
+    LoweredFn,
+    Param,
+    Refinement,
+    RefinementDecl,
+    Signature,
+    Struct,
+    StructDecl,
+    Variant,
+    VariantCase,
+    VariantDecl,
+    map_roots,
+    roots,
+    show_item,
+} from "./item.aipl";
+import { SpanStr } from "./lexer.aipl";
+import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
+import {
+    Any,
+    Array,
+    Case,
+    Dict,
+    Exclusion,
+    Fn,
+    Generic,
+    Named,
+    NamedCase,
+    Optional,
+    Primitive,
+    Result,
+    Set,
+    Throughout,
+    Tuple,
+    Ty,
+    TypeVar,
+    Unit,
+    Without,
+    type_text,
+} from "./ty.aipl";
+
+# A refinement that cannot be expanded, or whose target breaks the rules of one: the name of its
+# declaration, what is wrong, and where the declaration is written.
+pub struct RefinementFault { name: str, message: str, span: Span }
+
+# A refinement declaration with its target expanded.
+pub struct ExpandedRefinement { name: SpanStr, target: Ty }
+
+# `self` with the declarations gone and every mention expanded, and each declaration's own target as
+# it expands, used or not.
+pub struct Expanded { items: Declared[], declared: ExpandedRefinement[] }
+
+# `self` with every named refinement replaced by what it stands for. The declarations' own targets
+# are expanded first, in the order they are written, then every use, so which of several faults is
+# reported does not depend on a map. A declaration that nothing mentions leaves no type behind for
+# the checker to validate, so each is held here to the rules for a `variant W = V without C`: what
+# it
+# refines must be a variant, and each case it leaves out one that variant has. The checker holds a
+# written `V without C` to the same rules.
+pub fn expand_refinements(self: Declared[]) -> Expanded!RefinementFault {
+    let items = self.filter(|item| !matches (item) { Refinement(..) });
+    let written = self
+        .collect_arms::<Refinement>()
+        $0
+        .sort_by(|a, b| a.name.span.start < b.name.span.start);
+    let decls: #{str: RefinementDecl} = [..written, ..items.arm_type_decls()].index(
+        |decl| decl.name.text,
+    );
+    if (decls.is_empty()) { return ok(Expanded { items, declared: [] }); };
+
+    let declared = written.try_map(|decl| {
+        let target = decl.target.expanded(decls, [decl.name.text])?;
+        ok(ExpandedRefinement { name: decl.name, target })
+    })?;
+    items.types().try_map(|ty| ty.expanded(decls, []))?;
+    let cases: #{str: str[]} = items
+        .collect_arms::<Variant>()
+        $0
+        .map(|owner| (owner.name.text, owner.cases$name$text))
+        .to_dict();
+    if (let some(fault) = declared.find_map(|d| d.target_fault(cases))) { return err(fault); };
+    ok(Expanded { items: items$map_types(|ty| ty.settled(decls)), declared })
+}.test({
+    fn declarations(source: str) -> Declared[] {
+        let parsed = parse_and_bake(source, "t.aipl");
+        if (let ok(PartialLoad { program }) = parsed) {
+            let (_, rest) = program.items.partition_arms::<Import>();
+            rest
+        } else {
+            []
+        }
+    }
+    fn expand(source: str) -> str[]!str {
+        let Expanded { items } = declarations(source)
+            .expand_refinements()
+            .map_err(|fault| fault.message)?;
+        ok(items$show_item())
+    }
+    // A mention is replaced by the target, and the declaration is gone.
+    assert(expand("variant V = A | B | C variant W = V without B fn f(x: W) -> W[] { [x] }")? == [
+        "variant V(A | B | C)",
+        "fn f(x: Without(V, B)) -> Array(Without(V, B)) = [x]",
+    ]);
+    // One refinement refines another.
+    assert(expand(
+        "variant V = A | B | C variant W = V without B variant X = W without C fn f(x: X) { }",
+    )? == ["variant V(A | B | C)", "fn f(x: Without(Without(V, B), C)) = ()"]);
+
+    // An arm type is its variant less every other case, and is declared only where it is written.
+    let arms = declarations("variant Shape = Circle(i64) | Square(i64) | Dot fn f(x: Place) { }");
+    let Expanded { items as arm_items } = arms
+        $map_types(|ty| if (ty == Named("Place")) { Named("Square@Shape") } else { ty })
+        .expand_refinements()?;
+    assert(arm_items$show_item() == [
+        "variant Shape(Circle(i64) | Square(i64) | Dot)",
+        "fn f(x: Without(Without(Shape, Circle), Dot)) = ()",
+    ]);
+
+    // Declarations that nothing mentions are held to the rules too, by the declaration's name.
+    assert(expand("variant V = A | B variant W = V without Z") == err(
+        `"W" leaves out "Z", but V has no such case`,
+    ));
+    assert(expand("struct P { x: i64 } variant W = P without A") == err(
+        `"W" refines P, which is not a variant`,
+    ));
+    assert(expand("variant X = Y without A variant Y = X without B") == err(
+        `"X" refines itself: X -> Y -> X`,
+    ));
+})
+
+# `self` as it stands once every refinement in it is expanded, or as it is when one cannot be.
+fn settled(self: Ty, decls: #{str: RefinementDecl}) -> Ty {
+    match (self.expanded(decls, [])) {
+        ok(ty) => ty,
+        err(..) => self,
+    }
+}
+
+# `self` with every refinement in it replaced, recursively. `stack` holds the refinements being
+# expanded, which is how a cycle is told from a chain.
+fn expanded(self: Ty, decls: #{str: RefinementDecl}, stack: str[]) -> Ty!RefinementFault {
+    match (self) {
+        Named(name) => self.refinement_use(name, [], decls, stack),
+        Generic(name, args) => self.generic_use(name, args, decls, stack),
+        Case(inner) => inner.expanded(decls, stack).map_ok(Case),
+        Optional(inner) => inner.expanded(decls, stack).map_ok(Optional),
+        Array(inner) => inner.expanded(decls, stack).map_ok(Array),
+        Set(inner, order) => inner.expanded(decls, stack).map_ok(|ty| Set(ty, order)),
+        Without(inner, exclusion) => inner
+            .expanded(decls, stack)
+            .map_ok(|ty| Without(ty, exclusion)),
+        Dict(key, value) => pair_expanded(key, value, decls, stack).map_ok(|pair| Dict(
+            pair.0,
+            pair.1,
+        )),
+        Result(success, failure) => pair_expanded(
+            success,
+            failure,
+            decls,
+            stack,
+        ).map_ok(|pair| Result(pair.0, pair.1)),
+        Fn(params, returned, effects, mutating) => fn_expanded(
+            params,
+            returned,
+            effects,
+            mutating,
+            decls,
+            stack,
+        ),
+        Tuple(elements) => elements.try_map(|element| element.expanded(decls, stack)).map_ok(Tuple),
+        Unit | Primitive(..) | TypeVar(..) | Any => ok(self),
+    }
+}.test({
+    fn declarations(source: str) -> Declared[] {
+        let parsed = parse_and_bake(source, "t.aipl");
+        if (let ok(PartialLoad { program }) = parsed) {
+            let (_, rest) = program.items.partition_arms::<Import>();
+            rest
+        } else {
+            []
+        }
+    }
+    fn decls(source: str) -> #{str: RefinementDecl} {
+        declarations(source).collect_arms::<Refinement>()$0.index(|decl| decl.name.text)
+    }
+    fn shown(source: str, ty: Ty) -> str!str {
+        ty.expanded(decls(source), []).map_ok(type_text).map_err(|fault| fault.message)
+    }
+    let refinements = "variant V = A | B variant W = V without A variant G<T> = V without B";
+    // A name that is not a refinement is itself, and one that is is its target wherever it sits.
+    assert(shown(refinements, Named("P")) == ok("P"));
+    assert(shown(refinements, Array(Optional(Named("W")))) == ok("(V without A)?[]"));
+    assert(shown(refinements, Fn([Named("W")], Named("W"), ["prints"], mutating=true)) == ok(
+        "(V without A) mut !prints -> V without A",
+    ));
+    // The wrong number of type arguments is refused, by the declaration's name.
+    assert(shown(refinements, Generic("W", [Named("P")])) == err(
+        `"W" takes 0 type argument(s), but 1 given`,
+    ));
+    // A refinement that reaches itself, through the others on the way.
+    assert(shown(
+        "variant V = A | B variant X = Y without A variant Y = X without B",
+        Named("X"),
+    ) == err(`"X" refines itself: X -> Y -> X`));
+})
+
+fn pair_expanded(first: Ty, second: Ty, decls: #{str: RefinementDecl}, stack: str[]) -> (
+    Ty,
+    Ty
+)!RefinementFault {
+    let expanded_first = first.expanded(decls, stack)?;
+    ok((expanded_first, second.expanded(decls, stack)?))
+}
+
+fn fn_expanded(
+    params: Ty[],
+    returned: Ty,
+    effects: str[],
+    mutating: bool,
+    decls: #{str: RefinementDecl},
+    stack: str[],
+) -> Ty!RefinementFault {
+    let expanded_params = params.try_map(|param| param.expanded(decls, stack))?;
+    ok(Fn(expanded_params, returned.expanded(decls, stack)?, effects, mutating=mutating))
+}
+
+# `self`, the type `Generic(name, args)`, expanded: its arguments first, then itself when `name` is
+# a refinement.
+fn generic_use(
+    self: Ty,
+    name: str,
+    args: Ty[],
+    decls: #{str: RefinementDecl},
+    stack: str[],
+) -> Ty!RefinementFault {
+    let expanded_args = args.try_map(|arg| arg.expanded(decls, stack))?;
+    if (!decls.contains_key(name)) { return ok(Generic(name, expanded_args)); };
+    self.refinement_use(name, expanded_args, decls, stack)
+}
+
+# `self`, a mention of `name` given `args`, replaced by the target of the refinement of that name,
+# if it is one.
+fn refinement_use(
+    self: Ty,
+    name: str,
+    args: Ty[],
+    decls: #{str: RefinementDecl},
+    stack: str[],
+) -> Ty!RefinementFault {
+    let some(decl) = decls.get(name) else { return ok(self); };
+    let fault = |message: str| { RefinementFault { name, message, span: decl.name.span } };
+
+    // A case of a generic variant written bare, as a struct pattern's temporary is
+    // (`let Has { value } = h`), has its type arguments inferred: the checker settles them from the
+    // value.
+    if (matches (self) { Named(..) } && name.contains("@") && decl.type_vars.is_nonempty()) {
+        return ok(self);
+    };
+    if (args.len() != decl.type_vars.len()) {
+        return err(fault(
+            `"{name}" takes {decl.type_vars.len()} type argument(s), but {args.len()} given`,
+        ));
+    };
+    if (stack.contains(name)) {
+        return err(fault(`"{name}" refines itself: {stack.join(sep=" -> ")} -> {name}`));
+    };
+    decl.target
+        .substituted(decl.type_vars$name.zip(args).to_dict())
+        .expanded(decls, [..stack, name])
+}
+
+# `self` with each type variable of `types` replaced by its type.
+fn substituted(self: Ty, types: #{str: Ty}) -> Ty {
+    match (self) {
+        TypeVar(name) => types.get(name).value_or(self),
+        Case(inner) => Case(inner.substituted(types)),
+        Optional(inner) => Optional(inner.substituted(types)),
+        Array(inner) => Array(inner.substituted(types)),
+        Set(inner, order) => Set(inner.substituted(types), order),
+        Without(inner, exclusion) => Without(inner.substituted(types), exclusion),
+        Dict(key, value) => Dict(key.substituted(types), value.substituted(types)),
+        Result(success, failure) => Result(success.substituted(types), failure.substituted(types)),
+        Fn(params, returned, effects, mutating) => Fn(
+            params$substituted(types),
+            returned.substituted(types),
+            effects,
+            mutating=mutating,
+        ),
+        Tuple(elements) => Tuple(elements$substituted(types)),
+        Generic(name, args) => Generic(name, args$substituted(types)),
+        Unit | Primitive(..) | Named(..) | Any => self,
+    }
+}.test({
+    let types = #{"T": Array(Named("P"))};
+    assert(Optional(TypeVar("T")).substituted(types) == Optional(Array(Named("P"))));
+    assert(Generic("Box", [TypeVar("T"), TypeVar("U")]).substituted(types) == Generic(
+        "Box",
+        [Array(Named("P")), TypeVar("U")],
+    ));
+    // Only a variable is substituted: a name that is spelled like one is a type.
+    assert(Named("T").substituted(types) == Named("T"));
+})
+
+# The names written in `self` that are an arm type's, `Case@Variant`.
+fn qualified_names(self: Ty) -> str[] {
+    match (self) {
+        Named(name) => if (name.contains("@")) { [name] } else { [] },
+        Generic(name, args) => [
+            ..if (name.contains("@")) { [name] } else { [] },
+            ..args$qualified_names().join(),
+        ],
+        Case(inner)
+        | Optional(inner)
+        | Array(inner)
+        | Without(inner, _)
+        | Set(inner, _) => inner.qualified_names(),
+        Dict(first, second) | Result(first, second) => [
+            ..first.qualified_names(),
+            ..second.qualified_names(),
+        ],
+        Fn(params, returned, _, _) => [
+            ..params$qualified_names().join(),
+            ..returned.qualified_names(),
+        ],
+        Tuple(elements) => elements$qualified_names().join(),
+        Unit | Primitive(..) | TypeVar(..) | Any => [],
+    }
+}.test({
+    assert(Array(Generic("Some@Opt", [Named("A@B")])).qualified_names() == ["Some@Opt", "A@B"]);
+    assert(Named("P").qualified_names().is_empty());
+})
+
+# The declarations of the arm types `self` writes. Only the ones it mentions are declared, found by
+# reading every type it holds. A generic variant's arm type takes the variant's own type arguments
+# (`Some<i64>`), which is what declaring it with the variant's type parameters makes it do.
+fn arm_type_decls(self: Declared[]) -> RefinementDecl[] {
+    let written = self.types()$qualified_names().join();
+    if (written.is_empty()) { return []; };
+    self
+        .collect_arms::<Variant>()
+        $0
+        .map(|owner| {
+            owner.cases
+                .filter(|case| written.contains(`{case.name.text}@{owner.name.text}`))
+                .map(|case| owner.arm_type_decl(case))
+        })
+        .join()
+}
+
+# The declaration of the arm type of `case`, a case of `self`: `self` less every other case, folded
+# in declaration order as `collect_arms` types its result, so the two spell one type.
+fn arm_type_decl(self: VariantDecl, case: VariantCase) -> RefinementDecl {
+    let base: Ty = if (self.type_vars.is_empty()) {
+        Named(self.name.text)
+    } else {
+        Generic(self.name.text, self.type_vars$name.map(TypeVar))
+    };
+    RefinementDecl {
+        name: SpanStr { text: `{case.name.text}@{self.name.text}`, span: case.name.span },
+        doc: none,
+        type_vars: self.type_vars,
+        target: self.cases
+            .filter(|other| other.name.text != case.name.text)
+            .fold(base, |acc, other| Without(acc, NamedCase(other.name.text))),
+        is_pub: false,
+    }
+}
+
+# What is wrong with the target of `self`, a refinement that has been expanded, when anything is.
+# `cases` has the case names of each variant, by name. A target is its base less some exclusions,
+# the outermost first.
+fn target_fault(self: ExpandedRefinement, cases: #{str: str[]}) -> RefinementFault? {
+    let Peeled { base, excluded } = self.target.peeled();
+    let held = match (base) {
+        Named(name) | Generic(name, _) => cases.get(name),
+        _ => none,
+    };
+    let fault = |message: str| {
+        some(RefinementFault { name: self.name.text, message, span: self.name.span })
+    };
+
+    // `C throughout` reaches into what a struct holds, so a struct may be its base; the checker's
+    // validation of the expanded type says whether anything in it can hold a `C`.
+    let some(known_cases) = held else {
+        let reaching = excluded.all(|x| matches (x) { Throughout(..) });
+        if (excluded.is_nonempty() && reaching) { return none; };
+        return fault(`"{self.name.text}" refines {base.type_text()}, which is not a variant`);
+    };
+    excluded.find_map(|exclusion| match (exclusion) {
+        NamedCase(case) => if (known_cases.contains(case)) {
+            none
+        } else {
+            fault(`"{self.name.text}" leaves out "{case}", but {base.type_text()} has no such case`)
+        },
+        Throughout(..) => none,
+        EmptyArray => fault(
+            `"{self.name.text}" refines {base.type_text()}, a variant, and \`without []\` excludes the empty array`,
+        ),
+    })
+}.test({
+    let cases = #{"V": ["A", "B"]};
+    fn refinement(target: Ty) -> ExpandedRefinement {
+        name: SpanStr { text: "W", span: 3..4 },
+        target,
+    }
+    assert(refinement(Without(Named("V"), NamedCase("A"))).target_fault(cases) == none);
+    assert(refinement(Without(Named("V"), NamedCase("Z"))).target_fault(cases)? == RefinementFault {
+        name: "W",
+        message: `"W" leaves out "Z", but V has no such case`,
+        span: 3..4,
+    });
+    assert(
+        refinement(Without(Named("P"), NamedCase("A"))).target_fault(
+            cases,
+        )?.message == `"W" refines P, which is not a variant`,
+    );
+    // A struct may be refined by what it holds throughout.
+    assert(refinement(Without(Named("P"), Throughout("A"))).target_fault(cases) == none);
+})
+
+# What a target leaves out of what: the type `base` less each of `excluded`, outermost first.
+struct Peeled { base: Ty, excluded: Exclusion[] }
+
+# `self` as the type it refines and what it leaves out of it.
+fn peeled(self: Ty) -> Peeled {
+    match (self) {
+        Without(inner, exclusion) => {
+            let Peeled { base, excluded } = inner.peeled();
+            Peeled { base, excluded: [exclusion, ..excluded] }
+        },
+        _ => Peeled { base: self, excluded: [] },
+    }
+}
+
+# Every type `self` writes or records: the signatures, fields and payload slots of each item first,
+# then the annotations inside the bodies, in the order `map_types` visits them.
+fn types(self: Declared[]) -> Ty[] {
+    [..self$signature_types().join(), ..self$roots().join()$descendants().join()$own_types().join()]
+}.test({
+    // Every site `types` reads is one `map_types` rewrites, and no other.
+    fn declarations(source: str) -> Declared[] {
+        let parsed = parse_and_bake(source, "t.aipl");
+        if (let ok(PartialLoad { program }) = parsed) {
+            let (_, rest) = program.items.partition_arms::<Import>();
+            rest
+        } else {
+            []
+        }
+    }
+    let items = declarations("""
+        struct S { x: i64[] = [] }
+        variant V = A(i64) | B
+        fn f(a: i64, b: str?) -> bool { let c: i64? = none; let g = |d: i64, e: i64| { d }; xs.h::<str>() }
+    """);
+    assert(items.types().len() == 9);
+    assert(items$map_types(Array).types() == items.types()$Array());
+})
+
+# The types in the declaration `self` itself, apart from its bodies.
+fn signature_types(self: Declared) -> Ty[] {
+    match (self) {
+        LoweredFn(function) => [..function.sig.params$ty, ..function.sig.return_ty],
+        Struct(declared) => declared.fields$ty,
+        Variant(declared) => declared.cases.map(|case| case.payload$ty).join(),
+        Const(constant) => [..constant.ty],
+        Refinement(declared) => [declared.target],
+    }
+}
+
+# The types `self`, one expression, writes of its own: an annotation, a lambda's parameters', and
+# the
+# arguments of a call's type arguments.
+fn own_types(self: Expr) -> Ty[] {
+    match (self.kind) {
+        Let(_, ty, _, _) | LetMut(_, ty, _, _) => [..ty],
+        Lambda(params, _, _) => params$ty.collect_some(),
+        TypeArgs(_, types) => types,
+        _ => [],
+    }
+}
+
+# `self` with `f` applied to every type it writes, in the order `types` reads them.
+fn map_types(self: Declared, f: (Ty) -> Ty) -> Declared {
+    self.with_signature_types(f).map_roots(|root| root.map_expr_types(f))
+}
+
+fn with_signature_types(self: Declared, f: (Ty) -> Ty) -> Declared {
+    match (self) {
+        LoweredFn(function) => LoweredFn(Function {
+            ..function,
+            sig: Signature {
+                ..function.sig,
+                params: function.sig.params.map(|param| Param { ..param, ty: f(param.ty) }),
+                return_ty: function.sig.return_ty.map(f),
+            },
+        }),
+        Struct(declared) => Struct(StructDecl {
+            ..declared,
+            fields: declared.fields.map(|field| FieldDecl { ..field, ty: f(field.ty) }),
+        }),
+        Variant(declared) => Variant(VariantDecl {
+            ..declared,
+            cases: declared.cases.map(|case| VariantCase {
+                ..case,
+                payload: case.payload.map(|slot| CaseParam { ..slot, ty: f(slot.ty) }),
+            }),
+        }),
+        Const(constant) => Const(ConstDecl { ..constant, ty: constant.ty.map(f) }),
+        Refinement(declared) => Refinement(RefinementDecl {
+            ..declared,
+            target: f(declared.target),
+        }),
+    }
+}
+
+# `self` with `f` applied to every type written in it or under it.
+fn map_expr_types(self: Expr, f: (Ty) -> Ty) -> Expr {
+    let mapped = self.map_subexprs(|child| child.map_expr_types(f));
+    Expr {
+        ..mapped,
+        kind: match (mapped.kind) {
+            Let(name, ty, value, body) => Let(name, ty.map(f), value, body),
+            LetMut(name, ty, value, body) => LetMut(name, ty.map(f), value, body),
+            Lambda(params, body, captures) => Lambda(
+                params.map(|param| LambdaParam { ..param, ty: param.ty.map(f) }),
+                body,
+                captures=captures,
+            ),
+            TypeArgs(call, types) => TypeArgs(call, types.map(f)),
+            _ => mapped.kind,
+        },
+    }
+}
