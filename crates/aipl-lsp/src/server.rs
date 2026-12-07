@@ -1374,7 +1374,7 @@ pub fn diagnostics(snapshot: &Snapshot) -> Value {
 /// than the rest put together.
 fn check(path: &Path, text: &str, times: &mut CheckTimes) -> Result<Navigation, Diagnostics> {
     let program = timed(&mut times.load, || {
-        aipl_loader::load_program_with_all_tests(path, text)
+        aipl_loader::load_program_overlay(path, None, text)
     })?;
     let found = |errors| Diagnostics::new(errors, program.sources.clone());
     // One run: it types the function each `.test` and `.benchmark` block is, as

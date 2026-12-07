@@ -44,6 +44,7 @@ pub use fuse_pinned::effectful_fns;
 pub use fuse_pinned::fuse_operations_pinned;
 pub use inline_pinned::{inline_inspected_pinned, inline_single_use_pinned, inline_small_pinned};
 pub use pinned_pipeline::retarget_int_parses_pinned;
+pub use remove_unreachable::remove_unreachable_pinned;
 
 mod fold_lengths_pinned;
 
@@ -76,6 +77,7 @@ pub mod instantiation;
 mod move_last_use_typed;
 mod ownership_typed;
 mod pinned_pipeline;
+mod remove_unreachable;
 mod typed_adapter;
 mod typed_function_calls;
 mod typed_higher_order;

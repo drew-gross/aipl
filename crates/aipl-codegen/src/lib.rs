@@ -1894,7 +1894,11 @@ fn synthesize_driver(program: &Program, kind: TestKind) -> Program {
                     continue;
                 }
                 items.push(item.clone());
-                tests.push((reported, f.name.text.clone()));
+                // An imported file's blocks are checked with the rest but run by that file's own
+                // `check`, so the driver calls only the checked file's.
+                if aipl_syntax::mangled_file_index(&f.name.text).is_none() {
+                    tests.push((reported, f.name.text.clone()));
+                }
             }
             other => items.push(other.clone()),
         }
@@ -3245,7 +3249,6 @@ fn load_program(
     root: &Path,
     project_root: Option<&Path>,
     builtin_dir: &Path,
-    keep_imported_tests: bool,
 ) -> Result<aipl_loader::LoadedProgram, Diagnostics> {
     use aipl_loader::Pending;
     let text = |path: &Path| FfiValue::Str(path.to_string_lossy().into_owned());
@@ -3271,7 +3274,6 @@ fn load_program(
         text(root),
         FfiValue::Opt(project_root.map(|root| Box::new(text(root)))),
         text(builtin_dir),
-        FfiValue::Int(i64::from(keep_imported_tests)),
     ];
     // The entry is the first root; a problem in it is file 0 of the table a failure returns.
     let entry = roots
@@ -3516,6 +3518,14 @@ fn lower_program(
     // runs the list *again* whenever a round rewrote something, because these
     // passes feed each other — see `aipl_mono::passes`.
     let pre_mono: Vec<Pass<aipl_syntax::typed::TProgram>> = vec![
+        // Drop what no root reaches. Everything is checked first, test code of imported files
+        // included, so this is where that code goes; it runs before the inliners so that a call
+        // from code that will not run is not counted against a function being single-use.
+        Pass::whole_program("remove_unreachable", {
+            let entry_set = entry_set.clone();
+            move |program| aipl_mono::remove_unreachable_pinned(program, &entry_set)
+        })
+        .once(),
         // Inline single-use private functions that nothing outside the program
         // calls (see `inline_single_use_pinned`). Runs on the checked source
         // before monomorphization; the definition is dropped with its one call.

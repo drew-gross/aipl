@@ -83,5 +83,9 @@ benchmark({
     let gathered = measure("gather", groups, gather);
     let loop = measure("one loop", groups, pushed);
     assert(gathered.allocations == loop.allocations);
+
+    // `evens` has a second caller in this program, so it is not folded into `gather`: a benchmark
+    // runs without the `.test` block, which is where `spread` would otherwise be called from.
+    assert(measure("spread", [1, 2, 3, 4], spread).allocations == 1);
     assert(gathered.instructions <= loop.instructions + 600);
 })

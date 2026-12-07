@@ -15,7 +15,6 @@ import {
     join,
     len,
     less_than as <,
-    logical_and as &&,
     logical_not as !,
     logical_or as ||,
     map,
@@ -63,19 +62,17 @@ struct LoadedProgram {
     constant_uses: ConstantUse[],
 }
 
-# The program `roots` start, `root` being the file whose items keep their names. A file other than
-# `root` keeps its tests when `keep_imported_tests` says to, unless it is a builtin's.
+# The program `roots` start, `root` being the file whose items keep their names. Every file keeps
+# its test code, a builtin's apart: a program is checked whole, tests included, and what is not
+# reached from where it runs is left out after that.
 pub fn load_program(
     roots: Pending[],
     root: str,
     project_root: str?,
     builtin_dir: str,
-    keep_imported_tests: bool,
 ) !read_files -> LoadedProgram!Diagnostic[] {
     let files = load_files(roots, root, project_root, builtin_dir)?;
-    let Substituted { items, constant_uses } = files
-        .merged_items(root, keep_imported_tests)
-        .substitute_constants();
+    let Substituted { items, constant_uses } = files.merged_items(root).substitute_constants();
     ok(LoadedProgram { files, items, constant_uses })
 }.test({
     shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
@@ -91,7 +88,6 @@ pub fn load_program(
             "./main.aipl",
             none,
             "/builtins",
-            false,
         )?;
         assert(items$show_item() == [
             "fn name() -> str = Str(a)",
@@ -117,44 +113,27 @@ pub fn load_program(
             "./main.aipl",
             none,
             "/builtins",
-            false,
         )?;
         assert(items.len() == 1);
         assert(constant_uses$target == ["VOWELS"]);
     };
 
-    // Files are put together in the order of their paths, and a file other than the root keeps its
-    // tests only when asked to, and never a builtin's.
+    // Files are put together in the order of their paths, and each keeps its tests.
     shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
-        let files = [
-            Text(
-                "/p/main.aipl",
-                """import { b } from "./b.aipl"; import { a } from "./a/inner.aipl"; fn g() { b(); a() }.test({ })""",
-            ),
-            Text("/p/b.aipl", "pub fn b() { }.test({ })"),
-            Text("/p/a/inner.aipl", "pub fn a() { }"),
-        ];
-        let LoadedProgram { items as roots_only } = load_program(
-            files,
+        let LoadedProgram { items } = load_program(
+            [
+                Text(
+                    "/p/main.aipl",
+                    """import { b } from "./b.aipl"; import { a } from "./a/inner.aipl"; fn g() { b(); a() }.test({ })""",
+                ),
+                Text("/p/b.aipl", "pub fn b() { }.test({ })"),
+                Text("/p/a/inner.aipl", "pub fn a() { }"),
+            ],
             "/p/main.aipl",
             some("/p"),
             "/builtins",
-            false,
         )?;
-        assert(roots_only$show_item() == [
-            "pub fn __m2__a() = ()",
-            "pub fn __m1__b() = ()",
-            "fn g() = Seq(__m1__b(), __m2__a())",
-            "fn __test$g() = ()",
-        ]);
-        let LoadedProgram { items as every } = load_program(
-            files,
-            "/p/main.aipl",
-            some("/p"),
-            "/builtins",
-            true,
-        )?;
-        assert(every$show_item() == [
+        assert(items$show_item() == [
             "pub fn __m2__a() = ()",
             "pub fn __m1__b() = ()",
             "fn __m1____test$b() = ()",
@@ -165,12 +144,12 @@ pub fn load_program(
 })
 
 # The items of `files` as one list, file by file in the order of the files' paths. A file keeps its
-# test code when it is `root`, or when `keep_imported_tests` says so and it is not a builtin's.
-fn merged_items(self: LoadedFile[], root: str, keep_imported_tests: bool) -> Declared[] {
+# test code when it is `root` or is not a builtin's.
+fn merged_items(self: LoadedFile[], root: str) -> Declared[] {
     self
         .sort_by(|a, b| a.path.components_precede_in(b.path))
         .map(|file| {
-            let keeps_tests = file.path == root || (keep_imported_tests && !file.builtin);
+            let keeps_tests = file.path == root || !file.builtin;
             file.rewritten.filter(|item| keeps_tests || !item.is_test_item())
         })
         .join()

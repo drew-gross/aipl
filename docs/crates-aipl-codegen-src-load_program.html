@@ -27,9 +27,9 @@
             <a class="anchor" href="#item-load_program">load_program</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn load_program(roots: Pending[], root: str, project_root: str?, builtin_dir: str, keep_imported_tests: bool) !read_files -&#62; LoadedProgram!Diagnostic[]</code></pre>
+          <pre class="signature"><code>pub fn load_program(roots: Pending[], root: str, project_root: str?, builtin_dir: str) !read_files -&#62; LoadedProgram!Diagnostic[]</code></pre>
 
-          <div class="doc"><p>The program <code>roots</code> start, <code>root</code> being the file whose items keep their names. A file other than <code>root</code> keeps its tests when <code>keep_imported_tests</code> says to, unless it is a builtin's.</p></div>
+          <div class="doc"><p>The program <code>roots</code> start, <code>root</code> being the file whose items keep their names. Every file keeps its test code, a builtin's apart: a program is checked whole, tests included, and what is not reached from where it runs is left out after that.</p></div>
 
 
 
@@ -97,9 +97,9 @@
             <a class="anchor" href="#item-merged_items">merged_items</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn merged_items(self: LoadedFile[], root: str, keep_imported_tests: bool) -&#62; Declared[]</code></pre>
+          <pre class="signature"><code>fn merged_items(self: LoadedFile[], root: str) -&#62; Declared[]</code></pre>
 
-          <div class="doc"><p>The items of <code>files</code> as one list, file by file in the order of the files' paths. A file keeps its test code when it is <code>root</code>, or when <code>keep_imported_tests</code> says so and it is not a builtin's.</p></div>
+          <div class="doc"><p>The items of <code>files</code> as one list, file by file in the order of the files' paths. A file keeps its test code when it is <code>root</code> or is not a builtin's.</p></div>
 
 
 

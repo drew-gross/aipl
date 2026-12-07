@@ -81,7 +81,6 @@ pub fn load_program_checked(root: &Path, project_root: &Path) -> Result<Program,
         vec![Pending::root(&root_canon)],
         &root_canon,
         project_root.canonicalize().ok().as_deref(),
-        ImportedTests::Dropped,
     )
 }
 
@@ -113,35 +112,7 @@ pub fn load_program_overlay(
         }],
         &root_canon,
         project_root.and_then(|p| p.canonicalize().ok()).as_deref(),
-        ImportedTests::Dropped,
     )
-}
-
-/// [`load_program_overlay`], keeping the test code of every imported file that is
-/// not a builtin's, as the root's is kept. What a tool resolves in such a program
-/// covers all that is written in those files. It is not a program to run the
-/// tests of: they are every file's.
-pub fn load_program_with_all_tests(root: &Path, source: &str) -> Result<Program, Diagnostics> {
-    require_source_extension(root)?;
-    let root_canon = canonicalize(root)?;
-    load_queue(
-        vec![Pending::Text {
-            path: root_canon.clone(),
-            source: source.to_string(),
-        }],
-        &root_canon,
-        None,
-        ImportedTests::Kept,
-    )
-}
-
-/// What becomes of the test code of a file loaded for a program that is not its
-/// own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ImportedTests {
-    Dropped,
-    /// Except a builtin file's.
-    Kept,
 }
 
 /// Like [`load_program`] but with the root file's source supplied in memory
@@ -160,7 +131,6 @@ pub fn load_program_str(source: &str) -> Result<Program, Diagnostics> {
         }],
         &root,
         None,
-        ImportedTests::Dropped,
     )
 }
 
@@ -226,7 +196,7 @@ pub fn load_program_sources_embedding(
         path: PathBuf::from(name),
         source: text.to_string(),
     }));
-    load_queue(queue, Path::new(root_name), None, ImportedTests::Dropped)
+    load_queue(queue, Path::new(root_name), None)
 }
 
 /// What a file declares under one name (`Declaration` in `load_files.aipl`).
@@ -339,10 +309,9 @@ pub struct LoadedProgram {
 
 /// What loads a program: the dogfooded `load_program`, run through the embedding FFI (see
 /// [`set_load_program_hook`]). Given the roots, the file whose names are kept, the project root, the
-/// directory the AIPL-implemented builtins' sources are in, and whether the files other than the
-/// root keep their tests; no native fallback.
+/// directory the AIPL-implemented builtins' sources are in; no native fallback.
 type LoadProgramHook =
-    fn(&[Pending], &Path, Option<&Path>, &Path, bool) -> Result<LoadedProgram, Diagnostics>;
+    fn(&[Pending], &Path, Option<&Path>, &Path) -> Result<LoadedProgram, Diagnostics>;
 
 static LOAD_PROGRAM_HOOK: std::sync::OnceLock<LoadProgramHook> = std::sync::OnceLock::new();
 
@@ -376,14 +345,12 @@ fn builtin_root(project_root: Option<&Path>) -> PathBuf {
 /// they import, and the AIPL-implemented builtins all of those reach), their items as one list, and
 /// where its constants were used. The work is the dogfooded `load_program` (`load_program.aipl`):
 /// this is the one place the loader's AIPL meets a disk, and it only hands over the roots, which of
-/// them keeps its names, the project root, where the builtins' sources are, and whether the files
-/// other than the root keep their tests.
+/// them keeps its names, the project root, and where the builtins' sources are.
 #[allow(clippy::type_complexity)]
 fn load_files(
     root: &Path,
     project_root: Option<&Path>,
     queue: Vec<Pending>,
-    keep_imported_tests: bool,
 ) -> Result<
     (
         BTreeMap<PathBuf, LoadedFile>,
@@ -401,13 +368,7 @@ fn load_files(
         files,
         items,
         constant_uses,
-    } = hook(
-        &queue,
-        root,
-        project_root,
-        &builtin_dir,
-        keep_imported_tests,
-    )?;
+    } = hook(&queue, root, project_root, &builtin_dir)?;
     let files = files
         .into_iter()
         .map(|file| (file.path.clone(), file))
@@ -425,14 +386,8 @@ fn load_queue(
     queue: Vec<Pending>,
     root: &Path,
     project_root: Option<&Path>,
-    imported_tests: ImportedTests,
 ) -> Result<Program, Diagnostics> {
-    let (files, merged, constant_uses) = load_files(
-        root,
-        project_root,
-        queue,
-        imported_tests == ImportedTests::Kept,
-    )?;
+    let (files, merged, constant_uses) = load_files(root, project_root, queue)?;
 
     // A failure of the whole load, with the files as a diagnostic names them; and one of the file
     // `path`, tagged with it so a renderer looks its spans up there.

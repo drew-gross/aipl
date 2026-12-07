@@ -20,7 +20,7 @@
 ; entry parse_spec 96 str -> __m84__Spec!str
 ; entry parse_and_partial_load 94 str -> __m213__PartialLoad!__m86__ParseFailure
 ; entry parse_and_bake 95 str str -> __m213__PartialLoad!__m86__ParseFailure
-; entry load_program 92 __m217__Pending[] str str? str bool -> __m221__LoadedProgram!__m217__Diagnostic[]
+; entry load_program 92 __m217__Pending[] str str? str -> __m221__LoadedProgram!__m217__Diagnostic[]
 ; entry root_label 84 str str? -> str
 ; entry test_fn_name 87 str -> str
 ; entry format_source 88 str u64 -> str!__m224__FmtError
@@ -808,4 +808,4 @@
 ; data 629 __tostr_lit_107 66616c7365
 
 ; __m67__operator_entries
-; source-fingerprint 16488803497817151619
+; source-fingerprint 11971673857011566766
