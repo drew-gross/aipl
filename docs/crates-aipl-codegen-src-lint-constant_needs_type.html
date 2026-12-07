@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-codegen/src/lint/constant_needs_type.aipl</code></h1>
 
-      <div class="module-doc"><p>The <code>constant_needs_type</code> lint: a top-level constant whose value is computed and that does not say what type it is.</p><p>A constant whose value is a literal is spliced into each use. Any other is computed once, on first use, and the declaration is the only place to say what that computation returns, so it needs a type: <code>let TABLE: Table = build();</code>.</p><p>A literal here is a number, a float, a bool, a string, a char or <code>()</code>, a signed number, or the <code>to_set</code> builtin applied to a string literal (<code>&quot;abc&quot;.to_set()</code>, a character class, which names a value rather than computing one). The <code>is_const_literal</code> that substitutes constants in the loader is the same rule.</p><p>The hit cannot be squelched: a constant that is computed and has no type has nothing to return.</p></div>
+      <div class="module-doc"><p>The <code>constant_needs_type</code> lint: a top-level constant whose value is computed and that does not say what type it is.</p><p>A constant whose value is a literal is spliced into each use. Any other is computed once, on first use, and the declaration is the only place to say what that computation returns, so it needs a type: <code>let TABLE: Table = build();</code>.</p><p>A literal here is a number, a float, a bool, a string, a char or <code>()</code>, a signed number, or the <code>to_set</code> builtin applied to a string literal (<code>&quot;abc&quot;.to_set()</code>, a character class, which names a value rather than computing one). <code>is_const_literal</code> in <code>item.aipl</code> is the rule, which the loader's substitution of constants asks too.</p><p>The hit cannot be squelched: a constant that is computed and has no type has nothing to return.</p></div>
 
 
 
@@ -38,27 +38,6 @@
 
       </section>
 
-
-      <section class="group private">
-        <h2 id="private">Private</h2>
-        <p class="note">Not importable from another file.</p>
-
-
-        <section class="item" id="item-is_const_literal">
-          <h3>
-            <a class="anchor" href="#item-is_const_literal">is_const_literal</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn is_const_literal(self: Expr) -&#62; bool</code></pre>
-
-          <div class="doc"><p>Whether <code>self</code> is a literal a constant may stand for.</p></div>
-
-
-
-        </section>
-
-
-      </section>
 
 
     </main>

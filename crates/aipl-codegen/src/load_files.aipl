@@ -121,7 +121,7 @@ struct ImportedBy { importer: str, written: str, span: Span }
 # builtin, or what such a source imports by path, whose text is the compiler's where it carries it.
 # `Data` is not one to load: it is text the host supplies for a file that a loaded one may
 # `embed`.
-variant Pending =
+pub variant Pending =
     | Read(path: str, imported_by: ImportedBy?)
     | Text(path: str, source: str)
     | Builtin(path: str)
@@ -184,7 +184,7 @@ struct ImportSite { span: Span, target: Target }
 struct ScopedFile { file: LoadedFile, locals: #{str: Local} }
 
 # A file, loaded.
-struct LoadedFile {
+pub struct LoadedFile {
     path: str,
     index: u64,
     source: str,
@@ -216,7 +216,7 @@ struct FileSource { label: str, path: str, source: str }
 struct Note { message: str, span: Span }
 
 # A problem found while loading, in `file` unless it is in none.
-struct Diagnostic { message: str, span: Span?, file: FileSource?, note: Note? = none }
+pub struct Diagnostic { message: str, span: Span?, file: FileSource?, note: Note? = none }
 
 # What came of trying to load a file: the file, where it could be read and parsed, and every problem
 # found in it. A file may have both.

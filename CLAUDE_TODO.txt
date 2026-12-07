@@ -50,6 +50,8 @@ function values:
   a lambda whose body starts with `[` does not parse: `|xs| [..xs, x]` gives "expected `{`"; `|xs| { [..xs, x] }` does
 
 type checker:
+  top-level constants are erased by the loader (substitute_constants in load_program.aipl): a literal is spliced into each use, anything else becomes `__const$<name>`; so the declared type of a literal constant is dropped (hence the constant_needs_type lint), the literal rule is stated once in item.aipl but read by Rust's is_constant_initializer prefix, diagnostics point at uses, and a constant_uses side table exists for the language server; once the checker is AIPL make constants real items there (declared type checked at the declaration, one rule, no side table)
+  separate_item_roots / separate_alternatives (aipl-loader/src/lib.rs, with Names::of_expr and distinct_binders in aipl-syntax) still run in Rust over the program load_program returns: port them so the loader's merge is all AIPL
   Expr::ty is still Option: the passes run on ast::Expr with optional stamps, not on typed::TExpr (typed.rs, erase/concretize are only exercised by tests). Porting every pre-/post-mono pass to TExpr would make a lost type unrepresentable
   fold_extends' receiver rule is still syntactic (annotated, or seeded by []/a reservation); a receiver that merely holds another function's array measured worse when pushed into (optimizations/fold_extends_value_or) — retry on exact types
   codegen still re-derives types bottom-up (compile_expr_inner) and reconciles with Expr::ty through has_placeholder_ty/coercible; with every node stamped it could read the stamp instead
@@ -90,6 +92,7 @@ effects / shims:
   shim bindings cannot name a helper fn declared in a `.test` block (hoisted name is not resolved); cases use closures instead
 
 check:
+  the formatter cannot write a spaced `- 1`: it prints `-1`, which lexes as one literal, and its token-stream check then refuses the rewrite ("Minus became IntLit(-1)"); give a spaced minus before a literal a spelling that survives (or accept `-1` as the same tokens)
   a failed `assert(a == b)` should print what `a` and `b` were. Not at bake time: a generic helper taking both sides changes how `==` types them (refinements, set orders, integer literals), and interpolating needs `to_str` to render `Case<..>` and function values, which is a compile error today. Do it after typing (a pass over the typed tree sees final types and can skip what cannot render), or bind only non-literal sides at bake time once `to_str` renders those
   `.benchmark` blocks run in another process, so `check` counts them in its totals and prints their failures but gives them no row in the per-file listing; the assertion tally needs to cross back from the instrumented run
   converted print-and-compare tests carry ~10-50 extra allocations from the capture shim; where a function only printed out of convenience, make it return its value

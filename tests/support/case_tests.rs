@@ -1126,6 +1126,7 @@ case_tests! {
     crates_aipl_codegen_src_lint_value_or_same_literal = "crates/aipl-codegen/src/lint/value_or_same_literal",
     crates_aipl_codegen_src_lint_with_value_or_self = "crates/aipl-codegen/src/lint/with_value_or_self",
     crates_aipl_codegen_src_load_files = "crates/aipl-codegen/src/load_files",
+    crates_aipl_codegen_src_load_program = "crates/aipl-codegen/src/load_program",
     crates_aipl_codegen_src_normalize_output = "crates/aipl-codegen/src/normalize_output",
     crates_aipl_codegen_src_operator_gate = "crates/aipl-codegen/src/operator_gate",
     crates_aipl_codegen_src_operator_named_forms = "crates/aipl-codegen/src/operator_named_forms",

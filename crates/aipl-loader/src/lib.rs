@@ -325,17 +325,30 @@ impl Pending {
     }
 }
 
-/// What loads the files of a program: the dogfooded `load_files`, run through the embedding FFI
-/// (see [`set_load_files_hook`]). Given the roots, the project root and the directory the
-/// AIPL-implemented builtins' sources are in; no native fallback.
-type LoadFilesHook =
-    fn(&[Pending], &Path, Option<&Path>, &Path) -> Result<Vec<LoadedFile>, Diagnostics>;
+/// A program loaded: its files, and their items put together into one list with the top-level
+/// constants substituted away (`load_program.aipl`).
+pub struct LoadedProgram {
+    /// The files in the order they were loaded.
+    pub files: Vec<LoadedFile>,
+    /// The items of every file, in the order of the files' paths.
+    pub items: Vec<Item>,
+    /// Where a constant was used, as `(the global name of the item holding the use, the use)`:
+    /// once substituted, nothing else says there was a constant there.
+    pub constant_uses: Vec<(String, aipl_syntax::ast::ImportSite)>,
+}
 
-static LOAD_FILES_HOOK: std::sync::OnceLock<LoadFilesHook> = std::sync::OnceLock::new();
+/// What loads a program: the dogfooded `load_program`, run through the embedding FFI (see
+/// [`set_load_program_hook`]). Given the roots, the file whose names are kept, the project root, the
+/// directory the AIPL-implemented builtins' sources are in, and whether the files other than the
+/// root keep their tests; no native fallback.
+type LoadProgramHook =
+    fn(&[Pending], &Path, Option<&Path>, &Path, bool) -> Result<LoadedProgram, Diagnostics>;
 
-/// Install the hook that loads files. Idempotent: the first install wins.
-pub fn set_load_files_hook(hook: LoadFilesHook) {
-    let _ = LOAD_FILES_HOOK.set(hook);
+static LOAD_PROGRAM_HOOK: std::sync::OnceLock<LoadProgramHook> = std::sync::OnceLock::new();
+
+/// Install the hook that loads a program. Idempotent: the first install wins.
+pub fn set_load_program_hook(hook: LoadProgramHook) {
+    let _ = LOAD_PROGRAM_HOOK.set(hook);
 }
 
 /// What names a file in a diagnostic: the dogfooded `root_label`.
@@ -359,32 +372,53 @@ fn builtin_root(project_root: Option<&Path>) -> PathBuf {
     root.canonicalize().unwrap_or(root)
 }
 
-/// Every file of the program that `queue` starts, by path: the files in it, the files they import,
-/// and the AIPL-implemented builtins all of those reach. The work is the dogfooded `load_files`
-/// (`load_files.aipl`): this is the one place the loader's AIPL meets a disk, and it only hands
-/// over the roots, which of them keeps its names, the project root and where the builtins' sources
-/// are.
+/// The program that `queue` starts: every file of it by path (the files in the queue, the files
+/// they import, and the AIPL-implemented builtins all of those reach), their items as one list, and
+/// where its constants were used. The work is the dogfooded `load_program` (`load_program.aipl`):
+/// this is the one place the loader's AIPL meets a disk, and it only hands over the roots, which of
+/// them keeps its names, the project root, where the builtins' sources are, and whether the files
+/// other than the root keep their tests.
+#[allow(clippy::type_complexity)]
 fn load_files(
     root: &Path,
     project_root: Option<&Path>,
     queue: Vec<Pending>,
-) -> Result<BTreeMap<PathBuf, LoadedFile>, Diagnostics> {
-    let hook = LOAD_FILES_HOOK.get().expect(
-        "load_files hook not installed before loading a program \
+    keep_imported_tests: bool,
+) -> Result<
+    (
+        BTreeMap<PathBuf, LoadedFile>,
+        Vec<Item>,
+        Vec<(String, aipl_syntax::ast::ImportSite)>,
+    ),
+    Diagnostics,
+> {
+    let hook = LOAD_PROGRAM_HOOK.get().expect(
+        "load_program hook not installed before loading a program \
          (call install_parser_hooks first)",
     );
     let builtin_dir = aipl_syntax::builtin::Builtin::source_dir(&builtin_root(project_root));
-    let files = hook(&queue, root, project_root, &builtin_dir)?;
-    Ok(files
+    let LoadedProgram {
+        files,
+        items,
+        constant_uses,
+    } = hook(
+        &queue,
+        root,
+        project_root,
+        &builtin_dir,
+        keep_imported_tests,
+    )?;
+    let files = files
         .into_iter()
         .map(|file| (file.path.clone(), file))
-        .collect())
+        .collect();
+    Ok((files, items, constant_uses))
 }
 
 /// Load the program `queue` starts and flatten it into one [`Program`], `root` being the file whose
 /// items keep their names.
 ///
-/// `load_files` gives each file its *view*: every name it can use, mapped to the global one it
+/// `load_program` gives each file its *view*: every name it can use, mapped to the global one it
 /// stands for. This rewrites every item through its file's view into the one merged program, then
 /// expands what only the loader may (constants, named refinements, keyword arguments).
 fn load_queue(
@@ -393,7 +427,12 @@ fn load_queue(
     project_root: Option<&Path>,
     imported_tests: ImportedTests,
 ) -> Result<Program, Diagnostics> {
-    let files = load_files(root, project_root, queue)?;
+    let (files, merged, constant_uses) = load_files(
+        root,
+        project_root,
+        queue,
+        imported_tests == ImportedTests::Kept,
+    )?;
 
     // A failure of the whole load, with the files as a diagnostic names them; and one of the file
     // `path`, tagged with it so a renderer looks its spans up there.
@@ -412,25 +451,9 @@ fn load_queue(
         .map(|variant| (variant.global.clone(), variant.cases.clone()))
         .collect();
 
-    // Each file's items, resolved through its view by `load_files`, collected into one Program.
-    let mut merged = Vec::new();
-    for (path, file) in &files {
-        let keeps_tests = *path == root || (imported_tests == ImportedTests::Kept && !file.builtin);
-        for item in &file.rewritten {
-            if !keeps_tests && is_test_code(item) {
-                continue;
-            }
-            let mut item = item.clone();
-            separate_item_roots(&mut item);
-            merged.push(item);
-        }
-    }
-    // Every reference is a final global name by now, so a constant's uses
-    // are exactly the `Ident`s naming it — a local can never collide,
-    // because a local keeps the name the author wrote and a constant has
-    // been mangled. Substituting here rather than in any later pass is what
-    // keeps constants out of the checker, mono and codegen entirely.
-    let (merged, constant_uses) = substitute_constants(merged);
+    // Each item's `match` arms that hold the same body get binders of their own.
+    let mut merged = merged;
+    merged.iter_mut().for_each(separate_item_roots);
     // A named refinement is its target wherever it is written, so it is
     // expanded away here, for the same reason: nothing past the loader
     // should have to know a type can have a second name. Its diagnostics
@@ -544,12 +567,6 @@ fn load_queue(
     Ok(program)
 }
 
-/// Whether `item` is test code: a `.test` block, a helper declared in one, or the function a
-/// `.benchmark` block stands as.
-fn is_test_code(item: &Item) -> bool {
-    matches!(item, Item::Fn(f) if f.visibility.is_test_code())
-}
-
 /// The rules a `variant W = V without C` declaration is held to, on its target
 /// once expanded: what it refines must be a variant, and each case it leaves out
 /// one that variant has. The checker holds a *written* `V without C` to the same
@@ -616,166 +633,6 @@ fn check_refinement_target(
         }
     }
     Ok(())
-}
-
-/// Whether `callee` is the `to_set` builtin. The name has been rewritten to its
-/// canonical by now, which a user function cannot hold — so this is the check
-/// that a `to_set` in a constant is *the* one and not a same-named local.
-fn is_to_set(callee: &Callee) -> bool {
-    match callee {
-        Callee::ToSet => true,
-        Callee::User(n) => Callee::from_canonical(n) == Some(Callee::ToSet),
-        _ => false,
-    }
-}
-
-/// Whether `e` is a literal a constant may stand for. The `constant_needs_type` lint
-/// (`constant_needs_type.aipl`) holds the same rule, to say which constants need a type.
-fn is_const_literal(e: &Expr) -> bool {
-    match &e.kind {
-        ExprKind::Num(_)
-        | ExprKind::Float(_)
-        | ExprKind::Bool(_)
-        | ExprKind::Str(_)
-        | ExprKind::Char(_)
-        | ExprKind::Unit => true,
-        // `-1` is a literal with a sign on it.
-        ExprKind::Neg(inner) => matches!(inner.kind, ExprKind::Num(_) | ExprKind::Float(_)),
-        // `"…".to_set()` — a character class. Written as a call, but it names a
-        // value rather than computing one: the receiver is a literal, there is
-        // no second operand to order against it, and codegen folds it to the
-        // four words of the `#{char}` bitfield, so each substituted use is four
-        // immediate stores. That is what a literal has to mean here — something
-        // that can be spliced with no evaluation order to argue about.
-        //
-        // Only a *literal* receiver qualifies. `xs.to_set()` over a binding is
-        // a computation like any other, and is computed once on first use.
-        ExprKind::Call(callee, args, _) if is_to_set(callee) => {
-            matches!(args.as_slice(), [arg] if matches!(arg.kind, ExprKind::Str(_)))
-        }
-        _ => false,
-    }
-}
-
-/// Replace every use of a top-level constant with what it stands for, and drop
-/// the declarations.
-///
-/// A literal is spliced into each use. Anything else becomes a nullary function
-/// (`constant_initializer_name`) and each use a call to it: codegen answers
-/// that call from a cache, so the value is built once and every later use
-/// shares it.
-///
-/// Also returns where each use was written, as `(the global name of the item holding it, the
-/// use)`: once replaced, nothing else says there was a constant there.
-fn substitute_constants(
-    items: Vec<Item>,
-) -> (Vec<Item>, Vec<(String, aipl_syntax::ast::ImportSite)>) {
-    let mut values: HashMap<String, Expr> = HashMap::new();
-    let mut initializers: Vec<Item> = Vec::new();
-    for item in &items {
-        let Item::Const(c) = item else { continue };
-        if is_const_literal(&c.value) {
-            values.insert(c.name.text.clone(), c.value.clone());
-            continue;
-        }
-        let name = aipl_syntax::constant_initializer_name(&c.name);
-        values.insert(
-            c.name.text.clone(),
-            Expr::new(
-                ExprKind::Call(Callee::User(name.clone()), Vec::new(), false),
-                c.value.span.clone(),
-            ),
-        );
-        initializers.push(Item::Fn(aipl_syntax::ast::Function {
-            name: c.name.renamed(name),
-            visibility: aipl_syntax::ast::Visibility::Private,
-            sig: aipl_syntax::ast::Signature {
-                type_vars: Vec::new(),
-                case_params: Vec::new(),
-                arm_params: Vec::new(),
-                params: Vec::new(),
-                effects: Vec::new(),
-                return_ty: c.ty.clone(),
-            },
-            body: c.value.clone(),
-            doc: c.doc.clone(),
-        }));
-    }
-    let mut items: Vec<Item> = items
-        .into_iter()
-        .filter(|i| !matches!(i, Item::Const(_)))
-        .chain(initializers)
-        .collect();
-    let mut uses = Vec::new();
-    if values.is_empty() {
-        return (items, uses);
-    }
-    for item in &mut items {
-        let holder = match item {
-            Item::Fn(f) => f.name.text.clone(),
-            Item::Struct(s) => s.name.text.clone(),
-            Item::Variant(v) => v.name.text.clone(),
-            _ => String::new(),
-        };
-        let mut found = Vec::new();
-        for e in item_exprs_mut(item) {
-            splice_constants(e, &values, &mut found);
-        }
-        uses.extend(found.into_iter().map(|site| (holder.clone(), site)));
-    }
-    (items, uses)
-}
-
-/// Every expression an item holds, mutably: a function's body, its test body
-/// and its keyword-parameter defaults, and the field / payload defaults of a
-/// struct or variant. A default is spliced into call sites, so a constant used
-/// in one has to be substituted here like any other use.
-fn item_exprs_mut(item: &mut Item) -> Vec<&mut Expr> {
-    let mut out = Vec::new();
-    match item {
-        Item::Fn(f) => {
-            out.extend(f.sig.params.iter_mut().filter_map(|p| p.default.as_mut()));
-            out.push(&mut f.body);
-        }
-        Item::Struct(s) => out.extend(s.fields.iter_mut().filter_map(|f| f.default.as_mut())),
-        Item::Variant(v) => out.extend(
-            v.cases
-                .iter_mut()
-                .flat_map(|c| c.payload.iter_mut())
-                .filter_map(|slot| slot.default.as_mut()),
-        ),
-        // Dropped just above, or expanded away; an import declares no
-        // expression.
-        Item::Const(_) | Item::Refinement(_) | Item::Import(_) => {}
-    }
-    out
-}
-
-/// `e` with each `Ident` naming a constant replaced by that constant's literal.
-/// The literal keeps the *use site's* span, so a diagnostic about the value
-/// points at where it was written rather than at the declaration.
-fn splice_constants(
-    e: &mut Expr,
-    values: &HashMap<String, Expr>,
-    uses: &mut Vec<aipl_syntax::ast::ImportSite>,
-) {
-    if let ExprKind::Ident(name) = &e.kind {
-        if let Some(lit) = values.get(name.as_str()) {
-            uses.push(aipl_syntax::ast::ImportSite {
-                span: e
-                    .name_span
-                    .as_deref()
-                    .cloned()
-                    .unwrap_or_else(|| e.span.clone()),
-                target: name.clone(),
-            });
-            e.kind = lit.kind.clone();
-            return;
-        }
-    }
-    for kid in e.children_mut() {
-        splice_constants(kid, values, uses);
-    }
 }
 
 fn mangle(is_root: bool, file_index: u32, name: &str) -> String {

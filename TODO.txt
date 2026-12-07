@@ -120,6 +120,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  removing unused functions should work for tests/test binaries by adding a synthetic "call all the tests" function after test functions are lowered to regular functions and before unused function elimination happens
   locals should be able to shadow imports/builtins (or should maybe error?)
   #{..imported, ..self.syntax_builtins, ..implemented} leads to error: fn "union" arg 1: expected #{i64}, got Callee[] when imported is T[] even though the source doesn't mention union
   companions() seems like it should be unnecessary, though maybe that requires doing parsing of the fused-to files during optimization?

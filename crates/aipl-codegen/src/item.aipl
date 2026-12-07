@@ -3,9 +3,19 @@
 # dump the item lowering's tests assert against. One of the files the AST is
 # declared across; see `ast.aipl`.
 
-import { Span, equal as ==, is_empty, join, logical_not as !, map, split, value_or } from builtins;
+import {
+    Span,
+    equal as ==,
+    is_empty,
+    join,
+    logical_not as !,
+    logical_or as ||,
+    map,
+    split,
+    value_or,
+} from builtins;
 import { Bound, show_bound } from "./bound.aipl";
-import { Unresolved } from "./builtin_table.aipl";
+import { ToSet, Unresolved } from "./builtin_table.aipl";
 import {
     Alias,
     ArrayLit,
@@ -54,6 +64,7 @@ import {
     Try,
     TupleLit,
     TypeArgs,
+    Unit,
     While,
     WrittenNames,
     expr,
@@ -354,6 +365,43 @@ pub struct ConstDecl {
 
 # The file an `embed` takes its text from: the path as written, and where it is written.
 pub struct Embedding { path: str, span: Span }
+
+# Whether `self` is a literal a constant may stand for: a number, a float, a bool, a string, a char
+# or `()`, a signed number, or the `to_set` builtin applied to a string literal (`"abc".to_set()`, a
+# character class, which names a value rather than computing one). Every other value is computed
+# once, on first use.
+pub fn is_const_literal(self: Expr) -> bool {
+    match (self.kind) {
+        Num(..) | FloatLit(..) | Bool(..) | Str(..) | Char(..) | Unit => true,
+        // `-1` is a literal with a sign on it.
+        Neg(inner) => matches (inner.kind) { Num(..) } || matches (inner.kind) { FloatLit(..) },
+        // Only a *literal* receiver qualifies: `xs.to_set()` over a binding is a computation like any
+        // other. The call is named by the builtin's canonical name once its file's names are
+        // resolved, and tagged with the builtin before then.
+        Call(Spelled("__builtin_to_set"), [argument], _, _)
+        | Call(_, [argument], _, ToSet) => (matches (argument.kind) { Str(..) }),
+        _ => false,
+    }
+}.test({
+    assert(expr(Num(1)).is_const_literal());
+    assert(expr(Neg(expr(Num(1)))).is_const_literal());
+    assert(expr(Neg(expr(FloatLit("1.5")))).is_const_literal());
+    assert(expr(Unit).is_const_literal());
+    assert(!expr(Neg(ident("x"))).is_const_literal());
+    assert(!ident("x").is_const_literal());
+    fn to_set(receiver: Expr) -> Expr { expr(Call(Spelled("to_set"), [receiver], false, ToSet)) }
+    assert(to_set(expr(Str("ab"))).is_const_literal());
+    assert(!to_set(ident("xs")).is_const_literal());
+    let resolved = expr(Call(Spelled("__builtin_to_set"), [expr(Str("ab"))], false, Unresolved));
+    assert(resolved.is_const_literal());
+})
+
+# The name of the function that computes the top-level constant `name` when its value is not a
+# literal. A `$` cannot appear in a source name, so no program spells one; `is_constant_initializer`
+# in `aipl-syntax` tells these functions apart by the same prefix.
+pub fn constant_initializer_name(self: str) -> str { `__const${self}` }.test({
+    assert("__m1__TABLE".constant_initializer_name() == "__const$__m1__TABLE");
+})
 
 # A top-level item, at either stage. It is used directly only by what works at both;
 # everything else takes the refinement for its stage. The cases are named apart from every

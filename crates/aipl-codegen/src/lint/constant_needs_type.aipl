@@ -7,16 +7,15 @@
 #
 # A literal here is a number, a float, a bool, a string, a char or `()`, a signed number, or the
 # `to_set` builtin applied to a string literal (`"abc".to_set()`, a character class, which names a
-# value rather than computing one). The `is_const_literal` that substitutes constants in the loader
-# is the same rule.
+# value rather than computing one). `is_const_literal` in `item.aipl` is the rule, which the
+# loader's
+# substitution of constants asks too.
 #
 # The hit cannot be squelched: a constant that is computed and has no type has nothing to return.
 
 import { equal as ==, is_empty, len, logical_or as ||, not_equal as != } from builtins;
-import { ToSet } from "../builtin_table.aipl";
-import { Bool, Call, Char, Expr, FloatLit, Neg, Num, Str, Unit } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
-import { ConstDecl } from "../item.aipl";
+import { ConstDecl, is_const_literal } from "../item.aipl";
 import { LintHit, OfConstant, lint_message, lint_program_hits, shown } from "./lint_hit.aipl";
 
 # The hit for the constant `self` when its value is computed and it has no declared type, at the
@@ -48,16 +47,3 @@ pub fn constant_needs_type(self: ConstDecl) -> LintHit? {
         )?.len() == 1,
     );
 })
-
-# Whether `self` is a literal a constant may stand for.
-fn is_const_literal(self: Expr) -> bool {
-    match (self.kind) {
-        Num(..) | FloatLit(..) | Bool(..) | Str(..) | Char(..) | Unit => true,
-        // `-1` is a literal with a sign on it.
-        Neg(inner) => matches (inner.kind) { Num(..) } || matches (inner.kind) { FloatLit(..) },
-        // Only a *literal* receiver qualifies: `xs.to_set()` over a binding is a computation like any
-        // other, and is computed once on first use.
-        Call(_, [argument], _, ToSet) => matches (argument.kind) { Str(..) },
-        _ => false,
-    }
-}

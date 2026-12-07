@@ -2268,6 +2268,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./import_path.aipl",
     "./builtin_files.aipl",
     "./load_files.aipl",
+    "./load_program.aipl",
     // The formatter: `format_source` is the whole pipeline, and its walker
     // parses with the same `aipl_parse_file` every compile calls — which is why
     // it lives in this artifact rather than one of its own. It used to have
@@ -2342,7 +2343,7 @@ pub const DOGFOOD_ENTRIES: &[&str] = &[
     "parse_spec",
     "parse_and_partial_load",
     "parse_and_bake",
-    "load_files",
+    "load_program",
     "root_label",
     "test_fn_name",
     "format_source",
@@ -3233,18 +3234,19 @@ pub fn install_parser_hooks() {
     aipl_syntax::set_fn_names_hook(test_fn_name);
     aipl_syntax::builtin::set_table_hook(builtin_table);
     aipl_syntax::set_operator_table_hook(operator_table);
-    aipl_loader::set_load_files_hook(load_files);
+    aipl_loader::set_load_program_hook(load_program);
     aipl_loader::set_root_label_hook(root_label);
 }
 
-/// The loader's `load_files` hook: the dogfooded `load_files` (`load_files.aipl`) through the
+/// The loader's `load_program` hook: the dogfooded `load_program` (`load_program.aipl`) through the
 /// embedding FFI, which reads the files it is asked for itself. No native fallback.
-fn load_files(
+fn load_program(
     roots: &[aipl_loader::Pending],
     root: &Path,
     project_root: Option<&Path>,
     builtin_dir: &Path,
-) -> Result<Vec<aipl_loader::LoadedFile>, Diagnostics> {
+    keep_imported_tests: bool,
+) -> Result<aipl_loader::LoadedProgram, Diagnostics> {
     use aipl_loader::Pending;
     let text = |path: &Path| FfiValue::Str(path.to_string_lossy().into_owned());
     let args = [
@@ -3269,8 +3271,7 @@ fn load_files(
         text(root),
         FfiValue::Opt(project_root.map(|root| Box::new(text(root)))),
         text(builtin_dir),
-        // The files held as parsed before: none, every file is read and parsed by each load.
-        FfiValue::Dict(Vec::new()),
+        FfiValue::Int(i64::from(keep_imported_tests)),
     ];
     // The entry is the first root; a problem in it is file 0 of the table a failure returns.
     let entry = roots
@@ -3284,10 +3285,10 @@ fn load_files(
     // Loading parses every file with the recursive-descent parser: see the stack note on
     // `parse_entry`.
     stacker::maybe_grow(PARSE_RED_ZONE, PARSE_SEGMENT, || {
-        DOGFOOD_ENGINE.with(|comp| match comp.call_values("load_files", &args) {
-            Ok(value) => ffi_ast::loaded_files_from_ffi(&value, &entry)
-                .unwrap_or_else(|e| panic!("dogfooded load_files() result: {e}")),
-            Err(e) => panic!("dogfooded load_files() call: {e:?}"),
+        DOGFOOD_ENGINE.with(|comp| match comp.call_values("load_program", &args) {
+            Ok(value) => ffi_ast::loaded_program_from_ffi(&value, &entry)
+                .unwrap_or_else(|e| panic!("dogfooded load_program() result: {e}")),
+            Err(e) => panic!("dogfooded load_program() call: {e:?}"),
         })
     })
 }

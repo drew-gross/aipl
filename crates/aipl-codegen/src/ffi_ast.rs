@@ -102,17 +102,29 @@ fn parse_error_message(v: &FfiValue) -> String {
     }
 }
 
-/// What the dogfooded `load_files` returned: the files it loaded in load order, or the load's
-/// failure — every problem found, each in the file it names.
+/// What the dogfooded `load_program` returned: the files it loaded in load order with their items
+/// put together, or the load's failure — every problem found, each in the file it names.
 ///
 /// The outer `Err` is a value that does not have the declared shape, which is a bug in the two
 /// declarations rather than in the source being loaded.
-pub fn loaded_files_from_ffi(
+pub fn loaded_program_from_ffi(
     v: &FfiValue,
     entry: &str,
-) -> R<Result<Vec<aipl_loader::LoadedFile>, aipl_syntax::Diagnostics>> {
+) -> R<Result<aipl_loader::LoadedProgram, aipl_syntax::Diagnostics>> {
     match v {
-        FfiValue::Res(Ok(files)) => Ok(Ok(each(files, loaded_file)?)),
+        FfiValue::Res(Ok(program)) => Ok(Ok(aipl_loader::LoadedProgram {
+            files: each(field(program, "files")?, loaded_file)?,
+            items: each(field(program, "items")?, item)?,
+            constant_uses: each(field(program, "constant_uses")?, |used| {
+                Ok((
+                    text(field(used, "holder")?)?,
+                    ast::ImportSite {
+                        span: span(field(used, "span")?)?,
+                        target: text(field(used, "target")?)?,
+                    },
+                ))
+            })?,
+        })),
         FfiValue::Res(Err(failure)) => Ok(Err(load_failure(failure, entry)?)),
         other => Err(format!("expected a result, got {}", shape(other))),
     }

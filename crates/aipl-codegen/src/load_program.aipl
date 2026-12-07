@@ -1,0 +1,341 @@
+# A program loaded: every file `load_files` reads, and their items put together into the one list a
+# program is, with the top-level constants substituted away.
+
+import {
+    Span,
+    as_case,
+    collect_arms,
+    collect_some,
+    contains_key,
+    equal as ==,
+    filter,
+    get,
+    insert_key,
+    is_empty,
+    join,
+    len,
+    less_than as <,
+    logical_and as &&,
+    logical_not as !,
+    logical_or as ||,
+    map,
+    not_equal as !=,
+    push,
+    sort_by,
+    split,
+} from builtins;
+import { Unresolved } from "./builtin_table.aipl";
+import { Call, Expr, Ident, Spelled, descendants, map_subexprs } from "./expr.aipl";
+import {
+    CaseParam,
+    Const,
+    Declared,
+    FieldDecl,
+    Function,
+    LoweredFn,
+    Param,
+    Private,
+    Refinement,
+    Signature,
+    Struct,
+    StructDecl,
+    Variant,
+    VariantCase,
+    VariantDecl,
+    constant_initializer_name,
+    is_const_literal,
+    is_test_code,
+    show_item,
+} from "./item.aipl";
+import { SpanStr } from "./lexer.aipl";
+import { Diagnostic, LoadedFile, Pending, Text, load_files } from "./load_files.aipl";
+
+# Where a constant is used, for the language server and the unused-constant check: the global name
+# of the item holding the use, the name as written there, and the constant it names.
+struct ConstantUse { holder: str, span: Span, target: str }
+
+# What a load makes: the files it read, in the order they were loaded, and the items of all of them
+# as one list.
+struct LoadedProgram {
+    files: LoadedFile[],
+    # The items of every file, in the order of the files' paths, constants substituted away.
+    items: Declared[],
+    constant_uses: ConstantUse[],
+}
+
+# The program `roots` start, `root` being the file whose items keep their names. A file other than
+# `root` keeps its tests when `keep_imported_tests` says to, unless it is a builtin's.
+pub fn load_program(
+    roots: Pending[],
+    root: str,
+    project_root: str?,
+    builtin_dir: str,
+    keep_imported_tests: bool,
+) !read_files -> LoadedProgram!Diagnostic[] {
+    let files = load_files(roots, root, project_root, builtin_dir)?;
+    let Substituted { items, constant_uses } = files
+        .merged_items(root, keep_imported_tests)
+        .substitute_constants();
+    ok(LoadedProgram { files, items, constant_uses })
+}.test({
+    shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
+        // A literal constant is spliced into each use, a computed one becomes a function that
+        // each use calls, and the declarations are gone.
+        let LoadedProgram { items, constant_uses } = load_program(
+            [
+                Text(
+                    "./main.aipl",
+                    """let N = 5; let TEXT: str = name(); fn name() -> str { "a" } fn g() -> i64 { N } fn h() -> str { TEXT } struct P { x: i64 = N }""",
+                ),
+            ],
+            "./main.aipl",
+            none,
+            "/builtins",
+            false,
+        )?;
+        assert(items$show_item() == [
+            "fn name() -> str = Str(a)",
+            "fn g() -> i64 = 5",
+            "fn h() -> str = __const$TEXT()",
+            "struct P(x: i64 = 5)",
+            "fn __const$TEXT() -> str = name()",
+        ]);
+        // Where each use was written, by the item holding it.
+        assert(constant_uses$holder == ["g", "h", "P"]);
+        assert(constant_uses$target == ["N", "TEXT", "N"]);
+    };
+
+    // A character class, `"..".to_set()`, is a literal too: spliced, not computed.
+    shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
+        let LoadedProgram { items, constant_uses } = load_program(
+            [
+                Text(
+                    "./main.aipl",
+                    """import { has, to_set } from sets; let VOWELS = "ae".to_set(); fn f(c: char) -> bool { VOWELS.has(c) }""",
+                ),
+            ],
+            "./main.aipl",
+            none,
+            "/builtins",
+            false,
+        )?;
+        assert(items.len() == 1);
+        assert(constant_uses$target == ["VOWELS"]);
+    };
+
+    // Files are put together in the order of their paths, and a file other than the root keeps its
+    // tests only when asked to, and never a builtin's.
+    shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
+        let files = [
+            Text(
+                "/p/main.aipl",
+                """import { b } from "./b.aipl"; import { a } from "./a/inner.aipl"; fn g() { b(); a() }.test({ })""",
+            ),
+            Text("/p/b.aipl", "pub fn b() { }.test({ })"),
+            Text("/p/a/inner.aipl", "pub fn a() { }"),
+        ];
+        let LoadedProgram { items as roots_only } = load_program(
+            files,
+            "/p/main.aipl",
+            some("/p"),
+            "/builtins",
+            false,
+        )?;
+        assert(roots_only$show_item() == [
+            "pub fn __m2__a() = ()",
+            "pub fn __m1__b() = ()",
+            "fn g() = Seq(__m1__b(), __m2__a())",
+            "fn __test$g() = ()",
+        ]);
+        let LoadedProgram { items as every } = load_program(
+            files,
+            "/p/main.aipl",
+            some("/p"),
+            "/builtins",
+            true,
+        )?;
+        assert(every$show_item() == [
+            "pub fn __m2__a() = ()",
+            "pub fn __m1__b() = ()",
+            "fn __m1____test$b() = ()",
+            "fn g() = Seq(__m1__b(), __m2__a())",
+            "fn __test$g() = ()",
+        ]);
+    };
+})
+
+# The items of `files` as one list, file by file in the order of the files' paths. A file keeps its
+# test code when it is `root`, or when `keep_imported_tests` says so and it is not a builtin's.
+fn merged_items(self: LoadedFile[], root: str, keep_imported_tests: bool) -> Declared[] {
+    self
+        .sort_by(|a, b| a.path.components_precede_in(b.path))
+        .map(|file| {
+            let keeps_tests = file.path == root || (keep_imported_tests && !file.builtin);
+            file.rewritten.filter(|item| keeps_tests || !item.is_test_item())
+        })
+        .join()
+}
+
+# Whether the path `self` sorts before `other`, comparing them a component at a time: `a/b` before
+# `a.aipl`, which a comparison of the text would put the other way round.
+fn components_precede_in(self: str, other: str) -> bool {
+    let theirs = other.split("/");
+    for (let i, ours : self.split("/")) {
+        let some(their) = theirs[i] else { return false; };
+        if (ours < their) { return true; };
+        if (ours != their) { return false; };
+    }
+    self.split("/").len() < theirs.len()
+}.test({
+    assert("/p/a/b.aipl".components_precede_in("/p/a.aipl"));
+    assert(!"/p/a.aipl".components_precede_in("/p/a/b.aipl"));
+    assert("/p/a".components_precede_in("/p/a/b"));
+    assert(!"/p/a/b".components_precede_in("/p/a"));
+    assert(!"/p/a".components_precede_in("/p/a"));
+})
+
+# Whether `self` is a `.test` block, a helper declared in one, or the function a `.benchmark` block
+# stands as.
+fn is_test_item(self: Declared) -> bool {
+    match (self) {
+        LoweredFn(f) => f.visibility.is_test_code(),
+        Struct(..) | Variant(..) | Refinement(..) | Const(..) => false,
+    }
+}
+
+struct Substituted { items: Declared[], constant_uses: ConstantUse[] }
+
+# `self` with every use of a top-level constant replaced by what it stands for, and the
+# declarations dropped. A literal is spliced into each use. Any other value becomes a function of no
+# parameters (`constant_initializer_name`) and each use a call to it, which codegen answers from a
+# cache, so the value is built once and every later use shares it.
+#
+# Every reference is a final global name by now, so a constant's uses are exactly the `Ident`s
+# naming it: a local keeps the name the author wrote and a constant has been mangled, so they cannot
+# collide.
+fn substitute_constants(self: Declared[]) -> Substituted {
+    mut values: #{str: Expr} = #{};
+    mut initializers: Declared[] = [];
+    for (let constant : self.collect_arms::<Const>()$0) {
+        let name = constant.name.text;
+        if (constant.value.is_const_literal()) {
+            set values.insert_key(name, constant.value);
+            continue;
+        };
+        let initializer = name.constant_initializer_name();
+        set values.insert_key(
+            name,
+            Expr { ..constant.value, kind: Call(Spelled(initializer), [], false, Unresolved) },
+        );
+        set initializers.push(LoweredFn(Function {
+            name: SpanStr { ..constant.name, text: initializer },
+            visibility: Private,
+            sig: Signature {
+                type_vars: [],
+                params: [],
+                effects: [],
+                return_ty: constant.ty,
+                is_method: false,
+            },
+            body: constant.value,
+            doc: constant.doc,
+        }));
+    }
+    let items = [..self.filter(|item| !matches (item) { Const(..) }), ..initializers];
+    if (values.is_empty()) { return Substituted { items, constant_uses: [] }; };
+    Substituted {
+        items: items.spliced_items(values),
+        constant_uses: items$constant_uses(values).join(),
+    }
+}
+
+# `self` with each use of a constant in `values` replaced by its value, keeping the use's own spans
+# so that a diagnostic about the value points at where it was written.
+fn spliced(self: Expr, values: #{str: Expr}) -> Expr {
+    match (self.kind) {
+        Ident(name, _) => if (let some(value) = values.get(name)) {
+            Expr { ..self, kind: value.kind }
+        } else {
+            self
+        },
+        _ => self.map_subexprs(|child| child.spliced(values)),
+    }
+}
+
+# The expressions a declaration holds at its roots: a function's body and the defaults of its
+# parameters, the defaults of a struct's fields, and of the payload slots of a variant's cases. A
+# default is spliced into call sites, so a constant used in one is substituted here like any other
+# use.
+fn roots(self: Declared) -> Expr[] {
+    match (self) {
+        LoweredFn(f) => [..f.sig.params$default.collect_some(), f.body],
+        Struct(s) => s.fields$default.collect_some(),
+        Variant(v) => v.cases.map(|case| case.payload$default.collect_some()).join(),
+        Refinement(..) | Const(..) => [],
+    }
+}
+
+# `self` with `f` applied to each of its roots, in place.
+fn map_roots(self: Declared, f: (Expr) -> Expr) -> Declared {
+    match (self) {
+        LoweredFn(function) => LoweredFn(Function {
+            ..function,
+            sig: Signature {
+                ..function.sig,
+                params: function.sig.params.map(|param| Param {
+                    ..param,
+                    default: param.default.map(f),
+                }),
+            },
+            body: f(function.body),
+        }),
+        Struct(declared) => Struct(StructDecl {
+            ..declared,
+            fields: declared.fields.map(|field| FieldDecl {
+                ..field,
+                default: field.default.map(f),
+            }),
+        }),
+        Variant(declared) => Variant(VariantDecl {
+            ..declared,
+            cases: declared.cases.map(|case| VariantCase {
+                ..case,
+                payload: case.payload.map(|slot| CaseParam {
+                    ..slot,
+                    default: slot.default.map(f),
+                }),
+            }),
+        }),
+        Refinement(..) | Const(..) => self,
+    }
+}
+
+fn spliced_items(self: Declared[], values: #{str: Expr}) -> Declared[] {
+    self$map_roots(|root| root.spliced(values))
+}
+
+# The global name of the item `self` declares, which is what a use inside it is held by.
+fn holder(self: Declared) -> str {
+    match (self) {
+        LoweredFn(f) => f.name.text,
+        Struct(s) => s.name.text,
+        Variant(v) => v.name.text,
+        Refinement(..) | Const(..) => "",
+    }
+}
+
+# Where `self` uses a constant of `values`, outermost and leftmost first.
+fn constant_uses(self: Declared, values: #{str: Expr}) -> ConstantUse[] {
+    let holder = self.holder();
+    self.roots()$descendants().join()$constant_use(holder, values).collect_some()
+}
+
+fn constant_use(self: Expr, holder: str, values: #{str: Expr}) -> ConstantUse? {
+    let Ident(name, _) = self.kind.as_case::<Ident>()?;
+    if (!values.contains_key(name)) { return none; };
+    some(ConstantUse {
+        holder,
+        span: if (self.name_span == 0..0) { self.span } else { self.name_span },
+        target: name,
+    })
+}

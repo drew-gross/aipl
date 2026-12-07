@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">264 files, 2667 items.</p>
+      <p class="summary">265 files, 2683 items.</p>
 
       <ul class="files">
 
@@ -1653,6 +1653,16 @@
             </li>
 
             <li>
+              <a href="crates-aipl-codegen-src-item.html#item-is_const_literal"><code>is_const_literal</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-item.html#item-constant_initializer_name"><code>constant_initializer_name</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
               <a href="crates-aipl-codegen-src-item.html#item-SuperItem"><code>SuperItem</code></a>
               <span class="kind kind-variant">variant</span>
             </li>
@@ -2296,8 +2306,6 @@
 
           <p class="file-summary">The <code>constant_needs_type</code> lint: a top-level constant whose value is computed and that does not say what type it is.</p>
 
-
-          <span class="private-count"><a href="crates-aipl-codegen-src-lint-constant_needs_type.html#private">1 private</a></span>
 
 
           <ul class="items">
@@ -3899,13 +3907,48 @@
           <p class="file-summary">Every file of the program a queue of roots starts: the files in it, the files they import, the AIPL-implemented builtins all of those reach, and so on until nothing new is wanted. A file is read, parsed and linted, scanned for what it imports, and what it imports is queued. What comes back is every file in the order it was loaded, a file's index being its place in that order; it is in the name of everything the file defines (<code>__m&lt;N&gt;__f</code>). Each file also comes back with the names it defines itself, mapped to their global ones, which is the root's own names for the root.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-load_files.html#private">41 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-load_files.html#private">38 private</a></span>
 
 
           <ul class="items">
 
             <li>
+              <a href="crates-aipl-codegen-src-load_files.html#item-Pending"><code>Pending</code></a>
+              <span class="kind kind-variant">variant</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-load_files.html#item-LoadedFile"><code>LoadedFile</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-load_files.html#item-Diagnostic"><code>Diagnostic</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
               <a href="crates-aipl-codegen-src-load_files.html#item-load_files"><code>load_files</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-codegen-src-load_program.html">crates/aipl-codegen/src/load_program.aipl</a>
+
+          <p class="file-summary">A program loaded: every file <code>load_files</code> reads, and their items put together into the one list a program is, with the top-level constants substituted away.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-codegen-src-load_program.html#private">14 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-load_program.html#item-load_program"><code>load_program</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 

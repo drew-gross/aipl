@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>crates/aipl-codegen/src/load_program.aipl — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1><code>crates/aipl-codegen/src/load_program.aipl</code></h1>
+
+      <div class="module-doc"><p>A program loaded: every file <code>load_files</code> reads, and their items put together into the one list a program is, with the top-level constants substituted away.</p></div>
+
+
+
+      <section class="group">
+        <h2 id="public">Public</h2>
+
+
+        <section class="item" id="item-load_program">
+          <h3>
+            <a class="anchor" href="#item-load_program">load_program</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn load_program(roots: Pending[], root: str, project_root: str?, builtin_dir: str, keep_imported_tests: bool) !read_files -&#62; LoadedProgram!Diagnostic[]</code></pre>
+
+          <div class="doc"><p>The program <code>roots</code> start, <code>root</code> being the file whose items keep their names. A file other than <code>root</code> keeps its tests when <code>keep_imported_tests</code> says to, unless it is a builtin's.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-ConstantUse">
+          <h3>
+            <a class="anchor" href="#item-ConstantUse">ConstantUse</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct ConstantUse</code></pre>
+
+          <div class="doc"><p>Where a constant is used, for the language server and the unused-constant check: the global name of the item holding the use, the name as written there, and the constant it names.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-LoadedProgram">
+          <h3>
+            <a class="anchor" href="#item-LoadedProgram">LoadedProgram</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct LoadedProgram</code></pre>
+
+          <div class="doc"><p>What a load makes: the files it read, in the order they were loaded, and the items of all of them as one list.</p></div>
+
+
+          <ul class="slots">
+
+            <li><code>files: LoadedFile[]</code>
+
+            </li>
+
+            <li><code>items: Declared[]</code>
+
+              <div class="doc"><p>The items of every file, in the order of the files' paths, constants substituted away.</p></div>
+
+            </li>
+
+            <li><code>constant_uses: ConstantUse[]</code>
+
+            </li>
+
+          </ul>
+
+
+        </section>
+
+
+
+        <section class="item" id="item-merged_items">
+          <h3>
+            <a class="anchor" href="#item-merged_items">merged_items</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn merged_items(self: LoadedFile[], root: str, keep_imported_tests: bool) -&#62; Declared[]</code></pre>
+
+          <div class="doc"><p>The items of <code>files</code> as one list, file by file in the order of the files' paths. A file keeps its test code when it is <code>root</code>, or when <code>keep_imported_tests</code> says so and it is not a builtin's.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-components_precede_in">
+          <h3>
+            <a class="anchor" href="#item-components_precede_in">components_precede_in</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn components_precede_in(self: str, other: str) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether the path <code>self</code> sorts before <code>other</code>, comparing them a component at a time: <code>a/b</code> before <code>a.aipl</code>, which a comparison of the text would put the other way round.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-is_test_item">
+          <h3>
+            <a class="anchor" href="#item-is_test_item">is_test_item</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn is_test_item(self: Declared) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> is a <code>.test</code> block, a helper declared in one, or the function a <code>.benchmark</code> block stands as.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Substituted">
+          <h3>
+            <a class="anchor" href="#item-Substituted">Substituted</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Substituted</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-substitute_constants">
+          <h3>
+            <a class="anchor" href="#item-substitute_constants">substitute_constants</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn substitute_constants(self: Declared[]) -&#62; Substituted</code></pre>
+
+          <div class="doc"><p><code>self</code> with every use of a top-level constant replaced by what it stands for, and the declarations dropped. A literal is spliced into each use. Any other value becomes a function of no parameters (<code>constant_initializer_name</code>) and each use a call to it, which codegen answers from a cache, so the value is built once and every later use shares it.</p><p>Every reference is a final global name by now, so a constant's uses are exactly the <code>Ident</code>s naming it: a local keeps the name the author wrote and a constant has been mangled, so they cannot collide.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-spliced">
+          <h3>
+            <a class="anchor" href="#item-spliced">spliced</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn spliced(self: Expr, values: #{str: Expr}) -&#62; Expr</code></pre>
+
+          <div class="doc"><p><code>self</code> with each use of a constant in <code>values</code> replaced by its value, keeping the use's own spans so that a diagnostic about the value points at where it was written.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-roots">
+          <h3>
+            <a class="anchor" href="#item-roots">roots</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn roots(self: Declared) -&#62; Expr[]</code></pre>
+
+          <div class="doc"><p>The expressions a declaration holds at its roots: a function's body and the defaults of its parameters, the defaults of a struct's fields, and of the payload slots of a variant's cases. A default is spliced into call sites, so a constant used in one is substituted here like any other use.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-map_roots">
+          <h3>
+            <a class="anchor" href="#item-map_roots">map_roots</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn map_roots(self: Declared, f: (Expr) -&#62; Expr) -&#62; Declared</code></pre>
+
+          <div class="doc"><p><code>self</code> with <code>f</code> applied to each of its roots, in place.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-spliced_items">
+          <h3>
+            <a class="anchor" href="#item-spliced_items">spliced_items</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn spliced_items(self: Declared[], values: #{str: Expr}) -&#62; Declared[]</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-holder">
+          <h3>
+            <a class="anchor" href="#item-holder">holder</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn holder(self: Declared) -&#62; str</code></pre>
+
+          <div class="doc"><p>The global name of the item <code>self</code> declares, which is what a use inside it is held by.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-constant_uses">
+          <h3>
+            <a class="anchor" href="#item-constant_uses">constant_uses</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn constant_uses(self: Declared, values: #{str: Expr}) -&#62; ConstantUse[]</code></pre>
+
+          <div class="doc"><p>Where <code>self</code> uses a constant of <code>values</code>, outermost and leftmost first.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-constant_use">
+          <h3>
+            <a class="anchor" href="#item-constant_use">constant_use</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn constant_use(self: Expr, holder: str, values: #{str: Expr}) -&#62; ConstantUse?</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+      </section>
+
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

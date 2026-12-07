@@ -747,6 +747,36 @@
 
 
 
+        <section class="item" id="item-is_const_literal">
+          <h3>
+            <a class="anchor" href="#item-is_const_literal">is_const_literal</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn is_const_literal(self: Expr) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> is a literal a constant may stand for: a number, a float, a bool, a string, a char or <code>()</code>, a signed number, or the <code>to_set</code> builtin applied to a string literal (<code>&quot;abc&quot;.to_set()</code>, a character class, which names a value rather than computing one). Every other value is computed once, on first use.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-constant_initializer_name">
+          <h3>
+            <a class="anchor" href="#item-constant_initializer_name">constant_initializer_name</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn constant_initializer_name(self: str) -&#62; str</code></pre>
+
+          <div class="doc"><p>The name of the function that computes the top-level constant <code>name</code> when its value is not a literal. A <code>$</code> cannot appear in a source name, so no program spells one; <code>is_constant_initializer</code> in <code>aipl-syntax</code> tells these functions apart by the same prefix.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-SuperItem">
           <h3>
             <a class="anchor" href="#item-SuperItem">SuperItem</a>
