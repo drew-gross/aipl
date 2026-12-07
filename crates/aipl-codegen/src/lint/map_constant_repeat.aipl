@@ -25,6 +25,7 @@
 
 import {
     all,
+    contains,
     equal as ==,
     is_empty,
     logical_and as &&,
@@ -51,7 +52,7 @@ import {
     Str,
     TupleLit,
     Unit,
-    synthesized_name,
+    binders,
 } from "../expr.aipl";
 import { expr_text, operand_text } from "./expr_text.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
@@ -64,9 +65,7 @@ pub fn map_constant_repeat(self: Call(_, arguments, _, callee)) -> LintHit? {
 
     let [receiver, lambda] = arguments else { return none; };
     let Lambda([parameter], constant, []) = lambda.kind else { return none; };
-    if (receiver.is_range() || !constant.is_constant(parameter.synthesized_name())) {
-        return none;
-    };
+    if (receiver.is_range() || !constant.is_constant(parameter.binding.binders())) { return none; };
     some(LintHit {
         named: [
             Named { text: `"`, builtin: Builtin(Map) },
@@ -106,6 +105,10 @@ pub fn map_constant_repeat(self: Call(_, arguments, _, callee)) -> LintHit? {
     // Not the shape: a body that reads the parameter, a call, a range, a function that is not a
     // lambda, and a `map` that is not the builtin.
     assert(lint_with_unfilled("fn f() { xs.map(|x| x) }", "map_constant_repeat")?.is_empty());
+    // A name a destructured parameter binds is the parameter, not a name read as it is.
+    assert(
+        lint_with_unfilled("fn f() { xs.map(|(a, b)| (b, a)) }", "map_constant_repeat")?.is_empty(),
+    );
     assert(lint_with_unfilled("fn f() { xs.map(|x| g()) }", "map_constant_repeat")?.is_empty());
     assert(lint_with_unfilled("fn f() { (0..3).map(|x| 0) }", "map_constant_repeat")?.is_empty());
     assert(lint_with_unfilled("fn f() { xs.map(g) }", "map_constant_repeat")?.is_empty());
@@ -118,18 +121,18 @@ pub fn map_constant_repeat(self: Call(_, arguments, _, callee)) -> LintHit? {
 })
 
 # Whether evaluating `self` gives the same value every time, with no effect: a literal, a
-# name other than `parameter` (read as it is), or a construction or literal of such. A call
-# is not constant.
-fn is_constant(self: Expr, parameter: str) -> bool {
+# name other than one of `parameters` (read as it is), or a construction or literal of such. A
+# call is not constant.
+fn is_constant(self: Expr, parameters: str[]) -> bool {
     match (self.kind) {
         Num(..) | Bool(..) | Str(..) | Char(..) | None | Unit => true,
-        Ident(name, _) => name != parameter,
-        Neg(inner) => inner.is_constant(parameter),
-        Construct(_, inits) => inits.all(|init| init.value.is_constant(parameter)),
-        ArrayLit(elements) | TupleLit(elements) => elements.all(|e| e.is_constant(parameter)),
-        SetLit(elements, _) => elements.all(|e| e.is_constant(parameter)),
+        Ident(name, _) => !parameters.contains(name),
+        Neg(inner) => inner.is_constant(parameters),
+        Construct(_, inits) => inits.all(|init| init.value.is_constant(parameters)),
+        ArrayLit(elements) | TupleLit(elements) => elements.all(|e| e.is_constant(parameters)),
+        SetLit(elements, _) => elements.all(|e| e.is_constant(parameters)),
         DictLit(pairs) => pairs.all(
-            |pair| pair.0.is_constant(parameter) && pair.1.is_constant(parameter),
+            |pair| pair.0.is_constant(parameters) && pair.1.is_constant(parameters),
         ),
         _ => false,
     }

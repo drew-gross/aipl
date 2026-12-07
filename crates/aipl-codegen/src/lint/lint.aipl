@@ -36,6 +36,7 @@ import { field_init_shorthand } from "./field_init_shorthand.aipl";
 import { fn_body_type_stutter } from "./fn_body_type_stutter.aipl";
 import { identity_lambda } from "./identity_lambda.aipl";
 import { import_non_aipl_file } from "./import_non_aipl_file.aipl";
+import { insert_loop_to_dict } from "./insert_loop_to_dict.aipl";
 import { interp_literal } from "./interp_literal.aipl";
 import { interp_to_str } from "./interp_to_str.aipl";
 import { is_empty_longhand } from "./is_empty_longhand.aipl";
@@ -135,6 +136,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "match_only", run: OfMatch(match_only) },
         Lint { name: "push_loop_pipeline", run: OfLetMut(push_loop_pipeline) },
         Lint { name: "push_loop_collect_some", run: OfLetMut(push_loop_collect_some) },
+        Lint { name: "insert_loop_to_dict", run: OfLetMut(insert_loop_to_dict) },
         Lint { name: "extend_loop_map_join", run: OfFunction(extend_loop_map_join) },
         Lint { name: "union_loop_union_all", run: OfFunction(union_loop_union_all) },
         Lint { name: "push_array_literal", run: OfFunction(push_array_literal) },

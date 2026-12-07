@@ -4,10 +4,9 @@
 # ordinary generic machinery — the in-file name `to_dict` is only for this
 # file's own tests, which read exactly like user code.
 #
-# No lint steers a hand-written loop here: the loop this replaces is
-# `mut d = #{}; for (let p : pairs) { set d.insert_key(p.0, p.1); }`, and
-# `insert_key` is not importable outside the builtins' own sources, so no
-# program can have written it.
+# The `insert_loop_to_dict` lint steers a hand-written loop to `map` and this. The loop here is
+# that shape, and goes unflagged because advice that names the function it is written in is
+# dropped.
 
 import { equal as ==, get, insert_key, is_empty } from builtins;
 

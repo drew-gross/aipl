@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_to_dict.aipl</code></h1>
 
-      <div class="module-doc"><p>The AIPL implementation of the <code>to_dict</code> builtin. The loader names this function by the canonical name <code>__builtin_to_dict</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>pairs.to_dict()</code> resolves through the ordinary generic machinery — the in-file name <code>to_dict</code> is only for this file's own tests, which read exactly like user code.</p><p>No lint steers a hand-written loop here: the loop this replaces is <code>mut d = #{}; for (let p : pairs) { set d.insert_key(p.0, p.1); }</code>, and <code>insert_key</code> is not importable outside the builtins' own sources, so no program can have written it.</p></div>
+      <div class="module-doc"><p>The AIPL implementation of the <code>to_dict</code> builtin. The loader names this function by the canonical name <code>__builtin_to_dict</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>pairs.to_dict()</code> resolves through the ordinary generic machinery — the in-file name <code>to_dict</code> is only for this file's own tests, which read exactly like user code.</p><p>The <code>insert_loop_to_dict</code> lint steers a hand-written loop to <code>map</code> and this. The loop here is that shape, and goes unflagged because advice that names the function it is written in is dropped.</p></div>
 
 
 

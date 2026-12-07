@@ -50,9 +50,9 @@
             <a class="anchor" href="#item-is_constant">is_constant</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn is_constant(self: Expr, parameter: str) -&#62; bool</code></pre>
+          <pre class="signature"><code>fn is_constant(self: Expr, parameters: str[]) -&#62; bool</code></pre>
 
-          <div class="doc"><p>Whether evaluating <code>self</code> gives the same value every time, with no effect: a literal, a name other than <code>parameter</code> (read as it is), or a construction or literal of such. A call is not constant.</p></div>
+          <div class="doc"><p>Whether evaluating <code>self</code> gives the same value every time, with no effect: a literal, a name other than one of <code>parameters</code> (read as it is), or a construction or literal of such. A call is not constant.</p></div>
 
 
 

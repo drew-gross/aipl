@@ -10,8 +10,8 @@
 # compiler's operation-fusion pass for that chain (see `chain_fusions` in
 # aipl-mono); also callable directly.
 #
-# No lint steers a hand-written loop here: `push_loop_pipeline` already sends a
-# building loop to `map`, from where the chain fuses.
+# No lint steers a hand-written loop here: `insert_loop_to_dict` already sends a
+# building loop to `map` and `to_dict`, from where the chain fuses.
 
 import {
     equal as ==,

@@ -2230,6 +2230,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./lint/loop_shape.aipl",
     "./lint/accumulation.aipl",
     "./lint/push_loop_collect_some.aipl",
+    "./lint/insert_loop_to_dict.aipl",
     "./lint/union_loop_union_all.aipl",
     "./lint/push_array_literal.aipl",
     "./lint/return_loop_find_if.aipl",

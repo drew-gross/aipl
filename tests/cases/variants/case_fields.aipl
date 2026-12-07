@@ -44,10 +44,8 @@ fn total_radius(shapes: Shape[]) -> i64 {
     assert(total_radius([Circle(1), Square(9), Circle(2), Dot]) == 3);
 })
 
-// The lambda's parameter is a pattern, which the `map` lint reads as an argument ignored.
-fn radii(shapes: Shape[]) -> i64[] {
-    shapes.collect_arms::<Circle>().map(|Circle { r }| r) #[allow]
-}.test({
+// The lambda's parameter is a pattern.
+fn radii(shapes: Shape[]) -> i64[] { shapes.collect_arms::<Circle>().map(|Circle { r }| r) }.test({
     assert(radii([Circle(1), Square(9), Circle(2), Dot]) == [1, 2]);
 })
 

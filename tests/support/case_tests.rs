@@ -1071,6 +1071,7 @@ case_tests! {
     crates_aipl_codegen_src_lint_fn_body_type_stutter = "crates/aipl-codegen/src/lint/fn_body_type_stutter",
     crates_aipl_codegen_src_lint_identity_lambda = "crates/aipl-codegen/src/lint/identity_lambda",
     crates_aipl_codegen_src_lint_import_non_aipl_file = "crates/aipl-codegen/src/lint/import_non_aipl_file",
+    crates_aipl_codegen_src_lint_insert_loop_to_dict = "crates/aipl-codegen/src/lint/insert_loop_to_dict",
     crates_aipl_codegen_src_lint_interp_literal = "crates/aipl-codegen/src/lint/interp_literal",
     crates_aipl_codegen_src_lint_interp_to_str = "crates/aipl-codegen/src/lint/interp_to_str",
     crates_aipl_codegen_src_lint_is_empty_longhand = "crates/aipl-codegen/src/lint/is_empty_longhand",

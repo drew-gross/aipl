@@ -409,10 +409,11 @@ pub fn load_files(
         let viewed = file.viewed(own, locals, builtin_dir, project_root).map_err(|found| [found])?;
         viewed.operator_gated(project_root)
     })?;
-    mut ctor_cases: #{str: str[]} = #{};
-    for (let VariantCases { global, cases } : viewed_files$variants.join()) {
-        set ctor_cases.insert_key(global, cases);
-    }
+    let ctor_cases: #{str: str[]} = viewed_files
+        $variants
+        .join()
+        .map(|VariantCases { global, cases }| (global, cases))
+        .to_dict();
     ok(viewed_files$with_rewritten(ctor_cases))
 }.test({
     // Reads are what each test says they are.
@@ -1015,10 +1016,10 @@ fn viewed(
     // Where each of the file's own names is declared, and where each imported one is first
     // imported.
     mut imported_at: #{str: Span} = #{};
-    mut view: #{str: Target} = #{};
-    for (let Local { name, global } : own) {
-        set view.insert_key(name, Named(global));
-    }
+    mut view: #{str: Target} = own
+        .values()
+        .map(|Local { name, global }| (name, Named(global)))
+        .to_dict();
     mut sites: ImportSite[] = [];
     for (let (imported, global) : resolved) {
         let local = imported.alias.value_or(imported.name);
@@ -1090,16 +1091,17 @@ fn viewed(
 # file's functions and their parameters' defaults one is written. Operators are imported to be used.
 fn operator_gated(self: LoadedFile, project_root: str?) -> LoadedFile!Diagnostic[] {
     let file = file_source(self.path, self.source, project_root);
-    mut bound: #{str: str?} = #{};
-    for (let Binding { name, target } : self.view) {
-        set bound.insert_key(
-            name,
-            match (target) {
-                OfOperator(builtin) => some(builtin),
-                Named(..) | OfBuiltin(..) => none,
-            },
-        );
-    }
+    let bound: #{str: str?} = self.view
+        .map(|Binding { name, target }| {
+            (
+                name,
+                match (target) {
+                    OfOperator(builtin) => some(builtin),
+                    Named(..) | OfBuiltin(..) => none,
+                },
+            )
+        })
+        .to_dict();
     let problems = self.items
         .collect_arms::<LoweredFn>()
         $0
@@ -1123,10 +1125,7 @@ fn operator_gated(self: LoadedFile, project_root: str?) -> LoadedFile!Diagnostic
 # `self` with its items resolved through its view. `ctor_cases` has the cases of every variant of
 # the program, by the variant's global name.
 fn with_rewritten(self: LoadedFile, ctor_cases: #{str: str[]}) -> LoadedFile {
-    mut names: #{str: Target} = #{};
-    for (let Binding { name, target } : self.view) {
-        set names.insert_key(name, target);
-    }
+    let names: #{str: Target} = self.view.map(|Binding { name, target }| (name, target)).to_dict();
     let resolve = Resolve { names, ctor_cases };
     LoadedFile { ..self, rewritten: self.items$rewrite_item(resolve) }
 }.test({
