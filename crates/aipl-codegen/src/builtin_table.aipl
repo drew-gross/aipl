@@ -341,7 +341,7 @@ pub struct BuiltinEntry {
 # The builtin whose implementation the builtin `self` runs: its own, unless it is an operator's step
 # or compound form, which runs the plain operator's.
 pub fn implemented_by(self: BuiltinTag) -> BuiltinTag {
-    self.table_entry().implementation.value_or(self)
+    BUILTINS[self].implementation.value_or(self)
 }.test({
     assert(Equal.implemented_by() == Equal);
     assert(WrappingIncrement.implemented_by() == WrappingAdd);
@@ -362,12 +362,6 @@ pub fn operator_entries() -> TaggedEntry[] {
     TAGGED_ENTRIES.filter(|row| row.entry.operator.is_some())
 }.test({
     assert(operator_entries()$entry$operator.collect_some().len() == 36);
-})
-
-# The entry of the builtin `self` is.
-pub fn table_entry(self: BuiltinTag) -> BuiltinEntry { BUILTINS[self] }.test({
-    assert(Len.table_entry().import_name == "len");
-    assert(Len.table_entry().public);
 })
 
 # The tag of the builtin `self` calls, or none for anything that is not importable.
@@ -391,7 +385,7 @@ pub fn arm_name(self: Callee) -> str {
 # function, `some`, an intrinsic.
 pub fn callee_entry(self: Callee) -> BuiltinEntry? {
     let Builtin(tag) = self.as_case::<Builtin>()?;
-    some(tag.table_entry())
+    some(BUILTINS[tag])
 }.test({
     assert(Builtin(Len).callee_entry()?.import_name == "len");
     assert(Some.callee_entry() == none);
@@ -400,7 +394,7 @@ pub fn callee_entry(self: Callee) -> BuiltinEntry? {
 
 # The file of `self`'s AIPL source, if it is a builtin written in AIPL.
 pub fn source_file(self: BuiltinTag) -> str? {
-    match (self.table_entry().definition) {
+    match (BUILTINS[self].definition) {
         Written(file) => some(file),
         Declared | Described(..) => none,
     }
@@ -411,7 +405,7 @@ pub fn source_file(self: BuiltinTag) -> str? {
 
 # The text of `self`'s AIPL source, when the table carries it: the compiler then needs no copy of
 # the file on its disk to load the builtin.
-pub fn embedded_source(self: BuiltinTag) -> str? { self.table_entry().source }.test({
+pub fn embedded_source(self: BuiltinTag) -> str? { BUILTINS[self].source }.test({
     assert(FindIf.embedded_source()?.contains("`find_if`"));
     // A builtin whose file the table does not carry.
     assert(Len.embedded_source() == none);
@@ -430,7 +424,7 @@ let WRITTEN_IN: #{str: BuiltinTag} = TAGGED_ENTRIES.map_to_dict(|row| (
 # AIPL source of the builtin an import list spells `name`.
 pub fn canonical_name(file: str, name: str) -> str? {
     let tag = callee_implemented_in(file)?;
-    if (tag.table_entry().import_name == name) {
+    if (BUILTINS[tag].import_name == name) {
         some(`__{file[..file.len() - ".aipl".len()]}`)
     } else {
         none
@@ -1744,8 +1738,8 @@ pub fn builtin_table() -> TaggedEntry[] {
         entry: BuiltinEntry { import_name: "print", definition: Declared },
     });
     // The builtins only the compiler reaches are marked, and the rest are public.
-    assert(!Reserve.table_entry().public);
-    assert(Len.table_entry().public);
+    assert(!BUILTINS[Reserve].public);
+    assert(BUILTINS[Len].public);
     // The step and compound forms, which Rust has no arm for, are left out.
     assert(builtin_table().last()?.tag == FloatGreaterThanOrEqual);
 })

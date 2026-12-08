@@ -65,6 +65,7 @@ import {
 } from builtins;
 import { companions, imported_tag, syntax_builtins } from "./builtin_files.aipl";
 import {
+    BUILTINS,
     BuiltinTag,
     LIBRARIES,
     Len,
@@ -76,7 +77,6 @@ import {
     embedded_source,
     library_holding,
     source_file,
-    table_entry,
 } from "./builtin_table.aipl";
 import { Expr, Str } from "./expr.aipl";
 import {
@@ -1155,7 +1155,7 @@ fn builtin_target(
     // A type or case the builtin's source defines: the name it has in that file, which is loaded
     // because this one imports it.
     if (let some(tag) = builtin_exporting(library, name)) {
-        let exported = match (tag.table_entry().definition) {
+        let exported = match (BUILTINS[tag].definition) {
             Written(written) => locals.local_of(`{builtin_dir}/{written}`, name),
             Declared | Described(..) => none,
         };
@@ -1182,7 +1182,7 @@ fn builtin_target(
     };
     if (let some(tag) = builtin_imported(library, name)) {
         // Reserved for the builtins' own implementations.
-        return if (!tag.table_entry().public && !in_builtin) {
+        return if (!BUILTINS[tag].public && !in_builtin) {
             err(
                 `"{name}" is internal to the builtins' implementation and not available to programs`,
             )

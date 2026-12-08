@@ -26,6 +26,7 @@ import {
 import {
     Any,
     AsCase,
+    BUILTINS,
     BuiltinEntry,
     BuiltinTag,
     Filter,
@@ -34,7 +35,6 @@ import {
     Map,
     Union,
     Unresolved,
-    table_entry,
 } from "../builtin_table.aipl";
 import {
     Assign,
@@ -229,7 +229,7 @@ pub fn filled_with(self: LintHit, spell: (BuiltinTag) -> Spelling?) -> FilledHit
 pub fn filled_assuming(self: LintHit, spelled: str?) -> str {
     self
         .filled_with(|tag| {
-            let BuiltinEntry { import_name, library } = tag.table_entry();
+            let BuiltinEntry { import_name, library } = BUILTINS[tag];
             some(match (spelled) {
                 some(text) => Spelling { text, request: none },
                 none => Spelling {

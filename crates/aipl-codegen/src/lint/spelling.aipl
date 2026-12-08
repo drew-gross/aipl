@@ -31,13 +31,13 @@ import {
 } from builtins;
 import {
     AsCase,
+    BUILTINS,
     BuiltinEntry,
     BuiltinTag,
     Insert,
     Len,
     SaturatingIncrement,
     WrappingAdd,
-    table_entry,
 } from "../builtin_table.aipl";
 import { ParseFailure, aipl_parse_surface_file } from "../grammar_aipl.aipl";
 import { hoist_test_fns } from "../hoist_test_fns.aipl";
@@ -57,7 +57,7 @@ pub fn is_builtin_named(
     self: BuiltinTag,
     # The import name.
     name: str,
-) -> bool { self.table_entry().import_name == name }.test({
+) -> bool { BUILTINS[self].import_name == name }.test({
     assert(Len.is_builtin_named("len"));
     assert(!Len.is_builtin_named("any"));
 })
@@ -67,7 +67,7 @@ pub fn spelled(
     self: BuiltinTag,
     # The file's items.
     items: Item[],
-) -> Spelling? { items.spelled_builtin(self.table_entry()) }.test({
+) -> Spelling? { items.spelled_builtin(BUILTINS[self]) }.test({
     fn spelling(src: str, need: BuiltinTag) -> Spelling?!ParseFailure {
         ok(need.spelled(aipl_parse_surface_file(src)?.program.hoist_test_fns().items))
     }

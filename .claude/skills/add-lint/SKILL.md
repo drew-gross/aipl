@@ -65,7 +65,7 @@ A lint finds a call by its callee (`Call(_, args, _, Builtin(Map))`), never by t
 wrote; a function value is tagged the same way (`Ident(_, Builtin(IsSome))`), and an `Ident` is compared
 with `kind.is_ident(name)`, not `== Ident(name)`, since its tag differs. A callee is `Builtin(tag)` for an
 importable builtin and one of the reserved cases (`Some`, `Ok`, `Assert`, ...) otherwise; `callee.builtin_tag()`
-is the tag as an optional, and `tag.table_entry()` is the builtin's entry (`import_name`, `library`, ...). Every flavor of an operator
+is the tag as an optional, and `BUILTINS[tag]` is the builtin's entry (`import_name`, `library`, ...). Every flavor of an operator
 is a builtin with a tag of its own, the compound and step forms included (`WrappingAdd`,
 `WrappingAddAssign`, `WrappingIncrement`; see `step_by_one`), so advice names the flavor of the call
 it read. Register the lint in `lint.aipl` in its unfilled form.

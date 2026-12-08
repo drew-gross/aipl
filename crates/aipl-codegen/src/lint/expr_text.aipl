@@ -31,6 +31,7 @@ import {
 } from builtins;
 import {
     Assert,
+    BUILTINS,
     Builtin,
     Callee,
     ErrorOf,
@@ -40,7 +41,6 @@ import {
     TemplateInterp,
     Trace,
     WithOrSelf,
-    table_entry,
 } from "../builtin_table.aipl";
 import {
     ArrayLit,
@@ -384,7 +384,7 @@ fn internal_name(self: Callee) -> str {
         RandomSeed => "__random_seed",
         RandomSeedFromClock => "__random_seed_from_clock",
         WithOrSelf => "__with_or_self",
-        Builtin(tag) => `__builtin_{tag.table_entry().import_name}`,
+        Builtin(tag) => `__builtin_{BUILTINS[tag].import_name}`,
         Some | Ok | Err | User(..) | Local(..) | Unresolved => self.case_name(),
     }
 }

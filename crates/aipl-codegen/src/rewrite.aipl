@@ -26,6 +26,7 @@ import {
     wrapping_sub as -,
 } from builtins;
 import {
+    BUILTINS,
     BuiltinEntry,
     BuiltinTag,
     Callee,
@@ -37,7 +38,6 @@ import {
     WrappingAdd,
     implemented_by,
     operator_entries,
-    table_entry,
 } from "./builtin_table.aipl";
 import {
     ArrayLit,
@@ -155,8 +155,8 @@ fn canonical_text(self: BuiltinEntry) -> str {
         Declared | Described(..) => `__builtin_{self.import_name}`,
     }
 }.test({
-    assert(Len.table_entry().canonical_text() == "__builtin_len");
-    assert(FindIf.table_entry().canonical_text() == "__builtin_find_if");
+    assert(BUILTINS[Len].canonical_text() == "__builtin_len");
+    assert(BUILTINS[FindIf].canonical_text() == "__builtin_find_if");
 })
 
 # The builtin whose implementation the operator builtin named `self` runs: the step and compound
@@ -174,11 +174,10 @@ fn operator_implementation(self: str) -> BuiltinTag? {
 fn global_text(self: Target) -> str {
     match (self) {
         Named(global) => global,
-        OfBuiltin(tag) => tag.table_entry().canonical_text(),
+        OfBuiltin(tag) => BUILTINS[tag].canonical_text(),
         OfOperator(name) => name
             .operator_implementation()
-            $table_entry()
-            $canonical_text()
+            .map(|tag| BUILTINS[tag].canonical_text())
             .value_or(""),
     }
 }.test({
