@@ -1362,17 +1362,17 @@ fn import_conflict(
 fn scoped(self: LoadedFile, root: str, project_root: str?) -> ScopedFile!Diagnostic {
     let is_root = self.path == root;
     mut locals: #{str: Local} = #{};
-    for (let declared : self.declarations) {
-        let name = declared.name.text;
+    for (let Declaration { name as declared_name, function, public } : self.declarations) {
+        let name = declared_name.text;
         if (let some(first) = locals.get(name)) {
             return err(Diagnostic {
                 message: `{self.path.root_label(project_root)}: duplicate top-level item "{name}"`,
-                span: some(declared.name.span),
+                span: some(declared_name.span),
                 file: some(file_source(self.path, self.source, project_root)),
                 note: some(Note { message: `"{name}" first defined here`, span: first.span }),
             });
         };
-        let canonical = if (self.builtin && declared.function && declared.public) {
+        let canonical = if (self.builtin && function && public) {
             canonical_name(self.path.file_label(), name)
         } else {
             none
@@ -1380,8 +1380,8 @@ fn scoped(self: LoadedFile, root: str, project_root: str?) -> ScopedFile!Diagnos
         let local = Local {
             name,
             global: canonical.value_or(global_name(name, is_root, self.id)),
-            span: declared.name.span,
-            exported: declared.public,
+            span: declared_name.span,
+            exported: public,
         };
         set locals.insert_key(name, local);
     }
@@ -1389,21 +1389,21 @@ fn scoped(self: LoadedFile, root: str, project_root: str?) -> ScopedFile!Diagnos
     let types = self.declarations.filter(|declared| declared.cases.is_nonempty());
     let case_names = types.map(|declared| declared.cases$text).join();
     mut variants: VariantCases[] = [];
-    for (let declared : types) {
-        let global = global_name(declared.name.text, is_root, self.id);
-        for (let case : declared.cases) {
+    for (let Declaration { name as declared_name, cases, public } : types) {
+        let global = global_name(declared_name.text, is_root, self.id);
+        for (let case : cases) {
             let name = case.text;
             if (!locals.contains_key(name) && case_names.count_if(|other| other == name) == 1) {
                 let local = Local {
                     name,
                     global: `{name}@{global}`,
                     span: case.span,
-                    exported: declared.public,
+                    exported: public,
                 };
                 set locals.insert_key(name, local);
             };
         }
-        set variants.push(VariantCases { global, cases: declared.cases$text });
+        set variants.push(VariantCases { global, cases: cases$text });
     }
 
     ok(ScopedFile { file: LoadedFile { ..self, variants }, locals })

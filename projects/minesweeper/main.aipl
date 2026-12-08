@@ -533,9 +533,10 @@ fn start_mining(self: Session) !random -> Session {
     for (let cursor : cursors) {
         for (let seed : 0..8) {
             let session = Session { game: new_game(8, 8), cursor, mined: false };
-            let started = shim random seeded_with_int(seed) { session.start_mining() };
-            let game = started.game;
-            assert(started.mined);
+            let Session { game, mined } = shim random seeded_with_int(seed) {
+                session.start_mining()
+            };
+            assert(mined);
             assert(game.mine_count() == MINE_COUNT);
             let opened = [cursor, ..game.neighbors(cursor)];
             assert(opened.all(|cell| game[cell] == some(Revealed(false))));

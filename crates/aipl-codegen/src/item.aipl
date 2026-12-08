@@ -533,10 +533,10 @@ fn show_fn(self: Function) -> str {
         | BenchmarkStandIn(..)
         | BlockCarrier => "",
     };
-    let sig = self.sig;
-    let ret = sig.return_ty.map(|t| ` -> {t.show_ty()}`).value_or("");
-    let effects = sig.effects$effect_marker().join();
-    `{show_doc(self.doc)}{vis}fn {self.name.text}{show_type_params(sig.type_vars)}({sig.params$show_param().join(sep=", ")}){effects}{ret} = {self.body.show_expr()}`
+    let Signature { return_ty, effects, type_vars, params } = self.sig;
+    let ret = return_ty.map(|t| ` -> {t.show_ty()}`).value_or("");
+    let effect_marks = effects$effect_marker().join();
+    `{show_doc(self.doc)}{vis}fn {self.name.text}{show_type_params(type_vars)}({params$show_param().join(sep=", ")}){effect_marks}{ret} = {self.body.show_expr()}`
 }
 
 # The attributes after the function they hang from: ` .test(block helper..) .benchmark(..)`.

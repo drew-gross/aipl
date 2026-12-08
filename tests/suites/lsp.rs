@@ -541,7 +541,7 @@ fn the_references_look_only_at_files_that_import_the_declaration() {
                   pub fn made() -> Pair { make() }\n";
     let top = "import { made } from \"./middle.aipl\";\n\
                \n\
-               fn main() { let pair = made(); let first = pair.first; first; }\n";
+               fn main() { let pair = made(); pair; pair.first; }\n";
     let apart = "fn bad() -> i64 { first + missing }\n";
     let workspace = Workspace::new(
         "import-graph-references",

@@ -930,14 +930,14 @@ fn bind_fields_mut(
     rest: CoreExpr,
     fields: str[],
     mutable: bool,
-    spelled: WrittenStruct,
+    WrittenStruct { fields as spelled_fields, binders },
 ) -> CoreExpr {
     mut result = rest;
     mut i = names.len();
     while (i > 0) {
         set i--;
-        let field_at = spelled.fields[i]$span.value_or(0..0);
-        let binder_at = spelled.binders[i]$span.value_or(0..0);
+        let field_at = spelled_fields[i]$span.value_or(0..0);
+        let binder_at = binders[i]$span.value_or(0..0);
         let field = core_at(
             Field(core_at(Ident(tmp), span), fields[i].value_or("")),
             span,

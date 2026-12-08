@@ -34,11 +34,10 @@ fn mapped<X: cases>(
 
 // A tree with every `Stub` replaced: the node itself is dealt with by the match, its children
 // by `mapped`, and the result says no `Stub` is left anywhere.
-fn unstubbed(n: Node) -> Node without Stub throughout {
-    let kind = n.kind;
+fn unstubbed(Node { kind, label }) -> Node without Stub throughout {
     match (kind) {
-        Stub => Node { kind: Num(0), label: n.label },
-        _ => Node { kind: mapped(kind, unstubbed), label: n.label },
+        Stub => Node { kind: Num(0), label },
+        _ => Node { kind: mapped(kind, unstubbed), label },
     }
 }.test({
     let tree = Node {

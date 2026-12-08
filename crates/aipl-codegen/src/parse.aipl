@@ -547,11 +547,11 @@ fn match_then<K: variant, A: any>(
         // A refusal here is about what the sequence matched so far, and the
         // error says so by spanning it — and by handing it to the message.
         if (let Refuse(what) = sub) { return err(refused(refusal(p, what, pos, cp), f)); };
-        let st = match_rule(p, sub, cp, cur, f)?;
-        set f = st.far;
-        if (!st.hit) { return ok(no(f, pos)); };
-        set cp = st.pos;
-        set acc.extend(st.kids);
+        let Step { far, hit, pos as matched_to, kids } = match_rule(p, sub, cp, cur, f)?;
+        set f = far;
+        if (!hit) { return ok(no(f, pos)); };
+        set cp = matched_to;
+        set acc.extend(kids);
     }
     ok(Step { hit: true, pos: cp, kids: acc, far: f })
 }
@@ -1174,17 +1174,15 @@ fn climb<K: variant, A: any>(
 # The error a furthest failure describes: what was expected there, and what was
 # found instead. The span is the offending token's (or the empty span at the end
 # of the source), which is what `caret_block.aipl` renders the underline from.
-fn error_at<K: variant, A: any>(p: Parser<K, A>, src: str, far: Far) -> ParseError {
-    let found = if (far.pos < p.toks.len()) {
-        `\`{tok_text(p, far.pos)}\``
-    } else {
-        "end of input"
-    };
-    let span = p.toks[far.pos]$text$span.value_or(p.end..p.end);
-    let hint = unclosed_hint(src, far.unclosed);
-    if (far.expected.is_empty()) {
-        return ParseError { message: `unexpected {found}{hint}`, span };
-    };
+fn error_at<K: variant, A: any>(
+    p: Parser<K, A>,
+    src: str,
+    Far { pos, expected, unclosed },
+) -> ParseError {
+    let found = if (pos < p.toks.len()) { `\`{tok_text(p, pos)}\`` } else { "end of input" };
+    let span = p.toks[pos]$text$span.value_or(p.end..p.end);
+    let hint = unclosed_hint(src, unclosed);
+    if (expected.is_empty()) { return ParseError { message: `unexpected {found}{hint}`, span }; };
 
     // Sorted, not in the order the alternatives happened to be tried. The order
     // a PEG reaches its alternatives in is an artefact of how the grammar was
@@ -1199,8 +1197,8 @@ fn error_at<K: variant, A: any>(p: Parser<K, A>, src: str, far: Far) -> ParseErr
     //
     // `a`, `a or b`, `a, b, or c` — the Oxford list `join`'s two extra
     // separators write directly.
-    let expected = far.expected.sort().join(sep=", ", final_sep=", or ", only_sep=" or ");
-    ParseError { message: `expected {expected}, found {found}{hint}`, span }
+    let alternatives = expected.sort().join(sep=", ", final_sep=", or ", only_sep=" or ");
+    ParseError { message: `expected {alternatives}, found {found}{hint}`, span }
 }
 
 # The parenthetical naming the bracket that was never closed, or the empty string

@@ -32,6 +32,7 @@ import { Call, Expr, Ident, Spelled, descendants, map_subexprs } from "./expr.ai
 import { filled_type_defaults } from "./fill_type_defaults.aipl";
 import {
     Const,
+    ConstDecl,
     Declared,
     Function,
     LoweredFn,
@@ -295,29 +296,29 @@ struct Substituted { items: Declared[], constant_uses: ConstantUse[] }
 fn substitute_constants(self: Declared[]) -> Substituted {
     mut values: #{str: Expr} = #{};
     mut initializers: Declared[] = [];
-    for (let constant : self.collect_arms::<Const>()$0) {
-        let name = constant.name.text;
-        if (constant.value.is_const_literal()) {
-            set values.insert_key(name, constant.value);
+    for (let ConstDecl { name as constant_name, value, ty, doc } : self.collect_arms::<Const>()$0) {
+        let name = constant_name.text;
+        if (value.is_const_literal()) {
+            set values.insert_key(name, value);
             continue;
         };
         let initializer = name.constant_initializer_name();
         set values.insert_key(
             name,
-            Expr { ..constant.value, kind: Call(Spelled(initializer), [], false, Unresolved) },
+            Expr { ..value, kind: Call(Spelled(initializer), [], false, Unresolved) },
         );
         set initializers.push(LoweredFn(Function {
-            name: SpanStr { ..constant.name, text: initializer },
+            name: SpanStr { ..constant_name, text: initializer },
             visibility: Private,
             sig: Signature {
                 type_vars: [],
                 params: [],
                 effects: [],
-                return_ty: constant.ty,
+                return_ty: ty,
                 is_method: false,
             },
-            body: constant.value,
-            doc: constant.doc,
+            body: value,
+            doc,
         }));
     }
     let items = [..self.filter(|item| !matches (item) { Const(..) }), ..initializers];

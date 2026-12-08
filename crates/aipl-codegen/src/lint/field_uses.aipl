@@ -20,6 +20,7 @@ import {
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
+    map,
     not_equal as !=,
     push,
     starts_with,
@@ -92,10 +93,12 @@ pub fn uses_of(self: Expr, name: str) -> Uses {
     assert(!uses("{ let q = 1; p.a }", "p")?.shadowed);
 })
 
-# The fields `self` reads off `name`, when every use of `name` in it is a field read
-# and nothing holds a pattern back: the name is not rebound, no field is also read
-# off another value, none is a tuple position, and no field's name is already
-# spoken for in `self`.
+# The fields `self` reads off `name`, as the pattern that replaces `name` would spell them, when
+# every use of `name` in it is a field read and nothing holds a pattern back: the name is not
+# rebound, no field is also read off another value, and none is a tuple position.
+#
+# A field whose name is already spoken for in `self` would shadow what it names, so the pattern
+# renames it: `field as name_field`. The name itself is never spoken for, being the one going away.
 pub fn sole_fields(
     self: Expr,
     # The name asked about.
@@ -112,13 +115,17 @@ pub fn sole_fields(
     if (fields.is_shared(reads, inside) || fields.any(is_tuple_field)) { return none; };
 
     // The name itself is exempt in `self`: it is the one going away, and every
-    // mention of it is the base of a read the pattern replaces.
-    if (self.mentions_any(fields.filter(
-        |field| field != name,
-    )) || value.is_some_and(|v| v.mentions_any(fields))) {
-        return none;
-    };
-    some(fields)
+    // mention of it is the base of a read the pattern replaces. A name the value mentions is an
+    // outer one the pattern would shadow.
+    some(fields.map(|field| {
+        if ((field != name && self.mentions_any(field)) || value.is_some_and(|v| v.mentions_any(
+            field,
+        ))) {
+            `{field} as {name}_{field}`
+        } else {
+            field
+        }
+    }))
 }.test({
     fn sole(src: str, name: str) -> str[]?!ParseError {
         let body = lower_aipl_block_surface(src)?;
@@ -127,8 +134,9 @@ pub fn sole_fields(
     assert(sole("{ f(p.a, p.b) }", "p")?? == ["a", "b"]);
     // A bare mention keeps the value whole.
     assert(sole("{ f(p, p.a) }", "p")? == none);
-    // A field spoken for, a tuple position, a rebinding, a field read off two values.
-    assert(sole("{ f(a, p.a) }", "p")? == none);
+    // A field spoken for is renamed after the name, rather than shadowing what it names.
+    assert(sole("{ f(a, p.a, p.b) }", "p")?? == ["a as p_a", "b"]);
+    // A tuple position, a rebinding, a field read off two values.
     assert(sole("{ p._0 }", "p")? == none);
     assert(sole("{ let p = 1; p.a }", "p")? == none);
     assert(sole("{ f(p.a, q.a) }", "p")? == none);
@@ -141,8 +149,8 @@ pub fn sole_fields(
     }
     // A read in the value runs before the pattern binds, so it is not a second base.
     assert(with_value("{ p.a }", "{ h(q.a) }")?? == ["a"]);
-    // A name the value mentions is an outer one the pattern would shadow.
-    assert(with_value("{ p.a }", "{ h(a) }")? == none);
+    // A name the value mentions is an outer one the pattern would shadow, so the field is renamed.
+    assert(with_value("{ p.a }", "{ h(a) }")?? == ["a as p_a"]);
 })
 
 # Whether `self` is the bare name `name`.

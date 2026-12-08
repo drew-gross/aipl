@@ -478,12 +478,12 @@ pub fn format_program(src: str, width: u64) -> str!FmtError {
     // never reaches the trivia stream, and only its spans are kept.
     let toks = tokens.map(|t| FmtTok { kind: fmt_kind(t.kind), span: t.text.span });
     let w = new_walker(src, toks, trivia$text$span);
-    let d = w.program()?;
+    let WDoc { w as done, doc } = w.program()?;
 
     // Every comment must have been carried into the output; one left behind
     // would silently vanish from the formatted source.
-    match (d.w.comments[d.w.cpos]) {
-        none => ok(d.doc.print(width)),
+    match (done.comments[done.cpos]) {
+        none => ok(doc.print(width)),
         some(c) => err(FmtError {
             message: "formatter: comment was not carried into the output (formatter bug)",
             span: c,
@@ -647,9 +647,9 @@ fn import_item(self: W) -> WImport!FmtError {
     mut w = self.expect("import")?.w;
     mut source = "";
     while (w.more_before(";")) {
-        let step = w.bump();
-        set source = step.text;
-        set w = step.w;
+        let WStr { w as after, text } = w.bump();
+        set source = text;
+        set w = after;
     }
     let done = w.expect(";")?.w;
     let end = done.last_end;
@@ -787,9 +787,9 @@ fn ty_list(self: W, end: str, acc0: Doc[]) -> WDocs!FmtError {
     mut w = self;
     mut acc = acc0;
     while (w.more_before(end)) {
-        let t = w.ty()?;
-        set acc.push(t.doc);
-        set w = if (t.w.peek_text() == ",") { t.w.bump().w } else { t.w };
+        let WDoc { w as after, doc } = w.ty()?;
+        set acc.push(doc);
+        set w = if (after.peek_text() == ",") { after.bump().w } else { after };
     }
     ok(WDocs { w, docs: acc })
 }
@@ -1025,10 +1025,10 @@ fn doc_lines(self: W, acc0: Doc[]) -> WDocs {
     mut w = self;
     mut acc = acc0;
     while (w.peek_is(DocTok)) {
-        let line = w.bump();
-        set acc.push(doc_text(line.text));
+        let WStr { w as after, text } = w.bump();
+        set acc.push(doc_text(text));
         set acc.push(HardLine);
-        set w = line.w;
+        set w = after;
     }
     WDocs { w, docs: acc }
 }
@@ -1193,14 +1193,10 @@ fn module_doc(self: W) -> WDoc {
     mut acc: Doc[] = [];
     mut i: u64 = 0;
     while (i < n) {
-        let line = w.bump();
-        set acc.push(doc_text(line.text));
-        set acc.push(if (line.w.blank_line_follows(line.w.last_end)) {
-            BlankLine
-        } else {
-            HardLine
-        });
-        set w = line.w;
+        let WStr { w as after, text } = w.bump();
+        set acc.push(doc_text(text));
+        set acc.push(if (after.blank_line_follows(after.last_end)) { BlankLine } else { HardLine });
+        set w = after;
         set i++;
     }
     WDoc { w, doc: Concat(acc) }
@@ -1398,9 +1394,9 @@ fn fn_effects(self: W, acc0: Doc[]) -> WDocs {
     mut w = self;
     mut acc = acc0;
     while (w.peek_text() == "!") {
-        let e = w.bump().w.bump();
-        set acc.push(Text(` !{e.text}`));
-        set w = e.w;
+        let WStr { w as after, text } = w.bump().w.bump();
+        set acc.push(Text(` !{text}`));
+        set w = after;
     }
     WDocs { w, docs: acc }
 }
@@ -1443,9 +1439,9 @@ fn params_until(self: W, end: str, acc0: Doc[]) -> WDocs!FmtError {
     mut w = self;
     mut acc = acc0;
     while (w.more_before(end)) {
-        let p = w.one_param()?;
-        set acc.push(p.doc);
-        set w = if (p.w.peek_text() == ",") { p.w.bump().w } else { p.w };
+        let WDoc { w as after, doc } = w.one_param()?;
+        set acc.push(doc);
+        set w = if (after.peek_text() == ",") { after.bump().w } else { after };
     }
     ok(WDocs { w, docs: acc })
 }
@@ -1986,9 +1982,9 @@ fn member_path(self: W, acc0: str) -> WStr {
     mut w = self;
     mut acc = acc0;
     while (w.peek_text() == ".") {
-        let m = w.bump().w.bump();
-        set acc = `{acc}.{m.text}`;
-        set w = m.w;
+        let WStr { w as after, text } = w.bump().w.bump();
+        set acc = `{acc}.{text}`;
+        set w = after;
     }
     WStr { w, text: acc }
 }
@@ -2143,9 +2139,9 @@ fn ident_list(self: W, end: str, acc0: str[]) -> WNames {
     mut w = self;
     mut acc = acc0;
     while (!(w.peek_text() == end || w.at_end())) {
-        let n = w.bump();
-        set acc.push(n.text);
-        set w = if (n.w.peek_text() == ",") { n.w.bump().w } else { n.w };
+        let WStr { w as after, text } = w.bump();
+        set acc.push(text);
+        set w = if (after.peek_text() == ",") { after.bump().w } else { after };
     }
     WNames { w, names: acc }
 }
@@ -2173,9 +2169,9 @@ fn range_tail(self: W, acc0: Doc) -> WDoc!FmtError {
     mut w = self;
     mut acc = acc0;
     while (w.peek_text() == ".." && w.peek_text_n(1) != "]") {
-        let rhs = w.bump().w.binop_expr()?;
-        set acc = Concat([acc, Text(".."), rhs.doc]);
-        set w = rhs.w;
+        let WDoc { w as after, doc } = w.bump().w.binop_expr()?;
+        set acc = Concat([acc, Text(".."), doc]);
+        set w = after;
     }
     ok(WDoc { w, doc: acc })
 }
@@ -2256,14 +2252,14 @@ fn postfix_segs(self: W, acc0: Seg[]) -> WSegs!FmtError {
     while (more) {
         let t = w.peek_text();
         if (t == "." || t == "$") {
-            let d = w.dot_seg()?;
-            set acc.push(d.seg);
-            set w = d.w;
+            let WSeg { w as after, seg } = w.dot_seg()?;
+            set acc.push(seg);
+            set w = after;
         } else {
             if (t == "[") {
-                let d = w.index_seg()?;
-                set acc.push(d.seg);
-                set w = d.w;
+                let WSeg { w as after, seg } = w.index_seg()?;
+                set acc.push(seg);
+                set w = after;
             } else {
                 if (t == "?" || t == "!") {
                     set acc.push(Seg { is_call: false, doc: Text(t) });
@@ -2426,9 +2422,9 @@ fn tuple_rest(self: W, acc0: Doc[]) -> WDocs!FmtError {
         // A trailing comma before `)` ends the tuple rather than starting an
         // element.
         if (stepped.peek_text() == ")") { return ok(WDocs { w: stepped, docs: acc }); };
-        let e = stepped.expr()?;
-        set acc.push(e.doc);
-        set w = e.w;
+        let WDoc { w as after, doc } = stepped.expr()?;
+        set acc.push(doc);
+        set w = after;
     }
     ok(WDocs { w, docs: acc })
 }
@@ -2461,7 +2457,7 @@ fn dict_entries(self: W, acc0: Doc[]) -> WDocs!FmtError {
         let l = w.lead();
 
         // `..xs` — a set literal's spread, spelled tight against its operand.
-        let e = if (l.w.peek_text() == "..") {
+        let WDoc { w as after, doc } = if (l.w.peek_text() == "..") {
             let v = l.w.bump().w.expr()?;
             WDoc { w: v.w, doc: Concat([l.doc, Text(".."), v.doc]) }
         } else {
@@ -2472,8 +2468,8 @@ fn dict_entries(self: W, acc0: Doc[]) -> WDocs!FmtError {
                 WDoc { w: k.w, doc: Concat([l.doc, k.doc]) }
             }
         };
-        set acc.push(e.doc);
-        set w = if (e.w.peek_text() == ",") { e.w.bump().w } else { e.w };
+        set acc.push(doc);
+        set w = if (after.peek_text() == ",") { after.bump().w } else { after };
     }
     ok(WDocs { w, docs: acc })
 }
@@ -2521,7 +2517,7 @@ fn struct_inits(self: W, acc0: Doc[]) -> WDocs!FmtError {
         // operand: bumping the `..` as if it were a field name would leave the
         // operand as a *separate* item, and the list would then write a comma
         // between them (`.., base`), which is a different literal.
-        let e = if (l.w.peek_text() == "..") {
+        let WDoc { w as after, doc } = if (l.w.peek_text() == "..") {
             let v = l.w.bump().w.expr()?;
             WDoc { w: v.w, doc: Concat([l.doc, Text(".."), v.doc]) }
         } else {
@@ -2535,8 +2531,8 @@ fn struct_inits(self: W, acc0: Doc[]) -> WDocs!FmtError {
                 WDoc { w: f.w, doc: Concat([l.doc, Text(f.text)]) }
             }
         };
-        set acc.push(e.doc);
-        set w = if (e.w.peek_text() == ",") { e.w.bump().w } else { e.w };
+        set acc.push(doc);
+        set w = if (after.peek_text() == ",") { after.bump().w } else { after };
     }
     ok(WDocs { w, docs: acc })
 }
@@ -2705,9 +2701,9 @@ fn shim_bindings(self: W, acc0: Doc[]) -> WDocs!FmtError {
     mut acc = acc0;
     while (w.more_before("}")) {
         let op = w.bump();
-        let f = op.w.expect("=")?.w.call_arg()?;
-        set acc.push(Concat([Text(`{op.text} = `), f.doc]));
-        set w = if (f.w.peek_text() == ",") { f.w.bump().w } else { f.w };
+        let WDoc { w as after, doc } = op.w.expect("=")?.w.call_arg()?;
+        set acc.push(Concat([Text(`{op.text} = `), doc]));
+        set w = if (after.peek_text() == ",") { after.bump().w } else { after };
     }
     ok(WDocs { w, docs: acc })
 }
@@ -2742,11 +2738,11 @@ fn pattern_alts(self: W, first: Doc) -> WDoc!FmtError {
     mut w = self;
     mut parts = [first];
     while (w.peek_text() == "|") {
-        let next = w.bump().w.pattern()?;
+        let WDoc { w as after, doc } = w.bump().w.pattern()?;
         set parts.push(Line);
         set parts.push(Text("| "));
-        set parts.push(next.doc);
-        set w = next.w;
+        set parts.push(doc);
+        set w = after;
     }
 
     // A lone pattern is not an alternation — hand back the doc untouched rather
@@ -2829,9 +2825,9 @@ fn pattern_list(self: W, end: str, acc0: Doc[]) -> WDocs!FmtError {
     mut w = self;
     mut acc = acc0;
     while (!(w.peek_text() == end || w.at_end())) {
-        let p = w.pattern()?;
-        set acc.push(p.doc);
-        set w = if (p.w.peek_text() == ",") { p.w.bump().w } else { p.w };
+        let WDoc { w as after, doc } = w.pattern()?;
+        set acc.push(doc);
+        set w = if (after.peek_text() == ",") { after.bump().w } else { after };
     }
     ok(WDocs { w, docs: acc })
 }
@@ -2944,9 +2940,9 @@ fn lambda_params(self: W, acc0: Doc[]) -> WDocs!FmtError {
     mut w = self;
     mut acc = acc0;
     while (w.more_before("|")) {
-        let p = w.lambda_param()?;
-        set acc.push(p.doc);
-        set w = if (p.w.peek_text() == ",") { p.w.bump().w } else { p.w };
+        let WDoc { w as after, doc } = w.lambda_param()?;
+        set acc.push(doc);
+        set w = if (after.peek_text() == ",") { after.bump().w } else { after };
     }
     ok(WDocs { w, docs: acc })
 }

@@ -83,7 +83,7 @@
           </h3>
           <pre class="signature"><code>pub fn sole_fields(self: Expr, name: str, reads: Read[], value: Expr?) -&#62; str[]?</code></pre>
 
-          <div class="doc"><p>The fields <code>self</code> reads off <code>name</code>, when every use of <code>name</code> in it is a field read and nothing holds a pattern back: the name is not rebound, no field is also read off another value, none is a tuple position, and no field's name is already spoken for in <code>self</code>.</p></div>
+          <div class="doc"><p>The fields <code>self</code> reads off <code>name</code>, as the pattern that replaces <code>name</code> would spell them, when every use of <code>name</code> in it is a field read and nothing holds a pattern back: the name is not rebound, no field is also read off another value, and none is a tuple position.</p><p>A field whose name is already spoken for in <code>self</code> would shadow what it names, so the pattern renames it: <code>field as name_field</code>. The name itself is never spoken for, being the one going away.</p></div>
 
 
           <ul class="slots">
