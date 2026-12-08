@@ -18,10 +18,10 @@ pub fn fold_extends_pinned(program: &TProgram, scope: &Scope) -> TProgram {
     for item in &mut out.items {
         if let TItem::Fn(f) = item {
             if scope.covers(&f.name.text) {
-                f.body = fold_expr(
-                    &f.body,
-                    &mut ArrayReceivers::from_params(&f.sig.params, &f.body),
-                );
+                let params = &f.sig.params;
+                crate::typed_util::edit_shared(&mut f.body, |body| {
+                    *body = fold_expr(body, &mut ArrayReceivers::from_params(params, body))
+                });
             }
         }
     }

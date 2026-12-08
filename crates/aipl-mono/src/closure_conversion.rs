@@ -115,7 +115,7 @@ impl Conversion {
         variants: &mut Vec<ConcreteVariantDecl>,
     ) {
         for f in fns.iter_mut() {
-            self.rewrite(&mut f.body);
+            self.rewrite(std::sync::Arc::make_mut(&mut f.body));
         }
         let this = &self;
         for f in fns.iter_mut() {
@@ -345,7 +345,8 @@ impl Conversion {
             body: node(
                 TExprKind::Match(Box::new(ident("closure", &closure_ty)), arms),
                 &ret,
-            ),
+            )
+            .into(),
         }
     }
 }

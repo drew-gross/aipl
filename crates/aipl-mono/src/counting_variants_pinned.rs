@@ -72,7 +72,7 @@ pub fn counting_variants_pinned(program: &TProgram, effectful: &HashSet<String>)
         .map(|item| match item {
             TItem::Fn(f) => {
                 let mut f = f.clone();
-                f.body = rewrite(&f.body, &mut cx);
+                crate::typed_util::edit_shared(&mut f.body, |body| *body = rewrite(body, &mut cx));
                 TItem::Fn(f)
             }
             other => other.clone(),
@@ -267,7 +267,7 @@ fn mint(
             return_ty: Some(return_ty),
             ..f.sig.clone()
         },
-        body,
+        body: body.into(),
         doc: Some(format!(
             "The counting variant of `{}`: how long its result is, measured \
              rather than built. Synthesized by the compiler for a call whose \

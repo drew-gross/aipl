@@ -128,7 +128,9 @@ pub fn fold_constants_pinned(
     for item in &mut out.items {
         match item {
             TItem::Fn(f) if scope.covers(&f.name.text) => {
-                f.body = fold_pinned(&f.body, &HashMap::new());
+                crate::typed_util::edit_shared(&mut f.body, |body| {
+                    *body = fold_pinned(body, &HashMap::new())
+                });
             }
             TItem::Struct(s) => {
                 for field in &mut s.fields {

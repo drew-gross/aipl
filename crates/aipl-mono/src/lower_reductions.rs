@@ -50,7 +50,7 @@ pub fn lower_reductions_pinned(
                 for p in &f.sig.params {
                     names.reserve(&p.name);
                 }
-                lower_pinned(&mut f.body, &mut names);
+                lower_pinned(std::sync::Arc::make_mut(&mut f.body), &mut names);
             }
             TItem::Struct(s) => {
                 for field in &mut s.fields {

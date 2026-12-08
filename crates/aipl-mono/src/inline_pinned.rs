@@ -156,7 +156,7 @@ pub fn inline_single_use_pinned(program: &TProgram, entries: &HashSet<String>) -
                 if references_name(&g.body, &f.name.text) {
                     let mut names = names_of(g);
                     replace_call(
-                        &mut g.body,
+                        std::sync::Arc::make_mut(&mut g.body),
                         &f.name.text,
                         &fparams,
                         &f.body,
@@ -211,7 +211,7 @@ fn expand_everywhere(program: &mut TProgram, f: &TFunction, sites: Sites) {
             if references_name(&g.body, &f.name.text) {
                 let mut names = names_of(g);
                 replace_call(
-                    &mut g.body,
+                    std::sync::Arc::make_mut(&mut g.body),
                     &f.name.text,
                     &fparams,
                     &f.body,

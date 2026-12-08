@@ -73,9 +73,9 @@ fn rewritten(f: &ConcreteFn) -> ConcreteFn {
     if params.is_empty() {
         return f.clone();
     }
-    let mut body = f.body.clone();
-    visit(&mut body, &params);
-    ConcreteFn { body, ..f.clone() }
+    let mut out = f.clone();
+    crate::typed_util::edit_shared(&mut out.body, |body| visit(body, &params));
+    out
 }
 
 fn bound_names(e: &Typed, out: &mut HashSet<String>) {

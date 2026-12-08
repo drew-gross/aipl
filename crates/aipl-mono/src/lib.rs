@@ -2218,8 +2218,10 @@ pub struct ConcreteFn<Body = typed_util::Typed> {
     pub effects_by_type: bool,
     pub return_ty: Option<ConcreteType>,
     /// The typed tree, once the instance has left monomorphization; the stamped `Expr` it is
-    /// inferred as until then (`typed_adapter::to_typed` is the boundary).
-    pub body: Body,
+    /// inferred as until then (`typed_adapter::to_typed` is the boundary). Shared: a pass that
+    /// leaves an instance as it was hands back the same body, so copying a program costs a pointer
+    /// per function (`Arc::make_mut` to change one).
+    pub body: std::sync::Arc<Body>,
 }
 
 /// Whether a body names a function, for [`ConcreteFn::is_directly_recursive`] on either side
@@ -2609,7 +2611,7 @@ impl Mono<'_> {
             return_ty: return_ty
                 .as_ref()
                 .map(|t| settled(t, &format!("fn {name:?} return type"))),
-            body,
+            body: body.into(),
         })
     }
 

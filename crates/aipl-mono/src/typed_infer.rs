@@ -626,7 +626,7 @@ impl Mono<'_> {
             None => (template, type_args),
         };
         let source = *self.typed_fns.get(source_name)?;
-        let mut expanded = source.body.clone();
+        let mut expanded = (*source.body).clone();
         self.expand_local_functions(&mut expanded, &mut 0);
         self.names = Names::of_typed(&expanded);
         for p in params {

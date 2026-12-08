@@ -135,16 +135,29 @@ pub(crate) fn move_last_uses(
     heap_fields: &HashSet<String>,
     mutating: &HashSet<String>,
 ) -> Typed {
-    if matches!(&value.kind, TExprKind::Ident(_)) || !forwarded(name, body, true, heap_fields) {
-        return body.clone();
-    }
     let mut out = body.clone();
-    let mut alias_outlives = false;
-    mark(name, &mut out, true, mutating, &mut alias_outlives);
-    if alias_outlives {
-        return body.clone();
-    }
+    move_last_uses_in_place(name, value, &mut out, heap_fields, mutating);
     out
+}
+
+/// [`move_last_uses`] on `body` itself. It copies the body only to mark it, which a binding with
+/// nothing to hand on never does.
+fn move_last_uses_in_place(
+    name: &str,
+    value: &Typed,
+    body: &mut Typed,
+    heap_fields: &HashSet<String>,
+    mutating: &HashSet<String>,
+) {
+    if matches!(&value.kind, TExprKind::Ident(_)) || !forwarded(name, body, true, heap_fields) {
+        return;
+    }
+    let mut marked = body.clone();
+    let mut alias_outlives = false;
+    mark(name, &mut marked, true, mutating, &mut alias_outlives);
+    if !alias_outlives {
+        *body = marked;
+    }
 }
 
 /// `body` with each read of one of the struct binding `name`'s `heap_fields` wrapped in `__move`,
@@ -155,15 +168,25 @@ pub(crate) fn move_field_reads(
     body: &Typed,
     heap_fields: &HashSet<String>,
 ) -> Typed {
+    let mut out = body.clone();
+    move_field_reads_in_place(name, value, &mut out, heap_fields);
+    out
+}
+
+/// [`move_field_reads`] on `body` itself.
+fn move_field_reads_in_place(
+    name: &str,
+    value: &Typed,
+    body: &mut Typed,
+    heap_fields: &HashSet<String>,
+) {
     if heap_fields.is_empty()
         || matches!(&value.kind, TExprKind::Ident(_))
         || !fields_read_once(name, body)
     {
-        return body.clone();
+        return;
     }
-    let mut out = body.clone();
-    mark_fields(name, &mut out, heap_fields);
-    out
+    mark_fields(name, body, heap_fields);
 }
 
 fn mark_fields(name: &str, e: &mut Typed, heap_fields: &HashSet<String>) {
@@ -199,13 +222,11 @@ pub fn move_last_uses_post_mono(program: &MonoProgram) -> MonoProgram {
         |_| true,
         |name, body| {
             let f = by_name(name).expect("a function of the program");
-            let marked = mark_owned_params(
-                f,
-                program,
-                &remark(&strip(body), program, &mutating),
-                &mutating,
-            );
-            *body = move_owned_receivers(&marked, &owns_receiver);
+            strip(body);
+            remark(body, program, &mutating);
+            let mut marked = mark_owned_params(f, program, body, &mutating);
+            move_owned_receivers(&mut marked, &owns_receiver);
+            *body = marked;
         },
     )
 }
@@ -224,7 +245,8 @@ fn mark_owned_params(
         }
         out = move_last_uses_of_param(&p.name, &out, &heap_fields, mutating);
     }
-    marks_of_moved_aliases(&out, program, mutating)
+    marks_of_moved_aliases(&mut out, program, mutating);
+    out
 }
 
 fn heap_fields_of_concrete(program: &MonoProgram, ty: &ConcreteType) -> HashSet<String> {
@@ -276,14 +298,13 @@ fn owns_heap_post_mono(program: &MonoProgram, ty: &ConcreteType) -> bool {
 }
 
 /// Hand the receiver over at every call to a mutating method that owns it.
-fn move_owned_receivers(e: &Typed, owns_receiver: &HashSet<String>) -> Typed {
-    let mut out = e.clone();
+fn move_owned_receivers(e: &mut Typed, owns_receiver: &HashSet<String>) {
     if let TExprKind::Call {
         callee: Callee::User(f),
         args,
         method_style: true,
         ..
-    } = &mut out.kind
+    } = &mut e.kind
     {
         if owns_receiver.contains(f) {
             if let Some(receiver) = args.first_mut() {
@@ -296,52 +317,43 @@ fn move_owned_receivers(e: &Typed, owns_receiver: &HashSet<String>) -> Typed {
             }
         }
     }
-    each_child_mut(&mut out, &mut |child| {
-        *child = move_owned_receivers(child, owns_receiver);
-    });
-    out
+    each_child_mut(e, &mut |child| move_owned_receivers(child, owns_receiver));
 }
 
 /// `e` with every `__move(x)` back to `x`.
-fn strip(e: &Typed) -> Typed {
-    if let TExprKind::Call {
+fn strip(e: &mut Typed) {
+    while let TExprKind::Call {
         callee: Callee::Move,
         args,
         ..
-    } = &e.kind
+    } = &mut e.kind
     {
-        if let [inner] = args.as_slice() {
-            return strip(inner);
+        if args.len() != 1 {
+            break;
         }
+        let inner = args.pop().expect("one argument");
+        *e = inner;
     }
-    let mut out = e.clone();
-    each_child_mut(&mut out, &mut |child| *child = strip(child));
-    out
+    each_child_mut(e, &mut strip);
 }
 
 /// Moves for the aliases this binding's marking just turned into owners.
-fn marks_of_moved_aliases(e: &Typed, program: &MonoProgram, mutating: &HashSet<String>) -> Typed {
-    let mut out = e.clone();
-    each_child_mut(&mut out, &mut |child| {
-        *child = marks_of_moved_aliases(child, program, mutating);
+fn marks_of_moved_aliases(e: &mut Typed, program: &MonoProgram, mutating: &HashSet<String>) {
+    each_child_mut(e, &mut |child| {
+        marks_of_moved_aliases(child, program, mutating)
     });
-    let (name, value, body) = match &out.kind {
+    let heap_fields = heap_fields_annotated(program, e.annotation.as_ref());
+    let (name, value, body) = match &mut e.kind {
         TExprKind::Let(n, v, b) | TExprKind::LetMut(n, v, b) => (n, v, b),
-        _ => return out,
+        _ => return,
     };
     let moved_alias = matches!(&value.kind,
         TExprKind::Call { callee: Callee::Move, args, .. } if matches!(args.as_slice(), [a] if matches!(a.kind, TExprKind::Ident(_))));
     if !moved_alias || already_moves(name, body) {
-        return out;
+        return;
     }
-    let heap_fields = heap_fields_annotated(program, out.annotation.as_ref());
-    let new_body = move_last_uses(name, value, body, &heap_fields, mutating);
-    let new_body = move_field_reads(name, value, &new_body, &heap_fields);
-    match &mut out.kind {
-        TExprKind::Let(_, _, b) | TExprKind::LetMut(_, _, b) => *b = Box::new(new_body),
-        _ => unreachable!(),
-    }
-    out
+    move_last_uses_in_place(name, value, body, &heap_fields, mutating);
+    move_field_reads_in_place(name, value, body, &heap_fields);
 }
 
 /// Whether `body` already contains `__move(name)` or `__move(name.f)`.
@@ -362,26 +374,16 @@ fn already_moves(name: &str, body: &Typed) -> bool {
 }
 
 /// `e` with every binding under it marked, innermost first.
-fn remark(e: &Typed, program: &MonoProgram, mutating: &HashSet<String>) -> Typed {
-    let mut out = e.clone();
-    each_child_mut(&mut out, &mut |child| {
-        *child = remark(child, program, mutating)
-    });
-    match &out.kind {
-        TExprKind::Let(name, value, body) | TExprKind::LetMut(name, value, body) => {
-            let heap_fields = heap_fields_annotated(program, out.annotation.as_ref());
-            let body = move_last_uses(name, value, body, &heap_fields, mutating);
-            let body = move_field_reads(name, value, &body, &heap_fields);
-            let body = marks_of_moved_aliases(&body, program, mutating);
-            let (n, v) = (name.clone(), value.clone());
-            out.kind = match &out.kind {
-                TExprKind::Let(..) => TExprKind::Let(n, v, Box::new(body)),
-                _ => TExprKind::LetMut(n, v, Box::new(body)),
-            };
-            out
-        }
-        _ => out,
-    }
+fn remark(e: &mut Typed, program: &MonoProgram, mutating: &HashSet<String>) {
+    each_child_mut(e, &mut |child| remark(child, program, mutating));
+    let heap_fields = heap_fields_annotated(program, e.annotation.as_ref());
+    let (name, value, body) = match &mut e.kind {
+        TExprKind::Let(n, v, b) | TExprKind::LetMut(n, v, b) => (n, v, b),
+        _ => return,
+    };
+    move_last_uses_in_place(name, value, body, &heap_fields, mutating);
+    move_field_reads_in_place(name, value, body, &heap_fields);
+    marks_of_moved_aliases(body, program, mutating);
 }
 
 /// Whether every occurrence of `name` in `e` is a direct call argument — or, for a struct, a read
@@ -670,11 +672,12 @@ mod tests {
     fn stripping_undoes_marking() {
         let f = |x: Typed| call(Callee::User("f".into()), vec![x]);
         let body = e(TExprKind::Seq(Box::new(f(id("x"))), Box::new(f(id("x")))));
-        let marked = e(TExprKind::Seq(
+        let mut marked = e(TExprKind::Seq(
             Box::new(f(id("x"))),
             Box::new(f(moved(id("x")))),
         ));
-        assert_eq!(strip(&marked), body);
+        strip(&mut marked);
+        assert_eq!(marked, body);
     }
 
     #[test]

@@ -62,7 +62,7 @@ pub(crate) fn expand_calls_in(
         names.reserve(&p.name);
     }
     replace_call(
-        &mut g.body,
+        std::sync::Arc::make_mut(&mut g.body),
         &f.name,
         fparams,
         &f.body,

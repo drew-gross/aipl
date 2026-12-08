@@ -9,6 +9,19 @@ use aipl_syntax::Names;
 /// The tree everything after monomorphization reads.
 pub type Typed = TExpr<ConcreteType>;
 
+/// Applies `edit` to a copy of the shared `body`, and keeps the original (so a later comparison can
+/// tell by pointer that nothing moved) when the edit changed nothing.
+pub(crate) fn edit_shared<T: Clone + PartialEq>(
+    body: &mut std::sync::Arc<T>,
+    edit: impl FnOnce(&mut T),
+) {
+    let mut copy = (**body).clone();
+    edit(&mut copy);
+    if copy != **body {
+        *body = std::sync::Arc::new(copy);
+    }
+}
+
 /// `program` with `rewrite` applied to the body of each function `covers` names; the others come
 /// back as they were.
 pub(crate) fn map_bodies(
@@ -24,9 +37,9 @@ pub(crate) fn map_bodies(
                 if !covers(&f.name) {
                     return f.clone();
                 }
-                let mut body = f.body.clone();
-                rewrite(&f.name, &mut body);
-                crate::ConcreteFn { body, ..f.clone() }
+                let mut out = f.clone();
+                edit_shared(&mut out.body, |body| rewrite(&f.name, body));
+                out
             })
             .collect(),
         ..program.clone()
@@ -44,7 +57,7 @@ pub(crate) fn map_pinned_bodies(
     for item in &mut out.items {
         if let aipl_syntax::typed::TItem::Fn(f) = item {
             if covers(&f.name.text) {
-                rewrite(&f.name.text, &mut f.body);
+                edit_shared(&mut f.body, |body| rewrite(&f.name.text, body));
             }
         }
     }
@@ -66,13 +79,15 @@ pub(crate) fn map_bodies_named(
                 if !covers(&f.name) {
                     return f.clone();
                 }
-                let mut body = f.body.clone();
-                let mut names = Names::of_typed(&body);
-                for p in &f.params {
-                    names.reserve(&p.name);
-                }
-                rewrite(&f.name, &mut body, &mut names);
-                crate::ConcreteFn { body, ..f.clone() }
+                let mut out = f.clone();
+                edit_shared(&mut out.body, |body| {
+                    let mut names = Names::of_typed(body);
+                    for p in &f.params {
+                        names.reserve(&p.name);
+                    }
+                    rewrite(&f.name, body, &mut names);
+                });
+                out
             })
             .collect(),
         ..program.clone()
@@ -89,11 +104,15 @@ pub(crate) fn map_pinned_bodies_named(
     for item in &mut out.items {
         if let aipl_syntax::typed::TItem::Fn(f) = item {
             if covers(&f.name.text) {
-                let mut names = Names::of_typed(&f.body);
-                for p in &f.sig.params {
-                    names.reserve(&p.name);
-                }
-                rewrite(&f.name.text, &mut f.body, &mut names);
+                let params = &f.sig.params;
+                let name = &f.name.text;
+                edit_shared(&mut f.body, |body| {
+                    let mut names = Names::of_typed(body);
+                    for p in params {
+                        names.reserve(&p.name);
+                    }
+                    rewrite(name, body, &mut names);
+                });
             }
         }
     }

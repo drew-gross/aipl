@@ -49,7 +49,7 @@ pub fn appending_variants_pinned(program: &TProgram) -> TProgram {
         .map(|item| match item {
             TItem::Fn(f) => {
                 let mut f = f.clone();
-                f.body = rewrite(&f.body, &mut cx);
+                crate::typed_util::edit_shared(&mut f.body, |body| *body = rewrite(body, &mut cx));
                 TItem::Fn(f)
             }
             other => other.clone(),
@@ -196,7 +196,7 @@ fn mint(f: &TFunction, variant: &str) -> Option<TFunction> {
             return_ty: None,
             ..f.sig.clone()
         },
-        body,
+        body: body.into(),
         doc: Some(format!(
             "The appending variant of `{}`: its elements, appended into the \
              caller's array instead of collected into one of its own. \

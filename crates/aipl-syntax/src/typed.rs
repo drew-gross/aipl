@@ -1032,7 +1032,9 @@ pub struct TFunction {
     pub name: SpanStr,
     pub visibility: crate::ast::Visibility,
     pub sig: TSignature<Ty>,
-    pub body: TExpr<Ty>,
+    /// Shared: a pass that leaves a function as it was hands back the same body, so copying a
+    /// program costs a pointer per function (`Arc::make_mut` to change one).
+    pub body: std::sync::Arc<TExpr<Ty>>,
     pub doc: Option<String>,
 }
 

@@ -1502,7 +1502,7 @@ fn pin_function_in(p: &mut Pinner<'_>, decls: &Decls, f: &Function) -> Res<TFunc
         name: f.name.clone(),
         visibility: f.visibility.clone(),
         sig,
-        body,
+        body: body.into(),
         doc: f.doc.clone(),
     })
 }

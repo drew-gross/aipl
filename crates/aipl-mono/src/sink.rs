@@ -100,7 +100,7 @@ pub(crate) fn undeferrable_fns_pinned(
         .items
         .iter()
         .filter_map(|it| match it {
-            aipl_syntax::typed::TItem::Fn(f) => Some((f.name.text.as_str(), &f.body)),
+            aipl_syntax::typed::TItem::Fn(f) => Some((f.name.text.as_str(), &*f.body)),
             _ => None,
         })
         .collect();
@@ -125,7 +125,7 @@ pub(crate) fn undeferrable_fns_post_mono(
     let bodies: Vec<(&str, &crate::typed_util::Typed)> = program
         .fns
         .iter()
-        .map(|f| (f.name.as_str(), &f.body))
+        .map(|f| (f.name.as_str(), &*f.body))
         .collect();
     close_over_calls(&bodies, &effectful, reaches_blocked_typed)
 }

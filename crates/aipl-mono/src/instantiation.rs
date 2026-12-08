@@ -164,7 +164,7 @@ pub fn reinstantiated(
             let mut visit = |e: &mut TExpr<Ty>| {
                 reinstantiate(e, &owner, &signatures, instances, &mut unresolved)
             };
-            visit(&mut f.body);
+            visit(std::sync::Arc::make_mut(&mut f.body));
         }
     }
     (out, unresolved)

@@ -279,7 +279,7 @@ impl Optimizable for aipl_syntax::typed::TProgram {
             .filter_map(|item| match item {
                 aipl_syntax::typed::TItem::Fn(f) => Some(FunctionView {
                     name: &f.name,
-                    body: &f.body,
+                    body: &*f.body,
                     params: f.sig.params.iter().map(|p| p.name.clone()).collect(),
                 }),
                 _ => None,
@@ -295,7 +295,7 @@ impl Optimizable for MonoProgram {
             .iter()
             .map(|f: &ConcreteFn| FunctionView {
                 name: &f.name,
-                body: &f.body,
+                body: &*f.body,
                 params: f.params.iter().map(|p| p.name.clone()).collect(),
             })
             .collect()
@@ -617,7 +617,12 @@ fn rewritten_functions<P: Optimizable>(before: &P, after: &P) -> HashSet<String>
     after
         .functions()
         .into_iter()
-        .filter(|f| was.get(f.name) != Some(&f.body))
+        // The same allocation is the same body: a pass that left a function alone handed back
+        // the pointer, so only a function that was rebuilt is compared by content.
+        .filter(|f| {
+            !was.get(f.name)
+                .is_some_and(|old| std::ptr::eq(*old, f.body) || *old == f.body)
+        })
         .map(|f| f.name.to_string())
         .collect()
 }
