@@ -35,7 +35,7 @@ import {
     value_or,
     zip,
 } from builtins;
-import { Callee, Extend, Filter, Map, Push } from "../builtin_table.aipl";
+import { Builtin, BuiltinTag, Extend, Filter, Map, Push } from "../builtin_table.aipl";
 import {
     ArrayLit,
     Assign,
@@ -58,7 +58,6 @@ import { Ty } from "../ty.aipl";
 import { mentions_any } from "./field_uses.aipl";
 import { LintHit, Named } from "./lint_hit.aipl";
 import { is_lambda_safe, iterable_text, lone_statement } from "./loop_shape.aipl";
-import { Builtin } from "./spelling.aipl";
 
 # A binding `name` seeded at `seed` (annotated as `annotation`, when it is) and filled
 # by the loop right after it, which binds each element as `variable` (and its position
@@ -144,7 +143,7 @@ struct Accumulation { seeded: SeededLoop, guard: Expr?, added: Expr }
 # Every [`Accumulation`] in `self` and under it whose loop fills the array with
 # `adder` — the builtin that adds to it (`Push`, `Extend`), however the file spells it, and
 # not a *user* function that happens to share the name.
-pub fn accumulations(self: Expr, adder: Callee) -> Accumulation[] {
+pub fn accumulations(self: Expr, adder: BuiltinTag) -> Accumulation[] {
     self.seeded_loops()$accumulation(adder).collect_some()
 }.test({
     assert(block_accumulations(
@@ -166,7 +165,7 @@ pub fn accumulations(self: Expr, adder: Callee) -> Accumulation[] {
 })
 
 # The name of each [`accumulations`] the block `src` holds.
-fn block_accumulations(src: str, adder: Callee) -> str[]!ParseError {
+fn block_accumulations(src: str, adder: BuiltinTag) -> str[]!ParseError {
     ok(
         lower_aipl_block_surface(src)?
             .resolved_with_builtins(["push", "extend"])
@@ -177,7 +176,7 @@ fn block_accumulations(src: str, adder: Callee) -> str[]!ParseError {
 }
 
 # `self` as an [`Accumulation`], when it is one.
-pub fn accumulation(self: SeededLoop, adder: Callee) -> Accumulation? {
+pub fn accumulation(self: SeededLoop, adder: BuiltinTag) -> Accumulation? {
     // `mut acc = [];` — the seed. An annotation is allowed (and usual: it is often
     // what gives the empty literal its element type) but says nothing about the
     // iterable, so it is not inspected.
@@ -255,10 +254,10 @@ pub fn accumulation(self: SeededLoop, adder: Callee) -> Accumulation? {
 # rest` — `acc = adder(acc, element)` — and nothing else.
 pub struct Pushed { element: Expr, rest: Expr }
 
-pub fn pushed(self: Expr, acc: str, adder: Callee) -> Pushed? {
+pub fn pushed(self: Expr, acc: str, adder: BuiltinTag) -> Pushed? {
     let Assign(target, value, rest) = self.kind.as_case::<Assign>()?;
     let Call(_, [receiver, element], _, callee) = value.kind else { return none; };
-    if (!target.kind.is_ident(acc) || callee != adder || !receiver.kind.is_ident(acc)) {
+    if (!target.kind.is_ident(acc) || callee != Builtin(adder) || !receiver.kind.is_ident(acc)) {
         return none;
     };
     some(Pushed { element, rest })
@@ -274,7 +273,7 @@ pub fn pushed(self: Expr, acc: str, adder: Callee) -> Pushed? {
 })
 
 # The element of the push `src`, a block, starts with, as the dump of its expression.
-fn block_pushes(src: str, acc: str, adder: Callee) -> str[]!ParseError {
+fn block_pushes(src: str, acc: str, adder: BuiltinTag) -> str[]!ParseError {
     ok(
         lower_aipl_block_surface(src)?
             .resolved_with_builtins(["push", "extend"])
@@ -314,16 +313,20 @@ pub fn is_advisable(self: Accumulation) -> bool {
 # The stages of the pipeline that select and derive the loop's elements: a `filter`
 # for the guard, if there is one, then a `map` for what is added, if that is not the
 # element itself. Each is a builtin and the arguments it is written with.
-pub fn element_stages(self: Accumulation) -> (Callee, str)[] {
+pub fn element_stages(self: Accumulation) -> (BuiltinTag, str)[] {
     let lambda = `(|{self.seeded.variable}| ..)`;
-    let filter: (Callee, str)? = if (self.guard.is_some()) { some((Filter, lambda)) } else { none };
-    let map: (Callee, str)? = if (self.maps()) { some((Map, lambda)) } else { none };
+    let filter: (BuiltinTag, str)? = if (self.guard.is_some()) {
+        some((Filter, lambda))
+    } else {
+        none
+    };
+    let map: (BuiltinTag, str)? = if (self.maps()) { some((Map, lambda)) } else { none };
     [filter, map].collect_some()
 }
 
 # The hit for an array filled by one loop that is the pipeline of `stages` over its
 # iterable: each stage a builtin and the arguments it is written with.
-pub fn filled_hit(self: Accumulation, stages: (Callee, str)[]) -> LintHit {
+pub fn filled_hit(self: Accumulation, stages: (BuiltinTag, str)[]) -> LintHit {
     self.seeded.pipeline_hit("filled by this loop and nothing else", "", stages)
 }
 
@@ -339,7 +342,7 @@ pub fn pipeline_hit(
     # What follows the binding's name in the advice.
     annotation: str,
     # The pipeline: each stage is a builtin and the arguments it is written with.
-    stages: (Callee, str)[],
+    stages: (BuiltinTag, str)[],
 ) -> LintHit {
     let lead = `"{self.name}" is seeded empty and {what} — `;
     let receiver = self.iterable.iterable_text();
@@ -358,7 +361,7 @@ pub fn pipeline_hit(
         named: zip(
             [opening, ..separators],
             stages,
-            with=|text: str, stage: (Callee, str)| { Named { text, builtin: Builtin(stage.0) } },
+            with=|text: str, stage: (BuiltinTag, str)| { Named { text, builtin: stage.0 } },
         ),
         tail: `{stages.last()$1.value_or("")};" and drop the loop`,
         span: self.seed.span,

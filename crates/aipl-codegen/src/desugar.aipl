@@ -39,6 +39,7 @@ import {
     wrapping_decrement as --,
 } from builtins;
 import {
+    Builtin,
     Map,
     RandomSeed,
     RandomSeedFromClock,
@@ -757,7 +758,10 @@ fn projected(self: CoreExpr, Expr { span, name_span }, step: (CoreExpr) -> CoreE
     let name = `__map${span.start}_{span.end}`;
     let element = LambdaParam { binding: Name(name), ty: none, span };
     let body = step(core_at(Ident(name), name_span)).core_named_at(name_span);
-    core_at(Call(Synthesized, [self, core_at(Lambda([element], body), span)], true, Map), span)
+    core_at(
+        Call(Synthesized, [self, core_at(Lambda([element], body), span)], true, Builtin(Map)),
+        span,
+    )
 }
 
 # `at`, for a kind that holds no surface form, so what it builds holds none either.

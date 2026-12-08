@@ -38,7 +38,7 @@ import {
     push,
     to_str,
 } from builtins;
-import { Callee, Push } from "../builtin_table.aipl";
+import { BuiltinTag, Push } from "../builtin_table.aipl";
 import { ArrayLit, Expr, LetMut, Spread, descendants_of_kind, is_ident } from "../expr.aipl";
 import { Function } from "../item.aipl";
 import { Pushed, pushed } from "./accumulation.aipl";
@@ -240,7 +240,7 @@ fn literal(self: LetMut(name, annotation, seed, body)) -> LintHit? {
 # The pushes that run consecutively from `self`, and what follows them.
 struct Pushes { elements: Expr[], rest: Expr }
 
-fn pushes(self: Expr, acc: str, adder: Callee) -> Pushes {
+fn pushes(self: Expr, acc: str, adder: BuiltinTag) -> Pushes {
     let some(Pushed { element, rest }) = self.pushed(acc, adder) else {
         return Pushes { elements: [], rest: self };
     };

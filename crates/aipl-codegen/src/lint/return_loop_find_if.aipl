@@ -82,13 +82,13 @@ pub fn return_loop_find_if(Function { body }) -> LintHit[] {
         "fn f(xs: i64[]) -> i64? { for (let x : xs) { if (x > 1) { return some(x); }; } none }",
         return_loop_find_if,
     )?.shown() == [
-        `this loop returns the first element passing a test, and "none" otherwise — write "return xs.Builtin(FindIf)(|x| ..);" and drop the loop`,
+        `this loop returns the first element passing a test, and "none" otherwise — write "return xs.FindIf(|x| ..);" and drop the loop`,
     ]);
     assert(lint_function_unfilled(
         "fn f(xs: i64[]) -> i64? { for (let x : xs) { if (x > 1) { return some(x); }; } return none; }",
         return_loop_find_if,
     )?.shown() == [
-        `this loop returns the first element passing a test, and "none" otherwise — write "return xs.Builtin(FindIf)(|x| ..);" and drop the loop`,
+        `this loop returns the first element passing a test, and "none" otherwise — write "return xs.FindIf(|x| ..);" and drop the loop`,
     ]);
 
     // An iterable that cannot be quoted is a placeholder.
@@ -96,7 +96,7 @@ pub fn return_loop_find_if(Function { body }) -> LintHit[] {
         "fn f() -> i64? { for (let x : g()) { if (x > 1) { return some(x); }; } none }",
         return_loop_find_if,
     )?.shown() == [
-        `this loop returns the first element passing a test, and "none" otherwise — write "return <iterable>.Builtin(FindIf)(|x| ..);" and drop the loop`,
+        `this loop returns the first element passing a test, and "none" otherwise — write "return <iterable>.FindIf(|x| ..);" and drop the loop`,
     ]);
 
     // Not the shape: a mapped result, another variable, an `else`, work after the loop, an

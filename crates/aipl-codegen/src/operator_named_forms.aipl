@@ -19,7 +19,7 @@ import { operator_entries } from "./builtin_table.aipl";
 # Read off the builtin table, where each builtin that provides an operator says so.
 # `is_operator_name` is the question of whether the answer is empty.
 pub fn operator_named_forms(self: str) -> str[] {
-    operator_entries().filter(|entry| entry.operator == some(self))$import_name
+    operator_entries().filter(|row| row.entry.operator == some(self))$entry$import_name
 }.test({
     // Two flavors, in the order the compiler declares them.
     assert("+".operator_named_forms() == ["wrapping_add", "saturating_add", "float_add"]);
@@ -40,7 +40,9 @@ pub fn operator_named_forms(self: str) -> str[] {
 
 # Every operator spelling that has named forms, in the order the table first gives them. A
 # name that provides an operator is found by asking each of these.
-pub fn operator_spellings() -> str[] { operator_entries()$operator.collect_some().distinct() }.test({
+pub fn operator_spellings() -> str[] {
+    operator_entries()$entry$operator.collect_some().distinct()
+}.test({
     assert(operator_spellings().all(|spelling| spelling.operator_named_forms().is_nonempty()));
     assert(operator_spellings().len() == 20);
 })

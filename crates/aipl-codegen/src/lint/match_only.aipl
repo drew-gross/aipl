@@ -39,7 +39,6 @@ import { single_binder } from "./let_else_only.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, Named, shown, unfilled } from "./lint_hit.aipl";
 import { default_text, receiver_text } from "./option_match.aipl";
-import { Builtin } from "./spelling.aipl";
 
 # The hit for the `match` `self`, when it hands back an array's one element or gives up.
 pub fn match_only(self: Match(scrutinee, arms)) -> LintHit? {
@@ -70,9 +69,9 @@ pub fn match_only(self: Match(scrutinee, arms)) -> LintHit? {
         named: [
             Named {
                 text: `this \`match\` hands back an array's one element or a default — write "{receiver}.`,
-                builtin: Builtin(Only),
+                builtin: Only,
             },
-            Named { text: "().", builtin: Builtin(ValueOr) },
+            Named { text: "().", builtin: ValueOr },
         ],
         tail: `({rest.body.default_text()})" instead`,
         span: rest.body.span,
@@ -83,7 +82,7 @@ pub fn match_only(self: Match(scrutinee, arms)) -> LintHit? {
         "fn f(xs: i64[]) -> i64? { match (xs) { [x] => some(x), _ => none } }",
         "match_only",
     )?.shown() == [
-        """this `match` hands back an array's one element or `none` — write "xs.Builtin(Only)()" instead""",
+        """this `match` hands back an array's one element or `none` — write "xs.Only()" instead""",
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64? { match (xs) { [x] => some(x), _ => none } }",
@@ -95,7 +94,7 @@ pub fn match_only(self: Match(scrutinee, arms)) -> LintHit? {
         "fn f(xs: i64[]) -> i64 { match (xs) { [x] => x, _ => 0 } }",
         "match_only",
     )?.shown() == [
-        """this `match` hands back an array's one element or a default — write "xs.Builtin(Only)().Builtin(ValueOr)(0)" instead""",
+        """this `match` hands back an array's one element or a default — write "xs.Only().ValueOr(0)" instead""",
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64 { match (xs) { [x] => x, _ => 0 } }",
@@ -108,13 +107,13 @@ pub fn match_only(self: Match(scrutinee, arms)) -> LintHit? {
         "fn f(p: P) -> P { match (p.xs) { [x] => x, _ => P { x: 0, y: 1 } } }",
         "match_only",
     )?.shown() == [
-        """this `match` hands back an array's one element or a default — write "p.xs.Builtin(Only)().Builtin(ValueOr)(P { x: 0, y: 1 })" instead""",
+        """this `match` hands back an array's one element or a default — write "p.xs.Only().ValueOr(P { x: 0, y: 1 })" instead""",
     ]);
     assert(lint_with_unfilled(
         "fn f(a: i64[], b: i64[]) -> i64? { match (a || b) { [x] => some(x), _ => none } }",
         "match_only",
     )?.shown() == [
-        """this `match` hands back an array's one element or `none` — write "<value>.Builtin(Only)()" instead""",
+        """this `match` hands back an array's one element or `none` — write "<value>.Only()" instead""",
     ]);
 
     // Shapes the lint must leave alone.

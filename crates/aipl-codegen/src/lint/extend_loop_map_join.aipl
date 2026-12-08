@@ -39,19 +39,19 @@ pub fn extend_loop_map_join(Function { body }) -> LintHit[] {
         "fn f(xs: i64[][]) -> i64[] { mut out = []; for (let x : xs) { set out.extend(g(x)); } out }",
         extend_loop_map_join,
     )?.shown() == [
-        `"out" is seeded empty and filled by this loop and nothing else — write "mut out = xs.Builtin(Map)(|x| ..).Builtin(Join)();" and drop the loop`,
+        `"out" is seeded empty and filled by this loop and nothing else — write "mut out = xs.Map(|x| ..).Join();" and drop the loop`,
     ]);
     assert(lint_function_unfilled(
         "fn f(xs: i64[][]) -> i64[] { mut out = []; for (let x : xs) { if (c(x)) { set out.extend(g(x)); }; } out }",
         extend_loop_map_join,
     )?.shown() == [
-        `"out" is seeded empty and filled by this loop and nothing else — write "mut out = xs.Builtin(Filter)(|x| ..).Builtin(Map)(|x| ..).Builtin(Join)();" and drop the loop`,
+        `"out" is seeded empty and filled by this loop and nothing else — write "mut out = xs.Filter(|x| ..).Map(|x| ..).Join();" and drop the loop`,
     ]);
     assert(lint_function_unfilled(
         "fn f(xs: i64[][]) -> i64[] { mut out = []; for (let x : xs) { set out.extend(x); } out }",
         extend_loop_map_join,
     )?.shown() == [
-        `"out" is seeded empty and filled by this loop and nothing else — write "mut out = xs.Builtin(Join)();" and drop the loop`,
+        `"out" is seeded empty and filled by this loop and nothing else — write "mut out = xs.Join();" and drop the loop`,
     ]);
 
     // Imports the file lacks are named, and an alias is followed.

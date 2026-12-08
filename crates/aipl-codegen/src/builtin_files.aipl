@@ -11,21 +11,17 @@ import {
     contains,
     distinct,
     equal as ==,
-    filter,
-    find_if,
     is_empty,
     join,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
     map,
-    not_equal as !=,
     value_or,
 } from builtins;
 import {
     Any,
-    BUILTIN_TABLE,
-    BuiltinEntry,
+    BuiltinTag,
     Callee,
     CollectArms,
     CollectArmsDict,
@@ -96,8 +92,9 @@ import {
     Split,
     SplitMap,
     ToDict,
+    builtin_exporting,
     builtin_imported,
-    table_entry,
+    builtin_tag,
 } from "./builtin_table.aipl";
 import { Call, Expr, Let, LetMut, descendants, descendants_of_kind } from "./expr.aipl";
 import { ParseFailure } from "./grammar_aipl.aipl";
@@ -106,23 +103,15 @@ import { parse_and_partial_load } from "./parse_and_partial_load.aipl";
 import { Ty, show_ty } from "./ty.aipl";
 import { has, insert } from sets;
 
-# The builtin of `library` whose source exports `name` — a type or a case — or none.
-fn builtin_exporting(self: BuiltinEntry[], library: str, name: str) -> BuiltinEntry? {
-    self.find_if(|entry| entry.library == library && entry.exports.contains(name))
+# The builtin an import of `name` from `library` brings in: the builtin spelled that way, or the one
+# whose source exports a type or case of that name.
+pub fn imported_tag(library: str, name: str) -> BuiltinTag? {
+    let spelled = builtin_imported(library, name);
+    if (spelled == none) { builtin_exporting(library, name) } else { spelled }
 }.test({
-    assert(BUILTIN_TABLE.builtin_exporting("builtins", "Key")?.import_name == "read_key");
-    assert(BUILTIN_TABLE.builtin_exporting("builtins", "Nothing") == none);
-})
-
-# The callee of the builtin an import of `name` from `library` brings in: the builtin spelled that
-# way, or the one whose source exports a type or case of that name.
-pub fn imported_callee(self: BuiltinEntry[], library: str, name: str) -> Callee? {
-    let spelled = self.builtin_imported(library, name);
-    (if (spelled == none) { self.builtin_exporting(library, name) } else { spelled })$arm
-}.test({
-    assert(BUILTIN_TABLE.imported_callee("builtins", "len")? == Len);
-    assert(BUILTIN_TABLE.imported_callee("builtins", "Key")? == ReadKey);
-    assert(BUILTIN_TABLE.imported_callee("sets", "len") == none);
+    assert(imported_tag("builtins", "len")? == Len);
+    assert(imported_tag("builtins", "Key")? == ReadKey);
+    assert(imported_tag("sets", "len") == none);
 })
 
 # The expressions an item holds that nothing else holds: a function's body and its parameters'
@@ -153,8 +142,8 @@ fn callee(self: Expr<Call>) -> Callee {
 # The AIPL-implemented builtins `self` may call without importing them: the ones its syntax is
 # written as, such as `v[row, column]`'s `grid_get`, and every grid one when it names a grid type,
 # since which of its indexes and literals are grid operations is only known from the types.
-pub fn syntax_builtins(self: Item[]) -> Callee[] {
-    let written = self.calls().filter(|callee| callee.table_entry() != none);
+pub fn syntax_builtins(self: Item[]) -> BuiltinTag[] {
+    let written = self.calls()$builtin_tag().collect_some();
 
     // An enum dict literal is an index's receiver as often as not, and an index is only known
     // from the types, so the one builtin the syntax writes brings the other.
@@ -240,11 +229,11 @@ fn annotates_type(self: Expr, name: str) -> bool {
 # The loader loads these with the program, since nothing it reads names them. A pass that
 # introduces a builtin must have a rule here: the monomorphizer refuses a call to one the program
 # does not hold.
-pub fn companions(present: #{Callee}) -> #{Callee} {
+pub fn companions(present: #{BuiltinTag}) -> #{BuiltinTag} {
     // The reductions: `minimum` and `maximum`, each `reduce` with a step.
     let reduction = present.has(Minimum) || present.has(Maximum);
     let filters = present.has(Filter) || present.has(FilterMap);
-    let rules: (bool, Callee)[] = [
+    let rules: (bool, BuiltinTag)[] = [
         (present.has(Map) && present.has(FindIf), MapFindIf),
         (present.has(Map) && present.has(Join), MapJoin),
         (present.has(Map) && present.has(ToDict), MapToDict),
@@ -314,7 +303,7 @@ pub fn companions(present: #{Callee}) -> #{Callee} {
         (present.has(FilterMap), ExtendFilterMap),
         (present.has(IntParse), IntParseUnsigned),
     ];
-    mut found: #{Callee} = #{};
+    mut found: #{BuiltinTag} = #{};
     for (let (applies, callee) : rules) {
         if (applies) { set found.insert(callee); };
     }

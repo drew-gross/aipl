@@ -93,7 +93,7 @@ for (let x : xs) {
             <a class="anchor" href="#item-accumulations">accumulations</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn accumulations(self: Expr, adder: Callee) -&#62; Accumulation[]</code></pre>
+          <pre class="signature"><code>pub fn accumulations(self: Expr, adder: BuiltinTag) -&#62; Accumulation[]</code></pre>
 
           <div class="doc"><p>Every [<code>Accumulation</code>] in <code>self</code> and under it whose loop fills the array with <code>adder</code> — the builtin that adds to it (<code>Push</code>, <code>Extend</code>), however the file spells it, and not a <em>user</em> function that happens to share the name.</p></div>
 
@@ -108,7 +108,7 @@ for (let x : xs) {
             <a class="anchor" href="#item-accumulation">accumulation</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn accumulation(self: SeededLoop, adder: Callee) -&#62; Accumulation?</code></pre>
+          <pre class="signature"><code>pub fn accumulation(self: SeededLoop, adder: BuiltinTag) -&#62; Accumulation?</code></pre>
 
           <div class="doc"><p><code>self</code> as an [<code>Accumulation</code>], when it is one.</p></div>
 
@@ -138,7 +138,7 @@ for (let x : xs) {
             <a class="anchor" href="#item-pushed">pushed</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn pushed(self: Expr, acc: str, adder: Callee) -&#62; Pushed?</code></pre>
+          <pre class="signature"><code>pub fn pushed(self: Expr, acc: str, adder: BuiltinTag) -&#62; Pushed?</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -213,7 +213,7 @@ for (let x : xs) {
             <a class="anchor" href="#item-element_stages">element_stages</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn element_stages(self: Accumulation) -&#62; (Callee, str)[]</code></pre>
+          <pre class="signature"><code>pub fn element_stages(self: Accumulation) -&#62; (BuiltinTag, str)[]</code></pre>
 
           <div class="doc"><p>The stages of the pipeline that select and derive the loop's elements: a <code>filter</code> for the guard, if there is one, then a <code>map</code> for what is added, if that is not the element itself. Each is a builtin and the arguments it is written with.</p></div>
 
@@ -228,7 +228,7 @@ for (let x : xs) {
             <a class="anchor" href="#item-filled_hit">filled_hit</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn filled_hit(self: Accumulation, stages: (Callee, str)[]) -&#62; LintHit</code></pre>
+          <pre class="signature"><code>pub fn filled_hit(self: Accumulation, stages: (BuiltinTag, str)[]) -&#62; LintHit</code></pre>
 
           <div class="doc"><p>The hit for an array filled by one loop that is the pipeline of <code>stages</code> over its iterable: each stage a builtin and the arguments it is written with.</p></div>
 
@@ -243,7 +243,7 @@ for (let x : xs) {
             <a class="anchor" href="#item-pipeline_hit">pipeline_hit</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn pipeline_hit(self: SeededLoop, what: str, annotation: str, stages: (Callee, str)[]) -&#62; LintHit</code></pre>
+          <pre class="signature"><code>pub fn pipeline_hit(self: SeededLoop, what: str, annotation: str, stages: (BuiltinTag, str)[]) -&#62; LintHit</code></pre>
 
           <div class="doc"><p>The hit for a loop that is the pipeline of <code>stages</code> over its iterable, assigned to the binding. It points at the seed, not the loop: <code>#[allow]</code> is line-scoped, so a hit spanning the loop could never be squelched (the marker would have to go on the <code>for (..) {</code> header, and the formatter relocates one written there onto a line of its own, where it squelches nothing). <code>mut out = [];</code> always occupies one line, and is where the shape starts.</p></div>
 
@@ -266,7 +266,7 @@ for (let x : xs) {
 
             </li>
 
-            <li><code>stages: (Callee, str)[]</code>
+            <li><code>stages: (BuiltinTag, str)[]</code>
 
               <div class="doc"><p>The pipeline: each stage is a builtin and the arguments it is written with.</p></div>
 
@@ -351,7 +351,7 @@ for (let x : xs) {
             <a class="anchor" href="#item-block_accumulations">block_accumulations</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn block_accumulations(src: str, adder: Callee) -&#62; str[]!ParseError</code></pre>
+          <pre class="signature"><code>fn block_accumulations(src: str, adder: BuiltinTag) -&#62; str[]!ParseError</code></pre>
 
           <div class="doc"><p>The name of each [<code>accumulations</code>] the block <code>src</code> holds.</p></div>
 
@@ -366,7 +366,7 @@ for (let x : xs) {
             <a class="anchor" href="#item-block_pushes">block_pushes</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn block_pushes(src: str, acc: str, adder: Callee) -&#62; str[]!ParseError</code></pre>
+          <pre class="signature"><code>fn block_pushes(src: str, acc: str, adder: BuiltinTag) -&#62; str[]!ParseError</code></pre>
 
           <div class="doc"><p>The element of the push <code>src</code>, a block, starts with, as the dump of its expression.</p></div>
 

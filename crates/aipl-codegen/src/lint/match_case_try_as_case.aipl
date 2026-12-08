@@ -50,7 +50,7 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
         "fn f(x: Expr) -> i64? { match (x) { Field(base, field) => some(base), _ => none } }",
         "match_case_try_as_case",
     )?.shown() == [
-        `this match gives up with none unless the value is Field, and is the last thing the function does — write "let Field(base, field) = x.Builtin(AsCase)::<Field>()?;" and continue with the arm's body`,
+        `this match gives up with none unless the value is Field, and is the last thing the function does — write "let Field(base, field) = x.AsCase::<Field>()?;" and continue with the arm's body`,
     ]);
 
     // A payload the arm does not name has nothing to bind, and a match that follows
@@ -59,13 +59,13 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
         "fn f(x: Expr) -> i64? { g(); match (x) { Field(..) => some(1), _ => none } }",
         "match_case_try_as_case",
     )?.shown() == [
-        `this match gives up with none unless the value is Field, and is the last thing the function does — write "x.Builtin(AsCase)::<Field>()?;" and continue with the arm's body`,
+        `this match gives up with none unless the value is Field, and is the last thing the function does — write "x.AsCase::<Field>()?;" and continue with the arm's body`,
     ]);
     assert(lint_with_unfilled(
         "fn f(x: Expr) -> i64? { match (x) { Empty => some(1), _ => none } }",
         "match_case_try_as_case",
     )?.shown() == [
-        `this match gives up with none unless the value is Empty, and is the last thing the function does — write "x.Builtin(AsCase)::<Empty>()?;" and continue with the arm's body`,
+        `this match gives up with none unless the value is Empty, and is the last thing the function does — write "x.AsCase::<Empty>()?;" and continue with the arm's body`,
     ]);
 
     // Through an `if`'s branch and another `match`'s arm.
@@ -73,7 +73,7 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
         "fn f(x: Expr, c: bool) -> i64? { if (c) { match (x) { Field(b, f) => some(b), _ => none } } else { none } }",
         "match_case_try_as_case",
     )?.shown() == [
-        `this match gives up with none unless the value is Field, and is the last thing the function does — write "let Field(b, f) = x.Builtin(AsCase)::<Field>()?;" and continue with the arm's body`,
+        `this match gives up with none unless the value is Field, and is the last thing the function does — write "let Field(b, f) = x.AsCase::<Field>()?;" and continue with the arm's body`,
     ]);
 
     // Not the shape: it is not the function's tail, the first arm hands the value back
@@ -185,7 +185,7 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
         """,
         "match_case_try_as_case",
     )?.shown() == [
-        `this match gives up with none unless the value is Circle, and is the last thing the function does — write "let Circle(r) = s.Builtin(AsCase)::<Circle>()?;" and continue with the arm's body`,
+        `this match gives up with none unless the value is Circle, and is the last thing the function does — write "let Circle(r) = s.AsCase::<Circle>()?;" and continue with the arm's body`,
     ]);
     // Nested: the inner `match` is also the function's last act.
     assert(lint_with_unfilled(
@@ -202,8 +202,8 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
         """,
         "match_case_try_as_case",
     )?.shown() == [
-        `this match gives up with none unless the value is Rect, and is the last thing the function does — write "let Rect(w, h) = s.Builtin(AsCase)::<Rect>()?;" and continue with the arm's body`,
-        `this match gives up with none unless the value is Circle, and is the last thing the function does — write "let Circle(r) = Circle(w).Builtin(AsCase)::<Circle>()?;" and continue with the arm's body`,
+        `this match gives up with none unless the value is Rect, and is the last thing the function does — write "let Rect(w, h) = s.AsCase::<Rect>()?;" and continue with the arm's body`,
+        `this match gives up with none unless the value is Circle, and is the last thing the function does — write "let Circle(r) = Circle(w).AsCase::<Circle>()?;" and continue with the arm's body`,
     ]);
     // A case with no payload to bind.
     assert(lint_with_unfilled(
@@ -217,6 +217,6 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
         """,
         "match_case_try_as_case",
     )?.shown() == [
-        `this match gives up with none unless the value is Empty, and is the last thing the function does — write "s.Builtin(AsCase)::<Empty>()?;" and continue with the arm's body`,
+        `this match gives up with none unless the value is Empty, and is the last thing the function does — write "s.AsCase::<Empty>()?;" and continue with the arm's body`,
     ]);
 })

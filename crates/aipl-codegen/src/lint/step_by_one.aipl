@@ -21,7 +21,7 @@
 
 import { equal as ==, is_empty, logical_and as &&, logical_not as ! } from builtins;
 import {
-    Callee,
+    BuiltinTag,
     SaturatingAdd,
     SaturatingAddAssign,
     SaturatingDecrement,
@@ -34,20 +34,20 @@ import {
     WrappingIncrement,
     WrappingSub,
     WrappingSubAssign,
+    builtin_tag,
 } from "../builtin_table.aipl";
 import { Assign, Call, Expr, Num } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { lint_with_filled_messages, lint_with_unfilled } from "./lint.aipl";
 import { LintHit, Named, shown } from "./lint_hit.aipl";
 import { is_same_place, place_text } from "./places.aipl";
-import { Builtin } from "./spelling.aipl";
 
 # The step builtin that replaces an operator builtin, whether it adds, and whether the operation
 # reads in either operand order.
-struct Step { builtin: Callee, adds: bool, commutative: bool }
+struct Step { builtin: BuiltinTag, adds: bool, commutative: bool }
 
 # The step the operator builtin `self` becomes, if it adds or subtracts.
-pub fn step_of(self: Callee) -> Step? {
+pub fn step_of(self: BuiltinTag) -> Step? {
     match (self) {
         WrappingAdd => some(Step { builtin: WrappingIncrement, adds: true, commutative: true }),
         SaturatingAdd => some(Step { builtin: SaturatingIncrement, adds: true, commutative: true }),
@@ -82,7 +82,7 @@ pub fn step_by_one(self: Assign(target, value, _)) -> LintHit? {
     // An operator use is a call of the builtin, whatever the file calls it: `+` and `+=` want
     // different advice and are told apart by their tags.
     let Call(_, [left, right], _, callee) = value.kind else { return none; };
-    let Step { builtin, adds, commutative } = callee.step_of()?;
+    let Step { builtin, adds, commutative } = callee.builtin_tag()?.step_of()?;
     let stepped = if (left.is_same_place(target)) {
         right.is_one()
     } else {
@@ -97,9 +97,7 @@ pub fn step_by_one(self: Assign(target, value, _)) -> LintHit? {
         (`subtracting 1 from "{name}"`, "decrement")
     };
     some(LintHit {
-        named: [
-            Named { text: `{what} — use the {form} form "set {name}`, builtin: Builtin(builtin) },
-        ],
+        named: [Named { text: `{what} — use the {form} form "set {name}`, builtin }],
         tail: `;"`,
     })
 }.test({
@@ -113,21 +111,15 @@ pub fn step_by_one(self: Assign(target, value, _)) -> LintHit? {
     assert(lint_with_unfilled(
         "fn f(x: i64) -> i64 { mut n = x; set n = n + 1; n }",
         "step_by_one",
-    )?.shown() == [
-        `adding 1 to "n" — use the increment form "set nBuiltin(WrappingIncrement);"`,
-    ]);
+    )?.shown() == [`adding 1 to "n" — use the increment form "set nWrappingIncrement;"`]);
     assert(lint_with_unfilled(
         "fn f(x: i64) -> i64 { mut n = x; set n = 1 + n; n }",
         "step_by_one",
-    )?.shown() == [
-        `adding 1 to "n" — use the increment form "set nBuiltin(WrappingIncrement);"`,
-    ]);
+    )?.shown() == [`adding 1 to "n" — use the increment form "set nWrappingIncrement;"`]);
     assert(lint_with_unfilled(
         "fn f(x: i64) -> i64 { mut n = x; set n = n - 1; n }",
         "step_by_one",
-    )?.shown() == [
-        `subtracting 1 from "n" — use the decrement form "set nBuiltin(WrappingDecrement);"`,
-    ]);
+    )?.shown() == [`subtracting 1 from "n" — use the decrement form "set nWrappingDecrement;"`]);
 
     // The import to add is named, in the flavor of the operator written; where the file binds `++` to
     // the other flavor there is no step to advise.
@@ -187,15 +179,11 @@ pub fn step_by_one(self: Assign(target, value, _)) -> LintHit? {
     assert(lint_with_unfilled(
         "fn f(x: i64) -> i64 { mut n = x; set n += 1; n }",
         "step_by_one",
-    )?.shown() == [
-        `adding 1 to "n" — use the increment form "set nBuiltin(WrappingIncrement);"`,
-    ]);
+    )?.shown() == [`adding 1 to "n" — use the increment form "set nWrappingIncrement;"`]);
     assert(lint_with_unfilled(
         "fn f(x: i64) -> i64 { mut n = x; set n -= 1; n }",
         "step_by_one",
-    )?.shown() == [
-        `subtracting 1 from "n" — use the decrement form "set nBuiltin(WrappingDecrement);"`,
-    ]);
+    )?.shown() == [`subtracting 1 from "n" — use the decrement form "set nWrappingDecrement;"`]);
 })
 
 fn is_one(self: Expr) -> bool { self.kind == Num(1) }

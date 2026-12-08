@@ -48,7 +48,6 @@ import { mentions_any } from "./field_uses.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, Named, shown } from "./lint_hit.aipl";
 import { is_same_place, root_name } from "./places.aipl";
-import { Builtin } from "./spelling.aipl";
 import { insert } from sets;
 
 # The hit for the `set` `self`, when it sets a place to a set literal that starts by spreading it.
@@ -75,7 +74,7 @@ pub fn set_spread_insert(self: Assign(target, value, _)) -> LintHit? {
     }}: "`;
     for (let i, element : added) {
         let separator = if (i == 0) { "" } else { " " };
-        set named.push(Named { text: `{text}{separator}set {place}.`, builtin: Builtin(Insert) });
+        set named.push(Named { text: `{text}{separator}set {place}.`, builtin: Insert });
         set text = `({element.expr_text()});`;
     }
     some(LintHit { named, tail: `{text}"`, span: spread.span })
@@ -84,7 +83,7 @@ pub fn set_spread_insert(self: Assign(target, value, _)) -> LintHit? {
         "fn f(xs: #{i64}, x: i64) -> #{i64} { mut out = xs; set out = #{..out, x}; out }",
         "set_spread_insert",
     )?.shown() == [
-        `this "set" rebuilds "out" from itself only to add to it — add in place: "set out.Builtin(Insert)(x);"`,
+        `this "set" rebuilds "out" from itself only to add to it — add in place: "set out.Insert(x);"`,
     ]);
 
     // Several elements are one call each, in the name the file imports.
@@ -94,13 +93,13 @@ pub fn set_spread_insert(self: Assign(target, value, _)) -> LintHit? {
         "fn f(xs: #{i64}, x: i64) -> #{i64} { mut out = xs; set out = #{..out, x, 1}; out }",
         "set_spread_insert",
     )?.shown() == [
-        `this "set" rebuilds "out" from itself only to add to it — add each in place: "set out.Builtin(Insert)(x); set out.Builtin(Insert)(1);"`,
+        `this "set" rebuilds "out" from itself only to add to it — add each in place: "set out.Insert(x); set out.Insert(1);"`,
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: #{i64}, x: i64) -> #{i64} { mut out = xs; set out = #{..out, g(x)}; out }",
         "set_spread_insert",
     )?.shown() == [
-        `this "set" rebuilds "out" from itself only to add to it — add in place: "set out.Builtin(Insert)(g(x));"`,
+        `this "set" rebuilds "out" from itself only to add to it — add in place: "set out.Insert(g(x));"`,
     ]);
 
     // The target may be a field path.
@@ -108,7 +107,7 @@ pub fn set_spread_insert(self: Assign(target, value, _)) -> LintHit? {
         "fn f(xs: #{i64}, x: i64) -> #{i64} { mut s = P { a: xs }; set s.a = #{..s.a, x}; s.a }",
         "set_spread_insert",
     )?.shown() == [
-        `this "set" rebuilds "s.a" from itself only to add to it — add in place: "set s.a.Builtin(Insert)(x);"`,
+        `this "set" rebuilds "s.a" from itself only to add to it — add in place: "set s.a.Insert(x);"`,
     ]);
 
     // Not the shape: the spread is not first, it is of another set, nothing is added, a whole set
@@ -166,8 +165,8 @@ pub fn set_spread_insert(self: Assign(target, value, _)) -> LintHit? {
         """,
         "set_spread_insert",
     )?.shown() == [
-        `this "set" rebuilds "seen" from itself only to add to it — add in place: "set seen.Builtin(Insert)(1);"`,
-        `this "set" rebuilds "seen" from itself only to add to it — add each in place: "set seen.Builtin(Insert)(2); set seen.Builtin(Insert)(3);"`,
+        `this "set" rebuilds "seen" from itself only to add to it — add in place: "set seen.Insert(1);"`,
+        `this "set" rebuilds "seen" from itself only to add to it — add each in place: "set seen.Insert(2); set seen.Insert(3);"`,
     ]);
     assert(lint_with_unfilled(
         """
@@ -177,7 +176,7 @@ pub fn set_spread_insert(self: Assign(target, value, _)) -> LintHit? {
         """,
         "set_spread_insert",
     )?.shown() == [
-        `this "set" rebuilds "self.seen" from itself only to add to it — add in place: "set self.seen.Builtin(Insert)(x);"`,
+        `this "set" rebuilds "self.seen" from itself only to add to it — add in place: "set self.seen.Insert(x);"`,
     ]);
 
     // Not "set_spread_insert": a rebuild that is not an addition of elements to the same set.

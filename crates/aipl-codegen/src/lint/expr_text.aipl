@@ -16,7 +16,6 @@ import {
     drop_first,
     ends_with,
     equal as ==,
-    find_if,
     first,
     greater_than_or_equal as >=,
     is_empty,
@@ -32,7 +31,7 @@ import {
 } from builtins;
 import {
     Assert,
-    BUILTIN_TABLE,
+    Builtin,
     Callee,
     ErrorOf,
     RandomSeed,
@@ -41,6 +40,7 @@ import {
     TemplateInterp,
     Trace,
     WithOrSelf,
+    table_entry,
 } from "../builtin_table.aipl";
 import {
     ArrayLit,
@@ -367,7 +367,7 @@ fn call_text(self: Call(written, args, method_style, callee), type_args: str) ->
 # A call the compiler made of another form: the form where the language has one to write (`x!` for
 # the error of a result), and the function it calls otherwise, under the name it is linked as.
 fn synthesized_call_text(self: Callee, args: Expr[], type_args: str) -> str {
-    if (self == ErrorOf) {
+    if (self == Builtin(ErrorOf)) {
         if (let some(operand) = args.first()) { return `{operand.operand_text()}!`; };
     };
     self.internal_name().plain_call_text(args, false, type_args)
@@ -384,11 +384,8 @@ fn internal_name(self: Callee) -> str {
         RandomSeed => "__random_seed",
         RandomSeedFromClock => "__random_seed_from_clock",
         WithOrSelf => "__with_or_self",
-        _ => if (let some(entry) = BUILTIN_TABLE.find_if(|entry| entry.arm == self)) {
-            `__builtin_{entry.import_name}`
-        } else {
-            self.case_name()
-        },
+        Builtin(tag) => `__builtin_{tag.table_entry().import_name}`,
+        Some | Ok | Err | User(..) | Local(..) | Unresolved => self.case_name(),
     }
 }
 

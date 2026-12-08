@@ -1,5 +1,5 @@
-import { any, equal as ==, is_some_and, logical_not as !, logical_or as ||, measure } from builtins;
-import { BUILTIN_TABLE, STEP_AND_COMPOUND_OPERATORS } from "./builtin_table.aipl";
+import { any, equal as ==, logical_not as !, measure } from builtins;
+import { TAGGED_ENTRIES } from "./builtin_table.aipl";
 
 # Whether `self` spells a built-in operator that must be imported to be used.
 # Every operator is imported by aliasing its named builtin — `equal as ==`,
@@ -11,11 +11,7 @@ import { BUILTIN_TABLE, STEP_AND_COMPOUND_OPERATORS } from "./builtin_table.aipl
 # spellings is not written here: it is the builtin table, asked whether a
 # builtin provides it.
 pub fn is_operator_name(self: str) -> bool {
-    BUILTIN_TABLE.any(|entry| entry.operator == some(
-        self,
-    )) || STEP_AND_COMPOUND_OPERATORS.any(|entry| entry.operator.is_some_and(
-        |operator| operator == self,
-    ))
+    TAGGED_ENTRIES.any(|row| row.entry.operator == some(self))
 }.test({
     // Every recognized operator spelling.
     assert("+".is_operator_name());

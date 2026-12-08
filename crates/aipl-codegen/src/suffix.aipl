@@ -2,7 +2,7 @@
 # means. One of the files the AST is declared across; see `ast.aipl`.
 
 import { Span, equal as == } from builtins;
-import { ErrorOf as ErrorOfCallee, GridGet, Unresolved } from "./builtin_table.aipl";
+import { Builtin, ErrorOf as ErrorOfCallee, GridGet, Unresolved } from "./builtin_table.aipl";
 import {
     Call,
     Expr,
@@ -66,12 +66,15 @@ pub fn apply_suffix(recv: Expr, suf: Suffix, span: Span) -> Expr {
         ),
         Index(index) => index_or_slice(recv, index, span),
         // `recv[row, column]` reads one cell of a grid; the builtin answers `none` off the grid.
-        Index2(row, column) => at(Call(Synthesized, [recv, row, column], false, GridGet), span),
+        Index2(row, column) => at(
+            Call(Synthesized, [recv, row, column], false, Builtin(GridGet)),
+            span,
+        ),
         SliceFrom(lo) => at(Slice(recv, some(lo), none), span),
         SliceTo(hi) => at(Slice(recv, none, some(hi)), span),
         Try => at(TryExpr(recv), span),
         // `recv!` is the error a result holds, as an optional.
-        ErrorOf => at(Call(Synthesized, [recv], false, ErrorOfCallee), span),
+        ErrorOf => at(Call(Synthesized, [recv], false, Builtin(ErrorOfCallee)), span),
         MapField(name) => at(FieldProjection(recv, name.text), span).named_at(name.span),
         MapMethod(name, args) => at(MethodProjection(recv, name.text, args), span).named_at(
             name.span,

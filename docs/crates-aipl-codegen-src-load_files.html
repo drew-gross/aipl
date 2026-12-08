@@ -100,7 +100,7 @@
 
             </li>
 
-            <li><code>syntax_builtins: Callee[]</code>
+            <li><code>syntax_builtins: BuiltinTag[]</code>
 
               <div class="doc"><p>The AIPL-implemented builtins the file may call without importing them (see <code>syntax_builtins</code>).</p></div>
 
@@ -503,7 +503,7 @@
             <a class="anchor" href="#item-stub">stub</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn stub(path: str, source: str, imports: ResolvedImport[], syntax_builtins: Callee[], declarations: Declaration[]) -&#62; LoadedFile</code></pre>
+          <pre class="signature"><code>fn stub(path: str, source: str, imports: ResolvedImport[], syntax_builtins: BuiltinTag[], declarations: Declaration[]) -&#62; LoadedFile</code></pre>
 
           <div class="doc"><p>A file known without its <code>items</code> and <code>type_uses</code>.</p></div>
 
@@ -518,7 +518,7 @@
             <a class="anchor" href="#item-reached">reached</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn reached(self: LoadedFile, table: BuiltinEntry[]) -&#62; #{Callee}</code></pre>
+          <pre class="signature"><code>fn reached(self: LoadedFile) -&#62; #{BuiltinTag}</code></pre>
 
           <div class="doc"><p>The builtins <code>self</code> reaches, however each is implemented: every one it imports, and the ones its syntax is written as.</p></div>
 

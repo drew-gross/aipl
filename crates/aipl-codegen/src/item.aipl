@@ -16,7 +16,7 @@ import {
     value_or,
 } from builtins;
 import { Bound, show_bound } from "./bound.aipl";
-import { ToSet, Unresolved } from "./builtin_table.aipl";
+import { Builtin, ToSet, Unresolved } from "./builtin_table.aipl";
 import {
     Alias,
     ArrayLit,
@@ -380,7 +380,7 @@ pub fn is_const_literal(self: Expr) -> bool {
         // other. The call is named by the builtin's canonical name once its file's names are
         // resolved, and tagged with the builtin before then.
         Call(Spelled("__builtin_to_set"), [argument], _, _)
-        | Call(_, [argument], _, ToSet) => (matches (argument.kind) { Str(..) }),
+        | Call(_, [argument], _, Builtin(ToSet)) => (matches (argument.kind) { Str(..) }),
         _ => false,
     }
 }.test({
@@ -390,7 +390,9 @@ pub fn is_const_literal(self: Expr) -> bool {
     assert(expr(Unit).is_const_literal());
     assert(!expr(Neg(ident("x"))).is_const_literal());
     assert(!ident("x").is_const_literal());
-    fn to_set(receiver: Expr) -> Expr { expr(Call(Spelled("to_set"), [receiver], false, ToSet)) }
+    fn to_set(receiver: Expr) -> Expr {
+        expr(Call(Spelled("to_set"), [receiver], false, Builtin(ToSet)))
+    }
     assert(to_set(expr(Str("ab"))).is_const_literal());
     assert(!to_set(ident("xs")).is_const_literal());
     let resolved = expr(Call(Spelled("__builtin_to_set"), [expr(Str("ab"))], false, Unresolved));

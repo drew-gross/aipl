@@ -50,7 +50,7 @@ pub fn match_value_or(self: Match) -> LintHit? {
         "fn f(o: i64?) -> i64 { match (o) { some(v) => v, none => 0 } }",
         "match_value_or",
     )?.shown() == [
-        """this `match` hands back the optional's payload or a default — write "o.Builtin(ValueOr)(0)" instead""",
+        """this `match` hands back the optional's payload or a default — write "o.ValueOr(0)" instead""",
     ]);
     assert(lint_with_unfilled(
         "fn f(o: i64?) -> i64 { match (o) { some(v) => v, none => 0 } }",
@@ -60,7 +60,7 @@ pub fn match_value_or(self: Match) -> LintHit? {
         "fn f(o: i64?) -> i64 { match (o) { none => 0, some(v) => v } }",
         "match_value_or",
     )?.shown() == [
-        """this `match` hands back the optional's payload or a default — write "o.Builtin(ValueOr)(0)" instead""",
+        """this `match` hands back the optional's payload or a default — write "o.ValueOr(0)" instead""",
     ]);
 
     // The default is quoted as written, a struct literal and arithmetic included.
@@ -68,13 +68,13 @@ pub fn match_value_or(self: Match) -> LintHit? {
         "fn f(o: P?) -> P { match (o) { some(v) => v, none => P { x: 0, y: 1 } } }",
         "match_value_or",
     )?.shown() == [
-        """this `match` hands back the optional's payload or a default — write "o.Builtin(ValueOr)(P { x: 0, y: 1 })" instead""",
+        """this `match` hands back the optional's payload or a default — write "o.ValueOr(P { x: 0, y: 1 })" instead""",
     ]);
     assert(lint_with_unfilled(
         "fn f(o: i64?) -> i64 { match (o) { some(v) => v, none => 100 / 4 } }",
         "match_value_or",
     )?.shown() == [
-        """this `match` hands back the optional's payload or a default — write "o.Builtin(ValueOr)(100 / 4)" instead""",
+        """this `match` hands back the optional's payload or a default — write "o.ValueOr(100 / 4)" instead""",
     ]);
 
     // A receiver that cannot take a method as written is not quoted.
@@ -82,7 +82,7 @@ pub fn match_value_or(self: Match) -> LintHit? {
         "fn f(a: i64?, b: i64?) -> i64 { match (a || b) { some(v) => v, none => 0 } }",
         "match_value_or",
     )?.shown() == [
-        """this `match` hands back the optional's payload or a default — write "<value>.Builtin(ValueOr)(0)" instead""",
+        """this `match` hands back the optional's payload or a default — write "<value>.ValueOr(0)" instead""",
     ]);
 
     // The `.test` block is held to it too.
@@ -90,7 +90,7 @@ pub fn match_value_or(self: Match) -> LintHit? {
         "fn f() { }.test({ assert(match (o) { some(v) => v, none => 0 } == 0); })",
         "match_value_or",
     )?.shown() == [
-        """this `match` hands back the optional's payload or a default — write "o.Builtin(ValueOr)(0)" instead""",
+        """this `match` hands back the optional's payload or a default — write "o.ValueOr(0)" instead""",
     ]);
 
     // A mapping, a default that does work and a catch-all are left alone.
@@ -191,7 +191,7 @@ pub fn match_value_or(self: Match) -> LintHit? {
         """,
         "match_value_or",
     )?.shown() == [
-        """this `match` hands back the optional's payload or a default — write "o.Builtin(ValueOr)(0)" instead""",
+        """this `match` hands back the optional's payload or a default — write "o.ValueOr(0)" instead""",
     ]);
     assert(lint_with_unfilled(
         """
@@ -204,7 +204,7 @@ pub fn match_value_or(self: Match) -> LintHit? {
         """,
         "match_value_or",
     )?.shown() == [
-        """this `match` hands back the optional's payload or a default — write "o.Builtin(ValueOr)(0)" instead""",
+        """this `match` hands back the optional's payload or a default — write "o.ValueOr(0)" instead""",
     ]);
 
     // An inline *struct* default is "match_value_or" too. It used not to be — not for
@@ -226,7 +226,7 @@ pub fn match_value_or(self: Match) -> LintHit? {
         """,
         "match_value_or",
     )?.shown() == [
-        """this `match` hands back the optional's payload or a default — write "o.Builtin(ValueOr)(Pt { x: 0, y: 0 })" instead""",
+        """this `match` hands back the optional's payload or a default — write "o.ValueOr(Pt { x: 0, y: 0 })" instead""",
     ]);
 
     // Arithmetic in the `none` arm is "match_value_or". It used to be exempt: `/` and `%`
@@ -245,7 +245,7 @@ pub fn match_value_or(self: Match) -> LintHit? {
         """,
         "match_value_or",
     )?.shown() == [
-        """this `match` hands back the optional's payload or a default — write "o.Builtin(ValueOr)(100 / 4)" instead""",
+        """this `match` hands back the optional's payload or a default — write "o.ValueOr(100 / 4)" instead""",
     ]);
 
     // `#[allow]` keeps the longhand, and the rewrite it asks for agrees with it.

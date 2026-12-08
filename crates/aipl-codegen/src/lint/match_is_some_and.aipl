@@ -49,7 +49,7 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
         "fn f(o: i64?) -> bool { match (o) { some(v) => v > 1, none => false } }",
         "match_is_some_and",
     )?.shown() == [
-        """this `match` only asks whether the optional holds a value the arm accepts — write "o.Builtin(IsSomeAnd)(|v| ..)" instead""",
+        """this `match` only asks whether the optional holds a value the arm accepts — write "o.IsSomeAnd(|v| ..)" instead""",
     ]);
     assert(lint_with_unfilled(
         "fn f(o: i64?) -> bool { match (o) { some(v) => v > 1, none => false } }",
@@ -59,7 +59,7 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
         "fn f(o: i64?) -> bool { match (o) { none => false, some(v) => v > 1 } }",
         "match_is_some_and",
     )?.shown() == [
-        """this `match` only asks whether the optional holds a value the arm accepts — write "o.Builtin(IsSomeAnd)(|v| ..)" instead""",
+        """this `match` only asks whether the optional holds a value the arm accepts — write "o.IsSomeAnd(|v| ..)" instead""",
     ]);
 
     // A receiver that cannot take a method as written is not quoted.
@@ -67,7 +67,7 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
         "fn f(a: i64?, b: i64?) -> bool { match (a || b) { some(v) => v > 1, none => false } }",
         "match_is_some_and",
     )?.shown() == [
-        """this `match` only asks whether the optional holds a value the arm accepts — write "<value>.Builtin(IsSomeAnd)(|v| ..)" instead""",
+        """this `match` only asks whether the optional holds a value the arm accepts — write "<value>.IsSomeAnd(|v| ..)" instead""",
     ]);
 
     // The `.test` block is held to it too.
@@ -75,7 +75,7 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
         "fn f() { }.test({ assert(match (o) { some(v) => v > 1, none => false }); })",
         "match_is_some_and",
     )?.shown() == [
-        """this `match` only asks whether the optional holds a value the arm accepts — write "o.Builtin(IsSomeAnd)(|v| ..)" instead""",
+        """this `match` only asks whether the optional holds a value the arm accepts — write "o.IsSomeAnd(|v| ..)" instead""",
     ]);
 
     // A `none` arm that is not `false`, a `some` arm that is `true`, and a catch-all
@@ -178,7 +178,7 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
         """,
         "match_is_some_and",
     )?.shown() == [
-        """this `match` only asks whether the optional holds a value the arm accepts — write "o.Builtin(IsSomeAnd)(|v| ..)" instead""",
+        """this `match` only asks whether the optional holds a value the arm accepts — write "o.IsSomeAnd(|v| ..)" instead""",
     ]);
     assert(lint_with_unfilled(
         """
@@ -191,7 +191,7 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
         """,
         "match_is_some_and",
     )?.shown() == [
-        """this `match` only asks whether the optional holds a value the arm accepts — write "o.Builtin(IsSomeAnd)(|v| ..)" instead""",
+        """this `match` only asks whether the optional holds a value the arm accepts — write "o.IsSomeAnd(|v| ..)" instead""",
     ]);
 
     // `#[allow]` keeps the longhand, and the rewrite it asks for agrees with it.

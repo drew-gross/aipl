@@ -12,7 +12,7 @@
 # The hit points at the `to_str` call.
 
 import { equal as ==, is_empty } from builtins;
-import { ToStr } from "../builtin_table.aipl";
+import { Builtin, ToStr } from "../builtin_table.aipl";
 import { Call, Expr, Interpolation, Spelled } from "../expr.aipl";
 import { expr_text } from "./expr_text.aipl";
 import { lint_with_messages } from "./lint.aipl";
@@ -20,7 +20,7 @@ import { LintHit, lint_message } from "./lint_hit.aipl";
 
 # The hit for the interpolation `self`, when its whole value is a `to_str` call.
 pub fn interp_to_str(self: Interpolation(Expr { kind })) -> LintHit? {
-    let Call(Spelled(to_str), [argument], _, ToStr) = kind else { return none; };
+    let Call(Spelled(to_str), [argument], _, Builtin(ToStr)) = kind else { return none; };
 
     some(lint_message(message(to_str, `write "\{{argument.expr_text()}\}"`)))
 }.test({

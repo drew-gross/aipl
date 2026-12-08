@@ -70,13 +70,13 @@ pub fn push_loop_zip_with(Function { body }) -> LintHit[] {
         `fn f(xs: i64[], ys: i64[]) -> i64[] \{ {pairing("x * y")} \}`,
         push_loop_zip_with,
     )?.shown() == [
-        `"out" is seeded empty and filled by this loop and nothing else — write "mut out = xs.Builtin(Zip)(ys, with=|x, y| \{ .. \});" and drop the loop`,
+        `"out" is seeded empty and filled by this loop and nothing else — write "mut out = xs.Zip(ys, with=|x, y| \{ .. \});" and drop the loop`,
     ]);
     assert(lint_function_unfilled(
         `fn f(xs: i64[], ys: i64[]) -> i64[] \{ {pairing("(x, y)")} \}`,
         push_loop_zip_with,
     )?.shown() == [
-        `"out" is seeded empty and filled by this loop and nothing else — write "mut out = xs.Builtin(Zip)(ys);" and drop the loop`,
+        `"out" is seeded empty and filled by this loop and nothing else — write "mut out = xs.Zip(ys);" and drop the loop`,
     ]);
 
     // An import the file lacks is named; an alias is followed.

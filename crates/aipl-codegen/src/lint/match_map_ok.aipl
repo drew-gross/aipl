@@ -55,7 +55,7 @@ pub fn match_map_ok(self: Match) -> LintHit? {
         "fn f(r: i64!str) -> i64!str { match (r) { ok(v) => ok(g(v)), err(e) => err(e) } }",
         "match_map_ok",
     )?.shown() == [
-        """this `match` rewrites the result's value side and passes its error through — write "r.Builtin(MapOk)(|v| ..)" instead""",
+        """this `match` rewrites the result's value side and passes its error through — write "r.MapOk(|v| ..)" instead""",
     ]);
     assert(lint_with_unfilled(
         "fn f(r: i64!str) -> i64!str { match (r) { ok(v) => ok(g(v)), err(e) => err(e) } }",
@@ -65,7 +65,7 @@ pub fn match_map_ok(self: Match) -> LintHit? {
         "fn f(r: i64!str) -> i64!str { match (r) { err(e) => err(e), ok(v) => ok(v + 1) } }",
         "match_map_ok",
     )?.shown() == [
-        """this `match` rewrites the result's value side and passes its error through — write "r.Builtin(MapOk)(|v| ..)" instead""",
+        """this `match` rewrites the result's value side and passes its error through — write "r.MapOk(|v| ..)" instead""",
     ]);
 
     // A call as the scrutinee is quoted when a method can follow it, and a placeholder
@@ -74,13 +74,13 @@ pub fn match_map_ok(self: Match) -> LintHit? {
         "fn f(s: str) -> i64!str { match (parse(s)) { ok(v) => ok(g(v)), err(e) => err(e) } }",
         "match_map_ok",
     )?.shown() == [
-        """this `match` rewrites the result's value side and passes its error through — write "parse(s).Builtin(MapOk)(|v| ..)" instead""",
+        """this `match` rewrites the result's value side and passes its error through — write "parse(s).MapOk(|v| ..)" instead""",
     ]);
     assert(lint_with_unfilled(
         "fn f(a: i64!str) -> i64!str { match (a || b) { ok(v) => ok(g(v)), err(e) => err(e) } }",
         "match_map_ok",
     )?.shown() == [
-        """this `match` rewrites the result's value side and passes its error through — write "<value>.Builtin(MapOk)(|v| ..)" instead""",
+        """this `match` rewrites the result's value side and passes its error through — write "<value>.MapOk(|v| ..)" instead""",
     ]);
 
     // Not the shape: the error side is rebuilt too, the error is dropped, the value is
@@ -214,7 +214,7 @@ pub fn match_map_ok(self: Match) -> LintHit? {
         """,
         "match_map_ok",
     )?.shown() == [
-        """this `match` rewrites the result's value side and passes its error through — write "r.Builtin(MapOk)(|v| ..)" instead""",
+        """this `match` rewrites the result's value side and passes its error through — write "r.MapOk(|v| ..)" instead""",
     ]);
     assert(lint_with_unfilled(
         """
@@ -227,7 +227,7 @@ pub fn match_map_ok(self: Match) -> LintHit? {
         """,
         "match_map_ok",
     )?.shown() == [
-        """this `match` rewrites the result's value side and passes its error through — write "r.Builtin(MapOk)(|v| ..)" instead""",
+        """this `match` rewrites the result's value side and passes its error through — write "r.MapOk(|v| ..)" instead""",
     ]);
     assert(lint_with_unfilled("fn double(x: i64) -> i64 { x * 2 }", "match_map_ok")?.is_empty());
 
@@ -245,7 +245,7 @@ pub fn match_map_ok(self: Match) -> LintHit? {
         """,
         "match_map_ok",
     )?.shown() == [
-        """this `match` rewrites the result's value side and passes its error through — write "r.Builtin(MapOk)(|v| ..)" instead""",
+        """this `match` rewrites the result's value side and passes its error through — write "r.MapOk(|v| ..)" instead""",
     ]);
 
     // A call-shaped scrutinee has no name to quote back — its span stops before its
@@ -261,7 +261,7 @@ pub fn match_map_ok(self: Match) -> LintHit? {
         """,
         "match_map_ok",
     )?.shown() == [
-        """this `match` rewrites the result's value side and passes its error through — write "parse(s).Builtin(MapOk)(|v| ..)" instead""",
+        """this `match` rewrites the result's value side and passes its error through — write "parse(s).MapOk(|v| ..)" instead""",
     ]);
 
     // `#[allow]` keeps the longhand, and the rewrite it asks for agrees with it.

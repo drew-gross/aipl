@@ -155,7 +155,14 @@ import {
     bound_from_name,
 } from "./bound.aipl";
 import { BraceEntry, Key, Pair, brace_literal, enum_dict_literal } from "./brace_entry.aipl";
-import { GridGet, GridTrySet, TemplateConcat, Unresolved, WithOrSelf } from "./builtin_table.aipl";
+import {
+    Builtin,
+    GridGet,
+    GridTrySet,
+    TemplateConcat,
+    Unresolved,
+    WithOrSelf,
+} from "./builtin_table.aipl";
 import {
     Cst,
     Parts,
@@ -2999,11 +3006,11 @@ fn indexed_write(
         });
     let grid = indexes.len() == 2;
     let read = if (grid) {
-        at(Call(Synthesized, [target, ..reads], false, GridGet), sp)
+        at(Call(Synthesized, [target, ..reads], false, Builtin(GridGet)), sp)
     } else {
         at(Index(target, reads[0].value_or(target)), sp)
     };
-    let write_callee = if (grid) { GridTrySet } else { WithOrSelf };
+    let write_callee = if (grid) { Builtin(GridTrySet) } else { WithOrSelf };
     let write = at(Call(Synthesized, [target, ..reads, value], false, write_callee), sp);
     let arm = MatchArm {
         pattern: PatCtor("some", ignore_payload=true),

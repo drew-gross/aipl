@@ -26,10 +26,11 @@ import {
     wrapping_sub as -,
 } from builtins;
 import {
-    BUILTIN_TABLE,
     BuiltinEntry,
+    BuiltinTag,
     Callee,
     Equal,
+    FindIf,
     Len,
     Local,
     SaturatingDivide,
@@ -141,7 +142,7 @@ import { has, to_set, union } from sets;
 # What a name stands for in a file: a global name, the builtin an import brings in, or the
 # implementation of the operator the named builtin provides. The host knows what the last two are
 # called.
-pub variant Target = Named(global: str) | OfBuiltin(callee: Callee) | OfOperator(name: str)
+pub variant Target = Named(global: str) | OfBuiltin(tag: BuiltinTag) | OfOperator(name: str)
 
 # What a file's names resolve through: every name the file can use and what it stands for, and the
 # cases of every variant of the program, by the variant's global name.
@@ -154,22 +155,14 @@ fn canonical_text(self: BuiltinEntry) -> str {
         Declared | Described(..) => `__builtin_{self.import_name}`,
     }
 }.test({
-    assert(
-        BUILTIN_TABLE
-            .find_if(|entry| entry.import_name == "len")?
-            .canonical_text() == "__builtin_len",
-    );
-    assert(
-        BUILTIN_TABLE
-            .find_if(|entry| entry.import_name == "find_if")?
-            .canonical_text() == "__builtin_find_if",
-    );
+    assert(Len.table_entry().canonical_text() == "__builtin_len");
+    assert(FindIf.table_entry().canonical_text() == "__builtin_find_if");
 })
 
 # The builtin whose implementation the operator builtin named `self` runs: the step and compound
 # forms share the plain operator's, the rest are their own.
-fn operator_implementation(self: str) -> Callee? {
-    operator_entries().find_if(|entry| entry.import_name == self)$implemented_by()
+fn operator_implementation(self: str) -> BuiltinTag? {
+    operator_entries().find_if(|row| row.entry.import_name == self)$tag$implemented_by()
 }.test({
     assert("wrapping_increment".operator_implementation()? == WrappingAdd);
     assert("saturating_divide_assign".operator_implementation()? == SaturatingDivide);
@@ -181,10 +174,11 @@ fn operator_implementation(self: str) -> Callee? {
 fn global_text(self: Target) -> str {
     match (self) {
         Named(global) => global,
-        OfBuiltin(callee) => callee.table_entry()$canonical_text().value_or(""),
+        OfBuiltin(tag) => tag.table_entry().canonical_text(),
         OfOperator(name) => name
             .operator_implementation()
-            .map(|callee| callee.table_entry()$canonical_text().value_or(""))
+            $table_entry()
+            $canonical_text()
             .value_or(""),
     }
 }.test({

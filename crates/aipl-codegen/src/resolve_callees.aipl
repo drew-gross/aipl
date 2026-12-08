@@ -30,7 +30,7 @@ import {
 } from builtins;
 import {
     Assert,
-    BuiltinEntry,
+    Builtin,
     Callee,
     Equal,
     Err,
@@ -38,10 +38,10 @@ import {
     Local,
     Ok,
     Some,
+    TAGGED_ENTRIES,
     Union,
     User,
     builtin_imported,
-    lint_table,
 } from "./builtin_table.aipl";
 import {
     ArrayLit,
@@ -157,10 +157,10 @@ pub fn resolve_callees(self: Program) -> ResolvedProgram {
     // not matter.
     assert(called(
         "import { len as length } from builtins; fn f(x: i64[]) -> u64 { x.length() }",
-    )? == [Len]);
+    )? == [Builtin(Len)]);
     // A library's builtin, by the name that library gives it.
     assert(called("import { union } from sets; fn f(a: #{i64}) -> #{i64} { union(a, a) }")? == [
-        Union,
+        Builtin(Union),
     ]);
 
     // A local that holds a function hides the import; the file's own function, or an import from
@@ -225,23 +225,22 @@ fn expressions(self: Item) -> Expr[] {
 # file's own hides a builtin of the same name. A lint's own tests read the calls this way, so they
 # say what the lint does with a shape and nothing about what the file imports.
 pub fn resolve_with_every_builtin(self: Program) -> ResolvedProgram {
-    let table = lint_table();
     let own = self.items.collect_arms::<LoweredFn>()$declared_name();
-    let named = table
-        .map(|entry| (entry.import_name, entry.arm))
+    let named = TAGGED_ENTRIES
+        .map(|row| (row.entry.import_name, Builtin(row.tag)))
         .filter(|(name, _)| !own.contains(name));
     mut operators: (str, Callee)[] = [];
     for (let operator : operator_spellings()) {
         if (let some(form) = operator.operator_named_forms().first()) {
-            if (let some(BuiltinEntry { arm }) = table.builtin_imported("builtins", form)) {
-                set operators.push((operator, arm));
+            if (let some(tag) = builtin_imported("builtins", form)) {
+                set operators.push((operator, Builtin(tag)));
             };
         };
     }
     let imported = [
         ..named,
         ..operators,
-        ..self.items.collect_arms::<Import>()$imported_pairs(table).join(),
+        ..self.items.collect_arms::<Import>()$imported_pairs().join(),
         ..self.items.own_method_pairs(),
     ].to_dict();
     SuperProgram { items: self.items$resolved_item(imported), doc: self.doc }
@@ -254,42 +253,37 @@ pub fn resolve_with_every_builtin(self: Program) -> ResolvedProgram {
     }
 
     // Nothing is imported, and every builtin resolves, an operator as its first form.
-    assert(called("fn f(x: i64[]) -> u64 { x.len() }")? == [Len]);
-    assert(called("fn f(a: i64, b: i64) -> bool { a == b }")? == [Equal]);
+    assert(called("fn f(x: i64[]) -> u64 { x.len() }")? == [Builtin(Len)]);
+    assert(called("fn f(a: i64, b: i64) -> bool { a == b }")? == [Builtin(Equal)]);
     // The file's own function of the same name is no builtin, and an alias still works.
     assert(called("fn len(x: i64[]) -> u64 { 0 } fn f(x: i64[]) -> u64 { len(x) }")? == [
         User("len", false),
     ]);
     assert(called("import { len as length } from builtins; fn f(x: i64[]) { length(x) }")? == [
-        Len,
+        Builtin(Len),
     ]);
 })
 
 # `self` resolved as in a file that imports each of `names` from builtins under its own name and
 # has nothing else in scope: what a test of a helper over a bare block needs.
 pub fn resolved_with_builtins(self: Expr, names: str[]) -> ResolvedExpr {
-    let table = lint_table();
     let imported = names
         .map(|name| ImportName { name, alias: none, span: 0..0 })
-        $imported_pair("builtins", table)
+        $imported_pair("builtins")
         .collect_some()
         .to_dict();
     self.resolved(imported, [])
 }.test({
     let block = lower_aipl_block_surface("{ len(x) }")?;
     let Call(_, _, _, callee) = block.resolved_with_builtins(["len"]).kind.as_case::<Call>()?;
-    assert(callee == Len);
+    assert(callee == Builtin(Len));
     let Call(_, _, _, other) = block.resolved_with_builtins([]).kind.as_case::<Call>()?;
     assert(other == User("len", false));
 })
 
 # What each import from a builtins library brings, by the name the file calls it.
 pub fn imported_callees(self: Item[]) -> #{str: Callee} {
-    let table = lint_table();
-    [
-        ..self.collect_arms::<Import>()$imported_pairs(table).join(),
-        ..self.own_method_pairs(),
-    ].to_dict()
+    [..self.collect_arms::<Import>()$imported_pairs().join(), ..self.own_method_pairs()].to_dict()
 }
 
 # The file's own functions that take `self` first, as `(name, callee)`: a call to one can be written
@@ -303,14 +297,8 @@ fn method_pair(self: LoweredFn(Function { sig, name })) -> (str, Callee)? {
 }
 
 # The builtins `self` imports, as `(local name, callee)`.
-fn imported_pairs(self: Import(ImportDecl { names, source }), table: BuiltinEntry[]) -> (
-    str,
-    Callee
-)[] {
-    source
-        .builtin_library()
-        .map(|library| names$imported_pair(library, table).collect_some())
-        .value_or([])
+fn imported_pairs(self: Import(ImportDecl { names, source })) -> (str, Callee)[] {
+    source.builtin_library().map(|library| names$imported_pair(library).collect_some()).value_or([])
 }
 
 fn builtin_library(self: ImportSource) -> str? {
@@ -321,9 +309,9 @@ fn builtin_library(self: ImportSource) -> str? {
     }
 }
 
-fn imported_pair(self: ImportName, library: str, table: BuiltinEntry[]) -> (str, Callee)? {
-    let BuiltinEntry { arm } = table.builtin_imported(library, self.name)?;
-    some((self.local(), arm))
+fn imported_pair(self: ImportName, library: str) -> (str, Callee)? {
+    let tag = builtin_imported(library, self.name)?;
+    some((self.local(), Builtin(tag)))
 }
 
 variant ResolvedFunction = Function without Unresolved throughout

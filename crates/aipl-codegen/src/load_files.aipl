@@ -28,7 +28,6 @@ import {
     contains,
     contains_key,
     count_if,
-    distinct,
     drop_last,
     ends_with,
     equal as ==,
@@ -64,18 +63,20 @@ import {
     values,
     wrapping_add as +,
 } from builtins;
-import { companions, imported_callee, syntax_builtins } from "./builtin_files.aipl";
+import { companions, imported_tag, syntax_builtins } from "./builtin_files.aipl";
 import {
-    BUILTIN_TABLE,
-    BuiltinEntry,
-    Callee,
+    BuiltinTag,
+    LIBRARIES,
     Len,
+    builtin_exporting,
     builtin_imported,
     callee_implemented_in,
     canonical_name,
     compiler_source_of,
     embedded_source,
+    library_holding,
     source_file,
+    table_entry,
 } from "./builtin_table.aipl";
 import { Expr, Str } from "./expr.aipl";
 import {
@@ -193,7 +194,7 @@ pub struct LoadedFile {
     imports: ResolvedImport[],
     # The AIPL-implemented builtins the file may call without importing them (see
     # `syntax_builtins`).
-    syntax_builtins: Callee[],
+    syntax_builtins: BuiltinTag[],
     # Every token written inside a type annotation, from the parser.
     type_uses: Span[],
     # Whether the file was loaded as the AIPL-implemented builtin it implements.
@@ -279,8 +280,8 @@ pub fn load_files(
                 Text(_, source) => ok(source),
                 // The compiler's text is the table's: no file on the disk is read for it. A file the
                 // table has none for is a bug in the compiler, not something a program can fix.
-                Builtin(..) => (if (let some(callee) = callee_implemented_in(path.file_label())) {
-                    callee.embedded_source()
+                Builtin(..) => (if (let some(tag) = callee_implemented_in(path.file_label())) {
+                    tag.embedded_source()
                 } else {
                     none
                 }).value_or_err("the compiler carries no source for this builtin"),
@@ -363,7 +364,7 @@ pub fn load_files(
         // import, and one already loaded or queued is skipped when its turn comes. A
         // file that follows can add to what is reached, which is why this is asked
         // after each one: the companions need every file's imports to decide.
-        set present.union(loaded.reached(BUILTIN_TABLE));
+        set present.union(loaded.reached());
 
         // In an order of their own: a file's index is its place in the load order and
         // is in the name of everything it defines, so the same program must get the
@@ -726,7 +727,7 @@ fn stub(
     path: str,
     source: str,
     imports: ResolvedImport[],
-    syntax_builtins: Callee[],
+    syntax_builtins: BuiltinTag[],
     declarations: Declaration[],
 ) -> LoadedFile {
     path,
@@ -742,13 +743,10 @@ fn stub(
 
 # The builtins `self` reaches, however each is implemented: every one it imports, and the ones its
 # syntax is written as.
-fn reached(self: LoadedFile, table: BuiltinEntry[]) -> #{Callee} {
+fn reached(self: LoadedFile) -> #{BuiltinTag} {
     let imported = self.imports
         .collect_arms::<FromLibrary>()
-        .map(|bringing| bringing.names.map(|name| table.imported_callee(
-            bringing.library,
-            name.name,
-        )))
+        .map(|bringing| bringing.names.map(|name| imported_tag(bringing.library, name.name)))
         .join()
         .collect_some();
     [..imported, ..self.syntax_builtins].to_set()
@@ -1044,9 +1042,8 @@ fn viewed(
     for (let bringing : self.imports.collect_arms::<FromLibrary>()) {
         let library = bringing.library;
         for (let imported : bringing.names) {
-            let libraries = ["builtins", ..BUILTIN_TABLE$library].distinct();
-            if (!libraries.contains(library)) {
-                let known = libraries.join(sep=", ");
+            if (!LIBRARIES.contains(library)) {
+                let known = LIBRARIES.join(sep=", ");
                 return err(in_file(
                     file,
                     `there is no builtin library named "{library}"; the libraries are {known}`,
@@ -1157,10 +1154,8 @@ fn builtin_target(
 ) -> Target!str {
     // A type or case the builtin's source defines: the name it has in that file, which is loaded
     // because this one imports it.
-    if (let some(entry) = BUILTIN_TABLE.find_if(|entry| entry.library == library && entry.exports.contains(
-        name,
-    ))) {
-        let exported = match (entry.definition) {
+    if (let some(tag) = builtin_exporting(library, name)) {
+        let exported = match (tag.table_entry().definition) {
             Written(written) => locals.local_of(`{builtin_dir}/{written}`, name),
             Declared | Described(..) => none,
         };
@@ -1185,24 +1180,21 @@ fn builtin_target(
             return ok(OfOperator(name));
         };
     };
-    if (let some(entry) = BUILTIN_TABLE.builtin_imported(library, name)) {
+    if (let some(tag) = builtin_imported(library, name)) {
         // Reserved for the builtins' own implementations.
-        return if (!entry.public && !in_builtin) {
+        return if (!tag.table_entry().public && !in_builtin) {
             err(
                 `"{name}" is internal to the builtins' implementation and not available to programs`,
             )
         } else {
-            ok(OfBuiltin(entry.arm))
+            ok(OfBuiltin(tag))
         };
     };
     if (is_builtin_type(name) && library == name.builtin_type_library()) {
         return ok(Named(`__builtin_{name}`));
     };
     // Imported from the wrong library: say which one holds it.
-    let holding = BUILTIN_TABLE
-        .find_if(|entry| entry.import_name == name || entry.exports.contains(name))
-        $library;
-    let elsewhere = match (holding) {
+    let elsewhere = match (library_holding(name)) {
         some(found) => some(found),
         none => (if (is_builtin_type(name)) { some(name.builtin_type_library()) } else { none }),
     };

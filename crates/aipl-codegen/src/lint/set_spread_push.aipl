@@ -55,7 +55,6 @@ import { mentions_any } from "./field_uses.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, Named, shown } from "./lint_hit.aipl";
 import { is_same_place, root_name } from "./places.aipl";
-import { Builtin } from "./spelling.aipl";
 
 # The hit for the `set` `self`, when it sets a place to an array literal that starts by spreading
 # it.
@@ -82,7 +81,7 @@ pub fn set_spread_push(self: Assign(target, value, _)) -> LintHit? {
             Spread(inner) => (Extend, inner.expr_text()),
             _ => (Push, element.expr_text()),
         };
-        set named.push(Named { text: `{text}{separator}set {place}.`, builtin: Builtin(builtin) });
+        set named.push(Named { text: `{text}{separator}set {place}.`, builtin });
         set text = `({argument});`;
     }
     some(LintHit { named, tail: `{text}"`, span: spread.span })
@@ -91,7 +90,7 @@ pub fn set_spread_push(self: Assign(target, value, _)) -> LintHit? {
         "fn f(xs: i64[], x: i64) -> i64[] { mut out = xs; set out = [..out, x]; out }",
         "set_spread_push",
     )?.shown() == [
-        `this "set" rebuilds "out" from itself only to append to it — append in place: "set out.Builtin(Push)(x);"`,
+        `this "set" rebuilds "out" from itself only to append to it — append in place: "set out.Push(x);"`,
     ]);
 
     // A spread appends a whole array, and each is one call, in the names the file imports.
@@ -101,13 +100,13 @@ pub fn set_spread_push(self: Assign(target, value, _)) -> LintHit? {
         "fn f(xs: i64[], x: i64) -> i64[] { mut out = xs; set out = [..out, x, 1, ..xs]; out }",
         "set_spread_push",
     )?.shown() == [
-        `this "set" rebuilds "out" from itself only to append to it — append each in place: "set out.Builtin(Push)(x); set out.Builtin(Push)(1); set out.Builtin(Extend)(xs);"`,
+        `this "set" rebuilds "out" from itself only to append to it — append each in place: "set out.Push(x); set out.Push(1); set out.Extend(xs);"`,
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: i64[], x: i64) -> i64[] { mut out = xs; set out = [..out, g(x)]; out }",
         "set_spread_push",
     )?.shown() == [
-        `this "set" rebuilds "out" from itself only to append to it — append in place: "set out.Builtin(Push)(g(x));"`,
+        `this "set" rebuilds "out" from itself only to append to it — append in place: "set out.Push(g(x));"`,
     ]);
 
     // The target may be a field path.
@@ -115,7 +114,7 @@ pub fn set_spread_push(self: Assign(target, value, _)) -> LintHit? {
         "fn f(xs: i64[], x: i64) -> i64[] { mut s = P { a: xs }; set s.a = [..s.a, x]; s.a }",
         "set_spread_push",
     )?.shown() == [
-        `this "set" rebuilds "s.a" from itself only to append to it — append in place: "set s.a.Builtin(Push)(x);"`,
+        `this "set" rebuilds "s.a" from itself only to append to it — append in place: "set s.a.Push(x);"`,
     ]);
 
     // Not the shape: the spread is not first, it is of another array, nothing is appended, or
@@ -156,9 +155,9 @@ pub fn set_spread_push(self: Assign(target, value, _)) -> LintHit? {
         """,
         "set_spread_push",
     )?.shown() == [
-        `this "set" rebuilds "out" from itself only to append to it — append in place: "set out.Builtin(Push)(1);"`,
-        `this "set" rebuilds "out" from itself only to append to it — append each in place: "set out.Builtin(Push)(2); set out.Builtin(Push)(3);"`,
-        `this "set" rebuilds "out" from itself only to append to it — append in place: "set out.Builtin(Extend)(more);"`,
+        `this "set" rebuilds "out" from itself only to append to it — append in place: "set out.Push(1);"`,
+        `this "set" rebuilds "out" from itself only to append to it — append each in place: "set out.Push(2); set out.Push(3);"`,
+        `this "set" rebuilds "out" from itself only to append to it — append in place: "set out.Extend(more);"`,
     ]);
     assert(lint_with_unfilled(
         """
@@ -168,7 +167,7 @@ pub fn set_spread_push(self: Assign(target, value, _)) -> LintHit? {
         """,
         "set_spread_push",
     )?.shown() == [
-        `this "set" rebuilds "self.hits" from itself only to append to it — append in place: "set self.hits.Builtin(Push)(x);"`,
+        `this "set" rebuilds "self.hits" from itself only to append to it — append in place: "set self.hits.Push(x);"`,
     ]);
 
     // Not "set_spread_push": a prepend and a rebuild from a *different* array are not

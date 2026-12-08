@@ -15,27 +15,26 @@
 # The hit points at the whole chain.
 
 import { equal as ==, is_empty, len, not_equal as != } from builtins;
-import { FindIf, FindMap, IsSome, Map } from "../builtin_table.aipl";
+import { Builtin, FindIf, FindMap, IsSome, Map } from "../builtin_table.aipl";
 import { Call, Ident } from "../expr.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, Named, shown } from "./lint_hit.aipl";
-import { Builtin } from "./spelling.aipl";
 
 # The advice for the call `self`, when it is a `map(..).find_if(is_some)` chain.
 pub fn map_find_if_some(self: Call(_, arguments, _, callee)) -> LintHit? {
-    if (callee != FindIf) { return none; };
+    if (callee != Builtin(FindIf)) { return none; };
     let [mapped, predicate] = arguments else { return none; };
-    let Call(_, inner_arguments, _, Map) = mapped.kind else { return none; };
-    let Ident(_, IsSome) = predicate.kind else { return none; };
+    let Call(_, inner_arguments, _, Builtin(Map)) = mapped.kind else { return none; };
+    let Ident(_, Builtin(IsSome)) = predicate.kind else { return none; };
     if (inner_arguments.len() != 2) { return none; };
     some(LintHit {
         named: [
-            Named { text: `"`, builtin: Builtin(Map) },
-            Named { text: `" then "`, builtin: Builtin(FindIf) },
-            Named { text: `(`, builtin: Builtin(IsSome) },
+            Named { text: `"`, builtin: Map },
+            Named { text: `" then "`, builtin: FindIf },
+            Named { text: `(`, builtin: IsSome },
             Named {
                 text: `)" is the first element with an answer, wrapped twice — write "`,
-                builtin: Builtin(FindMap),
+                builtin: FindMap,
             },
         ],
         tail: `(..)" over the mapping function, which hands the answer back once`,
@@ -46,7 +45,7 @@ pub fn map_find_if_some(self: Call(_, arguments, _, callee)) -> LintHit? {
         "fn f(xs: i64[]) -> i64?? { xs.map(g).find_if(is_some) }",
         "map_find_if_some",
     )?.shown() == [
-        `"Builtin(Map)" then "Builtin(FindIf)(Builtin(IsSome))" is the first element with an answer, wrapped twice — write "Builtin(FindMap)(..)" over the mapping function, which hands the answer back once`,
+        `"Map" then "FindIf(IsSome)" is the first element with an answer, wrapped twice — write "FindMap(..)" over the mapping function, which hands the answer back once`,
     ]);
 
     // Not the shape: another predicate, a lambda that does more, a different first step, and a

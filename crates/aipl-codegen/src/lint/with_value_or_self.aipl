@@ -25,25 +25,24 @@ import {
     logical_not as !,
     not_equal as !=,
 } from builtins;
-import { TrySet, ValueOr, With } from "../builtin_table.aipl";
+import { Builtin, TrySet, ValueOr, With } from "../builtin_table.aipl";
 import { Call, Expr, Field, Ident } from "../expr.aipl";
 import { operand_text } from "./expr_text.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, Named, shown } from "./lint_hit.aipl";
-import { Builtin } from "./spelling.aipl";
 
 # The hit for `self`, when it is a `with(..)` the call falls back from to the array it replaces in.
 pub fn with_value_or_self(self: Call(_, arguments, _, callee)) -> LintHit? {
-    if (callee != ValueOr) { return none; };
+    if (callee != Builtin(ValueOr)) { return none; };
     let [replaced, fallback] = arguments else { return none; };
-    let Call(_, [receiver, _, _], _, With) = replaced.kind else { return none; };
+    let Call(_, [receiver, _, _], _, Builtin(With)) = replaced.kind else { return none; };
     if (!receiver.same_place(fallback)) { return none; };
     some(LintHit {
         named: [
-            Named { text: "this `", builtin: Builtin(ValueOr) },
+            Named { text: "this `", builtin: ValueOr },
             Named {
                 text: `\` falls back to the array it is replacing in — write "{receiver.operand_text()}.`,
-                builtin: Builtin(TrySet),
+                builtin: TrySet,
             },
         ],
         tail: `(..)" and drop the fallback`,
@@ -57,19 +56,19 @@ pub fn with_value_or_self(self: Call(_, arguments, _, callee)) -> LintHit? {
         "fn f() { xs.with(0, 1).value_or(xs) }",
         "with_value_or_self",
     )?.shown() == [
-        """this `Builtin(ValueOr)` falls back to the array it is replacing in — write "xs.Builtin(TrySet)(..)" and drop the fallback""",
+        """this `ValueOr` falls back to the array it is replacing in — write "xs.TrySet(..)" and drop the fallback""",
     ]);
     assert(lint_with_unfilled(
         "fn f() { p.rows.with(0, 1).value_or(p.rows) }",
         "with_value_or_self",
     )?.shown() == [
-        """this `Builtin(ValueOr)` falls back to the array it is replacing in — write "p.rows.Builtin(TrySet)(..)" and drop the fallback""",
+        """this `ValueOr` falls back to the array it is replacing in — write "p.rows.TrySet(..)" and drop the fallback""",
     ]);
     assert(lint_with_unfilled(
         "fn f() { value_or(with(xs, 2, 5), xs) }",
         "with_value_or_self",
     )?.shown() == [
-        """this `Builtin(ValueOr)` falls back to the array it is replacing in — write "xs.Builtin(TrySet)(..)" and drop the fallback""",
+        """this `ValueOr` falls back to the array it is replacing in — write "xs.TrySet(..)" and drop the fallback""",
     ]);
 
     // Not the shape: another array, an empty one, a different field, a computed fallback, `with`

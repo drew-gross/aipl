@@ -22,14 +22,14 @@
         <h2 id="public">Public</h2>
 
 
-        <section class="item" id="item-imported_callee">
+        <section class="item" id="item-imported_tag">
           <h3>
-            <a class="anchor" href="#item-imported_callee">imported_callee</a>
+            <a class="anchor" href="#item-imported_tag">imported_tag</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn imported_callee(self: BuiltinEntry[], library: str, name: str) -&#62; Callee?</code></pre>
+          <pre class="signature"><code>pub fn imported_tag(library: str, name: str) -&#62; BuiltinTag?</code></pre>
 
-          <div class="doc"><p>The callee of the builtin an import of <code>name</code> from <code>library</code> brings in: the builtin spelled that way, or the one whose source exports a type or case of that name.</p></div>
+          <div class="doc"><p>The builtin an import of <code>name</code> from <code>library</code> brings in: the builtin spelled that way, or the one whose source exports a type or case of that name.</p></div>
 
 
 
@@ -42,7 +42,7 @@
             <a class="anchor" href="#item-syntax_builtins">syntax_builtins</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn syntax_builtins(self: Item[]) -&#62; Callee[]</code></pre>
+          <pre class="signature"><code>pub fn syntax_builtins(self: Item[]) -&#62; BuiltinTag[]</code></pre>
 
           <div class="doc"><p>The AIPL-implemented builtins <code>self</code> may call without importing them: the ones its syntax is written as, such as <code>v[row, column]</code>'s <code>grid_get</code>, and every grid one when it names a grid type, since which of its indexes and literals are grid operations is only known from the types.</p></div>
 
@@ -57,7 +57,7 @@
             <a class="anchor" href="#item-companions">companions</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn companions(present: #{Callee}) -&#62; #{Callee}</code></pre>
+          <pre class="signature"><code>pub fn companions(present: #{BuiltinTag}) -&#62; #{BuiltinTag}</code></pre>
 
           <div class="doc"><p>The AIPL-implemented builtins a program reaching <code>present</code> may come to call without naming them: what a pass after the checker rewrites a call into. A fusion of two calls needs both (<code>map</code> then <code>find_if</code> becomes <code>map_find_if</code>); a lowering needs the one it lowers (a reduction becomes <code>reduce</code>, <code>extend</code> of an optional <code>extend_optional</code>, an unsigned <code>int_parse</code> <code>int_parse_unsigned</code>).</p><p>The loader loads these with the program, since nothing it reads names them. A pass that introduces a builtin must have a rule here: the monomorphizer refuses a call to one the program does not hold.</p></div>
 
@@ -72,21 +72,6 @@
       <section class="group private">
         <h2 id="private">Private</h2>
         <p class="note">Not importable from another file.</p>
-
-
-        <section class="item" id="item-builtin_exporting">
-          <h3>
-            <a class="anchor" href="#item-builtin_exporting">builtin_exporting</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn builtin_exporting(self: BuiltinEntry[], library: str, name: str) -&#62; BuiltinEntry?</code></pre>
-
-          <div class="doc"><p>The builtin of <code>library</code> whose source exports <code>name</code> — a type or a case — or none.</p></div>
-
-
-
-        </section>
-
 
 
         <section class="item" id="item-roots">

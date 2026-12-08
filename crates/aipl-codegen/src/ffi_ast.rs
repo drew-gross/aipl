@@ -138,7 +138,7 @@ fn loaded_file(v: &FfiValue) -> R<aipl_loader::LoadedFile> {
         items: each(field(v, "items")?, item)?,
         imports: each(field(v, "imports")?, resolved_import)?,
         syntax_builtins: each(field(v, "syntax_builtins")?, |callee| {
-            let (case, _) = variant(callee)?;
+            let case = callee_case(callee)?;
             ast::Callee::from_case_name(case)
                 .ok_or_else(|| format!("a syntax builtin {case}, which is no function"))
         })?,
@@ -180,7 +180,7 @@ fn target(v: &FfiValue) -> R<String> {
     Ok(match case {
         "Named" => text(value)?,
         "OfBuiltin" => {
-            let (callee, _) = variant(value)?;
+            let callee = callee_case(value)?;
             ast::Callee::from_case_name(callee)
                 .ok_or_else(|| format!("an import of {callee}, which is no function"))?
                 .name()
@@ -801,7 +801,7 @@ fn call_callee(name: &FfiValue, callee: &FfiValue) -> R<ast::Callee> {
             }
         }
         ("Synthesized", _) => {
-            let (case, _) = variant(callee)?;
+            let case = callee_case(callee)?;
             ast::Callee::from_case_name(case)
                 .ok_or_else(|| format!("a synthesized call to {case}, which is no function"))
         }
@@ -936,6 +936,15 @@ fn field<'a>(v: &'a FfiValue, name: &str) -> R<&'a FfiValue> {
         .find(|(n, _)| n == name)
         .map(|(_, value)| value)
         .ok_or_else(|| format!("no field {name:?} on this struct"))
+}
+
+/// The case name of the Rust `Callee` an AIPL `Callee` stands for: an importable builtin is
+/// `Builtin(tag)`, and the tag is named as its arm is; every other case is named as it is.
+fn callee_case(v: &FfiValue) -> R<&str> {
+    match variant(v)? {
+        ("Builtin", payload) => Ok(variant(at(payload, 0, "Builtin")?)?.0),
+        (case, _) => Ok(case),
+    }
 }
 
 fn variant(v: &FfiValue) -> R<(&str, &[FfiValue])> {

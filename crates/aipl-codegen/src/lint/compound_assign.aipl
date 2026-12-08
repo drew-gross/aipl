@@ -24,7 +24,7 @@
 
 import { equal as ==, is_empty, logical_and as &&, logical_not as ! } from builtins;
 import {
-    Callee,
+    BuiltinTag,
     SaturatingAdd,
     SaturatingAddAssign,
     SaturatingDivide,
@@ -37,17 +37,17 @@ import {
     WrappingMulAssign,
     WrappingSub,
     WrappingSubAssign,
+    builtin_tag,
 } from "../builtin_table.aipl";
 import { Assign, Call } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { lint_with_filled_messages, lint_with_unfilled } from "./lint.aipl";
 import { LintHit, Named, shown } from "./lint_hit.aipl";
 import { is_same_place, place_text } from "./places.aipl";
-import { Builtin } from "./spelling.aipl";
 
 # The compound builtin the operator builtin `self` is advised to become, and whether it reads in
 # either operand order.
-fn compound_of(self: Callee) -> Compound? {
+fn compound_of(self: BuiltinTag) -> Compound? {
     match (self) {
         WrappingAdd => some(Compound { builtin: WrappingAddAssign, commutative: true }),
         SaturatingAdd => some(Compound { builtin: SaturatingAddAssign, commutative: true }),
@@ -59,14 +59,14 @@ fn compound_of(self: Callee) -> Compound? {
     }
 }
 
-struct Compound { builtin: Callee, commutative: bool }
+struct Compound { builtin: BuiltinTag, commutative: bool }
 
 # The hit for `self`, when it is a `set` of a place to itself combined with something.
 pub fn compound_assign(self: Assign(target, value, _)) -> LintHit? {
     let name = target.place_text()?;
     // An operator use is a call of the builtin, whatever the file calls it.
     let Call(_, [left, right], _, callee) = value.kind else { return none; };
-    let Compound { builtin, commutative } = callee.compound_of()?;
+    let Compound { builtin, commutative } = callee.builtin_tag()?.compound_of()?;
 
     // The receiver on the left works for every operator; on the right only where the operation is
     // commutative, since `k - x` and `k / x` are not accumulations of `x` at all.
@@ -77,7 +77,7 @@ pub fn compound_assign(self: Assign(target, value, _)) -> LintHit? {
         named: [
             Named {
                 text: `"{name}" accumulates onto itself — use the compound form "set {name} `,
-                builtin: Builtin(builtin),
+                builtin,
             },
         ],
         tail: ` ...;"`,
@@ -87,13 +87,13 @@ pub fn compound_assign(self: Assign(target, value, _)) -> LintHit? {
         "fn f(x: i64) -> i64 { mut n = x; set n = n + x; n }",
         "compound_assign",
     )?.shown() == [
-        `"n" accumulates onto itself — use the compound form "set n Builtin(WrappingAddAssign) ...;"`,
+        `"n" accumulates onto itself — use the compound form "set n WrappingAddAssign ...;"`,
     ]);
     assert(lint_with_unfilled(
         "fn f(x: i64) -> i64 { mut n = x; set n = x * n; n }",
         "compound_assign",
     )?.shown() == [
-        `"n" accumulates onto itself — use the compound form "set n Builtin(WrappingMulAssign) ...;"`,
+        `"n" accumulates onto itself — use the compound form "set n WrappingMulAssign ...;"`,
     ]);
 
     // The import to add is named, in the flavor of the operator written.

@@ -127,14 +127,14 @@
             <a class="anchor" href="#item-unfilled">unfilled</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn unfilled(builtin: Callee, before: str, after: str, span: Span) -&#62; LintHit</code></pre>
+          <pre class="signature"><code>pub fn unfilled(builtin: BuiltinTag, before: str, after: str, span: Span) -&#62; LintHit</code></pre>
 
           <div class="doc"><p>An unfilled hit at <code>span</code> for a message <code>before</code> + the builtin's spelling + <code>after</code>.</p></div>
 
 
           <ul class="slots">
 
-            <li><code>builtin: Callee</code>
+            <li><code>builtin: BuiltinTag</code>
 
               <div class="doc"><p>The builtin the message names.</p></div>
 
@@ -203,14 +203,14 @@
             <a class="anchor" href="#item-advice">advice</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn advice(builtin: Callee, before: str, after: str) -&#62; LintHit</code></pre>
+          <pre class="signature"><code>pub fn advice(builtin: BuiltinTag, before: str, after: str) -&#62; LintHit</code></pre>
 
           <div class="doc"><p>An advice for a message <code>before</code> + the builtin's spelling + <code>after</code>.</p></div>
 
 
           <ul class="slots">
 
-            <li><code>builtin: Callee</code>
+            <li><code>builtin: BuiltinTag</code>
 
               <div class="doc"><p>The builtin the message names.</p></div>
 
@@ -255,7 +255,7 @@
             <a class="anchor" href="#item-filled_with">filled_with</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn filled_with(self: LintHit, spell: (Need) -&#62; Spelling?) -&#62; FilledHit?</code></pre>
+          <pre class="signature"><code>pub fn filled_with(self: LintHit, spell: (BuiltinTag) -&#62; Spelling?) -&#62; FilledHit?</code></pre>
 
           <div class="doc"><p><code>self</code> as the hit it is for a file that writes each thing it names as <code>spell</code> says, or <code>none</code> when some of them cannot be written: the advice is dropped.</p></div>
 

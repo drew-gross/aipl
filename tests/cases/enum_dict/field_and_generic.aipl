@@ -1,0 +1,23 @@
+# A total enum dict as a struct field, and looked up inside a generic function.
+
+import { equal as == } from builtins;
+
+variant Color = Red | Green | Blue
+
+struct Palette { names: #@{Color: str}, weights: #@{Color: i64} }
+
+fn palette() -> Palette {
+    names: #@{Red: "red", Green: "green", Blue: "blue"},
+    weights: #@{Red: 1, Green: 2, Blue: 3},
+}
+
+fn name_in(self: Palette, color: Color) -> str { self.names[color] }.test({
+    assert(palette().name_in(Green) == "green");
+    assert(palette().weights[Blue] == 3);
+})
+
+// Generic over the value; the key's type is fixed by the dict.
+fn read<V: any>(d: #@{Color: V}, color: Color) -> V { d[color] }.test({
+    assert(read(#@{Red: 1, Green: 2, Blue: 3}, Blue) == 3);
+    assert(read(#@{Red: "a", Green: "b", Blue: "c"}, Red) == "a");
+})

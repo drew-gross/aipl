@@ -659,7 +659,8 @@ the compiler declares these: a builtin that provides an operator carries
 per-operator special case. The Rust side reads the rows (`operator_builtin`,
 `operator_named_forms` in `aipl-syntax`) and the AIPL side asks the table
 (`operator_named_forms.aipl`, `is_operator_name`), so a new operator or flavor
-is one entry, listed after the flavors a diagnostic should suggest first.
+is one `BuiltinTag` case and its entry in `BUILTINS` (a `#@{BuiltinTag: BuiltinEntry}`, so a tag with no entry is a compile
+error), listed after the flavors a diagnostic should suggest first.
 
 A bare operator import (`import { + }`) is refused by the **parser**, not the
 loader: `import_name` in `grammar_aipl.aipl` matches the operator and then

@@ -35,7 +35,7 @@ import {
     not_equal as !=,
     only,
 } from builtins;
-import { Callee, CollectSome, Map, Push } from "../builtin_table.aipl";
+import { BuiltinTag, CollectSome, Map, Push } from "../builtin_table.aipl";
 import { ArrayLit, IfLet, LetMut, Unit, is_ident } from "../expr.aipl";
 import { is_liftable, pipeline_hit, plain_seeded_loop, pushed } from "./accumulation.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
@@ -59,12 +59,12 @@ pub fn push_loop_collect_some(self: LetMut) -> LintHit? {
 
     // Asking nothing of the element — the iterable already holds the optionals — leaves no
     // first `map` to write, and pushing the bound name itself needs no second one.
-    let asks: (Callee, str)? = if (!scrutinee.kind.is_ident(looped.variable)) {
+    let asks: (BuiltinTag, str)? = if (!scrutinee.kind.is_ident(looped.variable)) {
         some((Map, `(|{looped.variable}| ..)`))
     } else {
         none
     };
-    let maps: (Callee, str)? = if (!element.kind.is_ident(bound)) {
+    let maps: (BuiltinTag, str)? = if (!element.kind.is_ident(bound)) {
         some((Map, `(|{bound}| ..)`))
     } else {
         none
@@ -80,19 +80,19 @@ pub fn push_loop_collect_some(self: LetMut) -> LintHit? {
         "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(v) = f(x)) { set out.push(g(v)); }; } out }",
         "push_loop_collect_some",
     )?.shown() == [
-        `"out" is seeded empty and filled by this loop with the answers that exist and nothing else — write "mut out = xs.Builtin(Map)(|x| ..).Builtin(CollectSome)().Builtin(Map)(|v| ..);" and drop the loop`,
+        `"out" is seeded empty and filled by this loop with the answers that exist and nothing else — write "mut out = xs.Map(|x| ..).CollectSome().Map(|v| ..);" and drop the loop`,
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(v) = f(x)) { set out.push(v); }; } out }",
         "push_loop_collect_some",
     )?.shown() == [
-        `"out" is seeded empty and filled by this loop with the answers that exist and nothing else — write "mut out = xs.Builtin(Map)(|x| ..).Builtin(CollectSome)();" and drop the loop`,
+        `"out" is seeded empty and filled by this loop with the answers that exist and nothing else — write "mut out = xs.Map(|x| ..).CollectSome();" and drop the loop`,
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(v) = x) { set out.push(v); }; } out }",
         "push_loop_collect_some",
     )?.shown() == [
-        `"out" is seeded empty and filled by this loop with the answers that exist and nothing else — write "mut out = xs.Builtin(CollectSome)();" and drop the loop`,
+        `"out" is seeded empty and filled by this loop with the answers that exist and nothing else — write "mut out = xs.CollectSome();" and drop the loop`,
     ]);
 
     // Imports the file lacks are named once, and an alias is followed; a range is its own

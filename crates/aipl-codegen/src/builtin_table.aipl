@@ -1,4 +1,4 @@
-# Every importable builtin: which callee it is, where its signature and documentation come from,
+# Every importable builtin: which tag it is, where its signature and documentation come from,
 # what else its source exports, and the library an import takes it from.
 #
 # A builtin is one of three kinds. `Written` is an ordinary AIPL file in `aipl-mono/src/`, whose
@@ -7,34 +7,39 @@
 # rule
 # in the checker with nothing to read, so its signature and prose are written here.
 #
-# The table is in the order the arms of the Rust `Callee` list the importable builtins. Rust reads
-# it through the embedding FFI; the lints read it as `Callee`.
+# The table is `BUILTINS`, a total dict: one entry for each `BuiltinTag`, so looking a tag up has no
+# failure case and an entry that names no tag cannot be written. Rust reads it through the embedding
+# FFI, as the rows of `builtin_table()`.
 
 import {
-    any,
+    as_case,
+    case_name,
     collect_some,
     contains,
     distinct,
     equal as ==,
     filter,
     find_if,
+    get,
     is_some,
+    join,
+    last,
     len,
-    logical_and as &&,
     logical_not as !,
+    logical_or as ||,
+    map,
+    map_to_dict,
+    to_dict,
     value_or,
     wrapping_sub as -,
+    zip,
 } from builtins;
 
-# What a call is to. The importable builtins have a case each, named as the Rust `Callee` arm is;
-# `Some`, `Ok`, `Err` and `Assert` are the names the language reserves, and `Trace`,
-# `TemplateConcat`, `TemplateInterp`, `RandomSeed`, `RandomSeedFromClock` and `WithOrSelf` are what
-# the compiler's own rewrites call, which no source spells; a call to a name the file
-# does not import from a builtins library is `User` (`is_method` says whether the file's own
-# function it names takes `self` first, so `recv.f(..)` can call it), or `Local` where a local
-# holding a function
-# hides the name. `Unresolved` is what the parser writes, before `resolve_callees` decides.
-pub variant Callee =
+# Which importable builtin a call is to: a case each, named as the Rust `Callee` arm is, and each
+# the key of one entry of `BUILTINS`. The operator builtins that share another's Rust callee
+# (`WrappingIncrement` is a `WrappingAdd` of one) come last: the table the Rust side reads has no
+# row for them, and a call to one is a call of the shared callee there. A lint tells them apart.
+pub variant BuiltinTag =
     | Print
     | Put
     | Split
@@ -146,6 +151,7 @@ pub variant Callee =
     | AsCase
     | CollectOk
     | CollectSome
+    | CollectOkDict
     | MapFindIf
     | MapJoin
     | JoinIsNonempty
@@ -199,7 +205,6 @@ pub variant Callee =
     | CollectArmsSet
     | CollectArmsDict
     | CollectArmsOptional
-    | CollectOkDict
     | Difference
     | Intersection
     | Insert
@@ -254,10 +259,6 @@ pub variant Callee =
     | FloatGreaterThan
     | FloatLessThanOrEqual
     | FloatGreaterThanOrEqual
-    # The operator builtins that share another's Rust callee (`wrapping_increment` is a
-    # `wrapping_add` of one), so the table the Rust side reads has no row for them and a call to
-    # one is a call of the shared callee there. A lint tells them apart, which is what
-    # `lint_table` is for.
     | WrappingIncrement
     | SaturatingIncrement
     | WrappingDecrement
@@ -268,6 +269,9 @@ pub variant Callee =
     | SaturatingSubAssign
     | WrappingMulAssign
     | SaturatingDivideAssign
+
+pub variant Callee =
+    | Builtin(tag: BuiltinTag)
     | Some
     | Ok
     | Err
@@ -288,6 +292,7 @@ pub variant Callee =
 pub fn is_method_callable(self: Callee) -> bool {
     match (self) {
         User(_, is_method) => is_method,
+        Builtin(..) => true,
         Local(..)
         | Some
         | Ok
@@ -300,10 +305,9 @@ pub fn is_method_callable(self: Callee) -> bool {
         | RandomSeedFromClock
         | WithOrSelf
         | Unresolved => false,
-        _ => true,
     }
 }.test({
-    assert(Len.is_method_callable());
+    assert(Builtin(Len).is_method_callable());
     assert(User("f", true).is_method_callable());
     assert(!User("f", false).is_method_callable());
     assert(!Local("f").is_method_callable());
@@ -314,8 +318,6 @@ variant BuiltinDefinition = Written(file: str) | Declared | Described(signature:
 
 # One builtin, as the compiler's table of them describes it.
 pub struct BuiltinEntry {
-    # The callee as a case.
-    arm: Callee,
     # The spelling inside its library (`parse` for `ParseJson`, in `json`).
     import_name: str,
     definition: BuiltinDefinition,
@@ -330,7 +332,7 @@ pub struct BuiltinEntry {
     operator: str? = none,
     # The builtin whose implementation an operator builtin runs when it is not its own: `++` and
     # `+=` run the plain `+`'s. See `implemented_by`.
-    implementation: Callee? = none,
+    implementation: BuiltinTag? = none,
     # The text of the builtin's own file when the table carries it: the compiler then needs no copy
     # of the file on its disk to load the builtin.
     source: str? = none,
@@ -338,59 +340,97 @@ pub struct BuiltinEntry {
 
 # The builtin whose implementation the builtin `self` runs: its own, unless it is an operator's step
 # or compound form, which runs the plain operator's.
-pub fn implemented_by(self: BuiltinEntry) -> Callee { self.implementation.value_or(self.arm) }.test({
-    assert(BUILTIN_TABLE.find_if(|entry| entry.import_name == "equal")?.implemented_by() == Equal);
-    assert(
-        STEP_AND_COMPOUND_OPERATORS
-            .find_if(|entry| entry.import_name == "wrapping_increment")?
-            .implemented_by() == WrappingAdd,
-    );
+pub fn implemented_by(self: BuiltinTag) -> BuiltinTag {
+    self.table_entry().implementation.value_or(self)
+}.test({
+    assert(Equal.implemented_by() == Equal);
+    assert(WrappingIncrement.implemented_by() == WrappingAdd);
 })
+
+# An entry of the table with the tag it is the entry of.
+pub struct TaggedEntry { tag: BuiltinTag, entry: BuiltinEntry }
+
+# Every entry, in the order the tags are declared. A constant, so it is built once.
+pub let TAGGED_ENTRIES: TaggedEntry[] = BUILTINS.keys.zip(
+    BUILTINS.values,
+    with=|tag, entry| { TaggedEntry { tag, entry } },
+);
 
 # Every builtin that provides an operator, in the order a diagnostic suggests them: the integer
 # forms before the float ones, the step and compound forms last.
-pub fn operator_entries() -> BuiltinEntry[] {
-    [..BUILTIN_TABLE.filter(|entry| entry.operator.is_some()), ..STEP_AND_COMPOUND_OPERATORS]
+pub fn operator_entries() -> TaggedEntry[] {
+    TAGGED_ENTRIES.filter(|row| row.entry.operator.is_some())
 }.test({
-    assert(operator_entries().len() == 36);
-    assert(operator_entries()$operator.collect_some().len() == 36);
+    assert(operator_entries()$entry$operator.collect_some().len() == 36);
 })
 
-# The table's row for `self`, or none for anything that is not importable: a user function, `some`,
-# an intrinsic.
-pub fn table_entry(self: Callee) -> BuiltinEntry? {
-    BUILTIN_TABLE.find_if(|entry| entry.arm == self)
+# The entry of the builtin `self` is.
+pub fn table_entry(self: BuiltinTag) -> BuiltinEntry { BUILTINS[self] }.test({
+    assert(Len.table_entry().import_name == "len");
+    assert(Len.table_entry().public);
+})
+
+# The tag of the builtin `self` calls, or none for anything that is not importable.
+pub fn builtin_tag(self: Callee) -> BuiltinTag? { self.as_case::<Builtin>()$tag }.test({
+    assert(Builtin(Len).builtin_tag()? == Len);
+    assert(Some.builtin_tag() == none);
+    assert(User("f", false).builtin_tag() == none);
+})
+
+# The name of the case `self` is, as the Rust `Callee` names its arms: a builtin's is its tag's.
+pub fn arm_name(self: Callee) -> str {
+    let some(Builtin(tag)) = self.as_case::<Builtin>() else { return self.case_name(); };
+    tag.case_name()
 }.test({
-    assert(Len.table_entry()?.import_name == "len");
-    assert(Some.table_entry() == none);
-    assert(User("f", false).table_entry() == none);
+    assert(Builtin(Len).arm_name() == "Len");
+    assert(Some.arm_name() == "Some");
+    assert(User("f", false).arm_name() == "User");
+})
+
+# The entry of the builtin `self` calls, or none for anything that is not importable: a user
+# function, `some`, an intrinsic.
+pub fn callee_entry(self: Callee) -> BuiltinEntry? {
+    let Builtin(tag) = self.as_case::<Builtin>()?;
+    some(tag.table_entry())
+}.test({
+    assert(Builtin(Len).callee_entry()?.import_name == "len");
+    assert(Some.callee_entry() == none);
+    assert(User("f", false).callee_entry() == none);
 })
 
 # The file of `self`'s AIPL source, if it is a builtin written in AIPL.
-pub fn source_file(self: Callee) -> str? {
-    match (self.table_entry()?.definition) {
+pub fn source_file(self: BuiltinTag) -> str? {
+    match (self.table_entry().definition) {
         Written(file) => some(file),
         Declared | Described(..) => none,
     }
 }.test({
     assert(Measure.source_file()? == "builtin_measure.aipl");
     assert(Len.source_file() == none);
-    assert(User("f", false).source_file() == none);
 })
 
 # The text of `self`'s AIPL source, when the table carries it: the compiler then needs no copy of
 # the file on its disk to load the builtin.
-pub fn embedded_source(self: Callee) -> str? { self.table_entry()?.source }.test({
+pub fn embedded_source(self: BuiltinTag) -> str? { self.table_entry().source }.test({
     assert(FindIf.embedded_source()?.contains("`find_if`"));
     // A builtin whose file the table does not carry.
     assert(Len.embedded_source() == none);
 })
 
+# The tag of the builtin written in the file named `file`, by the file's name.
+let WRITTEN_IN: #{str: BuiltinTag} = TAGGED_ENTRIES.map_to_dict(|row| (
+    match (row.entry.definition) {
+        Written(file) => file,
+        Declared | Described(..) => "",
+    },
+    row.tag,
+));
+
 # The name every call to a builtin carries, `__builtin_<name>`, when the file named `file` is the
 # AIPL source of the builtin an import list spells `name`.
 pub fn canonical_name(file: str, name: str) -> str? {
-    let written = Written(file);
-    if (BUILTIN_TABLE.any(|entry| entry.definition == written && entry.import_name == name)) {
+    let tag = callee_implemented_in(file)?;
+    if (tag.table_entry().import_name == name) {
         some(`__{file[..file.len() - ".aipl".len()]}`)
     } else {
         none
@@ -402,9 +442,7 @@ pub fn canonical_name(file: str, name: str) -> str? {
 })
 
 # The builtin whose AIPL source is the file named `file`.
-pub fn callee_implemented_in(file: str) -> Callee? {
-    BUILTIN_TABLE.find_if(|entry| entry.definition == Written(file))$arm
-}.test({
+pub fn callee_implemented_in(file: str) -> BuiltinTag? { WRITTEN_IN.get(file) }.test({
     assert(callee_implemented_in("builtin_measure.aipl")? == Measure);
     assert(callee_implemented_in("nothing.aipl") == none);
 })
@@ -442,104 +480,51 @@ pub fn compiler_source_of(file: str) -> str? {
     assert(compiler_source_of("builtin_len.aipl") == none);
 })
 
-# The builtin that `import { name } from library;` brings in, if there is one.
-pub fn builtin_imported(self: BuiltinEntry[], library: str, name: str) -> BuiltinEntry? {
-    self.find_if(|entry| entry.library == library && entry.import_name == name)
+# Every builtin, by what an import of it spells: `library/name`.
+let IMPORTED: #{str: BuiltinTag} = TAGGED_ENTRIES.map_to_dict(|row| (
+    `{row.entry.library}/{row.entry.import_name}`,
+    row.tag,
+));
+
+# Every library a builtin is imported from.
+pub let LIBRARIES: str[] = ["builtins", ..TAGGED_ENTRIES$entry$library].distinct();
+
+# Every builtin, by the type or case its source exports: `library/name`.
+let EXPORTED: #{str: BuiltinTag} = TAGGED_ENTRIES
+    .map(|row| row.entry.exports.map(|name| (`{row.entry.library}/{name}`, row.tag)))
+    .join()
+    .to_dict();
+
+# The builtin of `library` whose source exports `name` (a type or a case), or none.
+pub fn builtin_exporting(library: str, name: str) -> BuiltinTag? {
+    EXPORTED.get(`{library}/{name}`)
 }.test({
-    assert(BUILTIN_TABLE.builtin_imported("builtins", "len")$arm? == Len);
-    assert(BUILTIN_TABLE.builtin_imported("sets", "union")$arm? == Union);
-    assert(BUILTIN_TABLE.builtin_imported("json", "parse")$arm? == ParseJson);
-    assert(BUILTIN_TABLE.builtin_imported("sets", "len") == none);
-    assert(BUILTIN_TABLE.builtin_imported("builtins", "__builtin_len") == none);
+    assert(builtin_exporting("builtins", "Key")? == ReadKey);
+    assert(builtin_exporting("builtins", "Nothing") == none);
 })
 
-# The operator builtins whose arm is not one Rust has: the step and compound forms, each of which
-# runs
-# the plain operator's builtin (`implementation`). A file imports each under its operator
-# (`wrapping_increment as ++`), so a lint can say which one a call is, and what to advise, without
-# the written name.
-pub let STEP_AND_COMPOUND_OPERATORS: BuiltinEntry[] = [
-    BuiltinEntry {
-        arm: WrappingIncrement,
-        import_name: "wrapping_increment",
-        definition: Declared,
-        operator: some("++"),
-        implementation: some(WrappingAdd),
-    },
-    BuiltinEntry {
-        arm: SaturatingIncrement,
-        import_name: "saturating_increment",
-        definition: Declared,
-        operator: some("++"),
-        implementation: some(SaturatingAdd),
-    },
-    BuiltinEntry {
-        arm: WrappingDecrement,
-        import_name: "wrapping_decrement",
-        definition: Declared,
-        operator: some("--"),
-        implementation: some(WrappingSub),
-    },
-    BuiltinEntry {
-        arm: SaturatingDecrement,
-        import_name: "saturating_decrement",
-        definition: Declared,
-        operator: some("--"),
-        implementation: some(SaturatingSub),
-    },
-    BuiltinEntry {
-        arm: WrappingAddAssign,
-        import_name: "wrapping_add_assign",
-        definition: Declared,
-        operator: some("+="),
-        implementation: some(WrappingAdd),
-    },
-    BuiltinEntry {
-        arm: SaturatingAddAssign,
-        import_name: "saturating_add_assign",
-        definition: Declared,
-        operator: some("+="),
-        implementation: some(SaturatingAdd),
-    },
-    BuiltinEntry {
-        arm: WrappingSubAssign,
-        import_name: "wrapping_sub_assign",
-        definition: Declared,
-        operator: some("-="),
-        implementation: some(WrappingSub),
-    },
-    BuiltinEntry {
-        arm: SaturatingSubAssign,
-        import_name: "saturating_sub_assign",
-        definition: Declared,
-        operator: some("-="),
-        implementation: some(SaturatingSub),
-    },
-    BuiltinEntry {
-        arm: WrappingMulAssign,
-        import_name: "wrapping_mul_assign",
-        definition: Declared,
-        operator: some("*="),
-        implementation: some(WrappingMul),
-    },
-    BuiltinEntry {
-        arm: SaturatingDivideAssign,
-        import_name: "saturating_divide_assign",
-        definition: Declared,
-        operator: some("/="),
-        implementation: some(SaturatingDivide),
-    },
-];
+# The library of the builtin an import of `name` is meant for, by the name it has or one its source
+# exports.
+pub fn library_holding(name: str) -> str? {
+    TAGGED_ENTRIES
+        .find_if(|row| row.entry.import_name == name || row.entry.exports.contains(name))
+        $entry
+        $library
+}.test({
+    assert(library_holding("union")? == "sets");
+    assert(library_holding("Key")? == "builtins");
+    assert(library_holding("nothing") == none);
+})
 
-# The table the lints read: the importable builtins, and the step and compound operator builtins.
-pub fn lint_table() -> BuiltinEntry[] { [..BUILTIN_TABLE, ..STEP_AND_COMPOUND_OPERATORS] }.test({
-    let table = lint_table();
-    assert(table$arm.distinct() == table$arm);
-    assert(
-        table.find_if(|entry| entry.arm == WrappingIncrement)?.import_name == "wrapping_increment",
-    );
-    // They follow the table the Rust side reads.
-    assert(table[BUILTIN_TABLE.len()]?.arm == WrappingIncrement);
+# The builtin that `import { name } from library;` brings in, if there is one.
+pub fn builtin_imported(library: str, name: str) -> BuiltinTag? {
+    IMPORTED.get(`{library}/{name}`)
+}.test({
+    assert(builtin_imported("builtins", "len")? == Len);
+    assert(builtin_imported("sets", "union")? == Union);
+    assert(builtin_imported("json", "parse")? == ParseJson);
+    assert(builtin_imported("sets", "len") == none);
+    assert(builtin_imported("builtins", "__builtin_len") == none);
 })
 
 # The sources of the builtins the table carries, embedded as the compiler is built.
@@ -765,856 +750,683 @@ embed ENUM_DICT_SOURCE: str from "../../aipl-mono/src/builtin_enum_dict.aipl";
 
 embed ENUM_DICT_AT_SOURCE: str from "../../aipl-mono/src/builtin_enum_dict_at.aipl";
 
-# The whole table. A constant, so it is built once however often it is read.
-pub let BUILTIN_TABLE: BuiltinEntry[] = [
-    BuiltinEntry { arm: Print, import_name: "print", definition: Declared },
-    BuiltinEntry { arm: Put, import_name: "put", definition: Declared },
-    BuiltinEntry { arm: Split, import_name: "split", definition: Declared },
-    BuiltinEntry { arm: SplitLen, import_name: "split_len", definition: Declared },
-    BuiltinEntry { arm: Join, import_name: "join", definition: Declared },
-    BuiltinEntry {
-        arm: Intersperse,
+# The whole table: one entry for each tag, which the type checks. A constant, so it is built once
+# however often it is read.
+pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
+    Print: BuiltinEntry { import_name: "print", definition: Declared },
+    Put: BuiltinEntry { import_name: "put", definition: Declared },
+    Split: BuiltinEntry { import_name: "split", definition: Declared },
+    SplitLen: BuiltinEntry { import_name: "split_len", definition: Declared },
+    Join: BuiltinEntry { import_name: "join", definition: Declared },
+    Intersperse: BuiltinEntry {
         import_name: "intersperse",
         definition: Written("builtin_intersperse.aipl"),
         source: some(INTERSPERSE_SOURCE),
     },
-    BuiltinEntry {
-        arm: TupleWindows,
+    TupleWindows: BuiltinEntry {
         import_name: "tuple_windows",
         definition: Written("builtin_tuple_windows.aipl"),
         source: some(TUPLE_WINDOWS_SOURCE),
     },
-    BuiltinEntry { arm: SameCase, import_name: "same_case", definition: Declared },
-    BuiltinEntry { arm: CaseName, import_name: "case_name", definition: Declared },
-    BuiltinEntry { arm: CaseOf, import_name: "case_of", definition: Declared },
-    BuiltinEntry {
-        arm: CountIsLessThan,
+    SameCase: BuiltinEntry { import_name: "same_case", definition: Declared },
+    CaseName: BuiltinEntry { import_name: "case_name", definition: Declared },
+    CaseOf: BuiltinEntry { import_name: "case_of", definition: Declared },
+    CountIsLessThan: BuiltinEntry {
         import_name: "count_is_less_than",
         definition: Written("builtin_count_is_less_than.aipl"),
         source: some(COUNT_IS_LESS_THAN_SOURCE),
     },
-    BuiltinEntry {
-        arm: CountIsAtMost,
+    CountIsAtMost: BuiltinEntry {
         import_name: "count_is_at_most",
         definition: Written("builtin_count_is_at_most.aipl"),
         source: some(COUNT_IS_AT_MOST_SOURCE),
     },
-    BuiltinEntry {
-        arm: CountIsGreaterThan,
+    CountIsGreaterThan: BuiltinEntry {
         import_name: "count_is_greater_than",
         definition: Written("builtin_count_is_greater_than.aipl"),
         source: some(COUNT_IS_GREATER_THAN_SOURCE),
     },
-    BuiltinEntry {
-        arm: CountIsAtLeast,
+    CountIsAtLeast: BuiltinEntry {
         import_name: "count_is_at_least",
         definition: Written("builtin_count_is_at_least.aipl"),
         source: some(COUNT_IS_AT_LEAST_SOURCE),
     },
-    BuiltinEntry {
-        arm: CountIsEqual,
+    CountIsEqual: BuiltinEntry {
         import_name: "count_is_equal",
         definition: Written("builtin_count_is_equal.aipl"),
         source: some(COUNT_IS_EQUAL_SOURCE),
     },
-    BuiltinEntry {
-        arm: CountIsNotEqual,
+    CountIsNotEqual: BuiltinEntry {
         import_name: "count_is_not_equal",
         definition: Written("builtin_count_is_not_equal.aipl"),
         source: some(COUNT_IS_NOT_EQUAL_SOURCE),
     },
-    BuiltinEntry {
-        arm: CountIfIsLessThan,
+    CountIfIsLessThan: BuiltinEntry {
         import_name: "count_if_is_less_than",
         definition: Written("builtin_count_if_is_less_than.aipl"),
         source: some(COUNT_IF_IS_LESS_THAN_SOURCE),
     },
-    BuiltinEntry {
-        arm: CountIfIsAtMost,
+    CountIfIsAtMost: BuiltinEntry {
         import_name: "count_if_is_at_most",
         definition: Written("builtin_count_if_is_at_most.aipl"),
         source: some(COUNT_IF_IS_AT_MOST_SOURCE),
     },
-    BuiltinEntry {
-        arm: CountIfIsGreaterThan,
+    CountIfIsGreaterThan: BuiltinEntry {
         import_name: "count_if_is_greater_than",
         definition: Written("builtin_count_if_is_greater_than.aipl"),
         source: some(COUNT_IF_IS_GREATER_THAN_SOURCE),
     },
-    BuiltinEntry {
-        arm: CountIfIsAtLeast,
+    CountIfIsAtLeast: BuiltinEntry {
         import_name: "count_if_is_at_least",
         definition: Written("builtin_count_if_is_at_least.aipl"),
         source: some(COUNT_IF_IS_AT_LEAST_SOURCE),
     },
-    BuiltinEntry {
-        arm: CountIfIsEqual,
+    CountIfIsEqual: BuiltinEntry {
         import_name: "count_if_is_equal",
         definition: Written("builtin_count_if_is_equal.aipl"),
         source: some(COUNT_IF_IS_EQUAL_SOURCE),
     },
-    BuiltinEntry {
-        arm: CountIfIsNotEqual,
+    CountIfIsNotEqual: BuiltinEntry {
         import_name: "count_if_is_not_equal",
         definition: Written("builtin_count_if_is_not_equal.aipl"),
         source: some(COUNT_IF_IS_NOT_EQUAL_SOURCE),
     },
-    BuiltinEntry {
-        arm: First,
+    First: BuiltinEntry {
         import_name: "first",
         definition: Written("builtin_first.aipl"),
         source: some(FIRST_SOURCE),
     },
-    BuiltinEntry {
-        arm: Only,
+    Only: BuiltinEntry {
         import_name: "only",
         definition: Written("builtin_only.aipl"),
         source: some(ONLY_SOURCE),
     },
-    BuiltinEntry {
-        arm: GridGet,
+    GridGet: BuiltinEntry {
         import_name: "grid_get",
         definition: Written("builtin_grid_get.aipl"),
         source: some(GRID_GET_SOURCE),
     },
-    BuiltinEntry {
-        arm: GridFrom,
+    GridFrom: BuiltinEntry {
         import_name: "grid_from",
         definition: Written("builtin_grid_from.aipl"),
         source: some(GRID_FROM_SOURCE),
     },
-    BuiltinEntry {
-        arm: GridOf,
+    GridOf: BuiltinEntry {
         import_name: "grid_of",
         definition: Written("builtin_grid_of.aipl"),
         source: some(GRID_OF_SOURCE),
     },
-    BuiltinEntry {
-        arm: GridTrySet,
+    GridTrySet: BuiltinEntry {
         import_name: "grid_try_set",
         definition: Written("builtin_grid_try_set.aipl"),
         source: some(GRID_TRY_SET_SOURCE),
     },
-    BuiltinEntry {
-        arm: Width,
+    Width: BuiltinEntry {
         import_name: "width",
         definition: Written("builtin_width.aipl"),
         source: some(WIDTH_SOURCE),
     },
-    BuiltinEntry {
-        arm: SeededWithInt,
+    SeededWithInt: BuiltinEntry {
         import_name: "seeded_with_int",
         definition: Written("builtin_seeded_with_int.aipl"),
         source: some(SEEDED_WITH_INT_SOURCE),
     },
-    BuiltinEntry {
-        arm: SeededWithClock,
+    SeededWithClock: BuiltinEntry {
         import_name: "seeded_with_clock",
         definition: Written("builtin_seeded_with_clock.aipl"),
         source: some(SEEDED_WITH_CLOCK_SOURCE),
     },
-    BuiltinEntry {
-        arm: Height,
+    Height: BuiltinEntry {
         import_name: "height",
         definition: Written("builtin_height.aipl"),
         source: some(HEIGHT_SOURCE),
     },
-    BuiltinEntry {
-        arm: IsInBoundsOf,
+    IsInBoundsOf: BuiltinEntry {
         import_name: "is_in_bounds_of",
         definition: Written("builtin_is_in_bounds_of.aipl"),
         source: some(IS_IN_BOUNDS_OF_SOURCE),
     },
-    BuiltinEntry {
-        arm: GridIsInBoundsOf,
+    GridIsInBoundsOf: BuiltinEntry {
         import_name: "grid_is_in_bounds_of",
         definition: Written("builtin_grid_is_in_bounds_of.aipl"),
         source: some(GRID_IS_IN_BOUNDS_OF_SOURCE),
     },
-    BuiltinEntry {
-        arm: Last,
+    Last: BuiltinEntry {
         import_name: "last",
         definition: Written("builtin_last.aipl"),
         source: some(LAST_SOURCE),
     },
-    BuiltinEntry {
-        arm: NonemptyFirst,
+    NonemptyFirst: BuiltinEntry {
         import_name: "nonempty_first",
         definition: Written("builtin_nonempty_first.aipl"),
         source: some(NONEMPTY_FIRST_SOURCE),
     },
-    BuiltinEntry {
-        arm: NonemptyLast,
+    NonemptyLast: BuiltinEntry {
         import_name: "nonempty_last",
         definition: Written("builtin_nonempty_last.aipl"),
         source: some(NONEMPTY_LAST_SOURCE),
     },
-    BuiltinEntry {
-        arm: EnsureNonempty,
+    EnsureNonempty: BuiltinEntry {
         import_name: "ensure_nonempty",
         definition: Written("builtin_ensure_nonempty.aipl"),
         source: some(ENSURE_NONEMPTY_SOURCE),
     },
-    BuiltinEntry {
-        arm: AssumeNonempty,
+    AssumeNonempty: BuiltinEntry {
         import_name: "assume_nonempty",
         definition: Declared,
         public: false,
     },
-    BuiltinEntry {
-        arm: DropFirst,
+    DropFirst: BuiltinEntry {
         import_name: "drop_first",
         definition: Written("builtin_drop_first.aipl"),
         source: some(DROP_FIRST_SOURCE),
     },
-    BuiltinEntry {
-        arm: DropLast,
+    DropLast: BuiltinEntry {
         import_name: "drop_last",
         definition: Written("builtin_drop_last.aipl"),
         source: some(DROP_LAST_SOURCE),
     },
-    BuiltinEntry {
-        arm: DropN,
+    DropN: BuiltinEntry {
         import_name: "drop_n",
         definition: Written("builtin_drop_n.aipl"),
         source: some(DROP_N_SOURCE),
     },
-    BuiltinEntry {
-        arm: DropLastN,
+    DropLastN: BuiltinEntry {
         import_name: "drop_last_n",
         definition: Written("builtin_drop_last_n.aipl"),
         source: some(DROP_LAST_N_SOURCE),
     },
-    BuiltinEntry {
-        arm: RemoveIndex,
+    RemoveIndex: BuiltinEntry {
         import_name: "remove_index",
         definition: Written("builtin_remove_index.aipl"),
         source: some(REMOVE_INDEX_SOURCE),
     },
-    BuiltinEntry { arm: ToStr, import_name: "to_str", definition: Declared },
-    BuiltinEntry { arm: ToStrLen, import_name: "to_str_len", definition: Declared },
-    BuiltinEntry { arm: Map, import_name: "map", definition: Declared },
-    BuiltinEntry {
-        arm: TryMap,
+    ToStr: BuiltinEntry { import_name: "to_str", definition: Declared },
+    ToStrLen: BuiltinEntry { import_name: "to_str_len", definition: Declared },
+    Map: BuiltinEntry { import_name: "map", definition: Declared },
+    TryMap: BuiltinEntry {
         import_name: "try_map",
         definition: Written("builtin_try_map.aipl"),
         source: some(TRY_MAP_SOURCE),
     },
-    BuiltinEntry { arm: Filter, import_name: "filter", definition: Declared },
-    BuiltinEntry { arm: FilterMap, import_name: "filter_map", definition: Declared },
-    BuiltinEntry {
-        arm: All,
+    Filter: BuiltinEntry { import_name: "filter", definition: Declared },
+    FilterMap: BuiltinEntry { import_name: "filter_map", definition: Declared },
+    All: BuiltinEntry {
         import_name: "all",
         definition: Written("builtin_all.aipl"),
         source: some(ALL_SOURCE),
     },
-    BuiltinEntry {
-        arm: Any,
+    Any: BuiltinEntry {
         import_name: "any",
         definition: Written("builtin_any.aipl"),
         source: some(ANY_SOURCE),
     },
-    BuiltinEntry {
-        arm: Fold,
+    Fold: BuiltinEntry {
         import_name: "fold",
         definition: Written("builtin_fold.aipl"),
         source: some(FOLD_SOURCE),
     },
-    BuiltinEntry {
-        arm: OptFold,
+    OptFold: BuiltinEntry {
         import_name: "opt_fold",
         definition: Written("builtin_opt_fold.aipl"),
         source: some(OPT_FOLD_SOURCE),
     },
-    BuiltinEntry {
-        arm: Zip,
+    Zip: BuiltinEntry {
         import_name: "zip",
         definition: Written("builtin_zip.aipl"),
         source: some(ZIP_SOURCE),
     },
-    BuiltinEntry { arm: Trim, import_name: "trim", definition: Declared },
-    BuiltinEntry { arm: HeapStr, import_name: "heap_str", definition: Declared },
-    BuiltinEntry { arm: RopeStr, import_name: "rope_str", definition: Declared },
-    BuiltinEntry {
-        arm: InlineStr,
+    Trim: BuiltinEntry { import_name: "trim", definition: Declared },
+    HeapStr: BuiltinEntry { import_name: "heap_str", definition: Declared },
+    RopeStr: BuiltinEntry { import_name: "rope_str", definition: Declared },
+    InlineStr: BuiltinEntry {
         import_name: "inline_str",
         definition: Written("builtin_inline_str.aipl"),
         source: some(INLINE_STR_SOURCE),
     },
-    BuiltinEntry {
-        arm: PackInline,
-        import_name: "pack_inline",
-        definition: Declared,
-        public: false,
-    },
-    BuiltinEntry {
-        arm: InlineCapacity,
+    PackInline: BuiltinEntry { import_name: "pack_inline", definition: Declared, public: false },
+    InlineCapacity: BuiltinEntry {
         import_name: "inline_capacity",
         definition: Declared,
         public: false,
     },
-    BuiltinEntry {
-        arm: Measure,
+    Measure: BuiltinEntry {
         import_name: "measure",
         definition: Written("builtin_measure.aipl"),
         source: some(MEASURE_SOURCE),
     },
-    BuiltinEntry {
-        arm: MeasureBegin,
+    MeasureBegin: BuiltinEntry {
         import_name: "measure_begin",
         definition: Declared,
         public: false,
     },
-    BuiltinEntry {
-        arm: MeasureConsume,
+    MeasureConsume: BuiltinEntry {
         import_name: "measure_consume",
         definition: Declared,
         public: false,
     },
-    BuiltinEntry {
-        arm: MeasureEnd,
-        import_name: "measure_end",
-        definition: Declared,
-        public: false,
-    },
-    BuiltinEntry {
-        arm: MeasureRead,
-        import_name: "measure_read",
-        definition: Declared,
-        public: false,
-    },
-    BuiltinEntry {
-        arm: IsAllWhitespace,
+    MeasureEnd: BuiltinEntry { import_name: "measure_end", definition: Declared, public: false },
+    MeasureRead: BuiltinEntry { import_name: "measure_read", definition: Declared, public: false },
+    IsAllWhitespace: BuiltinEntry {
         import_name: "is_all_whitespace",
         definition: Written("builtin_is_all_whitespace.aipl"),
         source: some(IS_ALL_WHITESPACE_SOURCE),
     },
-    BuiltinEntry { arm: StartsWith, import_name: "starts_with", definition: Declared },
-    BuiltinEntry { arm: StartsWithAt, import_name: "starts_with_at", definition: Declared },
-    BuiltinEntry { arm: EndsWith, import_name: "ends_with", definition: Declared },
-    BuiltinEntry { arm: Len, import_name: "len", definition: Declared },
-    BuiltinEntry {
-        arm: Range,
+    StartsWith: BuiltinEntry { import_name: "starts_with", definition: Declared },
+    StartsWithAt: BuiltinEntry { import_name: "starts_with_at", definition: Declared },
+    EndsWith: BuiltinEntry { import_name: "ends_with", definition: Declared },
+    Len: BuiltinEntry { import_name: "len", definition: Declared },
+    Range: BuiltinEntry {
         import_name: "range",
         definition: Written("builtin_range.aipl"),
         source: some(RANGE_SOURCE),
     },
-    BuiltinEntry { arm: IsNonempty, import_name: "is_nonempty", definition: Declared },
-    BuiltinEntry { arm: IsEmpty, import_name: "is_empty", definition: Declared },
-    BuiltinEntry { arm: Push, import_name: "push", definition: Declared },
-    BuiltinEntry { arm: Extend, import_name: "extend", definition: Declared },
-    BuiltinEntry {
-        arm: ExtendOptional,
+    IsNonempty: BuiltinEntry { import_name: "is_nonempty", definition: Declared },
+    IsEmpty: BuiltinEntry { import_name: "is_empty", definition: Declared },
+    Push: BuiltinEntry { import_name: "push", definition: Declared },
+    Extend: BuiltinEntry { import_name: "extend", definition: Declared },
+    ExtendOptional: BuiltinEntry {
         import_name: "extend_optional",
         definition: Written("builtin_extend_optional.aipl"),
         source: some(EXTEND_OPTIONAL_SOURCE),
         public: false,
     },
-    BuiltinEntry {
-        arm: ExtendMap,
+    ExtendMap: BuiltinEntry {
         import_name: "extend_map",
         definition: Written("builtin_extend_map.aipl"),
         source: some(EXTEND_MAP_SOURCE),
         public: false,
     },
-    BuiltinEntry {
-        arm: ExtendFilter,
+    ExtendFilter: BuiltinEntry {
         import_name: "extend_filter",
         definition: Written("builtin_extend_filter.aipl"),
         source: some(EXTEND_FILTER_SOURCE),
         public: false,
     },
-    BuiltinEntry {
-        arm: ExtendFilterMap,
+    ExtendFilterMap: BuiltinEntry {
         import_name: "extend_filter_map",
         definition: Written("builtin_extend_filter_map.aipl"),
         source: some(EXTEND_FILTER_MAP_SOURCE),
         public: false,
     },
-    BuiltinEntry { arm: Reserve, import_name: "reserve", definition: Declared, public: false },
-    BuiltinEntry { arm: IsSome, import_name: "is_some", definition: Declared },
-    BuiltinEntry {
-        arm: IsSomeAnd,
+    Reserve: BuiltinEntry { import_name: "reserve", definition: Declared, public: false },
+    IsSome: BuiltinEntry { import_name: "is_some", definition: Declared },
+    IsSomeAnd: BuiltinEntry {
         import_name: "is_some_and",
         definition: Written("builtin_is_some_and.aipl"),
         source: some(IS_SOME_AND_SOURCE),
     },
-    BuiltinEntry {
-        arm: IsNoneOr,
+    IsNoneOr: BuiltinEntry {
         import_name: "is_none_or",
         definition: Written("builtin_is_none_or.aipl"),
         source: some(IS_NONE_OR_SOURCE),
     },
-    BuiltinEntry {
-        arm: IsErrAnd,
+    IsErrAnd: BuiltinEntry {
         import_name: "is_err_and",
         definition: Written("builtin_is_err_and.aipl"),
         source: some(IS_ERR_AND_SOURCE),
     },
-    BuiltinEntry {
-        arm: MapErr,
+    MapErr: BuiltinEntry {
         import_name: "map_err",
         definition: Written("builtin_map_err.aipl"),
         source: some(MAP_ERR_SOURCE),
     },
-    BuiltinEntry {
-        arm: ErrorOf,
+    ErrorOf: BuiltinEntry {
         import_name: "error_of",
         definition: Written("builtin_error_of.aipl"),
         source: some(ERROR_OF_SOURCE),
     },
-    BuiltinEntry {
-        arm: EnumDictOf,
+    EnumDictOf: BuiltinEntry {
         import_name: "enum_dict",
         definition: Written("builtin_enum_dict.aipl"),
         public: false,
         source: some(ENUM_DICT_SOURCE),
     },
-    BuiltinEntry {
-        arm: EnumDictAt,
+    EnumDictAt: BuiltinEntry {
         import_name: "enum_dict_at",
         definition: Written("builtin_enum_dict_at.aipl"),
         public: false,
         source: some(ENUM_DICT_AT_SOURCE),
     },
-    BuiltinEntry {
-        arm: CaseOrdinal,
-        import_name: "case_ordinal",
-        definition: Declared,
-        public: false,
-    },
-    BuiltinEntry {
-        arm: MapOk,
+    CaseOrdinal: BuiltinEntry { import_name: "case_ordinal", definition: Declared, public: false },
+    MapOk: BuiltinEntry {
         import_name: "map_ok",
         definition: Written("builtin_map_ok.aipl"),
         source: some(MAP_OK_SOURCE),
     },
-    BuiltinEntry {
-        arm: IntParse,
+    IntParse: BuiltinEntry {
         import_name: "int_parse",
         definition: Written("builtin_int_parse.aipl"),
         source: some(INT_PARSE_SOURCE),
     },
-    BuiltinEntry {
-        arm: IntParseUnsigned,
+    IntParseUnsigned: BuiltinEntry {
         import_name: "int_parse_unsigned",
         definition: Written("builtin_int_parse_unsigned.aipl"),
         source: some(INT_PARSE_UNSIGNED_SOURCE),
         public: false,
     },
-    BuiltinEntry { arm: IsSpace, import_name: "is_space", definition: Declared },
-    BuiltinEntry { arm: IsWhitespace, import_name: "is_whitespace", definition: Declared },
-    BuiltinEntry { arm: IsDigit, import_name: "is_digit", definition: Declared },
-    BuiltinEntry { arm: ToDigit, import_name: "to_digit", definition: Declared },
-    BuiltinEntry { arm: Narrow, import_name: "narrow", definition: Declared },
-    BuiltinEntry {
-        arm: TrimWhile,
+    IsSpace: BuiltinEntry { import_name: "is_space", definition: Declared },
+    IsWhitespace: BuiltinEntry { import_name: "is_whitespace", definition: Declared },
+    IsDigit: BuiltinEntry { import_name: "is_digit", definition: Declared },
+    ToDigit: BuiltinEntry { import_name: "to_digit", definition: Declared },
+    Narrow: BuiltinEntry { import_name: "narrow", definition: Declared },
+    TrimWhile: BuiltinEntry {
         import_name: "trim_while",
         definition: Written("builtin_trim_while.aipl"),
         source: some(TRIM_WHILE_SOURCE),
     },
-    BuiltinEntry {
-        arm: Words,
+    Words: BuiltinEntry {
         import_name: "words",
         definition: Written("builtin_words.aipl"),
         source: some(WORDS_SOURCE),
     },
-    BuiltinEntry {
-        arm: CartesianProduct,
+    CartesianProduct: BuiltinEntry {
         import_name: "cartesian_product",
         definition: Written("builtin_cartesian_product.aipl"),
         source: some(CARTESIAN_PRODUCT_SOURCE),
     },
-    BuiltinEntry {
-        arm: Count,
+    Count: BuiltinEntry {
         import_name: "count",
         definition: Written("builtin_count.aipl"),
         source: some(COUNT_SOURCE),
     },
-    BuiltinEntry {
-        arm: CountWhile,
+    CountWhile: BuiltinEntry {
         import_name: "count_while",
         definition: Written("builtin_count_while.aipl"),
         source: some(COUNT_WHILE_SOURCE),
     },
-    BuiltinEntry {
-        arm: CountIf,
+    CountIf: BuiltinEntry {
         import_name: "count_if",
         definition: Written("builtin_count_if.aipl"),
         source: some(COUNT_IF_SOURCE),
     },
-    BuiltinEntry {
-        arm: FindIf,
+    FindIf: BuiltinEntry {
         import_name: "find_if",
         definition: Written("builtin_find_if.aipl"),
         source: some(FIND_IF_SOURCE),
     },
-    BuiltinEntry {
-        arm: CollectArms,
+    CollectArms: BuiltinEntry {
         import_name: "collect_arms",
         definition: Written("builtin_collect_arms.aipl"),
         source: some(COLLECT_ARMS_SOURCE),
     },
-    BuiltinEntry {
-        arm: PartitionArms,
+    PartitionArms: BuiltinEntry {
         import_name: "partition_arms",
         definition: Written("builtin_partition_arms.aipl"),
         source: some(PARTITION_ARMS_SOURCE),
     },
-    BuiltinEntry {
-        arm: RejectArms,
+    RejectArms: BuiltinEntry {
         import_name: "reject_arms",
         definition: Written("builtin_reject_arms.aipl"),
         source: some(REJECT_ARMS_SOURCE),
     },
-    BuiltinEntry {
-        arm: AsCase,
+    AsCase: BuiltinEntry {
         import_name: "as_case",
         definition: Written("builtin_as_case.aipl"),
         source: some(AS_CASE_SOURCE),
     },
-    BuiltinEntry {
-        arm: CollectOk,
+    CollectOk: BuiltinEntry {
         import_name: "collect_ok",
         definition: Written("builtin_collect_ok.aipl"),
         source: some(COLLECT_OK_SOURCE),
     },
-    BuiltinEntry {
-        arm: CollectSome,
+    CollectSome: BuiltinEntry {
         import_name: "collect_some",
         definition: Written("builtin_collect_some.aipl"),
         source: some(COLLECT_SOME_SOURCE),
     },
-    BuiltinEntry {
-        arm: CollectOkDict,
+    CollectOkDict: BuiltinEntry {
         import_name: "collect_ok_dict",
         definition: Written("builtin_collect_ok_dict.aipl"),
         source: some(COLLECT_OK_DICT_SOURCE),
         public: false,
     },
-    BuiltinEntry {
-        arm: MapFindIf,
+    MapFindIf: BuiltinEntry {
         import_name: "map_find_if",
         definition: Written("builtin_map_find_if.aipl"),
         source: some(MAP_FIND_IF_SOURCE),
     },
-    BuiltinEntry {
-        arm: MapJoin,
+    MapJoin: BuiltinEntry {
         import_name: "map_join",
         definition: Written("builtin_map_join.aipl"),
         source: some(MAP_JOIN_SOURCE),
     },
-    BuiltinEntry {
-        arm: JoinIsNonempty,
+    JoinIsNonempty: BuiltinEntry {
         import_name: "join_is_nonempty",
         definition: Written("builtin_join_is_nonempty.aipl"),
         source: some(JOIN_IS_NONEMPTY_SOURCE),
     },
-    BuiltinEntry {
-        arm: JoinIsEmpty,
+    JoinIsEmpty: BuiltinEntry {
         import_name: "join_is_empty",
         definition: Written("builtin_join_is_empty.aipl"),
         source: some(JOIN_IS_EMPTY_SOURCE),
     },
-    BuiltinEntry {
-        arm: Reduce,
+    Reduce: BuiltinEntry {
         import_name: "reduce",
         definition: Written("builtin_reduce.aipl"),
         source: some(REDUCE_SOURCE),
     },
-    BuiltinEntry {
-        arm: MapReduce,
+    MapReduce: BuiltinEntry {
         import_name: "map_reduce",
         definition: Written("builtin_map_reduce.aipl"),
         source: some(MAP_REDUCE_SOURCE),
     },
-    BuiltinEntry {
-        arm: FilterMapReduce,
+    FilterMapReduce: BuiltinEntry {
         import_name: "filter_map_reduce",
         definition: Written("builtin_filter_map_reduce.aipl"),
         source: some(FILTER_MAP_REDUCE_SOURCE),
     },
-    BuiltinEntry {
-        arm: SplitMap,
+    SplitMap: BuiltinEntry {
         import_name: "split_map",
         definition: Written("builtin_split_map.aipl"),
         source: some(SPLIT_MAP_SOURCE),
     },
-    BuiltinEntry {
-        arm: FindMap,
+    FindMap: BuiltinEntry {
         import_name: "find_map",
         definition: Written("builtin_find_map.aipl"),
         source: some(FIND_MAP_SOURCE),
     },
-    BuiltinEntry {
-        arm: ReverseFindMap,
+    ReverseFindMap: BuiltinEntry {
         import_name: "reverse_find_map",
         definition: Written("builtin_reverse_find_map.aipl"),
         source: some(REVERSE_FIND_MAP_SOURCE),
     },
-    BuiltinEntry {
-        arm: FindIndex,
+    FindIndex: BuiltinEntry {
         import_name: "find_index",
         definition: Written("builtin_find_index.aipl"),
         source: some(FIND_INDEX_SOURCE),
     },
-    BuiltinEntry {
-        arm: ValueOr,
+    ValueOr: BuiltinEntry {
         import_name: "value_or",
         definition: Written("builtin_value_or.aipl"),
         source: some(VALUE_OR_SOURCE),
     },
-    BuiltinEntry {
-        arm: ValueOrErr,
+    ValueOrErr: BuiltinEntry {
         import_name: "value_or_err",
         definition: Written("builtin_value_or_err.aipl"),
         source: some(VALUE_OR_ERR_SOURCE),
     },
-    BuiltinEntry { arm: Contains, import_name: "contains", definition: Declared },
-    BuiltinEntry { arm: Has, import_name: "has", definition: Declared, library: "sets" },
-    BuiltinEntry { arm: ToArray, import_name: "to_array", definition: Declared, library: "sets" },
-    BuiltinEntry { arm: ToSet, import_name: "to_set", definition: Declared, library: "sets" },
-    BuiltinEntry {
-        arm: ReadFileToString,
-        import_name: "read_file_to_string",
-        definition: Declared,
-    },
-    BuiltinEntry {
-        arm: WriteStringToFile,
-        import_name: "write_string_to_file",
-        definition: Declared,
-    },
-    BuiltinEntry { arm: ListFiles, import_name: "list_files", definition: Declared },
-    BuiltinEntry { arm: ReadLine, import_name: "read_line", definition: Declared },
-    BuiltinEntry { arm: ReadByte, import_name: "read_byte", definition: Declared },
-    BuiltinEntry { arm: ClearTerminal, import_name: "clear_terminal", definition: Declared },
-    BuiltinEntry { arm: MoveTo, import_name: "move_to", definition: Declared },
-    BuiltinEntry {
-        arm: EnterAlternateScreen,
+    Contains: BuiltinEntry { import_name: "contains", definition: Declared },
+    Has: BuiltinEntry { import_name: "has", definition: Declared, library: "sets" },
+    ToArray: BuiltinEntry { import_name: "to_array", definition: Declared, library: "sets" },
+    ToSet: BuiltinEntry { import_name: "to_set", definition: Declared, library: "sets" },
+    ReadFileToString: BuiltinEntry { import_name: "read_file_to_string", definition: Declared },
+    WriteStringToFile: BuiltinEntry { import_name: "write_string_to_file", definition: Declared },
+    ListFiles: BuiltinEntry { import_name: "list_files", definition: Declared },
+    ReadLine: BuiltinEntry { import_name: "read_line", definition: Declared },
+    ReadByte: BuiltinEntry { import_name: "read_byte", definition: Declared },
+    ClearTerminal: BuiltinEntry { import_name: "clear_terminal", definition: Declared },
+    MoveTo: BuiltinEntry { import_name: "move_to", definition: Declared },
+    EnterAlternateScreen: BuiltinEntry {
         import_name: "enter_alternate_screen",
         definition: Declared,
     },
-    BuiltinEntry {
-        arm: LeaveAlternateScreen,
+    LeaveAlternateScreen: BuiltinEntry {
         import_name: "leave_alternate_screen",
         definition: Declared,
     },
-    BuiltinEntry {
-        arm: ShimCellGet,
-        import_name: "shim_cell_get",
-        definition: Declared,
-        public: false,
-    },
-    BuiltinEntry {
-        arm: ShimCellSet,
-        import_name: "shim_cell_set",
-        definition: Declared,
-        public: false,
-    },
-    BuiltinEntry { arm: CellNew, import_name: "cell_new", definition: Declared, public: false },
-    BuiltinEntry { arm: CellGet, import_name: "cell_get", definition: Declared, public: false },
-    BuiltinEntry { arm: CellSet, import_name: "cell_set", definition: Declared, public: false },
-    BuiltinEntry {
-        arm: ReadKey,
+    ShimCellGet: BuiltinEntry { import_name: "shim_cell_get", definition: Declared, public: false },
+    ShimCellSet: BuiltinEntry { import_name: "shim_cell_set", definition: Declared, public: false },
+    CellNew: BuiltinEntry { import_name: "cell_new", definition: Declared, public: false },
+    CellGet: BuiltinEntry { import_name: "cell_get", definition: Declared, public: false },
+    CellSet: BuiltinEntry { import_name: "cell_set", definition: Declared, public: false },
+    ReadKey: BuiltinEntry {
         import_name: "read_key",
         definition: Written("builtin_read_key.aipl"),
         source: some(READ_KEY_SOURCE),
         exports: ["Key", "UpArrow", "DownArrow", "LeftArrow", "RightArrow", "Other"],
     },
-    BuiltinEntry {
-        arm: ParseJson,
+    ParseJson: BuiltinEntry {
         import_name: "parse",
         definition: Written("builtin_parse_json.aipl"),
         source: some(PARSE_JSON_SOURCE),
         exports: ["Json", "Member", "Null", "Bool", "Number", "String", "Array", "Object"],
         library: "json",
     },
-    BuiltinEntry { arm: RandomU64, import_name: "random_u64", definition: Declared },
-    BuiltinEntry { arm: NowNanos, import_name: "now_nanos", definition: Declared },
-    BuiltinEntry { arm: MonotonicNow, import_name: "monotonic_now", definition: Declared },
-    BuiltinEntry { arm: ExecuteProgram, import_name: "execute_program", definition: Declared },
-    BuiltinEntry {
-        arm: HttpGet,
-        import_name: "http_get",
-        definition: Declared,
-        library: "network",
-    },
-    BuiltinEntry {
-        arm: ShowWindow,
-        import_name: "show_window",
-        definition: Declared,
-        library: "gui",
-    },
-    BuiltinEntry { arm: ShowView, import_name: "show_view", definition: Declared, library: "gui" },
-    BuiltinEntry {
-        arm: NextEvent,
-        import_name: "next_event",
-        definition: Declared,
-        library: "gui",
-    },
-    BuiltinEntry {
-        arm: CloseWindow,
-        import_name: "close_window",
-        definition: Declared,
-        library: "gui",
-    },
-    BuiltinEntry { arm: Union, import_name: "union", definition: Declared, library: "sets" },
-    BuiltinEntry {
-        arm: UnionAll,
+    RandomU64: BuiltinEntry { import_name: "random_u64", definition: Declared },
+    NowNanos: BuiltinEntry { import_name: "now_nanos", definition: Declared },
+    MonotonicNow: BuiltinEntry { import_name: "monotonic_now", definition: Declared },
+    ExecuteProgram: BuiltinEntry { import_name: "execute_program", definition: Declared },
+    HttpGet: BuiltinEntry { import_name: "http_get", definition: Declared, library: "network" },
+    ShowWindow: BuiltinEntry { import_name: "show_window", definition: Declared, library: "gui" },
+    ShowView: BuiltinEntry { import_name: "show_view", definition: Declared, library: "gui" },
+    NextEvent: BuiltinEntry { import_name: "next_event", definition: Declared, library: "gui" },
+    CloseWindow: BuiltinEntry { import_name: "close_window", definition: Declared, library: "gui" },
+    Union: BuiltinEntry { import_name: "union", definition: Declared, library: "sets" },
+    UnionAll: BuiltinEntry {
         import_name: "union_all",
         definition: Written("builtin_union_all.aipl"),
         source: some(UNION_ALL_SOURCE),
         library: "sets",
     },
-    BuiltinEntry {
-        arm: SetMap,
+    SetMap: BuiltinEntry {
         import_name: "set_map",
         definition: Written("builtin_set_map.aipl"),
         source: some(SET_MAP_SOURCE),
         library: "sets",
     },
-    BuiltinEntry {
-        arm: FilterSet,
+    FilterSet: BuiltinEntry {
         import_name: "filter_set",
         definition: Written("builtin_filter_set.aipl"),
         source: some(FILTER_SET_SOURCE),
         public: false,
     },
-    BuiltinEntry {
-        arm: FilterSetAscending,
+    FilterSetAscending: BuiltinEntry {
         import_name: "filter_set_ascending",
         definition: Written("builtin_filter_set_ascending.aipl"),
         source: some(FILTER_SET_ASCENDING_SOURCE),
         public: false,
     },
-    BuiltinEntry {
-        arm: FilterSetDescending,
+    FilterSetDescending: BuiltinEntry {
         import_name: "filter_set_descending",
         definition: Written("builtin_filter_set_descending.aipl"),
         source: some(FILTER_SET_DESCENDING_SOURCE),
         public: false,
     },
-    BuiltinEntry {
-        arm: FilterDict,
+    FilterDict: BuiltinEntry {
         import_name: "filter_dict",
         definition: Written("builtin_filter_dict.aipl"),
         source: some(FILTER_DICT_SOURCE),
         public: false,
     },
-    BuiltinEntry {
-        arm: FilterOptional,
+    FilterOptional: BuiltinEntry {
         import_name: "filter_optional",
         definition: Written("builtin_filter_optional.aipl"),
         source: some(FILTER_OPTIONAL_SOURCE),
         public: false,
     },
-    BuiltinEntry {
-        arm: CollectArmsSet,
+    CollectArmsSet: BuiltinEntry {
         import_name: "collect_arms_set",
         definition: Written("builtin_collect_arms_set.aipl"),
         source: some(COLLECT_ARMS_SET_SOURCE),
         public: false,
     },
-    BuiltinEntry {
-        arm: CollectArmsDict,
+    CollectArmsDict: BuiltinEntry {
         import_name: "collect_arms_dict",
         definition: Written("builtin_collect_arms_dict.aipl"),
         source: some(COLLECT_ARMS_DICT_SOURCE),
         public: false,
     },
-    BuiltinEntry {
-        arm: CollectArmsOptional,
+    CollectArmsOptional: BuiltinEntry {
         import_name: "collect_arms_optional",
         definition: Written("builtin_collect_arms_optional.aipl"),
         source: some(COLLECT_ARMS_OPTIONAL_SOURCE),
         public: false,
     },
-    BuiltinEntry {
-        arm: Difference,
+    Difference: BuiltinEntry {
         import_name: "difference",
         definition: Written("builtin_difference.aipl"),
         source: some(DIFFERENCE_SOURCE),
         library: "sets",
     },
-    BuiltinEntry {
-        arm: Intersection,
+    Intersection: BuiltinEntry {
         import_name: "intersection",
         definition: Written("builtin_intersection.aipl"),
         source: some(INTERSECTION_SOURCE),
         library: "sets",
     },
-    BuiltinEntry {
-        arm: Insert,
+    Insert: BuiltinEntry {
         import_name: "insert",
         definition: Written("builtin_insert.aipl"),
         source: some(INSERT_SOURCE),
         library: "sets",
     },
-    BuiltinEntry { arm: Get, import_name: "get", definition: Declared },
-    BuiltinEntry { arm: ContainsKey, import_name: "contains_key", definition: Declared },
-    BuiltinEntry { arm: RemoveKey, import_name: "remove_key", definition: Declared },
-    BuiltinEntry { arm: InsertKey, import_name: "insert_key", definition: Declared },
-    BuiltinEntry {
-        arm: ToDict,
+    Get: BuiltinEntry { import_name: "get", definition: Declared },
+    ContainsKey: BuiltinEntry { import_name: "contains_key", definition: Declared },
+    RemoveKey: BuiltinEntry { import_name: "remove_key", definition: Declared },
+    InsertKey: BuiltinEntry { import_name: "insert_key", definition: Declared },
+    ToDict: BuiltinEntry {
         import_name: "to_dict",
         definition: Written("builtin_to_dict.aipl"),
         source: some(TO_DICT_SOURCE),
     },
-    BuiltinEntry {
-        arm: MapToDict,
+    MapToDict: BuiltinEntry {
         import_name: "map_to_dict",
         definition: Written("builtin_map_to_dict.aipl"),
         source: some(MAP_TO_DICT_SOURCE),
     },
-    BuiltinEntry {
-        arm: IndexBy,
+    IndexBy: BuiltinEntry {
         import_name: "index",
         definition: Written("builtin_index_by.aipl"),
         source: some(INDEX_BY_SOURCE),
     },
-    BuiltinEntry {
-        arm: Values,
+    Values: BuiltinEntry {
         import_name: "values",
         definition: Written("builtin_values.aipl"),
         source: some(VALUES_SOURCE),
     },
-    BuiltinEntry { arm: Hash, import_name: "hash", definition: Declared },
-    BuiltinEntry { arm: Min, import_name: "min", definition: Declared },
-    BuiltinEntry { arm: Max, import_name: "max", definition: Declared },
-    BuiltinEntry {
-        arm: Minimum,
+    Hash: BuiltinEntry { import_name: "hash", definition: Declared },
+    Min: BuiltinEntry { import_name: "min", definition: Declared },
+    Max: BuiltinEntry { import_name: "max", definition: Declared },
+    Minimum: BuiltinEntry {
         import_name: "minimum",
         definition: Described(
             "fn minimum<T: ord>(self: T[]) -> T?",
             "The smallest element, or `none` if the array is empty.",
         ),
     },
-    BuiltinEntry {
-        arm: Maximum,
+    Maximum: BuiltinEntry {
         import_name: "maximum",
         definition: Described(
             "fn maximum<T: ord>(self: T[]) -> T?",
             "The largest element, or `none` if the array is empty.",
         ),
     },
-    BuiltinEntry { arm: Reverse, import_name: "reverse", definition: Declared },
-    BuiltinEntry { arm: Sort, import_name: "sort", definition: Declared },
-    BuiltinEntry {
-        arm: SortBy,
+    Reverse: BuiltinEntry { import_name: "reverse", definition: Declared },
+    Sort: BuiltinEntry { import_name: "sort", definition: Declared },
+    SortBy: BuiltinEntry {
         import_name: "sort_by",
         definition: Written("builtin_sort_by.aipl"),
         source: some(SORT_BY_SOURCE),
     },
-    BuiltinEntry {
-        arm: Repeat,
+    Repeat: BuiltinEntry {
         import_name: "repeat",
         definition: Written("builtin_repeat.aipl"),
         source: some(REPEAT_SOURCE),
     },
-    BuiltinEntry { arm: With, import_name: "with", definition: Declared },
-    BuiltinEntry { arm: TrySet, import_name: "try_set", definition: Declared },
-    BuiltinEntry {
-        arm: WrappingAdd,
+    With: BuiltinEntry { import_name: "with", definition: Declared },
+    TrySet: BuiltinEntry { import_name: "try_set", definition: Declared },
+    WrappingAdd: BuiltinEntry {
         import_name: "wrapping_add",
         operator: some("+"),
         definition: Described(
@@ -1622,8 +1434,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Addition that wraps around on overflow. Import it as the operator: `wrapping_add as +`.",
         ),
     },
-    BuiltinEntry {
-        arm: SaturatingAdd,
+    SaturatingAdd: BuiltinEntry {
         import_name: "saturating_add",
         operator: some("+"),
         definition: Described(
@@ -1631,8 +1442,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Addition that stops at the type's largest value on overflow. Import it as the operator: `saturating_add as +`.",
         ),
     },
-    BuiltinEntry {
-        arm: WrappingSub,
+    WrappingSub: BuiltinEntry {
         import_name: "wrapping_sub",
         operator: some("-"),
         definition: Described(
@@ -1640,8 +1450,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Subtraction that wraps around on overflow. Import it as the operator: `wrapping_sub as -`.",
         ),
     },
-    BuiltinEntry {
-        arm: SaturatingSub,
+    SaturatingSub: BuiltinEntry {
         import_name: "saturating_sub",
         operator: some("-"),
         definition: Described(
@@ -1649,8 +1458,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Subtraction that stops at the type's smallest value on overflow. Import it as the operator: `saturating_sub as -`.",
         ),
     },
-    BuiltinEntry {
-        arm: WrappingMul,
+    WrappingMul: BuiltinEntry {
         import_name: "wrapping_mul",
         operator: some("*"),
         definition: Described(
@@ -1658,8 +1466,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Multiplication that wraps around on overflow. Import it as the operator: `wrapping_mul as *`.",
         ),
     },
-    BuiltinEntry {
-        arm: SaturatingDivide,
+    SaturatingDivide: BuiltinEntry {
         import_name: "saturating_divide",
         operator: some("/"),
         definition: Described(
@@ -1667,8 +1474,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Division that never traps: it saturates where the result would not fit. Import it as the operator: `saturating_divide as /`.",
         ),
     },
-    BuiltinEntry {
-        arm: SaturatingRemainder,
+    SaturatingRemainder: BuiltinEntry {
         import_name: "saturating_remainder",
         operator: some("%"),
         definition: Described(
@@ -1676,43 +1482,37 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "The remainder of division, never trapping. Import it as the operator: `saturating_remainder as %`.",
         ),
     },
-    BuiltinEntry {
-        arm: ToFloat,
+    ToFloat: BuiltinEntry {
         import_name: "to_float",
         definition: Described(
             "fn to_float<T: int>(self: T) -> F",
             "The integer as the nearest float: exact up to 2^53 for `IEEE754Float64` and 2^24 for `IEEE754Float32`, rounded to the nearest representable value beyond that, and never failing. Which float it is comes from where the call sits, as for a float literal: an annotation, a parameter, or the other operand of a float operation. With nothing to say, it is `IEEE754Float64`.",
         ),
     },
-    BuiltinEntry {
-        arm: Render,
+    Render: BuiltinEntry {
         import_name: "render",
         definition: Written("builtin_render.aipl"),
         source: some(RENDER_SOURCE),
     },
-    BuiltinEntry {
-        arm: Distinct,
+    Distinct: BuiltinEntry {
         import_name: "distinct",
         definition: Written("builtin_distinct.aipl"),
         source: some(DISTINCT_SOURCE),
     },
-    BuiltinEntry {
-        arm: Pad,
+    Pad: BuiltinEntry {
         import_name: "pad",
         definition: Written("builtin_pad.aipl"),
         source: some(PAD_SOURCE),
         exports: ["Direction", "Left", "Right"],
     },
-    BuiltinEntry {
-        arm: Tabulate,
+    Tabulate: BuiltinEntry {
         import_name: "tabulate",
         definition: Written("builtin_tabulate.aipl"),
         source: some(TABULATE_SOURCE),
         exports: ["Column"],
         library: "tabulate",
     },
-    BuiltinEntry {
-        arm: ToFixed,
+    ToFixed: BuiltinEntry {
         import_name: "to_fixed",
         definition: Described(
             "fn to_fixed<F>(self: F, digits: u64) -> str",
@@ -1720,8 +1520,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
         ),
         public: false,
     },
-    BuiltinEntry {
-        arm: Equal,
+    Equal: BuiltinEntry {
         import_name: "equal",
         operator: some("=="),
         definition: Described(
@@ -1729,8 +1528,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Whether the two values are equal. Import it as the operator: `equal as ==`.",
         ),
     },
-    BuiltinEntry {
-        arm: NotEqual,
+    NotEqual: BuiltinEntry {
         import_name: "not_equal",
         operator: some("!="),
         definition: Described(
@@ -1738,8 +1536,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Whether the two values differ. Import it as the operator: `not_equal as !=`.",
         ),
     },
-    BuiltinEntry {
-        arm: LessThan,
+    LessThan: BuiltinEntry {
         import_name: "less_than",
         operator: some("<"),
         definition: Described(
@@ -1747,8 +1544,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Whether `a` is less than `b`. Import it as the operator: `less_than as <`.",
         ),
     },
-    BuiltinEntry {
-        arm: GreaterThan,
+    GreaterThan: BuiltinEntry {
         import_name: "greater_than",
         operator: some(">"),
         definition: Described(
@@ -1756,8 +1552,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Whether `a` is greater than `b`. Import it as the operator: `greater_than as >`.",
         ),
     },
-    BuiltinEntry {
-        arm: LessThanOrEqual,
+    LessThanOrEqual: BuiltinEntry {
         import_name: "less_than_or_equal",
         operator: some("<="),
         definition: Described(
@@ -1765,8 +1560,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Whether `a` is less than or equal to `b`. Import it as the operator: `less_than_or_equal as <=`.",
         ),
     },
-    BuiltinEntry {
-        arm: GreaterThanOrEqual,
+    GreaterThanOrEqual: BuiltinEntry {
         import_name: "greater_than_or_equal",
         operator: some(">="),
         definition: Described(
@@ -1774,8 +1568,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Whether `a` is greater than or equal to `b`. Import it as the operator: `greater_than_or_equal as >=`.",
         ),
     },
-    BuiltinEntry {
-        arm: LogicalAnd,
+    LogicalAnd: BuiltinEntry {
         import_name: "logical_and",
         operator: some("&&"),
         definition: Described(
@@ -1783,8 +1576,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Whether both are true; `b` is not evaluated when `a` is false. Import it as the operator: `logical_and as &&`.",
         ),
     },
-    BuiltinEntry {
-        arm: LogicalOr,
+    LogicalOr: BuiltinEntry {
         import_name: "logical_or",
         operator: some("||"),
         definition: Described(
@@ -1792,8 +1584,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Whether either is true; `b` is not evaluated when `a` is true. Import it as the operator: `logical_or as ||`.",
         ),
     },
-    BuiltinEntry {
-        arm: LogicalNot,
+    LogicalNot: BuiltinEntry {
         import_name: "logical_not",
         operator: some("!"),
         definition: Described(
@@ -1801,8 +1592,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Whether `a` is false. Import it as the operator: `logical_not as !`.",
         ),
     },
-    BuiltinEntry {
-        arm: FloatAdd,
+    FloatAdd: BuiltinEntry {
         import_name: "float_add",
         operator: some("+"),
         definition: Described(
@@ -1810,8 +1600,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Addition of IEEE 754 floats of one type; floats and integers never mix. Import it as the operator: `float_add as +`.",
         ),
     },
-    BuiltinEntry {
-        arm: FloatSub,
+    FloatSub: BuiltinEntry {
         import_name: "float_sub",
         operator: some("-"),
         definition: Described(
@@ -1819,8 +1608,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Subtraction of IEEE 754 floats of one type; floats and integers never mix. Import it as the operator: `float_sub as -`.",
         ),
     },
-    BuiltinEntry {
-        arm: FloatMul,
+    FloatMul: BuiltinEntry {
         import_name: "float_mul",
         operator: some("*"),
         definition: Described(
@@ -1828,8 +1616,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Multiplication of IEEE 754 floats of one type; floats and integers never mix. Import it as the operator: `float_mul as *`.",
         ),
     },
-    BuiltinEntry {
-        arm: FloatDivide,
+    FloatDivide: BuiltinEntry {
         import_name: "float_div",
         operator: some("/"),
         definition: Described(
@@ -1837,8 +1624,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Division of IEEE 754 floats of one type; floats and integers never mix. Import it as the operator: `float_div as /`.",
         ),
     },
-    BuiltinEntry {
-        arm: FloatEqual,
+    FloatEqual: BuiltinEntry {
         import_name: "float_equal",
         operator: some("=="),
         definition: Described(
@@ -1846,8 +1632,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Whether the two floats are equal (false when either is NaN). Import it as the operator: `float_equal as ==`.",
         ),
     },
-    BuiltinEntry {
-        arm: FloatNotEqual,
+    FloatNotEqual: BuiltinEntry {
         import_name: "float_not_equal",
         operator: some("!="),
         definition: Described(
@@ -1855,8 +1640,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Whether the two floats differ (true when either is NaN). Import it as the operator: `float_not_equal as !=`.",
         ),
     },
-    BuiltinEntry {
-        arm: FloatLessThan,
+    FloatLessThan: BuiltinEntry {
         import_name: "float_less_than",
         operator: some("<"),
         definition: Described(
@@ -1864,8 +1648,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Whether `a` is less than `b` (false when either is NaN). Import it as the operator: `float_less_than as <`.",
         ),
     },
-    BuiltinEntry {
-        arm: FloatGreaterThan,
+    FloatGreaterThan: BuiltinEntry {
         import_name: "float_greater_than",
         operator: some(">"),
         definition: Described(
@@ -1873,8 +1656,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Whether `a` is greater than `b` (false when either is NaN). Import it as the operator: `float_greater_than as >`.",
         ),
     },
-    BuiltinEntry {
-        arm: FloatLessThanOrEqual,
+    FloatLessThanOrEqual: BuiltinEntry {
         import_name: "float_less_than_or_equal",
         operator: some("<="),
         definition: Described(
@@ -1882,8 +1664,7 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Whether `a` is less than or equal to `b` (false when either is NaN). Import it as the operator: `float_less_than_or_equal as <=`.",
         ),
     },
-    BuiltinEntry {
-        arm: FloatGreaterThanOrEqual,
+    FloatGreaterThanOrEqual: BuiltinEntry {
         import_name: "float_greater_than_or_equal",
         operator: some(">="),
         definition: Described(
@@ -1891,18 +1672,80 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
             "Whether `a` is greater than or equal to `b` (false when either is NaN). Import it as the operator: `float_greater_than_or_equal as >=`.",
         ),
     },
-];
-
-# `BUILTIN_TABLE`, as a function: what the embedding FFI can call.
-pub fn builtin_table() -> BuiltinEntry[] { BUILTIN_TABLE }.test({
-    // Each builtin is listed once.
-    assert(BUILTIN_TABLE$arm.distinct() == BUILTIN_TABLE$arm);
-    assert(BUILTIN_TABLE[0]? == BuiltinEntry {
-        arm: Print,
-        import_name: "print",
+    WrappingIncrement: BuiltinEntry {
+        import_name: "wrapping_increment",
         definition: Declared,
+        operator: some("++"),
+        implementation: some(WrappingAdd),
+    },
+    SaturatingIncrement: BuiltinEntry {
+        import_name: "saturating_increment",
+        definition: Declared,
+        operator: some("++"),
+        implementation: some(SaturatingAdd),
+    },
+    WrappingDecrement: BuiltinEntry {
+        import_name: "wrapping_decrement",
+        definition: Declared,
+        operator: some("--"),
+        implementation: some(WrappingSub),
+    },
+    SaturatingDecrement: BuiltinEntry {
+        import_name: "saturating_decrement",
+        definition: Declared,
+        operator: some("--"),
+        implementation: some(SaturatingSub),
+    },
+    WrappingAddAssign: BuiltinEntry {
+        import_name: "wrapping_add_assign",
+        definition: Declared,
+        operator: some("+="),
+        implementation: some(WrappingAdd),
+    },
+    SaturatingAddAssign: BuiltinEntry {
+        import_name: "saturating_add_assign",
+        definition: Declared,
+        operator: some("+="),
+        implementation: some(SaturatingAdd),
+    },
+    WrappingSubAssign: BuiltinEntry {
+        import_name: "wrapping_sub_assign",
+        definition: Declared,
+        operator: some("-="),
+        implementation: some(WrappingSub),
+    },
+    SaturatingSubAssign: BuiltinEntry {
+        import_name: "saturating_sub_assign",
+        definition: Declared,
+        operator: some("-="),
+        implementation: some(SaturatingSub),
+    },
+    WrappingMulAssign: BuiltinEntry {
+        import_name: "wrapping_mul_assign",
+        definition: Declared,
+        operator: some("*="),
+        implementation: some(WrappingMul),
+    },
+    SaturatingDivideAssign: BuiltinEntry {
+        import_name: "saturating_divide_assign",
+        definition: Declared,
+        operator: some("/="),
+        implementation: some(SaturatingDivide),
+    },
+};
+
+# `BUILTINS`, as a function: what the embedding FFI can call. The rows are those with no
+# `implementation`, in tag order: the ones Rust has an arm for.
+pub fn builtin_table() -> TaggedEntry[] {
+    TAGGED_ENTRIES.filter(|row| row.entry.implementation == none)
+}.test({
+    assert(builtin_table()[0]? == TaggedEntry {
+        tag: Print,
+        entry: BuiltinEntry { import_name: "print", definition: Declared },
     });
     // The builtins only the compiler reaches are marked, and the rest are public.
-    assert(!BUILTIN_TABLE.builtin_imported("builtins", "reserve")?.public);
-    assert(BUILTIN_TABLE.builtin_imported("builtins", "len")?.public);
+    assert(!Reserve.table_entry().public);
+    assert(Len.table_entry().public);
+    // The step and compound forms, which Rust has no arm for, are left out.
+    assert(builtin_table().last()?.tag == FloatGreaterThanOrEqual);
 })

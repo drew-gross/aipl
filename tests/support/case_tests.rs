@@ -258,6 +258,7 @@ case_tests! {
     cases_enum_dict_err_key_not_a_case = "cases/enum_dict/err_key_not_a_case",
     cases_enum_dict_err_missing_case = "cases/enum_dict/err_missing_case",
     cases_enum_dict_err_repeated_case = "cases/enum_dict/err_repeated_case",
+    cases_enum_dict_field_and_generic = "cases/enum_dict/field_and_generic",
     cases_enum_dict_total_lookup = "cases/enum_dict/total_lookup",
     cases_equality_arrays = "cases/equality/arrays",
     cases_equality_err_fn_eq = "cases/equality/err_fn_eq",

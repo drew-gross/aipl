@@ -55,7 +55,7 @@ pub fn let_else_only(self: Expr) -> LintHit? {
         "fn f(xs: i64[]) -> i64? { let [x] = xs else { return none; }; some(x) }",
         "let_else_only",
     )?.shown() == [
-        """this `else` only gives up with none — write "let x = xs.Builtin(Only)()?;" and drop the block""",
+        """this `else` only gives up with none — write "let x = xs.Only()?;" and drop the block""",
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64? { let [x] = xs else { return none; }; some(x) }",
@@ -67,7 +67,7 @@ pub fn let_else_only(self: Expr) -> LintHit? {
         "fn f(xs: i64[]) -> i64? { let [_] = xs else { return none; }; some(1) }",
         "let_else_only",
     )?.shown() == [
-        """this `else` only gives up with none — write "xs.Builtin(Only)()?;" and drop the block""",
+        """this `else` only gives up with none — write "xs.Only()?;" and drop the block""",
     ]);
 
     // A hand-written `if let` is the same tree.
@@ -75,7 +75,7 @@ pub fn let_else_only(self: Expr) -> LintHit? {
         "fn f(xs: i64[]) -> i64? { if (let [x] = xs) { some(x) } else { return none; } }",
         "let_else_only",
     )?.shown() == [
-        """this `else` only gives up with none — write "let x = xs.Builtin(Only)()?;" and drop the block""",
+        """this `else` only gives up with none — write "let x = xs.Only()?;" and drop the block""",
     ]);
 
     // The value taken apart is quoted as it was written, where a method can follow it.
@@ -83,13 +83,13 @@ pub fn let_else_only(self: Expr) -> LintHit? {
         "fn f(p: P) -> i64? { let [x] = p.xs else { return none; }; some(x) }",
         "let_else_only",
     )?.shown() == [
-        """this `else` only gives up with none — write "let x = p.xs.Builtin(Only)()?;" and drop the block""",
+        """this `else` only gives up with none — write "let x = p.xs.Only()?;" and drop the block""",
     ]);
     assert(lint_with_unfilled(
         "fn f(o: i64[]?) -> i64? { let [x] = o? else { return none; }; some(x) }",
         "let_else_only",
     )?.shown() == [
-        """this `else` only gives up with none — write "let x = o?.Builtin(Only)()?;" and drop the block""",
+        """this `else` only gives up with none — write "let x = o?.Only()?;" and drop the block""",
     ]);
 
     // Shapes the lint must leave alone.

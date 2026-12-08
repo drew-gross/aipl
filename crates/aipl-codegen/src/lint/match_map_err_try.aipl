@@ -51,13 +51,13 @@ pub fn match_map_err_try(self: Expr) -> LintHit? {
         "fn f(r: i64!str) -> i64!P { match (r) { ok(v) => ok(v + 1), err(e) => err(P { m: e }) } }",
         "match_map_err_try",
     )?.shown() == [
-        """this `match` only rebuilds the error and otherwise carries on with the value — write "let v = r.Builtin(MapErr)(|e| ..)?;" and continue with the `ok` arm's body""",
+        """this `match` only rebuilds the error and otherwise carries on with the value — write "let v = r.MapErr(|e| ..)?;" and continue with the `ok` arm's body""",
     ]);
     assert(lint_with_unfilled(
         "fn f(r: i64!str) -> i64!P { match (r) { err(e) => err(g(e)), ok(v) => ok(v + 1) } }",
         "match_map_err_try",
     )?.shown() == [
-        """this `match` only rebuilds the error and otherwise carries on with the value — write "let v = r.Builtin(MapErr)(|e| ..)?;" and continue with the `ok` arm's body""",
+        """this `match` only rebuilds the error and otherwise carries on with the value — write "let v = r.MapErr(|e| ..)?;" and continue with the `ok` arm's body""",
     ]);
 
     // A destructuring `ok` pattern becomes the `let`'s.
@@ -65,7 +65,7 @@ pub fn match_map_err_try(self: Expr) -> LintHit? {
         "fn f(r: Pt!str) -> i64!P { match (r) { ok(Pt { x }) => ok(x), err(e) => err(g(e)) } }",
         "match_map_err_try",
     )?.shown() == [
-        """this `match` only rebuilds the error and otherwise carries on with the value — write "let Pt { x } = r.Builtin(MapErr)(|e| ..)?;" and continue with the `ok` arm's body""",
+        """this `match` only rebuilds the error and otherwise carries on with the value — write "let Pt { x } = r.MapErr(|e| ..)?;" and continue with the `ok` arm's body""",
     ]);
 
     // Not the shape: the error is handed back unchanged (a plain `?`), the `err` arm leaves

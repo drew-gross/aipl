@@ -33,7 +33,7 @@ import {
     logical_or as ||,
     not_equal as !=,
 } from builtins;
-import { Len, Map, Repeat } from "../builtin_table.aipl";
+import { Builtin, Len, Map, Repeat } from "../builtin_table.aipl";
 import {
     ArrayLit,
     Bool,
@@ -57,23 +57,22 @@ import {
 import { expr_text, operand_text } from "./expr_text.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, Named, shown } from "./lint_hit.aipl";
-import { Builtin } from "./spelling.aipl";
 
 # The hit for the call `self`, when it is a `map` over a function that ignores its argument.
 pub fn map_constant_repeat(self: Call(_, arguments, _, callee)) -> LintHit? {
-    if (callee != Map) { return none; };
+    if (callee != Builtin(Map)) { return none; };
 
     let [receiver, lambda] = arguments else { return none; };
     let Lambda([parameter], constant, []) = lambda.kind else { return none; };
     if (receiver.is_range() || !constant.is_constant(parameter.binding.binders())) { return none; };
     some(LintHit {
         named: [
-            Named { text: `"`, builtin: Builtin(Map) },
+            Named { text: `"`, builtin: Map },
             Named {
                 text: `" with a function that ignores its argument builds the same value once per element — for a sequence, write "[{constant.expr_text()}].`,
-                builtin: Builtin(Repeat),
+                builtin: Repeat,
             },
-            Named { text: `({receiver.operand_text()}.`, builtin: Builtin(Len) },
+            Named { text: `({receiver.operand_text()}.`, builtin: Len },
         ],
         tail: `())"`,
         span: lambda.span,
@@ -83,21 +82,21 @@ pub fn map_constant_repeat(self: Call(_, arguments, _, callee)) -> LintHit? {
 
     // A literal, a name, a construction and an array literal of those are constant.
     assert(lint_with_unfilled("fn f() { xs.map(|x| 0) }", "map_constant_repeat")?.shown() == [
-        `"Builtin(Map)" with a function that ignores its argument builds the same value once per element — for a sequence, write "[0].Builtin(Repeat)(xs.Builtin(Len)())"`,
+        `"Map" with a function that ignores its argument builds the same value once per element — for a sequence, write "[0].Repeat(xs.Len())"`,
     ]);
     assert(lint_with_unfilled("fn f() { xs.map(|x| c) }", "map_constant_repeat")?.shown() == [
-        `"Builtin(Map)" with a function that ignores its argument builds the same value once per element — for a sequence, write "[c].Builtin(Repeat)(xs.Builtin(Len)())"`,
+        `"Map" with a function that ignores its argument builds the same value once per element — for a sequence, write "[c].Repeat(xs.Len())"`,
     ]);
     assert(lint_with_unfilled("""fn f() { xs.map(|x| "") }""", "map_constant_repeat")?.shown() == [
-        `"Builtin(Map)" with a function that ignores its argument builds the same value once per element — for a sequence, write "[""].Builtin(Repeat)(xs.Builtin(Len)())"`,
+        `"Map" with a function that ignores its argument builds the same value once per element — for a sequence, write "[""].Repeat(xs.Len())"`,
     ]);
     assert(lint_with_unfilled("fn f() { xs.map(|x| [c, 1]) }", "map_constant_repeat")?.shown() == [
-        `"Builtin(Map)" with a function that ignores its argument builds the same value once per element — for a sequence, write "[[c, 1]].Builtin(Repeat)(xs.Builtin(Len)())"`,
+        `"Map" with a function that ignores its argument builds the same value once per element — for a sequence, write "[[c, 1]].Repeat(xs.Len())"`,
     ]);
 
     // An iterable that is a call is written out.
     assert(lint_with_unfilled("fn f() { g().map(|x| 0) }", "map_constant_repeat")?.shown() == [
-        `"Builtin(Map)" with a function that ignores its argument builds the same value once per element — for a sequence, write "[0].Builtin(Repeat)(g().Builtin(Len)())"`,
+        `"Map" with a function that ignores its argument builds the same value once per element — for a sequence, write "[0].Repeat(g().Len())"`,
     ]);
 
     // The hit points at the function.

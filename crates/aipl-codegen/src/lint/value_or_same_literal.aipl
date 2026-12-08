@@ -25,7 +25,7 @@ import {
     not_equal as !=,
     value_or,
 } from builtins;
-import { Equal, IsNoneOr, IsSomeAnd, NotEqual } from "../builtin_table.aipl";
+import { Builtin, Equal, IsNoneOr, IsSomeAnd, NotEqual } from "../builtin_table.aipl";
 import { Call } from "../expr.aipl";
 import { expr_text, operand_text } from "./expr_text.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
@@ -34,9 +34,9 @@ import { fill, is_literal } from "./value_or_compare.aipl";
 
 # The hit for the comparison `self`, when it compares a `value_or` of a literal with that literal.
 pub fn value_or_same_literal(self: Call(_, args, _, callee)) -> LintHit? {
-    let (builtin, operator) = if (callee == Equal) {
+    let (builtin, operator) = if (callee == Builtin(Equal)) {
         (IsNoneOr, "==")
-    } else if (callee == NotEqual) {
+    } else if (callee == Builtin(NotEqual)) {
         (IsSomeAnd, "!=")
     } else {
         return none;
@@ -50,7 +50,7 @@ pub fn value_or_same_literal(self: Call(_, args, _, callee)) -> LintHit? {
         return none;
     };
     if (!default.is_literal() || default.kind != literal.kind) { return none; };
-    let what = if (callee == Equal) {
+    let what = if (callee == Builtin(Equal)) {
         "none or that literal"
     } else {
         "present and not that literal"
@@ -67,13 +67,13 @@ pub fn value_or_same_literal(self: Call(_, args, _, callee)) -> LintHit? {
         "fn f(x: i64?) -> bool { x.value_or(0) == 0 }",
         "value_or_same_literal",
     )?.shown() == [
-        `\`value_or\` of a literal compared with that literal asks for none or that literal — write "x.Builtin(IsNoneOr)(|value| value == 0)"`,
+        `\`value_or\` of a literal compared with that literal asks for none or that literal — write "x.IsNoneOr(|value| value == 0)"`,
     ]);
     assert(lint_with_unfilled(
         "fn f(x: i64?) -> bool { x.value_or(0) != 0 }",
         "value_or_same_literal",
     )?.shown() == [
-        `\`value_or\` of a literal compared with that literal asks for present and not that literal — write "x.Builtin(IsSomeAnd)(|value| value != 0)"`,
+        `\`value_or\` of a literal compared with that literal asks for present and not that literal — write "x.IsSomeAnd(|value| value != 0)"`,
     ]);
 
     // Either operand order, the call form, a call as the receiver, and every kind of literal.
@@ -81,19 +81,19 @@ pub fn value_or_same_literal(self: Call(_, args, _, callee)) -> LintHit? {
         "fn f(x: char?) -> bool { '.' == x.value_or('.') }",
         "value_or_same_literal",
     )?.shown() == [
-        `\`value_or\` of a literal compared with that literal asks for none or that literal — write "x.Builtin(IsNoneOr)(|value| value == '.')"`,
+        `\`value_or\` of a literal compared with that literal asks for none or that literal — write "x.IsNoneOr(|value| value == '.')"`,
     ]);
     assert(lint_with_unfilled(
         """fn f(x: str?) -> bool { value_or(x, "") == "" }""",
         "value_or_same_literal",
     )?.shown() == [
-        `\`value_or\` of a literal compared with that literal asks for none or that literal — write "x.Builtin(IsNoneOr)(|value| value == "")"`,
+        `\`value_or\` of a literal compared with that literal asks for none or that literal — write "x.IsNoneOr(|value| value == "")"`,
     ]);
     assert(lint_with_unfilled(
         "fn f() -> bool { g().value_or(false) == false }",
         "value_or_same_literal",
     )?.shown() == [
-        `\`value_or\` of a literal compared with that literal asks for none or that literal — write "g().Builtin(IsNoneOr)(|value| value == false)"`,
+        `\`value_or\` of a literal compared with that literal asks for none or that literal — write "g().IsNoneOr(|value| value == false)"`,
     ]);
 
     // The hit points at the fill.

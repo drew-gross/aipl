@@ -13,7 +13,7 @@
 # The hit points at the `==`, a short line the formatter keeps in place.
 
 import { as_case, equal as ==, is_empty, not_equal as != } from builtins;
-import { CaseOf, Equal } from "../builtin_table.aipl";
+import { Builtin, CaseOf, Equal } from "../builtin_table.aipl";
 import { Call, Expr, Ident } from "../expr.aipl";
 import { is_binder_name } from "../pat.aipl";
 import { lint_with_messages } from "./lint.aipl";
@@ -22,7 +22,7 @@ import { receiver_text } from "./option_match.aipl";
 
 # The advice for the call `self`, when it is `==` between a `case_of()` and a case written by name.
 pub fn case_of_equal_matches(self: Call(_, operands, _, callee)) -> LintHit? {
-    if (callee != Equal) { return none; };
+    if (callee != Builtin(Equal)) { return none; };
     let [left, right] = operands else { return none; };
     let read = if (left.case_read() != none) { left } else { right };
     let case_name = (if (read == left) { right } else { left }).written_case()?;
@@ -75,7 +75,7 @@ pub fn case_of_equal_matches(self: Call(_, operands, _, callee)) -> LintHit? {
 
 # The value `self` reads the case of, when it is a one-argument `case_of(..)` call.
 fn case_read(self: Expr) -> Expr? {
-    let Call(_, [value], _, CaseOf) = self.kind else { return none; };
+    let Call(_, [value], _, Builtin(CaseOf)) = self.kind else { return none; };
     some(value)
 }
 

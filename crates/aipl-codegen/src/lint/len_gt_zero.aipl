@@ -31,6 +31,7 @@ import {
     not_equal as !=,
 } from builtins;
 import {
+    Builtin,
     Callee,
     GreaterThan,
     IsEmpty,
@@ -60,28 +61,28 @@ pub fn len_gt_zero(self: Call(_, args, _, callee)) -> LintHit? {
     assert(lint_with_unfilled(
         "fn f(x: i64[]) -> bool { x.len() > 0 && x.is_nonempty() }",
         "len_gt_zero",
-    )?.shown() == [`a length compared against 0 — use "x.Builtin(IsNonempty)()"`]);
+    )?.shown() == [`a length compared against 0 — use "x.IsNonempty()"`]);
 
     // A call as the receiver is written out, and a missing import is named.
     assert(lint_with_unfilled(
         "fn f(x: i64[]) -> bool { len(x) > 0 && x.is_nonempty() }",
         "len_gt_zero",
-    )?.shown() == [`a length compared against 0 — use "x.Builtin(IsNonempty)()"`]);
+    )?.shown() == [`a length compared against 0 — use "x.IsNonempty()"`]);
     assert(lint_with_unfilled(
         "fn f(x: i64[]) -> bool { f(x).len() > 0 && x.is_nonempty() }",
         "len_gt_zero",
-    )?.shown() == [`a length compared against 0 — use "f(x).Builtin(IsNonempty)()"`]);
+    )?.shown() == [`a length compared against 0 — use "f(x).IsNonempty()"`]);
 
     // An operator use is parenthesized to stay the receiver, and a form with no text is a placeholder.
     assert(lint_with_unfilled(
         "fn f(a: i64[], b: i64[]) -> bool { (a + b).len() > 0 && a.is_nonempty() }",
         "len_gt_zero",
-    )?.shown() == [`a length compared against 0 — use "(a + b).Builtin(IsNonempty)()"`]);
+    )?.shown() == [`a length compared against 0 — use "(a + b).IsNonempty()"`]);
     assert(lint_with_unfilled(
         "fn f(a: i64[], b: i64[], c: bool) -> bool { (if (c) { a } else { b }).len() > 0 && a.is_nonempty() }",
         "len_gt_zero",
     )?.shown() == [
-        "a length compared against 0 — use \"(if (c) { a } else { b }).Builtin(IsNonempty)()\"",
+        "a length compared against 0 — use \"(if (c) { a } else { b }).IsNonempty()\"",
     ]);
 
     assert(
@@ -96,11 +97,11 @@ pub fn len_gt_zero(self: Call(_, args, _, callee)) -> LintHit? {
     assert(lint_with_unfilled(
         "fn f(x: i64[]) -> bool { !x.is_empty() && x.is_nonempty() }",
         "len_gt_zero",
-    )?.shown() == [`a negated emptiness test — use "x.Builtin(IsNonempty)()"`]);
+    )?.shown() == [`a negated emptiness test — use "x.IsNonempty()"`]);
     assert(lint_with_unfilled(
         "fn f(x: i64[]) -> bool { 0 < x.len() && x.is_nonempty() }",
         "len_gt_zero",
-    )?.shown() == [`a length compared against 0 — use "x.Builtin(IsNonempty)()"`]);
+    )?.shown() == [`a length compared against 0 — use "x.IsNonempty()"`]);
     assert(lint_with_unfilled("fn f(x: i64[]) -> bool { 0 > x.len() }", "len_gt_zero")?.is_empty());
     assert(lint_with_unfilled("fn f(x: i64[]) -> bool { 1 < x.len() }", "len_gt_zero")?.is_empty());
     assert(
@@ -110,7 +111,7 @@ pub fn len_gt_zero(self: Call(_, args, _, callee)) -> LintHit? {
         )?.is_empty(),
     );
     assert(lint_with_unfilled("fn f(x: i64[]) -> bool { x.len() > 0 }", "len_gt_zero")?.shown() == [
-        `a length compared against 0 — use "x.Builtin(IsNonempty)()"`,
+        `a length compared against 0 — use "x.IsNonempty()"`,
     ]);
     assert(
         lint_with_unfilled("fn f(x: i64[]) -> bool { x.len() >= 1 }", "len_gt_zero")?.is_empty(),
@@ -120,9 +121,9 @@ pub fn len_gt_zero(self: Call(_, args, _, callee)) -> LintHit? {
 # The receiver of the emptiness test the one argument `self` negates, when `callee` is `!` and it is
 # `!x.is_empty()`.
 fn negated_emptiness(self: Expr[], callee: Callee) -> Expr? {
-    if (callee != LogicalNot) { return none; };
+    if (callee != Builtin(LogicalNot)) { return none; };
     let Call(_, args, _, inner) = self[0]?.kind.as_case::<Call>()?;
-    if (args.len() != 1 || inner != IsEmpty) { return none; };
+    if (args.len() != 1 || inner != Builtin(IsEmpty)) { return none; };
     args[0]
 }
 
@@ -130,8 +131,8 @@ fn negated_emptiness(self: Expr[], callee: Callee) -> Expr? {
 # `x.len() > 0`, when `callee` is the comparison.
 fn length_against_zero(self: Expr[], callee: Callee) -> Expr? {
     let [left, right] = self else { return none; };
-    if (callee == LessThan && left.is_zero()) { return right.length_receiver(); };
-    if (callee == GreaterThan && right.is_zero()) { return left.length_receiver(); };
+    if (callee == Builtin(LessThan) && left.is_zero()) { return right.length_receiver(); };
+    if (callee == Builtin(GreaterThan) && right.is_zero()) { return left.length_receiver(); };
     none
 }
 
@@ -140,6 +141,6 @@ fn length_against_zero(self: Expr[], callee: Callee) -> Expr? {
 # free call `len(x)`.
 fn length_receiver(self: Expr) -> Expr? {
     let Call(_, args, _, callee) = self.kind.as_case::<Call>()?;
-    if (callee != Len || args.len() != 1) { return none; };
+    if (callee != Builtin(Len) || args.len() != 1) { return none; };
     args[0]
 }

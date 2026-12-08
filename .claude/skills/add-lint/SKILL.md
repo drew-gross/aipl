@@ -50,10 +50,10 @@ blocks with it, and add any new file to `DOGFOOD_SOURCE_FILES`.
 
 A "don't reimplement `foo()`" lint tells the author to call a function. The
 lint cannot know how the linted file spells it (alias, or not imported at all),
-and it must not try: it says **which** builtin by its tag (`Len`, `IsCase`, a
-`Callee` from `builtin_table.aipl`), never how it is written. Return
+and it must not try: it says **which** builtin by its `BuiltinTag` (`Len`, `IsCase`, from
+`builtin_table.aipl`), never how it is written. Return
 `LintHit[]` — `unfilled(IsCase, before, after, span)`; a message that names
-several builtins is a `Named { text, builtin: Builtin(Tag) }` per builtin — and
+several builtins is a `Named { text, builtin: Tag }` per builtin — and
 let the caller hydrate it with `filled` / `unfilled_hits`. `spelling.aipl` then
 writes each builtin the way the file can take it (the name it already imports it
 under; else the preferred spelling — the operator for an operator builtin — with
@@ -61,9 +61,11 @@ the import added to the message), and when the name is bound to something else i
 free one (`builtin_any`); an operator whose flavor does not match is not advised at all.
 Advice that names the builtin a function *is* (`any` inside `fn any`) is dropped, since it
 would have the function call itself.
-A lint finds a call by its `callee` tag (`Call(_, args, _, Map)`), never by the name the file
-wrote; a function value is tagged the same way (`Ident(_, IsSome)`), and an `Ident` is compared
-with `kind.is_ident(name)`, not `== Ident(name)`, since its tag differs. Every flavor of an operator
+A lint finds a call by its callee (`Call(_, args, _, Builtin(Map))`), never by the name the file
+wrote; a function value is tagged the same way (`Ident(_, Builtin(IsSome))`), and an `Ident` is compared
+with `kind.is_ident(name)`, not `== Ident(name)`, since its tag differs. A callee is `Builtin(tag)` for an
+importable builtin and one of the reserved cases (`Some`, `Ok`, `Assert`, ...) otherwise; `callee.builtin_tag()`
+is the tag as an optional, and `tag.table_entry()` is the builtin's entry (`import_name`, `library`, ...). Every flavor of an operator
 is a builtin with a tag of its own, the compound and step forms included (`WrappingAdd`,
 `WrappingAddAssign`, `WrappingIncrement`; see `step_by_one`), so advice names the flavor of the call
 it read. Register the lint in `lint.aipl` in its unfilled form.

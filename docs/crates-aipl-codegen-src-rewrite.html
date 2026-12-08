@@ -40,7 +40,7 @@
 
             </li>
 
-            <li id="item-OfBuiltin"><code>OfBuiltin(callee: Callee)</code>
+            <li id="item-OfBuiltin"><code>OfBuiltin(tag: BuiltinTag)</code>
 
 
             </li>
@@ -113,7 +113,7 @@
             <a class="anchor" href="#item-operator_implementation">operator_implementation</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn operator_implementation(self: str) -&#62; Callee?</code></pre>
+          <pre class="signature"><code>fn operator_implementation(self: str) -&#62; BuiltinTag?</code></pre>
 
           <div class="doc"><p>The builtin whose implementation the operator builtin named <code>self</code> runs: the step and compound forms share the plain operator's, the rest are their own.</p></div>
 
@@ -308,7 +308,7 @@
             <a class="anchor" href="#item-qualifier">qualifier</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn qualifier(__spat$13527: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
+          <pre class="signature"><code>fn qualifier(__spat$13342: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
 
           <div class="doc"><p>The variant a bare <code>V</code> names, if <code>V.member</code> is one of its cases and <code>V</code> is not a local.</p></div>
 

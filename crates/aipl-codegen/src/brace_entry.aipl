@@ -16,7 +16,7 @@ import {
     try_map,
     value_or_err,
 } from builtins;
-import { EnumDictOf } from "./builtin_table.aipl";
+import { Builtin, EnumDictOf } from "./builtin_table.aipl";
 import {
     ArrayLit,
     Call,
@@ -118,7 +118,7 @@ pub fn enum_dict_literal(entries: BraceEntry[], span: Span) -> Expr!ParseError {
             Synthesized,
             [at(ArrayLit(cases), span), at(Lambda([key], body), span)],
             false,
-            EnumDictOf,
+            Builtin(EnumDictOf),
         ),
         span,
     ))

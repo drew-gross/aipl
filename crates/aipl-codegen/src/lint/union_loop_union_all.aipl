@@ -66,7 +66,7 @@ import {
     value_or,
     wrapping_add as +,
 } from builtins;
-import { Callee, Map, ToSet, Union, UnionAll } from "../builtin_table.aipl";
+import { Builtin, BuiltinTag, Map, ToSet, Union, UnionAll } from "../builtin_table.aipl";
 import { Assign, Call, Expr, SetLit, is_ident } from "../expr.aipl";
 import { Function } from "../item.aipl";
 import { Set, Unordered, type_text } from "../ty.aipl";
@@ -84,19 +84,19 @@ pub fn union_loop_union_all(Function { body }) -> LintHit[] {
         "fn f(xs: #{i64}[]) -> #{i64} { mut out = #{}; for (let s : xs) { set out = out.union(s); } out }",
         union_loop_union_all,
     )?.shown() == [
-        `"out" is seeded empty and unioned into by this loop a set at a time and nothing else — write "mut out = xs.Builtin(UnionAll)();" and drop the loop`,
+        `"out" is seeded empty and unioned into by this loop a set at a time and nothing else — write "mut out = xs.UnionAll();" and drop the loop`,
     ]);
     assert(lint_function_unfilled(
         "fn f(xs: #{i64}[]) -> #{i64} { mut out = #{}; for (let s : xs) { set out = out.union(g(s)); } out }",
         union_loop_union_all,
     )?.shown() == [
-        `"out" is seeded empty and unioned into by this loop a set at a time and nothing else — write "mut out = xs.Builtin(Map)(|s| ..).Builtin(UnionAll)();" and drop the loop`,
+        `"out" is seeded empty and unioned into by this loop a set at a time and nothing else — write "mut out = xs.Map(|s| ..).UnionAll();" and drop the loop`,
     ]);
     assert(lint_function_unfilled(
         "fn f(xs: #{i64}[]) -> #{i64} { mut out = #{}; for (let s : xs) { set out = g(s).union(out); } out }",
         union_loop_union_all,
     )?.shown() == [
-        `"out" is seeded empty and unioned into by this loop a set at a time and nothing else — write "mut out = xs.Builtin(Map)(|s| ..).Builtin(UnionAll)();" and drop the loop`,
+        `"out" is seeded empty and unioned into by this loop a set at a time and nothing else — write "mut out = xs.Map(|s| ..).UnionAll();" and drop the loop`,
     ]);
 
     // An element at a time is `to_set`, whatever the accumulator's order, and the
@@ -105,13 +105,13 @@ pub fn union_loop_union_all(Function { body }) -> LintHit[] {
         "fn f(xs: #{i64}[]) -> #{i64} { mut out: #{i64} = #{}; for (let s : xs) { set out = out.union(#{s}); } out }",
         union_loop_union_all,
     )?.shown() == [
-        `"out" is seeded empty and unioned into by this loop an element at a time and nothing else — write "mut out: #\{i64\} = xs.Builtin(ToSet)();" and drop the loop`,
+        `"out" is seeded empty and unioned into by this loop an element at a time and nothing else — write "mut out: #\{i64\} = xs.ToSet();" and drop the loop`,
     ]);
     assert(lint_function_unfilled(
         "fn f(xs: #{i64}[]) -> #{i64} { mut out: #>{i64} = #{}; for (let s : xs) { set out = out.union(#{g(s)}); } out }",
         union_loop_union_all,
     )?.shown() == [
-        `"out" is seeded empty and unioned into by this loop an element at a time and nothing else — write "mut out: #>\{i64\} = xs.Builtin(Map)(|s| ..).Builtin(ToSet)();" and drop the loop`,
+        `"out" is seeded empty and unioned into by this loop an element at a time and nothing else — write "mut out: #>\{i64\} = xs.Map(|s| ..).ToSet();" and drop the loop`,
     ]);
 
     // Imports the file lacks are named, and an alias is followed.
@@ -470,7 +470,7 @@ fn unioned(self: SeededLoop) -> LintHit? {
     // The expression unioned into the accumulator by `value`, when `value` is a union of
     // the accumulator with exactly one other thing: `out.union(out)` is `out`, and a
     // union of two other things is not a fold onto this binding at all.
-    let Call(_, [first, second], _, Union) = value.kind else { return none; };
+    let Call(_, [first, second], _, Builtin(Union)) = value.kind else { return none; };
     let operand = if (first.kind.is_ident(self.name) && !second.kind.is_ident(self.name)) {
         second
     } else if (second.kind.is_ident(self.name) && !first.kind.is_ident(self.name)) {
@@ -492,7 +492,7 @@ fn unioned(self: SeededLoop) -> LintHit? {
 
     // Unioning the loop variable itself is the identity map, which the pipeline just
     // leaves out.
-    let maps: (Callee, str)? = if (!mapped.kind.is_ident(self.variable)) {
+    let maps: (BuiltinTag, str)? = if (!mapped.kind.is_ident(self.variable)) {
         some((Map, `(|{self.variable}| ..)`))
     } else {
         none

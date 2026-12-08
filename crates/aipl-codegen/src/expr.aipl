@@ -23,7 +23,15 @@ import {
     value_or,
     zip,
 } from builtins;
-import { Callee, Len, Local, TemplateConcat, Unresolved } from "./builtin_table.aipl";
+import {
+    Builtin,
+    Callee,
+    Len,
+    Local,
+    TemplateConcat,
+    Unresolved,
+    arm_name,
+} from "./builtin_table.aipl";
 import { Ctor, Pat, Wildcard, pat_bindings, show_pat } from "./pat.aipl";
 import { I64 } from "./prim.aipl";
 import {
@@ -581,11 +589,12 @@ fn show_arms(self: MatchArm[]) -> str { self$show_arm().join(sep=", ") }
 fn shown(self: CallName, callee: Callee) -> str {
     match (self) {
         Spelled(text) => text,
-        Synthesized => `<{callee.case_name()}>`,
+        Synthesized => `<{callee.arm_name()}>`,
     }
 }.test({
-    assert(Spelled("f").shown(Len) == "f");
+    assert(Spelled("f").shown(Builtin(Len)) == "f");
     assert(Synthesized.shown(TemplateConcat) == "<TemplateConcat>");
+    assert(Synthesized.shown(Builtin(Len)) == "<Len>");
 })
 
 # A call, in the spelling its `method_style` flag says was written.

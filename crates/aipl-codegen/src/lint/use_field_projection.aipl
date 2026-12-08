@@ -32,7 +32,7 @@ import {
     logical_not as !,
     logical_or as ||,
 } from builtins;
-import { Map, is_method_callable } from "../builtin_table.aipl";
+import { Builtin, Map, is_method_callable } from "../builtin_table.aipl";
 import { Call, Expr, Field, Ident, Lambda, synthesized_name, written } from "../expr.aipl";
 import { is_operator_name } from "../is_operator_name.aipl";
 import { operand_text } from "./expr_text.aipl";
@@ -44,7 +44,7 @@ import { slot_shown } from "./places.aipl";
 # The advice for the call `self`, when it is a `map` whose function is a `$` projection, at that
 # function.
 pub fn use_field_projection(self: Call) -> LintHit? {
-    let Call(_, [receiver, argument], _, Map) = self else { return none; };
+    let Call(_, [receiver, argument], _, Builtin(Map)) = self else { return none; };
     let items = receiver.operand_text();
     if (let Ident(function, callee) = argument.kind) {
         if (!callee.is_method_callable()) { return none; };

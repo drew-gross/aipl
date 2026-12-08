@@ -82,6 +82,7 @@ Run it in a second: `cargo run -q -- check crates/aipl-mono/src/builtin_<name>.a
 
 | file | edit |
 |---|---|
+| `crates/aipl-codegen/src/builtin_table.aipl` | a `BuiltinTag` case (after the last importable one; the step and compound operator flavors stay last) and its entry in `BUILTINS`: the literal is total, so a missing entry is a compile error; `embed` the file's text and give the entry `source: some(..)` for a builtin written in AIPL |
 | `crates/aipl-syntax/src/callee.rs` | a `Callee::<Name>` arm and its `"__builtin_<name>"` in `Callee::name` |
 | `crates/aipl-syntax/src/builtin.rs` | `Builtin::aipl(Callee::<Name>, "builtin_<name>.aipl")` in `BUILTINS` — the one table of everything about a builtin: which callee, and where its signature and docs are |
 | `crates/aipl-syntax/src/lib.rs` | `<name>` in the `// NOTE:` list of AIPL-implemented builtins in `BUILTIN_SIGNATURES` |
@@ -197,7 +198,7 @@ confirm `aipl check --fix` keeps the marker on that line.
  {, importing `find_if` from builtins} (or append #[allow] to this line to keep it)"
 ```
 
-Name the builtin by its tag in the advice (`Named { text, builtin: Builtin(FindIf) }`), so the
+Name the builtin by its tag in the advice (`Named { text, builtin: FindIf }`), so the
 framework writes the file's spelling and the import the file lacks. Splice a receiver
 back into the advice only when `spans_its_text` says its span covers its text —
 otherwise write the `<iterable>` placeholder, because a call's span stops before

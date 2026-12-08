@@ -79,7 +79,7 @@ pub fn char_set_literal(self: Expr) -> LintHit? {
     assert(lint_with_unfilled(
         "fn f() -> #{char} { #{'a', 'b', 'c'} }",
         "char_set_literal",
-    )?.shown() == ["""a char set of 3 elements spelled out — write `"abc".Builtin(ToSet)()`"""]);
+    )?.shown() == ["""a char set of 3 elements spelled out — write `"abc".ToSet()`"""]);
 
     // The file's spelling of `to_set`, or the import to add.
 
@@ -87,9 +87,7 @@ pub fn char_set_literal(self: Expr) -> LintHit? {
     assert(lint_with_unfilled(
         """fn f() -> #{char} { #{'"', '\\', '\n', 'x'} }""",
         "char_set_literal",
-    )?.shown() == [
-        """a char set of 4 elements spelled out — write `"\"\\\nx".Builtin(ToSet)()`""",
-    ]);
+    )?.shown() == ["""a char set of 4 elements spelled out — write `"\"\\\nx".ToSet()`"""]);
 
     // Two elements are a tie, an ordered set is another thing, a character with no spelling and
     // a literal broken over lines are left alone.
@@ -128,9 +126,9 @@ pub fn char_set_literal(self: Expr) -> LintHit? {
         """,
         "char_set_literal",
     )?.shown() == [
-        """a char set of 3 elements spelled out — write `"abc".Builtin(ToSet)()`""",
-        """a char set of 10 elements spelled out — write `"0123456789".Builtin(ToSet)()`""",
-        """a char set of 5 elements spelled out — write `"\"\\'\n\t".Builtin(ToSet)()`""",
+        """a char set of 3 elements spelled out — write `"abc".ToSet()`""",
+        """a char set of 10 elements spelled out — write `"0123456789".ToSet()`""",
+        """a char set of 5 elements spelled out — write `"\"\\'\n\t".ToSet()`""",
     ]);
 
     // `#[allow]` keeps the longhand, and the rewrite it asks for agrees with it.

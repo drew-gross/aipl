@@ -829,7 +829,7 @@
             <a class="anchor" href="#item-matches_expr">matches_expr</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn matches_expr(__spat$78065: Parts, kids: Ast[], src: str, tsp: Span, sp: Span) -&#62; Expr!ParseError</code></pre>
+          <pre class="signature"><code>fn matches_expr(__spat$78099: Parts, kids: Ast[], src: str, tsp: Span, sp: Span) -&#62; Expr!ParseError</code></pre>
 
           <div class="doc"><p><code>matches (e) { P | Q }</code>: the scrutinee, and one arm per alternative with <code>true</code> for its body. The <code>false</code> of the other cases is <code>desugar.aipl</code>'s to add. An alternative binds no name, since nothing reads it: it says <code>..</code> or <code>_</code> for what it does not care about.</p></div>
 
@@ -889,7 +889,7 @@
             <a class="anchor" href="#item-shim_head">shim_head</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn shim_head(src: str, __spat$80996: Parts, sp: Span) -&#62; ShimHead!ParseError</code></pre>
+          <pre class="signature"><code>fn shim_head(src: str, __spat$81030: Parts, sp: Span) -&#62; ShimHead!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -1617,7 +1617,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-is_plain_index">is_plain_index</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn is_plain_index(__spat$124161: Expr) -&#62; bool</code></pre>
+          <pre class="signature"><code>fn is_plain_index(__spat$124213: Expr) -&#62; bool</code></pre>
 
           <div class="doc"><p>Whether <code>e</code> is cheap and pure enough to read more than once.</p></div>
 
@@ -1962,14 +1962,14 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-written_in">written_in</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn written_in(__spat$141431: Parts, src: str, skip: u64, stop: str, bare_is_case: bool) -&#62; WrittenNames</code></pre>
+          <pre class="signature"><code>fn written_in(__spat$141483: Parts, src: str, skip: u64, stop: str, bare_is_case: bool) -&#62; WrittenNames</code></pre>
 
           <div class="doc"><p>The names written in the tokens of <code>node</code> after its first <code>skip</code> and before the first <code>stop</code>.</p></div>
 
 
           <ul class="slots">
 
-            <li><code>__spat$141431: Parts</code>
+            <li><code>__spat$141483: Parts</code>
 
             </li>
 
@@ -2988,7 +2988,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-doc_lines_between">doc_lines_between</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$190147: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
+          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$190199: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
 
           <div class="doc"><p>The <code># ..</code> lines among <code>node</code>'s own tokens that start in <code>lo..hi</code>.</p></div>
 
@@ -2999,7 +2999,7 @@ if (let some(..) = target[__iset$N]) {
 
             </li>
 
-            <li><code>__spat$190147: Parts</code>
+            <li><code>__spat$190199: Parts</code>
 
             </li>
 

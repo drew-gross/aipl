@@ -35,7 +35,15 @@ import {
     not_equal as !=,
     value_or,
 } from builtins;
-import { Callee, Filter, IndexBy, InsertKey, Map, ToDict } from "../builtin_table.aipl";
+import {
+    Builtin,
+    BuiltinTag,
+    Filter,
+    IndexBy,
+    InsertKey,
+    Map,
+    ToDict,
+} from "../builtin_table.aipl";
 import {
     Assign,
     Call,
@@ -81,7 +89,9 @@ pub fn insert_loop_to_dict(self: LetMut) -> LintHit? {
         set statement = then.lone_statement()?;
     };
     let Assign(target, inserted, _) = statement.kind.as_case::<Assign>()?;
-    let Call(_, [receiver, key, value], _, InsertKey) = inserted.kind else { return none; };
+    let Call(_, [receiver, key, value], _, Builtin(InsertKey)) = inserted.kind else {
+        return none;
+    };
     if (!target.kind.is_ident(looped.name) || !receiver.kind.is_ident(looped.name)) {
         return none;
     };
@@ -97,8 +107,8 @@ pub fn insert_loop_to_dict(self: LetMut) -> LintHit? {
     let ranged = matches (looped.iterable.kind) { Range(..) };
     if (ranged && (whole || guard.is_some())) { return none; };
     let lambda = `(|{looped.variable}| ..)`;
-    let filter: (Callee, str)? = if (guard.is_some()) { some((Filter, lambda)) } else { none };
-    let stages: (Callee, str)[] = if (whole) {
+    let filter: (BuiltinTag, str)? = if (guard.is_some()) { some((Filter, lambda)) } else { none };
+    let stages: (BuiltinTag, str)[] = if (whole) {
         [(IndexBy, lambda)]
     } else {
         [(Map, lambda), (ToDict, "()")]
@@ -114,25 +124,25 @@ pub fn insert_loop_to_dict(self: LetMut) -> LintHit? {
         "fn f(xs: i64[]) -> #{i64: i64} { mut out = #{}; for (let x : xs) { set out.insert_key(x, g(x)); } out }",
         "insert_loop_to_dict",
     )?.shown() == [
-        `"out" is seeded empty and filled by this loop with one entry per element and nothing else — write "mut out = xs.Builtin(Map)(|x| ..).Builtin(ToDict)();" and drop the loop`,
+        `"out" is seeded empty and filled by this loop with one entry per element and nothing else — write "mut out = xs.Map(|x| ..).ToDict();" and drop the loop`,
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: P[]) -> #{str: P} { mut out: #{str: P} = #{}; for (let x : xs) { set out.insert_key(x.name, x); } out }",
         "insert_loop_to_dict",
     )?.shown() == [
-        `"out" is seeded empty and filled by this loop with one entry per element and nothing else — write "mut out: #\{str: P\} = xs.Builtin(IndexBy)(|x| ..);" and drop the loop`,
+        `"out" is seeded empty and filled by this loop with one entry per element and nothing else — write "mut out: #\{str: P\} = xs.IndexBy(|x| ..);" and drop the loop`,
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: B[]) -> #{str: i64} { mut out = #{}; for (let B { name, target } : xs) { set out.insert_key(name, target); } out }",
         "insert_loop_to_dict",
     )?.shown() == [
-        `"out" is seeded empty and filled by this loop with one entry per element and nothing else — write "mut out = xs.Builtin(Map)(|B \{ name, target \}| ..).Builtin(ToDict)();" and drop the loop`,
+        `"out" is seeded empty and filled by this loop with one entry per element and nothing else — write "mut out = xs.Map(|B \{ name, target \}| ..).ToDict();" and drop the loop`,
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> #{i64: i64} { mut out = #{}; for (let x : xs) { if (x > 0) { set out.insert_key(x, x); }; } out }",
         "insert_loop_to_dict",
     )?.shown() == [
-        `"out" is seeded empty and filled by this loop with one entry per element and nothing else — write "mut out = xs.Builtin(Filter)(|x| ..).Builtin(IndexBy)(|x| ..);" and drop the loop`,
+        `"out" is seeded empty and filled by this loop with one entry per element and nothing else — write "mut out = xs.Filter(|x| ..).IndexBy(|x| ..);" and drop the loop`,
     ]);
 
     // Not the shape: a seed with entries, an indexed loop, a second statement, an `else`, an
@@ -197,7 +207,7 @@ pub fn insert_loop_to_dict(self: LetMut) -> LintHit? {
         "fn f(n: i64) -> #{i64: i64} { mut out = #{}; for (let i : 0..n) { set out.insert_key(i, g(i)); } out }",
         "insert_loop_to_dict",
     )?.shown() == [
-        `"out" is seeded empty and filled by this loop with one entry per element and nothing else — write "mut out = (<range>).Builtin(Map)(|i| ..).Builtin(ToDict)();" and drop the loop`,
+        `"out" is seeded empty and filled by this loop with one entry per element and nothing else — write "mut out = (<range>).Map(|i| ..).ToDict();" and drop the loop`,
     ]);
 })
 

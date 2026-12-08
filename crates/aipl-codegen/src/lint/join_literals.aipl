@@ -19,7 +19,7 @@ import {
     logical_or as ||,
     not_equal as !=,
 } from builtins;
-import { Join, TemplateConcat } from "../builtin_table.aipl";
+import { Builtin, Join, TemplateConcat } from "../builtin_table.aipl";
 import { ArrayLit, Call, Expr, KwArg, Str } from "../expr.aipl";
 import { lint_with_messages } from "./lint.aipl";
 import { LintHit, lint_message } from "./lint_hit.aipl";
@@ -44,7 +44,7 @@ fn is_literal_separator(self: Expr[]) -> bool {
 
 # The hit for the call `self`, when it joins a list of literals.
 pub fn join_literals(self: Call(_, arguments, _, callee)) -> LintHit? {
-    if (callee != Join) { return none; };
+    if (callee != Builtin(Join)) { return none; };
     let ArrayLit(elements) = arguments.first()?.kind.as_case::<ArrayLit>()?;
     let [first, ..] = elements else { return none; };
     if (!elements.all(is_text_literal) || !arguments.drop_first().is_literal_separator()) {

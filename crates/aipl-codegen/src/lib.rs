@@ -3029,9 +3029,12 @@ pub fn builtin_table() -> Vec<aipl_syntax::builtin::TableRow> {
     DOGFOOD_ENGINE.with(|comp| match comp.call_values("builtin_table", &[]) {
         Ok(FfiValue::Array(rows)) => rows
             .iter()
-            .map(|row| {
-                let FfiValue::Struct(fields) = row else {
-                    panic!("dogfooded builtin_table() row: {row:?}")
+            .map(|tagged| {
+                let FfiValue::Struct(tagged) = tagged else {
+                    panic!("dogfooded builtin_table() row: {tagged:?}")
+                };
+                let FfiValue::Struct(fields) = field(tagged, "entry") else {
+                    panic!("dogfooded builtin_table() entry: {tagged:?}")
                 };
                 let definition = match field(fields, "definition") {
                     FfiValue::Variant(case, payload) => match (case.as_str(), payload.as_slice()) {
@@ -3049,7 +3052,7 @@ pub fn builtin_table() -> Vec<aipl_syntax::builtin::TableRow> {
                     FfiValue::Array(names) => names.iter().map(text).collect(),
                     other => panic!("dogfooded builtin_table() exports: {other:?}"),
                 };
-                let arm = match field(fields, "arm") {
+                let arm = match field(tagged, "tag") {
                     FfiValue::Variant(case, payload) if payload.is_empty() => case.clone(),
                     other => panic!("dogfooded builtin_table() arm: {other:?}"),
                 };
@@ -3098,9 +3101,12 @@ pub fn operator_table() -> Vec<(String, String, String)> {
     DOGFOOD_ENGINE.with(|comp| match comp.call_values("operator_entries", &[]) {
         Ok(FfiValue::Array(rows)) => rows
             .iter()
-            .map(|row| {
-                let FfiValue::Struct(fields) = row else {
-                    panic!("dogfooded operator_entries() row: {row:?}")
+            .map(|tagged| {
+                let FfiValue::Struct(tagged) = tagged else {
+                    panic!("dogfooded operator_entries() row: {tagged:?}")
+                };
+                let FfiValue::Struct(fields) = field(tagged, "entry") else {
+                    panic!("dogfooded operator_entries() entry: {tagged:?}")
                 };
                 let operator = match field(fields, "operator") {
                     FfiValue::Opt(Some(operator)) => text(operator),
@@ -3108,7 +3114,7 @@ pub fn operator_table() -> Vec<(String, String, String)> {
                 };
                 let implementation = match field(fields, "implementation") {
                     FfiValue::Opt(Some(callee)) => arm(callee),
-                    _ => arm(field(fields, "arm")),
+                    _ => arm(field(tagged, "tag")),
                 };
                 (text(field(fields, "import_name")), operator, implementation)
             })
@@ -3807,17 +3813,23 @@ thread_local! {
     static IR_TEXT: Cell<bool> = const { Cell::new(true) };
 }
 
-fn want_ir_text() -> bool { IR_TEXT.with(Cell::get) }
+fn want_ir_text() -> bool {
+    IR_TEXT.with(Cell::get)
+}
 
 /// While it lives, the functions compiled on this thread are not written out as text.
 struct IrTextOff(bool);
 
 impl IrTextOff {
-    fn begin() -> Self { IrTextOff(IR_TEXT.with(|text| text.replace(false))) }
+    fn begin() -> Self {
+        IrTextOff(IR_TEXT.with(|text| text.replace(false)))
+    }
 }
 
 impl Drop for IrTextOff {
-    fn drop(&mut self) { IR_TEXT.with(|text| text.set(self.0)); }
+    fn drop(&mut self) {
+        IR_TEXT.with(|text| text.set(self.0));
+    }
 }
 
 /// Compile every function in `program` into `module`. When `main_export_name`
@@ -5098,6 +5110,10 @@ impl Compilation {
         // The JIT never reports perf counters, so it's never instrumented, and its functions are
         // written out as text only when the caller asked to read it.
         let text = (!with_ir).then(IrTextOff::begin);
+        // Functions already compiled by this process come back from the cache, unless the run is
+        // profiled: the profiler reads the ranges the JIT records as it defines each function, and
+        // a function defined from cached bytes has no such record.
+        let cached = (!frame_pointers).then(object_cache::Scope::begin);
         let (funcs, structs, ir) = compile_program(
             &mut module,
             program,
@@ -5108,6 +5124,7 @@ impl Compilation {
             JIT_CONST_BASE,
         )?;
         drop(text);
+        drop(cached);
 
         module
             .finalize_definitions()
@@ -9190,10 +9207,12 @@ fn define_fn<M: Module>(
             }
         });
     }
-    if want_ir_text() { ir_out.push_str(&fix_data_ref_names(
-        &ctx.func,
-        &format!("{}\n", ctx.func.display()),
-    )); }
+    if want_ir_text() {
+        ir_out.push_str(&fix_data_ref_names(
+            &ctx.func,
+            &format!("{}\n", ctx.func.display()),
+        ));
+    }
     // Print the source-variable legend (params + locals → their CLIF value/slot)
     // as trailing comments, so a reader can map `v3`/`ss0` back to source names.
     // Comments are ignored by cranelift's reader, so checked-in `.clif` still loads.
@@ -9278,7 +9297,9 @@ fn define_tail_trampoline<M: Module>(
         builder.finalize(module.target_config());
     }
     ctx.func.name = UserFuncName::user(0, id.as_u32());
-    if want_ir_text() { ir_out.push_str(&format!("{}\n", ctx.func.display())); }
+    if want_ir_text() {
+        ir_out.push_str(&format!("{}\n", ctx.func.display()));
+    }
     if instrument {
         // The trampoline is a real frame the program executes, so it counts like
         // any other — and separately from the `$tail` body it forwards to, which
@@ -12219,10 +12240,12 @@ fn define_rec_drop_fn<M: Module>(
         builder.finalize(module.target_config());
     }
     ctx.func.name = UserFuncName::user(0, id.as_u32());
-    if want_ir_text() { ir_out.push_str(&fix_data_ref_names(
-        &ctx.func,
-        &format!("{}\n", ctx.func.display()),
-    )); }
+    if want_ir_text() {
+        ir_out.push_str(&fix_data_ref_names(
+            &ctx.func,
+            &format!("{}\n", ctx.func.display()),
+        ));
+    }
     // These helpers carry no `instructions executed` instrumentation (their work
     // is refcount traffic, already visible in the builtin counts), but they are
     // real functions with real code in the object, so they are counted like any
@@ -13766,10 +13789,12 @@ fn define_pair_rc_fn<M: Module>(
         builder.finalize(module.target_config());
     }
     ctx.func.name = UserFuncName::user(0, id.as_u32());
-    if want_ir_text() { ir_out.push_str(&fix_data_ref_names(
-        &ctx.func,
-        &format!("{}\n", ctx.func.display()),
-    )); }
+    if want_ir_text() {
+        ir_out.push_str(&fix_data_ref_names(
+            &ctx.func,
+            &format!("{}\n", ctx.func.display()),
+        ));
+    }
     if instrument {
         let call_fn = builtins.id(module, "aipl_count_call");
         instrument_call_count(module, &mut ctx.func, id, call_fn)?;
@@ -13838,10 +13863,12 @@ fn define_elem_rc_fn<M: Module>(
         builder.finalize(module.target_config());
     }
     ctx.func.name = UserFuncName::user(0, id.as_u32());
-    if want_ir_text() { ir_out.push_str(&fix_data_ref_names(
-        &ctx.func,
-        &format!("{}\n", ctx.func.display()),
-    )); }
+    if want_ir_text() {
+        ir_out.push_str(&fix_data_ref_names(
+            &ctx.func,
+            &format!("{}\n", ctx.func.display()),
+        ));
+    }
     if instrument {
         let call_fn = builtins.id(module, "aipl_count_call");
         instrument_call_count(module, &mut ctx.func, id, call_fn)?;
@@ -15685,7 +15712,9 @@ fn define_test_fail_fn<M: Module>(
 
     ctx.func.name = UserFuncName::user(0, id.as_u32());
     let _ = run_ir_passes(module, builtins, &mut ctx.func, DebugOptions::OFF);
-    if want_ir_text() { ir_out.push_str(&format!("{}\n", ctx.func.display())); }
+    if want_ir_text() {
+        ir_out.push_str(&format!("{}\n", ctx.func.display()));
+    }
     if instrument {
         let count_fn = builtins.id(module, "aipl_count_insns");
         instrument_insn_count(module, &mut ctx.func, count_fn);
@@ -15767,7 +15796,9 @@ fn define_eq_fn<M: Module>(
 
     ctx.func.name = UserFuncName::user(0, id.as_u32());
     let _ = run_ir_passes(module, builtins, &mut ctx.func, DebugOptions::OFF);
-    if want_ir_text() { ir_out.push_str(&format!("{}\n", ctx.func.display())); }
+    if want_ir_text() {
+        ir_out.push_str(&format!("{}\n", ctx.func.display()));
+    }
     if instrument {
         let count_fn = builtins.id(module, "aipl_count_insns");
         instrument_insn_count(module, &mut ctx.func, count_fn);
@@ -15894,10 +15925,12 @@ fn define_tostr_fn<M: Module>(
         builder.finalize(module.target_config());
         ctx.func.name = UserFuncName::user(0, id.as_u32());
         let _ = run_ir_passes(module, builtins, &mut ctx.func, DebugOptions::OFF);
-        if want_ir_text() { ir_out.push_str(&fix_data_ref_names(
-            &ctx.func,
-            &format!("{}\n", ctx.func.display()),
-        )); }
+        if want_ir_text() {
+            ir_out.push_str(&fix_data_ref_names(
+                &ctx.func,
+                &format!("{}\n", ctx.func.display()),
+            ));
+        }
         if instrument {
             let count_fn = builtins.id(module, "aipl_count_insns");
             instrument_insn_count(module, &mut ctx.func, count_fn);
@@ -21889,10 +21922,12 @@ fn define_constant_teardown_fn<M: Module>(
         builder.finalize(module.target_config());
     }
     ctx.func.name = UserFuncName::user(0, id.as_u32());
-    if want_ir_text() { ir_out.push_str(&fix_data_ref_names(
-        &ctx.func,
-        &format!("{}\n", ctx.func.display()),
-    )); }
+    if want_ir_text() {
+        ir_out.push_str(&fix_data_ref_names(
+            &ctx.func,
+            &format!("{}\n", ctx.func.display()),
+        ));
+    }
     if instrument {
         let call_fn = builtins.id(module, "aipl_count_call");
         instrument_call_count(module, &mut ctx.func, id, call_fn)?;

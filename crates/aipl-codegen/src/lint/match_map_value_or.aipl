@@ -34,7 +34,6 @@ import { mentions_any } from "./field_uses.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, Named, shown, unfilled } from "./lint_hit.aipl";
 import { OptionMatch, default_text, option_match, receiver_text } from "./option_match.aipl";
-import { Builtin } from "./spelling.aipl";
 
 # The hit for the `match` `self`, when it maps an optional's payload and falls back to a default.
 pub fn match_map_value_or(self: Match) -> LintHit? {
@@ -66,7 +65,7 @@ pub fn match_map_value_or(self: Match) -> LintHit? {
         "fn f(o: i64?) -> i64 { match (o) { some(v) => g(v), none => 0 } }",
         "match_map_value_or",
     )?.shown() == [
-        """this `match` transforms the optional's payload or falls back to a default — write "o.Builtin(Map)(|v| ..).Builtin(ValueOr)(0)" with the `some` arm's body as the mapping""",
+        """this `match` transforms the optional's payload or falls back to a default — write "o.Map(|v| ..).ValueOr(0)" with the `some` arm's body as the mapping""",
     ]);
     assert(lint_with_unfilled(
         "fn f(o: i64?) -> i64 { match (o) { some(v) => g(v), none => 0 } }",
@@ -76,7 +75,7 @@ pub fn match_map_value_or(self: Match) -> LintHit? {
         "fn f(o: i64?) -> i64 { match (o) { none => 0, some(v) => g(v) } }",
         "match_map_value_or",
     )?.shown() == [
-        """this `match` transforms the optional's payload or falls back to a default — write "o.Builtin(Map)(|v| ..).Builtin(ValueOr)(0)" with the `some` arm's body as the mapping""",
+        """this `match` transforms the optional's payload or falls back to a default — write "o.Map(|v| ..).ValueOr(0)" with the `some` arm's body as the mapping""",
     ]);
 
     // A struct default is quoted as written.
@@ -84,7 +83,7 @@ pub fn match_map_value_or(self: Match) -> LintHit? {
         "fn f(o: i64?) -> P { match (o) { some(v) => g(v), none => P { x: 0, y: 1 } } }",
         "match_map_value_or",
     )?.shown() == [
-        """this `match` transforms the optional's payload or falls back to a default — write "o.Builtin(Map)(|v| ..).Builtin(ValueOr)(P { x: 0, y: 1 })" with the `some` arm's body as the mapping""",
+        """this `match` transforms the optional's payload or falls back to a default — write "o.Map(|v| ..).ValueOr(P { x: 0, y: 1 })" with the `some` arm's body as the mapping""",
     ]);
 
     // `some(..)` over `none` is a `map` and nothing else.
@@ -92,7 +91,7 @@ pub fn match_map_value_or(self: Match) -> LintHit? {
         "fn f(o: i64?) -> i64? { match (o) { some(v) => some(g(v)), none => none } }",
         "match_map_value_or",
     )?.shown() == [
-        """this `match` maps the optional's payload and keeps `none` — write "o.Builtin(Map)(|v| ..)" with the value the `some` arm wraps""",
+        """this `match` maps the optional's payload and keeps `none` — write "o.Map(|v| ..)" with the value the `some` arm wraps""",
     ]);
 
     // An optional-yielding `some` arm over `none` is a bind, not a map.
@@ -218,7 +217,7 @@ pub fn match_map_value_or(self: Match) -> LintHit? {
         """,
         "match_map_value_or",
     )?.shown() == [
-        """this `match` transforms the optional's payload or falls back to a default — write "o.Builtin(Map)(|v| ..).Builtin(ValueOr)(0)" with the `some` arm's body as the mapping""",
+        """this `match` transforms the optional's payload or falls back to a default — write "o.Map(|v| ..).ValueOr(0)" with the `some` arm's body as the mapping""",
     ]);
     assert(lint_with_unfilled(
         """
@@ -231,7 +230,7 @@ pub fn match_map_value_or(self: Match) -> LintHit? {
         """,
         "match_map_value_or",
     )?.shown() == [
-        """this `match` transforms the optional's payload or falls back to a default — write "o.Builtin(Map)(|v| ..).Builtin(ValueOr)(0)" with the `some` arm's body as the mapping""",
+        """this `match` transforms the optional's payload or falls back to a default — write "o.Map(|v| ..).ValueOr(0)" with the `some` arm's body as the mapping""",
     ]);
     // An inline struct default is "match_map_value_or" too; the message quotes it as written.
     assert(lint_with_unfilled(
@@ -245,7 +244,7 @@ pub fn match_map_value_or(self: Match) -> LintHit? {
         """,
         "match_map_value_or",
     )?.shown() == [
-        """this `match` transforms the optional's payload or falls back to a default — write "o.Builtin(Map)(|v| ..).Builtin(ValueOr)(Pt { x: 0, y: 0 })" with the `some` arm's body as the mapping""",
+        """this `match` transforms the optional's payload or falls back to a default — write "o.Map(|v| ..).ValueOr(Pt { x: 0, y: 0 })" with the `some` arm's body as the mapping""",
     ]);
 
     // `some(v) => some(f(v)), none => none` maps and keeps `none`: a bare `map`,
@@ -261,7 +260,7 @@ pub fn match_map_value_or(self: Match) -> LintHit? {
         """,
         "match_map_value_or",
     )?.shown() == [
-        """this `match` maps the optional's payload and keeps `none` — write "o.Builtin(Map)(|v| ..)" with the value the `some` arm wraps""",
+        """this `match` maps the optional's payload and keeps `none` — write "o.Map(|v| ..)" with the value the `some` arm wraps""",
     ]);
 })
 
@@ -281,9 +280,9 @@ fn with_default(receiver: str, binder: str, default: str, span: Span) -> LintHit
     named: [
         Named {
             text: `this \`match\` transforms the optional's payload or falls back to a default — write "{receiver}.`,
-            builtin: Builtin(Map),
+            builtin: Map,
         },
-        Named { text: `(|{binder}| ..).`, builtin: Builtin(ValueOr) },
+        Named { text: `(|{binder}| ..).`, builtin: ValueOr },
     ],
     tail: `({default})" with the \`some\` arm's body as the mapping`,
     span,

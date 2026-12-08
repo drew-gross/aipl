@@ -11,7 +11,6 @@ import {
     equal as ==,
     extend,
     filter,
-    find_if,
     is_empty,
     is_err_and,
     is_nonempty,
@@ -27,14 +26,15 @@ import {
 import {
     Any,
     AsCase,
-    Callee,
+    BuiltinEntry,
+    BuiltinTag,
     Filter,
     Join,
     Len,
     Map,
     Union,
     Unresolved,
-    lint_table,
+    table_entry,
 } from "../builtin_table.aipl";
 import {
     Assign,
@@ -63,7 +63,7 @@ import {
     resolve_with_every_builtin,
 } from "../resolve_callees.aipl";
 import { tail_matches } from "./case_match.aipl";
-import { Builtin, Need, Request, Spelling, is_builtin_named, spelled } from "./spelling.aipl";
+import { Request, Spelling, is_builtin_named, spelled } from "./spelling.aipl";
 
 # A hit a lint finds, written for the file it was found in.
 pub struct FilledHit {
@@ -95,19 +95,19 @@ pub struct LintHit {
 }
 
 # Some text and what its message goes on to name.
-pub struct Named { text: str, builtin: Need }
+pub struct Named { text: str, builtin: BuiltinTag }
 
 # An unfilled hit at `span` for a message `before` + the builtin's spelling + `after`.
 pub fn unfilled(
     # The builtin the message names.
-    builtin: Callee,
+    builtin: BuiltinTag,
     # The message up to the builtin's spelling.
     before: str,
     # The message after it.
     after: str,
     # Where the hit points.
     span: Span,
-) -> LintHit { named: [Named { text: before, builtin: Builtin(builtin) }], tail: after, span }.test({
+) -> LintHit { named: [Named { text: before, builtin }], tail: after, span }.test({
     assert(unfilled(Len, "use ", "()", 1..2).span == 1..2);
 })
 
@@ -129,13 +129,13 @@ pub fn lint_message(
 # An advice for a message `before` + the builtin's spelling + `after`.
 pub fn advice(
     # The builtin the message names.
-    builtin: Callee,
+    builtin: BuiltinTag,
     # The message up to the builtin's spelling.
     before: str,
     # The message after it.
     after: str,
-) -> LintHit { named: [Named { text: before, builtin: Builtin(builtin) }], tail: after }.test({
-    assert(advice(Len, "use ", "()").named == [Named { text: "use ", builtin: Builtin(Len) }]);
+) -> LintHit { named: [Named { text: before, builtin }], tail: after }.test({
+    assert(advice(Len, "use ", "()").named == [Named { text: "use ", builtin: Len }]);
 })
 
 # The hit that `self` is when it is about what spans `span`: where it points already, or there.
@@ -149,7 +149,7 @@ pub fn at(self: LintHit, span: Span) -> LintHit {
 
 # `self` as the hit it is for a file that writes each thing it names as `spell` says, or `none`
 # when some of them cannot be written: the advice is dropped.
-pub fn filled_with(self: LintHit, spell: (Need) -> Spelling?) -> FilledHit? {
+pub fn filled_with(self: LintHit, spell: (BuiltinTag) -> Spelling?) -> FilledHit? {
     let spellings = self.named.map(|part| spell(part.builtin)).collect_some();
     if (spellings.len() != self.named.len()) { return none; };
     let text = zip(
@@ -182,9 +182,9 @@ pub fn filled_with(self: LintHit, spell: (Need) -> Spelling?) -> FilledHit? {
     // Several missing imports read as a sentence: `a` and `b`, or `a`, `b` and `c`.
     let chain = LintHit {
         named: [
-            Named { text: "", builtin: Builtin(Filter) },
-            Named { text: ".", builtin: Builtin(Map) },
-            Named { text: ".", builtin: Builtin(Join) },
+            Named { text: "", builtin: Filter },
+            Named { text: ".", builtin: Map },
+            Named { text: ".", builtin: Join },
         ],
         tail: "",
         span: 0..1,
@@ -197,8 +197,8 @@ pub fn filled_with(self: LintHit, spell: (Need) -> Spelling?) -> FilledHit? {
     );
     assert(
         chain.filled_with(|need| match (need) {
-            Builtin(Join) => some(Spelling { text: "join", request: none }),
-            Builtin(Filter) => some(Spelling {
+            Join => some(Spelling { text: "join", request: none }),
+            Filter => some(Spelling {
                 text: "filter",
                 request: some(Request { library: "builtins", item: "filter" }),
             }),
@@ -211,10 +211,7 @@ pub fn filled_with(self: LintHit, spell: (Need) -> Spelling?) -> FilledHit? {
 
     // Imports are grouped by the library they come from.
     let pair = LintHit {
-        named: [
-            Named { text: "a ", builtin: Builtin(Map) },
-            Named { text: " b ", builtin: Builtin(Union) },
-        ],
+        named: [Named { text: "a ", builtin: Map }, Named { text: " b ", builtin: Union }],
         tail: " c",
         span: 1..2,
     };
@@ -230,18 +227,16 @@ pub fn filled_with(self: LintHit, spell: (Need) -> Spelling?) -> FilledHit? {
 # (`none`: it imports none, and the advice names the import). For a lint's own test of the message
 # it gives.
 pub fn filled_assuming(self: LintHit, spelled: str?) -> str {
-    let table = lint_table();
     self
-        .filled_with(|need| match (need) {
-            Builtin(callee) => table
-                .find_if(|entry| entry.arm == callee)
-                .map(|entry| match (spelled) {
-                    some(text) => Spelling { text, request: none },
-                    none => Spelling {
-                        text: entry.import_name,
-                        request: some(Request { library: entry.library, item: entry.import_name }),
-                    },
-                }),
+        .filled_with(|tag| {
+            let BuiltinEntry { import_name, library } = tag.table_entry();
+            some(match (spelled) {
+                some(text) => Spelling { text, request: none },
+                none => Spelling {
+                    text: import_name,
+                    request: some(Request { library, item: import_name }),
+                },
+            })
         })
         $message
         .value_or("")
@@ -257,8 +252,7 @@ pub fn filled_assuming(self: LintHit, spelled: str?) -> str {
 # `self` filled in for the file whose items are `items`.
 pub fn filled(self: LintHit[], items: Item[]) -> FilledHit[] {
     if (self.is_empty()) { return []; };
-    let table = lint_table();
-    self$filled_with(|need| need.spelled(items, table)).collect_some()
+    self$filled_with(|need| need.spelled(items)).collect_some()
 }.test({
     let items = aipl_parse_surface_file(
         "import { as_case as isa } from builtins;",
@@ -617,8 +611,7 @@ pub fn lint_lints_filled_messages(src: str, lints: Lint[]) -> str[]!ParseFailure
 # the longhand that `any` replaces, and advising it to call `any` would have it call itself.
 fn outside_its_definition(self: Function, hits: LintHit[]) -> LintHit[] {
     if (hits.is_empty()) { return []; };
-    let table = lint_table();
-    hits.filter(|hit| !hit.named.any(|part| part.builtin.is_builtin_named(self.name.text, table)))
+    hits.filter(|hit| !hit.named.any(|part| part.builtin.is_builtin_named(self.name.text)))
 }
 
 # What the function lint `lint` reports for the program `src` parses to, filled in
@@ -661,7 +654,7 @@ pub fn lint_function_messages(src: str, lint: (Function) -> LintHit*) -> str[]!P
 pub fn shown(self: LintHit[]) -> str[] {
     self.map(|hit| `{hit.named.map(|part| `{part.text}{part.builtin}`).join()}{hit.tail}`)
 }.test({
-    assert([unfilled(Len, "use ", "()", 1..2)].shown() == ["use Builtin(Len)()"]);
+    assert([unfilled(Len, "use ", "()", 1..2)].shown() == ["use Len()"]);
 })
 
 # `self` as backquoted names, read as a sentence: `a`, `a` and `b`, or `a`, `b` and `c`.

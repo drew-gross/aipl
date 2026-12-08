@@ -12,7 +12,7 @@
 # The hit points at the assertion, which is the line the `#[allow]` goes on.
 
 import { equal as ==, first, is_empty, is_some, not_equal as != } from builtins;
-import { Assert, Equal, Some } from "../builtin_table.aipl";
+import { Assert, Builtin, Equal, Some } from "../builtin_table.aipl";
 import { Call, Expr } from "../expr.aipl";
 import { expr_text, operand_text } from "./expr_text.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
@@ -22,7 +22,7 @@ import { LintHit, lint_message, shown } from "./lint_hit.aipl";
 # side.
 pub fn assert_some_equal(self: Call(_, arguments, _, callee)) -> LintHit? {
     if (callee != Assert) { return none; };
-    let Call(_, [left, right], _, Equal) = arguments.first()?.kind else { return none; };
+    let Call(_, [left, right], _, Builtin(Equal)) = arguments.first()?.kind else { return none; };
     let on_left = left.some_payload();
     let on_right = right.some_payload();
     if (on_left.is_some() == on_right.is_some()) { return none; };

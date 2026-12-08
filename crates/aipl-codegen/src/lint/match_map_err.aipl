@@ -46,7 +46,7 @@ pub fn match_map_err(self: Match) -> LintHit? {
         "fn f(r: i64!str) -> i64!P { match (r) { ok(v) => ok(v), err(e) => err(P { m: e }) } }",
         "match_map_err",
     )?.shown() == [
-        """this `match` rewrites the result's error side and passes its value through — write "r.Builtin(MapErr)(|e| ..)" instead""",
+        """this `match` rewrites the result's error side and passes its value through — write "r.MapErr(|e| ..)" instead""",
     ]);
     assert(lint_with_unfilled(
         "fn f(r: i64!str) -> i64!P { match (r) { ok(v) => ok(v), err(e) => err(P { m: e }) } }",
@@ -56,7 +56,7 @@ pub fn match_map_err(self: Match) -> LintHit? {
         "fn f(r: i64!str) -> i64!P { match (r) { err(e) => err(g(e)), ok(v) => ok(v) } }",
         "match_map_err",
     )?.shown() == [
-        """this `match` rewrites the result's error side and passes its value through — write "r.Builtin(MapErr)(|e| ..)" instead""",
+        """this `match` rewrites the result's error side and passes its value through — write "r.MapErr(|e| ..)" instead""",
     ]);
 
     // A call as the scrutinee is quoted when a method can follow it, and a placeholder
@@ -65,13 +65,13 @@ pub fn match_map_err(self: Match) -> LintHit? {
         "fn f(s: str) -> i64!str { match (parse(s)) { ok(v) => ok(v), err(e) => err(g(e)) } }",
         "match_map_err",
     )?.shown() == [
-        """this `match` rewrites the result's error side and passes its value through — write "parse(s).Builtin(MapErr)(|e| ..)" instead""",
+        """this `match` rewrites the result's error side and passes its value through — write "parse(s).MapErr(|e| ..)" instead""",
     ]);
     assert(lint_with_unfilled(
         "fn f(a: i64!str) -> i64!str { match (a || b) { ok(v) => ok(v), err(e) => err(g(e)) } }",
         "match_map_err",
     )?.shown() == [
-        """this `match` rewrites the result's error side and passes its value through — write "<value>.Builtin(MapErr)(|e| ..)" instead""",
+        """this `match` rewrites the result's error side and passes its value through — write "<value>.MapErr(|e| ..)" instead""",
     ]);
 
     // Not the shape: the value side is rebuilt too, the value is dropped, the error is
@@ -205,7 +205,7 @@ pub fn match_map_err(self: Match) -> LintHit? {
         """,
         "match_map_err",
     )?.shown() == [
-        """this `match` rewrites the result's error side and passes its value through — write "r.Builtin(MapErr)(|e| ..)" instead""",
+        """this `match` rewrites the result's error side and passes its value through — write "r.MapErr(|e| ..)" instead""",
     ]);
     assert(lint_with_unfilled(
         """
@@ -218,7 +218,7 @@ pub fn match_map_err(self: Match) -> LintHit? {
         """,
         "match_map_err",
     )?.shown() == [
-        """this `match` rewrites the result's error side and passes its value through — write "r.Builtin(MapErr)(|e| ..)" instead""",
+        """this `match` rewrites the result's error side and passes its value through — write "r.MapErr(|e| ..)" instead""",
     ]);
     assert(lint_with_unfilled("fn shout(s: str) -> str { `{s}!` }", "match_map_err")?.is_empty());
 
@@ -236,7 +236,7 @@ pub fn match_map_err(self: Match) -> LintHit? {
         """,
         "match_map_err",
     )?.shown() == [
-        """this `match` rewrites the result's error side and passes its value through — write "r.Builtin(MapErr)(|e| ..)" instead""",
+        """this `match` rewrites the result's error side and passes its value through — write "r.MapErr(|e| ..)" instead""",
     ]);
 
     // A call-shaped scrutinee has no name to quote back — its span stops before its
@@ -252,7 +252,7 @@ pub fn match_map_err(self: Match) -> LintHit? {
         """,
         "match_map_err",
     )?.shown() == [
-        """this `match` rewrites the result's error side and passes its value through — write "parse(s).Builtin(MapErr)(|e| ..)" instead""",
+        """this `match` rewrites the result's error side and passes its value through — write "parse(s).MapErr(|e| ..)" instead""",
     ]);
     assert(
         lint_with_unfilled(

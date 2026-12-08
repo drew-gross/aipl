@@ -44,7 +44,7 @@ pub fn match_case_as_case(self: Match(scrutinee, arms)) -> LintHit? {
         "fn f(s: Shape) -> Shape? { match (s) { Circle(..) => some(s), _ => none } }",
         "match_case_as_case",
     )?.shown() == [
-        `this match only asks whether the value is Circle — write "s.Builtin(AsCase)::<Circle>()" and drop the match`,
+        `this match only asks whether the value is Circle — write "s.AsCase::<Circle>()" and drop the match`,
     ]);
 
     // A payload the arm binds but does not read is no matter, and a call quotes as
@@ -53,7 +53,7 @@ pub fn match_case_as_case(self: Match(scrutinee, arms)) -> LintHit? {
         "fn f(s: Shape) -> Shape? { match (g(s)) { Circle(r) => some(g(s)), _ => none } }",
         "match_case_as_case",
     )?.shown() == [
-        `this match only asks whether the value is Circle — write "g(s).Builtin(AsCase)::<Circle>()" and drop the match`,
+        `this match only asks whether the value is Circle — write "g(s).AsCase::<Circle>()" and drop the match`,
     ]);
 
     // Not the shape: another value handed back, a payload, a different fallback, an
@@ -161,7 +161,7 @@ pub fn match_case_as_case(self: Match(scrutinee, arms)) -> LintHit? {
         """,
         "match_case_as_case",
     )?.shown() == [
-        `this match only asks whether the value is Circle — write "s.Builtin(AsCase)::<Circle>()" and drop the match`,
+        `this match only asks whether the value is Circle — write "s.AsCase::<Circle>()" and drop the match`,
     ]);
     // A case with no payload.
     assert(lint_with_unfilled(
@@ -175,7 +175,7 @@ pub fn match_case_as_case(self: Match(scrutinee, arms)) -> LintHit? {
         """,
         "match_case_as_case",
     )?.shown() == [
-        `this match only asks whether the value is Empty — write "s.Builtin(AsCase)::<Empty>()" and drop the match`,
+        `this match only asks whether the value is Empty — write "s.AsCase::<Empty>()" and drop the match`,
     ]);
     // Binders the body never reads change nothing.
     assert(lint_with_unfilled(
@@ -189,6 +189,6 @@ pub fn match_case_as_case(self: Match(scrutinee, arms)) -> LintHit? {
         """,
         "match_case_as_case",
     )?.shown() == [
-        `this match only asks whether the value is Rect — write "s.Builtin(AsCase)::<Rect>()" and drop the match`,
+        `this match only asks whether the value is Rect — write "s.AsCase::<Rect>()" and drop the match`,
     ]);
 })

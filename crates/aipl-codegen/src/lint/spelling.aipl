@@ -1,7 +1,7 @@
 # How a lint's advice names the builtins its rewrite needs, and how the framework decides what to
 # write for each.
 #
-# A lint says *which* builtin its advice uses (a [`Need`]: the builtin's tag) and never how the file
+# A lint says *which* builtin its advice uses (a `BuiltinTag`) and never how the file
 # spells it. [`spelled`] decides, from the file's imports: the name the file already has one under,
 # or the preferred spelling (the operator for an operator builtin, else the builtin's own name)
 # with the import that makes it available. A spelling the file cannot take — the name is bound to
@@ -23,7 +23,6 @@ import {
     find_if,
     first,
     is_empty,
-    is_some_and,
     join,
     logical_and as &&,
     logical_not as !,
@@ -33,12 +32,12 @@ import {
 import {
     AsCase,
     BuiltinEntry,
-    Callee,
+    BuiltinTag,
     Insert,
     Len,
     SaturatingIncrement,
     WrappingAdd,
-    lint_table,
+    table_entry,
 } from "../builtin_table.aipl";
 import { ParseFailure, aipl_parse_surface_file } from "../grammar_aipl.aipl";
 import { hoist_test_fns } from "../hoist_test_fns.aipl";
@@ -46,120 +45,100 @@ import { is_operator_name } from "../is_operator_name.aipl";
 import { Function, Import, ImportDecl, Item, LoweredFn, local } from "../item.aipl";
 import { operator_named_forms, operator_spellings } from "../operator_named_forms.aipl";
 
-# What a lint's advice needs the file to have: a builtin, by its tag.
-pub variant Need = Builtin(callee: Callee)
-
 # An import that makes a [`Spelling`] available: the item to import from `library`, as the import
 # list writes it (`wrapping_increment as ++`).
 pub struct Request { library: str, item: str }
 
-# What the file writes for a [`Need`], and the import it has still to make, if any.
+# What the file writes for a builtin, and the import it has still to make, if any.
 pub struct Spelling { text: str, request: Request? }
 
-# Whether `self` asks for the builtin whose import name is `name`. `table` is the builtin table.
+# Whether `self` is the builtin whose import name is `name`.
 pub fn is_builtin_named(
-    self: Need,
+    self: BuiltinTag,
     # The import name.
     name: str,
-    # The builtin table.
-    table: BuiltinEntry[],
-) -> bool {
-    match (self) {
-        Builtin(callee) => table
-            .find_if(|entry| entry.arm == callee)
-            .is_some_and(|entry| entry.import_name == name),
-    }
-}.test({
-    assert(Builtin(Len).is_builtin_named("len", lint_table()));
-    assert(!Builtin(Len).is_builtin_named("any", lint_table()));
+) -> bool { self.table_entry().import_name == name }.test({
+    assert(Len.is_builtin_named("len"));
+    assert(!Len.is_builtin_named("any"));
 })
 
 # The spelling of `self` in a file with these `items`, or `none` when the file cannot take any.
-# `table` is the builtin table.
 pub fn spelled(
-    self: Need,
+    self: BuiltinTag,
     # The file's items.
     items: Item[],
-    # The builtin table.
-    table: BuiltinEntry[],
-) -> Spelling? {
-    match (self) {
-        Builtin(callee) => items.spelled_builtin(table.find_if(|entry| entry.arm == callee)?),
-    }
-}.test({
-    fn spelling(src: str, need: Need) -> Spelling?!ParseFailure {
-        ok(need.spelled(aipl_parse_surface_file(src)?.program.hoist_test_fns().items, lint_table()))
+) -> Spelling? { items.spelled_builtin(self.table_entry()) }.test({
+    fn spelling(src: str, need: BuiltinTag) -> Spelling?!ParseFailure {
+        ok(need.spelled(aipl_parse_surface_file(src)?.program.hoist_test_fns().items))
     }
     fn missing(library: str, item: str) -> Request? { some(Request { library, item }) }
 
     // Imported already: the name the file gave it, with nothing left to import.
-    assert(spelling("import { as_case as isa } from builtins;", Builtin(AsCase))?? == Spelling {
+    assert(spelling("import { as_case as isa } from builtins;", AsCase)?? == Spelling {
         text: "isa",
         request: none,
     });
 
     // Not imported: its own name, and the import that supplies it, from the library it is in.
-    assert(spelling("fn f() { }", Builtin(Len))?? == Spelling {
+    assert(spelling("fn f() { }", Len)?? == Spelling {
         text: "len",
         request: missing("builtins", "len"),
     });
-    assert(spelling("fn f() { }", Builtin(Insert))?? == Spelling {
+    assert(spelling("fn f() { }", Insert)?? == Spelling {
         text: "insert",
         request: missing("sets", "insert"),
     });
 
     // The same name from another library is not the builtin.
-    assert(spelling("import { insert } from sets;", Builtin(Len))?? == Spelling {
+    assert(spelling("import { insert } from sets;", Len)?? == Spelling {
         text: "len",
         request: missing("builtins", "len"),
     });
 
     // The name is the file's own, for something else: the builtin is imported under another one.
-    assert(spelling("""import { len } from "./a.aipl";""", Builtin(Len))?? == Spelling {
+    assert(spelling("""import { len } from "./a.aipl";""", Len)?? == Spelling {
         text: "builtin_len",
         request: missing("builtins", "len as builtin_len"),
     });
-    assert(spelling("fn len() { } fn builtin_len() { }", Builtin(Len))?? == Spelling {
+    assert(spelling("fn len() { } fn builtin_len() { }", Len)?? == Spelling {
         text: "builtin_len_",
         request: missing("builtins", "len as builtin_len_"),
     });
 
     // An operator builtin is written as its operator, imported under that alias.
-    assert(spelling("fn f() { }", Builtin(WrappingAdd))?? == Spelling {
+    assert(spelling("fn f() { }", WrappingAdd)?? == Spelling {
         text: "+",
         request: missing("builtins", "wrapping_add as +"),
     });
-    assert(spelling(
-        "import { wrapping_add as + } from builtins;",
-        Builtin(WrappingAdd),
-    )?? == Spelling { text: "+", request: none });
+    assert(spelling("import { wrapping_add as + } from builtins;", WrappingAdd)?? == Spelling {
+        text: "+",
+        request: none,
+    });
 
     // Imported by name only, it is still not available as an operator.
-    assert(spelling("import { wrapping_add } from builtins;", Builtin(WrappingAdd))?? == Spelling {
+    assert(spelling("import { wrapping_add } from builtins;", WrappingAdd)?? == Spelling {
         text: "+",
         request: missing("builtins", "wrapping_add as +"),
     });
 
     // The operator is another flavor's: the spelling is taken.
-    assert(
-        spelling("import { saturating_add as + } from builtins;", Builtin(WrappingAdd))? == none,
-    );
+    assert(spelling("import { saturating_add as + } from builtins;", WrappingAdd)? == none);
 
     // The flavored forms are builtins of their own, imported by name under the operator.
     assert(spelling(
         "import { saturating_add as + } from builtins;",
-        Builtin(SaturatingIncrement),
+        SaturatingIncrement,
     )?? == Spelling { text: "++", request: missing("builtins", "saturating_increment as ++") });
     assert(spelling(
         "import { saturating_add as +, saturating_increment as ++ } from builtins;",
-        Builtin(SaturatingIncrement),
+        SaturatingIncrement,
     )?? == Spelling { text: "++", request: none });
 
     // The operator is bound to the other flavor.
     assert(
         spelling(
             "import { wrapping_increment as ++ } from builtins;",
-            Builtin(SaturatingIncrement),
+            SaturatingIncrement,
         )? == none,
     );
 })
