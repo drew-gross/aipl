@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">269 files, 2739 items.</p>
+      <p class="summary">272 files, 2772 items.</p>
 
       <ul class="files">
 
@@ -863,6 +863,26 @@
 
             <li>
               <a href="crates-aipl-codegen-src-fill_or_add_sections_file.html#item-fill_or_add_sections_file"><code>fill_or_add_sections_file</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-codegen-src-fill_type_defaults.html">crates/aipl-codegen/src/fill_type_defaults.aipl</a>
+
+          <p class="file-summary">Type parameters left out, where they have defaults: <code>Box</code> for <code>Box&lt;T = i64&gt;</code> is <code>Box&lt;i64&gt;</code>.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-codegen-src-fill_type_defaults.html#private">4 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-fill_type_defaults.html#item-filled_type_defaults"><code>filled_type_defaults</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -3967,7 +3987,7 @@
           <p class="file-summary">Every file of the program a queue of roots starts: the files in it, the files they import, the AIPL-implemented builtins all of those reach, and so on until nothing new is wanted. A file is read, parsed and linted, scanned for what it imports, and what it imports is queued. What comes back is every file in the order it was loaded, a file's index being its place in that order. What the file defines is named after the file's id, a number made from its path (<code>__m&lt;id&gt;__f</code>), so that a file has the same names whichever other files are loaded with it. Each file also comes back with the names it defines itself, mapped to their global ones, which is the root's own names for the root.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-load_files.html#private">36 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-load_files.html#private">35 private</a></span>
 
 
           <ul class="items">
@@ -4007,6 +4027,11 @@
               <span class="kind kind-fn">fn</span>
             </li>
 
+            <li>
+              <a href="crates-aipl-codegen-src-load_files.html#item-global_name"><code>global_name</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
           </ul>
 
         </li>
@@ -4017,7 +4042,7 @@
           <p class="file-summary">A program loaded: every file <code>load_files</code> reads, and their items put together into the one list a program is, with the top-level constants substituted away.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-load_program.html#private">13 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-load_program.html#private">12 private</a></span>
 
 
           <ul class="items">
@@ -4267,7 +4292,7 @@
           <p class="file-summary"><code>aipl_syntax::ast::Pattern</code> as AIPL declares it. One of the files the AST is declared across; see <code>ast.aipl</code>.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-pat.html#private">12 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-pat.html#private">14 private</a></span>
 
 
           <ul class="items">
@@ -4314,6 +4339,11 @@
 
             <li>
               <a href="crates-aipl-codegen-src-pat.html#item-pat_bindings"><code>pat_bindings</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-pat.html#item-renamed_bindings"><code>renamed_bindings</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -4378,6 +4408,46 @@
         </li>
 
         <li>
+          <a class="file" href="crates-aipl-codegen-src-program_sources.html">crates/aipl-codegen/src/program_sources.aipl</a>
+
+          <p class="file-summary">The source map of a loaded program: for each file in load order, its text and label and the places in it that a diagnostic, a language server or a check of constants needs to find again once the files' items have been put together into one program and the names in them replaced by global ones.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-codegen-src-program_sources.html#private">8 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-program_sources.html#item-ConstantUse"><code>ConstantUse</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-program_sources.html#item-NamedSite"><code>NamedSite</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-program_sources.html#item-ProgramSource"><code>ProgramSource</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-program_sources.html#item-program_sources"><code>program_sources</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-program_sources.html#item-mangled_file_id"><code>mangled_file_id</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
           <a class="file" href="crates-aipl-codegen-src-promote_type_vars.html">crates/aipl-codegen/src/promote_type_vars.aipl</a>
 
           <p class="file-summary">A declaration's own type parameters, made type variables.</p>
@@ -4403,7 +4473,7 @@
           <p class="file-summary">Named refinements (<code>variant W = V without C</code>) expanded away: every mention of one replaced by the type it stands for, and the declarations dropped, so nothing past the loader knows a type can have a second name.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-refinements.html#private">19 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-refinements.html#private">18 private</a></span>
 
 
           <ul class="items">
@@ -4425,6 +4495,11 @@
 
             <li>
               <a href="crates-aipl-codegen-src-refinements.html#item-expand_refinements"><code>expand_refinements</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-refinements.html#item-map_types"><code>map_types</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -4521,7 +4596,7 @@
           <p class="file-summary">Items rewritten through their file's view: every name a file wrote becomes the global name it stands for, so the items of all the files can be put together in one program.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-rewrite.html#private">29 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-rewrite.html#private">28 private</a></span>
 
 
           <ul class="items">
@@ -4537,7 +4612,32 @@
             </li>
 
             <li>
+              <a href="crates-aipl-codegen-src-rewrite.html#item-global_text"><code>global_text</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
               <a href="crates-aipl-codegen-src-rewrite.html#item-rewrite_item"><code>rewrite_item</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-codegen-src-separate_alternatives.html">crates/aipl-codegen/src/separate_alternatives.aipl</a>
+
+          <p class="file-summary">Match arms that hold the same body, given binders of their own.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-codegen-src-separate_alternatives.html#private">12 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-separate_alternatives.html#item-separated_alternatives"><code>separated_alternatives</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 

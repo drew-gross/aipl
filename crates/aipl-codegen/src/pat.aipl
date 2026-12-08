@@ -321,6 +321,72 @@ fn nested_bindings(self: Pat) -> str[] {
     self.pat_bindings()
 }
 
+# `self` with each name it binds replaced by `f` of it, from the places `pat_bindings` reads them
+# out of, and nothing else changed: a case name, a field a struct pattern reads and a literal stay.
+pub fn renamed_bindings(self: Pat, f: (str) -> str) -> Pat {
+    match (self) {
+        Ctor(name, bindings, ignore_payload) => Ctor(
+            name,
+            bindings=bindings.map(f),
+            ignore_payload=ignore_payload,
+        ),
+        Array(elems) => Array(elems$renamed_binder(f)),
+        ArrayRest(elems) => ArrayRest(elems$renamed_binder(f)),
+        ArrayNested(ps) => ArrayNested(ps$renamed_nested(f)),
+        Tuple(ps) => Tuple(ps$renamed_nested(f)),
+        Nested(name, args) => Nested(name, args$renamed_nested(f)),
+        Struct(name, fields, names) => Struct(name, fields, names.map(f)),
+        Str(..) | Char(..) | Wildcard | Int(..) => self,
+    }
+}.test({
+    fn upper(name: str) -> str { `x_{name}` }
+    assert(Ctor("Pair", bindings=["a", "b"]).renamed_bindings(upper) == Ctor(
+        "Pair",
+        bindings=["x_a", "x_b"],
+    ));
+    // A bare name at the top is a case, not a binder.
+    assert(Ctor("Nil").renamed_bindings(upper) == Ctor("Nil"));
+    assert(Wildcard.renamed_bindings(upper) == Wildcard);
+    assert(Int(3).renamed_bindings(upper) == Int(3));
+    // A bare name in a nested slot binds where a binder name sits, and a case name does not.
+    assert(Tuple([
+        Ctor("lo"),
+        Nested("some", [Ctor("hi"), Ctor("none"), Ctor("Nil")]),
+    ]).renamed_bindings(upper) == Tuple([
+        Ctor("x_lo"),
+        Nested("some", [Ctor("x_hi"), Ctor("none"), Ctor("Nil")]),
+    ]));
+    // An array pattern's binder elements are renamed and its literals are not.
+    assert(Array([
+        element(ElementKind.Binder("a")),
+        element(ElementKind.Number(1)),
+    ]).renamed_bindings(upper) == Array([
+        element(ElementKind.Binder("x_a")),
+        element(ElementKind.Number(1)),
+    ]));
+    // A struct pattern renames what it binds, not the fields it reads.
+    assert(Struct("P", ["x", "y"], ["x", "b"]).renamed_bindings(upper) == Struct(
+        "P",
+        ["x", "y"],
+        ["x_x", "x_b"],
+    ));
+})
+
+# One slot of a nested pattern: a bare binder name is itself the binder, as `nested_bindings` reads
+# it, and anything deeper is renamed by its own rule.
+fn renamed_nested(self: Pat, f: (str) -> str) -> Pat {
+    if (let Ctor(name, bindings, ignore) = self) {
+        if (bindings.is_empty() && !ignore && name.is_binder_name()) { return Ctor(f(name)); };
+    };
+    self.renamed_bindings(f)
+}
+
+# `self`, its name replaced by `f` of it when it is a binder.
+fn renamed_binder(self: PatElement, f: (str) -> str) -> PatElement {
+    if (let Binder(name) = self.kind) { return PatElement { ..self, kind: Binder(f(name)) }; };
+    self
+}
+
 # The empty binding list, which `#{}`'s sibling problem makes worth naming: an
 # empty array literal does not flex through a generic parameter, so a `[]`
 # written in argument or return position needs somewhere to be annotated.

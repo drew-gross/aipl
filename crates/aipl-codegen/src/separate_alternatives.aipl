@@ -1,0 +1,359 @@
+# Match arms that hold the same body, given binders of their own.
+#
+# `A | B => body` is two arms with one body, and so can be two arms written alike. A pass that
+# looks arms up by what their bodies are must not take two of them for one, so every arm after the
+# first of a run of alike arms has each binder it introduces renamed (`x` to `$alt<at>_<arm>_x`,
+# with `<at>` where the `match` starts and `<arm>` the arm's place in it). Only names the arm
+# introduces change: a parameter or a local of the function the arm mentions stays as it is.
+#
+# The `$` cannot appear in a name a person wrote, so a renamed binder cannot collide with one, and
+# two arms of a `match` differ in `<arm>`. A `match` inside an arm is separated first, so a copy of
+# it that an outer arm makes is renamed again as a whole, under the outer arm's own prefix.
+
+import {
+    contains,
+    equal as ==,
+    filter,
+    is_some,
+    len,
+    map,
+    push,
+    reject_arms,
+    starts_with,
+    value_or,
+} from builtins;
+import { Local } from "./builtin_table.aipl";
+import {
+    ArrayLit,
+    Assign,
+    Bool,
+    Call,
+    Capture,
+    Char,
+    Construct,
+    Continue,
+    DictLit,
+    Expr,
+    ExprKind,
+    Field,
+    FieldInit,
+    FieldProjection,
+    FloatLit,
+    For,
+    ForPattern,
+    Ident,
+    If,
+    IfLet,
+    Index,
+    Interpolation,
+    KwArg,
+    Lambda,
+    LambdaParam,
+    Let,
+    LetElse,
+    LetMut,
+    LetPattern,
+    Match,
+    MatchArm,
+    Matches,
+    MethodProjection,
+    Name,
+    Neg,
+    None,
+    Num,
+    ProviderShim,
+    Range,
+    Return,
+    Seq,
+    SetLit,
+    Shim,
+    Slice,
+    Spelled,
+    Spread,
+    Str,
+    Synthesized,
+    Try,
+    TupleLit,
+    TypeArgs,
+    Unit,
+    While,
+    WrittenName,
+    WrittenNames,
+    WrittenStruct,
+    map_subexprs,
+    show_expr,
+    synthesized_name as lambda_param_name,
+} from "./expr.aipl";
+import { Declared, Import, map_roots, show_item } from "./item.aipl";
+import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
+import { pat_bindings, renamed_bindings } from "./pat.aipl";
+import { has, to_set, union } from sets;
+
+# The name a function's shim gives a closure it binds, which a pass finds by this prefix and so
+# every renamed form of it keeps.
+let SHIM_CLOSURE_PREFIX = "$shimfn$";
+
+# `self` with each `match` in its roots separated, innermost first.
+pub fn separated_alternatives(self: Declared) -> Declared { self.map_roots(separated) }.test({
+    fn arms_of(source: str) -> str[] {
+        let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else (err(..)) {
+            return ["does not parse"];
+        };
+        program.items.reject_arms::<Import>()$separated_alternatives()$show_item()
+    }
+    // Two alternatives of one arm are two arms with one body: the second binds under another name.
+    assert(arms_of(
+        "variant V = A | B fn f(v: V) -> i64 { match (v) { A | B => { let x = 1; x } } }",
+    ) == [
+        "variant V(A | B)",
+        "fn f(v: V) -> i64 = Match(v, [A => Let(x, 1, x), B => Let($alt38_1_x, 1, $alt38_1_x)])",
+    ]);
+
+    // A pattern's binders are renamed with the body's uses of them; a name the arm only mentions
+    // is not.
+    assert(arms_of(
+        "variant V = A(i64) | B(i64) fn f(v: V, k: i64) -> i64 { match (v) { A(n) | B(n) => g(n, k) } }",
+    ) == [
+        "variant V(A(i64) | B(i64))",
+        "fn f(v: V, k: i64) -> i64 = Match(v, [A(n) => g(n, k), B($alt56_1_n) => g($alt56_1_n, k)])",
+    ]);
+
+    // Alike arms are alike whether or not they were written as alternatives, and each later one
+    // is renamed under a prefix of its own.
+    assert(arms_of(
+        "variant V = A | B | C fn f(v: V) -> i64 { match (v) { A | B => { let x = 1; x }, C => { let x = 1; x } } }",
+    ) == [
+        "variant V(A | B | C)",
+        "fn f(v: V) -> i64 = Match(v, [A => Let(x, 1, x), B => Let($alt42_1_x, 1, $alt42_1_x), C => Let($alt42_2_x, 1, $alt42_2_x)])",
+    ]);
+    // Arms with different bodies are left as they are.
+    assert(arms_of("variant V = A | B fn f(v: V) -> i64 { match (v) { A => 1, B => 2 } }") == [
+        "variant V(A | B)",
+        "fn f(v: V) -> i64 = Match(v, [A => 1, B => 2])",
+    ]);
+    // A lambda's parameters and the binders in its body are binders too.
+    assert(arms_of(
+        "variant V = A | B fn f(v: V) -> i64 { match (v) { A | B => [1].map(|y| { let z = y; z }).len() } }",
+    ) == [
+        "variant V(A | B)",
+        "fn f(v: V) -> i64 = Match(v, [A => [1].map(Lambda([y], Let(z, y, z))).len(), B => [1].map(Lambda([$alt38_1_y], Let($alt38_1_z, $alt38_1_y, $alt38_1_z))).len()])",
+    ]);
+})
+
+fn separated(self: Expr) -> Expr {
+    let inner = self.map_subexprs(separated);
+    if (let Match(scrutinee, arms) = inner.kind) {
+        return Expr { ..inner, kind: Match(scrutinee, arms.separated_arms(inner.span.start)) };
+    };
+    inner
+}
+
+# `self`, the arms after the first with a body like an earlier one's renamed apart. An arm is
+# compared with the earlier ones as they now are, renamed or not.
+fn separated_arms(self: MatchArm[], at: u64) -> MatchArm[] {
+    mut shown: str[] = [];
+    mut out: MatchArm[] = [];
+    for (let place, arm : self) {
+        let text = arm.body.show_expr();
+        if (shown.contains(text)) {
+            let own = arm.renamed_arm(`$alt{at}_{place}_`, #{});
+            set shown.push(own.body.show_expr());
+            set out.push(own);
+        } else {
+            set shown.push(text);
+            set out.push(arm);
+        };
+    }
+    out
+}
+
+# `name` under `prefix`; the discard `_` is no binder and a shim's closure keeps the prefix its
+# name is found by.
+fn own_name(name: str, prefix: str) -> str {
+    if (name == "_") { return name; };
+    if (name.starts_with(SHIM_CLOSURE_PREFIX)) {
+        return `{SHIM_CLOSURE_PREFIX}{prefix}{name[SHIM_CLOSURE_PREFIX.len()..]}`;
+    };
+    `{prefix}{name}`
+}
+
+# What `name` is called where `bound` holds the names the renamed code binds around it.
+fn sub(name: str, prefix: str, bound: #{str}) -> str {
+    if (bound.has(name)) { own_name(name, prefix) } else { name }
+}
+
+# `self` with every binder it introduces renamed under `prefix`, and each use of one. `bound` are
+# the names of the binders in scope at `self`, as they were written.
+fn renamed_expr(self: Expr, prefix: str, bound: #{str}) -> Expr {
+    ..self,
+    kind: renamed_kind(self.kind, prefix, bound),
+}
+
+fn renamed_kind(kind: ExprKind, prefix: str, bound: #{str}) -> ExprKind {
+    match (kind) {
+        Num(..) | FloatLit(..) | Bool(..) | Str(..) | Char(..) | Unit | None | Continue => kind,
+        Ident(name, callee) => Ident(sub(name, prefix, bound), callee=callee),
+        // Only a call through a local that holds a function names one of the binders.
+        Call(name, args, method_style, callee) => match (callee) {
+            Local(local) => Call(
+                match (name) {
+                    Spelled(text) => Spelled(sub(text, prefix, bound)),
+                    Synthesized => Synthesized,
+                },
+                args$renamed_expr(prefix, bound),
+                method_style,
+                Local(sub(local, prefix, bound)),
+            ),
+            _ => Call(name, args$renamed_expr(prefix, bound), method_style, callee),
+        },
+        Neg(x) => Neg(x.renamed_expr(prefix, bound)),
+        Try(x) => Try(x.renamed_expr(prefix, bound)),
+        Return(x) => Return(x.renamed_expr(prefix, bound)),
+        Spread(x) => Spread(x.renamed_expr(prefix, bound)),
+        Field(x, field) => Field(x.renamed_expr(prefix, bound), field),
+        KwArg(name, x, forwarded) => KwArg(name, x.renamed_expr(prefix, bound), forwarded),
+        TypeArgs(x, types) => TypeArgs(x.renamed_expr(prefix, bound), types),
+        Seq(first, rest) => Seq(
+            first.renamed_expr(prefix, bound),
+            rest.renamed_expr(prefix, bound),
+        ),
+        Index(object, index) => Index(
+            object.renamed_expr(prefix, bound),
+            index.renamed_expr(prefix, bound),
+        ),
+        While(cond, body) => While(
+            cond.renamed_expr(prefix, bound),
+            body.renamed_expr(prefix, bound),
+        ),
+        If(cond, then_branch, else_branch) => If(
+            cond.renamed_expr(prefix, bound),
+            then_branch.renamed_expr(prefix, bound),
+            else_branch.renamed_expr(prefix, bound),
+        ),
+        Slice(object, start, end) => Slice(
+            object.renamed_expr(prefix, bound),
+            start$renamed_expr(prefix, bound),
+            end$renamed_expr(prefix, bound),
+        ),
+        ArrayLit(elements) => ArrayLit(elements$renamed_expr(prefix, bound)),
+        SetLit(elements, order) => SetLit(elements$renamed_expr(prefix, bound), order),
+        TupleLit(elements) => TupleLit(elements$renamed_expr(prefix, bound)),
+        DictLit(pairs) => DictLit(pairs.map(|pair| (
+            pair.0.renamed_expr(prefix, bound),
+            pair.1.renamed_expr(prefix, bound),
+        ))),
+        Construct(name, inits) => Construct(
+            name,
+            inits.map(|init| FieldInit { ..init, value: init.value.renamed_expr(prefix, bound) }),
+        ),
+        // The target is a place rooted at a binder, so it is renamed with the rest.
+        Assign(target, value, body) => Assign(
+            target.renamed_expr(prefix, bound),
+            value.renamed_expr(prefix, bound),
+            body.renamed_expr(prefix, bound),
+        ),
+        // A shim binds a function by name: a global, which is never in `bound`, or a closure the
+        // parser put just outside it, which can be.
+        Shim(effect, bindings, body) => Shim(
+            effect,
+            bindings.map(|binding| (binding.0, sub(binding.1, prefix, bound))),
+            body.renamed_expr(prefix, bound),
+        ),
+        Let(name, ty, value, body) => Let(
+            own_name(name, prefix),
+            ty,
+            value.renamed_expr(prefix, bound),
+            body.renamed_expr(prefix, bound.union(#{name})),
+        ),
+        LetMut(name, ty, value, body) => LetMut(
+            own_name(name, prefix),
+            ty,
+            value.renamed_expr(prefix, bound),
+            body.renamed_expr(prefix, bound.union(#{name})),
+        ),
+        // Both binders of the two-binder form shadow, and scope over the body only.
+        For(name, iterable, body, index) => For(
+            own_name(name, prefix),
+            iterable.renamed_expr(prefix, bound),
+            body.renamed_expr(
+                prefix,
+                bound.union(#{name}).union(index.map(|i| #{i}).value_or(#{})),
+            ),
+            index=index.map(|i| own_name(i, prefix)),
+        ),
+        Match(scrutinee, arms) => Match(
+            scrutinee.renamed_expr(prefix, bound),
+            arms$renamed_arm(prefix, bound),
+        ),
+        // The pattern's binders scope over the `then` branch only.
+        IfLet(arm, scrutinee, otherwise) => IfLet(
+            arm.renamed_arm(prefix, bound),
+            scrutinee.renamed_expr(prefix, bound),
+            otherwise.renamed_expr(prefix, bound),
+        ),
+        // The parameters are binders of the body, and so are the captures that start with a value
+        // of their own; a capture without one is the enclosing function's variable, and a
+        // capture's initializer is evaluated outside the lambda.
+        Lambda(params, body, captures) => Lambda(
+            params$renamed_param(prefix),
+            body.renamed_expr(
+                prefix,
+                bound
+                    .union(params$lambda_param_name().to_set())
+                    .union(captures.filter(|capture| capture.init.is_some())$name.to_set()),
+            ),
+            captures=captures$renamed_capture(prefix, bound),
+        ),
+        // Written syntax that lowering has already replaced by the time items reach the loader.
+        LetElse(..)
+        | LetPattern(..)
+        | ForPattern(..)
+        | ProviderShim(..)
+        | FieldProjection(..)
+        | MethodProjection(..)
+        | Interpolation(..)
+        | Range(..)
+        | Matches(..) => kind,
+    }
+}
+
+# An arm: its pattern's binders are renamed and scope over its body.
+fn renamed_arm(self: MatchArm, prefix: str, bound: #{str}) -> MatchArm {
+    pattern: self.pattern.renamed_bindings(|name| own_name(name, prefix)),
+    body: self.body.renamed_expr(prefix, bound.union(self.pattern.pat_bindings().to_set())),
+    span: self.span,
+    written: self.written$renamed_written(prefix),
+}
+
+# Where the arm's pattern writes its binders, under the names it now binds.
+fn renamed_written(self: WrittenNames, prefix: str) -> WrittenNames {
+    ..self,
+    binders: self.binders$renamed_name(prefix),
+    structs: self.structs.map(|written| WrittenStruct {
+        ..written,
+        binders: written.binders$renamed_name(prefix),
+    }),
+}
+
+fn renamed_name(self: WrittenName, prefix: str) -> WrittenName {
+    ..self,
+    text: own_name(self.text, prefix),
+}
+
+# A lambda's parameter, under its new name. After desugaring every one is a plain name.
+fn renamed_param(self: LambdaParam, prefix: str) -> LambdaParam {
+    match (self.binding) {
+        Name(name) => LambdaParam { ..self, binding: Name(own_name(name, prefix)) },
+        _ => self,
+    }
+}
+
+fn renamed_capture(self: Capture, prefix: str, bound: #{str}) -> Capture {
+    ..self,
+    name: if (self.init.is_some()) {
+        own_name(self.name, prefix)
+    } else {
+        sub(self.name, prefix, bound)
+    },
+    init: self.init$renamed_expr(prefix, bound),
+}

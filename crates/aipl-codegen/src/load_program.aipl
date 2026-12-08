@@ -2,7 +2,6 @@
 # program is, with the top-level constants substituted away.
 
 import {
-    Span,
     as_case,
     collect_arms,
     collect_some,
@@ -26,9 +25,11 @@ import {
     push,
     sort_by,
     split,
+    value_or,
 } from builtins;
 import { Unresolved } from "./builtin_table.aipl";
 import { Call, Expr, Ident, Spelled, descendants, map_subexprs } from "./expr.aipl";
+import { filled_type_defaults } from "./fill_type_defaults.aipl";
 import {
     Const,
     Declared,
@@ -56,11 +57,9 @@ import {
     file_source,
     load_files,
 } from "./load_files.aipl";
+import { ConstantUse, ProgramSource, program_sources } from "./program_sources.aipl";
 import { Expanded, RefinementFault, expand_refinements } from "./refinements.aipl";
-
-# Where a constant is used, for the language server and the unused-constant check: the global name
-# of the item holding the use, the name as written there, and the constant it names.
-struct ConstantUse { holder: str, span: Span, target: str }
+import { separated_alternatives } from "./separate_alternatives.aipl";
 
 # `self`, a refinement that cannot be expanded, as a problem in the file that declares it, when one
 # does: an arm type's declaration is the program's, and no file's.
@@ -78,13 +77,15 @@ fn diagnosed_in(self: RefinementFault, files: LoadedFile[], project_root: str?) 
     }
 }
 
-# What a load makes: the files it read, in the order they were loaded, and the items of all of them
-# as one list.
+# What a load makes: the items of every file it read as one list, and a source map of the files in
+# the order they were loaded.
 struct LoadedProgram {
-    files: LoadedFile[],
     # The items of every file, in the order of the files' paths, constants substituted away.
     items: Declared[],
     constant_uses: ConstantUse[],
+    sources: ProgramSource[],
+    # Where in `sources` the file whose names are kept as written is.
+    root_index: u64,
 }
 
 # The program `roots` start, `root` being the file whose items keep their names. Every file keeps
@@ -103,7 +104,12 @@ pub fn load_program(
     let Expanded { items } = substituted
         .expand_refinements()
         .map_err(|fault| [fault.diagnosed_in(files, project_root)])?;
-    ok(LoadedProgram { files, items, constant_uses })
+    ok(LoadedProgram {
+        items: items.filled_type_defaults()$separated_alternatives(),
+        constant_uses,
+        sources: files.program_sources(root, project_root, constant_uses),
+        root_index: files.find_if(|file| file.path == root)$index.value_or(0),
+    })
 }.test({
     shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
         // A literal constant is spliced into each use, a computed one becomes a function that
@@ -174,6 +180,39 @@ pub fn load_program(
                 .map_ok(|loaded| loaded.items.len())
                 .map_err(|found| found$file.collect_some()$label) == err(["./main.aipl"]),
         );
+    };
+
+    // The source map names where each name a file wrote was, and what it meant.
+    shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
+        let LoadedProgram { sources, root_index } = load_program(
+            [
+                Text(
+                    "/p/main.aipl",
+                    """import { b, K } from "./b.aipl"; variant V = A | B variant W = V without B let N = 5; fn f<T>(x: T, v: W, k: K) -> i64 { b(); N }""",
+                ),
+                Text("/p/b.aipl", "pub fn b() { } pub struct K { x: i64 }"),
+            ],
+            "/p/main.aipl",
+            some("/p"),
+            "/builtins",
+        )?;
+        let main = sources[root_index]?;
+        let imported = file_id("/p/b.aipl", false, some("/p"));
+        assert(sources$label == ["./main.aipl", "./b.aipl"]);
+        assert(sources$id == [file_id("/p/main.aipl", false, some("/p")), imported]);
+        assert(main.imports$target == [`__m{imported}__b`, `__m{imported}__K`]);
+
+        // Every name a type annotation writes that means a declaration, a refinement's and the
+        // case a `without` leaves out among them; a type parameter is told apart.
+        assert(main.type_uses$target == ["W", "V", "B@V", "W", `__m{imported}__K`]);
+        assert(main.type_var_uses.len() == 1);
+        assert(main.exclusion_uses$target == ["V"]);
+        assert(main.refinements$target == ["W"]);
+        assert(main.constants$target == ["N"]);
+        assert(main.private_constants.len() == 1);
+        assert(main.constant_uses$target == ["N"]);
+        assert(sources[1]?.constant_uses.is_empty());
+        assert(root_index == 0);
     };
 
     // Files are put together in the order of their paths, and each keeps its tests.

@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>crates/aipl-codegen/src/program_sources.aipl — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1><code>crates/aipl-codegen/src/program_sources.aipl</code></h1>
+
+      <div class="module-doc"><p>The source map of a loaded program: for each file in load order, its text and label and the places in it that a diagnostic, a language server or a check of constants needs to find again once the files' items have been put together into one program and the names in them replaced by global ones.</p></div>
+
+
+
+      <section class="group">
+        <h2 id="public">Public</h2>
+
+
+        <section class="item" id="item-ConstantUse">
+          <h3>
+            <a class="anchor" href="#item-ConstantUse">ConstantUse</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct ConstantUse</code></pre>
+
+          <div class="doc"><p>Where a constant is used, for the language server and the unused-constant check: the global name of the item holding the use, the name as written there, and the constant it names.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-NamedSite">
+          <h3>
+            <a class="anchor" href="#item-NamedSite">NamedSite</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct NamedSite</code></pre>
+
+          <div class="doc"><p>A name written in a file, and the global name it means.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-ProgramSource">
+          <h3>
+            <a class="anchor" href="#item-ProgramSource">ProgramSource</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct ProgramSource</code></pre>
+
+          <div class="doc"><p>One file of a loaded program, as a source map holds it.</p></div>
+
+
+          <ul class="slots">
+
+            <li><code>id: i64</code>
+
+            </li>
+
+            <li><code>label: str</code>
+
+            </li>
+
+            <li><code>source: str</code>
+
+            </li>
+
+            <li><code>path: str</code>
+
+            </li>
+
+            <li><code>imports: NamedSite[]</code>
+
+              <div class="doc"><p>Each imported name where it is written.</p></div>
+
+            </li>
+
+            <li><code>type_uses: NamedSite[]</code>
+
+              <div class="doc"><p>Each name written in a type annotation that means a declaration.</p></div>
+
+            </li>
+
+            <li><code>type_var_uses: Span[]</code>
+
+              <div class="doc"><p>Each name written in a type annotation that is a declared type parameter.</p></div>
+
+            </li>
+
+            <li><code>exclusion_uses: NamedSite[]</code>
+
+              <div class="doc"><p>Each case a <code>without</code> clause leaves out, with the variant before the <code>without</code>.</p></div>
+
+            </li>
+
+            <li><code>constants: NamedSite[]</code>
+
+              <div class="doc"><p>Each top-level constant the file declares, and where the ones not declared <code>pub</code> are written.</p></div>
+
+            </li>
+
+            <li><code>private_constants: Span[]</code>
+
+            </li>
+
+            <li><code>constant_uses: NamedSite[]</code>
+
+              <div class="doc"><p>Each use of a constant in the file.</p></div>
+
+            </li>
+
+            <li><code>refinements: NamedSite[]</code>
+
+              <div class="doc"><p>Each named refinement the file declares.</p></div>
+
+            </li>
+
+          </ul>
+
+
+        </section>
+
+
+
+        <section class="item" id="item-program_sources">
+          <h3>
+            <a class="anchor" href="#item-program_sources">program_sources</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn program_sources(self: LoadedFile[], root: str, project_root: str?, uses: ConstantUse[]) -&#62; ProgramSource[]</code></pre>
+
+          <div class="doc"><p>The sources of <code>self</code>, in the order of the files. <code>root</code> is the file whose names are kept as written, and <code>uses</code> says where each constant was used.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-mangled_file_id">
+          <h3>
+            <a class="anchor" href="#item-mangled_file_id">mangled_file_id</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn mangled_file_id(self: str) -&#62; i64?</code></pre>
+
+          <div class="doc"><p>The id in the name of an item a file other than the root declared (<code>__m&lt;id&gt;__name</code>), and nothing for any other name.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-source_of">
+          <h3>
+            <a class="anchor" href="#item-source_of">source_of</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn source_of(self: LoadedFile, is_root: bool, root_id: i64, project_root: str?, uses: ConstantUse[]) -&#62; ProgramSource</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-text_at">
+          <h3>
+            <a class="anchor" href="#item-text_at">text_at</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn text_at(self: LoadedFile, __spat$4924: Span) -&#62; str</code></pre>
+
+          <div class="doc"><p>The text of the file between the ends of <code>span</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-type_var_names">
+          <h3>
+            <a class="anchor" href="#item-type_var_names">type_var_names</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn type_var_names(self: LoadedFile) -&#62; #{str}</code></pre>
+
+          <div class="doc"><p>The names of the type parameters any declaration of the file takes.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-view_targets">
+          <h3>
+            <a class="anchor" href="#item-view_targets">view_targets</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn view_targets(self: LoadedFile) -&#62; #{str: Target}</code></pre>
+
+          <div class="doc"><p>What each name the file can use stands for.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-begins_a_name">
+          <h3>
+            <a class="anchor" href="#item-begins_a_name">begins_a_name</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn begins_a_name(self: str, with_underscore: bool) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> begins like a name, <code>_</code> included.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-type_sites">
+          <h3>
+            <a class="anchor" href="#item-type_sites">type_sites</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn type_sites(self: LoadedFile) -&#62; NamedSite[]</code></pre>
+
+          <div class="doc"><p>The names written in the file's type annotations that mean a declaration, as its view resolves them. A name a declaration of the file takes as a type parameter is left out: which of the two a use means depends on the function it sits in, and a wrong answer is worse than none.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-type_var_sites">
+          <h3>
+            <a class="anchor" href="#item-type_var_sites">type_var_sites</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn type_var_sites(self: LoadedFile) -&#62; Span[]</code></pre>
+
+          <div class="doc"><p>The names written in the file's type annotations that are declared type parameters. Which declaration's parameter each one means is for the reader to say from where it sits.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-exclusion_sites">
+          <h3>
+            <a class="anchor" href="#item-exclusion_sites">exclusion_sites</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn exclusion_sites(self: LoadedFile) -&#62; NamedSite[]</code></pre>
+
+          <div class="doc"><p>The cases written after a <code>without</code> in the file's types, each with the variant the name before the <code>without</code> means. <code>without</code> is a keyword, so a type token spelled that way is always the clause, and what follows it is its exclusion: one token, or the names inside a parenthesized list.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

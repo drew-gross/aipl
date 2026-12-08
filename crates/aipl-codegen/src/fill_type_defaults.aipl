@@ -1,0 +1,143 @@
+# Type parameters left out, where they have defaults: `Box` for `Box<T = i64>` is `Box<i64>`.
+#
+# A struct or variant may give its trailing type parameters defaults, and a type that names it
+# with fewer arguments than it has parameters takes the defaults of the ones it left out. It has to
+# be every one of them: a type short of an argument with no default is left as written, for the
+# checker to say what is missing. This runs over the whole program, because the declaration a type
+# names may be in another file.
+
+import {
+    collect_some,
+    drop_n,
+    equal as ==,
+    get,
+    greater_than_or_equal as >=,
+    insert_key,
+    is_empty,
+    is_nonempty,
+    len,
+    logical_or as ||,
+    not_equal as !=,
+    reject_arms,
+} from builtins;
+import { Declared, Import, Struct, TypeParam, Variant, show_item } from "./item.aipl";
+import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
+import { map_types } from "./refinements.aipl";
+import {
+    Array,
+    Case,
+    Dict,
+    Fn,
+    Generic,
+    Named,
+    Optional,
+    Result,
+    Set,
+    Tuple,
+    Ty,
+    Without,
+} from "./ty.aipl";
+
+# `self` with each type that leaves out parameters that have defaults written with them.
+pub fn filled_type_defaults(self: Declared[]) -> Declared[] {
+    mut defaults: #{str: Ty?[]} = #{};
+    for (let item : self) {
+        match (item) {
+            Struct(declared) => {
+                if (declared.type_vars.any_default()) {
+                    set defaults.insert_key(declared.name.text, declared.type_vars$default);
+                };
+            },
+            Variant(declared) => {
+                if (declared.type_vars.any_default()) {
+                    set defaults.insert_key(declared.name.text, declared.type_vars$default);
+                };
+            },
+            _ => {},
+        };
+    }
+    if (defaults.is_empty()) { return self; };
+    self$map_types(|ty| ty.filled(defaults))
+}.test({
+    fn filled(source: str) -> str[] {
+        let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else (err(..)) {
+            return ["does not parse"];
+        };
+        program.items.reject_arms::<Import>().filled_type_defaults()$show_item()
+    }
+    // A type that names the struct with no arguments, and one that gives some of them.
+    assert(filled(
+        "struct Pair<A, B = i64> { a: A, b: B } fn f(p: Pair<str>) { } fn g(p: Pair<str, bool>) { }",
+    ) == [
+        "struct Pair<A: any, B: any = i64>(a: TypeVar(A), b: TypeVar(B))",
+        "fn f(p: Generic(Pair, str, i64)) = ()",
+        "fn g(p: Generic(Pair, str, bool)) = ()",
+    ]);
+    // The type is filled wherever it is written, the declaration's own fields among them.
+    assert(filled(
+        "struct Box<T = i64> { v: T } struct Holder { b: Box, c: Box[] } fn f() -> Box? { none }",
+    ) == [
+        "struct Box<T: any = i64>(v: TypeVar(T))",
+        "struct Holder(b: Generic(Box, i64), c: Array(Generic(Box, i64)))",
+        "fn f() -> Optional(Generic(Box, i64)) = none",
+    ]);
+    // A parameter with no default cannot be filled, so the type stays as written.
+    assert(filled("struct Pair<A, B = i64> { a: A, b: B } fn f(p: Pair) { }") == [
+        "struct Pair<A: any, B: any = i64>(a: TypeVar(A), b: TypeVar(B))",
+        "fn f(p: Pair) = ()",
+    ]);
+    // Nothing is filled when no declaration has a default.
+    assert(filled("struct Box<T> { v: T } fn f(b: Box<i64>) { }") == [
+        "struct Box<T: any>(v: TypeVar(T))",
+        "fn f(b: Generic(Box, i64)) = ()",
+    ]);
+})
+
+# Whether any of the type parameters has a default.
+fn any_default(self: TypeParam[]) -> bool { self$default.collect_some().is_nonempty() }
+
+# `self` with every type in it that names a declaration with defaults, and leaves out parameters
+# that have them, given the defaults of the ones it left out. Inner types first.
+fn filled(self: Ty, defaults: #{str: Ty?[]}) -> Ty {
+    let inner = match (self) {
+        Case(of) => Case(of.filled(defaults)),
+        Optional(of) => Optional(of.filled(defaults)),
+        Array(of) => Array(of.filled(defaults)),
+        Set(of, order) => Set(of.filled(defaults), order),
+        Without(of, left_out) => Without(of.filled(defaults), left_out),
+        Dict(key, value) => Dict(key.filled(defaults), value.filled(defaults)),
+        Result(ok, err) => Result(ok.filled(defaults), err.filled(defaults)),
+        Fn(parameters, returned, effects, mutating) => Fn(
+            parameters$filled(defaults),
+            returned.filled(defaults),
+            effects,
+            mutating=mutating,
+        ),
+        Tuple(elements) => Tuple(elements$filled(defaults)),
+        Generic(name, arguments) => Generic(name, arguments$filled(defaults)),
+        _ => self,
+    };
+    let some(found) = inner.declared_name() else { return inner; };
+    let (name, given) = found;
+    let some(declared) = defaults.get(name) else { return inner; };
+    let missing = declared.drop_n(given);
+    if (given >= declared.len() || missing.collect_some().len() != missing.len()) { return inner; };
+    Generic(name, [..given_arguments(inner), ..missing.collect_some()])
+}
+
+# The declaration `self` names and how many arguments it gives it, when it names one.
+fn declared_name(self: Ty) -> (str, u64)? {
+    match (self) {
+        Named(name) => some((name, 0)),
+        Generic(name, arguments) => some((name, arguments.len())),
+        _ => none,
+    }
+}
+
+# The arguments a type already gives its declaration.
+fn given_arguments(self: Ty) -> Ty[] {
+    match (self) {
+        Generic(_, arguments) => arguments,
+        _ => [],
+    }
+}

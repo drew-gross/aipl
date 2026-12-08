@@ -81,6 +81,21 @@
         </section>
 
 
+
+        <section class="item" id="item-map_types">
+          <h3>
+            <a class="anchor" href="#item-map_types">map_types</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn map_types(self: Declared, f: (Ty) -&#62; Ty) -&#62; Declared</code></pre>
+
+          <div class="doc"><p><code>self</code> with <code>f</code> applied to every type it writes, in the order <code>types</code> reads them.</p></div>
+
+
+
+        </section>
+
+
       </section>
 
 
@@ -322,21 +337,6 @@
           <pre class="signature"><code>fn own_types(self: Expr) -&#62; Ty[]</code></pre>
 
           <div class="doc"><p>The types <code>self</code>, one expression, writes of its own: an annotation, a lambda's parameters', and the arguments of a call's type arguments.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-map_types">
-          <h3>
-            <a class="anchor" href="#item-map_types">map_types</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn map_types(self: Declared, f: (Ty) -&#62; Ty) -&#62; Declared</code></pre>
-
-          <div class="doc"><p><code>self</code> with <code>f</code> applied to every type it writes, in the order <code>types</code> reads them.</p></div>
 
 
 

@@ -1,23 +1,12 @@
-//! Renaming the locals of an expression.
+//! Renaming the parameters an expression refers to.
 //!
 //! A name is a spelling, and moving code under other binders can change what a
-//! spelling means. This is how a pass puts code somewhere new without that
-//! happening: [`rename_params`] retargets references to chosen names, and
-//! [`distinct_binders`] gives every binder the code introduces a name nothing else in the
-//! function has (see [`Names`]), so the copy can neither shadow a binder around it nor be
-//! shadowed by one.
+//! spelling means. [`rename_params`] retargets references to chosen names, which is how a pass
+//! puts a body somewhere new without that happening.
 
 use std::collections::HashMap;
 
-use crate::ast::{Callee, Capture, Expr, ExprKind, FieldInit, LambdaParam, MatchArm, WrittenNames};
-use crate::names::Names;
-use crate::SpanStr;
-
-/// `e` with every binder it introduces renamed, for a copy of code that already
-/// has another copy in the same function. Names it only mentions are left alone.
-pub fn distinct_binders(e: &Expr, names: &mut Names) -> Expr {
-    Renamer { names: Some(names) }.go(e, &HashMap::new())
-}
+use crate::ast::{Callee, Capture, Expr, ExprKind, FieldInit, MatchArm};
 
 /// Rebuild `e` (a function body) substituting parameter references per `map`
 /// (original → fresh name), respecting shadowing: a `let`/`for`/`match`/lambda
@@ -25,45 +14,25 @@ pub fn distinct_binders(e: &Expr, names: &mut Names) -> Expr {
 /// name is the local, not the parameter). Body-internal binders are left as-is —
 /// only the substituted *parameter* references are renamed.
 pub fn rename_params(e: &Expr, map: &HashMap<String, String>) -> Expr {
-    Renamer { names: None }.go(e, map)
+    Renamer.go(e, map)
 }
 
-/// What renames: the parameters `map` names and, when it holds a supply, every binder the body
-/// introduces.
-struct Renamer<'n> {
-    names: Option<&'n mut Names>,
-}
+/// What renames: the parameters `map` names.
+struct Renamer;
 
-impl Renamer<'_> {
-    /// The map inside a scope that binds `names`: they are the locals there, not the
-    /// parameters, and given a supply each is known by a new name, returned alongside.
-    fn scope(
-        &mut self,
-        map: &HashMap<String, String>,
-        names: &[String],
-    ) -> (HashMap<String, String>, HashMap<String, String>) {
+impl Renamer {
+    /// The map inside a scope that binds `names`: they are the locals there, not the parameters.
+    fn scope(&self, map: &HashMap<String, String>, names: &[String]) -> HashMap<String, String> {
         let mut inner = map.clone();
-        let mut renamed = HashMap::new();
         for n in names {
             inner.remove(n);
-            if let (Some(supply), true) = (self.names.as_deref_mut(), n != "_") {
-                let nm = supply.fresh_binder("inl", n);
-                inner.insert(n.clone(), nm.clone());
-                renamed.insert(n.clone(), nm);
-            }
         }
-        (inner, renamed)
+        inner
     }
 
-    /// `e` with the parameters `map` names renamed. Each `let`, loop variable, pattern binder
-    /// and lambda parameter becomes a new `$inl<N>_<name>` when there is a supply, so a body copied
-    /// under a caller's variables can neither shadow one nor be shadowed, and two copies of one
-    /// body share no binder.
-    fn go(&mut self, e: &Expr, map: &HashMap<String, String>) -> Expr {
+    /// `e` with the parameters `map` names renamed.
+    fn go(&self, e: &Expr, map: &HashMap<String, String>) -> Expr {
         let sub = |n: &String| map.get(n).cloned().unwrap_or_else(|| n.clone());
-        let known_as = |renamed: &HashMap<String, String>, n: &String| {
-            renamed.get(n).cloned().unwrap_or_else(|| n.clone())
-        };
         let kind = match &e.kind {
             ExprKind::KwArg(k, x, forwarded) => {
                 ExprKind::KwArg(k.clone(), Box::new(self.go(x, map)), *forwarded)
@@ -162,18 +131,18 @@ impl Renamer<'_> {
                 Box::new(self.go(b, map)),
             ),
             ExprKind::Let(n, ty, a, b) => {
-                let (inner, renamed) = self.scope(map, std::slice::from_ref(n));
+                let inner = self.scope(map, std::slice::from_ref(n));
                 ExprKind::Let(
-                    known_as(&renamed, n),
+                    n.clone(),
                     ty.clone(),
                     Box::new(self.go(a, map)),
                     Box::new(self.go(b, &inner)),
                 )
             }
             ExprKind::LetMut(n, ty, a, b) => {
-                let (inner, renamed) = self.scope(map, std::slice::from_ref(n));
+                let inner = self.scope(map, std::slice::from_ref(n));
                 ExprKind::LetMut(
-                    known_as(&renamed, n),
+                    n.clone(),
                     ty.clone(),
                     Box::new(self.go(a, map)),
                     Box::new(self.go(b, &inner)),
@@ -181,10 +150,10 @@ impl Renamer<'_> {
             }
             ExprKind::For(v, index, iter, b) => {
                 // Both binders shadow a parameter of the same name.
-                let (inner, renamed) = self.scope(map, &crate::loop_binders(v, index));
+                let inner = self.scope(map, &crate::loop_binders(v, index));
                 ExprKind::For(
-                    known_as(&renamed, v),
-                    index.as_ref().map(|i| known_as(&renamed, i)),
+                    v.clone(),
+                    index.clone(),
                     Box::new(self.go(iter, map)),
                     Box::new(self.go(b, &inner)),
                 )
@@ -199,7 +168,7 @@ impl Renamer<'_> {
                 Box::new(self.go(else_b, map)),
             ),
             ExprKind::Lambda(ps, b, captures) => {
-                // A captured variable is the enclosing function's, so it is renamed with it; the
+                // A captured variable is the enclosing function's, so it is retargeted with it; the
                 // state a capture starts with is the closure's own, a binder like a parameter.
                 let mut names: Vec<String> = ps.iter().map(|p| p.name.clone()).collect();
                 names.extend(
@@ -208,19 +177,12 @@ impl Renamer<'_> {
                         .filter(|c| c.init.is_some())
                         .map(|c| c.name.clone()),
                 );
-                let (inner, renamed) = self.scope(map, &names);
-                let ps = ps
-                    .iter()
-                    .map(|p| LambdaParam {
-                        name: known_as(&renamed, &p.name),
-                        ..p.clone()
-                    })
-                    .collect();
+                let inner = self.scope(map, &names);
                 let captures = captures
                     .iter()
                     .map(|c| Capture {
                         name: if c.init.is_some() {
-                            known_as(&renamed, &c.name)
+                            c.name.clone()
                         } else {
                             map.get(&c.name).cloned().unwrap_or_else(|| c.name.clone())
                         },
@@ -228,38 +190,20 @@ impl Renamer<'_> {
                         span: c.span.clone(),
                     })
                     .collect();
-                ExprKind::Lambda(ps, Box::new(self.go(b, &inner)), captures)
+                ExprKind::Lambda(ps.clone(), Box::new(self.go(b, &inner)), captures)
             }
         };
         Expr::rebuilt(kind, e)
     }
 
     /// A match arm: its pattern's binders open a scope over the body.
-    fn arm(&mut self, arm: &MatchArm, map: &HashMap<String, String>) -> MatchArm {
-        let (inner, renamed) = self.scope(map, &arm.pattern.bindings());
+    fn arm(&self, arm: &MatchArm, map: &HashMap<String, String>) -> MatchArm {
+        let inner = self.scope(map, &arm.pattern.bindings());
         MatchArm {
-            pattern: arm
-                .pattern
-                .rename_bindings(&mut |n| renamed.get(n).cloned().unwrap_or_else(|| n.to_string())),
+            pattern: arm.pattern.clone(),
             body: self.go(&arm.body, &inner),
             span: arm.span.clone(),
-            written: WrittenNames {
-                cases: arm.written.cases.clone(),
-                binders: arm
-                    .written
-                    .binders
-                    .iter()
-                    .map(|b| {
-                        SpanStr::new(
-                            renamed
-                                .get(&b.text)
-                                .cloned()
-                                .unwrap_or_else(|| b.text.clone()),
-                            b.span.clone(),
-                        )
-                    })
-                    .collect(),
-            },
+            written: arm.written.clone(),
         }
     }
 }

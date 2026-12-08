@@ -300,6 +300,21 @@
 
 
 
+        <section class="item" id="item-renamed_bindings">
+          <h3>
+            <a class="anchor" href="#item-renamed_bindings">renamed_bindings</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn renamed_bindings(self: Pat, f: (str) -&#62; str) -&#62; Pat</code></pre>
+
+          <div class="doc"><p><code>self</code> with each name it binds replaced by <code>f</code> of it, from the places <code>pat_bindings</code> reads them out of, and nothing else changed: a case name, a field a struct pattern reads and a literal stay.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-pat_label">
           <h3>
             <a class="anchor" href="#item-pat_label">pat_label</a>
@@ -420,6 +435,36 @@
           <pre class="signature"><code>fn nested_bindings(self: Pat) -&#62; str[]</code></pre>
 
           <div class="doc"><p>The binders of one nested slot: a bare binder name is itself, a case or a literal nothing, and a deeper pattern its own binders.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-renamed_nested">
+          <h3>
+            <a class="anchor" href="#item-renamed_nested">renamed_nested</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn renamed_nested(self: Pat, f: (str) -&#62; str) -&#62; Pat</code></pre>
+
+          <div class="doc"><p>One slot of a nested pattern: a bare binder name is itself the binder, as <code>nested_bindings</code> reads it, and anything deeper is renamed by its own rule.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-renamed_binder">
+          <h3>
+            <a class="anchor" href="#item-renamed_binder">renamed_binder</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn renamed_binder(self: PatElement, f: (str) -&#62; str) -&#62; PatElement</code></pre>
+
+          <div class="doc"><p><code>self</code>, its name replaced by <code>f</code> of it when it is a binder.</p></div>
 
 
 

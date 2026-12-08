@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>crates/aipl-codegen/src/separate_alternatives.aipl — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1><code>crates/aipl-codegen/src/separate_alternatives.aipl</code></h1>
+
+      <div class="module-doc"><p>Match arms that hold the same body, given binders of their own.</p><p><code>A | B =&gt; body</code> is two arms with one body, and so can be two arms written alike. A pass that looks arms up by what their bodies are must not take two of them for one, so every arm after the first of a run of alike arms has each binder it introduces renamed (<code>x</code> to <code>$alt&lt;at&gt;_&lt;arm&gt;_x</code>, with <code>&lt;at&gt;</code> where the <code>match</code> starts and <code>&lt;arm&gt;</code> the arm's place in it). Only names the arm introduces change: a parameter or a local of the function the arm mentions stays as it is.</p><p>The <code>$</code> cannot appear in a name a person wrote, so a renamed binder cannot collide with one, and two arms of a <code>match</code> differ in <code>&lt;arm&gt;</code>. A <code>match</code> inside an arm is separated first, so a copy of it that an outer arm makes is renamed again as a whole, under the outer arm's own prefix.</p></div>
+
+
+
+      <section class="group">
+        <h2 id="public">Public</h2>
+
+
+        <section class="item" id="item-separated_alternatives">
+          <h3>
+            <a class="anchor" href="#item-separated_alternatives">separated_alternatives</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn separated_alternatives(self: Declared) -&#62; Declared</code></pre>
+
+          <div class="doc"><p><code>self</code> with each <code>match</code> in its roots separated, innermost first.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-SHIM_CLOSURE_PREFIX">
+          <h3>
+            <a class="anchor" href="#item-SHIM_CLOSURE_PREFIX">SHIM_CLOSURE_PREFIX</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let SHIM_CLOSURE_PREFIX = &#34;$shimfn$&#34;</code></pre>
+
+          <div class="doc"><p>The name a function's shim gives a closure it binds, which a pass finds by this prefix and so every renamed form of it keeps.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-separated">
+          <h3>
+            <a class="anchor" href="#item-separated">separated</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn separated(self: Expr) -&#62; Expr</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-separated_arms">
+          <h3>
+            <a class="anchor" href="#item-separated_arms">separated_arms</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn separated_arms(self: MatchArm[], at: u64) -&#62; MatchArm[]</code></pre>
+
+          <div class="doc"><p><code>self</code>, the arms after the first with a body like an earlier one's renamed apart. An arm is compared with the earlier ones as they now are, renamed or not.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-own_name">
+          <h3>
+            <a class="anchor" href="#item-own_name">own_name</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn own_name(name: str, prefix: str) -&#62; str</code></pre>
+
+          <div class="doc"><p><code>name</code> under <code>prefix</code>; the discard <code>_</code> is no binder and a shim's closure keeps the prefix its name is found by.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-sub">
+          <h3>
+            <a class="anchor" href="#item-sub">sub</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn sub(name: str, prefix: str, bound: #{str}) -&#62; str</code></pre>
+
+          <div class="doc"><p>What <code>name</code> is called where <code>bound</code> holds the names the renamed code binds around it.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-renamed_expr">
+          <h3>
+            <a class="anchor" href="#item-renamed_expr">renamed_expr</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn renamed_expr(self: Expr, prefix: str, bound: #{str}) -&#62; Expr</code></pre>
+
+          <div class="doc"><p><code>self</code> with every binder it introduces renamed under <code>prefix</code>, and each use of one. <code>bound</code> are the names of the binders in scope at <code>self</code>, as they were written.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-renamed_kind">
+          <h3>
+            <a class="anchor" href="#item-renamed_kind">renamed_kind</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn renamed_kind(kind: ExprKind, prefix: str, bound: #{str}) -&#62; ExprKind</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-renamed_arm">
+          <h3>
+            <a class="anchor" href="#item-renamed_arm">renamed_arm</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn renamed_arm(self: MatchArm, prefix: str, bound: #{str}) -&#62; MatchArm</code></pre>
+
+          <div class="doc"><p>An arm: its pattern's binders are renamed and scope over its body.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-renamed_written">
+          <h3>
+            <a class="anchor" href="#item-renamed_written">renamed_written</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn renamed_written(self: WrittenNames, prefix: str) -&#62; WrittenNames</code></pre>
+
+          <div class="doc"><p>Where the arm's pattern writes its binders, under the names it now binds.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-renamed_name">
+          <h3>
+            <a class="anchor" href="#item-renamed_name">renamed_name</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn renamed_name(self: WrittenName, prefix: str) -&#62; WrittenName</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-renamed_param">
+          <h3>
+            <a class="anchor" href="#item-renamed_param">renamed_param</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn renamed_param(self: LambdaParam, prefix: str) -&#62; LambdaParam</code></pre>
+
+          <div class="doc"><p>A lambda's parameter, under its new name. After desugaring every one is a plain name.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-renamed_capture">
+          <h3>
+            <a class="anchor" href="#item-renamed_capture">renamed_capture</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn renamed_capture(self: Capture, prefix: str, bound: #{str}) -&#62; Capture</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+      </section>
+
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

@@ -113,115 +113,39 @@ pub fn loaded_program_from_ffi(
 ) -> R<Result<aipl_loader::LoadedProgram, aipl_syntax::Diagnostics>> {
     match v {
         FfiValue::Res(Ok(program)) => Ok(Ok(aipl_loader::LoadedProgram {
-            files: each(field(program, "files")?, loaded_file)?,
             items: each(field(program, "items")?, item)?,
-            constant_uses: each(field(program, "constant_uses")?, |used| {
-                Ok((
-                    text(field(used, "holder")?)?,
-                    ast::ImportSite {
-                        span: span(field(used, "span")?)?,
-                        target: text(field(used, "target")?)?,
-                    },
-                ))
-            })?,
+            sources: each(field(program, "sources")?, program_source)?,
+            root_index: int(field(program, "root_index")?)? as u32,
         })),
         FfiValue::Res(Err(failure)) => Ok(Err(load_failure(failure, entry)?)),
         other => Err(format!("expected a result, got {}", shape(other))),
     }
 }
 
-fn loaded_file(v: &FfiValue) -> R<aipl_loader::LoadedFile> {
-    Ok(aipl_loader::LoadedFile {
-        path: text(field(v, "path")?)?.into(),
-        index: int(field(v, "index")?)? as u32,
-        id: int(field(v, "id")?)? as u64,
-        source: text(field(v, "source")?)?,
-        items: each(field(v, "items")?, item)?,
-        imports: each(field(v, "imports")?, resolved_import)?,
-        syntax_builtins: each(field(v, "syntax_builtins")?, |callee| {
-            let case = callee_case(callee)?;
-            ast::Callee::from_case_name(case)
-                .ok_or_else(|| format!("a syntax builtin {case}, which is no function"))
-        })?,
-        type_uses: each(field(v, "type_uses")?, span)?,
-        builtin: flag(field(v, "builtin")?)?,
-        declarations: each(field(v, "declarations")?, declaration)?,
-        // A load that predates the field has none.
-        rewritten: match v_field(v, "rewritten") {
-            Some(items) => each(items, item)?,
-            None => Vec::new(),
-        },
-        view: each(field(v, "view")?, |binding| {
-            Ok((
-                text(field(binding, "name")?)?,
-                target(field(binding, "target")?)?,
-            ))
-        })?
-        .into_iter()
-        .collect(),
-        import_sites: each(field(v, "import_sites")?, |site| {
+/// One file of the source map a load makes (`ProgramSource` in `program_sources.aipl`).
+fn program_source(v: &FfiValue) -> R<ast::FileSource> {
+    let sites = |name: &str| {
+        each(field(v, name)?, |site| {
             Ok(ast::ImportSite {
                 span: span(field(site, "span")?)?,
-                target: target(field(site, "target")?)?,
+                target: text(field(site, "target")?)?,
             })
-        })?,
-        variants: each(field(v, "variants")?, |declared| {
-            Ok(aipl_loader::VariantCases {
-                global: text(field(declared, "global")?)?,
-                cases: each(field(declared, "cases")?, text)?,
-            })
-        })?,
-    })
-}
-
-/// The global name an AIPL `Target` stands for.
-fn target(v: &FfiValue) -> R<String> {
-    let (case, payload) = variant(v)?;
-    let value = at(payload, 0, case)?;
-    Ok(match case {
-        "Named" => text(value)?,
-        "OfBuiltin" => {
-            let callee = callee_case(value)?;
-            ast::Callee::from_case_name(callee)
-                .ok_or_else(|| format!("an import of {callee}, which is no function"))?
-                .name()
-                .to_string()
-        }
-        "OfOperator" => {
-            let name = text(value)?;
-            let (_, callee) = aipl_syntax::operator_builtin(&name)
-                .ok_or_else(|| format!("an import of {name}, which provides no operator"))?;
-            callee.name().to_string()
-        }
-        other => return Err(format!("no Target case {other}")),
-    })
-}
-
-fn declaration(v: &FfiValue) -> R<aipl_loader::Declaration> {
-    Ok(aipl_loader::Declaration {
-        name: span_str(field(v, "name")?)?,
-        public: flag(field(v, "public")?)?,
-        function: flag(field(v, "function")?)?,
-        cases: each(field(v, "cases")?, span_str)?,
-    })
-}
-
-fn resolved_import(v: &FfiValue) -> R<aipl_loader::ResolvedImport> {
-    let (case, payload) = variant(v)?;
-    let names = each(at(payload, 0, case)?, import_name)?;
-    Ok(match case {
-        "FromFile" => aipl_loader::ResolvedImport::FromFile {
-            names,
-            from: text(at(payload, 1, case)?)?.into(),
-            written: text(at(payload, 2, case)?)?,
-            span: span(at(payload, 3, case)?)?,
-        },
-        "FromLibrary" => aipl_loader::ResolvedImport::FromLibrary {
-            names,
-            library: text(at(payload, 1, case)?)?,
-            span: span(at(payload, 2, case)?)?,
-        },
-        other => return Err(unknown("ResolvedImport", other)),
+        })
+    };
+    Ok(ast::FileSource {
+        id: int(field(v, "id")?)? as u64,
+        label: text(field(v, "label")?)?,
+        source: text(field(v, "source")?)?,
+        path: text(field(v, "path")?)?,
+        imports: sites("imports")?,
+        type_uses: sites("type_uses")?,
+        type_var_uses: each(field(v, "type_var_uses")?, span)?,
+        exclusion_uses: sites("exclusion_uses")?,
+        refinements: sites("refinements")?,
+        constants: sites("constants")?,
+        private_constants: each(field(v, "private_constants")?, span)?,
+        constant_uses: sites("constant_uses")?,
+        keyword_uses: Vec::new(),
     })
 }
 

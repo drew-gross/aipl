@@ -1030,7 +1030,7 @@ pub fn file_id(path: str, builtin: bool, project_root: str?) -> i64 {
 })
 
 # The global name of what `self`, the file with `id`, calls `name`. The root's names are kept.
-fn global_name(name: str, is_root: bool, id: i64) -> str {
+pub fn global_name(name: str, is_root: bool, id: i64) -> str {
     if (is_root) { name } else { `__m{id}__{name}` }
 }.test({
     assert(global_name("f", true, 3) == "f");

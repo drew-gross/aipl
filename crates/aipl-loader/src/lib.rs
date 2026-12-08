@@ -14,13 +14,11 @@
 
 mod kwargs;
 
-use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use aipl_syntax::ast::Callee;
-use aipl_syntax::ast::{Expr, ExprKind, ImportName, Item, Program};
-use aipl_syntax::{Diagnostics, Error, Span};
+use aipl_syntax::ast::{Item, Program};
+use aipl_syntax::{Diagnostics, Error};
 
 /// The extension an AIPL source file carries, without the dot.
 pub const SOURCE_EXTENSION: &str = "aipl";
@@ -199,83 +197,6 @@ pub fn load_program_sources_embedding(
     load_queue(queue, Path::new(root_name), None)
 }
 
-/// What a file declares under one name (`Declaration` in `load_files.aipl`).
-#[derive(Clone)]
-pub struct Declaration {
-    pub name: aipl_syntax::SpanStr,
-    pub public: bool,
-    pub function: bool,
-    /// A variant's case names, and none for anything else.
-    pub cases: Vec<aipl_syntax::SpanStr>,
-}
-
-/// A variant, by its global name, with the names of its cases.
-pub struct VariantCases {
-    pub global: String,
-    pub cases: Vec<String>,
-}
-
-/// A file, loaded.
-pub struct LoadedFile {
-    /// The file's path, as the loader keys it.
-    pub path: PathBuf,
-    /// The file's place in the load order: its position in [`Program::sources`].
-    pub index: u32,
-    /// The number its path makes, which is in the name of everything the file defines.
-    pub id: u64,
-    /// This file's text, kept so `flatten` can hand the merged program a source
-    /// map (`Program::sources`). A post-load pass raising a diagnostic against
-    /// an item from this file needs the source its spans index; by then only the
-    /// mangled name says which file that is.
-    pub source: String,
-    /// Functions + structs from this file (imports stripped out).
-    pub items: Vec<Item>,
-    /// The file's `import { ... } from ...;` declarations, each with where it comes from resolved.
-    pub imports: Vec<ResolvedImport>,
-    /// The AIPL-implemented builtins the file may call without importing them: the ones its syntax
-    /// is written as, such as `v[row, column]`'s `grid_get`.
-    pub syntax_builtins: Vec<Callee>,
-    /// Every token written inside a type annotation, from the parser.
-    pub type_uses: Vec<Span>,
-    /// Whether the file was loaded as the AIPL-implemented builtin it implements — the one place
-    /// [`aipl_syntax::is_internal_builtin`] may be imported, and where a `pub fn` is named by its
-    /// builtin's canonical name.
-    pub builtin: bool,
-    pub declarations: Vec<Declaration>,
-    /// [`LoadedFile::items`] with every name resolved through [`LoadedFile::view`], by the
-    /// dogfooded loader.
-    pub rewritten: Vec<Item>,
-    /// The names the file defines.
-    /// Every name the file can use, its own and the imported ones, with the global name each
-    /// stands for.
-    pub view: HashMap<String, String>,
-    /// Each imported name where it is written, with what it stands for.
-    pub import_sites: Vec<aipl_syntax::ast::ImportSite>,
-    /// The variants among them.
-    pub variants: Vec<VariantCases>,
-}
-
-/// One `import { ... } from ...;` of a file. `span` is where the source is named, for a diagnostic
-/// about the import as a whole.
-#[derive(Clone)]
-pub enum ResolvedImport {
-    /// `from "./other.aipl"`: another file, `from` resolved to a canonical path and `written` the
-    /// path as the importer wrote it.
-    FromFile {
-        names: Vec<ImportName>,
-        from: PathBuf,
-        written: String,
-        span: Span,
-    },
-    /// `from builtins` or from another builtin library, `library` its name: the builtin names the
-    /// file brings into scope (each possibly aliased).
-    FromLibrary {
-        names: Vec<ImportName>,
-        library: String,
-        span: Span,
-    },
-}
-
 /// A file the loader is asked to load: one to read from the disk, or one whose text it was given.
 /// The files they import are found by the load itself.
 pub enum Pending {
@@ -298,16 +219,16 @@ impl Pending {
     }
 }
 
-/// A program loaded: its files, and their items put together into one list with the top-level
-/// constants substituted away (`load_program.aipl`).
+/// A program loaded: the items of its files put together into one list with the top-level
+/// constants substituted away, and the source map of its files (`load_program.aipl`).
 pub struct LoadedProgram {
-    /// The files in the order they were loaded.
-    pub files: Vec<LoadedFile>,
     /// The items of every file, in the order of the files' paths.
     pub items: Vec<Item>,
-    /// Where a constant was used, as `(the global name of the item holding the use, the use)`:
-    /// once substituted, nothing else says there was a constant there.
-    pub constant_uses: Vec<(String, aipl_syntax::ast::ImportSite)>,
+    /// The files in the order they were loaded, with the places in each that a diagnostic or a
+    /// language server needs to find again.
+    pub sources: Vec<aipl_syntax::ast::FileSource>,
+    /// Where in `sources` the file whose names are kept as written is.
+    pub root_index: u32,
 }
 
 /// What loads a program: the dogfooded `load_program`, run through the embedding FFI (see
@@ -344,148 +265,56 @@ fn builtin_root(project_root: Option<&Path>) -> PathBuf {
     root.canonicalize().unwrap_or(root)
 }
 
-/// The program that `queue` starts: every file of it by path (the files in the queue, the files
-/// they import, and the AIPL-implemented builtins all of those reach), their items as one list, and
-/// where its constants were used. The work is the dogfooded `load_program` (`load_program.aipl`):
-/// this is the one place the loader's AIPL meets a disk, and it only hands over the roots, which of
-/// them keeps its names, the project root, and where the builtins' sources are.
-#[allow(clippy::type_complexity)]
+/// The program that `queue` starts: its items as one list and its source map. The work is the
+/// dogfooded `load_program` (`load_program.aipl`): this is the one place the loader's AIPL meets a
+/// disk, and it only hands over the roots, which of them keeps its names, the project root, and
+/// where the builtins' sources are.
 fn load_files(
     root: &Path,
     project_root: Option<&Path>,
     queue: Vec<Pending>,
-) -> Result<
-    (
-        BTreeMap<PathBuf, LoadedFile>,
-        Vec<Item>,
-        Vec<(String, aipl_syntax::ast::ImportSite)>,
-    ),
-    Diagnostics,
-> {
+) -> Result<LoadedProgram, Diagnostics> {
     let hook = LOAD_PROGRAM_HOOK.get().expect(
         "load_program hook not installed before loading a program \
          (call install_parser_hooks first)",
     );
     let builtin_dir = aipl_syntax::builtin::Builtin::source_dir(&builtin_root(project_root));
-    let LoadedProgram {
-        files,
-        items,
-        constant_uses,
-    } = hook(&queue, root, project_root, &builtin_dir)?;
-    let files = files
-        .into_iter()
-        .map(|file| (file.path.clone(), file))
-        .collect();
-    Ok((files, items, constant_uses))
+    hook(&queue, root, project_root, &builtin_dir)
 }
 
 /// Load the program `queue` starts and flatten it into one [`Program`], `root` being the file whose
 /// items keep their names.
 ///
 /// `load_program` gives each file its *view*: every name it can use, mapped to the global one it
-/// stands for. This rewrites every item through its file's view into the one merged program, then
-/// expands what only the loader may (constants, named refinements, keyword arguments).
+/// stands for. It rewrites every item through its file's view into the one merged program and
+/// expands what only the loader may (constants, named refinements). Keyword arguments are expanded
+/// here.
 fn load_queue(
     queue: Vec<Pending>,
     root: &Path,
     project_root: Option<&Path>,
 ) -> Result<Program, Diagnostics> {
-    let (files, merged, constant_uses) = load_files(root, project_root, queue)?;
-
-    // A failure of the whole load, with the files as a diagnostic names them; and one of the file
-    // `path`, tagged with it so a renderer looks its spans up there.
-    let fail = |error: Error| Diagnostics::new(vec![error], file_table(project_root, &files, None));
-    // Each item's `match` arms that hold the same body get binders of their own.
-    let mut merged = merged;
-    merged.iter_mut().for_each(separate_item_roots);
+    let LoadedProgram {
+        items,
+        sources,
+        root_index,
+    } = load_files(root, project_root, queue)?;
     // Resolve keyword arguments (and fill omitted keyword parameters from
     // their defaults) now that every reference is a final global name —
     // after this, calls are fully positional and no `ExprKind::KwArg`
     // survives into the merged program.
-    // The source map, positional by loader file index; each entry carries the file's id, so a
-    // downstream pass can resolve a mangled `__m<id>__name` back to the file it came from.
-    // Sized to the highest index actually assigned; a gap (there are none
-    // today) reads as an empty entry, which attributes nothing rather than
-    // attributing wrongly.
-    let mut sources = vec![aipl_syntax::ast::FileSource::default(); files.len()];
-    let root_file_id = files.get(root).map_or(0, |file| file.id);
-    for (path, file) in &files {
-        if let Some(slot) = sources.get_mut(file.index as usize) {
-            *slot = aipl_syntax::ast::FileSource {
-                id: file.id,
-                label: diagnostic_label(path, project_root),
-                source: file.source.clone(),
-                path: path.to_string_lossy().into_owned(),
-                imports: file.import_sites.clone(),
-                type_uses: type_sites(file, &file.view),
-                type_var_uses: type_var_sites(file),
-                exclusion_uses: exclusion_sites(file, &file.view),
-                constants: file
-                    .items
-                    .iter()
-                    .filter_map(|item| match item {
-                        Item::Const(c) => Some(aipl_syntax::ast::ImportSite {
-                            span: c.name.span.clone(),
-                            target: mangle(path == root, file.id, &c.name.text),
-                        }),
-                        _ => None,
-                    })
-                    .collect(),
-                private_constants: file
-                    .items
-                    .iter()
-                    .filter_map(|item| match item {
-                        Item::Const(c) if !c.is_pub => Some(c.name.span.clone()),
-                        _ => None,
-                    })
-                    .collect(),
-                constant_uses: constant_uses
-                    .iter()
-                    .filter(|(item, _)| {
-                        aipl_syntax::mangled_file_id(item).unwrap_or(root_file_id) == file.id
-                    })
-                    .map(|(_, site)| site.clone())
-                    .collect(),
-                refinements: file
-                    .items
-                    .iter()
-                    .filter_map(|item| match item {
-                        Item::Refinement(r) => Some(aipl_syntax::ast::ImportSite {
-                            span: r.name.span.clone(),
-                            target: mangle(path == root, file.id, &r.name.text),
-                        }),
-                        _ => None,
-                    })
-                    .collect(),
-                keyword_uses: Vec::new(),
-            };
-        }
-    }
-    let root_index = files.get(root).map_or(0, |file| file.index);
-    let mut program = kwargs::expand_keyword_args(
-        &Program {
-            items: merged,
-            sources,
-            // A merged program is several files; no one file's `# ..` header
-            // documents it, so it carries none.
-            doc: None,
-        },
-        root_index,
-    )
-    .map_err(fail)?;
-    aipl_syntax::fill_type_defaults(&mut program);
-    Ok(program)
+    let program = Program {
+        items,
+        sources,
+        // A merged program is several files; no one file's `# ..` header
+        // documents it, so it carries none.
+        doc: None,
+    };
+    kwargs::expand_keyword_args(&program, root_index)
+        .map_err(|error| Diagnostics::new(vec![error], program.sources.clone()))
 }
 
-fn mangle(is_root: bool, file_id: u64, name: &str) -> String {
-    if is_root {
-        name.to_string()
-    } else {
-        format!("__m{file_id}__{name}")
-    }
-}
-
-/// The inverse of [`mangle`]'s non-root case: strips a `__m<digits>__` prefix
+/// Strips a `__m<digits>__` prefix
 /// from a compiled item's name, recovering the plain name it was declared with
 /// in its own file — the identity function for a root item (already unmangled)
 /// or any other string that doesn't match the pattern. Lets a caller holding a
@@ -500,154 +329,6 @@ pub fn unmangled_name(name: &str) -> &str {
         Some(i) if i > 0 && rest.as_bytes()[..i].iter().all(u8::is_ascii_digit) => &rest[i + 2..],
         _ => name,
     }
-}
-
-/// [`separate_alternatives`] for each root expression of `item`: a function's body, the default of
-/// a parameter, of a field or of a case's slot, and a constant's value.
-fn separate_item_roots(item: &mut Item) {
-    fn separate(e: &mut Expr) {
-        let mut names = aipl_syntax::Names::of_expr(e);
-        separate_alternatives(e, &mut names);
-    }
-    match item {
-        Item::Fn(f) => {
-            f.sig
-                .params
-                .iter_mut()
-                .filter_map(|p| p.default.as_mut())
-                .for_each(separate);
-            separate(&mut f.body);
-        }
-        Item::Struct(s) => s
-            .fields
-            .iter_mut()
-            .filter_map(|field| field.default.as_mut())
-            .for_each(separate),
-        Item::Variant(v) => v
-            .cases
-            .iter_mut()
-            .flat_map(|case| &mut case.payload)
-            .filter_map(|slot| slot.default.as_mut())
-            .for_each(separate),
-        Item::Const(c) => separate(&mut c.value),
-        Item::Refinement(_) | Item::Import(_) => {}
-    }
-}
-
-/// Give each arm of every `match` in `e` that holds the same body as an earlier arm binders of
-/// its own, innermost matches first.
-fn separate_alternatives(e: &mut Expr, names: &mut aipl_syntax::Names) {
-    for child in e.children_mut() {
-        separate_alternatives(child, names);
-    }
-    if let ExprKind::Match(_, arms) = &mut e.kind {
-        for i in 1..arms.len() {
-            if arms[..i].iter().any(|a| a.body == arms[i].body) {
-                arms[i].body = aipl_syntax::distinct_binders(&arms[i].body, names);
-            }
-        }
-    }
-}
-
-/// The names written in `file`'s type annotations that mean a declaration, as
-/// the file's `view` resolves them. A name a declaration of the file takes as a
-/// type parameter is left out: which of the two a use means depends on the
-/// function it sits in, and a wrong answer is worse than none.
-/// The names written in `file`'s type annotations that are declared type
-/// parameters. Which item's parameter each one means is for the reader to say
-/// from where it sits.
-fn type_var_sites(file: &LoadedFile) -> Vec<Span> {
-    let mut type_vars: std::collections::HashSet<&str> = std::collections::HashSet::new();
-    for item in &file.items {
-        match item {
-            Item::Fn(f) => type_vars.extend(f.sig.type_vars.iter().map(|t| t.name.as_str())),
-            Item::Struct(s) => type_vars.extend(s.type_vars.iter().map(|t| t.name.as_str())),
-            Item::Variant(v) => type_vars.extend(v.type_vars.iter().map(|t| t.name.as_str())),
-            _ => {}
-        }
-    }
-    file.type_uses
-        .iter()
-        .filter(|span| {
-            file.source
-                .get((*span).clone())
-                .is_some_and(|n| type_vars.contains(n))
-        })
-        .cloned()
-        .collect()
-}
-
-/// The cases written after a `without` in `file`'s types, each with the variant
-/// the name before the `without` means. `without` is a keyword, so a type token
-/// spelled that way is always the clause, and what follows it is its exclusion:
-/// one token, or the names inside a parenthesized list.
-fn exclusion_sites(
-    file: &LoadedFile,
-    view: &HashMap<String, String>,
-) -> Vec<aipl_syntax::ast::ImportSite> {
-    let text = |span: &Span| file.source.get(span.clone());
-    let spans = &file.type_uses;
-    let mut sites = Vec::new();
-    for (at, span) in spans.iter().enumerate() {
-        if at == 0 || text(span) != Some("without") {
-            continue;
-        }
-        let Some(target) = text(&spans[at - 1]).and_then(|name| view.get(name)) else {
-            continue;
-        };
-        let Some(first) = spans.get(at + 1) else {
-            continue;
-        };
-        let written: Vec<&Span> = if text(first) == Some("(") {
-            spans[at + 2..]
-                .iter()
-                .take_while(|s| text(s) != Some(")"))
-                .filter(|s| text(s).is_some_and(|t| t.starts_with(|c: char| c.is_alphabetic())))
-                .collect()
-        } else {
-            vec![first]
-        };
-        sites.extend(written.into_iter().map(|s| aipl_syntax::ast::ImportSite {
-            span: s.clone(),
-            target: target.clone(),
-        }));
-    }
-    sites
-}
-
-fn type_sites(
-    file: &LoadedFile,
-    view: &HashMap<String, String>,
-) -> Vec<aipl_syntax::ast::ImportSite> {
-    let mut type_vars: std::collections::HashSet<&str> = std::collections::HashSet::new();
-    for item in &file.items {
-        match item {
-            Item::Fn(f) => type_vars.extend(f.sig.type_vars.iter().map(|t| t.name.as_str())),
-            Item::Struct(s) => type_vars.extend(s.type_vars.iter().map(|t| t.name.as_str())),
-            Item::Variant(v) => type_vars.extend(v.type_vars.iter().map(|t| t.name.as_str())),
-            _ => {}
-        }
-    }
-    file.type_uses
-        .iter()
-        .filter_map(|span| {
-            let name = file.source.get(span.clone())?;
-            if !name.starts_with(|c: char| c.is_alphabetic() || c == '_')
-                || type_vars.contains(name)
-            {
-                return None;
-            }
-            Some(aipl_syntax::ast::ImportSite {
-                span: span.clone(),
-                target: view.get(name)?.clone(),
-            })
-        })
-        .collect()
-}
-
-/// What a diagnostic that points into `path` calls the file: [`root_label`].
-fn diagnostic_label(path: &Path, project_root: Option<&Path>) -> String {
-    root_label(path, project_root)
 }
 
 /// How anything the toolchain prints names a file: relative to the project root, with a
@@ -740,35 +421,4 @@ mod tests {
         // A non-digit inside what should be the index.
         assert_eq!(unmangled_name("__m3a__x"), "__m3a__x");
     }
-}
-
-/// The files of a load as a diagnostic names them: by index, with the label and text each
-/// has. `failing` is the file that was being loaded when the load failed, which has its index
-/// but is not among `files`.
-fn file_table(
-    project_root: Option<&Path>,
-    files: &BTreeMap<PathBuf, LoadedFile>,
-    failing: Option<(&Path, &str, u32)>,
-) -> Vec<aipl_syntax::ast::FileSource> {
-    let described = files
-        .iter()
-        .map(|(path, file)| (path.as_path(), file.source.as_str(), file.index))
-        .chain(failing);
-    let mut table =
-        vec![aipl_syntax::ast::FileSource::default(); files.len() + usize::from(failing.is_some())];
-    for (path, source, index) in described {
-        table[index as usize] = aipl_syntax::ast::FileSource {
-            label: label(project_root, path),
-            source: source.to_string(),
-            path: path.to_string_lossy().into_owned(),
-            ..Default::default()
-        };
-    }
-    table
-}
-
-/// What a diagnostic about `path` calls it: the root-relative path, as the
-/// caret block's ` --> ` line does.
-fn label(project_root: Option<&Path>, path: &Path) -> String {
-    diagnostic_label(path, project_root)
 }

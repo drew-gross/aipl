@@ -540,7 +540,7 @@ fn own_types(self: Expr) -> Ty[] {
 }
 
 # `self` with `f` applied to every type it writes, in the order `types` reads them.
-fn map_types(self: Declared, f: (Ty) -> Ty) -> Declared {
+pub fn map_types(self: Declared, f: (Ty) -> Ty) -> Declared {
     self.with_signature_types(f).map_roots(|root| root.map_expr_types(f))
 }
 

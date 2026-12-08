@@ -1058,7 +1058,12 @@ impl Expander {
             return ty.clone();
         }
         match ty {
-            Some(Type::Named(n)) if self.struct_fields.get(n).is_some_and(|(_, g)| *g) => None,
+            // `Generic` is a bare generic name whose defaulted arguments the loader has filled in.
+            Some(Type::Named(n) | Type::Generic(n, _))
+                if self.struct_fields.get(n).is_some_and(|(_, g)| *g) =>
+            {
+                None
+            }
             other => other.clone(),
         }
     }

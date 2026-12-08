@@ -1,0 +1,213 @@
+# The source map of a loaded program: for each file in load order, its text and label and the places
+# in it that a diagnostic, a language server or a check of constants needs to find again once the
+# files' items have been put together into one program and the names in them replaced by global
+# ones.
+
+import {
+    Span,
+    collect_arms,
+    collect_some,
+    contains,
+    count_while,
+    equal as ==,
+    filter,
+    find_if,
+    get,
+    int_parse,
+    is_digit,
+    is_empty,
+    join,
+    logical_and as &&,
+    logical_not as !,
+    logical_or as ||,
+    map,
+    not_equal as !=,
+    push,
+    starts_with,
+    to_dict,
+    value_or,
+    wrapping_add as +,
+    wrapping_sub as -,
+    zip,
+} from builtins;
+import { root_label } from "./file_labels.aipl";
+import { Const, LoweredFn, Refinement, Struct, Variant } from "./item.aipl";
+import { LoadedFile, global_name } from "./load_files.aipl";
+import { Target, global_text } from "./rewrite.aipl";
+import { has, to_set } from sets;
+
+# Where a constant is used, for the language server and the unused-constant check: the global name
+# of the item holding the use, the name as written there, and the constant it names.
+pub struct ConstantUse { holder: str, span: Span, target: str }
+
+# A name written in a file, and the global name it means.
+pub struct NamedSite { span: Span, target: str }
+
+# One file of a loaded program, as a source map holds it.
+pub struct ProgramSource {
+    id: i64,
+    label: str,
+    source: str,
+    path: str,
+    # Each imported name where it is written.
+    imports: NamedSite[],
+    # Each name written in a type annotation that means a declaration.
+    type_uses: NamedSite[],
+    # Each name written in a type annotation that is a declared type parameter.
+    type_var_uses: Span[],
+    # Each case a `without` clause leaves out, with the variant before the `without`.
+    exclusion_uses: NamedSite[],
+    # Each top-level constant the file declares, and where the ones not declared `pub` are written.
+    constants: NamedSite[],
+    private_constants: Span[],
+    # Each use of a constant in the file.
+    constant_uses: NamedSite[],
+    # Each named refinement the file declares.
+    refinements: NamedSite[],
+}
+
+# The sources of `self`, in the order of the files. `root` is the file whose names are kept as
+# written, and `uses` says where each constant was used.
+pub fn program_sources(
+    self: LoadedFile[],
+    root: str,
+    project_root: str?,
+    uses: ConstantUse[],
+) -> ProgramSource[] {
+    let root_id = self.find_if(|file| file.path == root)$id.value_or(0);
+    self.map(|file| file.source_of(file.path == root, root_id, project_root, uses))
+}.test({
+    assert(program_sources([], "/p/main.aipl", none, []).is_empty());
+    assert("__m12__f".mangled_file_id()? == 12);
+    assert(mangled_file_id("f") == none);
+    // A digit run is needed, and the `__` after it.
+    assert(mangled_file_id("__m__f") == none);
+    assert(mangled_file_id("__m3a__f") == none);
+})
+
+fn source_of(
+    self: LoadedFile,
+    is_root: bool,
+    root_id: i64,
+    project_root: str?,
+    uses: ConstantUse[],
+) -> ProgramSource {
+    let constants = self.items.collect_arms::<Const>()$0;
+    let refinements = self.items.collect_arms::<Refinement>()$0;
+    ProgramSource {
+        id: self.id,
+        label: self.path.root_label(project_root),
+        source: self.source,
+        path: self.path,
+        imports: self.import_sites.map(|site| NamedSite {
+            span: site.span,
+            target: site.target.global_text(),
+        }),
+        type_uses: self.type_sites(),
+        type_var_uses: self.type_var_sites(),
+        exclusion_uses: self.exclusion_sites(),
+        constants: constants.map(|constant| NamedSite {
+            span: constant.name.span,
+            target: global_name(constant.name.text, is_root, self.id),
+        }),
+        private_constants: constants.filter(|constant| !constant.is_pub)$name$span,
+        // A use belongs to the file its holder is named after: the root's items are not named
+        // after a file, and are the root's.
+        constant_uses: uses
+            .filter(|used| used.holder.mangled_file_id().value_or(root_id) == self.id)
+            .map(|used| NamedSite { span: used.span, target: used.target }),
+        refinements: refinements.map(|declared| NamedSite {
+            span: declared.name.span,
+            target: global_name(declared.name.text, is_root, self.id),
+        }),
+    }
+}
+
+# The id in the name of an item a file other than the root declared (`__m<id>__name`), and nothing
+# for any other name.
+pub fn mangled_file_id(self: str) -> i64? {
+    if (!self.starts_with("__m")) { return none; };
+    let rest = self[3..];
+    let digits = rest.count_while(is_digit);
+    if (digits == 0 || !rest[digits..].starts_with("__")) { return none; };
+    rest[..digits].int_parse()
+}
+
+# The text of the file between the ends of `span`.
+fn text_at(self: LoadedFile, Span { start, end }) -> str { self.source[start..end] }
+
+# The names of the type parameters any declaration of the file takes.
+fn type_var_names(self: LoadedFile) -> #{str} {
+    self.items
+        .map(|item| match (item) {
+            LoweredFn(f) => f.sig.type_vars$name,
+            Struct(s) => s.type_vars$name,
+            Variant(v) => v.type_vars$name,
+            _ => [],
+        })
+        .join()
+        .to_set()
+}
+
+# What each name the file can use stands for.
+fn view_targets(self: LoadedFile) -> #{str: Target} {
+    self.view$name.zip(self.view$target).to_dict()
+}
+
+# Whether `self` begins like a name, `_` included.
+fn begins_a_name(self: str, with_underscore: bool) -> bool {
+    let some(first) = self[0] else { return false; };
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ".contains(
+        first,
+    ) || (with_underscore && first == '_')
+}
+
+# The names written in the file's type annotations that mean a declaration, as its view resolves
+# them. A name a declaration of the file takes as a type parameter is left out: which of the two a
+# use means depends on the function it sits in, and a wrong answer is worse than none.
+fn type_sites(self: LoadedFile) -> NamedSite[] {
+    let parameters = self.type_var_names();
+    let view = self.view_targets();
+    self.type_uses
+        .map(|span| {
+            let name = self.text_at(span);
+            if (!name.begins_a_name(true) || parameters.has(name)) { return none; };
+            let some(target) = view.get(name) else { return none; };
+            some(NamedSite { span, target: target.global_text() })
+        })
+        .collect_some()
+}
+
+# The names written in the file's type annotations that are declared type parameters. Which
+# declaration's parameter each one means is for the reader to say from where it sits.
+fn type_var_sites(self: LoadedFile) -> Span[] {
+    let parameters = self.type_var_names();
+    self.type_uses.filter(|span| parameters.has(self.text_at(span)))
+}
+
+# The cases written after a `without` in the file's types, each with the variant the name before
+# the `without` means. `without` is a keyword, so a type token spelled that way is always the
+# clause, and what follows it is its exclusion: one token, or the names inside a parenthesized list.
+fn exclusion_sites(self: LoadedFile) -> NamedSite[] {
+    let view = self.view_targets();
+    let spans = self.type_uses;
+    mut sites: NamedSite[] = [];
+    for (let at, span : spans) {
+        if (at == 0 || self.text_at(span) != "without") { continue; };
+        let some(before) = spans[at - 1] else { continue; };
+        let some(target) = view.get(self.text_at(before)) else { continue; };
+        let some(first) = spans[at + 1] else { continue; };
+        let written = if (self.text_at(first) == "(") {
+            let rest = spans[at + 2..];
+            rest[..rest.count_while(|s| self.text_at(s) != ")")].filter(
+                |s| self.text_at(s).begins_a_name(false),
+            )
+        } else {
+            [first]
+        };
+        for (let s : written) {
+            set sites.push(NamedSite { span: s, target: target.global_text() });
+        }
+    }
+    sites
+}

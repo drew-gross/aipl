@@ -71,6 +71,21 @@
 
 
 
+        <section class="item" id="item-global_text">
+          <h3>
+            <a class="anchor" href="#item-global_text">global_text</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn global_text(self: Target) -&#62; str</code></pre>
+
+          <div class="doc"><p>The global name <code>self</code> is written as in the rewritten program.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-rewrite_item">
           <h3>
             <a class="anchor" href="#item-rewrite_item">rewrite_item</a>
@@ -116,21 +131,6 @@
           <pre class="signature"><code>fn operator_implementation(self: str) -&#62; BuiltinTag?</code></pre>
 
           <div class="doc"><p>The builtin whose implementation the operator builtin named <code>self</code> runs: the step and compound forms share the plain operator's, the rest are their own.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-global_text">
-          <h3>
-            <a class="anchor" href="#item-global_text">global_text</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn global_text(self: Target) -&#62; str</code></pre>
-
-          <div class="doc"><p>The global name <code>self</code> is written as in the rewritten program.</p></div>
 
 
 
@@ -308,7 +308,7 @@
             <a class="anchor" href="#item-qualifier">qualifier</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn qualifier(__spat$13325: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
+          <pre class="signature"><code>fn qualifier(__spat$13329: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
 
           <div class="doc"><p>The variant a bare <code>V</code> names, if <code>V.member</code> is one of its cases and <code>V</code> is not a local.</p></div>
 

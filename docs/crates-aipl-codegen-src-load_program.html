@@ -44,21 +44,6 @@
         <p class="note">Not importable from another file.</p>
 
 
-        <section class="item" id="item-ConstantUse">
-          <h3>
-            <a class="anchor" href="#item-ConstantUse">ConstantUse</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct ConstantUse</code></pre>
-
-          <div class="doc"><p>Where a constant is used, for the language server and the unused-constant check: the global name of the item holding the use, the name as written there, and the constant it names.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-diagnosed_in">
           <h3>
             <a class="anchor" href="#item-diagnosed_in">diagnosed_in</a>
@@ -81,14 +66,10 @@
           </h3>
           <pre class="signature"><code>struct LoadedProgram</code></pre>
 
-          <div class="doc"><p>What a load makes: the files it read, in the order they were loaded, and the items of all of them as one list.</p></div>
+          <div class="doc"><p>What a load makes: the items of every file it read as one list, and a source map of the files in the order they were loaded.</p></div>
 
 
           <ul class="slots">
-
-            <li><code>files: LoadedFile[]</code>
-
-            </li>
 
             <li><code>items: Declared[]</code>
 
@@ -97,6 +78,16 @@
             </li>
 
             <li><code>constant_uses: ConstantUse[]</code>
+
+            </li>
+
+            <li><code>sources: ProgramSource[]</code>
+
+            </li>
+
+            <li><code>root_index: u64</code>
+
+              <div class="doc"><p>Where in <code>sources</code> the file whose names are kept as written is.</p></div>
 
             </li>
 
