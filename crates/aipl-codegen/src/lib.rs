@@ -3800,6 +3800,26 @@ fn lowered(
     Ok(result)
 }
 
+thread_local! {
+    /// Whether the functions being compiled are also written out as CLIF text. Only `aipl ir` and the
+    /// artifact generators read that text; a run of the JIT turns it off, since formatting every
+    /// function costs time and holds the whole program's text in memory.
+    static IR_TEXT: Cell<bool> = const { Cell::new(true) };
+}
+
+fn want_ir_text() -> bool { IR_TEXT.with(Cell::get) }
+
+/// While it lives, the functions compiled on this thread are not written out as text.
+struct IrTextOff(bool);
+
+impl IrTextOff {
+    fn begin() -> Self { IrTextOff(IR_TEXT.with(|text| text.replace(false))) }
+}
+
+impl Drop for IrTextOff {
+    fn drop(&mut self) { IR_TEXT.with(|text| text.set(self.0)); }
+}
+
 /// Compile every function in `program` into `module`. When `main_export_name`
 /// is set, the user's `main` function is exported under that name instead
 /// (used by the binary-builder path so a C-style `main()` wrapper in the
@@ -5038,7 +5058,19 @@ impl Compilation {
     /// `main` and the `check` driver. A function that is none of those is only reachable from
     /// AIPL, so the optimizer may fold it into its caller and drop it.
     pub fn new(program: &Program, dbg: DebugOptions, entries: &[&str]) -> Result<Self, Vec<Error>> {
-        Self::jit(program, dbg, false, entries)
+        Self::jit(program, dbg, false, false, entries)
+    }
+
+    /// [`Compilation::new`] that also writes each function out as CLIF text, which
+    /// [`Compilation::ir`] then returns: what `aipl ir` prints and the tests of the emitted code read.
+    /// Formatting every function costs time and memory proportional to the whole program, so a
+    /// compilation that only runs the code leaves it out.
+    pub fn new_with_ir(
+        program: &Program,
+        dbg: DebugOptions,
+        entries: &[&str],
+    ) -> Result<Self, Vec<Error>> {
+        Self::jit(program, dbg, false, true, entries)
     }
 
     /// [`Compilation::new`] for a run that will be profiled: every function
@@ -5049,20 +5081,23 @@ impl Compilation {
         dbg: DebugOptions,
         entries: &[&str],
     ) -> Result<Self, Vec<Error>> {
-        Self::jit(program, dbg, true, entries)
+        Self::jit(program, dbg, true, false, entries)
     }
 
     fn jit(
         program: &Program,
         dbg: DebugOptions,
         frame_pointers: bool,
+        with_ir: bool,
         entries: &[&str],
     ) -> Result<Self, Vec<Error>> {
         let entries: Vec<String> = entries.iter().map(|e| (*e).to_string()).collect();
         let mut module = new_jit_module(frame_pointers)?;
         forget_jit_constants();
 
-        // The JIT never reports perf counters, so it's never instrumented.
+        // The JIT never reports perf counters, so it's never instrumented, and its functions are
+        // written out as text only when the caller asked to read it.
+        let text = (!with_ir).then(IrTextOff::begin);
         let (funcs, structs, ir) = compile_program(
             &mut module,
             program,
@@ -5072,6 +5107,7 @@ impl Compilation {
             false,
             JIT_CONST_BASE,
         )?;
+        drop(text);
 
         module
             .finalize_definitions()
@@ -9154,10 +9190,10 @@ fn define_fn<M: Module>(
             }
         });
     }
-    ir_out.push_str(&fix_data_ref_names(
+    if want_ir_text() { ir_out.push_str(&fix_data_ref_names(
         &ctx.func,
         &format!("{}\n", ctx.func.display()),
-    ));
+    )); }
     // Print the source-variable legend (params + locals → their CLIF value/slot)
     // as trailing comments, so a reader can map `v3`/`ss0` back to source names.
     // Comments are ignored by cranelift's reader, so checked-in `.clif` still loads.
@@ -9242,7 +9278,7 @@ fn define_tail_trampoline<M: Module>(
         builder.finalize(module.target_config());
     }
     ctx.func.name = UserFuncName::user(0, id.as_u32());
-    ir_out.push_str(&format!("{}\n", ctx.func.display()));
+    if want_ir_text() { ir_out.push_str(&format!("{}\n", ctx.func.display())); }
     if instrument {
         // The trampoline is a real frame the program executes, so it counts like
         // any other — and separately from the `$tail` body it forwards to, which
@@ -12183,10 +12219,10 @@ fn define_rec_drop_fn<M: Module>(
         builder.finalize(module.target_config());
     }
     ctx.func.name = UserFuncName::user(0, id.as_u32());
-    ir_out.push_str(&fix_data_ref_names(
+    if want_ir_text() { ir_out.push_str(&fix_data_ref_names(
         &ctx.func,
         &format!("{}\n", ctx.func.display()),
-    ));
+    )); }
     // These helpers carry no `instructions executed` instrumentation (their work
     // is refcount traffic, already visible in the builtin counts), but they are
     // real functions with real code in the object, so they are counted like any
@@ -13730,10 +13766,10 @@ fn define_pair_rc_fn<M: Module>(
         builder.finalize(module.target_config());
     }
     ctx.func.name = UserFuncName::user(0, id.as_u32());
-    ir_out.push_str(&fix_data_ref_names(
+    if want_ir_text() { ir_out.push_str(&fix_data_ref_names(
         &ctx.func,
         &format!("{}\n", ctx.func.display()),
-    ));
+    )); }
     if instrument {
         let call_fn = builtins.id(module, "aipl_count_call");
         instrument_call_count(module, &mut ctx.func, id, call_fn)?;
@@ -13802,10 +13838,10 @@ fn define_elem_rc_fn<M: Module>(
         builder.finalize(module.target_config());
     }
     ctx.func.name = UserFuncName::user(0, id.as_u32());
-    ir_out.push_str(&fix_data_ref_names(
+    if want_ir_text() { ir_out.push_str(&fix_data_ref_names(
         &ctx.func,
         &format!("{}\n", ctx.func.display()),
-    ));
+    )); }
     if instrument {
         let call_fn = builtins.id(module, "aipl_count_call");
         instrument_call_count(module, &mut ctx.func, id, call_fn)?;
@@ -15649,7 +15685,7 @@ fn define_test_fail_fn<M: Module>(
 
     ctx.func.name = UserFuncName::user(0, id.as_u32());
     let _ = run_ir_passes(module, builtins, &mut ctx.func, DebugOptions::OFF);
-    ir_out.push_str(&format!("{}\n", ctx.func.display()));
+    if want_ir_text() { ir_out.push_str(&format!("{}\n", ctx.func.display())); }
     if instrument {
         let count_fn = builtins.id(module, "aipl_count_insns");
         instrument_insn_count(module, &mut ctx.func, count_fn);
@@ -15731,7 +15767,7 @@ fn define_eq_fn<M: Module>(
 
     ctx.func.name = UserFuncName::user(0, id.as_u32());
     let _ = run_ir_passes(module, builtins, &mut ctx.func, DebugOptions::OFF);
-    ir_out.push_str(&format!("{}\n", ctx.func.display()));
+    if want_ir_text() { ir_out.push_str(&format!("{}\n", ctx.func.display())); }
     if instrument {
         let count_fn = builtins.id(module, "aipl_count_insns");
         instrument_insn_count(module, &mut ctx.func, count_fn);
@@ -15858,10 +15894,10 @@ fn define_tostr_fn<M: Module>(
         builder.finalize(module.target_config());
         ctx.func.name = UserFuncName::user(0, id.as_u32());
         let _ = run_ir_passes(module, builtins, &mut ctx.func, DebugOptions::OFF);
-        ir_out.push_str(&fix_data_ref_names(
+        if want_ir_text() { ir_out.push_str(&fix_data_ref_names(
             &ctx.func,
             &format!("{}\n", ctx.func.display()),
-        ));
+        )); }
         if instrument {
             let count_fn = builtins.id(module, "aipl_count_insns");
             instrument_insn_count(module, &mut ctx.func, count_fn);
@@ -21853,10 +21889,10 @@ fn define_constant_teardown_fn<M: Module>(
         builder.finalize(module.target_config());
     }
     ctx.func.name = UserFuncName::user(0, id.as_u32());
-    ir_out.push_str(&fix_data_ref_names(
+    if want_ir_text() { ir_out.push_str(&fix_data_ref_names(
         &ctx.func,
         &format!("{}\n", ctx.func.display()),
-    ));
+    )); }
     if instrument {
         let call_fn = builtins.id(module, "aipl_count_call");
         instrument_call_count(module, &mut ctx.func, id, call_fn)?;

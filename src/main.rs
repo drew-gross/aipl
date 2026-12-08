@@ -1466,7 +1466,7 @@ fn ir_cmd(args: &[String]) -> Result<(), String> {
     let (args, dbg) = take_debug_flag(args);
     let file = args.first().ok_or("missing source file")?;
     let program = loader::load_program(Path::new(file)).map_err(|e| render_err(file, e))?;
-    let comp = Compilation::new(&program, dbg, &aipl::codegen::all_functions(&program))
+    let comp = Compilation::new_with_ir(&program, dbg, &aipl::codegen::all_functions(&program))
         .map_err(|e| render_err(file, program.diagnose(e)))?;
     print!("{}", comp.ir());
     Ok(())

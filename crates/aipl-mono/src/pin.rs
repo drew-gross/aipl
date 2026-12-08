@@ -237,12 +237,26 @@ impl Table {
     /// What `t` excludes, through every refinement stacked on it.
     fn exclusions(&self, t: &It) -> Vec<aipl_syntax::ast::Exclusion> {
         let mut out = Vec::new();
-        let mut cur = self.chase(t);
+        let mut cur = self.follow(t);
         while let It::Without(inner, x) = cur {
-            out.extend(self.expand(&x));
-            cur = self.chase(&inner);
+            out.extend(self.expand(x));
+            cur = self.follow(inner);
         }
         out
+    }
+
+    /// `t` with its variables followed, as a borrow: the same type [`Table::chase`] returns,
+    /// without copying it. A walk down a stack of refinements uses this, since a copy at each
+    /// layer would copy the rest of the stack every time.
+    fn follow<'a>(&'a self, t: &'a It) -> &'a It {
+        let mut cur = t;
+        while let It::Var(v) = cur {
+            match &self.slots[*v].bound {
+                Some(next) => cur = next,
+                None => return cur,
+            }
+        }
+        cur
     }
 
     /// `x`, or the exclusions a call's refinement parameter stands for once it is settled.
@@ -4665,11 +4679,11 @@ impl Pinner<'_> {
         else {
             return out;
         };
+        let mut excluded = self.table.exclusions(&out);
         for case in covered {
             let wanted = aipl_syntax::ast::Exclusion::NamedCase(case.clone());
-            if cases.iter().any(|(c, _)| c == case)
-                && !self.table.exclusions(&out).contains(&wanted)
-            {
+            if cases.iter().any(|(c, _)| c == case) && !excluded.contains(&wanted) {
+                excluded.push(wanted.clone());
                 out = It::Without(Box::new(out), wanted);
             }
         }

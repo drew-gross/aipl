@@ -29,7 +29,7 @@ fn compile(src: &str) -> Compilation {
     } else {
         aipl::codegen::all_functions(&program)
     };
-    Compilation::new(&program, DebugOptions::OFF, &entries).unwrap()
+    Compilation::new_with_ir(&program, DebugOptions::OFF, &entries).unwrap()
 }
 
 /// The IR of the source at `path`, or `None` for one that does not compile (an error fixture).
@@ -43,7 +43,7 @@ fn ir_of_file(path: &std::path::Path) -> Option<String> {
     } else {
         aipl::codegen::all_functions(&program)
     };
-    let compilation = Compilation::new(&program, DebugOptions::OFF, &entries).ok()?;
+    let compilation = Compilation::new_with_ir(&program, DebugOptions::OFF, &entries).ok()?;
     Some(compilation.ir().to_string())
 }
 
