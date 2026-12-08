@@ -13,6 +13,7 @@ publish = false
 [dependencies]
 regex = { workspace = true }
 serde_json = { workspace = true }
+libc = { workspace = true }
 
 [lints]
 workspace = true

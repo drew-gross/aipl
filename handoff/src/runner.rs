@@ -139,11 +139,54 @@ pub struct Output {
     pub merged: String,
 }
 
+/// What one step cost: the wall clock, and what the machine's load cannot change much. A step
+/// that was starved of CPU (a game running beside it) or of memory (swap) shows a wall time far
+/// above its CPU time, and major faults say which of the two it was.
+struct Timing {
+    label: String,
+    wall: u64,
+    cpu: u64,
+    /// Page faults that read from disk: swap-ins and cold file reads.
+    major_faults: i64,
+}
+
+impl Timing {
+    /// `Ns wall, Ns cpu, N major faults`.
+    fn describe(&self) -> String {
+        format!(
+            "{}s wall, {}s cpu, {} major faults",
+            self.wall, self.cpu, self.major_faults
+        )
+    }
+}
+
+/// What the children this process has reaped have used so far.
+struct ChildUsage {
+    cpu_micros: i64,
+    major_faults: i64,
+}
+
+impl ChildUsage {
+    fn now() -> Self {
+        // SAFETY: `getrusage` fills the zeroed struct it is given and reads nothing else.
+        let usage = unsafe {
+            let mut usage: libc::rusage = std::mem::zeroed();
+            libc::getrusage(libc::RUSAGE_CHILDREN, &mut usage);
+            usage
+        };
+        let micros = |t: libc::timeval| i64::from(t.tv_sec) * 1_000_000 + i64::from(t.tv_usec);
+        Self {
+            cpu_micros: micros(usage.ru_utime) + micros(usage.ru_stime),
+            major_faults: usage.ru_majflt,
+        }
+    }
+}
+
 pub struct Runner {
     verbose: bool,
     step_timeout: Option<Duration>,
-    /// `(seconds, label)` per step, reported slowest-first at exit.
-    timings: Vec<(u64, String)>,
+    /// What each step cost, reported slowest-first at exit.
+    timings: Vec<Timing>,
     started: Instant,
     /// The last step's captured output.
     pub out: Output,
@@ -173,11 +216,19 @@ impl Runner {
     pub fn step(&mut self, label: &str, cmd: Cmd) -> bool {
         eprintln!("\n{BOLD}==> {label}{OFF}");
         let start = Instant::now();
+        let before = ChildUsage::now();
         let (ok, timed_out) = self.spawn_and_wait(&cmd);
+        let after = ChildUsage::now();
         let secs = start.elapsed().as_secs();
+        let timing = |label: String| Timing {
+            label,
+            wall: secs,
+            cpu: ((after.cpu_micros - before.cpu_micros) / 1_000_000) as u64,
+            major_faults: after.major_faults - before.major_faults,
+        };
 
         if timed_out {
-            self.timings.push((secs, format!("{label} (timed out)")));
+            self.timings.push(timing(format!("{label} (timed out)")));
             self.save_out();
             let limit = self.step_timeout.map(|d| d.as_secs()).unwrap_or_default();
             self.fail(
@@ -195,8 +246,9 @@ Re-run this gate — don't hand-drive the sequence it was about to do.",
             );
         }
 
-        eprintln!("{DIM}    ({secs}s){OFF}");
-        self.timings.push((secs, label.to_string()));
+        let timing = timing(label.to_string());
+        eprintln!("{DIM}    ({}){OFF}", timing.describe());
+        self.timings.push(timing);
         ok
     }
 
@@ -324,16 +376,24 @@ Re-run this gate — don't hand-drive the sequence it was about to do.",
             return;
         }
         eprintln!(
-            "\n{DIM}time: {}s total{OFF}",
+            "\n{DIM}time: {}s total (wall){OFF}",
             self.started.elapsed().as_secs()
         );
-        let mut sorted: Vec<&(u64, String)> = self.timings.iter().collect();
-        sorted.sort_by_key(|(secs, _)| std::cmp::Reverse(*secs));
-        for (secs, label) in sorted {
-            if *secs > 0 {
-                eprintln!("{DIM}  {secs:5}s  {label}{OFF}");
+        let mut sorted: Vec<&Timing> = self.timings.iter().collect();
+        sorted.sort_by_key(|timing| std::cmp::Reverse(timing.wall));
+        for timing in sorted {
+            if timing.wall > 0 {
+                eprintln!(
+                    "{DIM}  {:5}s wall {:5}s cpu {:7} faults  {}{OFF}",
+                    timing.wall, timing.cpu, timing.major_faults, timing.label
+                );
             }
         }
+        let cpu: u64 = self.timings.iter().map(|timing| timing.cpu).sum();
+        eprintln!(
+            "{DIM}  cpu {cpu}s in all: a run much longer than this was waiting, not working \
+             (a high fault count means swap){OFF}"
+        );
     }
 }
 
