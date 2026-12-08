@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use aipl_codegen::Frontend;
 use aipl_syntax::ast::{Item, TypeParam};
 use aipl_syntax::resolution::Target;
-use aipl_syntax::{mangled_file_index, Span};
+use aipl_syntax::{mangled_file_id, source_position, Span};
 
 use crate::server::resolved;
 
@@ -83,9 +83,9 @@ impl Navigation {
     /// What the checker decided about `frontend`'s program, read as places.
     ///
     /// `root` is the file the program was loaded from. Its items keep their
-    /// source names while every other file's are mangled with the file's index,
+    /// source names while every other file's are mangled with the file's id,
     /// which is how a name is traced back to a file (see
-    /// [`aipl_syntax::mangled_file_index`]).
+    /// [`aipl_syntax::source_position`]).
     pub fn new(frontend: &Frontend, root: &std::path::Path, root_text: &str) -> Navigation {
         let program = &frontend.program;
         let root = resolved(root);
@@ -118,8 +118,10 @@ impl Navigation {
                     .is_some_and(|stem| name.strip_prefix("__") == Some(stem));
                 return own.then(|| root.clone());
             }
-            match mangled_file_index(name) {
-                Some(index) => files.get(index as usize)?.clone(),
+            match mangled_file_id(name) {
+                Some(_) => files
+                    .get(source_position(&program.sources, name)? as usize)?
+                    .clone(),
                 None => Some(root.clone()),
             }
         };

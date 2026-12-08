@@ -442,11 +442,15 @@ pub mod ast {
 
     /// One source file behind a merged program: the label diagnostics name it
     /// by, and the text its spans index. A file's position in
-    /// [`Program::sources`] is the loader's file index — the `<N>` in a mangled
-    /// `__m<N>__name` — so a pass holding an item's global name can recover the
-    /// file it came from (see [`crate::mangled_file_index`]).
+    /// [`Program::sources`] is the loader's file index, which is what
+    /// [`Error::file`](crate::Error) holds; the `<id>` in a mangled `__m<id>__name` is the
+    /// file's [`FileSource::id`], so a pass holding an item's global name can recover the
+    /// file it came from (see [`crate::source_position`]).
     #[derive(Debug, Clone, PartialEq, Eq, Default)]
     pub struct FileSource {
+        /// The number the loader names what the file defines after, made from the file's path
+        /// (`file_id` in `load_files.aipl`). Zero for a source that is no loaded file.
+        pub id: u64,
         pub label: String,
         pub source: String,
         /// The file's own path, as the loader read it — what `label` abbreviates
@@ -518,7 +522,7 @@ pub mod ast {
         /// This is the file table a diagnostic raised by a *post-load* pass is
         /// rendered against (see [`Program::diagnose`]): everything after
         /// flattening runs on one merged program where per-file identity survives
-        /// only in the mangled names, which tag an error with its file's index.
+        /// only in the mangled names, whose file id finds the file's position here.
         pub sources: Vec<FileSource>,
         /// The file's own documentation: the `# ..` block at the top that a
         /// blank line detaches from whatever follows, so it documents no
@@ -3056,21 +3060,29 @@ pub fn without_test_prefix(name: &str) -> &str {
         .unwrap_or(name)
 }
 
-/// The loader file index encoded in a mangled `__m<N>__name`, or `None` when the
-/// name carries no such prefix — a root-file item (the loader leaves those
+/// The file id encoded in a mangled `__m<id>__name`, or `None` when the name
+/// carries no such prefix — a root-file item (the loader leaves those
 /// unmangled) or a builtin declaration.
 ///
 /// The inverse direction of the loader's `mangle`, kept here because the passes
-/// that need it (attributing a diagnostic to its file, via
-/// [`ast::Program::sources`]) live downstream of the loader and cannot call into
-/// it.
-pub fn mangled_file_index(name: &str) -> Option<u32> {
+/// that need it live downstream of the loader and cannot call into it.
+pub fn mangled_file_id(name: &str) -> Option<u64> {
     let rest = name.strip_prefix("__m")?;
     let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
     if digits.is_empty() || !rest[digits.len()..].starts_with("__") {
         return None;
     }
     digits.parse().ok()
+}
+
+/// The position in `sources` of the file the item named `name` was declared in, or `None` when
+/// its name carries no file id (the root's items) or no source has it.
+pub fn source_position(sources: &[ast::FileSource], name: &str) -> Option<u32> {
+    let id = mangled_file_id(name)?;
+    sources
+        .iter()
+        .position(|source| source.id == id)
+        .map(|position| position as u32)
 }
 
 /// Every `trace(expr)` left in `program`, as a diagnostic apiece, attributed to
@@ -3107,7 +3119,7 @@ pub fn trace_diagnostics(program: &ast::Program, command: &str) -> Vec<Error> {
                         ),
                         e.span.clone(),
                     );
-                    out.push(attribute_to_file(e, &f.name.text));
+                    out.push(attribute_to_file(e, &f.name.text, &program.sources));
                 }
             });
         }
@@ -3151,7 +3163,7 @@ pub fn benchmark_diagnostics(program: &ast::Program) -> Vec<Error> {
                     ),
                     args[0].span.clone(),
                 );
-                out.push(attribute_to_file(e, &f.name.text));
+                out.push(attribute_to_file(e, &f.name.text, &program.sources));
             }
         });
     }
@@ -3160,10 +3172,10 @@ pub fn benchmark_diagnostics(program: &ast::Program) -> Vec<Error> {
 
 /// Tag `e` with the file the function named `name` came from.
 ///
-/// After flattening, a function's file survives only in the `__m<N>__` its name
+/// After flattening, a function's file survives only in the `__m<id>__` its name
 /// was mangled with; a name without one belongs to the entry, which is file 0.
-fn attribute_to_file(e: Error, name: &str) -> Error {
-    e.in_file(mangled_file_index(name).unwrap_or(0))
+fn attribute_to_file(e: Error, name: &str, sources: &[ast::FileSource]) -> Error {
+    e.in_file(source_position(sources, name).unwrap_or(0))
 }
 
 /// The canonical operator spelling for a [`BinOp`] — what a diagnostic prints,
@@ -4053,7 +4065,7 @@ pub fn is_str_repr(t: &Type) -> bool {
 }
 
 /// Strip the prefixes a name picks up on its way through the compiler: the
-/// `__builtin_` of a builtin type and the `__m<N>__` of a per-file one.
+/// `__builtin_` of a builtin type and the `__m<id>__` of a per-file one.
 pub fn strip_mangle_prefix(s: &str) -> &str {
     let s = s.strip_prefix("__builtin_").unwrap_or(s);
     if let Some(rest) = s.strip_prefix("__m") {

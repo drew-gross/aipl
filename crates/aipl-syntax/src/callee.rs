@@ -481,7 +481,7 @@ pub enum Callee {
 
     // ---- names from source ----
     /// A name that is not the compiler's to know: a user function (mangled
-    /// `__m<N>__name` after loading, `name$..` once monomorphized), a variant
+    /// `__m<id>__name` after loading, `name$..` once monomorphized), a variant
     /// constructor (`Case@Variant`), a struct field holding a function value
     /// (`recv.f(rest)`, stored as `f(recv, rest)`) — or, before the loader has
     /// resolved imports, any spelling at all.

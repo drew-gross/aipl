@@ -197,7 +197,7 @@ pub(crate) fn expand_keyword_args(program: &Program, root_index: u32) -> Result<
     // written, which are gone from the tree once they are positional.
     let mut sources = program.sources.clone();
     for (in_fn, span, callee, param) in cx.keyword_uses {
-        let index = aipl_syntax::mangled_file_index(&in_fn).unwrap_or(root_index);
+        let index = aipl_syntax::source_position(&program.sources, &in_fn).unwrap_or(root_index);
         if let Some(source) = sources.get_mut(index as usize) {
             source.keyword_uses.push(aipl_syntax::ast::KeywordUse {
                 span,

@@ -500,14 +500,14 @@ fn recorded_spans(program: &impl Optimizable) -> HashSet<Site> {
 pub type Site = (String, usize, usize, &'static str);
 
 /// Which file the function `name` came from, as far as its name says: the
-/// `__m<N>__` prefix of one of an imported file's items, the `__builtin_*` name
+/// `__m<id>__` prefix of one of an imported file's items, the `__builtin_*` name
 /// of a builtin's, or `""` for the root's. A monomorphized instance, or a
 /// function lifted out of one, is named after it (`__m3__f$i64`, `f$lambda2`),
 /// so the part before the first `$` is what decides.
 fn origin(name: &str) -> String {
     let base = name.split('$').next().unwrap_or(name);
-    match aipl_syntax::mangled_file_index(base) {
-        Some(index) => format!("__m{index}__"),
+    match aipl_syntax::mangled_file_id(base) {
+        Some(id) => format!("__m{id}__"),
         None if base.starts_with("__builtin_") => base.to_string(),
         None => String::new(),
     }

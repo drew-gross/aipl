@@ -47,7 +47,15 @@ import {
     show_item,
 } from "./item.aipl";
 import { SpanStr } from "./lexer.aipl";
-import { Diagnostic, LoadedFile, Pending, Text, file_source, load_files } from "./load_files.aipl";
+import {
+    Diagnostic,
+    LoadedFile,
+    Pending,
+    Text,
+    file_id,
+    file_source,
+    load_files,
+} from "./load_files.aipl";
 import { Expanded, RefinementFault, expand_refinements } from "./refinements.aipl";
 
 # Where a constant is used, for the language server and the unused-constant check: the global name
@@ -183,11 +191,14 @@ pub fn load_program(
             some("/p"),
             "/builtins",
         )?;
+        // What a file defines is named after its id, so each name is the same whatever else loaded.
+        let a = file_id("/p/a/inner.aipl", false, some("/p"));
+        let b = file_id("/p/b.aipl", false, some("/p"));
         assert(items$show_item() == [
-            "pub fn __m2__a() = ()",
-            "pub fn __m1__b() = ()",
-            "fn __m1____test$b() = ()",
-            "fn g() = Seq(__m1__b(), __m2__a())",
+            `pub fn __m{a}__a() = ()`,
+            `pub fn __m{b}__b() = ()`,
+            `fn __m{b}____test$b() = ()`,
+            `fn g() = Seq(__m{b}__b(), __m{a}__a())`,
             "fn __test$g() = ()",
         ]);
     };

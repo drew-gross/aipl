@@ -7,13 +7,13 @@
 //! Cranelift version, so a body seen before comes back as bytes and relocations without running
 //! register allocation again.
 //!
-//! The cache is used while an [`ObjectCompilation`](crate::ObjectCompilation) is built
-//! ([`Scope`]) and nowhere else. The JIT backend records more than bytes when it defines a function
-//! (the code ranges the profiler maps addresses back to names with), and `define_function_bytes`
-//! does not, so the JIT keeps compiling as it did. An object backend's `define_function` is
-//! exactly compile, alignment, relocations and `define_function_bytes`, which is what
-//! [`define_function`] does with the cache in the middle, so what a hit defines is what a miss
-//! would have.
+//! The cache is used while an [`ObjectCompilation`](crate::ObjectCompilation) or a JIT module is
+//! built ([`Scope`]), except a JIT module built for the profiler. That backend records more than
+//! bytes when it defines a function (the code ranges the profiler maps addresses back to names
+//! with), and `define_function_bytes` does not, so a profiled JIT compiles every function. A
+//! backend's `define_function` is exactly compile, alignment, relocations and
+//! `define_function_bytes`, which is what [`define_function`] does with the cache in the middle,
+//! so what a hit defines is what a miss would have.
 //!
 //! The store is bounded: past [`LIMIT`] bytes it stops taking new functions, so a long-lived
 //! process does not grow without end. `AIPL_CACHE_STATS=1` prints what the cache has done, and

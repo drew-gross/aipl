@@ -1,9 +1,11 @@
 # Every file of the program a queue of roots starts: the files in it, the files they import, the
 # AIPL-implemented builtins all of those reach, and so on until nothing new is wanted. A file is
 # read, parsed and linted, scanned for what it imports, and what it imports is queued. What comes
-# back is every file in the order it was loaded, a file's index being its place in that order; it is
-# in the name of everything the file defines (`__m<N>__f`). Each file also comes back with the
-# names it defines itself, mapped to their global ones, which is the root's own names for the root.
+# back is every file in the order it was loaded, a file's index being its place in that order. What
+# the file defines is named after the file's id, a number made from its path (`__m<id>__f`), so
+# that a file has the same names whichever other files are loaded with it. Each file also comes
+# back with the names it defines itself, mapped to their global ones, which is the root's own names
+# for the root.
 #
 # A file's text is read here, as it is wanted, which is the one place the loader touches a disk;
 # everything else works on source text and the names of the files it came from. A `Pending` that
@@ -36,7 +38,8 @@ import {
     find_if,
     first,
     get,
-    index,
+    greater_than_or_equal as >=,
+    hash,
     insert_key,
     is_empty,
     is_nonempty,
@@ -54,6 +57,7 @@ import {
     push,
     read_file_to_string,
     reverse,
+    saturating_remainder as %,
     split,
     starts_with,
     to_dict,
@@ -187,7 +191,11 @@ struct ScopedFile { file: LoadedFile, locals: #{str: Local} }
 # A file, loaded.
 pub struct LoadedFile {
     path: str,
+    # The file's place in the load order.
     index: u64,
+    # The number its path makes (`file_id`), in the name of everything the file defines: known once
+    # the file is among the loaded ones.
+    id: i64,
     source: str,
     # The file's declarations, less its imports.
     items: Declared[],
@@ -366,9 +374,9 @@ pub fn load_files(
         // after each one: the companions need every file's imports to decide.
         set present.union(loaded.reached());
 
-        // In an order of their own: a file's index is its place in the load order and
-        // is in the name of everything it defines, so the same program must get the
-        // same names, and the same IR, from one run to the next.
+        // In an order of their own: a file's index is its place in the load order, so the
+        // same program must load its files in the same order, and get the same IR, from
+        // one run to the next.
         let wanted_builtins = #{..present, ..companions(present)}
             .set_map(source_file)
             .collect_some()
@@ -392,13 +400,28 @@ pub fn load_files(
         if (let some(file) = result.file) {
             set errors.extend(file.unprovided_imports(results, supplied, project_root));
             set errors.extend(file.sectioned_imports(results, project_root));
+            let builtin = builtin_paths.has(path);
             set files.push(LoadedFile {
                 ..file,
                 index: files.len(),
-                builtin: builtin_paths.has(path),
+                id: file_id(path, builtin, project_root),
+                builtin,
             });
         };
     }
+    if (files$id.to_set().len() != files.len()) {
+        for (let file : files) {
+            if (let some(other) = files.find_if(
+                |candidate| candidate.id == file.id && candidate.path != file.path,
+            )) {
+                set errors.push(Diagnostic {
+                    message: `{file.path.root_label(project_root)} and {other.path.root_label(project_root)} make the same file id, which names what each defines: rename one`,
+                    span: none,
+                    file: none,
+                });
+            };
+        }
+    };
     if (errors.is_nonempty()) { return err(errors); };
     let scoped_files = files.try_map(
         |file| file.scoped(root, project_root).map_err(|found| [found]),
@@ -439,7 +462,13 @@ pub fn load_files(
 
         // Each file's items are resolved through its view: the root keeps its names, and what it
         // imports is the global name of the other file's item.
-        assert(supplied[0]?.rewritten$show_item() == ["fn g() = __m1__f()"]);
+        assert(supplied[0]?.rewritten$show_item() == [
+            `fn g() = __m{file_id("./lib.aipl", false, none)}__f()`,
+        ]);
+        assert(supplied$id == [
+            file_id("./main.aipl", false, none),
+            file_id("./lib.aipl", false, none),
+        ]);
 
         // A file is read when it is imported by path, depth-first.
         mut read: str[] = [];
@@ -732,6 +761,7 @@ fn stub(
 ) -> LoadedFile {
     path,
     index: 0,
+    id: 0,
     source,
     items: [],
     imports,
@@ -930,8 +960,9 @@ fn load_source(project_root: str?, path: str, source: str) -> FileResult {
     let (imports, declarations) = program.items.partition_arms::<Import>();
     let loaded = LoadedFile {
         path,
-        // Its place in the load order, which `load_files` gives it once the order is known.
+        // Its place in the load order and its id, which `load_files` gives it once the order is known.
         index: 0,
+        id: 0,
         source,
         syntax_builtins: declarations.syntax_builtins(),
         items: declarations,
@@ -964,9 +995,43 @@ fn declaration(self: Declared) -> Declaration {
     }
 }
 
-# The global name of what `self`, the file with `index`, calls `name`. The root's names are kept.
-fn global_name(name: str, is_root: bool, index: u64) -> str {
-    if (is_root) { name } else { `__m{index}__{name}` }
+# The number that stands for a file in the name of everything it defines: made from where the file
+# is, the path below the project root, so every program that loads the file gives it the same one.
+# A builtin's is made from its file's name alone, since the directory it is loaded from is the
+# compiler's business. Between 1 and 2^40, which keeps the names short and the collisions of a few
+# hundred files rare enough for the loader to refuse them.
+pub fn file_id(path: str, builtin: bool, project_root: str?) -> i64 {
+    let label = if (builtin) {
+        `builtin/{path.file_label()}`
+    } else {
+        path.root_label(project_root)
+    };
+    (hash(label) % 1099511627776 + 1099511627776) % 1099511627776 + 1
+}.test({
+    assert(file_id("./a.aipl", false, none) == file_id("./a.aipl", false, none));
+    assert(file_id("./a.aipl", false, none) != file_id("./b.aipl", false, none));
+    // The project root is not part of it.
+    assert(file_id("/p/a.aipl", false, some("/p")) == file_id("./a.aipl", false, none));
+    // A builtin is its file's name, wherever it is loaded from, and not a user file's of that name.
+    assert(file_id("/x/builtin_map.aipl", true, none) == file_id(
+        "/y/builtin_map.aipl",
+        true,
+        none,
+    ));
+    assert(file_id("/x/builtin_map.aipl", true, none) != file_id(
+        "./builtin_map.aipl",
+        false,
+        none,
+    ));
+    for (let path : ["./a.aipl", "./lib/b.aipl", "./c.aipl", "/builtins/builtin_len.aipl"]) {
+        let id = file_id(path, false, none);
+        assert(id >= 1 && id <= 1099511627776);
+    }
+})
+
+# The global name of what `self`, the file with `id`, calls `name`. The root's names are kept.
+fn global_name(name: str, is_root: bool, id: i64) -> str {
+    if (is_root) { name } else { `__m{id}__{name}` }
 }.test({
     assert(global_name("f", true, 3) == "f");
     assert(global_name("f", false, 3) == "__m3__f");
@@ -1131,6 +1196,7 @@ fn with_rewritten(self: LoadedFile, ctor_cases: #{str: str[]}) -> LoadedFile {
     let file = LoadedFile {
         path: "./f.aipl",
         index: 1,
+        id: 1,
         source: "",
         items: [],
         imports: [],
@@ -1313,7 +1379,7 @@ fn scoped(self: LoadedFile, root: str, project_root: str?) -> ScopedFile!Diagnos
         };
         let local = Local {
             name,
-            global: canonical.value_or(global_name(name, is_root, self.index)),
+            global: canonical.value_or(global_name(name, is_root, self.id)),
             span: declared.name.span,
             exported: declared.public,
         };
@@ -1324,7 +1390,7 @@ fn scoped(self: LoadedFile, root: str, project_root: str?) -> ScopedFile!Diagnos
     let case_names = types.map(|declared| declared.cases$text).join();
     mut variants: VariantCases[] = [];
     for (let declared : types) {
-        let global = global_name(declared.name.text, is_root, self.index);
+        let global = global_name(declared.name.text, is_root, self.id);
         for (let case : declared.cases) {
             let name = case.text;
             if (!locals.contains_key(name) && case_names.count_if(|other| other == name) == 1) {
@@ -1346,6 +1412,7 @@ fn scoped(self: LoadedFile, root: str, project_root: str?) -> ScopedFile!Diagnos
     fn file(declarations: Declaration[]) -> LoadedFile {
         ..stub("/p/a.aipl", "0123456789", [], [], declarations),
         index: 2,
+        id: 2,
     }
     let function = Declaration { name: at("f", 0), public: true, function: true, cases: [] };
     let variant_v = Declaration {

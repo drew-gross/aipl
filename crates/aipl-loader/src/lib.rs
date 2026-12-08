@@ -3,7 +3,7 @@
 //!
 //! Each file is parsed once (cycles are safe — the visited-set is keyed on
 //! canonical path). Top-level items in non-root files are renamed to
-//! `__m{N}__{name}` so multiple files can define the same symbol without
+//! `__m{id}__{name}` (the id made from the file's path) so multiple files can define the same symbol without
 //! colliding. Each file then gets a *view*: a map from the names it can
 //! use (its own items + names it explicitly imported) to those mangled
 //! global names. Item bodies are then rewritten so every `Call`,
@@ -219,7 +219,10 @@ pub struct VariantCases {
 pub struct LoadedFile {
     /// The file's path, as the loader keys it.
     pub path: PathBuf,
+    /// The file's place in the load order: its position in [`Program::sources`].
     pub index: u32,
+    /// The number its path makes, which is in the name of everything the file defines.
+    pub id: u64,
     /// This file's text, kept so `flatten` can hand the merged program a source
     /// map (`Program::sources`). A post-load pass raising a diagnostic against
     /// an item from this file needs the source its spans index; by then only the
@@ -399,16 +402,17 @@ fn load_queue(
     // their defaults) now that every reference is a final global name —
     // after this, calls are fully positional and no `ExprKind::KwArg`
     // survives into the merged program.
-    // The source map, positional by loader file index, so a downstream pass
-    // can resolve a mangled `__m<N>__name` back to the file it came from.
+    // The source map, positional by loader file index; each entry carries the file's id, so a
+    // downstream pass can resolve a mangled `__m<id>__name` back to the file it came from.
     // Sized to the highest index actually assigned; a gap (there are none
     // today) reads as an empty entry, which attributes nothing rather than
     // attributing wrongly.
     let mut sources = vec![aipl_syntax::ast::FileSource::default(); files.len()];
-    let root_file_index = files.get(root).map_or(0, |file| file.index);
+    let root_file_id = files.get(root).map_or(0, |file| file.id);
     for (path, file) in &files {
         if let Some(slot) = sources.get_mut(file.index as usize) {
             *slot = aipl_syntax::ast::FileSource {
+                id: file.id,
                 label: diagnostic_label(path, project_root),
                 source: file.source.clone(),
                 path: path.to_string_lossy().into_owned(),
@@ -422,7 +426,7 @@ fn load_queue(
                     .filter_map(|item| match item {
                         Item::Const(c) => Some(aipl_syntax::ast::ImportSite {
                             span: c.name.span.clone(),
-                            target: mangle(path == root, file.index, &c.name.text),
+                            target: mangle(path == root, file.id, &c.name.text),
                         }),
                         _ => None,
                     })
@@ -438,8 +442,7 @@ fn load_queue(
                 constant_uses: constant_uses
                     .iter()
                     .filter(|(item, _)| {
-                        aipl_syntax::mangled_file_index(item).unwrap_or(root_file_index)
-                            == file.index
+                        aipl_syntax::mangled_file_id(item).unwrap_or(root_file_id) == file.id
                     })
                     .map(|(_, site)| site.clone())
                     .collect(),
@@ -449,7 +452,7 @@ fn load_queue(
                     .filter_map(|item| match item {
                         Item::Refinement(r) => Some(aipl_syntax::ast::ImportSite {
                             span: r.name.span.clone(),
-                            target: mangle(path == root, file.index, &r.name.text),
+                            target: mangle(path == root, file.id, &r.name.text),
                         }),
                         _ => None,
                     })
@@ -474,11 +477,11 @@ fn load_queue(
     Ok(program)
 }
 
-fn mangle(is_root: bool, file_index: u32, name: &str) -> String {
+fn mangle(is_root: bool, file_id: u64, name: &str) -> String {
     if is_root {
         name.to_string()
     } else {
-        format!("__m{file_index}__{name}")
+        format!("__m{file_id}__{name}")
     }
 }
 

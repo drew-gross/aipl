@@ -134,6 +134,7 @@ fn loaded_file(v: &FfiValue) -> R<aipl_loader::LoadedFile> {
     Ok(aipl_loader::LoadedFile {
         path: text(field(v, "path")?)?.into(),
         index: int(field(v, "index")?)? as u32,
+        id: int(field(v, "id")?)? as u64,
         source: text(field(v, "source")?)?,
         items: each(field(v, "items")?, item)?,
         imports: each(field(v, "imports")?, resolved_import)?,

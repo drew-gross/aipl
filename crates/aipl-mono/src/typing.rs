@@ -390,11 +390,11 @@ pub(crate) fn defaults_must_trail(kind: &str, name: &aipl_syntax::SpanStr) -> Er
 /// in that file.
 ///
 /// The loader tags the diagnostics it raises while reading each file, but checking runs on one
-/// merged program, where the only surviving trace of a function's origin is the `__m<N>__` its
+/// merged program, where the only surviving trace of a function's origin is the `__m<id>__` its
 /// name was mangled with; a name without one is the entry's. `Error::in_file` keeps the
 /// innermost attribution, so an error already tagged by the loader is untouched.
-pub fn attribute(e: Error, name: &str) -> Error {
-    e.in_file(aipl_syntax::mangled_file_index(name).unwrap_or(0))
+pub fn attribute(e: Error, name: &str, sources: &[aipl_syntax::ast::FileSource]) -> Error {
+    e.in_file(aipl_syntax::source_position(sources, name).unwrap_or(0))
 }
 
 /// During checking, these types stand in for an as-yet-unknown scalar: the

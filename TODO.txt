@@ -763,6 +763,7 @@ design:
   apis should express intent
 
 optimizations:
+  if all the calls of a function use one of the defaults, constant propagate that default (may need to implement constant branch eliminiation first?)
   memory optimizations:
     auto-box large objects
     auto-box large variant arms

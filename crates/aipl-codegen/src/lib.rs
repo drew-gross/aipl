@@ -1896,7 +1896,7 @@ fn synthesize_driver(program: &Program, kind: TestKind) -> Program {
                 items.push(item.clone());
                 // An imported file's blocks are checked with the rest but run by that file's own
                 // `check`, so the driver calls only the checked file's.
-                if aipl_syntax::mangled_file_index(&f.name.text).is_none() {
+                if aipl_syntax::mangled_file_id(&f.name.text).is_none() {
                     tests.push((reported, f.name.text.clone()));
                 }
             }
@@ -3444,7 +3444,7 @@ pub fn frontend(program: &Program) -> Result<Frontend, Vec<Error>> {
         &check_program,
         check_program.items.len() - program.items.len(),
     );
-    let findings = pinned_findings(&pinned);
+    let findings = pinned_findings(&pinned, &check_program.sources);
     if !findings.is_empty() {
         return Err(findings);
     }
@@ -3475,7 +3475,10 @@ pub fn frontend(program: &Program) -> Result<Frontend, Vec<Error>> {
 /// What the pinner rejected, as errors pointing into the file each came from. A form the pinner
 /// does not type is not the program's fault, but nothing downstream can use a function it left out,
 /// so it is reported too.
-fn pinned_findings(pinned: &aipl_mono::pin::Pinned) -> Vec<Error> {
+fn pinned_findings(
+    pinned: &aipl_mono::pin::Pinned,
+    sources: &[aipl_syntax::ast::FileSource],
+) -> Vec<Error> {
     use aipl_mono::pin::Failure;
     pinned
         .failures
@@ -3489,7 +3492,7 @@ fn pinned_findings(pinned: &aipl_mono::pin::Pinned) -> Vec<Error> {
                     span.clone(),
                 ),
             };
-            aipl_mono::attribute(error, name)
+            aipl_mono::attribute(error, name, sources)
         })
         .collect()
 }
