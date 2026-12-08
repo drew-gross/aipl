@@ -47,6 +47,8 @@ import {
     CountIsGreaterThan,
     CountIsLessThan,
     CountIsNotEqual,
+    EnumDictAt,
+    EnumDictOf,
     Equal,
     Extend,
     ExtendFilter,
@@ -153,11 +155,20 @@ fn callee(self: Expr<Call>) -> Callee {
 # since which of its indexes and literals are grid operations is only known from the types.
 pub fn syntax_builtins(self: Item[]) -> Callee[] {
     let written = self.calls().filter(|callee| callee.table_entry() != none);
-    if (self.mentions_grid()) {
-        [..written, GridFrom, GridGet, GridTrySet, GridIsInBoundsOf].distinct()
+
+    // An enum dict literal is an index's receiver as often as not, and an index is only known
+    // from the types, so the one builtin the syntax writes brings the other.
+    let enum_dict = if (self.mentions_type("EnumDict") || written.contains(EnumDictOf)) {
+        [EnumDictOf, EnumDictAt]
     } else {
-        written
-    }
+        []
+    };
+    let grid = if (self.mentions_type("Grid")) {
+        [GridFrom, GridGet, GridTrySet, GridIsInBoundsOf]
+    } else {
+        []
+    };
+    [..written, ..grid, ..enum_dict].distinct()
 }.test({
     fn items(src: str) -> Item[]!ParseFailure { ok(parse_and_partial_load(src)?.program.items) }
 
@@ -171,45 +182,51 @@ pub fn syntax_builtins(self: Item[]) -> Callee[] {
         GridTrySet,
         GridIsInBoundsOf,
     ]);
+    // Naming an enum dict type, or writing one, brings both of its builtins.
+    assert(items("fn f(d: #@{Tag: i64}) { }")?.syntax_builtins() == [EnumDictOf, EnumDictAt]);
+    assert(items("fn f() { let d = #@{A: 1}; }")?.syntax_builtins() == [EnumDictOf, EnumDictAt]);
     assert(items("fn f(n: i64) -> i64 { len([n]) }")?.syntax_builtins().is_empty());
     // In a parameter's default, a field's default and a constant's value as well as a body.
     assert(items("fn f(g: i64, n: i64? = g[0, 0]) { }")?.syntax_builtins() == [GridGet]);
     assert(items("let N = g[0, 0];")?.syntax_builtins() == [GridGet]);
 })
 
-# Whether `self` names a grid type anywhere a type is written: a signature, a struct or variant
+# Whether `self` names the builtin type `name` anywhere a type is written: a signature, a struct or
+# variant
 # declaration, or a `let` annotation — the places that make a grid operation of an index, a
 # literal or a `try_set`. Errs toward yes.
-fn mentions_grid(self: Item[]) -> bool {
-    self.any(declares_grid) || self.roots_of().any(annotates_grid)
+fn mentions_type(self: Item[], name: str) -> bool {
+    self.any(|item| item.declares_type(name)) || self
+        .roots_of()
+        .any(|root| root.annotates_type(name))
 }.test({
     fn items(src: str) -> Item[]!ParseFailure { ok(parse_and_partial_load(src)?.program.items) }
-    assert(items("fn f(g: i64[,]) { }")?.mentions_grid());
-    assert(items("fn f() -> i64[,] { }")?.mentions_grid());
-    assert(items("struct S { cells: i64[,] }")?.mentions_grid());
-    assert(items("fn f() { let g: i64[,] = grid_of(1, 1, 0); }")?.mentions_grid());
-    assert(!items("fn f(g: i64[]) { }")?.mentions_grid());
+    assert(items("fn f(g: i64[,]) { }")?.mentions_type("Grid"));
+    assert(items("fn f() -> i64[,] { }")?.mentions_type("Grid"));
+    assert(items("struct S { cells: i64[,] }")?.mentions_type("Grid"));
+    assert(items("fn f() { let g: i64[,] = grid_of(1, 1, 0); }")?.mentions_type("Grid"));
+    assert(!items("fn f(g: i64[]) { }")?.mentions_type("Grid"));
 })
 
-fn names_grid(self: Ty) -> bool { self.show_ty().contains("Grid") }
+fn names_type(self: Ty, name: str) -> bool { self.show_ty().contains(name) }
 
-fn declares_grid(self: Item) -> bool {
+fn declares_type(self: Item, name: str) -> bool {
     match (self) {
-        LoweredFn(f) => f.sig.params$ty.any(names_grid) || f.sig.return_ty
-            $names_grid()
+        LoweredFn(f) => f.sig.params$ty.any(|ty| ty.names_type(name)) || f.sig.return_ty
+            $names_type(name)
             .value_or(false),
-        Struct(s) => s.fields$ty.any(names_grid),
-        Variant(v) => v.cases$payload.join()$ty.any(names_grid),
+        Struct(s) => s.fields$ty.any(|ty| ty.names_type(name)),
+        Variant(v) => v.cases$payload.join()$ty.any(|ty| ty.names_type(name)),
         Const(..) | Refinement(..) | Import(..) => false,
     }
 }
 
-# Whether a `let` under `self` is annotated with a grid type.
-fn annotates_grid(self: Expr) -> bool {
+# Whether a `let` under `self` is annotated with the builtin type `name`.
+fn annotates_type(self: Expr, name: str) -> bool {
     self
         .descendants()
         .any(|node| match (node.kind) {
-            Let(_, some(ty), _, _) | LetMut(_, some(ty), _, _) => ty.names_grid(),
+            Let(_, some(ty), _, _) | LetMut(_, some(ty), _, _) => ty.names_type(name),
             _ => false,
         })
 }

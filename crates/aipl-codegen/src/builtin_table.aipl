@@ -122,6 +122,9 @@ pub variant Callee =
     | IsErrAnd
     | MapErr
     | ErrorOf
+    | EnumDictOf
+    | EnumDictAt
+    | CaseOrdinal
     | MapOk
     | IntParse
     | IntParseUnsigned
@@ -758,6 +761,10 @@ embed COUNT_IF_SOURCE: str from "../../aipl-mono/src/builtin_count_if.aipl";
 
 embed FIND_IF_SOURCE: str from "../../aipl-mono/src/builtin_find_if.aipl";
 
+embed ENUM_DICT_SOURCE: str from "../../aipl-mono/src/builtin_enum_dict.aipl";
+
+embed ENUM_DICT_AT_SOURCE: str from "../../aipl-mono/src/builtin_enum_dict_at.aipl";
+
 # The whole table. A constant, so it is built once however often it is read.
 pub let BUILTIN_TABLE: BuiltinEntry[] = [
     BuiltinEntry { arm: Print, import_name: "print", definition: Declared },
@@ -1155,6 +1162,26 @@ pub let BUILTIN_TABLE: BuiltinEntry[] = [
         import_name: "error_of",
         definition: Written("builtin_error_of.aipl"),
         source: some(ERROR_OF_SOURCE),
+    },
+    BuiltinEntry {
+        arm: EnumDictOf,
+        import_name: "enum_dict",
+        definition: Written("builtin_enum_dict.aipl"),
+        public: false,
+        source: some(ENUM_DICT_SOURCE),
+    },
+    BuiltinEntry {
+        arm: EnumDictAt,
+        import_name: "enum_dict_at",
+        definition: Written("builtin_enum_dict_at.aipl"),
+        public: false,
+        source: some(ENUM_DICT_AT_SOURCE),
+    },
+    BuiltinEntry {
+        arm: CaseOrdinal,
+        import_name: "case_ordinal",
+        definition: Declared,
+        public: false,
     },
     BuiltinEntry {
         arm: MapOk,

@@ -1,0 +1,9 @@
+# The keys are the cases of a variant, not arbitrary values.
+
+fn f() -> #@{i64: str} { #@{1: "one"} }
+--- check --compile ---
+error: a "#@{ .. }" literal holds "Case: value" entries, one for each case of the variant it is keyed by
+ --> ./tests/cases/enum_dict/err_key_not_a_case.aipl:3:29
+  |
+3 | fn f() -> #@{i64: str} { #@{1: "one"} }
+  |                             ^

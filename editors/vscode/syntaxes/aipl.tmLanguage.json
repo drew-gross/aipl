@@ -86,7 +86,7 @@
           "name": "comment.line.allow.aipl"
         },
         {
-          "match": "#(?:[^<>\\[{].*)?$",
+          "match": "#(?:[^<>@\\[{].*)?$",
           "name": "comment.line.documentation.aipl"
         },
         {
@@ -149,7 +149,7 @@
           "name": "keyword.operator.aipl"
         },
         {
-          "match": "\\.|,|::|:|;|\\?|#|\\$|\\(|\\)|\\{|\\}|\\[|\\]",
+          "match": "\\.|,|::|:|;|\\?|#|@|\\$|\\(|\\)|\\{|\\}|\\[|\\]",
           "name": "punctuation.aipl"
         }
       ]

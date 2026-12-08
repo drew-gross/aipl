@@ -404,6 +404,8 @@ variant ListStyle =
     // The ordered-set brackets: `#>{..}` largest first, `#<{..}` smallest first.
     | DescBraces
     | AscBraces
+    // A total enum dict's `#@{..}`.
+    | EnumBraces
     | SpacedBraces
     | Angles
     | TyParens
@@ -423,6 +425,7 @@ fn shape(self: ListStyle) -> ListShape {
         HashBraces => ListShape { open: "#{", close: "}", spaced: false, trailing: true },
         DescBraces => ListShape { open: "#>{", close: "}", spaced: false, trailing: true },
         AscBraces => ListShape { open: "#<{", close: "}", spaced: false, trailing: true },
+        EnumBraces => ListShape { open: "#@{", close: "}", spaced: false, trailing: true },
         SpacedBraces => ListShape { open: "{", close: "}", spaced: true, trailing: true },
         // `SpacedBraces` for a caller that has already written the trailing
         // comma into the last item, so this must not add a second one when the
@@ -522,7 +525,7 @@ fn fmt_kind(k: AiplTok) -> FmtKind {
         PlusPlus | MinusMinus | Eq | Lt | Le | Gt | Ge | Bang => Op,
         Plus | Minus | Star | Slash | Percent => Op,
         PlusEq | MinusEq | StarEq | SlashEq => Op,
-        Period | Comma | Colon | ColonColon | Semi | Question | Hash | Dollar => Punct,
+        Period | Comma | Colon | ColonColon | Semi | Question | Hash | At | Dollar => Punct,
         LParen | RParen | LBrace | RBrace | LBracket | RBracket => Punct,
         // Trivia never reaches the token stream (whitespace is skipped, comments
         // go to the trivia sink); classify them harmlessly rather than diverge.
@@ -819,6 +822,7 @@ fn hash_opener(self: W) -> WStr {
     match (self.peek_text()) {
         ">" => WStr { w: self.bump().w, text: "#>" },
         "<" => WStr { w: self.bump().w, text: "#<" },
+        "@" => WStr { w: self.bump().w, text: "#@" },
         _ => WStr { w: self, text: "#" },
     }
 }
@@ -2444,6 +2448,7 @@ fn set_or_dict_atom(self: W) -> WDoc!FmtError {
     let style = match (opener.text) {
         "#>" => DescBraces,
         "#<" => AscBraces,
+        "#@" => EnumBraces,
         _ => HashBraces,
     };
     ok(WDoc { w: closed, doc: comma_list_docs(docs, style) })
@@ -3349,6 +3354,7 @@ fn walker_of(src: str) -> W!FmtError {
     assert(walker_of("#{ str : i64 }")?.ty().rendered(100)? == "#{str: i64}");
     assert(walker_of("#{ str : i64 } [ ]")?.ty().rendered(100)? == "#{str: i64}[]");
     assert(walker_of("#>{ u64 }")?.ty().rendered(100)? == "#>{u64}");
+    assert(walker_of("#@{ Tag : u64 }")?.ty().rendered(100)? == "#@{Tag: u64}");
     assert(walker_of("#<{ str } [ ]")?.ty().rendered(100)? == "#<{str}[]");
 
     // Generic application — `<`/`>` are unambiguously argument brackets here.
@@ -3427,6 +3433,7 @@ fn walker_of(src: str) -> W!FmtError {
     assert(comma_list_docs([Text("a")], HashBraces).print(100) == "#{a}");
     assert(comma_list_docs([Text("a")], DescBraces).print(100) == "#>{a}");
     assert(comma_list_docs([], AscBraces).print(100) == "#<{}");
+    assert(comma_list_docs([Text("A: 1")], EnumBraces).print(100) == "#@{A: 1}");
     // Broken: one per line, trailing comma only where the grammar allows it.
     assert(comma_list_docs([Text("a"), Text("b")], Parens).print(1) == "(\n    a,\n    b,\n)\n");
     assert(comma_list_docs([Text("a"), Text("b")], TyParens).print(1) == "(\n    a,\n    b\n)\n");
@@ -3612,6 +3619,7 @@ fn walker_of(src: str) -> W!FmtError {
     assert(walker_of("#{ .. a , b , .. c }")?.expr().rendered(100)? == "#{..a, b, ..c}");
     assert(walker_of("#> { 1 , .. a }")?.expr().rendered(100)? == "#>{1, ..a}");
     assert(walker_of("#>{ b , a }")?.expr().rendered(100)? == "#>{b, a}");
+    assert(walker_of("#@{ A : 1 , B : 2 }")?.expr().rendered(100)? == "#@{A: 1, B: 2}");
     assert(walker_of("#<{ }")?.expr().rendered(100)? == "#<{}");
     assert(walker_of("#{ }")?.expr().rendered(100)? == "#{}");
 

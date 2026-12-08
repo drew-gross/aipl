@@ -65,6 +65,21 @@
         </section>
 
 
+
+        <section class="item" id="item-enum_dict_literal">
+          <h3>
+            <a class="anchor" href="#item-enum_dict_literal">enum_dict_literal</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn enum_dict_literal(entries: BraceEntry[], span: Span) -&#62; Expr!ParseError</code></pre>
+
+          <div class="doc"><p><code>#@{ A: x, B: y }</code> — a total enum dict, written as the function over the key it is: <code>enum_dict([A, B], |key| match (key) { A =&gt; x, B =&gt; y })</code>. The <code>match</code> is what says every case is there, and its own checks refuse a case left out or given twice.</p></div>
+
+
+
+        </section>
+
+
       </section>
 
 
@@ -109,6 +124,66 @@
             <span class="kind kind-const">let</span>
           </h3>
           <pre class="signature"><code>let BRACE_MIX_MESSAGE: str = &#34;&#34;&#34;a &#34;#{ .. }&#34; literal can&#39;t mix set elements and &#34;key: value&#34; pairs — use either all bare elements (a set) or all pairs (a dict)&#34;&#34;&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-enum_dict_key">
+          <h3>
+            <a class="anchor" href="#item-enum_dict_key">enum_dict_key</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn enum_dict_key(self: BraceEntry) -&#62; Expr?</code></pre>
+
+          <div class="doc"><p>The case <code>self</code> gives a value to, as the expression that writes it.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-enum_dict_arm">
+          <h3>
+            <a class="anchor" href="#item-enum_dict_arm">enum_dict_arm</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn enum_dict_arm(self: BraceEntry, span: Span) -&#62; MatchArm!ParseError</code></pre>
+
+          <div class="doc"><p>The arm of the <code>match</code> that <code>entry</code> stands for: its key is the case, written bare or as <code>Variant.Case</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-written_case">
+          <h3>
+            <a class="anchor" href="#item-written_case">written_case</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn written_case(self: ExprKind) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The case a key names, bare (<code>A</code>) or qualified (<code>Variant.A</code>).</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-ENUM_DICT_KEYS_MESSAGE">
+          <h3>
+            <a class="anchor" href="#item-ENUM_DICT_KEYS_MESSAGE">ENUM_DICT_KEYS_MESSAGE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let ENUM_DICT_KEYS_MESSAGE: str = &#34;&#34;&#34;a &#34;#@{ .. }&#34; literal holds &#34;Case: value&#34; entries, one for each case of the variant it is keyed by&#34;&#34;&#34;</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 

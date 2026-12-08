@@ -1236,6 +1236,7 @@ fn is_builtin_type(name: str) -> bool {
         "ExecResult",
         "Measurement",
         "Grid",
+        "EnumDict",
         "RandomProvider",
         "HttpResponse",
         "HttpHeader",

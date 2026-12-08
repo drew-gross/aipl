@@ -1,0 +1,36 @@
+# The AIPL implementation of the `enum_dict_at` builtin. The loader names this function by the
+# canonical name `__builtin_enum_dict_at`; `d[key]` on a total enum dict is a call to it.
+#
+# Every case has a value, so the answer is a `V`, not a `V?`: the dict's `values` are in the order
+# the variant declares its cases, and `key`'s ordinal is its place among them.
+
+import {
+    EnumDict,
+    assume_nonempty,
+    case_ordinal,
+    enum_dict,
+    equal as ==,
+    nonempty_first,
+    wrapping_add as +,
+} from builtins;
+
+# What the tests key by.
+variant Tag = First | Second | Third
+
+# The value for `key`.
+pub fn enum_dict_at<K: variant, V: any>(self: EnumDict<K, V>, key: K) -> V {
+    let place = key.case_ordinal();
+    self.values[place..place + 1].assume_nonempty().nonempty_first()
+}.test({
+    let dict = enum_dict(
+        [First, Second, Third],
+        |tag| match (tag) {
+            First => "a",
+            Second => "b",
+            Third => "c",
+        },
+    );
+    assert(dict.enum_dict_at(First) == "a");
+    assert(dict.enum_dict_at(Second) == "b");
+    assert(dict.enum_dict_at(Third) == "c");
+})

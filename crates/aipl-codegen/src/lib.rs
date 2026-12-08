@@ -2023,6 +2023,8 @@ pub const DOGFOOD_EMBEDDED_FILES: &[&str] = &[
     "aipl-mono/src/builtin_find_map.aipl",
     "aipl-mono/src/builtin_first.aipl",
     "aipl-mono/src/builtin_fold.aipl",
+    "aipl-mono/src/builtin_enum_dict.aipl",
+    "aipl-mono/src/builtin_enum_dict_at.aipl",
     "aipl-mono/src/builtin_grid_from.aipl",
     "aipl-mono/src/builtin_grid_get.aipl",
     "aipl-mono/src/builtin_grid_is_in_bounds_of.aipl",
@@ -18395,6 +18397,44 @@ fn compile_call_expr_direct<M: Module>(
                 .ins()
                 .load(types::I64, MemFlagsData::trusted(), v, 0);
             (tag, ConcreteType::Case(vname.clone()))
+        }
+        Callee::CaseOrdinal => {
+            // `v.case_ordinal()`: which case `v` is, counted from 0 in declaration order. A variant value
+            // leads with its tag and a `Case<V>` *is* that tag, so this is one
+            // load and no payload is touched — the same read `same_case` and
+            // `case_name` do, handed back as a value instead of consumed on the
+            // spot. The receiver is borrowed; nothing is consumed.
+            let [value] = args else {
+                return Err(arity_bug(name, 1, args.len(), &span));
+            };
+            let (v, v_ty) = compile_expr(module, builder, cx, scopes, value)?;
+            // The checker's `variant` bound is what guarantees this; the check
+            // catches a caller that reached codegen another way rather than
+            // reading a tag off something that has none.
+            let ConcreteType::Named(vname) = &v_ty else {
+                return Err(Error::at(
+                    format!(
+                        "\"case_of\" is only callable on a variant, got {}",
+                        type_name(&v_ty)
+                    ),
+                    value.span.clone(),
+                ));
+            };
+            if cx
+                .structs
+                .get(vname)
+                .and_then(TypeDef::as_variant)
+                .is_none()
+            {
+                return Err(Error::at(
+                    format!("\"case_of\" is only callable on a variant, got {vname}"),
+                    value.span.clone(),
+                ));
+            }
+            let tag = builder
+                .ins()
+                .load(types::I64, MemFlagsData::trusted(), v, 0);
+            (tag, ConcreteType::Primitive(Primitive::U64))
         }
         Callee::SameCase => {
             // `a.same_case(b)`: do these share a constructor, payloads ignored?

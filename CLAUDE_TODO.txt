@@ -190,6 +190,7 @@ optimizer / destination-passing:
   unchecked push (Round 3 of the $into project)
 
 codegen/types:
+  BUILTIN_TAGS.md: `Callee` = `Builtin(BuiltinTag) | ..` and the builtin table as a total enum dict `#@{BuiltinTag: BuiltinEntry}` (constant-time lookup without `?`); stage 1 is the `#@{K: V}` language feature
   `let gap = to_str(c).repeat(n);` then `match (d) { A => `{gap}{s}`, B => `{s}{gap}` }` renders gap as `['x', 'x']` (a char array) instead of its text; `let gap: str = ..` avoids it (builtin_pad.aipl carries the annotation). Likely the sunk/inlined `repeat` loses its str-ness in the interpolation
 
 typed tree:

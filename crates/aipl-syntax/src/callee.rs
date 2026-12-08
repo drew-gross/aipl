@@ -201,6 +201,12 @@ pub enum Callee {
     IsErrAnd,
     MapErr,
     ErrorOf,
+    /// `#@{ .. }`: a total enum dict built from the cases its entries name and a function over them.
+    EnumDictOf,
+    /// `d[k]` on a total enum dict.
+    EnumDictAt,
+    /// Which case of its variant a payload-free value is, counted from 0 in declaration order.
+    CaseOrdinal,
     MapOk,
     IntParse,
     IntParseUnsigned,
@@ -581,6 +587,9 @@ impl Callee {
         Callee::IsErrAnd,
         Callee::MapErr,
         Callee::ErrorOf,
+        Callee::EnumDictOf,
+        Callee::EnumDictAt,
+        Callee::CaseOrdinal,
         Callee::MapOk,
         Callee::IntParse,
         Callee::IntParseUnsigned,
@@ -845,6 +854,9 @@ impl Callee {
             Callee::IsErrAnd => "__builtin_is_err_and",
             Callee::MapErr => "__builtin_map_err",
             Callee::ErrorOf => "__builtin_error_of",
+            Callee::EnumDictOf => "__builtin_enum_dict",
+            Callee::EnumDictAt => "__builtin_enum_dict_at",
+            Callee::CaseOrdinal => "__builtin_case_ordinal",
             Callee::MapOk => "__builtin_map_ok",
             Callee::IntParse => "__builtin_int_parse",
             Callee::IntParseUnsigned => "__builtin_int_parse_unsigned",

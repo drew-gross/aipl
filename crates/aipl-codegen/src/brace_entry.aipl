@@ -5,6 +5,7 @@
 import {
     Span,
     any,
+    collect_some,
     equal as ==,
     is_err_and,
     is_nonempty,
@@ -12,9 +13,34 @@ import {
     logical_not as !,
     push,
     same_case,
+    try_map,
+    value_or_err,
 } from builtins;
-import { DictLit, Expr, SetLit, at, is_spread, num, show_expr } from "./expr.aipl";
+import { EnumDictOf } from "./builtin_table.aipl";
+import {
+    ArrayLit,
+    Call,
+    DictLit,
+    Expr,
+    ExprKind,
+    Field,
+    Ident,
+    Lambda,
+    LambdaParam,
+    Match,
+    MatchArm,
+    Name,
+    SetLit,
+    Str,
+    Synthesized,
+    at,
+    ident,
+    is_spread,
+    num,
+    show_expr,
+} from "./expr.aipl";
 import { ParseError } from "./grammar.aipl";
+import { Ctor } from "./pat.aipl";
 import { Asc, Desc, SetOrder, Unordered } from "./ty.aipl";
 
 # One entry of a `#{ .. }` literal, before it is known whether the literal is a
@@ -78,3 +104,72 @@ let ORDERED_PAIRS_MESSAGE: str = """an ordered "#>{ .. }" / "#<{ .. }" literal i
 let DICT_SPREAD_MESSAGE: str = """a `..` spread is only allowed in a set literal — a "#{ .. }" holding "key: value" pairs is a dict""";
 
 let BRACE_MIX_MESSAGE: str = """a "#{ .. }" literal can't mix set elements and "key: value" pairs — use either all bare elements (a set) or all pairs (a dict)""";
+
+# `#@{ A: x, B: y }` — a total enum dict, written as the function over the key it is:
+# `enum_dict([A, B], |key| match (key) { A => x, B => y })`. The `match` is what says every case is
+# there, and its own checks refuse a case left out or given twice.
+pub fn enum_dict_literal(entries: BraceEntry[], span: Span) -> Expr!ParseError {
+    let arms = entries.try_map(|entry| entry.enum_dict_arm(span))?;
+    let cases = entries$enum_dict_key().collect_some();
+    let key = LambdaParam { binding: Name("$enum_key"), ty: none, span };
+    let body = at(Match(at(Ident("$enum_key"), span), arms), span);
+    ok(at(
+        Call(
+            Synthesized,
+            [at(ArrayLit(cases), span), at(Lambda([key], body), span)],
+            false,
+            EnumDictOf,
+        ),
+        span,
+    ))
+}.test({
+    let literal = enum_dict_literal([Pair(ident("A"), num(1)), Pair(ident("B"), num(2))], 0..0)?;
+    assert(
+        literal.show_expr() == "<EnumDictOf>([A, B], Lambda([$enum_key], Match($enum_key, [A => 1, B => 2])))",
+    );
+    assert(enum_dict_literal([Key(num(1))], 0..0).is_err_and(
+        |e| e.message == ENUM_DICT_KEYS_MESSAGE,
+    ));
+    assert(enum_dict_literal([Pair(num(1), num(2))], 0..0).is_err_and(
+        |e| e.message == ENUM_DICT_KEYS_MESSAGE,
+    ));
+})
+
+# The case `self` gives a value to, as the expression that writes it.
+fn enum_dict_key(self: BraceEntry) -> Expr? {
+    match (self) {
+        Pair(key, _) => some(key),
+        Key(..) => none,
+    }
+}
+
+# The arm of the `match` that `entry` stands for: its key is the case, written bare or as
+# `Variant.Case`.
+fn enum_dict_arm(self: BraceEntry, span: Span) -> MatchArm!ParseError {
+    let Pair(key, value) = self else {
+        return err(ParseError { message: ENUM_DICT_KEYS_MESSAGE, span });
+    };
+    let name = key.kind.written_case();
+    let case = name.value_or_err(ParseError { message: ENUM_DICT_KEYS_MESSAGE, span: key.span })?;
+    ok(MatchArm { pattern: Ctor(case), body: value, span: key.span })
+}
+
+# The case a key names, bare (`A`) or qualified (`Variant.A`).
+fn written_case(self: ExprKind) -> str? {
+    match (self) {
+        Ident(name, _) => some(name),
+        Field(owner, case) => if (let Ident(owner_name, _) = owner.kind) {
+            some(`{owner_name}.{case}`)
+        } else {
+            none
+        },
+        _ => none,
+    }
+}.test({
+    assert(Ident("A").written_case()? == "A");
+    assert(Field(ident("V"), "A").written_case()? == "V.A");
+    assert(Field(ident("V"), "A").written_case()? == "V.A");
+    assert(Str("a").written_case() == none);
+})
+
+let ENUM_DICT_KEYS_MESSAGE: str = """a "#@{ .. }" literal holds "Case: value" entries, one for each case of the variant it is keyed by""";

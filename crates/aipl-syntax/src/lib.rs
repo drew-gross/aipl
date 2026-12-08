@@ -3349,6 +3349,9 @@ struct __builtin_RandomProvider { seed: u64? }
 // A rectangular grid of `T`, written `T[,]`: `width` cells to a row, the rows
 // stored one after another in `cells`.
 struct __builtin_Grid<T: any> { width: u64, cells: T[] }
+// A total enum dict, written `#@{K: V}`: one `V` for each case of the payload-free variant `K`,
+// `keys` in the order the cases are declared and `values` beside them.
+struct __builtin_EnumDict<K: any, V: any> { keys: K[], values: V[] }
 
 # Write `self` to standard output, followed by a newline.
 fn __builtin_print(self: str) !prints {}
@@ -3705,6 +3708,8 @@ fn __builtin_case_name<T: variant>(self: T) -> str { "" }
 # is compared against one, since `==` on two `Case<T>`s is a tag compare.
 # `same_case(a, b)` remains the way to compare two values.
 fn __builtin_case_of<T: variant>(self: T) -> Case<T> { __builtin_case_of(self) }
+# Which case `self` is, counted from 0 in the order the variant declares them.
+fn __builtin_case_ordinal<T: variant>(self: T) -> u64 { 0 }
 fn __builtin_count_is_less_than<T: any>(self: T[], x: T, limit: u64) -> bool { false }
 fn __builtin_count_is_at_most<T: any>(self: T[], x: T, limit: u64) -> bool { false }
 fn __builtin_count_is_greater_than<T: any>(self: T[], x: T, limit: u64) -> bool { false }
@@ -4396,6 +4401,7 @@ pub const IMPORTABLE_BUILTIN_TYPES: &[&str] = &[
     "ExecResult",
     "Measurement",
     "Grid",
+    "EnumDict",
     "RandomProvider",
     "HttpResponse",
     "HttpHeader",
@@ -4421,6 +4427,15 @@ pub const SPAN_TYPE: &str = "__builtin_Span";
 
 /// The name of the builtin generic struct behind `T[,]`.
 pub const GRID_TYPE: &str = "__builtin_Grid";
+
+/// The name of the builtin generic struct behind `#@{K: V}`.
+pub const ENUM_DICT_TYPE: &str = "__builtin_EnumDict";
+
+/// Whether `name` is an instance of the builtin enum dict struct.
+pub fn is_enum_dict_instance(name: &str) -> bool {
+    name.strip_prefix(ENUM_DICT_TYPE)
+        .is_some_and(|rest| rest.starts_with('$'))
+}
 
 /// Whether `name` is an instance of the builtin grid struct — `__builtin_Grid$i64`
 /// for `i64[,]`.

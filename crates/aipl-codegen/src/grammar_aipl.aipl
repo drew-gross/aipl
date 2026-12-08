@@ -154,7 +154,7 @@ import {
     Variant as BoundVariant,
     bound_from_name,
 } from "./bound.aipl";
-import { BraceEntry, Key, Pair, brace_literal } from "./brace_entry.aipl";
+import { BraceEntry, Key, Pair, brace_literal, enum_dict_literal } from "./brace_entry.aipl";
 import { GridGet, GridTrySet, TemplateConcat, Unresolved, WithOrSelf } from "./builtin_table.aipl";
 import {
     Cst,
@@ -881,12 +881,14 @@ fn types() -> Production<AiplTok, Ast>[] {
     ]);
 
     // `#{T}` a set, `#{K: V}` a dict, `#>{T}` / `#<{T}` an ordered set —
-    // largest first / smallest first.
+    // largest first / smallest first — and `#@{K: V}` a total enum dict, which is the
+    // builtin generic `__builtin_EnumDict<K, V>` written as a sigil.
     let ty_core: Rule<AiplTok> = OneOf([
         nest2("#", "{", Then([Named("ty"), Lit(":"), Named("ty")]), "}", STRICT),
         nest2("#", "{", Named("ty"), "}", STRICT),
         nest3("#", ">", "{", Named("ty"), "}", STRICT),
         nest3("#", "<", "{", Named("ty"), "}", STRICT),
+        nest3("#", "@", "{", Then([Named("ty"), Lit(":"), Named("ty")]), "}", STRICT),
         Then([
             Term(Name),
             Many(Named("ty"), min=1, sep=Lit(","), trailing_sep=false, nested_in=ANGLES),
@@ -1333,6 +1335,7 @@ fn expressions() -> Production<AiplTok, Ast>[] {
         nest2("#", "{", Named("brace_body"), "}", LOOSE),
         nest3("#", ">", "{", Named("brace_body"), "}", LOOSE),
         nest3("#", "<", "{", Named("brace_body"), "}", LOOSE),
+        nest3("#", "@", "{", Named("brace_body"), "}", LOOSE),
         Named("template"),
         // The same token opens and closes this one, which is the case a scan for
         // a leading and a trailing run of tokens could never tell from a list.
@@ -1858,6 +1861,9 @@ fn lower_atom(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                 return ok(AExpr(at(ArrayLit(as_exprs(kid(kids, 0, sp)?, sp)?), tsp)));
             };
             if (head == "#") {
+                if (toks[1] == some("@")) {
+                    return ok(AExpr(enum_dict_literal(as_entries(kid(kids, 0, sp)?, sp)?, tsp)?));
+                };
                 let order = order_after_hash(toks);
                 return ok(AExpr(brace_literal(as_entries(kid(kids, 0, sp)?, sp)?, order, tsp)?));
             };
@@ -4801,6 +4807,7 @@ pub fn format_aipl_ty(src: str, width: u64) -> str!ParseError {
     // Set and dict types.
     assert(format_aipl_ty("#{ str }", 100)? == "#{str}");
     assert(format_aipl_ty("#>{ str }", 100)? == "#>{str}");
+    assert(format_aipl_ty("#@{ Tag :  str }", 100)? == "#@{Tag: str}");
     assert(format_aipl_ty("#<{ i64 } [ ]", 100)? == "#<{i64}[]");
     assert(format_aipl_ty("#{ str : i64 }", 100)? == "#{str: i64}");
     assert(format_aipl_ty("#{ str : i64 } [ ]", 100)? == "#{str: i64}[]");
@@ -4946,6 +4953,7 @@ pub fn lower_aipl_ty(src: str) -> Ty!ParseError {
     // Sets and dicts, and a suffix on one.
     assert(ty_dump("#{str}") == "Set(str)");
     assert(ty_dump("#>{u64}") == "Set(u64, Desc)");
+    assert(ty_dump("#@{Tag: str}") == "Generic(__builtin_EnumDict, Tag, str)");
     assert(ty_dump("#<{str}[]") == "Array(Set(str, Asc))");
     assert(ty_dump("#{str: i64}") == "Dict(str, i64)");
     assert(ty_dump("#{str: i64}[]") == "Array(Dict(str, i64))");
@@ -5251,6 +5259,16 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
     // `#{ .. }` is a set, a dict, or an empty of either — and never a mix.
     assert(expr_dump("#{1, 2}") == "Set([1, 2])");
     assert(expr_dump("#>{1, 2}") == "Set([1, 2], Desc)");
+    assert(
+        expr_dump(
+            "#@{A: 1, B: 2}",
+        ) == "<EnumDictOf>([A, B], Lambda([$enum_key], Match($enum_key, [A => 1, B => 2])))",
+    );
+    assert(
+        expr_dump(
+            "#@{V.A: 1}",
+        ) == "<EnumDictOf>([V.A], Lambda([$enum_key], Match($enum_key, [V.A => 1])))",
+    );
     assert(expr_dump("#<{}") == "Set([], Asc)");
     assert(expr_dump("#{1: 2}") == "Dict([1: 2])");
     assert(expr_dump("#{}") == "Set([])");
@@ -7319,7 +7337,11 @@ fn lower_ty_core(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             if (head == "#") {
                 let inner = as_ty(kid(kids, 0, sp)?, sp)?;
                 if (kids.len() == 2) {
-                    return ok(ATy(TyDict(inner, as_ty(kid(kids, 1, sp)?, sp)?)));
+                    let value = as_ty(kid(kids, 1, sp)?, sp)?;
+                    if (node.own_texts(src)[1] == some("@")) {
+                        return ok(ATy(TyGeneric("__builtin_EnumDict", [inner, value])));
+                    };
+                    return ok(ATy(TyDict(inner, value)));
                 };
                 return ok(ATy(TySet(inner, order_after_hash(node.own_texts(src)))));
             };

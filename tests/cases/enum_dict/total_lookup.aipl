@@ -1,0 +1,29 @@
+# A total enum dict, `#@{K: V}`: one value for each case of a variant, found by the case, with
+# no failure to handle.
+
+import { equal as == } from builtins;
+
+variant Color = Red | Green | Blue
+
+fn names() -> #@{Color: str} { #@{Green: "green", Red: "red", Blue: "blue"} }.test({
+    // Looked up by case; the order the entries are written in does not matter.
+    assert(names()[Red] == "red");
+    assert(names()[Green] == "green");
+    assert(names()[Blue] == "blue");
+})
+
+// Held in a binding, and looked up by a key that is a variable.
+fn name_of(color: Color) -> str {
+    let table = #@{Red: "r", Green: "g", Blue: "b"};
+    table[color]
+}.test({
+    assert(name_of(Red) == "r");
+    assert(name_of(Blue) == "b");
+})
+
+// The cases and their values, in the order the variant declares them, whatever order the
+// entries were written in.
+fn listed() -> str[] { #@{Blue: "b", Red: "r", Green: "g"}.values }.test({
+    assert(listed() == ["r", "g", "b"]);
+    assert(#@{Blue: 1, Red: 2, Green: 3}.keys == [Red, Green, Blue]);
+})

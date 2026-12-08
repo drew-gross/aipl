@@ -1,0 +1,34 @@
+# The AIPL implementation of the `enum_dict` builtin. The loader names this function by the
+# canonical name `__builtin_enum_dict`; the parser writes `#@{ A: x, B: y }` as a call to it, with
+# the cases the entries name and a function that is a `match` over them.
+#
+# That `match` is what makes the dict total: it is exhaustive over the variant, so the cases given
+# are
+# exactly the variant's, each once, and the dict holds one value for each.
+
+import { EnumDict, case_ordinal, equal as ==, less_than as <, map, sort_by } from builtins;
+
+# What the tests key by.
+variant Tag = First | Second | Third
+
+# The dict of `f` over `cases`, kept in the order the variant declares them, so a key's place is
+# its ordinal.
+pub fn enum_dict<K: variant, V: any>(cases: K[], f: (K) -> V) -> EnumDict<K, V> {
+    let keys = cases.sort_by(|a, b| a.case_ordinal() < b.case_ordinal());
+    EnumDict { keys, values: keys.map(f) }
+}.test({
+    // Kept in the order the variant declares its cases, whatever order they were given in.
+    assert(enum_dict(
+        [Third, First, Second],
+        |tag| match (tag) {
+            First => 1,
+            Second => 2,
+            Third => 3,
+        },
+    ) == EnumDict { keys: [First, Second, Third], values: [1, 2, 3] });
+    // The values are `f` of each key.
+    assert(enum_dict([Second, First, Third], case_ordinal) == EnumDict {
+        keys: [First, Second, Third],
+        values: [0, 1, 2],
+    });
+})

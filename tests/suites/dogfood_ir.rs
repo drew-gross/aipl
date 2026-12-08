@@ -580,7 +580,7 @@ fn sanity_check_entries(_a: &Artifact, comp: &Compilation) {
 
     // A byte no rule matches is a hard `LexError` with its span.
     let lex_err = comp
-        .call_values("aipl_token_scopes", &[FfiValue::Str("@".to_string())])
+        .call_values("aipl_token_scopes", &[FfiValue::Str("~".to_string())])
         .unwrap();
     assert_eq!(
         lex_err,

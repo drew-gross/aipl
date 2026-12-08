@@ -149,14 +149,14 @@
 
 
 
-        <section class="item" id="item-mentions_grid">
+        <section class="item" id="item-mentions_type">
           <h3>
-            <a class="anchor" href="#item-mentions_grid">mentions_grid</a>
+            <a class="anchor" href="#item-mentions_type">mentions_type</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn mentions_grid(self: Item[]) -&#62; bool</code></pre>
+          <pre class="signature"><code>fn mentions_type(self: Item[], name: str) -&#62; bool</code></pre>
 
-          <div class="doc"><p>Whether <code>self</code> names a grid type anywhere a type is written: a signature, a struct or variant declaration, or a <code>let</code> annotation — the places that make a grid operation of an index, a literal or a <code>try_set</code>. Errs toward yes.</p></div>
+          <div class="doc"><p>Whether <code>self</code> names the builtin type <code>name</code> anywhere a type is written: a signature, a struct or variant declaration, or a <code>let</code> annotation — the places that make a grid operation of an index, a literal or a <code>try_set</code>. Errs toward yes.</p></div>
 
 
 
@@ -164,12 +164,12 @@
 
 
 
-        <section class="item" id="item-names_grid">
+        <section class="item" id="item-names_type">
           <h3>
-            <a class="anchor" href="#item-names_grid">names_grid</a>
+            <a class="anchor" href="#item-names_type">names_type</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn names_grid(self: Ty) -&#62; bool</code></pre>
+          <pre class="signature"><code>fn names_type(self: Ty, name: str) -&#62; bool</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -179,12 +179,12 @@
 
 
 
-        <section class="item" id="item-declares_grid">
+        <section class="item" id="item-declares_type">
           <h3>
-            <a class="anchor" href="#item-declares_grid">declares_grid</a>
+            <a class="anchor" href="#item-declares_type">declares_type</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn declares_grid(self: Item) -&#62; bool</code></pre>
+          <pre class="signature"><code>fn declares_type(self: Item, name: str) -&#62; bool</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -194,14 +194,14 @@
 
 
 
-        <section class="item" id="item-annotates_grid">
+        <section class="item" id="item-annotates_type">
           <h3>
-            <a class="anchor" href="#item-annotates_grid">annotates_grid</a>
+            <a class="anchor" href="#item-annotates_type">annotates_type</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn annotates_grid(self: Expr) -&#62; bool</code></pre>
+          <pre class="signature"><code>fn annotates_type(self: Expr, name: str) -&#62; bool</code></pre>
 
-          <div class="doc"><p>Whether a <code>let</code> under <code>self</code> is annotated with a grid type.</p></div>
+          <div class="doc"><p>Whether a <code>let</code> under <code>self</code> is annotated with the builtin type <code>name</code>.</p></div>
 
 
 

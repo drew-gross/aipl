@@ -28,13 +28,13 @@ pub variant Shape = Circle(r: i64) | Square(i64) | Empty   // `pub` exports ever
 - `fn main() { .. }` void; effects (`!prints`, `!read_files`, ..) must be declared by callers too.
 
 ## Types
-`i64 u64 u8 .. bool char str`, floats (`import { IEEE754Float64 as Float } from builtins;`, or `as F32`/`as F64` when a file uses both; never mixed with ints), `T[]`, `T?`, `T!E`, `T[,]` grid, `#{T}` set (`#>{T}` `#<{T}` ordered), `#{K: V}` dict,
+`i64 u64 u8 .. bool char str`, floats (`import { IEEE754Float64 as Float } from builtins;`, or `as F32`/`as F64` when a file uses both; never mixed with ints), `T[]`, `T?`, `T!E`, `T[,]` grid, `#{T}` set (`#>{T}` `#<{T}` ordered), `#{K: V}` dict, `#@{K: V}` total enum dict (K a variant; every case has a value, so `d[case]` is a `V` not `V?`; `d.keys` / `d.values` in declaration order),
 `(A, B)` tuple, `(A) -> B` function (`(A) !prints -> B` when calling it performs effects, which the caller must declare; a function with fewer effects fits where more are allowed), `Case<V>`. `()` unit.
 
 ## Expressions
 ```
 let x = 1;  mut y = 0;  set y = y + 1;  set y++;  set xs.push(x);   // `mut` binding required to set
-[1, 2]  [..a, x] (a spread takes an array, or an optional as zero or one elements)  0..n  xs[1..3]  xs[i] (→ T?)  #{1, 2}  #{k: v}  (a, b)  P { x: 1 }  P { ..p, x: 2 }
+[1, 2]  [..a, x] (a spread takes an array, or an optional as zero or one elements)  #@{A: 1, B: 2} (an enum dict: one entry per case, none missing or repeated)  0..n  xs[1..3]  xs[i] (→ T?)  #{1, 2}  #{k: v}  (a, b)  P { x: 1 }  P { ..p, x: 2 }
 some(x) none ok(x) err(e)   f()?  (postfix: propagate none/err)   f()!  (postfix: a result's error as an optional, `error_of`: `parse(s)! == some("msg")` in a test; `parse(s)!? == "msg"` asserts a result is an error, and `let e = parse(s)!?;` binds it, so never `match (r) { ok(..) => assert(false), err(e) => .. }`)   f(sep=", ")   |x| x + 1
 `text {expr} \{literal braces\}`   """raw multi-line, dedented"""   'c'   "s"
 if (c) { a } else { b }      if (let some(v) = o) { .. }

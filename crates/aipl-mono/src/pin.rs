@@ -3306,10 +3306,28 @@ impl Pinner<'_> {
                 let ty = self.narrowed_path(e).unwrap_or(ty);
                 self.node(K::Field(Box::new(x), field.clone()), ty, e)
             }
-            ExprKind::Index(a, i) => {
-                let a = self.expr(a)?;
-                let i = self.expr(i)?;
+            ExprKind::Index(written_receiver, written_key) => {
+                let a = self.expr(written_receiver)?;
                 let container = self.known(&a.ty, &a.span)?;
+                // Every case of the key's variant has a value, so `d[key]` on a total enum dict is
+                // the dict's `enum_dict_at`, typed as the value itself and not an optional.
+                let is_enum_dict = match &container {
+                    It::Gen(base, args) => base == aipl_syntax::ENUM_DICT_TYPE && args.len() == 2,
+                    It::Named(n) => aipl_syntax::is_enum_dict_instance(n),
+                    _ => false,
+                };
+                if is_enum_dict {
+                    let call = Expr::new(
+                        ExprKind::Call(
+                            Callee::EnumDictAt,
+                            vec![(**written_receiver).clone(), (**written_key).clone()],
+                            true,
+                        ),
+                        e.span.clone(),
+                    );
+                    return self.expr(&call);
+                }
+                let i = self.expr(written_key)?;
                 // A span picks a sub-range, which is the same kind of container.
                 if matches!(self.table.shallow(&i.ty), It::Named(ref n) if n == aipl_syntax::SPAN_TYPE)
                 {

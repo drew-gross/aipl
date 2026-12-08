@@ -1,0 +1,11 @@
+# A total enum dict has a value for every case: leaving one out is refused, as in a `match`.
+
+variant Color = Red | Green | Blue
+
+fn f() -> #@{Color: str} { #@{Red: "r", Green: "g"} }
+--- check --compile ---
+error: non-exhaustive match: missing Blue
+ --> ./tests/cases/enum_dict/err_missing_case.aipl:5:28
+  |
+5 | fn f() -> #@{Color: str} { #@{Red: "r", Green: "g"} }
+  |                            ^^^^^^^^^^^^^^^^^^^^^^^^
