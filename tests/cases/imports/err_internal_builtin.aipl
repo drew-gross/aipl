@@ -2,7 +2,7 @@
 # buffer with it); whether a program may size its own is undecided, so the
 # import is refused outside `crates/aipl-mono/src/builtin_*.aipl`.
 
-import { reserve } from builtins;
+import { reserve } from internal;
 
 fn subject() {
     mut xs: i64[] = [];
@@ -12,5 +12,5 @@ fn subject() {
 error: "reserve" is internal to the builtins' implementation and not available to programs
  --> ./tests/cases/imports/err_internal_builtin.aipl:5:10
   |
-5 | import { reserve } from builtins;
+5 | import { reserve } from internal;
   |          ^^^^^^^

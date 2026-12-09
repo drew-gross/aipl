@@ -71,6 +71,7 @@ import { companions, imported_tag, syntax_builtins } from "./builtin_files.aipl"
 import {
     BUILTINS,
     BuiltinTag,
+    InternalLibrary,
     LIBRARIES,
     Len,
     builtin_exporting,
@@ -78,9 +79,9 @@ import {
     callee_implemented_in,
     canonical_name,
     compiler_source_of,
-    embedded_source,
     library_holding,
     source_file,
+    spelling,
 } from "./builtin_table.aipl";
 import { Expr, Str } from "./expr.aipl";
 import {
@@ -121,10 +122,10 @@ import { has, set_map, to_set, union } from sets;
 # Where a file waiting to be loaded was asked for.
 struct ImportedBy { importer: str, written: str, span: Span }
 
-# A file the loader has yet to load: one to read from the disk, one whose text it was given, the
-# source of an AIPL-implemented builtin, whose text the compiler carries and which is loaded as that
-# builtin, or what such a source imports by path, whose text is the compiler's where it carries it.
-# `Data` is not one to load: it is text the host supplies for a file that a loaded one may
+# A file the loader has yet to load: one to read from the disk, one whose text it was given, or one
+# whose text the compiler carries: the source of an AIPL-implemented builtin, or what such a source
+# imports by path. `Data` is not one to load: it is text the host supplies for a file that a loaded
+# one may
 # `embed`.
 #
 # `use_compiler_internals` is the host's word that a root is the source of a builtin: it is loaded
@@ -134,10 +135,10 @@ struct ImportedBy { importer: str, written: str, span: Span }
 pub variant Pending =
     | Read(path: str, imported_by: ImportedBy?, use_compiler_internals: bool = false)
     | Text(path: str, source: str, use_compiler_internals: bool = false)
-    | Builtin(path: str)
-    // What a builtin imports by path, or what such a file imports in turn. The same path in a
-    // program's own imports is a `Read`: the compiler's text answers only the compiler.
-    | FromCompiler(path: str, imported_by: ImportedBy?)
+    // A file with the compiler's text, asked for by a builtin's import, or by the load for a
+    // builtin a program reaches (`imported_by` is then none). The same path in a program's own
+    // imports is a `Read`: the compiler's text answers only the compiler.
+    | Builtin(path: str, imported_by: ImportedBy?)
     | Data(path: str, source: str)
 
 # One `import { .. } from ..` of a file, with where it comes from resolved. `span` is where the
@@ -259,14 +260,8 @@ fn tried(
     } else {
         match (next) {
             Text(_, source, _) => ok(source),
-            // The compiler's text is the table's: no file on the disk is read for it. A file the
-            // table has none for is a bug in the compiler, not something a program can fix.
-            Builtin(..) => (if (let some(tag) = callee_implemented_in(path.file_label())) {
-                tag.embedded_source()
-            } else {
-                none
-            }).value_or_err("the compiler carries no source for this builtin"),
-            FromCompiler(..) => compiler_source_of(path.file_label()).value_or_err(
+            // The compiler's text is the table's: no file on the disk is read for it.
+            Builtin(..) => compiler_source_of(path.file_label()).value_or_err(
                 "the compiler carries no source for this file",
             ),
             Read(..) | Data(..) => read_file_to_string(path),
@@ -369,9 +364,7 @@ pub fn load_files(
         // Only a file that can be read is queued: a source the caller supplied takes its turn where
         // it was queued, whoever imports it, and a relative name that no source answers is reported
         // once the rest are in.
-        let compilers = matches (next) { Builtin(..) | FromCompiler(..) } || builtin_paths.has(
-            path,
-        );
+        let compilers = matches (next) { Builtin(..) } || builtin_paths.has(path);
         for (let FromFile { written, span, target } : imports
             .filter(
                 |dependency| dependency.target.is_absolute() && !supplied.has(
@@ -381,7 +374,7 @@ pub fn load_files(
             .reverse()) {
             let imported_by = some(ImportedBy { importer: path, written, span });
             set queue.push(if (compilers) {
-                FromCompiler(target, imported_by)
+                Builtin(target, imported_by)
             } else {
                 Read(target, imported_by)
             });
@@ -404,7 +397,7 @@ pub fn load_files(
             .to_set();
         set builtin_paths.union(wanted_builtins);
         for (let path : wanted_builtins) {
-            set queue.push(Builtin(path));
+            set queue.push(Builtin(path, none));
         }
     }
 
@@ -719,11 +712,7 @@ pub fn load_files(
 # The file a pending load is of.
 fn path(self: Pending) -> str {
     match (self) {
-        Read(path, _, _)
-        | Text(path, _, _)
-        | Builtin(path)
-        | FromCompiler(path, _)
-        | Data(path, _) => path,
+        Read(path, _, _) | Text(path, _, _) | Builtin(path, _) | Data(path, _) => path,
     }
 }
 
@@ -732,15 +721,15 @@ fn uses_compiler_internals(self: Pending) -> bool {
     match (self) {
         Read(_, _, use_compiler_internals)
         | Text(_, _, use_compiler_internals) => use_compiler_internals,
-        Builtin(..) | FromCompiler(..) | Data(..) => false,
+        Builtin(..) | Data(..) => false,
     }
 }
 
 # Where a pending load was asked for, when an import asked for it.
 fn imported_by(self: Pending) -> ImportedBy? {
     match (self) {
-        Read(_, imported_by, _) | FromCompiler(_, imported_by) => imported_by,
-        Text(..) | Builtin(..) | Data(..) => none,
+        Read(_, imported_by, _) | Builtin(_, imported_by) => imported_by,
+        Text(..) | Data(..) => none,
     }
 }
 
@@ -1124,7 +1113,9 @@ fn viewed(
         let library = bringing.library;
         for (let imported : bringing.names) {
             if (!LIBRARIES.contains(library)) {
-                let known = LIBRARIES.join(sep=", ");
+                let known = LIBRARIES
+                    .filter(|name| name != InternalLibrary.spelling())
+                    .join(sep=", ");
                 return err(in_file(
                     file,
                     `there is no builtin library named "{library}"; the libraries are {known}`,
@@ -1264,7 +1255,7 @@ fn builtin_target(
     };
     if (let some(tag) = builtin_imported(library, name)) {
         // Reserved for the builtins' own implementations.
-        return if (!BUILTINS[tag].public && !in_builtin) {
+        return if (BUILTINS[tag].library == InternalLibrary && !in_builtin) {
             err(
                 `"{name}" is internal to the builtins' implementation and not available to programs`,
             )

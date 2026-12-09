@@ -44,11 +44,11 @@ import {
     split,
     starts_with,
     to_digit,
-    to_fixed,
     to_str,
     value_or,
     wrapping_add,
 } from builtins;
+import { to_fixed } from internal;
 
 # The float `self` as text. With no options that is `to_str(self)`: the shortest decimal that
 # reads back as the same value.

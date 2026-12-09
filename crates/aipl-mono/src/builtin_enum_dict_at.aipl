@@ -4,15 +4,8 @@
 # Every case has a value, so the answer is a `V`, not a `V?`: the dict's `values` are in the order
 # the variant declares its cases, and `key`'s ordinal is its place among them.
 
-import {
-    EnumDict,
-    assume_nonempty,
-    case_ordinal,
-    enum_dict,
-    equal as ==,
-    nonempty_first,
-    wrapping_add as +,
-} from builtins;
+import { EnumDict, equal as ==, nonempty_first, wrapping_add as + } from builtins;
+import { assume_nonempty, case_ordinal, enum_dict } from internal;
 
 # What the tests key by.
 variant Tag = First | Second | Third

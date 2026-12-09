@@ -8,7 +8,8 @@
 # The checker erases both the refinement and the call once it has verified the
 # program, so the whole thing costs one length check and no copy.
 
-import { assume_nonempty, equal as ==, is_nonempty, is_some, nonempty_first } from builtins;
+import { equal as ==, is_nonempty, is_some, nonempty_first } from builtins;
+import { assume_nonempty } from internal;
 
 # `some(self)` as a `T[] without []` when the array has an element, `none` when
 # it is empty. How an array of unknown length becomes one `nonempty_first` /

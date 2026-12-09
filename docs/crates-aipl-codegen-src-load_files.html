@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>variant Pending</code></pre>
 
-          <div class="doc"><p>A file the loader has yet to load: one to read from the disk, one whose text it was given, the source of an AIPL-implemented builtin, whose text the compiler carries and which is loaded as that builtin, or what such a source imports by path, whose text is the compiler's where it carries it. <code>Data</code> is not one to load: it is text the host supplies for a file that a loaded one may <code>embed</code>.</p><p><code>use_compiler_internals</code> is the host's word that a root is the source of a builtin: it is loaded as that builtin, which names its <code>pub fn</code> canonically and lets it use what only the builtins' own sources may. The host decides, since the loader has only a path to go on.</p></div>
+          <div class="doc"><p>A file the loader has yet to load: one to read from the disk, one whose text it was given, or one whose text the compiler carries: the source of an AIPL-implemented builtin, or what such a source imports by path. <code>Data</code> is not one to load: it is text the host supplies for a file that a loaded one may <code>embed</code>.</p><p><code>use_compiler_internals</code> is the host's word that a root is the source of a builtin: it is loaded as that builtin, which names its <code>pub fn</code> canonically and lets it use what only the builtins' own sources may. The host decides, since the loader has only a path to go on.</p></div>
 
 
 
@@ -45,12 +45,7 @@
 
             </li>
 
-            <li id="item-Builtin"><code>Builtin(path: str)</code>
-
-
-            </li>
-
-            <li id="item-FromCompiler"><code>FromCompiler(path: str, imported_by: ImportedBy?)</code>
+            <li id="item-Builtin"><code>Builtin(path: str, imported_by: ImportedBy?)</code>
 
 
             </li>

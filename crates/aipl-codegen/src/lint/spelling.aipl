@@ -38,6 +38,7 @@ import {
     Len,
     SaturatingIncrement,
     WrappingAdd,
+    spelling,
 } from "../builtin_table.aipl";
 import { ParseFailure, aipl_parse_surface_file } from "../grammar_aipl.aipl";
 import { hoist_test_fns } from "../hoist_test_fns.aipl";
@@ -144,7 +145,11 @@ pub fn spelled(
 })
 
 # The spelling of the builtin `entry` in a file with these `items`.
-fn spelled_builtin(self: Item[], BuiltinEntry { import_name as name, library }) -> Spelling? {
+fn spelled_builtin(
+    self: Item[],
+    BuiltinEntry { import_name as name, library as entry_library },
+) -> Spelling? {
+    let library = entry_library.spelling();
     let operator = name.operator_provided();
     // An operator builtin is only usable under its operator spelling.
     let usable = self

@@ -3062,14 +3062,19 @@ pub fn builtin_table() -> Vec<aipl_syntax::builtin::TableRow> {
                     other => panic!("dogfooded builtin_table() arm: {other:?}"),
                 };
                 let import_name = text(field(fields, "import_name"));
-                let public = matches!(field(fields, "public"), FfiValue::Int(flag) if *flag != 0);
+                let library = match field(fields, "library") {
+                    FfiValue::Variant(case, payload) if payload.is_empty() => case
+                        .strip_suffix("Library")
+                        .unwrap_or_else(|| panic!("dogfooded builtin_table() library: {case}"))
+                        .to_lowercase(),
+                    other => panic!("dogfooded builtin_table() library: {other:?}"),
+                };
                 TableRow {
                     arm,
                     definition,
                     exports,
-                    library: text(field(fields, "library")),
+                    library,
                     import_name,
-                    public,
                     source: match field(fields, "source") {
                         FfiValue::Opt(Some(source)) => Some(text(source)),
                         _ => None,

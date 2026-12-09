@@ -314,6 +314,35 @@ pub fn is_method_callable(self: Callee) -> bool {
     assert(!Some.is_method_callable());
 })
 
+# A namespace an import names: `import { len } from builtins;`. `Internal` is the one a program may
+# not import from: what it holds is reachable only from the compiler's own sources and passes
+# (`reserve` is what `map_join` sizes its buffer with, `extend_map` what the folder turns
+# `set out.extend(xs.map(f))` into).
+pub variant BuiltinLibrary =
+    | BuiltinsLibrary
+    | JsonLibrary
+    | SetsLibrary
+    | NetworkLibrary
+    | GuiLibrary
+    | TabulateLibrary
+    | InternalLibrary
+
+# What an import writes for the library `self`.
+pub fn spelling(self: BuiltinLibrary) -> str {
+    match (self) {
+        BuiltinsLibrary => "builtins",
+        JsonLibrary => "json",
+        SetsLibrary => "sets",
+        NetworkLibrary => "network",
+        GuiLibrary => "gui",
+        TabulateLibrary => "tabulate",
+        InternalLibrary => "internal",
+    }
+}.test({
+    assert(BuiltinsLibrary.spelling() == "builtins");
+    assert(InternalLibrary.spelling() == "internal");
+})
+
 variant BuiltinDefinition = Written(file: str) | Declared | Described(signature: str, doc: str)
 
 # One builtin, as the compiler's table of them describes it.
@@ -324,10 +353,7 @@ pub struct BuiltinEntry {
     # The other names its source makes importable.
     exports: str[] = [],
     # The namespace an import names.
-    library: str = "builtins",
-    # Whether user code may import it (an internal builtin is one only the compiler's own sources
-    # and passes reach).
-    public: bool = true,
+    library: BuiltinLibrary = BuiltinsLibrary,
     # The operator a file imports it as (`equal as ==`), for a builtin that provides one.
     operator: str? = none,
     # The builtin whose implementation an operator builtin runs when it is not its own: `++` and
@@ -458,7 +484,7 @@ embed UNESCAPE_SOURCE: str from "../../aipl-codegen/src/unescape.aipl";
 # The text of a compiler source that a builtin imports by path, by the file's name. Like a builtin's
 # own file it is carried by the compiler, so nothing is read from the disk for it; unlike one it
 # defines no callee, so no program can import it.
-pub fn compiler_source_of(file: str) -> str? {
+fn support_source_of(file: str) -> str? {
     match (file) {
         "cst.aipl" => some(CST_SOURCE),
         "ebnf.aipl" => some(EBNF_SOURCE),
@@ -470,22 +496,35 @@ pub fn compiler_source_of(file: str) -> str? {
         _ => none,
     }
 }.test({
+    assert(support_source_of("parse.aipl")?.contains("parse_cst"));
+    assert(support_source_of("builtin_len.aipl") == none);
+})
+
+# The text of the file named `file` that the compiler carries: a builtin's own source, or a source
+# that one imports by path. None for a file the compiler does not carry.
+pub fn compiler_source_of(file: str) -> str? {
+    match (callee_implemented_in(file)) {
+        some(tag) => tag.embedded_source(),
+        none => support_source_of(file),
+    }
+}.test({
+    assert(compiler_source_of("builtin_find_if.aipl")?.contains("`find_if`"));
     assert(compiler_source_of("parse.aipl")?.contains("parse_cst"));
-    assert(compiler_source_of("builtin_len.aipl") == none);
+    assert(compiler_source_of("nothing.aipl") == none);
 })
 
 # Every builtin, by what an import of it spells: `library/name`.
 let IMPORTED: #{str: BuiltinTag} = TAGGED_ENTRIES.map_to_dict(|row| (
-    `{row.entry.library}/{row.entry.import_name}`,
+    `{row.entry.library.spelling()}/{row.entry.import_name}`,
     row.tag,
 ));
 
 # Every library a builtin is imported from.
-pub let LIBRARIES: str[] = ["builtins", ..TAGGED_ENTRIES$entry$library].distinct();
+pub let LIBRARIES: str[] = ["builtins", ..TAGGED_ENTRIES$entry$library$spelling()].distinct();
 
 # Every builtin, by the type or case its source exports: `library/name`.
 let EXPORTED: #{str: BuiltinTag} = TAGGED_ENTRIES
-    .map(|row| row.entry.exports.map(|name| (`{row.entry.library}/{name}`, row.tag)))
+    .map(|row| row.entry.exports.map(|name| (`{row.entry.library.spelling()}/{name}`, row.tag)))
     .join()
     .to_dict();
 
@@ -504,6 +543,7 @@ pub fn library_holding(name: str) -> str? {
         .find_if(|row| row.entry.import_name == name || row.entry.exports.contains(name))
         $entry
         $library
+        $spelling()
 }.test({
     assert(library_holding("union")? == "sets");
     assert(library_holding("Key")? == "builtins");
@@ -908,7 +948,7 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
     AssumeNonempty: BuiltinEntry {
         import_name: "assume_nonempty",
         definition: Declared,
-        public: false,
+        library: InternalLibrary,
     },
     DropFirst: BuiltinEntry {
         import_name: "drop_first",
@@ -978,11 +1018,15 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         definition: Written("builtin_inline_str.aipl"),
         source: some(INLINE_STR_SOURCE),
     },
-    PackInline: BuiltinEntry { import_name: "pack_inline", definition: Declared, public: false },
+    PackInline: BuiltinEntry {
+        import_name: "pack_inline",
+        definition: Declared,
+        library: InternalLibrary,
+    },
     InlineCapacity: BuiltinEntry {
         import_name: "inline_capacity",
         definition: Declared,
-        public: false,
+        library: InternalLibrary,
     },
     Measure: BuiltinEntry {
         import_name: "measure",
@@ -992,15 +1036,23 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
     MeasureBegin: BuiltinEntry {
         import_name: "measure_begin",
         definition: Declared,
-        public: false,
+        library: InternalLibrary,
     },
     MeasureConsume: BuiltinEntry {
         import_name: "measure_consume",
         definition: Declared,
-        public: false,
+        library: InternalLibrary,
     },
-    MeasureEnd: BuiltinEntry { import_name: "measure_end", definition: Declared, public: false },
-    MeasureRead: BuiltinEntry { import_name: "measure_read", definition: Declared, public: false },
+    MeasureEnd: BuiltinEntry {
+        import_name: "measure_end",
+        definition: Declared,
+        library: InternalLibrary,
+    },
+    MeasureRead: BuiltinEntry {
+        import_name: "measure_read",
+        definition: Declared,
+        library: InternalLibrary,
+    },
     IsAllWhitespace: BuiltinEntry {
         import_name: "is_all_whitespace",
         definition: Written("builtin_is_all_whitespace.aipl"),
@@ -1023,27 +1075,31 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         import_name: "extend_optional",
         definition: Written("builtin_extend_optional.aipl"),
         source: some(EXTEND_OPTIONAL_SOURCE),
-        public: false,
+        library: InternalLibrary,
     },
     ExtendMap: BuiltinEntry {
         import_name: "extend_map",
         definition: Written("builtin_extend_map.aipl"),
         source: some(EXTEND_MAP_SOURCE),
-        public: false,
+        library: InternalLibrary,
     },
     ExtendFilter: BuiltinEntry {
         import_name: "extend_filter",
         definition: Written("builtin_extend_filter.aipl"),
         source: some(EXTEND_FILTER_SOURCE),
-        public: false,
+        library: InternalLibrary,
     },
     ExtendFilterMap: BuiltinEntry {
         import_name: "extend_filter_map",
         definition: Written("builtin_extend_filter_map.aipl"),
         source: some(EXTEND_FILTER_MAP_SOURCE),
-        public: false,
+        library: InternalLibrary,
     },
-    Reserve: BuiltinEntry { import_name: "reserve", definition: Declared, public: false },
+    Reserve: BuiltinEntry {
+        import_name: "reserve",
+        definition: Declared,
+        library: InternalLibrary,
+    },
     IsSome: BuiltinEntry { import_name: "is_some", definition: Declared },
     IsSomeAnd: BuiltinEntry {
         import_name: "is_some_and",
@@ -1073,16 +1129,20 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
     EnumDictOf: BuiltinEntry {
         import_name: "enum_dict",
         definition: Written("builtin_enum_dict.aipl"),
-        public: false,
+        library: InternalLibrary,
         source: some(ENUM_DICT_SOURCE),
     },
     EnumDictAt: BuiltinEntry {
         import_name: "enum_dict_at",
         definition: Written("builtin_enum_dict_at.aipl"),
-        public: false,
+        library: InternalLibrary,
         source: some(ENUM_DICT_AT_SOURCE),
     },
-    CaseOrdinal: BuiltinEntry { import_name: "case_ordinal", definition: Declared, public: false },
+    CaseOrdinal: BuiltinEntry {
+        import_name: "case_ordinal",
+        definition: Declared,
+        library: InternalLibrary,
+    },
     MapOk: BuiltinEntry {
         import_name: "map_ok",
         definition: Written("builtin_map_ok.aipl"),
@@ -1097,7 +1157,7 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         import_name: "int_parse_unsigned",
         definition: Written("builtin_int_parse_unsigned.aipl"),
         source: some(INT_PARSE_UNSIGNED_SOURCE),
-        public: false,
+        library: InternalLibrary,
     },
     IsSpace: BuiltinEntry { import_name: "is_space", definition: Declared },
     IsWhitespace: BuiltinEntry { import_name: "is_whitespace", definition: Declared },
@@ -1173,7 +1233,7 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         import_name: "collect_ok_dict",
         definition: Written("builtin_collect_ok_dict.aipl"),
         source: some(COLLECT_OK_DICT_SOURCE),
-        public: false,
+        library: InternalLibrary,
     },
     MapFindIf: BuiltinEntry {
         import_name: "map_find_if",
@@ -1241,9 +1301,9 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         source: some(VALUE_OR_ERR_SOURCE),
     },
     Contains: BuiltinEntry { import_name: "contains", definition: Declared },
-    Has: BuiltinEntry { import_name: "has", definition: Declared, library: "sets" },
-    ToArray: BuiltinEntry { import_name: "to_array", definition: Declared, library: "sets" },
-    ToSet: BuiltinEntry { import_name: "to_set", definition: Declared, library: "sets" },
+    Has: BuiltinEntry { import_name: "has", definition: Declared, library: SetsLibrary },
+    ToArray: BuiltinEntry { import_name: "to_array", definition: Declared, library: SetsLibrary },
+    ToSet: BuiltinEntry { import_name: "to_set", definition: Declared, library: SetsLibrary },
     ReadFileToString: BuiltinEntry { import_name: "read_file_to_string", definition: Declared },
     WriteStringToFile: BuiltinEntry { import_name: "write_string_to_file", definition: Declared },
     ListFiles: BuiltinEntry { import_name: "list_files", definition: Declared },
@@ -1259,11 +1319,31 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         import_name: "leave_alternate_screen",
         definition: Declared,
     },
-    ShimCellGet: BuiltinEntry { import_name: "shim_cell_get", definition: Declared, public: false },
-    ShimCellSet: BuiltinEntry { import_name: "shim_cell_set", definition: Declared, public: false },
-    CellNew: BuiltinEntry { import_name: "cell_new", definition: Declared, public: false },
-    CellGet: BuiltinEntry { import_name: "cell_get", definition: Declared, public: false },
-    CellSet: BuiltinEntry { import_name: "cell_set", definition: Declared, public: false },
+    ShimCellGet: BuiltinEntry {
+        import_name: "shim_cell_get",
+        definition: Declared,
+        library: InternalLibrary,
+    },
+    ShimCellSet: BuiltinEntry {
+        import_name: "shim_cell_set",
+        definition: Declared,
+        library: InternalLibrary,
+    },
+    CellNew: BuiltinEntry {
+        import_name: "cell_new",
+        definition: Declared,
+        library: InternalLibrary,
+    },
+    CellGet: BuiltinEntry {
+        import_name: "cell_get",
+        definition: Declared,
+        library: InternalLibrary,
+    },
+    CellSet: BuiltinEntry {
+        import_name: "cell_set",
+        definition: Declared,
+        library: InternalLibrary,
+    },
     ReadKey: BuiltinEntry {
         import_name: "read_key",
         definition: Written("builtin_read_key.aipl"),
@@ -1275,95 +1355,111 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         definition: Written("builtin_parse_json.aipl"),
         source: some(PARSE_JSON_SOURCE),
         exports: ["Json", "Member", "Null", "Bool", "Number", "String", "Array", "Object"],
-        library: "json",
+        library: JsonLibrary,
     },
     RandomU64: BuiltinEntry { import_name: "random_u64", definition: Declared },
     NowNanos: BuiltinEntry { import_name: "now_nanos", definition: Declared },
     MonotonicNow: BuiltinEntry { import_name: "monotonic_now", definition: Declared },
     ExecuteProgram: BuiltinEntry { import_name: "execute_program", definition: Declared },
-    HttpGet: BuiltinEntry { import_name: "http_get", definition: Declared, library: "network" },
-    ShowWindow: BuiltinEntry { import_name: "show_window", definition: Declared, library: "gui" },
-    ShowView: BuiltinEntry { import_name: "show_view", definition: Declared, library: "gui" },
-    NextEvent: BuiltinEntry { import_name: "next_event", definition: Declared, library: "gui" },
-    CloseWindow: BuiltinEntry { import_name: "close_window", definition: Declared, library: "gui" },
-    Union: BuiltinEntry { import_name: "union", definition: Declared, library: "sets" },
+    HttpGet: BuiltinEntry {
+        import_name: "http_get",
+        definition: Declared,
+        library: NetworkLibrary,
+    },
+    ShowWindow: BuiltinEntry {
+        import_name: "show_window",
+        definition: Declared,
+        library: GuiLibrary,
+    },
+    ShowView: BuiltinEntry { import_name: "show_view", definition: Declared, library: GuiLibrary },
+    NextEvent: BuiltinEntry {
+        import_name: "next_event",
+        definition: Declared,
+        library: GuiLibrary,
+    },
+    CloseWindow: BuiltinEntry {
+        import_name: "close_window",
+        definition: Declared,
+        library: GuiLibrary,
+    },
+    Union: BuiltinEntry { import_name: "union", definition: Declared, library: SetsLibrary },
     UnionAll: BuiltinEntry {
         import_name: "union_all",
         definition: Written("builtin_union_all.aipl"),
         source: some(UNION_ALL_SOURCE),
-        library: "sets",
+        library: SetsLibrary,
     },
     SetMap: BuiltinEntry {
         import_name: "set_map",
         definition: Written("builtin_set_map.aipl"),
         source: some(SET_MAP_SOURCE),
-        library: "sets",
+        library: SetsLibrary,
     },
     FilterSet: BuiltinEntry {
         import_name: "filter_set",
         definition: Written("builtin_filter_set.aipl"),
         source: some(FILTER_SET_SOURCE),
-        public: false,
+        library: InternalLibrary,
     },
     FilterSetAscending: BuiltinEntry {
         import_name: "filter_set_ascending",
         definition: Written("builtin_filter_set_ascending.aipl"),
         source: some(FILTER_SET_ASCENDING_SOURCE),
-        public: false,
+        library: InternalLibrary,
     },
     FilterSetDescending: BuiltinEntry {
         import_name: "filter_set_descending",
         definition: Written("builtin_filter_set_descending.aipl"),
         source: some(FILTER_SET_DESCENDING_SOURCE),
-        public: false,
+        library: InternalLibrary,
     },
     FilterDict: BuiltinEntry {
         import_name: "filter_dict",
         definition: Written("builtin_filter_dict.aipl"),
         source: some(FILTER_DICT_SOURCE),
-        public: false,
+        library: InternalLibrary,
     },
     FilterOptional: BuiltinEntry {
         import_name: "filter_optional",
         definition: Written("builtin_filter_optional.aipl"),
         source: some(FILTER_OPTIONAL_SOURCE),
-        public: false,
+        library: InternalLibrary,
     },
     CollectArmsSet: BuiltinEntry {
         import_name: "collect_arms_set",
         definition: Written("builtin_collect_arms_set.aipl"),
         source: some(COLLECT_ARMS_SET_SOURCE),
-        public: false,
+        library: InternalLibrary,
     },
     CollectArmsDict: BuiltinEntry {
         import_name: "collect_arms_dict",
         definition: Written("builtin_collect_arms_dict.aipl"),
         source: some(COLLECT_ARMS_DICT_SOURCE),
-        public: false,
+        library: InternalLibrary,
     },
     CollectArmsOptional: BuiltinEntry {
         import_name: "collect_arms_optional",
         definition: Written("builtin_collect_arms_optional.aipl"),
         source: some(COLLECT_ARMS_OPTIONAL_SOURCE),
-        public: false,
+        library: InternalLibrary,
     },
     Difference: BuiltinEntry {
         import_name: "difference",
         definition: Written("builtin_difference.aipl"),
         source: some(DIFFERENCE_SOURCE),
-        library: "sets",
+        library: SetsLibrary,
     },
     Intersection: BuiltinEntry {
         import_name: "intersection",
         definition: Written("builtin_intersection.aipl"),
         source: some(INTERSECTION_SOURCE),
-        library: "sets",
+        library: SetsLibrary,
     },
     Insert: BuiltinEntry {
         import_name: "insert",
         definition: Written("builtin_insert.aipl"),
         source: some(INSERT_SOURCE),
-        library: "sets",
+        library: SetsLibrary,
     },
     Get: BuiltinEntry { import_name: "get", definition: Declared },
     ContainsKey: BuiltinEntry { import_name: "contains_key", definition: Declared },
@@ -1504,7 +1600,7 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         definition: Written("builtin_tabulate.aipl"),
         source: some(TABULATE_SOURCE),
         exports: ["Column"],
-        library: "tabulate",
+        library: TabulateLibrary,
     },
     ToFixed: BuiltinEntry {
         import_name: "to_fixed",
@@ -1512,7 +1608,7 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
             "fn to_fixed<F>(self: F, digits: u64) -> str",
             "A float with exactly `digits` digits after the point, correctly rounded from its exact value (halves to even). The unchecked half of `render`, which is the spelling.",
         ),
-        public: false,
+        library: InternalLibrary,
     },
     Equal: BuiltinEntry {
         import_name: "equal",
@@ -1738,8 +1834,8 @@ pub fn builtin_table() -> TaggedEntry[] {
         entry: BuiltinEntry { import_name: "print", definition: Declared },
     });
     // The builtins only the compiler reaches are marked, and the rest are public.
-    assert(!BUILTINS[Reserve].public);
-    assert(BUILTINS[Len].public);
+    assert(BUILTINS[Reserve].library == InternalLibrary);
+    assert(BUILTINS[Len].library == BuiltinsLibrary);
     // The step and compound forms, which Rust has no arm for, are left out.
     assert(builtin_table().last()?.tag == FloatGreaterThanOrEqual);
 })

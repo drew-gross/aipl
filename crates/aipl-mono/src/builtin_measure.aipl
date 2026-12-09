@@ -19,17 +19,8 @@
 #
 # **No lint.** Nothing is being reimplemented: there is no longhand to match.
 
-import {
-    Measurement,
-    equal as ==,
-    len,
-    less_than as <,
-    measure_begin,
-    measure_consume,
-    measure_end,
-    measure_read,
-    repeat,
-} from builtins;
+import { Measurement, equal as ==, len, less_than as <, repeat } from builtins;
+import { measure_begin, measure_consume, measure_end, measure_read } from internal;
 
 # What `f(input)` cost, counted from just before it starts to just after its
 # result is released: the heap allocations it made, the bytes those asked for, the

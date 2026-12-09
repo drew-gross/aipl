@@ -35,6 +35,7 @@ import {
     Map,
     Union,
     Unresolved,
+    spelling,
 } from "../builtin_table.aipl";
 import {
     Assign,
@@ -230,7 +231,8 @@ pub fn filled_with(self: LintHit, spell: (BuiltinTag) -> Spelling?) -> FilledHit
 pub fn filled_assuming(self: LintHit, spelled: str?) -> str {
     self
         .filled_with(|tag| {
-            let BuiltinEntry { import_name, library } = BUILTINS[tag];
+            let BuiltinEntry { import_name, library as entry_library } = BUILTINS[tag];
+            let library = entry_library.spelling();
             some(match (spelled) {
                 some(text) => Spelling { text, request: none },
                 none => Spelling {

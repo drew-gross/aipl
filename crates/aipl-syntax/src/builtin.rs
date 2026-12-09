@@ -18,7 +18,7 @@
 //!
 //! A builtin's canonical name is the one [`Callee::name`] returns; its import spelling is its
 //! `import_name`, which the table states because a library renames (`parse_json` is `parse` in
-//! `json`). A builtin that is not `public` is one only the compiler's own sources may import.
+//! `json`). A builtin in the `internal` library is one only the compiler's own sources may import.
 //!
 //! The table is the dogfooded `builtin_table.aipl`, read once through the FFI (see [`set_table_hook`]); it is the whole importable set, in the order the arms of
 //! [`Callee`] list them. The names the language reserves without an import and
@@ -56,7 +56,6 @@ pub struct TableRow {
     pub exports: Vec<String>,
     pub library: String,
     pub import_name: String,
-    pub public: bool,
     /// The text of the builtin's AIPL file, which the table carries.
     pub source: Option<String>,
 }
@@ -88,9 +87,6 @@ pub struct Builtin {
     /// The name its library spells it with: a library is the namespace, so
     /// `parse_json` is `parse` in `json`.
     pub import_name: &'static str,
-    /// Whether user code may import it. An internal builtin is reachable only from the
-    /// compiler's own sources.
-    pub public: bool,
     /// The text of its AIPL file, carried by the table: the compiler reads no file for a builtin.
     pub source: Option<&'static str>,
 }
@@ -116,6 +112,9 @@ pub const NETWORK_LIBRARY: &str = "network";
 
 /// The library of the window operations: `import { show_window } from gui;`.
 pub const GUI_LIBRARY: &str = "gui";
+
+/// The library of the builtins that only the compiler's own sources may import.
+pub const INTERNAL_LIBRARY: &str = "internal";
 
 /// Where the builtins' files are named, relative to the root of the project the compiler is run in:
 /// the directory they have in the compiler's own repository. The table carries each file's text, so
@@ -166,9 +165,14 @@ impl Builtin {
             ),
             library: leak(row.library),
             import_name: leak(row.import_name),
-            public: row.public,
             source: row.source.map(leak),
         }
+    }
+
+    /// Whether user code may import it: an internal builtin is reachable only from the compiler's
+    /// own sources.
+    pub fn is_public(&self) -> bool {
+        self.library != INTERNAL_LIBRARY
     }
 
     /// The builtin `callee` is, or `None` for anything that is not importable

@@ -6,7 +6,8 @@
 # are
 # exactly the variant's, each once, and the dict holds one value for each.
 
-import { EnumDict, case_ordinal, equal as ==, less_than as <, map, sort_by } from builtins;
+import { EnumDict, equal as ==, less_than as <, map, sort_by } from builtins;
+import { case_ordinal } from internal;
 
 # What the tests key by.
 variant Tag = First | Second | Third

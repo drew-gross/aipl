@@ -14,15 +14,8 @@
 # literal is already inline, so the longhand is an ordinary literal plus a reader
 # who knows the capacity. There is no syntax to match on.
 
-import {
-    equal as ==,
-    greater_than as >,
-    heap_str,
-    inline_capacity,
-    len,
-    pack_inline,
-    rope_str,
-} from builtins;
+import { equal as ==, greater_than as >, heap_str, len, rope_str } from builtins;
+import { inline_capacity, pack_inline } from internal;
 
 # The content of `self` packed into the value's own words — no allocation and no
 # refcount — or `none` when it is longer than an inline value can hold.

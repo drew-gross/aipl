@@ -15,10 +15,10 @@ import {
     len,
     less_than as <,
     logical_and as &&,
-    reserve,
     wrapping_increment as ++,
     wrapping_mul as *,
 } from builtins;
+import { reserve } from internal;
 
 # `self` concatenated with itself `n` times: `[1, 2].repeat(3)` is
 # `[1, 2, 1, 2, 1, 2]`, and `"ab".repeat(2)` is `"abab"`. Empty for `n == 0` or an

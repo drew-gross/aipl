@@ -36,7 +36,6 @@ import {
     len,
     less_than as <,
     logical_and as &&,
-    reserve,
     saturating_divide as /,
     saturating_sub as -,
     starts_with,
@@ -44,6 +43,7 @@ import {
     wrapping_add as +,
     wrapping_mul as *,
 } from builtins;
+import { reserve } from internal;
 
 # `self.map(f).join(..)` — every `f(x)` flattened into one sequence with the separators between
 # —
