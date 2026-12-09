@@ -43,6 +43,7 @@ import { is_empty_longhand } from "./is_empty_longhand.aipl";
 import { join_literals } from "./join_literals.aipl";
 import { len_gt_zero } from "./len_gt_zero.aipl";
 import { let_else_as_case } from "./let_else_as_case.aipl";
+import { let_else_ignored_error } from "./let_else_ignored_error.aipl";
 import { let_else_only } from "./let_else_only.aipl";
 import {
     FilledHit,
@@ -54,6 +55,7 @@ import {
     OfConstruct,
     OfFunction,
     OfInterpolation,
+    OfLetElse,
     OfLetMut,
     OfMatch,
     OfMatchIn,
@@ -133,6 +135,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "match_case_try_as_case", run: OfTailMatches(match_case_try_as_case) },
         Lint { name: "let_else_as_case", run: OfTailMatches(let_else_as_case) },
         Lint { name: "let_else_only", run: OfTailMatches(let_else_only) },
+        Lint { name: "let_else_ignored_error", run: OfLetElse(let_else_ignored_error) },
         Lint { name: "match_let_else", run: OfFunction(match_let_else) },
         Lint { name: "match_only", run: OfMatch(match_only) },
         Lint { name: "push_loop_pipeline", run: OfLetMut(push_loop_pipeline) },

@@ -229,7 +229,7 @@ pub fn rewrite_item(self: Declared, r: Resolve) -> Declared {
         ctor_cases: #{"__m1__Shape": ["Circle"]},
     }
     fn rewritten(source: str) -> str[] {
-        let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else (err(..)) {
+        let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
             return ["does not parse"];
         };
         program.items.reject_arms::<Import>()$rewrite_item(resolve())$show_item()

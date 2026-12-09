@@ -363,7 +363,7 @@ pub fn load_files(
                 err(errors) => FileResult { file: none, errors },
             },
         );
-        let ok(Tried { file as loaded }) = attempt else (err(..)) { continue; };
+        let ok(Tried { file as loaded }) = attempt else { continue; };
         let imports = loaded.imports.collect_arms::<FromFile>();
 
         // Only a file that can be read is queued: a source the caller supplied takes its turn where

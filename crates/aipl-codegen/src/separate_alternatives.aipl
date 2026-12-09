@@ -96,7 +96,7 @@ let SHIM_CLOSURE_PREFIX = "$shimfn$";
 # `self` with each `match` in its roots separated, innermost first.
 pub fn separated_alternatives(self: Declared) -> Declared { self.map_roots(separated) }.test({
     fn arms_of(source: str) -> str[] {
-        let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else (err(..)) {
+        let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
             return ["does not parse"];
         };
         program.items.reject_arms::<Import>()$separated_alternatives()$show_item()

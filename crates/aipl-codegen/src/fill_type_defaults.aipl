@@ -60,7 +60,7 @@ pub fn filled_type_defaults(self: Declared[]) -> Declared[] {
     self$map_types(|ty| ty.filled(defaults))
 }.test({
     fn filled(source: str) -> str[] {
-        let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else (err(..)) {
+        let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
             return ["does not parse"];
         };
         program.items.reject_arms::<Import>().filled_type_defaults()$show_item()

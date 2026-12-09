@@ -48,7 +48,7 @@ pub fn operator_problems(body: Expr, bound: #{str: str?}) -> OperatorProblem[] {
 }.test({
     fn problems(source: str, bound: #{str: str?}) -> str[] {
         let parsed = parse_and_bake(source, "t.aipl");
-        let ok(PartialLoad { program }) = parsed else (err(..)) { return ["does not parse"]; };
+        let ok(PartialLoad { program }) = parsed else { return ["does not parse"]; };
         program.items
             .collect_arms::<LoweredFn>()
             $0

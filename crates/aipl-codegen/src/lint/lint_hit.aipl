@@ -44,6 +44,7 @@ import {
     Field,
     Ident,
     Interpolation,
+    LetElse,
     LetMut,
     Match,
     SetLit,
@@ -363,6 +364,7 @@ pub variant LintRun =
     | OfMatchNode((Expr) -> LintHit*)
     | OfTailMatches((Expr) -> LintHit*)
     | OfAssign((Assign) -> LintHit*)
+    | OfLetElse((LetElse) -> LintHit*)
     | OfSetLitNode((Expr) -> LintHit*)
     | OfInterpolation((Interpolation) -> LintHit*)
     | OfSlice((Slice) -> LintHit*)
@@ -465,6 +467,11 @@ pub fn run_lints(self: Function, lints: Lint[]) -> LintHit[] {
             },
             OfAssign(lint_run) => {
                 for (let Expr { kind, span } : body.descendants_of_kind::<Assign>()) {
+                    set hits.extend(lint_run(kind)$at(span));
+                }
+            },
+            OfLetElse(lint_run) => {
+                for (let Expr { kind, span } : body.descendants_of_kind::<LetElse>()) {
                     set hits.extend(lint_run(kind)$at(span));
                 }
             },

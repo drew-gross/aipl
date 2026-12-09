@@ -1,0 +1,49 @@
+# The `let_else_ignored_error` lint:
+#
+#     let ok(value) = result else (err(..)) { continue; };
+#
+# — a `let .. else` that names the error case only to ignore what it carries. An `else` that
+# does not read the error is written without the pattern, `let ok(value) = result else { continue;
+# };`,
+# which says the same: the pattern is only there to bind the error, and `(err(..))` binds nothing.
+#
+# The hit points at the `(err(..))` pattern, one short span on the `let`'s line, so `#[allow]`
+# squelches it.
+
+import { as_case, equal as ==, is_empty, logical_not as ! } from builtins;
+import { LetElse, MatchArm } from "../expr.aipl";
+import { Ctor } from "../pat.aipl";
+import { lint_with_unfilled } from "./lint.aipl";
+import { LintHit, lint_message, shown } from "./lint_hit.aipl";
+
+# The hit for the `let .. else (err(..))` `self`, when its `else` takes the error and ignores it.
+pub fn let_else_ignored_error(self: LetElse(_, _, MatchArm { pattern, span })) -> LintHit? {
+    let Ctor(_, _, ignore_payload) = pattern.as_case::<Ctor>()?;
+    if (!ignore_payload) { return none; };
+    some(lint_message(
+        "this `else` takes the error and ignores it — drop the `(err(..))`: `let ok(..) = .. else { .. };` says the same",
+        span=span,
+    ))
+}.test({
+    // The error ignored.
+    assert(lint_with_unfilled(
+        "fn f(r: i64!str) -> i64? { let ok(n) = r else (err(..)) { return none; }; some(n) }",
+        "let_else_ignored_error",
+    )?.shown() == [
+        "this `else` takes the error and ignores it — drop the `(err(..))`: `let ok(..) = .. else { .. };` says the same",
+    ]);
+    // The error read, or bound by name, is the reason for the pattern.
+    assert(
+        lint_with_unfilled(
+            "fn f(r: i64!str) -> i64? { let ok(n) = r else (err(e)) { print(e); return none; }; some(n) }",
+            "let_else_ignored_error",
+        )?.is_empty(),
+    );
+    // No pattern to drop.
+    assert(
+        lint_with_unfilled(
+            "fn f(r: i64!str) -> i64? { let ok(n) = r else { return none; }; some(n) }",
+            "let_else_ignored_error",
+        )?.is_empty(),
+    );
+})
