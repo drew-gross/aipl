@@ -104,10 +104,7 @@ pub fn load_program_overlay(
     require_source_extension(root)?;
     let root_canon = canonicalize(root)?;
     load_queue(
-        vec![Pending::Text {
-            path: root_canon.clone(),
-            source: source.to_string(),
-        }],
+        vec![Pending::text(root_canon.clone(), source.to_string())],
         &root_canon,
         project_root.and_then(|p| p.canonicalize().ok()).as_deref(),
     )
@@ -123,10 +120,7 @@ pub fn load_program_str(source: &str) -> Result<Program, Diagnostics> {
         .unwrap_or_else(|_| PathBuf::from("."))
         .join("__aipl_ffi_root__.aipl");
     load_queue(
-        vec![Pending::Text {
-            path: root.clone(),
-            source: source.to_string(),
-        }],
+        vec![Pending::text(root.clone(), source.to_string())],
         &root,
         None,
     )
@@ -184,10 +178,7 @@ pub fn load_program_sources_embedding(
             ))
             .into());
         }
-        queue.push(Pending::Text {
-            path,
-            source: source.to_string(),
-        });
+        queue.push(Pending::text(path, source.to_string()));
     }
     // The files take their indices in the order the sources were given.
     queue.extend(data.iter().map(|(name, text)| Pending::Data {
@@ -200,11 +191,19 @@ pub fn load_program_sources_embedding(
 /// A file the loader is asked to load: one to read from the disk, or one whose text it was given.
 /// The files they import are found by the load itself.
 pub enum Pending {
-    /// A file read from the disk when its turn comes.
-    Read { path: PathBuf },
+    /// A file read from the disk when its turn comes. `use_compiler_internals` is whether it is the
+    /// source of a builtin, which it is loaded as: see [`Pending::root`].
+    Read {
+        path: PathBuf,
+        use_compiler_internals: bool,
+    },
     /// A file whose text is in hand already — an editor's buffer, or the source the FFI supplies —
-    /// so nothing is read for it.
-    Text { path: PathBuf, source: String },
+    /// so nothing is read for it. `use_compiler_internals` is as for [`Pending::Read`].
+    Text {
+        path: PathBuf,
+        source: String,
+        use_compiler_internals: bool,
+    },
     /// Text a host supplies for a file that is not loaded as a program but may be embedded by one
     /// that is (`embed NAME: str from "./path";`), the host's files having no place on a disk it can
     /// point at. Named like a supplied source, relative to the supplied sources' root.
@@ -212,11 +211,33 @@ pub enum Pending {
 }
 
 impl Pending {
+    /// A file to read, which may use what only the builtins' own sources may when it is one.
     fn root(path: &Path) -> Pending {
         Pending::Read {
             path: path.to_path_buf(),
+            use_compiler_internals: is_builtin_source(path),
         }
     }
+
+    /// A file whose text is given, with the same word on what it may use.
+    fn text(path: PathBuf, source: String) -> Pending {
+        let use_compiler_internals = is_builtin_source(&path);
+        Pending::Text {
+            path,
+            source,
+            use_compiler_internals,
+        }
+    }
+}
+
+/// Whether `path` is the source of an AIPL-implemented builtin: a file the table names, in the
+/// directory the builtins' sources are kept in. A root that is one is the builtin it implements, and
+/// so may use the compiler's internals; no other file may.
+fn is_builtin_source(path: &Path) -> bool {
+    aipl_syntax::builtin::Builtin::implemented_at(path).is_some()
+        && path
+            .parent()
+            .is_some_and(|directory| directory.ends_with("aipl-mono/src"))
 }
 
 /// A program loaded: the items of its files put together into one list with the top-level

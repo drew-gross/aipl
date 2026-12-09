@@ -83,7 +83,7 @@
 ; struct __m262303733190__FilledHit 48 message@0:str span@24:__builtin_Span squelchable@40:bool
 ; struct __m732795809691__ParseFailure 24 errors@0:__m447078778934__ParseError[]
 ; struct __m447078778934__ParseError 40 message@0:str span@24:__builtin_Span
-; variant __m505600730019__Pending 104 Read(8:str,32:__m505600730019__ImportedBy?) Text(8:str,32:str) Builtin(8:str) FromCompiler(8:str,32:__m505600730019__ImportedBy?) Data(8:str,32:str)
+; variant __m505600730019__Pending 112 Read(8:str,32:__m505600730019__ImportedBy?,104:bool) Text(8:str,32:str,56:bool) Builtin(8:str) FromCompiler(8:str,32:__m505600730019__ImportedBy?) Data(8:str,32:str)
 ; struct __m505600730019__ImportedBy 64 importer@0:str written@24:str span@48:__builtin_Span
 ; struct __m555832332628__LoadedProgram 80 items@0:__m130899140844__SuperItem[] constant_uses@24:__m105309927494__ConstantUse[] sources@48:__m105309927494__ProgramSource[] root_index@72:u64
 ; struct __m105309927494__ConstantUse 64 holder@0:str span@24:__builtin_Span target@40:str
@@ -818,4 +818,4 @@
 ; data 641 __tostr_lit_108 66616c7365
 
 ; __m901294043335__operator_entries
-; source-fingerprint 9488409518647428536
+; source-fingerprint 16871859094067210867

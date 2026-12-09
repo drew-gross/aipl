@@ -3271,12 +3271,28 @@ fn load_program(
             roots
                 .iter()
                 .map(|root| match root {
-                    Pending::Read { path } => {
-                        FfiValue::Variant("Read".to_string(), vec![text(path), FfiValue::Opt(None)])
-                    }
-                    Pending::Text { path, source } => FfiValue::Variant(
+                    Pending::Read {
+                        path,
+                        use_compiler_internals,
+                    } => FfiValue::Variant(
+                        "Read".to_string(),
+                        vec![
+                            text(path),
+                            FfiValue::Opt(None),
+                            FfiValue::Int(i64::from(*use_compiler_internals)),
+                        ],
+                    ),
+                    Pending::Text {
+                        path,
+                        source,
+                        use_compiler_internals,
+                    } => FfiValue::Variant(
                         "Text".to_string(),
-                        vec![text(path), FfiValue::Str(source.clone())],
+                        vec![
+                            text(path),
+                            FfiValue::Str(source.clone()),
+                            FfiValue::Int(i64::from(*use_compiler_internals)),
+                        ],
                     ),
                     Pending::Data { path, source } => FfiValue::Variant(
                         "Data".to_string(),
@@ -3293,9 +3309,9 @@ fn load_program(
     let entry = roots
         .first()
         .map(|root| match root {
-            Pending::Read { path } | Pending::Text { path, .. } | Pending::Data { path, .. } => {
-                path.to_string_lossy().into_owned()
-            }
+            Pending::Read { path, .. }
+            | Pending::Text { path, .. }
+            | Pending::Data { path, .. } => path.to_string_lossy().into_owned(),
         })
         .unwrap_or_default();
     // Loading parses every file with the recursive-descent parser: see the stack note on

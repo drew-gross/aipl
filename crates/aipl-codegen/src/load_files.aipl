@@ -126,9 +126,14 @@ struct ImportedBy { importer: str, written: str, span: Span }
 # builtin, or what such a source imports by path, whose text is the compiler's where it carries it.
 # `Data` is not one to load: it is text the host supplies for a file that a loaded one may
 # `embed`.
+#
+# `use_compiler_internals` is the host's word that a root is the source of a builtin: it is loaded
+# as
+# that builtin, which names its `pub fn` canonically and lets it use what only the builtins' own
+# sources may. The host decides, since the loader has only a path to go on.
 pub variant Pending =
-    | Read(path: str, imported_by: ImportedBy?)
-    | Text(path: str, source: str)
+    | Read(path: str, imported_by: ImportedBy?, use_compiler_internals: bool = false)
+    | Text(path: str, source: str, use_compiler_internals: bool = false)
     | Builtin(path: str)
     // What a builtin imports by path, or what such a file imports in turn. The same path in a
     // program's own imports is a `Read`: the compiler's text answers only the compiler.
@@ -248,7 +253,8 @@ pub fn load_files(
     // The files to load as the builtins they implement, whether or not they are loaded yet. A
     // builtin's own file, given as a root, is the builtin it implements.
     let loadable = roots.filter(|root| !matches (root) { Data(..) });
-    mut builtin_paths = loadable$path().filter(is_builtin_impl_path).to_set();
+    let internals = loadable.filter(uses_compiler_internals);
+    mut builtin_paths = internals$path().to_set();
     mut queue = loadable.reverse();
 
     // The files the host supplied for an `embed` to read, by path.
@@ -265,9 +271,8 @@ pub fn load_files(
     // What the files so far reach, for the builtins they call without any file naming them. A root
     // that is a builtin's own file defines its builtin rather than importing it, so that one starts
     // out here, for the sake of its companions.
-    mut present = loadable
+    mut present = internals
         $path()
-        .filter(is_builtin_impl_path)
         .map(|path| callee_implemented_in(path.file_label()))
         .collect_some()
         .to_set();
@@ -285,7 +290,7 @@ pub fn load_files(
             ok(file.source)
         } else {
             match (next) {
-                Text(_, source) => ok(source),
+                Text(_, source, _) => ok(source),
                 // The compiler's text is the table's: no file on the disk is read for it. A file the
                 // table has none for is a bug in the compiler, not something a program can fix.
                 Builtin(..) => (if (let some(tag) = callee_implemented_in(path.file_label())) {
@@ -523,6 +528,7 @@ pub fn load_files(
                 Text(
                     "/r/crates/aipl-mono/src/builtin_x.aipl",
                     """import { f } from "./other.aipl"; pub fn x() { f() }""",
+                    use_compiler_internals=true,
                 ),
             ],
             "/r/crates/aipl-mono/src/builtin_x.aipl",
@@ -576,6 +582,7 @@ pub fn load_files(
                 Text(
                     "/r/crates/aipl-mono/src/builtin_x.aipl",
                     """import { f } from "../../aipl-codegen/src/x.aipl"; pub fn x() { f() }""",
+                    use_compiler_internals=true,
                 ),
             ],
             "/r/crates/aipl-mono/src/builtin_x.aipl",
@@ -698,18 +705,27 @@ pub fn load_files(
 # The file a pending load is of.
 fn path(self: Pending) -> str {
     match (self) {
-        Read(path, _)
-        | Text(path, _)
+        Read(path, _, _)
+        | Text(path, _, _)
         | Builtin(path)
         | FromCompiler(path, _)
         | Data(path, _) => path,
     }
 }
 
+# Whether the host said the file is the source of a builtin, the one thing a root can be told.
+fn uses_compiler_internals(self: Pending) -> bool {
+    match (self) {
+        Read(_, _, use_compiler_internals)
+        | Text(_, _, use_compiler_internals) => use_compiler_internals,
+        Builtin(..) | FromCompiler(..) | Data(..) => false,
+    }
+}
+
 # Where a pending load was asked for, when an import asked for it.
 fn imported_by(self: Pending) -> ImportedBy? {
     match (self) {
-        Read(_, imported_by) | FromCompiler(_, imported_by) => imported_by,
+        Read(_, imported_by, _) | FromCompiler(_, imported_by) => imported_by,
         Text(..) | Builtin(..) | Data(..) => none,
     }
 }
@@ -781,20 +797,6 @@ fn reached(self: LoadedFile) -> #{BuiltinTag} {
         .collect_some();
     #{..imported, ..self.syntax_builtins}
 }
-
-# Whether `self` is an AIPL-implemented builtin's source: `aipl-mono/src/builtin_<name>.aipl`.
-fn is_builtin_impl_path(self: str) -> bool {
-    let name = self.file_label();
-    name.starts_with("builtin_") && name.ends_with(".aipl") && self
-        .components()
-        .drop_last()
-        .ends_with(["aipl-mono", "src"])
-}.test({
-    assert("/r/crates/aipl-mono/src/builtin_len.aipl".is_builtin_impl_path());
-    assert(!"/r/crates/aipl-mono/src/len.aipl".is_builtin_impl_path());
-    assert(!"/r/crates/aipl-codegen/src/builtin_len.aipl".is_builtin_impl_path());
-    assert(!"./builtin_len.aipl".is_builtin_impl_path());
-})
 
 # The problem of a file that could not be read: at the import that asked for it, in the importing
 # file, or on its own when it was a root.

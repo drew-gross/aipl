@@ -120,6 +120,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  is_method_callable can be simplified to matches (User(_, true) | Builtin(..))
   fn separated() looks like it should use descendents_of_kind
   make Some/None more like constructors and less like special casey builtin functions
   removing unused functions should work for tests/test binaries by adding a synthetic "call all the tests" function after test functions are lowered to regular functions and before unused function elimination happens
