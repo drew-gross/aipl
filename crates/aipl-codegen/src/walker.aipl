@@ -6,7 +6,7 @@
 # The Rust walker is a `&mut self` cursor over `(toks, pos, comments, last_end)`.
 # AIPL values have no references, so the cursor travels as a `W` *value* that
 # every step returns alongside its result — the `W…` carrier structs below, the
-# same shape `lexer.aipl`'s `StepResult` uses for its `end`. Reading the cursor
+# same shape `builtin_lexer.aipl`'s `StepResult` uses for its `end`. Reading the cursor
 # (`peek`, `at_end`, …) takes `W` by value and returns just the answer; advancing
 # it (`bump`, `expect`, `lead`, …) returns a carrier holding the moved-on `W`.
 
@@ -47,6 +47,7 @@ import {
     wrapping_add_assign as +=,
     wrapping_increment as ++,
 } from builtins;
+import { LexResult } from "../../aipl-mono/src/builtin_lexer.aipl";
 import {
     BlankLine,
     BreakParent,
@@ -66,7 +67,6 @@ import {
 } from "./doc.aipl";
 import { import_decl_doc } from "./grammar_aipl.aipl";
 import { AiplTok, lex_aipl } from "./lex_aipl.aipl";
-import { LexResult } from "./lexer.aipl";
 import { requote, retemplate } from "./requote.aipl";
 
 # What the walker dispatches on: the coarse class the highlighter's `TokenKind`
@@ -122,7 +122,7 @@ struct WStr { w: W, text: str }
 # suffixes) rather than one.
 struct WDocs { w: W, docs: Doc[] }
 
-# A formatter failure. Mirrors `lexer.aipl`'s `LexError`; the Rust walker's
+# A formatter failure. Mirrors `builtin_lexer.aipl`'s `LexError`; the Rust walker's
 # span-less `Error::msg` case (past the last token) becomes a message carrying
 # "(at end of input)" with an empty span at EOF — see `err_here`.
 pub struct FmtError { message: str, span: Span }

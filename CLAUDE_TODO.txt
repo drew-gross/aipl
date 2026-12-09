@@ -229,6 +229,7 @@ sets: a generic builtin can build a set of an element type that is refused when 
 sets: spreading an unordered set into an array literal (`[..s]`) passes the checker and fails in codegen with an internal name (`binding "$inl184_$arr": expected T[], got #{T}`)
 handoff: a loader change that alters load order needs two IR regenerations (the first is built by the old loader); the gate regenerates once, then fails at the final run with checked_in_ir_is_current. Regenerate until the fingerprint settles
 language: a dict cannot be a dict or optional value (`#{str: #{str: T}}`), so `load_files.aipl` wraps the inner one in `FileLocals`
+table: the module builtins (`cst_module` ...) define no fn of their import name, so the aipl-index every_builtin test skips internal AIPL rows with no definition; a BuiltinDefinition case for a module would say it
 loader: `load_files.aipl` mirrors `IMPORTABLE_BUILTIN_TYPES` and `builtin_type_library` from aipl-syntax; have the Rust side read the AIPL ones
 lint: the accumulation lint tells a loop pushing a dict's values into an array to assign the dict instead of `.values()` (`builtin_values.aipl` is `#[allow]`ed)
-comments: `lex`'s doc block (lexer.aipl) sits on `ScopeSpan`; `fresh`-argument doc (aipl-mono) on `ArgShape`
+comments: `lex`'s doc block (builtin_lexer.aipl) sits on `ScopeSpan`; `fresh`-argument doc (aipl-mono) on `ArgShape`

@@ -78,7 +78,7 @@ test({
         set ys.extend([8, 9]);
         print(`{ys} {ys.len() == 3}`);
 
-        // One annotation is all it takes, which is why `lex_all` in `lexer.aipl`
+        // One annotation is all it takes, which is why `lex_all` in `builtin_lexer.aipl`
         // annotates every accumulator it appends an optional to.
         mut zs: i64[] = [];
         let seventh: i64? = some(7);

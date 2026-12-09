@@ -755,7 +755,7 @@ impl Expander {
     /// above wants its length and the `concat` wants its elements. Writing the
     /// operand into both is only correct when evaluating it twice is free, and
     /// this used to do it unconditionally — so `[..a(), ..b()]` called `b`
-    /// twice, and a recursive producer like `grammar.aipl`'s `group_styles`
+    /// twice, and a recursive producer like `builtin_grammar.aipl`'s `group_styles`
     /// paid for its whole subtree twice per level.
     ///
     /// So the length comes from [`cheap_len`] when it can, which is what the

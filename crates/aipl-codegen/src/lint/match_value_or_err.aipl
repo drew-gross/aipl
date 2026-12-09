@@ -453,7 +453,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
     // A *computed* error is "match_value_or_err" too, and that is the whole point: written out,
     // `value_or_err`'s error looks eager, but the optimizer inlines the builtin and
     // sinks the argument into the `none` branch, so it is built exactly when this
-    // `match` builds it. Measured on `grammar.aipl`, the rewrite allocates the same
+    // `match` builds it. Measured on `builtin_grammar.aipl`, the rewrite allocates the same
     // to the byte and executes ~260 fewer instructions.
     assert(lint_with_unfilled(
         """

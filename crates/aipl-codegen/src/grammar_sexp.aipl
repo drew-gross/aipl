@@ -25,12 +25,11 @@
 # The file is also the worked example of what a consumer of this library brings:
 # a token-kind type, a `TokenRule[]` for it, an AST, one `lower_*` per
 # production, and a `Grammar` tying them together. Nothing else — the parse
-# itself is `parse.aipl`'s, unmodified.
+# itself is `builtin_parse.aipl`'s, unmodified.
 
 import { equal as ==, first, map_err, map_ok } from builtins;
-import { Cst, Parts, show, text, token_text } from "./cst.aipl";
-import { ebnf, show_first_sets } from "./ebnf.aipl";
-import { render_cst } from "./format.aipl";
+import { Cst, Parts, show, text, token_text } from "../../aipl-mono/src/builtin_cst.aipl";
+import { ebnf, show_first_sets } from "../../aipl-mono/src/builtin_ebnf.aipl";
 import {
     Grammar,
     Inline,
@@ -46,9 +45,19 @@ import {
     Term,
     failure_message,
     prod_names,
-} from "./grammar.aipl";
-import { Bare, CharRun, LexResult, Of, OneChar, ToEol, TokenRule, lex } from "./lexer.aipl";
-import { parse, parse_cst } from "./parse.aipl";
+} from "../../aipl-mono/src/builtin_grammar.aipl";
+import {
+    Bare,
+    CharRun,
+    LexResult,
+    Of,
+    OneChar,
+    ToEol,
+    TokenRule,
+    lex,
+} from "../../aipl-mono/src/builtin_lexer.aipl";
+import { parse, parse_cst } from "../../aipl-mono/src/builtin_parse.aipl";
+import { render_cst } from "./format.aipl";
 import { Atom as AtomNode, List, Sexp, render_sexp } from "./sexp.aipl";
 import { to_set } from sets;
 

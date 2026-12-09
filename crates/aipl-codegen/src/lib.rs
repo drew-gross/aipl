@@ -1973,13 +1973,13 @@ const DOGFOOD_SRC_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src");
 /// that climbs above the supplied root is folded to it, so `../../aipl-mono/src/x.aipl` written in
 /// `builtin_table.aipl` is `./aipl-mono/src/x.aipl`.
 pub const DOGFOOD_EMBEDDED_FILES: &[&str] = &[
-    "aipl-codegen/src/cst.aipl",
-    "aipl-codegen/src/ebnf.aipl",
-    "aipl-codegen/src/grammar.aipl",
-    "aipl-codegen/src/lexer.aipl",
-    "aipl-codegen/src/line_at.aipl",
-    "aipl-codegen/src/parse.aipl",
-    "aipl-codegen/src/unescape.aipl",
+    "aipl-mono/src/builtin_cst.aipl",
+    "aipl-mono/src/builtin_ebnf.aipl",
+    "aipl-mono/src/builtin_grammar.aipl",
+    "aipl-mono/src/builtin_lexer.aipl",
+    "aipl-mono/src/builtin_line_at.aipl",
+    "aipl-mono/src/builtin_parse.aipl",
+    "aipl-mono/src/builtin_unescape.aipl",
     "aipl-mono/src/builtin_all.aipl",
     "aipl-mono/src/builtin_any.aipl",
     "aipl-mono/src/builtin_as_case.aipl",
@@ -2138,7 +2138,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./find_trailing_whitespace.aipl",
     "./source_loc.aipl",
     "./bake.aipl",
-    "./line_at.aipl",
+    "./aipl-mono/src/builtin_line_at.aipl",
     "./caret_block.aipl",
     "./fill_or_add_sections.aipl",
     "./fill_or_add_sections_file.aipl",
@@ -2150,9 +2150,9 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./rewrite.aipl",
     "./builtin_table.aipl",
     "./resolve_callees.aipl",
-    "./lexer.aipl",
+    "./aipl-mono/src/builtin_lexer.aipl",
     "./lex_aipl.aipl",
-    "./unescape.aipl",
+    "./aipl-mono/src/builtin_unescape.aipl",
     "./reindent_block.aipl",
     "./indent.aipl",
     "./find_files.aipl",
@@ -2160,7 +2160,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./parse_spec.aipl",
     // The parser: AIPL's grammar as data, the PEG driver that runs it, the
     // concrete tree it builds, the AST it lowers to, and the two the driver's
-    // analysis and the grammar's own tests pull in (`ebnf.aipl` for FIRST sets,
+    // analysis and the grammar's own tests pull in (`builtin_ebnf.aipl` for FIRST sets,
     // `format.aipl`/`doc.aipl` for the type-layout assertions). `aipl_parse_file`
     // is what every compile calls, so this belongs in the parser-hook artifact
     // beside `lex_aipl` rather than in a third.
@@ -2175,10 +2175,10 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./bound.aipl",
     "./item.aipl",
     "./parsed.aipl",
-    "./cst.aipl",
-    "./grammar.aipl",
-    "./parse.aipl",
-    "./ebnf.aipl",
+    "./aipl-mono/src/builtin_cst.aipl",
+    "./aipl-mono/src/builtin_grammar.aipl",
+    "./aipl-mono/src/builtin_parse.aipl",
+    "./aipl-mono/src/builtin_ebnf.aipl",
     "./format.aipl",
     "./doc.aipl",
     // The loader's per-file steps that have moved to AIPL, and the function-name
@@ -2308,7 +2308,15 @@ pub fn read_dogfood_sources(files: &[&str]) -> Vec<(String, String)> {
     files
         .iter()
         .map(|name| {
-            let path = std::path::Path::new(DOGFOOD_SRC_DIR).join(name.trim_start_matches("./"));
+            // A source outside this crate's directory is named from `crates/`, as an embedded file is
+            // (`./aipl-mono/src/x.aipl`): an import that climbs out of the source directory is
+            // folded to that name.
+            let path = match name.strip_prefix("./aipl-mono/") {
+                Some(rest) => std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../aipl-mono")
+                    .join(rest),
+                None => std::path::Path::new(DOGFOOD_SRC_DIR).join(name.trim_start_matches("./")),
+            };
             let src = std::fs::read_to_string(&path)
                 .unwrap_or_else(|e| panic!("dogfood source {path:?}: {e}"));
             ((*name).to_string(), src)
@@ -3153,7 +3161,7 @@ fn test_fn_name(f: &str) -> String {
 /// AIPL's own rule set declares for it — into
 /// [`aipl_parser::ScopeSpan`]. One FFI crossing per source, not one per token.
 /// No native fallback; panics if the engine can't be built or called, or if a
-/// marshaled shape doesn't match `lexer.aipl`'s types.
+/// marshaled shape doesn't match `builtin_lexer.aipl`'s types.
 ///
 /// This replaced a 230-line mirror of the whole token-kind variant. Asking for
 /// the scope rather than the kind is what shrank it: a scope is a string, where a

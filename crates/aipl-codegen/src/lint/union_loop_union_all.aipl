@@ -31,7 +31,7 @@
 #
 # An early `return` inside the loop takes the shape out of scope automatically: the body
 # is then two statements, so there is no lone statement. That is `seq_labels` in
-# `crates/aipl-codegen/src/parse.aipl`, which stops at the first non-nullable element and
+# `crates/aipl-mono/src/builtin_parse.aipl`, which stops at the first non-nullable element and
 # is a genuinely different fold.
 #
 # `set out = out.union(#{e});` unions one element at a time: that is `to_set` over the
@@ -202,7 +202,7 @@ pub fn union_loop_union_all(Function { body }) -> LintHit[] {
     );
 
     // An early exit out of the loop. This is a fold that stops, which `union_all`
-    // cannot express — it is `seq_labels` in `crates/aipl-codegen/src/parse.aipl`,
+    // cannot express — it is `seq_labels` in `crates/aipl-mono/src/builtin_parse.aipl`,
     // which unions each element's labels in until one of them is non-nullable.
     assert(
         lint_function_unfilled(

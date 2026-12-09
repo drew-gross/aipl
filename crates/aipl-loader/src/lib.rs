@@ -178,7 +178,13 @@ pub fn load_program_sources_embedding(
             ))
             .into());
         }
-        queue.push(Pending::text(path, source.to_string()));
+        // Supplied sources are named from a root of the host's choosing, so none is the file of a
+        // builtin, whatever it is called.
+        queue.push(Pending::Text {
+            path,
+            source: source.to_string(),
+            use_compiler_internals: false,
+        });
     }
     // The files take their indices in the order the sources were given.
     queue.extend(data.iter().map(|(name, text)| Pending::Data {

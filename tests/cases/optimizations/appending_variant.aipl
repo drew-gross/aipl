@@ -3,7 +3,7 @@
 # the callee, which puts its elements straight into that array instead of
 # collecting them into one of its own.
 #
-# `styles` below is `group_styles` from `crates/aipl-codegen/src/grammar.aipl`
+# `styles` below is `group_styles` from `crates/aipl-mono/src/builtin_grammar.aipl`
 # with the names shortened, and `gather` is how `link` calls it: an accumulator
 # fed one producer result per iteration (`set groups.extend(group_styles(rule))`).
 # Every array `styles` builds exists only to be copied into `groups` and freed.

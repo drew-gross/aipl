@@ -1555,7 +1555,7 @@ fn print_doc(name: &str, doc: &str) {
 /// (`aipl docs crates examples`).
 ///
 /// Paths in the site are shown relative to the working directory, whatever the
-/// arguments were, so a page reads `crates/aipl-codegen/src/grammar.aipl`.
+/// arguments were, so a page reads `crates/aipl-mono/src/builtin_grammar.aipl`.
 ///
 /// Files that do not parse are reported and skipped rather than failing the
 /// run — a project usually has a few deliberate error fixtures, and documenting

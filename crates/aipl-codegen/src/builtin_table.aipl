@@ -185,6 +185,13 @@ pub variant BuiltinTag =
     | CellSet
     | ReadKey
     | ParseJson
+    | CstModule
+    | EbnfModule
+    | GrammarModule
+    | LexerModule
+    | LineAtModule
+    | ParseModule
+    | UnescapeModule
     | RandomU64
     | NowNanos
     | MonotonicNow
@@ -467,49 +474,27 @@ pub fn callee_implemented_in(file: str) -> BuiltinTag? { WRITTEN_IN.get(file) }.
     assert(callee_implemented_in("nothing.aipl") == none);
 })
 
-embed CST_SOURCE: str from "../../aipl-codegen/src/cst.aipl";
+embed CST_SOURCE: str from "../../aipl-mono/src/builtin_cst.aipl";
 
-embed EBNF_SOURCE: str from "../../aipl-codegen/src/ebnf.aipl";
+embed EBNF_SOURCE: str from "../../aipl-mono/src/builtin_ebnf.aipl";
 
-embed GRAMMAR_SOURCE: str from "../../aipl-codegen/src/grammar.aipl";
+embed GRAMMAR_SOURCE: str from "../../aipl-mono/src/builtin_grammar.aipl";
 
-embed LEXER_SOURCE: str from "../../aipl-codegen/src/lexer.aipl";
+embed LEXER_SOURCE: str from "../../aipl-mono/src/builtin_lexer.aipl";
 
-embed LINE_AT_SOURCE: str from "../../aipl-codegen/src/line_at.aipl";
+embed LINE_AT_SOURCE: str from "../../aipl-mono/src/builtin_line_at.aipl";
 
-embed PARSE_SOURCE: str from "../../aipl-codegen/src/parse.aipl";
+embed PARSE_SOURCE: str from "../../aipl-mono/src/builtin_parse.aipl";
 
-embed UNESCAPE_SOURCE: str from "../../aipl-codegen/src/unescape.aipl";
+embed UNESCAPE_SOURCE: str from "../../aipl-mono/src/builtin_unescape.aipl";
 
-# The text of a compiler source that a builtin imports by path, by the file's name. Like a builtin's
-# own file it is carried by the compiler, so nothing is read from the disk for it; unlike one it
-# defines no callee, so no program can import it.
-fn support_source_of(file: str) -> str? {
-    match (file) {
-        "cst.aipl" => some(CST_SOURCE),
-        "ebnf.aipl" => some(EBNF_SOURCE),
-        "grammar.aipl" => some(GRAMMAR_SOURCE),
-        "lexer.aipl" => some(LEXER_SOURCE),
-        "line_at.aipl" => some(LINE_AT_SOURCE),
-        "parse.aipl" => some(PARSE_SOURCE),
-        "unescape.aipl" => some(UNESCAPE_SOURCE),
-        _ => none,
-    }
-}.test({
-    assert(support_source_of("parse.aipl")?.contains("parse_cst"));
-    assert(support_source_of("builtin_len.aipl") == none);
-})
-
-# The text of the file named `file` that the compiler carries: a builtin's own source, or a source
-# that one imports by path. None for a file the compiler does not carry.
+# The text of the file named `file` that the compiler carries: a builtin's own source. None for a
+# file the compiler does not carry.
 pub fn compiler_source_of(file: str) -> str? {
-    match (callee_implemented_in(file)) {
-        some(tag) => tag.embedded_source(),
-        none => support_source_of(file),
-    }
+    callee_implemented_in(file)?.embedded_source()
 }.test({
     assert(compiler_source_of("builtin_find_if.aipl")?.contains("`find_if`"));
-    assert(compiler_source_of("parse.aipl")?.contains("parse_cst"));
+    assert(compiler_source_of("builtin_parse.aipl")?.contains("parse_cst"));
     assert(compiler_source_of("nothing.aipl") == none);
 })
 
@@ -1356,6 +1341,85 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         source: some(PARSE_JSON_SOURCE),
         exports: ["Json", "Member", "Null", "Bool", "Number", "String", "Array", "Object"],
         library: JsonLibrary,
+    },
+    CstModule: BuiltinEntry {
+        import_name: "cst_module",
+        definition: Written("builtin_cst.aipl"),
+        exports: ["Cst", "Parts", "span"],
+        library: InternalLibrary,
+        source: some(CST_SOURCE),
+    },
+    EbnfModule: BuiltinEntry {
+        import_name: "ebnf_module",
+        definition: Written("builtin_ebnf.aipl"),
+        library: InternalLibrary,
+        source: some(EBNF_SOURCE),
+    },
+    GrammarModule: BuiltinEntry {
+        import_name: "grammar_module",
+        definition: Written("builtin_grammar.aipl"),
+        exports: [
+            "Const",
+            "Grammar",
+            "Inline",
+            "Kid",
+            "Kids",
+            "Literal",
+            "Many",
+            "Maybe",
+            "Named",
+            "OneOf",
+            "ParseError",
+            "Production",
+            "Rule",
+            "Term",
+            "Text",
+            "Then",
+            "Tight",
+            "TryMk",
+        ],
+        library: InternalLibrary,
+        source: some(GRAMMAR_SOURCE),
+    },
+    LexerModule: BuiltinEntry {
+        import_name: "lexer_module",
+        definition: Written("builtin_lexer.aipl"),
+        exports: [
+            "Bare",
+            "CharRun",
+            "Delimited",
+            "Exact",
+            "Float",
+            "Int",
+            "Keyword",
+            "LexResult",
+            "Of",
+            "OneChar",
+            "TokenRule",
+            "lex",
+        ],
+        library: InternalLibrary,
+        source: some(LEXER_SOURCE),
+    },
+    LineAtModule: BuiltinEntry {
+        import_name: "line_at_module",
+        definition: Written("builtin_line_at.aipl"),
+        library: InternalLibrary,
+        source: some(LINE_AT_SOURCE),
+    },
+    ParseModule: BuiltinEntry {
+        import_name: "parse_module",
+        definition: Written("builtin_parse.aipl"),
+        exports: ["parse", "parse_cst"],
+        library: InternalLibrary,
+        source: some(PARSE_SOURCE),
+    },
+    UnescapeModule: BuiltinEntry {
+        import_name: "unescape_module",
+        definition: Written("builtin_unescape.aipl"),
+        exports: ["unescape"],
+        library: InternalLibrary,
+        source: some(UNESCAPE_SOURCE),
     },
     RandomU64: BuiltinEntry { import_name: "random_u64", definition: Declared },
     NowNanos: BuiltinEntry { import_name: "now_nanos", definition: Declared },

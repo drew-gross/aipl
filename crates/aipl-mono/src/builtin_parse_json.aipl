@@ -39,43 +39,44 @@ import {
     wrapping_mul as *,
     wrapping_sub as -,
 } from builtins;
-import { Cst, Parts, span } from "../../aipl-codegen/src/cst.aipl";
 import {
+    Bare,
+    CharRun,
     Const,
+    Cst,
+    Delimited,
+    Exact,
+    Float,
     Grammar,
     Inline,
+    Int,
+    Keyword,
     Kid,
     Kids,
+    LexResult,
     Literal as Lit,
     Many,
     Maybe,
     Named,
+    Of,
+    OneChar,
     OneOf,
     ParseError,
+    Parts,
     Production,
     Rule,
     Term,
     Text,
     Then,
     Tight,
-    TryMk,
-} from "../../aipl-codegen/src/grammar.aipl";
-import {
-    Bare,
-    CharRun,
-    Delimited,
-    Exact,
-    Float,
-    Int,
-    Keyword,
-    LexResult,
-    Of,
-    OneChar,
     TokenRule,
+    TryMk,
     lex,
-} from "../../aipl-codegen/src/lexer.aipl";
-import { parse as lower_with, parse_cst } from "../../aipl-codegen/src/parse.aipl";
-import { unescape } from "../../aipl-codegen/src/unescape.aipl";
+    parse as lower_with,
+    parse_cst,
+    span,
+    unescape,
+} from internal;
 import { to_set } from sets;
 
 # The token kinds: three terminal classes that carry meaning, and one bare kind

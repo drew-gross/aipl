@@ -4,7 +4,7 @@
 # name, the label errors should blame, the scope a highlighter should paint, and
 # the function that lowers a matched node to the caller's AST. One `Grammar` is
 # then the whole description of a language, interpreted by the driver in
-# `parse.aipl`, exactly as `lexer.aipl` interprets a `TokenRule[]`.
+# `builtin_parse.aipl`, exactly as `builtin_lexer.aipl` interprets a `TokenRule[]`.
 #
 # This file is data and one pass over it (`link`); nothing here parses. The
 # split matters because the same grammar value is meant to feed more than the
@@ -12,7 +12,7 @@
 # the description without the driver.
 #
 # **A rule set is written against a token *kind* type `K`**, the same `K` a
-# `lexer.aipl` rule set produces, so a language's lexer and grammar compose
+# `builtin_lexer.aipl` rule set produces, so a language's lexer and grammar compose
 # directly: `Term(Name)` matches any token whose kind is a `Name`, payload
 # ignored (a `Case<K>` compare, which is why `K` carries the `variant` bound).
 #
@@ -27,7 +27,7 @@
 #     an array of them), so nothing in them pins the type parameter. Write each
 #     production's rule as an *annotated* binding — `let r: Rule<Kind> = ..` —
 #     and every constructor inside it resolves from that annotation. The `.test`
-#     blocks here and in `parse.aipl` are written in that idiom throughout.
+#     blocks here and in `builtin_parse.aipl` are written in that idiom throughout.
 
 import {
     Span,
@@ -50,11 +50,11 @@ import {
     wrapping_add as +,
     wrapping_add_assign as +=,
 } from builtins;
-import { Parts } from "./cst.aipl";
+import { Parts } from "./builtin_cst.aipl";
 
 # Why a parse failed: a message, and the span of the offending source (absolute
 # into the parsed string — slice it to show the offender, or hand it to
-# `caret_block.aipl` for the rustc-style underline). Mirrors `lexer.aipl`'s
+# `caret_block.aipl` for the rustc-style underline). Mirrors `builtin_lexer.aipl`'s
 # `LexError`, and for the same reason: the two halves of a front end should
 # report failure in one shape.
 #
@@ -316,7 +316,7 @@ pub variant Refusal = Msg(str) | Fn((str) -> str)
 # nothing around it — `Kids(List)`, never a `fn keep(kids) { List(kids) }`
 # wrapper, which is only the constructor spelled out longhand. They also can't
 # be compared with `==`, which is why the tests below assert on what a grammar
-# *parses*, never on a grammar value — the same constraint `lexer.aipl` lives
+# *parses*, never on a grammar value — the same constraint `builtin_lexer.aipl` lives
 # with.
 pub variant Build<A: any> =
     # The general form: the source text, the node itself, and the already-
@@ -325,7 +325,7 @@ pub variant Build<A: any> =
     # The node arrives as a `Parts` rather than a bare `Cst`: the two lists a
     # lowering reads off it — its interior children and its own token spans —
     # come precomputed, from the one walk `lower_node` already has to do to find
-    # the children it recurses into. See `Parts` in `cst.aipl`.
+    # the children it recurses into. See `Parts` in `builtin_cst.aipl`.
     | Mk((str, Parts, A[]) -> A)
     # `Mk` for a lowering that can refuse what it matched.
     | TryMk((str, Parts, A[]) -> A!ParseError)
@@ -381,7 +381,7 @@ pub struct ListStyle {
 
 # How a production's matched children are joined into a `Doc` — the formatting
 # half of a language description, read by `format.aipl` exactly as `Rule` is
-# read by `parse.aipl`.
+# read by `builtin_parse.aipl`.
 #
 # The vocabulary is deliberately small, and it is not the whole of a formatter:
 # comment attachment, call hugging and chain breaking are judgement about

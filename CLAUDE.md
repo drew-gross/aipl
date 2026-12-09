@@ -1040,7 +1040,7 @@ compiler runs on.
 **The one case handoff genuinely cannot bootstrap: a change to the language's
 own syntax.** Both of the compiler's syntax descriptions are dogfooded AIPL
 compiled into the checked-in `dogfood.clif` — the **parser**
-(`grammar_aipl.aipl`, the grammar as data, run by `parse.aipl`) and the
+(`grammar_aipl.aipl`, the grammar as data, run by `builtin_parse.aipl`) and the
 **formatter** (`walker.aipl`, a hand-written token walker, driven by
 `format_source.aipl`) — and the compiler that regenerates the artifact is
 running the *checked-in* one. So a source written in a syntax form the

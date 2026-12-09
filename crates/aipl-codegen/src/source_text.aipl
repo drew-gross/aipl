@@ -8,6 +8,7 @@
 # carrying its text costs a pointer and a length, however long the text is.
 
 import { collect_arms, equal as ==, map } from builtins;
+import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import { Unresolved } from "./builtin_table.aipl";
 import { Call, Expr, Ident, Spelled, at, map_subexprs, subexprs } from "./expr.aipl";
 import {
@@ -31,7 +32,6 @@ import {
     WrittenItem,
     WrittenProgram,
 } from "./item.aipl";
-import { SpanStr } from "./lexer.aipl";
 
 # `self` with `source` set, in every expression it holds, to the text of `text`
 # that the expression's span covers.

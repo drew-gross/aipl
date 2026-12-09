@@ -2,7 +2,7 @@
 # reaches `len` becomes a call to a *counting variant* of the callee, which
 # measures what it would have built instead of building it.
 #
-# `styles` below is `group_styles` from `crates/aipl-codegen/src/grammar.aipl`
+# `styles` below is `group_styles` from `crates/aipl-mono/src/builtin_grammar.aipl`
 # with the names shortened — a recursive walk that concatenates one array per
 # node so a caller can ask how many groups a rule holds. Nothing ever looks at
 # an element, and the arrays are the entire cost.

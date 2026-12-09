@@ -8,7 +8,7 @@
 pub type Span = std::ops::Range<usize>;
 
 /// Matched text together with where it was matched — the Rust twin of
-/// `lexer.aipl`'s `SpanStr`, and what a declaration carries for its own name.
+/// `builtin_lexer.aipl`'s `SpanStr`, and what a declaration carries for its own name.
 ///
 /// The two halves are one value because every consumer of a name wants both and
 /// neither is derivable on its own: a diagnostic renders `span` against the
@@ -19,7 +19,7 @@ pub type Span = std::ops::Range<usize>;
 ///
 /// **Its invariant is `text == src[span]`** for the source it was built from.
 /// Nothing enforces that here, because the AST is built by the dogfooded parser
-/// (which builds every one through `lexer.aipl`'s `span_str`, the only
+/// (which builds every one through `builtin_lexer.aipl`'s `span_str`, the only
 /// constructor there); this side only mirrors the result across the FFI.
 ///
 /// A hand-written twin rather than a marshaled foreign type on purpose: when

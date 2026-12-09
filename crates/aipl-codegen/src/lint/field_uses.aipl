@@ -26,6 +26,7 @@ import {
     starts_with,
     value_or,
 } from builtins;
+import { ParseError } from "../../../aipl-mono/src/builtin_grammar.aipl";
 import {
     Expr,
     ForPattern,
@@ -43,7 +44,6 @@ import {
     field_reads,
     read,
 } from "../expr.aipl";
-import { ParseError } from "../grammar.aipl";
 import { lower_aipl_block_surface } from "../grammar_aipl.aipl";
 import { pat_bindings } from "../pat.aipl";
 

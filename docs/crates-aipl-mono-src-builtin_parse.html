@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>crates/aipl-codegen/src/parse.aipl — AIPL</title>
+    <title>crates/aipl-mono/src/builtin_parse.aipl — AIPL</title>
     <link rel="stylesheet" href="style.css">
   </head>
   <body>
@@ -12,9 +12,9 @@
     </header>
     <main>
 
-      <h1><code>crates/aipl-codegen/src/parse.aipl</code></h1>
+      <h1><code>crates/aipl-mono/src/builtin_parse.aipl</code></h1>
 
-      <div class="module-doc"><p>The parser driver: one function that interprets a <code>Grammar</code> (see <code>grammar.aipl</code>) over a token stream (see <code>lexer.aipl</code>) and yields a lossless <code>Cst</code> (see <code>cst.aipl</code>), plus a second pass that lowers that tree to the caller's own AST through each production's <code>build</code>. Together they are the upper half of a front end whose lower half is already data-driven: a language is a <code>TokenRule[]</code> and a <code>Grammar</code>, and nothing else.</p><p><strong>PEG, not LR.</strong> <code>OneOf</code> commits to its first matching alternative, so a grammar is unambiguous by construction and a failed alternative simply backtracks. Two consequences the driver has to handle, and does:</p><ul><li><em>Left recursion does not work.</em> <code>expr -&gt; expr &quot;+&quot; term</code> would call itself at the same position forever. Binary operators are spelled with <code>Climb</code> instead, which is why that rule exists.</li><li><em>Errors need furthest-failure tracking.</em> Backtracking throws away the position where a parse got the furthest, which is nearly always where the mistake is. Every rule threads a <code>Far</code> — the deepest position anything was expected at, and the set of things expected there — through both success and failure, so the reported error is the deepest one, not the last.</li></ul><p><strong>Recovery is opt-in, per rule, with <code>Expect</code>.</strong> A grammar that has already committed — after a keyword that opens one form only — wraps what must come next in <code>Expect</code>. A miss there is recorded as an error and the parse carries on as though the token had been written, so <code>parse_cst_recovering</code> can return every such error in a file, and no enclosing choice goes looking for another way through. A parse that succeeds reports the misses on the path it took; one that does not — it misses, or a <code>Refuse</code> ends it — reports every miss it met, then the failure. See <code>Expect</code> in <code>grammar.aipl</code> for the contract, and <code>match_expect</code> for the mechanics.</p><p><strong>Two passes, not one.</strong> <code>parse_cst</code> builds the tree; <code>lower</code> walks it calling <code>build</code>. Lowering during the parse would run a production's <code>build</code> inside speculative alternatives that then backtrack — wasted allocation at best, and at worst a <code>build</code> that legitimately fails aborting a parse that should simply have tried the next alternative. <code>parse</code> is the two in sequence.</p><p>Costs worth knowing before this drives something large: trivia is attached by scanning the trivia list for each consumed token, so a parse is O(tokens × trivia); and with no memoization a heavily-backtracking grammar can be exponential. Both are answered later in the plan — FIRST sets remove most backtracking — and neither matters at the sizes here.</p></div>
+      <div class="module-doc"><p>The parser driver: one function that interprets a <code>Grammar</code> (see <code>builtin_grammar.aipl</code>) over a token stream (see <code>builtin_lexer.aipl</code>) and yields a lossless <code>Cst</code> (see <code>builtin_cst.aipl</code>), plus a second pass that lowers that tree to the caller's own AST through each production's <code>build</code>. Together they are the upper half of a front end whose lower half is already data-driven: a language is a <code>TokenRule[]</code> and a <code>Grammar</code>, and nothing else.</p><p><strong>PEG, not LR.</strong> <code>OneOf</code> commits to its first matching alternative, so a grammar is unambiguous by construction and a failed alternative simply backtracks. Two consequences the driver has to handle, and does:</p><ul><li><em>Left recursion does not work.</em> <code>expr -&gt; expr &quot;+&quot; term</code> would call itself at the same position forever. Binary operators are spelled with <code>Climb</code> instead, which is why that rule exists.</li><li><em>Errors need furthest-failure tracking.</em> Backtracking throws away the position where a parse got the furthest, which is nearly always where the mistake is. Every rule threads a <code>Far</code> — the deepest position anything was expected at, and the set of things expected there — through both success and failure, so the reported error is the deepest one, not the last.</li></ul><p><strong>Recovery is opt-in, per rule, with <code>Expect</code>.</strong> A grammar that has already committed — after a keyword that opens one form only — wraps what must come next in <code>Expect</code>. A miss there is recorded as an error and the parse carries on as though the token had been written, so <code>parse_cst_recovering</code> can return every such error in a file, and no enclosing choice goes looking for another way through. A parse that succeeds reports the misses on the path it took; one that does not — it misses, or a <code>Refuse</code> ends it — reports every miss it met, then the failure. See <code>Expect</code> in <code>builtin_grammar.aipl</code> for the contract, and <code>match_expect</code> for the mechanics.</p><p><strong>Two passes, not one.</strong> <code>parse_cst</code> builds the tree; <code>lower</code> walks it calling <code>build</code>. Lowering during the parse would run a production's <code>build</code> inside speculative alternatives that then backtrack — wasted allocation at best, and at worst a <code>build</code> that legitimately fails aborting a parse that should simply have tried the next alternative. <code>parse</code> is the two in sequence.</p><p>Costs worth knowing before this drives something large: trivia is attached by scanning the trivia list for each consumed token, so a parse is O(tokens × trivia); and with no memoization a heavily-backtracking grammar can be exponential. Both are answered later in the plan — FIRST sets remove most backtracking — and neither matters at the sizes here.</p></div>
 
 
 
@@ -289,7 +289,7 @@
             <a class="anchor" href="#item-refused">refused</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn refused(error: ParseError, __spat$6785: Far) -&#62; Abort</code></pre>
+          <pre class="signature"><code>fn refused(error: ParseError, __spat$6857: Far) -&#62; Abort</code></pre>
 
           <div class="doc"><p>The <code>Abort</code> for a refusal: an error in the input, with what <code>far</code> had recorded.</p></div>
 
@@ -356,7 +356,7 @@
 
             <li><code>toks: Token&#60;K&#62;[]</code>
 
-              <div class="doc"><p>The tokens. Every one carries its own text (a <code>SpanStr</code>, see <code>lexer.aipl</code>), so matching a rule spelling reads the token and nothing else: the source itself is not needed here.</p></div>
+              <div class="doc"><p>The tokens. Every one carries its own text (a <code>SpanStr</code>, see <code>builtin_lexer.aipl</code>), so matching a rule spelling reads the token and nothing else: the source itself is not needed here.</p></div>
 
             </li>
 
@@ -552,7 +552,7 @@
           </h3>
           <pre class="signature"><code>fn tok_text&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, i: u64) -&#62; str</code></pre>
 
-          <div class="doc"><p>The source text of token <code>i</code>, or <code>&quot;&quot;</code> past the end. Empty is a safe sentinel because no matcher in <code>lexer.aipl</code> ever produces an empty token.</p></div>
+          <div class="doc"><p>The source text of token <code>i</code>, or <code>&quot;&quot;</code> past the end. Empty is a safe sentinel because no matcher in <code>builtin_lexer.aipl</code> ever produces an empty token.</p></div>
 
 
 
@@ -801,7 +801,7 @@
           </h3>
           <pre class="signature"><code>fn match_many&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, sub: LinkedRule&#60;K&#62;, min: u64, max: u64?, sep: LinkedRule&#60;K&#62;?, trailing_sep: bool, leading_sep: bool, nested_in: (LinkedRule&#60;K&#62;, LinkedRule&#60;K&#62;)?, group: u64?, pos: u64, cur: u64, far: Far) -&#62; Step!Abort</code></pre>
 
-          <div class="doc"><p><code>sub</code> until it stops matching, at least <code>min</code> times — and, with a <code>sep</code>, with that separator between consecutive items.</p><p>A rule that can match empty input would repeat forever here, and AIPL has no <code>break</code> to escape with — so a zero-width iteration is refused outright, the same invariant <code>lexer.aipl</code> keeps by having no matcher accept empty input. It is a grammar bug, reported as one rather than hung on.</p><p>The separated case is the same loop with one step in front of each item after the first. What the separator matched is held back until an item follows it, because a separator with nothing after it is only part of the list when <code>trailing_sep</code> says so; otherwise the position rewinds to before it and the enclosing rule is the one that complains — which is how <code>[1, 2,]</code> can be either the list or a list followed by a stray comma.</p></div>
+          <div class="doc"><p><code>sub</code> until it stops matching, at least <code>min</code> times — and, with a <code>sep</code>, with that separator between consecutive items.</p><p>A rule that can match empty input would repeat forever here, and AIPL has no <code>break</code> to escape with — so a zero-width iteration is refused outright, the same invariant <code>builtin_lexer.aipl</code> keeps by having no matcher accept empty input. It is a grammar bug, reported as one rather than hung on.</p><p>The separated case is the same loop with one step in front of each item after the first. What the separator matched is held back until an item follows it, because a separator with nothing after it is only part of the list when <code>trailing_sep</code> says so; otherwise the position rewinds to before it and the enclosing rule is the one that complains — which is how <code>[1, 2,]</code> can be either the list or a list followed by a stray comma.</p></div>
 
 
           <ul class="slots">
@@ -1139,7 +1139,7 @@
           </h3>
           <pre class="signature"><code>fn pruned&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, i: u64, pos: u64, expect_as: str, far: Far) -&#62; Step</code></pre>
 
-          <div class="doc"><p>The <code>Step</code> a pruned production yields — the one its rule would have produced, without running it.</p><p>A pruned production cannot consume the token at <code>pos</code>, so it cannot fail any deeper than <code>pos</code>; that is exactly the branch of <code>match_prod</code> where a label replaces what the production's insides expected. So for a <em>labelled</em> production this is observationally identical to attempting it.</p><p>A transparent one has no label to record, and what it would have recorded is its insides' expectations at <code>pos</code> — which pruning skips over. That is a real difference and it is confined to the expected-set of an error reported at this exact position; see <code>label_sets</code> in <code>ebnf.aipl</code> for the exact version.</p></div>
+          <div class="doc"><p>The <code>Step</code> a pruned production yields — the one its rule would have produced, without running it.</p><p>A pruned production cannot consume the token at <code>pos</code>, so it cannot fail any deeper than <code>pos</code>; that is exactly the branch of <code>match_prod</code> where a label replaces what the production's insides expected. So for a <em>labelled</em> production this is observationally identical to attempting it.</p><p>A transparent one has no label to record, and what it would have recorded is its insides' expectations at <code>pos</code> — which pruning skips over. That is a real difference and it is confined to the expected-set of an error reported at this exact position; see <code>label_sets</code> in <code>builtin_ebnf.aipl</code> for the exact version.</p></div>
 
 
 
@@ -1277,7 +1277,7 @@
             <a class="anchor" href="#item-error_at">error_at</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn error_at&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, src: str, __spat$49468: Far) -&#62; ParseError</code></pre>
+          <pre class="signature"><code>fn error_at&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, src: str, __spat$49578: Far) -&#62; ParseError</code></pre>
 
           <div class="doc"><p>The error a furthest failure describes: what was expected there, and what was found instead. The span is the offending token's (or the empty span at the end of the source), which is what <code>caret_block.aipl</code> renders the underline from.</p></div>
 
@@ -1307,7 +1307,7 @@
             <a class="anchor" href="#item-finished">finished</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn finished&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, src: str, __spat$57975: Step) -&#62; Recovered!ParseError</code></pre>
+          <pre class="signature"><code>fn finished&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, src: str, __spat$58085: Step) -&#62; Recovered!ParseError</code></pre>
 
           <div class="doc"><p>What a parse that ran to a result made of it: the tree and its errors, or the failure that ended it with the <code>Expect</code>s met on the way.</p></div>
 
@@ -1322,7 +1322,7 @@
             <a class="anchor" href="#item-stopped">stopped</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn stopped&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, src: str, __spat$59278: Abort) -&#62; Recovered!ParseError</code></pre>
+          <pre class="signature"><code>fn stopped&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, src: str, __spat$59388: Abort) -&#62; Recovered!ParseError</code></pre>
 
           <div class="doc"><p>A parse that a <code>Refuse</code> ended: the input's error, after the <code>Expect</code>s met before it. Anything else that aborts is the grammar's fault, and the call's.</p></div>
 
@@ -1412,7 +1412,7 @@
             <a class="anchor" href="#item-lower_children">lower_children</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lower_children&#60;K: variant, A: any&#62;(src: str, __spat$64700: Parts, prods: Production&#60;K, A&#62;[]) -&#62; A[]!ParseError</code></pre>
+          <pre class="signature"><code>fn lower_children&#60;K: variant, A: any&#62;(src: str, __spat$64810: Parts, prods: Production&#60;K, A&#62;[]) -&#62; A[]!ParseError</code></pre>
 
           <div class="doc"><p>The children in <code>parts</code> lowered, in order. <code>parts</code> is the one walk of a node's direct kids (<code>Cst.parts</code>), which splices groups away, so a production that wraps a bracket pair hands its <code>build</code> the same children it would without one — and walking once is what stops each <code>build</code> from rebuilding the same list.</p></div>
 
@@ -1535,7 +1535,7 @@
             <a class="anchor" href="#item-build_node">build_node</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn build_node(src: str, __spat$105208: Parts, kids: Node[]) -&#62; Node</code></pre>
+          <pre class="signature"><code>fn build_node(src: str, __spat$105318: Parts, kids: Node[]) -&#62; Node</code></pre>
 
           <div class="doc"><p>The lowering every fixture production uses: a node with no interior children is a leaf carrying its text, anything else a branch carrying its children.</p></div>
 

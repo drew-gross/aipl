@@ -1,4 +1,4 @@
-# A lexer for AIPL itself, built on the `lexer.aipl` library: it pins the
+# A lexer for AIPL itself, built on the `builtin_lexer.aipl` library: it pins the
 # library's generic `Token<K>`/`TokenRule<K>`/`lex<K>` to AIPL's own token-kind
 # variant `AiplTok` and describes AIPL's tokens as a plain `TokenRule` list.
 
@@ -43,11 +43,11 @@ import {
     lex_kinds,
     lex_scoped,
     span_str,
-} from "./lexer.aipl";
+} from "../../aipl-mono/src/builtin_lexer.aipl";
+import { unescape, unescape_braces } from "../../aipl-mono/src/builtin_unescape.aipl";
 import { process_raw_string } from "./process_raw_string.aipl";
 import { strip_test_sections } from "./strip_test_sections.aipl";
 import { trim_prefix } from "./trim_prefix.aipl";
-import { unescape, unescape_braces } from "./unescape.aipl";
 import { to_set } from sets;
 
 // AIPL's token kinds — each arm is a kind, carrying that kind's content
@@ -571,7 +571,7 @@ pub fn aipl_rules() -> TokenRule<AiplTok>[] {
         // an opener that pushes a template mode, a closer that pops it, a `{`
         // that re-enters the *base* rules for the interpolation, and a text run
         // up to whichever of those comes first. Nothing here knows what a
-        // template is; `lexer.aipl` has no idea either.
+        // template is; `builtin_lexer.aipl` has no idea either.
         //
         // Triple-backtick before single, so ``` ``` ``` is claimed whole before
         // the single ``` ` ``` rule bites off its first backtick — the same
@@ -681,7 +681,7 @@ pub fn aipl_rules() -> TokenRule<AiplTok>[] {
 # comments and `#[allow]` markers; whitespace is skipped outright). This is the
 # compiler's dogfood entry (see `DOGFOOD_ENTRIES`): the Rust side calls it via
 # the FFI and mirrors the result into its own token types.
-# Test shorthand: the expected token at `span` in `src`. Like `lexer.aipl`'s
+# Test shorthand: the expected token at `span` in `src`. Like `builtin_lexer.aipl`'s
 # `tok`, the text is sliced from the same source the lexer was given, so an
 # expectation cannot claim text the source does not hold at that span.
 fn atok(src: str, kind: AiplTok, span: Span) -> Token<AiplTok> { kind, text: span_str(src, span) }

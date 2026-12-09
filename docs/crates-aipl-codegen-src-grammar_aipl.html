@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-codegen/src/grammar_aipl.aipl</code></h1>
 
-      <div class="module-doc"><p>AIPL's own syntax, as a <code>Grammar</code> value — the third and largest consumer of the parser library, and the one the whole thing was built for. It is the only description of the language there is: every compile runs this grammar over <code>lex_aipl.aipl</code>'s token stream, the compiler's own sources included.</p><p><strong>It is a PEG, and that shapes it.</strong> The driver has ordered choice and no left recursion, so three patterns carry most of the grammar:</p><ul><li><em>List rules</em> (<code>param_list = param | param_list COMMA param</code> in a left-recursive grammar) are one <code>Many</code> with a separator. What varies between them is whether the list may be empty and whether a trailing separator is allowed, and those are <code>min</code> and <code>trailing_sep</code> — two arguments in place of the wrapper productions each list would otherwise spell out by hand.</li><li><em>Postfix chains</em> (<code>postfix</code>, <code>base_ty</code>) are an atom followed by <code>Many(suffix)</code>, rather than a rule recursing on its own left edge.</li><li><em><code>expr binop expr</code></em> is <code>Climb</code>, whose levels are <code>op_precedence</code>'s, <code>..</code> included (level 4, between <code>==</code> and <code>&lt;</code>).</li></ul><p>What ordered choice does not do for free is pick the right alternative: it commits to the first that matches, so every choice here is written longest-first — <code>IDENT &quot;(&quot; args &quot;)&quot;</code> before <code>IDENT &quot;{&quot; fields &quot;}&quot;</code> before a bare <code>IDENT</code>, <code>let (a, b) = ..</code> before <code>let x = ..</code>. Reading a choice from the top is reading it in the order the parser tries it.</p><p>Two shapes are right-recursive on purpose:</p><ul><li><code>block_body</code>/<code>block_tail</code>. Written as <code>Many(stmt)</code> followed by an optional trailing expression, a PEG parses the trailing expression <em>twice</em> — once inside the statement alternative that then fails on its missing <code>;</code> — and that doubling compounds through nested blocks. Deciding after the expression parses it once.</li><li><code>loop_body</code> likewise. A loop body admits no trailing expression at all, which is why it is a separate rule and not <code>block</code> with a flag.</li></ul><p>Every production lowers to the AST declared in <code>ast.aipl</code>, so this file answers three questions rather than two: <em>what parses</em>, <em>the shape of the tree</em>, and <em>what it means</em>. The first two are what the <code>.test</code> blocks and the whole-corpus losslessness check verify; the third is what <code>lower_aipl_ty</code>, <code>lower_aipl_pattern</code>, <code>lower_aipl_expr</code>, <code>lower_aipl_block</code> and <code>lower_aipl_program</code> assert, each entering the grammar at the production its slice is about.</p><p>What is left of stage 5 is the bridge on the other side: a <code>Program</code> built here still cannot cross the FFI, so <code>aipl_lower_program</code> hands back a rendering for the Rust-side test to read.</p><p>The rules are written in the library's own vocabulary — <code>Then</code>, <code>OneOf</code>, <code>Many</code>, <code>Maybe</code>, <code>Term</code>, <code>Named</code>, and <code>Literal</code> under the conventional <code>Lit</code> alias — so a reader who knows <code>grammar.aipl</code> knows this file. Each rule is an <em>annotated</em> binding (<code>let x: Rule&lt;AiplTok&gt; = ..</code>) for the reason <code>grammar.aipl</code> documents: <code>Literal</code> and <code>Named</code> mention no <code>K</code>, so a rule made only of them has nothing to pin the type parameter, and the annotation is what every constructor inside resolves from.</p></div>
+      <div class="module-doc"><p>AIPL's own syntax, as a <code>Grammar</code> value — the third and largest consumer of the parser library, and the one the whole thing was built for. It is the only description of the language there is: every compile runs this grammar over <code>lex_aipl.aipl</code>'s token stream, the compiler's own sources included.</p><p><strong>It is a PEG, and that shapes it.</strong> The driver has ordered choice and no left recursion, so three patterns carry most of the grammar:</p><ul><li><em>List rules</em> (<code>param_list = param | param_list COMMA param</code> in a left-recursive grammar) are one <code>Many</code> with a separator. What varies between them is whether the list may be empty and whether a trailing separator is allowed, and those are <code>min</code> and <code>trailing_sep</code> — two arguments in place of the wrapper productions each list would otherwise spell out by hand.</li><li><em>Postfix chains</em> (<code>postfix</code>, <code>base_ty</code>) are an atom followed by <code>Many(suffix)</code>, rather than a rule recursing on its own left edge.</li><li><em><code>expr binop expr</code></em> is <code>Climb</code>, whose levels are <code>op_precedence</code>'s, <code>..</code> included (level 4, between <code>==</code> and <code>&lt;</code>).</li></ul><p>What ordered choice does not do for free is pick the right alternative: it commits to the first that matches, so every choice here is written longest-first — <code>IDENT &quot;(&quot; args &quot;)&quot;</code> before <code>IDENT &quot;{&quot; fields &quot;}&quot;</code> before a bare <code>IDENT</code>, <code>let (a, b) = ..</code> before <code>let x = ..</code>. Reading a choice from the top is reading it in the order the parser tries it.</p><p>Two shapes are right-recursive on purpose:</p><ul><li><code>block_body</code>/<code>block_tail</code>. Written as <code>Many(stmt)</code> followed by an optional trailing expression, a PEG parses the trailing expression <em>twice</em> — once inside the statement alternative that then fails on its missing <code>;</code> — and that doubling compounds through nested blocks. Deciding after the expression parses it once.</li><li><code>loop_body</code> likewise. A loop body admits no trailing expression at all, which is why it is a separate rule and not <code>block</code> with a flag.</li></ul><p>Every production lowers to the AST declared in <code>ast.aipl</code>, so this file answers three questions rather than two: <em>what parses</em>, <em>the shape of the tree</em>, and <em>what it means</em>. The first two are what the <code>.test</code> blocks and the whole-corpus losslessness check verify; the third is what <code>lower_aipl_ty</code>, <code>lower_aipl_pattern</code>, <code>lower_aipl_expr</code>, <code>lower_aipl_block</code> and <code>lower_aipl_program</code> assert, each entering the grammar at the production its slice is about.</p><p>What is left of stage 5 is the bridge on the other side: a <code>Program</code> built here still cannot cross the FFI, so <code>aipl_lower_program</code> hands back a rendering for the Rust-side test to read.</p><p>The rules are written in the library's own vocabulary — <code>Then</code>, <code>OneOf</code>, <code>Many</code>, <code>Maybe</code>, <code>Term</code>, <code>Named</code>, and <code>Literal</code> under the conventional <code>Lit</code> alias — so a reader who knows <code>builtin_grammar.aipl</code> knows this file. Each rule is an <em>annotated</em> binding (<code>let x: Rule&lt;AiplTok&gt; = ..</code>) for the reason <code>builtin_grammar.aipl</code> documents: <code>Literal</code> and <code>Named</code> mention no <code>K</code>, so a rule made only of them has nothing to pin the type parameter, and the annotation is what every constructor inside resolves from.</p></div>
 
 
 
@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>pub fn aipl_grammar() -&#62; Grammar&#60;AiplTok, Ast&#62;</code></pre>
 
-          <div class="doc"><p>AIPL's grammar: the productions the driver in <code>parse.aipl</code> parses AIPL with, starting at <code>program</code>.</p><p>Split across five builder functions purely for reading — the array they concatenate to is one flat production list, and position in it is identity (a linked <code>NamedIdx</code> and a <code>Tree</code> both name a production by its index).</p></div>
+          <div class="doc"><p>AIPL's grammar: the productions the driver in <code>builtin_parse.aipl</code> parses AIPL with, starting at <code>program</code>.</p><p>Split across five builder functions purely for reading — the array they concatenate to is one flat production list, and position in it is identity (a linked <code>NamedIdx</code> and a <code>Tree</code> both name a production by its index).</p></div>
 
 
 
@@ -829,7 +829,7 @@
             <a class="anchor" href="#item-matches_expr">matches_expr</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn matches_expr(__spat$78099: Parts, kids: Ast[], src: str, tsp: Span, sp: Span) -&#62; Expr!ParseError</code></pre>
+          <pre class="signature"><code>fn matches_expr(__spat$78248: Parts, kids: Ast[], src: str, tsp: Span, sp: Span) -&#62; Expr!ParseError</code></pre>
 
           <div class="doc"><p><code>matches (e) { P | Q }</code>: the scrutinee, and one arm per alternative with <code>true</code> for its body. The <code>false</code> of the other cases is <code>desugar.aipl</code>'s to add. An alternative binds no name, since nothing reads it: it says <code>..</code> or <code>_</code> for what it does not care about.</p></div>
 
@@ -889,7 +889,7 @@
             <a class="anchor" href="#item-shim_head">shim_head</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn shim_head(src: str, __spat$81030: Parts, sp: Span) -&#62; ShimHead!ParseError</code></pre>
+          <pre class="signature"><code>fn shim_head(src: str, __spat$81179: Parts, sp: Span) -&#62; ShimHead!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -1617,7 +1617,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-is_plain_index">is_plain_index</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn is_plain_index(__spat$124213: Expr) -&#62; bool</code></pre>
+          <pre class="signature"><code>fn is_plain_index(__spat$124362: Expr) -&#62; bool</code></pre>
 
           <div class="doc"><p>Whether <code>e</code> is cheap and pure enough to read more than once.</p></div>
 
@@ -1962,14 +1962,14 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-written_in">written_in</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn written_in(__spat$141483: Parts, src: str, skip: u64, stop: str, bare_is_case: bool) -&#62; WrittenNames</code></pre>
+          <pre class="signature"><code>fn written_in(__spat$141632: Parts, src: str, skip: u64, stop: str, bare_is_case: bool) -&#62; WrittenNames</code></pre>
 
           <div class="doc"><p>The names written in the tokens of <code>node</code> after its first <code>skip</code> and before the first <code>stop</code>.</p></div>
 
 
           <ul class="slots">
 
-            <li><code>__spat$141483: Parts</code>
+            <li><code>__spat$141632: Parts</code>
 
             </li>
 
@@ -2988,7 +2988,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-doc_lines_between">doc_lines_between</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$190199: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
+          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$190348: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
 
           <div class="doc"><p>The <code># ..</code> lines among <code>node</code>'s own tokens that start in <code>lo..hi</code>.</p></div>
 
@@ -2999,7 +2999,7 @@ if (let some(..) = target[__iset$N]) {
 
             </li>
 
-            <li><code>__spat$190199: Parts</code>
+            <li><code>__spat$190348: Parts</code>
 
             </li>
 

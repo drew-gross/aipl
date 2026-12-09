@@ -256,6 +256,27 @@ pub enum Callee {
     ReadKey,
     /// `parse(text) -> Json!str` of the `json` library — a JSON document as a `Json` tree.
     ParseJson,
+    /// The `cst` module of the parser library, which the `json` library's `parse` is written
+    /// from; no program calls it, and only the builtins' own sources import it.
+    CstModule,
+    /// The `ebnf` module of the parser library, which the `json` library's `parse` is written
+    /// from; no program calls it, and only the builtins' own sources import it.
+    EbnfModule,
+    /// The `grammar` module of the parser library, which the `json` library's `parse` is written
+    /// from; no program calls it, and only the builtins' own sources import it.
+    GrammarModule,
+    /// The `lexer` module of the parser library, which the `json` library's `parse` is written
+    /// from; no program calls it, and only the builtins' own sources import it.
+    LexerModule,
+    /// The `line_at` module of the parser library, which the `json` library's `parse` is written
+    /// from; no program calls it, and only the builtins' own sources import it.
+    LineAtModule,
+    /// The `parse` module of the parser library, which the `json` library's `parse` is written
+    /// from; no program calls it, and only the builtins' own sources import it.
+    ParseModule,
+    /// The `unescape` module of the parser library, which the `json` library's `parse` is written
+    /// from; no program calls it, and only the builtins' own sources import it.
+    UnescapeModule,
     /// `clear_terminal()` — erase the terminal and put the cursor at its top left
     /// (`!terminal`).
     ClearTerminal,
@@ -645,6 +666,13 @@ impl Callee {
         Callee::CellSet,
         Callee::ReadKey,
         Callee::ParseJson,
+        Callee::CstModule,
+        Callee::EbnfModule,
+        Callee::GrammarModule,
+        Callee::LexerModule,
+        Callee::LineAtModule,
+        Callee::ParseModule,
+        Callee::UnescapeModule,
         Callee::RandomU64,
         Callee::NowNanos,
         Callee::MonotonicNow,
@@ -910,6 +938,13 @@ impl Callee {
             Callee::ShimCellSet => "__builtin_shim_cell_set",
             Callee::ReadKey => "__builtin_read_key",
             Callee::ParseJson => "__builtin_parse_json",
+            Callee::CstModule => "__builtin_cst_module",
+            Callee::EbnfModule => "__builtin_ebnf_module",
+            Callee::GrammarModule => "__builtin_grammar_module",
+            Callee::LexerModule => "__builtin_lexer_module",
+            Callee::LineAtModule => "__builtin_line_at_module",
+            Callee::ParseModule => "__builtin_parse_module",
+            Callee::UnescapeModule => "__builtin_unescape_module",
             Callee::RandomU64 => "__builtin_random_u64",
             Callee::RandomNext => "__random_next",
             Callee::RandomSeed => "__random_seed",

@@ -27,8 +27,8 @@ import {
     map,
     not_equal as !=,
 } from builtins;
+import { ParseError } from "../../../aipl-mono/src/builtin_grammar.aipl";
 import { Call, Expr, Lambda, Let, LetMut, Shim, descendants_of_kind, written } from "../expr.aipl";
-import { ParseError } from "../grammar.aipl";
 import { lower_aipl_block_surface } from "../grammar_aipl.aipl";
 import { Function } from "../item.aipl";
 import { uses_of } from "./field_uses.aipl";

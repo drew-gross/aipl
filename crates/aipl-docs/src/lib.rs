@@ -33,7 +33,7 @@
 //! ```
 //!
 //! **Everything lands in one flat directory**, and pages are named after a
-//! slug of the source path (`crates-aipl-codegen-src-grammar.html`) rather than
+//! slug of the source path (`crates-aipl-mono-src-builtin_grammar.html`) rather than
 //! mirroring the tree. That makes every link inside the site a bare file name,
 //! so the whole thing works opened straight off the filesystem, moved
 //! somewhere else, or unzipped — with no base href, no relative-path
@@ -86,7 +86,7 @@ impl std::error::Error for Error {}
 /// Write a documentation site for everything in `index` to `out`.
 ///
 /// `root` is the directory paths are shown relative to — the project root, so a
-/// page is headed `crates/aipl-codegen/src/grammar.aipl` rather than by an
+/// page is headed `crates/aipl-mono/src/builtin_grammar.aipl` rather than by an
 /// absolute path. `project` is the site's title.
 ///
 /// Existing files in `out` are overwritten; nothing else is removed, so

@@ -1,6 +1,6 @@
 # The parser driver: one function that interprets a `Grammar` (see
-# `grammar.aipl`) over a token stream (see `lexer.aipl`) and yields a lossless
-# `Cst` (see `cst.aipl`), plus a second pass that lowers that tree to the
+# `builtin_grammar.aipl`) over a token stream (see `builtin_lexer.aipl`) and yields a lossless
+# `Cst` (see `builtin_cst.aipl`), plus a second pass that lowers that tree to the
 # caller's own AST through each production's `build`. Together they are the
 # upper half of a front end whose lower half is already data-driven: a language
 # is a `TokenRule[]` and a `Grammar`, and nothing else.
@@ -25,7 +25,7 @@
 # such error in a file, and no enclosing choice goes looking for another way
 # through. A parse that succeeds reports the misses on the path it took; one that
 # does not — it misses, or a `Refuse` ends it — reports every miss it met, then
-# the failure. See `Expect` in `grammar.aipl` for the contract, and `match_expect`
+# the failure. See `Expect` in `builtin_grammar.aipl` for the contract, and `match_expect`
 # for the mechanics.
 #
 # **Two passes, not one.** `parse_cst` builds the tree; `lower` walks it calling
@@ -94,8 +94,8 @@ import {
     text,
     token_leaves,
     token_text,
-} from "./cst.aipl";
-import { First, can_start, first_sets } from "./ebnf.aipl";
+} from "./builtin_cst.aipl";
+import { First, can_start, first_sets } from "./builtin_ebnf.aipl";
 import {
     Climb,
     Const,
@@ -132,7 +132,7 @@ import {
     failure_message,
     link,
     prod_names,
-} from "./grammar.aipl";
+} from "./builtin_grammar.aipl";
 import {
     Bare,
     CharRun,
@@ -144,8 +144,8 @@ import {
     Token,
     TokenRule,
     lex,
-} from "./lexer.aipl";
-import { line_at } from "./line_at.aipl";
+} from "./builtin_lexer.aipl";
+import { line_at } from "./builtin_line_at.aipl";
 import { to_set, union, union_all } from sets;
 
 # The furthest failure seen so far: the token position nothing could be matched
@@ -216,7 +216,8 @@ struct Step {
 
 # What the driver parses against.
 struct Parser<K: variant, A: any> {
-    # The tokens. Every one carries its own text (a `SpanStr`, see `lexer.aipl`), so matching a rule
+    # The tokens. Every one carries its own text (a `SpanStr`, see `builtin_lexer.aipl`), so
+    # matching a rule
     # spelling reads the token and nothing else: the source itself is not needed here.
     toks: Token<K>[],
     # The CST children consuming each token contributes — the trivia in front of
@@ -331,7 +332,7 @@ fn first_token(kids: Cst[]) -> Span[] {
 fn miss(far: Far, pos: u64, label: str) -> Step { no(far_miss(far, pos, label), pos) }
 
 # The source text of token `i`, or `""` past the end. Empty is a safe sentinel
-# because no matcher in `lexer.aipl` ever produces an empty token.
+# because no matcher in `builtin_lexer.aipl` ever produces an empty token.
 fn tok_text<K: variant, A: any>(p: Parser<K, A>, i: u64) -> str { p.toks[i]$text$text.value_or("") }
 
 # The CST children consuming token `i` contributes: every trivia record between
@@ -580,7 +581,7 @@ fn match_one_of<K: variant, A: any>(
 #
 # A rule that can match empty input would repeat forever here, and AIPL has no
 # `break` to escape with — so a zero-width iteration is refused outright, the
-# same invariant `lexer.aipl` keeps by having no matcher accept empty input.
+# same invariant `builtin_lexer.aipl` keeps by having no matcher accept empty input.
 # It is a grammar bug, reported as one rather than hung on.
 #
 # The separated case is the same loop with one step in front of each item after
@@ -955,7 +956,7 @@ fn can_reach<K: variant, A: any>(
 # A transparent one has no label to record, and what it would have recorded is
 # its insides' expectations at `pos` — which pruning skips over. That is a real
 # difference and it is confined to the expected-set of an error reported at this
-# exact position; see `label_sets` in `ebnf.aipl` for the exact version.
+# exact position; see `label_sets` in `builtin_ebnf.aipl` for the exact version.
 fn pruned<K: variant, A: any>(p: Parser<K, A>, i: u64, pos: u64, expect_as: str, far: Far) -> Step {
     if (expect_as.is_nonempty()) { return no(far_miss(far, pos, expect_as), pos); };
     no(p.labels[i].value_or(#{}).fold(far, |f: Far, l: str| far_miss(f, pos, l)), pos)

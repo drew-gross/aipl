@@ -1,7 +1,7 @@
 # A four-operator calculator: the library's third end-to-end target, and the one
 # that exercises `Climb`. Neither earlier toy has an infix operator at all —
 # S-expressions put the operator first and JSON has none — so precedence
-# climbing was proven only by `parse.aipl`'s own unit tests, which stop at the
+# climbing was proven only by `builtin_parse.aipl`'s own unit tests, which stop at the
 # concrete tree. This one lowers through that tree and then *evaluates* the
 # result, which is the assertion that a wrong shape cannot survive.
 #
@@ -17,7 +17,7 @@
 #   - **What `Climb` hands a lowering function.** Each operand nests under the
 #     *enclosing* production's index, so a binary node arrives as two interior
 #     children with the operator between them as a direct leaf — read with
-#     `own_token_text`, which exists for exactly this (see `cst.aipl`).
+#     `own_token_text`, which exists for exactly this (see `builtin_cst.aipl`).
 #   - **A `build` that legitimately fails.** An integer literal too big for an
 #     `i64` is a lowering error, not a parse error, and it propagates out of
 #     `parse` unchanged. That is the case the two-pass design was chosen for: run
@@ -49,9 +49,8 @@ import {
     wrapping_mul_assign as *=,
     wrapping_sub as -,
 } from builtins;
-import { Cst, Parts, own_token_text, show, span, text } from "./cst.aipl";
-import { ebnf, show_first_sets } from "./ebnf.aipl";
-import { render_cst } from "./format.aipl";
+import { Cst, Parts, own_token_text, show, span, text } from "../../aipl-mono/src/builtin_cst.aipl";
+import { ebnf, show_first_sets } from "../../aipl-mono/src/builtin_ebnf.aipl";
 import {
     Climb,
     Grammar,
@@ -69,9 +68,18 @@ import {
     TryMk,
     failure_message,
     prod_names,
-} from "./grammar.aipl";
-import { Bare, CharRun, Int, LexResult, OneChar, TokenRule, lex } from "./lexer.aipl";
-import { parse, parse_cst } from "./parse.aipl";
+} from "../../aipl-mono/src/builtin_grammar.aipl";
+import {
+    Bare,
+    CharRun,
+    Int,
+    LexResult,
+    OneChar,
+    TokenRule,
+    lex,
+} from "../../aipl-mono/src/builtin_lexer.aipl";
+import { parse, parse_cst } from "../../aipl-mono/src/builtin_parse.aipl";
+import { render_cst } from "./format.aipl";
 import { to_set } from sets;
 
 # Two token kinds: digit runs, and every one-character operator or bracket. The

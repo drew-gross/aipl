@@ -27,6 +27,7 @@ import {
     split,
     value_or,
 } from builtins;
+import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import { Unresolved } from "./builtin_table.aipl";
 import { Call, Expr, Ident, Spelled, descendants, map_subexprs } from "./expr.aipl";
 import { filled_type_defaults } from "./fill_type_defaults.aipl";
@@ -48,7 +49,6 @@ import {
     roots,
     show_item,
 } from "./item.aipl";
-import { SpanStr } from "./lexer.aipl";
 import {
     Diagnostic,
     LoadedFile,

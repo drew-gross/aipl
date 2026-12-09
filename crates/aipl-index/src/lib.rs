@@ -985,8 +985,15 @@ fn helper(n: i64) !prints -> i64 {
         hosted();
         for each in aipl_syntax::builtin::Builtin::all() {
             let name = each.name();
-            let found =
-                builtin(each.library, name).unwrap_or_else(|| panic!("`{name}` has no definition"));
+            let Some(found) = builtin(each.library, name) else {
+                // An internal builtin that is a whole module (`cst_module`) defines no function of
+                // its import name.
+                assert!(
+                    !each.is_public() && each.is_aipl_implemented(),
+                    "`{name}` has no definition"
+                );
+                continue;
+            };
             assert_eq!(found.file.is_some(), each.is_aipl_implemented(), "`{name}`");
             assert_eq!(found.symbol.name, name);
             assert!(
@@ -1097,8 +1104,8 @@ mod corpus {
         assert!(symbols > 2000, "only found {symbols} symbols");
     }
 
-    /// Go-to-definition across the parser library's real files: `parse.aipl`
-    /// imports `Literal` from `grammar.aipl`, and the index finds the variant
+    /// Go-to-definition across the parser library's real files: `builtin_parse.aipl`
+    /// imports `Literal` from `builtin_grammar.aipl`, and the index finds the variant
     /// case it names.
     #[test]
     fn resolves_a_real_cross_file_import() {
@@ -1106,27 +1113,33 @@ mod corpus {
         let src_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .expect("crates dir")
-            .join("aipl-codegen")
+            .join("aipl-mono")
             .join("src");
         let mut index = Index::new();
-        for name in ["parse.aipl", "grammar.aipl", "cst.aipl"] {
+        for name in [
+            "builtin_parse.aipl",
+            "builtin_grammar.aipl",
+            "builtin_cst.aipl",
+        ] {
             let path = src_dir.join(name);
             let src = std::fs::read_to_string(&path).expect("read");
             index.add(path, &src).expect("indexes");
         }
 
-        let parse = index.file(src_dir.join("parse.aipl")).expect("parse.aipl");
+        let parse = index
+            .file(src_dir.join("builtin_parse.aipl"))
+            .expect("builtin_parse.aipl");
         let (path, sym) = index
             .definition_of(parse, "Literal")
             .expect("Literal resolves");
-        assert_eq!(path, src_dir.join("grammar.aipl"));
+        assert_eq!(path, src_dir.join("builtin_grammar.aipl"));
         assert_eq!(sym.kind, SymbolKind::Case);
         assert_eq!(sym.parent.as_deref(), Some("Rule"));
         assert_eq!(sym.detail, "Literal(str)");
 
         // A function, with the doc a hover would show.
         let (path, link) = index.definition_of(parse, "link").expect("link resolves");
-        assert_eq!(path, src_dir.join("grammar.aipl"));
+        assert_eq!(path, src_dir.join("builtin_grammar.aipl"));
         assert_eq!(link.kind, SymbolKind::Function);
         assert!(link.is_pub);
         let doc = link.doc.as_deref().expect("link is documented");

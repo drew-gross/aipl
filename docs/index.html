@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">274 files, 2787 items.</p>
+      <p class="summary">274 files, 2793 items.</p>
 
       <ul class="files">
 
@@ -154,7 +154,7 @@
           <p class="file-summary">Every importable builtin: which tag it is, where its signature and documentation come from, what else its source exports, and the library an import takes it from.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-builtin_table.html#private">123 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-builtin_table.html#private">122 private</a></span>
 
 
           <ul class="items">
@@ -356,116 +356,6 @@
         </li>
 
         <li>
-          <a class="file" href="crates-aipl-codegen-src-cst.html">crates/aipl-codegen/src/cst.aipl</a>
-
-          <p class="file-summary">The tree the parser driver (<code>parse.aipl</code>) builds: a <em>concrete</em> syntax tree, lossless by construction. Every byte of the parsed source is covered by exactly one leaf — <code>Leaf</code> for a token the grammar matched, <code>Trivia</code> for a comment or a run of whitespace the lexer set aside — so concatenating a tree's leaf spans in order reproduces the source byte for byte (<code>text</code>). That is what a formatter generator needs and what an AST cannot give it: an AST has already thrown away the text that carries no meaning, and a formatter's whole job is to put it back.</p>
-
-
-          <span class="private-count"><a href="crates-aipl-codegen-src-cst.html#private">11 private</a></span>
-
-
-          <ul class="items">
-
-            <li>
-              <a href="crates-aipl-codegen-src-cst.html#item-Cst"><code>Cst</code></a>
-              <span class="kind kind-variant">variant</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-cst.html#item-leaves"><code>leaves</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-cst.html#item-text"><code>text</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-cst.html#item-token_leaves"><code>token_leaves</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-cst.html#item-token_span"><code>token_span</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-cst.html#item-token_text"><code>token_text</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-cst.html#item-extent"><code>extent</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-cst.html#item-Parts"><code>Parts</code></a>
-              <span class="kind kind-struct">struct</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-cst.html#item-parts"><code>parts</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-cst.html#item-Slot"><code>Slot</code></a>
-              <span class="kind kind-variant">variant</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-cst.html#item-slots"><code>slots</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-cst.html#item-slot_text"><code>slot_text</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-cst.html#item-slot_span"><code>slot_span</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-cst.html#item-slot_child"><code>slot_child</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-cst.html#item-span"><code>span</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-cst.html#item-tok_span"><code>tok_span</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-cst.html#item-own_texts"><code>own_texts</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-cst.html#item-own_token_text"><code>own_token_text</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-cst.html#item-show"><code>show</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-          </ul>
-
-        </li>
-
-        <li>
           <a class="file" href="crates-aipl-codegen-src-dedent.html">crates/aipl-codegen/src/dedent.aipl</a>
 
 
@@ -529,56 +419,6 @@
 
             <li>
               <a href="crates-aipl-codegen-src-doc.html#item-print"><code>print</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-          </ul>
-
-        </li>
-
-        <li>
-          <a class="file" href="crates-aipl-codegen-src-ebnf.html">crates/aipl-codegen/src/ebnf.aipl</a>
-
-          <p class="file-summary">Introspection over a <code>Grammar</code> (see <code>grammar.aipl</code>): what it <em>says</em>, rendered as EBNF, and what it can <em>start with</em>, computed as FIRST sets. Neither parses anything — both are pure functions of the grammar value, which is the whole reason the grammar is data and the driver is somewhere else.</p>
-
-
-          <span class="private-count"><a href="crates-aipl-codegen-src-ebnf.html#private">19 private</a></span>
-
-
-          <ul class="items">
-
-            <li>
-              <a href="crates-aipl-codegen-src-ebnf.html#item-ebnf"><code>ebnf</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-ebnf.html#item-First"><code>First</code></a>
-              <span class="kind kind-struct">struct</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-ebnf.html#item-first_sets"><code>first_sets</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-ebnf.html#item-rule_first"><code>rule_first</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-ebnf.html#item-can_start"><code>can_start</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-ebnf.html#item-show_first"><code>show_first</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-ebnf.html#item-show_first_sets"><code>show_first_sets</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -996,7 +836,7 @@
         <li>
           <a class="file" href="crates-aipl-codegen-src-format.html">crates/aipl-codegen/src/format.aipl</a>
 
-          <p class="file-summary">The formatter driver: one pass from a lossless <code>Cst</code> to a <code>Doc</code>, decided by the <code>Layout</code> each production carries. It is the third interpreter of a <code>Grammar</code> — after <code>parse.aipl</code>'s parser and <code>ebnf.aipl</code>'s dump — and is written the same way: the language is data, this file is the loop over it.</p>
+          <p class="file-summary">The formatter driver: one pass from a lossless <code>Cst</code> to a <code>Doc</code>, decided by the <code>Layout</code> each production carries. It is the third interpreter of a <code>Grammar</code> — after <code>builtin_parse.aipl</code>'s parser and <code>builtin_ebnf.aipl</code>'s dump — and is written the same way: the language is data, this file is the loop over it.</p>
 
 
           <span class="private-count"><a href="crates-aipl-codegen-src-format.html#private">26 private</a></span>
@@ -1031,111 +871,6 @@
 
             <li>
               <a href="crates-aipl-codegen-src-format_source.html#item-format_source"><code>format_source</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-          </ul>
-
-        </li>
-
-        <li>
-          <a class="file" href="crates-aipl-codegen-src-grammar.html">crates/aipl-codegen/src/grammar.aipl</a>
-
-          <p class="file-summary">A grammar, expressed as data. <code>Rule</code> is a PEG combinator tree — sequence, ordered choice, repetition, a rule reference — and a <code>Production</code> pairs one rule with everything the passes downstream need to know about it: the CST node name, the label errors should blame, the scope a highlighter should paint, and the function that lowers a matched node to the caller's AST. One <code>Grammar</code> is then the whole description of a language, interpreted by the driver in <code>parse.aipl</code>, exactly as <code>lexer.aipl</code> interprets a <code>TokenRule[]</code>.</p>
-
-
-          <span class="private-count"><a href="crates-aipl-codegen-src-grammar.html#private">14 private</a></span>
-
-
-          <ul class="items">
-
-            <li>
-              <a href="crates-aipl-codegen-src-grammar.html#item-ParseError"><code>ParseError</code></a>
-              <span class="kind kind-struct">struct</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-grammar.html#item-failure_message"><code>failure_message</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-grammar.html#item-Prec"><code>Prec</code></a>
-              <span class="kind kind-struct">struct</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-grammar.html#item-Rule"><code>Rule</code></a>
-              <span class="kind kind-variant">variant</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-grammar.html#item-Refusal"><code>Refusal</code></a>
-              <span class="kind kind-variant">variant</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-grammar.html#item-Build"><code>Build</code></a>
-              <span class="kind kind-variant">variant</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-grammar.html#item-ListStyle"><code>ListStyle</code></a>
-              <span class="kind kind-struct">struct</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-grammar.html#item-Layout"><code>Layout</code></a>
-              <span class="kind kind-variant">variant</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-grammar.html#item-Production"><code>Production</code></a>
-              <span class="kind kind-struct">struct</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-grammar.html#item-Grammar"><code>Grammar</code></a>
-              <span class="kind kind-struct">struct</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-grammar.html#item-LinkedRule"><code>LinkedRule</code></a>
-              <span class="kind kind-variant">variant</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-grammar.html#item-LinkedProduction"><code>LinkedProduction</code></a>
-              <span class="kind kind-variant">variant</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-grammar.html#item-LinkedGrammar"><code>LinkedGrammar</code></a>
-              <span class="kind kind-variant">variant</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-grammar.html#item-prod_names"><code>prod_names</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-grammar.html#item-show"><code>show</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-grammar.html#item-show_style"><code>show_style</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-grammar.html#item-desugar_rule"><code>desugar_rule</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-grammar.html#item-link"><code>link</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -1271,7 +1006,7 @@
         <li>
           <a class="file" href="crates-aipl-codegen-src-grammar_calc.html">crates/aipl-codegen/src/grammar_calc.aipl</a>
 
-          <p class="file-summary">A four-operator calculator: the library's third end-to-end target, and the one that exercises <code>Climb</code>. Neither earlier toy has an infix operator at all — S-expressions put the operator first and JSON has none — so precedence climbing was proven only by <code>parse.aipl</code>'s own unit tests, which stop at the concrete tree. This one lowers through that tree and then <em>evaluates</em> the result, which is the assertion that a wrong shape cannot survive.</p>
+          <p class="file-summary">A four-operator calculator: the library's third end-to-end target, and the one that exercises <code>Climb</code>. Neither earlier toy has an infix operator at all — S-expressions put the operator first and JSON has none — so precedence climbing was proven only by <code>builtin_parse.aipl</code>'s own unit tests, which stop at the concrete tree. This one lowers through that tree and then <em>evaluates</em> the result, which is the assertion that a wrong shape cannot survive.</p>
 
 
           <span class="private-count"><a href="crates-aipl-codegen-src-grammar_calc.html#private">10 private</a></span>
@@ -1854,7 +1589,7 @@
         <li>
           <a class="file" href="crates-aipl-codegen-src-lex_aipl.html">crates/aipl-codegen/src/lex_aipl.aipl</a>
 
-          <p class="file-summary">A lexer for AIPL itself, built on the <code>lexer.aipl</code> library: it pins the library's generic <code>Token&lt;K&gt;</code>/<code>TokenRule&lt;K&gt;</code>/<code>lex&lt;K&gt;</code> to AIPL's own token-kind variant <code>AiplTok</code> and describes AIPL's tokens as a plain <code>TokenRule</code> list.</p>
+          <p class="file-summary">A lexer for AIPL itself, built on the <code>builtin_lexer.aipl</code> library: it pins the library's generic <code>Token&lt;K&gt;</code>/<code>TokenRule&lt;K&gt;</code>/<code>lex&lt;K&gt;</code> to AIPL's own token-kind variant <code>AiplTok</code> and describes AIPL's tokens as a plain <code>TokenRule</code> list.</p>
 
 
           <span class="private-count"><a href="crates-aipl-codegen-src-lex_aipl.html#private">22 private</a></span>
@@ -1924,107 +1659,6 @@
 
             <li>
               <a href="crates-aipl-codegen-src-lex_aipl.html#item-aipl_token_scopes"><code>aipl_token_scopes</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-          </ul>
-
-        </li>
-
-        <li>
-          <a class="file" href="crates-aipl-codegen-src-lexer.html">crates/aipl-codegen/src/lexer.aipl</a>
-
-          <p class="file-summary">A small library for building lexers. <code>lex</code> turns source text into a flat <code>Token[]</code>, driven by an ordered <code>TokenRule[]</code> describing the language being lexed. Each rule pairs a caller-chosen <code>kind</code> label with a <code>Matcher</code> — a data-only description of one token shape (a char-class run, a list of fixed spellings, a delimited literal, ...) — so a rule set is plain data and one <code>lex</code> serves many languages; see the JSON and AIPL-flavored rule sets in the tests. At each position the <em>first</em> rule whose matcher matches wins, so order is priority: put keywords before identifiers, floats before ints. Whitespace is an ordinary rule marked <code>skip: true</code> — matched and consumed, but producing nothing. Rules marked <code>trivia: true</code> (comments, lint markers) are consumed the same way but recorded in the result's trivia side-channel, so a formatter or lint pass can find them without them cluttering the token stream. Lexing can fail: a byte no rule matches, or a matcher that matches invalid input outright (an unterminated <code>Delimited</code> token), aborts the lex with a <code>LexError</code> — a message plus the span of the offending source.</p>
-
-
-          <span class="private-count"><a href="crates-aipl-codegen-src-lexer.html#private">35 private</a></span>
-
-
-          <ul class="items">
-
-            <li>
-              <a href="crates-aipl-codegen-src-lexer.html#item-SpanStr"><code>SpanStr</code></a>
-              <span class="kind kind-struct">struct</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-lexer.html#item-span_str"><code>span_str</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-lexer.html#item-Token"><code>Token</code></a>
-              <span class="kind kind-struct">struct</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-lexer.html#item-Emit"><code>Emit</code></a>
-              <span class="kind kind-variant">variant</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-lexer.html#item-LexError"><code>LexError</code></a>
-              <span class="kind kind-struct">struct</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-lexer.html#item-Matcher"><code>Matcher</code></a>
-              <span class="kind kind-variant">variant</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-lexer.html#item-TokenRule"><code>TokenRule</code></a>
-              <span class="kind kind-struct">struct</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-lexer.html#item-LexResult"><code>LexResult</code></a>
-              <span class="kind kind-struct">struct</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-lexer.html#item-keep_skipped"><code>keep_skipped</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-lexer.html#item-ScopeSpan"><code>ScopeSpan</code></a>
-              <span class="kind kind-struct">struct</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-lexer.html#item-lex_scoped"><code>lex_scoped</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-lexer.html#item-lex_kinds"><code>lex_kinds</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-lexer.html#item-lex"><code>lex</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-          </ul>
-
-        </li>
-
-        <li>
-          <a class="file" href="crates-aipl-codegen-src-line_at.html">crates/aipl-codegen/src/line_at.aipl</a>
-
-
-
-          <ul class="items">
-
-            <li>
-              <a href="crates-aipl-codegen-src-line_at.html#item-LineAt"><code>LineAt</code></a>
-              <span class="kind kind-struct">struct</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-line_at.html#item-line_at"><code>line_at</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -4169,66 +3803,6 @@
         </li>
 
         <li>
-          <a class="file" href="crates-aipl-codegen-src-parse.html">crates/aipl-codegen/src/parse.aipl</a>
-
-          <p class="file-summary">The parser driver: one function that interprets a <code>Grammar</code> (see <code>grammar.aipl</code>) over a token stream (see <code>lexer.aipl</code>) and yields a lossless <code>Cst</code> (see <code>cst.aipl</code>), plus a second pass that lowers that tree to the caller's own AST through each production's <code>build</code>. Together they are the upper half of a front end whose lower half is already data-driven: a language is a <code>TokenRule[]</code> and a <code>Grammar</code>, and nothing else.</p>
-
-
-          <span class="private-count"><a href="crates-aipl-codegen-src-parse.html#private">60 private</a></span>
-
-
-          <ul class="items">
-
-            <li>
-              <a href="crates-aipl-codegen-src-parse.html#item-parse_cst"><code>parse_cst</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-parse.html#item-Recovered"><code>Recovered</code></a>
-              <span class="kind kind-struct">struct</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-parse.html#item-parse_cst_recovering"><code>parse_cst_recovering</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-parse.html#item-Prepared"><code>Prepared</code></a>
-              <span class="kind kind-struct">struct</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-parse.html#item-prepare"><code>prepare</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-parse.html#item-parse_prepared"><code>parse_prepared</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-parse.html#item-parse_prepared_recovering"><code>parse_prepared_recovering</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-parse.html#item-lower"><code>lower</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-parse.html#item-parse"><code>parse</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-          </ul>
-
-        </li>
-
-        <li>
           <a class="file" href="crates-aipl-codegen-src-parse_and_partial_load.html">crates/aipl-codegen/src/parse_and_partial_load.aipl</a>
 
           <p class="file-summary">A source file parsed and loaded as far as the loader has been ported to AIPL.</p>
@@ -4933,34 +4507,6 @@
         </li>
 
         <li>
-          <a class="file" href="crates-aipl-codegen-src-unescape.html">crates/aipl-codegen/src/unescape.aipl</a>
-
-          <p class="file-summary">AIPL's string-escape decoder.</p>
-
-
-
-          <ul class="items">
-
-            <li>
-              <a href="crates-aipl-codegen-src-unescape.html#item-escape_text"><code>escape_text</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-unescape.html#item-unescape"><code>unescape</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-unescape.html#item-unescape_braces"><code>unescape_braces</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-          </ul>
-
-        </li>
-
-        <li>
           <a class="file" href="crates-aipl-codegen-src-walker.html">crates/aipl-codegen/src/walker.aipl</a>
 
           <p class="file-summary">The formatter's token-stream walker. It walks the token stream <code>lex_aipl</code> produces — not the AST, since the parser desugars as it builds (template literals, <code>set n++</code>, destructuring), so an AST can't be printed back faithfully — and builds a <code>Doc</code> layout tree for <code>print</code> to lay out.</p>
@@ -5493,7 +5039,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_count_while.html">crates/aipl-mono/src/builtin_count_while.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>count_while</code> builtin. The loader names this function by the canonical name <code>__builtin_count_while</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.count_while(pred)</code> resolves through the ordinary generic / higher-order machinery — the in-file name <code>count_while</code> is only for this file's own tests, which read exactly like user code. Because a builtin's body may call other builtins (loaded through the real loader), this is also the shared helper the <code>trim_while</code> builtin and the dogfooded compiler helpers (<code>dedent</code>, and <code>lexer.aipl</code>) call.</p>
+          <p class="file-summary">The AIPL implementation of the <code>count_while</code> builtin. The loader names this function by the canonical name <code>__builtin_count_while</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.count_while(pred)</code> resolves through the ordinary generic / higher-order machinery — the in-file name <code>count_while</code> is only for this file's own tests, which read exactly like user code. Because a builtin's body may call other builtins (loaded through the real loader), this is also the shared helper the <code>trim_while</code> builtin and the dogfooded compiler helpers (<code>dedent</code>, and <code>builtin_lexer.aipl</code>) call.</p>
 
 
 
@@ -5501,6 +5047,116 @@
 
             <li>
               <a href="crates-aipl-mono-src-builtin_count_while.html#item-count_while"><code>count_while</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-mono-src-builtin_cst.html">crates/aipl-mono/src/builtin_cst.aipl</a>
+
+          <p class="file-summary">The tree the parser driver (<code>builtin_parse.aipl</code>) builds: a <em>concrete</em> syntax tree, lossless by construction. Every byte of the parsed source is covered by exactly one leaf — <code>Leaf</code> for a token the grammar matched, <code>Trivia</code> for a comment or a run of whitespace the lexer set aside — so concatenating a tree's leaf spans in order reproduces the source byte for byte (<code>text</code>). That is what a formatter generator needs and what an AST cannot give it: an AST has already thrown away the text that carries no meaning, and a formatter's whole job is to put it back.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-mono-src-builtin_cst.html#private">11 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_cst.html#item-Cst"><code>Cst</code></a>
+              <span class="kind kind-variant">variant</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_cst.html#item-leaves"><code>leaves</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_cst.html#item-text"><code>text</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_cst.html#item-token_leaves"><code>token_leaves</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_cst.html#item-token_span"><code>token_span</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_cst.html#item-token_text"><code>token_text</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_cst.html#item-extent"><code>extent</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_cst.html#item-Parts"><code>Parts</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_cst.html#item-parts"><code>parts</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_cst.html#item-Slot"><code>Slot</code></a>
+              <span class="kind kind-variant">variant</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_cst.html#item-slots"><code>slots</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_cst.html#item-slot_text"><code>slot_text</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_cst.html#item-slot_span"><code>slot_span</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_cst.html#item-slot_child"><code>slot_child</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_cst.html#item-span"><code>span</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_cst.html#item-tok_span"><code>tok_span</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_cst.html#item-own_texts"><code>own_texts</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_cst.html#item-own_token_text"><code>own_token_text</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_cst.html#item-show"><code>show</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -5609,6 +5265,56 @@
 
             <li>
               <a href="crates-aipl-mono-src-builtin_drop_n.html#item-drop_n"><code>drop_n</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-mono-src-builtin_ebnf.html">crates/aipl-mono/src/builtin_ebnf.aipl</a>
+
+          <p class="file-summary">Introspection over a <code>Grammar</code> (see <code>builtin_grammar.aipl</code>): what it <em>says</em>, rendered as EBNF, and what it can <em>start with</em>, computed as FIRST sets. Neither parses anything — both are pure functions of the grammar value, which is the whole reason the grammar is data and the driver is somewhere else.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-mono-src-builtin_ebnf.html#private">19 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_ebnf.html#item-ebnf"><code>ebnf</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_ebnf.html#item-First"><code>First</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_ebnf.html#item-first_sets"><code>first_sets</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_ebnf.html#item-rule_first"><code>rule_first</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_ebnf.html#item-can_start"><code>can_start</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_ebnf.html#item-show_first"><code>show_first</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_ebnf.html#item-show_first_sets"><code>show_first_sets</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -5945,6 +5651,111 @@
 
             <li>
               <a href="crates-aipl-mono-src-builtin_fold.html#item-fold"><code>fold</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-mono-src-builtin_grammar.html">crates/aipl-mono/src/builtin_grammar.aipl</a>
+
+          <p class="file-summary">A grammar, expressed as data. <code>Rule</code> is a PEG combinator tree — sequence, ordered choice, repetition, a rule reference — and a <code>Production</code> pairs one rule with everything the passes downstream need to know about it: the CST node name, the label errors should blame, the scope a highlighter should paint, and the function that lowers a matched node to the caller's AST. One <code>Grammar</code> is then the whole description of a language, interpreted by the driver in <code>builtin_parse.aipl</code>, exactly as <code>builtin_lexer.aipl</code> interprets a <code>TokenRule[]</code>.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-mono-src-builtin_grammar.html#private">14 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_grammar.html#item-ParseError"><code>ParseError</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_grammar.html#item-failure_message"><code>failure_message</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_grammar.html#item-Prec"><code>Prec</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_grammar.html#item-Rule"><code>Rule</code></a>
+              <span class="kind kind-variant">variant</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_grammar.html#item-Refusal"><code>Refusal</code></a>
+              <span class="kind kind-variant">variant</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_grammar.html#item-Build"><code>Build</code></a>
+              <span class="kind kind-variant">variant</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_grammar.html#item-ListStyle"><code>ListStyle</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_grammar.html#item-Layout"><code>Layout</code></a>
+              <span class="kind kind-variant">variant</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_grammar.html#item-Production"><code>Production</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_grammar.html#item-Grammar"><code>Grammar</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_grammar.html#item-LinkedRule"><code>LinkedRule</code></a>
+              <span class="kind kind-variant">variant</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_grammar.html#item-LinkedProduction"><code>LinkedProduction</code></a>
+              <span class="kind kind-variant">variant</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_grammar.html#item-LinkedGrammar"><code>LinkedGrammar</code></a>
+              <span class="kind kind-variant">variant</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_grammar.html#item-prod_names"><code>prod_names</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_grammar.html#item-show"><code>show</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_grammar.html#item-show_style"><code>show_style</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_grammar.html#item-desugar_rule"><code>desugar_rule</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_grammar.html#item-link"><code>link</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -6333,6 +6144,107 @@
         </li>
 
         <li>
+          <a class="file" href="crates-aipl-mono-src-builtin_lexer.html">crates/aipl-mono/src/builtin_lexer.aipl</a>
+
+          <p class="file-summary">A small library for building lexers. <code>lex</code> turns source text into a flat <code>Token[]</code>, driven by an ordered <code>TokenRule[]</code> describing the language being lexed. Each rule pairs a caller-chosen <code>kind</code> label with a <code>Matcher</code> — a data-only description of one token shape (a char-class run, a list of fixed spellings, a delimited literal, ...) — so a rule set is plain data and one <code>lex</code> serves many languages; see the JSON and AIPL-flavored rule sets in the tests. At each position the <em>first</em> rule whose matcher matches wins, so order is priority: put keywords before identifiers, floats before ints. Whitespace is an ordinary rule marked <code>skip: true</code> — matched and consumed, but producing nothing. Rules marked <code>trivia: true</code> (comments, lint markers) are consumed the same way but recorded in the result's trivia side-channel, so a formatter or lint pass can find them without them cluttering the token stream. Lexing can fail: a byte no rule matches, or a matcher that matches invalid input outright (an unterminated <code>Delimited</code> token), aborts the lex with a <code>LexError</code> — a message plus the span of the offending source.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-mono-src-builtin_lexer.html#private">35 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_lexer.html#item-SpanStr"><code>SpanStr</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_lexer.html#item-span_str"><code>span_str</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_lexer.html#item-Token"><code>Token</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_lexer.html#item-Emit"><code>Emit</code></a>
+              <span class="kind kind-variant">variant</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_lexer.html#item-LexError"><code>LexError</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_lexer.html#item-Matcher"><code>Matcher</code></a>
+              <span class="kind kind-variant">variant</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_lexer.html#item-TokenRule"><code>TokenRule</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_lexer.html#item-LexResult"><code>LexResult</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_lexer.html#item-keep_skipped"><code>keep_skipped</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_lexer.html#item-ScopeSpan"><code>ScopeSpan</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_lexer.html#item-lex_scoped"><code>lex_scoped</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_lexer.html#item-lex_kinds"><code>lex_kinds</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_lexer.html#item-lex"><code>lex</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-mono-src-builtin_line_at.html">crates/aipl-mono/src/builtin_line_at.aipl</a>
+
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_line_at.html#item-LineAt"><code>LineAt</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_line_at.html#item-line_at"><code>line_at</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
           <a class="file" href="crates-aipl-mono-src-builtin_map_err.html">crates/aipl-mono/src/builtin_map_err.aipl</a>
 
           <p class="file-summary">The AIPL implementation of the <code>map_err</code> builtin. The loader names this function by the canonical name <code>__builtin_map_err</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>r.map_err(f)</code> specializes through the ordinary generic / higher-order machinery — the in-file name <code>map_err</code> is only for this file's own tests, which read exactly like user code.</p>
@@ -6550,6 +6462,66 @@
 
             <li>
               <a href="crates-aipl-mono-src-builtin_pad.html#item-pad"><code>pad</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-mono-src-builtin_parse.html">crates/aipl-mono/src/builtin_parse.aipl</a>
+
+          <p class="file-summary">The parser driver: one function that interprets a <code>Grammar</code> (see <code>builtin_grammar.aipl</code>) over a token stream (see <code>builtin_lexer.aipl</code>) and yields a lossless <code>Cst</code> (see <code>builtin_cst.aipl</code>), plus a second pass that lowers that tree to the caller's own AST through each production's <code>build</code>. Together they are the upper half of a front end whose lower half is already data-driven: a language is a <code>TokenRule[]</code> and a <code>Grammar</code>, and nothing else.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-mono-src-builtin_parse.html#private">60 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_parse.html#item-parse_cst"><code>parse_cst</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_parse.html#item-Recovered"><code>Recovered</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_parse.html#item-parse_cst_recovering"><code>parse_cst_recovering</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_parse.html#item-Prepared"><code>Prepared</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_parse.html#item-prepare"><code>prepare</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_parse.html#item-parse_prepared"><code>parse_prepared</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_parse.html#item-parse_prepared_recovering"><code>parse_prepared_recovering</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_parse.html#item-lower"><code>lower</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_parse.html#item-parse"><code>parse</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -6954,6 +6926,34 @@
 
             <li>
               <a href="crates-aipl-mono-src-builtin_tuple_windows.html#item-tuple_windows"><code>tuple_windows</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-mono-src-builtin_unescape.html">crates/aipl-mono/src/builtin_unescape.aipl</a>
+
+          <p class="file-summary">AIPL's string-escape decoder.</p>
+
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_unescape.html#item-escape_text"><code>escape_text</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_unescape.html#item-unescape"><code>unescape</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_unescape.html#item-unescape_braces"><code>unescape_braces</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 

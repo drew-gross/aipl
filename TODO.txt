@@ -120,6 +120,8 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  allow the whole compiler to import internal builtins, not just other builtins. Then, stop using ../../ imports for cst, lexer, etc.
+  keys should be a method of dict, not a field
   is_method_callable can be simplified to matches (User(_, true) | Builtin(..))
   fn separated() looks like it should use descendents_of_kind
   make Some/None more like constructors and less like special casey builtin functions
@@ -594,6 +596,7 @@ grammar:
   can `semicolon` 2nd arm be a plain refuse as long it's only used in last position in a OneOf? Maybe an Expect() can be an implicit Refuse for situations like this?
 
 utilities:
+  value_or_eval method for optionals that can accept a method with effects and only calls if none, then move the cache lookup outside of tried()
   set to_array method. We often want don't care about the order. Maybe it can be to_unsorted_array? along with to_ascending_array and to_descending_array maybe?
   dict keys util
   all_ok_or_errors with signature (T!E)[] -> T[]!E[]

@@ -29,6 +29,7 @@
 # which is the real check on anything changed here.
 
 import { contains, value_or } from builtins;
+import { CharRun } from "../../aipl-mono/src/builtin_lexer.aipl";
 import {
     Caps,
     Entry,
@@ -48,7 +49,6 @@ import {
     word_pat,
 } from "./highlight.aipl";
 import { IDENT_CONT, IDENT_START, S_PUNCT, S_STRING, aipl_rules } from "./lex_aipl.aipl";
-import { CharRun } from "./lexer.aipl";
 import { to_set } from sets;
 
 # One template literal as a region: the delimiter opens and closes it, and

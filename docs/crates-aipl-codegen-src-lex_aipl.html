@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-codegen/src/lex_aipl.aipl</code></h1>
 
-      <div class="module-doc"><p>A lexer for AIPL itself, built on the <code>lexer.aipl</code> library: it pins the library's generic <code>Token&lt;K&gt;</code>/<code>TokenRule&lt;K&gt;</code>/<code>lex&lt;K&gt;</code> to AIPL's own token-kind variant <code>AiplTok</code> and describes AIPL's tokens as a plain <code>TokenRule</code> list.</p></div>
+      <div class="module-doc"><p>A lexer for AIPL itself, built on the <code>builtin_lexer.aipl</code> library: it pins the library's generic <code>Token&lt;K&gt;</code>/<code>TokenRule&lt;K&gt;</code>/<code>lex&lt;K&gt;</code> to AIPL's own token-kind variant <code>AiplTok</code> and describes AIPL's tokens as a plain <code>TokenRule</code> list.</p></div>
 
 
 
@@ -1000,7 +1000,7 @@
           </h3>
           <pre class="signature"><code>fn atok(src: str, kind: AiplTok, span: Span) -&#62; Token&#60;AiplTok&#62;</code></pre>
 
-          <div class="doc"><p>Lex AIPL source into typed <code>AiplTok</code> tokens (plus the trivia side-channel: comments and <code>#[allow]</code> markers; whitespace is skipped outright). This is the compiler's dogfood entry (see <code>DOGFOOD_ENTRIES</code>): the Rust side calls it via the FFI and mirrors the result into its own token types. Test shorthand: the expected token at <code>span</code> in <code>src</code>. Like <code>lexer.aipl</code>'s <code>tok</code>, the text is sliced from the same source the lexer was given, so an expectation cannot claim text the source does not hold at that span.</p></div>
+          <div class="doc"><p>Lex AIPL source into typed <code>AiplTok</code> tokens (plus the trivia side-channel: comments and <code>#[allow]</code> markers; whitespace is skipped outright). This is the compiler's dogfood entry (see <code>DOGFOOD_ENTRIES</code>): the Rust side calls it via the FFI and mirrors the result into its own token types. Test shorthand: the expected token at <code>span</code> in <code>src</code>. Like <code>builtin_lexer.aipl</code>'s <code>tok</code>, the text is sliced from the same source the lexer was given, so an expectation cannot claim text the source does not hold at that span.</p></div>
 
 
 

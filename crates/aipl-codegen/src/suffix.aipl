@@ -2,6 +2,7 @@
 # means. One of the files the AST is declared across; see `ast.aipl`.
 
 import { Span, equal as == } from builtins;
+import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import { Builtin, ErrorOf as ErrorOfCallee, GridGet, Unresolved } from "./builtin_table.aipl";
 import {
     Call,
@@ -22,7 +23,6 @@ import {
     num,
     show_expr,
 } from "./expr.aipl";
-import { SpanStr } from "./lexer.aipl";
 import { Ty, Unit as UnitTy } from "./ty.aipl";
 
 # One postfix step, before it has a receiver to apply to. `postfix` is an atom

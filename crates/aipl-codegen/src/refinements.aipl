@@ -42,6 +42,7 @@ import {
     value_or,
     zip,
 } from builtins;
+import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import {
     Expr,
     Lambda,
@@ -74,7 +75,6 @@ import {
     roots,
     show_item,
 } from "./item.aipl";
-import { SpanStr } from "./lexer.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import {
     Any,

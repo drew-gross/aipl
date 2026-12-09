@@ -67,6 +67,7 @@ import {
     values,
     wrapping_add as +,
 } from builtins;
+import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import { companions, imported_tag, syntax_builtins } from "./builtin_files.aipl";
 import {
     BUILTINS,
@@ -110,7 +111,6 @@ import {
     Variant,
     show_item,
 } from "./item.aipl";
-import { SpanStr } from "./lexer.aipl";
 import { OperatorProblem, operator_problems } from "./operator_gate.aipl";
 import { operator_named_forms, operator_spellings } from "./operator_named_forms.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
@@ -525,8 +525,8 @@ pub fn load_files(
             none,
             "/builtins",
         )?;
-        assert(json$path.any(|path| path.ends_with("/cst.aipl")));
-        assert(json.filter(|file| file.path.ends_with("/cst.aipl"))$builtin == [false]);
+        assert(json$path.any(|path| path.ends_with("/builtin_cst.aipl")));
+        assert(json.filter(|file| file.path.ends_with("/builtin_cst.aipl"))$builtin == [true]);
 
         // What a builtin imports by path is the table's text too, and one the table lacks is not
         // looked for on the disk: no read is attempted.

@@ -12,7 +12,7 @@
 # It is a `push` and not an `extend` of a one-element sequence, which is the
 # whole reason it exists. `extend` sizes the destination to exactly
 # `old + source.len()`, so a one-element source reallocates on *every* append —
-# measured on `lexer.aipl`, 10 reallocations became 112 — while `push` grows
+# measured on `builtin_lexer.aipl`, 10 reallocations became 112 — while `push` grows
 # geometrically and needs no temporary sequence to hold the one element.
 
 import { equal as ==, is_empty, push } from builtins;

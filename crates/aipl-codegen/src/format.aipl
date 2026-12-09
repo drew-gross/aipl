@@ -1,11 +1,11 @@
 # The formatter driver: one pass from a lossless `Cst` to a `Doc`, decided by
 # the `Layout` each production carries. It is the third interpreter of a
-# `Grammar` — after `parse.aipl`'s parser and `ebnf.aipl`'s dump — and is
+# `Grammar` — after `builtin_parse.aipl`'s parser and `builtin_ebnf.aipl`'s dump — and is
 # written the same way: the language is data, this file is the loop over it.
 #
 # It works off the **concrete** tree, not the AST, and has to. An AST has
 # already thrown away the parentheses the author wrote and the comments they
-# wrote beside them, and putting those back is the whole job. `cst.aipl`
+# wrote beside them, and putting those back is the whole job. `builtin_cst.aipl`
 # guarantees the tree covers every byte of the source, so nothing here can lose
 # a comment; the worst it can do is place one badly.
 #
@@ -52,19 +52,16 @@ import {
     wrapping_add as +,
     wrapping_increment as ++,
 } from builtins;
-import { Cst, Group, Leaf, Missing, Tree, Trivia, extent, token_leaves } from "./cst.aipl";
 import {
-    Concat,
-    Doc,
-    HardLine,
-    IfBroken,
-    Indent,
-    Line,
-    SoftLine,
-    Text,
-    group,
-    print,
-} from "./doc.aipl";
+    Cst,
+    Group,
+    Leaf,
+    Missing,
+    Tree,
+    Trivia,
+    extent,
+    token_leaves,
+} from "../../aipl-mono/src/builtin_cst.aipl";
 import {
     Const,
     Grammar,
@@ -79,7 +76,19 @@ import {
     Tight,
     failure_message,
     link,
-} from "./grammar.aipl";
+} from "../../aipl-mono/src/builtin_grammar.aipl";
+import {
+    Concat,
+    Doc,
+    HardLine,
+    IfBroken,
+    Indent,
+    Line,
+    SoftLine,
+    Text,
+    group,
+    print,
+} from "./doc.aipl";
 
 # One child of a node, reduced to what layout needs from it.
 #
@@ -675,7 +684,7 @@ fn item_of(ps: Piece[], space: (str, str) -> bool) -> Item {
 // A token kind for this file's own tests. The driver reads a production's
 // `layout` and never its `rule`, so one bare kind is enough to build a grammar
 // whose trees can be written out by hand. `FKind` rather than `Kind`: a
-// test-only variant named `Kind` collides with a constructor `lexer.aipl`
+// test-only variant named `Kind` collides with a constructor `builtin_lexer.aipl`
 // declares, and the bare view drops one of the two silently.
 variant FKind = Word
 

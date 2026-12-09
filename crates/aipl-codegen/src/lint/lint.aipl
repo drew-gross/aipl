@@ -14,7 +14,7 @@ import {
     logical_not as !,
     not_equal as !=,
 } from builtins;
-import { ParseError } from "../grammar.aipl";
+import { ParseError } from "../../../aipl-mono/src/builtin_grammar.aipl";
 import { ParseFailure, aipl_parse_surface_file } from "../grammar_aipl.aipl";
 import { hoist_test_fns } from "../hoist_test_fns.aipl";
 import { SuperProgram } from "../item.aipl";

@@ -15,6 +15,7 @@ import {
     split,
     value_or,
 } from builtins;
+import { SpanStr, span_str } from "../../aipl-mono/src/builtin_lexer.aipl";
 import { Bound, show_bound } from "./bound.aipl";
 import { Builtin, ToSet, Unresolved } from "./builtin_table.aipl";
 import {
@@ -76,7 +77,6 @@ import {
     subexprs,
     written,
 } from "./expr.aipl";
-import { SpanStr, span_str } from "./lexer.aipl";
 import { Pat } from "./pat.aipl";
 import { I64 } from "./prim.aipl";
 import {

@@ -1,7 +1,7 @@
 //! The AIPL parser's entry points, and what surrounds a parse.
 //!
 //! The parser itself is written in AIPL — `crates/aipl-codegen/src/grammar_aipl.aipl`
-//! is the grammar as data, `parse.aipl` the driver that runs it, and `ast.aipl`
+//! is the grammar as data, `builtin_parse.aipl` the driver that runs it, and `ast.aipl`
 //! the tree it lowers to — and is compiled into the checked-in dogfood artifact
 //! the compiler links. This crate is the Rust side of that boundary: the hook
 //! the compiler installs to reach it (`set_parse_hook`), the lexer's token
@@ -17,7 +17,7 @@ use aipl_syntax::ast::Program;
 use aipl_syntax::{Error, Span};
 
 /// One token's span and the TextMate scope AIPL's own rule set declares for it —
-/// the Rust twin of `lexer.aipl`'s `ScopeSpan`.
+/// the Rust twin of `builtin_lexer.aipl`'s `ScopeSpan`.
 ///
 /// This is the whole of what Rust asks the lexer for. The token *kinds* used to
 /// be mirrored here too, arm for arm with `AiplTok` — 80 of them plus a coarse
@@ -31,7 +31,7 @@ pub struct ScopeSpan {
     pub scope: String,
 }
 
-/// Anything that stopped a lex. Mirrors `lexer.aipl`'s `LexError`.
+/// Anything that stopped a lex. Mirrors `builtin_lexer.aipl`'s `LexError`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LexedError {
     pub message: String,

@@ -18,6 +18,7 @@ import {
     logical_not as !,
     not_equal as !=,
 } from builtins;
+import { ParseError } from "../../../aipl-mono/src/builtin_grammar.aipl";
 import {
     Assign,
     Expr,
@@ -31,7 +32,6 @@ import {
     Unit,
     descendants_of_kind,
 } from "../expr.aipl";
-import { ParseError } from "../grammar.aipl";
 import { lower_aipl_block_surface } from "../grammar_aipl.aipl";
 import { spans_its_text } from "./lint_hit.aipl";
 

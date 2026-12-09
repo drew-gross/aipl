@@ -25,6 +25,7 @@ import {
     value_or,
     wrapping_sub as -,
 } from builtins;
+import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import {
     BUILTINS,
     BuiltinEntry,
@@ -116,7 +117,6 @@ import {
     show_item,
     synthesized_name as param_name,
 } from "./item.aipl";
-import { SpanStr } from "./lexer.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { Ctor, Pat, is_binder_name, pat_bindings } from "./pat.aipl";
 import {

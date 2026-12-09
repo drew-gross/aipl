@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>crates/aipl-codegen/src/cst.aipl — AIPL</title>
+    <title>crates/aipl-mono/src/builtin_cst.aipl — AIPL</title>
     <link rel="stylesheet" href="style.css">
   </head>
   <body>
@@ -12,9 +12,9 @@
     </header>
     <main>
 
-      <h1><code>crates/aipl-codegen/src/cst.aipl</code></h1>
+      <h1><code>crates/aipl-mono/src/builtin_cst.aipl</code></h1>
 
-      <div class="module-doc"><p>The tree the parser driver (<code>parse.aipl</code>) builds: a <em>concrete</em> syntax tree, lossless by construction. Every byte of the parsed source is covered by exactly one leaf — <code>Leaf</code> for a token the grammar matched, <code>Trivia</code> for a comment or a run of whitespace the lexer set aside — so concatenating a tree's leaf spans in order reproduces the source byte for byte (<code>text</code>). That is what a formatter generator needs and what an AST cannot give it: an AST has already thrown away the text that carries no meaning, and a formatter's whole job is to put it back.</p><p>An interior node is <code>Tree(prod, kids)</code>, where <code>prod</code> is a production's index in the grammar's <code>prods</code> array — not its name. The index is what <code>link</code> (see <code>grammar.aipl</code>) rewrites rule references into, so the driver never compares strings while parsing; <code>show</code> takes the name table when a human needs to read one.</p><p>The type is recursive <em>through an array</em>, so a <code>Cst</code> is a refcounted heap block and the array holds strong references to its element nodes — see <code>tests/cases/variants/recursive_through_array.aipl</code>.</p></div>
+      <div class="module-doc"><p>The tree the parser driver (<code>builtin_parse.aipl</code>) builds: a <em>concrete</em> syntax tree, lossless by construction. Every byte of the parsed source is covered by exactly one leaf — <code>Leaf</code> for a token the grammar matched, <code>Trivia</code> for a comment or a run of whitespace the lexer set aside — so concatenating a tree's leaf spans in order reproduces the source byte for byte (<code>text</code>). That is what a formatter generator needs and what an AST cannot give it: an AST has already thrown away the text that carries no meaning, and a formatter's whole job is to put it back.</p><p>An interior node is <code>Tree(prod, kids)</code>, where <code>prod</code> is a production's index in the grammar's <code>prods</code> array — not its name. The index is what <code>link</code> (see <code>builtin_grammar.aipl</code>) rewrites rule references into, so the driver never compares strings while parsing; <code>show</code> takes the name table when a human needs to read one.</p><p>The type is recursive <em>through an array</em>, so a <code>Cst</code> is a refcounted heap block and the array holds strong references to its element nodes — see <code>tests/cases/variants/recursive_through_array.aipl</code>.</p></div>
 
 
 
@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>variant Cst</code></pre>
 
-          <div class="doc"><p>An interior node is <code>Tree(prod, kids)</code>; a <code>Group</code> is the bracket pair a bracketed repetition matched, holding its opening kids, the kids between the and its closing kids as three runs.</p><p>A group is <em>transparent</em>: it is not a production, it lowers to nothing of its own, and <code>nodes</code> and <code>own_tokens</code> splice straight through it — so converting a <code>Then([Lit(&quot;(&quot;), x, Lit(&quot;)&quot;)])</code> into a <code>nested_in</code> leaves every <code>build</code> function reading exactly the children it read before. The only pass that sees a group is the formatter, which is the pass that needs to know where the brackets are.</p><p><code>Missing(pos, expected, unclosed)</code> is where an <code>Expect</code> found its rule absent and carried on: a marker that takes no space in the source and holds no text. <code>pos</code> is the index of the token that stood where the rule was wanted (one past the last token, at the end of the input), <code>expected</code> what could have been there, and <code>unclosed</code> the bracket left hanging there, if any — everything <code>parse.aipl</code> needs to word the error once it has the source. It is not a token and not a child, so every walk below passes over it exactly as it does trivia, and a tree holding one is a tree of broken input: to find more errors in, and never to lower.</p></div>
+          <div class="doc"><p>An interior node is <code>Tree(prod, kids)</code>; a <code>Group</code> is the bracket pair a bracketed repetition matched, holding its opening kids, the kids between the and its closing kids as three runs.</p><p>A group is <em>transparent</em>: it is not a production, it lowers to nothing of its own, and <code>nodes</code> and <code>own_tokens</code> splice straight through it — so converting a <code>Then([Lit(&quot;(&quot;), x, Lit(&quot;)&quot;)])</code> into a <code>nested_in</code> leaves every <code>build</code> function reading exactly the children it read before. The only pass that sees a group is the formatter, which is the pass that needs to know where the brackets are.</p><p><code>Missing(pos, expected, unclosed)</code> is where an <code>Expect</code> found its rule absent and carried on: a marker that takes no space in the source and holds no text. <code>pos</code> is the index of the token that stood where the rule was wanted (one past the last token, at the end of the input), <code>expected</code> what could have been there, and <code>unclosed</code> the bracket left hanging there, if any — everything <code>builtin_parse.aipl</code> needs to word the error once it has the source. It is not a token and not a child, so every walk below passes over it exactly as it does trivia, and a tree holding one is a tree of broken input: to find more errors in, and never to lower.</p></div>
 
 
 
@@ -285,7 +285,7 @@
           </h3>
           <pre class="signature"><code>pub fn slot_child(self: Slot) -&#62; u64?</code></pre>
 
-          <div class="doc"><p>The index into <code>children</code> a slot names, or <code>none</code> when it holds a token. The caller resolves it against the lowered values it was handed; the refusal for a <code>none</code> is its own, since <code>ParseError</code> is declared in <code>grammar.aipl</code>, which imports this file.</p></div>
+          <div class="doc"><p>The index into <code>children</code> a slot names, or <code>none</code> when it holds a token. The caller resolves it against the lowered values it was handed; the refusal for a <code>none</code> is its own, since <code>ParseError</code> is declared in <code>builtin_grammar.aipl</code>, which imports this file.</p></div>
 
 
 
@@ -380,7 +380,7 @@
             <a class="anchor" href="#item-through">through</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn through(self: Span, __spat$5736: Span) -&#62; Span</code></pre>
+          <pre class="signature"><code>fn through(self: Span, __spat$5760: Span) -&#62; Span</code></pre>
 
           <div class="doc"><p>The span from <code>self</code>'s start through the other span's end — what two ends of a node, a first leaf and a last, cover between them. Nothing is checked about the order: a second span that ends before <code>self</code> starts gives a span that ends before it starts, exactly as <code>a.start..b.end</code> spelled out would.</p></div>
 

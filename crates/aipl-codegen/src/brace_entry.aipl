@@ -16,6 +16,7 @@ import {
     try_map,
     value_or_err,
 } from builtins;
+import { ParseError } from "../../aipl-mono/src/builtin_grammar.aipl";
 import { Builtin, EnumDictOf } from "./builtin_table.aipl";
 import {
     ArrayLit,
@@ -39,7 +40,6 @@ import {
     num,
     show_expr,
 } from "./expr.aipl";
-import { ParseError } from "./grammar.aipl";
 import { Ctor } from "./pat.aipl";
 import { Asc, Desc, SetOrder, Unordered } from "./ty.aipl";
 

@@ -1,4 +1,4 @@
-# Introspection over a `Grammar` (see `grammar.aipl`): what it *says*, rendered
+# Introspection over a `Grammar` (see `builtin_grammar.aipl`): what it *says*, rendered
 # as EBNF, and what it can *start with*, computed as FIRST sets. Neither parses
 # anything — both are pure functions of the grammar value, which is the whole
 # reason the grammar is data and the driver is somewhere else.
@@ -12,7 +12,7 @@
 # `atom (op atom)*` with the precedence it actually uses stated in a trailing
 # `(* precedence: ... *)` comment — EBNF cannot express binding power or
 # associativity, so the honest thing is to say them rather than to imply them.
-# The dump is a *debug* rendering like `cst.aipl`'s `show`: it never fails, so a
+# The dump is a *debug* rendering like `builtin_cst.aipl`'s `show`: it never fails, so a
 # grammar can be dumped linked or unlinked (a `Named` renders as its name, a
 # `NamedIdx` as the name it indexes, or `?` when it indexes nothing).
 #
@@ -27,7 +27,7 @@
 #     could begin — which is what keeps a PEG parse near-linear without packrat
 #     memoization, and memoization needs the hash-backed dicts that do not exist
 #     yet. This file computes and proves the sets; wiring them into
-#     `parse.aipl`'s `match_one_of` is a separate change, because pruning an
+#     `builtin_parse.aipl`'s `match_one_of` is a separate change, because pruning an
 #     alternative also has to keep contributing its expectations to `Far` or the
 #     error messages get worse.
 #
@@ -89,7 +89,7 @@ import {
     desugar_rule,
     link,
     prod_names,
-} from "./grammar.aipl";
+} from "./builtin_grammar.aipl";
 import { has, set_map, to_array, to_set, union, union_all } from sets;
 
 // ---------- EBNF ----------
@@ -113,7 +113,7 @@ variant Ctx = Alt | Seq | Item
 # into `atom (op atom)*` plus a `(* precedence: ... *)` note, since EBNF cannot
 # express binding power.
 #
-# Total, like `cst.aipl`'s `show`: a grammar may be dumped linked or unlinked,
+# Total, like `builtin_cst.aipl`'s `show`: a grammar may be dumped linked or unlinked,
 # and a reference that resolves to nothing renders as `?` rather than failing.
 pub fn ebnf<K: variant, A: any>(g: Grammar<K, A>) -> str {
     let names = prod_names(g);
@@ -567,7 +567,7 @@ pub fn rule_first<K: variant>(r: LinkedRule<K>, sets: First<K>[]) -> First<K>!Pa
 }.test({
     // The message a `rule_first` failure reports — and a distinguishable string when
     // it unexpectedly succeeded, so a broken assertion says which way it broke.
-    // `grammar.aipl`'s `failure_message` is the same idea over a `str!ParseError`.
+    // `builtin_grammar.aipl`'s `failure_message` is the same idea over a `str!ParseError`.
     fn first_msg(r: LinkedRule<Tok>, sets: First<Tok>[]) -> str {
         match (rule_first(r, sets)) {
             ok(f) => `unexpectedly computed: {f.show_first()}`,
@@ -654,7 +654,7 @@ pub fn can_start<K: variant>(
 
 # `self` as one readable line: the kinds by case name, then the spellings in
 # double quotes, each set in its own order — with `<empty>` appended when the
-# rule is nullable. A debug rendering, like `cst.aipl`'s `show`.
+# rule is nullable. A debug rendering, like `builtin_cst.aipl`'s `show`.
 pub fn show_first<K: variant>(self: First<K>) -> str {
     let kinds = self.kinds.set_map(case_name).join(sep=" ");
     let texts = self.texts.set_map(|t| `"{t}"`).join(sep=" ");

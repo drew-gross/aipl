@@ -57,7 +57,7 @@ import {
 // deliberately provides none (escape meaning is a language's policy), so the
 // test borrows AIPL's own — the same `unescape` the real lexer uses — rather
 // than keeping a second copy in sync.
-import { unescape } from "./unescape.aipl";
+import { unescape } from "./builtin_unescape.aipl";
 import { has, to_set } from sets;
 
 # Matched text together with where it was matched: the two halves every
@@ -361,7 +361,7 @@ pub struct TokenRule<K> {
     # lexer and the highlighter both (`highlight.aipl` generates the second from it), rather than
     # the two drifting apart as separate descriptions. Empty means "not highlighted", which is what
     # a `skip` rule wants. The same hint on the syntactic half is `Production.scope` in
-    # `grammar.aipl`.
+    # `builtin_grammar.aipl`.
     scope: str = "",
     # Which mode this rule belongs to — see `Transition`. `0` is the base mode a
     # lex starts in, so a rule set that never mentions modes is entirely in it

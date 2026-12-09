@@ -10,7 +10,7 @@ import {
     to_str,
     wrapping_add as +,
 } from builtins;
-import { LineAt, line_at } from "./line_at.aipl";
+import { LineAt, line_at } from "../../aipl-mono/src/builtin_line_at.aipl";
 
 # The error renderer's caret-block formatter: the compiler calls this through the
 # FFI (see `install_parser_hooks`) when rendering an error with a span. Given

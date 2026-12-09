@@ -35,6 +35,7 @@ import {
     value_or,
     zip,
 } from builtins;
+import { ParseError } from "../../../aipl-mono/src/builtin_grammar.aipl";
 import { Builtin, BuiltinTag, Extend, Filter, Map, Push } from "../builtin_table.aipl";
 import {
     ArrayLit,
@@ -51,7 +52,6 @@ import {
     is_ident,
     show_expr,
 } from "../expr.aipl";
-import { ParseError } from "../grammar.aipl";
 import { lower_aipl_block_surface } from "../grammar_aipl.aipl";
 import { resolved_with_builtins } from "../resolve_callees.aipl";
 import { Ty } from "../ty.aipl";

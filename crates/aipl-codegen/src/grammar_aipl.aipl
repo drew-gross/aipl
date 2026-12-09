@@ -47,9 +47,9 @@
 #
 # The rules are written in the library's own vocabulary — `Then`, `OneOf`,
 # `Many`, `Maybe`, `Term`, `Named`, and `Literal` under the
-# conventional `Lit` alias — so a reader who knows `grammar.aipl` knows this
+# conventional `Lit` alias — so a reader who knows `builtin_grammar.aipl` knows this
 # file. Each rule is an *annotated* binding (`let x: Rule<AiplTok> = ..`) for
-# the reason `grammar.aipl` documents: `Literal` and `Named` mention no `K`, so
+# the reason `builtin_grammar.aipl` documents: `Literal` and `Named` mention no `K`, so
 # a rule made only of them has nothing to pin the type parameter, and the
 # annotation is what every constructor inside resolves from.
 
@@ -105,6 +105,69 @@ import {
     wrapping_sub as -,
     zip,
 } from builtins;
+import {
+    Cst,
+    Parts,
+    Slot,
+    extent,
+    own_texts,
+    own_token_text,
+    parts,
+    slot_child,
+    slot_span,
+    slot_text,
+    slots,
+    span,
+    text,
+    tok_span,
+    token_leaves,
+    token_span,
+} from "../../aipl-mono/src/builtin_cst.aipl";
+import {
+    Build,
+    Climb,
+    Expect,
+    Fn,
+    Grammar,
+    Inline,
+    Kid,
+    ListStyle,
+    Literal as Lit,
+    Many,
+    Maybe,
+    Mk,
+    Msg,
+    Named,
+    OneOf,
+    ParseError,
+    Prec,
+    Production,
+    Refuse,
+    Rule,
+    Term,
+    Text,
+    Then,
+    Tight,
+    TryMk,
+    prod_names,
+} from "../../aipl-mono/src/builtin_grammar.aipl";
+import {
+    LexResult,
+    SpanStr,
+    keep_skipped,
+    lex,
+    span_str,
+} from "../../aipl-mono/src/builtin_lexer.aipl";
+import {
+    Prepared,
+    Recovered,
+    lower,
+    parse,
+    parse_cst,
+    parse_prepared,
+    parse_prepared_recovering,
+    prepare,
+} from "../../aipl-mono/src/builtin_parse.aipl";
 import {
     Arms as AArms,
     Ast,
@@ -163,24 +226,6 @@ import {
     Unresolved,
     WithOrSelf,
 } from "./builtin_table.aipl";
-import {
-    Cst,
-    Parts,
-    Slot,
-    extent,
-    own_texts,
-    own_token_text,
-    parts,
-    slot_child,
-    slot_span,
-    slot_text,
-    slots,
-    span,
-    text,
-    tok_span,
-    token_leaves,
-    token_span,
-} from "./cst.aipl";
 import { desugar, desugared } from "./desugar.aipl";
 import { Doc, print } from "./doc.aipl";
 import {
@@ -250,34 +295,6 @@ import {
     unattached_test_name,
 } from "./fn_names.aipl";
 import { format_cst, render_cst } from "./format.aipl";
-import {
-    Build,
-    Climb,
-    Expect,
-    Fn,
-    Grammar,
-    Inline,
-    Kid,
-    ListStyle,
-    Literal as Lit,
-    Many,
-    Maybe,
-    Mk,
-    Msg,
-    Named,
-    OneOf,
-    ParseError,
-    Prec,
-    Production,
-    Refuse,
-    Rule,
-    Term,
-    Text,
-    Then,
-    Tight,
-    TryMk,
-    prod_names,
-} from "./grammar.aipl";
 import { hoist_test_fns } from "./hoist_test_fns.aipl";
 import {
     Attributes,
@@ -337,18 +354,7 @@ import {
     str_lit_value,
     template_segments,
 } from "./lex_aipl.aipl";
-import { LexResult, SpanStr, keep_skipped, lex, span_str } from "./lexer.aipl";
 import { operator_named_forms } from "./operator_named_forms.aipl";
-import {
-    Prepared,
-    Recovered,
-    lower,
-    parse,
-    parse_cst,
-    parse_prepared,
-    parse_prepared_recovering,
-    prepare,
-} from "./parse.aipl";
 import {
     Assign as SAssign,
     Block as PBlock,
@@ -438,7 +444,7 @@ import { written_names } from "./written_names.aipl";
 
 // ---------- the grammar ----------
 
-# AIPL's grammar: the productions the driver in `parse.aipl` parses AIPL with,
+# AIPL's grammar: the productions the driver in `builtin_parse.aipl` parses AIPL with,
 # starting at `program`.
 #
 # Split across five builder functions purely for reading — the array they
@@ -6784,7 +6790,7 @@ pub fn aipl_parses(src: str) -> bool {
     }
 }.test({
     // The same, against an analysed grammar — the path that prunes on FIRST sets.
-    // `parse.aipl` proves pruning is invisible against toy grammars; this asks the
+    // `builtin_parse.aipl` proves pruning is invisible against toy grammars; this asks the
     // same question of the real one, where the sets are large and nearly every
     // production reference is a candidate to skip.
     fn why_prepared(src: str) -> str {
@@ -6872,7 +6878,7 @@ pub fn aipl_parses(src: str) -> bool {
 
     // Items.
     assert(parses("import { map, equal as == } from builtins;"));
-    assert(parses("""import { Cst } from "./cst.aipl";"""));
+    assert(parses("""import { Cst } from "../../aipl-mono/src/builtin_cst.aipl";"""));
     assert(parses("struct P { x: i64, y: i64 = 0 }"));
     assert(parses("struct B<T: any, U: variant> { v: T, w: U }"));
     assert(parses("variant V = A | B(i64) | C(x: i64, y: i64 = 1)"));

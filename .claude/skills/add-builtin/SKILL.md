@@ -51,8 +51,9 @@ Rules that bite:
   this file. Bounds are `<T: any>` / `<T: ord>` / `<T: variant>` only.
 - **`char` has no `<`/`>` yet** (TODO.txt item 1) — write char tests with `==`.
 - **A builtin can be internal** — usable by `builtin_*.aipl` sources only —
-  by giving its table entry `public: false` (`builtin_table.aipl`); the loader refuses the
-  import anywhere else. `reserve` is one, pending a decision on exposing it.
+  by giving its table entry `library: InternalLibrary` (`builtin_table.aipl`), and the builtin
+  sources import it as `import { reserve } from internal;`; the loader refuses that import
+  anywhere else. `reserve` is one, pending a decision on exposing it.
 - **It is an ordinary file.** The loader loads it as one more file of every
   program that reaches it, so it is checked, linted and compiled like the
   program's own files: it may import other builtins, hold private helpers,
@@ -126,7 +127,7 @@ or the next author will not know it exists.
 
 Grep the repo for the shape the builtin replaces and convert the real sites —
 starting with `crates/**/*.aipl`, which is compiler source. This is the honest
-test of the signature (`find_prec` in `crates/aipl-codegen/src/parse.aipl` was
+test of the signature (`find_prec` in `crates/aipl-mono/src/builtin_parse.aipl` was
 the shape that motivated `find_if`, and converting it proved the lambda captured
 two outer bindings fine). The builtin's own `.test` block is already a test as
 user code — the file is checked like any other — so it needs no duplicate in

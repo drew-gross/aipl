@@ -11,6 +11,9 @@
 # arrives with the calculator in `grammar_calc.aipl`.
 
 import { equal as ==, join, map } from builtins;
+import { show, text } from "../../aipl-mono/src/builtin_cst.aipl";
+import { ebnf, show_first_sets } from "../../aipl-mono/src/builtin_ebnf.aipl";
+import { ParseError, prod_names } from "../../aipl-mono/src/builtin_grammar.aipl";
 import {
     Array,
     Bool,
@@ -24,10 +27,7 @@ import {
     json_grammar,
     parse,
 } from "../../aipl-mono/src/builtin_parse_json.aipl";
-import { show, text } from "./cst.aipl";
-import { ebnf, show_first_sets } from "./ebnf.aipl";
 import { render_cst } from "./format.aipl";
-import { ParseError, prod_names } from "./grammar.aipl";
 
 // ---------- the grammar as data ----------
 

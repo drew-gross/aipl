@@ -51,8 +51,9 @@ import {
     wrapping_add_assign as +=,
     wrapping_increment as ++,
 } from builtins;
+import { ParseError } from "../../aipl-mono/src/builtin_grammar.aipl";
+import { LexResult, Token } from "../../aipl-mono/src/builtin_lexer.aipl";
 import { clean_trailing_whitespace } from "./clean_trailing_whitespace.aipl";
-import { ParseError } from "./grammar.aipl";
 import { ParseFailure, aipl_parse_file } from "./grammar_aipl.aipl";
 import {
     AiplTok,
@@ -70,7 +71,6 @@ import {
     TripleQuoted,
     lex_aipl,
 } from "./lex_aipl.aipl";
-import { LexResult, Token } from "./lexer.aipl";
 import { split_test_sections } from "./split_test_sections.aipl";
 import { trim_end_while } from "./trim_end_while.aipl";
 import { FmtError, format_program } from "./walker.aipl";

@@ -37,6 +37,7 @@ import {
     to_dict,
     value_or,
 } from builtins;
+import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import { Unresolved } from "./builtin_table.aipl";
 import {
     Call,
@@ -76,7 +77,6 @@ import {
     WrittenItem,
     WrittenProgram,
 } from "./item.aipl";
-import { SpanStr } from "./lexer.aipl";
 
 # `program` with every `.test` block and its helpers, and every `.benchmark` block, moved out
 # to top-level functions of their own.

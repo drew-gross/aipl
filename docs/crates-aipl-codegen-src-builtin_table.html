@@ -760,6 +760,41 @@
 
             </li>
 
+            <li id="item-CstModule"><code>CstModule</code>
+
+
+            </li>
+
+            <li id="item-EbnfModule"><code>EbnfModule</code>
+
+
+            </li>
+
+            <li id="item-GrammarModule"><code>GrammarModule</code>
+
+
+            </li>
+
+            <li id="item-LexerModule"><code>LexerModule</code>
+
+
+            </li>
+
+            <li id="item-LineAtModule"><code>LineAtModule</code>
+
+
+            </li>
+
+            <li id="item-ParseModule"><code>ParseModule</code>
+
+
+            </li>
+
+            <li id="item-UnescapeModule"><code>UnescapeModule</code>
+
+
+            </li>
+
             <li id="item-RandomU64"><code>RandomU64</code>
 
 
@@ -1593,7 +1628,7 @@
           </h3>
           <pre class="signature"><code>pub fn compiler_source_of(file: str) -&#62; str?</code></pre>
 
-          <div class="doc"><p>The text of the file named <code>file</code> that the compiler carries: a builtin's own source, or a source that one imports by path. None for a file the compiler does not carry.</p></div>
+          <div class="doc"><p>The text of the file named <code>file</code> that the compiler carries: a builtin's own source. None for a file the compiler does not carry.</p></div>
 
 
 
@@ -2237,6 +2272,85 @@
         exports: [&#34;Json&#34;, &#34;Member&#34;, &#34;Null&#34;, &#34;Bool&#34;, &#34;Number&#34;, &#34;String&#34;, &#34;Array&#34;, &#34;Object&#34;],
         library: JsonLibrary,
     },
+    CstModule: BuiltinEntry {
+        import_name: &#34;cst_module&#34;,
+        definition: Written(&#34;builtin_cst.aipl&#34;),
+        exports: [&#34;Cst&#34;, &#34;Parts&#34;, &#34;span&#34;],
+        library: InternalLibrary,
+        source: some(CST_SOURCE),
+    },
+    EbnfModule: BuiltinEntry {
+        import_name: &#34;ebnf_module&#34;,
+        definition: Written(&#34;builtin_ebnf.aipl&#34;),
+        library: InternalLibrary,
+        source: some(EBNF_SOURCE),
+    },
+    GrammarModule: BuiltinEntry {
+        import_name: &#34;grammar_module&#34;,
+        definition: Written(&#34;builtin_grammar.aipl&#34;),
+        exports: [
+            &#34;Const&#34;,
+            &#34;Grammar&#34;,
+            &#34;Inline&#34;,
+            &#34;Kid&#34;,
+            &#34;Kids&#34;,
+            &#34;Literal&#34;,
+            &#34;Many&#34;,
+            &#34;Maybe&#34;,
+            &#34;Named&#34;,
+            &#34;OneOf&#34;,
+            &#34;ParseError&#34;,
+            &#34;Production&#34;,
+            &#34;Rule&#34;,
+            &#34;Term&#34;,
+            &#34;Text&#34;,
+            &#34;Then&#34;,
+            &#34;Tight&#34;,
+            &#34;TryMk&#34;,
+        ],
+        library: InternalLibrary,
+        source: some(GRAMMAR_SOURCE),
+    },
+    LexerModule: BuiltinEntry {
+        import_name: &#34;lexer_module&#34;,
+        definition: Written(&#34;builtin_lexer.aipl&#34;),
+        exports: [
+            &#34;Bare&#34;,
+            &#34;CharRun&#34;,
+            &#34;Delimited&#34;,
+            &#34;Exact&#34;,
+            &#34;Float&#34;,
+            &#34;Int&#34;,
+            &#34;Keyword&#34;,
+            &#34;LexResult&#34;,
+            &#34;Of&#34;,
+            &#34;OneChar&#34;,
+            &#34;TokenRule&#34;,
+            &#34;lex&#34;,
+        ],
+        library: InternalLibrary,
+        source: some(LEXER_SOURCE),
+    },
+    LineAtModule: BuiltinEntry {
+        import_name: &#34;line_at_module&#34;,
+        definition: Written(&#34;builtin_line_at.aipl&#34;),
+        library: InternalLibrary,
+        source: some(LINE_AT_SOURCE),
+    },
+    ParseModule: BuiltinEntry {
+        import_name: &#34;parse_module&#34;,
+        definition: Written(&#34;builtin_parse.aipl&#34;),
+        exports: [&#34;parse&#34;, &#34;parse_cst&#34;],
+        library: InternalLibrary,
+        source: some(PARSE_SOURCE),
+    },
+    UnescapeModule: BuiltinEntry {
+        import_name: &#34;unescape_module&#34;,
+        definition: Written(&#34;builtin_unescape.aipl&#34;),
+        exports: [&#34;unescape&#34;],
+        library: InternalLibrary,
+        source: some(UNESCAPE_SOURCE),
+    },
     RandomU64: BuiltinEntry { import_name: &#34;random_u64&#34;, definition: Declared },
     NowNanos: BuiltinEntry { import_name: &#34;now_nanos&#34;, definition: Declared },
     MonotonicNow: BuiltinEntry { import_name: &#34;monotonic_now&#34;, definition: Declared },
@@ -2794,7 +2908,7 @@
             <a class="anchor" href="#item-CST_SOURCE">CST_SOURCE</a>
             <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>let CST_SOURCE: str = &#34;../../aipl-codegen/src/cst.aipl&#34;</code></pre>
+          <pre class="signature"><code>let CST_SOURCE: str = &#34;../../aipl-mono/src/builtin_cst.aipl&#34;</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -2809,7 +2923,7 @@
             <a class="anchor" href="#item-EBNF_SOURCE">EBNF_SOURCE</a>
             <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>let EBNF_SOURCE: str = &#34;../../aipl-codegen/src/ebnf.aipl&#34;</code></pre>
+          <pre class="signature"><code>let EBNF_SOURCE: str = &#34;../../aipl-mono/src/builtin_ebnf.aipl&#34;</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -2824,7 +2938,7 @@
             <a class="anchor" href="#item-GRAMMAR_SOURCE">GRAMMAR_SOURCE</a>
             <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>let GRAMMAR_SOURCE: str = &#34;../../aipl-codegen/src/grammar.aipl&#34;</code></pre>
+          <pre class="signature"><code>let GRAMMAR_SOURCE: str = &#34;../../aipl-mono/src/builtin_grammar.aipl&#34;</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -2839,7 +2953,7 @@
             <a class="anchor" href="#item-LEXER_SOURCE">LEXER_SOURCE</a>
             <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>let LEXER_SOURCE: str = &#34;../../aipl-codegen/src/lexer.aipl&#34;</code></pre>
+          <pre class="signature"><code>let LEXER_SOURCE: str = &#34;../../aipl-mono/src/builtin_lexer.aipl&#34;</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -2854,7 +2968,7 @@
             <a class="anchor" href="#item-LINE_AT_SOURCE">LINE_AT_SOURCE</a>
             <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>let LINE_AT_SOURCE: str = &#34;../../aipl-codegen/src/line_at.aipl&#34;</code></pre>
+          <pre class="signature"><code>let LINE_AT_SOURCE: str = &#34;../../aipl-mono/src/builtin_line_at.aipl&#34;</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -2869,7 +2983,7 @@
             <a class="anchor" href="#item-PARSE_SOURCE">PARSE_SOURCE</a>
             <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>let PARSE_SOURCE: str = &#34;../../aipl-codegen/src/parse.aipl&#34;</code></pre>
+          <pre class="signature"><code>let PARSE_SOURCE: str = &#34;../../aipl-mono/src/builtin_parse.aipl&#34;</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -2884,24 +2998,9 @@
             <a class="anchor" href="#item-UNESCAPE_SOURCE">UNESCAPE_SOURCE</a>
             <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>let UNESCAPE_SOURCE: str = &#34;../../aipl-codegen/src/unescape.aipl&#34;</code></pre>
+          <pre class="signature"><code>let UNESCAPE_SOURCE: str = &#34;../../aipl-mono/src/builtin_unescape.aipl&#34;</code></pre>
 
           <p class="undocumented">Undocumented.</p>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-support_source_of">
-          <h3>
-            <a class="anchor" href="#item-support_source_of">support_source_of</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn support_source_of(file: str) -&#62; str?</code></pre>
-
-          <div class="doc"><p>The text of a compiler source that a builtin imports by path, by the file's name. Like a builtin's own file it is carried by the compiler, so nothing is read from the disk for it; unlike one it defines no callee, so no program can import it.</p></div>
 
 
 

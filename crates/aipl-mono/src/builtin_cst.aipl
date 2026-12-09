@@ -1,4 +1,4 @@
-# The tree the parser driver (`parse.aipl`) builds: a *concrete* syntax tree,
+# The tree the parser driver (`builtin_parse.aipl`) builds: a *concrete* syntax tree,
 # lossless by construction. Every byte of the parsed source is covered by
 # exactly one leaf — `Leaf` for a token the grammar matched, `Trivia` for a
 # comment or a run of whitespace the lexer set aside — so concatenating a
@@ -9,7 +9,7 @@
 #
 # An interior node is `Tree(prod, kids)`, where `prod` is a production's
 # index in the grammar's `prods` array — not its name. The index is what
-# `link` (see `grammar.aipl`) rewrites rule references into, so the driver
+# `link` (see `builtin_grammar.aipl`) rewrites rule references into, so the driver
 # never compares strings while parsing; `show` takes the name table when a
 # human needs to read one.
 #
@@ -46,7 +46,7 @@ import {
 # carried on: a marker that takes no space in the source and holds no text. `pos`
 # is the index of the token that stood where the rule was wanted (one past the last
 # token, at the end of the input), `expected` what could have been there, and
-# `unclosed` the bracket left hanging there, if any — everything `parse.aipl` needs
+# `unclosed` the bracket left hanging there, if any — everything `builtin_parse.aipl` needs
 # to word the error once it has the source. It is not a token and not a child, so
 # every walk below passes over it exactly as it does trivia, and a tree holding one
 # is a tree of broken input: to find more errors in, and never to lower.
@@ -432,7 +432,7 @@ pub fn slot_span(self: Slot) -> Span? {
 
 # The index into `children` a slot names, or `none` when it holds a token. The
 # caller resolves it against the lowered values it was handed; the refusal for a
-# `none` is its own, since `ParseError` is declared in `grammar.aipl`, which
+# `none` is its own, since `ParseError` is declared in `builtin_grammar.aipl`, which
 # imports this file.
 pub fn slot_child(self: Slot) -> u64? {
     match (self) {
@@ -492,7 +492,7 @@ pub fn show(self: Cst, src: str, names: str[]) -> str {
 }.test({
     // `(expr 1 + 2)` over the source below, with the `+` surrounded by trivia
     // the grammar skipped over. Built by hand: the driver's own output is
-    // exercised in `parse.aipl`, and this file's job is the tree, not the parse.
+    // exercised in `builtin_parse.aipl`, and this file's job is the tree, not the parse.
     let src = "1 + 2";
     let t = Tree(1, [Leaf(0..1), Trivia(1..2), Leaf(2..3), Trivia(3..4), Leaf(4..5)]);
 

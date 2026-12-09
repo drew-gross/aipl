@@ -119,7 +119,7 @@ Templates are the idiomatic way to build strings.
 
 Where this lives: the string rules are declared once in
 `crates/aipl-codegen/src/lex_aipl.aipl` (escape sets, delimiters, dedent),
-decoding in `unescape.aipl`, dedent in `process_raw_string.aipl`. The VS Code
+decoding in `builtin_unescape.aipl`, dedent in `process_raw_string.aipl`. The VS Code
 grammar under `editors/` is generated from the same rule table.
 
 ## Editor support
