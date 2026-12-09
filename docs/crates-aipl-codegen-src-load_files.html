@@ -476,6 +476,36 @@
 
 
 
+        <section class="item" id="item-Tried">
+          <h3>
+            <a class="anchor" href="#item-Tried">Tried</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Tried</code></pre>
+
+          <div class="doc"><p>A file that was loaded, and every problem found in it.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-tried">
+          <h3>
+            <a class="anchor" href="#item-tried">tried</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn tried(next: Pending, cached: #{str: LoadedFile}, project_root: str?, data: #{str: str}, results: #{str: FileResult}) !read_files -&#62; Tried!Diagnostic[]</code></pre>
+
+          <div class="doc"><p>What came of loading <code>next</code>: the file with every problem it has, or the problems of a file that could not be had at all, one that was not read or did not parse. <code>results</code> is what the load has found so far, which a file that cannot be read is blamed on the importer from.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-path">
           <h3>
             <a class="anchor" href="#item-path">path</a>
