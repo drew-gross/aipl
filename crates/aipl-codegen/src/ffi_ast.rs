@@ -278,6 +278,10 @@ fn function(v: &FfiValue) -> R<ast::Function> {
             _ => declared.push(type_param(tp)?),
         }
     }
+    let (effect_vars, declared): (Vec<_>, Vec<_>) = declared
+        .into_iter()
+        .partition(|p| p.bound == ast::Bound::Effects);
+    let effect_params: Vec<String> = effect_vars.into_iter().map(|p| p.name).collect();
     let (case_vars, type_vars): (Vec<_>, Vec<_>) = declared
         .into_iter()
         .partition(|p| p.bound == ast::Bound::Cases);
@@ -303,6 +307,7 @@ fn function(v: &FfiValue) -> R<ast::Function> {
         sig: ast::Signature {
             type_vars,
             case_params,
+            effect_params,
             arm_params: arms,
             params,
             effects: each(field(sig, "effects")?, text)?,
@@ -395,6 +400,7 @@ fn bound(v: &FfiValue) -> R<ast::Bound> {
         "Int" => ast::Bound::Int,
         "Variant" => ast::Bound::Variant,
         "Cases" => ast::Bound::Cases,
+        "Effects" => ast::Bound::Effects,
         other => return Err(unknown("Bound", other)),
     })
 }

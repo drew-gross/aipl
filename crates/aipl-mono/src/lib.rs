@@ -335,6 +335,7 @@ fn ctor_wrapper_fn(w: &CtorWrapper, ctor: &str) -> Function {
         sig: Signature {
             type_vars: Vec::new(),
             case_params: Vec::new(),
+            effect_params: Vec::new(),
             arm_params: Vec::new(),
             params,
             effects: Vec::new(),
@@ -1694,7 +1695,13 @@ pub fn monomorphize(
                 ConcreteTemplate {
                     typed: None,
                     params: f.sig.params.clone(),
-                    effects: f.sig.effects.clone(),
+                    effects: f
+                        .sig
+                        .effects
+                        .iter()
+                        .filter(|e| !f.sig.effect_params.contains(e))
+                        .cloned()
+                        .collect(),
                     return_ty: f.sig.return_ty.clone(),
                 },
             )
@@ -2629,7 +2636,13 @@ impl Mono<'_> {
                 .concrete
                 .get(f)
                 .map(|t| t.effects.clone())
-                .or_else(|| self.generics.get(f).map(|g| g.sig.effects.clone()))
+                .or_else(|| {
+                    self.generics.get(f).map(|g| {
+                        let mut effects = g.sig.effects.clone();
+                        effects.retain(|e| !g.sig.effect_params.contains(e));
+                        effects
+                    })
+                })
                 .or_else(|| builtin_sig(f).map(|sig| sig.effects.clone()))
                 .unwrap_or_else(|| self.cur_effects.clone());
             for e in theirs {
@@ -4053,6 +4066,7 @@ fn normalize(f: &Function) -> Result<Generic, Error> {
         sig: Signature {
             type_vars,
             case_params: f.sig.case_params.clone(),
+            effect_params: f.sig.effect_params.clone(),
             arm_params: f.sig.arm_params.clone(),
             params,
             return_ty: f.sig.return_ty.clone(),

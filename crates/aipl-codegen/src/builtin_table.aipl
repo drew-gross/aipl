@@ -165,6 +165,7 @@ pub variant BuiltinTag =
     | FindIndex
     | ValueOr
     | ValueOrErr
+    | ValueOrEval
     | Contains
     | Has
     | ToArray
@@ -729,6 +730,8 @@ embed VALUE_OR_SOURCE: str from "../../aipl-mono/src/builtin_value_or.aipl";
 
 embed VALUE_OR_ERR_SOURCE: str from "../../aipl-mono/src/builtin_value_or_err.aipl";
 
+embed VALUE_OR_EVAL_SOURCE: str from "../../aipl-mono/src/builtin_value_or_eval.aipl";
+
 embed WORDS_SOURCE: str from "../../aipl-mono/src/builtin_words.aipl";
 
 embed ZIP_SOURCE: str from "../../aipl-mono/src/builtin_zip.aipl";
@@ -1284,6 +1287,11 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         import_name: "value_or_err",
         definition: Written("builtin_value_or_err.aipl"),
         source: some(VALUE_OR_ERR_SOURCE),
+    },
+    ValueOrEval: BuiltinEntry {
+        import_name: "value_or_eval",
+        definition: Written("builtin_value_or_eval.aipl"),
+        source: some(VALUE_OR_EVAL_SOURCE),
     },
     Contains: BuiltinEntry { import_name: "contains", definition: Declared },
     Has: BuiltinEntry { import_name: "has", definition: Declared, library: SetsLibrary },

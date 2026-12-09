@@ -4002,7 +4002,7 @@ fn lower_type_param(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         },
         [name, ":", bound_name, ..] => {
             let bound = bound_from_name(bound_name).value_or_err(ParseError {
-                message: `unknown type parameter bound "{bound_name}"; expected "any", "ord", "int" or "cases"`,
+                message: `unknown type parameter bound "{bound_name}"; expected "any", "ord", "int", "cases" or "effects"`,
                 span: node.tokens[2].value_or(node.tok_span()),
             })?;
             ok(ATypeParam(TypeParam { name, bound, default, name_span }))
@@ -6053,7 +6053,7 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     assert(
         program_dump(
             "fn f<T: eq>(a: T) { }",
-        ) == `error: unknown type parameter bound "eq"; expected "any", "ord", "int" or "cases"`,
+        ) == `error: unknown type parameter bound "eq"; expected "any", "ord", "int", "cases" or "effects"`,
     );
 
     // The parameter shapes. What is stored is the type the *body* sees: a

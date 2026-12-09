@@ -1918,6 +1918,7 @@ fn synthesize_driver(program: &Program, kind: TestKind) -> Program {
         sig: AstSignature {
             type_vars: Vec::new(),
             case_params: Vec::new(),
+            effect_params: Vec::new(),
             arm_params: Vec::new(),
             params: Vec::new(),
             effects: all_effects(),
@@ -2088,6 +2089,7 @@ pub const DOGFOOD_EMBEDDED_FILES: &[&str] = &[
     "aipl-mono/src/builtin_union_all.aipl",
     "aipl-mono/src/builtin_value_or.aipl",
     "aipl-mono/src/builtin_value_or_err.aipl",
+    "aipl-mono/src/builtin_value_or_eval.aipl",
     "aipl-mono/src/builtin_width.aipl",
     "aipl-mono/src/builtin_words.aipl",
     "aipl-mono/src/builtin_zip.aipl",

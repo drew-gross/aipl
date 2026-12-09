@@ -339,7 +339,14 @@ impl Mono<'_> {
         let template = ConcreteTemplate {
             typed: None,
             params,
-            effects: sig.effects.clone(),
+            // An effect parameter is what the functions given for it perform, which the
+            // specialization adds.
+            effects: sig
+                .effects
+                .iter()
+                .filter(|e| !sig.effect_params.contains(e))
+                .cloned()
+                .collect(),
             return_ty: Some(declared_return),
         };
         let mut base = name.to_string();

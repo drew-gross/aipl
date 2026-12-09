@@ -1,0 +1,19 @@
+# What a call through an effect parameter performs is what the function given for it performs, so
+# a caller that does not declare that effect is refused, naming it.
+
+import { print } from builtins;
+
+fn apply<E: effects>(f: () !E -> i64) !E -> i64 { f() }
+
+fn quiet() -> i64 {
+    apply(|| {
+        print("no");
+        1
+    })
+}
+--- check --compile ---
+error: fn "apply" has effect "!prints" but the calling function does not declare it
+ --> ./tests/cases/effects/err_effect_parameters.aipl:9:5
+  |
+9 |     apply(|| {
+  |     ^^^^^^^^^^

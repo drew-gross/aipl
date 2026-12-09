@@ -8,8 +8,9 @@ import { equal as == } from builtins;
 # to the integer primitives, and `variant` to the tagged types a `match` can
 # inspect. `cases` is not a type bound but a refinement parameter: a set of case names
 # that a `without` clause leaves out. `arm of V` is one case of the variant `V`, another
-# parameter of the same list: the type is `V` with every other case left out.
-pub variant Bound = Any | Ord | Int | Variant | Cases | Arm(of: str)
+# parameter of the same list: the type is `V` with every other case left out. `effects` is a
+# set of effects, the one a function type's `!E` and the function's own `!E` stand for.
+pub variant Bound = Any | Ord | Int | Variant | Cases | Effects | Arm(of: str)
 
 # The bound a keyword names, or `none` when it names none of them. The
 # `variant` bound has a keyword of its own in the grammar and so never reaches
@@ -20,6 +21,7 @@ pub fn bound_from_name(name: str) -> Bound? {
         "ord" => some(Ord),
         "int" => some(Int),
         "cases" => some(Cases),
+        "effects" => some(Effects),
         _ => none,
     }
 }.test({
@@ -27,6 +29,7 @@ pub fn bound_from_name(name: str) -> Bound? {
     assert(bound_from_name("ord")? == Ord);
     assert(bound_from_name("int")? == Int);
     assert(bound_from_name("cases")? == Cases);
+    assert(bound_from_name("effects")? == Effects);
     assert(bound_from_name("eq") == none);
 
     // `variant` is its own keyword in type-parameter position, so it is not a
@@ -41,6 +44,7 @@ pub fn show_bound(self: Bound) -> str {
         Int => "int",
         Variant => "variant",
         Cases => "cases",
+        Effects => "effects",
         Arm(of) => `arm of {of}`,
     }
 }

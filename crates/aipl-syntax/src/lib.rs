@@ -672,6 +672,10 @@ pub mod ast {
         /// A set of case names, written `<X: cases>`: not a type but a refinement, the cases
         /// a `without X` clause leaves out. Inferred from the exclusions of the arguments.
         Cases,
+        /// A set of effects, written `<E: effects>`: not a type either. A function type in
+        /// the signature (`f: () !E -> T`) and the function itself (`!E`) name it, and each
+        /// call settles it to the effects of the functions given for it.
+        Effects,
     }
 
     impl Bound {
@@ -684,6 +688,7 @@ pub mod ast {
                 "int" => Some(Bound::Int),
                 "variant" => Some(Bound::Variant),
                 "cases" => Some(Bound::Cases),
+                "effects" => Some(Bound::Effects),
                 _ => None,
             }
         }
@@ -696,6 +701,7 @@ pub mod ast {
                 Bound::Int => "int",
                 Bound::Variant => "variant",
                 Bound::Cases => "cases",
+                Bound::Effects => "effects",
             }
         }
 
@@ -711,7 +717,7 @@ pub mod ast {
             match self {
                 Bound::Any => true,
                 // A refinement parameter is not a type, so no type satisfies it.
-                Bound::Cases => false,
+                Bound::Cases | Bound::Effects => false,
                 Bound::Ord => matches!(
                     ty,
                     Type::Primitive(p)
@@ -772,6 +778,9 @@ pub mod ast {
         /// The refinement parameters (`<X: cases>`): sets of case names a `without X` clause
         /// in the signature leaves out. Not types, so they are not in `type_vars`.
         pub case_params: Vec<String>,
+        /// The effect parameters (`<E: effects>`): sets of effects that function types in the
+        /// signature, and the function's own `!E`, stand for. Not types, so not in `type_vars`.
+        pub effect_params: Vec<String>,
         /// The refinement parameters that stand for one case of a variant (`<A: arm of V>`),
         /// each with the type parameter naming the variant: `(A, V)`. Every one is also in
         /// `case_params`, and its uses in the signature are written `V without A`.
@@ -3871,6 +3880,7 @@ pub fn with_reduction_signatures(mut items: Vec<ast::Item>) -> Vec<ast::Item> {
             sig: ast::Signature {
                 type_vars: decl.sig.type_vars.clone(),
                 case_params: decl.sig.case_params.clone(),
+                effect_params: decl.sig.effect_params.clone(),
                 arm_params: decl.sig.arm_params.clone(),
                 params: vec![ast::Param {
                     doc: None,

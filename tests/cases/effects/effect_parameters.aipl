@@ -1,0 +1,47 @@
+# An effect parameter (`<E: effects>`) is a set of effects a function type in the signature and the
+# function itself name as `!E`: each call settles it to what the function handed over performs, so
+# the call performs exactly that. A pure function makes a pure call.
+
+import { equal as ==, print, push, wrapping_add as + } from builtins;
+
+fn apply<E: effects>(x: i64, f: (i64) !E -> i64) !E -> i64 { f(x) }
+
+fn pure_caller() -> i64 { apply(1, |n| n + 1) }
+
+fn loud(n: i64) !prints -> i64 {
+    print("loud");
+    n
+}
+
+fn printing_caller() !prints -> i64 { apply(1, loud) + apply(2, |n| n) }
+
+# Two parameters settle independently.
+fn both<A: effects, B: effects>(f: () !A -> i64, g: () !B -> i64) !A !B -> i64 { f() + g() }
+
+fn mixed() !prints -> i64 {
+    both(
+        || 1,
+        || {
+            print("g");
+            2
+        },
+    )
+}
+
+test({
+    assert(pure_caller() == 2);
+
+    mut seen: str[] = [];
+    shim prints {
+        print = |text| {
+            set seen.push(text);
+        },
+        put = |text| {
+            set seen.push(text);
+        },
+    } {
+        assert(printing_caller() == 3);
+        assert(mixed() == 3);
+    };
+    assert(seen == ["loud", "g"]);
+})

@@ -23,7 +23,7 @@ pub variant Shape = Circle(r: i64) | Square(i64) | Empty   // `pub` exports ever
 ```
 - A parameter takes `# ..` doc lines of its own, above it inside the parentheses (one per line once any has them): `fn f(\n    # What it is.\n    n: i64,\n)`; `aipl doc` prints them as `f.n`, the docs site and hover list them.
 - Unused imports are errors. `.test`/`.benchmark` blocks follow the body; helper `fn`s inside a block come first.
-- Bounds: `any`, `ord`, `variant`. First param named `self` makes `x.f(y)` ≡ `f(x, y)`. Predicates: `fn is_x(self: T) -> bool`.
+- Bounds: `any`, `ord`, `variant`. `<E: effects>` is an effect parameter: write `f: () !E -> T` and `!E` on the function, and each call's effects are what the function given for `E` performs (`value_or_eval`). First param named `self` makes `x.f(y)` ≡ `f(x, y)`. Predicates: `fn is_x(self: T) -> bool`.
 - Param/let destructuring: `fn f(P { x, y as b })`, `let (a, b) = t;`, `let Circle(r) = s else { return none; };`.
 - `fn main() { .. }` void; effects (`!prints`, `!read_files`, ..) must be declared by callers too.
 

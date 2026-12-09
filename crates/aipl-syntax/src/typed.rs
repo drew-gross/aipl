@@ -1127,6 +1127,7 @@ impl<T: TyRepr> TSignature<T> {
         Signature {
             type_vars: self.type_vars.iter().map(TTypeParam::erase).collect(),
             case_params: Vec::new(),
+            effect_params: Vec::new(),
             arm_params: Vec::new(),
             params: self.params.iter().map(TParam::erase).collect(),
             effects: self.effects.clone(),

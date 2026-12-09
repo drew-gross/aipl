@@ -118,6 +118,9 @@ struct Table {
     /// The refinement parameters of the calls under way, by the `$X#n` name each goes by: the
     /// case names it stands for, once a call has said.
     case_slots: HashMap<String, Option<Vec<String>>>,
+    /// The effect parameters of the calls under way, by the `!E#n` name each goes by: the effects
+    /// it stands for, once an argument has said.
+    effect_slots: HashMap<String, Option<Vec<String>>>,
 }
 
 /// What the pinner calls the type variable of the n-th anonymous `any` of a function: this followed by n.
@@ -277,6 +280,66 @@ impl Table {
         }
     }
 
+    /// `effects` with each effect parameter a call has settled written as what it stands for; one
+    /// nothing has settled yet stays as its name.
+    fn resolve_effects(&self, effects: &[String]) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for e in effects {
+            match self.effect_slots.get(e) {
+                Some(Some(settled)) => {
+                    for s in self.resolve_effects(settled) {
+                        if !out.contains(&s) {
+                            out.push(s);
+                        }
+                    }
+                }
+                _ => {
+                    if !out.contains(e) {
+                        out.push(e.clone());
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// The effects `effects` stands for in the end: an effect parameter nothing settled stands for
+    /// none, and the list is sorted.
+    fn settled_effects(&self, effects: &[String]) -> Vec<String> {
+        let mut out: Vec<String> = self
+            .resolve_effects(effects)
+            .into_iter()
+            .filter(|e| !self.effect_slots.contains_key(e))
+            .collect();
+        out.sort();
+        out
+    }
+
+    /// Settle the effect parameter of a call that `wanted` mentions and nothing has settled yet to
+    /// the effects `given` performs beyond the ones `wanted` names itself.
+    fn bind_open_effects(&mut self, given: &[String], wanted: &[String]) {
+        let wanted = self.resolve_effects(wanted);
+        let open: Vec<String> = wanted
+            .iter()
+            .filter(|e| matches!(self.effect_slots.get(*e), Some(None)))
+            .cloned()
+            .collect();
+        let Some((first, rest)) = open.split_first() else {
+            return;
+        };
+        let mut extra: Vec<String> = Vec::new();
+        for g in self.resolve_effects(given) {
+            if !wanted.contains(&g) && !self.effect_slots.contains_key(&g) && !extra.contains(&g) {
+                extra.push(g);
+            }
+        }
+        extra.sort();
+        self.effect_slots.insert(first.clone(), Some(extra));
+        for slot in rest {
+            self.effect_slots.insert(slot.clone(), Some(Vec::new()));
+        }
+    }
+
     /// Settle the refinement parameters of a call that `wanted` mentions and nothing has settled
     /// yet, to the cases `given` excludes.
     fn bind_open_slots(&mut self, given: &It, wanted: &It) {
@@ -403,7 +466,9 @@ impl Table {
                 self.unify(v1, v2)
             }
             (It::Fn(p1, r1, e1, m1), It::Fn(p2, r2, e2, m2))
-                if p1.len() == p2.len() && e1 == e2 && m1 == m2 =>
+                if p1.len() == p2.len()
+                    && self.settled_effects(e1) == self.settled_effects(e2)
+                    && m1 == m2 =>
             {
                 for (x, y) in p1.iter().zip(p2) {
                     self.unify(x, y)?;
@@ -463,7 +528,7 @@ impl Table {
             It::Fn(ps, r, effects, mutating) => Ty::Fn(
                 ps.iter().map(|p| self.resolve_or(p, unknown)).collect(),
                 boxed(&r),
-                effects,
+                self.settled_effects(&effects),
                 mutating,
             ),
             It::Var(v) => match self.slots[v].kind {
@@ -765,6 +830,8 @@ struct Pinner<'a> {
     /// `$X` for this function's own (it equals only itself), a fresh `$X#n` for a callee's, which
     /// the call settles.
     case_names: HashMap<String, String>,
+    /// The `!E#n` slot each effect parameter of the call being instantiated goes by.
+    effect_names: HashMap<String, String>,
     /// The variant whose cases each such name stands for some of.
     domains: HashMap<String, String>,
     /// `(case, parameter)` pairs known inside the code being typed: a value that matched `case`
@@ -1239,6 +1306,7 @@ fn pinner_for<'a>(
         resolutions: Vec::new(),
         pattern_names: Default::default(),
         case_names: HashMap::new(),
+        effect_names: HashMap::new(),
         domains: HashMap::new(),
         assumed: Default::default(),
         narrowed_paths: Vec::new(),
@@ -1321,7 +1389,7 @@ fn pin_function_in(p: &mut Pinner<'_>, decls: &Decls, f: &Function) -> Res<TFunc
             aipl_syntax::ast::Visibility::BenchmarkStandIn { .. }
         );
     for e in &f.sig.effects {
-        if !aipl_syntax::KNOWN_EFFECTS.contains(&e.as_str()) {
+        if !aipl_syntax::KNOWN_EFFECTS.contains(&e.as_str()) && !f.sig.effect_params.contains(e) {
             return reject(
                 format!(
                     "fn {:?} declares unknown effect \"!{e}\"",
@@ -1988,7 +2056,10 @@ impl Pinner<'_> {
             Type::Fn(ps, r, effects, mutating) => It::Fn(
                 ps.iter().map(|p| go(self, p)).collect::<Res<Vec<_>>>()?,
                 Box::new(go(self, r)?),
-                effects.clone(),
+                effects
+                    .iter()
+                    .map(|e| self.effect_names.get(e).unwrap_or(e).clone())
+                    .collect(),
                 *mutating,
             ),
             Type::Without(t, x) => {
@@ -2631,6 +2702,12 @@ impl Pinner<'_> {
                 self.agree(v1, v2)
             }
             (It::Fn(p1, r1, given, gm), It::Fn(p2, r2, wanted, wm)) if p1.len() == p2.len() => {
+                // An effect parameter the wanted type names stands for what this function performs.
+                self.table.bind_open_effects(given, wanted);
+                let (given, wanted) = (
+                    self.table.resolve_effects(given),
+                    self.table.resolve_effects(wanted),
+                );
                 if *gm && !*wm {
                     return Err(format!(
                         "it mutates what it captured, which {} does not allow",
@@ -4615,7 +4692,7 @@ impl Pinner<'_> {
                     .map(|p| self.refined(p, unconstrained_as_unknown))
                     .collect(),
                 boxed(&r),
-                effects,
+                self.table.settled_effects(&effects),
                 mutating,
             ),
             It::Res(a, b) => Type::Result(boxed(&a), boxed(&b)),
@@ -5951,7 +6028,7 @@ impl Pinner<'_> {
             let It::Fn(ptys, ret, effects, mutating) = self.table.shallow(&ty) else {
                 return reject(format!("{name:?} is not a function"), &e.span);
             };
-            for effect in &effects {
+            for effect in &self.table.settled_effects(&effects) {
                 self.require_effect(display(name), effect, &e.span, true)?;
             }
             if ptys.len() != args.len() {
@@ -6475,7 +6552,7 @@ impl Pinner<'_> {
                     let owner = self.table.shallow(&recv.ty);
                     if let Ok(field) = self.field_type(&owner, name, &e.span) {
                         if let It::Fn(ptys, ret, effects, _) = self.table.shallow(&field) {
-                            for effect in &effects {
+                            for effect in &self.table.settled_effects(&effects) {
                                 self.require_effect(display(name), effect, &e.span, true)?;
                             }
                             if let Some(declaring) = self.declaring_struct(&owner) {
@@ -6590,10 +6667,29 @@ impl Pinner<'_> {
                 &e.span,
             );
         }
+        // The callee's effect parameters are slots of this call, settled by the arguments given for
+        // them; what they come to is required once the arguments are typed.
+        let effect_slots: Vec<(String, String)> = sig
+            .effect_params
+            .iter()
+            .map(|param| {
+                let slot = format!("!{param}#{}", self.table.effect_slots.len());
+                self.table.effect_slots.insert(slot.clone(), None);
+                (param.clone(), slot)
+            })
+            .collect();
         for effect in &sig.effects {
-            self.require_effect(display(name), effect, &e.span, false)?;
+            if !sig.effect_params.contains(effect) {
+                self.require_effect(display(name), effect, &e.span, false)?;
+            }
         }
-        let (ptys, ret, type_args) = self.instantiate(name, &sig, &e.span)?;
+        let saved_effect_names = std::mem::replace(
+            &mut self.effect_names,
+            effect_slots.iter().cloned().collect(),
+        );
+        let instantiated = self.instantiate(name, &sig, &e.span);
+        self.effect_names = saved_effect_names;
+        let (ptys, ret, type_args) = instantiated?;
         if !sig.type_vars.is_empty() {
             let slots: Vec<(&Type, String, Span)> = sig
                 .params
@@ -6745,6 +6841,13 @@ impl Pinner<'_> {
             }
         }
         let typed_args: Vec<TExpr<It>> = slots.into_iter().map(|s| s.unwrap()).collect();
+        for (param, slot) in &effect_slots {
+            if sig.effects.contains(param) {
+                for effect in self.table.settled_effects(std::slice::from_ref(slot)) {
+                    self.require_effect(display(name), &effect, &e.span, false)?;
+                }
+            }
+        }
         // `render` is for floats; another type would fail inside the builtin's own source.
         if *callee == Callee::Render && !typed_args.is_empty() {
             let receiver = self.table.shallow(&typed_args[0].ty);
@@ -7134,7 +7237,11 @@ impl Pinner<'_> {
                     // The function keeps its effects in its type, and the type it is handed
                     // for has to accept them.
                     let allowed = match self.table.shallow(expected) {
-                        It::Fn(_, _, allowed, _) => allowed,
+                        It::Fn(_, _, allowed, _) => {
+                            // An effect parameter the type names stands for what this performs.
+                            self.table.bind_open_effects(&sig.effects, &allowed);
+                            self.table.resolve_effects(&allowed)
+                        }
                         _ => sig.effects.clone(),
                     };
                     if let Some(effect) = sig.effects.iter().find(|e| !allowed.contains(e)) {
@@ -7217,14 +7324,43 @@ impl Pinner<'_> {
             let saved_test = std::mem::replace(&mut self.in_test, false);
             let saved_ret = std::mem::replace(&mut self.ret, (*ret).clone());
             // The closure may perform what the type it is given says, and nothing else.
-            let saved_effects = std::mem::replace(&mut self.effects, effects.clone());
-            let saved_inferring = self.inferring.take();
-            let saved_closure =
-                std::mem::replace(&mut self.closure_outer, Some(saved_effects.clone()));
+            // A type naming an effect parameter nothing has settled allows what it names itself;
+            // the body settles the parameter, to what it performs beyond that.
+            let resolved = self.table.resolve_effects(&effects);
+            let open: Vec<String> = resolved
+                .iter()
+                .filter(|e| matches!(self.table.effect_slots.get(*e), Some(None)))
+                .cloned()
+                .collect();
+            let allowed: Vec<String> = resolved
+                .iter()
+                .filter(|e| !self.table.effect_slots.contains_key(*e))
+                .cloned()
+                .collect();
+            let saved_effects = std::mem::replace(&mut self.effects, allowed);
+            let saved_inferring = if open.is_empty() {
+                self.inferring.take()
+            } else {
+                self.inferring.replace(Vec::new())
+            };
+            let saved_closure = std::mem::replace(
+                &mut self.closure_outer,
+                open.is_empty().then(|| saved_effects.clone()),
+            );
             let body = self.expr(body);
             self.restore_captures(taken.saved);
             self.closure_outer = saved_closure;
-            self.inferring = saved_inferring;
+            let performed = std::mem::replace(&mut self.inferring, saved_inferring);
+            if let (Some(performed), Some((first, rest))) = (performed, open.split_first()) {
+                self.table
+                    .effect_slots
+                    .insert(first.clone(), Some(sorted_effects(&performed)));
+                for slot in rest {
+                    self.table
+                        .effect_slots
+                        .insert(slot.clone(), Some(Vec::new()));
+                }
+            }
             self.effects = saved_effects;
             self.ret = saved_ret;
             self.in_test = saved_test;
