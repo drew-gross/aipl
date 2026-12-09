@@ -2510,6 +2510,7 @@ impl Pinner<'_> {
                     " — {wanted} cannot hold every {given}, so convert with `.narrow()`, which \
                      gives `none` when the value does not fit"
                 ),
+                (It::Arr(_), It::Set(..)) => " — `to_set` makes an array into a set".to_string(),
                 _ => String::new(),
             };
             reject(site.mismatch(&given, &wanted, &hint), span)
@@ -6685,6 +6686,26 @@ impl Pinner<'_> {
                             )
                         })?
                 };
+                // The `..` operand of a set literal is joined by a `union` the loader writes, which
+                // has no written name: every call a person writes has the span of its name. The
+                // error names what the author wrote.
+                if *callee == Callee::Union && i == 1 && e.name_span.is_none() {
+                    let given = self.table.shallow(&seen_ty);
+                    if !matches!(given, It::Set(..) | It::Var(_)) {
+                        let hint = if matches!(given, It::Arr(_)) {
+                            " — `to_set` makes an array into a set"
+                        } else {
+                            ""
+                        };
+                        return reject(
+                            format!(
+                                "a `..` spread in a set literal takes a set, got {}{hint}",
+                                aipl_syntax::type_name(&self.spelled_type(&seen_ty))
+                            ),
+                            &arg.span,
+                        );
+                    }
+                }
                 if !adapted {
                     if as_positions {
                         self.coerce(
