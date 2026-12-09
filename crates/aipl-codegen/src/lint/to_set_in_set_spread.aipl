@@ -1,0 +1,61 @@
+# The `to_set_in_set_spread` lint: `#{..xs.to_set()}` — a set literal's spread of a `to_set` call.
+# The `..` of a set literal takes an array, a tuple or a `str` as it is, as the set of its elements,
+# so the call says nothing the spread has not already said. A set is the one thing it takes
+# without being one of those, and `to_set` of a set is not a thing, so every `to_set` here is
+# one the spread would do for itself.
+#
+# The hit points at the call, a single line however the literal is broken.
+
+import { as_case, collect_some, equal as ==, is_empty, len } from builtins;
+import { Builtin, ToSet } from "../builtin_table.aipl";
+import { Call, Expr, SetLit, Spread } from "../expr.aipl";
+import { lint_with_unfilled } from "./lint.aipl";
+import { LintHit, shown, unfilled } from "./lint_hit.aipl";
+
+# A hit for each spread in the set literal `self` whose operand is a call of `to_set`.
+pub fn to_set_in_set_spread(self: Expr) -> LintHit[] {
+    let some(SetLit(elements, _)) = self.kind.as_case::<SetLit>() else { return []; };
+    elements$to_set_spread().collect_some()
+}.test({
+    // The spread takes the array as it is.
+    assert(lint_with_unfilled(
+        "fn f(xs: i64[]) -> #{i64} { #{..xs.to_set()} }",
+        "to_set_in_set_spread",
+    )?.shown() == [
+        "a `..` spread in a set literal takes an array as it is — drop the `ToSet` call",
+    ]);
+    // Each one is a hit, whatever else the literal holds.
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: i64[], ys: i64[]) -> #{i64} { #{0, ..xs.to_set(), ..ys.to_set()} }",
+            "to_set_in_set_spread",
+        )?
+            .shown()
+            .len() == 2,
+    );
+    // A spread of something else, and a `to_set` outside a spread, are left alone.
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: i64[]) -> #{i64} { #{..xs} }",
+            "to_set_in_set_spread",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: i64[]) -> #{i64} { #{xs.to_set().len()} }",
+            "to_set_in_set_spread",
+        )?.is_empty(),
+    );
+})
+
+# The hit for `self`, when it is a spread of a call of `to_set`.
+fn to_set_spread(self: Expr) -> LintHit? {
+    let Spread(operand) = self.kind.as_case::<Spread>()?;
+    let Call(_, [_], _, Builtin(ToSet)) = operand.kind else { return none; };
+    some(unfilled(
+        ToSet,
+        "a `..` spread in a set literal takes an array as it is — drop the `",
+        "` call",
+        operand.span,
+    ))
+}

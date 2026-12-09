@@ -101,6 +101,7 @@ import { set_spread_field } from "./set_spread_field.aipl";
 import { set_spread_insert } from "./set_spread_insert.aipl";
 import { set_spread_push } from "./set_spread_push.aipl";
 import { step_by_one } from "./step_by_one.aipl";
+import { to_set_in_set_spread } from "./to_set_in_set_spread.aipl";
 import { union_loop_union_all } from "./union_loop_union_all.aipl";
 import { unused_binding } from "./unused_binding.aipl";
 import { unused_functions } from "./unused_functions.aipl";
@@ -152,6 +153,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "interp_literal", run: OfInterpolation(interp_literal) },
         Lint { name: "redundant_slice_bound", run: OfSlice(redundant_slice_bound) },
         Lint { name: "char_set_literal", run: OfSetLitNode(char_set_literal) },
+        Lint { name: "to_set_in_set_spread", run: OfSetLitNode(to_set_in_set_spread) },
         Lint { name: "arm_block_value", run: OfMatchNode(arm_block_value) },
         Lint { name: "field_init_shorthand", run: OfConstruct(field_init_shorthand) },
         Lint { name: "set_spread_field", run: OfAssign(set_spread_field) },

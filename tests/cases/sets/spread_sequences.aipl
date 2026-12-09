@@ -1,0 +1,17 @@
+# A set literal's `..` takes an array, a tuple or a `str` as it is: the set of its elements, with
+# no `to_set` to write. A set is spread as before.
+
+import { equal as ==, len } from builtins;
+import { has, to_set } from sets;
+
+test({
+    let xs = [1, 2, 2, 3];
+    let known: #{i64} = #{10, 11};
+    assert(#{..xs}.len() == 3);
+    assert(#{0, ..xs, ..known}.len() == 6);
+    assert(#{..known, ..xs, 3}.len() == 5);
+    assert(#{..(7, 8, 8)}.len() == 2);
+    assert(#{.."abca"}.len() == 3);
+    assert(#{.."abca"}.has('c'));
+    assert(#{..xs} == xs.to_set());
+})

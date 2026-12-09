@@ -7,7 +7,7 @@
 # is a copy of the operand in the literal's order.
 
 import { equal as ==, len, print } from builtins;
-import { to_array, to_set } from sets;
+import { to_array } from sets;
 
 test({
     mut out = "";
@@ -36,8 +36,8 @@ test({
         let copied = #>{..from_up};
         print(`{copied.to_array()}`);
 
-        // An array becomes a set first.
-        let from_array = #{..[3, 3, 1].to_set(), 2};
+        // An array is spread as the set of its elements.
+        let from_array = #{..[3, 3, 1], 2};
         print(`{from_array == #{1, 2, 3}}`);
 
         // A spread of nothing adds nothing.

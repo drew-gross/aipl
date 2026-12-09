@@ -120,6 +120,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  fn separated() looks like it should use descendents_of_kind
   make Some/None more like constructors and less like special casey builtin functions
   removing unused functions should work for tests/test binaries by adding a synthetic "call all the tests" function after test functions are lowered to regular functions and before unused function elimination happens
   locals should be able to shadow imports/builtins (or should maybe error?)
@@ -628,6 +629,7 @@ skills:
   make a "likely reruns" skill that describes when to preemptively run which tests to refill and avoid extra runs of handoff (note: better caching may make this partly unnecessary)
 
 lint:
+  lint against spreading an array literal #{..[1,2,3], 4} is weird
   do linting before lowering template literals to TemplateConcat calls
   some lints would work better if they knew whether an identifier was a type or a variable
   match_bool_is_case: inline advice() and use the actual scrutinee instead of the "<value>" placeholder

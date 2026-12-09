@@ -1,10 +1,10 @@
-# A set literal's `..` spread takes a set, and says so — not that a `union` the author never
-# wrote has the wrong argument.
+# A set literal's `..` spread takes a set, an array, a tuple or a `str`, and says so when it is
+# given anything else — not that a `union` the author never wrote has the wrong argument.
 
-fn merged(known: #{i64}, extra: i64[]) -> #{i64} { #{..known, ..extra} }
+fn merged(known: #{i64}, extra: i64) -> #{i64} { #{..known, ..extra} }
 --- check --compile ---
-error: a `..` spread in a set literal takes a set, got i64[] — `to_set` makes an array into a set
- --> ./tests/cases/sets/err_set_spread_of_array.aipl:4:65
+error: a `..` spread in a set literal takes a set, an array, a tuple or a `str`, got i64
+ --> ./tests/cases/sets/err_set_spread_of_array.aipl:4:63
   |
-4 | fn merged(known: #{i64}, extra: i64[]) -> #{i64} { #{..known, ..extra} }
-  |                                                                 ^^^^^
+4 | fn merged(known: #{i64}, extra: i64) -> #{i64} { #{..known, ..extra} }
+  |                                                               ^^^^^

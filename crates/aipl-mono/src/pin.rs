@@ -5785,6 +5785,27 @@ impl Pinner<'_> {
     /// one or zero.
     fn spread_operand(&mut self, e: &Expr, callee: &Callee, args: &[Expr]) -> Res<Option<Expr>> {
         use aipl_syntax::ast::{MatchArm, WrittenNames};
+        // A set literal's `..` operand that is a sequence (an array, a tuple, a `str`) is read as
+        // the set of its elements: `to_set` applied to it, so spreading one needs no call of it.
+        // The `union` that joins an operand is written by the loader and has no written name.
+        if *callee == Callee::Union && args.len() == 2 && e.name_span.is_none() {
+            let operand = &args[1];
+            let typed = self.expr(operand)?;
+            let known = self.table.shallow(&typed.ty);
+            let sequence = matches!(known, It::Arr(_) | It::Prim(Primitive::Str))
+                || self.tuple_elems(&known, &operand.span)?.is_some();
+            if !sequence {
+                return Ok(None);
+            }
+            let to_set = Expr::new(
+                ExprKind::Call(Callee::ToSet, vec![operand.clone()], true),
+                operand.span.clone(),
+            );
+            return Ok(Some(Expr::new(
+                ExprKind::Call(Callee::Union, vec![args[0].clone(), to_set], false),
+                e.span.clone(),
+            )));
+        }
         // The in-place form appends to the literal's own accumulator, a name no program can write.
         let appends = matches!(
             callee,
@@ -6692,14 +6713,10 @@ impl Pinner<'_> {
                 if *callee == Callee::Union && i == 1 && e.name_span.is_none() {
                     let given = self.table.shallow(&seen_ty);
                     if !matches!(given, It::Set(..) | It::Var(_)) {
-                        let hint = if matches!(given, It::Arr(_)) {
-                            " — `to_set` makes an array into a set"
-                        } else {
-                            ""
-                        };
                         return reject(
                             format!(
-                                "a `..` spread in a set literal takes a set, got {}{hint}",
+                                "a `..` spread in a set literal takes a set, an array, a tuple \
+                                 or a `str`, got {}",
                                 aipl_syntax::type_name(&self.spelled_type(&seen_ty))
                             ),
                             &arg.span,

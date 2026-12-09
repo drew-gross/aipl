@@ -779,7 +779,7 @@ fn reached(self: LoadedFile) -> #{BuiltinTag} {
         .map(|bringing| bringing.names.map(|name| imported_tag(bringing.library, name.name)))
         .join()
         .collect_some();
-    #{..imported.to_set(), ..self.syntax_builtins.to_set()}
+    #{..imported, ..self.syntax_builtins}
 }
 
 # Whether `self` is an AIPL-implemented builtin's source: `aipl-mono/src/builtin_<name>.aipl`.
