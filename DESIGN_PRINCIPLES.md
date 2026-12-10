@@ -572,6 +572,8 @@ test to it; if a *helper* would make the subject a function, define the helper.
 located with respect to it.** The compiler is typically checked in beside the source, though nothing
 requires that: where the compiler is, is the project root. Files are found relative to that root,
 what the toolchain prints names them relative to it, and a build does not read anything outside it.
+The point is that anyone can check a project out into any folder on their machine and have it build
+and run, so nothing in the source may depend on where that folder is.
 
 That does not make a project large. It is always possible to write one `.aipl` file, put a compiler
 next to it, and build and run it. A project is the smallest thing that can be built: a compiler and
@@ -584,6 +586,10 @@ machine and not about the project:
   version to resolve and no choice about which `aipl` is on a `PATH`.
 - **There are no "installed libraries".** What a project imports comes from the project, or is
   built into its compiler; nothing is looked up in a place shared by every project on the machine.
+- **There are no absolute paths in source.** An `import` or `embed` is written relative to the file
+  that holds it (`./util.aipl`, `../data.txt`), and a path that starts with `/` is refused — even
+  one that happens to lie under the project root, because the same text would name a different file,
+  or none, in a checkout somewhere else. A relative path may climb (`..`), but not out of the root.
 - **There is no global configuration of how `aipl` builds or runs.** A setting that changes what a
   program means or how it is checked belongs to a project, where it is visible in the repository and
   moves with it.

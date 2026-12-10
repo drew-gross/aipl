@@ -134,8 +134,8 @@ cargo test --test cases -- --ignored refresh_baseline
 | crates/aipl-codegen/src/lint/value_or_compare | 38014 | 12324908 | 1031333 | 28060758 | 12471744 |
 | crates/aipl-codegen/src/lint/value_or_same_literal | 36166 | 22672192 | 1085465 | 51820270 | 12319580 |
 | crates/aipl-codegen/src/lint/with_value_or_self | 30806 | 20064633 | 1079798 | 39751715 | 12313000 |
-| crates/aipl-codegen/src/load_files | 7487344 | 1626816866 | 19150151 | 6834759399 | 13415608 |
-| crates/aipl-codegen/src/load_program | 35327 | 13173568 | 1070045 | 26554056 | 13698564 |
+| crates/aipl-codegen/src/load_files | 7488355 | 1626973869 | 19150151 | 6835777481 | 13425080 |
+| crates/aipl-codegen/src/load_program | 35327 | 13173568 | 1070045 | 26554266 | 13699944 |
 | crates/aipl-codegen/src/normalize_output | 16 | 880 | 143 | 2578 | 2512 |
 | crates/aipl-codegen/src/operator_gate | 29793 | 12479444 | 965280 | 21043766 | 12822392 |
 | crates/aipl-codegen/src/operator_named_forms | 667 | 7651632 | 259288 | 6371063 | 224224 |

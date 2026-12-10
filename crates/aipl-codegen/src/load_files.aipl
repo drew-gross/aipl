@@ -295,10 +295,16 @@ fn embedded_and_checked(
     // the file that writes it, and is not followed.
     let escapes = loaded.imports
         .collect_arms::<FromFile>()
-        .filter(|dependency| dependency.target.leaves(project_root))
+        .filter(
+            |dependency| dependency.written.is_absolute() || dependency.target.leaves(project_root),
+        )
         .map(|dependency| in_file(
             file_source(unembedded.path, loaded.source, project_root),
-            `import "{dependency.written}" leaves the project root, and a build reads nothing outside it`,
+            if (dependency.written.is_absolute()) {
+                `import "{dependency.written}" is an absolute path, and {ABSOLUTE_PATH_REASON}`
+            } else {
+                `import "{dependency.written}" leaves the project root, and a build reads nothing outside it`
+            },
             dependency.span,
         ));
     Tried { file: loaded, errors: [..errors, ..escapes] }
@@ -383,7 +389,7 @@ pub fn load_files(
             .filter(
                 |dependency| dependency.target.is_absolute() && !supplied.has(
                     dependency.target,
-                ) && !dependency.target.leaves(project_root),
+                ) && !dependency.written.is_absolute() && !dependency.target.leaves(project_root),
             )
             .reverse()) {
             let imported_by = some(ImportedBy { importer: path, written, span });
@@ -632,6 +638,17 @@ pub fn load_files(
         )!?$message == [
             `import "../x.aipl" leaves the project root, and a build reads nothing outside it`,
         ]);
+
+        // An absolute path is refused even under the root, so that the project works wherever it is
+        // checked out; it is not read, and the problem is reported once.
+        assert(load_files(
+            [Text("/p/main.aipl", """import { f } from "/p/sub/f.aipl"; fn g() { f() }""")],
+            "./main.aipl",
+            some("/p"),
+            "/b",
+        )!?$message == [
+            `import "/p/sub/f.aipl" is an absolute path, and a project has to work wherever it is checked out`,
+        ]);
         // A directory that only starts with the root's name is outside it.
         assert(load_files(
             [Text("/p/main.aipl", """import { f } from "../pp/x.aipl"; fn g() { f() }""")],
@@ -754,18 +771,21 @@ pub fn load_files(
                 [
                     Text("./a.aipl", "fn ("),
                     Text("./b.aipl", "fn ("),
-                    Text("/p/c.aipl", """import { x } from "/p/gone.aipl"; fn g() { x() }"""),
-                    Text("/p/d.aipl", """import { x } from "/p/gone.aipl"; fn h() { x() }"""),
+                    Text("/p/c.aipl", """import { x } from "./gone.aipl"; fn g() { x() }"""),
+                    Text("/p/d.aipl", """import { x } from "./gone.aipl"; fn h() { x() }"""),
                 ],
                 "./main.aipl",
                 some("/p"),
                 "/b",
             )!?;
             assert(errors$file.collect_some()$path == ["./a.aipl", "./b.aipl", "/p/c.aipl"]);
-            assert(errors$message.last()? == `import "/p/gone.aipl": No such file`);
+            assert(errors$message.last()? == `import "./gone.aipl": No such file`);
         };
     };
 })
+
+# Why a path written as an absolute one is refused, after "is an absolute path, and".
+let ABSOLUTE_PATH_REASON = "a project has to work wherever it is checked out";
 
 # The file a pending load is of.
 fn path(self: Pending) -> str {
@@ -902,7 +922,9 @@ fn with_embeds(
             continue;
         };
         let target = import_path(self.path, written);
-        let text = if (!target.is_absolute()) {
+        let text = if (written.is_absolute()) {
+            err(`it is an absolute path, and {ABSOLUTE_PATH_REASON}`)
+        } else if (!target.is_absolute()) {
             data.get(target).value_or_err("a source the host supplied has no file to read")
         } else if (target.leaves(project_root)) {
             err("it is outside the project root, and a build reads nothing outside it")
@@ -943,6 +965,15 @@ fn with_embeds(
         assert(supplied_data$path == ["./main.aipl"]);
         assert(supplied_data[0]?.items.collect_arms::<Const>()$0$value$kind == [
             Str("supplied text"),
+        ]);
+        // An absolute path is refused as an import's is.
+        assert(load_files(
+            [Text("/p/main.aipl", `embed TEXT: str from "/p/data.txt";`)],
+            "./main.aipl",
+            some("/p"),
+            "/b",
+        )!?$message == [
+            `embed "/p/data.txt": it is an absolute path, and a project has to work wherever it is checked out`,
         ]);
         // Climbing out of the root is refused as an import is, and a missing file is reported.
         let outside = `embed TEXT: str from "../data.txt";`;
