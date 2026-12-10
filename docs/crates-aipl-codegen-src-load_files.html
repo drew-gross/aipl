@@ -125,9 +125,13 @@
 
             </li>
 
-            <li><code>rewritten: Declared[] = []</code>
+            <li><code>is_root: bool = false</code>
 
-              <div class="doc"><p>The file's items with every name in them resolved through <code>view</code>: known once <code>view</code> is.</p></div>
+              <div class="doc"><p>The file's items with every name in them resolved through <code>view</code>: known once <code>view</code> is. Whether the file is the root, whose names keep their written form (see <code>global_name</code>): known once the file is among the loaded ones.</p></div>
+
+            </li>
+
+            <li><code>rewritten: Declared[] = []</code>
 
             </li>
 
@@ -731,7 +735,7 @@
             <a class="anchor" href="#item-viewed">viewed</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn viewed(self: LoadedFile, own: #{str: Local}, locals: #{str: FileLocals}, builtin_dir: str, project_root: str?) -&#62; LoadedFile!Diagnostic</code></pre>
+          <pre class="signature"><code>fn viewed(self: LoadedFile, own: #{str: Local}, locals: #{str: FileLocals}, builtin_dir: str, project_root: str?) -&#62; LoadedFile!Diagnostic[]</code></pre>
 
           <div class="doc"><p><code>self</code> with its <code>view</code> and <code>import_sites</code>, or the first problem with what it imports. <code>locals</code> holds every file's, by path and then name.</p><p>An import by path takes a name the other file declares <code>pub</code>. One from a builtin library takes a builtin of that library, an operator's named form, a type or case that the builtin's own file declares, or a builtin type. No name may be bound twice.</p></div>
 
@@ -836,7 +840,7 @@
             <a class="anchor" href="#item-scoped">scoped</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn scoped(self: LoadedFile, root: str, project_root: str?) -&#62; ScopedFile!Diagnostic</code></pre>
+          <pre class="signature"><code>fn scoped(self: LoadedFile, project_root: str?) -&#62; ScopedFile!Diagnostic[]</code></pre>
 
           <div class="doc"><p><code>self</code> with its <code>variants</code>, beside the names it defines, or the problem of a name it declares twice.</p><p>A builtin's <code>pub fn</code> is the builtin: it has the canonical name every call to the builtin carries.</p><p>A variant's cases are names of the file too, importable when the variant is, and bound to the variant-qualified global <code>Case@VariantGlobal</code>. A case whose name something else in the file has, another variant's case included, is left out, so that a bare use can never silently pick one.</p></div>
 

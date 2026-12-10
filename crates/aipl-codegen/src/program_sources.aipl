@@ -66,18 +66,16 @@ pub struct ProgramSource {
     refinements: NamedSite[],
 }
 
-# The sources of `self`, in the order of the files. `root` is the file whose names are kept as
-# written, and `uses` says where each constant was used.
+# The sources of `self`, in the order of the files, and `uses` says where each constant was used.
 pub fn program_sources(
     self: LoadedFile[],
-    root: str,
     project_root: str?,
     uses: ConstantUse[],
 ) -> ProgramSource[] {
-    let root_id = self.find_if(|file| file.path == root)$id.value_or(0);
-    self.map(|file| file.source_of(file.path == root, root_id, project_root, uses))
+    let root_id = self.find_if(|file| file.is_root)$id.value_or(0);
+    self$source_of(root_id, project_root, uses)
 }.test({
-    assert(program_sources([], "/p/main.aipl", none, []).is_empty());
+    assert(program_sources([], none, []).is_empty());
     assert("__m12__f".mangled_file_id()? == 12);
     assert(mangled_file_id("f") == none);
     // A digit run is needed, and the `__` after it.
@@ -87,7 +85,6 @@ pub fn program_sources(
 
 fn source_of(
     self: LoadedFile,
-    is_root: bool,
     root_id: i64,
     project_root: str?,
     uses: ConstantUse[],
@@ -108,7 +105,7 @@ fn source_of(
         exclusion_uses: self.exclusion_sites(),
         constants: constants.map(|constant| NamedSite {
             span: constant.name.span,
-            target: global_name(constant.name.text, is_root, self.id),
+            target: global_name(constant.name.text, self.is_root, self.id),
         }),
         private_constants: constants.filter(|constant| !constant.is_pub)$name$span,
         // A use belongs to the file its holder is named after: the root's items are not named
@@ -118,7 +115,7 @@ fn source_of(
             .map(|used| NamedSite { span: used.span, target: used.target }),
         refinements: refinements.map(|declared| NamedSite {
             span: declared.name.span,
-            target: global_name(declared.name.text, is_root, self.id),
+            target: global_name(declared.name.text, self.is_root, self.id),
         }),
     }
 }

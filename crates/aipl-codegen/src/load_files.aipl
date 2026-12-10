@@ -62,7 +62,6 @@ import {
     split,
     starts_with,
     to_dict,
-    try_map,
     value_or,
     value_or_err,
     value_or_eval,
@@ -217,6 +216,9 @@ pub struct LoadedFile {
     builtin: bool,
     declarations: Declaration[],
     # The file's items with every name in them resolved through `view`: known once `view` is.
+    # Whether the file is the root, whose names keep their written form (see `global_name`): known
+    # once the file is among the loaded ones.
+    is_root: bool = false,
     rewritten: Declared[] = [],
     # The variants the file defines: known once its place in the load order is.
     variants: VariantCases[] = [],
@@ -430,6 +432,7 @@ pub fn load_files(
                 index: files.len(),
                 id: file_id(path, builtin, project_root),
                 builtin,
+                is_root: path == root,
             });
         };
     }
@@ -442,18 +445,38 @@ pub fn load_files(
         });
     }
     if (errors.is_nonempty()) { return err(errors); };
-    let scoped_files = files.try_map(
-        |file| file.scoped(root, project_root).map_err(|found| [found]),
-    )?;
+    mut scoped_files: ScopedFile[] = [];
+    for (let file : files) {
+        match (file.scoped(project_root)) {
+            ok(scoped_file) => {
+                set scoped_files.push(scoped_file);
+            },
+            err(found) => {
+                set errors.extend(found);
+            },
+        };
+    }
+    if (errors.is_nonempty()) { return err(errors); };
     let locals = scoped_files
         .map(|ScopedFile { file, locals }| (file.path, FileLocals { named: locals }))
         .to_dict();
-    let viewed_files = scoped_files.try_map(|ScopedFile { file, locals as own }| {
-        file
-            .viewed(own, locals, builtin_dir, project_root)
-            .map_err(|found| [found])?
-            .operator_gated(project_root)
-    })?;
+    mut viewed_files: LoadedFile[] = [];
+    for (let ScopedFile { file, locals as own } : scoped_files) {
+        match (file.viewed(own, locals, builtin_dir, project_root)) {
+            ok(viewed_file) => match (viewed_file.operator_gated(project_root)) {
+                ok(gated) => {
+                    set viewed_files.push(gated);
+                },
+                err(found) => {
+                    set errors.extend(found);
+                },
+            },
+            err(found) => {
+                set errors.extend(found);
+            },
+        };
+    }
+    if (errors.is_nonempty()) { return err(errors); };
     let ctor_cases: #{str: str[]} = viewed_files
         $variants
         .join()
@@ -569,6 +592,34 @@ pub fn load_files(
         )!?$message == [
             "`trace` takes exactly one argument: the expression to print (got 0)",
             """imported module "gone.aipl" was not provided to compile_sources. Sources: {"./main.aipl"}""",
+        ]);
+
+        // Every problem with a file's imports is reported together.
+        assert(load_files(
+            [
+                Text("./main.aipl", """import { a, b } from "./lib.aipl"; fn g() { a(); b() }"""),
+                Text("./lib.aipl", "pub fn z() { }"),
+            ],
+            "./main.aipl",
+            none,
+            "/b",
+        )!?$message == [`"a" is not exported by lib.aipl`, `"b" is not exported by lib.aipl`]);
+
+        // So is a duplicate item in each of two files.
+        assert(load_files(
+            [
+                Text(
+                    "./main.aipl",
+                    """import { c } from "./other.aipl"; fn g() { c() } fn g() { }""",
+                ),
+                Text("./other.aipl", "pub fn c() { } pub fn c() { }"),
+            ],
+            "./main.aipl",
+            none,
+            "/b",
+        )!?$message == [
+            `./main.aipl: duplicate top-level item "g"`,
+            `./other.aipl: duplicate top-level item "c"`,
         ]);
 
         // An import that leaves the project root is refused where it is written, and never read: the
@@ -1062,9 +1113,12 @@ fn viewed(
     locals: #{str: FileLocals},
     builtin_dir: str,
     project_root: str?,
-) -> LoadedFile!Diagnostic {
+) -> LoadedFile!Diagnostic[] {
     let file = file_source(self.path, self.source, project_root);
     let label = self.path.root_label(project_root);
+
+    // Every problem found, so that a file with several reports them together.
+    mut problems: Diagnostic[] = [];
 
     // The names imported by path, all of them resolved before any is bound.
     mut resolved: (ImportName, str)[] = [];
@@ -1073,18 +1127,20 @@ fn viewed(
             let name = imported.name;
             let source_file = dependency.target.file_label();
             let some(local) = locals.local_of(dependency.target, name) else {
-                return err(in_file(
+                set problems.push(in_file(
                     file,
                     `"{name}" is not exported by {source_file}`,
                     imported.span,
                 ));
+                continue;
             };
             if (!local.exported) {
-                return err(in_file(
+                set problems.push(in_file(
                     file,
                     `"{name}" is private; mark it \`pub\` in {source_file} to import it`,
                     imported.span,
                 ));
+                continue;
             };
             set resolved.push((imported, local.global));
         }
@@ -1101,7 +1157,7 @@ fn viewed(
     for (let (imported, global) : resolved) {
         let local = imported.alias.value_or(imported.name);
         if (view.contains_key(local)) {
-            return err(import_conflict(
+            set problems.push(import_conflict(
                 file,
                 label,
                 "import",
@@ -1110,6 +1166,7 @@ fn viewed(
                 imported_at.get(local),
                 own.get(local)$span,
             ));
+            continue;
         };
         set view.insert_key(local, Named(global));
         set sites.push(ImportSite { span: imported.span, target: Named(global) });
@@ -1118,17 +1175,16 @@ fn viewed(
 
     for (let bringing : self.imports.collect_arms::<FromLibrary>()) {
         let library = bringing.library;
+        if (!LIBRARIES.contains(library)) {
+            let known = LIBRARIES.filter(|name| name != InternalLibrary.spelling()).join(sep=", ");
+            set problems.push(in_file(
+                file,
+                `there is no builtin library named "{library}"; the libraries are {known}`,
+                bringing.span,
+            ));
+            continue;
+        };
         for (let imported : bringing.names) {
-            if (!LIBRARIES.contains(library)) {
-                let known = LIBRARIES
-                    .filter(|name| name != InternalLibrary.spelling())
-                    .join(sep=", ");
-                return err(in_file(
-                    file,
-                    `there is no builtin library named "{library}"; the libraries are {known}`,
-                    bringing.span,
-                ));
-            };
             let name = imported.name;
             let local = imported.alias.value_or(name);
             let ok(target) = builtin_target(
@@ -1139,11 +1195,12 @@ fn viewed(
                 locals,
                 builtin_dir,
             ) else (err(message)) {
-                return err(in_file(file, message, imported.span));
+                set problems.push(in_file(file, message, imported.span));
+                continue;
             };
             set sites.push(ImportSite { span: imported.span, target });
             if (view.contains_key(local)) {
-                return err(import_conflict(
+                set problems.push(import_conflict(
                     file,
                     label,
                     "builtin import",
@@ -1152,12 +1209,14 @@ fn viewed(
                     imported_at.get(local),
                     own.get(local)$span,
                 ));
+                continue;
             };
             set view.insert_key(local, target);
             set imported_at.insert_key(local, imported.span);
         }
     }
 
+    if (problems.is_nonempty()) { return err(problems); };
     mut bindings: Binding[] = [];
     for (let name, target : view) {
         set bindings.push(Binding { name, target });
@@ -1373,18 +1432,19 @@ fn import_conflict(
 # A variant's cases are names of the file too, importable when the variant is, and bound to the
 # variant-qualified global `Case@VariantGlobal`. A case whose name something else in the file has,
 # another variant's case included, is left out, so that a bare use can never silently pick one.
-fn scoped(self: LoadedFile, root: str, project_root: str?) -> ScopedFile!Diagnostic {
-    let is_root = self.path == root;
+fn scoped(self: LoadedFile, project_root: str?) -> ScopedFile!Diagnostic[] {
+    mut problems: Diagnostic[] = [];
     mut locals: #{str: Local} = #{};
     for (let Declaration { name as declared_name, function, public } : self.declarations) {
         let name = declared_name.text;
         if (let some(first) = locals.get(name)) {
-            return err(Diagnostic {
+            set problems.push(Diagnostic {
                 message: `{self.path.root_label(project_root)}: duplicate top-level item "{name}"`,
                 span: some(declared_name.span),
                 file: some(file_source(self.path, self.source, project_root)),
                 note: some(Note { message: `"{name}" first defined here`, span: first.span }),
             });
+            continue;
         };
         let canonical = if (self.builtin && function && public) {
             canonical_name(self.path.file_label(), name)
@@ -1393,7 +1453,7 @@ fn scoped(self: LoadedFile, root: str, project_root: str?) -> ScopedFile!Diagnos
         };
         let local = Local {
             name,
-            global: canonical.value_or(global_name(name, is_root, self.id)),
+            global: canonical.value_or(global_name(name, self.is_root, self.id)),
             span: declared_name.span,
             exported: public,
         };
@@ -1404,7 +1464,7 @@ fn scoped(self: LoadedFile, root: str, project_root: str?) -> ScopedFile!Diagnos
     let case_names = types.map(|declared| declared.cases$text).join();
     mut variants: VariantCases[] = [];
     for (let Declaration { name as declared_name, cases, public } : types) {
-        let global = global_name(declared_name.text, is_root, self.id);
+        let global = global_name(declared_name.text, self.is_root, self.id);
         for (let case : cases) {
             let name = case.text;
             if (!locals.contains_key(name) && case_names.count_if(|other| other == name) == 1) {
@@ -1420,6 +1480,7 @@ fn scoped(self: LoadedFile, root: str, project_root: str?) -> ScopedFile!Diagnos
         set variants.push(VariantCases { global, cases: cases$text });
     }
 
+    if (problems.is_nonempty()) { return err(problems); };
     ok(ScopedFile { file: LoadedFile { ..self, variants }, locals })
 }.test({
     fn at(name: str, start: u64) -> SpanStr { text: name, span: start..start + 1 }
@@ -1444,7 +1505,6 @@ fn scoped(self: LoadedFile, root: str, project_root: str?) -> ScopedFile!Diagnos
 
     // A case named as an item is, or as another case, is left out of the bare names.
     let ScopedFile { file as scoped_file, locals } = file([function, variant_v, variant_w]).scoped(
-        "/p/main.aipl",
         none,
     )?;
     let named = locals.values();
@@ -1456,17 +1516,24 @@ fn scoped(self: LoadedFile, root: str, project_root: str?) -> ScopedFile!Diagnos
         VariantCases { global: "__m2__W", cases: ["B", "C"] },
     ]);
     // The root keeps its names.
-    assert(file([function]).scoped("/p/a.aipl", none)?.locals.values()$global == ["f"]);
+    assert(
+        LoadedFile { ..file([function]), is_root: true }.scoped(none)?.locals.values()$global == [
+            "f",
+        ],
+    );
 
     // The second declaration of a name is the problem, and the first is noted.
     let again = Declaration { name: at("f", 8), public: false, function: true, cases: [] };
-    let Diagnostic { message, span, note } = file([function, again]).scoped(
-        "/p/a.aipl",
-        some("/p"),
-    )!?;
-    assert(message == `./a.aipl: duplicate top-level item "f"`);
-    assert(span? == 8..9);
-    assert(note? == Note { message: `"f" first defined here`, span: 0..1 });
+    let problems = file([function, again, again]).scoped(some("/p"))!?;
+    assert(problems$message == [
+        `./a.aipl: duplicate top-level item "f"`,
+        `./a.aipl: duplicate top-level item "f"`,
+    ]);
+    assert(problems$span == [some(8..9), some(8..9)]);
+    assert(problems$note == [
+        some(Note { message: `"f" first defined here`, span: 0..1 }),
+        some(Note { message: `"f" first defined here`, span: 0..1 }),
+    ]);
 })
 
 # `self`, an import of the file at `path`, with its source resolved: a path against `path`.

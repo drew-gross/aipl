@@ -100,7 +100,7 @@ pub fn load_program(
 ) !read_files -> LoadedProgram!Diagnostic[] {
     let files = load_files(roots, root, project_root, builtin_dir)?;
     let Substituted { items as substituted, constant_uses } = files
-        .merged_items(root)
+        .merged_items()
         .substitute_constants();
     let Expanded { items } = substituted
         .expand_refinements()
@@ -108,8 +108,8 @@ pub fn load_program(
     ok(LoadedProgram {
         items: items.filled_type_defaults()$separated_alternatives(),
         constant_uses,
-        sources: files.program_sources(root, project_root, constant_uses),
-        root_index: files.find_if(|file| file.path == root)$index.value_or(0),
+        sources: files.program_sources(project_root, constant_uses),
+        root_index: files.find_if(|file| file.is_root)$index.value_or(0),
     })
 }.test({
     shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
@@ -245,12 +245,12 @@ pub fn load_program(
 })
 
 # The items of `files` as one list, file by file in the order of the files' paths. A file keeps its
-# test code when it is `root` or is not a builtin's.
-fn merged_items(self: LoadedFile[], root: str) -> Declared[] {
+# test code when it is the root or is not a builtin's.
+fn merged_items(self: LoadedFile[]) -> Declared[] {
     self
         .sort_by(|a, b| a.path.components_precede_in(b.path))
         .map(|file| {
-            let keeps_tests = file.path == root || !file.builtin;
+            let keeps_tests = file.is_root || !file.builtin;
             file.rewritten.filter(|item| keeps_tests || !item.is_test_item())
         })
         .join()

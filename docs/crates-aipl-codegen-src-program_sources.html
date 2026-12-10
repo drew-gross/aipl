@@ -138,9 +138,9 @@
             <a class="anchor" href="#item-program_sources">program_sources</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn program_sources(self: LoadedFile[], root: str, project_root: str?, uses: ConstantUse[]) -&#62; ProgramSource[]</code></pre>
+          <pre class="signature"><code>pub fn program_sources(self: LoadedFile[], project_root: str?, uses: ConstantUse[]) -&#62; ProgramSource[]</code></pre>
 
-          <div class="doc"><p>The sources of <code>self</code>, in the order of the files. <code>root</code> is the file whose names are kept as written, and <code>uses</code> says where each constant was used.</p></div>
+          <div class="doc"><p>The sources of <code>self</code>, in the order of the files, and <code>uses</code> says where each constant was used.</p></div>
 
 
 
@@ -175,7 +175,7 @@
             <a class="anchor" href="#item-source_of">source_of</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn source_of(self: LoadedFile, is_root: bool, root_id: i64, project_root: str?, uses: ConstantUse[]) -&#62; ProgramSource</code></pre>
+          <pre class="signature"><code>fn source_of(self: LoadedFile, root_id: i64, project_root: str?, uses: ConstantUse[]) -&#62; ProgramSource</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -190,7 +190,7 @@
             <a class="anchor" href="#item-text_at">text_at</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn text_at(self: LoadedFile, __spat$4924: Span) -&#62; str</code></pre>
+          <pre class="signature"><code>fn text_at(self: LoadedFile, __spat$4789: Span) -&#62; str</code></pre>
 
           <div class="doc"><p>The text of the file between the ends of <code>span</code>.</p></div>
 
