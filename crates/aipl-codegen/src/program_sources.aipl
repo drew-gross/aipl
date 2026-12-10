@@ -30,7 +30,6 @@ import {
     wrapping_sub as -,
     zip,
 } from builtins;
-import { root_label } from "./file_labels.aipl";
 import { Const, LoweredFn, Refinement, Struct, Variant } from "./item.aipl";
 import { LoadedFile, global_name } from "./load_files.aipl";
 import { Target, global_text } from "./rewrite.aipl";
@@ -67,15 +66,11 @@ pub struct ProgramSource {
 }
 
 # The sources of `self`, in the order of the files, and `uses` says where each constant was used.
-pub fn program_sources(
-    self: LoadedFile[],
-    project_root: str?,
-    uses: ConstantUse[],
-) -> ProgramSource[] {
+pub fn program_sources(self: LoadedFile[], uses: ConstantUse[]) -> ProgramSource[] {
     let root_id = self.find_if(|file| file.is_root)$id.value_or(0);
-    self$source_of(root_id, project_root, uses)
+    self$source_of(root_id, uses)
 }.test({
-    assert(program_sources([], none, []).is_empty());
+    assert(program_sources([], []).is_empty());
     assert("__m12__f".mangled_file_id()? == 12);
     assert(mangled_file_id("f") == none);
     // A digit run is needed, and the `__` after it.
@@ -83,17 +78,12 @@ pub fn program_sources(
     assert(mangled_file_id("__m3a__f") == none);
 })
 
-fn source_of(
-    self: LoadedFile,
-    root_id: i64,
-    project_root: str?,
-    uses: ConstantUse[],
-) -> ProgramSource {
+fn source_of(self: LoadedFile, root_id: i64, uses: ConstantUse[]) -> ProgramSource {
     let constants = self.items.collect_arms::<Const>()$0;
     let refinements = self.items.collect_arms::<Refinement>()$0;
     ProgramSource {
         id: self.id,
-        label: self.path.root_label(project_root),
+        label: self.path,
         source: self.source,
         path: self.path,
         imports: self.import_sites.map(|site| NamedSite {

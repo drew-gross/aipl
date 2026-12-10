@@ -1,21 +1,20 @@
 # How a file is named: paths as text, with nothing asked of a disk.
 #
-# A path is its components joined with `/`; `.` components and empty ones are not components
-# (`a//b/./c` is `a/b/c`), except that a leading `./` is kept, as a relative path in this
-# toolchain is written. An absolute path starts with `/`.
+# A file is named by its path from the project root, written with a leading `./`
+# (`./sub/f.aipl`); `.` components and empty ones are not components (`a//b/./c` is `a/b/c`). A
+# path that starts with `/` is absolute, which no file of a project is named by.
 
 import {
-    drop_n,
     equal as ==,
     filter,
-    greater_than_or_equal as >=,
+    first,
     is_empty,
+    is_some_and,
     join,
     last,
-    len,
     logical_and as &&,
     logical_not as !,
-    logical_or as ||,
+    map,
     not_equal as !=,
     split,
     starts_with,
@@ -40,101 +39,30 @@ pub fn components(self: str) -> str[] {
     assert("".components().is_empty());
 })
 
-# `self` with its components joined by `/`, and the leading `./` of a relative path kept.
-fn slash_joined(self: str) -> str {
-    let parts = self.components().join(sep="/");
-    if (self.starts_with("./") || self == ".") {
-        if (parts.is_empty()) { "." } else { `./{parts}` }
-    } else {
-        parts
-    }
-}.test({
-    assert("./sub/f.aipl".slash_joined() == "./sub/f.aipl");
-    assert("sub//f.aipl".slash_joined() == "sub/f.aipl");
-    assert("../x.aipl".slash_joined() == "../x.aipl");
-    assert(".".slash_joined() == ".");
-    assert("".slash_joined() == "");
-})
-
-# The path of `self` below `root`, when it is below it: by components, so `/a/bc` is not below
-# `/a/b`.
-fn below(self: str, root: str) -> str? {
-    let inside = self.components();
-    let outside = root.components();
-    if (self.is_absolute() && root.is_absolute() && inside.len() >= outside.len() && inside[..outside.len()] == outside) {
-        some(inside.drop_n(outside.len()).join(sep="/"))
-    } else {
-        none
-    }
-}.test({
-    assert("/a/b/c.aipl".below("/a/b")? == "c.aipl");
-    assert("/a/b".below("/a/b")? == "");
-    assert("/a/bc/d".below("/a/b") == none);
-    assert("/x/d".below("/a/b") == none);
-    assert("c.aipl".below("/a/b") == none);
-})
-
-# The path of `self` below the project root, when there is one and it is below it.
-fn under_root(self: str, project_root: str?) -> str? {
-    if (let some(root) = project_root) { self.below(root) } else { none }
-}.test({
-    assert("/p/a".under_root(some("/p"))? == "a");
-    assert("/p/a".under_root(none) == none);
-    assert("/q/a".under_root(some("/p")) == none);
-})
-
-# `self`, a joined path, as it is written under the root: with a leading `./` unless it has one or
-# starts `../`.
-fn dotted(self: str) -> str {
-    if (self == "." || self.starts_with("./") || self.starts_with("../")) {
-        self
-    } else {
-        `./{self}`
-    }
-}.test({
-    assert("a/b".dotted() == "./a/b");
-    assert("./a".dotted() == "./a");
-    assert("../a".dotted() == "../a");
-    assert(".".dotted() == ".");
-})
-
-# What a diagnostic about `path` calls it: relative to the project root, with a leading `./`
-# (`./sub/file.aipl`), the way a person at the root would type it and can click it. A relative
-# `path` is taken to be relative to the root already and gets the `./` if it lacks one; an
-# absolute one under the root has the root taken off. A path that is not under the root keeps its
-# full spelling, since nothing shorter identifies it (`../x.aipl` is also left as written).
-pub fn root_label(self: str, project_root: str?) -> str {
-    let relative = if (self.is_absolute()) { self.under_root(project_root) } else { some(self) };
-    relative$slash_joined()$dotted().value_or(self)
-}.test({
-    assert("/p/sub/f.aipl".root_label(some("/p")) == "./sub/f.aipl");
-    assert("sub/f.aipl".root_label(some("/p")) == "./sub/f.aipl");
-    assert("./sub/f.aipl".root_label(none) == "./sub/f.aipl");
-    assert("../x.aipl".root_label(none) == "../x.aipl");
-    assert("/elsewhere/f.aipl".root_label(some("/p")) == "/elsewhere/f.aipl");
-    assert("/p/f.aipl".root_label(none) == "/p/f.aipl");
-})
-
-# Just the file's name, for the places a message mentions a file in passing rather than pointing a
-# caret into it.
+# The last component of `self`: the file's own name.
 pub fn file_label(self: str) -> str { self.components().last().value_or(self) }.test({
     assert("/a/b/lib.aipl".file_label() == "lib.aipl");
     assert("./lib.aipl".file_label() == "lib.aipl");
     assert("lib.aipl".file_label() == "lib.aipl");
 })
 
-# What a baked `assert` or `trace` names its file: `root_label`, `./` and forward slashes
-# included. A file outside the project root, or one loaded with no project root known, falls back
-# to its bare name, since an absolute path would be both noisy and particular to one machine.
-pub fn location_label(self: str, project_root: str?) -> str {
-    if (self.is_absolute() && self.under_root(project_root) == none) {
-        self.file_label()
-    } else {
-        self.root_label(project_root)
-    }
+# Whether the root-relative path `self` climbs out of the project: it starts with `..`.
+pub fn leaves(self: str) -> bool {
+    self.components().first().is_some_and(|part| part == "..")
 }.test({
-    assert("/p/sub/f.aipl".location_label(some("/p")) == "./sub/f.aipl");
-    assert("/elsewhere/f.aipl".location_label(some("/p")) == "f.aipl");
-    assert("/p/f.aipl".location_label(none) == "f.aipl");
-    assert("./f.aipl".location_label(none) == "./f.aipl");
+    assert("./../x.aipl".leaves());
+    assert("../x.aipl".leaves());
+    assert(!"./sub/../x.aipl".leaves());
+    assert(!"./x.aipl".leaves());
+    assert(!"".leaves());
+})
+
+# Where the root-relative path `self` is on the disk: under `root`, the directory the project is
+# in, when there is one; `self` itself when there is none.
+pub fn on_disk(self: str, root: str?) -> str {
+    root.map(|directory| `{directory}/{self.components().join(sep="/")}`).value_or(self)
+}.test({
+    assert("./sub/f.aipl".on_disk(some("/p")) == "/p/sub/f.aipl");
+    assert("./f.aipl".on_disk(some("/p")) == "/p/f.aipl");
+    assert("./f.aipl".on_disk(none) == "./f.aipl");
 })

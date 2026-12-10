@@ -208,7 +208,7 @@
             <a class="anchor" href="#item-file_source">file_source</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn file_source(path: str, source: str, project_root: str?) -&#62; FileSource</code></pre>
+          <pre class="signature"><code>pub fn file_source(path: str, source: str) -&#62; FileSource</code></pre>
 
           <div class="doc"><p>The file at <code>path</code> with text <code>source</code>, as a diagnostic names it.</p></div>
 
@@ -223,7 +223,7 @@
             <a class="anchor" href="#item-file_id">file_id</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn file_id(path: str, builtin: bool, project_root: str?) -&#62; i64</code></pre>
+          <pre class="signature"><code>pub fn file_id(path: str, builtin: bool) -&#62; i64</code></pre>
 
           <div class="doc"><p>The number that stands for a file in the name of everything it defines: made from where the file is, the path below the project root, so every program that loads the file gives it the same one. A builtin's is made from its file's name alone, since the directory it is loaded from is the compiler's business. Between 1 and 2^40, which keeps the names short and the collisions of a few hundred files rare enough for the loader to refuse them.</p></div>
 
@@ -585,7 +585,7 @@
             <a class="anchor" href="#item-sectioned_imports">sectioned_imports</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn sectioned_imports(self: LoadedFile, results: #{str: FileResult}, project_root: str?) -&#62; Diagnostic[]</code></pre>
+          <pre class="signature"><code>fn sectioned_imports(self: LoadedFile, results: #{str: FileResult}) -&#62; Diagnostic[]</code></pre>
 
           <div class="doc"><p>The imports <code>self</code> makes of a file in <code>results</code> that has <code>--- section ---</code> blocks, each as the problem it is. A file with sections is a case of its own, checked against them with its own companions: a load that took it in would run its code and silently drop the sections, its <code>.test</code> blocks and its <code>file:</code> companions.</p></div>
 
@@ -645,7 +645,7 @@
             <a class="anchor" href="#item-unreadable">unreadable</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn unreadable(path: str, imported_by: ImportedBy?, message: str, results: #{str: FileResult}, project_root: str?) -&#62; Diagnostic</code></pre>
+          <pre class="signature"><code>fn unreadable(path: str, imported_by: ImportedBy?, message: str, results: #{str: FileResult}) -&#62; Diagnostic</code></pre>
 
           <div class="doc"><p>The problem of a file that could not be read: at the import that asked for it, in the importing file, or on its own when it was a root.</p></div>
 
@@ -663,21 +663,6 @@
           <pre class="signature"><code>fn with_embeds(self: LoadedFile, project_root: str?, data: #{str: str}) !read_files -&#62; LoadedFile!Diagnostic[]</code></pre>
 
           <div class="doc"><p><code>self</code>, a loaded file, with the text of each file it embeds in place of the empty literal the parser left, or every problem with them. A file is read like an import is followed: relative to the file that names it, and not from outside the project root.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-leaves">
-          <h3>
-            <a class="anchor" href="#item-leaves">leaves</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn leaves(self: str, root: str?) -&#62; bool</code></pre>
-
-          <div class="doc"><p>Whether <code>self</code>, a file's path, is outside the project root <code>root</code>. A path with no root to be outside of, and a relative one (a source a host supplied), is not.</p></div>
 
 
 
@@ -720,7 +705,7 @@
             <a class="anchor" href="#item-load_source">load_source</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn load_source(project_root: str?, path: str, source: str) -&#62; FileResult</code></pre>
+          <pre class="signature"><code>fn load_source(path: str, source: str) -&#62; FileResult</code></pre>
 
           <div class="doc"><p><code>source</code>, the text of the file at <code>path</code>: parsed and linted, split into what it declares and what it imports, by path (resolved against <code>path</code>) or from a builtin library. A file with lint hits comes back with them; one that does not parse is only its problems.</p></div>
 
@@ -750,7 +735,7 @@
             <a class="anchor" href="#item-viewed">viewed</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn viewed(self: LoadedFile, own: #{str: Local}, locals: #{str: FileLocals}, builtin_dir: str, project_root: str?) -&#62; LoadedFile!Diagnostic[]</code></pre>
+          <pre class="signature"><code>fn viewed(self: LoadedFile, own: #{str: Local}, locals: #{str: FileLocals}, builtin_dir: str) -&#62; LoadedFile!Diagnostic[]</code></pre>
 
           <div class="doc"><p><code>self</code> with its <code>view</code> and <code>import_sites</code>, or the first problem with what it imports. <code>locals</code> holds every file's, by path and then name.</p><p>An import by path takes a name the other file declares <code>pub</code>. One from a builtin library takes a builtin of that library, an operator's named form, a type or case that the builtin's own file declares, or a builtin type. No name may be bound twice.</p></div>
 
@@ -765,7 +750,7 @@
             <a class="anchor" href="#item-operator_gated">operator_gated</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn operator_gated(self: LoadedFile, project_root: str?) -&#62; LoadedFile!Diagnostic[]</code></pre>
+          <pre class="signature"><code>fn operator_gated(self: LoadedFile) -&#62; LoadedFile!Diagnostic[]</code></pre>
 
           <div class="doc"><p><code>self</code>, or each operator it uses that its imports do not allow, at its first use: wherever in the file's functions and their parameters' defaults one is written. Operators are imported to be used.</p></div>
 
@@ -855,7 +840,7 @@
             <a class="anchor" href="#item-scoped">scoped</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn scoped(self: LoadedFile, project_root: str?) -&#62; ScopedFile!Diagnostic[]</code></pre>
+          <pre class="signature"><code>fn scoped(self: LoadedFile) -&#62; ScopedFile!Diagnostic[]</code></pre>
 
           <div class="doc"><p><code>self</code> with its <code>variants</code>, beside the names it defines, or the problem of a name it declares twice.</p><p>A builtin's <code>pub fn</code> is the builtin: it has the canonical name every call to the builtin carries.</p><p>A variant's cases are names of the file too, importable when the variant is, and bound to the variant-qualified global <code>Case@VariantGlobal</code>. A case whose name something else in the file has, another variant's case included, is left out, so that a bare use can never silently pick one.</p></div>
 

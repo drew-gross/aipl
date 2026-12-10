@@ -64,7 +64,7 @@ import { separated_alternatives } from "./separate_alternatives.aipl";
 
 # `self`, a refinement that cannot be expanded, as a problem in the file that declares it, when one
 # does: an arm type's declaration is the program's, and no file's.
-fn diagnosed_in(self: RefinementFault, files: LoadedFile[], project_root: str?) -> Diagnostic {
+fn diagnosed_in(self: RefinementFault, files: LoadedFile[]) -> Diagnostic {
     let declaring = files.find_if(|file| file.rewritten
         .collect_arms::<Refinement>()
         $0
@@ -74,7 +74,7 @@ fn diagnosed_in(self: RefinementFault, files: LoadedFile[], project_root: str?) 
     Diagnostic {
         message: self.message,
         span: some(self.span),
-        file: declaring.map(|file| file_source(file.path, file.source, project_root)),
+        file: declaring.map(|file| file_source(file.path, file.source)),
     }
 }
 
@@ -104,11 +104,11 @@ pub fn load_program(
         .substitute_constants();
     let Expanded { items } = substituted
         .expand_refinements()
-        .map_err(|fault| [fault.diagnosed_in(files, project_root)])?;
+        .map_err(|fault| [fault.diagnosed_in(files)])?;
     ok(LoadedProgram {
         items: items.filled_type_defaults()$separated_alternatives(),
         constant_uses,
-        sources: files.program_sources(project_root, constant_uses),
+        sources: files.program_sources(constant_uses),
         root_index: files.find_if(|file| file.is_root)$index.value_or(0),
     })
 }.test({
@@ -188,19 +188,19 @@ pub fn load_program(
         let LoadedProgram { sources, root_index } = load_program(
             [
                 Text(
-                    "/p/main.aipl",
+                    "./main.aipl",
                     """import { b, K } from "./b.aipl"; variant V = A | B variant W = V without B let N = 5; fn f<T>(x: T, v: W, k: K) -> i64 { b(); N }""",
                 ),
-                Text("/p/b.aipl", "pub fn b() { } pub struct K { x: i64 }"),
+                Text("./b.aipl", "pub fn b() { } pub struct K { x: i64 }"),
             ],
-            "/p/main.aipl",
+            "./main.aipl",
             some("/p"),
             "/builtins",
         )?;
         let main = sources[root_index]?;
-        let imported = file_id("/p/b.aipl", false, some("/p"));
+        let imported = file_id("./b.aipl", false);
         assert(sources$label == ["./main.aipl", "./b.aipl"]);
-        assert(sources$id == [file_id("/p/main.aipl", false, some("/p")), imported]);
+        assert(sources$id == [file_id("./main.aipl", false), imported]);
         assert(main.imports$target == [`__m{imported}__b`, `__m{imported}__K`]);
 
         // Every name a type annotation writes that means a declaration, a refinement's and the
@@ -221,19 +221,19 @@ pub fn load_program(
         let LoadedProgram { items } = load_program(
             [
                 Text(
-                    "/p/main.aipl",
+                    "./main.aipl",
                     """import { b } from "./b.aipl"; import { a } from "./a/inner.aipl"; fn g() { b(); a() }.test({ })""",
                 ),
-                Text("/p/b.aipl", "pub fn b() { }.test({ })"),
-                Text("/p/a/inner.aipl", "pub fn a() { }"),
+                Text("./b.aipl", "pub fn b() { }.test({ })"),
+                Text("./a/inner.aipl", "pub fn a() { }"),
             ],
-            "/p/main.aipl",
+            "./main.aipl",
             some("/p"),
             "/builtins",
         )?;
         // What a file defines is named after its id, so each name is the same whatever else loaded.
-        let a = file_id("/p/a/inner.aipl", false, some("/p"));
-        let b = file_id("/p/b.aipl", false, some("/p"));
+        let a = file_id("./a/inner.aipl", false);
+        let b = file_id("./b.aipl", false);
         assert(items$show_item() == [
             `pub fn __m{a}__a() = ()`,
             `pub fn __m{b}__b() = ()`,

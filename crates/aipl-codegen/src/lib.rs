@@ -2277,7 +2277,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./lint/lint.aipl",
     "./parse_and_partial_load.aipl",
     // The loader's first half: every file of a program, read, parsed and scanned for what it
-    // imports. `root_label` is how a file is named, for the loader's own diagnostics and the CLI's.
+    // imports.
     "./file_labels.aipl",
     "./import_path.aipl",
     "./builtin_files.aipl",
@@ -2313,9 +2313,6 @@ pub fn read_dogfood_sources(files: &[&str]) -> Vec<(String, String)> {
     files
         .iter()
         .map(|name| {
-            // A source outside this crate's directory is named from `crates/`, as an embedded file is
-            // (`./aipl-mono/src/x.aipl`): an import that climbs out of the source directory is
-            // folded to that name.
             let path = match name.strip_prefix("./aipl-mono/") {
                 Some(rest) => std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                     .join("../aipl-mono")
@@ -2324,7 +2321,15 @@ pub fn read_dogfood_sources(files: &[&str]) -> Vec<(String, String)> {
             };
             let src = std::fs::read_to_string(&path)
                 .unwrap_or_else(|e| panic!("dogfood source {path:?}: {e}"));
-            ((*name).to_string(), src)
+            // Named from `crates/`, the root the whole set is compiled under, so that an import
+            // out of this crate's directory (`../../aipl-mono/src/x.aipl`) stays inside it, and
+            // lands on the name an embedded file has (`./aipl-mono/src/x.aipl`).
+            let named = if name.starts_with("./aipl-mono/") {
+                (*name).to_string()
+            } else {
+                format!("./aipl-codegen/src/{}", name.trim_start_matches("./"))
+            };
+            (named, src)
         })
         .collect()
 }
@@ -2370,7 +2375,6 @@ pub const DOGFOOD_ENTRIES: &[&str] = &[
     "parse_and_partial_load",
     "parse_and_bake",
     "load_program",
-    "root_label",
     "test_fn_name",
     "format_source",
 ];
@@ -3272,7 +3276,6 @@ pub fn install_parser_hooks() {
     aipl_syntax::builtin::set_table_hook(builtin_table);
     aipl_syntax::set_operator_table_hook(operator_table);
     aipl_loader::set_load_program_hook(load_program);
-    aipl_loader::set_root_label_hook(root_label);
 }
 
 /// The loader's `load_program` hook: the dogfooded `load_program` (`load_program.aipl`) through the
@@ -3341,21 +3344,6 @@ fn load_program(
                 .unwrap_or_else(|e| panic!("dogfooded load_program() result: {e}")),
             Err(e) => panic!("dogfooded load_program() call: {e:?}"),
         })
-    })
-}
-
-/// The loader's `root_label` hook: the dogfooded `root_label` (`file_labels.aipl`). No native
-/// fallback.
-fn root_label(path: &str, project_root: Option<&str>) -> String {
-    DOGFOOD_ENGINE.with(|comp| {
-        let args = [
-            FfiValue::Str(path.to_string()),
-            FfiValue::Opt(project_root.map(|root| Box::new(FfiValue::Str(root.to_string())))),
-        ];
-        match comp.call_values("root_label", &args) {
-            Ok(FfiValue::Str(label)) => label,
-            other => panic!("dogfooded root_label() call: {other:?}"),
-        }
     })
 }
 

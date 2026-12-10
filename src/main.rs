@@ -469,14 +469,12 @@ fn check_file(
         // Loaded from the text the section was recorded against (`spec.source`),
         // not whatever the loader would cut from the file, so an end-of-file
         // diagnostic sits where it did when the section was written.
-        let compiled =
-            loader::load_program_overlay(&staged.entry, Some(&staged.root), &spec.source).and_then(
-                |program| {
-                    Compilation::new(&program, dbg, &aipl::codegen::all_functions(&program))
-                        .map(|_| ())
-                        .map_err(|errors| program.diagnose(errors))
-                },
-            );
+        let compiled = loader::load_program_overlay(&staged.entry, &staged.root, &spec.source)
+            .and_then(|program| {
+                Compilation::new(&program, dbg, &aipl::codegen::all_functions(&program))
+                    .map(|_| ())
+                    .map_err(|errors| program.diagnose(errors))
+            });
         let mut found = sections::conflicts(spec);
         found.extend(sections::errors(spec, compiled, section_label));
         return Ok(Checked {
@@ -1187,6 +1185,7 @@ fn check_cmd(args: &[String]) -> ExitCode {
     // Canonical, so it shares a spelling with the canonical paths it is stripped from.
     let project_root_canonical =
         std::fs::canonicalize(&project_root).unwrap_or_else(|_| project_root.clone());
+    let project_root = project_root_canonical.clone();
 
     // Resolve up front: the tests below run from a scratch directory, so a
     // relative path would no longer find its file. Diagnostics keep naming the

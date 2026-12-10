@@ -1,36 +1,42 @@
 # The file an import names. Lexical: nothing is asked of a disk to say which file an import means.
 
-import { drop_last, equal as ==, is_empty, join, push } from builtins;
-import { components, is_absolute } from "./file_labels.aipl";
+import {
+    drop_last,
+    equal as ==,
+    is_empty,
+    join,
+    last,
+    logical_or as ||,
+    not_equal as !=,
+    push,
+} from builtins;
+import { components } from "./file_labels.aipl";
 
 # The file an import `written`, written in the file at `importer`, names: `written` resolved against
-# the
-# importer's directory, with `.` and `..` folded out. For a relative importer (a source a host
-# supplied under a name like `./lint/lint.aipl`) the result is relative too, so `../expr.aipl`
-# in `./lint/lint.aipl` is `./expr.aipl`; for an absolute importer it is absolute.
+# the importer's directory, with `.` and `..` folded out. Both are paths from the project root, and
+# so is the result (`./lint/lint.aipl` importing `../expr.aipl` names `./expr.aipl`). One that
+# climbs out of the root keeps the `..` it cannot fold (`./../x.aipl`), which is how a caller tells.
 pub fn import_path(importer: str, written: str) -> str {
     mut parts: str[] = [];
     for (let part : [..importer.components().drop_last(), ..written.components()]) {
-        if (part == "..") {
-            set parts = parts.drop_last();
-        } else {
+        if (part != "..") {
             set parts.push(part);
+        } else if (parts.is_empty() || parts.last() == some("..")) {
+            set parts.push(part);
+        } else {
+            set parts = parts.drop_last();
         };
     }
-    let joined = parts.join(sep="/");
-    if (importer.is_absolute()) {
-        `/{joined}`
-    } else if (joined.is_empty()) {
-        "."
-    } else {
-        `./{joined}`
-    }
+    if (parts.is_empty()) { "." } else { `./{parts.join(sep="/")}` }
 }.test({
-    assert(import_path("/p/sub/a.aipl", "./b.aipl") == "/p/sub/b.aipl");
-    assert(import_path("/p/sub/a.aipl", "../lib/b.aipl") == "/p/lib/b.aipl");
-    assert(import_path("/p/a.aipl", "../../b.aipl") == "/b.aipl");
+    assert(import_path("./sub/a.aipl", "./b.aipl") == "./sub/b.aipl");
+    assert(import_path("./sub/a.aipl", "../lib/b.aipl") == "./lib/b.aipl");
     assert(import_path("./lint/lint.aipl", "../expr.aipl") == "./expr.aipl");
     assert(import_path("./main.aipl", "./util.aipl") == "./util.aipl");
     assert(import_path("./main.aipl", "util.aipl") == "./util.aipl");
-    assert(import_path("./a/b.aipl", "../../c.aipl") == "./c.aipl");
+    assert(import_path("./a/b.aipl", "../c.aipl") == "./c.aipl");
+    // Climbing out of the root is kept, so that it can be refused.
+    assert(import_path("./a.aipl", "../b.aipl") == "./../b.aipl");
+    assert(import_path("./a/b.aipl", "../../c.aipl") == "./../c.aipl");
+    assert(import_path("./a/b.aipl", "../../../c.aipl") == "./../../c.aipl");
 })

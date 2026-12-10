@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>pub fn import_path(importer: str, written: str) -&#62; str</code></pre>
 
-          <div class="doc"><p>The file an import <code>written</code>, written in the file at <code>importer</code>, names: <code>written</code> resolved against the importer's directory, with <code>.</code> and <code>..</code> folded out. For a relative importer (a source a host supplied under a name like <code>./lint/lint.aipl</code>) the result is relative too, so <code>../expr.aipl</code> in <code>./lint/lint.aipl</code> is <code>./expr.aipl</code>; for an absolute importer it is absolute.</p></div>
+          <div class="doc"><p>The file an import <code>written</code>, written in the file at <code>importer</code>, names: <code>written</code> resolved against the importer's directory, with <code>.</code> and <code>..</code> folded out. Both are paths from the project root, and so is the result (<code>./lint/lint.aipl</code> importing <code>../expr.aipl</code> names <code>./expr.aipl</code>). One that climbs out of the root keeps the <code>..</code> it cannot fold (<code>./../x.aipl</code>), which is how a caller tells.</p></div>
 
 
 

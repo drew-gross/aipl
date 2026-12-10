@@ -160,6 +160,7 @@ fn check_cmd(path: &str) -> String {
 /// different crate — so the path can't be built by prefixing this one's `src/`.
 fn dogfood_source_path(sources: &[&str], label: &str) -> Option<String> {
     let base = label.trim_start_matches("./");
+    let base = base.strip_prefix("aipl-codegen/src/").unwrap_or(base);
     sources
         .iter()
         .any(|s| s.trim_start_matches("./") == base)
@@ -208,7 +209,7 @@ fn blame_dogfood_failure(errs: aipl::Diagnostics) -> ! {
             continue;
         };
         // Every dogfood source lives under this crate's `src/` directory.
-        let rel = format!("crates/aipl-codegen/src/{}", name.trim_start_matches("./"));
+        let rel = format!("crates/{}", name.trim_start_matches("./"));
         panic!(
             "dogfood source failed to parse:\n{}\n\n\
              To test just this file, run:\n    {}",

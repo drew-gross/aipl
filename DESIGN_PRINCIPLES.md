@@ -693,8 +693,13 @@ Three things depend on it:
 
 ### Downstream decisions of naming paths
 
-- **One function names a file** (`aipl_loader::root_label`), and every surface goes through it: the
-  ` --> ` line of a caret block, the file a loader error opens with, the heading `aipl check` prints
+- **A file is its root-relative name from the moment it enters the loader.** The loader's entry
+  points turn the path they are given into `./sub/f.aipl` by removing the project root, and the
+  loader itself (imports, ids, labels, `leaves`) only ever sees that name; there is no
+  canonicalization, so a symlink is a directory like any other, and a file outside the root is
+  refused. The absolute path is put back only on the way out, for a tool that opens the file.
+- **One function names a file** (`aipl_loader::root_label`, for a path a tool holds), and every
+  surface goes through it: the ` --> ` line of a caret block, the file a loader error opens with, the heading `aipl check` prints
   over a file's tests and the `test ./a.aipl::f ... FAIL` header, `fixed`/`formatted` lines, the
   `aipl doc` heading, the location baked into an `assert` or a `trace`, and the label an `errors`
   section is recorded against. A new place that names a file calls it; it does not format a path

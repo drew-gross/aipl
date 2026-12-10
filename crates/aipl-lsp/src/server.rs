@@ -159,6 +159,7 @@ impl Server {
         match method {
             "initialize" => {
                 self.roots = workspace_roots(params);
+                *lock_roots() = self.roots.clone();
                 self.watching = params["capabilities"]["workspace"]["didChangeWatchedFiles"]
                     ["dynamicRegistration"]
                     == Value::Bool(true);
@@ -1110,6 +1111,27 @@ fn on_large_stack<T: Send>(name: &str, work: impl FnOnce() -> T + Send) -> T {
     .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
 }
 
+/// The workspace folders the client opened, which a check of any file needs to know the project
+/// the file is in; the checks run on threads of their own, so it is held here.
+static WORKSPACE_ROOTS: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+
+fn lock_roots() -> std::sync::MutexGuard<'static, Vec<PathBuf>> {
+    WORKSPACE_ROOTS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// The project root of the file at `path`: the workspace folder it is in, or, for a file outside
+/// every folder (or with none opened), the directory it is in, which makes it a project of its own.
+fn project_root_of(path: &Path) -> PathBuf {
+    lock_roots()
+        .iter()
+        .find(|root| path.starts_with(root))
+        .cloned()
+        .or_else(|| path.parent().map(Path::to_path_buf))
+        .unwrap_or_default()
+}
+
 /// The directories the client opened as the workspace: its folders, or the
 /// single root of an older client.
 fn workspace_roots(params: &Value) -> Vec<PathBuf> {
@@ -1374,7 +1396,7 @@ pub fn diagnostics(snapshot: &Snapshot) -> Value {
 /// than the rest put together.
 fn check(path: &Path, text: &str, times: &mut CheckTimes) -> Result<Navigation, Diagnostics> {
     let program = timed(&mut times.load, || {
-        aipl_loader::load_program_overlay(path, None, text)
+        aipl_loader::load_program_overlay(path, &project_root_of(path), text)
     })?;
     let found = |errors| Diagnostics::new(errors, program.sources.clone());
     // One run: it types the function each `.test` and `.benchmark` block is, as

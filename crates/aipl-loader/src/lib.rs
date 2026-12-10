@@ -2,7 +2,7 @@
 //! flatten a transitively-imported source tree into a single [`Program`].
 //!
 //! Each file is parsed once (cycles are safe — the visited-set is keyed on
-//! canonical path). Top-level items in non-root files are renamed to
+//! the file's path from the project root). Top-level items in non-root files are renamed to
 //! `__m{id}__{name}` (the id made from the file's path) so multiple files can define the same symbol without
 //! colliding. Each file then gets a *view*: a map from the names it can
 //! use (its own items + names it explicitly imported) to those mangled
@@ -61,8 +61,7 @@ pub fn load_program(root: &Path) -> Result<Program, Diagnostics> {
 /// A file with `--- section ---` blocks is refused, the root included: it is a case of its own,
 /// run against its sections by `aipl check`, which loads it with [`load_program_checked`].
 pub fn load_program_rooted(root: &Path, project_root: &Path) -> Result<Program, Diagnostics> {
-    let root_canon = canonicalize(root)?;
-    refuse_sectioned_root(&root_canon)?;
+    refuse_sectioned_root(&absolute(root))?;
     load_program_checked(root, project_root)
 }
 
@@ -71,15 +70,9 @@ pub fn load_program_rooted(root: &Path, project_root: &Path) -> Result<Program, 
 /// still refused if it has any.
 pub fn load_program_checked(root: &Path, project_root: &Path) -> Result<Program, Diagnostics> {
     require_source_extension(root)?;
-    let root_canon = canonicalize(root)?;
-    // The project root is canonicalized so it shares a spelling with the file paths it is
-    // stripped from — those are canonical, and on macOS a working directory under `/var` or
-    // `/tmp` is a symlink into `/private`, which would otherwise never match.
-    load_queue(
-        vec![Pending::root(&root_canon)],
-        &root_canon,
-        project_root.canonicalize().ok().as_deref(),
-    )
+    let project_root = absolute(project_root);
+    let named = named_under(root, &project_root)?;
+    load_queue(vec![Pending::root(&named)], &named, Some(&project_root))
 }
 
 /// [`load_program`] with the root file's source supplied in memory rather than
@@ -93,20 +86,21 @@ pub fn load_program_checked(root: &Path, project_root: &Path) -> Result<Program,
 /// limitation of a one-file overlay rather than a surprise, since the error
 /// lands with its own file's name on it either way.
 ///
-/// `root` must exist on disk: it is canonicalized, so that the same file
+/// `root` is named from `project_root` like every file, so that the same file
 /// reached again through an import of its own is recognized as already loaded
 /// rather than read a second time from under the overlay.
 pub fn load_program_overlay(
     root: &Path,
-    project_root: Option<&Path>,
+    project_root: &Path,
     source: &str,
 ) -> Result<Program, Diagnostics> {
     require_source_extension(root)?;
-    let root_canon = canonicalize(root)?;
+    let project_root = absolute(project_root);
+    let named = named_under(root, &project_root)?;
     load_queue(
-        vec![Pending::text(root_canon.clone(), source.to_string())],
-        &root_canon,
-        project_root.and_then(|p| p.canonicalize().ok()).as_deref(),
+        vec![Pending::text(named.clone(), source.to_string())],
+        &named,
+        Some(&project_root),
     )
 }
 
@@ -114,15 +108,14 @@ pub fn load_program_overlay(
 /// (used by the embedding FFI). Any `from "..."` path imports resolve relative
 /// to the current directory; `from builtins` works as usual.
 pub fn load_program_str(source: &str) -> Result<Program, Diagnostics> {
-    // A synthetic root under the current dir: it need not exist on disk, but
+    // A synthetic root in the current dir, the project root: it need not exist on disk, but
     // gives relative path imports a base directory and a stable map key.
-    let root = std::env::current_dir()
-        .unwrap_or_else(|_| PathBuf::from("."))
-        .join("__aipl_ffi_root__.aipl");
+    let root = PathBuf::from("./__aipl_ffi_root__.aipl");
+    let here = absolute(Path::new("."));
     load_queue(
         vec![Pending::text(root.clone(), source.to_string())],
         &root,
-        None,
+        Some(&here),
     )
 }
 
@@ -144,7 +137,7 @@ pub fn load_program_sources(sources: &[(&str, &str)]) -> Result<Program, Diagnos
 
 /// [`load_program_sources`] with files the sources may `embed`, supplied as `(name, text)` pairs
 /// named, like the sources, relative to the root of the supplied sources: `embed` resolves a path
-/// as an import does, so one that climbs above that root is folded to it.
+/// as an import does, so one that climbs above that root is refused.
 pub fn load_program_sources_embedding(
     sources: &[(&str, &str)],
     data: &[(&str, &str)],
@@ -271,27 +264,6 @@ pub fn set_load_program_hook(hook: LoadProgramHook) {
     let _ = LOAD_PROGRAM_HOOK.set(hook);
 }
 
-/// What names a file in a diagnostic: the dogfooded `root_label`.
-type RootLabelHook = fn(&str, Option<&str>) -> String;
-
-static ROOT_LABEL_HOOK: std::sync::OnceLock<RootLabelHook> = std::sync::OnceLock::new();
-
-/// Install the hook that names files. Idempotent: the first install wins.
-pub fn set_root_label_hook(hook: RootLabelHook) {
-    let _ = ROOT_LABEL_HOOK.set(hook);
-}
-
-/// The directory the builtins' files are named under: the project root, or the working directory
-/// when there is none. Canonicalized when it exists, as the paths of the files that import by path
-/// are, so one file has one name; the builtins' own directory need not exist.
-fn builtin_root(project_root: Option<&Path>) -> PathBuf {
-    let root = project_root
-        .map(Path::to_path_buf)
-        .or_else(|| std::env::current_dir().ok())
-        .unwrap_or_default();
-    root.canonicalize().unwrap_or(root)
-}
-
 /// The program that `queue` starts: its items as one list and its source map. The work is the
 /// dogfooded `load_program` (`load_program.aipl`): this is the one place the loader's AIPL meets a
 /// disk, and it only hands over the roots, which of them keeps its names, the project root, and
@@ -305,8 +277,96 @@ fn load_files(
         "load_program hook not installed before loading a program \
          (call install_parser_hooks first)",
     );
-    let builtin_dir = aipl_syntax::builtin::Builtin::source_dir(&builtin_root(project_root));
-    hook(&queue, root, project_root, &builtin_dir)
+    // The builtins' files are named like any file, from the project root, whether or not there is
+    // such a directory there.
+    let builtin_dir = aipl_syntax::builtin::Builtin::source_dir(Path::new("."));
+    match hook(&queue, root, project_root, &builtin_dir) {
+        Ok(program) => Ok(LoadedProgram {
+            sources: program
+                .sources
+                .into_iter()
+                .map(|source| on_disk(source, project_root))
+                .collect(),
+            ..program
+        }),
+        Err(diagnostics) => Err(Diagnostics::new(
+            diagnostics.errors,
+            diagnostics
+                .files
+                .into_iter()
+                .map(|source| on_disk(source, project_root))
+                .collect(),
+        )),
+    }
+}
+
+/// `source`, a file named from the project root, with the place it is on the disk as its `path`:
+/// what a tool that opens it, or compares it with an editor's, needs. A source with no file, or
+/// one loaded with no disk to be on, is as it was.
+fn on_disk(
+    mut source: aipl_syntax::ast::FileSource,
+    project_root: Option<&Path>,
+) -> aipl_syntax::ast::FileSource {
+    if let (Some(root), false) = (project_root, source.path.is_empty()) {
+        source.path = absolute_under(root, &source.path)
+            .to_string_lossy()
+            .into_owned();
+    }
+    source
+}
+
+/// `named`, a path from `root` (`./sub/f.aipl`), as a path on the disk.
+fn absolute_under(root: &Path, named: &str) -> PathBuf {
+    let mut path = root.to_path_buf();
+    for component in Path::new(named).components() {
+        match component {
+            std::path::Component::Normal(part) => path.push(part),
+            std::path::Component::ParentDir => {
+                path.pop();
+            }
+            _ => {}
+        }
+    }
+    path
+}
+
+/// `path` as an absolute path: made absolute against the working directory when it is relative,
+/// with `.` and `..` folded out. Lexical, so a symlink is a directory like any other.
+fn absolute(path: &Path) -> PathBuf {
+    let base = if path.is_absolute() {
+        PathBuf::new()
+    } else {
+        std::env::current_dir().unwrap_or_default()
+    };
+    let mut out = base;
+    for component in path.components() {
+        match component {
+            std::path::Component::Prefix(_) | std::path::Component::RootDir => {
+                out.push(component.as_os_str())
+            }
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                out.pop();
+            }
+            std::path::Component::Normal(part) => out.push(part),
+        }
+    }
+    out
+}
+
+/// `file`, named from `project_root` (`./sub/f.aipl`), or the error to report when it is not in
+/// the project.
+fn named_under(file: &Path, project_root: &Path) -> Result<PathBuf, Error> {
+    let file = absolute(file);
+    root_relative(&file, project_root)
+        .map(PathBuf::from)
+        .ok_or_else(|| {
+            Error::msg(format!(
+                "{} is outside the project root {}, and a build reads nothing outside it",
+                file.display(),
+                project_root.display()
+            ))
+        })
 }
 
 /// Load the program `queue` starts and flatten it into one [`Program`], `root` being the file whose
@@ -360,17 +420,40 @@ pub fn unmangled_name(name: &str) -> &str {
 
 /// How anything the toolchain prints names a file: relative to the project root, with a
 /// leading `./` (`./sub/file.aipl`), the way a person at the root would type it and can
-/// click it. DESIGN_PRINCIPLES.md §7. The rule is the dogfooded `root_label`
-/// (`file_labels.aipl`), which says the rest.
+/// click it. DESIGN_PRINCIPLES.md §7. A relative `path` is taken to be relative to the root
+/// already and gets the `./` if it lacks one; an absolute one under the root has the root
+/// taken off; one outside the root keeps its full spelling, since nothing shorter identifies it.
 pub fn root_label(path: &Path, project_root: Option<&Path>) -> String {
-    let hook = ROOT_LABEL_HOOK.get().expect(
-        "root_label hook not installed before naming a file \
-         (call install_parser_hooks first)",
-    );
-    hook(
-        &path.to_string_lossy(),
-        project_root.map(|root| root.to_string_lossy()).as_deref(),
-    )
+    let relative = if path.is_absolute() {
+        project_root.and_then(|root| root_relative(path, root))
+    } else {
+        Some(normalized(path))
+    };
+    relative.unwrap_or_else(|| path.to_string_lossy().into_owned())
+}
+
+/// `path`, a file under `root`, named from `root` (`./sub/file.aipl`), or `None` when it is not
+/// under it. Lexical: nothing is asked of a disk, so a symlink is a directory like any other.
+pub fn root_relative(path: &Path, root: &Path) -> Option<String> {
+    path.strip_prefix(root).ok().map(normalized)
+}
+
+/// `relative`, a path below some root, as it is written under it: components joined by `/`,
+/// `.` ones dropped, and a leading `./`.
+fn normalized(relative: &Path) -> String {
+    let parts: Vec<String> = relative
+        .components()
+        .filter_map(|component| match component {
+            std::path::Component::Normal(part) => Some(part.to_string_lossy().into_owned()),
+            std::path::Component::ParentDir => Some("..".to_string()),
+            _ => None,
+        })
+        .collect();
+    match parts.first().map(String::as_str) {
+        None => ".".to_string(),
+        Some("..") => parts.join("/"),
+        Some(_) => format!("./{}", parts.join("/")),
+    }
 }
 
 /// Just the file's name, for the places a message mentions a file in passing
@@ -415,11 +498,6 @@ fn refuse_sectioned_root(root: &Path) -> Result<(), Error> {
             file_label(root)
         ))),
     }
-}
-
-fn canonicalize(path: &Path) -> Result<PathBuf, Error> {
-    path.canonicalize()
-        .map_err(|e| Error::msg(format!("resolve {}: {e}", path.display())))
 }
 
 #[cfg(test)]

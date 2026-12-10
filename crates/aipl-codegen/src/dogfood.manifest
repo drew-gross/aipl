@@ -4,96 +4,95 @@
 ;   cargo test --test dogfood -- --ignored dogfood_ir::fill_dogfood_ir
 ; array-abi narrow
 ; set-abi wide
-; entry parse_test_section_header 98 str -> str?
-; entry strip_test_sections 100 str -> str
-; entry split_test_sections 99 str -> __tuple$str$str
+; entry parse_test_section_header 97 str -> str?
+; entry strip_test_sections 99 str -> str
+; entry split_test_sections 98 str -> __tuple$str$str
 ; entry caret_block 83 str __builtin_Span str -> str
-; entry fill_or_add_sections_file 86 str #{str:str} -> unit!Error
-; entry normalize_output 94 str -> str
-; entry int_fits 90 i64 str -> bool
-; entry is_operator_name 91 str -> bool
-; entry builtin_table 82 -> __m901294043335__TaggedEntry[]
-; entry operator_entries 81 -> __m901294043335__TaggedEntry[]
-; entry aipl_token_scopes 92 str -> __m687115633681__ScopeSpan[]!__m687115633681__LexError
-; entry find_files 87 str str -> str[]!Error
-; entry companion_files 84 str -> __m793701032905__Companion[]!str
-; entry parse_spec 97 str -> __m62576321612__Spec!str
-; entry parse_and_partial_load 95 str -> __m226951445879__PartialLoad!__m732795809691__ParseFailure
-; entry parse_and_bake 96 str str -> __m226951445879__PartialLoad!__m732795809691__ParseFailure
-; entry load_program 93 __m505600730019__Pending[] str str? str -> __m555832332628__LoadedProgram!__m505600730019__Diagnostic[]
-; entry root_label 85 str str? -> str
-; entry test_fn_name 88 str -> str
-; entry format_source 89 str u64 -> str!__m965046758269__FmtError
+; entry fill_or_add_sections_file 85 str #{str:str} -> unit!Error
+; entry normalize_output 93 str -> str
+; entry int_fits 89 i64 str -> bool
+; entry is_operator_name 90 str -> bool
+; entry builtin_table 82 -> __m961660320319__TaggedEntry[]
+; entry operator_entries 81 -> __m961660320319__TaggedEntry[]
+; entry aipl_token_scopes 91 str -> __m687115633681__ScopeSpan[]!__m687115633681__LexError
+; entry find_files 86 str str -> str[]!Error
+; entry companion_files 84 str -> __m117182743377__Companion[]!str
+; entry parse_spec 96 str -> __m148669712580__Spec!str
+; entry parse_and_partial_load 94 str -> __m183705785343__PartialLoad!__m534711315955__ParseFailure
+; entry parse_and_bake 95 str str -> __m183705785343__PartialLoad!__m534711315955__ParseFailure
+; entry load_program 92 __m63856020763__Pending[] str str? str -> __m1064152586508__LoadedProgram!__m63856020763__Diagnostic[]
+; entry test_fn_name 87 str -> str
+; entry format_source 88 str u64 -> str!__m408354696933__FmtError
 ; struct __tuple$str$str 48 _0@0:str _1@24:str
 ; struct __builtin_Span 16 start@0:u64 end@8:u64
-; struct __m901294043335__TaggedEntry 200 tag@0:__m901294043335__BuiltinTag entry@8:__m901294043335__BuiltinEntry
-; variant __m901294043335__BuiltinTag 8 Print Put Split SplitLen Join Intersperse TupleWindows SameCase CaseName CaseOf CountIsLessThan CountIsAtMost CountIsGreaterThan CountIsAtLeast CountIsEqual CountIsNotEqual CountIfIsLessThan CountIfIsAtMost CountIfIsGreaterThan CountIfIsAtLeast CountIfIsEqual CountIfIsNotEqual First Only GridGet GridFrom GridOf GridTrySet Width SeededWithInt SeededWithClock Height IsInBoundsOf GridIsInBoundsOf Last NonemptyFirst NonemptyLast EnsureNonempty AssumeNonempty DropFirst DropLast DropN DropLastN RemoveIndex ToStr ToStrLen Map TryMap Filter FilterMap All Any Fold OptFold Zip Trim HeapStr RopeStr InlineStr PackInline InlineCapacity Measure MeasureBegin MeasureConsume MeasureEnd MeasureRead IsAllWhitespace StartsWith StartsWithAt EndsWith Len Range IsNonempty IsEmpty Push Extend ExtendOptional ExtendMap ExtendFilter ExtendFilterMap Reserve IsSome IsSomeAnd IsNoneOr IsErrAnd MapErr ErrorOf EnumDictOf EnumDictAt CaseOrdinal MapOk IntParse IntParseUnsigned IsSpace IsWhitespace IsDigit ToDigit Narrow TrimWhile Words CartesianProduct Count CountWhile CountIf FindIf CollectArms PartitionArms RejectArms AsCase CollectOk CollectSome CollectOkDict MapFindIf MapJoin JoinIsNonempty JoinIsEmpty Reduce MapReduce FilterMapReduce SplitMap FindMap ReverseFindMap FindIndex ValueOr ValueOrErr ValueOrEval Contains Has ToArray ToSet ReadFileToString WriteStringToFile ListFiles ReadLine ReadByte ClearTerminal MoveTo EnterAlternateScreen LeaveAlternateScreen ShimCellGet ShimCellSet CellNew CellGet CellSet ReadKey ParseJson CstModule EbnfModule GrammarModule LexerModule LineAtModule ParseModule UnescapeModule RandomU64 NowNanos MonotonicNow ExecuteProgram HttpGet ShowWindow ShowView NextEvent CloseWindow Union UnionAll SetMap FilterSet FilterSetAscending FilterSetDescending FilterDict FilterOptional CollectArmsSet CollectArmsDict CollectArmsOptional Difference Intersection Insert Get ContainsKey RemoveKey InsertKey ToDict MapToDict IndexBy Values Hash Min Max Minimum Maximum Reverse Sort SortBy Repeat With TrySet WrappingAdd SaturatingAdd WrappingSub SaturatingSub WrappingMul SaturatingDivide SaturatingRemainder ToFloat Render Distinct HasDuplicates Duplicates GatherDuplicates Pad Tabulate ToFixed Equal NotEqual LessThan GreaterThan LessThanOrEqual GreaterThanOrEqual LogicalAnd LogicalOr LogicalNot FloatAdd FloatSub FloatMul FloatDivide FloatEqual FloatNotEqual FloatLessThan FloatGreaterThan FloatLessThanOrEqual FloatGreaterThanOrEqual WrappingIncrement SaturatingIncrement WrappingDecrement SaturatingDecrement WrappingAddAssign SaturatingAddAssign WrappingSubAssign SaturatingSubAssign WrappingMulAssign SaturatingDivideAssign
-; struct __m901294043335__BuiltinEntry 192 import_name@0:str definition@24:__m901294043335__BuiltinDefinition exports@80:str[] library@104:__m901294043335__BuiltinLibrary operator@112:str? implementation@144:__m901294043335__BuiltinTag? source@160:str?
-; variant __m901294043335__BuiltinDefinition 56 Written(8:str) Declared Described(8:str,32:str)
-; variant __m901294043335__BuiltinLibrary 8 BuiltinsLibrary JsonLibrary SetsLibrary NetworkLibrary GuiLibrary TabulateLibrary InternalLibrary
+; struct __m961660320319__TaggedEntry 200 tag@0:__m961660320319__BuiltinTag entry@8:__m961660320319__BuiltinEntry
+; variant __m961660320319__BuiltinTag 8 Print Put Split SplitLen Join Intersperse TupleWindows SameCase CaseName CaseOf CountIsLessThan CountIsAtMost CountIsGreaterThan CountIsAtLeast CountIsEqual CountIsNotEqual CountIfIsLessThan CountIfIsAtMost CountIfIsGreaterThan CountIfIsAtLeast CountIfIsEqual CountIfIsNotEqual First Only GridGet GridFrom GridOf GridTrySet Width SeededWithInt SeededWithClock Height IsInBoundsOf GridIsInBoundsOf Last NonemptyFirst NonemptyLast EnsureNonempty AssumeNonempty DropFirst DropLast DropN DropLastN RemoveIndex ToStr ToStrLen Map TryMap Filter FilterMap All Any Fold OptFold Zip Trim HeapStr RopeStr InlineStr PackInline InlineCapacity Measure MeasureBegin MeasureConsume MeasureEnd MeasureRead IsAllWhitespace StartsWith StartsWithAt EndsWith Len Range IsNonempty IsEmpty Push Extend ExtendOptional ExtendMap ExtendFilter ExtendFilterMap Reserve IsSome IsSomeAnd IsNoneOr IsErrAnd MapErr ErrorOf EnumDictOf EnumDictAt CaseOrdinal MapOk IntParse IntParseUnsigned IsSpace IsWhitespace IsDigit ToDigit Narrow TrimWhile Words CartesianProduct Count CountWhile CountIf FindIf CollectArms PartitionArms RejectArms AsCase CollectOk CollectSome CollectOkDict MapFindIf MapJoin JoinIsNonempty JoinIsEmpty Reduce MapReduce FilterMapReduce SplitMap FindMap ReverseFindMap FindIndex ValueOr ValueOrErr ValueOrEval Contains Has ToArray ToSet ReadFileToString WriteStringToFile ListFiles ReadLine ReadByte ClearTerminal MoveTo EnterAlternateScreen LeaveAlternateScreen ShimCellGet ShimCellSet CellNew CellGet CellSet ReadKey ParseJson CstModule EbnfModule GrammarModule LexerModule LineAtModule ParseModule UnescapeModule RandomU64 NowNanos MonotonicNow ExecuteProgram HttpGet ShowWindow ShowView NextEvent CloseWindow Union UnionAll SetMap FilterSet FilterSetAscending FilterSetDescending FilterDict FilterOptional CollectArmsSet CollectArmsDict CollectArmsOptional Difference Intersection Insert Get ContainsKey RemoveKey InsertKey ToDict MapToDict IndexBy Values Hash Min Max Minimum Maximum Reverse Sort SortBy Repeat With TrySet WrappingAdd SaturatingAdd WrappingSub SaturatingSub WrappingMul SaturatingDivide SaturatingRemainder ToFloat Render Distinct HasDuplicates Duplicates GatherDuplicates Pad Tabulate ToFixed Equal NotEqual LessThan GreaterThan LessThanOrEqual GreaterThanOrEqual LogicalAnd LogicalOr LogicalNot FloatAdd FloatSub FloatMul FloatDivide FloatEqual FloatNotEqual FloatLessThan FloatGreaterThan FloatLessThanOrEqual FloatGreaterThanOrEqual WrappingIncrement SaturatingIncrement WrappingDecrement SaturatingDecrement WrappingAddAssign SaturatingAddAssign WrappingSubAssign SaturatingSubAssign WrappingMulAssign SaturatingDivideAssign
+; struct __m961660320319__BuiltinEntry 192 import_name@0:str definition@24:__m961660320319__BuiltinDefinition exports@80:str[] library@104:__m961660320319__BuiltinLibrary operator@112:str? implementation@144:__m961660320319__BuiltinTag? source@160:str?
+; variant __m961660320319__BuiltinDefinition 56 Written(8:str) Declared Described(8:str,32:str)
+; variant __m961660320319__BuiltinLibrary 8 BuiltinsLibrary JsonLibrary SetsLibrary NetworkLibrary GuiLibrary TabulateLibrary InternalLibrary
 ; struct __m687115633681__ScopeSpan 40 span@0:__builtin_Span scope@16:str
 ; struct __m687115633681__LexError 40 message@0:str span@24:__builtin_Span
-; struct __m793701032905__Companion 48 path@0:str contents@24:str
-; struct __m62576321612__Spec 232 source@0:str extra_files@24:__m62576321612__Entry[] expect_files@48:__m62576321612__Entry[] stdout@72:str? stderr@104:str? exit_code@136:i64? report@152:str? cli@184:str[] checks@208:__m62576321612__Check[]
-; struct __m62576321612__Entry 48 path@0:str contents@24:str
-; struct __m62576321612__Check 48 projection@0:str body@24:str
-; struct __m226951445879__PartialLoad 104 program@0:__m130899140844__SuperProgram lints@56:__m262303733190__FilledHit[] type_uses@80:__builtin_Span[]
-; struct __m130899140844__SuperProgram 56 items@0:__m130899140844__SuperItem[] doc@24:str?
-; variant __m130899140844__SuperItem 344 WrittenFn(8:__m130899140844__Function,248:__m130899140844__Attributes) LoweredFn(8:__m130899140844__Function) Struct(8:__m130899140844__StructDecl) Variant(8:__m130899140844__VariantDecl) Refinement(8:__m130899140844__RefinementDecl) Import(8:__m130899140844__ImportDecl) Const(8:__m130899140844__ConstDecl)
-; struct __m130899140844__Function 240 name@0:__m687115633681__SpanStr visibility@40:__m130899140844__Visibility sig@96:__m130899140844__Signature body@192:__m246912454992__Expr$__m246912454992__ExprKind shorthand_body@200:bool doc@208:str?
+; struct __m117182743377__Companion 48 path@0:str contents@24:str
+; struct __m148669712580__Spec 232 source@0:str extra_files@24:__m148669712580__Entry[] expect_files@48:__m148669712580__Entry[] stdout@72:str? stderr@104:str? exit_code@136:i64? report@152:str? cli@184:str[] checks@208:__m148669712580__Check[]
+; struct __m148669712580__Entry 48 path@0:str contents@24:str
+; struct __m148669712580__Check 48 projection@0:str body@24:str
+; struct __m183705785343__PartialLoad 104 program@0:__m5604414580__SuperProgram lints@56:__m863789294014__FilledHit[] type_uses@80:__builtin_Span[]
+; struct __m5604414580__SuperProgram 56 items@0:__m5604414580__SuperItem[] doc@24:str?
+; variant __m5604414580__SuperItem 344 WrittenFn(8:__m5604414580__Function,248:__m5604414580__Attributes) LoweredFn(8:__m5604414580__Function) Struct(8:__m5604414580__StructDecl) Variant(8:__m5604414580__VariantDecl) Refinement(8:__m5604414580__RefinementDecl) Import(8:__m5604414580__ImportDecl) Const(8:__m5604414580__ConstDecl)
+; struct __m5604414580__Function 240 name@0:__m687115633681__SpanStr visibility@40:__m5604414580__Visibility sig@96:__m5604414580__Signature body@192:__m574336166408__Expr$__m574336166408__ExprKind shorthand_body@200:bool doc@208:str?
 ; struct __m687115633681__SpanStr 40 text@0:str span@24:__builtin_Span
-; variant __m130899140844__Visibility 56 Public Private EntryPoint Test(8:str) BenchmarkBody(8:str) Helper(8:str,32:str) BenchmarkStandIn(8:str) BlockCarrier
-; struct __m130899140844__Signature 96 type_vars@0:__m130899140844__TypeParam[] params@24:__m130899140844__Param[] effects@48:str[] return_ty@72:__m349103433028__Ty? is_method@88:bool
-; struct __m130899140844__TypeParam 88 name@0:str bound@24:__m701175673543__Bound default@56:__m349103433028__Ty? name_span@72:__builtin_Span
-; variant __m701175673543__Bound 32 Any Ord Int Variant Cases Effects Arm(8:str)
-; variant __m349103433028__Ty 72 boxed Unit Primitive(8:__m190889732131__Prim) Named(8:str) Case(8:__m349103433028__Ty) TypeVar(8:str) Optional(8:__m349103433028__Ty) Array(8:__m349103433028__Ty) Set(8:__m349103433028__Ty,16:__m349103433028__SetOrder) Dict(8:__m349103433028__Ty,16:__m349103433028__Ty) Result(8:__m349103433028__Ty,16:__m349103433028__Ty) Fn(8:__m349103433028__Ty[],32:__m349103433028__Ty,40:str[],64:bool) Tuple(8:__m349103433028__Ty[]) Generic(8:str,32:__m349103433028__Ty[]) Any Without(8:__m349103433028__Ty,16:__m349103433028__Exclusion)
-; variant __m190889732131__Prim 8 I8 I16 I32 I64 U8 U16 U32 U64 Bool Char Str
-; variant __m349103433028__SetOrder 8 Unordered Desc Asc
-; variant __m349103433028__Exclusion 32 EmptyArray NamedCase(8:str) Throughout(8:str)
-; struct __m130899140844__Param 184 binding@0:__m246912454992__Binding ty@8:__m349103433028__Ty mutable@16:bool arity@24:__m130899140844__Arity default@32:__m246912454992__Expr$__m246912454992__ExprKind? implicit_some@48:bool written@56:__m246912454992__WrittenNames? name_span@136:__builtin_Span doc@152:str?
-; variant __m246912454992__Binding 88 boxed Name(8:str) ByTuple(8:str[]) ByCase(8:str,32:str[]) ByStruct(8:str,32:str[],56:str[],80:bool) ByPattern(8:__m738971613190__Pat) Alias(8:str,32:__m246912454992__Binding)
-; variant __m738971613190__Pat 80 boxed Ctor(8:str,32:str[],56:bool) Str(8:str) Char(8:char) Array(8:__m738971613190__PatElement[]) ArrayRest(8:__m738971613190__PatElement[]) ArrayNested(8:__m738971613190__Pat[]) Wildcard Tuple(8:__m738971613190__Pat[]) Nested(8:str,32:__m738971613190__Pat[]) Int(8:i64) Struct(8:str,32:str[],56:str[])
-; struct __m738971613190__PatElement 48 kind@0:__m738971613190__ElementKind span@32:__builtin_Span
-; variant __m738971613190__ElementKind 32 Binder(8:str) Text(8:str) Letter(8:char) Number(8:i64)
-; variant __m130899140844__Arity 8 One ZeroOrMore OneOrMore ReturnsMany
-; struct __m246912454992__Expr$__m246912454992__ExprKind 160 boxed kind@0:__m246912454992__ExprKind span@8:__builtin_Span value_span@24:__builtin_Span name_span@40:__builtin_Span source@56:str written@80:__m246912454992__WrittenNames?
-; variant __m246912454992__ExprKind 112 boxed Num(8:i64) Bool(8:bool) Str(8:str) Char(8:char) Ident(8:str,32:__m901294043335__Callee) Call(8:__m246912454992__CallName,40:__m246912454992__Expr$__m246912454992__ExprKind[],64:bool,72:__m901294043335__Callee) Neg(8:__m246912454992__Expr$__m246912454992__ExprKind) If(8:__m246912454992__Expr$__m246912454992__ExprKind,16:__m246912454992__Expr$__m246912454992__ExprKind,24:__m246912454992__Expr$__m246912454992__ExprKind) Construct(8:str,32:__m246912454992__FieldInit[]) Field(8:__m246912454992__Expr$__m246912454992__ExprKind,16:str) Let(8:str,32:__m349103433028__Ty?,48:__m246912454992__Expr$__m246912454992__ExprKind,56:__m246912454992__Expr$__m246912454992__ExprKind) LetMut(8:str,32:__m349103433028__Ty?,48:__m246912454992__Expr$__m246912454992__ExprKind,56:__m246912454992__Expr$__m246912454992__ExprKind) Assign(8:__m246912454992__Expr$__m246912454992__ExprKind,16:__m246912454992__Expr$__m246912454992__ExprKind,24:__m246912454992__Expr$__m246912454992__ExprKind) For(8:str,32:__m246912454992__Expr$__m246912454992__ExprKind,40:__m246912454992__Expr$__m246912454992__ExprKind,48:str?) While(8:__m246912454992__Expr$__m246912454992__ExprKind,16:__m246912454992__Expr$__m246912454992__ExprKind) Shim(8:str,32:__tuple$str$str[],56:__m246912454992__Expr$__m246912454992__ExprKind) None Match(8:__m246912454992__Expr$__m246912454992__ExprKind,16:__m246912454992__MatchArm[]) IfLet(8:__m246912454992__MatchArm,16:__m246912454992__Expr$__m246912454992__ExprKind,24:__m246912454992__Expr$__m246912454992__ExprKind) LetElse(8:__m246912454992__MatchArm,16:__m246912454992__Expr$__m246912454992__ExprKind,24:__m246912454992__MatchArm) ArrayLit(8:__m246912454992__Expr$__m246912454992__ExprKind[]) Spread(8:__m246912454992__Expr$__m246912454992__ExprKind) SetLit(8:__m246912454992__Expr$__m246912454992__ExprKind[],32:__m349103433028__SetOrder) DictLit(8:__tuple$__m246912454992__Expr___m246912454992__ExprKind$__m246912454992__Expr___m246912454992__ExprKind[]) Index(8:__m246912454992__Expr$__m246912454992__ExprKind,16:__m246912454992__Expr$__m246912454992__ExprKind) Slice(8:__m246912454992__Expr$__m246912454992__ExprKind,16:__m246912454992__Expr$__m246912454992__ExprKind?,32:__m246912454992__Expr$__m246912454992__ExprKind?) Try(8:__m246912454992__Expr$__m246912454992__ExprKind) Unit Seq(8:__m246912454992__Expr$__m246912454992__ExprKind,16:__m246912454992__Expr$__m246912454992__ExprKind) Return(8:__m246912454992__Expr$__m246912454992__ExprKind) Lambda(8:__m246912454992__LambdaParam[],32:__m246912454992__Expr$__m246912454992__ExprKind,40:__m246912454992__Capture[]) TupleLit(8:__m246912454992__Expr$__m246912454992__ExprKind[]) KwArg(8:str,32:__m246912454992__Expr$__m246912454992__ExprKind,40:bool) TypeArgs(8:__m246912454992__Expr$__m246912454992__ExprKind,16:__m349103433028__Ty[]) LetPattern(8:__m246912454992__Binding,16:__m246912454992__Expr$__m246912454992__ExprKind,24:__m246912454992__Expr$__m246912454992__ExprKind) ForPattern(8:__m246912454992__Binding,16:__m246912454992__Expr$__m246912454992__ExprKind,24:__m246912454992__Expr$__m246912454992__ExprKind,32:str?) ProviderShim(8:str,32:__m246912454992__Expr$__m246912454992__ExprKind[],56:__m246912454992__Expr$__m246912454992__ExprKind) FloatLit(8:str) FieldProjection(8:__m246912454992__Expr$__m246912454992__ExprKind,16:str) MethodProjection(8:__m246912454992__Expr$__m246912454992__ExprKind,16:str,40:__m246912454992__Expr$__m246912454992__ExprKind[]) Interpolation(8:__m246912454992__Expr$__m246912454992__ExprKind) Range(8:__m246912454992__Expr$__m246912454992__ExprKind,16:__m246912454992__Expr$__m246912454992__ExprKind) Matches(8:__m246912454992__Expr$__m246912454992__ExprKind,16:__m246912454992__MatchArm[]) Continue
-; variant __m901294043335__Callee 40 Builtin(8:__m901294043335__BuiltinTag) Some Ok Err Assert Trace TemplateConcat TemplateInterp RandomSeed RandomSeedFromClock WithOrSelf User(8:str,32:bool) Local(8:str) Unresolved
-; variant __m246912454992__CallName 32 Spelled(8:str) Synthesized
-; struct __m246912454992__FieldInit 56 boxed name@0:str value@24:__m246912454992__Expr$__m246912454992__ExprKind name_span@32:__builtin_Span shorthand@48:bool
-; struct __m246912454992__MatchArm 112 boxed pattern@0:__m738971613190__Pat body@8:__m246912454992__Expr$__m246912454992__ExprKind span@16:__builtin_Span written@32:__m246912454992__WrittenNames?
-; struct __m246912454992__WrittenNames 72 cases@0:__m246912454992__WrittenName[] binders@24:__m246912454992__WrittenName[] structs@48:__m246912454992__WrittenStruct[]
-; struct __m246912454992__WrittenName 40 text@0:str span@24:__builtin_Span
-; struct __m246912454992__WrittenStruct 48 fields@0:__m246912454992__WrittenName[] binders@24:__m246912454992__WrittenName[]
-; struct __tuple$__m246912454992__Expr___m246912454992__ExprKind$__m246912454992__Expr___m246912454992__ExprKind 16 boxed _0@0:__m246912454992__Expr$__m246912454992__ExprKind _1@8:__m246912454992__Expr$__m246912454992__ExprKind
-; struct __m246912454992__LambdaParam 120 binding@0:__m246912454992__Binding ty@8:__m349103433028__Ty? span@24:__builtin_Span written@40:__m246912454992__WrittenNames?
-; struct __m246912454992__Capture 56 boxed name@0:str init@24:__m246912454992__Expr$__m246912454992__ExprKind? span@40:__builtin_Span
-; struct __m130899140844__Attributes 96 test_body@0:__m246912454992__Expr$__m246912454992__ExprKind? test_fns@16:__m130899140844__Function[] benchmark@40:__m130899140844__BenchmarkBlock?
-; struct __m130899140844__BenchmarkBlock 48 body@0:__m246912454992__Expr$__m246912454992__ExprKind fns@8:__m130899140844__Function[] span@32:__builtin_Span
-; struct __m130899140844__StructDecl 128 name@0:__m687115633681__SpanStr doc@40:str? type_vars@72:__m130899140844__TypeParam[] fields@96:__m130899140844__FieldDecl[] is_pub@120:bool
-; struct __m130899140844__FieldDecl 96 name@0:__m687115633681__SpanStr ty@40:__m349103433028__Ty default@48:__m246912454992__Expr$__m246912454992__ExprKind? doc@64:str?
-; struct __m130899140844__VariantDecl 128 name@0:__m687115633681__SpanStr doc@40:str? type_vars@72:__m130899140844__TypeParam[] cases@96:__m130899140844__VariantCase[] is_pub@120:bool
-; struct __m130899140844__VariantCase 96 name@0:__m687115633681__SpanStr doc@40:str? payload@72:__m130899140844__CaseParam[]
-; struct __m130899140844__CaseParam 120 name@0:str? ty@32:__m349103433028__Ty default@40:__m246912454992__Expr$__m246912454992__ExprKind? implicit_some@56:bool doc@64:str? name_span@96:__builtin_Span returns_many@112:bool
-; struct __m130899140844__RefinementDecl 112 name@0:__m687115633681__SpanStr doc@40:str? type_vars@72:__m130899140844__TypeParam[] target@96:__m349103433028__Ty is_pub@104:bool
-; struct __m130899140844__ImportDecl 72 names@0:__m130899140844__ImportName[] source@24:__m130899140844__ImportSource source_span@56:__builtin_Span
-; struct __m130899140844__ImportName 72 name@0:str alias@24:str? span@56:__builtin_Span
-; variant __m130899140844__ImportSource 32 Path(8:str) Builtins Library(8:str)
-; struct __m130899140844__ConstDecl 152 name@0:__m687115633681__SpanStr is_pub@40:bool ty@48:__m349103433028__Ty? value@64:__m246912454992__Expr$__m246912454992__ExprKind doc@72:str? embedded@104:__m130899140844__Embedding?
-; struct __m130899140844__Embedding 40 path@0:str span@24:__builtin_Span
-; struct __m262303733190__FilledHit 48 message@0:str span@24:__builtin_Span squelchable@40:bool
-; struct __m732795809691__ParseFailure 24 errors@0:__m955975881318__ParseError[]
+; variant __m5604414580__Visibility 56 Public Private EntryPoint Test(8:str) BenchmarkBody(8:str) Helper(8:str,32:str) BenchmarkStandIn(8:str) BlockCarrier
+; struct __m5604414580__Signature 96 type_vars@0:__m5604414580__TypeParam[] params@24:__m5604414580__Param[] effects@48:str[] return_ty@72:__m284621209372__Ty? is_method@88:bool
+; struct __m5604414580__TypeParam 88 name@0:str bound@24:__m10634944543__Bound default@56:__m284621209372__Ty? name_span@72:__builtin_Span
+; variant __m10634944543__Bound 32 Any Ord Int Variant Cases Effects Arm(8:str)
+; variant __m284621209372__Ty 72 boxed Unit Primitive(8:__m934265622059__Prim) Named(8:str) Case(8:__m284621209372__Ty) TypeVar(8:str) Optional(8:__m284621209372__Ty) Array(8:__m284621209372__Ty) Set(8:__m284621209372__Ty,16:__m284621209372__SetOrder) Dict(8:__m284621209372__Ty,16:__m284621209372__Ty) Result(8:__m284621209372__Ty,16:__m284621209372__Ty) Fn(8:__m284621209372__Ty[],32:__m284621209372__Ty,40:str[],64:bool) Tuple(8:__m284621209372__Ty[]) Generic(8:str,32:__m284621209372__Ty[]) Any Without(8:__m284621209372__Ty,16:__m284621209372__Exclusion)
+; variant __m934265622059__Prim 8 I8 I16 I32 I64 U8 U16 U32 U64 Bool Char Str
+; variant __m284621209372__SetOrder 8 Unordered Desc Asc
+; variant __m284621209372__Exclusion 32 EmptyArray NamedCase(8:str) Throughout(8:str)
+; struct __m5604414580__Param 184 binding@0:__m574336166408__Binding ty@8:__m284621209372__Ty mutable@16:bool arity@24:__m5604414580__Arity default@32:__m574336166408__Expr$__m574336166408__ExprKind? implicit_some@48:bool written@56:__m574336166408__WrittenNames? name_span@136:__builtin_Span doc@152:str?
+; variant __m574336166408__Binding 88 boxed Name(8:str) ByTuple(8:str[]) ByCase(8:str,32:str[]) ByStruct(8:str,32:str[],56:str[],80:bool) ByPattern(8:__m426116571422__Pat) Alias(8:str,32:__m574336166408__Binding)
+; variant __m426116571422__Pat 80 boxed Ctor(8:str,32:str[],56:bool) Str(8:str) Char(8:char) Array(8:__m426116571422__PatElement[]) ArrayRest(8:__m426116571422__PatElement[]) ArrayNested(8:__m426116571422__Pat[]) Wildcard Tuple(8:__m426116571422__Pat[]) Nested(8:str,32:__m426116571422__Pat[]) Int(8:i64) Struct(8:str,32:str[],56:str[])
+; struct __m426116571422__PatElement 48 kind@0:__m426116571422__ElementKind span@32:__builtin_Span
+; variant __m426116571422__ElementKind 32 Binder(8:str) Text(8:str) Letter(8:char) Number(8:i64)
+; variant __m5604414580__Arity 8 One ZeroOrMore OneOrMore ReturnsMany
+; struct __m574336166408__Expr$__m574336166408__ExprKind 160 boxed kind@0:__m574336166408__ExprKind span@8:__builtin_Span value_span@24:__builtin_Span name_span@40:__builtin_Span source@56:str written@80:__m574336166408__WrittenNames?
+; variant __m574336166408__ExprKind 112 boxed Num(8:i64) Bool(8:bool) Str(8:str) Char(8:char) Ident(8:str,32:__m961660320319__Callee) Call(8:__m574336166408__CallName,40:__m574336166408__Expr$__m574336166408__ExprKind[],64:bool,72:__m961660320319__Callee) Neg(8:__m574336166408__Expr$__m574336166408__ExprKind) If(8:__m574336166408__Expr$__m574336166408__ExprKind,16:__m574336166408__Expr$__m574336166408__ExprKind,24:__m574336166408__Expr$__m574336166408__ExprKind) Construct(8:str,32:__m574336166408__FieldInit[]) Field(8:__m574336166408__Expr$__m574336166408__ExprKind,16:str) Let(8:str,32:__m284621209372__Ty?,48:__m574336166408__Expr$__m574336166408__ExprKind,56:__m574336166408__Expr$__m574336166408__ExprKind) LetMut(8:str,32:__m284621209372__Ty?,48:__m574336166408__Expr$__m574336166408__ExprKind,56:__m574336166408__Expr$__m574336166408__ExprKind) Assign(8:__m574336166408__Expr$__m574336166408__ExprKind,16:__m574336166408__Expr$__m574336166408__ExprKind,24:__m574336166408__Expr$__m574336166408__ExprKind) For(8:str,32:__m574336166408__Expr$__m574336166408__ExprKind,40:__m574336166408__Expr$__m574336166408__ExprKind,48:str?) While(8:__m574336166408__Expr$__m574336166408__ExprKind,16:__m574336166408__Expr$__m574336166408__ExprKind) Shim(8:str,32:__tuple$str$str[],56:__m574336166408__Expr$__m574336166408__ExprKind) None Match(8:__m574336166408__Expr$__m574336166408__ExprKind,16:__m574336166408__MatchArm[]) IfLet(8:__m574336166408__MatchArm,16:__m574336166408__Expr$__m574336166408__ExprKind,24:__m574336166408__Expr$__m574336166408__ExprKind) LetElse(8:__m574336166408__MatchArm,16:__m574336166408__Expr$__m574336166408__ExprKind,24:__m574336166408__MatchArm) ArrayLit(8:__m574336166408__Expr$__m574336166408__ExprKind[]) Spread(8:__m574336166408__Expr$__m574336166408__ExprKind) SetLit(8:__m574336166408__Expr$__m574336166408__ExprKind[],32:__m284621209372__SetOrder) DictLit(8:__tuple$__m574336166408__Expr___m574336166408__ExprKind$__m574336166408__Expr___m574336166408__ExprKind[]) Index(8:__m574336166408__Expr$__m574336166408__ExprKind,16:__m574336166408__Expr$__m574336166408__ExprKind) Slice(8:__m574336166408__Expr$__m574336166408__ExprKind,16:__m574336166408__Expr$__m574336166408__ExprKind?,32:__m574336166408__Expr$__m574336166408__ExprKind?) Try(8:__m574336166408__Expr$__m574336166408__ExprKind) Unit Seq(8:__m574336166408__Expr$__m574336166408__ExprKind,16:__m574336166408__Expr$__m574336166408__ExprKind) Return(8:__m574336166408__Expr$__m574336166408__ExprKind) Lambda(8:__m574336166408__LambdaParam[],32:__m574336166408__Expr$__m574336166408__ExprKind,40:__m574336166408__Capture[]) TupleLit(8:__m574336166408__Expr$__m574336166408__ExprKind[]) KwArg(8:str,32:__m574336166408__Expr$__m574336166408__ExprKind,40:bool) TypeArgs(8:__m574336166408__Expr$__m574336166408__ExprKind,16:__m284621209372__Ty[]) LetPattern(8:__m574336166408__Binding,16:__m574336166408__Expr$__m574336166408__ExprKind,24:__m574336166408__Expr$__m574336166408__ExprKind) ForPattern(8:__m574336166408__Binding,16:__m574336166408__Expr$__m574336166408__ExprKind,24:__m574336166408__Expr$__m574336166408__ExprKind,32:str?) ProviderShim(8:str,32:__m574336166408__Expr$__m574336166408__ExprKind[],56:__m574336166408__Expr$__m574336166408__ExprKind) FloatLit(8:str) FieldProjection(8:__m574336166408__Expr$__m574336166408__ExprKind,16:str) MethodProjection(8:__m574336166408__Expr$__m574336166408__ExprKind,16:str,40:__m574336166408__Expr$__m574336166408__ExprKind[]) Interpolation(8:__m574336166408__Expr$__m574336166408__ExprKind) Range(8:__m574336166408__Expr$__m574336166408__ExprKind,16:__m574336166408__Expr$__m574336166408__ExprKind) Matches(8:__m574336166408__Expr$__m574336166408__ExprKind,16:__m574336166408__MatchArm[]) Continue
+; variant __m961660320319__Callee 40 Builtin(8:__m961660320319__BuiltinTag) Some Ok Err Assert Trace TemplateConcat TemplateInterp RandomSeed RandomSeedFromClock WithOrSelf User(8:str,32:bool) Local(8:str) Unresolved
+; variant __m574336166408__CallName 32 Spelled(8:str) Synthesized
+; struct __m574336166408__FieldInit 56 boxed name@0:str value@24:__m574336166408__Expr$__m574336166408__ExprKind name_span@32:__builtin_Span shorthand@48:bool
+; struct __m574336166408__MatchArm 112 boxed pattern@0:__m426116571422__Pat body@8:__m574336166408__Expr$__m574336166408__ExprKind span@16:__builtin_Span written@32:__m574336166408__WrittenNames?
+; struct __m574336166408__WrittenNames 72 cases@0:__m574336166408__WrittenName[] binders@24:__m574336166408__WrittenName[] structs@48:__m574336166408__WrittenStruct[]
+; struct __m574336166408__WrittenName 40 text@0:str span@24:__builtin_Span
+; struct __m574336166408__WrittenStruct 48 fields@0:__m574336166408__WrittenName[] binders@24:__m574336166408__WrittenName[]
+; struct __tuple$__m574336166408__Expr___m574336166408__ExprKind$__m574336166408__Expr___m574336166408__ExprKind 16 boxed _0@0:__m574336166408__Expr$__m574336166408__ExprKind _1@8:__m574336166408__Expr$__m574336166408__ExprKind
+; struct __m574336166408__LambdaParam 120 binding@0:__m574336166408__Binding ty@8:__m284621209372__Ty? span@24:__builtin_Span written@40:__m574336166408__WrittenNames?
+; struct __m574336166408__Capture 56 boxed name@0:str init@24:__m574336166408__Expr$__m574336166408__ExprKind? span@40:__builtin_Span
+; struct __m5604414580__Attributes 96 test_body@0:__m574336166408__Expr$__m574336166408__ExprKind? test_fns@16:__m5604414580__Function[] benchmark@40:__m5604414580__BenchmarkBlock?
+; struct __m5604414580__BenchmarkBlock 48 body@0:__m574336166408__Expr$__m574336166408__ExprKind fns@8:__m5604414580__Function[] span@32:__builtin_Span
+; struct __m5604414580__StructDecl 128 name@0:__m687115633681__SpanStr doc@40:str? type_vars@72:__m5604414580__TypeParam[] fields@96:__m5604414580__FieldDecl[] is_pub@120:bool
+; struct __m5604414580__FieldDecl 96 name@0:__m687115633681__SpanStr ty@40:__m284621209372__Ty default@48:__m574336166408__Expr$__m574336166408__ExprKind? doc@64:str?
+; struct __m5604414580__VariantDecl 128 name@0:__m687115633681__SpanStr doc@40:str? type_vars@72:__m5604414580__TypeParam[] cases@96:__m5604414580__VariantCase[] is_pub@120:bool
+; struct __m5604414580__VariantCase 96 name@0:__m687115633681__SpanStr doc@40:str? payload@72:__m5604414580__CaseParam[]
+; struct __m5604414580__CaseParam 120 name@0:str? ty@32:__m284621209372__Ty default@40:__m574336166408__Expr$__m574336166408__ExprKind? implicit_some@56:bool doc@64:str? name_span@96:__builtin_Span returns_many@112:bool
+; struct __m5604414580__RefinementDecl 112 name@0:__m687115633681__SpanStr doc@40:str? type_vars@72:__m5604414580__TypeParam[] target@96:__m284621209372__Ty is_pub@104:bool
+; struct __m5604414580__ImportDecl 72 names@0:__m5604414580__ImportName[] source@24:__m5604414580__ImportSource source_span@56:__builtin_Span
+; struct __m5604414580__ImportName 72 name@0:str alias@24:str? span@56:__builtin_Span
+; variant __m5604414580__ImportSource 32 Path(8:str) Builtins Library(8:str)
+; struct __m5604414580__ConstDecl 152 name@0:__m687115633681__SpanStr is_pub@40:bool ty@48:__m284621209372__Ty? value@64:__m574336166408__Expr$__m574336166408__ExprKind doc@72:str? embedded@104:__m5604414580__Embedding?
+; struct __m5604414580__Embedding 40 path@0:str span@24:__builtin_Span
+; struct __m863789294014__FilledHit 48 message@0:str span@24:__builtin_Span squelchable@40:bool
+; struct __m534711315955__ParseFailure 24 errors@0:__m955975881318__ParseError[]
 ; struct __m955975881318__ParseError 40 message@0:str span@24:__builtin_Span
-; variant __m505600730019__Pending 112 Read(8:str,32:__m505600730019__ImportedBy?,104:bool) Text(8:str,32:str,56:bool) Builtin(8:str,32:__m505600730019__ImportedBy?) Data(8:str,32:str)
-; struct __m505600730019__ImportedBy 64 importer@0:str written@24:str span@48:__builtin_Span
-; struct __m555832332628__LoadedProgram 80 items@0:__m130899140844__SuperItem[] constant_uses@24:__m105309927494__ConstantUse[] sources@48:__m105309927494__ProgramSource[] root_index@72:u64
-; struct __m105309927494__ConstantUse 64 holder@0:str span@24:__builtin_Span target@40:str
-; struct __m105309927494__ProgramSource 272 id@0:i64 label@8:str source@32:str path@56:str imports@80:__m105309927494__NamedSite[] type_uses@104:__m105309927494__NamedSite[] type_var_uses@128:__builtin_Span[] exclusion_uses@152:__m105309927494__NamedSite[] constants@176:__m105309927494__NamedSite[] private_constants@200:__builtin_Span[] constant_uses@224:__m105309927494__NamedSite[] refinements@248:__m105309927494__NamedSite[]
-; struct __m105309927494__NamedSite 40 span@0:__builtin_Span target@16:str
-; struct __m505600730019__Diagnostic 176 message@0:str span@24:__builtin_Span? file@48:__m505600730019__FileSource? note@128:__m505600730019__Note?
-; struct __m505600730019__FileSource 72 label@0:str path@24:str source@48:str
-; struct __m505600730019__Note 40 message@0:str span@24:__builtin_Span
-; struct __m965046758269__FmtError 40 message@0:str span@24:__builtin_Span
+; variant __m63856020763__Pending 112 Read(8:str,32:__m63856020763__ImportedBy?,104:bool) Text(8:str,32:str,56:bool) Builtin(8:str,32:__m63856020763__ImportedBy?) Data(8:str,32:str)
+; struct __m63856020763__ImportedBy 64 importer@0:str written@24:str span@48:__builtin_Span
+; struct __m1064152586508__LoadedProgram 80 items@0:__m5604414580__SuperItem[] constant_uses@24:__m153451794142__ConstantUse[] sources@48:__m153451794142__ProgramSource[] root_index@72:u64
+; struct __m153451794142__ConstantUse 64 holder@0:str span@24:__builtin_Span target@40:str
+; struct __m153451794142__ProgramSource 272 id@0:i64 label@8:str source@32:str path@56:str imports@80:__m153451794142__NamedSite[] type_uses@104:__m153451794142__NamedSite[] type_var_uses@128:__builtin_Span[] exclusion_uses@152:__m153451794142__NamedSite[] constants@176:__m153451794142__NamedSite[] private_constants@200:__builtin_Span[] constant_uses@224:__m153451794142__NamedSite[] refinements@248:__m153451794142__NamedSite[]
+; struct __m153451794142__NamedSite 40 span@0:__builtin_Span target@16:str
+; struct __m63856020763__Diagnostic 176 message@0:str span@24:__builtin_Span? file@48:__m63856020763__FileSource? note@128:__m63856020763__Note?
+; struct __m63856020763__FileSource 72 label@0:str path@24:str source@48:str
+; struct __m63856020763__Note 40 message@0:str span@24:__builtin_Span
+; struct __m408354696933__FmtError 40 message@0:str span@24:__builtin_Span
 ; import 0 aipl_arr_drop_opt_str
 ; import 1 aipl_arr_drop_str
 ; import 2 aipl_arr_drop_warr
@@ -181,8 +180,8 @@
 ; data 3 __str_1d88f1d307b8bed5 1700000000000000ffffffffffffff7f7468652066696c6520646f6573206e6f74207061727365
 ; data 4 __str_b95a821e562b75f8 1c00000000000000ffffffffffffff7f697420697320616e206162736f6c75746520706174682c20616e6420
 ; data 5 __str_26ea3212007f8987 3000000000000000ffffffffffffff7f612070726f6a6563742068617320746f20776f726b20776865726576657220697420697320636865636b6564206f7574
-; data 6 __str_ec0c1d3ed3da22aa 2e00000000000000ffffffffffffff7f6120736f757263652074686520686f737420737570706c69656420686173206e6f2066696c6520746f2072656164
-; data 7 __str_f45c7035c57996a5 4400000000000000ffffffffffffff7f6974206973206f757473696465207468652070726f6a65637420726f6f742c20616e642061206275696c64207265616473206e6f7468696e67206f757473696465206974
+; data 6 __str_f45c7035c57996a5 4400000000000000ffffffffffffff7f6974206973206f757473696465207468652070726f6a65637420726f6f742c20616e642061206275696c64207265616473206e6f7468696e67206f757473696465206974
+; data 7 __str_ec0c1d3ed3da22aa 2e00000000000000ffffffffffffff7f6120736f757263652074686520686f737420737570706c69656420686173206e6f2066696c6520746f2072656164
 ; data 8 __str_b3e46546bd7ed901 1b00000000000000ffffffffffffff7f2220697320616e206162736f6c75746520706174682c20616e6420
 ; data 9 __str_93efc05906742229 3f00000000000000ffffffffffffff7f22206c6561766573207468652070726f6a65637420726f6f742c20616e642061206275696c64207265616473206e6f7468696e67206f757473696465206974
 ; data 10 __str_fa103c75f04615a3 4900000000000000ffffffffffffff7f206d616b65207468652073616d652066696c652069642c207768696368206e616d65732077686174206561636820646566696e65733a2072656e616d6520616c6c20627574206f6e65
@@ -829,5 +828,5 @@
 ; data 651 __tostr_lit_107 74727565
 ; data 652 __tostr_lit_108 66616c7365
 
-; __m901294043335__operator_entries
-; source-fingerprint 1091442987192075437
+; __m961660320319__operator_entries
+; source-fingerprint 2202568873155142925
