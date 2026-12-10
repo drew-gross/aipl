@@ -64,6 +64,7 @@ import {
     try_map,
     value_or,
     value_or_err,
+    value_or_eval,
     values,
     wrapping_add as +,
 } from builtins;
@@ -240,53 +241,58 @@ struct FileResult { file: LoadedFile?, errors: Diagnostic[] }
 # A file that was loaded, and every problem found in it.
 struct Tried { file: LoadedFile, errors: Diagnostic[] }
 
-# What came of loading `next`: the file with every problem it has, or the problems of a file that
-# could not be had at all, one that was not read or did not parse. `results` is what the load has
+# What came of reading and parsing `next`: the file with every problem the parse found, or the
+# problems of a file that could not be had at all, one that was not read or did not parse. `results`
+# is what the load has
 # found so far, which a file that cannot be read is blamed on the importer from.
 fn tried(
     next: Pending,
-    cached: #{str: LoadedFile},
     project_root: str?,
-    data: #{str: str},
     results: #{str: FileResult},
 ) !read_files -> Tried!Diagnostic[] {
     let path = next.path();
 
-    // The text of the file: the one it was parsed from before, the one the caller gave, or what is
-    // read from the disk.
-    let known = cached.get(path);
-    let read = if (let some(file) = known) {
-        ok(file.source)
-    } else {
-        match (next) {
-            Text(_, source, _) => ok(source),
-            // The compiler's text is the table's: no file on the disk is read for it.
-            Builtin(..) => compiler_source_of(path.file_label()).value_or_err(
-                "the compiler carries no source for this file",
-            ),
-            Read(..) | Data(..) => read_file_to_string(path),
-        }
+    // The text of the file: the one the caller gave, or what is read from the disk.
+    let read = match (next) {
+        Text(_, source, _) => ok(source),
+        // The compiler's text is the table's: no file on the disk is read for it.
+        Builtin(..) => compiler_source_of(path.file_label()).value_or_err(
+            "the compiler carries no source for this file",
+        ),
+        Read(..) | Data(..) => read_file_to_string(path),
     };
     let ok(source) = read else (err(message)) {
         return err([unreadable(path, next.imported_by(), message, results, project_root)]);
     };
 
-    let FileResult { file as parsed_file, errors as parsed_errors } = match (known) {
-        some(file) => FileResult { file: some(file), errors: [] },
-        none => load_source(project_root, path, source),
-    };
+    let FileResult { file as parsed_file, errors as parsed_errors } = load_source(
+        project_root,
+        path,
+        source,
+    );
     let some(unembedded) = parsed_file else { return err(parsed_errors); };
+    ok(Tried { file: unembedded, errors: parsed_errors })
+}
 
-    // What it embeds read in: the one place a file's text comes from another file. A file with a
-    // problem is still followed, so that the problems of what it imports are reported with it.
+# `unembedded` with what it embeds read in, the one place a file's text comes from another file, and
+# every problem in it: `found` so far, an embed that could not be read, and an import that leaves
+# the
+# project root. A file with a problem is still followed, so that the problems of what it imports are
+# reported with it.
+fn embedded_and_checked(
+    unembedded: LoadedFile,
+    found: Diagnostic[],
+    project_root: str?,
+    data: #{str: str},
+) !read_files -> Tried {
     mut loaded = unembedded;
-    mut found = parsed_errors;
+    mut errors = found;
     match (unembedded.with_embeds(project_root, data)) {
         ok(embedded) => {
             set loaded = embedded;
         },
         err(problems) => {
-            set found.extend(problems);
+            set errors.extend(problems);
         },
     };
 
@@ -296,11 +302,11 @@ fn tried(
         .collect_arms::<FromFile>()
         .filter(|dependency| dependency.target.leaves(project_root))
         .map(|dependency| in_file(
-            file_source(path, loaded.source, project_root),
+            file_source(unembedded.path, loaded.source, project_root),
             `import "{dependency.written}" leaves the project root, and a build reads nothing outside it`,
             dependency.span,
         ));
-    ok(Tried { file: loaded, errors: [..found, ..escapes] })
+    Tried { file: loaded, errors: [..errors, ..escapes] }
 }
 
 pub fn load_files(
@@ -350,7 +356,20 @@ pub fn load_files(
         let path = next.path();
         if (results.contains_key(path)) { continue; };
 
-        let attempt = tried(next, cached, project_root, data, results);
+        // A cached file is neither read nor parsed.
+        let parsed = cached
+            .get(path)
+            .map(|file| ok(Tried { file, errors: [] }))
+            .value_or_eval(|| tried(next, project_root, results));
+        let attempt = match (parsed) {
+            ok(Tried { file, errors }) => ok(embedded_and_checked(
+                file,
+                errors,
+                project_root,
+                data,
+            )),
+            err(errors) => err(errors),
+        };
         set results.insert_key(
             path,
             match (attempt) {
