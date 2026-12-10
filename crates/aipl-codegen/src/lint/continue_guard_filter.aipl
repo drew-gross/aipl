@@ -1,0 +1,145 @@
+# The `continue_guard_filter` lint:
+#
+#     for (let x : xs) {
+#         if (!keep(x)) { continue; };
+#         ..
+#     }
+#
+# — a loop whose first statement skips the elements failing a test. That is
+# `for (let x : xs.filter(|x| keep(x))) { .. }`: the loop then says which elements it
+# visits, rather than making the reader run its first line to find out that the rest of
+# the body only sees some of them.
+#
+# Only the *leading* guard is advised: once it is a `filter`, the guard after it leads.
+# Three near-misses are left alone, because the rewrite would change what runs:
+#
+# - an indexed loop, whose index counts the elements `filter` would have removed;
+# - a guard with an `else`, or one that does anything besides `continue`;
+# - a guard that reads a variable the loop body assigns (`if (seen.has(x)) { continue; };`
+#   followed by `set seen.push(x);`), since `filter` runs the test over every element
+#   before the first iteration, not as the loop goes.
+#
+# A guard that propagates with `?` cannot move into a lambda either (`is_lambda_safe`).
+#
+# The hit points at the `continue`: `#[allow]` is line-scoped, so a hit spanning the
+# loop could never be squelched, and `continue;` is a short statement on the guard's line.
+
+import {
+    any,
+    as_case,
+    collect_some,
+    contains,
+    equal as ==,
+    is_empty,
+    is_some,
+    len,
+    logical_not as !,
+    logical_or as ||,
+    not_equal as !=,
+} from builtins;
+import { Filter } from "../builtin_table.aipl";
+import {
+    Assign,
+    Continue,
+    Expr,
+    For,
+    Ident,
+    If,
+    Seq,
+    Unit,
+    descendants_of_kind,
+} from "../expr.aipl";
+import { Function } from "../item.aipl";
+import { LintHit, lint_function_unfilled, shown, unfilled } from "./lint_hit.aipl";
+import { is_lambda_safe, iterable_text, lone_statement } from "./loop_shape.aipl";
+
+# A hit for each loop in the function that opens by skipping elements.
+pub fn continue_guard_filter(Function { body }) -> LintHit[] {
+    body.descendants_of_kind::<For>()$kind$guard_hit().collect_some()
+}.test({
+    assert(lint_function_unfilled(
+        "fn f(xs: i64[]) { for (let x : xs) { if (!ok(x)) { continue; }; g(x); } }",
+        continue_guard_filter,
+    )?.shown() == [
+        """this loop opens by skipping elements — write "for (let x : xs.Filter(|x| ..)) { .. }" and drop the guard""",
+    ]);
+    assert(
+        lint_function_unfilled(
+            "fn f(xs: i64[]) { for (let x : xs) { if (x.bad) { continue; }; g(x); } }",
+            continue_guard_filter,
+        )?
+            .shown()
+            .len() == 1,
+    );
+
+    // An index counts what `filter` would remove.
+    assert(
+        lint_function_unfilled(
+            "fn f(xs: i64[]) { for (let i, x : xs) { if (!ok(x)) { continue; }; g(i); } }",
+            continue_guard_filter,
+        )?.is_empty(),
+    );
+    // A guard that is not the whole story: an `else`, or more than `continue`.
+    assert(
+        lint_function_unfilled(
+            "fn f(xs: i64[]) { for (let x : xs) { if (!ok(x)) { continue; } else { h(); }; g(x); } }",
+            continue_guard_filter,
+        )?.is_empty(),
+    );
+    assert(
+        lint_function_unfilled(
+            "fn f(xs: i64[]) { for (let x : xs) { if (!ok(x)) { h(); continue; }; g(x); } }",
+            continue_guard_filter,
+        )?.is_empty(),
+    );
+    // Only the first statement counts.
+    assert(
+        lint_function_unfilled(
+            "fn f(xs: i64[]) { for (let x : xs) { g(x); if (!ok(x)) { continue; }; } }",
+            continue_guard_filter,
+        )?.is_empty(),
+    );
+    // The test reads what the loop changes, so it must run as the loop goes.
+    assert(
+        lint_function_unfilled(
+            "fn f(xs: i64[]) { mut seen = []; for (let x : xs) { if (seen.has(x)) { continue; }; set seen.push(x); } }",
+            continue_guard_filter,
+        )?.is_empty(),
+    );
+    // A `?` would return from the lambda instead of the function.
+    assert(
+        lint_function_unfilled(
+            "fn f(xs: i64[]) -> i64? { for (let x : xs) { if (ok(x)?) { continue; }; g(x); } none }",
+            continue_guard_filter,
+        )?.is_empty(),
+    );
+})
+
+# The hit for the loop `self`, when its first statement is a guard that only `continue`s.
+fn guard_hit(self: For(variable, iterable, body, index)) -> LintHit? {
+    if (index.is_some()) { return none; };
+    let Seq(first, _) = body.kind.as_case::<Seq>()?;
+    let If(condition, then, otherwise) = first.kind.as_case::<If>()?;
+    let statement = then.lone_statement()?;
+    if (otherwise.kind != Unit || statement.kind != Continue || !condition.is_lambda_safe()) {
+        return none;
+    };
+    let reads = condition.identifiers();
+    if (body.assigns_to_any(reads)) { return none; };
+    some(unfilled(
+        Filter,
+        `this loop opens by skipping elements — write "for (let {variable} : {iterable.iterable_text()}.`,
+        `(|{variable}| ..)) \{ .. \}" and drop the guard`,
+        statement.span,
+    ))
+}
+
+# The name of every identifier in `self`, which is every variable it reads.
+fn identifiers(self: Expr) -> str[] { self.descendants_of_kind::<Ident>()$kind$name }
+
+# Whether `self` assigns to a place that reads one of `names`.
+fn assigns_to_any(self: Expr, names: str[]) -> bool {
+    self
+        .descendants_of_kind::<Assign>()
+        .any(|assign| { assign.kind.lhs.identifiers().any(|name| names.contains(name)) })
+}

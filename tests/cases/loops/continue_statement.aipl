@@ -20,7 +20,7 @@ import {
 fn sum_odd(xs: i64[]) -> i64 {
     mut total = 0;
     for (let x : xs) {
-        if (x % 2 == 0) { continue; };
+        if (x % 2 == 0) { continue; }; #[allow]
         set total += x;
     }
     total
@@ -107,9 +107,9 @@ fn without_threes(xs: i64[]) -> i64[] {
 fn inner_skips(rows: i64[][]) -> i64 {
     mut total = 0;
     for (let row : rows) {
-        if (row.is_empty()) { continue; };
+        if (row.is_empty()) { continue; }; #[allow]
         for (let x : row) {
-            if (x < 0) { continue; };
+            if (x < 0) { continue; }; #[allow]
             set total += x;
         }
         set total += 100;

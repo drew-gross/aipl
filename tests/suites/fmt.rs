@@ -337,6 +337,7 @@ fn aipl_fmt_probe() {
     setup();
     let path = std::env::var("AIPL_FMT_PROBE").expect("AIPL_FMT_PROBE");
     let src = std::fs::read_to_string(&path).unwrap();
+    let _ = aipl::parse(aipl::strip_test_sections(&src));
     match aipl::codegen::format_source(&src, 100) {
         Ok(_) => eprintln!("PROBE-OK"),
         Err(e) => eprintln!("PROBE-ERR {e}"),

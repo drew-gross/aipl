@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">278 files, 2804 items.</p>
+      <p class="summary">281 files, 2829 items.</p>
 
       <ul class="files">
 
@@ -877,6 +877,31 @@
         </li>
 
         <li>
+          <a class="file" href="crates-aipl-codegen-src-free_names.html">crates/aipl-codegen/src/free_names.aipl</a>
+
+          <p class="file-summary">The names an expression reads from outside itself, and the same names retargeted.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-codegen-src-free_names.html#private">6 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-free_names.html#item-free_names"><code>free_names</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-free_names.html#item-renamed"><code>renamed</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
           <a class="file" href="crates-aipl-codegen-src-grammar_aipl.html">crates/aipl-codegen/src/grammar_aipl.aipl</a>
 
           <p class="file-summary">AIPL's own syntax, as a <code>Grammar</code> value — the third and largest consumer of the parser library, and the one the whole thing was built for. It is the only description of the language there is: every compile runs this grammar over <code>lex_aipl.aipl</code>'s token stream, the compiler's own sources included.</p>
@@ -1585,6 +1610,76 @@
         </li>
 
         <li>
+          <a class="file" href="crates-aipl-codegen-src-keyword_info.html">crates/aipl-codegen/src/keyword_info.aipl</a>
+
+          <p class="file-summary">What expanding keyword arguments needs to know about one function, or one variant case's constructor: which parameters are positional, which are keywords and what they default to.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-codegen-src-keyword_info.html#private">2 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-keyword_info.html#item-Keyword"><code>Keyword</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-keyword_info.html#item-Slot"><code>Slot</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-keyword_info.html#item-KeywordInfo"><code>KeywordInfo</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-keyword_info.html#item-Annotated"><code>Annotated</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-keyword_info.html#item-slots"><code>slots</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-keyword_info.html#item-case_slots"><code>case_slots</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-keyword_info.html#item-constructor_name"><code>constructor_name</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-keyword_info.html#item-display"><code>display</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-keyword_info.html#item-describe"><code>describe</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-keyword_info.html#item-mentions_type_variable"><code>mentions_type_variable</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-keyword_info.html#item-keyword_info"><code>keyword_info</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
           <a class="file" href="crates-aipl-codegen-src-lex_aipl.html">crates/aipl-codegen/src/lex_aipl.aipl</a>
 
           <p class="file-summary">A lexer for AIPL itself, built on the <code>builtin_lexer.aipl</code> library: it pins the library's generic <code>Token&lt;K&gt;</code>/<code>TokenRule&lt;K&gt;</code>/<code>lex&lt;K&gt;</code> to AIPL's own token-kind variant <code>AiplTok</code> and describes AIPL's tokens as a plain <code>TokenRule</code> list.</p>
@@ -2019,6 +2114,26 @@
 
             <li>
               <a href="crates-aipl-codegen-src-lint-constant_needs_type.html#item-constant_needs_type"><code>constant_needs_type</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-codegen-src-lint-continue_guard_filter.html">crates/aipl-codegen/src/lint/continue_guard_filter.aipl</a>
+
+          <p class="file-summary">The <code>continue_guard_filter</code> lint:</p>
+
+
+          <span class="private-count"><a href="crates-aipl-codegen-src-lint-continue_guard_filter.html#private">3 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-lint-continue_guard_filter.html#item-continue_guard_filter"><code>continue_guard_filter</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 

@@ -135,7 +135,7 @@ misc cleanup:
   why isn't tys.map(show_ty) in expr.aipl hitting the use_field_projection lint? (turns out it needs post-resolution lints so that it knows the fn is callable as a method)
   names_grid is unrelaible because it uses show_ty - any type that has Grid as a substring will match. It should compare with the actual type, not it's string form.
   maybe make all no-arg-no-effect functions into constants
-  without_continues (and other lowering steps) should be implemented as refinements and continue_not_lowered shouldn't be a lint it should just fall out of the refinement
+  without_continues (and other lowering/desugaring steps) should be implemented as refinements
   Still lowered at parse time:
     - while (let p = e) { .. } becomes a mut flag around a While and an if let. This is lower_while_let.
     - let .. else becomes an if let with the else block.
@@ -148,13 +148,9 @@ misc cleanup:
     - A multi-value match (a, b) gets a tuple scrutinee.
     - A loop body's tail is a synthetic 0.
     - Struct spread is on the todo list. I haven't confirmed where it is lowered.
-  lex_kinds can be simpler
-  why is the load_source result passed into 2 if-lets instead of one match? Can we lint against that?
-  in keeping with design principle #2, load_source, when there are lint errors, should return the program and the lint errors, so that we can continue searching for lint errors in the imports of the lint-failing file
-  become less reliant on project root and canonicalization simply by disallowing relative paths (i.e. .. in paths) in imports
+  lex_kinds can be simpler (no local vars)
   all the places in lint where we have an array that has to be 2 elements and one has to be X and the other Y but we don't know the order, we can sort first, which should let us do a much cleaner destructuring match
   lower ? to it's test vs. non-test form before doing optimizations so that mono doesn't have to care (inlining has a check, cx has an in_test flag)
-  inline fetch() in load_files
   why does project root need to be option?
   check_operators seems like it should be necessary, why isn't that just part of normal name resolution?
   the unclosed interpolation error got worse. Dunno how to fix since its read as opening a new interpolation, but can noodle on it.

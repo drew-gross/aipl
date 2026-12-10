@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>crates/aipl-codegen/src/free_names.aipl — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1><code>crates/aipl-codegen/src/free_names.aipl</code></h1>
+
+      <div class="module-doc"><p>The names an expression reads from outside itself, and the same names retargeted.</p><p>A name is a spelling, and what it means depends on the binders around it: <code>{ let a = 1; a }</code> reads nothing, and in <code>|a| a</code> the <code>a</code> is the lambda's. Both functions here respect that, so a caller asking &quot;does this expression mention the parameter <code>a</code>?&quot; is not answered by a local that happens to be called <code>a</code>.</p></div>
+
+
+
+      <section class="group">
+        <h2 id="public">Public</h2>
+
+
+        <section class="item" id="item-free_names">
+          <h3>
+            <a class="anchor" href="#item-free_names">free_names</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn free_names(self: Expr) -&#62; str[]</code></pre>
+
+          <div class="doc"><p>The names <code>self</code> reads from outside itself: every identifier, and the name of every function it calls, that no binder inside <code>self</code> shadows. A call's callee counts as a read because it may name a function-typed local rather than a global. A struct literal's type name does not: it names a struct, not a value. Each name once, in the order it is first read.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-renamed">
+          <h3>
+            <a class="anchor" href="#item-renamed">renamed</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn renamed(self: Expr, renames: #{str: str}) -&#62; Expr</code></pre>
+
+          <div class="doc"><p><code>self</code> with every free read of a name <code>renames</code> has retargeted to what it maps to. A binder of a renamed name removes it from the map within its scope: there the name is the local, not the thing renamed. Binders inside <code>self</code> are left as written, since only the references are retargeted.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-free_beyond">
+          <h3>
+            <a class="anchor" href="#item-free_beyond">free_beyond</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn free_beyond(self: Expr, bound: str[]) -&#62; str[]</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-written_read">
+          <h3>
+            <a class="anchor" href="#item-written_read">written_read</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn written_read(self: CallName, bound: str[]) -&#62; str[]</code></pre>
+
+          <div class="doc"><p>The function <code>self</code> names, when the call is written and no binder of that name is in scope.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-arm_free">
+          <h3>
+            <a class="anchor" href="#item-arm_free">arm_free</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn arm_free(self: MatchArm, bound: str[]) -&#62; str[]</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-loop_binders">
+          <h3>
+            <a class="anchor" href="#item-loop_binders">loop_binders</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn loop_binders(name: str, index: str?) -&#62; str[]</code></pre>
+
+          <div class="doc"><p>The binders of a loop: its element and, in the two-binder form, its index.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-arm_renamed">
+          <h3>
+            <a class="anchor" href="#item-arm_renamed">arm_renamed</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn arm_renamed(self: MatchArm, renames: #{str: str}) -&#62; MatchArm</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-less">
+          <h3>
+            <a class="anchor" href="#item-less">less</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn less(self: #{str: str}, names: str[]) -&#62; #{str: str}</code></pre>
+
+          <div class="doc"><p><code>self</code> less the entries of <code>names</code>.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

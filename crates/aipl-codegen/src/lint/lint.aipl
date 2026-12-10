@@ -29,6 +29,7 @@ import { compound_assign } from "./compound_assign.aipl";
 import { constant_alias } from "./constant_alias.aipl";
 import { constant_name } from "./constant_name.aipl";
 import { constant_needs_type } from "./constant_needs_type.aipl";
+import { continue_guard_filter } from "./continue_guard_filter.aipl";
 import { destructure } from "./destructure.aipl";
 import { duplicate_import_source } from "./duplicate_import_source.aipl";
 import { extend_loop_map_join } from "./extend_loop_map_join.aipl";
@@ -144,6 +145,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "extend_loop_map_join", run: OfFunction(extend_loop_map_join) },
         Lint { name: "union_loop_union_all", run: OfFunction(union_loop_union_all) },
         Lint { name: "push_array_literal", run: OfFunction(push_array_literal) },
+        Lint { name: "continue_guard_filter", run: OfFunction(continue_guard_filter) },
         Lint { name: "return_loop_find_if", run: OfFunction(return_loop_find_if) },
         Lint { name: "return_loop_any_all", run: OfFunction(return_loop_any_all) },
         Lint { name: "identity_lambda", run: OfFunction(identity_lambda) },

@@ -2241,6 +2241,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./lint/insert_loop_to_dict.aipl",
     "./lint/union_loop_union_all.aipl",
     "./lint/push_array_literal.aipl",
+    "./lint/continue_guard_filter.aipl",
     "./lint/return_loop_find_if.aipl",
     "./lint/return_loop_any_all.aipl",
     "./lint/return_loop_find_index.aipl",

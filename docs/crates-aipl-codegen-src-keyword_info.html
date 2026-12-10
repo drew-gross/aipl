@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>crates/aipl-codegen/src/keyword_info.aipl — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1><code>crates/aipl-codegen/src/keyword_info.aipl</code></h1>
+
+      <div class="module-doc"><p>What expanding keyword arguments needs to know about one function, or one variant case's constructor: which parameters are positional, which are keywords and what they default to.</p><p>A parameter declared with a default (<code>fn f(a: i64, k: i64 = 3)</code>) is a <em>keyword</em> parameter: it comes after every positional one, may only be supplied by keyword at a call, and is not part of the function's type. The rules about how a declaration may be written are checked here, because they are rules about the declaration and not about its shape, which the grammar accepts.</p></div>
+
+
+
+      <section class="group">
+        <h2 id="public">Public</h2>
+
+
+        <section class="item" id="item-Keyword">
+          <h3>
+            <a class="anchor" href="#item-Keyword">Keyword</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Keyword</code></pre>
+
+          <div class="doc"><p>One keyword parameter: its name, what it defaults to, and whether it was declared <code>k?: T</code>, whose call sites pass a bare <code>T</code> and whose default can only be <code>none</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Slot">
+          <h3>
+            <a class="anchor" href="#item-Slot">Slot</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Slot</code></pre>
+
+          <div class="doc"><p>A parameter, in declaration order, with the annotation to put on the call-site binding that stands in for it when a later default reads it: the declared type, so a bare literal argument flexes to a narrow width exactly as it would in argument position (<code>fn f(a: u8, b: u8 = a)</code> called <code>f(5)</code>). <code>none</code> where the type is not a runtime type yet because it mentions a type variable or <code>any</code>, which type that is not being known until monomorphization.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-KeywordInfo">
+          <h3>
+            <a class="anchor" href="#item-KeywordInfo">KeywordInfo</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct KeywordInfo</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+          <ul class="slots">
+
+            <li><code>positional: str[]</code>
+
+              <div class="doc"><p>The positional parameters' names, whose count is the required positional argument count.</p></div>
+
+            </li>
+
+            <li><code>keywords: Keyword[]</code>
+
+            </li>
+
+            <li><code>annotations: Annotated[]</code>
+
+            </li>
+
+          </ul>
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Annotated">
+          <h3>
+            <a class="anchor" href="#item-Annotated">Annotated</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Annotated</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-slots">
+          <h3>
+            <a class="anchor" href="#item-slots">slots</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn slots(self: Param[]) -&#62; Slot[]</code></pre>
+
+          <div class="doc"><p>The slots a function's parameters are.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-case_slots">
+          <h3>
+            <a class="anchor" href="#item-case_slots">case_slots</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn case_slots(self: VariantCase) -&#62; Slot[]</code></pre>
+
+          <div class="doc"><p>The slots a variant case's payload is: an unnamed slot (<code>Circle(i64)</code>) gets a name no source identifier can collide with, existing only so the slots line up positionally.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-constructor_name">
+          <h3>
+            <a class="anchor" href="#item-constructor_name">constructor_name</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn constructor_name(variant_name: str, case_name: str) -&#62; str</code></pre>
+
+          <div class="doc"><p>The name a variant case's constructor is called by once the loader has rewritten it: the variant-qualified <code>Case@Variant</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-display">
+          <h3>
+            <a class="anchor" href="#item-display">display</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn display(self: str) -&#62; str</code></pre>
+
+          <div class="doc"><p><code>name</code> as the user wrote it: the loader's mangling (<code>__m3__foo</code> is <code>foo</code>) and the builtins' reserved prefix (<code>__builtin_len</code> is <code>len</code>) both removed.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-describe">
+          <h3>
+            <a class="anchor" href="#item-describe">describe</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn describe(self: str) -&#62; str</code></pre>
+
+          <div class="doc"><p>How <code>self</code> is named in a diagnostic. A variant case's constructor carries the loader's <code>Case@Variant</code> form (only constructors have an <code>@</code>), and is described as the case it is rather than as a <code>fn</code> the source never declared.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-mentions_type_variable">
+          <h3>
+            <a class="anchor" href="#item-mentions_type_variable">mentions_type_variable</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn mentions_type_variable(self: Ty) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> mentions a generic type parameter, a declared <code>&lt;T&gt;</code> or the anonymous <code>any</code>, and so not a runtime type until monomorphization has said which.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-keyword_info">
+          <h3>
+            <a class="anchor" href="#item-keyword_info">keyword_info</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn keyword_info(name: str, slots: Slot[]) -&#62; KeywordInfo!Diagnostic</code></pre>
+
+          <div class="doc"><p>The info for the function or constructor <code>name</code> whose parameters are <code>slots</code>, or the declaration rule it breaks: a positional parameter after a keyword one, a <code>k?: T</code> whose default is not <code>none</code>, or a default reading a parameter declared at or after it.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-unmangled">
+          <h3>
+            <a class="anchor" href="#item-unmangled">unmangled</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn unmangled(self: str) -&#62; str</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-is_mangled_id">
+          <h3>
+            <a class="anchor" href="#item-is_mangled_id">is_mangled_id</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn is_mangled_id(self: str) -&#62; bool</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+      </section>
+
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

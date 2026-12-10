@@ -13,6 +13,7 @@ import {
     contains,
     drop_n,
     equal as ==,
+    filter,
     find_if,
     greater_than_or_equal as >=,
     is_digit,
@@ -197,8 +198,7 @@ pub fn keyword_info(name: str, slots: Slot[]) -> KeywordInfo!Diagnostic {
 
     // A `k?: T` parameter's default is not a free choice: the form's whole meaning is "leaving the
     // argument out yields `none`", so any other default would be a value of `T?` no call can spell.
-    for (let slot : slots) {
-        if (!slot.implicit_some) { continue; };
+    for (let slot : slots.filter(|slot| slot.implicit_some)) {
         let some(default) = slot.default else { continue; };
         if (!matches (default.kind) { None }) {
             return err(Diagnostic {
