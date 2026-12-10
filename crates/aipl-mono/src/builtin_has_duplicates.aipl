@@ -1,0 +1,37 @@
+# The AIPL implementation of the `has_duplicates` builtin. The loader names this function by the
+# canonical name `__builtin_has_duplicates` (see `aipl_syntax::builtin`), so a user's
+# `xs.has_duplicates()` specializes through the ordinary generic machinery — the in-file name is
+# only for this file's own tests, which read exactly like user code.
+#
+# No lint steers the longhand (`xs.distinct().len() != xs.len()`, or the same through `to_set`):
+# the `to_set` spelling is the cheaper one for a type with an order, so advising against it would
+# be wrong for some callers.
+
+import { any, equal as ==, logical_not as !, push } from builtins;
+
+# Whether some element appears more than once. Elements are compared with `==`, so a type that has
+# none (a float) is refused. It stops at the first repeat. Callable as a method.
+pub fn has_duplicates<T: any>(self: T[]) -> bool {
+    mut seen: T[] = [];
+    for (let x : self) {
+        if (seen.any(|each| each == x)) { return true; };
+        set seen.push(x);
+    }
+    false
+}.test({
+    assert([1, 2, 1].has_duplicates());
+    assert([3, 3].has_duplicates());
+    assert(["a", "b", "c", "a"].has_duplicates());
+
+    // Nothing, one thing, and all different.
+    assert(!([].has_duplicates()));
+    assert(![7].has_duplicates());
+    assert(![1, 2, 3].has_duplicates());
+
+    // Elements are compared whole, so tuples that share a part are not repeats of each other.
+    assert(![(1, "a"), (1, "b")].has_duplicates());
+    assert([(1, "a"), (1, "b"), (1, "a")].has_duplicates());
+
+    // Free-call form.
+    assert(has_duplicates([true, false, true]));
+})

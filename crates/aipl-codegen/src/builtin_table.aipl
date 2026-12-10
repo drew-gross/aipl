@@ -245,6 +245,9 @@ pub variant BuiltinTag =
     | ToFloat
     | Render
     | Distinct
+    | HasDuplicates
+    | Duplicates
+    | GatherDuplicates
     | Pad
     | Tabulate
     | ToFixed
@@ -595,6 +598,12 @@ embed COUNT_WHILE_SOURCE: str from "../../aipl-mono/src/builtin_count_while.aipl
 embed DIFFERENCE_SOURCE: str from "../../aipl-mono/src/builtin_difference.aipl";
 
 embed DISTINCT_SOURCE: str from "../../aipl-mono/src/builtin_distinct.aipl";
+
+embed HAS_DUPLICATES_SOURCE: str from "../../aipl-mono/src/builtin_has_duplicates.aipl";
+
+embed DUPLICATES_SOURCE: str from "../../aipl-mono/src/builtin_duplicates.aipl";
+
+embed GATHER_DUPLICATES_SOURCE: str from "../../aipl-mono/src/builtin_gather_duplicates.aipl";
 
 embed DROP_LAST_N_SOURCE: str from "../../aipl-mono/src/builtin_drop_last_n.aipl";
 
@@ -1660,6 +1669,21 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         import_name: "distinct",
         definition: Written("builtin_distinct.aipl"),
         source: some(DISTINCT_SOURCE),
+    },
+    HasDuplicates: BuiltinEntry {
+        import_name: "has_duplicates",
+        definition: Written("builtin_has_duplicates.aipl"),
+        source: some(HAS_DUPLICATES_SOURCE),
+    },
+    Duplicates: BuiltinEntry {
+        import_name: "duplicates",
+        definition: Written("builtin_duplicates.aipl"),
+        source: some(DUPLICATES_SOURCE),
+    },
+    GatherDuplicates: BuiltinEntry {
+        import_name: "gather_duplicates",
+        definition: Written("builtin_gather_duplicates.aipl"),
+        source: some(GATHER_DUPLICATES_SOURCE),
     },
     Pad: BuiltinEntry {
         import_name: "pad",

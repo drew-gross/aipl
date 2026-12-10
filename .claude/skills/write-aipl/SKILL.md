@@ -70,7 +70,7 @@ less_than_or_equal greater_than_or_equal`; `&& ||` `logical_and logical_or`; `!`
 
 ## Builtins (import by name from `builtins`)
 - **text/chars**: print put to_str split words trim pad trim_while starts_with ends_with contains is_digit to_digit is_space is_whitespace is_all_whitespace int_parse int_parse_unsigned inline_str heap_str rope_str
-- **arrays**: distinct (first-appearance order; `==`, so not floats) len is_empty is_nonempty first last only push extend reserve reverse sort sort_by drop_first drop_last drop_n drop_last_n remove_index zip (`xs.zip(ys, with=|x, y| { .. })` combines each pair; without `with` it makes the pair) intersperse repeat range tuple_windows cartesian_product
+- **arrays**: distinct (first-appearance order; `==`, so not floats) has_duplicates duplicates gather_duplicates len is_empty is_nonempty first last only push extend reserve reverse sort sort_by drop_first drop_last drop_n drop_last_n remove_index zip (`xs.zip(ys, with=|x, y| { .. })` combines each pair; without `with` it makes the pair) intersperse repeat range tuple_windows cartesian_product
 - `filter` and `collect_arms` also take a set, a dict (by value, keys kept) or an optional, and return the same kind.
 - `collect_some` turns `T?[]` into `T[]`; `collect_ok` keeps the `ok` values of a `(T!E)[]` or a `#{K: T!E}` (keys kept).
 - **query/fold**: map filter filter_map map_join map_reduce reduce fold (`xs.fold(init, |acc, x| { .. }, direction=Right)`; `direction` defaults to `Left`) opt_fold find_if find_index find_map any all count count_if count_while join collect_some collect_ok try_map split_map

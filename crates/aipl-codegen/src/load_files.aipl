@@ -37,6 +37,7 @@ import {
     filter,
     find_if,
     first,
+    gather_duplicates,
     get,
     greater_than_or_equal as >=,
     hash,
@@ -432,19 +433,14 @@ pub fn load_files(
             });
         };
     }
-    if (files$id.to_set().len() != files.len()) {
-        for (let file : files) {
-            if (let some(other) = files.find_if(
-                |candidate| candidate.id == file.id && candidate.path != file.path,
-            )) {
-                set errors.push(Diagnostic {
-                    message: `{file.path.root_label(project_root)} and {other.path.root_label(project_root)} make the same file id, which names what each defines: rename one`,
-                    span: none,
-                    file: none,
-                });
-            };
-        }
-    };
+    for (let colliding : files.gather_duplicates(|file| { file.id })) {
+        let names = colliding$path$root_label(project_root);
+        set errors.push(Diagnostic {
+            message: `{names.join(sep=", ", final_sep=" and ")} make the same file id, which names what each defines: rename all but one`,
+            span: none,
+            file: none,
+        });
+    }
     if (errors.is_nonempty()) { return err(errors); };
     let scoped_files = files.try_map(
         |file| file.scoped(root, project_root).map_err(|found| [found]),

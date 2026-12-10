@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">275 files, 2799 items.</p>
+      <p class="summary">278 files, 2808 items.</p>
 
       <ul class="files">
 
@@ -154,7 +154,7 @@
           <p class="file-summary">Every importable builtin: which tag it is, where its signature and documentation come from, what else its source exports, and the library an import takes it from.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-builtin_table.html#private">123 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-builtin_table.html#private">126 private</a></span>
 
 
           <ul class="items">
@@ -5273,6 +5273,24 @@
         </li>
 
         <li>
+          <a class="file" href="crates-aipl-mono-src-builtin_duplicates.html">crates/aipl-mono/src/builtin_duplicates.aipl</a>
+
+          <p class="file-summary">The AIPL implementation of the <code>duplicates</code> builtin. The loader names this function by the canonical name <code>__builtin_duplicates</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>xs.duplicates()</code> specializes through the ordinary generic machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_duplicates.html#item-duplicates"><code>duplicates</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
           <a class="file" href="crates-aipl-mono-src-builtin_ebnf.html">crates/aipl-mono/src/builtin_ebnf.aipl</a>
 
           <p class="file-summary">Introspection over a <code>Grammar</code> (see <code>builtin_grammar.aipl</code>): what it <em>says</em>, rendered as EBNF, and what it can <em>start with</em>, computed as FIRST sets. Neither parses anything — both are pure functions of the grammar value, which is the whole reason the grammar is data and the driver is somewhere else.</p>
@@ -5659,6 +5677,24 @@
         </li>
 
         <li>
+          <a class="file" href="crates-aipl-mono-src-builtin_gather_duplicates.html">crates/aipl-mono/src/builtin_gather_duplicates.aipl</a>
+
+          <p class="file-summary">The AIPL implementation of the <code>gather_duplicates</code> builtin. The loader names this function by the canonical name <code>__builtin_gather_duplicates</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>xs.gather_duplicates(key)</code> specializes through the ordinary generic machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_gather_duplicates.html#item-gather_duplicates"><code>gather_duplicates</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
           <a class="file" href="crates-aipl-mono-src-builtin_grammar.html">crates/aipl-mono/src/builtin_grammar.aipl</a>
 
           <p class="file-summary">A grammar, expressed as data. <code>Rule</code> is a PEG combinator tree — sequence, ordered choice, repetition, a rule reference — and a <code>Production</code> pairs one rule with everything the passes downstream need to know about it: the CST node name, the label errors should blame, the scope a highlighter should paint, and the function that lowers a matched node to the caller's AST. One <code>Grammar</code> is then the whole description of a language, interpreted by the driver in <code>builtin_parse.aipl</code>, exactly as <code>builtin_lexer.aipl</code> interprets a <code>TokenRule[]</code>.</p>
@@ -5846,6 +5882,24 @@
 
             <li>
               <a href="crates-aipl-mono-src-builtin_grid_try_set.html#item-grid_try_set"><code>grid_try_set</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-mono-src-builtin_has_duplicates.html">crates/aipl-mono/src/builtin_has_duplicates.aipl</a>
+
+          <p class="file-summary">The AIPL implementation of the <code>has_duplicates</code> builtin. The loader names this function by the canonical name <code>__builtin_has_duplicates</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>xs.has_duplicates()</code> specializes through the ordinary generic machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_has_duplicates.html#item-has_duplicates"><code>has_duplicates</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
