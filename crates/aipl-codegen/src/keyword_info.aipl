@@ -1,0 +1,270 @@
+# What expanding keyword arguments needs to know about one function, or one variant case's
+# constructor: which parameters are positional, which are keywords and what they default to.
+#
+# A parameter declared with a default (`fn f(a: i64, k: i64 = 3)`) is a *keyword* parameter: it
+# comes
+# after every positional one, may only be supplied by keyword at a call, and is not part of the
+# function's type. The rules about how a declaration may be written are checked here, because they
+# are rules about the declaration and not about its shape, which the grammar accepts.
+
+import {
+    all,
+    any,
+    contains,
+    drop_n,
+    equal as ==,
+    find_if,
+    greater_than_or_equal as >=,
+    is_digit,
+    is_err_and,
+    is_some_and,
+    join,
+    last,
+    len,
+    less_than as <,
+    logical_and as &&,
+    logical_not as !,
+    logical_or as ||,
+    map,
+    not_equal as !=,
+    push,
+    split,
+    starts_with,
+    value_or,
+} from builtins;
+import { Expr, None, ident, num } from "./expr.aipl";
+import { free_names } from "./free_names.aipl";
+import { CaseParam, Param, VariantCase, synthesized_name } from "./item.aipl";
+import { Diagnostic } from "./load_files.aipl";
+import { I64 } from "./prim.aipl";
+import {
+    Any,
+    Array,
+    Case,
+    Dict,
+    Fn,
+    Generic,
+    Named,
+    Optional,
+    Primitive,
+    Result,
+    Set,
+    Tuple,
+    Ty,
+    TypeVar,
+    Without,
+} from "./ty.aipl";
+
+# One keyword parameter: its name, what it defaults to, and whether it was declared `k?: T`, whose
+# call sites pass a bare `T` and whose default can only be `none`.
+pub struct Keyword { name: str, default: Expr, implicit_some: bool }
+
+# A parameter, in declaration order, with the annotation to put on the call-site binding that stands
+# in for it when a later default reads it: the declared type, so a bare literal argument flexes to a
+# narrow width exactly as it would in argument position (`fn f(a: u8, b: u8 = a)` called `f(5)`).
+# `none` where the type is not a runtime type yet because it mentions a type variable or `any`,
+# which type that is not being known until monomorphization.
+pub struct Slot { name: str, ty: Ty, default: Expr?, implicit_some: bool }
+
+pub struct KeywordInfo {
+    # The positional parameters' names, whose count is the required positional argument count.
+    positional: str[],
+    keywords: Keyword[],
+    annotations: Annotated[],
+}
+
+pub struct Annotated { name: str, ty: Ty? }
+
+# The slots a function's parameters are.
+pub fn slots(self: Param[]) -> Slot[] {
+    self.map(|param| Slot {
+        name: param.synthesized_name(),
+        ty: param.ty,
+        default: param.default,
+        implicit_some: param.implicit_some,
+    })
+}
+
+# The slots a variant case's payload is: an unnamed slot (`Circle(i64)`) gets a name no source
+# identifier can collide with, existing only so the slots line up positionally.
+pub fn case_slots(self: VariantCase) -> Slot[] {
+    mut slots: Slot[] = [];
+    for (let i, CaseParam { name, ty, default, implicit_some } : self.payload) {
+        set slots.push(Slot { name: name.value_or(`__slot${i}`), ty, default, implicit_some });
+    }
+    slots
+}
+
+# The name a variant case's constructor is called by once the loader has rewritten it: the
+# variant-qualified `Case@Variant`.
+pub fn constructor_name(variant_name: str, case_name: str) -> str { `{case_name}@{variant_name}` }
+
+# `name` as the user wrote it: the loader's mangling (`__m3__foo` is `foo`) and the builtins'
+# reserved prefix (`__builtin_len` is `len`) both removed.
+pub fn display(self: str) -> str {
+    let unmangled = self.unmangled();
+    if (unmangled.starts_with("__builtin_")) { unmangled[10..] } else { unmangled }
+}.test({
+    assert("foo".display() == "foo");
+    assert("__m3__foo".display() == "foo");
+    assert("__builtin_len".display() == "len");
+    assert("__m12__a__b".display() == "a__b");
+    assert("__model".display() == "__model");
+    assert("__m3_x".display() == "__m3_x");
+})
+
+fn unmangled(self: str) -> str {
+    if (!self.starts_with("__m")) { return self; };
+    let parts = self.split("__");
+    // `__m<digits>__rest` splits as ["", "m<digits>", "rest", ..].
+    if (parts.len() < 3 || parts[0] != some("") || !parts[1].is_some_and(is_mangled_id)) {
+        return self;
+    };
+    parts.drop_n(2).join(sep="__")
+}
+
+fn is_mangled_id(self: str) -> bool {
+    self.starts_with("m") && self.len() >= 2 && self[1..].all(is_digit)
+}
+
+# How `self` is named in a diagnostic. A variant case's constructor carries the loader's
+# `Case@Variant` form (only constructors have an `@`), and is described as the case it is rather
+# than
+# as a `fn` the source never declared.
+pub fn describe(self: str) -> str {
+    let parts = self.split("@");
+    match (parts.len()) {
+        2 => `variant case "{parts[0].value_or("")}"`,
+        _ => `fn "{self.display()}"`,
+    }
+}.test({
+    assert("f".describe() == `fn "f"`);
+    assert("__m3__f".describe() == `fn "f"`);
+    assert("Circle@Shape".describe() == `variant case "Circle"`);
+})
+
+# Whether `self` mentions a generic type parameter, a declared `<T>` or the anonymous `any`, and so
+# not a runtime type until monomorphization has said which.
+pub fn mentions_type_variable(self: Ty) -> bool {
+    match (self) {
+        TypeVar(..) | Any => true,
+        Case(inner)
+        | Optional(inner)
+        | Array(inner)
+        | Set(inner, _)
+        | Without(inner, _) => inner.mentions_type_variable(),
+        Dict(key, value)
+        | Result(key, value) => key.mentions_type_variable() || value.mentions_type_variable(),
+        Fn(parameters, returned, _, _) => parameters.any(
+            mentions_type_variable,
+        ) || returned.mentions_type_variable(),
+        Tuple(items) | Generic(_, items) => items.any(mentions_type_variable),
+        _ => false,
+    }
+}.test({
+    assert(TypeVar("T").mentions_type_variable());
+    assert(Array(TypeVar("T")).mentions_type_variable());
+    assert(Optional(Array(Any)).mentions_type_variable());
+    assert(!Array(Primitive(I64)).mentions_type_variable());
+    assert(!Named("P").mentions_type_variable());
+})
+
+# The info for the function or constructor `name` whose parameters are `slots`, or the declaration
+# rule it breaks: a positional parameter after a keyword one, a `k?: T` whose default is not `none`,
+# or
+# a default reading a parameter declared at or after it.
+pub fn keyword_info(name: str, slots: Slot[]) -> KeywordInfo!Diagnostic {
+    mut keywords: Keyword[] = [];
+    mut positional: str[] = [];
+    for (let slot : slots) {
+        if (let some(default) = slot.default) {
+            set keywords.push(Keyword {
+                name: slot.name,
+                default,
+                implicit_some: slot.implicit_some,
+            });
+        } else {
+            if (let some(last) = keywords.last()) {
+                return err(Diagnostic {
+                    message: `{name.describe()}: parameter "{slot.name}" has no default but follows keyword parameter "{last.name}"; parameters with defaults must come last`,
+                    span: some(last.default.span),
+                    file: none,
+                });
+            };
+            set positional.push(slot.name);
+        };
+    }
+
+    // A `k?: T` parameter's default is not a free choice: the form's whole meaning is "leaving the
+    // argument out yields `none`", so any other default would be a value of `T?` no call can spell.
+    for (let slot : slots) {
+        if (!slot.implicit_some) { continue; };
+        let some(default) = slot.default else { continue; };
+        if (!matches (default.kind) { None }) {
+            return err(Diagnostic {
+                message: `{name.describe()}: parameter "{slot.name}" is declared "{slot.name}?: T", so its default must be "none" — that is what leaving the argument out yields; write "{slot.name}: T = <default>" for a parameter whose default a caller can also pass`,
+                span: some(default.span),
+                file: none,
+            });
+        };
+    }
+
+    // A default is filled in at the call from the arguments that call passes, so it can only read
+    // parameters already decided there: the ones declared before it. A reference to itself or to a
+    // later parameter has nothing to bind to, and left alone would resolve to whatever the *caller*
+    // has in scope under that name.
+    for (let i, slot : slots) {
+        let some(default) = slot.default else { continue; };
+        let free = default.free_names();
+        let some(later) = slots.drop_n(i).find_if(|other| free.contains(other.name)) else {
+            continue;
+        };
+        let relation = if (later.name == slot.name) {
+            "itself"
+        } else {
+            `parameter "{later.name}", which is declared after it`
+        };
+        return err(Diagnostic {
+            message: `{name.describe()}: the default for parameter "{slot.name}" reads {relation} — a default may only read parameters declared before it`,
+            span: some(default.span),
+            file: none,
+        });
+    }
+    ok(KeywordInfo {
+        positional,
+        keywords,
+        annotations: slots.map(|slot| Annotated {
+            name: slot.name,
+            ty: if (slot.ty.mentions_type_variable()) { none } else { some(slot.ty) },
+        }),
+    })
+}.test({
+    let plain = Slot { name: "a", ty: Named("P"), default: none, implicit_some: false };
+    let defaulted = Slot {
+        name: "k",
+        ty: Array(Primitive(I64)),
+        default: some(num(3)),
+        implicit_some: false,
+    };
+    let KeywordInfo { positional, keywords, annotations } = keyword_info("f", [plain, defaulted])?;
+    assert(positional == ["a"]);
+    assert(keywords$name == ["k"]);
+    // A type that mentions no variable is the annotation a binding for the slot carries.
+    assert(annotations$ty == [some(Named("P")), some(Array(Primitive(I64)))]);
+    assert(keyword_info("f", [Slot { ..plain, ty: TypeVar("T") }])?.annotations$ty == [none]);
+    // Each declaration rule names the function and the parameter it refuses.
+    assert(keyword_info("f", [defaulted, plain]).is_err_and(|e| e.message.contains(
+        "has no default",
+    )));
+    let implicit = Slot { ..defaulted, name: "m", implicit_some: true };
+    assert(keyword_info("f", [implicit]).is_err_and(|e| e.message.contains(`must be "none"`)));
+    let reads_k = Slot { ..defaulted, name: "j", default: some(ident("k")) };
+    assert(keyword_info("f", [reads_k, defaulted]).is_err_and(|e| e.message.contains(
+        "declared after it",
+    )));
+    assert(keyword_info(
+        "f",
+        [Slot { ..reads_k, default: some(ident("j")) }],
+    ).is_err_and(|e| e.message.contains("reads itself")));
+    assert(keyword_info("f", [defaulted, reads_k])?.keywords$name == ["k", "j"]);
+})

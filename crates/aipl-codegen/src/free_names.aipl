@@ -1,0 +1,265 @@
+# The names an expression reads from outside itself, and the same names retargeted.
+#
+# A name is a spelling, and what it means depends on the binders around it: `{ let a = 1; a }` reads
+# nothing, and in `|a| a` the `a` is the lambda's. Both functions here respect that, so a caller
+# asking "does this expression mention the parameter `a`?" is not answered by a local that happens
+# to be called `a`.
+
+import {
+    contains,
+    distinct,
+    equal as ==,
+    filter,
+    get,
+    is_empty,
+    is_some,
+    join,
+    map,
+    remove_key,
+    value_or,
+} from builtins;
+import { Local, Unresolved } from "./builtin_table.aipl";
+import {
+    Bool,
+    Call,
+    CallName,
+    Capture,
+    Char,
+    Continue,
+    Expr,
+    FloatLit,
+    For,
+    Ident,
+    IfLet,
+    Lambda,
+    LambdaParam,
+    Let,
+    LetMut,
+    Match,
+    MatchArm,
+    Name,
+    None,
+    Num,
+    Shim,
+    Spelled,
+    Str,
+    Unit,
+    expr,
+    ident,
+    map_subexprs,
+    num,
+    subexprs,
+    synthesized_name,
+    written,
+} from "./expr.aipl";
+import { Ctor, Wildcard, pat_bindings } from "./pat.aipl";
+
+# The names `self` reads from outside itself: every identifier, and the name of every function it
+# calls, that no binder inside `self` shadows. A call's callee counts as a read because it may name
+# a function-typed local rather than a global. A struct literal's type name does not: it names a
+# struct, not a value. Each name once, in the order it is first read.
+pub fn free_names(self: Expr) -> str[] { self.free_beyond([]).distinct() }.test({
+    assert(ident("a").free_names() == ["a"]);
+    assert(num(1).free_names().is_empty());
+    let call = expr(Call(Spelled("f"), [ident("x"), ident("y")], false, Unresolved));
+    assert(call.free_names() == ["f", "x", "y"]);
+    // A binder shadows its name in its body only, never in the value it is bound to.
+    let bound = expr(Let("a", none, ident("a"), ident("a")));
+    assert(bound.free_names() == ["a"]);
+    let shadowed = expr(Let("a", none, num(1), ident("a")));
+    assert(shadowed.free_names().is_empty());
+    let looping = expr(For("x", ident("xs"), ident("x"), index=some("i")));
+    assert(looping.free_names() == ["xs"]);
+    let index_read = expr(For("x", ident("xs"), ident("i"), index=some("i")));
+    assert(index_read.free_names() == ["xs"]);
+    let lambda = expr(Lambda(
+        [LambdaParam { binding: Name("a"), ty: none, span: 0..0 }],
+        expr(Call(Spelled("f"), [ident("a"), ident("b")], false, Unresolved)),
+    ));
+    assert(lambda.free_names() == ["f", "b"]);
+    let arms = expr(Match(
+        ident("s"),
+        [
+            MatchArm { pattern: Ctor("some", bindings=["v"]), body: ident("v"), span: 0..0 },
+            MatchArm { pattern: Wildcard, body: ident("w"), span: 0..0 },
+        ],
+    ));
+    assert(arms.free_names() == ["s", "w"]);
+    // The pattern's binders reach the arm's body, not the scrutinee or the `else`.
+    let if_let = expr(IfLet(
+        MatchArm { pattern: Ctor("some", bindings=["v"]), body: ident("v"), span: 0..0 },
+        ident("v"),
+        ident("v"),
+    ));
+    assert(if_let.free_names() == ["v"]);
+})
+
+fn free_beyond(self: Expr, bound: str[]) -> str[] {
+    match (self.kind) {
+        Ident(name, _) => if (bound.contains(name)) { [] } else { [name] },
+        Call(name, args, _, _) => [..name.written_read(bound), ..args$free_beyond(bound).join()],
+        Let(name, _, value, body) | LetMut(name, _, value, body) => [
+            ..value.free_beyond(bound),
+            ..body.free_beyond([..bound, name]),
+        ],
+        For(name, iterable, body, index) => [
+            ..iterable.free_beyond(bound),
+            ..body.free_beyond([..bound, ..loop_binders(name, index)]),
+        ],
+        Lambda(params, body, _) => body.free_beyond([..bound, ..params$synthesized_name()]),
+        Match(scrutinee, arms) => [..scrutinee.free_beyond(bound), ..arms$arm_free(bound).join()],
+        IfLet(arm, scrutinee, otherwise) => [
+            ..scrutinee.free_beyond(bound),
+            ..arm.arm_free(bound),
+            ..otherwise.free_beyond(bound),
+        ],
+        Num(..) | FloatLit(..) | Bool(..) | Str(..) | Char(..) | None | Unit | Continue => [],
+        _ => self.subexprs()$free_beyond(bound).join(),
+    }
+}
+
+# The function `self` names, when the call is written and no binder of that name is in scope.
+fn written_read(self: CallName, bound: str[]) -> str[] {
+    let some(text) = self.written() else { return []; };
+    if (bound.contains(text)) { [] } else { [text] }
+}
+
+fn arm_free(self: MatchArm, bound: str[]) -> str[] {
+    self.body.free_beyond([..bound, ..self.pattern.pat_bindings()])
+}
+
+# The binders of a loop: its element and, in the two-binder form, its index.
+fn loop_binders(name: str, index: str?) -> str[] { index.map(|i| [name, i]).value_or([name]) }
+
+# `self` with every free read of a name `renames` has retargeted to what it maps to. A binder of a
+# renamed name removes it from the map within its scope: there the name is the local, not the thing
+# renamed. Binders inside `self` are left as written, since only the references are retargeted.
+pub fn renamed(self: Expr, renames: #{str: str}) -> Expr {
+    if (renames.is_empty()) { return self; };
+    match (self.kind) {
+        Ident(name, callee) => Expr {
+            ..self,
+            kind: Ident(renames.get(name).value_or(name), callee=callee),
+        },
+        Call(name, args, method_style, callee) => {
+            let target = match (callee) {
+                Local(local) => Local(renames.get(local).value_or(local)),
+                _ => callee,
+            };
+            let spelled = match (callee) {
+                Local(local) => Spelled(renames.get(local).value_or(local)),
+                _ => name,
+            };
+            Expr { ..self, kind: Call(spelled, args$renamed(renames), method_style, target) }
+        },
+        Shim(effect, bindings, body) => Expr {
+            ..self,
+            kind: Shim(
+                effect,
+                bindings.map(|binding| (binding.0, renames.get(binding.1).value_or(binding.1))),
+                body.renamed(renames),
+            ),
+        },
+        Let(name, ty, value, body) => Expr {
+            ..self,
+            kind: Let(name, ty, value.renamed(renames), body.renamed(renames.less([name]))),
+        },
+        LetMut(name, ty, value, body) => Expr {
+            ..self,
+            kind: LetMut(name, ty, value.renamed(renames), body.renamed(renames.less([name]))),
+        },
+        For(name, iterable, body, index) => Expr {
+            ..self,
+            kind: For(
+                name,
+                iterable.renamed(renames),
+                body.renamed(renames.less(loop_binders(name, index))),
+                index=index,
+            ),
+        },
+        Match(scrutinee, arms) => Expr {
+            ..self,
+            kind: Match(scrutinee.renamed(renames), arms$arm_renamed(renames)),
+        },
+        IfLet(arm, scrutinee, otherwise) => Expr {
+            ..self,
+            kind: IfLet(
+                arm.arm_renamed(renames),
+                scrutinee.renamed(renames),
+                otherwise.renamed(renames),
+            ),
+        },
+        Lambda(params, body, captures) => {
+            // A captured variable is the enclosing function's, so it is retargeted with it; the state a
+            // capture starts with is the closure's own, a binder like a parameter.
+            let own = [
+                ..params$synthesized_name(),
+                ..captures.filter(|capture| capture.init.is_some())$name,
+            ];
+            Expr {
+                ..self,
+                kind: Lambda(
+                    params,
+                    body.renamed(renames.less(own)),
+                    captures=captures.map(|capture| Capture {
+                        name: if (capture.init.is_some()) {
+                            capture.name
+                        } else {
+                            renames.get(capture.name).value_or(capture.name)
+                        },
+                        init: capture.init$renamed(renames),
+                        span: capture.span,
+                    }),
+                ),
+            }
+        },
+        _ => self.map_subexprs(|child| child.renamed(renames)),
+    }
+}.test({
+    let renames = #{"a": "$kw0_a"};
+    assert(ident("a").renamed(renames) == ident("$kw0_a"));
+    assert(ident("b").renamed(renames) == ident("b"));
+    let sum = expr(Call(Spelled("f"), [ident("a"), ident("b")], false, Unresolved));
+    assert(sum.renamed(renames) == expr(Call(
+        Spelled("f"),
+        [ident("$kw0_a"), ident("b")],
+        false,
+        Unresolved,
+    )));
+    // A call through a parameter is a call of the renamed name.
+    let through = expr(Call(Spelled("a"), [], false, Local("a")));
+    assert(through.renamed(renames) == expr(Call(Spelled("$kw0_a"), [], false, Local("$kw0_a"))));
+    // A binder of the name is the local within its body, and only there.
+    let shadowed = expr(Let("a", none, ident("a"), ident("a")));
+    assert(shadowed.renamed(renames) == expr(Let("a", none, ident("$kw0_a"), ident("a"))));
+    let lambda = expr(Lambda(
+        [LambdaParam { binding: Name("a"), ty: none, span: 0..0 }],
+        ident("a"),
+    ));
+    assert(lambda.renamed(renames) == lambda);
+    // A capture with no state of its own is the enclosing function's variable.
+    let capturing = expr(Lambda(
+        [],
+        ident("x"),
+        captures=[Capture { name: "a", init: none, span: 0..0 }],
+    ));
+    assert(capturing.renamed(renames) == expr(Lambda(
+        [],
+        ident("x"),
+        captures=[Capture { name: "$kw0_a", init: none, span: 0..0 }],
+    )));
+})
+
+fn arm_renamed(self: MatchArm, renames: #{str: str}) -> MatchArm {
+    ..self,
+    body: self.body.renamed(renames.less(self.pattern.pat_bindings())),
+}
+
+# `self` less the entries of `names`.
+fn less(self: #{str: str}, names: str[]) -> #{str: str} {
+    mut kept = self;
+    for (let name : names) {
+        set kept = kept.remove_key(name);
+    }
+    kept
+}
