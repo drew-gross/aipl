@@ -223,7 +223,7 @@ types:
   `filterable` bound so filter/collect_arms take lists, sets, dicts and optionals: staged plan in FILTERABLE.md
 
 lsp:
-  lsp resolves the declaration name of `descendants_of_kind` in expr.aipl to the field `definition` in builtin_table.aipl (go-to-refs lists that field's uses); likely a resolution from another file attributed to the root (`file_of` in navigation.rs), unverified
+  go-to-definition on a shim binding's key (`shim read_files { read_file_to_string = .. }`) errors "name resolution does not cover"; the key is not recorded as a use of the operation it stands in for
   find-references of a keyword parameter of a private function still scans the workspace; only its own file can name it (`Navigation::is_file_local`)
 sets: a generic builtin can build a set of an element type that is refused when written (`s.set_map(f)` with `f` returning an array, so `#{i64[]}`); the checker should refuse the instance
 sets: spreading an unordered set into an array literal (`[..s]`) passes the checker and fails in codegen with an internal name (`binding "$inl184_$arr": expected T[], got #{T}`)

@@ -118,9 +118,14 @@ impl Navigation {
                     .is_some_and(|stem| name.strip_prefix("__") == Some(stem));
                 return own.then(|| root.clone());
             }
-            match mangled_file_id(name) {
+            // A constant's initializer and a test body are functions named after what they are
+            // made of (`__const$<name>`, `__test$<name>`), so the file's id is in the name inside.
+            let written = name
+                .strip_prefix(aipl_syntax::CONSTANT_INITIALIZER_PREFIX)
+                .unwrap_or_else(|| aipl_syntax::without_test_prefix(name));
+            match mangled_file_id(written) {
                 Some(_) => files
-                    .get(source_position(&program.sources, name)? as usize)?
+                    .get(source_position(&program.sources, written)? as usize)?
                     .clone(),
                 None => Some(root.clone()),
             }

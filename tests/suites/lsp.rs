@@ -30,6 +30,9 @@ impl Workspace {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).expect("create workspace");
         for (name, text) in files {
+            if let Some(parent) = dir.join(name).parent() {
+                fs::create_dir_all(parent).expect("create directory");
+            }
             fs::write(dir.join(name), text).expect("write source");
         }
         Workspace { dir }
@@ -2333,4 +2336,55 @@ fn the_index_checks_the_workspace_ahead_of_the_references() {
 
     change(&mut server, &uri, 3, &format!("{library}// Unsaved.\n"));
     assert_eq!(server.index(), 0);
+}
+
+const READS: &str = "import { read_file_to_string } from builtins;\n\
+                     \n\
+                     fn text(path: str) !read_files -> str!Error { read_file_to_string(path) }\n\
+                     \n\
+                     ";
+
+/// A builtin declared with an effect goes to the file documenting it, as one without does.
+#[test]
+fn a_builtin_with_an_effect_goes_to_the_file_documenting_it() {
+    let workspace = Workspace::new("effect_builtin", &[("main.aipl", READS)]);
+    let mut server = opened(&workspace, "main.aipl");
+    let uri = workspace.uri("main.aipl");
+    let found = definition_at(
+        &mut server,
+        &uri,
+        cursor_on(READS, "read_file_to_string(path)"),
+    );
+    let documented = found["uri"].as_str().expect("a uri");
+    assert!(
+        documented.ends_with("/aipl-builtin-docs/read_file_to_string.aipl"),
+        "{found}"
+    );
+}
+
+/// A constant's initializer is checked as a function of its own, and what it names is a use in the
+/// file that wrote it: not in the file that happens to have text at the same offset.
+#[test]
+fn a_name_in_an_imported_constant_is_not_a_use_in_the_importing_file() {
+    let main = "import { LIMIT, Limit } from \"./lib.aipl\";\nimport { read_file_to_string } from builtins;\n\n\
+                pub fn text(path: str) !read_files -> str!Error { read_file_to_string(path) }\n\n\
+                pub fn limit() -> Limit { LIMIT }\n";
+    let at = main.find("read_file_to_string(path)").expect("the call");
+    let header = "pub variant Limit = A | B\n";
+    let padding = " ".repeat(at.saturating_sub(header.len() + "pub let LIMIT: Limit = ".len()));
+    let lib = format!("{header}{padding}pub let LIMIT: Limit = A;\n");
+    let workspace = Workspace::new("const_site", &[("main.aipl", main), ("lib.aipl", &lib)]);
+    let mut server = opened(&workspace, "main.aipl");
+    let uri = workspace.uri("main.aipl");
+    let found = definition_at(
+        &mut server,
+        &uri,
+        cursor_on(main, "read_file_to_string(path)"),
+    );
+    assert!(
+        found
+            .to_string()
+            .contains("/aipl-builtin-docs/read_file_to_string.aipl"),
+        "{found}"
+    );
 }

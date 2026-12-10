@@ -3016,7 +3016,7 @@ pub fn is_constant_initializer(name: &str) -> bool {
     name.starts_with(CONSTANT_INITIALIZER_PREFIX)
 }
 
-const CONSTANT_INITIALIZER_PREFIX: &str = "__const$";
+pub const CONSTANT_INITIALIZER_PREFIX: &str = "__const$";
 
 /// `name` less the prefix of a function made of a `.test` block, so a diagnostic about
 /// `__test$f` says `f`. It reads the name alone, because a diagnostic holds only that; every
