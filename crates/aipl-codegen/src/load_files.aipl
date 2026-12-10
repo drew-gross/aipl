@@ -243,8 +243,8 @@ struct Tried { file: LoadedFile, errors: Diagnostic[] }
 
 # What came of reading and parsing `next`: the file with every problem the parse found, or the
 # problems of a file that could not be had at all, one that was not read or did not parse. `results`
-# is what the load has
-# found so far, which a file that cannot be read is blamed on the importer from.
+# is what the load has found so far, which a file that cannot be read is blamed on the importer
+# from.
 fn tried(
     next: Pending,
     project_root: str?,
@@ -253,32 +253,24 @@ fn tried(
     let path = next.path();
 
     // The text of the file: the one the caller gave, or what is read from the disk.
-    let read = match (next) {
+    let source = match (next) {
         Text(_, source, _) => ok(source),
         // The compiler's text is the table's: no file on the disk is read for it.
         Builtin(..) => compiler_source_of(path.file_label()).value_or_err(
             "the compiler carries no source for this file",
         ),
         Read(..) | Data(..) => read_file_to_string(path),
-    };
-    let ok(source) = read else (err(message)) {
-        return err([unreadable(path, next.imported_by(), message, results, project_root)]);
-    };
+    }.map_err(|message| [unreadable(path, next.imported_by(), message, results, project_root)])?;
 
-    let FileResult { file as parsed_file, errors as parsed_errors } = load_source(
-        project_root,
-        path,
-        source,
-    );
-    let some(unembedded) = parsed_file else { return err(parsed_errors); };
-    ok(Tried { file: unembedded, errors: parsed_errors })
+    let FileResult { file as parsed_file, errors } = load_source(project_root, path, source);
+    let some(file) = parsed_file else { return err(errors); };
+    ok(Tried { file, errors })
 }
 
 # `unembedded` with what it embeds read in, the one place a file's text comes from another file, and
 # every problem in it: `found` so far, an embed that could not be read, and an import that leaves
-# the
-# project root. A file with a problem is still followed, so that the problems of what it imports are
-# reported with it.
+# the project root. A file with a problem is still followed, so that the problems of what it
+# imports are reported with it.
 fn embedded_and_checked(
     unembedded: LoadedFile,
     found: Diagnostic[],
