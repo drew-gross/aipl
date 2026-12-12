@@ -105,7 +105,7 @@ fn lower(
         }
     }
     match &mut e.kind {
-        ExprKind::Let(name, ty, value, body) | ExprKind::LetMut(name, ty, value, body) => {
+        ExprKind::Let(name, ty, value, body, _) => {
             lower(value, ty.as_ref(), ret, env, declared)?;
             match ty {
                 Some(ty) => {

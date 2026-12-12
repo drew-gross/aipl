@@ -194,7 +194,7 @@ impl Walk<'_> {
                     self.expr(a);
                 }
             }
-            ExprKind::Let(n, _, value, body) | ExprKind::LetMut(n, _, value, body) => {
+            ExprKind::Let(n, _, value, body, _) => {
                 self.expr(value);
                 self.bind(n);
                 self.expr(body);
@@ -273,7 +273,7 @@ impl Walk<'_> {
                     self.typed(a);
                 }
             }
-            TExprKind::Let(n, value, body) | TExprKind::LetMut(n, value, body) => {
+            TExprKind::Let(n, value, body, _) => {
                 self.typed(value);
                 self.bind(n);
                 self.typed(body);
@@ -361,6 +361,7 @@ mod tests {
             None,
             Box::new(number()),
             Box::new(rest),
+            false,
         ))
     }
 

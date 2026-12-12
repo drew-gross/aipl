@@ -304,13 +304,13 @@ fn is_appender(callee: &Callee) -> bool {
 
 fn promote_accumulator(body: &P, array_ty: &Ty) -> Option<P> {
     match &body.kind {
-        TExprKind::LetMut(acc, seed, rest) if matches!(&seed.kind, TExprKind::ArrayLit(elems) if elems.is_empty()) => {
+        TExprKind::Let(acc, seed, rest, true) if matches!(&seed.kind, TExprKind::ArrayLit(elems) if elems.is_empty()) => {
             promote(rest, acc, true, array_ty)
         }
-        TExprKind::Let(name, value, rest) => {
+        TExprKind::Let(name, value, rest, false) => {
             let rest = promote_accumulator(rest, array_ty)?;
             let mut out = TExpr::rebuilt(
-                TExprKind::Let(name.clone(), value.clone(), Box::new(rest.clone())),
+                TExprKind::Let(name.clone(), value.clone(), Box::new(rest.clone()), false),
                 rest.ty.clone(),
                 body,
             );
@@ -391,7 +391,7 @@ fn promote(e: &P, acc: &str, tail: bool, array_ty: &Ty) -> Option<P> {
                 Box::new(promote(rest, acc, tail, array_ty)?),
             ))
         }
-        TExprKind::Let(name, value, rest) => {
+        TExprKind::Let(name, value, rest, mutable) => {
             if name == acc {
                 return None;
             }
@@ -400,22 +400,7 @@ fn promote(e: &P, acc: &str, tail: bool, array_ty: &Ty) -> Option<P> {
                     name.clone(),
                     Box::new(promote(value, acc, false, array_ty)?),
                     Box::new(promote(rest, acc, tail, array_ty)?),
-                ),
-                ty,
-                e,
-            );
-            out.annotation = e.annotation.clone();
-            Some(out)
-        }
-        TExprKind::LetMut(name, value, rest) => {
-            if name == acc {
-                return None;
-            }
-            let mut out = TExpr::rebuilt(
-                TExprKind::LetMut(
-                    name.clone(),
-                    Box::new(promote(value, acc, false, array_ty)?),
-                    Box::new(promote(rest, acc, tail, array_ty)?),
+                    *mutable,
                 ),
                 ty,
                 e,

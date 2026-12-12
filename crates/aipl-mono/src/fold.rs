@@ -91,7 +91,7 @@ fn fold_matches_typed<T: TyRepr>(e: &mut TExpr<T>) {
     // A `let` of a `str` literal used only as the scrutinee of its body's `match`
     // is that `match` on the literal (see `is_match_only_use`).
     let folded = match &e.kind {
-        TExprKind::Let(name, value, body)
+        TExprKind::Let(name, value, body, false)
             if is_match_only_use_typed(value, e.annotation.as_ref(), body, name) =>
         {
             match &body.kind {
@@ -198,7 +198,7 @@ fn fold_pinned(e: &Pinned, env: &HashMap<String, Pinned>) -> Pinned {
                 .collect(),
         ),
         TExprKind::Field(x, field) => TExprKind::Field(f(x), field.clone()),
-        TExprKind::Let(n, v, b) => {
+        TExprKind::Let(n, v, b, false) => {
             let v = fold_pinned(v, env);
             // `let x = <literal>; body` is the body with `x` substituted (see `fold_expr`).
             if (propagatable_pinned(&v, e.annotation.as_ref())
@@ -209,9 +209,9 @@ fn fold_pinned(e: &Pinned, env: &HashMap<String, Pinned>) -> Pinned {
                 inner.insert(n.clone(), v);
                 return fold_pinned(b, &inner);
             }
-            TExprKind::Let(n.clone(), Box::new(v), f(b))
+            TExprKind::Let(n.clone(), Box::new(v), f(b), false)
         }
-        TExprKind::LetMut(n, v, b) => TExprKind::LetMut(n.clone(), f(v), f(b)),
+        TExprKind::Let(n, v, b, true) => TExprKind::Let(n.clone(), f(v), f(b), true),
         TExprKind::Assign(lhs, v, b) => TExprKind::Assign(lhs.clone(), f(v), f(b)),
         TExprKind::For(v, i, iter, b) => TExprKind::For(v.clone(), i.clone(), f(iter), f(b)),
         TExprKind::While(c, b) => TExprKind::While(f(c), f(b)),
@@ -270,7 +270,7 @@ fn binds_name_pinned(e: &Pinned, name: &str) -> bool {
         other => other.bindings().iter().any(|b| b == name),
     };
     let here = match &e.kind {
-        TExprKind::Let(n, _, _) | TExprKind::LetMut(n, _, _) => n == name,
+        TExprKind::Let(n, _, _, _) => n == name,
         TExprKind::For(n, index, _, _) => aipl_syntax::for_binds(n, index, name),
         TExprKind::Lambda(params, _) => params.iter().any(|p| p.name == name),
         TExprKind::Match(_, arms) => arms.iter().any(|arm| pattern(&arm.pattern)),

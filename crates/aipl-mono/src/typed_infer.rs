@@ -69,14 +69,14 @@ impl Mono<'_> {
                 // A function used as a value has a function type; a plain name is a local.
                 true
             }
-            TExprKind::Let(name, ..) if aipl_syntax::is_shim_closure_name(name) => self
+            TExprKind::Let(name, .., false) if aipl_syntax::is_shim_closure_name(name) => self
                 .shim_supported(e, &|x| self.supported(x, concrete), &|params| {
                     params.iter().all(|p| concrete(&p.ty).is_some())
                 }),
             TExprKind::Shim(..) => {
                 self.shim_supported(e, &|x| self.supported(x, concrete), &|_| true)
             }
-            TExprKind::Let(name, value, body) | TExprKind::LetMut(name, value, body) => {
+            TExprKind::Let(name, value, body, _) => {
                 !aipl_syntax::is_shim_closure_name(name) && sub(value) && sub(body)
             }
             TExprKind::If(cond, then, otherwise) => sub(cond) && sub(then) && sub(otherwise),
@@ -779,7 +779,7 @@ impl Mono<'_> {
             let ty = body.ty.clone();
             let span = body.span.clone();
             body = TExpr::new(
-                TExprKind::Let(original, Box::new(convert), Box::new(body)),
+                TExprKind::Let(original, Box::new(convert), Box::new(body), false),
                 ty,
                 span,
             );
@@ -800,6 +800,7 @@ impl Mono<'_> {
                         text.clone(),
                         span.clone(),
                     )),
+                    false,
                 ),
                 text.clone(),
                 span,
@@ -899,7 +900,7 @@ impl Mono<'_> {
             span.clone(),
         );
         TExpr::new(
-            TExprKind::LetMut(tmp.clone(), Box::new(receiver), Box::new(set)),
+            TExprKind::Let(tmp.clone(), Box::new(receiver), Box::new(set), true),
             ty,
             span,
         )
@@ -966,7 +967,7 @@ impl Mono<'_> {
                 let elems = (0..arity).map(|i| field(&tmp, &tuple.ty, i)).collect();
                 let array = TExpr::new(TExprKind::ArrayLit(elems), e.ty.clone(), span.clone());
                 Some(TExpr::new(
-                    TExprKind::Let(tmp, Box::new(tuple.clone()), Box::new(array)),
+                    TExprKind::Let(tmp, Box::new(tuple.clone()), Box::new(array), false),
                     e.ty.clone(),
                     span,
                 ))
@@ -1083,7 +1084,7 @@ impl Mono<'_> {
         );
         Some(match binding {
             Some(tmp) => TExpr::new(
-                TExprKind::Let(tmp, Box::new(pair.clone()), Box::new(call)),
+                TExprKind::Let(tmp, Box::new(pair.clone()), Box::new(call), false),
                 like.ty.clone(),
                 span,
             ),
@@ -1261,7 +1262,7 @@ impl Mono<'_> {
                     span.clone(),
                 );
                 let wrapped = TExpr::new(
-                    TExprKind::Let(tmp, Box::new(field), Box::new(call)),
+                    TExprKind::Let(tmp, Box::new(field), Box::new(call), false),
                     e.ty.clone(),
                     span,
                 );
@@ -1284,7 +1285,7 @@ impl Mono<'_> {
         if let Some(rewritten) = self.rewrite_expanded_call(&e) {
             return self.lower(rewritten);
         }
-        if let TExprKind::Let(name, ..) = &e.kind {
+        if let TExprKind::Let(name, .., false) = &e.kind {
             if aipl_syntax::is_shim_closure_name(name) {
                 return self.lower_shim_closures(e);
             }
@@ -1322,9 +1323,7 @@ impl Mono<'_> {
                 }
             }
         }
-        if let TExprKind::Let(name, value, body) | TExprKind::LetMut(name, value, body) =
-            &mut e.kind
-        {
+        if let TExprKind::Let(name, value, body, _) = &mut e.kind {
             let marked = self.with_last_uses_moved_typed(name, e.annotation.as_ref(), value, body);
             **body = marked;
             let value_ty = e.annotation.clone().unwrap_or_else(|| value.ty.clone());
@@ -1403,7 +1402,7 @@ impl Mono<'_> {
             }
         }
         match &mut e.kind {
-            TExprKind::Let(name, value, body) | TExprKind::LetMut(name, value, body) => {
+            TExprKind::Let(name, value, body, _) => {
                 self.lower_in_place(value);
                 let depth = self.scope_names.len();
                 self.scope_names.push(name.clone());
@@ -1544,7 +1543,7 @@ impl Mono<'_> {
                             &span,
                         );
                         args.push(TExpr::new(
-                            TExprKind::Let(given, Box::new(source), Box::new(convert)),
+                            TExprKind::Let(given, Box::new(source), Box::new(convert), false),
                             sequence,
                             span,
                         ));
@@ -1909,10 +1908,9 @@ pub(crate) fn fresh_tail(e: &TExpr<ConcreteType>) -> bool {
         | TExprKind::DictLit(_)
         | TExprKind::Construct(..)
         | TExprKind::Call { .. } => true,
-        TExprKind::Let(_, _, body)
-        | TExprKind::LetMut(_, _, body)
-        | TExprKind::Seq(_, body)
-        | TExprKind::Assign(_, _, body) => fresh_tail(body),
+        TExprKind::Let(_, _, body, _) | TExprKind::Seq(_, body) | TExprKind::Assign(_, _, body) => {
+            fresh_tail(body)
+        }
         _ => false,
     }
 }

@@ -29,7 +29,7 @@
 
 import { equal as ==, is_empty, logical_not as ! } from builtins;
 import { Push } from "../builtin_table.aipl";
-import { LetMut } from "../expr.aipl";
+import { Let } from "../expr.aipl";
 import {
     accumulation,
     element_stages,
@@ -42,7 +42,7 @@ import { LintHit, shown } from "./lint_hit.aipl";
 
 # The hit for the array the binding `self` seeds, when it seeds it empty and a loop of `push`es
 # fills it.
-pub fn push_loop_pipeline(self: LetMut) -> LintHit? {
+pub fn push_loop_pipeline(self: Let) -> LintHit? {
     let filling = self.plain_seeded_loop()?.accumulation(Push)?;
     if (!filling.is_advisable()) { return none; };
     some(filling.filled_hit(filling.element_stages()))

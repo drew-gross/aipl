@@ -96,7 +96,7 @@ import {
     builtin_imported,
     builtin_tag,
 } from "./builtin_table.aipl";
-import { Call, Expr, Let, LetMut, descendants, descendants_of_kind } from "./expr.aipl";
+import { Call, Expr, Let, descendants, descendants_of_kind } from "./expr.aipl";
 import { ParseFailure } from "./grammar_aipl.aipl";
 import { Const, Item, LoweredFn, Struct, Variant } from "./item.aipl";
 import { parse_and_partial_load } from "./parse_and_partial_load.aipl";
@@ -215,7 +215,7 @@ fn annotates_type(self: Expr, name: str) -> bool {
     self
         .descendants()
         .any(|node| match (node.kind) {
-            Let(_, some(ty), _, _) | LetMut(_, some(ty), _, _) => ty.names_type(name),
+            Let(_, some(ty), _, _, _) => ty.names_type(name),
             _ => false,
         })
 }

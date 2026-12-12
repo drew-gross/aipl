@@ -246,7 +246,7 @@ fn sink_typed<T: TyRepr>(mut e: TExpr<T>, blocked: &HashSet<String>) -> TExpr<T>
 
 /// [`sink_here`] over the typed tree. A binding re-formed around an arm has the arm's type.
 fn sink_here_typed<T: TyRepr>(e: TExpr<T>, blocked: &HashSet<String>) -> TExpr<T> {
-    let TExprKind::Let(name, value, body) = &e.kind else {
+    let TExprKind::Let(name, value, body, false) = &e.kind else {
         return e;
     };
     if !can_defer_typed(value, blocked) {
@@ -256,7 +256,7 @@ fn sink_here_typed<T: TyRepr>(e: TExpr<T>, blocked: &HashSet<String>) -> TExpr<T
     // The binding, re-formed around whichever arm turned out to use it.
     let rebind = |arm: &TExpr<T>| {
         let mut node = TExpr::rebuilt(
-            TExprKind::Let(name.clone(), value.clone(), Box::new(arm.clone())),
+            TExprKind::Let(name.clone(), value.clone(), Box::new(arm.clone()), false),
             arm.ty.clone(),
             &e,
         );
@@ -337,7 +337,7 @@ fn sink_here_typed<T: TyRepr>(e: TExpr<T>, blocked: &HashSet<String>) -> TExpr<T
                 body,
             )
         }
-        TExprKind::Let(other, other_value, rest)
+        TExprKind::Let(other, other_value, rest, false)
             if other != name
                 && !mentions_free(other_value, name)
                 && !mentions_free(value, other)
@@ -349,7 +349,7 @@ fn sink_here_typed<T: TyRepr>(e: TExpr<T>, blocked: &HashSet<String>) -> TExpr<T
                 return e;
             }
             let mut node = TExpr::rebuilt(
-                TExprKind::Let(other.clone(), other_value.clone(), Box::new(sunk)),
+                TExprKind::Let(other.clone(), other_value.clone(), Box::new(sunk), false),
                 body.ty.clone(),
                 body,
             );

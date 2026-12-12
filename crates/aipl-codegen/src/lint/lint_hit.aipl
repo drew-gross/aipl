@@ -45,8 +45,8 @@ import {
     Field,
     Ident,
     Interpolation,
+    Let,
     LetElse,
-    LetMut,
     Match,
     SetLit,
     Slice,
@@ -54,6 +54,7 @@ import {
     descendants_of_kind,
     expr,
     ident,
+    mutable_bindings,
     written,
 } from "../expr.aipl";
 import { ParseFailure, aipl_parse_surface_file } from "../grammar_aipl.aipl";
@@ -371,7 +372,7 @@ pub variant LintRun =
     | OfInterpolation((Interpolation) -> LintHit*)
     | OfSlice((Slice) -> LintHit*)
     | OfConstruct((Construct) -> LintHit*)
-    | OfLetMut((LetMut) -> LintHit*)
+    | OfMutableLet((Let) -> LintHit*)
 
 # A lint of the program rather than of one function, by what it reads: the whole program, or each
 # constant declaration in it, which the framework finds so the lint takes the declaration itself.
@@ -497,8 +498,8 @@ pub fn run_lints(self: Function, lints: Lint[]) -> LintHit[] {
                     set hits.extend(lint_run(kind)$at(span));
                 }
             },
-            OfLetMut(lint_run) => {
-                for (let Expr { kind, span } : body.descendants_of_kind::<LetMut>()) {
+            OfMutableLet(lint_run) => {
+                for (let Expr { kind, span } : body.mutable_bindings()) {
                     set hits.extend(lint_run(kind)$at(span));
                 }
             },

@@ -408,8 +408,8 @@ pub enum TExprKind<T: TyRepr = Ty> {
     If(Box<TExpr<T>>, Box<TExpr<T>>, Box<TExpr<T>>),
     Construct(String, Vec<TFieldInit<T>>),
     Field(Box<TExpr<T>>, String),
-    Let(String, Box<TExpr<T>>, Box<TExpr<T>>),
-    LetMut(String, Box<TExpr<T>>, Box<TExpr<T>>),
+    /// `let name = value; body`, or `mut name = value; body` when the flag is set.
+    Let(String, Box<TExpr<T>>, Box<TExpr<T>>, bool),
     Assign(Box<TExpr<T>>, Box<TExpr<T>>, Box<TExpr<T>>),
     For(String, Option<String>, Box<TExpr<T>>, Box<TExpr<T>>),
     While(Box<TExpr<T>>, Box<TExpr<T>>),
@@ -484,8 +484,7 @@ impl<T: TyRepr> TExpr<T> {
             | K::Lambda(_, x) => f(x),
             K::Seq(a, b)
             | K::Index(a, b)
-            | K::Let(_, a, b)
-            | K::LetMut(_, a, b)
+            | K::Let(_, a, b, _)
             | K::For(_, _, a, b)
             | K::While(a, b) => {
                 f(a);
@@ -546,8 +545,7 @@ impl<T: TyRepr> TExpr<T> {
             | K::Lambda(_, x) => f(x),
             K::Seq(a, b)
             | K::Index(a, b)
-            | K::Let(_, a, b)
-            | K::LetMut(_, a, b)
+            | K::Let(_, a, b, _)
             | K::For(_, _, a, b)
             | K::While(a, b) => {
                 f(a);
@@ -628,7 +626,7 @@ impl<T: TyRepr> TExpr<T> {
                     .collect(),
             ),
             K::Field(x, name) => ExprKind::Field(e(x), name.clone()),
-            K::Let(name, v, b) => ExprKind::Let(
+            K::Let(name, v, b, mutable) => ExprKind::Let(
                 name.clone(),
                 self.annotation
                     .as_ref()
@@ -636,15 +634,7 @@ impl<T: TyRepr> TExpr<T> {
                     .map(|t| *t),
                 e(v),
                 e(b),
-            ),
-            K::LetMut(name, v, b) => ExprKind::LetMut(
-                name.clone(),
-                self.annotation
-                    .as_ref()
-                    .map(|t| Box::new(t.to_type()))
-                    .map(|t| *t),
-                e(v),
-                e(b),
+                *mutable,
             ),
             K::Assign(l, v, r) => ExprKind::Assign(e(l), e(v), e(r)),
             K::For(name, index, it, body) => {
@@ -746,8 +736,9 @@ impl<T: TyRepr> TExpr<T> {
                     .collect::<Option<Vec<_>>>()?,
             ),
             K::Field(x, name) => K::Field(map_one(x, f)?, name.clone()),
-            K::Let(name, v, b) => K::Let(name.clone(), map_one(v, f)?, map_one(b, f)?),
-            K::LetMut(name, v, b) => K::LetMut(name.clone(), map_one(v, f)?, map_one(b, f)?),
+            K::Let(name, v, b, mutable) => {
+                K::Let(name.clone(), map_one(v, f)?, map_one(b, f)?, *mutable)
+            }
             K::Assign(l, v, r) => K::Assign(map_one(l, f)?, map_one(v, f)?, map_one(r, f)?),
             K::For(name, index, it, body) => K::For(
                 name.clone(),
@@ -1284,6 +1275,7 @@ mod tests {
                     TExprKind::ArrayLit(vec![node(TExprKind::Ident("n".into()), int())]),
                     Ty::Array(Box::new(int())),
                 )),
+                false,
             ),
             Ty::Array(Box::new(int())),
         );
@@ -1298,6 +1290,7 @@ mod tests {
                     ExprKind::ArrayLit(vec![Expr::new(ExprKind::Ident("n".into()), 0..0)]),
                     0..0
                 )),
+                false
             )
         );
         assert!(erased.ty.is_none());

@@ -14,7 +14,7 @@ use crate::{ConcreteTemplate, Mono, Param};
 fn closure_chain<T: TyRepr>(e: &TExpr<T>) -> Option<(Vec<(&str, &TExpr<T>)>, &TExpr<T>)> {
     let mut closures = Vec::new();
     let mut at = e;
-    while let TExprKind::Let(name, closure, rest) = &at.kind {
+    while let TExprKind::Let(name, closure, rest, false) = &at.kind {
         if !aipl_syntax::is_shim_closure_name(name) {
             return None;
         }
@@ -209,6 +209,7 @@ impl Mono<'_> {
                         "$shim_result".to_string(),
                         Box::new((**closure_body).clone()),
                         Box::new(finish(ident("$shim_result", &result_ty))),
+                        false,
                     ),
                     result_ty.clone(),
                     span.clone(),
@@ -221,9 +222,9 @@ impl Mono<'_> {
                 let body_ty = body.ty.clone();
                 body = TExpr::new(
                     if sets {
-                        TExprKind::LetMut(name, Box::new(value), Box::new(body))
+                        TExprKind::Let(name, Box::new(value), Box::new(body), true)
                     } else {
-                        TExprKind::Let(name, Box::new(value), Box::new(body))
+                        TExprKind::Let(name, Box::new(value), Box::new(body), false)
                     },
                     body_ty,
                     span.clone(),

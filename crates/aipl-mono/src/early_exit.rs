@@ -123,22 +123,11 @@ fn in_value_position_typed<T: TyRepr>(e: &TExpr<T>) -> Option<TExpr<T>> {
                 e,
             ))
         }
-        TExprKind::Let(name, value, body) if !contains_return_typed(value) => {
+        TExprKind::Let(name, value, body, mutable) if !contains_return_typed(value) => {
             let body = in_value_position_typed(body)?;
             let ty = body.ty.clone();
             let mut out = TExpr::rebuilt(
-                TExprKind::Let(name.clone(), value.clone(), Box::new(body)),
-                ty,
-                e,
-            );
-            out.annotation = e.annotation.clone();
-            Some(out)
-        }
-        TExprKind::LetMut(name, value, body) if !contains_return_typed(value) => {
-            let body = in_value_position_typed(body)?;
-            let ty = body.ty.clone();
-            let mut out = TExpr::rebuilt(
-                TExprKind::LetMut(name.clone(), value.clone(), Box::new(body)),
+                TExprKind::Let(name.clone(), value.clone(), Box::new(body), *mutable),
                 ty,
                 e,
             );
@@ -221,7 +210,7 @@ fn always_returns_typed<T: TyRepr>(e: &TExpr<T>) -> bool {
         TExprKind::Return(_) => true,
         TExprKind::Seq(first, rest) => always_returns_typed(first) || always_returns_typed(rest),
         TExprKind::If(_, then, els) => always_returns_typed(then) && always_returns_typed(els),
-        TExprKind::Let(_, _, body) | TExprKind::LetMut(_, _, body) => always_returns_typed(body),
+        TExprKind::Let(_, _, body, _) => always_returns_typed(body),
         TExprKind::Match(_, arms) => {
             !arms.is_empty() && arms.iter().all(|a| always_returns_typed(&a.body))
         }

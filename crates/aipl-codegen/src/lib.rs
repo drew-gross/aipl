@@ -6933,7 +6933,7 @@ fn tail_callees(body: &Typed) -> Vec<String> {
                 walk(a, false, out);
                 walk(b, tail, out);
             }
-            TExprKind::Let(_, v, b) | TExprKind::LetMut(_, v, b) | TExprKind::Assign(_, v, b) => {
+            TExprKind::Let(_, v, b, _) | TExprKind::Assign(_, v, b) => {
                 walk(v, false, out);
                 walk(b, tail, out);
             }
@@ -12341,17 +12341,12 @@ fn flex_shape(e: &Typed) -> Expr {
         TExprKind::None => ExprKind::None,
         TExprKind::Neg(x) => ExprKind::Neg(Box::new(flex_shape(x))),
         TExprKind::Seq(_, tail) => ExprKind::Seq(Box::new(hole()), Box::new(flex_shape(tail))),
-        TExprKind::Let(n, _, tail) => ExprKind::Let(
+        TExprKind::Let(n, _, tail, mutable) => ExprKind::Let(
             n.clone(),
             None,
             Box::new(hole()),
             Box::new(flex_shape(tail)),
-        ),
-        TExprKind::LetMut(n, _, tail) => ExprKind::LetMut(
-            n.clone(),
-            None,
-            Box::new(hole()),
-            Box::new(flex_shape(tail)),
+            *mutable,
         ),
         TExprKind::Assign(l, _, tail) => ExprKind::Assign(
             Box::new(flex_shape(l)),
@@ -12390,9 +12385,7 @@ fn diverges(e: &Typed) -> bool {
     match &e.kind {
         TExprKind::Return(_) => true,
         TExprKind::Seq(first, rest) => diverges(first) || diverges(rest),
-        TExprKind::Let(_, _, rest)
-        | TExprKind::LetMut(_, _, rest)
-        | TExprKind::Assign(_, _, rest) => diverges(rest),
+        TExprKind::Let(_, _, rest, _) | TExprKind::Assign(_, _, rest) => diverges(rest),
         TExprKind::If(_, then, otherwise) => diverges(then) && diverges(otherwise),
         TExprKind::IfLet(arm, _, otherwise) => diverges(&arm.body) && diverges(otherwise),
         TExprKind::Match(_, arms) => !arms.is_empty() && arms.iter().all(|a| diverges(&a.body)),
@@ -23035,7 +23028,7 @@ fn compile_expr_inner<M: Module>(
         TExprKind::Lambda(_, _) => unreachable!("lambda reached codegen"),
         // Monomorphization lowers TupleLit to Construct before codegen.
         TExprKind::TupleLit(_) => unreachable!("TupleLit must be lowered before codegen"),
-        TExprKind::Let(name, value, body) => {
+        TExprKind::Let(name, value, body, false) => {
             // Evaluate the binding's value in the current scope (so any
             // string refcounts allocated by the value are already tracked
             // for dec at scope exit). Then extend the env with the new
@@ -23130,7 +23123,7 @@ fn compile_expr_inner<M: Module>(
                 body,
             )?
         }
-        TExprKind::LetMut(name, value, body) => {
+        TExprKind::Let(name, value, body, true) => {
             let before = scope_depth(scopes);
             let (v, actual) = compile_binding_value(module, builder, cx, scopes, value)?;
             // Whether the value, evaluated, is a fresh temporary this binding

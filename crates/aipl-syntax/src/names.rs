@@ -52,7 +52,7 @@ impl Names {
         crate::each_subexpr(body, &mut |e| match &e.kind {
             ExprKind::Ident(n) => self.reserve(n),
             ExprKind::Call(callee, ..) => self.reserve(callee.name()),
-            ExprKind::Let(n, ..) | ExprKind::LetMut(n, ..) => self.reserve(n),
+            ExprKind::Let(n, ..) => self.reserve(n),
             ExprKind::For(n, index, ..) => {
                 self.reserve(n);
                 if let Some(index) = index {
@@ -84,7 +84,7 @@ impl Names {
         body.walk(&mut |e| match &e.kind {
             TExprKind::Ident(n) => self.reserve(n),
             TExprKind::Call { callee, .. } => self.reserve(callee.name()),
-            TExprKind::Let(n, ..) | TExprKind::LetMut(n, ..) => self.reserve(n),
+            TExprKind::Let(n, ..) => self.reserve(n),
             TExprKind::For(n, index, ..) => {
                 self.reserve(n);
                 if let Some(index) = index {

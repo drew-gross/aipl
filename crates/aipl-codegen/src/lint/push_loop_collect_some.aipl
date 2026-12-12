@@ -36,7 +36,7 @@ import {
     only,
 } from builtins;
 import { BuiltinTag, CollectSome, Map, Push } from "../builtin_table.aipl";
-import { ArrayLit, IfLet, LetMut, Unit, is_ident } from "../expr.aipl";
+import { ArrayLit, IfLet, Let, Unit, is_ident } from "../expr.aipl";
 import { is_liftable, pipeline_hit, plain_seeded_loop, pushed } from "./accumulation.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown } from "./lint_hit.aipl";
@@ -45,7 +45,7 @@ import { names_case, payload_binders } from "./option_match.aipl";
 
 # The hit for the array the binding `self` seeds, when it seeds it empty and a loop pushes the
 # answers that exist onto it.
-pub fn push_loop_collect_some(self: LetMut) -> LintHit? {
+pub fn push_loop_collect_some(self: Let) -> LintHit? {
     let looped = self.plain_seeded_loop()?;
     let ArrayLit(elements) = looped.seed.kind.as_case::<ArrayLit>()?;
     if (elements.is_nonempty()) { return none; };

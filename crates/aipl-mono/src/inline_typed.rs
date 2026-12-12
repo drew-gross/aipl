@@ -153,9 +153,9 @@ fn build_inlined(
         let ty = expr.ty.clone();
         let (init, body) = (Box::new(init), Box::new(expr));
         let kind = if p.mutable {
-            TExprKind::LetMut(fp.clone(), init, body)
+            TExprKind::Let(fp.clone(), init, body, true)
         } else {
-            TExprKind::Let(fp.clone(), init, body)
+            TExprKind::Let(fp.clone(), init, body, false)
         };
         expr = made(kind, ty, at);
         expr.annotation = Some(declared(p));

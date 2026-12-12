@@ -766,12 +766,7 @@ fn expr_kind(v: &FfiValue) -> R<ast::ExprKind> {
             maybe(at(payload, 1, case)?, ty)?,
             sub(2)?,
             sub(3)?,
-        ),
-        "LetMut" => K::LetMut(
-            name(0)?,
-            maybe(at(payload, 1, case)?, ty)?,
-            sub(2)?,
-            sub(3)?,
+            flag(at(payload, 4, case)?)?,
         ),
         "Assign" => K::Assign(sub(0)?, sub(1)?, sub(2)?),
         // The index binder is the AIPL variant's last slot (see `expr.aipl`),

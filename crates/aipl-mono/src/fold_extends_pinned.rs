@@ -113,26 +113,26 @@ fn fold_expr(e: &P, arrays: &mut ArrayReceivers) -> P {
     if let Some(folded) = extend_statement(e).and_then(|stmt| appended(stmt, arrays)) {
         return fold_expr(&folded, arrays);
     }
-    if let TExprKind::LetMut(name, value, body) = &e.kind {
+    if let TExprKind::Let(name, value, body, true) = &e.kind {
         let value = fold_expr(value, arrays);
         arrays.declare(name, &e.annotation, &value);
         let body = fold_expr(body, arrays);
         arrays.undeclare();
         let mut out = TExpr::rebuilt(
-            TExprKind::LetMut(name.clone(), Box::new(value), Box::new(body)),
+            TExprKind::Let(name.clone(), Box::new(value), Box::new(body), true),
             e.ty.clone(),
             e,
         );
         out.annotation = e.annotation.clone();
         return out;
     }
-    if let TExprKind::Let(name, value, body) = &e.kind {
+    if let TExprKind::Let(name, value, body, false) = &e.kind {
         let value = fold_expr(value, arrays);
         let noted = arrays.note_empty(name, &value);
         let body = fold_expr(body, arrays);
         arrays.forget_empty(noted);
         let mut out = TExpr::rebuilt(
-            TExprKind::Let(name.clone(), Box::new(value), Box::new(body)),
+            TExprKind::Let(name.clone(), Box::new(value), Box::new(body), false),
             e.ty.clone(),
             e,
         );
@@ -260,7 +260,7 @@ fn appends(v: &str, receiver_ty: &Ty, src: &P, arrays: &mut ArrayReceivers) -> O
                     .fold(unit(), |rest, x| seq(push(x), rest)),
             )
         }
-        TExprKind::LetMut(..) => {
+        TExprKind::Let(.., true) => {
             let acc = spread_accumulator(src)?;
             let mut out = unit();
             for piece in acc.appended.iter().rev() {
@@ -422,11 +422,12 @@ fn appends(v: &str, receiver_ty: &Ty, src: &P, arrays: &mut ArrayReceivers) -> O
             value.clone(),
             Box::new(extend(rest)),
         ))),
-        TExprKind::Let(name, value, body) if name != v => {
+        TExprKind::Let(name, value, body, false) if name != v => {
             let mut out = like(TExprKind::Let(
                 name.clone(),
                 value.clone(),
                 Box::new(extend(body)),
+                false,
             ));
             out.annotation = src.annotation.clone();
             Some(out)

@@ -1709,7 +1709,7 @@ pub mod ast {
         ///
         /// Recorded by the parser, once, at the point it builds the block and
         /// has the tail in hand — rather than re-derived by walking the
-        /// `Seq`/`Let`/`LetMut`/`Assign` wrapper chain at each diagnostic.
+        /// `Seq`/`Let`/`Assign` wrapper chain at each diagnostic.
         ///
         /// `None` on everything else, where the value *is* the expression and
         /// `span` already answers the question. Boxed for the same reason as
@@ -1919,20 +1919,17 @@ pub mod ast {
         If(Box<Expr>, Box<Expr>, Box<Expr>),
         Construct(String, Vec<FieldInit>),
         Field(Box<Expr>, String),
-        /// `let name = value; body` — immutable binding. The `Option<Type>` is
-        /// the optional annotation from `let name: T = value;`: when present it
-        /// is the binding's declared type, so `value` is checked *against* it
-        /// (and a bare integer literal flexes to it) instead of the binding
-        /// simply taking whatever `value` inferred to. `None` is the
-        /// unannotated form, and is what every synthesized binding uses.
-        Let(String, Option<Type>, Box<Expr>, Box<Expr>),
-        /// `mut name = value; body` — mutable binding, lives in a stack slot.
-        /// The `Option<Type>` is the `mut name: T = value;` annotation, with
-        /// the same meaning as [`ExprKind::Let`]'s. It matters more here: a
-        /// `mut` binding's type is fixed at its declaration and every later
-        /// `set` must match it, so the annotation is how a counter is pinned to
-        /// a narrow width (`mut n: u8 = 0;`) with nothing else to infer from.
-        LetMut(String, Option<Type>, Box<Expr>, Box<Expr>),
+        /// `let name = value; body`, or `mut name = value; body` when the trailing flag is
+        /// set. The `Option<Type>` is the optional annotation from `let name: T = value;`:
+        /// when present it is the binding's declared type, so `value` is checked *against* it
+        /// (and a bare integer literal flexes to it) instead of the binding simply taking
+        /// whatever `value` inferred to. `None` is the unannotated form, and is what every
+        /// synthesized binding uses.
+        ///
+        /// A mutable binding lives in a stack slot, and its type is fixed at its declaration:
+        /// every later `set` must match it, so the annotation is how a counter is pinned to a
+        /// narrow width (`mut n: u8 = 0;`) with nothing else to infer from.
+        Let(String, Option<Type>, Box<Expr>, Box<Expr>, bool),
         /// `set lhs = value; body` — store to an existing mut binding. The
         /// LHS is a *place* expression: a bare `Ident` (store to the binding
         /// itself) or a `Field` chain of any depth rooted at one
@@ -2544,8 +2541,7 @@ pub fn flex_int_values(e: &ast::Expr, out: &mut Vec<i64>) -> bool {
         },
         // Value-passing wrappers: only the tail decides the type.
         ast::ExprKind::Seq(_, tail)
-        | ast::ExprKind::Let(_, _, _, tail)
-        | ast::ExprKind::LetMut(_, _, _, tail)
+        | ast::ExprKind::Let(_, _, _, tail, _)
         | ast::ExprKind::Assign(_, _, tail) => flex_int_values(tail, out),
         // Every branch must be literal for the whole to stay flexible.
         ast::ExprKind::If(_, a, b) => flex_int_values(a, out) && flex_int_values(b, out),
@@ -2634,10 +2630,7 @@ pub fn flex_fit(
     // Value-passing wrappers: only the tail decides the type. Mirrors
     // `flex_int_values`, so `{ let a = f(); [200] }` flexes like a bare `[200]`.
     match &e.kind {
-        K::Seq(_, tail)
-        | K::Let(_, _, _, tail)
-        | K::LetMut(_, _, _, tail)
-        | K::Assign(_, _, tail) => {
+        K::Seq(_, tail) | K::Let(_, _, _, tail, _) | K::Assign(_, _, tail) => {
             return flex_fit(tail, ety, target);
         }
         K::If(_, a, b) => {
@@ -3205,8 +3198,7 @@ pub fn collect_operators(e: &ast::Expr, out: &mut std::collections::HashSet<Stri
         // contain an operator — only the value and body need walking.
         K::Seq(a, b)
         | K::Index(a, b)
-        | K::Let(_, _, a, b)
-        | K::LetMut(_, _, a, b)
+        | K::Let(_, _, a, b, _)
         | K::Assign(_, a, b)
         | K::For(_, _, a, b)
         | K::While(a, b) => {
@@ -4655,7 +4647,7 @@ fn each_type_in_expr_mut(e: &mut ast::Expr, f: &mut impl FnMut(&mut Type)) {
         f(t);
     }
     match &mut e.kind {
-        K::Let(_, ty, _, _) | K::LetMut(_, ty, _, _) => {
+        K::Let(_, ty, _, _, _) => {
             if let Some(t) = ty {
                 f(t);
             }
@@ -4698,7 +4690,7 @@ pub fn is_shim_closure_name(name: &str) -> bool {
 pub fn shim_closure_chain(e: &ast::Expr) -> Option<(Vec<(&str, &ast::Expr)>, &ast::Expr)> {
     let mut closures = Vec::new();
     let mut cur = e;
-    while let ast::ExprKind::Let(name, _, closure, rest) = &cur.kind {
+    while let ast::ExprKind::Let(name, _, closure, rest, false) = &cur.kind {
         if !is_shim_closure_name(name) {
             return None;
         }
@@ -4739,7 +4731,7 @@ pub fn diverges(e: &ast::Expr) -> bool {
     match &e.kind {
         K::Return(_) => true,
         K::Seq(first, rest) => diverges(first) || diverges(rest),
-        K::Let(_, _, _, rest) | K::LetMut(_, _, _, rest) | K::Assign(_, _, rest) => diverges(rest),
+        K::Let(_, _, _, rest, _) | K::Assign(_, _, rest) => diverges(rest),
         K::If(_, then, otherwise) => diverges(then) && diverges(otherwise),
         K::IfLet(arm, _, otherwise) => diverges(&arm.body) && diverges(otherwise),
         K::Match(_, arms) => !arms.is_empty() && arms.iter().all(|a| diverges(&a.body)),
@@ -4796,7 +4788,7 @@ fn collect_free(
             }
         }
         // `name` is in scope for the body only, never for the value.
-        K::Let(name, _, value, body) | K::LetMut(name, _, value, body) => {
+        K::Let(name, _, value, body, _) => {
             collect_free(value, bound, out);
             bound.push(name.clone());
             collect_free(body, bound, out);

@@ -80,7 +80,7 @@ fn rewritten(f: &ConcreteFn) -> ConcreteFn {
 
 fn bound_names(e: &Typed, out: &mut HashSet<String>) {
     match &e.kind {
-        TExprKind::Let(n, _, _) | TExprKind::LetMut(n, _, _) => {
+        TExprKind::Let(n, _, _, _) => {
             out.insert(n.clone());
         }
         TExprKind::For(n, index, _, _) => {

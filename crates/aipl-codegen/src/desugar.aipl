@@ -73,7 +73,6 @@ import {
     LambdaParam,
     Let,
     LetElse,
-    LetMut,
     LetPattern,
     Match,
     MatchArm,
@@ -944,11 +943,10 @@ fn bind_fields_mut(
         ).core_named_at(field_at);
         let inner_span = join_spans(span, result.span);
         let name = names[i].value_or("");
-        set result = if (mutable) {
-            core_at(LetMut(name, none, field, result), inner_span).core_named_at(binder_at)
-        } else {
-            core_at(Let(name, none, field, result), inner_span).core_named_at(binder_at)
-        };
+        set result = core_at(
+            Let(name, none, field, result, mutable=mutable),
+            inner_span,
+        ).core_named_at(binder_at);
     }
     result
 }

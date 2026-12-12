@@ -120,7 +120,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
-  lets change .any() to have it's argument default to id() so that you can do xs.any() when xs is bool[]. Then xs.any(|x| x.f) can lint to xs$f.any().
+  lets change .any() to have it's argument default to id() so that you can do xs.any() when xs is bool[]. Then xs.any(|x| x.f) can lint to xs$f.any() (after figuring out a syntax I like for kw/pos args)
   better ABSOLUTE_PATH_REASON and leaves root reason
   tests/cases/imports/err_import_private.aipl should import * in the util file and make a separate test to show that we can have multiple errors
   allow the whole compiler to import internal builtins, not just other builtins. Then, stop using ../../ imports for cst, lexer, etc.
@@ -159,7 +159,6 @@ misc cleanup:
   swap Callee and name field positions in Call (maybe make name optional? If inferred)
   get rid of internal_name (integrate it better but use it less)
   variant Visibility could use some cleanup, I don't think BlockCarrier needs to exist, I don't know why BenchmarkBody and BenchmarkStandin are separate, and Helper is just kinda weird.
-  mentions_any should maybe just be mentions and do the intersection on the outside
   repeat's self arg should be T*
   is_infix should be determined as a property of the call
   ByPattern is just ByCase that supports _ bindings. Lets unify.
@@ -168,7 +167,6 @@ misc cleanup:
   unary negate should be named operator and support import_as and be less special cased
   remove parameter.ty.is_some() check from use_field_projection. It's there in case the user specifies a type and the linter doesn't want to erase it, but our type system should be strong enough to handle that.
   Ident should maybe be a variant rather than having an optional Callee
-  merge Let and LetMut in ExprKind (with a "mutable" flag)
   operator_named_forms is info about builtins, it should be included in the info about builtins (also delete operator_spellings)
   leverage refinement types in resolve_callees so that an expr with unresolved calls and an expr with resolved calls are different types
   collect_ok should probably be collect_some()

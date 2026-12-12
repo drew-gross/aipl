@@ -445,7 +445,7 @@ fn lcr_expr(e: &Expr, lcr: &Lcr<'_>, scope: &mut Vec<String>) -> Expr {
             Box::new(lcr_expr(a, lcr, scope)),
             Box::new(lcr_expr(b, lcr, scope)),
         )),
-        K::Let(name, ty, val, body) => {
+        K::Let(name, ty, val, body, mutable) => {
             let val = lcr_expr(val, lcr, scope);
             scope.push(name.clone());
             let body = lcr_expr(body, lcr, scope);
@@ -455,18 +455,7 @@ fn lcr_expr(e: &Expr, lcr: &Lcr<'_>, scope: &mut Vec<String>) -> Expr {
                 ty.clone(),
                 Box::new(val),
                 Box::new(body),
-            ))
-        }
-        K::LetMut(name, ty, val, body) => {
-            let val = lcr_expr(val, lcr, scope);
-            scope.push(name.clone());
-            let body = lcr_expr(body, lcr, scope);
-            scope.pop();
-            rw(K::LetMut(
-                name.clone(),
-                ty.clone(),
-                Box::new(val),
-                Box::new(body),
+                *mutable,
             ))
         }
         K::For(var, index, iter, body) => {
@@ -962,17 +951,12 @@ fn lt_expr(e: &Expr, fm: &mut HashMap<String, Vec<FieldDecl>>, ord: &mut Vec<Str
         // The annotation is lowered like any other declared type: `let p: (i64,
         // str) = ..` has to name the same struct the value's tuple literal
         // builds, since comparing the two is how the binding is checked.
-        ExprKind::Let(n, ty, a, b) => ExprKind::Let(
+        ExprKind::Let(n, ty, a, b, mutable) => ExprKind::Let(
             n.clone(),
             ty.as_ref().map(|t| lt_ty(t, fm, ord)),
             Box::new(lt_expr(a, fm, ord)),
             Box::new(lt_expr(b, fm, ord)),
-        ),
-        ExprKind::LetMut(n, ty, a, b) => ExprKind::LetMut(
-            n.clone(),
-            ty.as_ref().map(|t| lt_ty(t, fm, ord)),
-            Box::new(lt_expr(a, fm, ord)),
-            Box::new(lt_expr(b, fm, ord)),
+            *mutable,
         ),
         ExprKind::Assign(lhs, a, b) => ExprKind::Assign(
             lhs.clone(),
@@ -1310,8 +1294,9 @@ impl GenericLowerer {
                 b(self, c)?,
                 d.as_ref().map(|x| b(self, x)).transpose()?,
             ),
-            K::Let(n, ty, a, c) => K::Let(n.clone(), ty.clone(), b(self, a)?, b(self, c)?),
-            K::LetMut(n, ty, a, c) => K::LetMut(n.clone(), ty.clone(), b(self, a)?, b(self, c)?),
+            K::Let(n, ty, a, c, mutable) => {
+                K::Let(n.clone(), ty.clone(), b(self, a)?, b(self, c)?, *mutable)
+            }
             K::Assign(lhs, a, c) => K::Assign(lhs.clone(), b(self, a)?, b(self, c)?),
             K::For(v, i, iter, body) => {
                 K::For(v.clone(), i.clone(), b(self, iter)?, b(self, body)?)
@@ -4418,7 +4403,7 @@ fn collect_free(
             }
             collect_free(else_b, bound, env, out, seen);
         }
-        ExprKind::Let(n, _, val, b) | ExprKind::LetMut(n, _, val, b) => {
+        ExprKind::Let(n, _, val, b, _) => {
             collect_free(val, bound, env, out, seen);
             let added = bound.insert(n.clone());
             collect_free(b, bound, env, out, seen);
@@ -4574,7 +4559,7 @@ pub(crate) fn count_uses<'a>(
             }
             count_uses(else_b, bound, counts);
         }
-        ExprKind::Let(n, _, val, b) | ExprKind::LetMut(n, _, val, b) => {
+        ExprKind::Let(n, _, val, b, _) => {
             count_uses(val, bound, counts);
             let added = bound.insert(n);
             count_uses(b, bound, counts);
@@ -5379,8 +5364,7 @@ pub(crate) fn count_ident(name: &str, e: &Expr) -> usize {
         ExprKind::Neg(x) | ExprKind::Field(x, _) | ExprKind::Try(x) | ExprKind::Return(x) => c(x),
         ExprKind::Seq(a, b)
         | ExprKind::Index(a, b)
-        | ExprKind::Let(_, _, a, b)
-        | ExprKind::LetMut(_, _, a, b)
+        | ExprKind::Let(_, _, a, b, _)
         | ExprKind::For(_, _, a, b)
         | ExprKind::While(a, b) => c(a) + c(b),
         // A bare-ident LHS is an lvalue, not a read; a field-path LHS also

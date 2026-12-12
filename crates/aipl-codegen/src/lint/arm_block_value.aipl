@@ -28,7 +28,7 @@ import {
     trim_while,
     wrapping_add as +,
 } from builtins;
-import { Assign, Expr, For, Let, LetMut, Match, MatchArm, Return, Seq, While } from "../expr.aipl";
+import { Assign, Expr, For, Let, Match, MatchArm, Return, Seq, While } from "../expr.aipl";
 import { lint_with_messages, lint_with_unfilled } from "./lint.aipl";
 import { LintHit, lint_message } from "./lint_hit.aipl";
 
@@ -162,7 +162,7 @@ fn block_hit(self: MatchArm, within: Expr) -> LintHit? {
     if (!source[open..].starts_with("{")) { return none; };
     // A chain from a statement is a block that needs its braces.
     let needs_braces = matches (self.body.kind) {
-        Let(..) | LetMut(..) | Assign(..) | Seq(..) | For(..) | While(..) | Return(..)
+        Let(..) | Assign(..) | Seq(..) | For(..) | While(..) | Return(..)
     };
     if (needs_braces) { return none; };
     // A body with no text of its own (an empty block) is not a value written between braces.

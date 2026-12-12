@@ -437,12 +437,9 @@
 
             </li>
 
-            <li id="item-Let"><code>Let(name: str, ty: Ty?, value: Expr, body: Expr)</code>
+            <li id="item-Let"><code>Let(name: str, ty: Ty?, value: Expr, body: Expr, mutable: bool = false)</code>
 
-
-            </li>
-
-            <li id="item-LetMut"><code>LetMut(name: str, ty: Ty?, value: Expr, body: Expr)</code>
+              <div class="doc"><p><code>let name = value; body</code>, or <code>mut name = value; body</code> when <code>mutable</code> is set.</p></div>
 
 
             </li>
@@ -972,6 +969,21 @@
           <pre class="signature"><code>pub fn descendants_of_kind(self: Expr, arm: Case&#60;ExprKind&#62;) -&#62; Expr[]</code></pre>
 
           <div class="doc"><p><code>self</code> and every expression under it whose kind is the case <code>arm</code>, outermost first. The case is written as a type argument, as <code>collect_arms</code> takes it, and the result is typed as that case alone: <code>body.descendants_of_kind::&lt;Slice&gt;()</code> is a list of <code>Expr&lt;Slice&gt;</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-mutable_bindings">
+          <h3>
+            <a class="anchor" href="#item-mutable_bindings">mutable_bindings</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn mutable_bindings(self: Expr) -&#62; Expr&#60;Let&#62;[]</code></pre>
+
+          <div class="doc"><p><code>self</code> and every expression under it that is a <code>mut</code> binding, outermost first, typed as the <code>Let</code> case: <code>body.mutable_bindings()</code> is a list of <code>Expr&lt;Let&gt;</code>, each a <code>mut name = value; body</code>.</p></div>
 
 
 

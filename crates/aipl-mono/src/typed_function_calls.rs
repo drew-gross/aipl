@@ -134,7 +134,7 @@ impl Mono<'_> {
             let (ty, span) = (e.ty.clone(), e.span.clone());
             let call = std::mem::replace(e, TExpr::new(TExprKind::Unit, ty.clone(), span.clone()));
             *e = TExpr::new(
-                TExprKind::Let(name, Box::new(value), Box::new(call)),
+                TExprKind::Let(name, Box::new(value), Box::new(call), false),
                 ty,
                 span,
             );

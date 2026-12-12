@@ -905,7 +905,7 @@ fn type_param_promotion_is_scoped_to_its_declaration() {
 #[test]
 fn type_params_in_body_annotations_are_promoted() {
     let p = parse("fn f<T: any>(xs: T[]) -> T[] { let ys: T[] = xs; ys }").unwrap();
-    let ExprKind::Let(_, Some(ty), _, _) = &fn_item(&p, 0).body.kind else {
+    let ExprKind::Let(_, Some(ty), _, _, false) = &fn_item(&p, 0).body.kind else {
         panic!("expected the body to be a `let`");
     };
     assert_eq!(*ty, Type::Array(Box::new(Type::TypeVar("T".into()))));
@@ -1127,7 +1127,7 @@ fn parses_a_capture_list_before_a_lambda() {
 
     // A closure with no parameters is a value too, and an array literal is still one.
     let p = parse("fn counter() -> i64 { let f = [mut x] || { 1 }; 0 }").unwrap();
-    let ExprKind::Let(_, _, value, _) = &fn_item(&p, 0).body.kind else {
+    let ExprKind::Let(_, _, value, _, false) = &fn_item(&p, 0).body.kind else {
         panic!("expected let")
     };
     assert!(

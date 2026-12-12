@@ -405,9 +405,9 @@ fn build_inlined(fparams: &[Param], fbody: &P, args: &[P], at: &P, names: &mut N
         let ty = expr.ty.clone();
         let (init, body) = (Box::new(arg.clone()), Box::new(expr));
         let kind = if p.mutable {
-            TExprKind::LetMut(fp.clone(), init, body)
+            TExprKind::Let(fp.clone(), init, body, true)
         } else {
-            TExprKind::Let(fp.clone(), init, body)
+            TExprKind::Let(fp.clone(), init, body, false)
         };
         expr = made(kind, ty);
         expr.annotation = Some(p.ty.clone());

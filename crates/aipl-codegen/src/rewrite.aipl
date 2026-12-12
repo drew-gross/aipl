@@ -68,7 +68,6 @@ import {
     LambdaParam,
     Let,
     LetElse,
-    LetMut,
     LetPattern,
     Match,
     MatchArm,
@@ -523,17 +522,12 @@ fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
         ),
         // The name is a local of the body, not of the value; the annotation names a type in this
         // file's view.
-        Let(name, ty, value, body) => Let(
+        Let(name, ty, value, body, mutable) => Let(
             name,
             ty$rewrite_ty(r, []),
             rewrite_expr(value, r, locals),
             rewrite_expr(body, r, locals.union(#{name})),
-        ),
-        LetMut(name, ty, value, body) => LetMut(
-            name,
-            ty$rewrite_ty(r, []),
-            rewrite_expr(value, r, locals),
-            rewrite_expr(body, r, locals.union(#{name})),
+            mutable=mutable,
         ),
         // The target is rooted at a `let mut` binding, always a local, so it is left as written.
         Assign(target, value, body) => Assign(

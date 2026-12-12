@@ -158,8 +158,7 @@ impl Expr {
             | K::Lambda(_, x, _) => Children::of([x]),
             K::Seq(a, b)
             | K::Index(a, b)
-            | K::Let(_, _, a, b)
-            | K::LetMut(_, _, a, b)
+            | K::Let(_, _, a, b, _)
             | K::For(_, _, a, b)
             | K::While(a, b) => Children::of([a, b]),
             K::Assign(a, b, c) | K::If(a, b, c) => Children::of([a, b, c]),
@@ -200,8 +199,7 @@ impl Expr {
             | K::Lambda(_, x, _) => ChildrenMut::of([x]),
             K::Seq(a, b)
             | K::Index(a, b)
-            | K::Let(_, _, a, b)
-            | K::LetMut(_, _, a, b)
+            | K::Let(_, _, a, b, _)
             | K::For(_, _, a, b)
             | K::While(a, b) => ChildrenMut::of([a, b]),
             K::Assign(a, b, c) | K::If(a, b, c) => ChildrenMut::of([a, b, c]),

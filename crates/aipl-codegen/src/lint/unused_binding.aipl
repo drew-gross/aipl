@@ -28,7 +28,7 @@ import {
     not_equal as !=,
 } from builtins;
 import { ParseError } from "../../../aipl-mono/src/builtin_grammar.aipl";
-import { Call, Expr, Lambda, Let, LetMut, Shim, descendants_of_kind, written } from "../expr.aipl";
+import { Call, Expr, Lambda, Let, Shim, descendants_of_kind, written } from "../expr.aipl";
 import { lower_aipl_block_surface } from "../grammar_aipl.aipl";
 import { Function } from "../item.aipl";
 import { uses_of } from "./field_uses.aipl";
@@ -88,12 +88,7 @@ pub fn unused_binding(Function { body }) -> LintHit[] {
         ..body
             .descendants_of_kind::<Let>()
             $kind
-            .map(|Let(name, _, value, inner)| unused_in(name, value.span, inner))
-            .collect_some(),
-        ..body
-            .descendants_of_kind::<LetMut>()
-            $kind
-            .map(|LetMut(name, _, value, inner)| unused_in(name, value.span, inner))
+            .map(|Let(name, _, value, inner, _)| unused_in(name, value.span, inner))
             .collect_some(),
     ]
 }.test({

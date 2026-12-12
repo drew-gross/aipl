@@ -581,7 +581,7 @@ fn cheap_len(e: &Expr) -> Option<Expr> {
 /// bound by `let`s around it; those are looked through.
 fn is_walked(e: &Expr) -> bool {
     let mut core = e;
-    while let ExprKind::Let(name, _, _, body) = &core.kind {
+    while let ExprKind::Let(name, _, _, body, false) = &core.kind {
         if !name.starts_with(aipl_syntax::KWARG_ARG_PREFIX) {
             return false;
         }
@@ -935,11 +935,12 @@ impl Expander {
             ExprKind::Call(Callee::ArrReserve, vec![seed, extra], false),
             span.clone(),
         );
-        let block = node(ExprKind::LetMut(
+        let block = node(ExprKind::Let(
             acc,
             None,
             Box::new(reserved),
             Box::new(body),
+            true,
         ));
         // The hoists, outermost first, so the elements are evaluated in the
         // order they are written.
@@ -948,7 +949,7 @@ impl Expander {
             .rev()
             .fold(block, |body, (name, value)| {
                 Expr::new(
-                    ExprKind::Let(name, None, Box::new(value), Box::new(body)),
+                    ExprKind::Let(name, None, Box::new(value), Box::new(body), false),
                     span.clone(),
                 )
             })
@@ -1036,11 +1037,12 @@ impl Expander {
             }
         });
         let reserved = step(Callee::Reserve, vec![room], body, &span);
-        ExprKind::LetMut(
+        ExprKind::Let(
             acc,
             None,
             Box::new(node(ExprKind::ArrayLit(elems[..leading].to_vec()))),
             Box::new(reserved),
+            true,
         )
     }
 
@@ -1391,6 +1393,7 @@ impl Expander {
                                         ty.clone(),
                                         Box::new(a.clone()),
                                         Box::new(body),
+                                        false,
                                     ),
                                     bspan,
                                 )
@@ -1599,7 +1602,7 @@ impl Expander {
                         .rev()
                         .fold(Expr::new(call, e.span.clone()), |body, (n, ty, v)| {
                             Expr::new(
-                                ExprKind::Let(n, ty, Box::new(v), Box::new(body)),
+                                ExprKind::Let(n, ty, Box::new(v), Box::new(body), false),
                                 e.span.clone(),
                             )
                         })
@@ -1634,6 +1637,7 @@ impl Expander {
                         // The literal keeps the spans the author wrote, the struct's name
                         // among them.
                         Box::new(Expr::rebuilt(built, e)),
+                        false,
                     ),
                 }
             }
@@ -1683,17 +1687,19 @@ impl Expander {
                 Box::new(self.expand_expr(t, locals)?),
                 Box::new(self.expand_expr(f, locals)?),
             ),
-            ExprKind::Let(name, ty, value, body) => ExprKind::Let(
+            ExprKind::Let(name, ty, value, body, false) => ExprKind::Let(
                 name.clone(),
                 self.destructure_ann(name, ty),
                 Box::new(self.expand_expr(value, locals)?),
                 Box::new(self.expand_expr(body, &with(name))?),
+                false,
             ),
-            ExprKind::LetMut(name, ty, value, body) => ExprKind::LetMut(
+            ExprKind::Let(name, ty, value, body, true) => ExprKind::Let(
                 name.clone(),
                 ty.clone(),
                 Box::new(self.expand_expr(value, locals)?),
                 Box::new(self.expand_expr(body, &with(name))?),
+                true,
             ),
             // The LHS is a place rooted at a local mut binding (idents/fields
             // only — no calls), so it needs no expansion.

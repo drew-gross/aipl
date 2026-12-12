@@ -97,7 +97,7 @@ fn subst_pinned(mut e: TExpr<Ty>, blocked: &HashSet<String>) -> TExpr<Ty> {
         let taken = std::mem::replace(child, TExpr::new(TExprKind::Unit, Ty::Unit, 0..0));
         *child = subst_pinned(taken, blocked);
     });
-    let TExprKind::Let(name, value, body) = &e.kind else {
+    let TExprKind::Let(name, value, body, false) = &e.kind else {
         return e;
     };
     if e.annotation.is_some() || !crate::sink::can_defer_typed(value, blocked) {
@@ -128,7 +128,7 @@ pub(crate) fn substitute_typed<T: TyRepr>(e: &TExpr<T>, name: &str, value: &TExp
     };
     match &e.kind {
         TExprKind::Ident(n) if n == name => value.clone(),
-        TExprKind::Let(n, v, body) | TExprKind::LetMut(n, v, body) => {
+        TExprKind::Let(n, v, body, _) => {
             let v = Box::new(substitute_typed(v, name, value));
             let body = if n == name {
                 body.clone()
@@ -136,8 +136,8 @@ pub(crate) fn substitute_typed<T: TyRepr>(e: &TExpr<T>, name: &str, value: &TExp
                 Box::new(substitute_typed(body, name, value))
             };
             keep(match &e.kind {
-                TExprKind::Let(..) => TExprKind::Let(n.clone(), v, body),
-                _ => TExprKind::LetMut(n.clone(), v, body),
+                TExprKind::Let(.., false) => TExprKind::Let(n.clone(), v, body, false),
+                _ => TExprKind::Let(n.clone(), v, body, true),
             })
         }
         TExprKind::For(n, index, iterable, body) => {

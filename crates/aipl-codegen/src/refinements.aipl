@@ -43,16 +43,7 @@ import {
     zip,
 } from builtins;
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
-import {
-    Expr,
-    Lambda,
-    LambdaParam,
-    Let,
-    LetMut,
-    TypeArgs,
-    descendants,
-    map_subexprs,
-} from "./expr.aipl";
+import { Expr, Lambda, LambdaParam, Let, TypeArgs, descendants, map_subexprs } from "./expr.aipl";
 import {
     CaseParam,
     Const,
@@ -532,7 +523,7 @@ fn signature_types(self: Declared) -> Ty[] {
 # arguments of a call's type arguments.
 fn own_types(self: Expr) -> Ty[] {
     match (self.kind) {
-        Let(_, ty, _, _) | LetMut(_, ty, _, _) => [..ty],
+        Let(_, ty, _, _, _) => [..ty],
         Lambda(params, _, _) => params$ty.collect_some(),
         TypeArgs(_, types) => types,
         _ => [],
@@ -579,8 +570,13 @@ fn map_expr_types(self: Expr, f: (Ty) -> Ty) -> Expr {
     Expr {
         ..mapped,
         kind: match (mapped.kind) {
-            Let(name, ty, value, body) => Let(name, ty.map(f), value, body),
-            LetMut(name, ty, value, body) => LetMut(name, ty.map(f), value, body),
+            Let(name, ty, value, body, mutable) => Let(
+                name,
+                ty.map(f),
+                value,
+                body,
+                mutable=mutable,
+            ),
             Lambda(params, body, captures) => Lambda(
                 params.map(|param| LambdaParam { ..param, ty: param.ty.map(f) }),
                 body,

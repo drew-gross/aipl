@@ -44,7 +44,7 @@ pub(crate) fn retype(e: &mut Typed, kept: &mut HashMap<String, ConcreteType>) {
             }
             return;
         }
-        K::Let(name, value, body) | K::LetMut(name, value, body) => {
+        K::Let(name, value, body, _) => {
             let was = value.ty.clone();
             retype(value, kept);
             let shadowed = kept.get(name.as_str()).cloned();

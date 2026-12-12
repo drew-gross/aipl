@@ -81,7 +81,7 @@ pub fn fuse_try_with_post_mono(program: &MonoProgram) -> MonoProgram {
 // pre-monomorphization pass above still reads `Expr`; it goes when that side is typed.
 
 fn fuse_typed<T: TyRepr>(e: &mut TExpr<T>, aliases: &mut Vec<(String, Place)>) {
-    if let TExprKind::Let(name, value, body) = &mut e.kind {
+    if let TExprKind::Let(name, value, body, false) = &mut e.kind {
         fuse_typed(value, aliases);
         let alias = place_of_typed(value, aliases)
             .filter(|(root, _)| !disturbs_typed(body, &[name.as_str(), root.as_str()]));
@@ -109,7 +109,7 @@ fn rewrite_typed<T: TyRepr>(e: &mut TExpr<T>, aliases: &[(String, Place)]) {
             [w, default] => with_args_typed(w).filter(|a| same_typed(&a[0], default, aliases)),
             _ => None,
         },
-        TExprKind::Let(s, w, body) => match &body.kind {
+        TExprKind::Let(s, w, body, false) => match &body.kind {
             TExprKind::Match(scrutinee, arms) if matches!(&scrutinee.kind, TExprKind::Ident(n) if n == s) => {
                 with_args_typed(w).filter(|a| falls_back_to_typed(arms, &a[0], aliases))
             }
@@ -164,7 +164,7 @@ fn falls_back_to_typed<T: TyRepr>(
         return false;
     }
     match &none.body.kind {
-        TExprKind::Let(d, value, rest) if matches!(&rest.kind, TExprKind::Ident(n) if n == d) => {
+        TExprKind::Let(d, value, rest, false) if matches!(&rest.kind, TExprKind::Ident(n) if n == d) => {
             same_typed(receiver, value, aliases)
         }
         _ => same_typed(receiver, &none.body, aliases),
@@ -193,7 +193,7 @@ fn place_of_typed<T: TyRepr>(e: &TExpr<T>, aliases: &[(String, Place)]) -> Optio
             path.push(f.clone());
             Some((root, path))
         }
-        TExprKind::Let(d, value, body) if matches!(&body.kind, TExprKind::Ident(n) if n == d) => {
+        TExprKind::Let(d, value, body, false) if matches!(&body.kind, TExprKind::Ident(n) if n == d) => {
             place_of_typed(value, aliases)
         }
         _ => None,
@@ -203,7 +203,7 @@ fn place_of_typed<T: TyRepr>(e: &TExpr<T>, aliases: &[(String, Place)]) -> Optio
 fn disturbs_typed<T: TyRepr>(e: &TExpr<T>, names: &[&str]) -> bool {
     let named = |n: &String| names.contains(&n.as_str());
     let here = match &e.kind {
-        TExprKind::Let(n, _, _) | TExprKind::LetMut(n, _, _) => named(n),
+        TExprKind::Let(n, _, _, _) => named(n),
         TExprKind::Assign(lhs, _, _) => matches!(&lhs.kind, TExprKind::Ident(n) if named(n)),
         TExprKind::For(n, index, _, _) => names.iter().any(|x| aipl_syntax::for_binds(n, index, x)),
         TExprKind::Lambda(params, _) => params.iter().any(|p| named(&p.name)),

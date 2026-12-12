@@ -42,13 +42,13 @@ fn fold_in(e: &P, empty: &mut Vec<String>, blocked: &HashSet<String>, names: &mu
             return fold_in(&folded, empty, blocked, names);
         }
     }
-    if let TExprKind::Let(name, value, body) = &e.kind {
+    if let TExprKind::Let(name, value, body, false) = &e.kind {
         let value = fold_in(value, empty, blocked, names);
         let noted = note_empty(name, &value, empty);
         let body = fold_in(body, empty, blocked, names);
         empty.truncate(empty.len() - noted as usize);
         let mut out = TExpr::rebuilt(
-            TExprKind::Let(name.clone(), Box::new(value), Box::new(body)),
+            TExprKind::Let(name.clone(), Box::new(value), Box::new(body), false),
             e.ty.clone(),
             e,
         );
@@ -137,7 +137,7 @@ struct Binding<'a> {
 fn through_bindings(e: &P) -> (Vec<Binding<'_>>, &P) {
     let mut bindings = Vec::new();
     let mut e = e;
-    while let TExprKind::Let(name, value, body) = &e.kind {
+    while let TExprKind::Let(name, value, body, false) = &e.kind {
         bindings.push(Binding {
             name,
             annotation: &e.annotation,
@@ -155,6 +155,7 @@ fn under_bindings(bindings: Vec<Binding<'_>>, whole: &P, body: P) -> P {
                 b.name.to_string(),
                 Box::new(b.value.clone()),
                 Box::new(body.clone()),
+                false,
             ),
             body.ty.clone(),
             whole,
@@ -248,7 +249,7 @@ fn count_of(
             Some(ask.answer(elems.len(), whole))
         }
         TExprKind::Str(text) if ask != Ask::Len => Some(ask.answer(text.len(), whole)),
-        TExprKind::LetMut(..) if ask == Ask::Len => {
+        TExprKind::Let(.., true) if ask == Ask::Len => {
             let acc = spread_accumulator(e)?;
             if !acc.appended.iter().all(|p| can_drop(p.value, blocked)) {
                 return None;
@@ -513,10 +514,11 @@ fn sum_of_parts(
         span(),
     );
     let mut out = TExpr::rebuilt(
-        TExprKind::LetMut(
+        TExprKind::Let(
             total,
             Box::new(TExpr::new(TExprKind::Int(0), u64_ty.clone(), span())),
             Box::new(walk),
+            true,
         ),
         u64_ty.clone(),
         whole,
@@ -616,7 +618,7 @@ pub(crate) struct AppendedPiece<'a> {
 
 /// [`crate::fold_lengths::spread_accumulator`] over the pinned tree.
 pub(crate) fn spread_accumulator(e: &P) -> Option<SpreadAccumulator<'_>> {
-    let TExprKind::LetMut(acc, reserved, body) = &e.kind else {
+    let TExprKind::Let(acc, reserved, body, true) = &e.kind else {
         return None;
     };
     let TExprKind::Call {

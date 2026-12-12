@@ -22,6 +22,7 @@ import {
     collect_some,
     equal as ==,
     is_empty,
+    logical_and as &&,
     logical_not as !,
     logical_or as ||,
     map,
@@ -50,8 +51,8 @@ pub fn match_let_else(self: Function) -> LintHit[] {
     let named = self.body
         .descendants_of_kind::<Let>()
         $kind
-        .map(|Let(name, ty, value, _)| {
-            if (ty == none) { value.unwrapped_or_leaves(name) } else { none }
+        .map(|Let(name, ty, value, _, mutable)| {
+            if (ty == none && !mutable) { value.unwrapped_or_leaves(name) } else { none }
         });
     let taken_apart = self.body
         .descendants_of_kind::<LetPattern>()

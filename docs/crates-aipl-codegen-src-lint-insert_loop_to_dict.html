@@ -31,7 +31,7 @@ for (let Binding { name, target } : self.view) {
             <a class="anchor" href="#item-insert_loop_to_dict">insert_loop_to_dict</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn insert_loop_to_dict(self: LetMut) -&#62; LintHit?</code></pre>
+          <pre class="signature"><code>pub fn insert_loop_to_dict(self: Let) -&#62; LintHit?</code></pre>
 
           <div class="doc"><p>The hit for the dict the binding <code>self</code> seeds, when it seeds it empty and a loop inserts one entry per element.</p></div>
 
@@ -53,7 +53,7 @@ for (let Binding { name, target } : self.view) {
             <a class="anchor" href="#item-destructuring_seeded_loop">destructuring_seeded_loop</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn destructuring_seeded_loop(self: LetMut) -&#62; SeededLoop?</code></pre>
+          <pre class="signature"><code>fn destructuring_seeded_loop(self: Let) -&#62; SeededLoop?</code></pre>
 
           <div class="doc"><p><code>self</code> as a [<code>SeededLoop</code>], when its loop destructures each element: <code>variable</code> is then the pattern as written, which is what a lambda over the element takes.</p></div>
 

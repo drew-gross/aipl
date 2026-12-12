@@ -134,7 +134,7 @@ struct Binding<'a> {
 fn through_bindings(e: &P) -> (Vec<Binding<'_>>, &P) {
     let mut bindings = Vec::new();
     let mut e = e;
-    while let TExprKind::Let(name, value, body) = &e.kind {
+    while let TExprKind::Let(name, value, body, false) = &e.kind {
         bindings.push(Binding {
             name,
             annotation: &e.annotation,
@@ -152,6 +152,7 @@ fn under_bindings(bindings: Vec<Binding<'_>>, whole: &P, body: P) -> P {
                 b.name.to_string(),
                 Box::new(b.value.clone()),
                 Box::new(body.clone()),
+                false,
             ),
             body.ty.clone(),
             whole,
@@ -334,10 +335,10 @@ fn counted_value(e: &P, shape: Counted) -> Option<P> {
             scrutinee.clone(),
             Box::new(sub(els)?),
         ),
-        TExprKind::Let(name, value, body) => {
+        TExprKind::Let(name, value, body, false) => {
             let body = sub(body)?;
             let mut out = TExpr::rebuilt(
-                TExprKind::Let(name.clone(), value.clone(), Box::new(body.clone())),
+                TExprKind::Let(name.clone(), value.clone(), Box::new(body.clone()), false),
                 body.ty.clone(),
                 e,
             );

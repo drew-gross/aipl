@@ -88,9 +88,7 @@ fn fields_read_once_into<T: TyRepr>(
             true
         }
         TExprKind::Ident(n) => !names.contains(&n.as_str()),
-        TExprKind::Let(a, value, body) | TExprKind::LetMut(a, value, body)
-            if is_alias(value) && !names.contains(&a.as_str()) =>
-        {
+        TExprKind::Let(a, value, body, _) if is_alias(value) && !names.contains(&a.as_str()) => {
             let mut inner: Vec<&str> = names.to_vec();
             inner.push(a);
             fields_read_once_into(&inner, body, repeats, seen)
@@ -344,7 +342,7 @@ fn marks_of_moved_aliases(e: &mut Typed, program: &MonoProgram, mutating: &HashS
     });
     let heap_fields = heap_fields_annotated(program, e.annotation.as_ref());
     let (name, value, body) = match &mut e.kind {
-        TExprKind::Let(n, v, b) | TExprKind::LetMut(n, v, b) => (n, v, b),
+        TExprKind::Let(n, v, b, _) => (n, v, b),
         _ => return,
     };
     let moved_alias = matches!(&value.kind,
@@ -378,7 +376,7 @@ fn remark(e: &mut Typed, program: &MonoProgram, mutating: &HashSet<String>) {
     each_child_mut(e, &mut |child| remark(child, program, mutating));
     let heap_fields = heap_fields_annotated(program, e.annotation.as_ref());
     let (name, value, body) = match &mut e.kind {
-        TExprKind::Let(n, v, b) | TExprKind::LetMut(n, v, b) => (n, v, b),
+        TExprKind::Let(n, v, b, _) => (n, v, b),
         _ => return,
     };
     move_last_uses_in_place(name, value, body, &heap_fields, mutating);
@@ -402,9 +400,7 @@ fn only_call_arguments<T: TyRepr>(
     match &e.kind {
         TExprKind::Ident(n) => n != name || as_argument,
         TExprKind::Field(obj, f) if is_name(obj, name) => !heap_fields.contains(f),
-        TExprKind::Let(n, value, body) | TExprKind::LetMut(n, value, body)
-            if n != name && is_name(value, name) =>
-        {
+        TExprKind::Let(n, value, body, _) if n != name && is_name(value, name) => {
             only_call_arguments(name, body, false, heap_fields)
         }
         TExprKind::Call { args, .. } => args
@@ -413,7 +409,7 @@ fn only_call_arguments<T: TyRepr>(
         TExprKind::Lambda(params, body) => {
             params.iter().all(|p| p.name != name) && !mentions(name, body)
         }
-        TExprKind::Let(n, _, _) | TExprKind::LetMut(n, _, _) if n == name => false,
+        TExprKind::Let(n, _, _, _) if n == name => false,
         TExprKind::For(n, index, _, _) if aipl_syntax::for_binds(n, index, name) => false,
         TExprKind::Assign(lhs, value, rest) => {
             (is_name(lhs, name) || only_call_arguments(name, lhs, false, heap_fields))
@@ -449,7 +445,7 @@ pub(crate) fn forwarded<T: TyRepr>(
     let rec_tail = |x: &TExpr<T>| forwarded(name, x, tail, heap_fields);
     match &e.kind {
         TExprKind::Ident(n) if n == name => tail,
-        TExprKind::Let(n, value, body) | TExprKind::LetMut(n, value, body) if n != name => {
+        TExprKind::Let(n, value, body, _) if n != name => {
             (is_name(value, name) || rec(value)) && rec_tail(body)
         }
         TExprKind::Seq(first, rest) => rec(first) && rec_tail(rest),
@@ -528,7 +524,7 @@ fn scalar_valued(e: &Typed) -> bool {
         TExprKind::Match(_, arms) => {
             !arms.is_empty() && arms.iter().all(|a| scalar_valued(&a.body))
         }
-        TExprKind::Let(_, _, body) | TExprKind::LetMut(_, _, body) => scalar_valued(body),
+        TExprKind::Let(_, _, body, _) => scalar_valued(body),
         TExprKind::Seq(_, rest) => scalar_valued(rest),
         _ => false,
     }
@@ -544,9 +540,7 @@ fn mark(
     alias_outlives: &mut bool,
 ) {
     match &mut e.kind {
-        TExprKind::Let(_, value, body) | TExprKind::LetMut(_, value, body)
-            if is_name(value, name) =>
-        {
+        TExprKind::Let(_, value, body, _) if is_name(value, name) => {
             if tail && !mentions(name, body) {
                 let hole = placeholder(value);
                 let inner = std::mem::replace(value.as_mut(), hole);
@@ -584,7 +578,7 @@ fn mark(
             mark(name, first, t, mutating, alias_outlives);
             mark(name, rest, tail, mutating, alias_outlives);
         }
-        TExprKind::Let(_, value, body) | TExprKind::LetMut(_, value, body) => {
+        TExprKind::Let(_, value, body, _) => {
             let t = tail && !mentions(name, body);
             mark(name, value, t, mutating, alias_outlives);
             mark(name, body, tail, mutating, alias_outlives);
@@ -700,7 +694,7 @@ pub(crate) fn find_move_into<'a, T: TyRepr>(
     param: &str,
     e: &'a TExpr<T>,
 ) -> Option<(&'a str, &'a TExpr<T>)> {
-    if let TExprKind::LetMut(y, value, body) = &e.kind {
+    if let TExprKind::Let(y, value, body, true) = &e.kind {
         if matches!(&value.kind, TExprKind::Ident(n) if n == param) {
             return Some((y.as_str(), body));
         }

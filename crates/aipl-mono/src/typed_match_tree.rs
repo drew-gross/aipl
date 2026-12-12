@@ -198,7 +198,12 @@ impl Tree<'_, '_> {
                         self.span.clone(),
                     );
                     out = TExpr::new(
-                        TExprKind::Let(sub_var.clone(), Box::new(field), Box::new(out.clone())),
+                        TExprKind::Let(
+                            sub_var.clone(),
+                            Box::new(field),
+                            Box::new(out.clone()),
+                            false,
+                        ),
                         out.ty,
                         self.span.clone(),
                     );
@@ -396,7 +401,7 @@ impl Tree<'_, '_> {
             let value = self.ident(var, &self.known[var]);
             let body_ty = out.ty.clone();
             out = TExpr::new(
-                TExprKind::Let(name.clone(), Box::new(value), Box::new(out)),
+                TExprKind::Let(name.clone(), Box::new(value), Box::new(out), false),
                 body_ty,
                 self.span.clone(),
             );
@@ -525,7 +530,7 @@ impl Mono<'_> {
         for (var, value) in prelude.into_iter().rev() {
             let body_ty = out.ty.clone();
             out = TExpr::new(
-                TExprKind::Let(var, Box::new(value), Box::new(out)),
+                TExprKind::Let(var, Box::new(value), Box::new(out), false),
                 body_ty,
                 span.clone(),
             );

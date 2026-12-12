@@ -136,7 +136,7 @@ pub(crate) fn free_locals(
                 free_locals(a, scope, bound, out);
             }
         }
-        TExprKind::Let(name, value, body) | TExprKind::LetMut(name, value, body) => {
+        TExprKind::Let(name, value, body, _) => {
             free_locals(value, scope, bound, out);
             bound.push(name.clone());
             free_locals(body, scope, bound, out);
@@ -233,7 +233,7 @@ fn seq(first: Typed, rest: Typed, span: &Span) -> Typed {
 fn let_mut(name: &str, value: Typed, body: Typed, span: &Span) -> Typed {
     let ty = body.ty.clone();
     node(
-        TExprKind::LetMut(name.to_string(), Box::new(value), Box::new(body)),
+        TExprKind::Let(name.to_string(), Box::new(value), Box::new(body), true),
         ty,
         span,
     )
@@ -565,7 +565,7 @@ impl Mono<'_> {
         let wrap_let = |name: &str, value: Typed, body: Typed| {
             let ty = body.ty.clone();
             node(
-                TExprKind::Let(name.to_string(), Box::new(value), Box::new(body)),
+                TExprKind::Let(name.to_string(), Box::new(value), Box::new(body), false),
                 ty,
                 &span,
             )

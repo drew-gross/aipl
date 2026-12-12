@@ -39,7 +39,7 @@ import {
     to_str,
 } from builtins;
 import { BuiltinTag, Push } from "../builtin_table.aipl";
-import { ArrayLit, Expr, LetMut, Spread, descendants_of_kind, is_ident } from "../expr.aipl";
+import { ArrayLit, Expr, Let, Spread, is_ident, mutable_bindings } from "../expr.aipl";
 import { Function } from "../item.aipl";
 import { Pushed, pushed } from "./accumulation.aipl";
 import { expr_text } from "./expr_text.aipl";
@@ -48,7 +48,7 @@ import { LintHit, lint_function_messages, lint_message } from "./lint_hit.aipl";
 
 # A hit for each array the program binds `mut`, pushes onto and returns.
 pub fn push_array_literal(Function { body }) -> LintHit[] {
-    body.descendants_of_kind::<LetMut>()$kind$literal().collect_some()
+    body.mutable_bindings()$kind$literal().collect_some()
 }.test({
     // A seed spread into the literal, a run of pushes, and a literal seed spliced open.
     assert(lint_function_messages(
@@ -211,7 +211,7 @@ pub fn push_array_literal(Function { body }) -> LintHit[] {
 
 # `self` as the hit for an array that is only pushed onto before it is returned, when it
 # is one.
-fn literal(self: LetMut(name, annotation, seed, body)) -> LintHit? {
+fn literal(self: Let(name, annotation, seed, body, _)) -> LintHit? {
     // Every push, in order, for as long as they run consecutively. An annotation on the
     // `mut` is allowed (it is often what gives an empty seed its element type) and simply
     // goes away with the binding.

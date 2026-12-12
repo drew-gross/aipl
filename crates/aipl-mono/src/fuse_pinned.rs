@@ -46,7 +46,7 @@ fn fuse_expr(e: &mut P, outer: Option<Callee>, guards: &Guards, names: &mut Name
                 fuse_expr(arg, (i == 0).then(|| name.clone()), guards, names);
             }
         }
-        TExprKind::Let(_, value, body) => {
+        TExprKind::Let(_, value, body, false) => {
             fuse_expr(value, None, guards, names);
             fuse_expr(body, outer.clone(), guards, names);
         }
@@ -103,7 +103,7 @@ struct Binding<'a> {
 fn through_bindings(e: &P) -> (Vec<Binding<'_>>, &P) {
     let mut bindings = Vec::new();
     let mut e = e;
-    while let TExprKind::Let(name, value, body) = &e.kind {
+    while let TExprKind::Let(name, value, body, false) = &e.kind {
         bindings.push(Binding {
             name,
             annotation: &e.annotation,
@@ -121,6 +121,7 @@ fn under_bindings(bindings: Vec<Binding<'_>>, whole: &P, body: P) -> P {
                 b.name.to_string(),
                 Box::new(b.value.clone()),
                 Box::new(body.clone()),
+                false,
             ),
             body.ty.clone(),
             whole,
@@ -419,7 +420,7 @@ fn compose(whole: &P, blocked: &HashSet<String>, names: &mut Names) -> Option<P>
     };
     let g_ty = g_of_y.ty.clone();
     let body = TExpr::rebuilt(
-        TExprKind::Let(y, Box::new(f_of_x), Box::new(g_of_y)),
+        TExprKind::Let(y, Box::new(f_of_x), Box::new(g_of_y), false),
         g_ty,
         g,
     );
@@ -698,7 +699,7 @@ fn predicate(whole: &P, blocked: &HashSet<String>, names: &mut Names) -> Option<
         let g_of_y = apply(g, ident(&y, y_ty, whole))?;
         let ty = g_of_y.ty.clone();
         Some(TExpr::rebuilt(
-            TExprKind::Let(y.clone(), Box::new(f_of_x), Box::new(g_of_y)),
+            TExprKind::Let(y.clone(), Box::new(f_of_x), Box::new(g_of_y), false),
             ty,
             g,
         ))
@@ -988,7 +989,7 @@ fn loops(whole: &P, blocked: &HashSet<String>, names: &mut Names) -> Option<P> {
         None => elem_ref(),
     };
     let mut inner = TExpr::new(
-        TExprKind::Let(var.clone(), Box::new(mapped), body.clone()),
+        TExprKind::Let(var.clone(), Box::new(mapped), body.clone(), false),
         body.ty.clone(),
         iterable.span.clone(),
     );
@@ -1091,14 +1092,19 @@ fn windows(
         Some(i) => {
             let ty = run.ty.clone();
             node(
-                TExprKind::Let(i.clone(), Box::new(at(&widx, &u64_ty)), Box::new(run)),
+                TExprKind::Let(
+                    i.clone(),
+                    Box::new(at(&widx, &u64_ty)),
+                    Box::new(run),
+                    false,
+                ),
                 ty,
             )
         }
     };
     let ty = run.ty.clone();
     let paired = node(
-        TExprKind::Let(var.to_string(), Box::new(pair), Box::new(run)),
+        TExprKind::Let(var.to_string(), Box::new(pair), Box::new(run), false),
         ty,
     );
     let ty = paired.ty.clone();
@@ -1123,15 +1129,21 @@ fn windows(
     );
     let ty = loop_.ty.clone();
     let skip_binding = node(
-        TExprKind::LetMut(
+        TExprKind::Let(
             skip,
             Box::new(node(TExprKind::Bool(true), bool_ty.clone())),
             Box::new(loop_),
+            true,
         ),
         ty.clone(),
     );
     let carried = node(
-        TExprKind::LetMut(prev, Box::new(at(&first, &element)), Box::new(skip_binding)),
+        TExprKind::Let(
+            prev,
+            Box::new(at(&first, &element)),
+            Box::new(skip_binding),
+            true,
+        ),
         ty,
     );
     let ty = carried.ty.clone();
@@ -1162,10 +1174,11 @@ fn windows(
         Some(_) => {
             let ty = peeled.ty.clone();
             let mut counter = node(
-                TExprKind::LetMut(
+                TExprKind::Let(
                     widx,
                     Box::new(node(TExprKind::Int(0), u64_ty.clone())),
                     Box::new(peeled),
+                    true,
                 ),
                 ty,
             );
@@ -1175,7 +1188,7 @@ fn windows(
     };
     let ty = counted.ty.clone();
     Some(TExpr::rebuilt(
-        TExprKind::Let(src, Box::new(recv.clone()), Box::new(counted)),
+        TExprKind::Let(src, Box::new(recv.clone()), Box::new(counted), false),
         ty,
         whole,
     ))
@@ -1204,7 +1217,12 @@ fn product(
         pair_ty,
     );
     let paired = node(
-        TExprKind::Let(var.to_string(), Box::new(pair), Box::new(body.clone())),
+        TExprKind::Let(
+            var.to_string(),
+            Box::new(pair),
+            Box::new(body.clone()),
+            false,
+        ),
         body.ty.clone(),
     );
     let inner = node(
@@ -1222,11 +1240,11 @@ fn product(
     );
     let ty = outer.ty.clone();
     let right_bound = node(
-        TExprKind::Let(right, Box::new(other.clone()), Box::new(outer)),
+        TExprKind::Let(right, Box::new(other.clone()), Box::new(outer), false),
         ty.clone(),
     );
     Some(node(
-        TExprKind::Let(left, Box::new(recv.clone()), Box::new(right_bound)),
+        TExprKind::Let(left, Box::new(recv.clone()), Box::new(right_bound), false),
         ty,
     ))
 }

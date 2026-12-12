@@ -183,13 +183,11 @@ fn outer_assign(body: &Expr, declared: &HashSet<String>) -> Option<(String, Span
             outer_assign(val, declared).or_else(|| outer_assign(rest, declared))
         }
         // A binding is in scope for its body only, never its own initializer.
-        ExprKind::Let(name, _, val, rest) | ExprKind::LetMut(name, _, val, rest) => {
-            outer_assign(val, declared).or_else(|| {
-                let mut inner = declared.clone();
-                inner.insert(name.clone());
-                outer_assign(rest, &inner)
-            })
-        }
+        ExprKind::Let(name, _, val, rest, _) => outer_assign(val, declared).or_else(|| {
+            let mut inner = declared.clone();
+            inner.insert(name.clone());
+            outer_assign(rest, &inner)
+        }),
         ExprKind::For(var, index, iter, rest) => outer_assign(iter, declared).or_else(|| {
             let mut inner = declared.clone();
             inner.insert(var.clone());

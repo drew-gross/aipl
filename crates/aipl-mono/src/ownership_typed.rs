@@ -80,7 +80,7 @@ fn param_is_inspect_only(name: &str, body: &Typed) -> bool {
     let mut inspect_only = true;
     body.walk(&mut |e| match &e.kind {
         // `mut y = p` and `set y = p`.
-        TExprKind::LetMut(_, val, _) | TExprKind::Assign(_, val, _) if is_n(val) => {
+        TExprKind::Let(_, val, _, true) | TExprKind::Assign(_, val, _) if is_n(val) => {
             inspect_only = false;
         }
         _ => {}
@@ -264,9 +264,7 @@ fn aliases_or_unsafe<T: TyRepr>(
             }
         }),
         TExprKind::Lambda(_, body) => rec(body),
-        TExprKind::Let(_, val, b) | TExprKind::LetMut(_, val, b) => {
-            is_n(val) || rec(val) || rec_tail(b)
-        }
+        TExprKind::Let(_, val, b, _) => is_n(val) || rec(val) || rec_tail(b),
         TExprKind::Assign(lhs, val, b) => {
             let TExprKind::Ident(target) = &lhs.kind else {
                 return rec(lhs) || is_n(val) || rec(val) || rec_tail(b);

@@ -130,22 +130,14 @@ impl Renamer {
                 Box::new(self.go(a, map)),
                 Box::new(self.go(b, map)),
             ),
-            ExprKind::Let(n, ty, a, b) => {
+            ExprKind::Let(n, ty, a, b, mutable) => {
                 let inner = self.scope(map, std::slice::from_ref(n));
                 ExprKind::Let(
                     n.clone(),
                     ty.clone(),
                     Box::new(self.go(a, map)),
                     Box::new(self.go(b, &inner)),
-                )
-            }
-            ExprKind::LetMut(n, ty, a, b) => {
-                let inner = self.scope(map, std::slice::from_ref(n));
-                ExprKind::LetMut(
-                    n.clone(),
-                    ty.clone(),
-                    Box::new(self.go(a, map)),
-                    Box::new(self.go(b, &inner)),
+                    *mutable,
                 )
             }
             ExprKind::For(v, index, iter, b) => {

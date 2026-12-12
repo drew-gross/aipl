@@ -44,12 +44,12 @@ import {
     Expr,
     For,
     If,
-    LetMut,
+    Let,
     Range,
     Seq,
     Unit,
-    descendants_of_kind,
     is_ident,
+    mutable_bindings,
     show_expr,
 } from "../expr.aipl";
 import { lower_aipl_block_surface } from "../grammar_aipl.aipl";
@@ -78,7 +78,7 @@ pub struct SeededLoop {
 # `map` and `filter` pass each element and have no index to pass with it, so the rewrite
 # would silently drop whatever the body did with it. [`indexed_seeded_loops`] has those.
 pub fn seeded_loops(self: Expr) -> SeededLoop[] {
-    self.descendants_of_kind::<LetMut>()$kind$plain_seeded_loop().collect_some()
+    self.mutable_bindings()$kind$plain_seeded_loop().collect_some()
 }.test({
     assert(seeded_names("{ mut a = []; for (let x : xs) { g(x); } a }")? == ["a"]);
 
@@ -96,12 +96,7 @@ pub fn seeded_loops(self: Expr) -> SeededLoop[] {
 # [`seeded_loops`], for the lints whose rewrite takes a position from somewhere other
 # than the loop.
 pub fn indexed_seeded_loops(self: Expr) -> SeededLoop[] {
-    self
-        .descendants_of_kind::<LetMut>()
-        $kind
-        $seeded_loop()
-        .collect_some()
-        .filter(|l| l.index.is_some())
+    self.mutable_bindings()$kind$seeded_loop().collect_some().filter(|l| l.index.is_some())
 }.test({
     assert(indexed_names("{ mut a = []; for (let i, x : xs) { g(x); } a }")? == ["a"]);
     // A plain loop, a statement between the seed and the loop, and no loop at all.
@@ -121,14 +116,14 @@ fn seeded_names(src: str) -> str[]!ParseError {
 }
 
 # `self` as a [`SeededLoop`], when it is one whose loop is not indexed (see [`seeded_loops`]).
-pub fn plain_seeded_loop(self: LetMut) -> SeededLoop? {
+pub fn plain_seeded_loop(self: Let) -> SeededLoop? {
     let seeded = self.seeded_loop()?;
     if (seeded.index.is_some()) { return none; };
     some(seeded)
 }
 
 # `self` as a [`SeededLoop`], when it is one.
-fn seeded_loop(self: LetMut(name, annotation, seed, rest)) -> SeededLoop? {
+fn seeded_loop(self: Let(name, annotation, seed, rest, _)) -> SeededLoop? {
     let Seq(first, _) = rest.kind.as_case::<Seq>()?;
 
     let For(variable, iterable, body, index) = first.kind.as_case::<For>()?;

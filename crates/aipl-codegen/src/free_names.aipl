@@ -34,7 +34,6 @@ import {
     Lambda,
     LambdaParam,
     Let,
-    LetMut,
     Match,
     MatchArm,
     Name,
@@ -98,7 +97,7 @@ fn free_beyond(self: Expr, bound: str[]) -> str[] {
     match (self.kind) {
         Ident(name, _) => if (bound.contains(name)) { [] } else { [name] },
         Call(name, args, _, _) => [..name.written_read(bound), ..args$free_beyond(bound).join()],
-        Let(name, _, value, body) | LetMut(name, _, value, body) => [
+        Let(name, _, value, body, _) => [
             ..value.free_beyond(bound),
             ..body.free_beyond([..bound, name]),
         ],
@@ -160,13 +159,15 @@ pub fn renamed(self: Expr, renames: #{str: str}) -> Expr {
                 body.renamed(renames),
             ),
         },
-        Let(name, ty, value, body) => Expr {
+        Let(name, ty, value, body, mutable) => Expr {
             ..self,
-            kind: Let(name, ty, value.renamed(renames), body.renamed(renames.less([name]))),
-        },
-        LetMut(name, ty, value, body) => Expr {
-            ..self,
-            kind: LetMut(name, ty, value.renamed(renames), body.renamed(renames.less([name]))),
+            kind: Let(
+                name,
+                ty,
+                value.renamed(renames),
+                body.renamed(renames.less([name])),
+                mutable=mutable,
+            ),
         },
         For(name, iterable, body, index) => Expr {
             ..self,

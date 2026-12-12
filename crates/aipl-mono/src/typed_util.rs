@@ -159,7 +159,7 @@ pub fn mentions_free<T: TyRepr>(e: &TExpr<T>, name: &str) -> bool {
             callee: Callee::Local(n),
             ..
         } if n == name => true,
-        TExprKind::Let(n, value, body) | TExprKind::LetMut(n, value, body) => {
+        TExprKind::Let(n, value, body, _) => {
             mentions_free(value, name) || (n != name && mentions_free(body, name))
         }
         TExprKind::For(n, index, iterable, body) => {
@@ -235,7 +235,7 @@ fn walk_uses<T: TyRepr>(e: &TExpr<T>, name: &str, repeated: bool, out: &mut crat
                 walk_uses(a, name, repeated, out);
             }
         }
-        TExprKind::Let(n, value, body) | TExprKind::LetMut(n, value, body) => {
+        TExprKind::Let(n, value, body, _) => {
             walk_uses(value, name, repeated, out);
             if n != name {
                 walk_uses(body, name, repeated, out);
@@ -392,20 +392,13 @@ impl Renamer<'_> {
             TExprKind::Assign(lhs, a, b) => {
                 TExprKind::Assign(self.boxed(lhs, map), self.boxed(a, map), self.boxed(b, map))
             }
-            TExprKind::Let(n, a, b) => {
+            TExprKind::Let(n, a, b, mutable) => {
                 let (inner, renamed) = self.scope(map, std::slice::from_ref(n));
                 TExprKind::Let(
                     known_as(&renamed, n),
                     self.boxed(a, map),
                     self.boxed(b, &inner),
-                )
-            }
-            TExprKind::LetMut(n, a, b) => {
-                let (inner, renamed) = self.scope(map, std::slice::from_ref(n));
-                TExprKind::LetMut(
-                    known_as(&renamed, n),
-                    self.boxed(a, map),
-                    self.boxed(b, &inner),
+                    *mutable,
                 )
             }
             TExprKind::For(v, index, iter, b) => {
@@ -510,7 +503,7 @@ pub(crate) fn count_uses<'a, T: TyRepr>(
             }
             count_uses(else_b, bound, counts);
         }
-        TExprKind::Let(n, val, b) | TExprKind::LetMut(n, val, b) => {
+        TExprKind::Let(n, val, b, _) => {
             count_uses(val, bound, counts);
             let added = bound.insert(n);
             count_uses(b, bound, counts);
@@ -548,7 +541,7 @@ pub(crate) fn count_uses<'a, T: TyRepr>(
 /// to `sink` once per binding site.
 pub(crate) fn collect_body_binders<'a, T: TyRepr>(e: &'a TExpr<T>, sink: &mut dyn FnMut(&'a str)) {
     match &e.kind {
-        TExprKind::Let(n, _, _) | TExprKind::LetMut(n, _, _) => sink(n),
+        TExprKind::Let(n, _, _, _) => sink(n),
         TExprKind::For(n, index, _, _) => {
             sink(n);
             if let Some(i) = index {

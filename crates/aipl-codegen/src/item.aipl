@@ -46,7 +46,6 @@ import {
     Lambda,
     Let,
     LetElse,
-    LetMut,
     LetPattern,
     Match,
     Matches,
@@ -645,7 +644,7 @@ pub fn own_names(self: Expr) -> #{str} {
         ProviderShim(provider, _, _) => #{provider},
         // A projection's method is a call of it.
         MethodProjection(_, name, _) => #{name},
-        Let(_, ty, _, _) | LetMut(_, ty, _, _) => ty.optional_ty_names(),
+        Let(_, ty, _, _, _) => ty.optional_ty_names(),
         Lambda(params, _, _) => #{
             ..params$ty$optional_ty_names().union_all(),
             ..params$binding$destructure_names().union_all(),

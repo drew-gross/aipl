@@ -51,7 +51,7 @@ import {
     Expr,
     ForPattern,
     If,
-    LetMut,
+    Let,
     Range,
     Seq,
     SetLit,
@@ -67,7 +67,7 @@ import { lone_statement } from "./loop_shape.aipl";
 
 # The hit for the dict the binding `self` seeds, when it seeds it empty and a loop inserts one
 # entry per element.
-pub fn insert_loop_to_dict(self: LetMut) -> LintHit? {
+pub fn insert_loop_to_dict(self: Let) -> LintHit? {
     let looped = [self.plain_seeded_loop(), self.destructuring_seeded_loop()]
         .collect_some()
         .first()?;
@@ -213,7 +213,7 @@ pub fn insert_loop_to_dict(self: LetMut) -> LintHit? {
 
 # `self` as a [`SeededLoop`], when its loop destructures each element: `variable` is then the
 # pattern as written, which is what a lambda over the element takes.
-fn destructuring_seeded_loop(self: LetMut(name, annotation, seed, rest)) -> SeededLoop? {
+fn destructuring_seeded_loop(self: Let(name, annotation, seed, rest, _)) -> SeededLoop? {
     let Seq(first, _) = rest.kind.as_case::<Seq>()?;
     let ForPattern(binding, iterable, body, index) = first.kind.as_case::<ForPattern>()?;
     if (index.is_some()) { return none; };

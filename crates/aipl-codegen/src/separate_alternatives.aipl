@@ -51,7 +51,6 @@ import {
     LambdaParam,
     Let,
     LetElse,
-    LetMut,
     LetPattern,
     Match,
     MatchArm,
@@ -259,17 +258,12 @@ fn renamed_kind(kind: ExprKind, prefix: str, bound: #{str}) -> ExprKind {
             bindings.map(|binding| (binding.0, sub(binding.1, prefix, bound))),
             body.renamed_expr(prefix, bound),
         ),
-        Let(name, ty, value, body) => Let(
+        Let(name, ty, value, body, mutable) => Let(
             own_name(name, prefix),
             ty,
             value.renamed_expr(prefix, bound),
             body.renamed_expr(prefix, bound.union(#{name})),
-        ),
-        LetMut(name, ty, value, body) => LetMut(
-            own_name(name, prefix),
-            ty,
-            value.renamed_expr(prefix, bound),
-            body.renamed_expr(prefix, bound.union(#{name})),
+            mutable=mutable,
         ),
         // Both binders of the two-binder form shadow, and scope over the body only.
         For(name, iterable, body, index) => For(

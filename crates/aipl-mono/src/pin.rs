@@ -1611,9 +1611,7 @@ fn typed_result_lambdas(e: &mut Expr, returned: &Type) {
             }
             typed_returned_lambdas(body, ret);
         }
-        ExprKind::Let(_, _, _, rest) | ExprKind::LetMut(_, _, _, rest) => {
-            typed_result_lambdas(rest, returned)
-        }
+        ExprKind::Let(_, _, _, rest, _) => typed_result_lambdas(rest, returned),
         ExprKind::Seq(_, rest) => typed_result_lambdas(rest, returned),
         ExprKind::If(_, then, otherwise) => {
             typed_result_lambdas(then, returned);
@@ -2164,8 +2162,7 @@ impl Pinner<'_> {
     fn result_positions(e: &TExpr<It>) -> Option<Vec<&TExpr<It>>> {
         Some(match &e.kind {
             TExprKind::Seq(_, tail)
-            | TExprKind::Let(_, _, tail)
-            | TExprKind::LetMut(_, _, tail)
+            | TExprKind::Let(_, _, tail, _)
             | TExprKind::Assign(_, _, tail) => vec![tail],
             TExprKind::If(_, a, b) => vec![a, b],
             TExprKind::IfLet(arm, _, other) => vec![&arm.body, other],
@@ -2213,8 +2210,7 @@ impl Pinner<'_> {
         use aipl_syntax::ast::Exclusion;
         match &e.kind {
             TExprKind::Seq(_, tail)
-            | TExprKind::Let(_, _, tail)
-            | TExprKind::LetMut(_, _, tail)
+            | TExprKind::Let(_, _, tail, _)
             | TExprKind::Assign(_, _, tail) => self.shows(tail, x),
             TExprKind::If(_, a, b) => self.shows(a, x) && self.shows(b, x),
             TExprKind::IfLet(arm, scrutinee, other) => {
@@ -2262,8 +2258,7 @@ impl Pinner<'_> {
         };
         let found = match &e.kind {
             TExprKind::Seq(_, tail)
-            | TExprKind::Let(_, _, tail)
-            | TExprKind::LetMut(_, _, tail)
+            | TExprKind::Let(_, _, tail, _)
             | TExprKind::Assign(_, _, tail) => first(&[tail]),
             TExprKind::If(_, a, b) => first(&[a, b]),
             TExprKind::IfLet(arm, _, other) => first(&[&arm.body, other]),
@@ -3000,8 +2995,8 @@ impl Pinner<'_> {
                 }
                 self.node(K::Return(Box::new(x)), ty, e)
             }
-            ExprKind::Let(name, ann, v, body_src) | ExprKind::LetMut(name, ann, v, body_src) => {
-                let mutable = matches!(e.kind, ExprKind::LetMut(..));
+            ExprKind::Let(name, ann, v, body_src, _) => {
+                let mutable = matches!(e.kind, ExprKind::Let(.., true));
                 let bound = (|| match ann {
                     Some(t) => {
                         let names: Vec<String> = self
@@ -3093,14 +3088,19 @@ impl Pinner<'_> {
                         e,
                     );
                     let node = self.node(
-                        K::Let(Self::cell_handle(name), Box::new(made), Box::new(body)),
+                        K::Let(
+                            Self::cell_handle(name),
+                            Box::new(made),
+                            Box::new(body),
+                            false,
+                        ),
                         ty.clone(),
                         e,
                     );
                     return Ok(match temporary {
                         Some((temp, v)) => {
                             let mut outer =
-                                self.node(K::Let(temp, Box::new(v), Box::new(node)), ty, e);
+                                self.node(K::Let(temp, Box::new(v), Box::new(node), false), ty, e);
                             outer.annotation = declared;
                             outer
                         }
@@ -3108,9 +3108,9 @@ impl Pinner<'_> {
                     });
                 }
                 let kind = if mutable {
-                    K::LetMut(name.clone(), Box::new(v), Box::new(body))
+                    K::Let(name.clone(), Box::new(v), Box::new(body), true)
                 } else {
-                    K::Let(name.clone(), Box::new(v), Box::new(body))
+                    K::Let(name.clone(), Box::new(v), Box::new(body), false)
                 };
                 let mut node = self.node(kind, ty, e);
                 node.annotation = declared;
@@ -3193,7 +3193,7 @@ impl Pinner<'_> {
                             e,
                         );
                         let read = self.cell_read(&root, held, e);
-                        self.node(K::LetMut(root, Box::new(read), Box::new(assign)), ty, e)
+                        self.node(K::Let(root, Box::new(read), Box::new(assign), true), ty, e)
                     }
                     None => self.node(K::Assign(Box::new(lhs), Box::new(v), Box::new(rest)), ty, e),
                 }
@@ -4069,7 +4069,12 @@ impl Pinner<'_> {
                 at,
             );
             self.node(
-                TExprKind::Let(Self::cell_handle(&name), Box::new(made), Box::new(inner)),
+                TExprKind::Let(
+                    Self::cell_handle(&name),
+                    Box::new(made),
+                    Box::new(inner),
+                    false,
+                ),
                 ty.clone(),
                 at,
             )
@@ -5917,6 +5922,7 @@ impl Pinner<'_> {
                     Some(Type::Primitive(Primitive::U64)),
                     Box::new(node(ExprKind::Num(n))),
                     Box::new(node(ExprKind::Ident(name))),
+                    false,
                 ))
             };
             let present = MatchArm {
@@ -7458,9 +7464,7 @@ fn check_literals(e: &TExpr<Ty>, site: &Span) -> Res<()> {
     let mut result = Ok(());
     // The children a value is handed to a type as.
     let (value, every): (Option<&TExpr<Ty>>, bool) = match &e.kind {
-        TExprKind::Let(_, v, _) | TExprKind::LetMut(_, v, _) | TExprKind::Assign(_, v, _) => {
-            (Some(&**v), false)
-        }
+        TExprKind::Let(_, v, _, _) | TExprKind::Assign(_, v, _) => (Some(&**v), false),
         TExprKind::Call { .. } | TExprKind::Construct(..) | TExprKind::Return(_) => (None, true),
         _ => (None, false),
     };

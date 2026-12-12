@@ -166,7 +166,7 @@ fn node(kind: TExprKind<ConcreteType>, ty: ConcreteType, like: &Typed) -> Typed 
 /// What the `let` node `e` declares its value as, when it declares anything.
 fn declared(e: &Typed) -> Option<&ConcreteType> {
     match &e.kind {
-        TExprKind::Let(..) | TExprKind::LetMut(..) => e.annotation.as_ref(),
+        TExprKind::Let(..) => e.annotation.as_ref(),
         _ => None,
     }
 }
@@ -188,7 +188,7 @@ fn rewrite(e: &Typed, limits: &Limits, names: &mut Names) -> Typed {
         {
             push_match(scrutinee, arms, &out, &|_| None, names)
         }
-        TExprKind::Let(name, value, body) if ends_in(value, is_matchable) => {
+        TExprKind::Let(name, value, body, false) if ends_in(value, is_matchable) => {
             match_through_binding(name, declared(&out), value, body, limits, names).unwrap_or(out)
         }
         TExprKind::Field(base, field)
@@ -329,7 +329,7 @@ fn unwrap_equality(
                 let TExprKind::Ident(name) = operand.kind else {
                     unreachable!("a bound payload is read through its name")
                 };
-                rebuilt(TExprKind::Let(name, Box::new(value), Box::new(body)))
+                rebuilt(TExprKind::Let(name, Box::new(value), Box::new(body), false))
             }
             None => body,
         })
@@ -466,10 +466,9 @@ fn known(e: &Typed) -> Option<Known<'_>> {
 /// rather than duplicating the test.
 fn ends_in(e: &Typed, accepts: fn(&Known<'_>) -> bool) -> bool {
     match &e.kind {
-        TExprKind::Let(_, _, body)
-        | TExprKind::LetMut(_, _, body)
-        | TExprKind::Assign(_, _, body)
-        | TExprKind::Seq(_, body) => ends_in(body, accepts),
+        TExprKind::Let(_, _, body, _) | TExprKind::Assign(_, _, body) | TExprKind::Seq(_, body) => {
+            ends_in(body, accepts)
+        }
         TExprKind::If(_, t, f) => ends_in(t, accepts) && ends_in(f, accepts),
         TExprKind::Match(_, arms) => arms.iter().all(|a| ends_in(&a.body, accepts)),
         _ => known(e).is_some_and(|k| accepts(&k)),
@@ -479,10 +478,9 @@ fn ends_in(e: &Typed, accepts: fn(&Known<'_>) -> bool) -> bool {
 /// The leaves of `e` (which [`ends_in`] some constructor family), in order.
 fn leaves<'a>(e: &'a Typed, out: &mut Vec<&'a Typed>) {
     match &e.kind {
-        TExprKind::Let(_, _, body)
-        | TExprKind::LetMut(_, _, body)
-        | TExprKind::Assign(_, _, body)
-        | TExprKind::Seq(_, body) => leaves(body, out),
+        TExprKind::Let(_, _, body, _) | TExprKind::Assign(_, _, body) | TExprKind::Seq(_, body) => {
+            leaves(body, out)
+        }
         TExprKind::If(_, t, f) => {
             leaves(t, out);
             leaves(f, out);
@@ -505,12 +503,12 @@ fn leaves<'a>(e: &'a Typed, out: &mut Vec<&'a Typed>) {
 fn push(e: &Typed, like: &Typed, at_leaf: &mut dyn FnMut(&Typed, Known<'_>) -> Typed) -> Typed {
     let ty = like.ty.clone();
     let kind = match &e.kind {
-        TExprKind::Let(n, v, body) => {
-            TExprKind::Let(n.clone(), v.clone(), Box::new(push(body, like, at_leaf)))
-        }
-        TExprKind::LetMut(n, v, body) => {
-            TExprKind::LetMut(n.clone(), v.clone(), Box::new(push(body, like, at_leaf)))
-        }
+        TExprKind::Let(n, v, body, mutable) => TExprKind::Let(
+            n.clone(),
+            v.clone(),
+            Box::new(push(body, like, at_leaf)),
+            *mutable,
+        ),
         TExprKind::Assign(lhs, v, body) => {
             TExprKind::Assign(lhs.clone(), v.clone(), Box::new(push(body, like, at_leaf)))
         }
@@ -647,7 +645,7 @@ fn match_can_move(scrutinee: &Typed, arms: &[Arm], limits: &Limits, annotated: b
 /// arm body pushed into `e` would find in scope.
 fn bound_names(e: &Typed, out: &mut HashSet<String>) {
     match &e.kind {
-        TExprKind::Let(n, _, _) | TExprKind::LetMut(n, _, _) => {
+        TExprKind::Let(n, _, _, _) => {
             out.insert(n.clone());
         }
         TExprKind::Match(_, arms) => {
@@ -727,7 +725,8 @@ fn push_into_scrutinee(
         // as the scrutinee further down (the shape two inlined calls leave, the
         // inner one's argument binding the outer one's parameter). Follow it
         // and drop the alias; its annotation is the scrutinee's type too.
-        TExprKind::Let(alias, v, rest) if matches!(&v.kind, TExprKind::Ident(n) if n == name) => {
+        TExprKind::Let(alias, v, rest, false) if matches!(&v.kind, TExprKind::Ident(n) if n == name) =>
+        {
             let uses = uses_of(rest, alias);
             if uses.count != 1 || uses.repeated || alias == name || reads(value, alias) {
                 return None;
@@ -746,14 +745,12 @@ fn push_into_scrutinee(
         // A binding of the same name below would shadow it; the read this is
         // looking for cannot be under one. A value the pushed `value` reads
         // cannot be re-bound between either, or the move would capture it.
-        TExprKind::Let(n, v, rest) | TExprKind::LetMut(n, v, rest)
-            if n != name && !reads(value, n) =>
-        {
+        TExprKind::Let(n, v, rest, _) if n != name && !reads(value, n) => {
             let inner = Box::new(again(rest, names)?);
-            if matches!(&body.kind, TExprKind::Let(..)) {
-                TExprKind::Let(n.clone(), v.clone(), inner)
+            if matches!(&body.kind, TExprKind::Let(.., false)) {
+                TExprKind::Let(n.clone(), v.clone(), inner, false)
             } else {
-                TExprKind::LetMut(n.clone(), v.clone(), inner)
+                TExprKind::Let(n.clone(), v.clone(), inner, true)
             }
         }
         TExprKind::Assign(lhs, v, rest) => {
@@ -811,7 +808,7 @@ fn push_match(
             }
             let ty = body.ty.clone();
             let mut out = node(
-                TExprKind::Let(name, Box::new(value), Box::new(body)),
+                TExprKind::Let(name, Box::new(value), Box::new(body), false),
                 ty,
                 match_at,
             );
@@ -1058,13 +1055,14 @@ mod tests {
             "e".into(),
             Box::new(id("msg")),
             Box::new(call(Callee::Ok, vec![])),
+            false,
         ));
         let out = rewrite(
             &e(TExprKind::Try(Box::new(inner))),
             &limits(8),
             &mut Names::new(),
         );
-        let TExprKind::Let(_, _, body) = &out.kind else {
+        let TExprKind::Let(_, _, body, false) = &out.kind else {
             panic!("expected the let to survive, got {out:?}");
         };
         assert!(matches!(body.kind, TExprKind::Unit));
@@ -1111,13 +1109,15 @@ mod tests {
                 "d".into(),
                 Box::new(e(TExprKind::Int(0))),
                 Box::new(matched),
+                false,
             ))),
+            false,
         ));
         bound.annotation = Some(ConcreteType::Optional(Box::new(ConcreteType::Primitive(
             aipl_syntax::ast::Primitive::I64,
         ))));
         let out = rewrite(&bound, &limits(8), &mut Names::new());
-        let TExprKind::Let(d, _, rest) = &out.kind else {
+        let TExprKind::Let(d, _, rest, false) = &out.kind else {
             panic!("expected the `d` binding to survive, got {out:?}");
         };
         assert_eq!(d, "d");
@@ -1125,7 +1125,7 @@ mod tests {
             panic!("expected the match pushed into the `if`, got {rest:?}");
         };
         // The binder takes the annotation's payload type.
-        assert!(matches!(&t.kind, TExprKind::Let(v, p, _)
+        assert!(matches!(&t.kind, TExprKind::Let(v, p, _, false)
             if v.ends_with("_v") && matches!(&p.kind, TExprKind::Ident(x) if x == "x")
                 && p.ty == ConcreteType::Primitive(aipl_syntax::ast::Primitive::I64)));
         assert!(t.annotation.is_some());
@@ -1163,6 +1163,7 @@ mod tests {
                 call(Callee::Some, vec![id("d")]),
                 e(TExprKind::None),
             )),
+            false,
         ));
         let matched = e(TExprKind::Match(
             Box::new(scrutinee),
@@ -1189,7 +1190,7 @@ mod tests {
             panic!("expected the match pushed into the `if`, got {out:?}");
         };
         // `let x = a; b; x` — the ignored slot is still evaluated.
-        let TExprKind::Let(name, payload, body) = &t.kind else {
+        let TExprKind::Let(name, payload, body, false) = &t.kind else {
             panic!("expected `let x = a; ..`, got {t:?}");
         };
         // The arm's binder is renamed, since its body is copied to each leaf.
@@ -1252,7 +1253,7 @@ mod tests {
             vec![call(Callee::Err, vec![user("loud", vec![])]), id("r")],
         );
         let out = rewrite(&compared, &limits(8), &mut Names::new());
-        let TExprKind::Let(bound, value, body) = &out.kind else {
+        let TExprKind::Let(bound, value, body, false) = &out.kind else {
             panic!("expected the payload bound ahead of the match, got {out:?}");
         };
         assert!(
@@ -1353,7 +1354,7 @@ mod tests {
         let TExprKind::If(_, t, f) = &out.kind else {
             panic!("expected the match pushed into the `if`, got {out:?}");
         };
-        assert!(matches!(&t.kind, TExprKind::Let(_, _, body)
+        assert!(matches!(&t.kind, TExprKind::Let(_, _, body, false)
             if matches!(body.kind, TExprKind::Call { callee: Callee::Equal, .. })));
         assert!(matches!(f.kind, TExprKind::Bool(false)));
     }

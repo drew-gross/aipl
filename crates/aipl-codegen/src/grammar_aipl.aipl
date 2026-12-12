@@ -259,7 +259,6 @@ import {
     LambdaParam,
     Let,
     LetElse,
-    LetMut,
     LetPattern,
     Match,
     MatchArm,
@@ -2550,13 +2549,9 @@ fn repair_block_value(e: Expr, brace: Span) -> (Expr, Span) {
             let inner = repair_block_value(tail, brace);
             (Expr { ..e, kind: Seq(head, inner.0) }, inner.1)
         },
-        Let(name, ty, value, body) => {
+        Let(name, ty, value, body, mutable) => {
             let inner = repair_block_value(body, brace);
-            (Expr { ..e, kind: Let(name, ty, value, inner.0) }, inner.1)
-        },
-        LetMut(name, ty, value, body) => {
-            let inner = repair_block_value(body, brace);
-            (Expr { ..e, kind: LetMut(name, ty, value, inner.0) }, inner.1)
+            (Expr { ..e, kind: Let(name, ty, value, inner.0, mutable=mutable) }, inner.1)
         },
         Assign(lhs, value, body) => {
             let inner = repair_block_value(body, brace);
@@ -2613,8 +2608,8 @@ fn lower_block_tail(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 
 // ---------- lowering: statements ----------
 //
-// AIPL has no statement node. A block is a right-nested chain of the four
-// expression kinds that carry a "rest" — `Let`, `LetMut`, `Assign` and
+// AIPL has no statement node. A block is a right-nested chain of the three
+// expression kinds that carry a "rest" — `Let`, `Assign` and
 // `Seq` — so a statement is only meaningful once the rest of the block is in
 // scope. `Stmt` is the shape in between, and `wrap_stmt` is the fold.
 //
@@ -2875,7 +2870,7 @@ pub fn diverges(self: Expr) -> bool {
     match (self.kind) {
         Return(..) | Continue => true,
         Seq(first, rest) => first.diverges() || rest.diverges(),
-        Let(_, _, _, rest) | LetMut(_, _, _, rest) | Assign(_, _, rest) => rest.diverges(),
+        Let(_, _, _, rest, _) | Assign(_, _, rest) => rest.diverges(),
         If(_, then, otherwise) => then.diverges() && otherwise.diverges(),
         IfLet(arm, _, otherwise) => arm.body.diverges() && otherwise.diverges(),
         Match(_, arms) => arms.is_nonempty() && arms$body.all(diverges),
@@ -3127,7 +3122,7 @@ fn wrap_stmt(stmt: Stmt, acc: Expr) -> Expr {
         },
         SMut(name, name_span, ty, value) => {
             let span = join_spans(name_span, acc.span);
-            at(LetMut(name, ty, value, acc), span).named_at(name_span)
+            at(Let(name, ty, value, acc, mutable=true), span).named_at(name_span)
         },
         // The statement's own span, not the usual join with the rest of the
         // block: an error against this node (an immutable target, an unknown
@@ -3232,7 +3227,7 @@ fn lower_while_let(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let stop = at(Assign(at(Ident(flag), tsp), at(Bool(false), tsp), at(Num(0), tsp)), tsp);
     let step = at(IfLet(arm, scrutinee, stop), span);
     let looped = seq(at(While(at(Ident(flag), tsp), step), span), at(Unit, tsp), span);
-    ok(AStmt(SEffect(at(LetMut(flag, none, at(Bool(true), tsp), looped), span), span)))
+    ok(AStmt(SEffect(at(Let(flag, none, at(Bool(true), tsp), looped, mutable=true), span), span)))
 }
 
 fn lower_return_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {

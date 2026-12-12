@@ -289,8 +289,8 @@ pub variant ExprKind =
     | If(Expr, Expr, Expr)
     | Construct(str, FieldInit[])
     | Field(Expr, str)
-    | Let(name: str, ty: Ty?, value: Expr, body: Expr)
-    | LetMut(name: str, ty: Ty?, value: Expr, body: Expr)
+    # `let name = value; body`, or `mut name = value; body` when `mutable` is set.
+    | Let(name: str, ty: Ty?, value: Expr, body: Expr, mutable: bool = false)
     | Assign(lhs: Expr, value: Expr, body: Expr)
     # The loop's element binder, what it walks, its body, and the *index*
     # binder of the two-binder form `for (let i, x : xs)` (`none` for the plain
@@ -431,8 +431,7 @@ pub fn show_expr(self: Expr) -> str {
         If(c, t, f) => `If({c.show_expr()}, {t.show_expr()}, {f.show_expr()})`,
         Construct(name, fields) => `Construct({name}, [{show_field_inits(fields)}])`,
         Field(e, name) => `{e.show_expr()}.{name}`,
-        Let(name, ty, value, body) => `Let({name}{show_ann(ty)}, {value.show_expr()}, {body.show_expr()})`,
-        LetMut(name, ty, value, body) => `Mut({name}{show_ann(ty)}, {value.show_expr()}, {body.show_expr()})`,
+        Let(name, ty, value, body, mutable) => `{if (mutable) { "Mut" } else { "Let" }}({name}{show_ann(ty)}, {value.show_expr()}, {body.show_expr()})`,
         Assign(lhs, value, body) => `Assign({lhs.show_expr()}, {value.show_expr()}, {body.show_expr()})`,
         For(name, iterable, body, index) => match (index) {
             // Bracketed so a plain loop prints exactly as it always has and an
@@ -514,7 +513,15 @@ pub fn show_expr(self: Expr) -> str {
         )).show_expr() == "TypeArgs(f(3), [i64])",
     );
     assert(expr(Let("x", none, three, ident("x"))).show_expr() == "Let(x, 3, x)");
-    assert(expr(LetMut("x", some(i64_ty), three, ident("x"))).show_expr() == "Mut(x: i64, 3, x)");
+    assert(
+        expr(Let(
+            "x",
+            some(i64_ty),
+            three,
+            ident("x"),
+            mutable=true,
+        )).show_expr() == "Mut(x: i64, 3, x)",
+    );
     assert(
         expr(Shim("prints", [("print", "p")], three)).show_expr() == "Shim(prints, [print = p], 3)",
     );
@@ -732,8 +739,7 @@ pub fn mapped<X: cases>(
             Construct(name, inits)
         },
         Field(x, name) => Field(f(x), name),
-        Let(name, ty, value, body) => Let(name, ty, f(value), f(body)),
-        LetMut(name, ty, value, body) => LetMut(name, ty, f(value), f(body)),
+        Let(name, ty, value, body, mutable) => Let(name, ty, f(value), f(body), mutable=mutable),
         Assign(lhs, value, body) => Assign(f(lhs), f(value), f(body)),
         For(name, iterable, body, index) => For(name, f(iterable), f(body), index=index),
         While(cond, body) => While(f(cond), f(body)),
@@ -942,8 +948,7 @@ pub fn subexprs(self: Expr) -> Expr[] {
         DictLit(pairs) => pairs$to_array().join(),
         Seq(a, b)
         | Index(a, b)
-        | Let(_, _, a, b)
-        | LetMut(_, _, a, b)
+        | Let(_, _, a, b, _)
         | For(_, a, b, _)
         | LetPattern(_, a, b)
         | ForPattern(_, a, b, _)
@@ -985,8 +990,13 @@ pub fn subexprs(self: Expr) -> Expr[] {
 # binding's, and a lambda parameter's.
 pub fn promoted_annotations(self: Expr, vars: str[]) -> Expr {
     let kind = match (self.kind) {
-        Let(name, ty, value, body) => Let(name, ty$promoted(vars), value, body),
-        LetMut(name, ty, value, body) => LetMut(name, ty$promoted(vars), value, body),
+        Let(name, ty, value, body, mutable) => Let(
+            name,
+            ty$promoted(vars),
+            value,
+            body,
+            mutable=mutable,
+        ),
         Lambda(params, body, captures) => Lambda(
             params.map(|p| LambdaParam { ..p, ty: p.ty$promoted(vars) }),
             body,
@@ -1052,6 +1062,17 @@ pub fn descendants_of_kind(self: Expr, arm: Case<ExprKind>) -> Expr[] {
     let Neg(inner) = kind;
     assert(inner.show_expr() == "b");
     assert(source == "");
+})
+
+# `self` and every expression under it that is a `mut` binding, outermost first, typed as the
+# `Let` case: `body.mutable_bindings()` is a list of `Expr<Let>`, each a `mut name = value; body`.
+pub fn mutable_bindings(self: Expr) -> Expr<Let>[] {
+    self.descendants_of_kind::<Let>().filter(|node| node.kind.mutable)
+}.test({
+    let kept = expr(Let("a", none, ident("x"), ident("a"), mutable=true));
+    let wrapped = expr(Let("b", none, kept, ident("b")));
+    assert(wrapped.mutable_bindings()$show_expr() == ["Mut(a, x, a)"]);
+    assert(ident("x").mutable_bindings().is_empty());
 })
 
 # The field read `self` is, when it reads one off a plain name.
