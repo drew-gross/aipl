@@ -1418,7 +1418,7 @@ fn the_builtins_table_lists_the_operator_builtins() {
         .map(|op| aipl_syntax::operator_named_forms(op).len())
         .sum();
     assert_eq!(rows.len(), declared);
-    assert_eq!(rows.len(), 36);
+    assert_eq!(rows.len(), 39);
     for (name, operator, implementation) in &rows {
         let (declared_operator, declared_impl) =
             aipl_syntax::operator_builtin(name).unwrap_or_else(|| panic!("{name}"));

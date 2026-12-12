@@ -263,7 +263,6 @@ import {
     Match,
     MatchArm,
     Matches,
-    Neg,
     None,
     Num,
     ProviderShim,
@@ -1698,15 +1697,15 @@ fn lower_expr(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     ok(AExpr(at(Call(Spelled(op), [lhs, rhs], false, Unresolved), tsp)))
 }
 
-# `unary` — `-x`, `!x`, or the postfix it wraps. Unary `-` is the one operator
-# with no named builtin to resolve to, so it stays a node of its own; `!` is an
-# ordinary call like every other operator.
+# `unary` — `-x`, `!x`, or the postfix it wraps. Both are ordinary calls on their spelling, like
+# every other operator. A minus written directly against a digit is not this: the lexer claims
+# it as part of the number.
 fn lower_unary(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
     let inner = kid_expr(kids, 0, sp)?;
     let tsp = node.tok_span();
     let op = node.own_token_text(src);
-    if (op == "-") { return ok(AExpr(at(Neg(inner), tsp))); };
+    if (op == "-") { return ok(AExpr(at(Call(Spelled("-"), [inner], false, Unresolved), tsp))); };
     if (op == "!") { return ok(AExpr(at(Call(Spelled("!"), [inner], false, Unresolved), tsp))); };
     ok(AExpr(inner))
 }
@@ -5178,8 +5177,8 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
     // `-1` is one token: the lexer claims the sign when a digit follows it, so
     // only a *spaced* minus is the unary operator.
     assert(expr_dump("-1") == "-1");
-    assert(expr_dump("- 1") == "Neg(1)");
-    assert(expr_dump("-x") == "Neg(x)");
+    assert(expr_dump("- 1") == "-(1)");
+    assert(expr_dump("-x") == "-(x)");
 
     // Every operator is a call on its spelling — there is no operator node, and
     // nothing downstream can tell one was written.
@@ -6279,7 +6278,7 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     assert(
         program_dump(
             "import { a, - } from builtins;",
-        ) == """error: the "-" operator has no bare form; pick a semantics and import it aliased, e.g. `wrapping_sub as -` or `saturating_sub as -` or `float_sub as -` from builtins""",
+        ) == """error: the "-" operator has no bare form; pick a semantics and import it aliased, e.g. `wrapping_sub as -` or `saturating_sub as -` or `float_sub as -` or `wrapping_negate as -` or `saturating_negate as -` or `float_negate as -` from builtins""",
     );
     assert(program_dump("""import { x } from "./p.aipl";""") == `import [x] from "./p.aipl"`);
 

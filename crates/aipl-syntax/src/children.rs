@@ -148,7 +148,6 @@ impl Expr {
             | K::None
             | K::Unit => Children::none(),
             K::Shim(_, _, x)
-            | K::Neg(x)
             | K::Field(x, _)
             | K::Try(x)
             | K::Return(x)
@@ -189,7 +188,6 @@ impl Expr {
             | K::None
             | K::Unit => ChildrenMut::none(),
             K::Shim(_, _, x)
-            | K::Neg(x)
             | K::Field(x, _)
             | K::Try(x)
             | K::Return(x)

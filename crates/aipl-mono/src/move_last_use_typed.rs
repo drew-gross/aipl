@@ -506,13 +506,10 @@ fn is_composite_literal<T: TyRepr>(e: &TExpr<T>) -> bool {
 /// computed from. Conservative.
 fn scalar_valued(e: &Typed) -> bool {
     match &e.kind {
-        TExprKind::Bool(_)
-        | TExprKind::Int(_)
-        | TExprKind::Float(_)
-        | TExprKind::Char(_)
-        | TExprKind::Neg(_) => true,
+        TExprKind::Bool(_) | TExprKind::Int(_) | TExprKind::Float(_) | TExprKind::Char(_) => true,
         TExprKind::Call { callee, .. } => {
             aipl_syntax::binop_for_builtin(callee).is_some()
+                || aipl_syntax::is_negation(callee)
                 || matches!(
                     callee,
                     Callee::LogicalNot | Callee::Len | Callee::IsEmpty | Callee::IsNonempty

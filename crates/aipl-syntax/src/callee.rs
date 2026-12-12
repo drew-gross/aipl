@@ -399,6 +399,9 @@ pub enum Callee {
     LogicalAnd,
     LogicalOr,
     LogicalNot,
+    WrappingNegate,
+    SaturatingNegate,
+    FloatNegate,
     FloatAdd,
     FloatSub,
     FloatMul,
@@ -755,6 +758,9 @@ impl Callee {
         Callee::FloatGreaterThan,
         Callee::FloatLessThanOrEqual,
         Callee::FloatGreaterThanOrEqual,
+        Callee::WrappingNegate,
+        Callee::SaturatingNegate,
+        Callee::FloatNegate,
     ];
 
     /// The reserved and synthesized arms — everything
@@ -1018,6 +1024,9 @@ impl Callee {
             Callee::GatherDuplicates => "__builtin_gather_duplicates",
             Callee::Tabulate => "__builtin_tabulate",
             Callee::Pad => "__builtin_pad",
+            Callee::WrappingNegate => "__builtin_wrapping_negate",
+            Callee::SaturatingNegate => "__builtin_saturating_negate",
+            Callee::FloatNegate => "__builtin_float_negate",
             Callee::FloatAdd => "__builtin_float_add",
             Callee::FloatSub => "__builtin_float_sub",
             Callee::FloatMul => "__builtin_float_mul",

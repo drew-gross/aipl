@@ -487,7 +487,6 @@ fn lcr_expr(e: &Expr, lcr: &Lcr<'_>, scope: &mut Vec<String>) -> Expr {
             Box::new(lcr_expr(t, lcr, scope)),
             Box::new(lcr_expr(f, lcr, scope)),
         )),
-        K::Neg(x) => rw(K::Neg(Box::new(lcr_expr(x, lcr, scope)))),
         K::Field(x, f) => rw(K::Field(Box::new(lcr_expr(x, lcr, scope)), f.clone())),
         K::Try(x) => rw(K::Try(Box::new(lcr_expr(x, lcr, scope)))),
         K::Return(x) => rw(K::Return(Box::new(lcr_expr(x, lcr, scope)))),
@@ -925,7 +924,6 @@ fn lt_expr(e: &Expr, fm: &mut HashMap<String, Vec<FieldDecl>>, ord: &mut Vec<Str
         | ExprKind::None
         | ExprKind::Unit
         | ExprKind::Ident(_) => e.kind.clone(),
-        ExprKind::Neg(x) => ExprKind::Neg(Box::new(lt_expr(x, fm, ord))),
         ExprKind::Field(x, f) => ExprKind::Field(Box::new(lt_expr(x, fm, ord)), f.clone()),
         ExprKind::Try(x) => ExprKind::Try(Box::new(lt_expr(x, fm, ord))),
         ExprKind::Return(x) => ExprKind::Return(Box::new(lt_expr(x, fm, ord))),
@@ -1281,7 +1279,6 @@ impl GenericLowerer {
             K::KwArg(..) => unreachable!("keyword arguments are expanded by the loader"),
             K::TypeArgs(x, tys) => K::TypeArgs(b(self, x)?, tys.clone()),
             K::Spread(..) => unreachable!("array spreads are desugared by the loader"),
-            K::Neg(x) => K::Neg(b(self, x)?),
             K::Field(x, f) => K::Field(b(self, x)?, f.clone()),
             K::Try(x) => K::Try(b(self, x)?),
             K::Return(x) => K::Return(b(self, x)?),
@@ -4337,7 +4334,7 @@ fn collect_free(
         | ExprKind::Char(_)
         | ExprKind::None
         | ExprKind::Unit => {}
-        ExprKind::Neg(x) | ExprKind::Field(x, _) | ExprKind::Try(x) | ExprKind::Return(x) => {
+        ExprKind::Field(x, _) | ExprKind::Try(x) | ExprKind::Return(x) => {
             collect_free(x, bound, env, out, seen)
         }
         ExprKind::Seq(a, b) | ExprKind::Index(a, b) => {
@@ -5361,7 +5358,7 @@ pub(crate) fn count_ident(name: &str, e: &Expr) -> usize {
         | ExprKind::Char(_)
         | ExprKind::None
         | ExprKind::Unit => 0,
-        ExprKind::Neg(x) | ExprKind::Field(x, _) | ExprKind::Try(x) | ExprKind::Return(x) => c(x),
+        ExprKind::Field(x, _) | ExprKind::Try(x) | ExprKind::Return(x) => c(x),
         ExprKind::Seq(a, b)
         | ExprKind::Index(a, b)
         | ExprKind::Let(_, _, a, b, _)

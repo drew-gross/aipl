@@ -675,8 +675,12 @@ single-semantics ones. They used to resolve to the operator spelling itself — 
 every pass to carry two shapes for one question. That cost a silent bug:
 `aliases_or_unsafe` counted an operand as a read but a call argument as an escape.
 
-The one exception is unary `-`: it has no named builtin to resolve to, so it
-stays `ExprKind::Neg` and is gated by hand. `BinOp` survives too, but only as an
+Unary `-` is a call like the rest: `-x` is a call on the spelling `-` with one argument, and
+the unary builtins (`wrapping_negate`, `saturating_negate`, `float_negate`) are separate from
+the binary ones. A file has one `-` name, so it imports either `wrapping_sub as -` or
+`wrapping_negate as -`, and writes the other by its builtin's own name (`x.wrapping_negate()`,
+`0 - x`). A minus written against a digit is not the operator: the lexer reads `-128` as one
+integer token. `BinOp` survives too, but only as an
 opcode — the parser's precedence table, and `binop_for_builtin`, which names the
 operation behind a canonical. It is deliberately not total: the arithmetic impls
 are excluded, because `__builtin_wrapping_add` and `__builtin_saturating_add`
@@ -685,7 +689,7 @@ would both answer `Add` and the flavor would be lost.
 | operator | import as | operator | import as |
 |---|---|---|---|
 | `+` | `wrapping_add` / `saturating_add` | `==` | `equal` |
-| `-` | `wrapping_sub` / `saturating_sub` | `!=` | `not_equal` |
+| `-` | `wrapping_sub` / `saturating_sub` (binary), `wrapping_negate` / `saturating_negate` (unary) | `!=` | `not_equal` |
 | `*` | `wrapping_mul` | `<` | `less_than` |
 | `++` | `wrapping_increment` / `saturating_increment` | `>` | `greater_than` |
 | `--` | `wrapping_decrement` / `saturating_decrement` | `<=` | `less_than_or_equal` |

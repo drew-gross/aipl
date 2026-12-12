@@ -64,7 +64,7 @@ xs$f()  ≡ xs.map(|e| e.f())      xs$field  ≡ xs.map(|e| e.field)
 - Debug with `trace(expr)` (remove before handoff). `assert` works in tests only.
 
 ## Operators (import `builtin as op`)
-`+ - * ++ --`: `wrapping_add` / `saturating_add`, `wrapping_sub`.., `wrapping_mul`, `wrapping_increment`..;
+`+ - * ++ --`: `wrapping_add` / `saturating_add`, `wrapping_sub`.. (binary `-`; unary `-x` is `wrapping_negate` / `saturating_negate` / `float_negate as -`, one or the other per file; `-128` is a literal and needs neither), `wrapping_mul`, `wrapping_increment`..;
 `/` `saturating_divide`, `%` `saturating_remainder`; `== !=` `equal not_equal`; `< > <= >=` `less_than greater_than
 less_than_or_equal greater_than_or_equal`; `&& ||` `logical_and logical_or`; `!` `logical_not`. Strings and arrays are joined with templates, spread literals (`[..a, ..b]`), `push` and `extend`; there is no concat operator.
 
@@ -82,7 +82,7 @@ less_than_or_equal greater_than_or_equal`; `&& ||` `logical_and logical_or`; `!`
 - **io/terminal**: read_file_to_string write_string_to_file list_files read_line read_byte read_key execute_program clear_terminal move_to
 - **`from network`**: `http_get` (`url.http_get(timeout_seconds=30)` → `HttpResponse!Error`, effect `!http_get`; `HttpResponse { status: u16, headers: HttpHeader[], body: str }`, `HttpHeader { name, value }`; import the types from `network` too). Any response is `ok`, a 404 included; `err(message)` is no response (DNS, connect, TLS, timeout, a body that is not text). Redirects are followed, only `http`/`https`. `aipl run` builds a native binary (`--jit` for in-process); shim with `shim http_get { http_get = |url, timeout_seconds| .. }`. Example: `projects/curl`.
 - **`from json`**: parse (`Json!str`; `Json` cases Null Bool Number String Array Object(Member[]), `Member { key, value }`; numbers stay text)
-- **floats**: render (`x.render(digits=1)`: `to_str` with keyword options; digits after the point, halves to even), to_float (int to float, typed by its position, default F64) float_add float_sub float_mul float_div float_equal float_not_equal float_less_than float_greater_than float_less_than_or_equal float_greater_than_or_equal (import `name as op`; a file has one `==`, so use `equal(a, b)` for non-floats beside `float_equal as ==`; unary `-` needs `float_sub as -`; floats are not `ord`, not set/dict keys, and a struct holding one has no `==`)
+- **floats**: render (`x.render(digits=1)`: `to_str` with keyword options; digits after the point, halves to even), to_float (int to float, typed by its position, default F64) float_add float_sub float_mul float_div float_equal float_not_equal float_less_than float_greater_than float_less_than_or_equal float_greater_than_or_equal (import `name as op`; a file has one `==`, so use `equal(a, b)` for non-floats beside `float_equal as ==`; a file has one `-`, so unary `-x` needs `float_negate as -` and then subtraction is `float_sub(a, b)`, or the reverse; floats are not `ord`, not set/dict keys, and a struct holding one has no `==`)
 - **`from tabulate`**: tabulate, `Column { header, side = Right }` (`rows.tabulate(columns)` → the table as one `str`, a line per row; `side=Left` right-aligns, `Left`/`Right` come from `pad`'s exports)
 - **misc**: min max hash now_nanos measure Measurement Span
 - **floats**: `x.render(digits=2)` (fixed decimals) or `x.render(significant=2)` (significant digits: 12345 -> 12000, 1.2345 -> 1.2, 0.0012345 -> 0.0012), both half-to-even on the exact value

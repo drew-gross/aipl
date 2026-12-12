@@ -14,7 +14,7 @@ import {
     logical_not as !,
     starts_with,
 } from builtins;
-import { Expr, Field, Ident, Neg, expr, ident } from "../expr.aipl";
+import { Expr, Field, Ident, Try, expr, ident } from "../expr.aipl";
 
 # The name a place is rooted in: `p` for `p` and for `p.a.b`, and `none` for anything that is not a
 # place.
@@ -27,7 +27,7 @@ pub fn root_name(self: Expr) -> str? {
 }.test({
     assert(ident("p").root_name()? == "p");
     assert(expr(Field(expr(Field(ident("p"), "a")), "b")).root_name()? == "p");
-    assert(expr(Field(expr(Neg(ident("p"))), "a")).root_name() == none);
+    assert(expr(Field(expr(Try(ident("p"))), "a")).root_name() == none);
 })
 
 # Whether `self` and `other` name the same place, however far apart they are written: the tree
@@ -74,5 +74,5 @@ pub fn place_text(self: Expr) -> str? {
     assert(ident("p").place_text()? == "p");
     assert(expr(Field(expr(Field(ident("p"), "a")), "b")).place_text()? == "p.a.b");
     assert(expr(Field(ident("t"), "_0")).place_text()? == "t.0");
-    assert(expr(Neg(ident("p"))).place_text() == none);
+    assert(expr(Try(ident("p"))).place_text() == none);
 })

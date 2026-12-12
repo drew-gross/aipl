@@ -1681,7 +1681,6 @@ impl Expander {
                     Box::new(self.expand_expr(else_b, locals)?),
                 )
             }
-            ExprKind::Neg(x) => ExprKind::Neg(Box::new(self.expand_expr(x, locals)?)),
             ExprKind::If(c, t, f) => ExprKind::If(
                 Box::new(self.expand_expr(c, locals)?),
                 Box::new(self.expand_expr(t, locals)?),

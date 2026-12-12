@@ -2885,11 +2885,6 @@ impl Pinner<'_> {
                 }
                 None => return self.reference(e, name),
             },
-            ExprKind::Neg(x) => {
-                let x = self.expr(x)?;
-                let ty = x.ty.clone();
-                self.node(K::Neg(Box::new(x)), ty, e)
-            }
             ExprKind::None => {
                 let inner = self.fresh();
                 self.node(K::None, It::Opt(Box::new(inner)), e)
@@ -6225,6 +6220,39 @@ impl Pinner<'_> {
                 }
                 return Ok(call(vec![x], It::Arr(elem), self));
             }
+            Callee::WrappingNegate | Callee::SaturatingNegate | Callee::FloatNegate
+                if args.len() == 1 =>
+            {
+                let x = self.expr(&args[0])?;
+                let float = *callee == Callee::FloatNegate;
+                let ok = match self.table.shallow(&x.ty) {
+                    It::Prim(p) if float => p.is_float(),
+                    It::Prim(p) => p.int_signed(),
+                    // A literal takes its width from where it is used.
+                    It::Var(v) => {
+                        self.table.slots[v].kind == if float { Kind::Float } else { Kind::Int }
+                    }
+                    It::Rigid(_) => true,
+                    _ => false,
+                };
+                if !ok {
+                    let takes = if float {
+                        "an IEEE 754 float"
+                    } else {
+                        "a signed integer: an unsigned one has no negative"
+                    };
+                    return reject(
+                        format!(
+                            "\"{}\" takes {takes}, but this is {}",
+                            display(callee.name()),
+                            self.table.show(&x.ty)
+                        ),
+                        &args[0].span,
+                    );
+                }
+                let ty = x.ty.clone();
+                return Ok(call(vec![x], ty, self));
+            }
             Callee::LogicalNot if args.len() == 1 => {
                 let x = self.expr(&args[0])?;
                 self.coerce_expr(&x, &bool_ty, &x.span, "the operand of `!`")?;
@@ -7439,19 +7467,6 @@ fn check_literals(e: &TExpr<Ty>, site: &Span) -> Res<()> {
         _ => None,
     };
     match &e.kind {
-        TExprKind::Neg(inner) => {
-            if let TExprKind::Int(n) = inner.kind {
-                if let Some(name) = name(&e.ty) {
-                    if !aipl_syntax::int_fits(n.wrapping_neg(), &name) || n == i64::MIN {
-                        return reject(
-                            format!("integer literal -{n} does not fit in {name}"),
-                            site,
-                        );
-                    }
-                }
-                return Ok(());
-            }
-        }
         TExprKind::Int(n) => {
             if let Some(name) = name(&e.ty) {
                 if !aipl_syntax::int_fits(*n, &name) {

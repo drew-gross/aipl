@@ -1915,7 +1915,6 @@ pub mod ast {
         /// source. Before the loader resolves imports every source-spelled
         /// callee is a `User` — `map`, `+`, or whatever alias the file wrote.
         Call(Callee, Vec<Expr>, bool),
-        Neg(Box<Expr>),
         If(Box<Expr>, Box<Expr>, Box<Expr>),
         Construct(String, Vec<FieldInit>),
         Field(Box<Expr>, String),
@@ -2498,19 +2497,17 @@ pub fn is_float_literal(e: &ast::Expr) -> bool {
         ast::ExprKind::Float(_) => true,
         // `n.to_float()` is a float whose type is the position's to give, like a literal.
         ast::ExprKind::Call(Callee::ToFloat, ..) => true,
-        ast::ExprKind::Neg(inner) => is_float_literal(inner),
         _ => false,
     }
 }
 
-/// If `e` is a compile-time integer constant — an integer literal, possibly
-/// negated — return its value. Used to let a bare literal flow into a narrow
+/// If `e` is a compile-time integer constant — an integer literal, which the lexer reads with
+/// its sign — return its value. Used to let a bare literal flow into a narrow
 /// integer context (e.g. `i8_val == 5`) without an explicit conversion, with a
 /// range check (see [`int_fits`]).
 pub fn const_int(e: &ast::Expr) -> Option<i64> {
     match &e.kind {
         ast::ExprKind::Num(n) => Some(*n),
-        ast::ExprKind::Neg(inner) => const_int(inner).map(i64::wrapping_neg),
         _ => None,
     }
 }
@@ -2532,7 +2529,7 @@ pub fn const_int(e: &ast::Expr) -> Option<i64> {
 /// target — checked by the caller, so the diagnostic can name the offender.
 pub fn flex_int_values(e: &ast::Expr, out: &mut Vec<i64>) -> bool {
     match &e.kind {
-        ast::ExprKind::Num(_) | ast::ExprKind::Neg(_) => match const_int(e) {
+        ast::ExprKind::Num(_) => match const_int(e) {
             Some(v) => {
                 out.push(v);
                 true
@@ -2865,6 +2862,14 @@ pub fn binop_for_builtin(canonical: &Callee) -> Option<BinOp> {
     })
 }
 
+/// Whether `callee` is one of the unary negations: one operand, a result of its type.
+pub fn is_negation(callee: &Callee) -> bool {
+    matches!(
+        callee,
+        Callee::WrappingNegate | Callee::SaturatingNegate | Callee::FloatNegate
+    )
+}
+
 /// Whether `callee` is one of the IEEE 754 operations, and if so whether it yields a `bool`
 /// (a comparison) rather than a float of its operands' type (arithmetic).
 pub fn float_operation_yields_bool(callee: &Callee) -> Option<bool> {
@@ -3145,8 +3150,8 @@ fn attribute_to_file(e: Error, name: &str, sources: &[ast::FileSource]) -> Error
 ///
 /// Exhaustive on purpose: a new operator will not compile until it is given a
 /// spelling here, where the old `char` version had a `_ => "?"` fallthrough that
-/// silently rendered an unknown opcode as a question mark. Unary `Neg`/`Not`
-/// spell `-`/`!` and are not [`BinOp`]s.
+/// silently rendered an unknown opcode as a question mark. The unary `-` and `!` are calls of
+/// their builtins and are not [`BinOp`]s.
 pub fn binop_spelling(op: BinOp) -> &'static str {
     match op {
         BinOp::Add => "+",
@@ -3183,10 +3188,6 @@ pub fn collect_operators(e: &ast::Expr, out: &mut std::collections::HashSet<Stri
             for a in args {
                 collect_operators(a, out);
             }
-        }
-        K::Neg(x) => {
-            out.insert("-".to_string());
-            collect_operators(x, out);
         }
         K::Field(x, _)
         | K::Try(x)

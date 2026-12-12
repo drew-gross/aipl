@@ -173,7 +173,7 @@ fn aliases_or_unsafe<T: TyRepr>(
         | TExprKind::Char(_)
         | TExprKind::None
         | TExprKind::Unit => false,
-        TExprKind::Neg(x) | TExprKind::Field(x, _) | TExprKind::Try(x) => is_n(x) || rec(x),
+        TExprKind::Field(x, _) | TExprKind::Try(x) => is_n(x) || rec(x),
         TExprKind::Return(x) => rec_tail(x),
         TExprKind::Seq(a, b) => rec(a) || rec_tail(b),
         TExprKind::If(c, t, f) => rec(c) || rec_tail(t) || rec_tail(f),
@@ -193,7 +193,10 @@ fn aliases_or_unsafe<T: TyRepr>(
             if *fname == Callee::Move {
                 return args.iter().any(|a| !is_n(a) && rec(a));
             }
-            if aipl_syntax::binop_for_builtin(fname).is_some() || *fname == Callee::LogicalNot {
+            if aipl_syntax::binop_for_builtin(fname).is_some()
+                || aipl_syntax::is_negation(fname)
+                || *fname == Callee::LogicalNot
+            {
                 return args.iter().any(|a| !is_n(a) && rec(a));
             }
             if *method_style {

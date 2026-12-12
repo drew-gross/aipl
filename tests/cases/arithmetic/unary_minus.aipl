@@ -1,8 +1,10 @@
-import { equal as ==, wrapping_add as +, wrapping_sub as - } from builtins;
+# A file has one `-`: importing the negation as it makes `-x` the unary operator.
+
+import { equal as ==, wrapping_add as +, wrapping_negate as - } from builtins;
 
 fn neg(x: i64) -> i64 { -x }.test({
     assert(neg(5) == -5);
     assert(neg(-7) == 7);
-    // neg(5) - (-5) + neg(-7) - 7 == 0
-    assert(neg(5) + 5 + neg(-7) - 7 == 0);
+    // neg(5) + 5 + neg(-7) + -7 == 0
+    assert(neg(5) + 5 + neg(-7) + -7 == 0);
 })

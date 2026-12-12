@@ -185,7 +185,6 @@ fn fold_pinned(e: &Pinned, env: &HashMap<String, Pinned>) -> Pinned {
             args: args.iter().map(|x| fold_pinned(x, env)).collect(),
             method_style: *method_style,
         },
-        TExprKind::Neg(x) => TExprKind::Neg(f(x)),
         TExprKind::If(c, t, e2) => TExprKind::If(f(c), f(t), f(e2)),
         TExprKind::Construct(name, inits) => TExprKind::Construct(
             name.clone(),
@@ -283,10 +282,6 @@ fn binds_name_pinned(e: &Pinned, name: &str) -> bool {
 /// [`try_fold`] over the pinned tree: the folded kind and its type.
 fn try_fold_pinned(e: &Pinned) -> Option<(TExprKind<Ty>, Ty)> {
     match &e.kind {
-        TExprKind::Neg(x) => match &x.kind {
-            TExprKind::Int(n) => Some((TExprKind::Int(n.wrapping_neg()), e.ty.clone())),
-            _ => None,
-        },
         TExprKind::If(c, t, f) => {
             let taken = match c.kind {
                 TExprKind::Bool(true) => t,
@@ -307,6 +302,18 @@ fn try_fold_pinned(e: &Pinned) -> Option<(TExprKind<Ty>, Ty)> {
                     return None;
                 };
                 return Some((TExprKind::Bool(!b), e.ty.clone()));
+            }
+            if matches!(callee, Callee::WrappingNegate | Callee::SaturatingNegate) {
+                // Only a result that fits the type: where it would wrap or saturate, the
+                // operation is left to the target to do.
+                let [x] = args.as_slice() else { return None };
+                let TExprKind::Int(n) = &x.kind else {
+                    return None;
+                };
+                let Ty::Primitive(p) = &e.ty else { return None };
+                let negated = n.checked_neg()?;
+                return aipl_syntax::int_fits(negated, p.name())
+                    .then(|| (TExprKind::Int(negated), e.ty.clone()));
             }
             let [a, b] = args.as_slice() else { return None };
             if let Some(op) = aipl_syntax::binop_for_builtin(callee) {

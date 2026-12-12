@@ -73,7 +73,6 @@ import {
     MatchArm,
     Matches,
     MethodProjection,
-    Neg,
     None,
     Num,
     ProviderShim,
@@ -514,7 +513,6 @@ fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
             rewrite_expr(scrutinee, r, locals),
             rewrite_expr(otherwise, r, locals),
         ),
-        Neg(inner) => Neg(rewrite_expr(inner, r, locals)),
         If(cond, then_branch, else_branch) => If(
             rewrite_expr(cond, r, locals),
             rewrite_expr(then_branch, r, locals),

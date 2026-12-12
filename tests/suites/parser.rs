@@ -52,7 +52,7 @@ fn binop(l: Expr, op: BinOp, r: Expr) -> Expr {
 }
 
 fn neg(e: Expr) -> Expr {
-    dummy(ExprKind::Neg(Box::new(e)))
+    dummy(ExprKind::Call(Callee::User("-".into()), vec![e], false))
 }
 
 fn not(e: Expr) -> Expr {

@@ -270,6 +270,9 @@ pub variant BuiltinTag =
     | FloatGreaterThan
     | FloatLessThanOrEqual
     | FloatGreaterThanOrEqual
+    | WrappingNegate
+    | SaturatingNegate
+    | FloatNegate
     | WrappingIncrement
     | SaturatingIncrement
     | WrappingDecrement
@@ -367,6 +370,8 @@ pub struct BuiltinEntry {
     library: BuiltinLibrary = BuiltinsLibrary,
     # The operator a file imports it as (`equal as ==`), for a builtin that provides one.
     operator: str? = none,
+    # How many operands the operator form takes: `!` and the negations are unary.
+    operands: u64 = 2,
     # The builtin whose implementation an operator builtin runs when it is not its own: `++` and
     # `+=` run the plain `+`'s. See `implemented_by`.
     implementation: BuiltinTag? = none,
@@ -398,7 +403,7 @@ pub let TAGGED_ENTRIES: TaggedEntry[] = BUILTINS.keys.zip(
 pub fn operator_entries() -> TaggedEntry[] {
     TAGGED_ENTRIES.filter(|row| row.entry.operator.is_some())
 }.test({
-    assert(operator_entries()$entry$operator.collect_some().len() == 36);
+    assert(operator_entries()$entry$operator.collect_some().len() == 39);
 })
 
 # The tag of the builtin `self` calls, or none for anything that is not importable.
@@ -1773,6 +1778,7 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
     LogicalNot: BuiltinEntry {
         import_name: "logical_not",
         operator: some("!"),
+        operands: 1,
         definition: Described(
             "fn logical_not(a: bool) -> bool",
             "Whether `a` is false. Import it as the operator: `logical_not as !`.",
@@ -1858,6 +1864,33 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
             "Whether `a` is greater than or equal to `b` (false when either is NaN). Import it as the operator: `float_greater_than_or_equal as >=`.",
         ),
     },
+    WrappingNegate: BuiltinEntry {
+        import_name: "wrapping_negate",
+        operator: some("-"),
+        operands: 1,
+        definition: Described(
+            "fn wrapping_negate<T: int>(a: T) -> T",
+            "Negation that wraps around on overflow: the type's smallest value stays itself. Signed integers only. Import it as the operator: `wrapping_negate as -`; a file has one `-`, so it cannot also subtract with the operator.",
+        ),
+    },
+    SaturatingNegate: BuiltinEntry {
+        import_name: "saturating_negate",
+        operator: some("-"),
+        operands: 1,
+        definition: Described(
+            "fn saturating_negate<T: int>(a: T) -> T",
+            "Negation that stops at the type's largest value on overflow: the smallest value negates to the largest. Signed integers only. Import it as the operator: `saturating_negate as -`.",
+        ),
+    },
+    FloatNegate: BuiltinEntry {
+        import_name: "float_negate",
+        operator: some("-"),
+        operands: 1,
+        definition: Described(
+            "fn float_negate<T: float>(a: T) -> T",
+            "The IEEE 754 float with its sign flipped, which also negates zero and NaN. Import it as the operator: `float_negate as -`.",
+        ),
+    },
     WrappingIncrement: BuiltinEntry {
         import_name: "wrapping_increment",
         definition: Declared,
@@ -1933,5 +1966,5 @@ pub fn builtin_table() -> TaggedEntry[] {
     assert(BUILTINS[Reserve].library == InternalLibrary);
     assert(BUILTINS[Len].library == BuiltinsLibrary);
     // The step and compound forms, which Rust has no arm for, are left out.
-    assert(builtin_table().last()?.tag == FloatGreaterThanOrEqual);
+    assert(builtin_table().last()?.tag == FloatNegate);
 })

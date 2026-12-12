@@ -757,7 +757,6 @@ fn expr_kind(v: &FfiValue) -> R<ast::ExprKind> {
             each(at(payload, 1, case)?, expr)?,
             flag(at(payload, 2, case)?)?,
         ),
-        "Neg" => K::Neg(sub(0)?),
         "If" => K::If(sub(0)?, sub(1)?, sub(2)?),
         "Construct" => K::Construct(name(0)?, each(at(payload, 1, case)?, field_init)?),
         "Field" => K::Field(sub(0)?, name(1)?),

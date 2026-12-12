@@ -14,6 +14,7 @@ import {
     float_less_than as <,
     float_less_than_or_equal as <=,
     float_mul as *,
+    float_negate,
     float_not_equal as !=,
     float_sub as -,
     logical_not as !,
@@ -28,9 +29,8 @@ test({
     assert(to_str(a * b).equal("3.375"));
     assert(to_str(b / a).equal("1.5"));
 
-    // Unary minus is the one operator with no import of its own: `float_sub as -` lets
-    // a file negate.
-    assert(to_str(-a).equal("-1.5"));
+    // A file has one `-`, so with `float_sub as -` negation is the named `float_negate`.
+    assert(to_str(a.float_negate()).equal("-1.5"));
 
     // The comparisons.
     assert(a < b);
@@ -58,7 +58,7 @@ test({
     let infinity = one / zero;
     assert(to_str(nan).equal("NaN"));
     assert(to_str(infinity).equal("inf"));
-    assert(to_str(-infinity).equal("-inf"));
+    assert(to_str(infinity.float_negate()).equal("-inf"));
     assert(!(nan == nan));
     assert(nan != nan);
     assert(!(nan < one));
@@ -67,7 +67,7 @@ test({
     assert(!(nan >= nan));
     assert(infinity > one);
     // Negative zero is equal to zero.
-    assert(-zero == zero);
+    assert(zero.float_negate() == zero);
 })
 
 test({
@@ -86,7 +86,7 @@ test({
 // Small functions over floats are inlined into their callers, where the call's type is
 // worked out again without the checker: negation, an operation inside an optional, and a
 // comparison all have to keep their float type through it.
-fn negate(x: F64) -> F64 { -x }
+fn negate(x: F64) -> F64 { x.float_negate() }
 
 fn halve(x: F64) -> F64 { x / 2.0 }
 

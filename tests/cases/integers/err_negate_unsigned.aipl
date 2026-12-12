@@ -1,0 +1,11 @@
+# An unsigned integer has no negative, so negating one is refused.
+
+import { wrapping_negate } from builtins;
+
+fn f(x: u8) -> u8 { wrapping_negate(x) }
+--- check --compile ---
+error: "wrapping_negate" takes a signed integer: an unsigned one has no negative, but this is u8
+ --> ./tests/cases/integers/err_negate_unsigned.aipl:5:37
+  |
+5 | fn f(x: u8) -> u8 { wrapping_negate(x) }
+  |                                     ^

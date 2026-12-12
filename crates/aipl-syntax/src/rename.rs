@@ -70,7 +70,6 @@ impl Renamer {
             | ExprKind::Char(_)
             | ExprKind::None
             | ExprKind::Unit => e.kind.clone(),
-            ExprKind::Neg(x) => ExprKind::Neg(Box::new(self.go(x, map))),
             ExprKind::Try(x) => ExprKind::Try(Box::new(self.go(x, map))),
             ExprKind::Return(x) => ExprKind::Return(Box::new(self.go(x, map))),
             ExprKind::Field(x, fld) => ExprKind::Field(Box::new(self.go(x, map)), fld.clone()),

@@ -76,7 +76,6 @@ import {
     MatchArm,
     Matches,
     MethodProjection,
-    Neg,
     None,
     Num,
     ProviderShim,
@@ -109,6 +108,9 @@ fn is_infix(self: str) -> bool {
     ["+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">=", "&&", "||"].contains(self)
 }
 
+# The operators written before one operand.
+fn is_prefix(self: str) -> bool { ["!", "-"].contains(self) }
+
 # The operators of `set target op= value;`.
 fn is_compound(self: str) -> bool { ["+=", "-=", "*=", "/="].contains(self) }
 
@@ -133,7 +135,6 @@ pub fn expr_text(self: Expr) -> str {
         Index(receiver, index) => `{receiver.operand_text()}[{index.expr_text()}]`,
         Slice(receiver, start, end) => `{receiver.operand_text()}[{start.bound_text()}..{end.bound_text()}]`,
         Try(inner) => `{inner.operand_text()}?`,
-        Neg(inner) => `-{inner.operand_text()}`,
         Range(start, end) => `{start.operand_text()}..{end.operand_text()}`,
         Matches(scrutinee, arms) => `matches ({scrutinee.expr_text()}) \{ {arms$pattern$pat_text().join(sep=" | ")} \}`,
         Spread(inner) => `..{inner.expr_text()}`,
@@ -292,7 +293,7 @@ fn is_tight(self: Expr) -> bool {
         Call(name, args, _, _) => !name
             .written()
             .is_some_and(
-                |text| text.is_infix() && args.len() == 2 || text == "!" && args.len() == 1,
+                |text| text.is_infix() && args.len() == 2 || text.is_prefix() && args.len() == 1,
             ),
         Bool(..)
         | Str(..)
@@ -313,8 +314,7 @@ fn is_tight(self: Expr) -> bool {
         | SetLit(..)
         | DictLit(..)
         | Construct(..) => true,
-        Neg(..)
-        | Range(..)
+        Range(..)
         | Spread(..)
         | KwArg(..)
         | Lambda(..)
@@ -353,8 +353,8 @@ fn call_text(self: Call(written, args, method_style, callee), type_args: str) ->
         } else {
             name.plain_call_text(args, method_style, type_args)
         },
-        [operand] => if (name == "!") {
-            `!{operand.operand_text()}`
+        [operand] => if (name.is_prefix()) {
+            `{name}{operand.operand_text()}`
         } else {
             name.plain_call_text(args, method_style, type_args)
         },

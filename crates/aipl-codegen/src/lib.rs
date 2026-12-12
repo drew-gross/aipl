@@ -12339,7 +12339,6 @@ fn flex_shape(e: &Typed) -> Expr {
         TExprKind::Str(s) => ExprKind::Str(s.clone()),
         TExprKind::Ident(n) => ExprKind::Ident(n.clone()),
         TExprKind::None => ExprKind::None,
-        TExprKind::Neg(x) => ExprKind::Neg(Box::new(flex_shape(x))),
         TExprKind::Seq(_, tail) => ExprKind::Seq(Box::new(hole()), Box::new(flex_shape(tail))),
         TExprKind::Let(n, _, tail, mutable) => ExprKind::Let(
             n.clone(),
@@ -14531,10 +14530,6 @@ fn emit_const_str<M: Module>(
 fn const_scalar(e: &Typed) -> Option<(i64, Primitive)> {
     match &e.kind {
         TExprKind::Int(n) => Some((*n, Primitive::I64)),
-        TExprKind::Neg(inner) => match &inner.kind {
-            TExprKind::Int(n) => Some((n.wrapping_neg(), Primitive::I64)),
-            _ => None,
-        },
         TExprKind::Bool(b) => Some((i64::from(*b), Primitive::Bool)),
         TExprKind::Char(c) => Some((i64::from(*c), Primitive::Char)),
         _ => None,
@@ -17580,6 +17575,41 @@ fn compile_call_expr_direct<M: Module>(
             builder.ins().bxor_imm_u(v, 1),
             ConcreteType::Primitive(Primitive::Bool),
         ));
+    }
+    if aipl_syntax::is_negation(callee) {
+        let [x] = args else {
+            return Err(arity_bug(name, 1, args.len(), &span));
+        };
+        let (v, t) = compile_expr(module, builder, cx, scopes, x)?;
+        let ConcreteType::Primitive(p) = &t else {
+            return Err(Error::at(
+                format!("\"{name}\" takes a number, got {}", type_name(&t)),
+                span.clone(),
+            ));
+        };
+        let p = *p;
+        if *callee == Callee::FloatNegate {
+            // A float negates by flipping its sign bit, which also negates zero and NaN.
+            if !p.is_float() {
+                return Err(Error::at(
+                    format!("\"{name}\" takes a float, got {}", type_name(&t)),
+                    span.clone(),
+                ));
+            }
+            let f = float_from_bits(builder, v, p);
+            let negated = builder.ins().fneg(f);
+            return Ok((float_to_bits(builder, negated, p), t));
+        }
+        if !p.int_signed() {
+            return Err(Error::at(
+                format!("\"{name}\" takes a signed integer, got {}", type_name(&t)),
+                span.clone(),
+            ));
+        }
+        // `0 - x` at the operand's width, which is wrapping or saturating as the flavor says.
+        let zero = builder.ins().iconst(types::I64, 0);
+        let saturating = *callee == Callee::SaturatingNegate;
+        return Ok((emit_int_addsub(builder, zero, v, p, true, saturating), t));
     }
     if let Some(op) = aipl_syntax::binop_for_builtin(callee) {
         let [lhs, rhs] = args else {
@@ -22893,27 +22923,6 @@ fn compile_expr_inner<M: Module>(
                 v
             };
             (v, fty)
-        }
-        TExprKind::Neg(inner) => {
-            let (v, t) = compile_expr(module, builder, cx, scopes, inner)?;
-            // A float negates by flipping its sign bit, which also negates zero and NaN.
-            if let ConcreteType::Primitive(p) = &t {
-                if p.is_float() {
-                    let f = float_from_bits(builder, v, *p);
-                    let negated = builder.ins().fneg(f);
-                    return Ok((float_to_bits(builder, negated, *p), t));
-                }
-            }
-            expect_type(
-                &t,
-                &ConcreteType::Primitive(Primitive::I64),
-                "unary \"-\"",
-                inner.span.clone(),
-            )?;
-            (
-                builder.ins().ineg(v),
-                ConcreteType::Primitive(Primitive::I64),
-            )
         }
         TExprKind::If(cond, then_e, else_e) => {
             let (cond_v, cond_ty) = compile_expr(module, builder, cx, scopes, cond)?;

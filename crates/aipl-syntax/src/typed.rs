@@ -404,7 +404,6 @@ pub enum TExprKind<T: TyRepr = Ty> {
         args: Vec<TExpr<T>>,
         method_style: bool,
     },
-    Neg(Box<TExpr<T>>),
     If(Box<TExpr<T>>, Box<TExpr<T>>, Box<TExpr<T>>),
     Construct(String, Vec<TFieldInit<T>>),
     Field(Box<TExpr<T>>, String),
@@ -476,12 +475,7 @@ impl<T: TyRepr> TExpr<T> {
             | K::Ident(_)
             | K::None
             | K::Unit => {}
-            K::Shim(_, _, x)
-            | K::Neg(x)
-            | K::Field(x, _)
-            | K::Try(x)
-            | K::Return(x)
-            | K::Lambda(_, x) => f(x),
+            K::Shim(_, _, x) | K::Field(x, _) | K::Try(x) | K::Return(x) | K::Lambda(_, x) => f(x),
             K::Seq(a, b)
             | K::Index(a, b)
             | K::Let(_, a, b, _)
@@ -537,12 +531,7 @@ impl<T: TyRepr> TExpr<T> {
             | K::Ident(_)
             | K::None
             | K::Unit => {}
-            K::Shim(_, _, x)
-            | K::Neg(x)
-            | K::Field(x, _)
-            | K::Try(x)
-            | K::Return(x)
-            | K::Lambda(_, x) => f(x),
+            K::Shim(_, _, x) | K::Field(x, _) | K::Try(x) | K::Return(x) | K::Lambda(_, x) => f(x),
             K::Seq(a, b)
             | K::Index(a, b)
             | K::Let(_, a, b, _)
@@ -613,7 +602,6 @@ impl<T: TyRepr> TExpr<T> {
                 args.iter().map(TExpr::erase).collect(),
                 *method_style,
             ),
-            K::Neg(x) => ExprKind::Neg(e(x)),
             K::If(c, t, o) => ExprKind::If(e(c), e(t), e(o)),
             K::Construct(name, inits) => ExprKind::Construct(
                 name.clone(),
@@ -721,7 +709,6 @@ impl<T: TyRepr> TExpr<T> {
                 args: map_all(args, f)?,
                 method_style: *method_style,
             },
-            K::Neg(x) => K::Neg(map_one(x, f)?),
             K::If(a, b, d) => K::If(map_one(a, f)?, map_one(b, f)?, map_one(d, f)?),
             K::Construct(name, inits) => K::Construct(
                 name.clone(),

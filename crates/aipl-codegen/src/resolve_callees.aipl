@@ -75,7 +75,6 @@ import {
     MatchArm,
     Matches,
     MethodProjection,
-    Neg,
     None,
     Num,
     ProviderShim,
@@ -439,7 +438,6 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: str[]) -> Res
                 Synthesized => callee.settled(""),
             },
         ),
-        Neg(x) => Neg(x.resolved(imported, locals)),
         If(cond, then_branch, else_branch) => If(
             cond.resolved(imported, locals),
             then_branch.resolved(imported, locals),

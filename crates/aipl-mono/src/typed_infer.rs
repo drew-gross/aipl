@@ -83,7 +83,6 @@ impl Mono<'_> {
             TExprKind::Seq(first, rest) => sub(first) && sub(rest),
             TExprKind::Return(value) => sub(value),
             TExprKind::While(cond, body) => sub(cond) && sub(body),
-            TExprKind::Neg(inner) => sub(inner),
             // A loop over an array, set or string; a position, a dict and a range are each a loop of
             // their own, spelled out.
             TExprKind::For(_, _, iterable, body) => {
@@ -580,7 +579,12 @@ impl Mono<'_> {
     /// native builtin that needs no instance: the call stays as written.
     fn is_operator_call(&self, callee: &Callee, arguments: usize) -> bool {
         let name = callee.name();
-        arguments == 2
+        let operands = if aipl_syntax::is_negation(callee) {
+            1
+        } else {
+            2
+        };
+        arguments == operands
             && !self.generics.contains_key(name)
             && !self.concrete.contains_key(name)
             && (aipl_syntax::float_operation_yields_bool(callee).is_some()
@@ -592,6 +596,7 @@ impl Mono<'_> {
                         | Callee::SaturatingSub
                         | Callee::WrappingMul
                 )
+                || aipl_syntax::is_negation(callee)
                 || aipl_syntax::binop_for_builtin(callee).is_some())
     }
 

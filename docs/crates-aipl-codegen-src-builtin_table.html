@@ -1185,6 +1185,21 @@
 
             </li>
 
+            <li id="item-WrappingNegate"><code>WrappingNegate</code>
+
+
+            </li>
+
+            <li id="item-SaturatingNegate"><code>SaturatingNegate</code>
+
+
+            </li>
+
+            <li id="item-FloatNegate"><code>FloatNegate</code>
+
+
+            </li>
+
             <li id="item-WrappingIncrement"><code>WrappingIncrement</code>
 
 
@@ -1451,6 +1466,12 @@
             <li><code>operator: str? = none</code>
 
               <div class="doc"><p>The operator a file imports it as (<code>equal as ==</code>), for a builtin that provides one.</p></div>
+
+            </li>
+
+            <li><code>operands: u64 = 2</code>
+
+              <div class="doc"><p>How many operands the operator form takes: <code>!</code> and the negations are unary.</p></div>
 
             </li>
 
@@ -2711,6 +2732,7 @@
     LogicalNot: BuiltinEntry {
         import_name: &#34;logical_not&#34;,
         operator: some(&#34;!&#34;),
+        operands: 1,
         definition: Described(
             &#34;fn logical_not(a: bool) -&#62; bool&#34;,
             &#34;Whether `a` is false. Import it as the operator: `logical_not as !`.&#34;,
@@ -2794,6 +2816,33 @@
         definition: Described(
             &#34;fn float_greater_than_or_equal&#60;T: float&#62;(a: T, b: T) -&#62; bool&#34;,
             &#34;Whether `a` is greater than or equal to `b` (false when either is NaN). Import it as the operator: `float_greater_than_or_equal as &#62;=`.&#34;,
+        ),
+    },
+    WrappingNegate: BuiltinEntry {
+        import_name: &#34;wrapping_negate&#34;,
+        operator: some(&#34;-&#34;),
+        operands: 1,
+        definition: Described(
+            &#34;fn wrapping_negate&#60;T: int&#62;(a: T) -&#62; T&#34;,
+            &#34;Negation that wraps around on overflow: the type&#39;s smallest value stays itself. Signed integers only. Import it as the operator: `wrapping_negate as -`; a file has one `-`, so it cannot also subtract with the operator.&#34;,
+        ),
+    },
+    SaturatingNegate: BuiltinEntry {
+        import_name: &#34;saturating_negate&#34;,
+        operator: some(&#34;-&#34;),
+        operands: 1,
+        definition: Described(
+            &#34;fn saturating_negate&#60;T: int&#62;(a: T) -&#62; T&#34;,
+            &#34;Negation that stops at the type&#39;s largest value on overflow: the smallest value negates to the largest. Signed integers only. Import it as the operator: `saturating_negate as -`.&#34;,
+        ),
+    },
+    FloatNegate: BuiltinEntry {
+        import_name: &#34;float_negate&#34;,
+        operator: some(&#34;-&#34;),
+        operands: 1,
+        definition: Described(
+            &#34;fn float_negate&#60;T: float&#62;(a: T) -&#62; T&#34;,
+            &#34;The IEEE 754 float with its sign flipped, which also negates zero and NaN. Import it as the operator: `float_negate as -`.&#34;,
         ),
     },
     WrappingIncrement: BuiltinEntry {

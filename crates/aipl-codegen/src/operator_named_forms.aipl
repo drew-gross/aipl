@@ -4,9 +4,11 @@ import {
     distinct,
     equal as ==,
     filter,
+    find_if,
     is_empty,
     is_nonempty,
     len,
+    logical_and as &&,
 } from builtins;
 import { operator_entries } from "./builtin_table.aipl";
 
@@ -36,6 +38,34 @@ pub fn operator_named_forms(self: str) -> str[] {
     assert("wrapping_add".operator_named_forms().is_empty());
     assert("=".operator_named_forms().is_empty());
     assert("".operator_named_forms().is_empty());
+})
+
+# The named builtins that provide the operator `self` as one taking `operands` operands: the same
+# spelling is the unary and the binary `-`, each with builtins of its own.
+pub fn operator_named_forms_taking(self: str, operands: u64) -> str[] {
+    operator_entries()
+        .filter(|row| row.entry.operator == some(self) && row.entry.operands == operands)
+        $entry
+        $import_name
+}.test({
+    assert("-".operator_named_forms_taking(2) == ["wrapping_sub", "saturating_sub", "float_sub"]);
+    assert("-".operator_named_forms_taking(1) == [
+        "wrapping_negate",
+        "saturating_negate",
+        "float_negate",
+    ]);
+    assert("!".operator_named_forms_taking(1) == ["logical_not"]);
+    assert("!".operator_named_forms_taking(2).is_empty());
+})
+
+# How many operands the operator builtin named `self` takes, or none for a name that is not one.
+pub fn operator_operands(self: str) -> u64? {
+    operator_entries().find_if(|row| row.entry.import_name == self)$entry$operands
+}.test({
+    assert("wrapping_negate".operator_operands()? == 1);
+    assert("logical_not".operator_operands()? == 1);
+    assert("wrapping_sub".operator_operands()? == 2);
+    assert("len".operator_operands() == none);
 })
 
 # Every operator spelling that has named forms, in the order the table first gives them. A

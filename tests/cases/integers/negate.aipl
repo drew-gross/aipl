@@ -1,0 +1,37 @@
+# The unary negations are builtins of their own, importable by name. Each takes one operand and
+# gives its type; the wrapping one leaves the smallest value where it is and the saturating one
+# stops at the largest.
+
+import {
+    IEEE754Float64 as Float,
+    equal as ==,
+    float_equal,
+    float_negate,
+    saturating_negate,
+    wrapping_negate,
+} from builtins;
+
+test({
+    let x: i64 = 5;
+    assert(wrapping_negate(x) == -5);
+    assert(saturating_negate(x) == -5);
+    assert(x.wrapping_negate() == -5);
+
+    let small: i8 = -128;
+    assert(wrapping_negate(small) == -128);
+    assert(saturating_negate(small) == 127);
+    let narrow: i16 = 300;
+    assert(wrapping_negate(narrow) == -300);
+
+    let least: i64 = -9223372036854775808;
+    assert(wrapping_negate(least) == least);
+    assert(saturating_negate(least) == 9223372036854775807);
+
+    // A literal takes the width of where it is used.
+    let literal: i8 = wrapping_negate(7);
+    assert(literal == -7);
+
+    let one: Float = 1.5;
+    assert(float_equal(float_negate(one), -1.5));
+    assert(float_equal(float_negate(float_negate(one)), one));
+})

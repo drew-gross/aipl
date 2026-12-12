@@ -285,7 +285,6 @@ pub variant ExprKind =
     # decides from the file's imports and locals for the lints. It is last so an artifact built
     # before it decodes as it always did.
     | Call(name: CallName, args: Expr[], method_style: bool, callee: Callee)
-    | Neg(Expr)
     | If(Expr, Expr, Expr)
     | Construct(str, FieldInit[])
     | Field(Expr, str)
@@ -427,7 +426,6 @@ pub fn show_expr(self: Expr) -> str {
         Char(c) => `Char({c})`,
         Ident(n, _) => n,
         Call(name, args, method_style, callee) => show_call(name.shown(callee), args, method_style),
-        Neg(e) => `Neg({e.show_expr()})`,
         If(c, t, f) => `If({c.show_expr()}, {t.show_expr()}, {f.show_expr()})`,
         Construct(name, fields) => `Construct({name}, [{show_field_inits(fields)}])`,
         Field(e, name) => `{e.show_expr()}.{name}`,
@@ -485,7 +483,7 @@ pub fn show_expr(self: Expr) -> str {
     assert(expr(Bool(true)).show_expr() == "true");
     assert(expr(None).show_expr() == "none");
     assert(expr(Unit).show_expr() == "()");
-    assert(expr(Neg(three)).show_expr() == "Neg(3)");
+    assert(expr(Try(three)).show_expr() == "Try(3)");
     // The two call spellings, which is what `method_style` is for.
     assert(expr(Call(Spelled("+"), [three, three], false, Unresolved)).show_expr() == "+(3, 3)");
     assert(
@@ -695,8 +693,8 @@ pub fn show_binding(self: Binding) -> str {
     assert(ByStruct("P", ["x"], ["x"], true).show_binding() == "mut P { x }");
 })
 
-# `Neg(e)`: the node `map_subexprs`'s tests map with, easy to see in a dump.
-fn wrap(e: Expr) -> Expr { expr(Neg(e)) }
+# `Try(e)`: the node `map_subexprs`'s tests map with, easy to see in a dump.
+fn wrap(e: Expr) -> Expr { expr(Try(e)) }
 
 # `kind` with `f` applied to each of its direct sub-expressions, and nothing else
 # changed: not the names, types and patterns it carries, and not the sub-expressions' own
@@ -724,7 +722,6 @@ pub fn mapped<X: cases>(
         None => None,
         Unit => Unit,
         Call(name, args, method_style, callee) => Call(name, args.map(f), method_style, callee),
-        Neg(x) => Neg(f(x)),
         If(cond, then_branch, else_branch) => If(f(cond), f(then_branch), f(else_branch)),
         Construct(name, written) => {
             mut inits: (FieldInit without X throughout)[] = []; #[allow]
@@ -826,7 +823,7 @@ pub fn mapped<X: cases>(
     }
 }.test({
     // The same shape, each child wrapped.
-    assert(mapped(Neg(ident("a")), wrap) == Neg(wrap(ident("a"))));
+    assert(mapped(Try(ident("a")), wrap) == Try(wrap(ident("a"))));
     assert(mapped(Num(1), wrap) == Num(1));
 })
 
@@ -840,11 +837,11 @@ pub fn map_subexprs(self: Expr, f: (Expr) -> Expr) -> Expr {
     // A leaf has nothing to map.
     assert(ident("x").map_subexprs(wrap).show_expr() == "x");
     // Only the direct children are wrapped, not their children.
-    let call = expr(Call(Spelled("f"), [ident("a"), expr(Neg(ident("b")))], false, Unresolved));
+    let call = expr(Call(Spelled("f"), [ident("a"), expr(Try(ident("b")))], false, Unresolved));
     assert(
         call.map_subexprs(wrap).show_expr() == show_expr(expr(Call(
             Spelled("f"),
-            [expr(Neg(ident("a"))), expr(Neg(expr(Neg(ident("b")))))],
+            [expr(Try(ident("a"))), expr(Try(expr(Try(ident("b")))))],
             false,
             Unresolved,
         ))),
@@ -902,7 +899,7 @@ pub fn map_subexprs(self: Expr, f: (Expr) -> Expr) -> Expr {
         ))),
     );
     // The node's span survives.
-    assert(at(Neg(ident("x")), 3..7).map_subexprs(wrap).span == 3..7);
+    assert(at(Try(ident("x")), 3..7).map_subexprs(wrap).span == 3..7);
 })
 
 # Whether `self` is a `..xs` spread: an element of an array or set literal that
@@ -933,8 +930,7 @@ pub fn subexprs(self: Expr) -> Expr[] {
         ProviderShim(_, args, body) => [..args, body],
         MethodProjection(receiver, _, args) => [receiver, ..args],
         Range(start, end) => [start, end],
-        Neg(x)
-        | Field(x, _)
+        Field(x, _)
         | FieldProjection(x, _)
         | Interpolation(x)
         | Try(x)
@@ -1043,8 +1039,8 @@ pub struct Read { field: str, base: str }
 # `self` and every expression under it, outermost first.
 pub fn descendants(self: Expr) -> Expr[] { [self, ..self.subexprs()$descendants().join()] }.test({
     assert(ident("x").descendants() == [ident("x")]);
-    let call = expr(Call(Spelled("f"), [ident("a"), expr(Neg(ident("b")))], false, Unresolved));
-    assert(call.descendants()$show_expr() == ["f(a, Neg(b))", "a", "Neg(b)", "b"]);
+    let call = expr(Call(Spelled("f"), [ident("a"), expr(Try(ident("b")))], false, Unresolved));
+    assert(call.descendants()$show_expr() == ["f(a, Try(b))", "a", "Try(b)", "b"]);
 })
 
 # `self` and every expression under it whose kind is the case `arm`, outermost first. The case
@@ -1053,13 +1049,13 @@ pub fn descendants(self: Expr) -> Expr[] { [self, ..self.subexprs()$descendants(
 pub fn descendants_of_kind(self: Expr, arm: Case<ExprKind>) -> Expr[] {
     self.descendants().filter(|node| node.kind.case_of() == arm)
 }.test({
-    let call = expr(Call(Spelled("f"), [ident("a"), expr(Neg(ident("b")))], false, Unresolved));
+    let call = expr(Call(Spelled("f"), [ident("a"), expr(Try(ident("b")))], false, Unresolved));
     assert(call.descendants_of_kind::<Ident>()$show_expr() == ["a", "b"]);
-    assert(call.descendants_of_kind::<Neg>()$show_expr() == ["Neg(b)"]);
+    assert(call.descendants_of_kind::<Try>()$show_expr() == ["Try(b)"]);
     assert(call.descendants_of_kind::<Num>().is_empty());
     // The kind of each is taken apart as the one case.
-    let Expr { kind, source } = call.descendants_of_kind::<Neg>()[0]?;
-    let Neg(inner) = kind;
+    let Expr { kind, source } = call.descendants_of_kind::<Try>()[0]?;
+    let Try(inner) = kind;
     assert(inner.show_expr() == "b");
     assert(source == "");
 })
