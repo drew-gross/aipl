@@ -2247,6 +2247,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./lint/return_loop_find_index.aipl",
     "./lint/identity_lambda.aipl",
     "./lint/use_field_projection.aipl",
+    "./lint/collapse_field_projection.aipl",
     "./lint/map_find_if_some.aipl",
     "./lint/map_constant_repeat.aipl",
     "./lint/join_literals.aipl",

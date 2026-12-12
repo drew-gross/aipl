@@ -126,5 +126,5 @@ fn guard_hit(self: For(variable, iterable, body, index)) -> LintHit? {
 
 # Whether `self` assigns to a place that reads one of `names`.
 fn assigns_to_any(self: Expr, names: str[]) -> bool {
-    self.descendants_of_kind::<Assign>().any(|assign| assign.kind.lhs.mentions_any(names))
+    self.descendants_of_kind::<Assign>()$kind$lhs.any(|lhs| lhs.mentions_any(names))
 }

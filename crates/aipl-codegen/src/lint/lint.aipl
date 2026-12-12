@@ -24,6 +24,7 @@ import { assert_outside_test } from "./assert_outside_test.aipl";
 import { assert_some_equal } from "./assert_some_equal.aipl";
 import { case_of_equal_matches } from "./case_of_equal_matches.aipl";
 import { char_set_literal } from "./char_set_literal.aipl";
+import { collapse_field_projection } from "./collapse_field_projection.aipl";
 import { compare_empty_array } from "./compare_empty_array.aipl";
 import { compound_assign } from "./compound_assign.aipl";
 import { constant_alias } from "./constant_alias.aipl";
@@ -150,6 +151,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "return_loop_any_all", run: OfFunction(return_loop_any_all) },
         Lint { name: "identity_lambda", run: OfFunction(identity_lambda) },
         Lint { name: "use_field_projection", run: OfCall(use_field_projection) },
+        Lint { name: "collapse_field_projection", run: OfCall(collapse_field_projection) },
         Lint { name: "push_loop_zip_with", run: OfFunction(push_loop_zip_with) },
         Lint { name: "assert_some_equal", run: OfCall(assert_some_equal) },
         Lint { name: "match_assert_false_error_of", run: OfMatch(match_assert_false_error_of) },

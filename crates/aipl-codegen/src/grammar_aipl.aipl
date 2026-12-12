@@ -2878,7 +2878,7 @@ pub fn diverges(self: Expr) -> bool {
         Let(_, _, _, rest) | LetMut(_, _, _, rest) | Assign(_, _, rest) => rest.diverges(),
         If(_, then, otherwise) => then.diverges() && otherwise.diverges(),
         IfLet(arm, _, otherwise) => arm.body.diverges() && otherwise.diverges(),
-        Match(_, arms) => arms.is_nonempty() && arms.all(|a| a.body.diverges()),
+        Match(_, arms) => arms.is_nonempty() && arms$body.all(diverges),
         LetElse(arm, _, otherwise) => arm.body.diverges() && otherwise.body.diverges(),
         _ => false,
     }

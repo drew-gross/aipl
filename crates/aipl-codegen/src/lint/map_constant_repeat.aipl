@@ -127,7 +127,7 @@ fn is_constant(self: Expr, parameters: str[]) -> bool {
         Num(..) | Bool(..) | Str(..) | Char(..) | None | Unit => true,
         Ident(name, _) => !parameters.contains(name),
         Neg(inner) => inner.is_constant(parameters),
-        Construct(_, inits) => inits.all(|init| init.value.is_constant(parameters)),
+        Construct(_, inits) => inits$value.all(|value| value.is_constant(parameters)),
         ArrayLit(elements) | TupleLit(elements) => elements.all(|e| e.is_constant(parameters)),
         SetLit(elements, _) => elements.all(|e| e.is_constant(parameters)),
         DictLit(pairs) => pairs.all(

@@ -48,7 +48,7 @@ pub fn match_bool_arms_matches(self: Match(scrutinee, arms)) -> LintHit? {
     let otherwise = fallthrough.body.bool_value()?;
     if (!listed.all(|arm| arm.body.bool_value() == some(!otherwise))) { return none; };
     if (listed.any(|arm| arm.pattern.matches_binders().is_nonempty())) { return none; };
-    if (listed.any(|arm| arm.pattern.is_array_rest())) { return none; };
+    if (listed$pattern.any(is_array_rest)) { return none; };
     if (scrutinee.kind.as_case::<TupleLit>() != none) { return none; };
     let negation = if (otherwise) { "!" } else { "" };
     some(lint_message(

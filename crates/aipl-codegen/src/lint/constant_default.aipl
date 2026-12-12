@@ -24,7 +24,7 @@ import { lint_function_messages, lint_message } from "./lint_hit.aipl";
 pub fn is_constant_default(self: Expr) -> bool {
     match (self.kind) {
         Num(..) | Bool(..) | Str(..) | Char(..) | Ident(..) | None | Unit => true,
-        Construct(_, inits) => inits.all(|init| init.value.is_constant_default()),
+        Construct(_, inits) => inits$value.all(is_constant_default),
         ArrayLit(elements) | SetLit(elements, _) | TupleLit(elements) => elements.all(
             is_constant_default,
         ),

@@ -1,0 +1,153 @@
+# The `collapse_field_projection` lint: a collapsing call whose lambda reads a member of its
+# element before doing anything else.
+#
+#     assigns.any(|assign| assign.kind.lhs.mentions_any(names))
+#
+# `any`, `all` and `count_if` reduce a sequence to one value, so what each element is *called*
+# is nothing the result keeps. When the lambda starts by taking a member off its parameter
+# (`assign.kind.lhs`) and then does something with it, the member can be projected out first
+# — `assigns$kind$lhs.any(|lhs| lhs.mentions_any(names))` — and the lambda then works on what it
+# is about, with the path to it written once and in front.
+#
+# Only the shape where the lambda's whole body is one call whose receiver is the parameter taken
+# through member reads qualifies. The parameter has to appear nowhere else (`|p| p.a.f(p)` needs
+# the element), has to be unannotated, since the lambda that remains is on the member, and the
+# call is not an operator (`|p| p.a == 1` is a comparison written in place). A lambda that is
+# only member reads, `|p| p.ok`, is `use_field_projection`'s kind of thing and has no call to
+# keep. `find_if` and the like are left alone: they hand back the element, which the projection
+# would replace.
+#
+# When the call has no arguments but the member, the lambda only forwards it and the advice passes
+# the
+# function by name (`assigns$kind$lhs.any(is_empty)`).
+#
+# The hit points at the receiver, a short span that begins on the line an `#[allow]` goes on.
+
+import {
+    any,
+    as_case,
+    contains,
+    drop_first,
+    equal as ==,
+    first,
+    is_empty,
+    is_some,
+    join,
+    logical_not as !,
+    logical_or as ||,
+} from builtins;
+import { All, Any, Builtin, CountIf } from "../builtin_table.aipl";
+import { Call, Expr, Field, Ident, Lambda, synthesized_name, written } from "../expr.aipl";
+import { is_operator_name } from "../is_operator_name.aipl";
+import { operand_text } from "./expr_text.aipl";
+import { mentions_any } from "./field_uses.aipl";
+import { lint_with_unfilled } from "./lint.aipl";
+import { LintHit, shown, unfilled } from "./lint_hit.aipl";
+import { slot_shown } from "./places.aipl";
+
+# The advice for the call `self`, when it is an `any`, `all` or `count_if` whose lambda starts by
+# reading a member of its parameter.
+pub fn collapse_field_projection(self: Call) -> LintHit? {
+    let Call(_, [receiver, argument], _, Builtin(collapse)) = self else { return none; };
+    if (![Any, All, CountIf].contains(collapse)) { return none; };
+    let Lambda([parameter], body, []) = argument.kind else { return none; };
+    if (parameter.ty.is_some()) { return none; };
+    let Call(spelled, arguments, _, _) = body.kind.as_case::<Call>()?;
+    let name = spelled.written()?;
+    let target = arguments.first()?;
+    let steps = target.member_steps(parameter.synthesized_name())?;
+    if (steps.is_empty() || name.is_operator_name() || arguments
+        .drop_first()
+        .any(|other| other.mentions_any(parameter.synthesized_name()))) {
+        return none;
+    };
+    some(unfilled(
+        collapse,
+        `the lambda reads a member of each element before using it — project it first, write "{receiver.operand_text()}{steps.join()}.`,
+        if (arguments.drop_first().is_empty()) { `({name})"` } else { `(|..| ..)"` },
+        target.span,
+    ))
+}.test({
+    // Each collapsing builtin, a chain of members, and a single member.
+    assert(lint_with_unfilled(
+        "struct A { kind: K } struct K { lhs: i64 } fn f(xs: A[]) -> bool { xs.any(|a| a.kind.lhs.g(1)) }",
+        "collapse_field_projection",
+    )?.shown() == [
+        `the lambda reads a member of each element before using it — project it first, write "xs$kind$lhs.Any(|..| ..)"`,
+    ]);
+    // A call with nothing but the member is the function itself, passed by name.
+    assert(lint_with_unfilled(
+        "struct A { kind: i64 } fn f(xs: A[]) -> bool { xs.all(|a| a.kind.g()) }",
+        "collapse_field_projection",
+    )?.shown() == [
+        `the lambda reads a member of each element before using it — project it first, write "xs$kind.All(g)"`,
+    ]);
+    assert(lint_with_unfilled(
+        "struct A { kind: i64 } fn f(xs: A[]) -> u64 { xs.count_if(|a| a.kind.g()) }",
+        "collapse_field_projection",
+    )?.shown() == [
+        `the lambda reads a member of each element before using it — project it first, write "xs$kind.CountIf(g)"`,
+    ]);
+
+    // Not the shape: no member read (the call is on the element itself), only member reads and no
+    // call, an operator, the parameter used again, an annotated parameter, a body that is not one
+    // call, and a builtin that hands back the element or the projection.
+    assert(
+        lint_with_unfilled(
+            "struct A { kind: i64 } fn f(xs: A[]) -> bool { xs.any(|a| a.g(1)) }",
+            "collapse_field_projection",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "struct A { ok: bool } fn f(xs: A[]) -> bool { xs.any(|a| a.ok) }",
+            "collapse_field_projection",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "struct A { n: i64 } fn f(xs: A[]) -> bool { xs.any(|a| a.n == 1) }",
+            "collapse_field_projection",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "struct A { n: i64 } fn f(xs: A[]) -> bool { xs.any(|a| a.n.g(a)) }",
+            "collapse_field_projection",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "struct A { n: i64 } fn f(xs: A[]) -> bool { xs.any(|a: A| a.n.g()) }",
+            "collapse_field_projection",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "struct A { n: i64 } fn f(xs: A[]) -> bool { xs.any(|a| { let m = a.n; m.g() }) }",
+            "collapse_field_projection",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "struct A { n: i64 } fn f(xs: A[]) -> A? { xs.find_if(|a| a.n.g()) }",
+            "collapse_field_projection",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "struct A { n: i64 } fn f(xs: A[]) -> bool[] { xs.map(|a| a.n.g()) }",
+            "collapse_field_projection",
+        )?.is_empty(),
+    );
+})
+
+# The `$` steps for the member reads that take `parameter` to `self`, outermost last; `none` when
+# `self` is anything but `parameter` and member reads of it.
+fn member_steps(self: Expr, parameter: str) -> str[]? {
+    if (let Ident(name, _) = self.kind) {
+        return if (name == parameter) { some([]) } else { none };
+    };
+    let Field(inner, name) = self.kind.as_case::<Field>()?;
+    some([..inner.member_steps(parameter)?, `${name.slot_shown()}`])
+}

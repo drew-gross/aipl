@@ -620,7 +620,7 @@ pub fn lint_lints_filled_messages(src: str, lints: Lint[]) -> str[]!ParseFailure
 # the longhand that `any` replaces, and advising it to call `any` would have it call itself.
 fn outside_its_definition(self: Function, hits: LintHit[]) -> LintHit[] {
     if (hits.is_empty()) { return []; };
-    hits.filter(|hit| !hit.named.any(|part| part.builtin.is_builtin_named(self.name.text)))
+    hits.filter(|hit| !hit.named$builtin.any(|builtin| builtin.is_builtin_named(self.name.text)))
 }
 
 # What the function lint `lint` reports for the program `src` parses to, filled in

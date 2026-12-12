@@ -120,6 +120,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  lets change .any() to have it's argument default to id() so that you can do xs.any() when xs is bool[]. Then xs.any(|x| x.f) can lint to xs$f.any().
   better ABSOLUTE_PATH_REASON and leaves root reason
   tests/cases/imports/err_import_private.aipl should import * in the util file and make a separate test to show that we can have multiple errors
   allow the whole compiler to import internal builtins, not just other builtins. Then, stop using ../../ imports for cst, lexer, etc.
