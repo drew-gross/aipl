@@ -572,6 +572,7 @@ sets:
   support conversion to other containers
 
 parser:
+  error if te grammar becomes left recursive and starts blowing the stack
   implement fix-it suggestions using Expect
   support putting a different name in error messages e.g. "expected a doc comment..." instead of "expected a DocComment..."
   cleanup/remove nest/nest2/nest3

@@ -15,12 +15,49 @@
 
 ## Committing
 Don't ask whether to commit, and don't offer to — I always handle commits
-myself. Finish a task at the green-and-formatted state (run `cargo handoff`,
-see below) and stop there; leave the working tree uncommitted.
+myself. Finish a task at the green-and-formatted state (see "When to hand off"
+below for which check that means) and stop there; leave the working tree
+uncommitted.
+
+## When to hand off: relevant tests per change, full handoff only when warranted
+The full `cargo handoff` has become slow, so it is **not** the end of every task. A task ends at
+the checks that fit its risk:
+
+1. **Every change: run a hand-picked set of tests expected to be relevant to it.** Choose them
+   by what the change touches — the case(s) for the feature or bug, the suite module that
+   exercises the code, neighbouring cases in the same `tests/cases/<dir>/`, the `.test` blocks of
+   the `.aipl` files you edited (`cargo run -q -- check <file>`). Say in the report which tests
+   you ran and why those. Format what you touched (`cargo fmt`, `aipl check --fix <file>`).
+   A new or deleted case still needs its `#[test]` entry: run
+   `cargo test --test cases -- --ignored fill_case_tests`.
+2. **Handoff-lite, on top of that, for anything past a trivial edit.** Handoff-lite is a small
+   fixed set of the most critical tests — a quick answer to "did this break something basic?".
+   It is meant to grow: when a test proves particularly likely to reveal accidental breakage
+   (it caught a regression the targeted run missed), add it to the lite set so that risk
+   shrinks over time. Say so when you notice one. (Handoff-lite does not exist as a command yet;
+   until it does, the relevant-tests run in (1) stands in for it, and building it is the first
+   thing to do when asked or when a change plainly needs it.)
+3. **Full `cargo handoff` only for**
+   - a high-risk change (codegen, mono/optimizer passes, the runtime, refcounting, the parser or
+     formatter, anything shared by most programs);
+   - a change likely to need edits in unexpected places (a language or syntax change, a renamed
+     hook, a changed signature many callers share);
+   - or after several smaller changes have accumulated, run once for the lot.
+   Everything in the Handoff section below applies when it is run.
+4. **When the compiler change must be used by the compiler itself** (a new builtin, an entry the
+   Rust side calls, changed IR generation the dogfooded sources depend on), use the fast
+   `cargo handoff --regen-ir` rather than a full handoff to get the live artifact.
+5. **A breakage found later** (a full handoff, or anything else, goes red on something earlier
+   work caused) is handled by bisection: revert commits until the breakage disappears, run
+   handoff on that state and fix the issues, then reapply the reverted commits. Don't pay for a
+   full handoff after each small change to prevent this.
+
+A deferred full handoff is a deferred cost, not a skipped one: say plainly in the report that
+none was run, and which changes are still unvalidated by it.
 
 ## Handoff (`cargo handoff`)
-`cargo handoff` **is** the pre-handoff validation — run it once, at the end of a
-task, as the whole finish-a-task gate. It runs the finish sequence in
+`cargo handoff` **is** the pre-handoff validation — when "When to hand off" above calls for
+a full handoff, run it once, at the end, as the whole gate. It runs the finish sequence in
 dependency order and pays for the expensive regeneration steps only when a test
 run proves they're needed: `cargo fmt` + format the corpus, a discovery
 run, then (only if that surfaced fillable staleness) scoped
@@ -201,10 +238,9 @@ of the dev loop. Prefer:
   — so libtest's own name filter scopes a run, and it reports how many it ran
   and how many it filtered out)
 
-Targeted runs alone can miss regressions in unrelated areas, so they're the
-inner-loop signal, not the finish check — finish a task by running
-`cargo handoff` (see the Handoff section above), which does the full
-`cargo test` (and formatting/regeneration) for you.
+Targeted runs can miss regressions in unrelated areas, which is why handoff-lite and an
+occasional full `cargo handoff` exist — "When to hand off" above says which a task ends with.
+The full handoff does the full `cargo test` (and formatting/regeneration) for you.
 
 Let the tests do the verifying. Prefer running `cargo test` (targeted, then
 full) over reading generated artifacts, diffs, or output by hand to convince
@@ -214,10 +250,9 @@ drop into manual inspection when a test actually fails and you need to
 understand *why*, or for the rare thing no test covers.
 
 ## Formatting
-Every task ends formatted (`cargo fmt` for Rust, `aipl check --fix` for `.aipl`). You
-don't run these by hand as a separate step — `cargo handoff` (see the Handoff
-section above) formats first, then tests, so a single handoff run leaves the
-tree both green and formatted.
+Every task ends formatted (`cargo fmt` for Rust, `aipl check --fix` for `.aipl`). A full
+`cargo handoff` formats first, then tests, so a run leaves the tree both green and formatted.
+A task that ends without one (see "When to hand off") formats the files it touched itself.
 
 ## AIPL source formatting (`aipl check --fix`)
 Every checked-in `.aipl` file must be in canonical format — the `all_aipl_files_stay_formatted`

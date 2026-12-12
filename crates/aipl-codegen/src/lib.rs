@@ -8942,6 +8942,12 @@ fn define_fn<M: Module>(
         .filter(|p| p.owned)
         .map(|p| p.name.clone())
         .collect();
+    let taking_params: HashSet<String> = func
+        .params
+        .iter()
+        .filter(|p| p.owned && aipl_mono::fields_read_once(&p.name, &func.body))
+        .map(|p| p.name.clone())
+        .collect();
     // The body is checked against the *declared* return type; the *ABI* return
     // (what the signature emits) may differ for entry-style functions — a unit
     // `main` yields its i64 exit code, a mutating method its final `self`.
@@ -9015,6 +9021,7 @@ fn define_fn<M: Module>(
             builtins,
             effects: &[],
             owned_params: &owned_params,
+            taking_params: &taking_params,
             lit_ctr,
             literals,
             elem_rc,
@@ -9130,6 +9137,7 @@ fn define_fn<M: Module>(
             builtins,
             effects: &func.effects,
             owned_params: &owned_params,
+            taking_params: &taking_params,
             lit_ctr,
             literals,
             elem_rc,
@@ -15706,6 +15714,7 @@ fn define_test_fail_fn<M: Module>(
 
         let env: Env = HashMap::new();
         let owned_params: HashSet<String> = HashSet::new();
+        let taking_params: HashSet<String> = HashSet::new();
         let unit = ConcreteType::Unit;
         let no_bindings: RefCell<Vec<(String, String)>> = RefCell::new(Vec::new());
         let no_stable: HashSet<Value> = HashSet::new();
@@ -15717,6 +15726,7 @@ fn define_test_fail_fn<M: Module>(
             builtins,
             effects: &[],
             owned_params: &owned_params,
+            taking_params: &taking_params,
             lit_ctr,
             literals,
             elem_rc,
@@ -15802,6 +15812,7 @@ fn define_eq_fn<M: Module>(
         // `Cx` is irrelevant to a borrow-only comparison, so feed trivial values.
         let env: Env = HashMap::new();
         let owned_params: HashSet<String> = HashSet::new();
+        let taking_params: HashSet<String> = HashSet::new();
         let unit = ConcreteType::Unit;
         let no_bindings: RefCell<Vec<(String, String)>> = RefCell::new(Vec::new());
         let no_stable: HashSet<Value> = HashSet::new();
@@ -15812,6 +15823,7 @@ fn define_eq_fn<M: Module>(
             builtins,
             effects: &[],
             owned_params: &owned_params,
+            taking_params: &taking_params,
             lit_ctr,
             literals,
             elem_rc,
@@ -15891,6 +15903,7 @@ fn define_tostr_fn<M: Module>(
         // rest of `Cx` is irrelevant to rendering, so feed it trivial values.
         let env: Env = HashMap::new();
         let owned_params: HashSet<String> = HashSet::new();
+        let taking_params: HashSet<String> = HashSet::new();
         let unit = ConcreteType::Unit;
         // A synthesized renderer has no source-level bindings, so its legend is
         // empty (and never printed — this Cx isn't on the `define_fn` path).
@@ -15903,6 +15916,7 @@ fn define_tostr_fn<M: Module>(
             builtins,
             effects: &[],
             owned_params: &owned_params,
+            taking_params: &taking_params,
             lit_ctr,
             literals,
             elem_rc,
@@ -16095,6 +16109,11 @@ struct Cx<'a> {
     /// `p` is a move: `y` becomes exclusive and `p` is not separately dropped.
     /// Empty for a borrow instance.
     owned_params: &'a HashSet<String>,
+    /// The owned parameters whose field reads are move-outs: those a body reads only through
+    /// fields, each at most once and never in a loop or lambda. A parameter owned because it is
+    /// only handed on whole is not here — its fields stay with it for the hand-off, so a field
+    /// read borrows (and retains) instead of emptying the field.
+    taking_params: &'a HashSet<String>,
     /// Global counter for unique names of the static string literals `to_str`
     /// synthesizes (separators, struct/field labels, `some(`/`none`).
     lit_ctr: &'a Cell<u32>,
@@ -17517,6 +17536,7 @@ fn compile_call_expr_direct<M: Module>(
         builtins,
         effects: _,
         owned_params: _,
+        taking_params: _,
         lit_ctr: _,
         literals: _,
         elem_rc: _,
@@ -22319,6 +22339,7 @@ fn compile_expr_inner<M: Module>(
         builtins,
         effects: _,
         owned_params: _,
+        taking_params: _,
         lit_ctr: _,
         literals: _,
         elem_rc: _,
@@ -22811,10 +22832,12 @@ fn compile_expr_inner<M: Module>(
                 )
             })?;
             let (foff, fty) = (field.offset, field.ty.clone());
-            // A field of an *owned* struct parameter is this function's to
-            // take: mono admits a struct parameter as owned only when the body
-            // reads each heap-owning field at most once and never in a loop
-            // (`fields_read_once`), so this read is that field's move-out. The
+            // A field of an owned struct parameter whose body reads each
+            // heap-owning field at most once and never in a loop
+            // (`fields_read_once`, which `taking_params` records) is this
+            // function's to take, so this read is that field's move-out. A
+            // parameter owned only because it is handed on whole keeps its
+            // fields for the hand-off, and a read of one borrows below. The
             // field's reference goes to the result with no retain, and the
             // field is left holding the empty value of its type — null block
             // pointer, inline empty `str` — which the parameter's exit release
@@ -22822,7 +22845,7 @@ fn compile_expr_inner<M: Module>(
             // value — both released null-safely) and wide-`str` fields move;
             // an inline composite has no empty value to leave behind, so those
             // keep the borrow-and-retain below.
-            if matches!(&obj.kind, TExprKind::Ident(n) if cx.owned_params.contains(n))
+            if matches!(&obj.kind, TExprKind::Ident(n) if cx.taking_params.contains(n))
                 && needs_drop(&fty, structs)
                 && (is_str_shaped(&fty) || mut_binding_owns_slot_ref(&fty, structs))
             {

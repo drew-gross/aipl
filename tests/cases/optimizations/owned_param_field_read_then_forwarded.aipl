@@ -1,0 +1,31 @@
+# A struct parameter the body reads through a field and then hands on whole is owned because it is
+# forwarded, not because each field is read once. Its field read must borrow: the callee that
+# receives the struct reads the same field again, and a read that took the field left it empty
+# (null) for that second read. It crashed only with a second heap field (`source`) and two calls.
+
+import { equal as ==, join } from builtins;
+
+struct Node { kind: Kind, source: str }
+
+variant Kind = Leaf(i64) | Other | Branch(Node[])
+
+fn leaf(n: i64) -> Node { kind: Leaf(n), source: "" }
+
+fn children(self: Node) -> Node[] {
+    match (self.kind) {
+        Leaf(..) | Other => [],
+        Branch(nodes) => nodes,
+    }
+}
+
+fn label(self: Node) -> str { "x" }
+
+fn labels(self: Node) -> str {
+    match (self.kind) {
+        Other => "other",
+        _ => self.children()$label().join(),
+    }
+}.test({
+    assert(leaf(1).labels() == "");
+    assert(leaf(2).labels() == "");
+})

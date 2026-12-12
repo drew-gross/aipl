@@ -651,6 +651,7 @@ case_tests! {
     cases_optimizations_map_to_dict_fusion = "cases/optimizations/map_to_dict_fusion",
     cases_optimizations_map_value_or_unwraps = "cases/optimizations/map_value_or_unwraps",
     cases_optimizations_move_last_use = "cases/optimizations/move_last_use",
+    cases_optimizations_owned_param_field_read_then_forwarded = "cases/optimizations/owned_param_field_read_then_forwarded",
     cases_optimizations_owned_param_shared_result = "cases/optimizations/owned_param_shared_result",
     cases_optimizations_predicate_fusion = "cases/optimizations/predicate_fusion",
     cases_optimizations_read_only_builtin_args = "cases/optimizations/read_only_builtin_args",

@@ -70,7 +70,7 @@ mod reuse_matched_values;
 pub use known_constructor_elimination::eliminate_known_constructors_post_mono;
 pub use reuse_matched_values::reuse_matched_values;
 
-pub use move_last_use_typed::move_last_uses_post_mono;
+pub use move_last_use_typed::{fields_read_once, move_last_uses_post_mono};
 mod inline_pinned;
 mod inline_typed;
 pub mod instantiation;

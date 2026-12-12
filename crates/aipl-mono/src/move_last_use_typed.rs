@@ -66,7 +66,7 @@ fn binds<T: TyRepr>(arm: &TMatchArm<T>, name: &str) -> bool {
 
 /// Whether `body` uses `param` only as `param.f` reads, with no field read twice, in a loop, or in
 /// a lambda.
-pub(crate) fn fields_read_once<T: TyRepr>(param: &str, body: &TExpr<T>) -> bool {
+pub fn fields_read_once<T: TyRepr>(param: &str, body: &TExpr<T>) -> bool {
     let mut seen: Vec<String> = Vec::new();
     fields_read_once_into(&[param], body, false, &mut seen)
 }
