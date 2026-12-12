@@ -55,6 +55,12 @@ the checks that fit its risk:
 A deferred full handoff is a deferred cost, not a skipped one: say plainly in the report that
 none was run, and which changes are still unvalidated by it.
 
+**After each task, end the report with a brief note of everything done since the last full
+handoff** — one line per task or change, oldest first, so Drew can see what has accumulated and
+decide when the next full handoff is due. Work it out from the conversation and the uncommitted
+tree (a commit does not reset it; only a green full `cargo handoff` does). The note restarts at
+"nothing since the last handoff" after one passes.
+
 ## Handoff (`cargo handoff`)
 `cargo handoff` **is** the pre-handoff validation — when "When to hand off" above calls for
 a full handoff, run it once, at the end, as the whole gate. It runs the finish sequence in

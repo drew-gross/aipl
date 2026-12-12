@@ -158,7 +158,6 @@ misc cleanup:
   swap Callee and name field positions in Call (maybe make name optional? If inferred)
   get rid of internal_name (integrate it better but use it less)
   variant Visibility could use some cleanup, I don't think BlockCarrier needs to exist, I don't know why BenchmarkBody and BenchmarkStandin are separate, and Helper is just kinda weird.
-  ExprText's DictLit branch seems like it shouldn't need the is_empty() branch
   mentions_any should maybe just be mentions and do the intersection on the outside
   repeat's self arg should be T*
   is_infix should be determined as a property of the call

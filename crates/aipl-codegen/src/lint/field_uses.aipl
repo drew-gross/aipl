@@ -15,6 +15,7 @@ import {
     filter,
     greater_than as >,
     is_digit,
+    is_empty,
     is_some_and,
     len,
     logical_and as &&,
@@ -182,9 +183,15 @@ fn rebinds(self: Expr, name: str) -> bool {
     }
 }
 
+# The name of every bare identifier in `self`, in order, one per mention.
+pub fn identifiers(self: Expr) -> str[] { self.descendants_of_kind::<Ident>()$kind$name }.test({
+    assert(lower_aipl_block_surface("{ f(a, b) + a }")?.identifiers() == ["a", "b", "a"]);
+    assert(lower_aipl_block_surface("{ 1 }")?.identifiers().is_empty());
+})
+
 # Whether `self` mentions any of `names` as a bare identifier.
 pub fn mentions_any(self: Expr, names: str*) -> bool {
-    self.descendants_of_kind::<Ident>()$kind$name.any(|name| names.contains(name))
+    self.identifiers().any(|name| names.contains(name))
 }.test({
     fn mentions(src: str, names: str[]) -> bool!ParseError {
         ok(lower_aipl_block_surface(src)?.mentions_any(names))

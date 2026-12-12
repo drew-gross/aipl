@@ -28,7 +28,6 @@ import {
     any,
     as_case,
     collect_some,
-    contains,
     equal as ==,
     is_empty,
     is_some,
@@ -38,18 +37,9 @@ import {
     not_equal as !=,
 } from builtins;
 import { Filter } from "../builtin_table.aipl";
-import {
-    Assign,
-    Continue,
-    Expr,
-    For,
-    Ident,
-    If,
-    Seq,
-    Unit,
-    descendants_of_kind,
-} from "../expr.aipl";
+import { Assign, Continue, Expr, For, If, Seq, Unit, descendants_of_kind } from "../expr.aipl";
 import { Function } from "../item.aipl";
+import { identifiers, mentions_any } from "./field_uses.aipl";
 import { LintHit, lint_function_unfilled, shown, unfilled } from "./lint_hit.aipl";
 import { is_lambda_safe, iterable_text, lone_statement } from "./loop_shape.aipl";
 
@@ -134,12 +124,7 @@ fn guard_hit(self: For(variable, iterable, body, index)) -> LintHit? {
     ))
 }
 
-# The name of every identifier in `self`, which is every variable it reads.
-fn identifiers(self: Expr) -> str[] { self.descendants_of_kind::<Ident>()$kind$name }
-
 # Whether `self` assigns to a place that reads one of `names`.
 fn assigns_to_any(self: Expr, names: str[]) -> bool {
-    self
-        .descendants_of_kind::<Assign>()
-        .any(|assign| { assign.kind.lhs.identifiers().any(|name| names.contains(name)) })
+    self.descendants_of_kind::<Assign>().any(|assign| assign.kind.lhs.mentions_any(names))
 }
