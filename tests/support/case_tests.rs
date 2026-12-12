@@ -636,6 +636,7 @@ case_tests! {
     cases_optimizations_inline_inspected = "cases/optimizations/inline_inspected",
     cases_optimizations_inline_mutating_method = "cases/optimizations/inline_mutating_method",
     cases_optimizations_inline_small_stale_body = "cases/optimizations/inline_small_stale_body",
+    cases_optimizations_inlined_wrapper_owned_recursion = "cases/optimizations/inlined_wrapper_owned_recursion",
     cases_optimizations_inspect_only_args = "cases/optimizations/inspect_only_args",
     cases_optimizations_is_empty_keeps_push_in_place = "cases/optimizations/is_empty_keeps_push_in_place",
     cases_optimizations_join_emptiness_fusion = "cases/optimizations/join_emptiness_fusion",

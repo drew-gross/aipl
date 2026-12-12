@@ -9981,9 +9981,10 @@ fn take_field<M: Module>(
 /// struct is shared by reference, so a value a call handed back (an element
 /// `find_if` found in an array) can be read through two names, and emptying it
 /// from one would empty the other. A boxed struct is therefore taken from only
-/// when its strong count is 1 — the count is read inline from the block's
-/// header, as the runtime does — and borrowed from, with the retain a plain read
-/// takes, when it is not. Any other struct is held by value and taken as before.
+/// when its strong count is 1 and its weak count 0 — a parent of its own
+/// recursion group holds it weakly, and that parent still reads it — the counts
+/// being read inline from the block's header, as the runtime does. Otherwise it
+/// is borrowed from, with the retain a plain read takes. Any other struct is held by value and taken as before.
 fn take_or_retain_field<M: Module>(
     module: &mut M,
     builder: &mut FunctionBuilder,
@@ -10006,8 +10007,14 @@ fn take_or_retain_field<M: Module>(
         obj_ptr,
         -(REC_HEADER_SIZE as i32),
     );
+    let weak = builder
+        .ins()
+        .load(types::I64, MemFlagsData::trusted(), obj_ptr, REC_WEAK_BACK);
     let one = builder.ins().iconst(types::I64, 1);
-    let unique = builder.ins().icmp(IntCC::Equal, strong, one);
+    let zero = builder.ins().iconst(types::I64, 0);
+    let one_strong = builder.ins().icmp(IntCC::Equal, strong, one);
+    let no_weak = builder.ins().icmp(IntCC::Equal, weak, zero);
+    let unique = builder.ins().band(one_strong, no_weak);
     let take_block = builder.create_block();
     let borrow_block = builder.create_block();
     let merge = builder.create_block();

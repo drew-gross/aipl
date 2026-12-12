@@ -151,7 +151,6 @@ misc cleanup:
   lex_kinds can be simpler (no local vars)
   all the places in lint where we have an array that has to be 2 elements and one has to be X and the other Y but we don't know the order, we can sort first, which should let us do a much cleaner destructuring match
   lower ? to it's test vs. non-test form before doing optimizations so that mono doesn't have to care (inlining has a check, cx has an in_test flag)
-  why does project root need to be option?
   check_operators seems like it should be necessary, why isn't that just part of normal name resolution?
   the unclosed interpolation error got worse. Dunno how to fix since its read as opening a new interpolation, but can noodle on it.
   decide what rules and how to enforce for .aipl extension (maybe for root only with cli flag?)
@@ -397,6 +396,7 @@ bugs:
     It needs the binding held while both a scalar field and the boxed-optional field are read — reading only .next allocates 1 and balances, reading only .val elides the allocation entirely. That's presumably why recursive_struct.aipl and recursive_list.aipl never tripped it. My boxed case is reshaped to cover the boxed store path without hitting it
 
 errors:
+  calling a non-existent function is giving a "doesn't not have keyword" error and pointing at the wrong place
   add a "did you mean?" concept for e.g. when you put collect_ok instead of collect_some
   wrong type for self in method syntax should say something like that (not arg 0)
   field access on non-struct value of type i64 <--- should show which level in case of a.b.c
@@ -631,6 +631,7 @@ skills:
   make a "likely reruns" skill that describes when to preemptively run which tests to refill and avoid extra runs of handoff (note: better caching may make this partly unnecessary)
 
 lint:
+  max.is_some_and(|m| m == 1) should lint to max == some(1)
   lint against spreading an array literal #{..[1,2,3], 4} is weird
   do linting before lowering template literals to TemplateConcat calls
   some lints would work better if they knew whether an identifier was a type or a variable

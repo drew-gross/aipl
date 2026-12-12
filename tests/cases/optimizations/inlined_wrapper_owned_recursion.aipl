@@ -1,0 +1,51 @@
+# Moving a recursive node into an owned instance must not empty a node the tree still holds. The
+# first call's argument is a pattern-bound payload at its last use, so the inlined wrapper moves it
+# into the recursive function's owned instance (`names$own0`); the second call, inside a lambda, is
+# what makes the inliner emit that instance at all, and the `names` call in `main` is what makes
+# it owned. The payload is held by one local reference (strong count 1) and by its parent weakly,
+# and the instance took the node's fields out when the strong count was 1, nulling children the
+# tree still pointed at (SIGSEGV when the tree was walked again).
+#
+# The nodes go through an array on their way into the tree (`ifs[0]?`) because that is what leaves
+# each with a strong count of 1 once the builder returns; a tree written as nested literals leaves
+# each with a count of 2, and the move is refused. It needs a native build (`main`):
+# the same program passes under the JIT. `MallocScribble=1` makes a regression crash
+# deterministically.
+
+import { any, as_case, equal as ==, join, print } from builtins;
+
+struct Expr { kind: ExprKind, source: str }
+
+variant ExprKind = Name | If(Expr, Expr) | Seq(Expr, Expr)
+
+fn names_of(self: Expr) -> str[] { self.names() }
+
+fn names(self: Expr) -> str[] {
+    match (self.kind) {
+        Name => [""],
+        If(a, b) | Seq(a, b) => [a, b]$names().join(),
+    }
+}
+
+fn guard(self: Expr) -> bool? {
+    let Seq(first, _) = self.kind.as_case::<Seq>()?;
+    let If(condition, _) = first.kind.as_case::<If>()?;
+    let reads = condition.names_of();
+    some([self].any(|node| node.names_of() == reads))
+}
+
+fn name() -> Expr { kind: Name, source: "" }
+
+fn build() -> Expr? {
+    let ifs = [name(), name()];
+    let seqs = [Expr { kind: If(ifs[0]?, ifs[1]?), source: "" }, name()];
+    some(Expr { kind: Seq(seqs[0]?, seqs[1]?), source: "" })
+}
+
+fn main() !prints {
+    if (let some(tree) = build()) { print(`{tree.guard()}`); };
+    print(`{name().names()}`);
+}
+--- stdout ---
+some(false)
+[""]
