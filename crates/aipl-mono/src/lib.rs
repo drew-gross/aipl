@@ -36,6 +36,7 @@ mod fold;
 pub use fold::{fold_constants_pinned, fold_matches_pinned, fold_matches_post_mono};
 
 mod fuse_pinned;
+mod inline_loop_shaped;
 pub mod loop_shape;
 pub use appending_variants_pinned::appending_variants_pinned;
 pub use counting_variants_pinned::counting_variants_pinned;
@@ -43,6 +44,7 @@ pub use fold_extends_pinned::fold_extends_pinned;
 pub use fold_lengths_pinned::fold_lengths_pinned;
 pub use fuse_pinned::effectful_fns;
 pub use fuse_pinned::fuse_operations_pinned;
+pub use inline_loop_shaped::inline_loop_shaped_post_mono;
 pub use inline_pinned::{inline_inspected_pinned, inline_single_use_pinned, inline_small_pinned};
 pub use pinned_pipeline::retarget_int_parses_pinned;
 pub use remove_unreachable::remove_unreachable_pinned;

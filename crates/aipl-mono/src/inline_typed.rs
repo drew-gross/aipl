@@ -109,7 +109,7 @@ fn made(kind: TExprKind<ConcreteType>, ty: ConcreteType, like: &Typed) -> Typed 
 
 /// The expansion of `at`, a call whose arguments are `args`: each (freshly renamed) parameter bound
 /// to its argument by a `let` of the parameter's declared type, around `fbody`.
-fn build_inlined(
+pub(crate) fn build_inlined(
     fparams: &[InlineParam],
     fbody: &Typed,
     args: &[Typed],

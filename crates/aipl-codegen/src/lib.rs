@@ -3731,8 +3731,16 @@ fn lower_program(
         // has to be in the caller before a binding can be moved into one of
         // its arms. First round only, for the same reason as its pre-mono
         // counterpart.
-        Pass::whole_program("inline_small_post_mono", move |program| {
-            aipl_mono::inline_small_post_mono(program, max_exprs, &entry_set)
+        Pass::whole_program("inline_small_post_mono", {
+            let entry_set = entry_set.clone();
+            move |program| aipl_mono::inline_small_post_mono(program, max_exprs, &entry_set)
+        })
+        .once(),
+        // Then the loops of a pipeline, however large: a loop walking the array another loop
+        // produced is folded into its caller together with its producer, so the merge pass can
+        // see both loops in one body. First round only, like the inlining above.
+        Pass::whole_program("inline_loop_shaped_post_mono", {
+            move |program| aipl_mono::inline_loop_shaped_post_mono(program, &entry_set)
         })
         .once(),
         // Pick the arm of each `match` on a literal, over what the inlining

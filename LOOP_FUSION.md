@@ -134,16 +134,30 @@ inliners (`inline_pinned.rs`, `inline_typed.rs`, `is_inline_shape_typed`) wrap a
   elimination); the counting/appending-variant passes and the ownership passes see a block as an
   ordinary expression.
 
-### 2. Recognize and inline loop-shaped functions
+### 2. Done: loops in a pipeline are inlined
 
-- [x] `loop_shape` (`aipl-mono/src/loop_shape.rs`): reads the setup, element, body, result and
-  early-exit flag off a pinned body, or refuses it; unit-tested for each accepted and refused shape.
-- [ ] `inline_loop_shaped`: a pass beside `inline_small` that inlines calls to such functions
-  (builtins written in AIPL included), reusing `build_inlined` and `without_early_exits`.
-- [ ] Registered in the pass list; `perfmon` build-time row checked.
-- Watch: the "stale body" and "owned recursion" hazards `inline_small_stale_body.aipl` and
-  `inlined_wrapper_owned_recursion.aipl` pin; an inlined body must see the parameters as
-  *declared* types (see `build_inlined`).
+`loop_shape` (generic over the tree, `LoopParam` describes a parameter) and
+`inline_loop_shaped_post_mono` (after `inline_small_post_mono`, first round only) fold a call to a
+loop-shaped function into its caller, whatever its size, when the array it walks is another
+loop-shaped call's result. Stage 3 can rely on:
+
+- a pipeline's loops sit in one function body, the producer's `let`/`for` ahead of the consumer's,
+  joined by the intermediate array they were passed through (a `Let` of the consumer's inlined
+  parameter);
+- an early exit is a `Block`/`Break` (stage 2a), so a consumer that searches leaves its own block;
+- `tests/cases/optimizations/inline_loop_shaped.aipl` pins the function list for a user-function
+  pipeline, and `loop_fusion_pipelines.aipl` shows `any` and `collect_some` folded.
+
+What it does not cover, for stage 3 to take into account:
+
+- `map`/`filter`/`filter_map` over a *fresh* array expand into in-place intrinsics (`ArrWritable`,
+  `MapSet`, `MapResult`, `FilterDrop`/`Keep`/`Truncate`), which every inliner refuses, so such a
+  stage stays a call. The push-based expansion (receiver not fresh) is an ordinary loop and is
+  inlined. Merging through an in-place stage means giving those intrinsics a meaning the merge can
+  drop (the producer's element never lands in a buffer), or choosing the push form when the
+  receiver feeds a loop.
+- Pair rules in `fuse_operations` run before monomorphization and have already taken what they
+  match.
 
 ### 3. Merge producer loop into consumer loop
 

@@ -68,11 +68,12 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/index_map_fusion | 19 | 991 | 991 | 2665 | 10960 |
 | tests/cases/optimizations/inline_early_exit | 13 | 791 | 791 | 1008 | 4144 |
 | tests/cases/optimizations/inline_inspected | 12 | 842 | 764 | 680 | 5412 |
+| tests/cases/optimizations/inline_loop_shaped | 0 | 0 | 0 | 585 | 1280 |
 | tests/cases/optimizations/inline_mutating_method | 11 | 298 | 298 | 1192 | 3976 |
 | tests/cases/optimizations/inspect_only_args | 1 | 21 | 21 | 1487 | 1644 |
 | tests/cases/optimizations/is_empty_keeps_push_in_place | 0 | 0 | 0 | 2 | 28 |
 | tests/cases/optimizations/join_emptiness_fusion | 38 | 2558 | 2558 | 5337 | 11152 |
-| tests/cases/optimizations/loop_fusion_pipelines | 29 | 1808 | 1464 | 20632 | 15396 |
+| tests/cases/optimizations/loop_fusion_pipelines | 29 | 1808 | 1464 | 20314 | 16076 |
 | tests/cases/optimizations/loop_fusion_refusals | 16 | 1036 | 924 | 3775 | 9344 |
 | tests/cases/optimizations/loop_map_fusion | 30 | 1887 | 3919 | 20596 | 6620 |
 | tests/cases/optimizations/loop_reverse_fusion | 29 | 1746 | 3340 | 11282 | 8680 |

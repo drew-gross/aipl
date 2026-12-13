@@ -3,7 +3,7 @@
 //! The pass that inlines such functions and the one that merges the loops they leave behind both
 //! need the same description of one: which parameter is walked, what is set up before the walk,
 //! what runs for each element, and what the function answers when the walk is over. This reads it
-//! off a pinned body, or says the body is not that shape.
+//! off a body (pinned or monomorphized), or says the body is not that shape.
 //!
 //! A body has the shape when it is, in order:
 //!
@@ -18,46 +18,55 @@
 //! build a closure. Those last three would make the body something other than a function of the
 //! element and the state, which is what lets a producer's step be dropped into a consumer's.
 //!
-//! This only recognizes the shape. Inlining a loop that exits early takes a way to leave a loop
-//! that the pinned tree does not have yet, and is the inliner's concern.
+//! This only recognizes the shape; the inliner carries an early exit out of the loop.
 
 use std::collections::HashSet;
 
-use aipl_syntax::typed::{TExpr, TExprKind, TParam, Ty};
+use aipl_syntax::typed::{TExpr, TExprKind, TyRepr};
 
 use crate::typed_util::{any_child, assigned_names, mentions_free};
 
-type P = TExpr<Ty>;
+/// What the shape asks of a parameter, which is the same for a pinned function's and a
+/// monomorphized one's.
+#[derive(Clone, Copy)]
+pub struct LoopParam<'a> {
+    pub name: &'a str,
+    pub mutable: bool,
+    pub is_array: bool,
+}
 
 /// A binding made before the walk starts.
 #[derive(Debug, PartialEq)]
-pub struct Setup<'a> {
+pub struct Setup<'a, T: TyRepr> {
     pub name: &'a str,
-    pub value: &'a P,
+    pub value: &'a TExpr<T>,
     pub mutable: bool,
 }
 
 /// A body that is a loop over one of its parameters; see the module documentation.
 #[derive(Debug, PartialEq)]
-pub struct LoopShape<'a> {
+pub struct LoopShape<'a, T: TyRepr> {
     /// The index, among the function's parameters, of the array walked.
     pub param: usize,
     /// The bindings made before the walk, outermost first.
-    pub setup: Vec<Setup<'a>>,
+    pub setup: Vec<Setup<'a, T>>,
     /// The name the loop gives each element.
     pub element: &'a str,
     /// The name the loop gives each position, for the two-binder form.
     pub index: Option<&'a str>,
     /// What runs for each element.
-    pub body: &'a P,
+    pub body: &'a TExpr<T>,
     /// What the function answers when the walk is over, or `None` when the loop is the whole body.
-    pub result: Option<&'a P>,
+    pub result: Option<&'a TExpr<T>>,
     /// Whether the loop body can `return`, leaving before the array is exhausted.
     pub exits_early: bool,
 }
 
 /// The shape of `body`, a function over `params`, or `None` when it is not a loop over one.
-pub fn loop_shape<'a>(params: &[TParam], body: &'a P) -> Option<LoopShape<'a>> {
+pub fn loop_shape<'a, T: TyRepr>(
+    params: &[LoopParam<'_>],
+    body: &'a TExpr<T>,
+) -> Option<LoopShape<'a, T>> {
     let mut setup = Vec::new();
     let mut rest = body;
     while let TExprKind::Let(name, value, next, mutable) = &rest.kind {
@@ -81,8 +90,8 @@ pub fn loop_shape<'a>(params: &[TParam], body: &'a P) -> Option<LoopShape<'a>> {
     let TExprKind::Ident(walked) = &iterable.kind else {
         return None;
     };
-    let param = params.iter().position(|p| &p.name == walked)?;
-    if params[param].mutable || !matches!(params[param].ty, Ty::Array(_)) {
+    let param = params.iter().position(|p| p.name == walked)?;
+    if params[param].mutable || !params[param].is_array {
         return None;
     }
     // The array is only ever walked, so a loop merged into another can drop it.
@@ -117,26 +126,29 @@ pub fn loop_shape<'a>(params: &[TParam], body: &'a P) -> Option<LoopShape<'a>> {
 }
 
 /// Whether `e` holds a loop of its own.
-fn walks(e: &P) -> bool {
+fn walks<T: TyRepr>(e: &TExpr<T>) -> bool {
     matches!(e.kind, TExprKind::For(..) | TExprKind::While(..)) || any_child(e, walks)
 }
 
 /// Whether `e` holds a `return`.
-fn has_exit(e: &P) -> bool {
+fn has_exit<T: TyRepr>(e: &TExpr<T>) -> bool {
     matches!(e.kind, TExprKind::Return(_)) || any_child(e, has_exit)
 }
 
 /// Whether `e` holds a `?` or a closure.
-fn uses_try_or_closure(e: &P) -> bool {
+fn uses_try_or_closure<T: TyRepr>(e: &TExpr<T>) -> bool {
     matches!(e.kind, TExprKind::Try(_) | TExprKind::Lambda(..)) || any_child(e, uses_try_or_closure)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aipl_syntax::ast::{Arity, Callee, Primitive};
+    use aipl_syntax::ast::{Callee, Primitive};
+    use aipl_syntax::typed::Ty;
 
-    fn e(kind: TExprKind) -> P {
+    type P = TExpr<Ty>;
+
+    fn e(kind: TExprKind<Ty>) -> P {
         TExpr::new(kind, Ty::Unit, 0..0)
     }
 
@@ -187,15 +199,11 @@ mod tests {
         ))
     }
 
-    fn param(name: &str, ty: Ty, mutable: bool) -> TParam {
-        TParam {
-            name: name.into(),
-            name_span: Default::default(),
-            ty,
+    fn param(name: &str, ty: Ty, mutable: bool) -> LoopParam<'_> {
+        LoopParam {
+            name,
             mutable,
-            arity: Arity::One,
-            default: None,
-            implicit_some: false,
+            is_array: matches!(ty, Ty::Array(_)),
         }
     }
 
@@ -203,7 +211,7 @@ mod tests {
         Ty::Array(Box::new(Ty::Primitive(Primitive::I64)))
     }
 
-    fn xs() -> Vec<TParam> {
+    fn xs() -> Vec<LoopParam<'static>> {
         vec![param("xs", ints(), false)]
     }
 

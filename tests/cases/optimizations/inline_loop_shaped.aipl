@@ -1,0 +1,57 @@
+# Loops in a pipeline are folded into their caller, however large they are: `positives` builds an
+# array that `sum_all` walks, so both bodies end up in `total_positive` and neither is a call. A
+# loop that stands alone (`largest`, called on its own) is not in a pipeline and stays a call.
+
+import { equal as ==, greater_than as >, push, wrapping_add_assign as += } from builtins;
+
+fn positives(xs: i64[]) -> i64[] {
+    mut kept: i64[] = []; #[allow]
+    for (let x : xs) {
+        if (x > 0) { set kept.push(x); };
+    }
+    kept
+}
+
+fn sum_all(xs: i64[]) -> i64 {
+    mut total = 0;
+    for (let x : xs) {
+        set total += x;
+    }
+    total
+}
+
+fn largest(xs: i64[]) -> i64 {
+    mut best = 0;
+    for (let x : xs) {
+        if (x > best) { set best = x; };
+    }
+    best
+}
+
+fn total_positive(xs: i64[]) -> i64 { sum_all(positives(xs)) }
+
+test({
+    assert(total_positive([1, -2, 3]) == 4);
+    assert(total_positive([-1]) == 0);
+    assert(largest([3, 9, 2]) == 9);
+    assert(largest([]) == 0);
+})
+--- report ---
+allocations       0
+deallocations     0
+reallocations     0
+bytes allocated   0
+peak live bytes   0
+instructions      585
+binary size       3160 bytes (code 1280, data 472, metadata 1408)
+
+function                   calls  code bytes
+__test$__test_block_1          1         416
+aipl_array_dec                 1    external
+aipl_assert                    4    external
+aipl_test_begin                1    external
+aipl_test_end                  1    external
+aipl_test_summary              1    external
+largest                        2         148
+main                           1         104
+total_positive                 2         612
