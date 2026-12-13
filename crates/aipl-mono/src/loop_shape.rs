@@ -1,0 +1,321 @@
+//! What it means for a function to be *a loop over an array* (`LOOP_FUSION.md`).
+//!
+//! The pass that inlines such functions and the one that merges the loops they leave behind both
+//! need the same description of one: which parameter is walked, what is set up before the walk,
+//! what runs for each element, and what the function answers when the walk is over. This reads it
+//! off a pinned body, or says the body is not that shape.
+//!
+//! A body has the shape when it is, in order:
+//!
+//! 1. any number of `let` / `mut` bindings that set up state, none of which walk anything or read
+//!    the array about to be walked;
+//! 2. one `for` over a parameter of array type, which is not `mut` and is not read anywhere else;
+//! 3. optionally, the expression the function answers with once the walk is over.
+//!
+//! The loop's body may read the element, the index, the other parameters and the setup bindings,
+//! and may assign only to the setup bindings declared `mut`. It may `return`, which is how a
+//! search leaves early ([`LoopShape::exits_early`]); it may not use `?`, hold a nested loop, or
+//! build a closure. Those last three would make the body something other than a function of the
+//! element and the state, which is what lets a producer's step be dropped into a consumer's.
+//!
+//! This only recognizes the shape. Inlining a loop that exits early takes a way to leave a loop
+//! that the pinned tree does not have yet, and is the inliner's concern.
+
+use std::collections::HashSet;
+
+use aipl_syntax::typed::{TExpr, TExprKind, TParam, Ty};
+
+use crate::typed_util::{any_child, assigned_names, mentions_free};
+
+type P = TExpr<Ty>;
+
+/// A binding made before the walk starts.
+#[derive(Debug, PartialEq)]
+pub struct Setup<'a> {
+    pub name: &'a str,
+    pub value: &'a P,
+    pub mutable: bool,
+}
+
+/// A body that is a loop over one of its parameters; see the module documentation.
+#[derive(Debug, PartialEq)]
+pub struct LoopShape<'a> {
+    /// The index, among the function's parameters, of the array walked.
+    pub param: usize,
+    /// The bindings made before the walk, outermost first.
+    pub setup: Vec<Setup<'a>>,
+    /// The name the loop gives each element.
+    pub element: &'a str,
+    /// The name the loop gives each position, for the two-binder form.
+    pub index: Option<&'a str>,
+    /// What runs for each element.
+    pub body: &'a P,
+    /// What the function answers when the walk is over, or `None` when the loop is the whole body.
+    pub result: Option<&'a P>,
+    /// Whether the loop body can `return`, leaving before the array is exhausted.
+    pub exits_early: bool,
+}
+
+/// The shape of `body`, a function over `params`, or `None` when it is not a loop over one.
+pub fn loop_shape<'a>(params: &[TParam], body: &'a P) -> Option<LoopShape<'a>> {
+    let mut setup = Vec::new();
+    let mut rest = body;
+    while let TExprKind::Let(name, value, next, mutable) = &rest.kind {
+        if walks(value) || has_exit(value) {
+            return None;
+        }
+        setup.push(Setup {
+            name,
+            value,
+            mutable: *mutable,
+        });
+        rest = next;
+    }
+    let (walk, result) = match &rest.kind {
+        TExprKind::Seq(first, after) => (&**first, Some(&**after)),
+        _ => (rest, None),
+    };
+    let TExprKind::For(element, index, iterable, loop_body) = &walk.kind else {
+        return None;
+    };
+    let TExprKind::Ident(walked) = &iterable.kind else {
+        return None;
+    };
+    let param = params.iter().position(|p| &p.name == walked)?;
+    if params[param].mutable || !matches!(params[param].ty, Ty::Array(_)) {
+        return None;
+    }
+    // The array is only ever walked, so a loop merged into another can drop it.
+    if setup.iter().any(|s| mentions_free(s.value, walked))
+        || mentions_free(loop_body, walked)
+        || result.is_some_and(|r| mentions_free(r, walked))
+    {
+        return None;
+    }
+    if walks(loop_body)
+        || uses_try_or_closure(loop_body)
+        || result.is_some_and(|r| walks(r) || has_exit(r) || uses_try_or_closure(r))
+    {
+        return None;
+    }
+    // The body changes only the state the setup made, never a parameter or the element.
+    let state: HashSet<&str> = setup.iter().filter(|s| s.mutable).map(|s| s.name).collect();
+    let mut assigned = HashSet::new();
+    assigned_names(loop_body, &mut assigned);
+    if assigned.iter().any(|name| !state.contains(name.as_str())) {
+        return None;
+    }
+    Some(LoopShape {
+        param,
+        setup,
+        element,
+        index: index.as_deref(),
+        body: loop_body,
+        result,
+        exits_early: has_exit(loop_body),
+    })
+}
+
+/// Whether `e` holds a loop of its own.
+fn walks(e: &P) -> bool {
+    matches!(e.kind, TExprKind::For(..) | TExprKind::While(..)) || any_child(e, walks)
+}
+
+/// Whether `e` holds a `return`.
+fn has_exit(e: &P) -> bool {
+    matches!(e.kind, TExprKind::Return(_)) || any_child(e, has_exit)
+}
+
+/// Whether `e` holds a `?` or a closure.
+fn uses_try_or_closure(e: &P) -> bool {
+    matches!(e.kind, TExprKind::Try(_) | TExprKind::Lambda(..)) || any_child(e, uses_try_or_closure)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use aipl_syntax::ast::{Arity, Callee, Primitive};
+
+    fn e(kind: TExprKind) -> P {
+        TExpr::new(kind, Ty::Unit, 0..0)
+    }
+
+    fn id(name: &str) -> P {
+        e(TExprKind::Ident(name.into()))
+    }
+
+    fn int(n: i64) -> P {
+        e(TExprKind::Int(n))
+    }
+
+    fn call(callee: &str, args: Vec<P>) -> P {
+        e(TExprKind::Call {
+            callee: Callee::User(callee.into()),
+            type_args: Vec::new(),
+            args,
+            method_style: false,
+        })
+    }
+
+    fn seq(first: P, rest: P) -> P {
+        e(TExprKind::Seq(Box::new(first), Box::new(rest)))
+    }
+
+    fn bind(name: &str, value: P, rest: P, mutable: bool) -> P {
+        e(TExprKind::Let(
+            name.into(),
+            Box::new(value),
+            Box::new(rest),
+            mutable,
+        ))
+    }
+
+    fn set(name: &str, value: P, rest: P) -> P {
+        e(TExprKind::Assign(
+            Box::new(id(name)),
+            Box::new(value),
+            Box::new(rest),
+        ))
+    }
+
+    fn walk(over: &str, body: P) -> P {
+        e(TExprKind::For(
+            "x".into(),
+            None,
+            Box::new(id(over)),
+            Box::new(body),
+        ))
+    }
+
+    fn param(name: &str, ty: Ty, mutable: bool) -> TParam {
+        TParam {
+            name: name.into(),
+            name_span: Default::default(),
+            ty,
+            mutable,
+            arity: Arity::One,
+            default: None,
+            implicit_some: false,
+        }
+    }
+
+    fn ints() -> Ty {
+        Ty::Array(Box::new(Ty::Primitive(Primitive::I64)))
+    }
+
+    fn xs() -> Vec<TParam> {
+        vec![param("xs", ints(), false)]
+    }
+
+    fn counting() -> P {
+        bind(
+            "n",
+            int(0),
+            seq(
+                walk(
+                    "xs",
+                    set("n", call("add", vec![id("n"), id("x")]), e(TExprKind::Unit)),
+                ),
+                id("n"),
+            ),
+            true,
+        )
+    }
+
+    #[test]
+    fn a_counting_loop_is_a_shape() {
+        let body = counting();
+        let shape = loop_shape(&xs(), &body).expect("a loop");
+        assert_eq!(shape.param, 0);
+        assert_eq!(shape.element, "x");
+        assert_eq!(shape.setup.len(), 1);
+        assert_eq!(shape.setup[0].name, "n");
+        assert!(shape.setup[0].mutable);
+        assert!(shape.result.is_some());
+        assert!(!shape.exits_early);
+    }
+
+    #[test]
+    fn a_loop_that_is_the_whole_body_has_no_result() {
+        let body = walk("xs", call("each", vec![id("x")]));
+        let shape = loop_shape(&xs(), &body).expect("a loop");
+        assert!(shape.setup.is_empty());
+        assert!(shape.result.is_none());
+    }
+
+    #[test]
+    fn a_search_that_returns_exits_early() {
+        let found = e(TExprKind::Return(Box::new(id("x"))));
+        let body = seq(walk("xs", found), e(TExprKind::None));
+        assert!(loop_shape(&xs(), &body).expect("a loop").exits_early);
+    }
+
+    #[test]
+    fn the_walked_parameter_may_come_anywhere_in_the_list() {
+        let params = vec![
+            param("bound", Ty::Primitive(Primitive::I64), false),
+            xs()[0].clone(),
+        ];
+        let body = walk("xs", call("each", vec![id("x"), id("bound")]));
+        assert_eq!(loop_shape(&params, &body).expect("a loop").param, 1);
+    }
+
+    #[test]
+    fn a_body_that_does_not_end_in_a_loop_is_not_a_shape() {
+        assert!(loop_shape(&xs(), &call("f", vec![id("xs")])).is_none());
+        // Work before the loop that is not a binding.
+        let body = seq(
+            call("warm", vec![]),
+            walk("xs", call("each", vec![id("x")])),
+        );
+        assert!(loop_shape(&xs(), &body).is_none());
+    }
+
+    #[test]
+    fn what_is_walked_must_be_a_parameter_only_walked() {
+        // A local array.
+        let local = bind("ys", call("make", vec![]), walk("ys", id("x")), false);
+        assert!(loop_shape(&xs(), &local).is_none());
+        // Read again after the walk, so the array cannot be dropped.
+        let reread = seq(walk("xs", id("x")), call("len", vec![id("xs")]));
+        assert!(loop_shape(&xs(), &reread).is_none());
+        // A parameter that is changed, or that is not an array.
+        assert!(loop_shape(&[param("xs", ints(), true)], &walk("xs", id("x"))).is_none());
+        let not_array = [param("xs", Ty::Primitive(Primitive::I64), false)];
+        assert!(loop_shape(&not_array, &walk("xs", id("x"))).is_none());
+    }
+
+    #[test]
+    fn the_body_changes_only_the_state_the_setup_made() {
+        // An accumulator not declared `mut`, and a parameter.
+        let frozen = bind(
+            "n",
+            int(0),
+            seq(walk("xs", set("n", id("x"), e(TExprKind::Unit))), id("n")),
+            false,
+        );
+        assert!(loop_shape(&xs(), &frozen).is_none());
+        let params = vec![
+            xs()[0].clone(),
+            param("total", Ty::Primitive(Primitive::I64), true),
+        ];
+        let body = walk("xs", set("total", id("x"), e(TExprKind::Unit)));
+        assert!(loop_shape(&params, &body).is_none());
+    }
+
+    #[test]
+    fn nested_loops_try_and_closures_are_not_a_shape() {
+        let nested = walk(
+            "xs",
+            e(TExprKind::While(Box::new(id("x")), Box::new(id("x")))),
+        );
+        assert!(loop_shape(&xs(), &nested).is_none());
+        let tried = walk("xs", e(TExprKind::Try(Box::new(id("x")))));
+        assert!(loop_shape(&xs(), &tried).is_none());
+        let closure = walk("xs", e(TExprKind::Lambda(Vec::new(), Box::new(id("x")))));
+        assert!(loop_shape(&xs(), &closure).is_none());
+        // A setup binding that itself walks.
+        let setup_walks = bind("n", walk("xs", id("x")), walk("xs", id("x")), false);
+        assert!(loop_shape(&xs(), &setup_walks).is_none());
+    }
+}

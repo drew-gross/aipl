@@ -100,7 +100,7 @@ most of the pair rules, and extend to user-written functions and to builtins tha
 
 ## Stages
 
-Each ends at a green `cargo handoff`. 1 → 2 → 3 in order; 4 and 5 are taken as conditions allow
+Each ends at a green `cargo handoff`. 1 → 2a → 2 → 3 in order; 4 and 5 are taken as conditions allow
 (5 needs the benchmarks from 1 to judge each deletion). Re-run `cargo handoff --regen-ir` only if
 a stage changes what the dogfooded artifact emits.
 
@@ -122,10 +122,35 @@ a stage changes what the dogfooded artifact emits.
   for pipelines no pair rule covers (user fn loops, `collect_some`, three stages) are added in
   stage 3 as each starts to hold.
 
+### 2a. A labelled block and break in the pinned tree
+
+An internal construct, not surface syntax: `Block(label, body)` is an expression whose value is
+`body`'s, or the value carried by a `Break(label, value)` inside it. It is what an early exit
+from an inlined body needs. Today `early_exit.rs` rewrites a `return` only in tail and guard
+positions and has no case for `for`, so a body like `find_if`'s (`return` inside the loop) cannot
+be inlined; with this, an inlined body is wrapped in a `Block` and each of its `return`s becomes a
+`Break` to it, which makes `without_early_exits` unnecessary for the bodies that take it.
+
+- [ ] `TExprKind::Block` / `TExprKind::Break` in `aipl-syntax/src/typed.rs`, and every pass that
+  matches the kind (`Return` is matched in ~17 files, the list to follow): children, retype,
+  inference, the ownership and last-use passes (a `Break` is an exit like `Return`, for what is
+  live between it and its block), sink, known-constructor elimination, fold, the counting and
+  appending variants.
+- [ ] Codegen (`aipl-codegen/src/lib.rs`, next to `TExprKind::Return`): a `Block` makes a merge
+  block taking the value; a `Break` evaluates its value, releases the scopes *down to the block's
+  mark* (`return` releases all of them), jumps to the merge block, and leaves a dead block behind.
+  Both runtimes need nothing: it is control flow.
+- [ ] Inlining wraps an early-exiting body in a `Block` instead of calling `without_early_exits`.
+- Watch: the refcount protocol for a value carried out by a `Break` (move or retain as `return`
+  does), and a `Break` out of a `for` that owns its iterable. Leak cases for each exit path
+  (the instrumented leak gate runs for every case).
+- A first round can add the construct and codegen with nothing producing it (a test builds it);
+  then switch the inliner.
+
 ### 2. Recognize and inline loop-shaped functions
 
-- [ ] `loop_shape` (pinned tree): decides whether a function body is a loop over a parameter, per
-  step 1 of the idea, with `.test` blocks / unit tests for each accepted and refused shape.
+- [x] `loop_shape` (`aipl-mono/src/loop_shape.rs`): reads the setup, element, body, result and
+  early-exit flag off a pinned body, or refuses it; unit-tested for each accepted and refused shape.
 - [ ] `inline_loop_shaped`: a pass beside `inline_small` that inlines calls to such functions
   (builtins written in AIPL included), reusing `build_inlined` and `without_early_exits`.
 - [ ] Registered in the pass list; `perfmon` build-time row checked.

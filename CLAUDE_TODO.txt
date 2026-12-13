@@ -193,6 +193,7 @@ optimizer / destination-passing:
   leading-spread literals (`[..xs.map(f).join(), b]`) still build then copy
   unchecked push (Round 3 of the $into project)
   LOOP_FUSION.md: inline functions that are one loop over an array and merge producer/consumer loops into one `for`, to replace the per-pair fusions in fuse_pinned.rs
+  loop_shape (LOOP_FUSION.md) widenings left out for simplicity: nested loops in the body or result, `while` loops, a `str`/set/dict iterable, assigning to the walked element, setup statements that are not bindings, a body using `?` or closures
 
 codegen/types:
   enum dict `#@{K: V}`: `K` is not checked to be a payload-free variant until a literal or index meets it (the prelude struct's parameter is bound `any`, since a `variant` bound on a struct parameter reads as an unknown type)
