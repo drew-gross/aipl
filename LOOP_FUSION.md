@@ -104,23 +104,18 @@ Each ends at a green `cargo handoff`. 1 → 2a → 2 → 3 in order; 4 and 5 are
 (5 needs the benchmarks from 1 to judge each deletion). Re-run `cargo handoff --regen-ir` only if
 a stage changes what the dogfooded artifact emits.
 
-### 1. Baselines
+### 1. Baselines (the remainder is per-stage)
 
-- [ ] A `.benchmark` block (or `--- report ---`) per target pipeline, written against what the
-  existing fusions already achieve, in `tests/cases/optimizations/loop_fusion_*.aipl`: filter→map,
-  map→find_if, filter→count_if, collect_some→any, a user `fn` loop feeding a builtin, a builtin
-  feeding a user `fn` loop, a three-stage chain. Each states allocations and instructions as
-  comparisons against the hand-written single loop, so they hold as code around them changes.
-- [ ] A case for the whole-array check above: `xs.map(foo).require_len_gt(5)?.map(bar).first()`
-  (or the nearest spelling in the language) over inputs of length 0, 5 and 6, asserting the result
-  is `none` for the short ones and `some(bar(foo(xs[0])))` for the long one. It passes today and
-  must keep passing at every stage; it is the guard against a merge that streams past the check.
-- [ ] Cases for the refusals: an effectful body, a producer read twice, an early-exiting consumer
-  over a producer body with a `while` or recursion.
-- Watch: a stage ends green, so a benchmark claim is added only when it holds. Stage 1 asserts the
-  claims the existing fusions already satisfy and tests the behavior of every pipeline; the claims
-  for pipelines no pair rule covers (user fn loops, `collect_some`, three stages) are added in
-  stage 3 as each starts to hold.
+`tests/cases/optimizations/loop_fusion_pipelines.aipl` tests the behavior of every target pipeline
+(including a user `fn` loop at either end, `collect_some`, a three-stage chain, and the
+whole-array check over lengths 0, 5 and 6) and benchmarks filter→map, map→find_if and
+filter→count_if against their hand loops. `loop_fusion_refusals.aipl` holds the effectful
+producer, the `while` producer under an early-exiting consumer, an array that is both walked
+and measured, and one built once and walked by two loops (its benchmark states one allocation).
+
+- [ ] Benchmark claims for the pipelines no pair rule fuses (user fn loops, `collect_some`→any,
+  the three-stage chain), each added in the stage whose pass makes it hold. A stage ends green, so
+  none is written before it holds.
 
 ### 2a. Done: a labelled block and break in the pinned tree
 

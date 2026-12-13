@@ -3,11 +3,13 @@
 # so each function here answers, and prints, exactly what it would with no merging at all.
 
 import {
+    count_if,
     equal as ==,
     find_if,
     len,
     less_than as <,
     map,
+    measure,
     print,
     push,
     saturating_divide_assign as /=,
@@ -36,6 +38,14 @@ fn first_big_announced(xs: i64[]) !prints -> i64? { announced(xs).find_if(is_big
 fn first_big_and_count(xs: i64[]) -> (i64?, u64) {
     let doubled = xs.map(double);
     (doubled.find_if(is_big), doubled.len())
+}
+
+// An array walked by two loops of its own: it is built once and both read it. Merging the
+// producer into one consumer would leave the other with nothing to walk, and merging it into both
+// would run the producer twice.
+fn first_big_and_count_big(xs: i64[]) -> (i64?, u64) {
+    let doubled = xs.map(double);
+    (doubled.find_if(is_big), doubled.count_if(is_big))
 }
 
 // A producer whose body loops until it is done, feeding a consumer that stops at the first match.
@@ -79,6 +89,20 @@ test({
     assert(found? == 12);
     assert(count == 3);
 
+    let (first, big) = first_big_and_count_big([1, 6, 3, 8]);
+    assert(first? == 12);
+    assert(big == 2);
+    let (none_found, no_big) = first_big_and_count_big([1, 2]);
+    assert(none_found == none);
+    assert(no_big == 0);
+
     assert(first_deep([1, 2, 1000, 3])? == 9);
     assert(first_deep([1, 2, 3]) == none);
+})
+
+// The array is built exactly once, however many loops read it: one allocation for the mapped
+// array. A producer run for each consumer would show as none, and a consumer left without an
+// array as a different count.
+benchmark({
+    assert(measure("two consumers", [1, 6, 3, 8], first_big_and_count_big).allocations == 1);
 })
