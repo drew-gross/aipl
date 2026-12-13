@@ -2,11 +2,10 @@
 #
 # A stage that builds an array for the next stage to walk once costs an allocation the single
 # loop does not. Today some pipelines (a `map` into a `find_if`, a `filter` into a `count_if`) are
-# made as cheap as the loop by a rule for that pair; the rest (a user function that is a loop, a
-# `collect_some`, three stages) are not. `LOOP_FUSION.md` plans one pass that merges any loop into
-# the loop that consumes it. The behavior test here holds for every pipeline throughout; the
-# benchmark states the cost of the ones that are already as cheap as their loop, and a claim for
-# the others is added when it starts to hold.
+# made as cheap as the loop by a rule for that pair, and the pass that merges a loop into the loop
+# walking its output (`LOOP_FUSION.md`) does the same for any pair, a user function that is a loop
+# among them. The benchmark states the pipelines that do cost what their loop does; those that do
+# not yet are listed in `LOOP_FUSION.md`.
 
 import {
     any,
@@ -169,8 +168,7 @@ test({
     assert(first_after_check([1, 1, 1, 1, 1, 1]) == none);
 })
 
-// The pipelines a rule for their pair already fuses cost no more than the loop they stand for.
-// The others (a user loop, `collect_some`, a pipeline of three) are not stated until they hold.
+// These pipelines cost no more than the loop they stand for.
 benchmark({
     let numbers = filled(50);
     let a = measure("filter into map", numbers, odd_doubled);
@@ -182,4 +180,7 @@ benchmark({
     let e = measure("filter into count_if", numbers, count_big_odds);
     let f = measure("filter into count_if, as a loop", numbers, count_big_odds_loop);
     assert(e.allocations <= f.allocations);
+    let g = measure("collect_some into any", numbers, any_big_half);
+    let h = measure("collect_some into any, as a loop", numbers, any_big_half_loop);
+    assert(g.allocations <= h.allocations);
 })

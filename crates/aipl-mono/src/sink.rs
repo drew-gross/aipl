@@ -208,7 +208,7 @@ pub(crate) fn calls_effectful_function_value<T: TyRepr>(type_args: &[T]) -> bool
 }
 
 /// [`reaches_blocked`] over the typed tree.
-fn reaches_blocked_typed<T: TyRepr>(e: &TExpr<T>, blocked: &HashSet<String>) -> bool {
+pub(crate) fn reaches_blocked_typed<T: TyRepr>(e: &TExpr<T>, blocked: &HashSet<String>) -> bool {
     let here = match &e.kind {
         TExprKind::Call {
             callee, type_args, ..

@@ -3743,6 +3743,12 @@ fn lower_program(
             move |program| aipl_mono::inline_loop_shaped_post_mono(program, &entry_set)
         })
         .once(),
+        // A loop that builds an array, merged into the loop that walks it, over the pipelines the
+        // inlining above put into one body.
+        Pass::scoped("merge_loops_post_mono", {
+            let effectful = effectful.clone();
+            move |program, scope| aipl_mono::merge_loops_post_mono(program, &effectful, scope)
+        }),
         // Pick the arm of each `match` on a literal, over what the inlining
         // above just put in the callers: a literal argument now sits next to the
         // body it feeds. The pre-mono folder never sees these bodies — a

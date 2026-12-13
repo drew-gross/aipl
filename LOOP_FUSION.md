@@ -161,14 +161,26 @@ What it does not cover, for stage 3 to take into account:
 
 ### 3. Merge producer loop into consumer loop
 
-- [ ] `merge_loops`: the single-use, effect-free, order-preserving merge of step 3, over the shapes
-  stage 2 inlines, producing one `for`.
-- [ ] Early exit from the merged loop handled (consumer `return`/`break`), the filter-skip
-  (`continue`-style) of the producer handled.
-- [ ] Stage 1's cases hold.
-- Watch: `fuse_operations` runs before it and may already have rewritten the pair; the new pass
-  runs on what is left, so its cases only prove it where no pair rule applies. The check that it
-  *replaces* a rule is stage 5.
+`merge_loops_post_mono` (after `inline_loop_shaped_post_mono`) rewrites `let p = <producer>;
+<consumer walking p>` into one loop when the producer builds `p` by pushes in one `for` and `p` is
+only walked once; it requires both loops free of effects (the sink pass's `blocked` set), the
+producer free of exits, and, when the consumer exits early, a producer that surely returns (no
+`while`, no call of an instance that might not). `inline_loop_shaped.aipl` pins a user-function
+pipeline merged to no calls and no array; `loop_fusion_refusals.aipl` pins the refusals.
+
+- [ ] Pipelines whose stage is expanded in place: a `map`/`filter` of an *owned* receiver
+  (the `$own0` instances, and `measure`'s input) uses `ArrWritable`/`MapSet`/`Filter*` and is not
+  a push loop, so it neither inlines nor merges. `three stages` (`filter→map→find_if`) and `user
+  loop→map` do not reach the loop's allocation count in `loop_fusion_pipelines.aipl` for this
+  reason, and `doubled_total`/`odds_total` allocate once under `measure` where the same pipeline
+  in a plain function allocates nothing. Either lower the in-place forms to the push loop when a
+  loop consumes them, or give the intrinsics a meaning a merge can drop. Add the benchmark claims
+  once they hold.
+- [ ] A producer that pushes at more than one site, or a consumer with an index (`for (i, x)`),
+  is refused; widen when a case needs it.
+- [ ] Unit-level cases for the refusals the pass makes silently (a consumer state read by the
+  producer, a name the producer binds that the consumer reads), beside `loop_fusion_refusals.aipl`.
+- Watch: the pass runs every round of the post-mono pipeline; the `perfmon` build-time row.
 
 ### 4. Reductions and accumulators
 

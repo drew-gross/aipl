@@ -1,0 +1,392 @@
+//! Merging a loop that builds an array into the loop that walks it (`LOOP_FUSION.md`).
+//!
+//! After [`crate::inline_loop_shaped_post_mono`] a pipeline's loops sit in one body:
+//!
+//! ```text
+//! let p = (<producer setup>; let acc = []; for x in src { .. acc.push(v) ..; }; acc);
+//! <consumer setup>; for e in p { body }; <result>
+//! ```
+//!
+//! which is rewritten, when the array `p` is only that one walk, to
+//!
+//! ```text
+//! <producer setup>; <consumer setup>; for x in src { .. let e = v; body ..; }; <result>
+//! ```
+//!
+//! so `p` is never built: each element goes from the producer's push straight into the consumer's
+//! body. The merged expression has the producer's shape again when the consumer is itself a
+//! producer, so a chain of any length merges from its first stage onward.
+//!
+//! Merging changes when each stage's code runs relative to the other's: the producer's step for
+//! element `i + 1` now runs after the consumer's for element `i`, and not at all when the consumer
+//! leaves early. That is unobservable when neither stage has an effect, and when the producer is
+//! sure to finish (so a consumer that leaves early does not skip a step that would not have
+//! returned).
+
+use std::collections::HashSet;
+
+use aipl_syntax::ast::{Callee, ConcreteType};
+use aipl_syntax::typed::{TExpr, TExprKind};
+
+use crate::passes::Scope;
+use crate::sink::{reaches_blocked_typed, undeferrable_fns_post_mono};
+use crate::typed_util::{
+    any_child, assigned_names, collect_body_binders, each_child_mut, mentions_free, Typed,
+};
+use crate::MonoProgram;
+
+/// What a merge asks of the program as a whole.
+struct Program {
+    /// Functions and builtins whose call is an effect, or reads or writes state a merge could
+    /// reorder.
+    blocked: HashSet<String>,
+    /// Instance names, to tell a call of the program's own function from a builtin.
+    known: HashSet<String>,
+    /// The instances that return whenever they are called: no `while`, and no call of one that
+    /// might not.
+    terminating: HashSet<String>,
+}
+
+/// Merge each loop that builds an array into the loop that walks it, in the functions `scope`
+/// covers.
+pub fn merge_loops_post_mono(
+    program: &MonoProgram,
+    builtin_effects: &HashSet<String>,
+    scope: &Scope,
+) -> MonoProgram {
+    let known: HashSet<String> = program.fns.iter().map(|f| f.name.clone()).collect();
+    let mut terminating = HashSet::new();
+    loop {
+        let before = terminating.len();
+        for f in &program.fns {
+            if !terminating.contains(&f.name) && !may_not_return(&f.body, &known, &terminating) {
+                terminating.insert(f.name.clone());
+            }
+        }
+        if terminating.len() == before {
+            break;
+        }
+    }
+    let program_facts = Program {
+        blocked: undeferrable_fns_post_mono(program, builtin_effects),
+        known,
+        terminating,
+    };
+    crate::typed_util::map_bodies(
+        program,
+        |name| scope.covers(name),
+        |_, body| merge_in(body, &program_facts),
+    )
+}
+
+fn may_not_return(e: &Typed, known: &HashSet<String>, terminating: &HashSet<String>) -> bool {
+    if matches!(e.kind, TExprKind::While(..)) {
+        return true;
+    }
+    if let TExprKind::Call { callee, .. } = &e.kind {
+        if known.contains(callee.name()) && !terminating.contains(callee.name()) {
+            return true;
+        }
+    }
+    any_child(e, |c| may_not_return(c, known, terminating))
+}
+
+fn merge_in(e: &mut Typed, facts: &Program) {
+    each_child_mut(e, &mut |child| merge_in(child, facts));
+    if let Some(merged) = merged(e, facts) {
+        *e = merged;
+    }
+}
+
+/// A loop that builds an array: the bindings made before it, and the `for` whose body pushes.
+struct Producer<'a> {
+    /// The `let` nodes ahead of the loop, outermost first, the array being built among them.
+    setup: Vec<&'a Typed>,
+    /// Where in `setup` the array being built is bound.
+    built: usize,
+    /// The name of the array being built.
+    name: &'a str,
+    /// The `for` that fills it.
+    walk: &'a Typed,
+}
+
+fn is_empty_start(e: &Typed) -> bool {
+    match &e.kind {
+        TExprKind::ArrayLit(items) => items.is_empty(),
+        TExprKind::Call { callee, .. } => *callee == Callee::WithCapacity,
+        _ => false,
+    }
+}
+
+fn producer_of(e: &Typed) -> Option<Producer<'_>> {
+    let mut setup = Vec::new();
+    let mut rest = e;
+    while let TExprKind::Let(_, _, body, _) = &rest.kind {
+        setup.push(rest);
+        rest = body;
+    }
+    let TExprKind::Seq(walk, result) = &rest.kind else {
+        return None;
+    };
+    let TExprKind::Ident(name) = &result.kind else {
+        return None;
+    };
+    let built = setup.iter().position(
+        |l| matches!(&l.kind, TExprKind::Let(n, v, _, true) if n == name && is_empty_start(v)),
+    )?;
+    let TExprKind::For(_, None, source, _) = &walk.kind else {
+        return None;
+    };
+    if !matches!(source.kind, TExprKind::Ident(_)) {
+        return None;
+    }
+    Some(Producer {
+        setup,
+        built,
+        name,
+        walk,
+    })
+}
+
+/// The `for` over `walked` along the spine of `e` (through `let`s, blocks and the first half of a
+/// sequence), with the `mut` bindings made on the way down.
+fn walk_of<'a>(e: &'a Typed, walked: &str, state: &mut Vec<&'a str>) -> Option<&'a Typed> {
+    match &e.kind {
+        TExprKind::For(_, _, iterable, _) if iterable.kind == TExprKind::Ident(walked.into()) => {
+            Some(e)
+        }
+        TExprKind::Let(name, _, body, mutable) => {
+            if *mutable {
+                state.push(name);
+            }
+            walk_of(body, walked, state)
+        }
+        TExprKind::Block(_, body) => walk_of(body, walked, state),
+        TExprKind::Seq(first, _) => walk_of(first, walked, state),
+        _ => None,
+    }
+}
+
+fn replace_walk(e: &mut Typed, walked: &str, with: Typed) -> bool {
+    match &mut e.kind {
+        TExprKind::For(_, _, iterable, _) if iterable.kind == TExprKind::Ident(walked.into()) => {
+            *e = with;
+            true
+        }
+        TExprKind::Let(_, _, body, _) => replace_walk(body, walked, with),
+        TExprKind::Block(_, body) => replace_walk(body, walked, with),
+        TExprKind::Seq(first, _) => replace_walk(first, walked, with),
+        _ => false,
+    }
+}
+
+fn count_mentions(e: &Typed, name: &str) -> usize {
+    let here = usize::from(matches!(&e.kind, TExprKind::Ident(n) if n == name));
+    let mut below = 0;
+    let _ = any_child(e, |c| {
+        below += count_mentions(c, name);
+        false
+    });
+    here + below
+}
+
+/// Sizing a consumer's output by the length of the array it walks asks the array to exist; the
+/// size is a hint, so the merged loop starts empty.
+fn drop_size_hint(e: &mut Typed, walked: &str) {
+    if let TExprKind::Call { callee, args, .. } = &e.kind {
+        if *callee == Callee::WithCapacity {
+            if let [TExpr {
+                kind: TExprKind::Call { callee, args, .. },
+                ..
+            }] = args.as_slice()
+            {
+                if *callee == Callee::Len
+                    && matches!(&args[..], [a] if a.kind == TExprKind::Ident(walked.into()))
+                {
+                    e.kind = TExprKind::ArrayLit(Vec::new());
+                    return;
+                }
+            }
+        }
+    }
+    each_child_mut(e, &mut |c| drop_size_hint(c, walked));
+}
+
+/// Swap the one `acc.push(v)` under `e` for `with(v)`; whether there was exactly one and `acc` is
+/// read nowhere else.
+fn replace_push(
+    e: &mut Typed,
+    acc: &str,
+    with: &mut Option<Box<dyn FnOnce(Typed) -> Typed>>,
+) -> bool {
+    if let TExprKind::Assign(target, value, _) = &e.kind {
+        if target.kind == TExprKind::Ident(acc.into()) {
+            if let TExprKind::Call {
+                callee: Callee::Push,
+                args,
+                ..
+            } = &value.kind
+            {
+                if let [array, pushed] = args.as_slice() {
+                    if array.kind == TExprKind::Ident(acc.into()) && !mentions_free(pushed, acc) {
+                        let Some(make) = with.take() else {
+                            return false;
+                        };
+                        *e = make(pushed.clone());
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+    }
+    let mut ok = true;
+    each_child_mut(e, &mut |c| ok &= replace_push(c, acc, with));
+    ok
+}
+
+fn has_exit(e: &Typed) -> bool {
+    matches!(e.kind, TExprKind::Break(..) | TExprKind::Return(_)) || any_child(e, has_exit)
+}
+
+fn walks(e: &Typed) -> bool {
+    matches!(e.kind, TExprKind::For(..) | TExprKind::While(..)) || any_child(e, walks)
+}
+
+fn uses_try_or_closure(e: &Typed) -> bool {
+    matches!(e.kind, TExprKind::Try(_) | TExprKind::Lambda(..)) || any_child(e, uses_try_or_closure)
+}
+
+/// `e`, `let p = <producer> in <consumer>`, as one loop, when it is one.
+fn merged(e: &Typed, facts: &Program) -> Option<Typed> {
+    let TExprKind::Let(p, producer_expr, consumer, false) = &e.kind else {
+        return None;
+    };
+    let producer = producer_of(producer_expr)?;
+
+    // The consumer is a walk of `p` and nothing else reads `p`. Its output is no longer sized by
+    // `p`, which will not exist.
+    let mut consumer = (**consumer).clone();
+    drop_size_hint(&mut consumer, p);
+    if count_mentions(&consumer, p) != 1 {
+        return None;
+    }
+    let mut state = Vec::new();
+    let consumer_walk = walk_of(&consumer, p, &mut state)?.clone();
+    let TExprKind::For(element, None, _, consumer_body) = &consumer_walk.kind else {
+        return None;
+    };
+    let TExprKind::For(producer_element, None, source, producer_body) = &producer.walk.kind else {
+        return None;
+    };
+
+    // What the two loops may contain.
+    let mut consumer_assigns = HashSet::new();
+    assigned_names(consumer_body, &mut consumer_assigns);
+    if walks(consumer_body)
+        || uses_try_or_closure(consumer_body)
+        || consumer_assigns
+            .iter()
+            .any(|n| !state.contains(&n.as_str()))
+    {
+        return None;
+    }
+    let mut producer_state: HashSet<&str> = HashSet::new();
+    for l in &producer.setup {
+        if let TExprKind::Let(n, _, _, true) = &l.kind {
+            producer_state.insert(n);
+        }
+    }
+    let mut producer_assigns = HashSet::new();
+    assigned_names(producer_body, &mut producer_assigns);
+    if walks(producer_body)
+        || uses_try_or_closure(producer_body)
+        || has_exit(producer_body)
+        || producer_assigns
+            .iter()
+            .any(|n| !producer_state.contains(n.as_str()))
+        || producer
+            .setup
+            .iter()
+            .enumerate()
+            .any(|(i, l)| i != producer.built && mentions_free(l, producer.name))
+    {
+        return None;
+    }
+    let exits_early = has_exit(consumer_body);
+
+    // Effects and termination, over both loops whole: the order of their steps changes.
+    if reaches_blocked_typed(producer_expr, &facts.blocked)
+        || reaches_blocked_typed(&consumer, &facts.blocked)
+        || (exits_early && may_not_return(producer_expr, &facts.known, &facts.terminating))
+    {
+        return None;
+    }
+
+    // The consumer's names must not be captured by what the producer binds around its push.
+    let mut binders: HashSet<&str> = HashSet::new();
+    collect_body_binders(producer_body, &mut |n| {
+        binders.insert(n);
+    });
+    binders.insert(producer_element);
+    if binders
+        .iter()
+        .any(|n| *n != element && mentions_free(consumer_body, n))
+    {
+        return None;
+    }
+
+    // The merged loop.
+    let consumer_element = element.clone();
+    let consumer_body = (**consumer_body).clone();
+    let mut new_body = (**producer_body).clone();
+    let mut make: Option<Box<dyn FnOnce(Typed) -> Typed>> = Some(Box::new(move |pushed: Typed| {
+        let span = pushed.span.clone();
+        // The push was a statement, so what stands in its place is one: the consumer's body is
+        // run for its effect, whatever it evaluates to.
+        let done = TExpr::new(TExprKind::Unit, ConcreteType::Unit, span.clone());
+        let step = TExpr::new(
+            TExprKind::Seq(Box::new(consumer_body), Box::new(done)),
+            ConcreteType::Unit,
+            span.clone(),
+        );
+        TExpr::new(
+            TExprKind::Let(consumer_element, Box::new(pushed), Box::new(step), false),
+            ConcreteType::Unit,
+            span,
+        )
+    }));
+    if !replace_push(&mut new_body, producer.name, &mut make) || make.is_some() {
+        return None;
+    }
+    if mentions_free(&new_body, producer.name) {
+        return None;
+    }
+    let mut new_walk = producer.walk.clone();
+    new_walk.kind = TExprKind::For(
+        producer_element.clone(),
+        None,
+        source.clone(),
+        Box::new(new_body),
+    );
+    let mut merged = consumer;
+    if !replace_walk(&mut merged, p, new_walk) {
+        return None;
+    }
+
+    // The producer's own bindings go around the whole, the array it built excepted.
+    for (i, l) in producer.setup.iter().enumerate().rev() {
+        if i == producer.built {
+            continue;
+        }
+        let TExprKind::Let(name, value, _, mutable) = &l.kind else {
+            return None;
+        };
+        let mut node = (*l).clone();
+        node.ty = merged.ty.clone();
+        node.kind = TExprKind::Let(name.clone(), value.clone(), Box::new(merged), *mutable);
+        merged = node;
+    }
+    merged.ty = e.ty.clone();
+    Some(merged)
+}

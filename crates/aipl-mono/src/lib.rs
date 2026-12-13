@@ -37,6 +37,8 @@ pub use fold::{fold_constants_pinned, fold_matches_pinned, fold_matches_post_mon
 
 mod fuse_pinned;
 mod inline_loop_shaped;
+mod merge_loops;
+pub use merge_loops::merge_loops_post_mono;
 pub mod loop_shape;
 pub use appending_variants_pinned::appending_variants_pinned;
 pub use counting_variants_pinned::counting_variants_pinned;
