@@ -1,0 +1,762 @@
+# The `..` spreads of array, set and struct literals, written out as the code they stand for, so
+# that nothing after the load ever sees a `Spread`:
+#
+# - `[..a, x, ..b]` is a block that builds the array in one pre-sized allocation;
+# - `#{..a, x}` is a chain of `union`s, in the literal's order;
+# - `T { ..base, a: 1 }` is the struct literal with every field it does not give read off `base`.
+#
+# `spreads_desugared` writes out every one it can. A struct literal that is not a well-formed
+# spread (two spreads, a spread that is not first, an undeclared struct) is left as it is, and the
+# loader's keyword-argument pass says what is wrong with it.
+#
+# The numbers in the bindings these make (`__spread$3`, `__spread_base$0`) run through the whole
+# program in the order the desugaring meets its literals, so no two bindings anywhere share a name.
+
+import {
+    Span,
+    all,
+    any,
+    as_case,
+    contains,
+    count_while,
+    equal as ==,
+    extend,
+    filter,
+    find_if,
+    first,
+    get,
+    insert_key,
+    is_nonempty,
+    is_some,
+    is_some_and,
+    len,
+    logical_and as &&,
+    logical_not as !,
+    logical_or as ||,
+    narrow,
+    not_equal as !=,
+    push,
+    reject_arms,
+    reverse,
+    starts_with,
+    value_or,
+    wrapping_add as +,
+    wrapping_increment as ++,
+} from builtins;
+import {
+    ArrAppend,
+    ArrConcat,
+    ArrReserve,
+    BUILTINS,
+    Builtin,
+    BuiltinTag,
+    Callee,
+    Extend,
+    ExtendFilter,
+    ExtendFilterMap,
+    ExtendMap,
+    Filter,
+    FilterMap,
+    Join,
+    Map,
+    Push,
+    Reserve,
+    Reverse,
+    Sort,
+    SpreadLen,
+    Union,
+    WrappingAdd,
+} from "./builtin_table.aipl";
+import {
+    ArrayLit,
+    Assign,
+    Call,
+    Construct,
+    Expr,
+    ExprKind,
+    Field,
+    FieldInit,
+    Ident,
+    Let,
+    Num,
+    SetLit,
+    Spelled,
+    Spread,
+    Synthesized,
+    at,
+    subexprs,
+    with_subexprs,
+} from "./expr.aipl";
+import {
+    CaseParam,
+    Const,
+    Declared,
+    FieldDecl,
+    Function,
+    Import,
+    LoweredFn,
+    Param,
+    Params,
+    Refinement,
+    Signature,
+    Struct,
+    StructDecl,
+    Variant,
+    VariantCase,
+    VariantDecl,
+    show_item,
+} from "./item.aipl";
+import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
+import { canonical_text } from "./rewrite.aipl";
+import { Generic, Named, SetOrder, Ty, Unordered } from "./ty.aipl";
+
+# The prefix of the binding a `..base` struct spread makes of its operand, which the checker
+# recognizes to say what a failed annotation means (`SPREAD_BASE_PREFIX` in `aipl_syntax`).
+let SPREAD_BASE_PREFIX = "__spread_base$";
+
+# The prefix of the binding a `let T { .. } = v;` destructuring gives its scrutinee
+# (`DESTRUCTURE_BASE_PREFIX` in `aipl_syntax`).
+let DESTRUCTURE_BASE_PREFIX = "__spat$";
+
+# What the desugaring has numbered so far: array literals' blocks, and struct spreads' bindings.
+struct Counts { arrays: u64 = 0, structs: u64 = 0 }
+
+# `expr` desugared, and the numbers the next literal is given.
+struct Desugared { expr: Expr, next: Counts }
+
+# A struct's field names in declaration order, which is what a `..base` expands to, and whether it
+# is a generic template. Only names are needed to expand, so a generic struct's template serves
+# for every instance of it: which instance this is is not known until monomorphization. Whether it
+# is generic decides whether the binding can pin the operand's type.
+struct StructFields { names: str[], generic: bool }
+
+# The field list of every struct in `self`, by the struct's name.
+fn struct_table(self: Declared[]) -> #{str: StructFields} {
+    mut table: #{str: StructFields} = #{};
+    for (let item : self) {
+        if (let Struct(StructDecl { name, type_vars, fields }) = item) {
+            set table = table.insert_key(
+                name.text,
+                StructFields { names: fields$name$text, generic: type_vars.is_nonempty() },
+            );
+        };
+    }
+    table
+}
+
+# Whether `self` is a `..xs` element of a literal.
+fn is_spread(self: Expr) -> bool { matches (self.kind) { Spread(..) } }
+
+# Whether `self` is a call of the builtin `tag`: written under its canonical name, as the loader
+# renames a call, or made by a desugaring (a `xs$f()` projection is a synthesized `map`).
+fn calls(self: Expr, tag: BuiltinTag) -> bool {
+    match (self.kind) {
+        Call(Spelled(text), _, _, _) => text == BUILTINS[tag].canonical_text(),
+        Call(Synthesized, _, _, Builtin(made)) => made == tag,
+        _ => false,
+    }
+}
+
+# Whether `self` is a name or a chain of field reads rooted at one: a place that is read rather
+# than computed, and so free to read again.
+fn is_name_path(self: Expr) -> bool {
+    match (self.kind) {
+        Ident(..) => true,
+        Field(base, _) => base.is_name_path(),
+        _ => false,
+    }
+}
+
+# How long the sequence `self` produces is, as an expression that does not evaluate `self`, or
+# `none` when there is no such expression.
+#
+# This is what lets an array literal's spread be sized and copied without being evaluated twice.
+# The length is needed before the allocation and the elements after it, so either the length can
+# be had some other way or the operand has to be evaluated into a binding first; this decides
+# which. "Does not evaluate `self`" is the whole requirement, and it is met by reaching a leaf
+# that answers without running anything:
+#
+# - a name, whose length is a read. Reading one twice is free and cannot have an effect, and
+#   nothing in an array literal can write it: an expression may not assign, so the elements around
+#   it cannot change what it holds. A field chain rooted at a name is the same read, one
+#   indirection further.
+# - an array literal with no spread of its own, whose length is how many elements are written. It
+#   evaluates none of them: the copy still does that, exactly once.
+#
+# and from there through the calls whose result is as long as their receiver (`map`, `sort` and
+# `reverse`), which is the row that matters in practice: `[..xs.map(f)]` sizes itself from
+# `len(xs)`, so `f` runs once per element rather than twice.
+#
+# Anything else, a call, a slice, an index, answers `none`, and the operand is bound instead.
+# Being wrong in that direction costs a binding; being wrong in the other would evaluate
+# something twice.
+fn cheap_len(self: Expr) -> Expr? {
+    let length = synthesized(SpreadLen, [self], true, self.span);
+    match (self.kind) {
+        Ident(..) => some(length),
+        Field(..) => if (self.is_name_path()) { some(length) } else { none },
+        ArrayLit(elements) => if (elements.any(is_spread)) {
+            none
+        } else {
+            some(at(Num(elements.len().narrow()?), self.span))
+        },
+        Call(_, args, _, _) => if (self.calls(Map) || self.calls(Sort) || self.calls(Reverse)) {
+            args.first()?.cheap_len()
+        } else {
+            none
+        },
+        _ => none,
+    }
+}
+
+# Whether `self` is a spread operand the folder walks rather than builds: `xs.map(f)`,
+# `xs.filter(p)`, `xs.filter_map(p, f)` and `xss.join()`.
+fn is_walked(self: Expr) -> bool {
+    self.calls(Map) || self.calls(Filter) || self.calls(FilterMap) || self.calls(Join)
+}
+
+# How many elements a spread operand adds at most, when that can be read off a name or a literal
+# without running anything: `cheap_len`, and for `xs.filter(p)` and `xs.filter_map(p, f)` the
+# length of `xs`, which they can only shorten. What a literal reserves, so it only has to be a
+# bound; appending past it grows the array.
+fn max_len(self: Expr) -> Expr? {
+    match (self.kind) {
+        Call(_, args, _, _) => if (self.calls(Filter) || self.calls(FilterMap)) {
+            args.first()?.cheap_len()
+        } else {
+            self.cheap_len()
+        },
+        _ => self.cheap_len(),
+    }
+}
+
+# A call the compiler makes, to the function `callee` names.
+fn synthesized(callee: Callee, args: Expr[], method_style: bool, span: Span) -> Expr {
+    at(Call(Synthesized, args, method_style, callee), span)
+}
+
+# A call of the builtin `tag`, as the compiler writes one.
+fn builtin_call(tag: BuiltinTag, args: Expr[], method_style: bool, span: Span) -> Expr {
+    synthesized(Builtin(tag), args, method_style, span)
+}
+
+# `#{..a, x, y, ..b}` as `#{}.union(a).union(#{x, y}).union(b)`: the literal's leading plain
+# elements seed the set, which gives it the literal's order, and each later spread operand, or run
+# of plain elements, as a set of their own, is unioned in. `union` takes any set of the element
+# type on its right, so an operand's own order does not matter; the receiver keeps the literal's.
+#
+# Each operand appears once, and the unions nest left to right, so the operands are evaluated in
+# the order they are written.
+fn set_spread(elements: Expr[], order: SetOrder, span: Span) -> ExprKind {
+    let leading = elements.count_while(|element| !element.is_spread());
+    mut acc = at(SetLit(elements[..leading], order), span);
+    mut run: Expr[] = [];
+    for (let element : elements[leading..]) {
+        if (let Spread(operand) = element.kind) {
+            set acc = acc.with_run(run).unioned(operand);
+            set run = [];
+        } else {
+            set run.push(element);
+        };
+    }
+    acc.with_run(run).kind
+}
+
+# `self` with the plain elements of `run` unioned in as a set of their own, if there are any.
+fn with_run(self: Expr, run: Expr[]) -> Expr {
+    if (let some(head) = run.first()) {
+        self.unioned(at(SetLit(run, Unordered), head.span))
+    } else {
+        self
+    }
+}
+
+# `self.union(operand)`, spanning the operand.
+fn unioned(self: Expr, operand: Expr) -> Expr {
+    builtin_call(Union, [self, operand], false, operand.span)
+}
+
+# Whether the spread operand `self` can be sized without evaluating it, or is not a spread.
+fn is_measurable(self: Expr) -> bool {
+    if (let Spread(operand) = self.kind) { operand.cheap_len().is_some() } else { true }
+}
+
+# Whether `self` is a spread of an operand the folder walks.
+fn spreads_walked(self: Expr) -> bool {
+    if (let Spread(operand) = self.kind) { operand.is_walked() } else { false }
+}
+
+# One element of an array literal, bound to a name before the block that builds the array.
+struct Hoisted { name: str, value: Expr, read: Expr }
+
+# Rewrite an array literal containing one or more `..xs` elements into a block that builds the
+# array in one pre-sized allocation:
+#
+# ```
+# [..a, b, ..c, d]
+#   =>  mut $s = __aipl_arr_reserve(a, 2 + len(c));
+#       set $s = __aipl_arr_append($s, b);
+#       set $s = __aipl_arr_concat($s, c);
+#       set $s = __aipl_arr_append($s, d);
+#       $s
+# ```
+#
+# The literal's final length is known here, a constant for the plain elements plus each spread
+# operand's length, so `reserve` sizes the buffer exactly once instead of growing it.
+#
+# # Each element is evaluated once
+#
+# A spread operand is needed twice: the size expression wants its length and the `concat` wants
+# its elements. Writing the operand into both is only correct when evaluating it twice is free. So
+# the length comes from `cheap_len` when it can, which is what the shape above shows: `len(c)`
+# reads a name, and `..xs.map(f)` likewise sizes itself from `len(xs)` without running `f`. When
+# it cannot, the operand is a call, a slice, anything computed, every element is evaluated into a
+# binding first and the block is built from those:
+#
+# ```
+# [p(), ..q(), r()]
+#   =>  let $s0 = p(); let $s1 = q(); let $s2 = r();
+#       mut $s = __aipl_arr_reserve([$s0], 1 + len($s1));
+#       set $s = __aipl_arr_concat($s, $s1);
+#       set $s = __aipl_arr_append($s, $s2);
+#       $s
+# ```
+#
+# All of them or none, never a mix: binding an element moves its evaluation to the front of the
+# block, so hoisting only the operands would reorder them against the plain elements left in
+# place. Hoisting everything instead gives exactly the order the literal is written in. `reserve`
+# also hands back a uniquely owned block (reusing the seed's allocation when its refcount is 1,
+# else copying into a right-sized one), which is what lets the appends after it write in place.
+#
+# The seed is the literal's leading run: the first spread's operand when the literal opens with
+# `..`, otherwise an array literal of the plain elements before the first spread. Seeding from
+# `[]` instead would leave the element type as the untyped-empty `__none__`, which codegen refuses
+# to grow with a `char`.
+#
+# The intrinsics are emitted under their own names, after import resolution, so spread syntax
+# needs no `import { push }`. They are emitted unconditionally: this runs before type checking, so
+# it cannot know the element representation. Codegen does, and routes `char[]` and `bool[]` back
+# to the ordinary push lowering.
+fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
+    // A literal that opens with a plain element and spreads a `map`, `filter`, `filter_map` or
+    // `join` is built in place instead: an array of the leading elements, room for the rest, and
+    // each later element written into it as a mutating call. A walked operand is then one call
+    // (`extend_map` and its siblings) that appends as it produces, where the block below would
+    // build the operand's array and copy it in.
+    if (!elements.first().is_some_and(is_spread) && elements.any(spreads_walked)) {
+        return in_place_spread(elements, span, number);
+    };
+    // All of the spreads' operands are needed twice, or none is hoisted (see above).
+    let hoist = !elements.all(is_measurable);
+    mut hoisted: Hoisted[] = [];
+    mut written: Expr[] = elements;
+    if (hoist) {
+        set written = [];
+        for (let i, element : elements) {
+            let name = `__spread${number}_{i}`;
+            let read = at(Ident(name), element.span);
+
+            // The operand of a `Spread` is what gets bound, not the `Spread` node, which is not an
+            // expression of its own; the element then reads as a spread of the binding.
+            if (let Spread(operand) = element.kind) {
+                set hoisted.push(Hoisted { name, value: operand, read });
+                set written.push(at(Spread(read), element.span));
+            } else {
+                set hoisted.push(Hoisted { name, value: element, read });
+                set written.push(read);
+            };
+        }
+    };
+    let acc = `__spread${number}`;
+    let acc_ref = at(Ident(acc), span);
+
+    // The seed, and the elements still to be appended after it.
+    let leading = written.count_while(|element| !element.is_spread());
+    let seed = if (let Spread(operand) = written[0].value_or(acc_ref).kind) {
+        operand
+    } else {
+        at(ArrayLit(written[..leading]), span)
+    };
+    let rest = if (written.first().is_some_and(is_spread)) {
+        written[1..]
+    } else {
+        written[leading..]
+    };
+
+    // How much `rest` adds: one per plain element, the operand's length per spread, summed left to
+    // right onto the constant. A bare literal, not a conversion: this only runs for a literal that
+    // has a spread, so the count is always summed with at least one length and flexes to its type.
+    mut extra = at(
+        Num(rest.filter(|element| !element.is_spread()).len().narrow().value_or(0)),
+        span,
+    );
+    for (let element : rest) {
+        let Spread(operand) = element.kind else { continue; };
+
+        // `cheap_len` where it has an answer, which is every spread here when nothing was hoisted;
+        // a plain `len` of the binding otherwise, the binding being a bare name and so cheap.
+        let length = operand
+            .cheap_len()
+            .value_or(synthesized(SpreadLen, [operand], true, element.span));
+        set extra = builtin_call(WrappingAdd, [extra, length], false, element.span);
+    }
+
+    // `set <acc> = <intrinsic>(<acc>, <arg>);` then `rest`, folded in from the right onto the
+    // block's value.
+    mut body = acc_ref;
+    for (let element : rest.reverse()) {
+        let step = if (let Spread(operand) = element.kind) {
+            synthesized(ArrConcat, [acc_ref, operand], false, element.span)
+        } else {
+            synthesized(ArrAppend, [acc_ref, element], false, element.span)
+        };
+        set body = at(Assign(acc_ref, step, body), element.span);
+    }
+    let reserved = synthesized(ArrReserve, [seed, extra], false, span);
+    mut block = at(Let(acc, none, reserved, body, mutable=true), span);
+    // The hoists, outermost first, so the elements are evaluated in the order they are written.
+    for (let Hoisted { name, value } : hoisted.reverse()) {
+        set block = at(Let(name, none, value, block), span);
+    }
+    block.kind
+}
+
+# The in-place form of an array literal that spreads a walked operand (see `array_spread`):
+#
+# ```
+# ["a", ..xs.map(f), "c", ..ys]
+#   =>  mut $s = ["a"];
+#       set $s.reserve(1 + len(xs) + len(ys));
+#       set $s.extend_map(xs, f);
+#       set $s.push("c");
+#       set $s.extend(ys);
+#       $s
+# ```
+#
+# `$s` starts as an array literal, which is what makes it a binding that grows in place. Every
+# operand stays where it is written, in order, because each call runs in turn on the one array;
+# nothing is hoisted, since no length is needed before the first append. The room is what can be
+# read off cheaply (`max_len`); an operand with no cheap bound adds nothing to it and the array
+# grows when its elements arrive.
+fn in_place_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
+    let acc = `__spread${number}`;
+    let acc_ref = at(Ident(acc), span);
+    let leading = elements.count_while(|element| !element.is_spread());
+    let rest = elements[leading..];
+
+    // `set $s.<callee>(args..); rest`, the mutating-call form every writeback takes.
+    let step = |callee: Callee, args: Expr[], next: Expr, place: Span| {
+        let call = synthesized(callee, [acc_ref, ..args], true, place);
+        at(Assign(acc_ref, call, next), place)
+    };
+
+    mut room = at(
+        Num(rest.filter(|element| !element.is_spread()).len().narrow().value_or(0)),
+        span,
+    );
+    for (let element : rest) {
+        let Spread(operand) = element.kind else { continue; };
+        if (let some(length) = operand.max_len()) {
+            set room = builtin_call(WrappingAdd, [room, length], false, element.span);
+        };
+    }
+
+    mut body = acc_ref;
+    for (let element : rest.reverse()) {
+        let place = element.span;
+        if (let Spread(operand) = element.kind) {
+            let Call(_, args, _, _) = operand.kind else {
+                set body = step(Builtin(Extend), [operand], body, place);
+                continue;
+            };
+            let walking = if (operand.calls(Map) && args.len() == 2) {
+                some(Builtin(ExtendMap))
+            } else if (operand.calls(Filter) && args.len() == 2) {
+                some(Builtin(ExtendFilter))
+            } else if (operand.calls(FilterMap) && args.len() == 3) {
+                some(Builtin(ExtendFilterMap))
+            } else {
+                none
+            };
+            if (let some(callee) = walking) {
+                set body = step(callee, args, body, place);
+            } else {
+                set body = step(Builtin(Extend), [operand], body, place);
+            };
+        } else {
+            set body = step(Builtin(Push), [element], body, place);
+        };
+    }
+    let reserved = step(Builtin(Reserve), [room], body, span);
+    Let(acc, none, at(ArrayLit(elements[..leading]), span), reserved, mutable=true)
+}
+
+# `self`, a struct literal with a `..base` spread, with the fields the spread stands for: every
+# field of the struct the literal does not give is read off `base`. So with
+# `struct T { a: i64, b: i64, c: i64 }`,
+#
+# ```
+# T { ..base, a: 1 }  =>  T { a: 1, b: base.b, c: base.c }
+# ```
+#
+# **The operand is evaluated once.** It is always bound, because the expansion mentions it once
+# per field: `T { ..f() }` must not call `f` three times. The binding also carries the type
+# annotation that makes the spread same-type: a spread copies fields from another value of *this*
+# struct, so `FmtError { ..e }` where `e` is a `LexError` is rejected even though the fields line
+# up. Two structs that merely coincide in shape are not interchangeable, and a spread that
+# crossed between them would silently change meaning the moment either one gained or renamed a
+# field. A generic target can't be annotated, since `Box` names a template and not a type, so
+# those are bound without one; their field types are still checked against the instance.
+#
+# Fields come in definition order, explicit fields winning over the spread. A field the struct
+# does not declare is left in place for the checker to reject, so the diagnostic for a typo'd
+# field name is the usual one.
+#
+# A literal that is not a well-formed spread (see `spread_problems`) is returned as it is.
+fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, number: u64) -> Expr? {
+    let Construct(name, inits) = self.kind.as_case::<Construct>()?;
+    let some(head) = inits.first() else { return none; };
+    let Spread(base) = head.value.kind.as_case::<Spread>()?;
+    let some(StructFields { names, generic }) = structs.get(name) else { return none; };
+    if (inits.filter(|init| init.value.is_spread()).len() != 1) { return none; };
+    let binding = `{SPREAD_BASE_PREFIX}{number}`;
+    let base_ref = at(Ident(binding), head.value.span);
+    let given = inits[1..];
+    mut fields: FieldInit[] = [];
+    for (let field : names) {
+        if (let some(init) = given.find_if(|init| init.name == field)) {
+            set fields.push(init);
+        } else {
+            set fields.push(FieldInit {
+                name: field,
+                value: at(Field(base_ref, field), head.value.span),
+            });
+        };
+    }
+    set fields.extend(given.filter(|init| !names.contains(init.name)));
+    let annotation = if (generic) { none } else { some(Named(name)) };
+    let built = Expr { ..self, kind: Construct(name, fields) };
+    some(Expr { ..self, kind: Let(binding, annotation, base, built) })
+}
+
+# The annotation a `let T { .. } = value;` scrutinee binding keeps. `T` pins the pattern to one
+# struct, which is the whole point of writing it, but a generic struct names a template rather
+# than a type, and there is nothing to pin it to until monomorphization, so the annotation is
+# dropped for those. The parser cannot make this call: it has no struct table, and only knows the
+# name the user wrote. Every other binding keeps its annotation untouched, so a hand-written
+# `let b: Box = ..` is still an error.
+fn destructure_annotation(name: str, ty: Ty?, structs: #{str: StructFields}) -> Ty? {
+    if (!name.starts_with(DESTRUCTURE_BASE_PREFIX)) { return ty; };
+    match (ty) {
+        some(Named(text)) | some(Generic(text, _)) => if (structs
+            .get(text)
+            .is_some_and(|fields| fields.generic)) {
+            none
+        } else {
+            ty
+        },
+        _ => ty,
+    }
+}
+
+# `self` with its spreads written out, given the numbers already used, and the numbers after it.
+#
+# The numbering is the order the literals are met in: a struct spread before the literal's own
+# parts, since the reads it makes are visited like any other field value, and an array literal
+# after its parts, since its elements are what its block is built from.
+fn desugared(self: Expr, structs: #{str: StructFields}, used: Counts) -> Desugared {
+    mut counts = used;
+    mut opened = self;
+    if (let some(expanded) = self.struct_spread_opened(structs, used.structs)) {
+        set opened = expanded;
+        set counts.structs++;
+    };
+    mut children: Expr[] = [];
+    for (let child : opened.subexprs()) {
+        let Desugared { expr, next } = child.desugared(structs, counts);
+        set children.push(expr);
+        set counts = next;
+    }
+    let rebuilt = opened.with_subexprs(children);
+    match (rebuilt.kind) {
+        ArrayLit(elements) => if (elements.any(is_spread)) {
+            Desugared {
+                expr: Expr { ..rebuilt, kind: array_spread(elements, rebuilt.span, counts.arrays) },
+                next: Counts { ..counts, arrays: counts.arrays + 1 },
+            }
+        } else {
+            Desugared { expr: rebuilt, next: counts }
+        },
+        SetLit(elements, order) => if (elements.any(is_spread)) {
+            Desugared {
+                expr: Expr { ..rebuilt, kind: set_spread(elements, order, rebuilt.span) },
+                next: counts,
+            }
+        } else {
+            Desugared { expr: rebuilt, next: counts }
+        },
+        Let(name, ty, value, body, mutable) => Desugared {
+            expr: Expr {
+                ..rebuilt,
+                kind: Let(
+                    name,
+                    destructure_annotation(name, ty, structs),
+                    value,
+                    body,
+                    mutable=mutable,
+                ),
+            },
+            next: counts,
+        },
+        _ => Desugared { expr: rebuilt, next: counts },
+    }
+}
+
+# `items` with every spread in them written out. The numbers run on through the items in order,
+# and through each function's defaults and then its body.
+pub fn spreads_desugared(self: Declared[]) -> Declared[] {
+    let structs = self.struct_table();
+    mut counts = Counts {};
+    mut done: Declared[] = [];
+    for (let item : self) {
+        let ItemDesugared { item as desugared_item, next } = item.item_desugared(structs, counts);
+        set done.push(desugared_item);
+        set counts = next;
+    }
+    done
+}.test({
+    fn written(source: str) -> str[] {
+        let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
+            return ["does not parse"];
+        };
+        program.items.reject_arms::<Import>().spreads_desugared()$show_item()
+    }
+    // a literal opening with a spread seeds from its operand, sized by the plain elements.
+    assert(written("fn f(a: i64[], b: i64) -> i64[] { [..a, b] }") == [
+        "fn f(a: Array(i64), b: i64) -> Array(i64) = Mut(__spread$0, <ArrReserve>(a, 1), Assign(__spread$0, <ArrAppend>(__spread$0, b), __spread$0))",
+    ]);
+    // a name's length is read, so the operand is not hoisted.
+    assert(written("fn f(a: i64[], b: i64) -> i64[] { [b, ..a, b] }") == [
+        "fn f(a: Array(i64), b: i64) -> Array(i64) = Mut(__spread$0, <ArrReserve>([b], <WrappingAdd>(1, a.<SpreadLen>())), Assign(__spread$0, <ArrConcat>(__spread$0, a), Assign(__spread$0, <ArrAppend>(__spread$0, b), __spread$0)))",
+    ]);
+    // a call has no length without running it, so every element is bound first, in order.
+    assert(written("fn f(a: i64[]) -> i64[] { [..g(a), 1] }") == [
+        "fn f(a: Array(i64)) -> Array(i64) = Let(__spread$0_0, g(a), Let(__spread$0_1, 1, Mut(__spread$0, <ArrReserve>(__spread$0_0, 1), Assign(__spread$0, <ArrAppend>(__spread$0, __spread$0_1), __spread$0))))",
+    ]);
+    // a map is as long as its receiver, so it is sized without running it.
+    assert(written("fn f(a: i64[], b: i64) -> i64[] { [..a, ..a.__builtin_map(h)] }") == [
+        "fn f(a: Array(i64), b: i64) -> Array(i64) = Mut(__spread$0, <ArrReserve>(a, <WrappingAdd>(0, a.<SpreadLen>())), Assign(__spread$0, <ArrConcat>(__spread$0, a.__builtin_map(h)), __spread$0))",
+    ]);
+    // a leading element and a walked operand build in place.
+    assert(written("fn f(a: i64[], b: i64) -> i64[] { [b, ..a.__builtin_map(h), b, ..a] }") == [
+        "fn f(a: Array(i64), b: i64) -> Array(i64) = Mut(__spread$0, [b], Assign(__spread$0, __spread$0.<Reserve>(<WrappingAdd>(<WrappingAdd>(1, a.<SpreadLen>()), a.<SpreadLen>())), Assign(__spread$0, __spread$0.<ExtendMap>(a, h), Assign(__spread$0, __spread$0.<Push>(b), Assign(__spread$0, __spread$0.<Extend>(a), __spread$0)))))",
+    ]);
+    // a filter can only shorten its receiver, which bounds the room.
+    assert(written(
+        "fn f(a: i64[], b: i64) -> i64[] { [b, ..a.__builtin_filter(h), ..a.__builtin_filter_map(h, h)] }",
+    ) == [
+        "fn f(a: Array(i64), b: i64) -> Array(i64) = Mut(__spread$0, [b], Assign(__spread$0, __spread$0.<Reserve>(<WrappingAdd>(<WrappingAdd>(0, a.<SpreadLen>()), a.<SpreadLen>())), Assign(__spread$0, __spread$0.<ExtendFilter>(a, h), Assign(__spread$0, __spread$0.<ExtendFilterMap>(a, h, h), __spread$0))))",
+    ]);
+    // a set spread is a chain of unions in the literal's order.
+    assert(written("fn f(a: #{i64}) -> #{i64} { #{..a, 1} }") == [
+        "fn f(a: Set(i64)) -> Set(i64) = <Union>(<Union>(Set([]), a), Set([1]))",
+    ]);
+    // the leading elements seed the set and each run is unioned in.
+    assert(written("fn f(a: #{i64}, b: #{i64}) -> #{i64} { #{1, ..a, 2, 3, ..b} }") == [
+        "fn f(a: Set(i64), b: Set(i64)) -> Set(i64) = <Union>(<Union>(<Union>(Set([1]), a), Set([2, 3])), b)",
+    ]);
+    // a struct spread binds its operand, annotated, and reads the fields it was not given.
+    assert(written("struct T { a: i64, b: i64 } fn f(t: T) -> T { T { ..t, a: 1 } }") == [
+        "struct T(a: i64, b: i64)",
+        "fn f(t: T) -> T = Let(__spread_base$0: T, t, Construct(T, [a: 1, b: __spread_base$0.b]))",
+    ]);
+    // a generic struct's destructuring binding loses its annotation.
+    assert(written(
+        "struct Box<X> { v: X, w: X } fn f(t: Box<i64>) -> i64 { let Box { v } = t; v }",
+    ) == [
+        "struct Box<X: any>(v: TypeVar(X), w: TypeVar(X))",
+        "fn f(t: Generic(Box, i64)) -> i64 = Let(__spat$72, t, Let(v, __spat$72.v, v))",
+    ]);
+    // a plain struct's destructuring keeps it.
+    assert(written("struct T { a: i64 } fn f(t: T) -> i64 { let T { a } = t; a }") == [
+        "struct T(a: i64)",
+        "fn f(t: T) -> i64 = Let(__spat$54: T, t, Let(a, __spat$54.a, a))",
+    ]);
+    // a literal that is only a spread.
+    assert(written("fn f(a: i64[]) -> i64[] { [..a] }") == [
+        "fn f(a: Array(i64)) -> Array(i64) = Mut(__spread$0, <ArrReserve>(a, 0), __spread$0)",
+    ]);
+    // spreads in sibling literals are numbered in the order met.
+    assert(written("fn f(a: i64[], b: i64[]) -> i64[] { [[..a], [..b]]$len() }") == [
+        "fn f(a: Array(i64), b: Array(i64)) -> Array(i64) = [Mut(__spread$0, <ArrReserve>(a, 0), __spread$0), Mut(__spread$1, <ArrReserve>(b, 0), __spread$1)].<Map>(Lambda([__map$36_56], __map$36_56.len()))",
+    ]);
+})
+
+# An item with its spreads written out, and the numbers after it.
+struct ItemDesugared { item: Declared, next: Counts }
+
+# `self`, a declaration, with the expressions under it desugared: a function's defaults and
+# then its body, the defaults of a struct's fields, and of the payload slots of a variant's cases.
+fn item_desugared(self: Declared, structs: #{str: StructFields}, used: Counts) -> ItemDesugared {
+    match (self) {
+        LoweredFn(function) => {
+            mut counts = used;
+            let Params { positional, keywords } = function.sig.params;
+            mut defaulted: Param[] = [];
+            for (let param : keywords) {
+                let some(default) = param.default else {
+                    set defaulted.push(param);
+                    continue;
+                };
+                let Desugared { expr, next } = default.desugared(structs, counts);
+                set defaulted.push(Param { ..param, default: some(expr) });
+                set counts = next;
+            }
+            let Desugared { expr as body, next } = function.body.desugared(structs, counts);
+            ItemDesugared {
+                item: LoweredFn(Function {
+                    ..function,
+                    sig: Signature {
+                        ..function.sig,
+                        params: Params { positional, keywords: defaulted },
+                    },
+                    body,
+                }),
+                next,
+            }
+        },
+        Struct(declared) => {
+            mut counts = used;
+            mut fields: FieldDecl[] = [];
+            for (let field : declared.fields) {
+                let some(default) = field.default else {
+                    set fields.push(field);
+                    continue;
+                };
+                let Desugared { expr, next } = default.desugared(structs, counts);
+                set fields.push(FieldDecl { ..field, default: some(expr) });
+                set counts = next;
+            }
+            ItemDesugared { item: Struct(StructDecl { ..declared, fields }), next: counts }
+        },
+        Variant(declared) => {
+            mut counts = used;
+            mut cases: VariantCase[] = [];
+            for (let case : declared.cases) {
+                mut payload: CaseParam[] = [];
+                for (let slot : case.payload) {
+                    let some(default) = slot.default else {
+                        set payload.push(slot);
+                        continue;
+                    };
+                    let Desugared { expr, next } = default.desugared(structs, counts);
+                    set payload.push(CaseParam { ..slot, default: some(expr) });
+                    set counts = next;
+                }
+                set cases.push(VariantCase { ..case, payload });
+            }
+            ItemDesugared { item: Variant(VariantDecl { ..declared, cases }), next: counts }
+        },
+        Refinement(..) | Const(..) => ItemDesugared { item: self, next: used },
+    }
+}

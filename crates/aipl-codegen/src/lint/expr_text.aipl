@@ -30,6 +30,9 @@ import {
     starts_with,
 } from builtins;
 import {
+    ArrAppend,
+    ArrConcat,
+    ArrReserve,
     Assert,
     BUILTINS,
     Builtin,
@@ -41,6 +44,7 @@ import {
     RandomSeed,
     RandomSeedFromClock,
     Some,
+    SpreadLen,
     TemplateConcat,
     TemplateInterp,
     Trace,
@@ -388,6 +392,10 @@ fn internal_name(self: Callee) -> str {
         RandomSeed => "__random_seed",
         RandomSeedFromClock => "__random_seed_from_clock",
         WithOrSelf => "__with_or_self",
+        ArrReserve => "__aipl_arr_reserve",
+        ArrAppend => "__aipl_arr_append",
+        ArrConcat => "__aipl_arr_concat",
+        SpreadLen => "__aipl_spread_len",
         Builtin(tag) => `__builtin_{BUILTINS[tag].import_name}`,
         Some | Ok | Err | User(..) | Local(..) | Unresolved => self.case_name(),
     }

@@ -62,6 +62,7 @@ import {
 import { ConstantUse, ProgramSource, program_sources } from "./program_sources.aipl";
 import { Expanded, RefinementFault, expand_refinements } from "./refinements.aipl";
 import { separated_alternatives } from "./separate_alternatives.aipl";
+import { spreads_desugared } from "./spreads.aipl";
 
 # `self`, a refinement that cannot be expanded, as a problem in the file that declares it, when one
 # does: an arm type's declaration is the program's, and no file's.
@@ -107,7 +108,7 @@ pub fn load_program(
         .expand_refinements()
         .map_err(|fault| [fault.diagnosed_in(files)])?;
     ok(LoadedProgram {
-        items: items.filled_type_defaults()$separated_alternatives(),
+        items: items.filled_type_defaults()$separated_alternatives().spreads_desugared(),
         constant_uses,
         sources: files.program_sources(constant_uses),
         root_index: files.find_if(|file| file.is_root)$index.value_or(0),

@@ -767,6 +767,7 @@ design:
   apis should express intent
 
 optimizations:
+  more general fusion: inline all functions whoes only "real" statement is a loop over a vector (filter, map, find_if, etc. but also user functions and things like collect_some), then make a loop merging optimization that combines them all into a single for loop. This should also replace many of the existing fusion operations.
   if all the calls of a function use one of the defaults, constant propagate that default (may need to implement constant branch eliminiation first?)
   memory optimizations:
     auto-box large objects
@@ -1035,7 +1036,6 @@ handoff:
   regenerate until stable
   I have some new guidance for handoff: when making a change that require the "bootstrap" flow, rather than running handoff twice, regenerate the ir manually and only run handoff on the new IR. This is a modification of the previous guidance to not hand-drive handoff, not a revocation of it, this exception applies because the run-handoff-twice approach ends up running some slow stages twice and I'd like to shortcut that specifically.
   maybe make handoff regenerated staged IR first, to avoid having to run many of the tests twice?
-  make a "background handoff" mode to run when I'm playing games
   add a guard to make sure handoff isn't running in parallel
   Run aipl check tests in a parallel work queue, rather than by shard (more advanced test runner)
   lets make handoff faster by speculatively starting IR regeneration in parallel with discovery. That way, if discovery succeeds, we've already made a bunch of progress, and if discovery fails, we can kill the IR regeneration with no real cost

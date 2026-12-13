@@ -296,6 +296,13 @@ pub variant Callee =
     | RandomSeed
     | RandomSeedFromClock
     | WithOrSelf
+    # The intrinsics an array literal's spread builds its block from (`spreads.aipl`): size the
+    # accumulator up front, then write each piece into it. `SpreadLen` is the length a spread
+    # operand adds, which the checker rewrites into a `len` of the operand's type.
+    | ArrReserve
+    | ArrAppend
+    | ArrConcat
+    | SpreadLen
     | User(name: str, is_method: bool)
     | Local(name: str)
     | Unresolved
@@ -318,6 +325,10 @@ pub fn is_method_callable(self: Callee) -> bool {
         | RandomSeed
         | RandomSeedFromClock
         | WithOrSelf
+        | ArrReserve
+        | ArrAppend
+        | ArrConcat
+        | SpreadLen
         | Unresolved => false,
     }
 }.test({

@@ -164,7 +164,7 @@ pub variant Target = Named(global: str) | OfBuiltin(tag: BuiltinTag) | OfOperato
 pub struct Resolve { names: #{str: Target}, ctor_cases: #{str: str[]} }
 
 # The name every call to the builtin in `self` carries.
-fn canonical_text(self: BuiltinEntry) -> str {
+pub fn canonical_text(self: BuiltinEntry) -> str {
     match (self.definition) {
         Written(file) => `__{file[..file.len() - ".aipl".len()]}`,
         DefinitionDeclared | Described(..) => `__builtin_{self.import_name}`,

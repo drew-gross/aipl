@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">284 files, 2839 items.</p>
+      <p class="summary">285 files, 2873 items.</p>
 
       <ul class="files">
 
@@ -467,7 +467,7 @@
           <p class="file-summary"><code>aipl_syntax::ast::Expr</code> and <code>ExprKind</code> as AIPL declares them, with the structural dump the lowering's tests assert against. One of the files the AST is declared across; see <code>ast.aipl</code>.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-expr.html#private">14 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-expr.html#private">15 private</a></span>
 
 
           <ul class="items">
@@ -634,6 +634,11 @@
 
             <li>
               <a href="crates-aipl-codegen-src-expr.html#item-subexprs"><code>subexprs</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-expr.html#item-with_subexprs"><code>with_subexprs</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -4409,7 +4414,7 @@
           <p class="file-summary">Items rewritten through their file's view: every name a file wrote becomes the global name it stands for, so the items of all the files can be put together in one program.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-rewrite.html#private">27 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-rewrite.html#private">26 private</a></span>
 
 
           <ul class="items">
@@ -4422,6 +4427,11 @@
             <li>
               <a href="crates-aipl-codegen-src-rewrite.html#item-Resolve"><code>Resolve</code></a>
               <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-rewrite.html#item-canonical_text"><code>canonical_text</code></a>
+              <span class="kind kind-fn">fn</span>
             </li>
 
             <li>
@@ -4535,6 +4545,26 @@
 
             <li>
               <a href="crates-aipl-codegen-src-split_test_sections.html#item-split_test_sections"><code>split_test_sections</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-codegen-src-spreads.html">crates/aipl-codegen/src/spreads.aipl</a>
+
+          <p class="file-summary">The <code>..</code> spreads of array, set and struct literals, written out as the code they stand for, so that nothing after the load ever sees a <code>Spread</code>:</p>
+
+
+          <span class="private-count"><a href="crates-aipl-codegen-src-spreads.html#private">27 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-spreads.html#item-spreads_desugared"><code>spreads_desugared</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 

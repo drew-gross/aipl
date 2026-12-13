@@ -150,7 +150,7 @@
             <a class="anchor" href="#item-name_at">name_at</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$6008: Span) -&#62; str</code></pre>
+          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$6106: Span) -&#62; str</code></pre>
 
           <div class="doc"><p>The name of the variable a parameter bound as <code>self</code> is lowered to, for a parameter that starts at <code>span</code>: the name it was written with, and for a destructuring built from where it starts, which no source can spell.</p></div>
 
@@ -911,6 +911,21 @@
 
 
 
+        <section class="item" id="item-with_subexprs">
+          <h3>
+            <a class="anchor" href="#item-with_subexprs">with_subexprs</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn with_subexprs(self: Expr, children: Expr[]) -&#62; Expr</code></pre>
+
+          <div class="doc"><p><code>self</code> with its direct sub-expressions replaced by <code>children</code>, which are as many as <code>subexprs</code> gives and in its order: the inverse of <code>subexprs</code>, for a pass that has to know which child it is handling (to number the ones it rewrites, say) and so cannot be a <code>map_subexprs</code> closure. Everything else about <code>self</code> is kept.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-promoted_annotations">
           <h3>
             <a class="anchor" href="#item-promoted_annotations">promoted_annotations</a>
@@ -1259,6 +1274,21 @@
           <pre class="signature"><code>fn wrap(e: Expr) -&#62; Expr</code></pre>
 
           <div class="doc"><p><code>Try(e)</code>: the node <code>map_subexprs</code>'s tests map with, easy to see in a dump.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-with_bodies">
+          <h3>
+            <a class="anchor" href="#item-with_bodies">with_bodies</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn with_bodies(self: MatchArm[], children: Expr[], first: u64) -&#62; MatchArm[]</code></pre>
+
+          <div class="doc"><p><code>self</code> with each arm's body replaced by the child at <code>first</code> and after in <code>children</code>.</p></div>
 
 
 

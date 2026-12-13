@@ -39,7 +39,7 @@ use std::collections::{HashMap, HashSet};
 
 use aipl_syntax::ast::{
     Arity, Callee, Expr, ExprKind, FieldInit, Function, Item, LambdaParam, MatchArm, Param,
-    Program, SetOrder, Signature, SpanStr, Type, VariantCase, VariantDecl,
+    Program, Signature, Type, VariantCase, VariantDecl,
 };
 use aipl_syntax::{Error, Span};
 
@@ -78,21 +78,6 @@ pub(crate) fn expand_keyword_args(program: &Program, root_index: u32) -> Result<
         }
     }
 
-    let struct_fields = program
-        .items
-        .iter()
-        .filter_map(|item| match item {
-            Item::Struct(s) => Some((
-                s.name.text.clone(),
-                (
-                    s.fields.iter().map(|f| f.name.text.clone()).collect(),
-                    s.is_generic(),
-                ),
-            )),
-            _ => None,
-        })
-        .collect();
-
     let variants = program
         .items
         .iter()
@@ -127,9 +112,6 @@ pub(crate) fn expand_keyword_args(program: &Program, root_index: u32) -> Result<
         fns,
         defaults: HashMap::new(),
         expanding: Vec::new(),
-        spreads: 0,
-        struct_fields,
-        struct_spreads: 0,
         kw_tmps: 0,
         names: aipl_syntax::Names::new(),
         current_fn: String::new(),
@@ -369,20 +351,6 @@ struct Expander {
     /// Functions whose defaults are currently being expanded, for cycle
     /// detection (a stack, so the error can show the cycle).
     expanding: Vec<String>,
-    /// Serial number for the synthetic bindings `desugar_spread` introduces, so
-    /// nested array literals each get their own accumulator.
-    spreads: usize,
-    /// Per struct: its field names in declaration order — what a `..base` struct
-    /// spread expands to — and whether it is a generic template. Only *names* are
-    /// needed for the expansion, so a generic struct contributes its template's
-    /// list: every instance of `Box<T>` has the same fields, and which instance
-    /// this is isn't known until monomorphization. The generic flag decides
-    /// whether the expansion can pin the operand's type (see
-    /// `desugar_struct_spread`).
-    struct_fields: HashMap<String, (Vec<String>, bool)>,
-    /// Serial number for the binding `desugar_struct_spread` introduces when the
-    /// spread operand isn't already a plain name.
-    struct_spreads: usize,
     /// Serial number for the bindings `expand_call_args` hoists arguments into
     /// when a keyword parameter's default reads them.
     kw_tmps: usize,
@@ -415,592 +383,33 @@ fn mentionable(e: &Expr) -> bool {
     )
 }
 
-/// `#{..a, x, y, ..b}` as `#{}.union(a).union(#{x, y}).union(b)`: the literal's
-/// leading plain elements seed the set, which gives it the literal's order, and
-/// each later spread operand — or run of plain elements, as a set of their own —
-/// is unioned in. `union` takes any set of the element type on its right, so an
-/// operand's own order does not matter; the receiver keeps the literal's.
-///
-/// Each operand appears once, and the unions nest left to right, so the operands
-/// are evaluated in the order they are written.
-fn desugar_set_spread(elems: Vec<Expr>, order: SetOrder, span: Span) -> ExprKind {
-    let is_spread = |x: &Expr| matches!(x.kind, ExprKind::Spread(_));
-    let lead = elems.iter().take_while(|x| !is_spread(x)).count();
-    let mut elems = elems.into_iter();
-    let seed: Vec<Expr> = elems.by_ref().take(lead).collect();
-    let mut acc = Expr::new(ExprKind::SetLit(seed, order), span.clone());
-    let mut rest = elems.peekable();
-    while let Some(elem) = rest.next() {
-        let operand = match elem.kind {
-            ExprKind::Spread(inner) => *inner,
-            _ => {
-                let mut run = vec![elem];
-                while let Some(next) = rest.next_if(|x| !is_spread(x)) {
-                    run.push(next);
-                }
-                let run_span = run[0].span.clone();
-                Expr::new(ExprKind::SetLit(run, SetOrder::Unordered), run_span)
-            }
-        };
-        let operand_span = operand.span.clone();
-        acc = Expr::new(
-            ExprKind::Call(Callee::Union, vec![acc, operand], false),
-            operand_span,
-        );
-    }
-    acc.kind
-}
-
 /// Whether this init is a `..base` struct spread rather than a named field.
-/// The `Spread` value is what identifies it (the name is empty and carries no
-/// meaning) — see the `FieldInit` build action in `aipl-parser`.
 fn is_spread(fi: &FieldInit) -> bool {
     matches!(fi.value.kind, ExprKind::Spread(_))
 }
 
-/// How long the sequence `e` produces is, as an expression that does **not**
-/// evaluate `e` — or `None` when there is no such expression.
-///
-/// This is what lets an array literal's spread be sized and copied without
-/// being evaluated twice (`desugar_spread`). The length is needed before the
-/// allocation and the elements after it, so either the length can be had some
-/// other way or the operand has to be evaluated into a binding first; this
-/// decides which.
-///
-/// "Does not evaluate `e`" is the whole requirement, and it is met by reaching
-/// a leaf that answers without running anything:
-///
-/// - a **name**, whose length is a read. Reading one twice is free and cannot
-///   have an effect, and nothing in an array literal can write it — an
-///   expression may not assign (see the statement/expression rule), so the
-///   elements around it cannot change what it holds. A field chain rooted at a
-///   name is the same read, one indirection further.
-/// - an **array literal** with no spread of its own, whose length is how many
-///   elements are written. It evaluates none of them: the copy still does that,
-///   exactly once.
-///
-/// and from there through the calls whose result is as long as their receiver
-/// ([`Callee::preserves_length`]), which is the row that matters in practice:
-/// `[..xs.map(f)]` sizes itself from `len(xs)`, so `f` runs once per element
-/// rather than twice.
-///
-/// Anything else — a call, a slice, an index — answers `None`, and the operand
-/// is bound instead. Being wrong in that direction costs a binding; being wrong
-/// in the other would evaluate something twice.
-fn cheap_len(e: &Expr) -> Option<Expr> {
-    let len = |x: &Expr| {
-        Expr::new(
-            ExprKind::Call(Callee::SpreadLen, vec![x.clone()], true),
-            e.span.clone(),
-        )
-    };
-    match &e.kind {
-        ExprKind::Ident(_) => Some(len(e)),
-        ExprKind::Field(..) if is_name_path(e) => Some(len(e)),
-        ExprKind::ArrayLit(elems) => elems
-            .iter()
-            .all(|x| !matches!(x.kind, ExprKind::Spread(_)))
-            .then(|| Expr::new(ExprKind::Num(elems.len() as i64), e.span.clone())),
-        ExprKind::Call(callee, args, _) if callee.preserves_length() => cheap_len(args.first()?),
-        _ => None,
-    }
-}
-
-/// Whether `e` is a spread operand the folder (`fold_extends` in `aipl-mono`) walks rather than
-/// builds: `xs.map(f)`, `xs.filter(p)`, `xs.filter_map(p, f)` and `xss.join()` (with `map(f)`
-/// before it, once fused, the usual form).
-///
-/// A call with keyword parameters, which `join` has, arrives with the arguments it hoisted
-/// bound by `let`s around it; those are looked through.
-fn is_walked(e: &Expr) -> bool {
-    let mut core = e;
-    while let ExprKind::Let(name, _, _, body, false) = &core.kind {
-        if !name.starts_with(aipl_syntax::KWARG_ARG_PREFIX) {
-            return false;
-        }
-        core = body;
-    }
-    matches!(
-        &core.kind,
-        ExprKind::Call(
-            Callee::Map | Callee::Filter | Callee::FilterMap | Callee::Join,
-            ..
-        )
-    )
-}
-
-/// How many elements a spread operand adds at most, when that can be read off a name or a
-/// literal without running anything: [`cheap_len`], and for `xs.filter(p)` / `xs.filter_map(p, f)`
-/// the length of `xs`, which they can only shorten. What a literal reserves, so it only has
-/// to be a bound; appending past it grows the array.
-fn max_len(e: &Expr) -> Option<Expr> {
-    match &e.kind {
-        ExprKind::Call(Callee::Filter | Callee::FilterMap, args, _) => cheap_len(args.first()?),
-        _ => cheap_len(e),
-    }
-}
-
-/// Whether `e` is a name or a chain of field reads rooted at one — a *place*
-/// that is read rather than computed, and so free to read again.
-fn is_name_path(e: &Expr) -> bool {
-    match &e.kind {
-        ExprKind::Ident(_) => true,
-        ExprKind::Field(base, _) => is_name_path(base),
-        _ => false,
-    }
-}
-
 impl Expander {
-    /// Replace a struct spread — `T { ..base, a: 1 }` — with the fields it
-    /// stands for: every field of `T` the literal does not give explicitly is
-    /// read off `base`. So with `struct T { a: i64, b: i64, c: i64 }`,
-    ///
-    /// ```text
-    /// T { ..base, a: 1 }  =>  T { a: 1, b: base.b, c: base.c }
-    /// ```
-    ///
-    /// Done here, in the loader, for the same reason the array spread is: it
-    /// runs before the checker, so nothing downstream — checker, monomorphizer,
-    /// codegen — ever sees a spread, and the rule lives in exactly one place.
-    /// Only field *names* are needed, which is why a generic struct can be
-    /// expanded from its template (see `struct_fields`).
-    ///
-    /// **The operand is evaluated once.** A spread of anything but a plain name
-    /// is bound to a synthetic `let` first, because the expansion mentions it
-    /// once per field — `T { ..f() }` must not call `f` three times.
-    ///
-    /// Returns the rewritten init list plus the binding to wrap around the
-    /// construct — `(name, operand, type annotation)` — or `None` when there was
-    /// no spread.
-    fn desugar_struct_spread(
-        &mut self,
-        name: &str,
-        inits: &[FieldInit],
-        span: &Span,
-    ) -> Result<(Vec<FieldInit>, Option<(String, Expr, Option<Type>)>), Error> {
-        let spreads = inits.iter().filter(|fi| is_spread(fi)).count();
-        if spreads == 0 {
-            return Ok((inits.to_vec(), None));
-        }
-        // One spread, written first. Both restrictions exist so the literal has
-        // exactly one reading: two spreads would have to be ordered against each
-        // other, and a trailing spread reads as "and the rest from base" while
-        // this one means "start from base, then override" — the same text with
-        // two plausible meanings. Requiring it first makes the override
-        // direction unambiguous at a glance.
-        if spreads > 1 {
+    /// Refuse a struct literal whose `..base` spread the loader's spread pass (`spreads.aipl`)
+    /// left as written. That pass expands every literal with exactly one spread, written first,
+    /// into a declared struct, so what is left is the one with several spreads, one that is not
+    /// first, or one into a struct that is not declared.
+    fn refuse_struct_spread(name: &str, inits: &[FieldInit], span: &Span) -> Result<(), Error> {
+        let Some(first_spread) = inits.iter().find(|fi| is_spread(fi)) else {
+            return Ok(());
+        };
+        let message = if inits.iter().filter(|fi| is_spread(fi)).count() > 1 {
             return Err(Error::at(
                 "a struct literal takes at most one \"..\" spread".to_string(),
                 span.clone(),
             ));
-        }
-        if !is_spread(&inits[0]) {
-            return Err(Error::at(
-                "a \"..\" spread must come first in a struct literal, before the fields \
-                 that override it"
-                    .to_string(),
-                inits
-                    .iter()
-                    .find(|fi| is_spread(fi))
-                    .map_or_else(|| span.clone(), |fi| fi.value.span.clone()),
-            ));
-        }
-        let ExprKind::Spread(base) = &inits[0].value.kind else {
-            unreachable!("is_spread matched")
-        };
-        let sspan = inits[0].value.span.clone();
-        let Some((field_names, generic)) = self.struct_fields.get(name).cloned() else {
-            return Err(Error::at(
-                format!("cannot spread into {name:?}: no such struct"),
-                sspan,
-            ));
-        };
-        let given = &inits[1..];
-        // The operand is always bound, for two reasons. It is evaluated *once*,
-        // however many fields it stands for — the expansion mentions it per
-        // field, so `T { ..f() }` must not call `f` three times. And the binding
-        // carries the type annotation that makes the spread same-type: a spread
-        // copies fields from another value of *this* struct, so `FmtError { ..e }`
-        // where `e` is a `LexError` is rejected even though the fields line up.
-        // Two structs that merely coincide in shape are not interchangeable, and
-        // a spread that crossed between them would silently change meaning the
-        // moment either one gained or renamed a field.
-        //
-        // A generic target can't be annotated — `Box` names a template, not a
-        // type, and its instance isn't known until monomorphization — so those
-        // are bound without one. Their field *types* are still checked against
-        // the instance, which catches a mismatched instance (`Box<str>` into
-        // `Box<i64>`); what it doesn't catch is a different struct that happens
-        // to share the field names.
-        let k = self.struct_spreads;
-        self.struct_spreads += 1;
-        let tmp = format!("{}{k}", aipl_syntax::SPREAD_BASE_PREFIX);
-        let base_ref = Expr::new(ExprKind::Ident(tmp.clone()), sspan.clone());
-        let ann = if generic {
-            None
+        } else if !is_spread(&inits[0]) {
+            "a \"..\" spread must come first in a struct literal, before the fields \
+             that override it"
+                .to_string()
         } else {
-            Some(Type::Named(name.to_string()))
+            format!("cannot spread into {name:?}: no such struct")
         };
-        let binding = Some((tmp, (**base).clone(), ann));
-        // Definition order, explicit fields winning over the spread. A field the
-        // struct doesn't declare is left in place for the checker to reject, so
-        // the diagnostic for a typo'd field name is the usual one.
-        let mut out: Vec<FieldInit> = Vec::with_capacity(field_names.len());
-        for fname in &field_names {
-            match given.iter().find(|fi| fi.name.as_str() == fname.as_str()) {
-                Some(fi) => out.push(fi.clone()),
-                None => out.push(FieldInit {
-                    name: SpanStr::synthetic(fname.clone()),
-                    value: Expr::new(
-                        ExprKind::Field(Box::new(base_ref.clone()), fname.clone()),
-                        sspan.clone(),
-                    ),
-                }),
-            }
-        }
-        for fi in given {
-            if !field_names.contains(&fi.name.text) {
-                out.push(fi.clone());
-            }
-        }
-        Ok((out, binding))
-    }
-
-    /// Rewrite an array literal containing one or more `..xs` elements into a
-    /// block that builds the array in one pre-sized allocation:
-    ///
-    /// ```text
-    /// [..a, b, ..c, d]
-    ///   =>  mut $s = __aipl_arr_reserve(a, 2 + len(c));
-    ///       set $s = __aipl_arr_append($s, b);
-    ///       set $s = __aipl_arr_concat($s, c);
-    ///       set $s = __aipl_arr_append($s, d);
-    ///       $s
-    /// ```
-    ///
-    /// The literal's final length is known here — a constant for the plain
-    /// elements plus each spread operand's length — so `reserve` sizes the
-    /// buffer exactly once instead of growing it.
-    ///
-    /// # Each element is evaluated once
-    ///
-    /// Which means a spread operand is *needed* twice: the size expression
-    /// above wants its length and the `concat` wants its elements. Writing the
-    /// operand into both is only correct when evaluating it twice is free, and
-    /// this used to do it unconditionally — so `[..a(), ..b()]` called `b`
-    /// twice, and a recursive producer like `builtin_grammar.aipl`'s `group_styles`
-    /// paid for its whole subtree twice per level.
-    ///
-    /// So the length comes from [`cheap_len`] when it can, which is what the
-    /// shape above shows: `len(c)` reads a name, and `..xs.map(f)` likewise
-    /// sizes itself from `len(xs)` without running `f`. When it cannot — the
-    /// operand is a call, a slice, anything computed — **every** element is
-    /// evaluated into a binding first and the block is built from those:
-    ///
-    /// ```text
-    /// [p(), ..q(), r()]
-    ///   =>  let $s0 = p(); let $s1 = q(); let $s2 = r();
-    ///       mut $s = __aipl_arr_reserve([$s0], 1 + len($s1));
-    ///       set $s = __aipl_arr_concat($s, $s1);
-    ///       set $s = __aipl_arr_append($s, $s2);
-    ///       $s
-    /// ```
-    ///
-    /// All of them or none, never a mix: binding an element moves its
-    /// evaluation to the front of the block, so hoisting only the operands
-    /// would reorder them against the plain elements left in place. Hoisting
-    /// everything instead gives exactly the order the literal is written in,
-    /// which is more than the old shape managed even when it was not
-    /// duplicating anything. The bindings a single read makes redundant are
-    /// substituted straight back out by `inline_single_use_bindings`, so a
-    /// literal with no effects to order pays nothing for them. `reserve` also hands back a
-    /// *uniquely owned* block (reusing the seed's allocation when its refcount
-    /// is 1, else copying into a right-sized one), which is what lets the
-    /// appends after it write in place without consulting the static
-    /// exclusivity analysis — that analysis does not recognize this shape, so
-    /// a push-based build copied the whole accumulator per element.
-    ///
-    /// The seed is the literal's leading run: the first spread's operand when
-    /// the literal opens with `..`, otherwise an array literal of the plain
-    /// elements before the first spread. Seeding from `[]` instead would leave
-    /// the element type as the untyped-empty `__none__`, which codegen refuses
-    /// to grow with a `char` (see `arrays/push/err_push_char_from_empty`).
-    ///
-    /// The intrinsics are emitted under canonical `__builtin_*` names, after
-    /// import resolution — so spread syntax needs no `import { push }`. They
-    /// are also emitted unconditionally: this pass runs before type checking,
-    /// so it cannot know the element representation. Codegen does, and routes
-    /// `char[]`/`bool[]` back to the ordinary push lowering.
-    fn desugar_spread(&mut self, elems: Vec<Expr>, span: Span) -> ExprKind {
-        let k = self.spreads;
-        self.spreads += 1;
-        let node = |kind| Expr::new(kind, span.clone());
-
-        // A literal that opens with a plain element and spreads a `map`/`filter`/`filter_map`/`join`
-        // is built in place instead: an array of the leading elements, room for the rest, and
-        // each later element written into it as a mutating call. A walked operand is then one
-        // call (`extend_map` and its siblings) that appends as it produces, where the
-        // block below would build the operand's array and copy it in.
-        //
-        // Every operand stays where it is written, in order, because each call runs in turn on
-        // the one array; nothing is hoisted, since no length is needed before the first
-        // append. The room reserved is a bound (`max_len`), and appending past it grows.
-        if !matches!(elems[0].kind, ExprKind::Spread(_))
-            && elems
-                .iter()
-                .any(|e| matches!(&e.kind, ExprKind::Spread(inner) if is_walked(inner)))
-        {
-            return self.desugar_spread_in_place(&elems, span, k);
-        }
-
-        // Every spread operand is needed twice: once to size the one
-        // allocation, once to copy from. Which of the two forms below is used
-        // depends on whether that is free.
-        //
-        // It is all of one or all of the other, never a mix. Binding an element
-        // moves its evaluation to the front of the block, so hoisting *some*
-        // elements would reorder them against the ones left in place — and the
-        // whole point of hoisting is the literal whose elements are worth
-        // ordering.
-        let measurable = elems.iter().all(|e| match &e.kind {
-            ExprKind::Spread(inner) => cheap_len(inner).is_some(),
-            _ => true,
-        });
-        let (bindings, elems) = match measurable {
-            true => (Vec::new(), elems),
-            false => {
-                let bound: Vec<(String, Expr)> = elems
-                    .iter()
-                    .enumerate()
-                    .map(|(i, e)| (format!("__spread${k}_{i}"), e.clone()))
-                    .collect();
-                // Each element reads as its binding — a spread of the binding
-                // where the element was a spread, so the shape below is the one
-                // it would have built anyway.
-                let reads = bound
-                    .iter()
-                    .zip(&elems)
-                    .map(|((name, _), e)| {
-                        let read = Expr::new(ExprKind::Ident(name.clone()), e.span.clone());
-                        match &e.kind {
-                            ExprKind::Spread(_) => {
-                                Expr::new(ExprKind::Spread(Box::new(read)), e.span.clone())
-                            }
-                            _ => read,
-                        }
-                    })
-                    .collect();
-                // The operand of a `Spread` is what gets bound, not the
-                // `Spread` node, which is not an expression of its own.
-                let bound = bound
-                    .into_iter()
-                    .map(|(name, e)| match e.kind {
-                        ExprKind::Spread(inner) => (name, *inner),
-                        _ => (name, e),
-                    })
-                    .collect::<Vec<_>>();
-                (bound, reads)
-            }
-        };
-
-        let acc = format!("__spread${k}");
-        let acc_ref = || node(ExprKind::Ident(acc.clone()));
-
-        // The seed, and the elements still to be appended after it.
-        let (seed, rest) = match &elems[0].kind {
-            ExprKind::Spread(inner) => ((**inner).clone(), &elems[1..]),
-            _ => {
-                let n = elems
-                    .iter()
-                    .position(|x| matches!(x.kind, ExprKind::Spread(_)))
-                    .unwrap_or(elems.len());
-                (node(ExprKind::ArrayLit(elems[..n].to_vec())), &elems[n..])
-            }
-        };
-
-        // How much `rest` adds: one per plain element, the operand's length per
-        // spread, summed left to right onto the constant.
-        let plain = rest
-            .iter()
-            .filter(|x| !matches!(x.kind, ExprKind::Spread(_)))
-            .count();
-        // A bare literal, not a `u64(..)` conversion (that form is gone): this
-        // desugaring only runs for a literal that *has* a spread, so the count is
-        // always summed with at least one length below and flexes to its `u64`.
-        let mut extra = node(ExprKind::Num(plain as i64));
-        for elem in rest {
-            let ExprKind::Spread(inner) = &elem.kind else {
-                continue;
-            };
-            // `cheap_len` where it has an answer, which is every spread here
-            // when nothing was hoisted; a plain `len` of the binding otherwise,
-            // the binding being a bare name and so cheap by construction.
-            let len = cheap_len(inner).unwrap_or_else(|| {
-                Expr::new(
-                    ExprKind::Call(Callee::SpreadLen, vec![(**inner).clone()], true),
-                    elem.span.clone(),
-                )
-            });
-            extra = Expr::new(
-                ExprKind::Call(Callee::WrappingAdd, vec![extra, len], false),
-                elem.span.clone(),
-            );
-        }
-
-        // `set <acc> = <intrinsic>(<acc>, <arg>);` then `rest`.
-        let step = |f: Callee, arg: Expr, rest: Expr, span: &Span| {
-            let call = Expr::new(ExprKind::Call(f, vec![acc_ref(), arg], false), span.clone());
-            Expr::new(
-                ExprKind::Assign(Box::new(acc_ref()), Box::new(call), Box::new(rest)),
-                span.clone(),
-            )
-        };
-
-        // Fold the trailing elements in from the right onto the block's value.
-        let body = rest.iter().rev().fold(acc_ref(), |rest, elem| {
-            let espan = &elem.span;
-            match &elem.kind {
-                ExprKind::Spread(inner) => step(Callee::ArrConcat, (**inner).clone(), rest, espan),
-                _ => step(Callee::ArrAppend, elem.clone(), rest, espan),
-            }
-        });
-        let reserved = Expr::new(
-            ExprKind::Call(Callee::ArrReserve, vec![seed, extra], false),
-            span.clone(),
-        );
-        let block = node(ExprKind::Let(
-            acc,
-            None,
-            Box::new(reserved),
-            Box::new(body),
-            true,
-        ));
-        // The hoists, outermost first, so the elements are evaluated in the
-        // order they are written.
-        let kind = bindings
-            .into_iter()
-            .rev()
-            .fold(block, |body, (name, value)| {
-                Expr::new(
-                    ExprKind::Let(name, None, Box::new(value), Box::new(body), false),
-                    span.clone(),
-                )
-            })
-            .kind;
-        kind
-    }
-
-    /// The in-place form of an array literal that spreads a walked operand (see
-    /// [`Self::desugar_spread`]):
-    ///
-    /// ```text
-    /// ["a", ..xs.map(f), "c", ..ys]
-    ///   =>  mut $s = ["a"];
-    ///       set $s.reserve(1 + len(xs) + len(ys));
-    ///       set $s.extend_map(xs, f);
-    ///       set $s.push("c");
-    ///       set $s.extend(ys);
-    ///       $s
-    /// ```
-    ///
-    /// `$s` starts as an array literal, which is what makes it a binding that grows in
-    /// place. The room is what can be read off cheaply (`max_len`); an operand with no cheap
-    /// bound adds nothing to it and the array grows when its elements arrive.
-    fn desugar_spread_in_place(&mut self, elems: &[Expr], span: Span, k: usize) -> ExprKind {
-        let node = |kind| Expr::new(kind, span.clone());
-        let acc = format!("__spread${k}");
-        let acc_ref = || node(ExprKind::Ident(acc.clone()));
-        let leading = elems
-            .iter()
-            .position(|x| matches!(x.kind, ExprKind::Spread(_)))
-            .unwrap_or(elems.len());
-        let rest = &elems[leading..];
-
-        // `set $s.<callee>(args..); rest`, the mutating-call form every writeback takes.
-        let step = |callee: Callee, args: Vec<Expr>, rest: Expr, at: &Span| {
-            let mut call_args = vec![acc_ref()];
-            call_args.extend(args);
-            let call = Expr::new(ExprKind::Call(callee, call_args, true), at.clone());
-            Expr::new(
-                ExprKind::Assign(Box::new(acc_ref()), Box::new(call), Box::new(rest)),
-                at.clone(),
-            )
-        };
-
-        let plain = rest
-            .iter()
-            .filter(|x| !matches!(x.kind, ExprKind::Spread(_)))
-            .count();
-        let mut room = node(ExprKind::Num(plain as i64));
-        for elem in rest {
-            let ExprKind::Spread(inner) = &elem.kind else {
-                continue;
-            };
-            if let Some(len) = max_len(inner) {
-                room = Expr::new(
-                    ExprKind::Call(Callee::WrappingAdd, vec![room, len], false),
-                    elem.span.clone(),
-                );
-            }
-        }
-
-        let body = rest.iter().rev().fold(acc_ref(), |next, elem| {
-            let at = &elem.span;
-            match &elem.kind {
-                ExprKind::Spread(inner) => match &inner.kind {
-                    ExprKind::Call(
-                        callee @ (Callee::Map | Callee::Filter | Callee::FilterMap),
-                        args,
-                        _,
-                    ) if matches!(
-                        (callee, args.len()),
-                        (Callee::Map, 2) | (Callee::Filter, 2) | (Callee::FilterMap, 3)
-                    ) =>
-                    {
-                        let walking = match callee {
-                            Callee::Map => Callee::ExtendMap,
-                            Callee::Filter => Callee::ExtendFilter,
-                            _ => Callee::ExtendFilterMap,
-                        };
-                        step(walking, args.clone(), next, at)
-                    }
-                    _ => step(Callee::Extend, vec![(**inner).clone()], next, at),
-                },
-                _ => step(Callee::Push, vec![elem.clone()], next, at),
-            }
-        });
-        let reserved = step(Callee::Reserve, vec![room], body, &span);
-        ExprKind::Let(
-            acc,
-            None,
-            Box::new(node(ExprKind::ArrayLit(elems[..leading].to_vec()))),
-            Box::new(reserved),
-            true,
-        )
-    }
-
-    /// The type annotation to keep on a `let T { .. } = value;` scrutinee
-    /// binding. `T` pins the pattern to one struct, which is the whole point of
-    /// writing it — but a **generic** struct names a template rather than a type,
-    /// and there is nothing to pin it to until monomorphization, so the
-    /// annotation is dropped for those. The parser cannot make this call: it has
-    /// no struct table, and only knows the name the user wrote.
-    ///
-    /// Every other binding keeps its annotation untouched, so a hand-written
-    /// `let b: Box = ..` is still the error it always was.
-    fn destructure_ann(&self, name: &str, ty: &Option<Type>) -> Option<Type> {
-        if !name.starts_with(aipl_syntax::DESTRUCTURE_BASE_PREFIX) {
-            return ty.clone();
-        }
-        match ty {
-            // `Generic` is a bare generic name whose defaulted arguments the loader has filled in.
-            Some(Type::Named(n) | Type::Generic(n, _))
-                if self.struct_fields.get(n).is_some_and(|(_, g)| *g) =>
-            {
-                None
-            }
-            other => other.clone(),
-        }
+        Err(Error::at(message, first_spread.value.span.clone()))
     }
 
     /// The keyword info of callee `name`, or `None` for a callee this pass
@@ -1543,11 +952,8 @@ impl Expander {
                 }
             }
             ExprKind::Construct(name, inits) => {
-                // Expand any `..base` spread into the fields it stands for
-                // *before* recursing, so the reads it introduces are expanded
-                // like any other field value.
-                let (inits, binding) = self.desugar_struct_spread(name, inits, &e.span)?;
-                let built = ExprKind::Construct(
+                Self::refuse_struct_spread(name, inits, &e.span)?;
+                ExprKind::Construct(
                     name.clone(),
                     inits
                         .iter()
@@ -1558,21 +964,7 @@ impl Expander {
                             })
                         })
                         .collect::<Result<_, Error>>()?,
-                );
-                // A spread of a non-name operand evaluates it once, into a
-                // binding wrapped around the construct.
-                match binding {
-                    None => built,
-                    Some((tmp, base, ann)) => ExprKind::Let(
-                        tmp,
-                        ann,
-                        Box::new(self.expand_expr(&base, locals)?),
-                        // The literal keeps the spans the author wrote, the struct's name
-                        // among them.
-                        Box::new(Expr::rebuilt(built, e)),
-                        false,
-                    ),
-                }
+                )
             }
             ExprKind::Field(obj, field) => {
                 ExprKind::Field(Box::new(self.expand_expr(obj, locals)?), field.clone())
@@ -1621,7 +1013,7 @@ impl Expander {
             ),
             ExprKind::Let(name, ty, value, body, false) => ExprKind::Let(
                 name.clone(),
-                self.destructure_ann(name, ty),
+                ty.clone(),
                 Box::new(self.expand_expr(value, locals)?),
                 Box::new(self.expand_expr(body, &with(name))?),
                 false,
@@ -1650,33 +1042,8 @@ impl Expander {
                 Box::new(self.expand_expr(cond, locals)?),
                 Box::new(self.expand_expr(body, locals)?),
             ),
-            // A literal with no `..` element keeps its exact shape (and so its
-            // exact codegen); one *with* a spread becomes a seed-and-append
-            // block — see `desugar_spread`.
-            ExprKind::ArrayLit(elems) => {
-                let expanded = self.expand_all(elems, locals)?;
-                if expanded
-                    .iter()
-                    .any(|x| matches!(x.kind, ExprKind::Spread(_)))
-                {
-                    self.desugar_spread(expanded, e.span.clone())
-                } else {
-                    ExprKind::ArrayLit(expanded)
-                }
-            }
-            // A set literal with a `..` element becomes a chain of unions, in the
-            // literal's order — see `desugar_set_spread`.
-            ExprKind::SetLit(elems, o) => {
-                let expanded = self.expand_all(elems, locals)?;
-                if expanded
-                    .iter()
-                    .any(|x| matches!(x.kind, ExprKind::Spread(_)))
-                {
-                    desugar_set_spread(expanded, *o, e.span.clone())
-                } else {
-                    ExprKind::SetLit(expanded, *o)
-                }
-            }
+            ExprKind::ArrayLit(elems) => ExprKind::ArrayLit(self.expand_all(elems, locals)?),
+            ExprKind::SetLit(elems, o) => ExprKind::SetLit(self.expand_all(elems, locals)?, *o),
             ExprKind::TupleLit(elems) => ExprKind::TupleLit(self.expand_all(elems, locals)?),
             ExprKind::DictLit(pairs) => ExprKind::DictLit(
                 pairs

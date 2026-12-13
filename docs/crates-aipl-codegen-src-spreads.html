@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>crates/aipl-codegen/src/spreads.aipl — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1><code>crates/aipl-codegen/src/spreads.aipl</code></h1>
+
+      <div class="module-doc"><p>The <code>..</code> spreads of array, set and struct literals, written out as the code they stand for, so that nothing after the load ever sees a <code>Spread</code>:</p><ul><li><code>[..a, x, ..b]</code> is a block that builds the array in one pre-sized allocation;</li><li><code>#{..a, x}</code> is a chain of <code>union</code>s, in the literal's order;</li><li><code>T { ..base, a: 1 }</code> is the struct literal with every field it does not give read off <code>base</code>.</li></ul><p><code>spreads_desugared</code> writes out every one it can. A struct literal that is not a well-formed spread (two spreads, a spread that is not first, an undeclared struct) is left as it is, and the loader's keyword-argument pass says what is wrong with it.</p><p>The numbers in the bindings these make (<code>__spread$3</code>, <code>__spread_base$0</code>) run through the whole program in the order the desugaring meets its literals, so no two bindings anywhere share a name.</p></div>
+
+
+
+      <section class="group">
+        <h2 id="public">Public</h2>
+
+
+        <section class="item" id="item-spreads_desugared">
+          <h3>
+            <a class="anchor" href="#item-spreads_desugared">spreads_desugared</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn spreads_desugared(self: Declared[]) -&#62; Declared[]</code></pre>
+
+          <div class="doc"><p><code>items</code> with every spread in them written out. The numbers run on through the items in order, and through each function's defaults and then its body.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-SPREAD_BASE_PREFIX">
+          <h3>
+            <a class="anchor" href="#item-SPREAD_BASE_PREFIX">SPREAD_BASE_PREFIX</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let SPREAD_BASE_PREFIX = &#34;__spread_base$&#34;</code></pre>
+
+          <div class="doc"><p>The prefix of the binding a <code>..base</code> struct spread makes of its operand, which the checker recognizes to say what a failed annotation means (<code>SPREAD_BASE_PREFIX</code> in <code>aipl_syntax</code>).</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-DESTRUCTURE_BASE_PREFIX">
+          <h3>
+            <a class="anchor" href="#item-DESTRUCTURE_BASE_PREFIX">DESTRUCTURE_BASE_PREFIX</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let DESTRUCTURE_BASE_PREFIX = &#34;__spat$&#34;</code></pre>
+
+          <div class="doc"><p>The prefix of the binding a <code>let T { .. } = v;</code> destructuring gives its scrutinee (<code>DESTRUCTURE_BASE_PREFIX</code> in <code>aipl_syntax</code>).</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Counts">
+          <h3>
+            <a class="anchor" href="#item-Counts">Counts</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Counts</code></pre>
+
+          <div class="doc"><p>What the desugaring has numbered so far: array literals' blocks, and struct spreads' bindings.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Desugared">
+          <h3>
+            <a class="anchor" href="#item-Desugared">Desugared</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Desugared</code></pre>
+
+          <div class="doc"><p><code>expr</code> desugared, and the numbers the next literal is given.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-StructFields">
+          <h3>
+            <a class="anchor" href="#item-StructFields">StructFields</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct StructFields</code></pre>
+
+          <div class="doc"><p>A struct's field names in declaration order, which is what a <code>..base</code> expands to, and whether it is a generic template. Only names are needed to expand, so a generic struct's template serves for every instance of it: which instance this is is not known until monomorphization. Whether it is generic decides whether the binding can pin the operand's type.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-struct_table">
+          <h3>
+            <a class="anchor" href="#item-struct_table">struct_table</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn struct_table(self: Declared[]) -&#62; #{str: StructFields}</code></pre>
+
+          <div class="doc"><p>The field list of every struct in <code>self</code>, by the struct's name.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-is_spread">
+          <h3>
+            <a class="anchor" href="#item-is_spread">is_spread</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn is_spread(self: Expr) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> is a <code>..xs</code> element of a literal.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-calls">
+          <h3>
+            <a class="anchor" href="#item-calls">calls</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn calls(self: Expr, tag: BuiltinTag) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> is a call of the builtin <code>tag</code>: written under its canonical name, as the loader renames a call, or made by a desugaring (a <code>xs$f()</code> projection is a synthesized <code>map</code>).</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-is_name_path">
+          <h3>
+            <a class="anchor" href="#item-is_name_path">is_name_path</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn is_name_path(self: Expr) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> is a name or a chain of field reads rooted at one: a place that is read rather than computed, and so free to read again.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-cheap_len">
+          <h3>
+            <a class="anchor" href="#item-cheap_len">cheap_len</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn cheap_len(self: Expr) -&#62; Expr?</code></pre>
+
+          <div class="doc"><p>How long the sequence <code>self</code> produces is, as an expression that does not evaluate <code>self</code>, or <code>none</code> when there is no such expression.</p><p>This is what lets an array literal's spread be sized and copied without being evaluated twice. The length is needed before the allocation and the elements after it, so either the length can be had some other way or the operand has to be evaluated into a binding first; this decides which. &quot;Does not evaluate <code>self</code>&quot; is the whole requirement, and it is met by reaching a leaf that answers without running anything:</p><ul><li>a name, whose length is a read. Reading one twice is free and cannot have an effect, and</li></ul><p>nothing in an array literal can write it: an expression may not assign, so the elements around it cannot change what it holds. A field chain rooted at a name is the same read, one indirection further.</p><ul><li>an array literal with no spread of its own, whose length is how many elements are written. It</li></ul><p>evaluates none of them: the copy still does that, exactly once.</p><p>and from there through the calls whose result is as long as their receiver (<code>map</code>, <code>sort</code> and <code>reverse</code>), which is the row that matters in practice: <code>[..xs.map(f)]</code> sizes itself from <code>len(xs)</code>, so <code>f</code> runs once per element rather than twice.</p><p>Anything else, a call, a slice, an index, answers <code>none</code>, and the operand is bound instead. Being wrong in that direction costs a binding; being wrong in the other would evaluate something twice.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-is_walked">
+          <h3>
+            <a class="anchor" href="#item-is_walked">is_walked</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn is_walked(self: Expr) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> is a spread operand the folder walks rather than builds: <code>xs.map(f)</code>, <code>xs.filter(p)</code>, <code>xs.filter_map(p, f)</code> and <code>xss.join()</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-max_len">
+          <h3>
+            <a class="anchor" href="#item-max_len">max_len</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn max_len(self: Expr) -&#62; Expr?</code></pre>
+
+          <div class="doc"><p>How many elements a spread operand adds at most, when that can be read off a name or a literal without running anything: <code>cheap_len</code>, and for <code>xs.filter(p)</code> and <code>xs.filter_map(p, f)</code> the length of <code>xs</code>, which they can only shorten. What a literal reserves, so it only has to be a bound; appending past it grows the array.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-synthesized">
+          <h3>
+            <a class="anchor" href="#item-synthesized">synthesized</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn synthesized(callee: Callee, args: Expr[], method_style: bool, span: Span) -&#62; Expr</code></pre>
+
+          <div class="doc"><p>A call the compiler makes, to the function <code>callee</code> names.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-builtin_call">
+          <h3>
+            <a class="anchor" href="#item-builtin_call">builtin_call</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn builtin_call(tag: BuiltinTag, args: Expr[], method_style: bool, span: Span) -&#62; Expr</code></pre>
+
+          <div class="doc"><p>A call of the builtin <code>tag</code>, as the compiler writes one.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-set_spread">
+          <h3>
+            <a class="anchor" href="#item-set_spread">set_spread</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn set_spread(elements: Expr[], order: SetOrder, span: Span) -&#62; ExprKind</code></pre>
+
+          <div class="doc"><p><code>#{..a, x, y, ..b}</code> as <code>#{}.union(a).union(#{x, y}).union(b)</code>: the literal's leading plain elements seed the set, which gives it the literal's order, and each later spread operand, or run of plain elements, as a set of their own, is unioned in. <code>union</code> takes any set of the element type on its right, so an operand's own order does not matter; the receiver keeps the literal's.</p><p>Each operand appears once, and the unions nest left to right, so the operands are evaluated in the order they are written.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-with_run">
+          <h3>
+            <a class="anchor" href="#item-with_run">with_run</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn with_run(self: Expr, run: Expr[]) -&#62; Expr</code></pre>
+
+          <div class="doc"><p><code>self</code> with the plain elements of <code>run</code> unioned in as a set of their own, if there are any.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-unioned">
+          <h3>
+            <a class="anchor" href="#item-unioned">unioned</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn unioned(self: Expr, operand: Expr) -&#62; Expr</code></pre>
+
+          <div class="doc"><p><code>self.union(operand)</code>, spanning the operand.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-is_measurable">
+          <h3>
+            <a class="anchor" href="#item-is_measurable">is_measurable</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn is_measurable(self: Expr) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether the spread operand <code>self</code> can be sized without evaluating it, or is not a spread.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-spreads_walked">
+          <h3>
+            <a class="anchor" href="#item-spreads_walked">spreads_walked</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn spreads_walked(self: Expr) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> is a spread of an operand the folder walks.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Hoisted">
+          <h3>
+            <a class="anchor" href="#item-Hoisted">Hoisted</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Hoisted</code></pre>
+
+          <div class="doc"><p>One element of an array literal, bound to a name before the block that builds the array.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-array_spread">
+          <h3>
+            <a class="anchor" href="#item-array_spread">array_spread</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn array_spread(elements: Expr[], span: Span, number: u64) -&#62; ExprKind</code></pre>
+
+          <div class="doc"><p>Rewrite an array literal containing one or more <code>..xs</code> elements into a block that builds the array in one pre-sized allocation:</p><p><code>[..a, b, ..c, d] =&gt;  mut $s = __aipl_arr_reserve(a, 2 + len(c)); set $s = __aipl_arr_append($s, b); set $s = __aipl_arr_concat($s, c); set $s = __aipl_arr_append($s, d); $s</code></p><p>The literal's final length is known here, a constant for the plain elements plus each spread operand's length, so <code>reserve</code> sizes the buffer exactly once instead of growing it.</p><p># Each element is evaluated once</p><p>A spread operand is needed twice: the size expression wants its length and the <code>concat</code> wants its elements. Writing the operand into both is only correct when evaluating it twice is free. So the length comes from <code>cheap_len</code> when it can, which is what the shape above shows: <code>len(c)</code> reads a name, and <code>..xs.map(f)</code> likewise sizes itself from <code>len(xs)</code> without running <code>f</code>. When it cannot, the operand is a call, a slice, anything computed, every element is evaluated into a binding first and the block is built from those:</p><p><code>[p(), ..q(), r()] =&gt;  let $s0 = p(); let $s1 = q(); let $s2 = r(); mut $s = __aipl_arr_reserve([$s0], 1 + len($s1)); set $s = __aipl_arr_concat($s, $s1); set $s = __aipl_arr_append($s, $s2); $s</code></p><p>All of them or none, never a mix: binding an element moves its evaluation to the front of the block, so hoisting only the operands would reorder them against the plain elements left in place. Hoisting everything instead gives exactly the order the literal is written in. <code>reserve</code> also hands back a uniquely owned block (reusing the seed's allocation when its refcount is 1, else copying into a right-sized one), which is what lets the appends after it write in place.</p><p>The seed is the literal's leading run: the first spread's operand when the literal opens with <code>..</code>, otherwise an array literal of the plain elements before the first spread. Seeding from <code>[]</code> instead would leave the element type as the untyped-empty <code>__none__</code>, which codegen refuses to grow with a <code>char</code>.</p><p>The intrinsics are emitted under their own names, after import resolution, so spread syntax needs no <code>import { push }</code>. They are emitted unconditionally: this runs before type checking, so it cannot know the element representation. Codegen does, and routes <code>char[]</code> and <code>bool[]</code> back to the ordinary push lowering.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-in_place_spread">
+          <h3>
+            <a class="anchor" href="#item-in_place_spread">in_place_spread</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn in_place_spread(elements: Expr[], span: Span, number: u64) -&#62; ExprKind</code></pre>
+
+          <div class="doc"><p>The in-place form of an array literal that spreads a walked operand (see <code>array_spread</code>):</p><p><code>[&quot;a&quot;, ..xs.map(f), &quot;c&quot;, ..ys] =&gt;  mut $s = [&quot;a&quot;]; set $s.reserve(1 + len(xs) + len(ys)); set $s.extend_map(xs, f); set $s.push(&quot;c&quot;); set $s.extend(ys); $s</code></p><p><code>$s</code> starts as an array literal, which is what makes it a binding that grows in place. Every operand stays where it is written, in order, because each call runs in turn on the one array; nothing is hoisted, since no length is needed before the first append. The room is what can be read off cheaply (<code>max_len</code>); an operand with no cheap bound adds nothing to it and the array grows when its elements arrive.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-struct_spread_opened">
+          <h3>
+            <a class="anchor" href="#item-struct_spread_opened">struct_spread_opened</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, number: u64) -&#62; Expr?</code></pre>
+
+          <div class="doc"><p><code>self</code>, a struct literal with a <code>..base</code> spread, with the fields the spread stands for: every field of the struct the literal does not give is read off <code>base</code>. So with <code>struct T { a: i64, b: i64, c: i64 }</code>,</p><p><code>T { ..base, a: 1 }  =&gt;  T { a: 1, b: base.b, c: base.c }</code></p><p><strong>The operand is evaluated once.</strong> It is always bound, because the expansion mentions it once per field: <code>T { ..f() }</code> must not call <code>f</code> three times. The binding also carries the type annotation that makes the spread same-type: a spread copies fields from another value of <em>this</em> struct, so <code>FmtError { ..e }</code> where <code>e</code> is a <code>LexError</code> is rejected even though the fields line up. Two structs that merely coincide in shape are not interchangeable, and a spread that crossed between them would silently change meaning the moment either one gained or renamed a field. A generic target can't be annotated, since <code>Box</code> names a template and not a type, so those are bound without one; their field types are still checked against the instance.</p><p>Fields come in definition order, explicit fields winning over the spread. A field the struct does not declare is left in place for the checker to reject, so the diagnostic for a typo'd field name is the usual one.</p><p>A literal that is not a well-formed spread (see <code>spread_problems</code>) is returned as it is.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-destructure_annotation">
+          <h3>
+            <a class="anchor" href="#item-destructure_annotation">destructure_annotation</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn destructure_annotation(name: str, ty: Ty?, structs: #{str: StructFields}) -&#62; Ty?</code></pre>
+
+          <div class="doc"><p>The annotation a <code>let T { .. } = value;</code> scrutinee binding keeps. <code>T</code> pins the pattern to one struct, which is the whole point of writing it, but a generic struct names a template rather than a type, and there is nothing to pin it to until monomorphization, so the annotation is dropped for those. The parser cannot make this call: it has no struct table, and only knows the name the user wrote. Every other binding keeps its annotation untouched, so a hand-written <code>let b: Box = ..</code> is still an error.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-desugared">
+          <h3>
+            <a class="anchor" href="#item-desugared">desugared</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn desugared(self: Expr, structs: #{str: StructFields}, used: Counts) -&#62; Desugared</code></pre>
+
+          <div class="doc"><p><code>self</code> with its spreads written out, given the numbers already used, and the numbers after it.</p><p>The numbering is the order the literals are met in: a struct spread before the literal's own parts, since the reads it makes are visited like any other field value, and an array literal after its parts, since its elements are what its block is built from.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-ItemDesugared">
+          <h3>
+            <a class="anchor" href="#item-ItemDesugared">ItemDesugared</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct ItemDesugared</code></pre>
+
+          <div class="doc"><p>An item with its spreads written out, and the numbers after it.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-item_desugared">
+          <h3>
+            <a class="anchor" href="#item-item_desugared">item_desugared</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn item_desugared(self: Declared, structs: #{str: StructFields}, used: Counts) -&#62; ItemDesugared</code></pre>
+
+          <div class="doc"><p><code>self</code>, a declaration, with the expressions under it desugared: a function's defaults and then its body, the defaults of a struct's fields, and of the payload slots of a variant's cases.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

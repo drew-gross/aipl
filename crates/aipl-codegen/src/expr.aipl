@@ -13,7 +13,9 @@ import {
     find_if,
     first,
     is_empty,
+    is_some,
     join,
+    len,
     logical_not as !,
     map,
     max,
@@ -21,6 +23,9 @@ import {
     not_equal as !=,
     push,
     value_or,
+    wrapping_add as +,
+    wrapping_increment as ++,
+    wrapping_mul as *,
     zip,
 } from builtins;
 import {
@@ -980,6 +985,138 @@ pub fn subexprs(self: Expr) -> Expr[] {
         num(1),
         num(2),
     ]);
+})
+
+# `self` with each arm's body replaced by the child at `first` and after in `children`.
+fn with_bodies(self: MatchArm[], children: Expr[], first: u64) -> MatchArm[] {
+    mut arms: MatchArm[] = [];
+    for (let i, arm : self) {
+        set arms.push(MatchArm { ..arm, body: children[first + i].value_or(arm.body) });
+    }
+    arms
+}
+
+# `self` with its direct sub-expressions replaced by `children`, which are as many as `subexprs`
+# gives and in its order: the inverse of `subexprs`, for a pass that has to know which child it is
+# handling (to number the ones it rewrites, say) and so cannot be a `map_subexprs` closure.
+# Everything else about `self` is kept.
+pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
+    let kid = |i: u64| { children[i].value_or(self) };
+    Expr {
+        ..self,
+        kind: match (self.kind) {
+            Num(..)
+            | FloatLit(..)
+            | Bool(..)
+            | Str(..)
+            | Char(..)
+            | Ident(..)
+            | None
+            | Unit
+            | Continue => self.kind,
+            Call(name, _, method_style, callee) => Call(name, children, method_style, callee),
+            ArrayLit(..) => ArrayLit(children),
+            SetLit(_, order) => SetLit(children, order),
+            TupleLit(..) => TupleLit(children),
+            ProviderShim(provider, args, _) => ProviderShim(
+                provider,
+                children[..args.len()],
+                kid(args.len()),
+            ),
+            MethodProjection(_, name, _) => MethodProjection(kid(0), name, children[1..]),
+            Range(..) => Range(kid(0), kid(1)),
+            Field(_, name) => Field(kid(0), name),
+            FieldProjection(_, name) => FieldProjection(kid(0), name),
+            Interpolation(..) => Interpolation(kid(0)),
+            Try(..) => Try(kid(0)),
+            Return(..) => Return(kid(0)),
+            KwArg(name, _, forwarded) => KwArg(name, kid(0), forwarded),
+            TypeArgs(_, types) => TypeArgs(kid(0), types),
+            Spread(..) => Spread(kid(0)),
+            Shim(effect, bindings, _) => Shim(effect, bindings, kid(0)),
+            Lambda(params, _, captures) => {
+                // The captures that have an initializer take the children after the body, in order.
+                mut at: u64 = 1;
+                mut rebuilt: Capture[] = [];
+                for (let capture : captures) {
+                    if (capture.init.is_some()) {
+                        set rebuilt.push(Capture { ..capture, init: some(kid(at)) });
+                        set at++;
+                    } else {
+                        set rebuilt.push(capture);
+                    };
+                }
+                Lambda(params, kid(0), captures=rebuilt)
+            },
+            Construct(name, inits) => {
+                mut rebuilt: FieldInit[] = [];
+                for (let i, init : inits) {
+                    set rebuilt.push(FieldInit { ..init, value: kid(i) });
+                }
+                Construct(name, rebuilt)
+            },
+            DictLit(pairs) => DictLit((0..pairs.len()).map(|i| { (kid(i * 2), kid(i * 2 + 1)) })),
+            Seq(..) => Seq(kid(0), kid(1)),
+            Index(..) => Index(kid(0), kid(1)),
+            While(..) => While(kid(0), kid(1)),
+            Let(name, ty, _, _, mutable) => Let(name, ty, kid(0), kid(1), mutable=mutable),
+            For(name, _, _, index) => For(name, kid(0), kid(1), index=index),
+            LetPattern(binding, _, _) => LetPattern(binding, kid(0), kid(1)),
+            ForPattern(binding, _, _, index) => ForPattern(binding, kid(0), kid(1), index=index),
+            Assign(..) => Assign(kid(0), kid(1), kid(2)),
+            If(..) => If(kid(0), kid(1), kid(2)),
+            Match(_, arms) => Match(kid(0), arms.with_bodies(children, 1)),
+            Matches(_, arms) => Matches(kid(0), arms.with_bodies(children, 1)),
+            IfLet(arm, _, _) => IfLet(MatchArm { ..arm, body: kid(1) }, kid(0), kid(2)),
+            LetElse(arm, _, otherwise) => LetElse(
+                MatchArm { ..arm, body: kid(1) },
+                kid(0),
+                MatchArm { ..otherwise, body: kid(2) },
+            ),
+            Slice(_, start, end) => Slice(
+                kid(0),
+                if (start.is_some()) { some(kid(1)) } else { none },
+                if (end.is_some()) {
+                    some(kid(if (start.is_some()) { 2 } else { 1 }))
+                } else {
+                    none
+                },
+            ),
+        },
+    }
+}.test({
+    // It undoes `subexprs`: handing a node its own children back changes nothing, whatever the
+    // kind holds beside them.
+    let shapes = [
+        expr(Call(Spelled("f"), [ident("a"), num(1)], false, Unresolved)),
+        expr(Let("v", none, ident("a"), ident("b"))),
+        expr(Match(
+            ident("s"),
+            [MatchArm { pattern: Ctor("some", bindings=["v"]), body: ident("v"), span: 0..0 }],
+        )),
+        expr(DictLit([(ident("k"), ident("v"))])),
+        expr(Slice(ident("s"), none, some(num(2)))),
+        expr(Slice(ident("s"), some(num(1)), some(num(2)))),
+        expr(Lambda(
+            [],
+            ident("b"),
+            captures=[Capture { name: "c", init: some(num(3)), span: 0..0 }],
+        )),
+        expr(Construct("P", [FieldInit { name: "x", value: ident("a") }])),
+        expr(If(ident("c"), ident("a"), ident("b"))),
+        ident("x"),
+    ];
+    for (let shape : shapes) {
+        assert(shape.with_subexprs(shape.subexprs()) == shape);
+        // It is what `map_subexprs` does, once the children are mapped by hand.
+        assert(shape.with_subexprs(shape.subexprs().map(wrap)) == shape.map_subexprs(wrap));
+    }
+    // Each child lands in its own place.
+    assert(
+        expr(Let("v", none, ident("a"), ident("b")))
+            .with_subexprs([num(1), num(2)])
+            .show_expr() == show_expr(expr(Let("v", none, num(1), num(2)))),
+    );
 })
 
 # `self` and every expression under it with the declared type parameters in
