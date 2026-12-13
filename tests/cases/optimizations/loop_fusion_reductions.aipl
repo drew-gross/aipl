@@ -1,0 +1,65 @@
+# A stage that feeds a reduction (`reduce`, `fold`, `count_if`, `maximum`) is merged into the
+# reduction's loop, so no array is built between them (`LOOP_FUSION.md`).
+
+import {
+    count_if,
+    equal as ==,
+    filter,
+    fold,
+    greater_than as >,
+    less_than as <,
+    map,
+    maximum,
+    measure,
+    push,
+    reduce,
+    saturating_remainder as %,
+    wrapping_add as +,
+    wrapping_increment as ++,
+    wrapping_mul as *,
+} from builtins;
+
+fn double(x: i64) -> i64 { x * 2 }
+
+fn is_odd(x: i64) -> bool { x % 2 == 1 }
+
+fn map_reduce(xs: i64[]) -> i64? { xs.map(double).reduce(|a, b| a + b) }
+
+fn map_fold(xs: i64[]) -> i64 { xs.map(double).fold(0, |a, b| a + b) }
+
+fn filter_fold(xs: i64[]) -> i64 { xs.filter(is_odd).fold(0, |a, b| a + b) }
+
+fn filter_count(xs: i64[]) -> u64 { xs.filter(is_odd).count_if(|x| x > 50) }
+
+fn map_maximum(xs: i64[]) -> i64? { xs.map(double).maximum() }
+
+fn filled(n: i64) -> i64[] {
+    mut xs: i64[] = [];
+    mut i: i64 = 0;
+    while (i < n) {
+        set xs.push(i * 7);
+        set i++;
+    }
+    xs
+}
+
+test({
+    assert(map_reduce([1, 2, 3])? == 12);
+    assert(map_reduce([]) == none);
+    assert(map_fold([1, 2, 3]) == 12);
+    assert(map_fold([]) == 0);
+    assert(filter_fold([1, 2, 3, 5]) == 9);
+    assert(filter_count([1, 99, 101, 4]) == 2);
+    assert(filter_count([]) == 0);
+    assert(map_maximum([1, 5, 3])? == 10);
+    assert(map_maximum([]) == none);
+})
+
+benchmark({
+    let xs = filled(50);
+    assert(measure("map into reduce", xs, map_reduce).allocations == 0);
+    assert(measure("map into fold", xs, map_fold).allocations == 0);
+    assert(measure("filter into fold", xs, filter_fold).allocations == 0);
+    assert(measure("filter into count_if", xs, filter_count).allocations == 0);
+    assert(measure("map into maximum", xs, map_maximum).allocations == 0);
+})

@@ -3738,11 +3738,11 @@ fn lower_program(
         .once(),
         // Then the loops of a pipeline, however large: a loop walking the array another loop
         // produced is folded into its caller together with its producer, so the merge pass can
-        // see both loops in one body. First round only, like the inlining above.
+        // see both loops in one body. Every round: a function becomes loop-shaped once a `match` on a
+        // constant has been folded (`fold`'s direction), which the pass after this one does.
         Pass::whole_program("inline_loop_shaped_post_mono", {
             move |program| aipl_mono::inline_loop_shaped_post_mono(program, &entry_set)
-        })
-        .once(),
+        }),
         // A loop that builds an array, merged into the loop that walks it, over the pipelines the
         // inlining above put into one body.
         Pass::scoped("merge_loops_post_mono", {

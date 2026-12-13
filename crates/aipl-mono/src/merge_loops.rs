@@ -190,6 +190,32 @@ fn count_mentions(e: &Typed, name: &str) -> usize {
     here + below
 }
 
+/// A local that is just another name for `walked` (`let self = walked;`, what inlining a call
+/// leaves for each argument), replaced by `walked` itself, so the loop's iterable is the name the
+/// producer's result was bound to. The names are fresh per inlined call, so no other binding
+/// can be captured.
+fn drop_aliases(e: &mut Typed, walked: &str) {
+    fn rename(e: &mut Typed, from: &str, to: &str) {
+        if let TExprKind::Ident(n) = &mut e.kind {
+            if n == from {
+                *n = to.to_string();
+            }
+        }
+        each_child_mut(e, &mut |c| rename(c, from, to));
+    }
+    each_child_mut(e, &mut |c| drop_aliases(c, walked));
+    if let TExprKind::Let(alias, value, body, false) = &mut e.kind {
+        if value.kind == TExprKind::Ident(walked.into()) {
+            rename(body, alias, walked);
+            let body = std::mem::replace(
+                &mut **body,
+                TExpr::new(TExprKind::Unit, ConcreteType::Unit, 0..0),
+            );
+            *e = body;
+        }
+    }
+}
+
 /// Sizing a consumer's output by the length of the array it walks asks the array to exist; the
 /// size is a hint, so the merged loop starts empty.
 fn drop_size_hint(e: &mut Typed, walked: &str) {
@@ -268,6 +294,7 @@ fn merged(e: &Typed, facts: &Program) -> Option<Typed> {
     // `p`, which will not exist.
     let mut consumer = (**consumer).clone();
     drop_size_hint(&mut consumer, p);
+    drop_aliases(&mut consumer, p);
     if count_mentions(&consumer, p) != 1 {
         return None;
     }

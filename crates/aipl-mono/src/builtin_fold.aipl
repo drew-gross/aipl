@@ -20,6 +20,43 @@ import {
     wrapping_add as +,
 } from builtins;
 
+# The walk from the first element: the loop alone, so a caller that fixes the direction is left
+# with a function that is nothing but a loop over its array.
+fn fold_left<T: any, A: any>(self: T[], init: A, f: (A, T) -> A) -> A {
+    mut acc = init;
+    for (let x : self) {
+        set acc = f(acc, x);
+    }
+    acc
+}.test({
+    assert([1, 2, 3].fold_left(0, |acc, x| acc + x) == 6);
+    assert(["a", "b"].fold_left("", |acc, s| `{acc}{s}`) == "ab");
+})
+
+# The walk from the last element.
+fn fold_right<T: any, A: any>(self: T[], init: A, f: (A, T) -> A) -> A {
+    // Copied so the walk can index it: `self` may be a set, which has no positions.
+    mut items: T[] = []; #[allow]
+    for (let x : self) {
+        set items.push(x);
+    }
+    mut acc = init;
+    mut i = items.len();
+    while (i > 0) {
+        set i--;
+
+        // `i` is in bounds by construction, so the `none` arm never runs; a
+        // `map` here would lift a lambda per fold to say the same thing.
+        set acc = match (items[i]) {
+            some(x) => f(acc, x),
+            none => acc, #[allow]
+        };
+    }
+    acc
+}.test({
+    assert(["a", "b"].fold_right("", |acc, s| `{acc}{s}`) == "ba");
+})
+
 # Combine the elements one at a time into an accumulator that starts as `init`: from the left, for
 # `[a, b, c]`, `f(f(f(init, a), b), c)` — `xs.fold(0, |acc, x| acc + x)`; from the right,
 # `f(f(f(init, c), b), a)` — building a cons list front to back from an array, the case where the
@@ -33,34 +70,10 @@ pub fn fold<T: any, A: any>(
     # Which end the walk starts at: `Left` (the default) at the first element, `Right` at the last.
     direction: Direction = Left,
 ) -> A {
-    mut acc = init;
     match (direction) {
-        Left => {
-            for (let x : self) {
-                set acc = f(acc, x);
-            }
-        },
-        Right => {
-            // Copied so the walk can index it: `self` may be a set, which has no positions
-            // (and both branches are compiled for every receiver).
-            mut items: T[] = []; #[allow]
-            for (let x : self) {
-                set items.push(x);
-            }
-            mut i = items.len();
-            while (i > 0) {
-                set i--;
-
-                // `i` is in bounds by construction, so the `none` arm never runs; a
-                // `map` here would lift a lambda per fold to say the same thing.
-                set acc = match (items[i]) {
-                    some(x) => f(acc, x),
-                    none => acc, #[allow]
-                };
-            }
-        },
-    };
-    acc
+        Left => fold_left(self, init, f),
+        Right => fold_right(self, init, f),
+    }
 }.test({
     fn add(acc: i64, x: i64) -> i64 { acc + x }
     assert(add(1, 2) == 3);

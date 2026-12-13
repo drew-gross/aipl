@@ -50,7 +50,15 @@ pub fn inline_loop_shaped_post_mono(
         }
         let mut used = HashSet::new();
         let mut body = (*g.body).clone();
-        rewrite(&mut body, false, &loops, &g.name, &mut names, &mut used);
+        rewrite(
+            &mut body,
+            false,
+            &mut HashSet::new(),
+            &loops,
+            &g.name,
+            &mut names,
+            &mut used,
+        );
         if !used.is_empty() {
             g.body = std::sync::Arc::new(body);
             inlined.extend(used);
@@ -127,26 +135,65 @@ fn loop_call<'a>(e: &Typed, loops: &'a HashMap<String, Loop>) -> Option<&'a Loop
     (args.len() == found.params.len()).then_some(found)
 }
 
+/// How often `e` mentions the local `name`.
+fn mentions_of(e: &Typed, name: &str) -> usize {
+    let here = usize::from(matches!(&e.kind, TExprKind::Ident(n) if n == name));
+    let mut below = 0;
+    let _ = crate::typed_util::any_child(e, |c| {
+        below += mentions_of(c, name);
+        false
+    });
+    here + below
+}
+
+/// Whether `e` holds a call to a loop that walks the local `name`, which nothing else mentions.
+fn walked_once<'a>(e: &Typed, name: &str, loops: &'a HashMap<String, Loop>) -> bool {
+    fn finds(e: &Typed, name: &str, loops: &HashMap<String, Loop>) -> bool {
+        if let Some(found) = loop_call(e, loops) {
+            if let TExprKind::Call { args, .. } = &e.kind {
+                if matches!(&args[found.walked].kind, TExprKind::Ident(n) if n == name) {
+                    return true;
+                }
+            }
+        }
+        crate::typed_util::any_child(e, |c| finds(c, name, loops))
+    }
+    mentions_of(e, name) == 1 && finds(e, name, loops)
+}
+
 /// Inline the loops in pipelines under `e`. `feeds` says `e` is the array another loop, itself
-/// being inlined, walks.
+/// being inlined, walks; `fed` holds the locals bound to a loop's call that a loop below walks.
 fn rewrite(
     e: &mut Typed,
     feeds: bool,
+    fed: &mut HashSet<String>,
     loops: &HashMap<String, Loop>,
     within: &str,
     names: &mut Names,
     used: &mut HashSet<String>,
 ) {
+    // A local bound to a loop's result that a loop below walks, and only walks.
+    if let TExprKind::Let(name, value, body, false) = &mut e.kind {
+        if loop_call(value, loops).is_some() && walked_once(body, name, loops) {
+            rewrite(value, true, fed, loops, within, names, used);
+            fed.insert(name.clone());
+            rewrite(body, false, fed, loops, within, names, used);
+            return;
+        }
+    }
     if let Some(found) = loop_call(e, loops) {
         let walked_by_a_loop = match &e.kind {
-            TExprKind::Call { args, .. } => loop_call(&args[found.walked], loops).is_some(),
+            TExprKind::Call { args, .. } => match &args[found.walked].kind {
+                TExprKind::Ident(n) => fed.contains(n),
+                _ => loop_call(&args[found.walked], loops).is_some(),
+            },
             _ => false,
         };
         // Not into itself: its own body is the one being copied.
         if (feeds || walked_by_a_loop) && found.function.name != within {
             if let TExprKind::Call { args, .. } = &mut e.kind {
                 for (i, arg) in args.iter_mut().enumerate() {
-                    rewrite(arg, i == found.walked, loops, within, names, used);
+                    rewrite(arg, i == found.walked, fed, loops, within, names, used);
                 }
             }
             let TExprKind::Call { args, .. } = &e.kind else {
@@ -158,6 +205,6 @@ fn rewrite(
         }
     }
     each_child_mut(e, &mut |child| {
-        rewrite(child, false, loops, within, names, used)
+        rewrite(child, false, fed, loops, within, names, used)
     });
 }

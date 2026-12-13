@@ -639,6 +639,7 @@ embed FIND_INDEX_SOURCE: str from "../../aipl-mono/src/builtin_find_index.aipl";
 
 embed FIND_MAP_SOURCE: str from "../../aipl-mono/src/builtin_find_map.aipl";
 
+// `fold` is a match on the direction over two loops, each a function of its own.
 embed FOLD_SOURCE: str from "../../aipl-mono/src/builtin_fold.aipl";
 
 embed GRID_GET_SOURCE: str from "../../aipl-mono/src/builtin_grid_get.aipl";

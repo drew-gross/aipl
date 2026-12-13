@@ -22,8 +22,8 @@ cargo test --test cases -- --ignored refresh_baseline
 | crates/aipl-codegen/src/dedent | 11 | 870 | 128 | 19682 | 5920 |
 | crates/aipl-codegen/src/is_operator_name | 498 | 6422680 | 166728 | 4955406 | 202188 |
 | crates/aipl-mono/src/builtin_measure | 0 | 0 | 0 | 86 | 384 |
-| crates/aipl-mono/src/builtin_parse_json | 3693 | 539418 | 24151 | 1907031 | 331044 |
-| crates/aipl-mono/src/builtin_tabulate | 117 | 8021 | 1578 | 26600 | 22620 |
+| crates/aipl-mono/src/builtin_parse_json | 3693 | 539418 | 24151 | 1934457 | 330016 |
+| crates/aipl-mono/src/builtin_tabulate | 117 | 8021 | 1578 | 26588 | 21304 |
 | tests/cases/arrays/extend/extend_reserves_once | 2 | 50 | 290 | 427 | 1744 |
 | tests/cases/arrays/extend/push_loop_reallocates | 2 | 50 | 290 | 608 | 980 |
 | tests/cases/arrays/inline_allocates_nothing | 0 | 0 | 0 | 1592 | 2844 |
@@ -74,6 +74,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/is_empty_keeps_push_in_place | 0 | 0 | 0 | 2 | 28 |
 | tests/cases/optimizations/join_emptiness_fusion | 38 | 2558 | 2558 | 5337 | 11152 |
 | tests/cases/optimizations/loop_fusion_pipelines | 21 | 1456 | 824 | 17595 | 13872 |
+| tests/cases/optimizations/loop_fusion_reductions | 0 | 0 | 0 | 1129 | 2760 |
 | tests/cases/optimizations/loop_fusion_refusals | 16 | 1036 | 924 | 3775 | 9344 |
 | tests/cases/optimizations/loop_map_fusion | 30 | 1887 | 3919 | 20596 | 6620 |
 | tests/cases/optimizations/loop_reverse_fusion | 29 | 1746 | 3340 | 11282 | 8680 |

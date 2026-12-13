@@ -182,12 +182,16 @@ pipeline merged to no calls and no array; `loop_fusion_refusals.aipl` pins the r
   producer, a name the producer binds that the consumer reads), beside `loop_fusion_refusals.aipl`.
 - Watch: the pass runs every round of the post-mono pipeline; the `perfmon` build-time row.
 
-### 4. Reductions and accumulators
+### 4. Done: reductions merge
 
-- [ ] Merge a producer into a consumer whose result is an accumulator (`fold`, `reduce`,
-  `count_if`, `maximum`), after settling the `lower_reductions` ordering (open question).
-- [ ] Benchmarks for `map→reduce`, `filter→count_if`, `map→maximum` hold as comparisons against the
-  hand loop.
+A producer merges into a consumer whose result is an accumulator (`reduce`, `fold`, `count_if`,
+`maximum`) exactly as into any consumer: the merge is generic over the consumer's state and result.
+`fold` is a `match` on its direction over two helper loops (`fold_left`, `fold_right`), so a caller
+that fixes the direction is left with a loop once the `match` is folded; the loop inlining runs in
+every round for that reason, sees through a `let` that binds a loop's result to the name the next
+loop walks, and the merge sees through a `let` that renames the walked array.
+`loop_fusion_reductions.aipl` pins zero allocations for each. `lower_reductions` runs after the pair
+rules, which still take `map` into `reduce` before it; stage 5 removes that rule.
 
 ### 5. Retire the pair rules
 
