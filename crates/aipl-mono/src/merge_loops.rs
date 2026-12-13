@@ -285,6 +285,23 @@ fn replace_push(
     ok
 }
 
+/// The `()` that ends the last step of a loop body, when the step sits where nothing branches:
+/// the body's value is discarded, so the constant is only an instruction per element.
+fn drop_discarded_unit(e: &mut Typed) {
+    match &mut e.kind {
+        TExprKind::Seq(first, last) if last.kind == TExprKind::Unit => {
+            let first = std::mem::replace(
+                &mut **first,
+                TExpr::new(TExprKind::Unit, ConcreteType::Unit, 0..0),
+            );
+            *e = first;
+        }
+        TExprKind::Seq(_, last) => drop_discarded_unit(last),
+        TExprKind::Let(_, _, body, _) | TExprKind::Block(_, body) => drop_discarded_unit(body),
+        _ => {}
+    }
+}
+
 fn has_exit(e: &Typed) -> bool {
     matches!(e.kind, TExprKind::Break(..) | TExprKind::Return(_)) || any_child(e, has_exit)
 }
@@ -403,6 +420,7 @@ fn merged(e: &Typed, facts: &Program) -> Option<Typed> {
     if mentions_free(&new_body, producer.name) {
         return None;
     }
+    drop_discarded_unit(&mut new_body);
     let mut new_walk = producer.walk.clone();
     new_walk.kind = TExprKind::For(
         producer_element.clone(),
