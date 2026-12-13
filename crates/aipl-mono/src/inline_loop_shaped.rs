@@ -13,7 +13,7 @@
 use std::collections::{HashMap, HashSet};
 
 use aipl_syntax::ast::Callee;
-use aipl_syntax::ast::ConcreteType;
+use aipl_syntax::ast::{ConcreteType, Primitive};
 use aipl_syntax::typed::{TExpr, TExprKind};
 use aipl_syntax::Names;
 
@@ -179,7 +179,23 @@ fn map_in_place_as_pushes(body: &Typed) -> Option<Typed> {
     Some(node(
         TExprKind::Let(
             buffer.clone(),
-            Box::new(node(TExprKind::ArrayLit(Vec::new()), result.clone())),
+            Box::new(node(
+                TExprKind::Call {
+                    callee: Callee::WithCapacity,
+                    type_args: Vec::new(),
+                    args: vec![node(
+                        TExprKind::Call {
+                            callee: Callee::Len,
+                            type_args: Vec::new(),
+                            args: vec![receiver.clone()],
+                            method_style: false,
+                        },
+                        ConcreteType::Primitive(Primitive::U64),
+                    )],
+                    method_style: false,
+                },
+                result.clone(),
+            )),
             Box::new(whole),
             true,
         ),

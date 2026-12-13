@@ -110,6 +110,17 @@ struct Producer<'a> {
     walk: &'a Typed,
 }
 
+impl Producer<'_> {
+    /// Whether the array is started with room reserved for it, as opposed to empty.
+    fn is_presized(&self) -> bool {
+        matches!(
+            &self.setup[self.built].kind,
+            TExprKind::Let(_, start, _, _)
+                if matches!(&start.kind, TExprKind::Call { callee: Callee::WithCapacity, .. })
+        )
+    }
+}
+
 fn is_empty_start(e: &Typed) -> bool {
     match &e.kind {
         TExprKind::ArrayLit(items) => items.is_empty(),
@@ -231,25 +242,51 @@ fn drop_aliases(e: &mut Typed, walked: &str) {
 }
 
 /// Sizing a consumer's output by the length of the array it walks asks the array to exist; the
-/// size is a hint, so the merged loop starts empty.
-fn drop_size_hint(e: &mut Typed, walked: &str) {
-    if let TExprKind::Call { callee, args, .. } = &e.kind {
+/// size is a hint, so the merged loop sizes it by what the producer walks (`size_from`, when the
+/// producer pushes once for each element of it) or starts empty.
+fn drop_size_hint(e: &mut Typed, walked: &str, size_from: Option<&Typed>) {
+    if let TExprKind::Call { callee, args, .. } = &mut e.kind {
         if *callee == Callee::WithCapacity {
             if let [TExpr {
                 kind: TExprKind::Call { callee, args, .. },
                 ..
-            }] = args.as_slice()
+            }] = args.as_mut_slice()
             {
                 if *callee == Callee::Len
                     && matches!(&args[..], [a] if a.kind == TExprKind::Ident(walked.into()))
                 {
-                    e.kind = TExprKind::ArrayLit(Vec::new());
+                    match size_from {
+                        Some(source) => args[0] = source.clone(),
+                        None => e.kind = TExprKind::ArrayLit(Vec::new()),
+                    }
                     return;
                 }
             }
         }
     }
-    each_child_mut(e, &mut |c| drop_size_hint(c, walked));
+    each_child_mut(e, &mut |c| drop_size_hint(c, walked, size_from));
+}
+
+/// Whether `e` pushes onto `acc` on every path through it, with nothing in between that branches
+/// or leaves.
+fn pushes_once_per_step(e: &Typed, acc: &str) -> bool {
+    match &e.kind {
+        TExprKind::Assign(target, value, _) => {
+            target.kind == TExprKind::Ident(acc.into())
+                && matches!(
+                    &value.kind,
+                    TExprKind::Call {
+                        callee: Callee::Push,
+                        ..
+                    }
+                )
+        }
+        TExprKind::Let(_, _, body, _) => pushes_once_per_step(body, acc),
+        TExprKind::Seq(first, second) => {
+            pushes_once_per_step(first, acc) || pushes_once_per_step(second, acc)
+        }
+        _ => false,
+    }
 }
 
 /// Swap the one `acc.push(v)` under `e` for `with(v)`; whether there was exactly one and `acc` is
@@ -324,7 +361,15 @@ fn merged(e: &Typed, facts: &Program) -> Option<Typed> {
     // The consumer is a walk of `p` and nothing else reads `p`. Its output is no longer sized by
     // `p`, which will not exist.
     let mut consumer = (**consumer).clone();
-    drop_size_hint(&mut consumer, p);
+    let size_from = match &producer.walk.kind {
+        TExprKind::For(_, None, source, body)
+            if pushes_once_per_step(body, producer.name) && producer.is_presized() =>
+        {
+            Some(&**source)
+        }
+        _ => None,
+    };
+    drop_size_hint(&mut consumer, p, size_from);
     drop_aliases(&mut consumer, p);
     if count_mentions(&consumer, p) != 1 {
         return None;

@@ -22,6 +22,7 @@
 
 use std::collections::HashSet;
 
+use aipl_syntax::ast::Callee;
 use aipl_syntax::typed::{TExpr, TExprKind, TyRepr};
 
 use crate::typed_util::{any_child, assigned_names, mentions_free};
@@ -95,7 +96,9 @@ pub fn loop_shape<'a, T: TyRepr>(
         return None;
     }
     // The array is only ever walked, so a loop merged into another can drop it.
-    if setup.iter().any(|s| mentions_free(s.value, walked))
+    if setup
+        .iter()
+        .any(|s| reads_beyond_size_hint(s.value, walked))
         || mentions_free(loop_body, walked)
         || result.is_some_and(|r| mentions_free(r, walked))
     {
@@ -123,6 +126,34 @@ pub fn loop_shape<'a, T: TyRepr>(
         result,
         exits_early: has_exit(loop_body),
     })
+}
+
+/// Whether `e` reads the array `walked` other than to size what it builds: `with_capacity(len(walked))`
+/// is a hint a merge drops or re-aims, so it does not make the array something the setup uses.
+fn reads_beyond_size_hint<T: TyRepr>(e: &TExpr<T>, walked: &str) -> bool {
+    if let TExprKind::Call {
+        callee: Callee::WithCapacity,
+        args,
+        ..
+    } = &e.kind
+    {
+        if let [TExpr {
+            kind:
+                TExprKind::Call {
+                    callee: Callee::Len,
+                    args,
+                    ..
+                },
+            ..
+        }] = args.as_slice()
+        {
+            if matches!(args.as_slice(), [a] if a.kind == TExprKind::Ident(walked.into())) {
+                return false;
+            }
+        }
+    }
+    matches!(&e.kind, TExprKind::Ident(n) if n == walked)
+        || any_child(e, |c| reads_beyond_size_hint(c, walked))
 }
 
 /// Whether `e` holds a loop of its own.
