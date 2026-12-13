@@ -3791,6 +3791,12 @@ fn lower_program(
             let effectful = effectful.clone();
             move |program, scope| aipl_mono::sink_bindings_post_mono(program, &effectful, scope)
         }),
+        // The element-level pairs (`len(to_str(x))`) that merging loops put next to each other,
+        // once the sinker has moved the first call to where the second reads it.
+        Pass::scoped("fuse_chains_post_mono", {
+            let effectful = effectful.clone();
+            move |program, scope| aipl_mono::fuse_chains_post_mono(program, &effectful, scope)
+        }),
         // The same fusion once `value_or` has been instantiated and inlined, when
         // the call is the `match` it stands for. After the inlining that makes it.
         Pass::whole_program(

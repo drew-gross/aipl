@@ -118,6 +118,11 @@ fn is_empty_start(e: &Typed) -> bool {
     }
 }
 
+/// Whether `e` is a loop that builds an array by pushes, the form [`merged`] takes a producer in.
+pub(crate) fn builds_by_pushes(e: &Typed) -> bool {
+    producer_of(e).is_some()
+}
+
 fn producer_of(e: &Typed) -> Option<Producer<'_>> {
     let mut setup = Vec::new();
     let mut rest = e;

@@ -35,9 +35,11 @@ pub use typing::{attribute, set_mangle};
 mod fold;
 pub use fold::{fold_constants_pinned, fold_matches_pinned, fold_matches_post_mono};
 
+mod fuse_chains_post_mono;
 mod fuse_pinned;
 mod inline_loop_shaped;
 mod merge_loops;
+pub use fuse_chains_post_mono::fuse_chains_post_mono;
 pub use merge_loops::merge_loops_post_mono;
 pub mod loop_shape;
 pub use appending_variants_pinned::appending_variants_pinned;

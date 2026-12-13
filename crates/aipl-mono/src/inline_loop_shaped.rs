@@ -12,8 +12,9 @@
 
 use std::collections::{HashMap, HashSet};
 
+use aipl_syntax::ast::Callee;
 use aipl_syntax::ast::ConcreteType;
-use aipl_syntax::typed::TExprKind;
+use aipl_syntax::typed::{TExpr, TExprKind};
 use aipl_syntax::Names;
 
 use crate::loop_shape::{loop_shape, LoopParam};
@@ -74,6 +75,115 @@ pub fn inline_loop_shaped_post_mono(
     program
 }
 
+/// The push loop an in-place `map` instance stands for: the same elements, written to an array
+/// built by pushes instead of over the receiver's own buffer. The in-place body cannot be copied
+/// into another function (`MapResult` gives the buffer the type of the function it ends), and a
+/// merge has no buffer to write into, so a pipeline takes the loop and not the reuse.
+///
+/// `None` when `body` is not exactly what the monomorphizer writes for an in-place `map`.
+fn map_in_place_as_pushes(body: &Typed) -> Option<Typed> {
+    let TExprKind::Let(buffer, writable, rest, true) = &body.kind else {
+        return None;
+    };
+    let TExprKind::Call {
+        callee: Callee::ArrWritable,
+        args,
+        ..
+    } = &writable.kind
+    else {
+        return None;
+    };
+    let [receiver] = args.as_slice() else {
+        return None;
+    };
+    let TExprKind::Let(counter, _, rest, true) = &rest.kind else {
+        return None;
+    };
+    let TExprKind::Seq(walk, finished) = &rest.kind else {
+        return None;
+    };
+    let TExprKind::Call {
+        callee: Callee::MapResult,
+        ..
+    } = &finished.kind
+    else {
+        return None;
+    };
+    let TExprKind::For(element, None, walked, step) = &walk.kind else {
+        return None;
+    };
+    if walked.kind != TExprKind::Ident(buffer.clone()) {
+        return None;
+    }
+    let TExprKind::Seq(set, _) = &step.kind else {
+        return None;
+    };
+    let TExprKind::Call {
+        callee: Callee::MapSet,
+        args,
+        ..
+    } = &set.kind
+    else {
+        return None;
+    };
+    let [_, _, applied, _] = args.as_slice() else {
+        return None;
+    };
+    // The mapped value is a function of the element alone: it neither reads the position nor the
+    // buffer it would have been written to.
+    if crate::typed_util::mentions_free(applied, counter)
+        || crate::typed_util::mentions_free(applied, buffer)
+    {
+        return None;
+    }
+    let result = finished.ty.clone();
+    let node = |kind: TExprKind<ConcreteType>, ty: ConcreteType| {
+        let mut out = TExpr::new(kind, ty, body.span.clone());
+        out.derived = true;
+        out
+    };
+    let built = || node(TExprKind::Ident(buffer.clone()), result.clone());
+    let pushed = node(
+        TExprKind::Call {
+            callee: Callee::Push,
+            type_args: Vec::new(),
+            args: vec![built(), applied.clone()],
+            method_style: true,
+        },
+        result.clone(),
+    );
+    let step = node(
+        TExprKind::Assign(
+            Box::new(built()),
+            Box::new(pushed),
+            Box::new(node(TExprKind::Unit, ConcreteType::Unit)),
+        ),
+        ConcreteType::Unit,
+    );
+    let walk = node(
+        TExprKind::For(
+            element.clone(),
+            None,
+            Box::new(receiver.clone()),
+            Box::new(step),
+        ),
+        ConcreteType::Unit,
+    );
+    let whole = node(
+        TExprKind::Seq(Box::new(walk), Box::new(built())),
+        result.clone(),
+    );
+    Some(node(
+        TExprKind::Let(
+            buffer.clone(),
+            Box::new(node(TExprKind::ArrayLit(Vec::new()), result.clone())),
+            Box::new(whole),
+            true,
+        ),
+        result,
+    ))
+}
+
 fn loops_of(program: &MonoProgram) -> HashMap<String, Loop> {
     let binders = collect_binders_mono(program);
     program
@@ -87,14 +197,20 @@ fn loops_of(program: &MonoProgram) -> HashMap<String, Loop> {
                 && !binders.contains(f.name.as_str())
                 && !f.is_directly_recursive()
                 && f.params.iter().all(|p| !p.mutable)
-                && is_inline_shape_typed(
-                    f.params
-                        .iter()
-                        .any(|p| matches!(p.ty, ConcreteType::Fn(_, _, _, _))),
-                    &f.body,
-                )
         })
         .filter_map(|f| {
+            // What would be copied into a caller: an in-place `map` as the loop it stands for.
+            let body = match crate::typed_util::contains_inplace_hof_intrinsic(&f.body) {
+                true => map_in_place_as_pushes(&f.body)?,
+                false => (*f.body).clone(),
+            };
+            let higher_order = f
+                .params
+                .iter()
+                .any(|p| matches!(p.ty, ConcreteType::Fn(_, _, _, _)));
+            if !is_inline_shape_typed(higher_order, &body) {
+                return None;
+            }
             let params: Vec<LoopParam> = f
                 .params
                 .iter()
@@ -104,7 +220,7 @@ fn loops_of(program: &MonoProgram) -> HashMap<String, Loop> {
                     is_array: matches!(p.ty, ConcreteType::Array(_)),
                 })
                 .collect();
-            let walked = loop_shape(&params, &f.body)?.param;
+            let walked = loop_shape(&params, &body)?.param;
             let inline_params = f
                 .params
                 .iter()
@@ -114,10 +230,12 @@ fn loops_of(program: &MonoProgram) -> HashMap<String, Loop> {
                     mutable: p.mutable,
                 })
                 .collect();
+            let mut function = f.clone();
+            function.body = std::sync::Arc::new(body);
             Some((
                 f.name.clone(),
                 Loop {
-                    function: f.clone(),
+                    function,
                     params: inline_params,
                     walked,
                 },
@@ -174,7 +292,9 @@ fn rewrite(
 ) {
     // A local bound to a loop's result that a loop below walks, and only walks.
     if let TExprKind::Let(name, value, body, false) = &mut e.kind {
-        if loop_call(value, loops).is_some() && walked_once(body, name, loops) {
+        if (loop_call(value, loops).is_some() || crate::merge_loops::builds_by_pushes(value))
+            && walked_once(body, name, loops)
+        {
             rewrite(value, true, fed, loops, within, names, used);
             fed.insert(name.clone());
             rewrite(body, false, fed, loops, within, names, used);
@@ -185,7 +305,10 @@ fn rewrite(
         let walked_by_a_loop = match &e.kind {
             TExprKind::Call { args, .. } => match &args[found.walked].kind {
                 TExprKind::Ident(n) => fed.contains(n),
-                _ => loop_call(&args[found.walked], loops).is_some(),
+                _ => {
+                    loop_call(&args[found.walked], loops).is_some()
+                        || crate::merge_loops::builds_by_pushes(&args[found.walked])
+                }
             },
             _ => false,
         };

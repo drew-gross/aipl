@@ -762,7 +762,7 @@ const STAGES: &[(Callee, Callee)] = &[
     (Callee::FilterMap, Callee::FilterMapReduce),
 ];
 
-fn chain_row(inner: &Callee, outer: &Callee) -> Option<&'static Callee> {
+pub(crate) fn chain_row(inner: &Callee, outer: &Callee) -> Option<&'static Callee> {
     CHAINS
         .iter()
         .find(|(i, o, _)| i == inner && o == outer)
