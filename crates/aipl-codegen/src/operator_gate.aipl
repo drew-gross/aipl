@@ -17,7 +17,7 @@ import {
     map,
     value_or,
 } from builtins;
-import { Expr, subexprs } from "./expr.aipl";
+import { Call, Expr, Spelled, subexprs } from "./expr.aipl";
 import { is_operator_name } from "./is_operator_name.aipl";
 import { LoweredFn } from "./item.aipl";
 import {

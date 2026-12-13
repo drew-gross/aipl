@@ -1,0 +1,132 @@
+# Every name a file uses is imported: what is wrong with each constructor a pattern names that the
+# file has not brought in, either by importing it or by qualifying it with a variant it imports.
+
+import {
+    Span,
+    collect_arms,
+    contains,
+    equal as ==,
+    extend,
+    filter,
+    is_empty,
+    is_some,
+    join,
+    logical_not as !,
+    logical_or as ||,
+    map,
+    push,
+    values,
+} from builtins;
+import {
+    Expr,
+    IfLet,
+    Match,
+    MatchArm,
+    Matches,
+    WrittenName,
+    descendants,
+    names_written,
+} from "./expr.aipl";
+import { LoweredFn } from "./item.aipl";
+import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
+import { is_binder_name } from "./pat.aipl";
+import { Named, Resolve, qualified_constructor } from "./rewrite.aipl";
+
+# A constructor a pattern names that the file has not imported, where the pattern writes it.
+pub struct ConstructorProblem { name: str, span: Span }
+
+# What to tell the author about `self`.
+pub fn advice(self: ConstructorProblem) -> str {
+    `constructor "{self.name}" must be imported: add it to the import of its variant's file, or write it qualified, as \`Variant.{self.name}\``
+}.test({
+    assert(
+        ConstructorProblem {
+            name: "Circle",
+            span: 0..1,
+        }.advice() == """constructor "Circle" must be imported: add it to the import of its variant's file, or write it qualified, as `Variant.Circle`""",
+    );
+})
+
+# Every constructor the patterns under `body` name without the file's names reaching it,
+# outermost and leftmost first. The builtin cases are the language's own, and a bare lowercase
+# name in a slot binds.
+pub fn constructor_problems(body: Expr, r: Resolve) -> ConstructorProblem[] {
+    mut arms: MatchArm[] = [];
+    for (let Expr { kind } : body.descendants()) {
+        match (kind) {
+            Match(_, found) | Matches(_, found) => {
+                set arms.extend(found);
+            },
+            IfLet(arm, _, _) => {
+                set arms.push(arm);
+            },
+            _ => {},
+        };
+    }
+    arms
+        $names_written()
+        $cases
+        .join()
+        .filter(|written| !written.is_imported(r))
+        .map(|written| ConstructorProblem { name: written.text, span: written.span })
+}.test({
+    fn problems(source: str, r: Resolve) -> str[] {
+        let parsed = parse_and_bake(source, "t.aipl");
+        let ok(PartialLoad { program }) = parsed else { return ["does not parse"]; };
+        program.items
+            .collect_arms::<LoweredFn>()
+            $0
+            .map(|f| constructor_problems(f.body, r)$name)
+            .join()
+    }
+    let shapes = Resolve {
+        names: #{"Shape": Named("Shape"), "Circle": Named("Circle@Shape")},
+        ctor_cases: #{"Shape": ["Circle", "Empty"]},
+    };
+    let match_empty = "fn f(s: Shape) -> i64 { match (s) { Circle(r) => r, Empty => 0 } }";
+    // `Empty` is a case of an imported variant, but only `Circle` was imported.
+    assert(problems(match_empty, shapes) == ["Empty"]);
+    // Qualified by an imported variant, a case needs no import of its own.
+    assert(
+        problems(
+            "fn f(s: Shape) -> i64 { match (s) { Shape.Circle(r) => r, Shape.Empty => 0 } }",
+            shapes,
+        ).is_empty(),
+    );
+    // Nothing imported: every constructor is reported, in the order written.
+    assert(problems(
+        match_empty,
+        Resolve { names: #{}, ctor_cases: #{"Shape": ["Circle", "Empty"]} },
+    ) == ["Circle", "Empty"]);
+    // The builtin cases are always in scope.
+    assert(
+        problems(
+            "fn f(o: i64?) -> i64 { match (o) { some(v) => v, none => 0 } }",
+            shapes,
+        ).is_empty(),
+    );
+
+    // A name that is no case of any variant is left for the checker, which says the variant has no
+    // such case.
+    assert(
+        problems("fn f(s: Shape) -> i64 { match (s) { Nope => 0, _ => 1 } }", shapes).is_empty(),
+    );
+    // An `if let` names a constructor the same way.
+    assert(problems("fn f(s: Shape) -> i64 { if (let Empty = s) { 1 } else { 0 } }", shapes) == [
+        "Empty",
+    ]);
+})
+
+# Whether a case a pattern writes is in scope: a builtin case, a binder, a constructor the file
+# imports, or one qualified by a variant it imports. A name that is no variant's case at all is
+# the checker's to refuse, which it does by saying that the variant has no such case.
+fn is_imported(self: WrittenName, r: Resolve) -> bool {
+    let WrittenName { text, owner } = self;
+    if (!r.ctor_cases.values().join().contains(text)) { return true; };
+    if (let some(qualifier) = owner) {
+        return r.qualified_constructor(`{qualifier}.{text}`).is_some();
+    };
+    ["some", "ok", "err", "none"].contains(text) || text.is_binder_name() || r
+        .qualified_constructor(text)
+        .is_some()
+}

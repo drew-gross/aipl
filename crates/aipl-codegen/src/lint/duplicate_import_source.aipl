@@ -4,7 +4,7 @@
 # into the first.
 
 import { collect_arms, equal as ==, is_empty, push } from builtins;
-import { Import, ImportDecl, ImportSource, Program } from "../item.aipl";
+import { Builtins, Import, ImportDecl, ImportSource, Library, Path, Program } from "../item.aipl";
 import { LintHit, lint_hits, lint_message, shown } from "./lint_hit.aipl";
 import { has, insert } from sets;
 

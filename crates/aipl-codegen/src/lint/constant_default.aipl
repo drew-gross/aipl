@@ -16,7 +16,24 @@
 # anything.
 
 import { all, equal as ==, is_some_and, logical_and as &&, logical_not as ! } from builtins;
-import { Expr, written } from "../expr.aipl";
+import {
+    ArrayLit,
+    Bool,
+    Call,
+    Char,
+    Construct,
+    DictLit,
+    Expr,
+    Field,
+    Ident,
+    None,
+    Num,
+    SetLit,
+    Str,
+    TupleLit,
+    Unit,
+    written,
+} from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { is_operator_name } from "../is_operator_name.aipl";
 import { lint_function_messages, lint_message } from "./lint_hit.aipl";

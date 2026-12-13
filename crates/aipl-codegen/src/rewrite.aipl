@@ -31,12 +31,15 @@ import {
     BuiltinEntry,
     BuiltinTag,
     Callee,
+    Declared as DefinitionDeclared,
+    Described,
     Equal,
     FindIf,
     Len,
     Local,
     SaturatingDivide,
     WrappingAdd,
+    Written,
     implemented_by,
     operator_entries,
 } from "./builtin_table.aipl";
@@ -116,7 +119,19 @@ import {
     synthesized_name as param_name,
 } from "./item.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
-import { Ctor, Pat, is_binder_name, pat_bindings } from "./pat.aipl";
+import {
+    Array,
+    ArrayNested,
+    ArrayRest,
+    Ctor,
+    Int,
+    Nested,
+    Pat,
+    Tuple,
+    Wildcard,
+    is_binder_name,
+    pat_bindings,
+} from "./pat.aipl";
 import {
     Any,
     Array as TyArray,
@@ -150,7 +165,7 @@ pub struct Resolve { names: #{str: Target}, ctor_cases: #{str: str[]} }
 fn canonical_text(self: BuiltinEntry) -> str {
     match (self.definition) {
         Written(file) => `__{file[..file.len() - ".aipl".len()]}`,
-        Declared | Described(..) => `__builtin_{self.import_name}`,
+        DefinitionDeclared | Described(..) => `__builtin_{self.import_name}`,
     }
 }.test({
     assert(BUILTINS[Len].canonical_text() == "__builtin_len");
@@ -449,7 +464,7 @@ fn plain_binders(args: Pat[]) -> str[]? {
 }
 
 # The variant-qualified global `name` stands for as a constructor, if it does.
-fn qualified_constructor(self: Resolve, name: str) -> str? {
+pub fn qualified_constructor(self: Resolve, name: str) -> str? {
     let parts = name.split(".");
     if (parts.len() == 2) {
         let [owner, member] = parts else { return none; };

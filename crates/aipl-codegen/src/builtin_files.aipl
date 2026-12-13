@@ -98,7 +98,7 @@ import {
 } from "./builtin_table.aipl";
 import { Call, Expr, Let, descendants, descendants_of_kind } from "./expr.aipl";
 import { ParseFailure } from "./grammar_aipl.aipl";
-import { Const, Item, LoweredFn, Struct, Variant } from "./item.aipl";
+import { Const, Import, Item, LoweredFn, Refinement, Struct, Variant } from "./item.aipl";
 import { parse_and_partial_load } from "./parse_and_partial_load.aipl";
 import { Ty, show_ty } from "./ty.aipl";
 import { has, insert } from sets;

@@ -67,6 +67,7 @@ import {
     StrLit,
     TemplateOpen,
     TemplateText,
+    TplClose,
     TripleBacktick,
     TripleQuoted,
     lex_aipl,

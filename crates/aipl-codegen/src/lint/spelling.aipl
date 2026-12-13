@@ -43,7 +43,17 @@ import {
 import { ParseFailure, aipl_parse_surface_file } from "../grammar_aipl.aipl";
 import { hoist_test_fns } from "../hoist_test_fns.aipl";
 import { is_operator_name } from "../is_operator_name.aipl";
-import { Function, Import, ImportDecl, Item, LoweredFn, local } from "../item.aipl";
+import {
+    Builtins,
+    Function,
+    Import,
+    ImportDecl,
+    Item,
+    Library,
+    LoweredFn,
+    Path,
+    local,
+} from "../item.aipl";
 import { operator_named_forms, operator_spellings } from "../operator_named_forms.aipl";
 
 # An import that makes a [`Spelling`] available: the item to import from `library`, as the import

@@ -24,7 +24,7 @@
 import { as_case, equal as ==, is_empty, logical_not as !, map, only, sort_by } from builtins;
 import { Err, MapErr } from "../builtin_table.aipl";
 import { Expr, Match } from "../expr.aipl";
-import { Pat, pat_text } from "../pat.aipl";
+import { Ctor, Nested, Pat, pat_text } from "../pat.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown, unfilled } from "./lint_hit.aipl";
 import { names_case, payload_binders, receiver_text } from "./option_match.aipl";

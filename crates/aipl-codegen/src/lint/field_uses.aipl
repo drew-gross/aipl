@@ -30,6 +30,7 @@ import {
 import { ParseError } from "../../../aipl-mono/src/builtin_grammar.aipl";
 import {
     Expr,
+    For,
     ForPattern,
     Ident,
     Lambda,

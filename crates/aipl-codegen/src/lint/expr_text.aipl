@@ -34,12 +34,18 @@ import {
     BUILTINS,
     Builtin,
     Callee,
+    Err,
     ErrorOf,
+    Local,
+    Ok,
     RandomSeed,
     RandomSeedFromClock,
+    Some,
     TemplateConcat,
     TemplateInterp,
     Trace,
+    Unresolved,
+    User,
     WithOrSelf,
 } from "../builtin_table.aipl";
 import {

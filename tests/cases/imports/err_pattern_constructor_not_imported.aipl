@@ -1,0 +1,22 @@
+# A constructor named by a pattern must be imported, as one named by an expression must be: the
+# scrutinee's type does not stand in for the import. `Circle` is imported and `Empty` is not.
+
+import { equal as == } from builtins;
+import { Circle, Shape } from "./shape.aipl";
+
+fn radius(s: Shape) -> i64 {
+    match (s) {
+        Circle(r) => r,
+        Empty => 0,
+    }
+}.test({
+    assert(radius(Shape.Circle(5)) == 5);
+})
+--- file: shape.aipl ---
+pub variant Shape = Circle(r: i64) | Empty
+--- check --compile ---
+error: constructor "Empty" must be imported: add it to the import of its variant's file, or write it qualified, as `Variant.Empty`
+  --> ./tests/cases/imports/err_pattern_constructor_not_imported.aipl:10:9
+   |
+10 |         Empty => 0,
+   |         ^^^^^

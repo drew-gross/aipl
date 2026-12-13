@@ -357,7 +357,7 @@ pub fn spelling(self: BuiltinLibrary) -> str {
     assert(InternalLibrary.spelling() == "internal");
 })
 
-variant BuiltinDefinition = Written(file: str) | Declared | Described(signature: str, doc: str)
+pub variant BuiltinDefinition = Written(file: str) | Declared | Described(signature: str, doc: str)
 
 # One builtin, as the compiler's table of them describes it.
 pub struct BuiltinEntry {

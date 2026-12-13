@@ -48,9 +48,11 @@ import {
 import { Assert, Err, Ok, ValueOrErr } from "../builtin_table.aipl";
 import {
     Assign,
+    Bool,
     Call,
     Char,
     Expr,
+    For,
     Ident,
     Match,
     Num,

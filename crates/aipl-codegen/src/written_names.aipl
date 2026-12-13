@@ -57,7 +57,11 @@ pub fn written_names(
             if (depth > 0) { set depth--; };
         } else if (text.starts_name()) {
             if (token_text(tokens, src, i - 1) == ".") {
-                set cases.push(WrittenName { text, span: at });
+                set cases.push(WrittenName {
+                    text,
+                    span: at,
+                    owner: some(token_text(tokens, src, i - 2)),
+                });
             } else if (next == "{") {
                 let StructScan { written, end } = struct_fields(tokens, src, i + 2);
                 set structs.push(written);
@@ -102,6 +106,7 @@ pub fn written_names(
     let qualified = "Shape . Circle ( r )";
     let q = written_names(words(qualified), qualified, true);
     assert(q.cases.texts() == ["Circle"]);
+    assert(q.cases[0]?.owner? == "Shape");
     assert(q.binders.texts() == ["r"]);
 
     // A struct pattern's fields and the names they bind, apart from the arm's own.

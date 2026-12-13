@@ -25,7 +25,7 @@ import {
 } from builtins;
 import { Assert } from "../builtin_table.aipl";
 import { Bool, Call, Expr, Match, MatchArm } from "../expr.aipl";
-import { Pat } from "../pat.aipl";
+import { Ctor, Pat } from "../pat.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, lint_message, shown } from "./lint_hit.aipl";
 import { names_case, payload_binders, receiver_text } from "./option_match.aipl";

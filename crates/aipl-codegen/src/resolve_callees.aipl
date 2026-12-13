@@ -40,6 +40,7 @@ import {
     Some,
     TAGGED_ENTRIES,
     Union,
+    Unresolved,
     User,
     builtin_imported,
 } from "./builtin_table.aipl";
@@ -114,8 +115,10 @@ import {
     ImportName,
     ImportSource,
     Item,
+    Library,
     LoweredFn,
     Param,
+    Path,
     Program,
     Refinement,
     Signature,

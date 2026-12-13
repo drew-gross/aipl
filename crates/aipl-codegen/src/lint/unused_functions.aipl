@@ -27,12 +27,17 @@ import {
     not_equal as !=,
 } from builtins;
 import {
+    Const,
     Function,
     Helper,
+    Import,
     Item,
     LoweredFn,
     Private,
     Program,
+    Refinement,
+    Struct,
+    Variant,
     Visibility,
     function_names,
     item_names,

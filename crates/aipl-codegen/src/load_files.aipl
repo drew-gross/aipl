@@ -74,9 +74,12 @@ import { companions, imported_tag, syntax_builtins } from "./builtin_files.aipl"
 import {
     BUILTINS,
     BuiltinTag,
+    Declared as DefinitionDeclared,
+    Described,
     InternalLibrary,
     LIBRARIES,
     Len,
+    Written,
     builtin_exporting,
     builtin_imported,
     callee_implemented_in,
@@ -86,6 +89,7 @@ import {
     source_file,
     spelling,
 } from "./builtin_table.aipl";
+import { advice, constructor_problems } from "./constructor_gate.aipl";
 import { Expr, Str } from "./expr.aipl";
 import { file_label, is_absolute, leaves, on_disk } from "./file_labels.aipl";
 import { import_path } from "./import_path.aipl";
@@ -483,6 +487,9 @@ pub fn load_files(
         .join()
         .map(|VariantCases { global, cases }| (global, cases))
         .to_dict();
+    // Every name a file uses is imported, a constructor named by a pattern as much as any other.
+    let unimported = viewed_files$constructors_gated(ctor_cases).join();
+    if (unimported.is_nonempty()) { return err(unimported); };
     ok(viewed_files$with_rewritten(ctor_cases))
 }.test({
     // Reads are what each test says they are.
@@ -1232,6 +1239,23 @@ fn operator_gated(self: LoadedFile) -> LoadedFile!Diagnostic[] {
     if (reported.is_nonempty()) { err(reported) } else { ok(self) }
 }
 
+# What is wrong with each constructor the patterns of `self` name that its view does not reach.
+fn constructors_gated(self: LoadedFile, ctor_cases: #{str: str[]}) -> Diagnostic[] {
+    let file = file_source(self.path, self.source);
+    let names: #{str: Target} = self.view.map(|Binding { name, target }| (name, target)).to_dict();
+    let resolve = Resolve { names, ctor_cases };
+    self.items
+        .collect_arms::<LoweredFn>()
+        $0
+        .map(
+            |f| [f.body, ..f.sig.params$default.collect_some()]
+                .map(|body| constructor_problems(body, resolve))
+                .join(),
+        )
+        .join()
+        .map(|problem| in_file(file, problem.advice(), problem.span))
+}
+
 # `self` with its items resolved through its view. `ctor_cases` has the cases of every variant of
 # the program, by the variant's global name.
 fn with_rewritten(self: LoadedFile, ctor_cases: #{str: str[]}) -> LoadedFile {
@@ -1269,7 +1293,7 @@ fn builtin_target(
     if (let some(tag) = builtin_exporting(library, name)) {
         let exported = match (BUILTINS[tag].definition) {
             Written(written) => locals.local_of(`{builtin_dir}/{written}`, name),
-            Declared | Described(..) => none,
+            DefinitionDeclared | Described(..) => none,
         };
         let Local { global } = exported
             .filter(|local| local.exported)

@@ -31,7 +31,17 @@ import {
     aipl_parse_surface_file,
 } from "./grammar_aipl.aipl";
 import { hoist_test_fns } from "./hoist_test_fns.aipl";
-import { Item, LoweredFn, Program, show_program } from "./item.aipl";
+import {
+    Const,
+    Import,
+    Item,
+    LoweredFn,
+    Program,
+    Refinement,
+    Struct,
+    Variant,
+    show_program,
+} from "./item.aipl";
 import { lint } from "./lint/lint.aipl";
 import { FilledHit } from "./lint/lint_hit.aipl";
 import { squelch } from "./lint/squelch.aipl";

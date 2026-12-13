@@ -164,7 +164,6 @@ misc cleanup:
   ByPattern is just ByCase that supports _ bindings. Lets unify.
   expr_text quoted should use the formatters logic for bracketing, maybe
   gather info about operators together, clean up e.g. Compound on compound_assign
-  unary negate should be named operator and support import_as and be less special cased
   remove parameter.ty.is_some() check from use_field_projection. It's there in case the user specifies a type and the linter doesn't want to erase it, but our type system should be strong enough to handle that.
   Ident should maybe be a variant rather than having an optional Callee
   operator_named_forms is info about builtins, it should be included in the info about builtins (also delete operator_spellings)
@@ -340,6 +339,7 @@ char:
   make non-ascii lits e.g. VT and 0xFF spellable (for is_whitespace), but also separate types for strings that can contain those
 
 lsp:
+  make lsp relaunch itself when there is a new version
   auto-complete with auto-add imports
   integrate file watcher so that llms changing a file doesn't result in stale go tos
   go-to-refs for builtins should work

@@ -1,0 +1,17 @@
+# A pattern may qualify a constructor with its variant instead of importing it: `Shape.Empty`
+# needs `Shape` imported and nothing more.
+
+import { equal as == } from builtins;
+import { Circle, Shape } from "./shape.aipl";
+
+fn radius(s: Shape) -> i64 {
+    match (s) {
+        Circle(r) => r,
+        Shape.Empty => 0,
+    }
+}.test({
+    assert(radius(Shape.Circle(5)) == 5);
+    assert(radius(Shape.Empty) == 0);
+})
+--- file: shape.aipl ---
+pub variant Shape = Circle(r: i64) | Empty

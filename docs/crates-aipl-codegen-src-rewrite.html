@@ -100,6 +100,21 @@
         </section>
 
 
+
+        <section class="item" id="item-qualified_constructor">
+          <h3>
+            <a class="anchor" href="#item-qualified_constructor">qualified_constructor</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn qualified_constructor(self: Resolve, name: str) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The variant-qualified global <code>name</code> stands for as a constructor, if it does.</p></div>
+
+
+
+        </section>
+
+
       </section>
 
 
@@ -308,7 +323,7 @@
             <a class="anchor" href="#item-qualifier">qualifier</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn qualifier(__spat$13324: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
+          <pre class="signature"><code>fn qualifier(__spat$13504: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
 
           <div class="doc"><p>The variant a bare <code>V</code> names, if <code>V.member</code> is one of its cases and <code>V</code> is not a local.</p></div>
 
@@ -356,21 +371,6 @@
           <pre class="signature"><code>fn plain_binders(args: Pat[]) -&#62; str[]?</code></pre>
 
           <div class="doc"><p>The names <code>args</code> bind, when every one is a plain binder or <code>_</code>.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-qualified_constructor">
-          <h3>
-            <a class="anchor" href="#item-qualified_constructor">qualified_constructor</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn qualified_constructor(self: Resolve, name: str) -&#62; str?</code></pre>
-
-          <div class="doc"><p>The variant-qualified global <code>name</code> stands for as a constructor, if it does.</p></div>
 
 
 

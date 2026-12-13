@@ -107,8 +107,15 @@ import {
 } from builtins;
 import {
     Cst,
+    Group,
+    Leaf,
+    Missing,
     Parts,
     Slot,
+    Sub,
+    Tok,
+    Tree,
+    Trivia,
     extent,
     own_texts,
     own_token_text,
@@ -374,19 +381,28 @@ import {
 } from "./parsed.aipl";
 import {
     Array as PatArray,
+    Array,
     ArrayNested as PatArrayNested,
+    ArrayNested,
     ArrayRest as PatArrayRest,
+    ArrayRest,
     Char as PatChar,
     Ctor as PatCtor,
+    Ctor,
     ElementKind,
     Int as PatInt,
+    Int,
     Nested as PatNested,
+    Nested,
     Pat,
     PatElement,
     Str as PatStr,
     Struct as PatStruct,
+    Struct,
     Tuple as PatTuple,
+    Tuple,
     Wildcard as PatWildcard,
+    Wildcard,
     binder_list,
     is_binder_name,
     nested_or_ctor,
@@ -6872,7 +6888,9 @@ pub fn aipl_parses(src: str) -> bool {
 
     // Items.
     assert(parses("import { map, equal as == } from builtins;"));
-    assert(parses("""import { Cst } from "../../aipl-mono/src/builtin_cst.aipl";"""));
+    assert(parses(
+        """import { Cst, Missing, Sub, Tree, Trivia, Tok, Leaf, Group } from "../../aipl-mono/src/builtin_cst.aipl";""",
+    ));
     assert(parses("struct P { x: i64, y: i64 = 0 }"));
     assert(parses("struct B<T: any, U: variant> { v: T, w: U }"));
     assert(parses("variant V = A | B(i64) | C(x: i64, y: i64 = 1)"));

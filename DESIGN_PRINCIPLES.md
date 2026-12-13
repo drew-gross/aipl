@@ -232,52 +232,82 @@ principle governs what it means to ask a program whether it is well-formed.
 
 ---
 
-## 3. `import .. as` is the namespace
+## 3. Imports
 
-**The importer names what it imports.** Every name a file uses from outside is
-brought in by an `import` list, and any entry in that list may be renamed on the
-way in: `import { Literal as Lit } from "./grammar.aipl";`. That one form does
-the whole job that qualified paths, module prefixes and naming conventions do in
-other languages, and it does it at the only place where a clash is actually
-observable — the file that holds both names.
+**An import is the one way a name crosses a file boundary, and it is the most powerful tool the
+language has for the problems other languages solve with several.** Every name a file uses that it
+does not define comes in through an `import` list, and any entry in that list may be renamed on the
+way in: `import { Literal as Lit } from "./grammar.aipl";`. That one form does the whole job that
+qualified paths, module prefixes, global registries and naming conventions do elsewhere, and it does
+it at the only place where a clash is actually observable: the file that holds both names. Reach for
+it before reaching for anything else; when a problem looks like it needs a new mechanism for names,
+the answer is usually an import list that says it.
 
-Two consequences, one for the language and one for the code written in it:
+Four rules follow, each in its own section: what must be imported (3.1), that there is no other way to
+organise names (3.2), what a definition is called (3.3), and where an import may come from (3.4).
 
-- **The language does not grow a namespace feature.** No qualified paths
-  (`doc.print`, `doc::print`), no `import * as doc`, no nested modules, no
-  visibility scopes finer than "exported from this file or not". Each of those
-  is a second mechanism for a problem `as` already solves, and a second
-  mechanism means every reader learns both and every tool handles both.
-- **A definition takes the plain name for what it is.** A type is not
-  prefixed to say which family it belongs to, and a function is not suffixed
-  to say which type it works on. `doc.aipl` exports `print`, not `print_doc`;
-  `expr.aipl` exports `Str`, not `EStr`. The file the definition lives in
-  is its namespace, and a caller who imports two `Str`s writes
-  `import { Str as PatStr }` for the one it has to tell apart — paying the
-  prefix only where the ambiguity is real, and choosing a name that says what
-  the ambiguity *was*.
+### 3.1 Every name that is used is imported
 
-The reason to push this hard rather than merely allow it is that the
-alternative is paid by everyone. A prefix chosen at the definition is carried by
-every importer, including the overwhelming majority that import only one of the
-things it disambiguates against. A namespace feature is the same cost moved into
-the grammar: it lets the definition stay plain, but only by making every use
-site spell the path. `as` puts the cost where the clash is and nowhere else.
+**A file's import list is the complete list of what it takes from outside.** A name that is used
+and not defined in the file is imported, whatever kind of name it is: a function, a type, a
+constructor, a builtin, an operator. That is why no operator is ambient (`import { equal as == }` is
+the *only* way to get one, and where a semantics must be chosen the alias records it,
+`wrapping_add as +`; see §1's arithmetic), and why a constructor is imported by name even when its
+variant is (`import { Color, A } from "./color.aipl"`; `Color` alone brings in `Color`, not `A`).
 
-### Downstream decisions
+A pattern is a use like any other. `Circle(r) => ..` in a `match` arm, an `if let` or a `let .. else`
+names the constructor `Circle`, so the file imports `Circle` or writes the arm `Shape.Circle(r)`, with
+`Shape` imported. It does not matter that the type of the scrutinee says which cases the arm can
+mean: a reader of the file is not the checker, and the import list is where they look for what the
+file depends on.
 
-| Decision | Conforms | Shape |
-|---|---|---|
-| operators | yes | no operator is ambient; `import { equal as == }` is the *only* way to get one, and where a semantics must be chosen the alias records it: `wrapping_add as +` |
-| `Literal as Lit` in the grammar files | yes | a shortening, not a disambiguation — `as` is also how a file picks the name that reads best in *its* code |
-| `doc.aipl`'s `print` | yes | a caller that also uses the builtin `print` imports it as `print_doc`; the definition stays plain |
-| the AST case families | yes | `Str` is a primitive in `prim.aipl`, an expression in `expr.aipl` and a pattern in `pat.aipl`; `grammar_aipl.aipl`, which holds all three, imports `Str as StrPrim` and `Str as PatStr` and keeps the expression bare |
-| `Ast`, the lowering's seam | yes | its cases wrap the node types by name — `Ty(Ty)`, `Expr(Expr)` — so `ast.aipl` imports the *types* as `TyNode`, `ExprNode`, and the grammar imports the *cases* as `ATy`, `AExpr` |
-| `FmtError`/`ParseError`/`LexError` | **no** | each lives in its own file, so `Error` with an `as` at the one site that holds two would do |
+The same rule is why an import nothing uses is an error. The list says what the file needs, and a
+list that says more than that is as wrong as one that says less.
 
-The **no** row is inherited, not chosen, and the move is in the same direction
-as §2's: an edit that touches it should leave the plain name behind it, not add
-another prefix beside it.
+The names the language owns are not imported, because no file can define a rival: the reserved
+calls (`assert`, `trace`), the builtin constructors (`some`, `none`, `ok`, `err`) and the keywords.
+
+**What the rule is for.** A reader of any file can find where each name comes from by looking at its
+top, and a tool can answer "who uses this" and "what does this depend on" from import lists alone.
+An exception, such as a pattern that needs no import because its scrutinee gives it away, is a name
+whose origin only the type checker can tell, and every reader pays for that to save the writer one
+line.
+
+### 3.2 There are no namespaces, and there will never be
+
+**The importer names what it imports**, and so nothing else needs to. The language does not grow a
+namespace feature: no qualified paths (`doc.print`, `doc::print`), no `import * as doc`, no nested
+modules, no visibility scopes finer than "exported from this file or not". Each of those is a second
+mechanism for a problem `as` already solves, and a second mechanism means every reader learns both
+and every tool handles both. (A case qualified by its variant, `Shape.Circle`, is not a namespace:
+`Shape` is a type that is imported like any other, and the dot picks one of its cases.)
+
+A namespace feature is also the same cost an ugly name has, moved into the grammar: it lets the
+definition stay plain, but only by making every use site spell the path. `as` puts the cost where the
+clash is and nowhere else.
+
+### 3.3 A public definition has the most obvious engineering name
+
+**A `pub` definition is named, where it is defined, for what it is, in the plainest words an
+engineer would use.** Not for who made it, which version it is, what it is marketed as, or which
+platform it is for: no version suffixes (`requests2`), no product or brand prefixes (`django_load`),
+no platform prefixes (`linux_epoll`; nothing here is platform-specific yet, because the project is
+Mac-only, but it will be), no prefix saying which family of things it belongs to, and no suffix
+saying which type it works on. `doc.aipl` exports `print`, not `print_doc`; `expr.aipl` exports
+`Str`, not `EStr`; a file with the epoll-based implementation exports `poll`, and the file with
+the kqueue-based one exports `poll` too.
+
+The reason is that the importer can always rename, and the definition cannot. A qualifier chosen at
+the definition is carried by every importer, including the overwhelming majority that import only
+one of the things it disambiguates against, and it is carried for ever, since changing it is a
+breaking change. A qualifier chosen at the import (`import { Str as PatStr }`, `import { poll as
+epoll }`) is paid only where the ambiguity is real, and can say what the ambiguity *was*. So the
+file the definition lives in is its namespace, and a caller who needs two `Str`s writes
+`import { Str as PatStr }` for the one it has to tell apart.
+
+Which implementation a project uses is likewise a question for the importing file: two files that
+define the same plain name are two answers to it, and the one a project means is the one it
+imports. Nothing in the name has to say which.
 
 ### A clash inside one file is resolved by making two files
 
@@ -304,6 +334,39 @@ The one thing the rule does not reach is a name that must serve as both a type
 and a constructor in the same file — `Ast`'s `Ty(Ty)`. There the type is what
 gets the alias (`import { Ty as TyNode }`), because the case is the file's own
 and the type is a visitor.
+
+### 3.4 An import comes from the project or from the compiler
+
+**An `import` names a file of the project, or a library the compiler carries.** It never names
+something on the machine: there are no installed libraries, and no absolute path in source (§7 gives
+the reason, which is that the same text would name a different file in another checkout).
+
+- **A file is named relative to the file that imports it** (`./util.aipl`, `../data.txt`). A path that
+  starts with `/` is refused, even one that lies under the project root. A relative path may climb
+  (`..`), but not out of the project root: a file outside it cannot be imported, so a checkout in any
+  folder builds the same.
+- **A library is a bare word** (`from builtins`, `from json`, `from sets`), carried by the compiler
+  itself. The library is the namespace for the names in it, so a name in one is the plain name of
+  what it is (`parse` in `json`, not `parse_json`; §3.3).
+- **Nothing is found by searching.** There is no search path and no registry, so an import list is
+  everything needed to know where a file's dependencies are.
+
+### Downstream decisions
+
+| Decision | Conforms | Shape |
+|---|---|---|
+| operators | yes | no operator is ambient; `import { equal as == }` is the *only* way to get one, and where a semantics must be chosen the alias records it: `wrapping_add as +` |
+| unary and binary `-` | yes | each is its own builtin (`wrapping_negate as -`, `wrapping_sub as -`), and a file imports one of them as `-`; the other is written by its own name |
+| constructors in patterns | yes | `Circle(r) => ..` needs `Circle` imported, or `Shape.Circle(r)` with `Shape` imported, exactly as the expression `Circle(5)` does |
+| `Literal as Lit` in the grammar files | yes | a shortening, not a disambiguation — `as` is also how a file picks the name that reads best in *its* code |
+| `doc.aipl`'s `print` | yes | a caller that also uses the builtin `print` imports it as `print_doc`; the definition stays plain |
+| the AST case families | yes | `Str` is a primitive in `prim.aipl`, an expression in `expr.aipl` and a pattern in `pat.aipl`; `grammar_aipl.aipl`, which holds all three, imports `Str as StrPrim` and `Str as PatStr` and keeps the expression bare |
+| `Ast`, the lowering's seam | yes | its cases wrap the node types by name — `Ty(Ty)`, `Expr(Expr)` — so `ast.aipl` imports the *types* as `TyNode`, `ExprNode`, and the grammar imports the *cases* as `ATy`, `AExpr` |
+| `FmtError`/`ParseError`/`LexError` | **no** | each lives in its own file, so `Error` with an `as` at the one site that holds two would do |
+
+The **no** row is inherited, not chosen, and the move is in the same direction
+as §2's: an edit that touches it should leave the plain name behind it, not add
+another prefix beside it.
 
 ### What it does not mean
 

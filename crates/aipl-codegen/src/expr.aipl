@@ -164,8 +164,9 @@ pub fn name_at(self: Binding, Span { start }) -> str {
     assert(Alias("p", ByCase("W", ["c"])).name_at(4..5) == "p");
 })
 
-# One name as it is written in a pattern, and where.
-pub struct WrittenName { text: str, span: Span }
+# One name as it is written in a pattern, and where. A case written after a variant
+# (`Shape.Circle`) also names the `owner` it was qualified by.
+pub struct WrittenName { text: str, span: Span, owner: str? = none }
 
 # The fields a struct pattern `T { a, b as c }` reads, in order, and the names it
 # binds them as — `a` and `a` for a field bound under its own name.
