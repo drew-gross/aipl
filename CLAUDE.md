@@ -364,16 +364,20 @@ baseline table, which pins what every case costs.
   fusion cases in `tests/cases/optimizations/`.
 - **Two tables, split by whether anything asserts on them.**
   - **The baseline, `tests/performance_baseline.md`** — one row for **every case
-    that runs**, whatever else it carries. It is also the whole-compiler metric: the
-    dogfooded compiler's sources under `crates/` are cases like any other, so a
-    codegen change that makes the compiler slower or larger moves their rows, and
-    there is no separate harness. Its columns are allocations, bytes allocated, peak
-    live bytes, instructions and code bytes: deterministic, and every case's run must
+    written to monitor cost**: one with a `.benchmark` block (or a top-level
+    `benchmark({ .. })`) of its own, or a `--- report ---` section. Any other case
+    has no row, however much it runs: it is measured for the leak gate and nothing
+    more, so a plain behavior test costs the table nothing and a codegen change
+    moves only the monitors. (An imported file's blocks are its file's, not the
+    importer's.) Its columns are allocations, bytes allocated, peak
+    live bytes, instructions and code bytes: deterministic, and a monitor's run must
     reproduce its row **exactly** (there are no thresholds, and none are planned: a
     codegen change costs one changed file). A case whose numbers moved fails with
     `performance baseline moved`, naming each metric (old → new, %) and the scoped
-    command that accepts the change; a case with no row fails with `performance
-    baseline missing`. Unlike a section, this is not stale text, so `fill_expected`
+    command that accepts the change; a monitor with no row fails with `performance
+    baseline missing`. A row whose case stops being a monitor is dropped by the next
+    refresh. The rule is `perf::pins_baseline`, shared by the harness and `aipl check
+    --baseline`. Unlike a section, this is not stale text, so `fill_expected`
     leaves it alone — but `cargo handoff` settles both kinds itself, with one
     `refresh_baseline` scoped to exactly those cases, run last (the numbers depend on
     everything before it settling). **There is no manual step.** A move is not made
@@ -391,7 +395,7 @@ baseline table, which pins what every case costs.
 
 Refresh the baseline with:
 `cargo test --test cases -- --ignored refresh_baseline`
-It builds each case with the instrumented build only (the cases in parallel, one per core:
+It builds each monitor with the instrumented build only (the cases in parallel, one per core:
 the counts do not depend on what runs beside them), rewrites
 `tests/performance_baseline.md`, and prints the overall (summed-across-cases) change
 plus every case whose counts moved and added/removed cases, then fails intentionally

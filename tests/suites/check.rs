@@ -1984,15 +1984,25 @@ fn fix_leaves_a_file_that_does_not_parse_alone() {
 // `--baseline`: a file's run is held to its row in a baseline table
 // ---------------------------------------------------------------------------
 
-/// Write `<name>.aipl` (an empty `main`) and `table.md` to a scratch directory and run
+/// An empty `main` that carries a `.benchmark` block, which is what puts a file in the table.
+const MONITORED: &str = "import { equal as ==, measure } from builtins;\n\n\
+                         fn main() {}.benchmark({\n    \
+                         assert(measure(\"m\", 1, |n| n).allocations == 0);\n})\n";
+
+/// Write `<name>.aipl` (a file that monitors cost) and `table.md` to a scratch directory and run
 /// `aipl check --baseline table.md` on the file from there.
 fn check_against(name: &str, table: &str) -> (String, String, i32) {
+    check_source_against(name, MONITORED, table)
+}
+
+/// [`check_against`] for a file with the given source.
+fn check_source_against(name: &str, source: &str, table: &str) -> (String, String, i32) {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
         .join("check_baseline")
         .join(name);
     fs::create_dir_all(&dir).expect("create temp dir");
     let file = format!("{name}.aipl");
-    fs::write(dir.join(&file), "fn main() {}\n").expect("write temp source");
+    fs::write(dir.join(&file), source).expect("write temp source");
     fs::write(dir.join("table.md"), table).expect("write temp table");
     let out = Command::new(env!("CARGO_BIN_EXE_aipl"))
         .args(["check", "--baseline", "table.md", &file])
@@ -2006,6 +2016,9 @@ fn check_against(name: &str, table: &str) -> (String, String, i32) {
     )
 }
 
+/// What `check` totals for the one `.benchmark` block of [`MONITORED`].
+const ONE_BENCHMARK: &str = "1 tests: 1 passed, 0 failed\n";
+
 const TABLE_HEAD: &str = "| Test | allocations | bytes allocated | peak live bytes | instructions \
                           | code bytes | wall-clock (µs) | build (ms) | peak RSS (KB) |\n\
                           | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n";
@@ -2014,7 +2027,10 @@ const TABLE_HEAD: &str = "| Test | allocations | bytes allocated | peak live byt
 fn a_run_that_reproduces_its_baseline_row_passes() {
     let table = format!("{TABLE_HEAD}| baseline_ok | 0 | 0 | 0 | 3 | 8 | 1.00 | 1.0 | 1 |\n");
     let (stdout, stderr, code) = check_against("baseline_ok", &table);
-    assert_eq!((stdout.as_str(), stderr.as_str(), code), (NO_TESTS, "", 0));
+    assert_eq!(
+        (stdout.as_str(), stderr.as_str(), code),
+        (ONE_BENCHMARK, "", 0)
+    );
 }
 
 #[test]
@@ -2027,7 +2043,7 @@ fn a_run_that_moved_from_its_baseline_row_names_each_column_and_asks_for_a_refre
   instructions: 1 -> 3 (+200.0%)
 handoff-fill: baseline-moved\tbaseline_moved.aipl\tinstructions: 1 -> 3 (+200.0%)
 ";
-    assert_eq!(stdout, format!("{findings}{NO_TESTS}"));
+    assert_eq!(stdout, format!("{findings}{ONE_BENCHMARK}"));
     assert_eq!(stderr, "");
     assert_eq!(code, 1);
 }
@@ -2040,9 +2056,16 @@ fn a_file_with_no_baseline_row_fails_and_asks_for_one() {
 ./baseline_missing.aipl: performance baseline missing: table.md has no row for `baseline_missing`
 handoff-fill: baseline-missing\tbaseline_missing.aipl
 ";
-    assert_eq!(stdout, format!("{findings}{NO_TESTS}"));
+    assert_eq!(stdout, format!("{findings}{ONE_BENCHMARK}"));
     assert_eq!(stderr, "");
     assert_eq!(code, 1);
+}
+
+#[test]
+fn a_file_that_does_not_monitor_cost_needs_no_baseline_row() {
+    let (stdout, stderr, code) =
+        check_source_against("baseline_unpinned", "fn main() {}\n", TABLE_HEAD);
+    assert_eq!((stdout.as_str(), stderr.as_str(), code), (NO_TESTS, "", 0));
 }
 
 // ---------------------------------------------------------------------------
@@ -2343,8 +2366,7 @@ fn a_library_that_leaks_fails_its_baseline_check_rather_than_passing_unmeasured(
     let (stdout, code) = run(true);
     assert_eq!(code, 1, "{stdout}");
     assert!(stdout.contains("memory leak"), "{stdout}");
-    // Without the leak the file has no row, which is the other thing a baseline check says.
+    // Without the leak the run is clean: the file monitors nothing, so it needs no row.
     let (stdout, code) = run(false);
-    assert_eq!(code, 1, "{stdout}");
-    assert!(stdout.contains("performance baseline missing"), "{stdout}");
+    assert_eq!(code, 0, "{stdout}");
 }

@@ -7,7 +7,8 @@ refresh below writes this file: it holds the numbers as of the last time someone
 chose to look. Run it before and after a change to see its effect, or now and
 then to see the trend, and read the printed summary.
 
-The deterministic metrics every case is held to are in `performance_baseline.md`.
+The deterministic metrics the cases that monitor cost are held to are in
+`performance_baseline.md`.
 
 `AIPL_CASE` (a path substring, or a comma-separated list) rewrites only the
 matching rows; rows whose case no longer exists are always dropped.

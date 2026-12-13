@@ -745,6 +745,26 @@ pub fn baseline_values(stats: &PerfStats) -> [u64; 5] {
     ]
 }
 
+/// Whether a file is one the baseline table holds a row for: one written as a monitor of what a
+/// program costs, which is a file with a `.benchmark` block of its own (an imported file's blocks
+/// are its file's) or a pinned `--- report ---`. `source` is the file's text, whose sections the
+/// parse ignores; a file that does not parse has no run to hold a row to.
+///
+/// Every other file is still measured, for the leak gate, but its counts are not asserted.
+pub fn pins_baseline(source: &str, has_report: bool) -> bool {
+    has_report
+        // A block needs the word, which saves the parse of every file that has none.
+        || source.contains("benchmark")
+            && crate::parse(source).is_ok_and(|program| {
+            program.items.iter().any(|item| {
+                matches!(item, Item::Fn(f) if matches!(
+                    f.visibility,
+                    crate::ast::Visibility::BenchmarkBody { .. }
+                ))
+            })
+        })
+}
+
 /// The asserted columns of every row of a baseline table, by row name. A row whose
 /// columns do not read as numbers is not a row (the heading and rule are such lines).
 /// `None` if the table cannot be read at all.

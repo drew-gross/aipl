@@ -108,9 +108,9 @@ Forget the rule and monomorphization stops on the first program that reaches
 it, naming the table.
 
 Nothing else needs touching. The per-case `#[test]` list
-(`tests/support/case_tests.rs`), the row in `tests/performance_baseline.md` every new
-case needs (handoff adds it), and any IR regeneration are all
-`cargo handoff`'s job — don't hand-drive them.
+(`tests/support/case_tests.rs`), the row in `tests/performance_baseline.md` a new
+case needs if it carries a `.benchmark` or `--- report ---` (handoff adds it), and any IR
+regeneration are all `cargo handoff`'s job — don't hand-drive them.
 
 **If AIPL can't express it** (raw memory, a new runtime call), the path is
 different and heavier: a declaration in `BUILTIN_SIGNATURES`, lowering in
@@ -134,11 +134,11 @@ user code — the file is checked like any other — so it needs no duplicate in
 `tests/cases/`. A case is for what the file cannot hold: how the builtin
 interacts with something else (a fusion, a lint, a `shim`) or a real effect.
 
-Expect the conversion to show up as a small instruction-count shift in every
-case that transitively compiles the converted file. Handoff refreshes those
-baseline rows itself and lists them in its closing report: review them in the
-diff of `tests/performance_baseline.md`. That is the expected cost of the
-conversion, not a regression.
+A conversion can shift the counts of a case that monitors cost (one with a
+`.benchmark` block or a `--- report ---`) and compiles the converted file. Handoff
+refreshes those baseline rows itself and lists them in its closing report: review
+them in the diff of `tests/performance_baseline.md`. That is the expected cost of
+the conversion, not a regression.
 
 ## 4. Lint against ad-hoc reimplementations
 

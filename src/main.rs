@@ -139,11 +139,13 @@ threads)`), which stdout, being recorded and parsed, leaves out.
 `--batch` reports one file as a batch does, with its file named in its failures and the totals line a
 caller can read, instead of the single-file report.
 `--jobs n` sets how many files are checked at once: one per core by default. The files are
-taken costliest first (by the code bytes of the file's row in the `--baseline` table, else by
-size), and reported in the order they were given.
+taken costliest first (by the code bytes of the file's row in the `--baseline` table, if it has
+one, else by size), and reported in the order they were given.
 `--baseline <table.md>` also holds each file's run to its row in that table (the five
 counts `report` prints, exactly; the row is named by the file's path from where `check`
-was started, without `.aipl`), and a file with no row fails. It reports every failure rather than stopping at the first, and exits 0 only if all
+was started, without `.aipl`), and a file with no row fails. Only a file written to monitor
+cost has a row, one with a `.benchmark` block or a `report` section; any other is run only for
+the leak gate. It reports every failure rather than stopping at the first, and exits 0 only if all
 of them were formatted, compiled, passed, and matched.
 
 `--fix` repairs what a rewrite can: it formats each file in place, then rewrites

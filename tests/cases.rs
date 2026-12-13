@@ -11,7 +11,8 @@
 //!
 //! What the harness still holds itself, because `check` does not yet: **every running case is
 //! measured** (an instrumented build, run once), refused if it leaks (allocations !=
-//! deallocations), and held to its row in `tests/performance_baseline.md`.
+//! deallocations), and, when it monitors cost (a `.benchmark` block or a `--- report ---`), held to its
+//! row in `tests/performance_baseline.md`.
 //!
 //! Section format (all lines like `--- name ---` on their own line):
 //!   `--- stdout ---`, `--- stderr ---`, `--- exit code ---` — what a run of `main` prints and
@@ -27,9 +28,10 @@
 //!                          it. Optional, and for the properties the function
 //!                          list shows — an instance that was not minted, a call
 //!                          inlined away. Mutually exclusive with `errors`.
-//!                          (A case's counts are its row in `tests/performance_baseline.md`,
-//!                          and the properties an optimization is *for* are stated
-//!                          by a `.benchmark` block or a `--- report ---`.)
+//!                          (A case with one has its counts as a row in
+//!                          `tests/performance_baseline.md`; so does one with a
+//!                          `.benchmark` block, the other way to state what an
+//!                          optimization is *for*.)
 //!   `--- check --tests ---` and the other `check <flags>` sections — what `aipl check` prints
 //!                          for those parts, byte-for-byte; a *failing* test can be a
 //!                          documented fixture. `--- check ---` and `--- check exit code ---`
@@ -64,7 +66,7 @@
 //! fails if that list and the case files on disk have drifted apart, and names the
 //! helper that regenerates it.
 //!
-//! Two author-helper "refresh" modes are `#[ignore]`d tests (a normal `cargo
+//! The author-helper "refresh" modes are `#[ignore]`d tests (a normal `cargo
 //! test` skips them; opt in by name):
 //!   - `cargo test --test cases -- --ignored fill_expected` — `aipl check --fix`
 //!     over the cases: every section that differs is overwritten with the
@@ -74,13 +76,15 @@
 //!     Every entry must match at least one case, so a mistyped path in a batch
 //!     fails rather than silently refreshing nothing.
 //!   - `cargo test --test cases -- --ignored refresh_perfmon` — rewrite the
-//!     `tests/performance_baseline.md` table: the deterministic columns every
-//!     case's run is held to (below), and the non-deterministic ones that only
+//!     `tests/performance_trends.md` table: the non-deterministic columns that only
 //!     track trends. `AIPL_CASE` scopes it the same way, to the matching rows.
+//!   - `cargo test --test cases -- --ignored refresh_baseline` — rewrite the
+//!     `tests/performance_baseline.md` table: the deterministic columns (below).
 //!   - `cargo test --test cases -- --ignored fill_case_tests` — regenerate the
 //!     per-case `#[test]` list after adding or removing a case file.
 //!
-//! **Every running case has a row in `tests/performance_baseline.md`**, and its run
+//! **Every running case that monitors cost — one with a `.benchmark` block or a
+//! `--- report ---` — has a row in `tests/performance_baseline.md`**, and its run
 //! must reproduce the row's deterministic columns (allocations, bytes allocated,
 //! peak live bytes, instructions, code bytes) exactly: see [`check_baseline`].
 //! That is the one comparison here a refill cannot make — `fill_expected` leaves
@@ -501,8 +505,9 @@ fn refresh_perfmon() {
 }
 
 /// Baseline refresh: measure the deterministic metrics (allocations, bytes, peak
-/// live bytes, instructions, code bytes) of every runnable case and rewrite
-/// `tests/performance_baseline.md`, the table every case's run is held to.
+/// live bytes, instructions, code bytes) of every case that monitors cost (one with a
+/// `.benchmark` block or a `--- report ---`) and rewrite `tests/performance_baseline.md`,
+/// the table those cases' runs are held to.
 /// `cargo handoff` runs it, scoped to the cases whose row moved or is missing.
 /// Run with:
 ///   cargo test --test cases -- --ignored refresh_baseline
@@ -1094,11 +1099,15 @@ struct Refreshed<R> {
 /// `workers` cases are measured at once. A measurement that reads the clock must pass 1,
 /// because a neighbour running beside it perturbs the number; one that counts (the
 /// baseline's) is the same however many run together.
+///
+/// Only the cases `selected` accepts have rows: any other counts as not existing, so its row
+/// is dropped like that of a case that is gone.
 fn refresh_rows<R: Clone + Send>(
     cases: &[CaseFile],
     out_root: &Path,
     old: HashMap<String, R>,
     workers: usize,
+    selected: impl Fn(&Spec) -> bool,
     measure: impl Fn(&Path, &str, &Path, &Spec) -> Option<R> + Sync,
 ) -> Refreshed<R> {
     let mut filter = CaseFilter::from_env();
@@ -1124,8 +1133,9 @@ fn refresh_rows<R: Clone + Send>(
         kept.remove(&display);
         let contents = fs::read_to_string(case_path).expect("read case");
         let spec = parse_spec(&contents);
-        // Error cases never build a binary, so there's nothing to measure.
-        if spec.errors.is_some() {
+        // Error cases never build a binary, so there's nothing to measure, and a case
+        // that is not selected has no row, so its row (dropped above) stays dropped.
+        if spec.errors.is_some() || !selected(&spec) {
             skipped += 1;
             continue;
         }
@@ -1191,22 +1201,29 @@ fn refresh_rows<R: Clone + Send>(
 fn run_perfmon_refresh(cases: &[CaseFile], out_root: &Path) {
     let path = trends_path();
     let old = read_trends(&path);
-    let refreshed = refresh_rows(cases, out_root, old, 1, |src_path, stem, case_dir, spec| {
-        let (exe, build_ms) = build_case_binary(src_path, stem, case_dir).ok()?;
-        let stats_path = case_dir.join("perfmon_stats.txt");
-        let (mut wall_ns, mut peak_bytes) = (u64::MAX, u64::MAX);
-        for _ in 0..PERFMON_RUNS {
-            let (w, p) = run_once_perfmon(&exe, &spec.cli, case_dir, &stats_path)?;
-            wall_ns = wall_ns.min(w);
-            peak_bytes = peak_bytes.min(p);
-        }
-        Some(TrendRow {
-            test: String::new(),
-            wall_us: wall_ns as f64 / 1000.0,
-            build_ms,
-            peak_kb: peak_bytes.div_ceil(1024),
-        })
-    });
+    let refreshed = refresh_rows(
+        cases,
+        out_root,
+        old,
+        1,
+        |_| true,
+        |src_path, stem, case_dir, spec| {
+            let (exe, build_ms) = build_case_binary(src_path, stem, case_dir).ok()?;
+            let stats_path = case_dir.join("perfmon_stats.txt");
+            let (mut wall_ns, mut peak_bytes) = (u64::MAX, u64::MAX);
+            for _ in 0..PERFMON_RUNS {
+                let (w, p) = run_once_perfmon(&exe, &spec.cli, case_dir, &stats_path)?;
+                wall_ns = wall_ns.min(w);
+                peak_bytes = peak_bytes.min(p);
+            }
+            Some(TrendRow {
+                test: String::new(),
+                wall_us: wall_ns as f64 / 1000.0,
+                build_ms,
+                peak_kb: peak_bytes.div_ceil(1024),
+            })
+        },
+    );
     let rows: Vec<TrendRow> = refreshed
         .rows
         .into_iter()
@@ -1239,6 +1256,7 @@ fn run_baseline_refresh(cases: &[CaseFile], out_root: &Path) {
         out_root,
         old,
         workers,
+        |spec| perf::pins_baseline(&spec.source, spec.report.is_some()),
         |src_path, stem, case_dir, spec| {
             let stats = measure_case_stats(src_path, stem, case_dir, &spec.cli).ok()?;
             Some(perf::baseline_values(&stats))
@@ -1262,11 +1280,12 @@ fn render_baseline(rows: &[(String, [u64; 5])]) -> String {
     let mut s = String::new();
     s.push_str("# Performance baseline\n\n");
     s.push_str(
-        "One row per case that runs: allocations, bytes allocated, peak live bytes,\n\
+        "One row per case written to monitor cost, which is one with a `.benchmark` block or\n\
+         a `--- report ---` section: allocations, bytes allocated, peak live bytes,\n\
          instructions and code bytes. These are deterministic, measured by the\n\
-         instrumented build, and every case's run must reproduce its row exactly: a case\n\
+         instrumented build, and such a case's run must reproduce its row exactly: a case\n\
          whose numbers moved fails with `performance baseline moved`, and a case with no\n\
-         row fails too. `cargo handoff` rewrites the rows that moved, and lists them for\n\
+         row fails too. Every other case is measured for the leak gate only. `cargo handoff` rewrites the rows that moved, and lists them for\n\
          review; the failure names the scoped refresh that accepts a change by hand.\n\n\
          The metrics that differ from run to run are in `performance_trends.md`.\n\n\
          `AIPL_CASE` (a path substring, or a comma-separated list) rewrites only the\n\
@@ -1300,7 +1319,8 @@ fn render_trends(rows: &[TrendRow]) -> String {
          refresh below writes this file: it holds the numbers as of the last time someone\n\
          chose to look. Run it before and after a change to see its effect, or now and\n\
          then to see the trend, and read the printed summary.\n\n\
-         The deterministic metrics every case is held to are in `performance_baseline.md`.\n\n\
+         The deterministic metrics the cases that monitor cost are held to are in\n\
+         `performance_baseline.md`.\n\n\
          `AIPL_CASE` (a path substring, or a comma-separated list) rewrites only the\n\
          matching rows; rows whose case no longer exists are always dropped.\n\n\
          ```\n\
@@ -1714,6 +1734,11 @@ fn measure_case(
             "{ctx}: memory leak — allocations ({}) != deallocations ({})\nFix the leak.",
             actual.allocations, actual.deallocations,
         ));
+    }
+    // Only a case written to monitor cost has a row to hold its counts to; the rest are
+    // measured for the leak gate above and nothing more.
+    if !perf::pins_baseline(&spec.source, spec.report.is_some()) {
+        return Outcome::Pass;
     }
     check_baseline(ctx, &actual)
 }

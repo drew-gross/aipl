@@ -98,8 +98,8 @@
 //! 7. `refresh_baseline`, scoped to the cases whose row in
 //!    `tests/performance_baseline.md` is missing or no longer matches their run
 //!    (see [`settle_baseline`]). Last, because the numbers it records depend on
-//!    everything above settling — a regenerated artifact moves the compiler's
-//!    own rows. A move is listed in the closing report and left in the git diff
+//!    everything above settling — a regenerated artifact moves the rows of the
+//!    cases that monitor cost and compile it. A move is listed in the closing report and left in the git diff
 //!    to review; it does not fail the gate.
 //!
 //! # Test runner
@@ -1058,7 +1058,7 @@ and update MESSAGE_FORMAT_VERSION in handoff/src/runner.rs.",
 }
 
 /// Bring `tests/performance_baseline.md` in line with the run: a row for every
-/// case that has none, and a fresh one for every case whose numbers moved.
+/// case that monitors cost and has none, and a fresh one for every case whose numbers moved.
 ///
 /// One `refresh_baseline` for both, scoped to exactly those cases. A moved row is
 /// not stale *text* but a number — the change may be the regression the table

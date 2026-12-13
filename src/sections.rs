@@ -335,7 +335,8 @@ pub struct Baseline {
 }
 
 /// Hold a file's run to its row in the baseline table: every asserted column must match
-/// exactly, and a file with no row fails too. `key` is the row's name, the file's path from
+/// exactly, and a file that has none fails too. Only a file that monitors cost has a row
+/// ([`crate::perf::pins_baseline`]); any other is measured for the leak gate alone. `key` is the row's name, the file's path from
 /// the root without its extension; `case` is the file's path from the root, which a
 /// `handoff-fill:` line names it by.
 ///
@@ -373,6 +374,10 @@ pub fn baseline(
             "memory leak: {leaked} of {} allocations were never freed ({} deallocations)",
             stats.allocations, stats.deallocations
         ))]);
+    }
+    // A file that is not a monitor of cost has no row to hold its counts to.
+    if !crate::perf::pins_baseline(&spec.source, spec.report.is_some()) {
+        return Ok(Vec::new());
     }
     let Some(row) = table.rows.get(key) else {
         return Ok(vec![Finding::unfixable(format!(
