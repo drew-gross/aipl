@@ -120,6 +120,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  make a better way to render asts back to aipl, then use it in assertions of e.g. optimizations and other transforms to verify the transforms.
   lets change .any() to have it's argument default to id() so that you can do xs.any() when xs is bool[]. Then xs.any(|x| x.f) can lint to xs$f.any() (after figuring out a syntax I like for kw/pos args)
   better ABSOLUTE_PATH_REASON and leaves root reason
   tests/cases/imports/err_import_private.aipl should import * in the util file and make a separate test to show that we can have multiple errors

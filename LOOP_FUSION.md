@@ -75,15 +75,16 @@ most of the pair rules, and extend to user-written functions and to builtins tha
   first version does not try to merge across such a stage: a merge is refused when an
   intermediate stage's exit is not a function of the current element alone. Solving it (keeping the
   count, or deferring the consumer's result until the stage's check passes) is left for later.
+- **Inlining criteria are as broad as the implementation stays simple.** Start from the narrow
+  shape in step 1 and widen wherever it costs little (a `str` receiver, a dict or set iterable, an
+  index loop, setup bindings of any pure shape); a widening that radically raises the
+  implementation's complexity is deferred, with a note in `CLAUDE_TODO.txt`.
 - **Retire pair rules by evidence.** A pair rule is deleted when its own case still passes with it
   gone; the case stays (it states the property, the mechanism changes). No rule is deleted in the
   round that adds the capability it relies on.
 
 ## Open questions
 
-- **Inlining criteria.** "Only real statement is a loop" needs a precise syntactic definition
-  (what counts as setup, whether a `while` or an index loop qualifies, loops over a `str`, a dict
-  or a set, nested loops). Start with the narrow shape in step 1 and widen by case.
 - **Code size and compile time.** Inlining more functions grows bodies, and the optimizer is
   already ~25% of a compile (see the CLAUDE_TODO profile lines). Measure with `refresh_perfmon`
   before and after stage 2 and add a size cap if the build-time row moves noticeably.
@@ -116,8 +117,10 @@ a stage changes what the dogfooded artifact emits.
   must keep passing at every stage; it is the guard against a merge that streams past the check.
 - [ ] Cases for the refusals: an effectful body, a producer read twice, an early-exiting consumer
   over a producer body with a `while` or recursion.
-- Watch: these cases pass *before* the pass exists for the pipelines the pair rules cover; the new
-  ones (user fn loops, `collect_some`) are the ones that fail until stage 3.
+- Watch: a stage ends green, so a benchmark claim is added only when it holds. Stage 1 asserts the
+  claims the existing fusions already satisfy and tests the behavior of every pipeline; the claims
+  for pipelines no pair rule covers (user fn loops, `collect_some`, three stages) are added in
+  stage 3 as each starts to hold.
 
 ### 2. Recognize and inline loop-shaped functions
 

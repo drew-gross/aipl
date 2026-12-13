@@ -1,0 +1,84 @@
+# Pipelines that must keep their intermediate array, because walking it once, lazily, would
+# change what the program does. The loops are merged only where nothing can tell (`LOOP_FUSION.md`),
+# so each function here answers, and prints, exactly what it would with no merging at all.
+
+import {
+    equal as ==,
+    find_if,
+    len,
+    less_than as <,
+    map,
+    print,
+    push,
+    saturating_divide_assign as /=,
+    wrapping_increment as ++,
+    wrapping_mul as *,
+} from builtins;
+
+fn double(x: i64) -> i64 { x * 2 }
+
+fn is_big(x: i64) -> bool { 10 < x }
+
+// A loop that prints for every element: all of the printing happens before the next stage starts,
+// so a consumer that stops early must not cut it short.
+fn announced(xs: i64[]) !prints -> i64[] {
+    mut out: i64[] = [];
+    for (let x : xs) {
+        print(`saw {x}`);
+        set out.push(x);
+    }
+    out
+}
+
+fn first_big_announced(xs: i64[]) !prints -> i64? { announced(xs).find_if(is_big) }
+
+// An array both walked by a loop and read for its length: it must exist.
+fn first_big_and_count(xs: i64[]) -> (i64?, u64) {
+    let doubled = xs.map(double);
+    (doubled.find_if(is_big), doubled.len())
+}
+
+// A producer whose body loops until it is done, feeding a consumer that stops at the first match.
+fn halvings(xs: i64[]) -> i64[] {
+    mut out: i64[] = [];
+    for (let x : xs) {
+        mut n = x;
+        mut steps = 0;
+        while (1 < n) {
+            set n /= 2;
+            set steps++;
+        }
+        set out.push(steps);
+    }
+    out
+}
+
+fn first_deep(xs: i64[]) -> i64? { halvings(xs).find_if(|steps| 3 < steps) }
+
+test({
+    mut out = "";
+    shim prints {
+        print = |text| {
+            set out = `{out}{text}\n`;
+        },
+        put = |text| {
+            set out = `{out}{text}`;
+        },
+    } {
+        // The first match is the first element, and the other two are still announced.
+        assert(first_big_announced([50, 1, 2])? == 50);
+    };
+    assert(out == """
+        saw 50
+        saw 1
+        saw 2
+
+    """);
+
+    let (found, count) = first_big_and_count([1, 6, 3]);
+    assert(found? == 12);
+    assert(count == 3);
+
+    assert(first_deep([1, 2, 1000, 3])? == 9);
+    assert(first_deep([1, 2, 3]) == none);
+})

@@ -644,6 +644,8 @@ case_tests! {
     cases_optimizations_inspect_only_args = "cases/optimizations/inspect_only_args",
     cases_optimizations_is_empty_keeps_push_in_place = "cases/optimizations/is_empty_keeps_push_in_place",
     cases_optimizations_join_emptiness_fusion = "cases/optimizations/join_emptiness_fusion",
+    cases_optimizations_loop_fusion_pipelines = "cases/optimizations/loop_fusion_pipelines",
+    cases_optimizations_loop_fusion_refusals = "cases/optimizations/loop_fusion_refusals",
     cases_optimizations_loop_map_fusion = "cases/optimizations/loop_map_fusion",
     cases_optimizations_loop_map_fusion_effects = "cases/optimizations/loop_map_fusion_effects",
     cases_optimizations_loop_reverse_fusion = "cases/optimizations/loop_reverse_fusion",

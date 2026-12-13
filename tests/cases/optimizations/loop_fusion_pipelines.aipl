@@ -1,0 +1,185 @@
+# Pipelines of loops over arrays, each written beside the single loop that does the same work.
+#
+# A stage that builds an array for the next stage to walk once costs an allocation the single
+# loop does not. Today some pipelines (a `map` into a `find_if`, a `filter` into a `count_if`) are
+# made as cheap as the loop by a rule for that pair; the rest (a user function that is a loop, a
+# `collect_some`, three stages) are not. `LOOP_FUSION.md` plans one pass that merges any loop into
+# the loop that consumes it. The behavior test here holds for every pipeline throughout; the
+# benchmark states the cost of the ones that are already as cheap as their loop, and a claim for
+# the others is added when it starts to hold.
+
+import {
+    any,
+    collect_some,
+    count_if,
+    equal as ==,
+    filter,
+    find_if,
+    is_empty,
+    len,
+    less_than as <,
+    less_than_or_equal as <=,
+    logical_and as &&,
+    map,
+    measure,
+    push,
+    saturating_divide as /,
+    saturating_remainder as %,
+    wrapping_add as +,
+    wrapping_add_assign as +=,
+    wrapping_increment as ++,
+    wrapping_mul as *,
+} from builtins;
+
+fn double(x: i64) -> i64 { x * 2 }
+
+fn is_odd(x: i64) -> bool { x % 2 == 1 }
+
+fn is_big(x: i64) -> bool { 40 < x }
+
+// A number that survives halving: the odd ones do not.
+fn half(x: i64) -> i64? { if (x % 2 == 0) { some(x / 2) } else { none } }
+
+// The pipelines, each as a chain of builtins.
+
+fn odd_doubled(xs: i64[]) -> i64[] { xs.filter(is_odd).map(double) }
+
+fn first_big_double(xs: i64[]) -> i64? { xs.map(double).find_if(is_big) }
+
+fn count_big_odds(xs: i64[]) -> u64 { xs.filter(is_odd).count_if(is_big) }
+
+fn any_big_half(xs: i64[]) -> bool { xs.map(half).collect_some().any(is_big) }
+
+fn first_big_odd_double(xs: i64[]) -> i64? { xs.filter(is_odd).map(double).find_if(is_big) }
+
+// The same, each as the one loop it should cost.
+
+fn odd_doubled_loop(xs: i64[]) -> i64[] {
+    mut out: i64[] = []; #[allow]
+    for (let x : xs) {
+        if (is_odd(x)) { set out.push(double(x)); };
+    }
+    out
+}
+
+fn first_big_double_loop(xs: i64[]) -> i64? {
+    for (let x : xs) {
+        if (is_big(double(x))) { return some(double(x)); };
+    }
+    none
+}
+
+fn count_big_odds_loop(xs: i64[]) -> u64 {
+    mut n: u64 = 0;
+    for (let x : xs) {
+        if (is_odd(x) && is_big(x)) { set n++; };
+    }
+    n
+}
+
+fn any_big_half_loop(xs: i64[]) -> bool {
+    for (let x : xs) {
+        if (let some(h) = half(x)) { if (is_big(h)) { return true; }; };
+    }
+    false
+}
+
+fn first_big_odd_double_loop(xs: i64[]) -> i64? {
+    for (let x : xs) {
+        if (is_odd(x) && is_big(double(x))) { return some(double(x)); };
+    }
+    none
+}
+
+// A loop a user wrote, as a function of its own: nothing but a `for` over its argument.
+fn odds(xs: i64[]) -> i64[] {
+    mut out: i64[] = []; #[allow]
+    for (let x : xs) {
+        if (is_odd(x)) { set out.push(x); };
+    }
+    out
+}
+
+fn total(xs: i64[]) -> i64 {
+    mut sum = 0;
+    for (let x : xs) {
+        set sum += x;
+    }
+    sum
+}
+
+// A user loop feeding a builtin, a builtin feeding a user loop, and user loops at both ends.
+
+fn odds_doubled(xs: i64[]) -> i64[] { odds(xs).map(double) }
+
+fn doubled_total(xs: i64[]) -> i64 { total(xs.map(double)) }
+
+fn odds_total(xs: i64[]) -> i64 { total(odds(xs)) }
+
+// A check on the whole array sits between two stages: it answers `none` for a short array, so the
+// later stages must not run on `xs[0]` alone. Not a streaming stage; see `LOOP_FUSION.md`.
+fn longer_than(self: i64[], n: u64) -> i64[]? { if (n < self.len()) { some(self) } else { none } }
+
+fn first_after_check(xs: i64[]) -> i64? {
+    let checked = xs.map(double).longer_than(5)?;
+    checked.map(|x| x + 1).find_if(is_big)
+}
+
+fn filled(n: i64) -> i64[] {
+    mut xs: i64[] = [];
+    mut i: i64 = 0;
+    while (i < n) {
+        set xs.push(i * 7);
+        set i++;
+    }
+    xs
+}
+
+test({
+    // Every pipeline answers what its loop does, on an array that has every kind of element, an
+    // empty one, and one with nothing that survives.
+    for (let xs : [[], [1, 3, 5], [2, 4, 6], filled(20), [9, 100, 3, 51, 8]]) {
+        assert(odd_doubled(xs) == odd_doubled_loop(xs));
+        assert(first_big_double(xs) == first_big_double_loop(xs));
+        assert(count_big_odds(xs) == count_big_odds_loop(xs));
+        assert(any_big_half(xs) == any_big_half_loop(xs));
+        assert(first_big_odd_double(xs) == first_big_odd_double_loop(xs));
+    }
+
+    // The answers themselves, so a pipeline and its loop cannot both be wrong the same way.
+    assert(odd_doubled([9, 100, 3, 51, 8]) == [18, 6, 102]);
+    assert(first_big_double([9, 100, 3, 51, 8])? == 200);
+    assert(count_big_odds([9, 100, 3, 51, 8]) == 1);
+    assert(any_big_half([9, 100, 3, 51, 8]) == true);
+    assert(first_big_odd_double([9, 100, 3, 51, 8])? == 102);
+    assert(first_big_odd_double([1, 3]) == none);
+
+    // A user loop at either end, or both.
+    assert(odds_doubled([9, 100, 3, 51, 8]) == [18, 6, 102]);
+    assert(doubled_total([1, 2, 3]) == 12);
+    assert(odds_total([9, 100, 3, 51, 8]) == 63);
+    assert(odds_doubled([]).is_empty());
+    assert(doubled_total([]) == 0);
+
+    // The whole-array check: an array of five or fewer answers `none` however its first element
+    // would have fared, one of six answers what the stages give.
+    assert(first_after_check([]) == none);
+    assert(first_after_check([50, 50, 50, 50, 50]) == none);
+    assert(first_after_check([50, 1, 1, 1, 1, 1])? == 101);
+    assert(first_after_check([1, 1, 1, 1, 1, 1]) == none);
+})
+
+// The pipelines a rule for their pair already fuses cost no more than the loop they stand for.
+// The others (a user loop, `collect_some`, a pipeline of three) are not stated until they hold.
+benchmark({
+    let numbers = filled(50);
+    let a = measure("filter into map", numbers, odd_doubled);
+    let b = measure("filter into map, as a loop", numbers, odd_doubled_loop);
+    assert(a.allocations <= b.allocations);
+    let c = measure("map into find_if", numbers, first_big_double);
+    let d = measure("map into find_if, as a loop", numbers, first_big_double_loop);
+    assert(c.allocations <= d.allocations);
+    let e = measure("filter into count_if", numbers, count_big_odds);
+    let f = measure("filter into count_if, as a loop", numbers, count_big_odds_loop);
+    assert(e.allocations <= f.allocations);
+})
