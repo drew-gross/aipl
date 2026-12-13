@@ -767,7 +767,8 @@ design:
   apis should express intent
 
 optimizations:
-  more general fusion: inline all functions whoes only "real" statement is a loop over a vector (filter, map, find_if, etc. but also user functions and things like collect_some), then make a loop merging optimization that combines them all into a single for loop. This should also replace many of the existing fusion operations.
+  streaming loop fusion should _sometimes_ work when there are early-exits that depend on the whole array (e.g. xs.map(foo).require_len_gt(5)?.map(bar).first())
+  investigate having map and filter be aipl implementations (if loop fusion streaming is good enough to keep perf the same)
   if all the calls of a function use one of the defaults, constant propagate that default (may need to implement constant branch eliminiation first?)
   memory optimizations:
     auto-box large objects
