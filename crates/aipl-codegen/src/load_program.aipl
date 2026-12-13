@@ -37,6 +37,7 @@ import {
     Declared,
     Function,
     LoweredFn,
+    Params,
     Private,
     Refinement,
     Signature,
@@ -312,7 +313,7 @@ fn substitute_constants(self: Declared[]) -> Substituted {
             visibility: Private,
             sig: Signature {
                 type_vars: [],
-                params: [],
+                params: Params {},
                 effects: [],
                 return_ty: ty,
                 is_method: false,

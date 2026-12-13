@@ -2131,6 +2131,8 @@ pub fn read_dogfood_embedded() -> Vec<(String, String)> {
 /// newly-dogfooded function is then: write the `.aipl` file and add it to this
 /// list and [`DOGFOOD_ENTRIES`].
 pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
+    "./free_names.aipl",
+    "./params.aipl",
     "./process_raw_string.aipl",
     "./dedent.aipl",
     "./lines.aipl",

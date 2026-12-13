@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">283 files, 2841 items.</p>
+      <p class="summary">284 files, 2839 items.</p>
 
       <ul class="files">
 
@@ -1436,6 +1436,21 @@
             </li>
 
             <li>
+              <a href="crates-aipl-codegen-src-item.html#item-Params"><code>Params</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-item.html#item-ordered"><code>ordered</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-item.html#item-each_mapped"><code>each_mapped</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
               <a href="crates-aipl-codegen-src-item.html#item-Signature"><code>Signature</code></a>
               <span class="kind kind-struct">struct</span>
             </li>
@@ -1652,43 +1667,13 @@
         <li>
           <a class="file" href="crates-aipl-codegen-src-keyword_info.html">crates/aipl-codegen/src/keyword_info.aipl</a>
 
-          <p class="file-summary">What expanding keyword arguments needs to know about one function, or one variant case's constructor: which parameters are positional, which are keywords and what they default to.</p>
+          <p class="file-summary">How a function or a variant case's constructor is named in the diagnostics about its keyword arguments and mentions of its type variables. A declaration's own keyword rules are checked as its parameters become a <code>Params</code>, see <code>params.aipl</code>.</p>
 
 
           <span class="private-count"><a href="crates-aipl-codegen-src-keyword_info.html#private">2 private</a></span>
 
 
           <ul class="items">
-
-            <li>
-              <a href="crates-aipl-codegen-src-keyword_info.html#item-Keyword"><code>Keyword</code></a>
-              <span class="kind kind-struct">struct</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-keyword_info.html#item-Slot"><code>Slot</code></a>
-              <span class="kind kind-struct">struct</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-keyword_info.html#item-KeywordInfo"><code>KeywordInfo</code></a>
-              <span class="kind kind-struct">struct</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-keyword_info.html#item-Annotated"><code>Annotated</code></a>
-              <span class="kind kind-struct">struct</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-keyword_info.html#item-slots"><code>slots</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-keyword_info.html#item-case_slots"><code>case_slots</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
 
             <li>
               <a href="crates-aipl-codegen-src-keyword_info.html#item-constructor_name"><code>constructor_name</code></a>
@@ -1707,11 +1692,6 @@
 
             <li>
               <a href="crates-aipl-codegen-src-keyword_info.html#item-mentions_type_variable"><code>mentions_type_variable</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-keyword_info.html#item-keyword_info"><code>keyword_info</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -3983,6 +3963,29 @@
 
             <li>
               <a href="crates-aipl-codegen-src-operator_named_forms.html#item-operator_spellings"><code>operator_spellings</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-codegen-src-params.html">crates/aipl-codegen/src/params.aipl</a>
+
+          <p class="file-summary">Sorting a declaration's parameters into positional and keyword ones, and refusing the declarations that cannot be sorted.</p>
+
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-params.html#item-params_of"><code>params_of</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-params.html#item-as_params"><code>as_params</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 

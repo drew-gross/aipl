@@ -106,6 +106,7 @@ import {
     Import,
     LoweredFn,
     Param,
+    Params,
     Refinement,
     RefinementDecl,
     Signature,
@@ -115,6 +116,7 @@ import {
     Variant,
     VariantCase,
     VariantDecl,
+    ordered,
     show_item,
     synthesized_name as param_name,
 } from "./item.aipl";
@@ -295,20 +297,21 @@ fn rewrite_function(f: Function, r: Resolve) -> Function {
     // one on are deliberately not locals, so a forward or self reference stays an ordinary name for
     // the keyword-argument expansion to refuse.
     mut earlier: #{str} = #{};
-    mut params: Param[] = [];
-    for (let p : f.sig.params) {
+    mut positional: Param[] = [];
+    mut keywords: Param[] = [];
+    for (let p : f.sig.params.ordered()) {
         let default = if (let some(d) = p.default) {
             some(rewrite_expr(d, r, earlier))
         } else {
             none
         };
         // The merged program keeps no parameter docs.
-        set params.push(Param {
-            ..p,
-            ty: rewrite_ty(p.ty, r, f.sig.type_vars),
-            default,
-            doc: none,
-        });
+        let rewritten = Param { ..p, ty: rewrite_ty(p.ty, r, f.sig.type_vars), default, doc: none };
+        if (default.is_some()) {
+            set keywords.push(rewritten);
+        } else {
+            set positional.push(rewritten);
+        };
         set earlier = earlier.union(#{p.param_name()});
     }
     Function {
@@ -317,11 +320,11 @@ fn rewrite_function(f: Function, r: Resolve) -> Function {
         sig: Signature {
             ..f.sig,
             type_vars: rewrite_type_params(f.sig.type_vars, r),
-            params,
+            params: Params { positional, keywords },
             return_ty: f.sig.return_ty$rewrite_ty(r, f.sig.type_vars),
         },
         // Parameters are locals: they shadow any global of the same name.
-        body: rewrite_expr(f.body, r, f.sig.params$param_name().to_set()),
+        body: rewrite_expr(f.body, r, f.sig.params.ordered()$param_name().to_set()),
     }
 }
 

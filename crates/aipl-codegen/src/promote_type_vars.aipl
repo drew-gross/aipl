@@ -32,6 +32,7 @@ import {
     Variant,
     VariantCase,
     VariantDecl,
+    each_mapped,
     show_program,
 } from "./item.aipl";
 import { promoted } from "./ty.aipl";
@@ -77,7 +78,7 @@ fn promoted_function(self: Function) -> Function {
         ..self,
         sig: Signature {
             ..self.sig,
-            params: self.sig.params.map(|p| Param { ..p, ty: p.ty.promoted(vars) }),
+            params: self.sig.params.each_mapped(|p| Param { ..p, ty: p.ty.promoted(vars) }),
             return_ty: self.sig.return_ty$promoted(vars),
         },
         body: self.body.promoted_annotations(vars),

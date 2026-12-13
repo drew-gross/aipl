@@ -69,6 +69,7 @@ import {
     Helper,
     Item,
     LoweredFn,
+    Params,
     Program,
     Signature,
     SuperProgram,
@@ -136,7 +137,13 @@ fn function_items(self: Function, Attributes { test_body, test_fns, benchmark })
 fn benchmark_function(self: Function, span: Span) -> Function {
     name: SpanStr { text: benchmark_fn_name(self.name.text), span },
     visibility: BenchmarkStandIn(self.name.text),
-    sig: Signature { type_vars: [], params: [], effects: [], return_ty: none, is_method: false },
+    sig: Signature {
+        type_vars: [],
+        params: Params {},
+        effects: [],
+        return_ty: none,
+        is_method: false,
+    },
     body: at(Unit, span),
     doc: none,
 }
@@ -183,7 +190,13 @@ fn with_test_function(self: Function, test_body: Expr?) -> Function[] {
             BenchmarkStandIn(source) => BenchmarkBody(source),
             _ => Test(self.name.text),
         },
-        sig: Signature { type_vars: [], params: [], effects, return_ty: none, is_method: false },
+        sig: Signature {
+            type_vars: [],
+            params: Params {},
+            effects,
+            return_ty: none,
+            is_method: false,
+        },
         body: block,
         doc: none,
     };

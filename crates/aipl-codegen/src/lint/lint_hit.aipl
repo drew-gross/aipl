@@ -59,7 +59,7 @@ import {
 } from "../expr.aipl";
 import { ParseFailure, aipl_parse_surface_file } from "../grammar_aipl.aipl";
 import { hoist_test_fns } from "../hoist_test_fns.aipl";
-import { Const, ConstDecl, Function, Item, LoweredFn, Program } from "../item.aipl";
+import { Const, ConstDecl, Function, Item, LoweredFn, Program, ordered } from "../item.aipl";
 import {
     ResolvedProgram,
     resolve_callees,
@@ -350,7 +350,7 @@ pub fn functions(self: Program) -> Function[] {
     // A block has no parameters of its own.
     assert(lint_function_messages(
         "fn f(x: i64) { }.test({ g(); })",
-        |function| { [lint_message(`{function.sig.params.len()}`, span=0..1)] },
+        |function| { [lint_message(`{function.sig.params.ordered().len()}`, span=0..1)] },
     )? == ["1", "0"]);
 })
 

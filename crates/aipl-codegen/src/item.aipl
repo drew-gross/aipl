@@ -75,6 +75,7 @@ import {
     expr,
     ident,
     name_at,
+    num,
     reads_off,
     show_expr,
     subexprs,
@@ -194,9 +195,37 @@ pub fn arity_marker(self: Arity) -> str {
     assert(OneOrMore.arity_marker() == "+");
 })
 
+# A function's parameters, split by how a call supplies them. `positional` are passed in order.
+# `keywords` are the ones declared with a default (`k: T = v`): they follow every positional one and
+# are supplied only by name. Each list is in declaration order. `params_of` is the one place that
+# builds one, and it refuses a declaration that does not fit.
+pub struct Params { positional: Param[] = [], keywords: Param[] = [] }
+
+# Every parameter in declaration order: the positional ones, then the keyword ones.
+pub fn ordered(self: Params) -> Param[] { [..self.positional, ..self.keywords] }.test({
+    let plain = Param {
+        binding: Name("a"),
+        ty: Named("P"),
+        mutable: false,
+        arity: One,
+        default: none,
+        implicit_some: false,
+    };
+    let keyword = Param { ..plain, binding: Name("k"), default: some(num(1)) };
+    assert(Params { positional: [plain], keywords: [keyword] }.ordered() == [plain, keyword]);
+    assert(Params {}.ordered().is_empty());
+})
+
+# `self` with `f` applied to each parameter, which must keep a keyword parameter's default and a
+# positional one's absence of it.
+pub fn each_mapped(self: Params, f: (Param) -> Param) -> Params {
+    positional: self.positional.map(f),
+    keywords: self.keywords.map(f),
+}
+
 pub struct Signature {
     type_vars: TypeParam[],
-    params: Param[],
+    params: Params,
     effects: str[],
     return_ty: Ty?,
     # Whether the first parameter is named `self`, which is what makes `recv.f(..)` a call of it.
@@ -532,6 +561,7 @@ fn show_fn(self: Function) -> str {
         | BlockCarrier => "",
     };
     let Signature { return_ty, effects, type_vars, params } = self.sig;
+    let params = params.ordered();
     let ret = return_ty.map(|t| ` -> {t.show_ty()}`).value_or("");
     let effect_marks = effects$effect_marker().join();
     `{show_doc(self.doc)}{vis}fn {self.name.text}{show_type_params(type_vars)}({params$show_param().join(sep=", ")}){effect_marks}{ret} = {self.body.show_expr()}`
@@ -792,7 +822,7 @@ pub fn case_param_names(self: CaseParam) -> #{str} { ty_and_default_names(self.t
 # The names a function mentions: in its signature and its body.
 pub fn function_names(self: Function) -> #{str} {
     #{
-        ..self.sig.params$param_names().union_all(),
+        ..self.sig.params.ordered()$param_names().union_all(),
         ..self.sig.return_ty.optional_ty_names(),
         ..self.body.names_in(),
     }
@@ -818,7 +848,7 @@ pub fn item_names(self: Item) -> #{str} {
 # use.
 pub fn roots(self: Declared) -> Expr[] {
     match (self) {
-        LoweredFn(f) => [..f.sig.params$default.collect_some(), f.body],
+        LoweredFn(f) => [..f.sig.params.ordered()$default.collect_some(), f.body],
         Struct(s) => s.fields$default.collect_some(),
         Variant(v) => v.cases.map(|case| case.payload$default.collect_some()).join(),
         Refinement(..) | Const(..) => [],
@@ -832,7 +862,7 @@ pub fn map_roots(self: Declared, f: (Expr) -> Expr) -> Declared {
             ..function,
             sig: Signature {
                 ..function.sig,
-                params: function.sig.params.map(|param| Param {
+                params: function.sig.params.each_mapped(|param| Param {
                     ..param,
                     default: param.default.map(f),
                 }),

@@ -1148,6 +1148,7 @@ case_tests! {
     crates_aipl_codegen_src_normalize_output = "crates/aipl-codegen/src/normalize_output",
     crates_aipl_codegen_src_operator_gate = "crates/aipl-codegen/src/operator_gate",
     crates_aipl_codegen_src_operator_named_forms = "crates/aipl-codegen/src/operator_named_forms",
+    crates_aipl_codegen_src_params = "crates/aipl-codegen/src/params",
     crates_aipl_codegen_src_parse_and_partial_load = "crates/aipl-codegen/src/parse_and_partial_load",
     crates_aipl_codegen_src_parse_spec = "crates/aipl-codegen/src/parse_spec",
     crates_aipl_codegen_src_parse_test_section_header = "crates/aipl-codegen/src/parse_test_section_header",

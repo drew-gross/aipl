@@ -21,6 +21,7 @@ import {
     Function,
     Import,
     Param,
+    Params,
     Private,
     Refinement,
     Signature,
@@ -33,6 +34,7 @@ import {
     WrittenFn,
     WrittenItem,
     WrittenProgram,
+    each_mapped,
 } from "./item.aipl";
 
 # `self` with `source` set, in every expression it holds, to the text of `text`
@@ -52,7 +54,7 @@ pub fn with_source_text(self: WrittenProgram, text: str) -> WrittenProgram {
         visibility: Private,
         sig: Signature {
             type_vars: [],
-            params: [],
+            params: Params {},
             effects: [],
             return_ty: none,
             is_method: false,
@@ -94,7 +96,7 @@ fn sourced_function(self: Function, text: str) -> Function {
     ..self,
     sig: Signature {
         ..self.sig,
-        params: self.sig.params.map(|p| Param { ..p, default: p.default$sourced(text) }),
+        params: self.sig.params.each_mapped(|p| Param { ..p, default: p.default$sourced(text) }),
     },
     body: self.body.sourced(text),
 }

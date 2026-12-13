@@ -98,7 +98,7 @@ import {
 } from "./builtin_table.aipl";
 import { Call, Expr, Let, descendants, descendants_of_kind } from "./expr.aipl";
 import { ParseFailure } from "./grammar_aipl.aipl";
-import { Const, Import, Item, LoweredFn, Refinement, Struct, Variant } from "./item.aipl";
+import { Const, Import, Item, LoweredFn, Refinement, Struct, Variant, ordered } from "./item.aipl";
 import { parse_and_partial_load } from "./parse_and_partial_load.aipl";
 import { Ty, show_ty } from "./ty.aipl";
 import { has, insert } from sets;
@@ -118,7 +118,7 @@ pub fn imported_tag(library: str, name: str) -> BuiltinTag? {
 # defaults, a field's or a case slot's default, a constant's value.
 fn roots(self: Item) -> Expr[] {
     match (self) {
-        LoweredFn(f) => [..f.sig.params$default.collect_some(), f.body],
+        LoweredFn(f) => [..f.sig.params.ordered()$default.collect_some(), f.body],
         Struct(s) => s.fields$default.collect_some(),
         Variant(v) => v.cases$payload.join()$default.collect_some(),
         Const(c) => [c.value],
@@ -201,7 +201,7 @@ fn names_type(self: Ty, name: str) -> bool { self.show_ty().contains(name) }
 
 fn declares_type(self: Item, name: str) -> bool {
     match (self) {
-        LoweredFn(f) => f.sig.params$ty.any(|ty| ty.names_type(name)) || f.sig.return_ty
+        LoweredFn(f) => f.sig.params.ordered()$ty.any(|ty| ty.names_type(name)) || f.sig.return_ty
             $names_type(name)
             .value_or(false),
         Struct(s) => s.fields$ty.any(|ty| ty.names_type(name)),

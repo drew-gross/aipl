@@ -289,6 +289,51 @@
 
 
 
+        <section class="item" id="item-Params">
+          <h3>
+            <a class="anchor" href="#item-Params">Params</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Params</code></pre>
+
+          <div class="doc"><p>A function's parameters, split by how a call supplies them. <code>positional</code> are passed in order. <code>keywords</code> are the ones declared with a default (<code>k: T = v</code>): they follow every positional one and are supplied only by name. Each list is in declaration order. <code>params_of</code> is the one place that builds one, and it refuses a declaration that does not fit.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-ordered">
+          <h3>
+            <a class="anchor" href="#item-ordered">ordered</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn ordered(self: Params) -&#62; Param[]</code></pre>
+
+          <div class="doc"><p>Every parameter in declaration order: the positional ones, then the keyword ones.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-each_mapped">
+          <h3>
+            <a class="anchor" href="#item-each_mapped">each_mapped</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn each_mapped(self: Params, f: (Param) -&#62; Param) -&#62; Params</code></pre>
+
+          <div class="doc"><p><code>self</code> with <code>f</code> applied to each parameter, which must keep a keyword parameter's default and a positional one's absence of it.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-Signature">
           <h3>
             <a class="anchor" href="#item-Signature">Signature</a>
@@ -305,7 +350,7 @@
 
             </li>
 
-            <li><code>params: Param[]</code>
+            <li><code>params: Params</code>
 
             </li>
 

@@ -45,21 +45,22 @@ use aipl_syntax::{Error, Span};
 
 /// Expand keyword arguments (and fill omitted keyword parameters from their
 /// defaults) in every function body, `.test` body, and default expression of
-/// `program`, returning the rewritten program. Errors on any misuse: a
-/// positional parameter following a keyword parameter, keyword arguments to a
-/// function without that keyword parameter, duplicate/positional-after-keyword
-/// arguments, or a function with keyword parameters used as a value.
+/// `program`, returning the rewritten program. Errors on any misuse at a call:
+/// keyword arguments to a function without that keyword parameter,
+/// duplicate/positional-after-keyword arguments, or a function with keyword
+/// parameters used as a value. The declarations themselves were checked by the
+/// parser (`params_of`).
 pub(crate) fn expand_keyword_args(program: &Program, root_index: u32) -> Result<Program, Error> {
     // Builtins with keyword parameters (currently just `execute_program`'s
     // `args`) participate too: their calls are already rewritten to canonical
     // `__builtin_*` names by this point, and the info comes straight from the
     // single source of truth, `BUILTIN_SIGNATURES`. Seed them first; a user
     // item can never shadow a reserved `__builtin_*` name.
-    let mut fns: HashMap<String, FnKwInfo> = builtin_kw_infos()?;
+    let mut fns: HashMap<String, FnKwInfo> = builtin_kw_infos();
     for item in &program.items {
         match item {
             Item::Fn(f) => {
-                fns.insert(f.name.text.clone(), FnKwInfo::from_sig(&f.name, &f.sig)?);
+                fns.insert(f.name.text.clone(), FnKwInfo::from_sig(&f.sig));
             }
             // A variant case's constructor is a callee like any other: by now
             // every construction of it — bare `Circle(..)`, qualified
@@ -69,7 +70,7 @@ pub(crate) fn expand_keyword_args(program: &Program, root_index: u32) -> Result<
             Item::Variant(v) => {
                 for c in &v.cases {
                     let name = ctor_name(v, c);
-                    let info = FnKwInfo::from_params(&name, &case_params(c))?;
+                    let info = FnKwInfo::from_params(&case_params(c));
                     fns.insert(name, info);
                 }
             }
@@ -239,17 +240,17 @@ struct FnKwInfo {
 }
 
 impl FnKwInfo {
-    /// Split `sig`'s parameters into positional and keyword, enforcing the two
-    /// declaration rules: once a parameter has a default, every later one must
-    /// too (keyword parameters come last), and a default may only read
-    /// parameters declared *before* it.
-    fn from_sig(name: &str, sig: &Signature) -> Result<FnKwInfo, Error> {
-        FnKwInfo::from_params(name, &sig.params)
+    /// Split `sig`'s parameters into positional and keyword. The parser has already refused a
+    /// declaration that does not fit (a positional parameter after a keyword one, a `k?: T`
+    /// whose default is not `none`, a default reading a parameter declared after it), so what
+    /// has a default is a keyword parameter and what has none is positional.
+    fn from_sig(sig: &Signature) -> FnKwInfo {
+        FnKwInfo::from_params(&sig.params)
     }
 
     /// [`FnKwInfo::from_sig`] over a bare parameter list — what a variant
     /// case's payload becomes (see [`case_params`]).
-    fn from_params(name: &str, sig_params: &[Param]) -> Result<FnKwInfo, Error> {
+    fn from_params(sig_params: &[Param]) -> FnKwInfo {
         let mut kw: Vec<(String, Expr)> = Vec::new();
         let mut kw_implicit: Vec<bool> = Vec::new();
         let mut positional = Vec::new();
@@ -259,76 +260,8 @@ impl FnKwInfo {
                     kw.push((p.name.clone(), d.clone()));
                     kw_implicit.push(p.implicit_some);
                 }
-                None => {
-                    if let Some((kw_name, kw_default)) = kw.last() {
-                        return Err(Error::at(
-                            format!(
-                                "{}: parameter {:?} has no default but follows keyword \
-                                 parameter {kw_name:?}; parameters with defaults must come last",
-                                describe(name),
-                                p.name
-                            ),
-                            kw_default.span.clone(),
-                        ));
-                    }
-                    positional.push(p.name.clone());
-                }
+                None => positional.push(p.name.clone()),
             }
-        }
-        // A `k?: T` parameter's default is not a free choice: the form's whole
-        // meaning is "leaving the argument out yields `none`", so any other
-        // default would be a value of `T?` no call site can spell — supplying
-        // the parameter passes a bare `T`, and `?=` passes an optional the
-        // caller already holds. Checked here rather than in the parser because
-        // it is a rule about the declaration, not about its shape — the grammar
-        // accepts the syntax and says nothing about which default is legal.
-        for p in sig_params {
-            if !p.implicit_some {
-                continue;
-            }
-            let Some(d) = &p.default else { continue };
-            if !matches!(d.kind, aipl_syntax::ast::ExprKind::None) {
-                return Err(Error::at(
-                    format!(
-                        "{}: parameter {:?} is declared \"{}?: T\", so its default must be \
-                         \"none\" — that is what leaving the argument out yields; write \
-                         \"{}: T = <default>\" for a parameter whose default a caller can \
-                         also pass",
-                        describe(name),
-                        p.name,
-                        p.name,
-                        p.name,
-                    ),
-                    d.span.clone(),
-                ));
-            }
-        }
-        // A default is filled in at the call site from the arguments that call
-        // passes, so it can only read parameters already decided there: the
-        // ones declared before it. A reference to itself or to a later
-        // parameter has nothing to bind to — and left alone it would resolve to
-        // whatever the *caller* happens to have in scope under that name — so
-        // it is refused here, where the declaration is what the span points at.
-        for (i, p) in sig_params.iter().enumerate() {
-            let Some(d) = &p.default else { continue };
-            let free = aipl_syntax::free_idents(d);
-            let Some(later) = sig_params[i..].iter().find(|q| free.contains(&q.name)) else {
-                continue;
-            };
-            let relation = if later.name == p.name {
-                "itself".to_string()
-            } else {
-                format!("parameter {:?}, which is declared after it", later.name)
-            };
-            return Err(Error::at(
-                format!(
-                    "{}: the default for parameter {:?} reads {relation} — a default may \
-                     only read parameters declared before it",
-                    describe(name),
-                    p.name
-                ),
-                d.span.clone(),
-            ));
         }
         let params = sig_params
             .iter()
@@ -337,12 +270,12 @@ impl FnKwInfo {
                 (p.name.clone(), ann)
             })
             .collect();
-        Ok(FnKwInfo {
+        FnKwInfo {
             positional,
             kw,
             kw_implicit,
             params,
-        })
+        }
     }
 }
 
@@ -402,17 +335,17 @@ fn case_params(c: &VariantCase) -> Vec<Param> {
 /// defaulted parameter are skipped (an all-positional call needs no info). The
 /// AIPL-implemented builtins are not here: their files are files of the program,
 /// so their functions are registered with its own.
-fn builtin_kw_infos() -> Result<HashMap<String, FnKwInfo>, Error> {
+fn builtin_kw_infos() -> HashMap<String, FnKwInfo> {
     let program = aipl_parser::parse(aipl_syntax::BUILTIN_SIGNATURES)
         .expect("builtin signatures are valid AIPL");
     let mut map = HashMap::new();
     for item in &program.items {
         let Item::Fn(f) = item else { continue };
         if f.sig.params.iter().any(|p| p.default.is_some()) {
-            map.insert(f.name.text.clone(), FnKwInfo::from_sig(&f.name, &f.sig)?);
+            map.insert(f.name.text.clone(), FnKwInfo::from_sig(&f.sig));
         }
     }
-    Ok(map)
+    map
 }
 
 struct Expander {

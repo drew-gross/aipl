@@ -118,6 +118,7 @@ import {
     Library,
     LoweredFn,
     Param,
+    Params,
     Path,
     Program,
     Refinement,
@@ -129,6 +130,7 @@ import {
     VariantCase,
     VariantDecl,
     local,
+    ordered,
 } from "./item.aipl";
 import { operator_named_forms, operator_spellings } from "./operator_named_forms.aipl";
 import { pat_bindings } from "./pat.aipl";
@@ -213,7 +215,7 @@ fn callees_called(self: Item[]) -> Callee[] {
 # struct field's default, a variant case slot's default, a constant's value.
 fn expressions(self: Item) -> Expr[] {
     match (self) {
-        LoweredFn(f) => [f.body, ..f.sig.params$default.collect_some()],
+        LoweredFn(f) => [f.body, ..f.sig.params.ordered()$default.collect_some()],
         Struct(s) => s.fields$default.collect_some(),
         Variant(v) => v.cases$payload.join()$default.collect_some(),
         Const(c) => [c.value],
@@ -341,8 +343,14 @@ fn resolved_item(self: Item, imported: #{str: Callee}) -> ResolvedItem {
 fn resolved_function(self: Function, imported: #{str: Callee}) -> ResolvedFunction {
     Function {
         ..self,
-        sig: Signature { ..self.sig, params: self.sig.params$resolved_param(imported) },
-        body: self.body.resolved(imported, self.sig.params$binding.map(binders).join()),
+        sig: Signature {
+            ..self.sig,
+            params: Params {
+                positional: self.sig.params.positional$resolved_param(imported),
+                keywords: self.sig.params.keywords$resolved_param(imported),
+            },
+        },
+        body: self.body.resolved(imported, self.sig.params.ordered()$binding.map(binders).join()),
     }
 }
 

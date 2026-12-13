@@ -109,6 +109,7 @@ import {
     Refinement,
     Struct,
     Variant,
+    ordered,
     show_item,
 } from "./item.aipl";
 import { OperatorProblem, operator_problems } from "./operator_gate.aipl";
@@ -1223,7 +1224,7 @@ fn operator_gated(self: LoadedFile) -> LoadedFile!Diagnostic[] {
         .collect_arms::<LoweredFn>()
         $0
         .map(
-            |f| [f.body, ..f.sig.params$default.collect_some()]
+            |f| [f.body, ..f.sig.params.ordered()$default.collect_some()]
                 .map(|body| operator_problems(body, bound))
                 .join(),
         )
@@ -1248,7 +1249,7 @@ fn constructors_gated(self: LoadedFile, ctor_cases: #{str: str[]}) -> Diagnostic
         .collect_arms::<LoweredFn>()
         $0
         .map(
-            |f| [f.body, ..f.sig.params$default.collect_some()]
+            |f| [f.body, ..f.sig.params.ordered()$default.collect_some()]
                 .map(|body| constructor_problems(body, resolve))
                 .join(),
         )

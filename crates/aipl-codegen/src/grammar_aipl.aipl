@@ -319,6 +319,7 @@ import {
     One,
     OneOrMore,
     Param,
+    Params,
     Path,
     Private,
     Program,
@@ -338,6 +339,7 @@ import {
     WrittenItem,
     WrittenProgram,
     ZeroOrMore,
+    ordered,
     show_program,
     synthesized_name,
 } from "./item.aipl";
@@ -360,6 +362,7 @@ import {
     template_segments,
 } from "./lex_aipl.aipl";
 import { operator_named_forms } from "./operator_named_forms.aipl";
+import { as_params, params_of } from "./params.aipl";
 import {
     Assign as SAssign,
     Block as PBlock,
@@ -4445,7 +4448,7 @@ fn lower_test_item(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             visibility: Private,
             sig: Signature {
                 type_vars: [],
-                params: [],
+                params: Params {},
                 effects: [],
                 return_ty: none,
                 is_method: false,
@@ -4475,7 +4478,7 @@ fn lower_benchmark_item(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             visibility: Private,
             sig: Signature {
                 type_vars: [],
-                params: [],
+                params: Params {},
                 effects: [],
                 return_ty: none,
                 is_method: false,
@@ -4619,11 +4622,11 @@ fn doc_lines_between(
 # filled in by `lower_variant_decl`, which holds them.
 fn lower_variant_case(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
-    ok(AVariantCase(VariantCase {
-        name: span_str(src, node.first_tok(sp)),
-        doc: none,
-        payload: kids.try_map(|k| as_case_param(k, sp))?,
-    }))
+    let payload = kids.try_map(|k| as_case_param(k, sp))?;
+    let name = span_str(src, node.first_tok(sp));
+    // A case's slots follow the same declaration rules as a function's parameters.
+    params_of(`variant case "{name.text}"`, payload.as_params())?;
+    ok(AVariantCase(VariantCase { name, doc: none, payload }))
 }
 
 # `case_param` — a bare type, or a named slot with an optional default, under
@@ -4732,6 +4735,7 @@ fn lower_function(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         };
     }
     let resolved = resolve_body(name.text, body, return_ty)?;
+    let parameters = params_of(`fn "{name.text}"`, params)?;
     ok(AFunction(
         Function {
             name,
@@ -4744,10 +4748,13 @@ fn lower_function(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             },
             sig: Signature {
                 type_vars,
-                params,
+                params: parameters,
                 effects,
                 return_ty,
-                is_method: params.first().is_some_and(|p| p.synthesized_name() == "self"),
+                is_method: parameters
+                    .ordered()
+                    .first()
+                    .is_some_and(|p| p.synthesized_name() == "self"),
             },
             body: resolved,
             shorthand_body: matches (body) { PConstruct(..) },
@@ -6550,9 +6557,9 @@ pub fn aipl_parse_surface_file(src: str) -> ParsedFile!ParseFailure {
     // a default — so this is what proves `lower_param` tells them apart by
     // shape rather than by searching the tokens for a `mut`, a `?` or an `=`.
     let named = aipl_parse_file(
-        "fn f(a: i64, mut b: i64, c: i64 = 1, d?: i64 = none, e: i64*, g: i64+) { }",
+        "fn f(a: i64, mut b: i64, e: i64*, g: i64+, c: i64 = 1, d?: i64 = none) { }",
     )?;
-    let want = "fn f(a: i64, mut b: i64, c: i64 = 1, d?: Optional(i64) = none, e: Array(i64)*, g: Without(Array(i64), [])+) = ()";
+    let want = "fn f(a: i64, mut b: i64, e: Array(i64)*, g: Without(Array(i64), [])+, c: i64 = 1, d?: Optional(i64) = none) = ()";
     assert(named.program.show_program() == want);
 
     // Every postfix step, lowered. The seven are seven distinct runs of

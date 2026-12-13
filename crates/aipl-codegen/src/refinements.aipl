@@ -62,7 +62,9 @@ import {
     Variant,
     VariantCase,
     VariantDecl,
+    each_mapped,
     map_roots,
+    ordered,
     roots,
     show_item,
 } from "./item.aipl";
@@ -511,7 +513,7 @@ fn types(self: Declared[]) -> Ty[] {
 # The types in the declaration `self` itself, apart from its bodies.
 fn signature_types(self: Declared) -> Ty[] {
     match (self) {
-        LoweredFn(function) => [..function.sig.params$ty, ..function.sig.return_ty],
+        LoweredFn(function) => [..function.sig.params.ordered()$ty, ..function.sig.return_ty],
         Struct(declared) => declared.fields$ty,
         Variant(declared) => declared.cases.map(|case| case.payload$ty).join(),
         Const(constant) => [..constant.ty],
@@ -542,7 +544,7 @@ fn with_signature_types(self: Declared, f: (Ty) -> Ty) -> Declared {
             ..function,
             sig: Signature {
                 ..function.sig,
-                params: function.sig.params.map(|param| Param { ..param, ty: f(param.ty) }),
+                params: function.sig.params.each_mapped(|param| Param { ..param, ty: f(param.ty) }),
                 return_ty: function.sig.return_ty.map(f),
             },
         }),

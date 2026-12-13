@@ -287,7 +287,11 @@ fn function(v: &FfiValue) -> R<ast::Function> {
         .partition(|p| p.bound == ast::Bound::Cases);
     let mut case_params: Vec<String> = case_vars.into_iter().map(|p| p.name).collect();
     case_params.extend(arms.iter().map(|(arm, _)| arm.clone()));
-    let mut params: Vec<ast::Param> = each(field(sig, "params")?, param)?;
+    // The AIPL `Params` holds the positional parameters and then the keyword ones; the Rust
+    // signature keeps them in one list, declaration order, which is that order.
+    let declared = field(sig, "params")?;
+    let mut params: Vec<ast::Param> = each(field(declared, "positional")?, param)?;
+    params.extend(each(field(declared, "keywords")?, param)?);
     let mut return_ty = maybe(field(sig, "return_ty")?, ty)?;
     for (arm, of) in &arms {
         let stands_for = ast::Type::Without(

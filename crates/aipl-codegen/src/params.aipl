@@ -1,0 +1,144 @@
+# Sorting a declaration's parameters into positional and keyword ones, and refusing the
+# declarations that cannot be sorted.
+#
+# A parameter declared with a default (`fn f(a: i64, k: i64 = 3)`) is a *keyword* parameter: it
+# comes after every positional one, may only be supplied by keyword at a call, and is not part of
+# the function's type. These are rules about how a declaration may be written rather than about its
+# shape, which the grammar accepts, so they are checked here, once, as the parameters become a
+# `Params`. Everything after the parse reads the sorted form and checks nothing.
+
+import {
+    contains,
+    drop_n,
+    equal as ==,
+    filter,
+    find_if,
+    is_err_and,
+    is_some,
+    last,
+    logical_not as !,
+    push,
+    value_or,
+} from builtins;
+import { ParseError } from "../../aipl-mono/src/builtin_grammar.aipl";
+import { Name, None, ident, num } from "./expr.aipl";
+import { free_names } from "./free_names.aipl";
+import { CaseParam, One, Param, Params, ReturnsMany, synthesized_name } from "./item.aipl";
+import { Named } from "./ty.aipl";
+
+# `declared` as a `Params`, or the rule it breaks. `what` says what is declared, for the message
+# (`fn "f"`, `variant case "Circle"`). The rules, each reported at the default it concerns:
+#
+# - a parameter with no default follows one with a default: keyword parameters come last;
+# - a `k?: T` parameter's default is not `none`: leaving the argument out yields `none`, so any
+#   other default would be a value of `T?` no call can spell;
+# - a default reads itself or a parameter declared after it: it is filled in at the call from the
+#   arguments that call passes, so only the parameters declared before it have anything to bind to,
+#   and left alone the name would resolve to whatever the *caller* has in scope.
+pub fn params_of(what: str, declared: Param[]) -> Params!ParseError {
+    mut positional: Param[] = [];
+    mut keywords: Param[] = [];
+    for (let param : declared) {
+        if (param.default.is_some()) {
+            set keywords.push(param);
+        } else {
+            if (let some(last) = keywords.last()) {
+                return err(ParseError {
+                    message: `{what}: parameter "{param.synthesized_name()}" has no default but follows keyword parameter "{last.synthesized_name()}"; parameters with defaults must come last`,
+                    span: last.default$span.value_or(last.name_span),
+                });
+            };
+            set positional.push(param);
+        };
+    }
+    for (let param : keywords.filter(|param| param.implicit_some)) {
+        let some(default) = param.default else { continue; };
+        let name = param.synthesized_name();
+        if (!matches (default.kind) { None }) {
+            return err(ParseError {
+                message: `{what}: parameter "{name}" is declared "{name}?: T", so its default must be "none" — that is what leaving the argument out yields; write "{name}: T = <default>" for a parameter whose default a caller can also pass`,
+                span: default.span,
+            });
+        };
+    }
+    for (let i, param : declared) {
+        let some(default) = param.default else { continue; };
+        let free = default.free_names();
+        let some(later) = declared
+            .drop_n(i)
+            .find_if(|other| free.contains(other.synthesized_name())) else {
+            continue;
+        };
+        let relation = if (later.synthesized_name() == param.synthesized_name()) {
+            "itself"
+        } else {
+            `parameter "{later.synthesized_name()}", which is declared after it`
+        };
+        return err(ParseError {
+            message: `{what}: the default for parameter "{param.synthesized_name()}" reads {relation} — a default may only read parameters declared before it`,
+            span: default.span,
+        });
+    }
+    ok(Params { positional, keywords })
+}.test({
+    let plain = Param {
+        binding: Name("a"),
+        ty: Named("P"),
+        mutable: false,
+        arity: One,
+        default: none,
+        implicit_some: false,
+    };
+    let keyword = Param { ..plain, binding: Name("k"), default: some(num(3)) };
+    let Params { positional, keywords } = params_of(`fn "f"`, [plain, keyword])?;
+    assert(positional == [plain]);
+    assert(keywords == [keyword]);
+    assert(params_of(`fn "f"`, [])? == Params {});
+    // A positional parameter after a keyword one is refused, naming both.
+    assert(params_of(`fn "f"`, [keyword, plain]).is_err_and(
+        |e| e.message == `fn "f": parameter "a" has no default but follows keyword parameter "k"; parameters with defaults must come last`,
+    ));
+    // `k?: T` defaults to `none` and nothing else.
+    let optional = Param { ..keyword, implicit_some: true };
+    assert(params_of(`fn "f"`, [optional]).is_err_and(|e| e.message.contains(`must be "none"`)));
+    // A default may read a parameter declared before it, and not itself or a later one.
+    let reads_k = Param { ..keyword, binding: Name("j"), default: some(ident("k")) };
+    assert(params_of(`fn "f"`, [keyword, reads_k])?.keywords == [keyword, reads_k]);
+    assert(params_of(`fn "f"`, [reads_k, keyword]).is_err_and(|e| e.message.contains(
+        "declared after it",
+    )));
+    assert(params_of(
+        `fn "f"`,
+        [Param { ..reads_k, default: some(ident("j")) }],
+    ).is_err_and(|e| e.message.contains("reads itself")));
+})
+
+# The slots of a variant case's payload as parameters, for `params_of`: an unnamed slot gets a name
+# no source identifier can collide with, existing only so the slots line up positionally.
+pub fn as_params(self: CaseParam[]) -> Param[] {
+    mut params: Param[] = [];
+    for (let i, CaseParam { name, ty, returns_many, default, implicit_some, name_span } : self) {
+        set params.push(Param {
+            binding: Name(name.value_or(`__slot${i}`)),
+            ty,
+            mutable: false,
+            arity: if (returns_many) { ReturnsMany } else { One },
+            default,
+            implicit_some,
+            name_span,
+        });
+    }
+    params
+}.test({
+    let slot = CaseParam {
+        name: some("r"),
+        ty: Named("P"),
+        default: none,
+        implicit_some: false,
+        doc: none,
+    };
+    assert([slot, CaseParam { ..slot, name: none }].as_params()$synthesized_name() == [
+        "r",
+        "__slot$1",
+    ]);
+})

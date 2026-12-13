@@ -121,6 +121,8 @@ import {
     Variant,
     VariantCase,
     VariantDecl,
+    each_mapped,
+    ordered,
 } from "./item.aipl";
 import {
     Array,
@@ -189,7 +191,7 @@ fn stray_continue(self: Expr) -> Span? {
 # Every expression a declaration holds at its top.
 fn expressions(self: Item) -> Expr[] {
     match (self) {
-        LoweredFn(f) => [..f.sig.params$default.collect_some(), f.body],
+        LoweredFn(f) => [..f.sig.params.ordered()$default.collect_some(), f.body],
         Struct(s) => s.fields$default.collect_some(),
         Variant(v) => v.cases$payload.join()$default.collect_some(),
         Const(c) => [c.value],
@@ -220,7 +222,7 @@ fn desugared_case(self: VariantCase) -> VariantCase {
 # less the `let`, the value being bound already by being an argument. Folded from
 # the right so the bindings come out in source order.
 fn desugared_function(self: Function) -> Function {
-    let plain = self.sig.params.map(|p| Param {
+    let plain = self.sig.params.each_mapped(|p| Param {
         ..p,
         default: p.default$lowered_expr(),
         binding: Name(p.binding.name_at(p.name_span)),
@@ -228,11 +230,13 @@ fn desugared_function(self: Function) -> Function {
     Function {
         ..self,
         sig: Signature { ..self.sig, params: plain },
-        body: self.sig.params.fold(
-            self.body.lowered_expr(),
-            |result, p| { bind_one_param(p, result) },
-            direction=Right,
-        ),
+        body: self.sig.params
+            .ordered()
+            .fold(
+                self.body.lowered_expr(),
+                |result, p| { bind_one_param(p, result) },
+                direction=Right,
+            ),
     }
 }
 
