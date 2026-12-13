@@ -6,7 +6,7 @@ A pipeline such as `xs.filter(p).map(f).find_if(q)` is today made cheap by a set
 each know one *pair* (or shape) of builtins. The optimizer's pre-monomorphization passes, in order
 (`crates/aipl-codegen/src/lib.rs`, the `Pass::` list near line 3600): `inline_inspected`,
 `inline_small`, `inline_single_use_bindings`, `fuse_operations`
-(`aipl-mono/src/fuse_pinned.rs`, ~1260 lines: `compose`, `predicate`, `predicate_end`,
+(`aipl-mono/src/fuse_pinned.rs`, ~1260 lines: `predicate`, `predicate_end`,
 `predicate_emptiness`, `slice`, `chain`, `comparison`, `loops`, `index`), `counting_variants`,
 `fold_lengths`, `appending_variants`, `fold_extends`, `fold_constants`, `sink_bindings`,
 `fuse_try_with`. `lower_reductions` runs after them and turns `minimum`/`maximum` into `reduce`.
@@ -195,7 +195,11 @@ rules, which still take `map` into `reduce` before it; stage 5 removes that rule
 
 ### 5. Retire the pair rules
 
-- [ ] For each of `map_map`, `map_reduce`, `map_find_if`, `filter_map`, `map_to_dict`,
+- [ ] The element-level pairs of the chain table (`to_str>len`, `split>len`, ...) are applied after
+  merging by `fuse_chains_post_mono`; a row retires with its pair rule once nothing needs it before
+  mono. Deleting a rule must leave every `tests/performance_baseline.md` row no worse (the
+  `map_map` rule is gone on that criterion).
+- [ ] For each of `map_reduce`, `map_find_if`, `filter_map`, `map_to_dict`,
   `extend_*`, `loop_map`, `index_map`, the `count_*` fusions: delete the rule, run its case; keep
   it deleted only if the case's claims hold unchanged.
 - [ ] Callees that existed only for a fused form (`map_find_if`, `map_reduce`, `extend_map`, ...)

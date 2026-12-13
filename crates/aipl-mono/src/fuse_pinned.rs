@@ -62,8 +62,7 @@ fn try_fuse(e: &P, outer: Option<&Callee>, guards: &Guards, names: &mut Names) -
         TExprKind::Call { callee, args, .. } => {
             match (aipl_syntax::binop_for_builtin(callee), args.as_slice()) {
                 (Some(op), [l, r]) => comparison(l, op, r, e),
-                _ => compose(e, guards.blocked, names)
-                    .or_else(|| predicate(e, guards.blocked, names))
+                _ => predicate(e, guards.blocked, names)
                     .or_else(|| predicate_end(e, guards.blocked))
                     .or_else(|| predicate_emptiness(e, guards.blocked))
                     .or_else(|| slice(e))
@@ -367,78 +366,6 @@ fn index(whole: &P, blocked: &HashSet<String>) -> Option<P> {
         whole,
     );
     Some(under_bindings(bindings, whole, mapped))
-}
-
-// ---- compose ----
-
-fn compose(whole: &P, blocked: &HashSet<String>, names: &mut Names) -> Option<P> {
-    let TExprKind::Call {
-        callee: Callee::Map,
-        type_args,
-        args,
-        method_style,
-    } = &whole.kind
-    else {
-        return None;
-    };
-    let [receiver, g] = args.as_slice() else {
-        return None;
-    };
-    let (bindings, inner) = through_bindings(receiver);
-    let TExprKind::Call {
-        callee: Callee::Map,
-        type_args: inner_type_args,
-        args: inner_args,
-        ..
-    } = &inner.kind
-    else {
-        return None;
-    };
-    let [source, f] = inner_args.as_slice() else {
-        return None;
-    };
-    if bindings.iter().any(|b| mentions_free(g, b.name)) {
-        return None;
-    }
-    if !is_pure(f, blocked) || !is_pure(g, blocked) {
-        return None;
-    }
-    if matches!(&f.kind, TExprKind::Lambda(_, body) if crate::typed_util::contains_context_literal(body))
-    {
-        return None;
-    }
-    let group = names.group("compose");
-    let (x, y) = (format!("{group}_x"), format!("{group}_y"));
-    let x_ty = fn_param(f)?;
-    let y_ty = fn_result(f)?;
-    let f_of_x = apply(f, ident(&x, x_ty.clone(), whole))?;
-    let g_of_y = apply(g, ident(&y, y_ty, whole))?;
-    let param = TLambdaParam {
-        name: x,
-        ty: x_ty,
-        span: f.span.clone(),
-    };
-    let g_ty = g_of_y.ty.clone();
-    let body = TExpr::rebuilt(
-        TExprKind::Let(y, Box::new(f_of_x), Box::new(g_of_y), false),
-        g_ty,
-        g,
-    );
-    let composed = lambda(param, body, g);
-    // `map<T, U>` over the source's element and the outer map's result.
-    let type_args = match (inner_type_args.first(), type_args.get(1)) {
-        (Some(a), Some(b)) => vec![a.clone(), b.clone()],
-        _ => type_args.clone(),
-    };
-    let fused = call(
-        Callee::Map,
-        type_args,
-        vec![source.clone(), composed],
-        *method_style,
-        whole.ty.clone(),
-        whole,
-    );
-    Some(under_bindings(bindings, whole, fused))
 }
 
 // ---- predicates ----

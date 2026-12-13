@@ -1,9 +1,8 @@
-# `xs.map(f).map(g)` is `xs.map(|x| g(f(x)))`: the first `map` builds an array of
-# every `f(x)` for the second to walk once and drop, and the composed `map`
-# builds the final array alone. The `.benchmark` block holds the saving — for
-# fifty numbers rendered and measured, one array instead of fifty-three
-# allocations — and the program checks that every shape the composition has to
-# step around still answers correctly.
+# `xs.map(f).map(g)` builds the final array alone: the loop that makes every `f(x)` is merged into
+# the loop that applies `g`, so no array of the first results exists for the second to walk and
+# drop. The `.benchmark` block holds the saving — for fifty numbers rendered and measured, one
+# array instead of fifty-three allocations — and the program checks that every shape the merge has
+# to step around still answers correctly.
 #
 # A first function that takes its type from context (`|x| none`) cannot be bound to a plain `let`,
 # so it keeps the two-pass form.

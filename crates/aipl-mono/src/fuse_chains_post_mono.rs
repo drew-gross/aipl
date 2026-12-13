@@ -45,6 +45,7 @@ fn fuse(
 ) {
     each_child_mut(e, &mut |child| fuse(child, blocked, elements, reads));
     drop_alias(e, elements, reads);
+    forward_projection(e);
     into_its_use(e, blocked);
     fuse_pair(e, blocked);
 }
@@ -69,9 +70,11 @@ fn drop_alias(e: &mut Typed, elements: &HashSet<String>, reads: &HashSet<String>
     let TExprKind::Ident(original) = &value.kind else {
         return;
     };
-    // Only for the sake of a fusion: any other alias is left as it is.
-    if !matches!(&body.kind, TExprKind::Call { callee, .. } if crate::fuse_pinned::in_chain_table(callee))
-    {
+    // Only for the sake of a fusion, or of a field read that can then be chained: any other alias
+    // is left as it is.
+    let used_by_a_chain = matches!(&body.kind, TExprKind::Call { callee, .. } if crate::fuse_pinned::in_chain_table(callee));
+    let projected = matches!(&body.kind, TExprKind::Field(object, _) if object.kind == TExprKind::Ident(alias.clone()));
+    if !used_by_a_chain && !projected {
         return;
     }
     if !elements.contains(original.as_str()) && !reads.contains(original.as_str()) {
@@ -88,6 +91,45 @@ fn drop_alias(e: &mut Typed, elements: &HashSet<String>, reads: &HashSet<String>
         &mut **body,
         Typed::new(TExprKind::Unit, aipl_syntax::ast::ConcreteType::Unit, 0..0),
     );
+    *e = body;
+}
+
+/// `let n = a.f; .. n ..` as `.. a.f ..` when `n` is read once and `a` is not assigned meanwhile: a
+/// field read bound to a name makes a copy of the field that owns what it holds, where the read in
+/// place only looks (and a function that only inspects its argument is passed it without a
+/// retain).
+fn forward_projection(e: &mut Typed) {
+    fn root_of(e: &Typed) -> Option<&str> {
+        match &e.kind {
+            TExprKind::Ident(n) => Some(n),
+            TExprKind::Field(object, _) => root_of(object),
+            _ => None,
+        }
+    }
+    fn substitute(e: &mut Typed, name: &str, value: &Typed) {
+        if matches!(&e.kind, TExprKind::Ident(n) if n == name) {
+            *e = value.clone();
+            return;
+        }
+        each_child_mut(e, &mut |c| substitute(c, name, value));
+    }
+    let TExprKind::Let(name, value, body, false) = &e.kind else {
+        return;
+    };
+    if !matches!(&value.kind, TExprKind::Field(..)) || mentions(body, name) != 1 {
+        return;
+    }
+    let Some(root) = root_of(value) else {
+        return;
+    };
+    let mut assigned = HashSet::new();
+    crate::typed_util::assigned_names(body, &mut assigned);
+    if assigned.contains(root) {
+        return;
+    }
+    let (name, value) = (name.clone(), (**value).clone());
+    let mut body = (**body).clone();
+    substitute(&mut body, &name, &value);
     *e = body;
 }
 
