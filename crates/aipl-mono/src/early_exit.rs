@@ -20,11 +20,12 @@
 //! }
 //! ```
 //!
-//! That is all [`without_early_exits`] does: hand back a body that computes the
-//! same value with no `return` in it, or `None` when the exits are not of a
-//! shape it can express. The inliner then places an ordinary expression, and
-//! every pass downstream — which is most of the optimizer — needs to know
-//! nothing about any of this.
+//! That is all [`inlinable_typed`] does: hand back a body that computes the
+//! same value with no `return` in it where the exits are of a shape it can
+//! express. The inliner then places an ordinary expression, and every pass
+//! downstream — which is most of the optimizer — needs to know nothing about
+//! any of this. The exits it cannot express are carried by a labelled block
+//! (below).
 //!
 //! # What it can express
 //!
@@ -41,13 +42,20 @@
 //! tail position, and a statement sequence whose earlier statements do not
 //! exit.
 //!
-//! # What it cannot, and why that is left alone
+//! # What it cannot say as an expression, and what is done instead
 //!
-//! - **A `return` inside a loop.** It leaves the loop *and* the function, and
-//!   an expression has no way to say "stop iterating and be this value" — that
-//!   needs a `break` carrying a value, which the language does not have. This
-//!   is the common shape in the `builtin_*` sources (`for (let x : self) { if
-//!   (!pred(x)) { return false; } }`), so it is the main thing still refused.
+//! - **A `return` inside a loop.** It leaves the loop *and* the function, and an expression has no
+//!   way to say "stop iterating and be this value". The body is wrapped in a labelled
+//!   [`TExprKind::Block`] and each `return` becomes a [`TExprKind::Break`] to it, which carries the
+//!   value out of the loop. This is the common shape in the `builtin_*` sources (`for (let x :
+//!   self) { if (!pred(x)) { return false; } }`). A `return` inside a closure belongs to the
+//!   closure and stays as it is.
+//! - **A `match` used as a guard.** `match (..) { a => return v, b => {} }; rest` would have to
+//!   copy `rest` into every arm that falls through, which is a code-size decision and not a free
+//!   rewrite like the `if` case, where there is exactly one such arm. It takes the block too.
+//!
+//! # What it still refuses
+//!
 //! - **`?`.** It is an early exit whose *destination* depends on the enclosing
 //!   function's error type, and whose rewrite depends on what the call site
 //!   does with the result: inside `f(x)?` the propagation lands in the same
@@ -55,11 +63,6 @@
 //!   f(x);` it must become a `match` that yields the error instead. That is a
 //!   call-site question, and this is a body rewrite, so `?` is refused here
 //!   rather than half-handled.
-//! - **A `match` used as a guard.** `match (..) { a => return v, b => {} };
-//!   rest` would have to copy `rest` into every arm that falls through, which
-//!   is a code-size decision and not a free rewrite like the `if` case, where
-//!   there is exactly one such arm. Rare enough in practice to wait for a
-//!   reason: the corpus has 268 `if` guards and 3 `else if` chains.
 
 // The same rewrite over the typed tree, for the inlining that happens after monomorphization.
 
@@ -67,18 +70,52 @@ use aipl_syntax::typed::{TExpr, TExprKind, TMatchArm, TyRepr};
 
 use crate::typed_util::any_child;
 
-/// [`without_early_exits`] over the typed tree.
-pub(crate) fn without_early_exits_typed<T: TyRepr>(body: &TExpr<T>) -> Option<TExpr<T>> {
-    if contains_try_typed(body) {
-        return None;
-    }
-    if !contains_return_typed(body) {
-        return Some(body.clone());
-    }
-    in_value_position_typed(body)
+/// The type of the first of `branches` that produces a value (unit when none does).
+/// Whether a body's early exits can be carried into a caller. Every `return` can: it is rewritten
+/// away where it is in tail or guard position, and otherwise becomes a break out of a block the
+/// body is wrapped in. A `?` cannot, since it leaves with an error the caller's own type would
+/// have to carry.
+pub(crate) fn exits_can_be_inlined_typed<T: TyRepr>(body: &TExpr<T>) -> bool {
+    !contains_try_typed(body)
 }
 
-/// The type of the first of `branches` that produces a value (unit when none does).
+/// `body`, a function's, ready to stand where a call to it stood: the body of
+/// [`inlinable_typed`] when its exits can be written as an expression, and otherwise the
+/// body in a block named `label()`, each of its `return`s a break out of that block. The caller
+/// has checked [`exits_can_be_inlined_typed`].
+pub(crate) fn inlinable_typed<T: TyRepr>(
+    body: &TExpr<T>,
+    label: impl FnOnce() -> String,
+) -> TExpr<T> {
+    if !contains_return_typed(body) {
+        return body.clone();
+    }
+    if let Some(rewritten) = in_value_position_typed(body) {
+        return rewritten;
+    }
+    let label = label();
+    let mut inner = body.clone();
+    returns_to_breaks(&mut inner, &label);
+    let ty = inner.ty.clone();
+    TExpr::rebuilt(TExprKind::Block(label, Box::new(inner)), ty, body)
+}
+
+/// Turn each `return` of the function `e` is the body of into a break to `label`. A closure's
+/// `return` leaves the closure, so what is inside one is left alone.
+fn returns_to_breaks<T: TyRepr>(e: &mut TExpr<T>, label: &str) {
+    if matches!(e.kind, TExprKind::Lambda(..)) {
+        return;
+    }
+    crate::typed_util::each_child_mut(e, &mut |c| returns_to_breaks(c, label));
+    if let TExprKind::Return(value) = &mut e.kind {
+        let value = std::mem::replace(
+            value,
+            Box::new(TExpr::new(TExprKind::Unit, e.ty.clone(), 0..0)),
+        );
+        e.kind = TExprKind::Break(label.to_string(), value);
+    }
+}
+
 fn valued<T: TyRepr>(branches: &[&TExpr<T>]) -> T {
     branches
         .iter()

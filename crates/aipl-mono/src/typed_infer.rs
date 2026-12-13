@@ -81,7 +81,9 @@ impl Mono<'_> {
             }
             TExprKind::If(cond, then, otherwise) => sub(cond) && sub(then) && sub(otherwise),
             TExprKind::Seq(first, rest) => sub(first) && sub(rest),
-            TExprKind::Return(value) => sub(value),
+            TExprKind::Return(value) | TExprKind::Block(_, value) | TExprKind::Break(_, value) => {
+                sub(value)
+            }
             TExprKind::While(cond, body) => sub(cond) && sub(body),
             // A loop over an array, set or string; a position, a dict and a range are each a loop of
             // their own, spelled out.
@@ -1495,7 +1497,7 @@ impl Mono<'_> {
             }
             _ => crate::typed_util::each_child_mut(&mut e, &mut |c| self.lower_in_place(c)),
         }
-        if matches!(e.kind, TExprKind::Return(_)) {
+        if matches!(e.kind, TExprKind::Return(_) | TExprKind::Break(..)) {
             e.ty = ConcreteType::Unit;
         }
         if let TExprKind::TupleLit(elems) = &mut e.kind {

@@ -8,7 +8,7 @@ use aipl_syntax::ast::Callee;
 use aipl_syntax::typed::{TExpr, TExprKind, TFunction, TItem, TProgram, Ty, TyRepr};
 use aipl_syntax::Names;
 
-use crate::early_exit::without_early_exits_typed;
+use crate::early_exit::{exits_can_be_inlined_typed, inlinable_typed};
 use crate::mentions_abstract_type;
 use crate::typed_util::{
     any_child, body_size, collect_body_binders, contains_inplace_hof_intrinsic, count_uses,
@@ -85,7 +85,7 @@ fn collect_binders(program: &TProgram) -> HashSet<&str> {
 
 fn is_inline_shape(higher_order_or_variadic: bool, body: &P) -> bool {
     !higher_order_or_variadic
-        && without_early_exits_typed(body).is_some()
+        && exits_can_be_inlined_typed(body)
         && !contains_inplace_hof_intrinsic(body)
 }
 
@@ -382,8 +382,7 @@ fn replace_call(
 /// The expansion of `at`, a call whose arguments are `args`: each (freshly renamed) parameter bound
 /// to its argument around `fbody`.
 fn build_inlined(fparams: &[Param], fbody: &P, args: &[P], at: &P, names: &mut Names) -> P {
-    let fbody = &without_early_exits_typed(fbody)
-        .expect("the inline gate accepted a body whose early exits cannot be rewritten");
+    let fbody = &inlinable_typed(fbody, || names.temp("block"));
     let mut map: HashMap<String, String> = HashMap::new();
     let fresh: Vec<String> = fparams
         .iter()

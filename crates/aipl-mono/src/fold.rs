@@ -238,6 +238,8 @@ fn fold_pinned(e: &Pinned, env: &HashMap<String, Pinned>) -> Pinned {
         TExprKind::Try(x) => TExprKind::Try(f(x)),
         TExprKind::Seq(a, b) => TExprKind::Seq(f(a), f(b)),
         TExprKind::Return(x) => TExprKind::Return(f(x)),
+        TExprKind::Block(label, x) => TExprKind::Block(label.clone(), f(x)),
+        TExprKind::Break(label, x) => TExprKind::Break(label.clone(), f(x)),
         TExprKind::Lambda(params, body) => TExprKind::Lambda(params.clone(), f(body)),
     };
     let mut out = TExpr::rebuilt(kind, e.ty.clone(), e);

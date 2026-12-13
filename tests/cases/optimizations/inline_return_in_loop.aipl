@@ -1,0 +1,69 @@
+# A function that returns from inside a loop, folded into its one caller. The `return` leaves the
+# loop and the function, which an expression cannot say, so the inlined body is a labelled block
+# and each `return` a break out of it. Every shape below holds heap values that are live at the
+# exit (the leak gate runs for every case, so a path that skips a release fails this file).
+
+import {
+    equal as ==,
+    len,
+    less_than as <,
+    push,
+    saturating_remainder as %,
+    value_or,
+    wrapping_add as +,
+    wrapping_increment as ++,
+} from builtins;
+
+struct Entry { name: str, size: i64 }
+
+// The first entry over `limit`, found with a `return` in the loop.
+fn first_over(entries: Entry[], limit: i64) -> str {
+    for (let Entry { name, size } : entries) {
+        if (limit < size) { return name; };
+    }
+    "none"
+}
+
+fn describe_first(entries: Entry[]) -> str { `first: {first_over(entries, 10)}` }
+
+// A `return` from the inner of two loops, with a string built per outer iteration.
+fn pair_summing_to(xs: i64[], target: i64) -> str {
+    for (let a : xs) {
+        let label = `a={a}`;
+        for (let b : xs) {
+            if (a + b == target) { return `{label} b={b}`; };
+        }
+    }
+    "no pair"
+}
+
+fn report_pair(xs: i64[]) -> str { `pair: {pair_summing_to(xs, 9)}` }
+
+// A `return` from a `while`, with an array live across it.
+fn first_multiple(xs: i64[], of: i64) -> i64[] {
+    mut seen: i64[] = [];
+    mut i: u64 = 0;
+    while (i < xs.len()) {
+        let x = xs[i].value_or(0);
+        set seen.push(x);
+        if (x % of == 0) { return seen; };
+        set i++;
+    }
+    []
+}
+
+fn count_seen(xs: i64[]) -> u64 { first_multiple(xs, 5).len() }
+
+test({
+    let entries = [
+        Entry { name: "a", size: 3 },
+        Entry { name: "bb", size: 30 },
+        Entry { name: "c", size: 90 },
+    ];
+    assert(describe_first(entries) == "first: bb");
+    assert(describe_first([Entry { name: "a", size: 3 }]) == "first: none");
+    assert(report_pair([1, 4, 5, 7]) == "pair: a=4 b=5");
+    assert(report_pair([1, 2]) == "pair: no pair");
+    assert(count_seen([1, 2, 5, 7]) == 3);
+    assert(count_seen([1, 2]) == 0);
+})

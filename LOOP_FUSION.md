@@ -122,30 +122,22 @@ a stage changes what the dogfooded artifact emits.
   for pipelines no pair rule covers (user fn loops, `collect_some`, three stages) are added in
   stage 3 as each starts to hold.
 
-### 2a. A labelled block and break in the pinned tree
+### 2a. Done: a labelled block and break in the pinned tree
 
-An internal construct, not surface syntax: `Block(label, body)` is an expression whose value is
-`body`'s, or the value carried by a `Break(label, value)` inside it. It is what an early exit
-from an inlined body needs. Today `early_exit.rs` rewrites a `return` only in tail and guard
-positions and has no case for `for`, so a body like `find_if`'s (`return` inside the loop) cannot
-be inlined; with this, an inlined body is wrapped in a `Block` and each of its `return`s becomes a
-`Break` to it, which makes `without_early_exits` unnecessary for the bodies that take it.
+`TExprKind::Block(label, body)` and `Break(label, value)` exist, are compiled by codegen (a break
+releases the scopes opened inside its block and jumps to the block's merge), and are what the
+inliners (`inline_pinned.rs`, `inline_typed.rs`, `is_inline_shape_typed`) wrap a body in when its
+`return`s cannot be rewritten into an expression (`early_exit::inlinable_typed`). A body that uses
+`?` is still not inlined. Stage 2 and 3 can rely on:
 
-- [ ] `TExprKind::Block` / `TExprKind::Break` in `aipl-syntax/src/typed.rs`, and every pass that
-  matches the kind (`Return` is matched in ~17 files, the list to follow): children, retype,
-  inference, the ownership and last-use passes (a `Break` is an exit like `Return`, for what is
-  live between it and its block), sink, known-constructor elimination, fold, the counting and
-  appending variants.
-- [ ] Codegen (`aipl-codegen/src/lib.rs`, next to `TExprKind::Return`): a `Block` makes a merge
-  block taking the value; a `Break` evaluates its value, releases the scopes *down to the block's
-  mark* (`return` releases all of them), jumps to the merge block, and leaves a dead block behind.
-  Both runtimes need nothing: it is control flow.
-- [ ] Inlining wraps an early-exiting body in a `Block` instead of calling `without_early_exits`.
-- Watch: the refcount protocol for a value carried out by a `Break` (move or retain as `return`
-  does), and a `Break` out of a `for` that owns its iterable. Leak cases for each exit path
-  (the instrumented leak gate runs for every case).
-- A first round can add the construct and codegen with nothing producing it (a test builds it);
-  then switch the inliner.
+- an inlined search (`find_if`, `any`, a user's loop with `return`) is a `Block` holding a `for`
+  whose exit is a `Break`; a merge pass sees that shape and must treat the `Break` as the loop's
+  early exit;
+- labels are renamed with the other binders whenever a body is copied, so one function never holds
+  two blocks of a name;
+- the passes that special-case `return` treat `Break` as control flow (sink, known-constructor
+  elimination); the counting/appending-variant passes and the ownership passes see a block as an
+  ordinary expression.
 
 ### 2. Recognize and inline loop-shaped functions
 

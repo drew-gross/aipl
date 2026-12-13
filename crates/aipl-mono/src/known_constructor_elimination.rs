@@ -904,7 +904,7 @@ fn field_can_move(base: &Typed, field: &str, limits: &Limits) -> bool {
 fn keepable(e: &Typed) -> bool {
     !matches!(
         &e.kind,
-        TExprKind::Try(_) | TExprKind::Return(_) | TExprKind::Assign(..)
+        TExprKind::Try(_) | TExprKind::Return(_) | TExprKind::Break(..) | TExprKind::Assign(..)
     ) && !any_child(e, |c| !keepable(c))
 }
 

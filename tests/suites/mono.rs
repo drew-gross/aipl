@@ -261,11 +261,10 @@ fn inlines_a_guard_clause() {
 }
 
 #[test]
-fn inline_keeps_a_return_inside_a_loop() {
-    // The boundary. A `return` in a loop leaves the loop *as well as* the
-    // function, and an expression has no way to say "stop iterating and be
-    // this value" — that wants a `break` carrying a value, which the language
-    // does not have. So this one is still refused.
+fn inline_takes_a_return_inside_a_loop() {
+    // A `return` in a loop leaves the loop *as well as* the function, and an expression has no
+    // way to say "stop iterating and be this value". The body goes in as a labelled block, each
+    // `return` a break out of it, so the function is still folded into its caller.
     let names = inlined_names(
         "import { greater_than as > } from builtins;
          fn first_over(xs: i64[], limit: i64) -> i64 {
@@ -274,7 +273,19 @@ fn inline_keeps_a_return_inside_a_loop() {
          }
          fn main() -> i64 { first_over([1], 0) }",
     );
-    assert!(names.contains(&"first_over".to_string()), "got {names:?}");
+    assert!(!names.contains(&"first_over".to_string()), "got {names:?}");
+}
+
+#[test]
+fn inline_keeps_a_try() {
+    // A `?` leaves with an error in the *caller's* error type, which a block cannot carry, so a
+    // body that uses one is still a call.
+    let names = inlined_names(
+        "import { value_or } from builtins;
+         fn first(xs: i64[]) -> i64? { let x = xs[0]?; some(x) }
+         fn main() -> i64 { first([1]).value_or(0) }",
+    );
+    assert!(names.contains(&"first".to_string()), "got {names:?}");
 }
 
 #[test]

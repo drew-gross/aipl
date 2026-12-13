@@ -4867,7 +4867,7 @@ pub fn inline_small_post_mono(
 /// position it can appear.
 fn is_inline_shape_typed(higher_order_or_variadic: bool, body: &typed_util::Typed) -> bool {
     !higher_order_or_variadic
-        && early_exit::without_early_exits_typed(body).is_some()
+        && early_exit::exits_can_be_inlined_typed(body)
         && !typed_util::contains_inplace_hof_intrinsic(body)
 }
 

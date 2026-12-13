@@ -8971,6 +8971,7 @@ fn define_fn<M: Module>(
     // it outlives the builder block (the builder borrows `ctx.func`, which the
     // legend's `display()` needs back).
     let bindings: RefCell<Vec<(String, String)>> = RefCell::new(Vec::new());
+    let blocks: RefCell<Vec<BlockTarget>> = RefCell::new(Vec::new());
     {
         let mut builder = FunctionBuilder::new(&mut ctx.func, fbc);
         let entry = builder.create_block();
@@ -9019,6 +9020,7 @@ fn define_fn<M: Module>(
         let no_env: Env = HashMap::new();
         let unit_ty = ConcreteType::Unit;
         let no_stable: HashSet<Value> = HashSet::new();
+        let no_blocks: RefCell<Vec<BlockTarget>> = RefCell::new(Vec::new());
         let entry_cx = Cx {
             env: &no_env,
             funcs,
@@ -9038,6 +9040,7 @@ fn define_fn<M: Module>(
             can_tail: false,
             tail: false,
             stable: &no_stable,
+            blocks: &no_blocks,
         };
         for (idx, (p, v)) in func.params.iter().zip(bound.iter()).enumerate() {
             if p.mutable {
@@ -9158,6 +9161,7 @@ fn define_fn<M: Module>(
             can_tail: tail_id.is_some(),
             tail: tail_id.is_some(),
             stable: &stable_params,
+            blocks: &blocks,
         };
         let body_mark = scope_depth(&scopes);
         let (body_ret, body_ty) = compile_expr(module, &mut builder, cx, &mut scopes, &func.body)?;
@@ -12386,7 +12390,7 @@ fn flex_shape(e: &Typed) -> Expr {
 /// Whether `e` never produces a value: it returns, or every branch does.
 fn diverges(e: &Typed) -> bool {
     match &e.kind {
-        TExprKind::Return(_) => true,
+        TExprKind::Return(_) | TExprKind::Break(..) => true,
         TExprKind::Seq(first, rest) => diverges(first) || diverges(rest),
         TExprKind::Let(_, _, rest, _) | TExprKind::Assign(_, _, rest) => diverges(rest),
         TExprKind::If(_, then, otherwise) => diverges(then) && diverges(otherwise),
@@ -15711,6 +15715,7 @@ fn define_test_fail_fn<M: Module>(
         let unit = ConcreteType::Unit;
         let no_bindings: RefCell<Vec<(String, String)>> = RefCell::new(Vec::new());
         let no_stable: HashSet<Value> = HashSet::new();
+        let no_blocks: RefCell<Vec<BlockTarget>> = RefCell::new(Vec::new());
         let mut scopes: Vec<Vec<Tracked>> = vec![Vec::new()];
         let cx = Cx {
             env: &env,
@@ -15733,6 +15738,7 @@ fn define_test_fail_fn<M: Module>(
             can_tail: false,
             tail: false,
             stable: &no_stable,
+            blocks: &no_blocks,
         };
 
         // Render the borrowed payload to a fresh `str`, report it, then release
@@ -15809,6 +15815,7 @@ fn define_eq_fn<M: Module>(
         let unit = ConcreteType::Unit;
         let no_bindings: RefCell<Vec<(String, String)>> = RefCell::new(Vec::new());
         let no_stable: HashSet<Value> = HashSet::new();
+        let no_blocks: RefCell<Vec<BlockTarget>> = RefCell::new(Vec::new());
         let cx = Cx {
             env: &env,
             funcs,
@@ -15830,6 +15837,7 @@ fn define_eq_fn<M: Module>(
             can_tail: false,
             tail: false,
             stable: &no_stable,
+            blocks: &no_blocks,
         };
 
         let res = emit_eq_body(module, &mut builder, cx, lv, rv, ty)?;
@@ -15902,6 +15910,7 @@ fn define_tostr_fn<M: Module>(
         // empty (and never printed — this Cx isn't on the `define_fn` path).
         let no_bindings: RefCell<Vec<(String, String)>> = RefCell::new(Vec::new());
         let no_stable: HashSet<Value> = HashSet::new();
+        let no_blocks: RefCell<Vec<BlockTarget>> = RefCell::new(Vec::new());
         let cx = Cx {
             env: &env,
             funcs,
@@ -15923,6 +15932,7 @@ fn define_tostr_fn<M: Module>(
             can_tail: false,
             tail: false,
             stable: &no_stable,
+            blocks: &no_blocks,
         };
 
         // A boxed (recursive) type's helper renders its top level *inline* (via
@@ -16162,6 +16172,19 @@ struct Cx<'a> {
     /// something in this set. A `match` on one of these may let its own payload
     /// bindings borrow rather than retain — see `arm_borrows_payload`.
     stable: &'a HashSet<Value>,
+    /// The labelled blocks being compiled, outermost first: where a `break` to a label jumps, and
+    /// how many scopes were open outside the block (a `break` releases the ones inside it).
+    /// Shared across the function's nested expressions.
+    blocks: &'a RefCell<Vec<BlockTarget>>,
+}
+
+/// A [`TExprKind::Block`] being compiled; see [`Cx::blocks`].
+struct BlockTarget {
+    label: String,
+    /// The block a `break` jumps to, taking the value as its one parameter.
+    merge: Block,
+    /// `scopes.len()` before the block's own scope was pushed.
+    depth: usize,
 }
 
 /// Per-element-type array drop/retain helpers, and the other per-type helpers, generated on demand.
@@ -17541,6 +17564,7 @@ fn compile_call_expr_direct<M: Module>(
         can_tail: _,
         tail,
         stable: _,
+        blocks: _,
     } = cx;
     // Only the ordinary-call arm at the bottom can become a tail call: the
     // intrinsic arms below compile sub-expressions and then do further work with
@@ -22379,6 +22403,7 @@ fn compile_expr_inner<M: Module>(
         can_tail: _,
         tail,
         stable: _,
+        blocks: _,
     } = cx;
     // Tail position belongs to *this* expression, never automatically to what it
     // evaluates: clear it before any recursion, so a sub-expression is in tail
@@ -22455,6 +22480,73 @@ fn compile_expr_inner<M: Module>(
                 builtins.call_void(module, builder, "aipl_random_seed", &[state]);
             }
             (v, t)
+        }
+        TExprKind::Block(label, body) => {
+            // The merge block takes the block's value as `if`'s does: whichever path reaches it
+            // has handed it a reference of its own, and the result is tracked in the scope around.
+            let merge_block = builder.create_block();
+            builder.append_block_param(merge_block, types::I64);
+            let depth = scopes.len();
+            scopes.push(Vec::new());
+            cx.blocks.borrow_mut().push(BlockTarget {
+                label: label.clone(),
+                merge: merge_block,
+                depth,
+            });
+            let before = scope_depth(scopes);
+            let (body_v, body_ty) =
+                compile_expr(module, builder, Cx { tail: false, ..cx }, scopes, body)?;
+            cx.blocks.borrow_mut().pop();
+            // A body that always breaks reaches here only as dead code, with nothing to hand on.
+            if !diverges(body)
+                && needs_drop(&body_ty, structs)
+                && !move_owned_temp(scopes, before, body_v)
+            {
+                emit_retain(builder, module, builtins, structs, body_v, &body_ty);
+            }
+            drop_scope(
+                builder,
+                module,
+                builtins,
+                cx.structs,
+                scopes.pop().expect("block scope"),
+            );
+            builder.ins().jump(merge_block, &[BlockArg::Value(body_v)]);
+            builder.switch_to_block(merge_block);
+            builder.seal_block(merge_block);
+            let result = builder.block_params(merge_block)[0];
+            if needs_drop(&expr.ty, structs) {
+                scopes
+                    .last_mut()
+                    .expect("scope")
+                    .push(Tracked::new(result, &expr.ty));
+            }
+            (result, expr.ty.clone())
+        }
+        TExprKind::Break(label, value) => {
+            // Leave the block: hand it a reference to the value, release every scope opened
+            // inside it (innermost first, as a `return` does for all of them), and jump. What
+            // follows is unreachable, so a fresh dead block receives it.
+            let (merge_block, depth) = {
+                let blocks = cx.blocks.borrow();
+                let target = blocks
+                    .iter()
+                    .rev()
+                    .find(|t| t.label == *label)
+                    .expect("a break names an enclosing block");
+                (target.merge, target.depth)
+            };
+            let mark = scope_depth(scopes);
+            let (v, vty) = compile_expr(module, builder, Cx { tail: false, ..cx }, scopes, value)?;
+            if needs_drop(&vty, structs) && !move_owned_temp(scopes, mark, v) {
+                emit_retain(builder, module, builtins, structs, v, &vty);
+            }
+            release_all_scopes(builder, module, builtins, structs, &scopes[depth..]);
+            builder.ins().jump(merge_block, &[BlockArg::Value(v)]);
+            let dead = builder.create_block();
+            builder.switch_to_block(dead);
+            builder.seal_block(dead);
+            (builder.ins().iconst(types::I64, 0), ConcreteType::Unit)
         }
         TExprKind::Return(value) => {
             // Early return: evaluate the value, hand the caller a reference,

@@ -10,7 +10,7 @@ use aipl_syntax::ast::ConcreteType;
 use aipl_syntax::typed::{TExpr, TExprKind};
 use aipl_syntax::Names;
 
-use crate::early_exit::without_early_exits_typed;
+use crate::early_exit::inlinable_typed;
 use crate::typed_adapter::concrete;
 use crate::typed_util::{each_child_mut, references_name, rename_scoped, Typed};
 use crate::{ConcreteFn, InlineParam, MonoProgram};
@@ -116,8 +116,7 @@ fn build_inlined(
     at: &Typed,
     names: &mut Names,
 ) -> Typed {
-    let fbody = &without_early_exits_typed(fbody)
-        .expect("the inline gate accepted a body whose early exits cannot be rewritten");
+    let fbody = &inlinable_typed(fbody, || names.temp("block"));
     let mut map: HashMap<String, String> = HashMap::new();
     let fresh: Vec<String> = fparams
         .iter()

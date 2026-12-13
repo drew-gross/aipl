@@ -85,6 +85,7 @@ impl Names {
             TExprKind::Ident(n) => self.reserve(n),
             TExprKind::Call { callee, .. } => self.reserve(callee.name()),
             TExprKind::Let(n, ..) => self.reserve(n),
+            TExprKind::Block(label, _) => self.reserve(label),
             TExprKind::For(n, index, ..) => {
                 self.reserve(n);
                 if let Some(index) = index {

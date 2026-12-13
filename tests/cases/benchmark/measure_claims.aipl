@@ -74,7 +74,7 @@ fn decided_early(xs: i64[]) -> bool { xs.count(2) < 3 }.benchmark({
     assert(at_ten.allocations == 0);
     assert(at_ten_thousand.allocations == 0);
     assert(at_ten.instructions == at_ten_thousand.instructions);
-    assert(at_ten.instructions == 99);
+    assert(at_ten.instructions == 98);
 })
 
 // A value small enough to live in the value's own words needs no allocation:

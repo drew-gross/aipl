@@ -51,13 +51,13 @@ fn first_big(xs: i64[]) -> i64? { xs.map(stepped).find_if(is_big) }.benchmark({
     assert(on_four.allocations == 0);
     assert(on_two_hundred.allocations == 0);
     assert(on_four.instructions == on_two_hundred.instructions);
-    assert(on_two_hundred.instructions == 73);
+    assert(on_two_hundred.instructions == 67);
 
     // The unfused counterpart maps every element into an array it then reads
     // twice, and costs two orders of magnitude more.
     let unfused = measure("every element mapped", xs, first_big_twice);
     assert(unfused.bytes_allocated == 1850);
-    assert(unfused.instructions == 7768);
+    assert(unfused.instructions == 7756);
 })
 
 // Not fused: the array is bound in between, and read twice below, so it has
@@ -79,23 +79,19 @@ deallocations     8
 reallocations     7
 bytes allocated   1926
 peak live bytes   3958
-instructions      12238
-binary size       6896 bytes (code 3908, data 418, metadata 2570)
+instructions      12214
+binary size       6272 bytes (code 3592, data 418, metadata 2262)
 
-function                                                                     calls  code bytes
-__builtin_find_if$i64$lam$__test$__test_block_1$lambda1                          1         208
-__builtin_find_if$i64$lam$is_big                                                 1         208
-__builtin_map_find_if$i64$i64$lam$stepped$__test$__test_block_1$lambda2          1         216
-__builtin_map_find_if$i64$i64$lam$stepped$is_big                                 1         216
-__test$__test_block_1                                                            1        2584
-__to_str_i64$opt                                                                 4         372
-aipl_array_dec                                                                   2    external
-aipl_array_with_cap                                                              1    external
-aipl_assert                                                                      3    external
-aipl_i64_len                                                                     6    external
-aipl_test_begin                                                                  1    external
-aipl_test_end                                                                    1    external
-aipl_test_summary                                                                1    external
-aipl_write_bytes                                                                 7    external
-aipl_write_i64                                                                   3    external
-main                                                                             1         104
+function                   calls  code bytes
+__test$__test_block_1          1        3116
+__to_str_i64$opt               4         372
+aipl_array_dec                 2    external
+aipl_array_with_cap            1    external
+aipl_assert                    3    external
+aipl_i64_len                   6    external
+aipl_test_begin                1    external
+aipl_test_end                  1    external
+aipl_test_summary              1    external
+aipl_write_bytes               7    external
+aipl_write_i64                 3    external
+main                           1         104

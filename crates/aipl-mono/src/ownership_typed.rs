@@ -175,6 +175,9 @@ fn aliases_or_unsafe<T: TyRepr>(
         | TExprKind::Unit => false,
         TExprKind::Field(x, _) | TExprKind::Try(x) => is_n(x) || rec(x),
         TExprKind::Return(x) => rec_tail(x),
+        // What a block yields, or a break hands it, goes on to whatever follows the block, so it is
+        // never the function's own tail.
+        TExprKind::Block(_, x) | TExprKind::Break(_, x) => rec(x),
         TExprKind::Seq(a, b) => rec(a) || rec_tail(b),
         TExprKind::If(c, t, f) => rec(c) || rec_tail(t) || rec_tail(f),
         TExprKind::Index(base, idx) => (!is_n(base) && rec(base)) || rec(idx),

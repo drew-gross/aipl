@@ -431,6 +431,13 @@ pub enum TExprKind<T: TyRepr = Ty> {
     Unit,
     Seq(Box<TExpr<T>>, Box<TExpr<T>>),
     Return(Box<TExpr<T>>),
+    /// A labelled block, which the optimizer makes and the language cannot write: its value is the
+    /// body's, or the value of a [`TExprKind::Break`] to its label that runs first. What an
+    /// inlined body that can `return` is wrapped in, each of its `return`s becoming a break to it.
+    /// A label is unique within the function holding the block.
+    Block(String, Box<TExpr<T>>),
+    /// Leaves the innermost enclosing [`TExprKind::Block`] of that label, handing it the value.
+    Break(String, Box<TExpr<T>>),
     Lambda(Vec<TLambdaParam<T>>, Box<TExpr<T>>),
 }
 
@@ -475,7 +482,13 @@ impl<T: TyRepr> TExpr<T> {
             | K::Ident(_)
             | K::None
             | K::Unit => {}
-            K::Shim(_, _, x) | K::Field(x, _) | K::Try(x) | K::Return(x) | K::Lambda(_, x) => f(x),
+            K::Shim(_, _, x)
+            | K::Field(x, _)
+            | K::Try(x)
+            | K::Return(x)
+            | K::Block(_, x)
+            | K::Break(_, x)
+            | K::Lambda(_, x) => f(x),
             K::Seq(a, b)
             | K::Index(a, b)
             | K::Let(_, a, b, _)
@@ -531,7 +544,13 @@ impl<T: TyRepr> TExpr<T> {
             | K::Ident(_)
             | K::None
             | K::Unit => {}
-            K::Shim(_, _, x) | K::Field(x, _) | K::Try(x) | K::Return(x) | K::Lambda(_, x) => f(x),
+            K::Shim(_, _, x)
+            | K::Field(x, _)
+            | K::Try(x)
+            | K::Return(x)
+            | K::Block(_, x)
+            | K::Break(_, x)
+            | K::Lambda(_, x) => f(x),
             K::Seq(a, b)
             | K::Index(a, b)
             | K::Let(_, a, b, _)
@@ -650,6 +669,9 @@ impl<T: TyRepr> TExpr<T> {
             K::Unit => ExprKind::Unit,
             K::Seq(a, b) => ExprKind::Seq(e(a), e(b)),
             K::Return(x) => ExprKind::Return(e(x)),
+            // The surface tree has no labelled block. What is erased is a shape to be read, never
+            // a program to run, so a block is its body and a break is what it carries.
+            K::Block(_, x) | K::Break(_, x) => return e(x).as_ref().clone(),
             K::Lambda(params, body) => ExprKind::Lambda(
                 params
                     .iter()
@@ -771,6 +793,8 @@ impl<T: TyRepr> TExpr<T> {
             K::Unit => K::Unit,
             K::Seq(a, b) => K::Seq(map_one(a, f)?, map_one(b, f)?),
             K::Return(x) => K::Return(map_one(x, f)?),
+            K::Block(label, x) => K::Block(label.clone(), map_one(x, f)?),
+            K::Break(label, x) => K::Break(label.clone(), map_one(x, f)?),
             K::Lambda(params, body) => K::Lambda(
                 params
                     .iter()

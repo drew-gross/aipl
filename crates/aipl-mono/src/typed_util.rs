@@ -410,6 +410,18 @@ impl Renamer<'_> {
                     self.boxed(b, &inner),
                 )
             }
+            // A block's label is renamed with its binders, so a body copied twice into one
+            // function never holds two blocks of one name.
+            TExprKind::Block(label, body) => {
+                let mut inner = map.clone();
+                let renamed = match self.names.as_deref_mut() {
+                    Some(supply) => supply.temp("block"),
+                    None => label.clone(),
+                };
+                inner.insert(label.clone(), renamed.clone());
+                TExprKind::Block(renamed, self.boxed(body, &inner))
+            }
+            TExprKind::Break(label, value) => TExprKind::Break(sub(label), self.boxed(value, map)),
             TExprKind::Match(s, arms) => TExprKind::Match(
                 self.boxed(s, map),
                 arms.iter().map(|a| self.arm(a, map)).collect(),

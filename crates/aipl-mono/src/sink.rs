@@ -227,6 +227,7 @@ pub(crate) fn can_defer_typed<T: TyRepr>(value: &TExpr<T>, blocked: &HashSet<Str
             &e.kind,
             TExprKind::Try(_)
                 | TExprKind::Return(_)
+                | TExprKind::Break(..)
                 | TExprKind::Assign(..)
                 | TExprKind::For(..)
                 | TExprKind::While(..)
