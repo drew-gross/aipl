@@ -118,9 +118,18 @@ fn is_empty_start(e: &Typed) -> bool {
     }
 }
 
-/// Whether `e` is a loop that builds an array by pushes, the form [`merged`] takes a producer in.
-pub(crate) fn builds_by_pushes(e: &Typed) -> bool {
-    producer_of(e).is_some()
+/// Whether `e` is a loop that builds an array by pushes and could be merged into the loop that
+/// walks it: its loop holds no other loop and nothing in it is an effect.
+pub(crate) fn builds_by_pushes(e: &Typed, blocked: &HashSet<String>) -> bool {
+    producer_of(e).is_some() && !walks_inside(e) && !reaches_blocked_typed(e, blocked)
+}
+
+/// Whether a loop stands inside another loop in `e`.
+fn walks_inside(e: &Typed) -> bool {
+    match &e.kind {
+        TExprKind::For(_, _, _, body) => walks(body),
+        _ => any_child(e, walks_inside),
+    }
 }
 
 fn producer_of(e: &Typed) -> Option<Producer<'_>> {

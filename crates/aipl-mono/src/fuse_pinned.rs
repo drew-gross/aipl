@@ -769,6 +769,11 @@ pub(crate) fn chain_row(inner: &Callee, outer: &Callee) -> Option<&'static Calle
         .map(|(_, _, into)| into)
 }
 
+/// Whether `callee` is one half of a row of the chain table.
+pub(crate) fn in_chain_table(callee: &Callee) -> bool {
+    CHAINS.iter().any(|(i, o, _)| i == callee || o == callee)
+}
+
 fn stage_row(stage: &Callee) -> Option<&'static Callee> {
     STAGES
         .iter()

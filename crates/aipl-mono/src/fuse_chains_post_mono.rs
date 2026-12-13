@@ -69,6 +69,11 @@ fn drop_alias(e: &mut Typed, elements: &HashSet<String>, reads: &HashSet<String>
     let TExprKind::Ident(original) = &value.kind else {
         return;
     };
+    // Only for the sake of a fusion: any other alias is left as it is.
+    if !matches!(&body.kind, TExprKind::Call { callee, .. } if crate::fuse_pinned::in_chain_table(callee))
+    {
+        return;
+    }
     if !elements.contains(original.as_str()) && !reads.contains(original.as_str()) {
         return;
     }

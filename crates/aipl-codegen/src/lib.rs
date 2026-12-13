@@ -3741,7 +3741,8 @@ fn lower_program(
         // see both loops in one body. Every round: a function becomes loop-shaped once a `match` on a
         // constant has been folded (`fold`'s direction), which the pass after this one does.
         Pass::whole_program("inline_loop_shaped_post_mono", {
-            move |program| aipl_mono::inline_loop_shaped_post_mono(program, &entry_set)
+            let effectful = effectful.clone();
+            move |program| aipl_mono::inline_loop_shaped_post_mono(program, &entry_set, &effectful)
         }),
         // A loop that builds an array, merged into the loop that walks it, over the pipelines the
         // inlining above put into one body.

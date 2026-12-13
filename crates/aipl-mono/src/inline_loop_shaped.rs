@@ -37,7 +37,9 @@ struct Loop {
 pub fn inline_loop_shaped_post_mono(
     program: &MonoProgram,
     entries: &HashSet<String>,
+    builtin_effects: &HashSet<String>,
 ) -> MonoProgram {
+    let blocked = crate::sink::undeferrable_fns_post_mono(program, builtin_effects);
     let mut program = program.clone();
     let loops = loops_of(&program);
     if loops.is_empty() {
@@ -56,6 +58,7 @@ pub fn inline_loop_shaped_post_mono(
             false,
             &mut HashSet::new(),
             &loops,
+            &blocked,
             &g.name,
             &mut names,
             &mut used,
@@ -286,18 +289,20 @@ fn rewrite(
     feeds: bool,
     fed: &mut HashSet<String>,
     loops: &HashMap<String, Loop>,
+    blocked: &HashSet<String>,
     within: &str,
     names: &mut Names,
     used: &mut HashSet<String>,
 ) {
     // A local bound to a loop's result that a loop below walks, and only walks.
     if let TExprKind::Let(name, value, body, false) = &mut e.kind {
-        if (loop_call(value, loops).is_some() || crate::merge_loops::builds_by_pushes(value))
+        if (loop_call(value, loops).is_some()
+            || crate::merge_loops::builds_by_pushes(value, blocked))
             && walked_once(body, name, loops)
         {
-            rewrite(value, true, fed, loops, within, names, used);
+            rewrite(value, true, fed, loops, blocked, within, names, used);
             fed.insert(name.clone());
-            rewrite(body, false, fed, loops, within, names, used);
+            rewrite(body, false, fed, loops, blocked, within, names, used);
             return;
         }
     }
@@ -307,7 +312,7 @@ fn rewrite(
                 TExprKind::Ident(n) => fed.contains(n),
                 _ => {
                     loop_call(&args[found.walked], loops).is_some()
-                        || crate::merge_loops::builds_by_pushes(&args[found.walked])
+                        || crate::merge_loops::builds_by_pushes(&args[found.walked], blocked)
                 }
             },
             _ => false,
@@ -316,7 +321,16 @@ fn rewrite(
         if (feeds || walked_by_a_loop) && found.function.name != within {
             if let TExprKind::Call { args, .. } = &mut e.kind {
                 for (i, arg) in args.iter_mut().enumerate() {
-                    rewrite(arg, i == found.walked, fed, loops, within, names, used);
+                    rewrite(
+                        arg,
+                        i == found.walked,
+                        fed,
+                        loops,
+                        blocked,
+                        within,
+                        names,
+                        used,
+                    );
                 }
             }
             let TExprKind::Call { args, .. } = &e.kind else {
@@ -328,6 +342,6 @@ fn rewrite(
         }
     }
     each_child_mut(e, &mut |child| {
-        rewrite(child, false, fed, loops, within, names, used)
+        rewrite(child, false, fed, loops, blocked, within, names, used)
     });
 }
