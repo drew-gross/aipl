@@ -324,27 +324,28 @@ fn replace_push(
     ok
 }
 
-/// The `()` that ends the last step of a loop body, when the step sits where nothing branches:
-/// the body's value is discarded, so the constant is only an instruction per element.
-fn drop_discarded_unit(e: &mut Typed) {
+/// The `()` that ends the last step of a loop body, when the body's value is discarded: the constant
+/// is only an instruction per element. `keep_type` is set where the value is not discarded after all
+/// (an `if` arm must still agree with the other), so only a step that is already `()` loses its tail.
+fn drop_discarded_unit(e: &mut Typed, keep_type: bool) {
     match &mut e.kind {
-        TExprKind::Seq(first, last) if last.kind == TExprKind::Unit => {
+        TExprKind::Seq(first, last)
+            if last.kind == TExprKind::Unit && (!keep_type || first.ty == ConcreteType::Unit) =>
+        {
             let first = std::mem::replace(
                 &mut **first,
                 TExpr::new(TExprKind::Unit, ConcreteType::Unit, 0..0),
             );
             *e = first;
+            drop_discarded_unit(e, keep_type);
         }
-        TExprKind::Seq(_, last) => drop_discarded_unit(last),
-        TExprKind::Let(_, _, body, _) | TExprKind::Block(_, body) => drop_discarded_unit(body),
-        // Both arms must still agree on a type, so only a step that is already `()` loses its tail.
+        TExprKind::Seq(_, last) => drop_discarded_unit(last, keep_type),
+        TExprKind::Let(_, _, body, _) | TExprKind::Block(_, body) => {
+            drop_discarded_unit(body, keep_type)
+        }
         TExprKind::If(_, then, els) => {
             for arm in [then, els] {
-                if matches!(&arm.kind, TExprKind::Seq(first, last)
-                    if last.kind == TExprKind::Unit && first.ty == ConcreteType::Unit)
-                {
-                    drop_discarded_unit(arm);
-                }
+                drop_discarded_unit(arm, true);
             }
         }
         _ => {}
@@ -503,7 +504,7 @@ fn merged(e: &Typed, facts: &Program) -> Option<Typed> {
     if mentions_free(&new_body, producer.name) {
         return None;
     }
-    drop_discarded_unit(&mut new_body);
+    drop_discarded_unit(&mut new_body, false);
     let mut new_walk = producer.walk.clone();
     new_walk.kind = TExprKind::For(
         producer_element.clone(),
