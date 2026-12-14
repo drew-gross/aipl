@@ -9,6 +9,7 @@
 
 import {
     equal as ==,
+    first,
     greater_than as >,
     len,
     map,
@@ -92,8 +93,8 @@ test({
 })
 
 benchmark({
-    let first = measure("first use", 0, |_| SQUARES.len());
-    let second = measure("second use", 0, |_| SQUARES.len());
+    let first = measure("first use", 0, |_| SQUARES.first());
+    let second = measure("second use", 0, |_| SQUARES.first());
     assert(second.allocations == 0);
     assert(first.allocations > second.allocations);
 })

@@ -310,7 +310,10 @@ fn count_of(
             }
             Callee::MapJoin => sum_of_parts(whole, args, empty, blocked, names),
             Callee::ValueOr => optional_count(whole, args, empty, blocked, names),
-            _ if callee.preserves_length() && *callee != Callee::Map => {
+            // A `map` over an optional is `optional_count`'s: its length is not its source's.
+            _ if callee.preserves_length()
+                && !(*callee == Callee::Map && !matches!(args[0].ty, Ty::Array(_))) =>
+            {
                 let [xs, fns @ ..] = args.as_slice() else {
                     return None;
                 };

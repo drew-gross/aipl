@@ -344,8 +344,6 @@ fn drop_discarded_unit(e: &mut Typed) {
                     if last.kind == TExprKind::Unit && first.ty == ConcreteType::Unit)
                 {
                     drop_discarded_unit(arm);
-                } else if !matches!(&arm.kind, TExprKind::Seq(..)) {
-                    drop_discarded_unit(arm);
                 }
             }
         }

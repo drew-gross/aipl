@@ -60,6 +60,7 @@ pub fn inline_loop_shaped_post_mono(
         rewrite(
             &mut body,
             false,
+            false,
             &mut HashSet::new(),
             &loops,
             &blocked,
@@ -207,6 +208,138 @@ fn map_in_place_as_pushes(body: &Typed) -> Option<Typed> {
     ))
 }
 
+/// The push loop an in-place `filter` instance stands for: the kept elements pushed onto a new
+/// array instead of compacted over the receiver's own buffer.
+///
+/// `None` when `body` is not exactly what the monomorphizer writes for an in-place `filter`.
+fn filter_in_place_as_pushes(body: &Typed) -> Option<Typed> {
+    let TExprKind::Let(buffer, writable, rest, true) = &body.kind else {
+        return None;
+    };
+    let TExprKind::Call {
+        callee: Callee::ArrWritable,
+        args,
+        ..
+    } = &writable.kind
+    else {
+        return None;
+    };
+    let [receiver] = args.as_slice() else {
+        return None;
+    };
+    let TExprKind::Let(_, _, rest, true) = &rest.kind else {
+        return None;
+    };
+    let TExprKind::Seq(walk, after) = &rest.kind else {
+        return None;
+    };
+    let TExprKind::Seq(truncate, _) = &after.kind else {
+        return None;
+    };
+    if !matches!(
+        &truncate.kind,
+        TExprKind::Call {
+            callee: Callee::FilterTruncate,
+            ..
+        }
+    ) {
+        return None;
+    }
+    let TExprKind::For(element, None, walked, step) = &walk.kind else {
+        return None;
+    };
+    if walked.kind != TExprKind::Ident(buffer.clone()) {
+        return None;
+    }
+    let TExprKind::If(keep, kept, _) = &step.kind else {
+        return None;
+    };
+    let TExprKind::Seq(keep_call, _) = &kept.kind else {
+        return None;
+    };
+    let TExprKind::Call {
+        callee: Callee::FilterKeep,
+        args,
+        ..
+    } = &keep_call.kind
+    else {
+        return None;
+    };
+    let [_, _, kept_element] = args.as_slice() else {
+        return None;
+    };
+    let result = body.ty.clone();
+    let node = |kind: TExprKind<ConcreteType>, ty: ConcreteType| {
+        let mut out = TExpr::new(kind, ty, body.span.clone());
+        out.derived = true;
+        out
+    };
+    let built = || node(TExprKind::Ident(buffer.clone()), result.clone());
+    let pushed = node(
+        TExprKind::Call {
+            callee: Callee::Push,
+            type_args: Vec::new(),
+            args: vec![built(), kept_element.clone()],
+            method_style: true,
+        },
+        result.clone(),
+    );
+    let push_step = node(
+        TExprKind::Assign(
+            Box::new(built()),
+            Box::new(pushed),
+            Box::new(node(TExprKind::Unit, ConcreteType::Unit)),
+        ),
+        ConcreteType::Unit,
+    );
+    let step = node(
+        TExprKind::If(
+            keep.clone(),
+            Box::new(push_step),
+            Box::new(node(TExprKind::Unit, ConcreteType::Unit)),
+        ),
+        ConcreteType::Unit,
+    );
+    let walk = node(
+        TExprKind::For(
+            element.clone(),
+            None,
+            Box::new(receiver.clone()),
+            Box::new(step),
+        ),
+        ConcreteType::Unit,
+    );
+    let whole = node(
+        TExprKind::Seq(Box::new(walk), Box::new(built())),
+        result.clone(),
+    );
+    Some(node(
+        TExprKind::Let(
+            buffer.clone(),
+            Box::new(node(
+                TExprKind::Call {
+                    callee: Callee::WithCapacity,
+                    type_args: Vec::new(),
+                    args: vec![node(
+                        TExprKind::Call {
+                            callee: Callee::Len,
+                            type_args: Vec::new(),
+                            args: vec![receiver.clone()],
+                            method_style: false,
+                        },
+                        ConcreteType::Primitive(Primitive::U64),
+                    )],
+                    method_style: false,
+                },
+                result.clone(),
+            )),
+            Box::new(whole),
+            true,
+        ),
+        result,
+    ))
+}
+
 fn loops_of(program: &MonoProgram) -> HashMap<String, Loop> {
     let binders = collect_binders_mono(program);
     program
@@ -224,7 +357,8 @@ fn loops_of(program: &MonoProgram) -> HashMap<String, Loop> {
         .filter_map(|f| {
             // What would be copied into a caller: an in-place `map` as the loop it stands for.
             let body = match crate::typed_util::contains_inplace_hof_intrinsic(&f.body) {
-                true => map_in_place_as_pushes(&f.body)?,
+                true => map_in_place_as_pushes(&f.body)
+                    .or_else(|| filter_in_place_as_pushes(&f.body))?,
                 false => (*f.body).clone(),
             };
             let higher_order = f
@@ -303,11 +437,42 @@ fn walked_once<'a>(e: &Typed, name: &str, loops: &'a HashMap<String, Loop>) -> b
     mentions_of(e, name) == 1 && finds(e, name, loops)
 }
 
+/// Whether the local `name`, which nothing else in `e` mentions, is walked by a `for` of `e`.
+fn walked_once_by_for(e: &Typed, name: &str) -> bool {
+    fn finds(e: &Typed, name: &str) -> bool {
+        if let TExprKind::For(_, None, walked, _) = &e.kind {
+            if matches!(&walked.kind, TExprKind::Ident(n) if n == name) {
+                return true;
+            }
+        }
+        crate::typed_util::any_child(e, |c| finds(c, name))
+    }
+    // The one walk, and any number of reads of its length: the output's size hint.
+    fn reads(e: &Typed, name: &str) -> usize {
+        if let TExprKind::Call {
+            callee: Callee::Len,
+            args,
+            ..
+        } = &e.kind
+        {
+            if matches!(args.as_slice(), [a] if matches!(&a.kind, TExprKind::Ident(n) if n == name))
+            {
+                return 0;
+            }
+        }
+        let mut total = usize::from(matches!(&e.kind, TExprKind::Ident(n) if n == name));
+        crate::typed_util::each_child(e, &mut |c| total += reads(c, name));
+        total
+    }
+    reads(e, name) == 1 && finds(e, name)
+}
+
 /// Inline the loops in pipelines under `e`. `feeds` says `e` is the array another loop, itself
-/// being inlined, walks; `fed` holds the locals bound to a loop's call that a loop below walks.
+/// being inlined, walks, and `plain_consumer` that this other loop is not an in-place one; `fed` holds the locals bound to a loop's call that a loop below walks.
 fn rewrite(
     e: &mut Typed,
     feeds: bool,
+    plain_consumer: bool,
     fed: &mut HashSet<String>,
     loops: &HashMap<String, Loop>,
     blocked: &HashSet<String>,
@@ -317,13 +482,17 @@ fn rewrite(
 ) {
     // A local bound to a loop's result that a loop below walks, and only walks.
     if let TExprKind::Let(name, value, body, false) = &mut e.kind {
+        // An in-place producer is also taken when what walks it is a loop already in the body: a
+        // consumer that was inlined earlier, which has no buffer of its own to write over.
+        let plain_walk = || loop_call(value, loops).is_some() && walked_once_by_for(body, name);
         if (loop_call(value, loops).is_some_and(|l| !l.in_place)
             || crate::merge_loops::builds_by_pushes(value, blocked))
             && walked_once(body, name, loops)
+            || plain_walk()
         {
-            rewrite(value, true, fed, loops, blocked, within, names, used);
+            rewrite(value, true, true, fed, loops, blocked, within, names, used);
             fed.insert(name.clone());
-            rewrite(body, false, fed, loops, blocked, within, names, used);
+            rewrite(body, false, false, fed, loops, blocked, within, names, used);
             return;
         }
     }
@@ -331,8 +500,11 @@ fn rewrite(
         let walked_by_a_loop = match &e.kind {
             TExprKind::Call { args, .. } => match &args[found.walked].kind {
                 TExprKind::Ident(n) => fed.contains(n),
+                // An in-place producer is one a plain consumer takes the loop of: the pair is one
+                // loop with no array between, where the producer alone compacts the array it is given.
                 _ => {
-                    loop_call(&args[found.walked], loops).is_some_and(|l| !l.in_place)
+                    loop_call(&args[found.walked], loops)
+                        .is_some_and(|l| !l.in_place || !found.in_place)
                         || crate::merge_loops::builds_by_pushes(&args[found.walked], blocked)
                 }
             },
@@ -340,7 +512,7 @@ fn rewrite(
         };
         // Not into itself: its own body is the one being copied.
         let wanted = match found.in_place {
-            true => walked_by_a_loop,
+            true => walked_by_a_loop || (feeds && plain_consumer),
             false => feeds || walked_by_a_loop,
         };
         if wanted && found.function.name != within {
@@ -349,6 +521,7 @@ fn rewrite(
                     rewrite(
                         arg,
                         i == found.walked,
+                        !found.in_place,
                         fed,
                         loops,
                         blocked,
@@ -367,6 +540,8 @@ fn rewrite(
         }
     }
     each_child_mut(e, &mut |child| {
-        rewrite(child, false, fed, loops, blocked, within, names, used)
+        rewrite(
+            child, false, false, fed, loops, blocked, within, names, used,
+        )
     });
 }

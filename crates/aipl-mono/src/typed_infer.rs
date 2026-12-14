@@ -1907,17 +1907,28 @@ pub(crate) fn arg_shapes_of(args: &[TExpr<ConcreteType>]) -> Vec<ArgShape> {
 }
 
 /// Whether a value is a fresh heap value: built here or returned by a call, possibly at the end of
-/// a chain of statements.
+/// a chain of statements. A chain may also end in a local it declared itself (`{ let xs = ..; ..;
+/// xs }`, what inlining a function that builds and returns an array leaves): the block's value is
+/// a reference of its own once the local goes out of scope.
 pub(crate) fn fresh_tail(e: &TExpr<ConcreteType>) -> bool {
+    fresh_tail_declaring(e, &mut Vec::new())
+}
+
+fn fresh_tail_declaring<'a>(e: &'a TExpr<ConcreteType>, declared: &mut Vec<&'a str>) -> bool {
     match &e.kind {
         TExprKind::ArrayLit(_)
         | TExprKind::SetLit(..)
         | TExprKind::DictLit(_)
         | TExprKind::Construct(..)
         | TExprKind::Call { .. } => true,
-        TExprKind::Let(_, _, body, _) | TExprKind::Seq(_, body) | TExprKind::Assign(_, _, body) => {
-            fresh_tail(body)
+        TExprKind::Let(name, _, body, _) => {
+            declared.push(name);
+            fresh_tail_declaring(body, declared)
         }
+        TExprKind::Seq(_, body) | TExprKind::Assign(_, _, body) => {
+            fresh_tail_declaring(body, declared)
+        }
+        TExprKind::Ident(name) => declared.contains(&name.as_str()),
         _ => false,
     }
 }
