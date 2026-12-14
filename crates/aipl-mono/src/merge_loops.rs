@@ -132,15 +132,10 @@ fn is_empty_start(e: &Typed) -> bool {
 /// Whether `e` is a loop that builds an array by pushes and could be merged into the loop that
 /// walks it: its loop holds no other loop and nothing in it is an effect.
 pub(crate) fn builds_by_pushes(e: &Typed, blocked: &HashSet<String>) -> bool {
-    producer_of(e).is_some() && !walks_inside(e) && !reaches_blocked_typed(e, blocked)
-}
-
-/// Whether a loop stands inside another loop in `e`.
-fn walks_inside(e: &Typed) -> bool {
-    match &e.kind {
-        TExprKind::For(_, _, _, body) => walks(body),
-        _ => any_child(e, walks_inside),
-    }
+    producer_of(e).is_some_and(|p| {
+        matches!(&p.walk.kind, TExprKind::For(_, _, _, body)
+            if !pushes_inside_a_loop(body, p.name, false) && !leaves_its_body(body, &mut Vec::new()))
+    }) && !reaches_blocked_typed(e, blocked)
 }
 
 fn producer_of(e: &Typed) -> Option<Producer<'_>> {
@@ -267,9 +262,9 @@ fn drop_size_hint(e: &mut Typed, walked: &str, size_from: Option<&Typed>) {
     each_child_mut(e, &mut |c| drop_size_hint(c, walked, size_from));
 }
 
-/// Whether `e` pushes onto `acc` on every path through it, with nothing in between that branches
-/// or leaves.
-fn pushes_once_per_step(e: &Typed, acc: &str) -> bool {
+/// Whether `e` pushes onto `acc` at most once whatever path it takes, with nothing in it that loops
+/// or leaves: the array it builds is no longer than the number of steps.
+fn pushes_at_most_once_per_step(e: &Typed, acc: &str) -> bool {
     match &e.kind {
         TExprKind::Assign(target, value, _) => {
             target.kind == TExprKind::Ident(acc.into())
@@ -281,9 +276,16 @@ fn pushes_once_per_step(e: &Typed, acc: &str) -> bool {
                     }
                 )
         }
-        TExprKind::Let(_, _, body, _) => pushes_once_per_step(body, acc),
+        TExprKind::Let(_, _, body, _) => pushes_at_most_once_per_step(body, acc),
         TExprKind::Seq(first, second) => {
-            pushes_once_per_step(first, acc) || pushes_once_per_step(second, acc)
+            // The push is in one half and the other does not touch `acc`.
+            (pushes_at_most_once_per_step(first, acc) && !mentions_free(second, acc))
+                || (pushes_at_most_once_per_step(second, acc) && !mentions_free(first, acc))
+        }
+        TExprKind::If(_, then, els) => {
+            (pushes_at_most_once_per_step(then, acc) || !mentions_free(then, acc))
+                && (pushes_at_most_once_per_step(els, acc) || !mentions_free(els, acc))
+                && (mentions_free(then, acc) || mentions_free(els, acc))
         }
         _ => false,
     }
@@ -335,16 +337,47 @@ fn drop_discarded_unit(e: &mut Typed) {
         }
         TExprKind::Seq(_, last) => drop_discarded_unit(last),
         TExprKind::Let(_, _, body, _) | TExprKind::Block(_, body) => drop_discarded_unit(body),
+        // Both arms must still agree on a type, so only a step that is already `()` loses its tail.
+        TExprKind::If(_, then, els) => {
+            for arm in [then, els] {
+                if matches!(&arm.kind, TExprKind::Seq(first, last)
+                    if last.kind == TExprKind::Unit && first.ty == ConcreteType::Unit)
+                {
+                    drop_discarded_unit(arm);
+                } else if !matches!(&arm.kind, TExprKind::Seq(..)) {
+                    drop_discarded_unit(arm);
+                }
+            }
+        }
         _ => {}
     }
 }
 
-fn has_exit(e: &Typed) -> bool {
-    matches!(e.kind, TExprKind::Break(..) | TExprKind::Return(_)) || any_child(e, has_exit)
+/// Whether the push onto `acc` in `e` is under a loop of `e`'s own: a step that pushes any number of
+/// times is not one a consumer's step can take the place of.
+fn pushes_inside_a_loop(e: &Typed, acc: &str, in_loop: bool) -> bool {
+    if let TExprKind::Assign(target, ..) = &e.kind {
+        if target.kind == TExprKind::Ident(acc.into()) {
+            return in_loop;
+        }
+    }
+    let inside = in_loop || matches!(e.kind, TExprKind::For(..) | TExprKind::While(..));
+    any_child(e, |c| pushes_inside_a_loop(c, acc, inside))
 }
 
-fn walks(e: &Typed) -> bool {
-    matches!(e.kind, TExprKind::For(..) | TExprKind::While(..)) || any_child(e, walks)
+/// Whether `e` returns, or breaks out of a block that `e` does not hold.
+fn leaves_its_body(e: &Typed, blocks: &mut Vec<String>) -> bool {
+    match &e.kind {
+        TExprKind::Return(_) => true,
+        TExprKind::Break(label, _) => !blocks.contains(label),
+        TExprKind::Block(label, body) => {
+            blocks.push(label.clone());
+            let leaves = leaves_its_body(body, blocks);
+            blocks.pop();
+            leaves
+        }
+        _ => any_child(e, |c| leaves_its_body(c, blocks)),
+    }
 }
 
 fn uses_try_or_closure(e: &Typed) -> bool {
@@ -363,7 +396,7 @@ fn merged(e: &Typed, facts: &Program) -> Option<Typed> {
     let mut consumer = (**consumer).clone();
     let size_from = match &producer.walk.kind {
         TExprKind::For(_, None, source, body)
-            if pushes_once_per_step(body, producer.name) && producer.is_presized() =>
+            if pushes_at_most_once_per_step(body, producer.name) && producer.is_presized() =>
         {
             Some(&**source)
         }
@@ -386,11 +419,14 @@ fn merged(e: &Typed, facts: &Program) -> Option<Typed> {
     // What the two loops may contain.
     let mut consumer_assigns = HashSet::new();
     assigned_names(consumer_body, &mut consumer_assigns);
-    if walks(consumer_body)
-        || uses_try_or_closure(consumer_body)
+    let mut consumer_declared: HashSet<&str> = HashSet::new();
+    collect_body_binders(consumer_body, &mut |n| {
+        consumer_declared.insert(n);
+    });
+    if uses_try_or_closure(consumer_body)
         || consumer_assigns
             .iter()
-            .any(|n| !state.contains(&n.as_str()))
+            .any(|n| !state.contains(&n.as_str()) && !consumer_declared.contains(n.as_str()))
     {
         return None;
     }
@@ -400,14 +436,18 @@ fn merged(e: &Typed, facts: &Program) -> Option<Typed> {
             producer_state.insert(n);
         }
     }
+    let mut producer_declared: HashSet<&str> = HashSet::new();
+    collect_body_binders(producer_body, &mut |n| {
+        producer_declared.insert(n);
+    });
     let mut producer_assigns = HashSet::new();
     assigned_names(producer_body, &mut producer_assigns);
-    if walks(producer_body)
+    if pushes_inside_a_loop(producer_body, producer.name, false)
         || uses_try_or_closure(producer_body)
-        || has_exit(producer_body)
-        || producer_assigns
-            .iter()
-            .any(|n| !producer_state.contains(n.as_str()))
+        || leaves_its_body(producer_body, &mut Vec::new())
+        || producer_assigns.iter().any(|n| {
+            !producer_state.contains(n.as_str()) && !producer_declared.contains(n.as_str())
+        })
         || producer
             .setup
             .iter()
@@ -416,7 +456,7 @@ fn merged(e: &Typed, facts: &Program) -> Option<Typed> {
     {
         return None;
     }
-    let exits_early = has_exit(consumer_body);
+    let exits_early = leaves_its_body(consumer_body, &mut Vec::new());
 
     // Effects and termination, over both loops whole: the order of their steps changes.
     if reaches_blocked_typed(producer_expr, &facts.blocked)

@@ -553,6 +553,28 @@ fn predicate_emptiness(whole: &P, blocked: &HashSet<String>) -> Option<P> {
         return None;
     };
     let (source, stage) = Stage::of(stage_callee, inner_args)?;
+    // A `map` keeps how many elements there are, so the question is the one its filter answers.
+    let (source, stage_type_args, stage) = match stage {
+        Stage::Map { f } => {
+            let TExprKind::Call {
+                callee: Callee::Filter,
+                type_args,
+                args,
+                ..
+            } = &source.kind
+            else {
+                return None;
+            };
+            let [filtered, p] = args.as_slice() else {
+                return None;
+            };
+            if !is_pure(f, blocked) {
+                return None;
+            }
+            (filtered, type_args, Stage::Filter { p })
+        }
+        stage => (source, stage_type_args, stage),
+    };
     let (Stage::Filter { p } | Stage::FilterMap { p, .. }) = &stage else {
         return None;
     };

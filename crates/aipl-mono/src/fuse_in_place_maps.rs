@@ -27,7 +27,7 @@ pub fn fuse_in_place_maps_post_mono(
     let in_place: HashMap<String, ConcreteFn> = program
         .fns
         .iter()
-        .filter(|f| applied_of(&f.body).is_some())
+        .filter(|f| applied_of(&f.body).is_some() || filter_sites(&mut (*f.body).clone()).is_some())
         .map(|f| (f.name.clone(), f.clone()))
         .collect();
     if in_place.len() < 2 {
@@ -183,24 +183,47 @@ fn fuse(
     else {
         return changed;
     };
-    // Both are in-place maps, and the second reads nothing of the first but what it wrote.
-    let (Some(applied_first), Some(applied_second)) =
-        (applied_of(&first.body), applied_of(&second.body))
-    else {
-        return changed;
-    };
     if first.params.iter().any(|p| p.mutable) || second.params.iter().any(|p| p.mutable) {
         return changed;
     }
     *count += 1;
     let suffix = format!("$c{count}");
-    // The second function's own names, moved out of the first's way: its element is what the
-    // first wrote, and its other parameters are the values its step captures.
-    let mut renames: HashMap<String, String> = HashMap::new();
-    let Some((_, second_element)) = applied_and_element(&second.body) else {
+    // The second reads nothing of the first but what it wrote.
+    let fused = match applied_of(&first.body) {
+        Some(_) => map_then_map(first, second, &suffix),
+        None => filter_then_map(first, second, &suffix),
+    };
+    let Some(fused) = fused else {
+        *count -= 1;
         return changed;
     };
-    renames.insert(second_element.to_string(), format!("$e{suffix}"));
+    let name = fused.name.clone();
+    // The call: what the first was called with, then what the second's step captures.
+    let mut call_args = inner_args.clone();
+    call_args.extend(args.iter().skip(1).cloned());
+    let kind = TExprKind::Call {
+        callee: Callee::resolve(name),
+        type_args: Vec::new(),
+        args: call_args,
+        method_style: false,
+    };
+    *e = crate::typed_util::Typed::rebuilt(kind, e.ty.clone(), e);
+    made.push(fused);
+    true
+}
+
+/// The second function's own names, moved out of the first's way: its element is what the first
+/// wrote, and its other parameters are the values its step captures. Returns the parameters of
+/// the function that does both and the second's step under its new names.
+fn second_step(
+    first: &ConcreteFn,
+    second: &ConcreteFn,
+    element: &str,
+    suffix: &str,
+) -> Option<(Vec<crate::ConcreteParam>, Typed)> {
+    let (applied, second_element) = applied_and_element(&second.body)?;
+    let mut renames: HashMap<String, String> = HashMap::new();
+    renames.insert(second_element.to_string(), element.to_string());
     let mut params = first.params.clone();
     for p in second.params.iter().skip(1) {
         let renamed = format!("{}{suffix}", p.name);
@@ -209,24 +232,38 @@ fn fuse(
         moved.name = renamed;
         params.push(moved);
     }
-    let mut step = applied_second.clone();
+    let mut step = applied.clone();
     rename(&mut step, &renames);
+    Some((params, step))
+}
+
+fn with_effects_of(mut fused: ConcreteFn, second: &ConcreteFn) -> ConcreteFn {
+    for effect in &second.effects {
+        if !fused.effects.contains(effect) {
+            fused.effects.push(effect.clone());
+        }
+    }
+    fused
+}
+
+/// An in-place `map` then another: the first's slot write, with the second's step applied to what
+/// it writes.
+fn map_then_map(first: &ConcreteFn, second: &ConcreteFn, suffix: &str) -> Option<ConcreteFn> {
+    let (params, step) = second_step(first, second, &format!("$e{suffix}"), suffix)?;
+    let applied_first = applied_of(&first.body)?;
     let middle = format!("$middle{suffix}");
     let result_ty = second.return_ty.clone();
     let step_ty = step.ty.clone();
     let span = applied_first.span.clone();
-    let first_ty = applied_first.ty.clone();
     let element_ty = match &second.params[0].ty {
         aipl_syntax::ast::ConcreteType::Array(inner) => (**inner).clone(),
-        _ => return changed,
+        _ => return None,
     };
     let mut body = (*first.body).clone();
     if let Some(finished) = finished_mut(&mut body) {
         finished.ty = result_ty.clone().unwrap_or(finished.ty.clone());
     }
-    let Some(slot) = applied_mut(&mut body) else {
-        return changed;
-    };
+    let slot = applied_mut(&mut body)?;
     let inner_step = slot.clone();
     let bind_element = typed(
         TExprKind::Let(
@@ -247,34 +284,97 @@ fn fuse(
         step_ty,
         span,
     );
-    let _ = first_ty;
-    let name = format!("{}{suffix}", first.name);
-    let mut fused = ConcreteFn {
-        name: name.clone(),
-        visibility: first.visibility.clone(),
-        params,
-        effects: first.effects.clone(),
-        effects_by_type: first.effects_by_type,
-        return_ty: result_ty,
-        body: Arc::new(body),
+    Some(with_effects_of(
+        ConcreteFn {
+            name: format!("{}{suffix}", first.name),
+            visibility: first.visibility.clone(),
+            params,
+            effects: first.effects.clone(),
+            effects_by_type: first.effects_by_type,
+            return_ty: result_ty,
+            body: Arc::new(body),
+        },
+        second,
+    ))
+}
+
+/// The pieces of an in-place `filter`'s body: the call that keeps an element, the array it ends
+/// with, and the name the walk gives each element.
+fn filter_sites(body: &mut Typed) -> Option<(&mut Typed, &mut Typed, String)> {
+    let TExprKind::Let(_, _, rest, _) = &mut body.kind else {
+        return None;
     };
-    for effect in &second.effects {
-        if !fused.effects.contains(effect) {
-            fused.effects.push(effect.clone());
+    let TExprKind::Let(_, _, rest, _) = &mut rest.kind else {
+        return None;
+    };
+    let TExprKind::Seq(each, after) = &mut rest.kind else {
+        return None;
+    };
+    let TExprKind::For(element, None, _, step) = &mut each.kind else {
+        return None;
+    };
+    let element = element.clone();
+    let TExprKind::If(_, kept, _) = &mut step.kind else {
+        return None;
+    };
+    let TExprKind::Seq(keep, _) = &mut kept.kind else {
+        return None;
+    };
+    if !matches!(
+        &keep.kind,
+        TExprKind::Call {
+            callee: Callee::FilterKeep,
+            ..
         }
+    ) {
+        return None;
     }
-    // The call: what the first was called with, then what the second's step captures.
-    let mut call_args = inner_args.clone();
-    call_args.extend(args.iter().skip(1).cloned());
-    let kind = TExprKind::Call {
-        callee: Callee::resolve(name),
-        type_args: Vec::new(),
-        args: call_args,
-        method_style: false,
+    let TExprKind::Seq(_, last) = &mut after.kind else {
+        return None;
     };
-    *e = crate::typed_util::Typed::rebuilt(kind, e.ty.clone(), e);
-    made.push(fused);
-    true
+    Some((keep, last, element))
+}
+
+/// An in-place `filter` then an in-place `map`: the compaction of the first, writing the second's
+/// step of each kept element into its slot, which is what an in-place `filter_map` is.
+fn filter_then_map(first: &ConcreteFn, second: &ConcreteFn, suffix: &str) -> Option<ConcreteFn> {
+    let mut body = (*first.body).clone();
+    let (keep, last, element) = filter_sites(&mut body)?;
+    let (params, step) = second_step(first, second, &element, suffix)?;
+    let result_ty = second.return_ty.clone()?;
+    let TExprKind::Call { callee, args, .. } = &mut keep.kind else {
+        return None;
+    };
+    *callee = Callee::MapSet;
+    let [array, position, old] = args.as_slice() else {
+        return None;
+    };
+    let args_now = vec![array.clone(), position.clone(), step, old.clone()];
+    *args = args_now;
+    let span = last.span.clone();
+    let array = last.clone();
+    *last = typed(
+        TExprKind::Call {
+            callee: Callee::MapResult,
+            type_args: Vec::new(),
+            args: vec![array],
+            method_style: false,
+        },
+        result_ty.clone(),
+        span,
+    );
+    Some(with_effects_of(
+        ConcreteFn {
+            name: format!("{}{suffix}", first.name),
+            visibility: first.visibility.clone(),
+            params,
+            effects: first.effects.clone(),
+            effects_by_type: first.effects_by_type,
+            return_ty: Some(result_ty),
+            body: Arc::new(body),
+        },
+        second,
+    ))
 }
 
 fn typed(
