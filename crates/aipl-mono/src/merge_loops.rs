@@ -330,7 +330,13 @@ fn replace_push(
 fn drop_discarded_unit(e: &mut Typed, keep_type: bool) {
     match &mut e.kind {
         TExprKind::Seq(first, last)
-            if last.kind == TExprKind::Unit && (!keep_type || first.ty == ConcreteType::Unit) =>
+            if last.kind == TExprKind::Unit
+                && (!keep_type
+                    // An assignment or a sequence of them is `()` whatever it assigns; any other
+                    // step is typed by what it holds, which need not be `()`.
+                    || (first.ty == ConcreteType::Unit
+                        && matches!(&first.kind, TExprKind::Assign(_, _, tail)
+                            | TExprKind::Seq(_, tail) if tail.kind == TExprKind::Unit))) =>
         {
             let first = std::mem::replace(
                 &mut **first,

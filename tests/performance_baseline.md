@@ -19,7 +19,7 @@ cargo test --test cases -- --ignored refresh_baseline
 
 | Test | allocations | bytes allocated | peak live bytes | instructions | code bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| crates/aipl-codegen/src/dedent | 11 | 870 | 128 | 19682 | 5920 |
+| crates/aipl-codegen/src/dedent | 11 | 870 | 128 | 19678 | 5920 |
 | crates/aipl-codegen/src/is_operator_name | 498 | 6422680 | 166728 | 4955406 | 202188 |
 | crates/aipl-mono/src/builtin_measure | 0 | 0 | 0 | 86 | 384 |
 | crates/aipl-mono/src/builtin_parse_json | 3693 | 539418 | 24151 | 1916467 | 327292 |
@@ -60,7 +60,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/counting_variant_not_fused | 16 | 1154 | 1154 | 2793 | 6908 |
 | tests/cases/optimizations/ctor_eq_unwrap | 54 | 3477 | 3477 | 7807 | 9980 |
 | tests/cases/optimizations/filter_emptiness_fusion | 198 | 12412 | 6136 | 15199 | 9468 |
-| tests/cases/optimizations/filter_map_fusion | 17 | 2843 | 17067 | 47938 | 6648 |
+| tests/cases/optimizations/filter_map_fusion | 17 | 3651 | 17875 | 47825 | 7048 |
 | tests/cases/optimizations/fold_emptiness_and_index | 29 | 2146 | 2146 | 3069 | 11868 |
 | tests/cases/optimizations/fold_extends_value_or | 39 | 2447 | 2423 | 9975 | 15272 |
 | tests/cases/optimizations/fold_lengths | 22 | 1186 | 1186 | 2567 | 8008 |
@@ -74,7 +74,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/inspect_only_args | 1 | 21 | 21 | 1487 | 1644 |
 | tests/cases/optimizations/is_empty_keeps_push_in_place | 0 | 0 | 0 | 2 | 28 |
 | tests/cases/optimizations/join_emptiness_fusion | 38 | 2558 | 2558 | 5337 | 11152 |
-| tests/cases/optimizations/loop_fusion_pipelines | 14 | 1024 | 648 | 15329 | 11140 |
+| tests/cases/optimizations/loop_fusion_pipelines | 14 | 1024 | 648 | 15293 | 11208 |
 | tests/cases/optimizations/loop_fusion_reductions | 0 | 0 | 0 | 1123 | 2760 |
 | tests/cases/optimizations/loop_fusion_refusals | 16 | 1036 | 924 | 3775 | 9344 |
 | tests/cases/optimizations/loop_map_fusion | 30 | 1887 | 3919 | 20596 | 6620 |
@@ -83,7 +83,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/loop_tuple_windows_fusion | 11 | 329 | 6297 | 24887 | 7144 |
 | tests/cases/optimizations/map_find_if_fusion | 8 | 1926 | 3958 | 12214 | 3592 |
 | tests/cases/optimizations/map_map_fusion | 21 | 1153 | 1185 | 4251 | 10868 |
-| tests/cases/optimizations/map_reduce_fusion | 31 | 1898 | 1845 | 5291 | 13008 |
+| tests/cases/optimizations/map_reduce_fusion | 31 | 1898 | 1845 | 5290 | 13008 |
 | tests/cases/optimizations/map_to_dict_fusion | 14 | 732 | 852 | 1477 | 4292 |
 | tests/cases/optimizations/map_value_or_unwraps | 5 | 440 | 440 | 1543 | 4980 |
 | tests/cases/optimizations/move_last_use | 78 | 5027 | 5019 | 16238 | 23160 |

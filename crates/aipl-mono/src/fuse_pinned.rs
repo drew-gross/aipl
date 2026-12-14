@@ -693,7 +693,6 @@ fn predicate(whole: &P, blocked: &HashSet<String>, names: &mut Names) -> Option<
 // ---- chains ----
 
 const CHAINS: &[(Callee, Callee, Callee)] = &[
-    (Callee::Map, Callee::FindIf, Callee::MapFindIf),
     (Callee::Map, Callee::Join, Callee::MapJoin),
     (Callee::Map, Callee::ToDict, Callee::MapToDict),
     (Callee::Join, Callee::IsNonempty, Callee::JoinIsNonempty),
@@ -705,9 +704,7 @@ const CHAINS: &[(Callee, Callee, Callee)] = &[
     (Callee::Sort, Callee::Last, Callee::Maximum),
 ];
 
-const STAGES: &[(Callee, Callee)] = &[
-    (Callee::Map, Callee::MapReduce),
-];
+const STAGES: &[(Callee, Callee)] = &[(Callee::Map, Callee::MapReduce)];
 
 pub(crate) fn chain_row(inner: &Callee, outer: &Callee) -> Option<&'static Callee> {
     CHAINS
