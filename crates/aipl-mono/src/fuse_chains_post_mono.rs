@@ -50,6 +50,13 @@ fn fuse(
     fuse_pair(e, blocked);
 }
 
+/// Whether `e` calls the local function value `name`: such a call names it as its callee, which a
+/// substitution of one expression for another's reads does not reach.
+fn calls_local(e: &Typed, name: &str) -> bool {
+    matches!(&e.kind, TExprKind::Call { callee, .. } if callee.name() == name)
+        || crate::typed_util::any_child(e, |c| calls_local(c, name))
+}
+
 /// `let a = q; body` with `a` renamed to `q` in `body`, for a `q` a loop binds to each element or that nothing else reads:
 /// what inlining a call leaves for its argument, which would otherwise stand between a call and
 /// the call that reads its result. Any other `q` keeps the alias, since dropping it changes who
@@ -77,7 +84,9 @@ fn drop_alias(e: &mut Typed, elements: &HashSet<String>, reads: &HashSet<String>
     if !used_by_a_chain && !projected {
         return;
     }
-    if !elements.contains(original.as_str()) && !reads.contains(original.as_str()) {
+    if (!elements.contains(original.as_str()) && !reads.contains(original.as_str()))
+        || calls_local(body, alias)
+    {
         return;
     }
     let mut assigned = HashSet::new();
@@ -116,7 +125,10 @@ fn forward_projection(e: &mut Typed) {
     let TExprKind::Let(name, value, body, false) = &e.kind else {
         return;
     };
-    if !matches!(&value.kind, TExprKind::Field(..)) || mentions(body, name) != 1 {
+    if !matches!(&value.kind, TExprKind::Field(..))
+        || mentions(body, name) != 1
+        || calls_local(body, name)
+    {
         return;
     }
     let Some(root) = root_of(value) else {
@@ -143,7 +155,11 @@ fn into_its_use(e: &mut Typed, blocked: &HashSet<String>) {
     let TExprKind::Call { callee: inner, .. } = &value.kind else {
         return;
     };
-    if !crate::sink::can_defer_typed(value, blocked) || mentions(body, name) != 1 || walks(body) {
+    if !crate::sink::can_defer_typed(value, blocked)
+        || mentions(body, name) != 1
+        || calls_local(body, name)
+        || walks(body)
+    {
         return;
     }
     // What the call reads must be what it read where it was bound.

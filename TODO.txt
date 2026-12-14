@@ -768,6 +768,7 @@ design:
   apis should express intent
 
 optimizations:
+  [..].map(f).map(g) should optimize to a single alloc using loop fusion
   support inlining functions with try. It's really syntax sugar for return anyway, which we already support.
   streaming loop fusion should _sometimes_ work when there are early-exits that depend on the whole array (e.g. xs.map(foo).require_len_gt(5)?.map(bar).first())
   investigate having map and filter be aipl implementations (if loop fusion streaming is good enough to keep perf the same)

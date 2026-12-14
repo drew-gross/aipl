@@ -27,6 +27,10 @@ use crate::{
 /// A function a pipeline may take a loop from: what [`inline_typed::build_inlined`] needs of it,
 /// and which of its parameters is walked.
 struct Loop {
+    /// Whether the function is an in-place `map`, which reuses the array it is given: written as a
+    /// push loop it builds a new array instead, which is only worth it when its input is one a
+    /// merge removes anyway.
+    in_place: bool,
     function: ConcreteFn,
     params: Vec<InlineParam>,
     walked: usize,
@@ -254,6 +258,7 @@ fn loops_of(program: &MonoProgram) -> HashMap<String, Loop> {
             Some((
                 f.name.clone(),
                 Loop {
+                    in_place: crate::typed_util::contains_inplace_hof_intrinsic(&f.body),
                     function,
                     params: inline_params,
                     walked,
@@ -312,7 +317,7 @@ fn rewrite(
 ) {
     // A local bound to a loop's result that a loop below walks, and only walks.
     if let TExprKind::Let(name, value, body, false) = &mut e.kind {
-        if (loop_call(value, loops).is_some()
+        if (loop_call(value, loops).is_some_and(|l| !l.in_place)
             || crate::merge_loops::builds_by_pushes(value, blocked))
             && walked_once(body, name, loops)
         {
@@ -327,14 +332,18 @@ fn rewrite(
             TExprKind::Call { args, .. } => match &args[found.walked].kind {
                 TExprKind::Ident(n) => fed.contains(n),
                 _ => {
-                    loop_call(&args[found.walked], loops).is_some()
+                    loop_call(&args[found.walked], loops).is_some_and(|l| !l.in_place)
                         || crate::merge_loops::builds_by_pushes(&args[found.walked], blocked)
                 }
             },
             _ => false,
         };
         // Not into itself: its own body is the one being copied.
-        if (feeds || walked_by_a_loop) && found.function.name != within {
+        let wanted = match found.in_place {
+            true => walked_by_a_loop,
+            false => feeds || walked_by_a_loop,
+        };
+        if wanted && found.function.name != within {
             if let TExprKind::Call { args, .. } = &mut e.kind {
                 for (i, arg) in args.iter_mut().enumerate() {
                     rewrite(

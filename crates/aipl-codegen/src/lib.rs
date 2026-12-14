@@ -3736,6 +3736,12 @@ fn lower_program(
             move |program| aipl_mono::inline_small_post_mono(program, max_exprs, &entry_set)
         })
         .once(),
+        // Two in-place `map`s of one fresh array are one: the second's step is applied to what the
+        // first writes into each slot.
+        Pass::whole_program("fuse_in_place_maps_post_mono", {
+            let entry_set = entry_set.clone();
+            move |program| aipl_mono::fuse_in_place_maps_post_mono(program, &entry_set)
+        }),
         // Then the loops of a pipeline, however large: a loop walking the array another loop
         // produced is folded into its caller together with its producer, so the merge pass can
         // see both loops in one body. Every round: a function becomes loop-shaped once a `match` on a

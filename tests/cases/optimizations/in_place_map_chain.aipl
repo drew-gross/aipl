@@ -1,0 +1,28 @@
+# Maps in a chain over an array nothing else holds write into its one block, and do it in one walk:
+# the second map's step is applied to what the first writes into each slot, so the chain costs the
+# array alone, and a step that captures a value still sees it.
+
+import {
+    Measurement,
+    equal as ==,
+    map,
+    measure,
+    wrapping_add as +,
+    wrapping_mul as *,
+} from builtins;
+
+fn scaled(n: i64, by: i64) -> i64[] {
+    [n, n + 1, n + 2, n + 3].map(|x| x + by).map(|x| x * by).map(|x| x + n)
+}.test({
+    assert(scaled(1, 2) == [7, 9, 11, 13]);
+    assert(scaled(0, 3) == [9, 12, 15, 18]);
+}).benchmark({
+    let Measurement { allocations, bytes_allocated } = measure(
+        "the array alone",
+        1,
+        |n| [n, n + 1, n + 2, n + 3],
+    );
+    let chained = measure("three maps", 1, |n| scaled(n, 2));
+    assert(chained.allocations == allocations);
+    assert(chained.bytes_allocated == bytes_allocated);
+})
