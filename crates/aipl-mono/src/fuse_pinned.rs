@@ -704,8 +704,6 @@ const CHAINS: &[(Callee, Callee, Callee)] = &[
     (Callee::Sort, Callee::Last, Callee::Maximum),
 ];
 
-const STAGES: &[(Callee, Callee)] = &[(Callee::Map, Callee::MapReduce)];
-
 pub(crate) fn chain_row(inner: &Callee, outer: &Callee) -> Option<&'static Callee> {
     CHAINS
         .iter()
@@ -718,39 +716,6 @@ pub(crate) fn in_chain_table(callee: &Callee) -> bool {
     CHAINS.iter().any(|(i, o, _)| i == callee || o == callee)
 }
 
-fn stage_row(stage: &Callee) -> Option<&'static Callee> {
-    STAGES
-        .iter()
-        .find(|(s, _)| s == stage)
-        .map(|(_, into)| into)
-}
-
-fn stands_aside_for(whole: &P, name: &Callee, outer: &Callee) -> bool {
-    if chain_row(name, outer).is_some() {
-        return true;
-    }
-    stage_row(name).is_some()
-        && outer.is_reduction()
-        && !(*name == Callee::Map && has_filter_receiver(whole))
-}
-
-fn has_filter_receiver(c: &P) -> bool {
-    let TExprKind::Call { args, .. } = &c.kind else {
-        return false;
-    };
-    let Some(receiver) = args.first() else {
-        return false;
-    };
-    let (_, inner) = through_bindings(receiver);
-    matches!(
-        &inner.kind,
-        TExprKind::Call {
-            callee: Callee::Filter,
-            ..
-        }
-    )
-}
-
 fn chain(whole: &P, outer: Option<&Callee>) -> Option<P> {
     let TExprKind::Call {
         callee: name,
@@ -761,7 +726,7 @@ fn chain(whole: &P, outer: Option<&Callee>) -> Option<P> {
     else {
         return None;
     };
-    if outer.is_some_and(|o| stands_aside_for(whole, name, o)) {
+    if outer.is_some_and(|o| chain_row(name, o).is_some()) {
         return None;
     }
     let (recv, rest) = args.split_first()?;
@@ -775,14 +740,7 @@ fn chain(whole: &P, outer: Option<&Callee>) -> Option<P> {
     else {
         return None;
     };
-    let (into, step) = match chain_row(inner_name, name) {
-        Some(into) => (into.clone(), None),
-        None => {
-            let step = name.reduction_step()?;
-            let into = stage_row(inner_name)?;
-            (into.clone(), Some(step))
-        }
-    };
+    let into = chain_row(inner_name, name)?.clone();
     if bindings
         .iter()
         .any(|b| rest.iter().any(|a| mentions_free(a, b.name)))
@@ -791,20 +749,6 @@ fn chain(whole: &P, outer: Option<&Callee>) -> Option<P> {
     }
     let mut fused = inner_args.clone();
     fused.extend(rest.iter().cloned());
-    if let Some(step) = step {
-        // The step combines two of what the stage produced.
-        let produced = element_of(&inner.ty)?;
-        fused.push(TExpr::new(
-            TExprKind::Ident(step.name().to_string()),
-            Ty::Fn(
-                vec![produced.clone(), produced.clone()],
-                Box::new(produced),
-                Vec::new(),
-                false,
-            ),
-            whole.span.clone(),
-        ));
-    }
     let fused = call(
         into,
         inner_type_args.clone(),

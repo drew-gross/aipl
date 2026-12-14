@@ -11,7 +11,7 @@ each know one *pair* (or shape) of builtins. The optimizer's pre-monomorphizatio
 `fold_lengths`, `appending_variants`, `fold_extends`, `fold_constants`, `sink_bindings`,
 `fuse_try_with`. `lower_reductions` runs after them and turns `minimum`/`maximum` into `reduce`.
 
-Each fusion is a hand-written rule: `map_map`, `map_reduce`,
+Each fusion is a hand-written rule: `map_map`,
 `map_to_dict`, `extend_map`/`extend_filter`/`extend_filter_map`, `split_len`, `index_map`,
 `loop_map`, `loop_reverse`, `loop_split`, `loop_tuple_windows`, the `count_*` family, and so on
 (`tests/cases/optimizations/`). A new builtin that should compose with the others needs a rule per
@@ -199,7 +199,7 @@ rules, which still take `map` into `reduce` before it; stage 5 removes that rule
   merging by `fuse_chains_post_mono`; a row retires with its pair rule once nothing needs it before
   mono. Deleting a rule must leave every `tests/performance_baseline.md` row no worse (the
   `map_map` rule is gone on that criterion).
-- [ ] For each of `map_reduce`, `map_to_dict`,
+- [ ] For each of `map_to_dict`,
   `extend_*`, `loop_map`, `index_map`, the `count_*` fusions: delete the rule, run its case; keep
   it deleted only if the case's claims hold unchanged.
 - [ ] Callees that existed only for a fused form (`map_find_if`, `map_reduce`, `filter_map_reduce`, `extend_map`, ...)

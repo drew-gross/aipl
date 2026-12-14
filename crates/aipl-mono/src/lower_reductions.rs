@@ -18,11 +18,8 @@
 //! # Where it runs
 //!
 //! Between the optimizer and monomorphization, and not as one of the optimizer's
-//! passes. Fusion reads the *reduction* — `xs.map(f).minimum()` is a chain whose
-//! outer call is one — and turns it into `map_reduce(xs, f, min)`; a `reduce`
-//! written here first would hide the pair from it. And it cannot be optional:
-//! nothing below this point knows how to compile a reduction call, so a program
-//! that skipped it would fail in codegen.
+//! passes. It cannot be optional: nothing below this point knows how to compile a
+//! reduction call, so a program that skipped it would fail in codegen.
 //!
 //! A reduction named as a *value* — `measure(xs, minimum)`, `arrays.map(minimum)` —
 //! is the same thing without its argument, and becomes the function that supplies

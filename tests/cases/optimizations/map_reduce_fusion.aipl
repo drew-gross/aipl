@@ -1,11 +1,9 @@
 # `xs.map(f).minimum()` maps every element into an array only for the reduction
-# to walk it once and drop it. The fusion pass collapses the pair into
-# `map_reduce(xs, f, min)`, which maps and combines in one pass and builds no
-# array. `maximum` is the same with `max`.
+# to walk it once and drop it. The two loops merge into one that maps and combines in one
+# pass and builds no array. `maximum` is the same with `max`.
 #
-# It is one fusion with a table of reductions behind it, not a builtin per pair:
-# what makes `map_reduce` a minimum rather than anything else is only the step
-# passed to it, so the next reduction is a line in `Callee::reduction_step`, not a
+# What makes the reduction a minimum rather than anything else is only the step it
+# folds with, so the next reduction is a line in `Callee::reduction_step`, not a
 # new builtin. The `.benchmark` block holds the saving —
 # nothing allocated for fifty numbers rendered and measured, where the unfused
 # form allocates the mapped array, and nothing for a `filter` in front of the
