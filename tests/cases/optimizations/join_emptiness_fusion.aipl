@@ -1,20 +1,30 @@
 # `xs.join(sep=s).is_nonempty()` asks whether a join has anything in it, and
 # answers by building it: `join` measures every piece, allocates the whole result
-# and copies each piece in, only for the answer to be a single bit. The fusion
-# pass collapses the pair into `join_is_nonempty`, which stops at the first piece
-# with something in it and allocates nothing. `is_empty` is the same question
-# the other way round and fuses the same way, into `join_is_empty`: a fusion that
-# works on one works on the other.
+# and copies each piece in, only for the answer to be a single bit. The loop merge
+# turns the pair into a walk of the pieces that leaves at the first one with
+# something in it and allocates nothing. `is_empty` is the same question the other
+# way round and becomes the same walk. When the pieces are made by a loop of their
+# own, the walk is merged into it.
 #
 # The separators matter, because an all-empty join is not always empty. Two empty
 # pieces with a `sep` of `-` join to `-`, and that is what `only_sep` (the gap of
-# a two-piece join), `final_sep` and `sep` decide between; the builtin applies
-# `join`'s own rule, and its `.test` block checks it against `join` itself. This
-# case checks the fusion fires and the answers survive it.
+# a two-piece join), `final_sep` and `sep` decide between; the walk counts the
+# pieces it passes and applies `join`'s own rule at the end. This case checks the
+# fusion fires and the answers survive it.
 #
 # The arrays are built outside the measured call, so what is counted is the join.
 
-import { equal as ==, is_empty, is_nonempty, join, measure, print, split } from builtins;
+import {
+    equal as ==,
+    filter,
+    is_empty,
+    is_nonempty,
+    join,
+    logical_not as !,
+    measure,
+    print,
+    split,
+} from builtins;
 
 fn has_text(xs: str[]) -> bool { xs.join().is_nonempty() }
 
@@ -23,6 +33,21 @@ fn has_text_dashed(xs: str[]) -> bool { xs.join(sep="-").is_nonempty() }
 fn no_text(xs: str[]) -> bool { xs.join().is_empty() }
 
 fn no_text_dashed(xs: str[]) -> bool { xs.join(sep="-").is_empty() }
+
+// The pieces are themselves made by a loop, which the walk is merged into: no array of them either.
+fn kept_has_text(xs: str[]) -> bool { xs.filter(is_nonempty).join(sep="-").is_nonempty() }
+
+fn sole_gap_blank(xs: str[]) -> bool { xs.join(sep="-", only_sep="").is_nonempty() }
+
+fn sole_gap_plus(xs: str[]) -> bool { xs.join(only_sep="+").is_nonempty() }
+
+fn last_gap(xs: str[]) -> bool { xs.join(final_sep="&").is_nonempty() }
+
+fn blank_gaps(xs: str[]) -> bool { xs.join(sep="", final_sep="").is_nonempty() }
+
+fn led(xs: str[]) -> bool { xs.join(sep="-", only_sep="", leading_sep=true).is_nonempty() }
+
+fn trailed(xs: str[]) -> bool { xs.join(sep="-", trailing_sep=true).is_empty() }
 
 test({
     mut out = "";
@@ -51,6 +76,27 @@ test({
     """);
 })
 
+// The separator rules of `join`, which the walk answers by counting the pieces it passes.
+test({
+    let none_at_all: str[] = [];
+    assert(kept_has_text(["", "a"]));
+    assert(!kept_has_text(["", ""]));
+    assert(!sole_gap_blank(["", ""]));
+    assert(sole_gap_plus(["", ""]));
+    assert(!sole_gap_plus(["", "", ""]));
+    assert(!sole_gap_plus([""]));
+    assert(last_gap(["", "", ""]));
+    assert(!last_gap(["", ""]));
+    assert(!blank_gaps(["", "", ""]));
+    assert(!led(none_at_all));
+    assert(led([""]));
+    assert(led(["", ""]));
+    assert(led(["", "", ""]));
+    assert(trailed(none_at_all));
+    assert(!trailed([""]));
+    assert(!trailed(["", ""]));
+})
+
 benchmark({
     let words = "a,b,c".split(",");
     let blanks = ",,".split(",");
@@ -60,4 +106,5 @@ benchmark({
     assert(measure("a piece has text, asked empty", words, no_text).allocations == 0);
     assert(measure("every piece blank, asked empty", blanks, no_text).allocations == 0);
     assert(measure("a separator decides, asked empty", blanks, no_text_dashed).allocations == 0);
+    assert(measure("pieces filtered first", words, kept_has_text).allocations == 0);
 })

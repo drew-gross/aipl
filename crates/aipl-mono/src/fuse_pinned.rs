@@ -253,8 +253,6 @@ fn index(whole: &P, blocked: &HashSet<String>) -> Option<P> {
 // ---- chains ----
 
 const CHAINS: &[(Callee, Callee, Callee)] = &[
-    (Callee::Join, Callee::IsNonempty, Callee::JoinIsNonempty),
-    (Callee::Join, Callee::IsEmpty, Callee::JoinIsEmpty),
     (Callee::Split, Callee::Map, Callee::SplitMap),
     (Callee::Split, Callee::Len, Callee::SplitLen),
     (Callee::ToStr, Callee::Len, Callee::ToStrLen),

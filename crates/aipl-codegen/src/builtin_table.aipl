@@ -154,8 +154,6 @@ pub variant BuiltinTag =
     | CollectOkDict
     | MapFindIf
     | MapJoin
-    | JoinIsNonempty
-    | JoinIsEmpty
     | Reduce
     | MapReduce
     | FilterMapReduce
@@ -669,10 +667,6 @@ embed IS_IN_BOUNDS_OF_SOURCE: str from "../../aipl-mono/src/builtin_is_in_bounds
 embed IS_NONE_OR_SOURCE: str from "../../aipl-mono/src/builtin_is_none_or.aipl";
 
 embed IS_SOME_AND_SOURCE: str from "../../aipl-mono/src/builtin_is_some_and.aipl";
-
-embed JOIN_IS_EMPTY_SOURCE: str from "../../aipl-mono/src/builtin_join_is_empty.aipl";
-
-embed JOIN_IS_NONEMPTY_SOURCE: str from "../../aipl-mono/src/builtin_join_is_nonempty.aipl";
 
 embed MAP_ERR_SOURCE: str from "../../aipl-mono/src/builtin_map_err.aipl";
 
@@ -1258,16 +1252,6 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         import_name: "map_join",
         definition: Written("builtin_map_join.aipl"),
         source: some(MAP_JOIN_SOURCE),
-    },
-    JoinIsNonempty: BuiltinEntry {
-        import_name: "join_is_nonempty",
-        definition: Written("builtin_join_is_nonempty.aipl"),
-        source: some(JOIN_IS_NONEMPTY_SOURCE),
-    },
-    JoinIsEmpty: BuiltinEntry {
-        import_name: "join_is_empty",
-        definition: Written("builtin_join_is_empty.aipl"),
-        source: some(JOIN_IS_EMPTY_SOURCE),
     },
     Reduce: BuiltinEntry {
         import_name: "reduce",

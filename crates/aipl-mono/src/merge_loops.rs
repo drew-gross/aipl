@@ -95,6 +95,9 @@ fn may_not_return(e: &Typed, known: &HashSet<String>, terminating: &HashSet<Stri
 }
 
 fn merge_in(e: &mut Typed, facts: &Program) {
+    // Ahead of the children: the `join` under the question must still be a `join`, not the buffer
+    // a merge would have made of it.
+    join_emptiness_as_walk(e);
     each_child_mut(e, &mut |child| merge_in(child, facts));
     reverse_producer(e, facts);
     bind_walked_producer(e);
@@ -124,6 +127,204 @@ fn merge_in(e: &mut Typed, facts: &Program) {
             return;
         }
     }
+}
+
+/// `is_nonempty(join(parts, ..))` / `is_empty(..)` as a walk of `parts` that leaves at the first
+/// piece with something in it, counting the pieces it passes:
+/// `let p = parts; let mut n = 0; block { for x in p { if x.is_nonempty() { break true }; n++ };
+/// <whether a separator `join` would write has something in it, given n> }`.
+/// Which separator `join` writes is its own rule: the ends when asked for (if there is a piece),
+/// the sole gap of two pieces, otherwise the gaps and the last one. Nothing is built, and a
+/// producer as `parts` is a loop the merge can join to the walk.
+fn join_emptiness_as_walk(e: &mut Typed) {
+    let TExprKind::Call {
+        callee: asked @ (Callee::IsEmpty | Callee::IsNonempty),
+        args,
+        ..
+    } = &e.kind
+    else {
+        return;
+    };
+    let [joined] = args.as_slice() else {
+        return;
+    };
+    let mut joined = joined;
+    // The bindings a call's keyword defaults are passed through.
+    let mut bindings = Vec::new();
+    while let TExprKind::Let(name, value, body, false) = &joined.kind {
+        bindings.push((name.clone(), (**value).clone()));
+        joined = body;
+    }
+    let TExprKind::Call {
+        callee: Callee::Join,
+        args: join_args,
+        ..
+    } = &joined.kind
+    else {
+        return;
+    };
+    let [parts, sep, final_sep, only_sep, leading, trailing] = join_args.as_slice() else {
+        return;
+    };
+    let flag = |flag: &Typed| match flag.kind {
+        TExprKind::Bool(value) => Some(value),
+        _ => None,
+    };
+    let (Some(leading), Some(trailing), ConcreteType::Array(part_ty)) =
+        (flag(leading), flag(trailing), &parts.ty)
+    else {
+        return;
+    };
+    if ![sep, final_sep, only_sep].into_iter().all(is_atom) {
+        return;
+    }
+    let part_ty = (**part_ty).clone();
+    let asked_nonempty = *asked == Callee::IsNonempty;
+    let span = e.span.clone();
+    let node = |kind, ty: &ConcreteType| TExpr::new(kind, ty.clone(), span.clone());
+    let bool_ty = ConcreteType::Primitive(Primitive::Bool);
+    let count_ty = ConcreteType::Primitive(Primitive::U64);
+    let (parts_name, count, element, label) = (
+        format!("$joined_{}", span.start),
+        format!("$join_count_{}", span.start),
+        format!("$join_part_{}", span.start),
+        format!("$join_exit_{}", span.start),
+    );
+    let truth = |value: bool| node(TExprKind::Bool(value), &bool_ty);
+    let unit = || node(TExprKind::Unit, &ConcreteType::Unit);
+    let whether = |condition: Typed, then: Typed, otherwise: Typed| {
+        node(
+            TExprKind::If(Box::new(condition), Box::new(then), Box::new(otherwise)),
+            &bool_ty,
+        )
+    };
+    let either = |a: Typed, b: Typed| whether(a, truth(true), b);
+    // Whether `text` has anything in it, when that is known without running anything.
+    let has_text = |text: &Typed| match &text.kind {
+        TExprKind::Str(value) => truth(!value.is_empty()),
+        TExprKind::ArrayLit(items) => truth(!items.is_empty()),
+        _ => node(
+            TExprKind::Call {
+                callee: Callee::IsNonempty,
+                type_args: Vec::new(),
+                args: vec![text.clone()],
+                method_style: true,
+            },
+            &bool_ty,
+        ),
+    };
+    let counted = |at: i64, callee: Callee| {
+        node(
+            TExprKind::Call {
+                callee,
+                type_args: Vec::new(),
+                args: vec![
+                    node(TExprKind::Ident(count.clone()), &count_ty),
+                    node(TExprKind::Int(at), &count_ty),
+                ],
+                method_style: false,
+            },
+            &bool_ty,
+        )
+    };
+    let ends = match leading || trailing {
+        true => has_text(sep),
+        false => truth(false),
+    };
+    let gaps = whether(
+        counted(2, Callee::Equal),
+        has_text(only_sep),
+        whether(
+            counted(2, Callee::GreaterThan),
+            either(has_text(sep), has_text(final_sep)),
+            truth(false),
+        ),
+    );
+    let separator = whether(
+        counted(0, Callee::GreaterThan),
+        either(ends, gaps),
+        truth(false),
+    );
+    let answer = match asked_nonempty {
+        true => separator,
+        false => whether(separator, truth(false), truth(true)),
+    };
+    let leave = node(
+        TExprKind::Break(label.clone(), Box::new(truth(asked_nonempty))),
+        &ConcreteType::Unit,
+    );
+    let counted_up = node(
+        TExprKind::Assign(
+            Box::new(node(TExprKind::Ident(count.clone()), &count_ty)),
+            Box::new(node(
+                TExprKind::Call {
+                    callee: Callee::WrappingAdd,
+                    type_args: Vec::new(),
+                    args: vec![
+                        node(TExprKind::Ident(count.clone()), &count_ty),
+                        node(TExprKind::Int(1), &count_ty),
+                    ],
+                    method_style: false,
+                },
+                &count_ty,
+            )),
+            Box::new(unit()),
+        ),
+        &ConcreteType::Unit,
+    );
+    let piece = node(TExprKind::Ident(element.clone()), &part_ty);
+    let step = node(
+        TExprKind::Seq(
+            Box::new(node(
+                TExprKind::If(
+                    Box::new(has_text(&piece)),
+                    Box::new(leave),
+                    Box::new(unit()),
+                ),
+                &ConcreteType::Unit,
+            )),
+            Box::new(counted_up),
+        ),
+        &ConcreteType::Unit,
+    );
+    let walk = node(
+        TExprKind::For(
+            element,
+            None,
+            Box::new(node(TExprKind::Ident(parts_name.clone()), &parts.ty)),
+            Box::new(step),
+        ),
+        &ConcreteType::Unit,
+    );
+    let walked = node(TExprKind::Seq(Box::new(walk), Box::new(answer)), &bool_ty);
+    let block = node(TExprKind::Block(label, Box::new(walked)), &bool_ty);
+    let counting = node(
+        TExprKind::Let(
+            count,
+            Box::new(node(TExprKind::Int(0), &count_ty)),
+            Box::new(block),
+            true,
+        ),
+        &bool_ty,
+    );
+    let (parts, ty) = (parts.clone(), e.ty.clone());
+    let mut walked = node(
+        TExprKind::Let(parts_name, Box::new(parts), Box::new(counting), false),
+        &ty,
+    );
+    for (name, value) in bindings.into_iter().rev() {
+        walked = node(
+            TExprKind::Let(name, Box::new(value), Box::new(walked), false),
+            &ty,
+        );
+    }
+    *e = walked;
+}
+
+/// Whether `e` is a name or a literal: what may be read again without repeating any work.
+fn is_atom(e: &Typed) -> bool {
+    matches!(e.kind, TExprKind::Ident(_) | TExprKind::Str(_))
+        || matches!(&e.kind, TExprKind::ArrayLit(elems) if elems.is_empty())
 }
 
 /// `reverse(<producer>)` as the producer over the reversed array it walks: the elements it makes
@@ -547,15 +748,13 @@ fn join_as_walk(e: &mut Typed) {
         _ => None,
     };
     let repeated = |gap: &Typed| gap.kind == sep.kind;
-    let is_atom = matches!(sep.kind, TExprKind::Ident(_) | TExprKind::Str(_))
-        || matches!(&sep.kind, TExprKind::ArrayLit(elems) if elems.is_empty());
     if matches!(parts.kind, TExprKind::Ident(_))
         || producer_of(parts).is_none()
         || asked(leading).is_none()
         || asked(trailing).is_none()
         || !repeated(final_sep)
         || !repeated(only_sep)
-        || !is_atom
+        || !is_atom(sep)
     {
         return;
     }

@@ -1260,8 +1260,6 @@ case_tests! {
     crates_aipl_mono_src_builtin_is_in_bounds_of = "crates/aipl-mono/src/builtin_is_in_bounds_of",
     crates_aipl_mono_src_builtin_is_none_or = "crates/aipl-mono/src/builtin_is_none_or",
     crates_aipl_mono_src_builtin_is_some_and = "crates/aipl-mono/src/builtin_is_some_and",
-    crates_aipl_mono_src_builtin_join_is_empty = "crates/aipl-mono/src/builtin_join_is_empty",
-    crates_aipl_mono_src_builtin_join_is_nonempty = "crates/aipl-mono/src/builtin_join_is_nonempty",
     crates_aipl_mono_src_builtin_last = "crates/aipl-mono/src/builtin_last",
     crates_aipl_mono_src_builtin_lexer = "crates/aipl-mono/src/builtin_lexer",
     crates_aipl_mono_src_builtin_line_at = "crates/aipl-mono/src/builtin_line_at",

@@ -72,8 +72,6 @@ import {
     IsEmpty,
     IsNonempty,
     Join,
-    JoinIsEmpty,
-    JoinIsNonempty,
     Last,
     Len,
     LessThan,
@@ -237,8 +235,6 @@ pub fn companions(present: #{BuiltinTag}) -> #{BuiltinTag} {
         (present.has(Map) && present.has(FindIf), MapFindIf),
         (present.has(Map) && present.has(Join), MapJoin),
         (present.has(Map) && present.has(ToDict), MapToDict),
-        (present.has(Join) && present.has(IsNonempty), JoinIsNonempty),
-        (present.has(Join) && present.has(IsEmpty), JoinIsEmpty),
         (present.has(Split) && present.has(Map), SplitMap),
         (reduction, Reduce),
         // `xs.sort().first()` / `.last()` become `minimum` / `maximum`, which are reductions.

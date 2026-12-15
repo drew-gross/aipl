@@ -769,6 +769,7 @@ design:
   apis should express intent
 
 optimizations:
+  is_operator_name should be a lightning fast set lookup
   "decide early" style loops can apply to let-else destructurings too probably
   [..].map(f).map(g) should optimize to a single alloc using loop fusion
   support inlining functions with try. It's really syntax sugar for return anyway, which we already support.

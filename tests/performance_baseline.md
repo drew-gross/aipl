@@ -20,7 +20,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | Test | allocations | bytes allocated | peak live bytes | instructions | code bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | crates/aipl-codegen/src/dedent | 11 | 872 | 128 | 17957 | 4640 |
-| crates/aipl-codegen/src/is_operator_name | 498 | 6422680 | 166728 | 4955406 | 202188 |
+| crates/aipl-codegen/src/is_operator_name | 494 | 6317776 | 165368 | 4890865 | 200632 |
 | crates/aipl-mono/src/builtin_measure | 0 | 0 | 0 | 86 | 384 |
 | crates/aipl-mono/src/builtin_parse_json | 3687 | 538666 | 24079 | 1911381 | 321408 |
 | crates/aipl-mono/src/builtin_tabulate | 117 | 8021 | 1578 | 24470 | 20440 |
@@ -73,7 +73,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/inline_mutating_method | 11 | 298 | 298 | 1192 | 3976 |
 | tests/cases/optimizations/inspect_only_args | 1 | 21 | 21 | 1487 | 1644 |
 | tests/cases/optimizations/is_empty_keeps_push_in_place | 0 | 0 | 0 | 2 | 28 |
-| tests/cases/optimizations/join_emptiness_fusion | 38 | 2558 | 2558 | 5337 | 11152 |
+| tests/cases/optimizations/join_emptiness_fusion | 52 | 3702 | 3414 | 8105 | 27868 |
 | tests/cases/optimizations/loop_fusion_pipelines | 14 | 1024 | 648 | 15158 | 10804 |
 | tests/cases/optimizations/loop_fusion_reductions | 0 | 0 | 0 | 1108 | 2992 |
 | tests/cases/optimizations/loop_fusion_refusals | 16 | 1036 | 924 | 3775 | 9344 |

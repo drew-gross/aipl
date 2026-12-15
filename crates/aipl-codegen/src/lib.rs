@@ -2046,8 +2046,6 @@ pub const DOGFOOD_EMBEDDED_FILES: &[&str] = &[
     "aipl-mono/src/builtin_is_in_bounds_of.aipl",
     "aipl-mono/src/builtin_is_none_or.aipl",
     "aipl-mono/src/builtin_is_some_and.aipl",
-    "aipl-mono/src/builtin_join_is_empty.aipl",
-    "aipl-mono/src/builtin_join_is_nonempty.aipl",
     "aipl-mono/src/builtin_last.aipl",
     "aipl-mono/src/builtin_map_err.aipl",
     "aipl-mono/src/builtin_map_find_if.aipl",
