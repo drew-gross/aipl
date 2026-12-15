@@ -77,7 +77,7 @@ pub fn merge_loops_post_mono(
         |name| scope.covers(name),
         |_, body| {
             merge_in(body, &program_facts);
-            walk_reversed_arrays_backwards(body);
+            walk_views_in_place(body);
         },
     )
 }
@@ -121,7 +121,8 @@ fn merge_in(e: &mut Typed, facts: &Program) {
         bind_indexed_producer(walk);
         first_as_walk(walk);
     };
-    let as_walks: [&dyn Fn(&mut Typed); 5] = [
+    let as_walks: [&dyn Fn(&mut Typed); 6] = [
+        &length_as_walk,
         &emptiness_as_walk,
         &join_as_walk,
         &first_as_walk,
@@ -731,49 +732,50 @@ fn mentions_outside_length(e: &Typed, name: &str) -> usize {
 }
 
 /// `let n = reverse(xs); .. for x in n { .. } ..` with that one walk the only use of `n`, as a walk
-/// of `xs` from the far end: no reversed view is made, and the loop reads the elements in place.
-fn walk_reversed_arrays_backwards(e: &mut Typed) {
-    each_child_mut(e, &mut |child| walk_reversed_arrays_backwards(child));
+/// of `xs` from the far end: no reversed copy is made, and the loop reads the elements in place.
+fn walk_views_in_place(e: &mut Typed) {
+    each_child_mut(e, &mut |child| walk_views_in_place(child));
     let TExprKind::Let(name, value, scope, false) = &e.kind else {
         return;
     };
-    let TExprKind::Call {
-        callee: Callee::Reverse,
-        args,
-        ..
-    } = &value.kind
-    else {
+    let TExprKind::Call { callee, args, .. } = &value.kind else {
         return;
     };
-    let [array] = args.as_slice() else {
-        return;
-    };
-    let TExprKind::Ident(array_name) = &array.kind else {
-        return;
+    // What walks instead, what it is given, and what the walk reads that the loop must leave alone.
+    let (cursor, given): (Callee, Vec<Typed>) = match (callee, args.as_slice()) {
+        (Callee::Reverse, [array]) if matches!(array.kind, TExprKind::Ident(_)) => {
+            (Callee::ReverseIter, vec![array.clone()])
+        }
+        _ => return,
     };
     // The walk happens later than the `let`, so what it reads must be the same then, and the
-    // name it reads must mean the same thing where the walk stands.
+    // names it reads must mean the same thing where the walk stands.
     let mut assigned = HashSet::new();
     assigned_names(scope, &mut assigned);
     let mut declared: HashSet<&str> = HashSet::new();
     collect_body_binders(scope, &mut |n| {
         declared.insert(n);
     });
-    if mentions_outside_length(scope, name) != 1
-        || assigned.contains(array_name)
-        || declared.contains(array_name.as_str())
-    {
+    let reads_what_changes = given.iter().any(|g| {
+        matches!(&g.kind, TExprKind::Ident(n) if assigned.contains(n) || declared.contains(n.as_str()))
+    });
+    if mentions_outside_length(scope, name) != 1 || reads_what_changes {
         return;
     }
-    let (name, array) = (name.clone(), array.clone());
+    // A length asked of the view is the length of what it views, which for a split is its own count.
+    let length_of = match cursor {
+        Callee::ReverseIter => given[0].clone(),
+        _ => (**value).clone(),
+    };
+    let (name, cursor_call) = (name.clone(), (cursor, given));
     let TExprKind::Let(_, _, scope, _) = &mut e.kind else {
         return;
     };
     let mut scope = std::mem::replace(
         &mut **scope,
-        TExpr::new(TExprKind::Unit, ConcreteType::Unit, array.span.clone()),
+        TExpr::new(TExprKind::Unit, ConcreteType::Unit, 0..0),
     );
-    if !wrap_walk_backwards(&mut scope, &name, &array) {
+    if !walk_with_cursor(&mut scope, &name, &cursor_call) {
         // Not walked by a plain `for` after all: the binding stays as it was.
         let TExprKind::Let(_, _, slot, _) = &mut e.kind else {
             return;
@@ -781,11 +783,38 @@ fn walk_reversed_arrays_backwards(e: &mut Typed) {
         **slot = scope;
         return;
     }
-    length_of_original(&mut scope, &name, &array);
+    length_of_original(&mut scope, &name, &length_of);
     *e = scope;
 }
 
-/// The length of the reversed `name` as the length of `array`, which is the same.
+/// Make the iterable of the `for` over `name` the `cursor` over its arguments, wherever the loop is
+/// under `e`; whether there was one.
+fn walk_with_cursor(e: &mut Typed, name: &str, cursor: &(Callee, Vec<Typed>)) -> bool {
+    if let TExprKind::For(_, _, iterable, _) = &mut e.kind {
+        if iterable.kind == TExprKind::Ident(name.into()) {
+            **iterable = TExpr::rebuilt(
+                TExprKind::Call {
+                    callee: cursor.0.clone(),
+                    type_args: Vec::new(),
+                    args: cursor.1.clone(),
+                    method_style: false,
+                },
+                iterable.ty.clone(),
+                iterable,
+            );
+            return true;
+        }
+    }
+    let mut found = false;
+    each_child_mut(e, &mut |child| {
+        if !found {
+            found = walk_with_cursor(child, name, cursor);
+        }
+    });
+    found
+}
+
+/// The length of `name`, a view of `array`, as the length of `array`.
 fn length_of_original(e: &mut Typed, name: &str, array: &Typed) {
     if let TExprKind::Call {
         callee: Callee::Len,
@@ -801,31 +830,80 @@ fn length_of_original(e: &mut Typed, name: &str, array: &Typed) {
     each_child_mut(e, &mut |child| length_of_original(child, name, array));
 }
 
-/// Make the iterable of the `for` over `name` the backward walk of `array`, wherever the loop is
-/// under `e`; whether there was one.
-fn wrap_walk_backwards(e: &mut Typed, name: &str, array: &Typed) -> bool {
-    if let TExprKind::For(_, _, iterable, _) = &mut e.kind {
-        if iterable.kind == TExprKind::Ident(name.into()) {
-            **iterable = TExpr::rebuilt(
+/// `len(<producer>)` as a walk that counts the elements: `let p = <producer>; let mut n = 0;
+/// for x in p { n++ }; n`, a consumer the merge can join to the producer, so the array is never
+/// built.
+fn length_as_walk(e: &mut Typed) {
+    let TExprKind::Call {
+        callee: Callee::Len,
+        args,
+        ..
+    } = &e.kind
+    else {
+        return;
+    };
+    let [array] = args.as_slice() else {
+        return;
+    };
+    if matches!(array.kind, TExprKind::Ident(_)) || producer_of(array).is_none() {
+        return;
+    }
+    let array = array.clone();
+    let count_ty = ConcreteType::Primitive(Primitive::U64);
+    let span = e.span.clone();
+    let node = |kind, ty: &ConcreteType| TExpr::new(kind, ty.clone(), span.clone());
+    let (parts_name, count, element) = (
+        format!("$counted_{}", span.start),
+        format!("$count_{}", span.start),
+        format!("$count_part_{}", span.start),
+    );
+    let step = node(
+        TExprKind::Assign(
+            Box::new(node(TExprKind::Ident(count.clone()), &count_ty)),
+            Box::new(node(
                 TExprKind::Call {
-                    callee: Callee::ReverseIter,
+                    callee: Callee::WrappingAdd,
                     type_args: Vec::new(),
-                    args: vec![array.clone()],
+                    args: vec![
+                        node(TExprKind::Ident(count.clone()), &count_ty),
+                        node(TExprKind::Int(1), &count_ty),
+                    ],
                     method_style: false,
                 },
-                iterable.ty.clone(),
-                iterable,
-            );
-            return true;
-        }
-    }
-    let mut found = false;
-    each_child_mut(e, &mut |child| {
-        if !found {
-            found = wrap_walk_backwards(child, name, array);
-        }
-    });
-    found
+                &count_ty,
+            )),
+            Box::new(node(TExprKind::Unit, &ConcreteType::Unit)),
+        ),
+        &ConcreteType::Unit,
+    );
+    let walk = node(
+        TExprKind::For(
+            element,
+            None,
+            Box::new(node(TExprKind::Ident(parts_name.clone()), &array.ty)),
+            Box::new(step),
+        ),
+        &ConcreteType::Unit,
+    );
+    let counted = node(
+        TExprKind::Seq(
+            Box::new(walk),
+            Box::new(node(TExprKind::Ident(count.clone()), &count_ty)),
+        ),
+        &count_ty,
+    );
+    let mut counting = node(
+        TExprKind::Let(
+            count,
+            Box::new(node(TExprKind::Int(0), &count_ty)),
+            Box::new(counted),
+            true,
+        ),
+        &count_ty,
+    ); // Unannotated, the binding takes the literal's type, which codegen reads as `i64`.
+    counting.annotation = Some(count_ty.clone());
+
+    e.kind = TExprKind::Let(parts_name, Box::new(array), Box::new(counting), false);
 }
 
 /// `is_nonempty(<producer>)` / `is_empty(<producer>)` as a walk that leaves at the first element:

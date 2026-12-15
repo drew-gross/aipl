@@ -194,10 +194,12 @@ rules, which still take `map` into `reduce` before it; stage 5 removes that rule
 
 ### 5. Retire the pair rules
 
-- [ ] The element-level pairs of the chain table (`to_str>len`, `split>len`, ...) are applied after
-  merging by `fuse_chains_post_mono`; a row retires with its pair rule once nothing needs it before
-  mono. Deleting a rule must leave every `tests/performance_baseline.md` row no worse (the
-  `map_map` rule is gone on that criterion).
+- [ ] The chain table's rows are not loop merges and stay while they beat the loop: `split>len` is a native
+  counting pass (13 instructions for 8 parts; the loop that walks the split cursor and counts costs 68,
+  and deleting the row moves `split_len_fusion` to 16 allocations from 12), and `to_str>len` computes the
+  digit count without building the text (deleting it fails the allocation claims of `map_map_fusion` and
+  `map_reduce_fusion`). `sort>first/last` is not measured yet. `split>map` stays too: the `map` is inlined as an in-place loop over the built array before any merge sees a `for` over the split, so a cursor walk would need the merge to take that loop shape (retiring the row as is costs `tagged_lines` +214 instructions). `len` of a loop is the
+  merge's (`length_as_walk`).
 - [ ] `index` (`xs.map(f)[i]` as `xs[i].map(f)`) stays in `fuse_pinned.rs` for a text receiver only: `map`
   of text can be typed only inside a fused chain, as `map_join`'s. An array receiver is the merge's
   (`indexed_producer`: the loop's step run on `source[i]`, or the loop over `source[span]`).

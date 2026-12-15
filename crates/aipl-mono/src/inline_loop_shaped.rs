@@ -568,14 +568,18 @@ fn rewrite(
         }
     }
     // Whether a loop's array has an element is asked by a walk that leaves at the first one, a
-    // `join` of it is a walk that appends each part to a buffer, and its `reverse` is the same loop
-    // run from the far end. The merge joins each to the loop, so the call is a plain consumer of
+    // `join` of it is a walk that appends each part to a buffer, its length is a walk that counts, and
+    // its `reverse` is the same loop run from the far end. The merge joins each to the loop, so the call is a plain consumer of
     // that array.
     let walks_the_array = matches!(&e.kind, TExprKind::Index(_, position) if position.kind == TExprKind::Int(0) || is_length_minus_one(position))
         || matches!(
             &e.kind,
             TExprKind::Call {
-                callee: Callee::IsEmpty | Callee::IsNonempty | Callee::Join | Callee::Reverse,
+                callee: Callee::IsEmpty
+                    | Callee::IsNonempty
+                    | Callee::Join
+                    | Callee::Len
+                    | Callee::Reverse,
                 ..
             }
         );

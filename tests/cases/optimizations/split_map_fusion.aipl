@@ -11,12 +11,11 @@
 # goes from the source string through `f` into the result with nothing built in
 # between, and the one array is the answer.
 #
-# Measured on this case with the split+map row switched off: 37 allocations
-# become 35 and 2,693 bytes become 2,533 — `map`'s in-place reuse already
-# spends the split's own block on the result, so what goes is the retain per
-# part and the second block where the mapped type is not `str`-sized. The pass
-# shows up more in the work than the allocation: 2,359 instructions become
-# 1,929, and the binary 10,640 bytes become 8,760. The `.benchmark` block on
+# Retiring this row for a merge of `map` into a cursor walk of the split costs
+# `tagged_lines` 214 instructions (660 → 874): the `map` is inlined as an in-place
+# loop over the built array, which reuses the split's own block, before any merge
+# sees a `for` over the split. Measured on the whole case, the row is 2,664 instructions
+# and 34 allocations; without it, 2,962 and 33. The `.benchmark` block on
 # `widths` states the result as a comparison: the chain costs exactly what the
 # hand-written `split_map` call does.
 

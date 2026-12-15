@@ -19,6 +19,7 @@ import {
     less_than as <,
     less_than_or_equal as <=,
     logical_and as &&,
+    logical_not as !,
     map,
     measure,
     push,
@@ -115,6 +116,12 @@ fn doubled_total(xs: i64[]) -> i64 { total(xs.map(double)) }
 
 fn odds_total(xs: i64[]) -> i64 { total(odds(xs)) }
 
+// Only how many it makes is asked of a user loop: the array of them is not built.
+fn odds_count(xs: i64[]) -> u64 { odds(xs).len() }
+
+// The count meets another `u64`, so the counter the merge writes must be one too.
+fn all_odd(xs: i64[]) -> bool { odds(xs).len() == xs.len() }
+
 // A check on the whole array sits between two stages: it answers `none` for a short array, so the
 // later stages must not run on `xs[0]` alone. Not a streaming stage; see `LOOP_FUSION.md`.
 fn longer_than(self: i64[], n: u64) -> i64[]? { if (n < self.len()) { some(self) } else { none } }
@@ -157,6 +164,10 @@ test({
     assert(odds_doubled([9, 100, 3, 51, 8]) == [18, 6, 102]);
     assert(doubled_total([1, 2, 3]) == 12);
     assert(odds_total([9, 100, 3, 51, 8]) == 63);
+    assert(odds_count([9, 100, 3, 51, 8]) == 3);
+    assert(odds_count([]) == 0);
+    assert(all_odd([1, 3]));
+    assert(!all_odd([1, 2]));
     assert(odds_doubled([]).is_empty());
     assert(doubled_total([]) == 0);
 
@@ -183,4 +194,5 @@ benchmark({
     let g = measure("collect_some into any", numbers, any_big_half);
     let h = measure("collect_some into any, as a loop", numbers, any_big_half_loop);
     assert(g.allocations <= h.allocations);
+    assert(measure("length of a user loop", numbers, odds_count).allocations == 0);
 })

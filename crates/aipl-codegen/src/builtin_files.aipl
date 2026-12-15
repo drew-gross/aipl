@@ -233,9 +233,9 @@ pub fn companions(present: #{BuiltinTag}) -> #{BuiltinTag} {
     let filters = present.has(Filter) || present.has(FilterMap);
     let rules: (bool, BuiltinTag)[] = [
         (present.has(Map) && present.has(FindIf), MapFindIf),
+        (present.has(Split) && present.has(Map), SplitMap),
         (present.has(Map) && present.has(Join), MapJoin),
         (present.has(Map) && present.has(ToDict), MapToDict),
-        (present.has(Split) && present.has(Map), SplitMap),
         (reduction, Reduce),
         // `xs.sort().first()` / `.last()` become `minimum` / `maximum`, which are reductions.
         (present.has(Sort) && (present.has(First) || present.has(Last)), Reduce),
