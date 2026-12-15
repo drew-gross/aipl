@@ -279,6 +279,21 @@ fn appends(v: &str, receiver_ty: &Ty, src: &P, arrays: &mut ArrayReceivers) -> O
                 (Callee::Join, [xs, seps @ ..]) => (xs, None, seps),
                 _ => return None,
             };
+            // `xs.map(f).join(..)` is `xs.map_join(f, ..)`: the mapped array is never needed.
+            let (xs, f) = match (f, &xs.kind) {
+                (
+                    None,
+                    TExprKind::Call {
+                        callee: Callee::Map,
+                        args: mapped,
+                        ..
+                    },
+                ) => match mapped.as_slice() {
+                    [source, mapping] => (source, Some(mapping)),
+                    _ => (xs, None),
+                },
+                _ => (xs, f),
+            };
             // The three separators are empty, and the two ends are not asked for.
             let [empties @ .., leading, trailing] = seps else {
                 return None;

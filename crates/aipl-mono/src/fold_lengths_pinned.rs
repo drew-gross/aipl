@@ -284,7 +284,11 @@ fn count_of(
             args,
             method_style,
         } => match callee {
-            Callee::Filter | Callee::FilterMap | Callee::MapJoin | Callee::ValueOr
+            Callee::Filter
+            | Callee::FilterMap
+            | Callee::MapJoin
+            | Callee::Join
+            | Callee::ValueOr
                 if ask != Ask::Len =>
             {
                 None
@@ -309,6 +313,28 @@ fn count_of(
                 }))
             }
             Callee::MapJoin => sum_of_parts(whole, args, empty, blocked, names),
+            // `xs.map(f).join(..)` is `xs.map_join(f, ..)`.
+            Callee::Join => {
+                let [mapped, seps @ ..] = args.as_slice() else {
+                    return None;
+                };
+                let TExprKind::Call {
+                    callee: Callee::Map,
+                    args: mapping,
+                    ..
+                } = &mapped.kind
+                else {
+                    return None;
+                };
+                let [source, f] = mapping.as_slice() else {
+                    return None;
+                };
+                let parts: Vec<P> = [source.clone(), f.clone()]
+                    .into_iter()
+                    .chain(seps.iter().cloned())
+                    .collect();
+                sum_of_parts(whole, &parts, empty, blocked, names)
+            }
             Callee::ValueOr => optional_count(whole, args, empty, blocked, names),
             // A `map` over an optional is `optional_count`'s: its length is not its source's.
             _ if callee.preserves_length()

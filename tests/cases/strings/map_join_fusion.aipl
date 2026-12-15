@@ -1,6 +1,5 @@
-# `xs.map(f).join(sep=s)` fuses into one pass over `xs` that appends every
-# piece into a single buffer (`map_join`), so the pieces are never gathered
-# into an array first. The three separators are `join`'s.
+# `xs.map(f).join(sep=s)` is one pass over `xs` that appends every piece into a single buffer,
+# so the pieces are never gathered into an array first. The three separators are `join`'s.
 
 import { equal as ==, join, map, print, to_str } from builtins;
 

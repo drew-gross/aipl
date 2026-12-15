@@ -25,7 +25,7 @@
 
 use std::collections::HashSet;
 
-use aipl_syntax::ast::{Callee, ConcreteType};
+use aipl_syntax::ast::{Callee, ConcreteType, Primitive};
 use aipl_syntax::typed::{TExpr, TExprKind};
 
 use crate::passes::Scope;
@@ -99,10 +99,13 @@ fn merge_in(e: &mut Typed, facts: &Program) {
         return;
     }
     // Kept only when the merge happens: unmerged, the native question is cheaper.
-    let mut walk = e.clone();
-    emptiness_as_walk(&mut walk);
-    if let Some(merged) = merged(&walk, facts) {
-        *e = merged;
+    for as_walk in [emptiness_as_walk, join_as_walk] {
+        let mut walk = e.clone();
+        as_walk(&mut walk);
+        if let Some(merged) = merged(&walk, facts) {
+            *e = merged;
+            return;
+        }
     }
 }
 
@@ -157,6 +160,168 @@ fn emptiness_as_walk(e: &mut Typed) {
     );
     let block = node(TExprKind::Block(label, Box::new(body)), &bool_ty);
     e.kind = TExprKind::Let(name, Box::new(array), Box::new(block), false);
+}
+
+/// `join(<producer>, sep)` as a walk that appends each part to one buffer:
+/// `let p = <producer>; let mut out = <empty>; let mut first = true;
+/// for x in p { if first { first = false } else { out.extend(sep) }; out.extend(x) }; out`,
+/// a consumer the merge can join to the producer, so no array of parts exists.
+///
+/// Only a join whose separator is the same in every gap: the walk does not know which part is the
+/// last. A separator at either end is written beside the first and after the last part, and only
+/// when there is a part.
+fn join_as_walk(e: &mut Typed) {
+    let TExprKind::Call {
+        callee: Callee::Join,
+        type_args,
+        args,
+        ..
+    } = &e.kind
+    else {
+        return;
+    };
+    let [parts, sep, final_sep, only_sep, leading, trailing] = args.as_slice() else {
+        return;
+    };
+    let asked = |flag: &Typed| match flag.kind {
+        TExprKind::Bool(value) => Some(value),
+        _ => None,
+    };
+    let repeated = |gap: &Typed| gap.kind == sep.kind;
+    let is_atom = matches!(sep.kind, TExprKind::Ident(_) | TExprKind::Str(_))
+        || matches!(&sep.kind, TExprKind::ArrayLit(elems) if elems.is_empty());
+    if matches!(parts.kind, TExprKind::Ident(_))
+        || producer_of(parts).is_none()
+        || asked(leading).is_none()
+        || asked(trailing).is_none()
+        || !repeated(final_sep)
+        || !repeated(only_sep)
+        || !is_atom
+    {
+        return;
+    }
+    let (leading, trailing) = (asked(leading) == Some(true), asked(trailing) == Some(true));
+    let (type_args, parts, sep) = (type_args.clone(), parts.clone(), sep.clone());
+    let span = e.span.clone();
+    let result_ty = e.ty.clone();
+    let node = |kind, ty: &ConcreteType| TExpr::new(kind, ty.clone(), span.clone());
+    let at = |name: &str, ty: &ConcreteType| node(TExprKind::Ident(name.to_string()), ty);
+    let append = |out: &str, piece: Typed| {
+        node(
+            TExprKind::Assign(
+                Box::new(at(out, &result_ty)),
+                Box::new(node(
+                    TExprKind::Call {
+                        callee: Callee::Extend,
+                        type_args: type_args.clone(),
+                        args: vec![at(out, &result_ty), piece],
+                        method_style: true,
+                    },
+                    &result_ty,
+                )),
+                Box::new(node(TExprKind::Unit, &ConcreteType::Unit)),
+            ),
+            &ConcreteType::Unit,
+        )
+    };
+    let (parts_name, out, first, element) = (
+        format!("$joined_{}", span.start),
+        format!("$join_out_{}", span.start),
+        format!("$join_first_{}", span.start),
+        format!("$join_part_{}", span.start),
+    );
+    let bool_ty = ConcreteType::Primitive(Primitive::Bool);
+    let part_ty = match &parts.ty {
+        ConcreteType::Array(inner) => (**inner).clone(),
+        _ => return,
+    };
+    let empty = match &result_ty {
+        ConcreteType::Primitive(Primitive::Str) => TExprKind::Str(String::new()),
+        _ => TExprKind::ArrayLit(Vec::new()),
+    };
+    let unit = || node(TExprKind::Unit, &ConcreteType::Unit);
+    let step = |a: Typed, b: Typed| {
+        node(
+            TExprKind::Seq(Box::new(a), Box::new(b)),
+            &ConcreteType::Unit,
+        )
+    };
+    let sepless = sep.kind == TExprKind::Str(String::new())
+        || matches!(&sep.kind, TExprKind::ArrayLit(elems) if elems.is_empty());
+    let separate = match sepless {
+        true => append(&out, at(&element, &part_ty)),
+        false => {
+            let began = node(
+                TExprKind::Assign(
+                    Box::new(at(&first, &bool_ty)),
+                    Box::new(node(TExprKind::Bool(false), &bool_ty)),
+                    Box::new(unit()),
+                ),
+                &ConcreteType::Unit,
+            );
+            let at_start = match leading {
+                true => step(began, append(&out, sep.clone())),
+                false => began,
+            };
+            step(
+                node(
+                    TExprKind::If(
+                        Box::new(at(&first, &bool_ty)),
+                        Box::new(at_start),
+                        Box::new(append(&out, sep.clone())),
+                    ),
+                    &ConcreteType::Unit,
+                ),
+                append(&out, at(&element, &part_ty)),
+            )
+        }
+    };
+    let walk = node(
+        TExprKind::For(
+            element.clone(),
+            None,
+            Box::new(at(&parts_name, &parts.ty)),
+            Box::new(separate),
+        ),
+        &ConcreteType::Unit,
+    );
+    let ended = match trailing && !sepless {
+        true => step(
+            walk,
+            node(
+                TExprKind::If(
+                    Box::new(at(&first, &bool_ty)),
+                    Box::new(unit()),
+                    Box::new(append(&out, sep.clone())),
+                ),
+                &ConcreteType::Unit,
+            ),
+        ),
+        false => walk,
+    };
+    let body = node(
+        TExprKind::Seq(Box::new(ended), Box::new(at(&out, &result_ty))),
+        &result_ty,
+    );
+    let with_first = node(
+        TExprKind::Let(
+            first,
+            Box::new(node(TExprKind::Bool(true), &bool_ty)),
+            Box::new(body),
+            true,
+        ),
+        &result_ty,
+    );
+    let with_out = node(
+        TExprKind::Let(
+            out,
+            Box::new(node(empty, &result_ty)),
+            Box::new(with_first),
+            true,
+        ),
+        &result_ty,
+    );
+    e.kind = TExprKind::Let(parts_name, Box::new(parts), Box::new(with_out), false);
 }
 
 /// `for x in <producer> { body }` as `let p = <producer>; for x in p { body }`, the shape a merge

@@ -562,12 +562,13 @@ fn rewrite(
             return;
         }
     }
-    // The question whether a loop's array has an element is asked by a walk that leaves at the
-    // first one, which the merge joins to the loop: it is a plain consumer of that array.
+    // Whether a loop's array has an element is asked by a walk that leaves at the first one, and a
+    // `join` of it is a walk that appends each part to a buffer. The merge joins either to the
+    // loop, so the call is a plain consumer of that array.
     let asks_emptiness = matches!(
         &e.kind,
         TExprKind::Call {
-            callee: Callee::IsEmpty | Callee::IsNonempty,
+            callee: Callee::IsEmpty | Callee::IsNonempty | Callee::Join,
             ..
         }
     );

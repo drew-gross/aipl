@@ -204,7 +204,7 @@ rules, which still take `map` into `reduce` before it; stage 5 removes that rule
   keeping positions. Retiring it takes a generic "index of a one-push-per-element producer" rule
   (the element's own step applied at `source[i]`, a `Span` index slicing the source); deleting it
   without one moves `index_map_fusion` (+7.5% instructions) and breaks its zero-allocation claims.
-- [ ] `predicate`, `predicate_end`, `map_join`, `join_is_*`: deleting each regresses its case
+- [ ] `predicate`, `predicate_end`, `join_is_*`: deleting each regresses its case
   (`predicate_fusion` +1.5%/+10.7%, the `join_emptiness_fusion` allocation claims); they need a
   generic merge for a reduction whose exit depends on the whole result (`any`/`all` over `join`).
 - [ ] Callees that existed only for a fused form (`map_find_if`, `map_reduce`, `filter_map_reduce`, `count_is_*`, `count_if_is_*`, `extend_map` (blocked on `in_place_spread` in `spreads.aipl`, which still emits it), ...)

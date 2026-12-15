@@ -559,7 +559,6 @@ fn predicate(whole: &P, blocked: &HashSet<String>, names: &mut Names) -> Option<
 // ---- chains ----
 
 const CHAINS: &[(Callee, Callee, Callee)] = &[
-    (Callee::Map, Callee::Join, Callee::MapJoin),
     (Callee::Join, Callee::IsNonempty, Callee::JoinIsNonempty),
     (Callee::Join, Callee::IsEmpty, Callee::JoinIsEmpty),
     (Callee::Split, Callee::Map, Callee::SplitMap),
@@ -591,7 +590,12 @@ fn chain(whole: &P, outer: Option<&Callee>) -> Option<P> {
     else {
         return None;
     };
-    if outer.is_some_and(|o| chain_row(name, o).is_some()) {
+    // The inner pair stands aside for the pair above it. A `map` under a `join` is left for the
+    // loop merge, which appends each mapped piece to the joined buffer; fusing the `split` under it
+    // into `split_map` would build the array of every piece first.
+    if outer.is_some_and(|o| {
+        chain_row(name, o).is_some() || (*name == Callee::Map && *o == Callee::Join)
+    }) {
         return None;
     }
     let (recv, rest) = args.split_first()?;
