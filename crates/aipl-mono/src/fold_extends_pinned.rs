@@ -54,10 +54,6 @@ impl ArrayReceivers {
         }
     }
 
-    fn known_array(&self, e: &P) -> bool {
-        matches!(e.kind, TExprKind::ArrayLit(_)) || matches!(e.ty, Ty::Array(_))
-    }
-
     fn holds_array(&self, name: &str) -> bool {
         self.receivers
             .iter()
@@ -316,41 +312,49 @@ fn appends(v: &str, receiver_ty: &Ty, src: &P, arrays: &mut ArrayReceivers) -> O
         }
         TExprKind::Call {
             callee: callee @ (Callee::Map | Callee::Filter | Callee::FilterMap),
-            type_args,
             args,
             ..
         } => {
-            let extending = match (callee, args.len()) {
-                (Callee::Map, 2) => Callee::ExtendMap,
-                (Callee::Filter, 2) => Callee::ExtendFilter,
-                (Callee::FilterMap, 3) => Callee::ExtendFilterMap,
+            let (xs, keep, mapping) = match (callee, args.as_slice()) {
+                (Callee::Map, [xs, f]) => (xs, None, Some(f)),
+                (Callee::Filter, [xs, p]) => (xs, Some(p), None),
+                (Callee::FilterMap, [xs, p, f]) => (xs, Some(p), Some(f)),
                 _ => return None,
             };
-            if !(arrays.holds_array(v) && arrays.known_array(&args[0])) {
+            let Ty::Array(element_ty) = &xs.ty else {
+                return None;
+            };
+            if !arrays.holds_array(v) {
                 return None;
             }
-            let target =
-                || TExpr::new(TExprKind::Ident(v.to_string()), receiver_ty.clone(), span());
-            let mut call_args = vec![target()];
-            call_args.extend(args.iter().cloned());
-            Some(TExpr::new(
-                TExprKind::Assign(
-                    Box::new(target()),
-                    Box::new(TExpr::new(
-                        TExprKind::Call {
-                            callee: extending,
-                            type_args: type_args.clone(),
-                            args: call_args,
-                            method_style: true,
-                        },
-                        receiver_ty.clone(),
-                        span(),
-                    )),
-                    Box::new(unit()),
+            let elem = arrays.names.fresh("ext", "x");
+            let element = TExpr::new(
+                TExprKind::Ident(elem.clone()),
+                (**element_ty).clone(),
+                span(),
+            );
+            let piece = match mapping {
+                Some(f) => apply(f, element.clone())?,
+                None => element.clone(),
+            };
+            let step = match keep {
+                Some(p) => TExpr::new(
+                    TExprKind::If(
+                        Box::new(apply(p, element)?),
+                        Box::new(push(&piece)),
+                        Box::new(unit()),
+                    ),
+                    Ty::Unit,
+                    span(),
                 ),
+                None => push(&piece),
+            };
+            let walk = TExpr::new(
+                TExprKind::For(elem, None, Box::new(xs.clone()), Box::new(step)),
                 Ty::Unit,
                 span(),
-            ))
+            );
+            Some(seq(walk, unit()))
         }
         TExprKind::Call {
             callee: Callee::ValueOr,
