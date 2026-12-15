@@ -1,8 +1,7 @@
-# Operation fusion: `xs.count(x)` compared against a bound collapses into one
-# builtin that stops as soon as the answer is settled, instead of counting the
-# whole collection and then comparing.
+# Early exit: `xs.count(x)` compared against a bound stops counting as soon as the answer
+# is settled, instead of counting the whole collection and then comparing.
 #
-# All six comparisons fuse, in both operand orders — `n > xs.count(x)` is the
+# All six comparisons do, in both operand orders — `n > xs.count(x)` is the
 # same claim as `xs.count(x) < n`, so one rule covers the mirrored form.
 #
 # The saving is in the instructions, which the `.benchmark` block on `many`
@@ -29,17 +28,17 @@ fn many() -> i64[] { [2].repeat(201) }.benchmark({
 
     // Each comparison is decided at the second or third match, and stops there:
     // about a hundred instructions.
-    assert(measure("count < 3", xs, |v| v.count(2) < 3).instructions == 99);
+    assert(measure("count < 3", xs, |v| v.count(2) < 3).instructions == 92);
     assert(measure("count > 2", xs, |v| v.count(2) > 2).instructions == 92);
-    assert(measure("count >= 2", xs, |v| v.count(2) >= 2).instructions == 77);
+    assert(measure("count >= 2", xs, |v| v.count(2) >= 2).instructions == 71);
     assert(measure("count != 2", xs, |v| v.count(2) != 2).instructions == 92);
     // The bound on the left is the same claim, and costs the same.
-    assert(measure("3 > count", xs, |v| 3 > v.count(2)).instructions == 99);
+    assert(measure("3 > count", xs, |v| 3 > v.count(2)).instructions == 92);
 
     // Counting them all is what they avoid: a bound the count never reaches cannot
     // stop early, and walking all 201 elements costs sixty times as much.
     let Measurement { instructions } = measure("count < 500", xs, |v| v.count(2) < 500);
-    assert(instructions == 4268);
+    assert(instructions == 4262);
 })
 
 fn small() -> i64[] { [1, 2, 2, 3, 2] }

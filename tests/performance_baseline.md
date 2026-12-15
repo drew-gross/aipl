@@ -54,8 +54,8 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/cartesian_product_loop_fusion | 5 | 147 | 387 | 1306 | 2600 |
 | tests/cases/optimizations/const_array_literal | 52 | 3354 | 3354 | 10217 | 17088 |
 | tests/cases/optimizations/const_fold | 0 | 0 | 0 | 150 | 776 |
-| tests/cases/optimizations/count_fusion | 54 | 9746 | 9746 | 47857 | 10908 |
-| tests/cases/optimizations/count_if_fusion | 1747 | 115360 | 6260 | 106071 | 18288 |
+| tests/cases/optimizations/count_fusion | 54 | 9746 | 3250 | 47769 | 12320 |
+| tests/cases/optimizations/count_if_fusion | 1747 | 115360 | 4516 | 105910 | 19664 |
 | tests/cases/optimizations/counting_variant | 566 | 31500 | 24746 | 117444 | 11784 |
 | tests/cases/optimizations/counting_variant_not_fused | 16 | 1154 | 1154 | 2793 | 6908 |
 | tests/cases/optimizations/ctor_eq_unwrap | 54 | 3477 | 3477 | 7807 | 9980 |

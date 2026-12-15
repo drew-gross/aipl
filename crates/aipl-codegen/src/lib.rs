@@ -3718,6 +3718,12 @@ fn lower_program(
     // instances and a second crop of bindings only one branch reads — and the
     // passes feed each other here exactly as they do before mono.
     let post_mono: Vec<Pass<aipl_mono::MonoProgram>> = vec![
+        // A `count` compared against a bound, as the loop that ends once the comparison is
+        // settled. First: any other inlining would hide the call.
+        Pass::whole_program("decide_early_post_mono", {
+            let effectful = effectful.clone();
+            move |program| aipl_mono::decide_early_post_mono(program, &effectful)
+        }),
         // Inline single-use instances: the lifted lambdas (each called from
         // exactly one specialization) and any other now-single-use instance,
         // folded back into their one caller. Only possible post-mono — the
@@ -3819,6 +3825,9 @@ fn lower_program(
     let program = aipl_mono::move_last_uses_post_mono(program);
     if let Ok(want) = std::env::var("AIPL_DUMP_FN") {
         for f in &program.fns {
+            if want == "?" {
+                eprintln!("FN {}", f.name);
+            }
             if f.name == want {
                 eprintln!("{:#?}", f.body);
             }

@@ -6,7 +6,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use aipl_syntax::ast::{BinOp, Callee, Item, Primitive, SeqShape};
+use aipl_syntax::ast::{Callee, Item, Primitive, SeqShape};
 use aipl_syntax::typed::{TExpr, TExprKind, TLambdaParam, TMatchArm, TPattern, TProgram, Ty};
 use aipl_syntax::Names;
 
@@ -61,7 +61,7 @@ fn try_fuse(e: &P, outer: Option<&Callee>, guards: &Guards, names: &mut Names) -
     let fused = match &e.kind {
         TExprKind::Call { callee, args, .. } => {
             match (aipl_syntax::binop_for_builtin(callee), args.as_slice()) {
-                (Some(op), [l, r]) => comparison(l, op, r, e),
+                (Some(_), [_, _]) => None,
                 _ => predicate(e, guards.blocked, names)
                     .or_else(|| predicate_end(e, guards.blocked))
                     .or_else(|| predicate_emptiness(e, guards.blocked))
@@ -229,62 +229,6 @@ fn lambda(param: TLambdaParam<Ty>, body: P, like: &P) -> P {
         false,
     );
     TExpr::rebuilt(TExprKind::Lambda(vec![param], Box::new(body)), ty, like)
-}
-
-// ---- comparisons ----
-
-const COMPARISONS: &[(Callee, BinOp, Callee)] = &[
-    (Callee::Count, BinOp::Lt, Callee::CountIsLessThan),
-    (Callee::Count, BinOp::Le, Callee::CountIsAtMost),
-    (Callee::Count, BinOp::Gt, Callee::CountIsGreaterThan),
-    (Callee::Count, BinOp::Ge, Callee::CountIsAtLeast),
-    (Callee::Count, BinOp::Eq, Callee::CountIsEqual),
-    (Callee::Count, BinOp::Ne, Callee::CountIsNotEqual),
-    (Callee::CountIf, BinOp::Lt, Callee::CountIfIsLessThan),
-    (Callee::CountIf, BinOp::Le, Callee::CountIfIsAtMost),
-    (Callee::CountIf, BinOp::Gt, Callee::CountIfIsGreaterThan),
-    (Callee::CountIf, BinOp::Ge, Callee::CountIfIsAtLeast),
-    (Callee::CountIf, BinOp::Eq, Callee::CountIfIsEqual),
-    (Callee::CountIf, BinOp::Ne, Callee::CountIfIsNotEqual),
-];
-
-fn comparison(l: &P, op: BinOp, r: &P, whole: &P) -> Option<P> {
-    comparison_one(l, op, r, whole).or_else(|| comparison_one(r, flip(op), l, whole))
-}
-
-fn flip(op: BinOp) -> BinOp {
-    match op {
-        BinOp::Lt => BinOp::Gt,
-        BinOp::Gt => BinOp::Lt,
-        BinOp::Le => BinOp::Ge,
-        BinOp::Ge => BinOp::Le,
-        other => other,
-    }
-}
-
-fn comparison_one(c: &P, op: BinOp, bound: &P, whole: &P) -> Option<P> {
-    let TExprKind::Call {
-        callee,
-        type_args,
-        args,
-        method_style,
-    } = &c.kind
-    else {
-        return None;
-    };
-    let (_, _, into) = COMPARISONS
-        .iter()
-        .find(|(call, o, _)| call == callee && *o == op)?;
-    let mut fused = args.clone();
-    fused.push(bound.clone());
-    Some(call(
-        into.clone(),
-        type_args.clone(),
-        fused,
-        *method_style,
-        whole.ty.clone(),
-        whole,
-    ))
 }
 
 // ---- slices ----

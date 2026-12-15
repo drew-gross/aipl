@@ -121,7 +121,7 @@ benchmark:
 
 misc cleanup:
   change spread literal desugaring into a refinement.
-  make a better way to render asts back to aipl, then use it in assertions of e.g. optimizations and other transforms to verify the transforms.
+  make a better way to render asts back to aipl, then use it in assertions of e.g. optimizations and other transforms to verify the transforms. Maybe it can also be used for a user-facing refactoring tool.
   lets change .any() to have it's argument default to id() so that you can do xs.any() when xs is bool[]. Then xs.any(|x| x.f) can lint to xs$f.any() (after figuring out a syntax I like for kw/pos args)
   better ABSOLUTE_PATH_REASON and leaves root reason
   tests/cases/imports/err_import_private.aipl should import * in the util file and make a separate test to show that we can have multiple errors
@@ -769,6 +769,7 @@ design:
   apis should express intent
 
 optimizations:
+  "decide early" style loops can apply to let-else destructurings too probably
   [..].map(f).map(g) should optimize to a single alloc using loop fusion
   support inlining functions with try. It's really syntax sugar for return anyway, which we already support.
   streaming loop fusion should _sometimes_ work when there are early-exits that depend on the whole array (e.g. xs.map(foo).require_len_gt(5)?.map(bar).first())
