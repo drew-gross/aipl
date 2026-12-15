@@ -534,6 +534,7 @@ fn rewrite(
                     loop_call(&args[found.walked], loops)
                         .is_some_and(|l| !l.in_place || !found.in_place)
                         || crate::merge_loops::builds_by_pushes(&args[found.walked], blocked)
+                        || crate::merge_loops::is_cursor_walkable_split(&args[found.walked])
                 }
             },
             _ => false,

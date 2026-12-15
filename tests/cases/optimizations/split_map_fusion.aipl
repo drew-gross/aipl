@@ -1,25 +1,25 @@
-# Operation fusion: `s.split(sep).map(f)` collapses into `split_map`, which
-# maps each part as the cut is made — instead of `split` building a block of
-# every part, a retained view each, for `map` to walk once and drop.
+# Loop merge: `s.split(sep).map(f)` maps each part as the cut is made — instead of `split`
+# building a block of every part, a retained view each, for `map` to walk once and drop.
 #
-# `src.lines().map(f)` is the shape this exists for: `lines` is `split("\n")`
-# and reaches the pass inlined, with its parameter bound ahead of the body, so
-# the fusion looks under that binding — which is what `tagged_lines` proves.
+# `src.lines().map(f)` is the shape this exists for: `lines` is `split("\n")` and reaches the
+# pass inlined, with its parameter bound ahead of the body. The `map` is inlined as the loop it is,
+# and the loop walks a split cursor over `src` where it walked the built array, so each part goes
+# from the source string through `f` into the result with nothing built in between. The one array is
+# the answer.
 #
-# `split_map` is itself written as a `for` over a `split` (see
-# `builtin_split_map.aipl`), so the loop fusion applies inside it too: the part
-# goes from the source string through `f` into the result with nothing built in
-# between, and the one array is the answer.
-#
-# Retiring this row for a merge of `map` into a cursor walk of the split costs
-# `tagged_lines` 214 instructions (660 → 874): the `map` is inlined as an in-place
-# loop over the built array, which reuses the split's own block, before any merge
-# sees a `for` over the split. Measured on the whole case, the row is 2,664 instructions
-# and 34 allocations; without it, 2,962 and 33. The `.benchmark` block on
-# `widths` states the result as a comparison: the chain costs exactly what the
-# hand-written `split_map` call does.
+# `split_map` is the same loop written as a call. The `.benchmark` block on `widths` states the
+# result as a comparison: the chain costs no more than the hand-written call does.
 
-import { equal as ==, join, len, measure, split, split_map, to_str } from builtins;
+import {
+    equal as ==,
+    join,
+    len,
+    less_than_or_equal as <=,
+    measure,
+    split,
+    split_map,
+    to_str,
+} from builtins;
 
 fn lines(self: str) -> str[] { self.split("\n") }
 
@@ -39,7 +39,7 @@ fn widths(s: str, sep: str) -> u64[] { s.split(sep)$len() }.benchmark({
     assert(chain.allocations == by_hand.allocations);
     assert(chain.bytes_allocated == by_hand.bytes_allocated);
     assert(chain.peak_live_bytes == by_hand.peak_live_bytes);
-    assert(chain.instructions == by_hand.instructions);
+    assert(chain.instructions <= by_hand.instructions);
 
     // And that is one allocation: the result, not a block of parts to map from.
     assert(chain.allocations == 1);
@@ -62,22 +62,22 @@ test({
     assert(`{"x;y".split_map(";", tagged) == "x;y".split(";")$tagged()}` == "true");
 })
 --- report ---
-allocations       34
-deallocations     34
-reallocations     0
-bytes allocated   2480
-peak live bytes   2026
-instructions      2664
-binary size       13224 bytes (code 8388, data 710, metadata 4126)
+allocations       33
+deallocations     33
+reallocations     3
+bytes allocated   2336
+peak live bytes   1978
+instructions      2557
+binary size       12920 bytes (code 8140, data 710, metadata 4070)
 
 function                   calls  code bytes
 __eq_str$arr                   1         308
-__test$__test_block_1          1        6860
+__test$__test_block_1          1        6612
 __to_str_bool                  1         220
 __to_str_u64                   1         200
 __to_str_u64$arr               2         696
-aipl_array_dec                 6    external
-aipl_array_new                 1    external
+aipl_array_dec                 5    external
+aipl_array_with_cap            2    external
 aipl_assert                    5    external
 aipl_test_begin                1    external
 aipl_test_end                  1    external

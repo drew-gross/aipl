@@ -769,6 +769,8 @@ design:
   apis should express intent
 
 optimizations:
+  loop merge: when two producers are compared for equality, it should generate one item from each producer, compare, discard, and move on to the next (or return immediately if not equal)
+  with_capacity should do better pre-allocation (not 8 bytes)
   is_operator_name should be a lightning fast set lookup
   "decide early" style loops can apply to let-else destructurings too probably
   [..].map(f).map(g) should optimize to a single alloc using loop fusion

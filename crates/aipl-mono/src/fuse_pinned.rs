@@ -258,7 +258,6 @@ fn index(whole: &P, blocked: &HashSet<String>) -> Option<P> {
 // ---- chains ----
 
 const CHAINS: &[(Callee, Callee, Callee)] = &[
-    (Callee::Split, Callee::Map, Callee::SplitMap),
     (Callee::Split, Callee::Len, Callee::SplitLen),
     (Callee::ToStr, Callee::Len, Callee::ToStrLen),
     (Callee::Sort, Callee::First, Callee::Minimum),
@@ -288,8 +287,7 @@ fn chain(whole: &P, outer: Option<&Callee>) -> Option<P> {
         return None;
     };
     // The inner pair stands aside for the pair above it. A `map` under a `join` is left for the
-    // loop merge, which appends each mapped piece to the joined buffer; fusing the `split` under it
-    // into `split_map` would build the array of every piece first.
+    // loop merge, which appends each mapped piece to the joined buffer.
     if outer.is_some_and(|o| {
         chain_row(name, o).is_some() || (*name == Callee::Map && *o == Callee::Join)
     }) {

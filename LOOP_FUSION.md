@@ -198,7 +198,7 @@ rules, which still take `map` into `reduce` before it; stage 5 removes that rule
   counting pass (13 instructions for 8 parts; the loop that walks the split cursor and counts costs 68,
   and deleting the row moves `split_len_fusion` to 16 allocations from 12), and `to_str>len` computes the
   digit count without building the text (deleting it fails the allocation claims of `map_map_fusion` and
-  `map_reduce_fusion`). `sort>first/last` is not measured yet. `split>map` stays too: the `map` is inlined as an in-place loop over the built array before any merge sees a `for` over the split, so a cursor walk would need the merge to take that loop shape (retiring the row as is costs `tagged_lines` +214 instructions). `len` of a loop is the
+  `map_reduce_fusion`). `sort>first/last` is not measured yet. `split>map` is retired: the `map` is inlined as a push loop over the split (`inline_loop_shaped`), and `walk_views_in_place` turns the loop over a single-use `let n = split(s, sep)` into a walk of the split cursor (the case is 4% cheaper in instructions than with the row). `len` of a loop is the
   merge's (`length_as_walk`).
 - [ ] `index` (`xs.map(f)[i]` as `xs[i].map(f)`) stays in `fuse_pinned.rs` for a text receiver only: `map`
   of text can be typed only inside a fused chain, as `map_join`'s. An array receiver is the merge's

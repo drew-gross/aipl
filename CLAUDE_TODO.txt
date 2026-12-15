@@ -160,6 +160,7 @@ language perf (from the parse_json investigation; counts are IR instructions via
   spread `T { ..s, f: x }` from a single-use temp retains every field then releases the temp: treat the desugared `tmp.f` reads as moves (move_last_use.rs)
   `mut t = f(); set t.field++; t` forks the struct (16 retain/release pairs, ~480 instr) vs ~4 for the spread: move the dead call result into the `mut`
   `[x].repeat(n)` ~37 IR instr/element: bulk fill
+  `with_capacity(n)` (the push loop a merged `map` makes) pre-sizes 8-byte elements only: for `str` elements it starts from the shared empty block and grows by reallocation (a 3-part `split(..)$f()` costs 2 reallocs where `split_map`'s `reserve(split_len)` costs 0; `split_map_fusion` reports 3): size the block by the element type
   unexplained: a 2-param recursive `m(r: Rule, d) { Opt(sub) => m(sub, d) }` does one rec_inc_strong/dec_strong per node, the 1-param version none; `acc.extend(heap_array)` reallocs where `extend([i])` doesn't
 
 floats (first landing: types, literals, + - * /, comparisons, to_str; conversions and formatting options are TODO.txt's):

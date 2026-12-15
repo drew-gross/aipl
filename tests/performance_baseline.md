@@ -99,7 +99,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/sort_end_fusion | 127 | 7856 | 3894 | 13108 | 12668 |
 | tests/cases/optimizations/split_len_fusion | 12 | 573 | 534 | 915 | 4004 |
 | tests/cases/optimizations/split_len_fusion_effects | 5 | 385 | 385 | 1004 | 5024 |
-| tests/cases/optimizations/split_map_fusion | 34 | 2480 | 2026 | 2664 | 8388 |
+| tests/cases/optimizations/split_map_fusion | 33 | 2336 | 1978 | 2557 | 8140 |
 | tests/cases/optimizations/spread_joined_into_literal | 5 | 240 | 336 | 1283 | 2640 |
 | tests/cases/optimizations/spread_mapped_into_literal | 49 | 4320 | 5304 | 6638 | 11960 |
 | tests/cases/optimizations/struct_move_in | 44 | 2802 | 2842 | 9837 | 18768 |

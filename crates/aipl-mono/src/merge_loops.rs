@@ -332,6 +332,18 @@ fn join_emptiness_as_walk(e: &mut Typed) {
 }
 
 /// Whether `e` is a name or a literal: what may be read again without repeating any work.
+/// An atom, or one handed over by `move`: what an inlined parameter is bound to.
+fn is_bound_atom(e: &Typed) -> bool {
+    match &e.kind {
+        TExprKind::Call {
+            callee: Callee::Move,
+            args,
+            ..
+        } => matches!(args.as_slice(), [only] if is_atom(only)),
+        _ => is_atom(e),
+    }
+}
+
 fn is_atom(e: &Typed) -> bool {
     matches!(e.kind, TExprKind::Ident(_) | TExprKind::Str(_))
         || matches!(&e.kind, TExprKind::ArrayLit(elems) if elems.is_empty())
@@ -732,9 +744,11 @@ fn mentions_outside_length(e: &Typed, name: &str) -> usize {
 }
 
 /// `let n = reverse(xs); .. for x in n { .. } ..` with that one walk the only use of `n`, as a walk
-/// of `xs` from the far end: no reversed copy is made, and the loop reads the elements in place.
+/// of `xs` from the far end, and `let n = split(s, sep)` as a walk of a cursor that cuts `s` as it
+/// goes: no reversed copy and no block of parts is made, and the loop reads the elements in place.
 fn walk_views_in_place(e: &mut Typed) {
     each_child_mut(e, &mut |child| walk_views_in_place(child));
+    float_atom_lets(e);
     let TExprKind::Let(name, value, scope, false) = &e.kind else {
         return;
     };
@@ -745,6 +759,13 @@ fn walk_views_in_place(e: &mut Typed) {
     let (cursor, given): (Callee, Vec<Typed>) = match (callee, args.as_slice()) {
         (Callee::Reverse, [array]) if matches!(array.kind, TExprKind::Ident(_)) => {
             (Callee::ReverseIter, vec![array.clone()])
+        }
+        (Callee::Split, [text, separator])
+            if [text, separator]
+                .into_iter()
+                .all(|a| matches!(a.kind, TExprKind::Ident(_) | TExprKind::Str(_))) =>
+        {
+            (Callee::SplitIter, vec![text.clone(), separator.clone()])
         }
         _ => return,
     };
@@ -762,10 +783,29 @@ fn walk_views_in_place(e: &mut Typed) {
     if mentions_outside_length(scope, name) != 1 || reads_what_changes {
         return;
     }
-    // A length asked of the view is the length of what it views, which for a split is its own count.
+    // A length asked of the view is the length of what it views; of a split, the count its own
+    // counting pass gives, which builds nothing.
     let length_of = match cursor {
-        Callee::ReverseIter => given[0].clone(),
-        _ => (**value).clone(),
+        Callee::ReverseIter => TExpr::rebuilt(
+            TExprKind::Call {
+                callee: Callee::Len,
+                type_args: Vec::new(),
+                args: given.clone(),
+                method_style: false,
+            },
+            ConcreteType::Primitive(Primitive::U64),
+            value,
+        ),
+        _ => TExpr::rebuilt(
+            TExprKind::Call {
+                callee: Callee::SplitLen,
+                type_args: Vec::new(),
+                args: given.clone(),
+                method_style: false,
+            },
+            ConcreteType::Primitive(Primitive::U64),
+            value,
+        ),
     };
     let (name, cursor_call) = (name.clone(), (cursor, given));
     let TExprKind::Let(_, _, scope, _) = &mut e.kind else {
@@ -785,6 +825,54 @@ fn walk_views_in_place(e: &mut Typed) {
     }
     length_of_original(&mut scope, &name, &length_of);
     *e = scope;
+}
+
+/// `let p = (let n = <atom>; split(..)); body` as `let n = <atom>; let p = split(..); body`, where
+/// `body` never mentions `n`, so the value is the call itself.
+fn float_atom_lets(e: &mut Typed) {
+    let TExprKind::Let(_, value, scope, false) = &e.kind else {
+        return;
+    };
+    let TExprKind::Let(inner, bound, _, false) = &value.kind else {
+        return;
+    };
+    if !is_cursor_walkable_split(value)
+        || !is_bound_atom(bound)
+        || mentions_outside_length(scope, inner) != 0
+    {
+        return;
+    }
+    let TExprKind::Let(name, value, scope, _) = std::mem::replace(&mut e.kind, TExprKind::Unit)
+    else {
+        return;
+    };
+    let TExprKind::Let(inner, bound, rest, _) = value.kind else {
+        return;
+    };
+    // Each binding keeps the type it was written with.
+    let mut rebound = TExpr::new(
+        TExprKind::Let(name, rest, scope, false),
+        e.ty.clone(),
+        e.span.clone(),
+    );
+    rebound.annotation = std::mem::replace(&mut e.annotation, value.annotation);
+    e.kind = TExprKind::Let(inner, bound, Box::new(rebound), false);
+}
+
+/// Whether `e` is a `split` of two atoms, possibly under `let`s that bind an atom (an inlined
+/// parameter), which `walk_views_in_place` can walk with a cursor.
+pub(crate) fn is_cursor_walkable_split(e: &Typed) -> bool {
+    match &e.kind {
+        TExprKind::Let(_, bound, body, false) if is_bound_atom(bound) => {
+            is_cursor_walkable_split(body)
+        }
+        TExprKind::Call {
+            callee: Callee::Split,
+            args,
+            ..
+        } => args.iter().all(is_atom),
+        _ => false,
+    }
 }
 
 /// Make the iterable of the `for` over `name` the `cursor` over its arguments, wherever the loop is
@@ -814,20 +902,20 @@ fn walk_with_cursor(e: &mut Typed, name: &str, cursor: &(Callee, Vec<Typed>)) ->
     found
 }
 
-/// The length of `name`, a view of `array`, as the length of `array`.
-fn length_of_original(e: &mut Typed, name: &str, array: &Typed) {
+/// The length of `name`, a view, as `length`: the whole call asking it replaced.
+fn length_of_original(e: &mut Typed, name: &str, length: &Typed) {
     if let TExprKind::Call {
         callee: Callee::Len,
         args,
         ..
-    } = &mut e.kind
+    } = &e.kind
     {
         if matches!(args.as_slice(), [only] if only.kind == TExprKind::Ident(name.into())) {
-            args[0] = array.clone();
+            *e = length.clone();
             return;
         }
     }
-    each_child_mut(e, &mut |child| length_of_original(child, name, array));
+    each_child_mut(e, &mut |child| length_of_original(child, name, length));
 }
 
 /// `len(<producer>)` as a walk that counts the elements: `let p = <producer>; let mut n = 0;
