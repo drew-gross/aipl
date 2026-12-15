@@ -97,8 +97,8 @@ fn triple(x: i64) -> i64 { x * 3 }.benchmark({
     assert(chained.allocations == 0);
     assert(mapped.instructions == 2448);
     assert(named.instructions == 2448);
-    assert(filtered.instructions == 3050);
-    assert(chained.instructions == 3250);
+    assert(filtered.instructions == 2950);
+    assert(chained.instructions == 3150);
 
     // The same loop over an array that has to exist — it is read again afterwards —
     // is what it saves: the block (1,624 bytes) and a second pass over it.
@@ -186,7 +186,7 @@ deallocations     30
 reallocations     7
 bytes allocated   1887
 peak live bytes   3919
-instructions      20595
+instructions      20395
 binary size       9888 bytes (code 6620, data 298, metadata 2970)
 
 function                                 calls  code bytes

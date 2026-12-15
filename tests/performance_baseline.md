@@ -19,14 +19,14 @@ cargo test --test cases -- --ignored refresh_baseline
 
 | Test | allocations | bytes allocated | peak live bytes | instructions | code bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| crates/aipl-codegen/src/dedent | 11 | 872 | 128 | 17957 | 4640 |
-| crates/aipl-codegen/src/is_operator_name | 494 | 6317776 | 165368 | 4890865 | 200632 |
+| crates/aipl-codegen/src/dedent | 11 | 872 | 128 | 17940 | 4640 |
+| crates/aipl-codegen/src/is_operator_name | 464 | 5558520 | 155168 | 4416051 | 188924 |
 | crates/aipl-mono/src/builtin_measure | 0 | 0 | 0 | 86 | 384 |
 | crates/aipl-mono/src/builtin_parse_json | 3687 | 538666 | 24079 | 1911381 | 321408 |
-| crates/aipl-mono/src/builtin_tabulate | 117 | 8021 | 1578 | 24470 | 20440 |
+| crates/aipl-mono/src/builtin_tabulate | 117 | 8021 | 1578 | 24456 | 20440 |
 | tests/cases/arrays/extend/extend_reserves_once | 2 | 50 | 290 | 427 | 1744 |
 | tests/cases/arrays/extend/push_loop_reallocates | 2 | 50 | 290 | 608 | 980 |
-| tests/cases/arrays/inline_allocates_nothing | 0 | 0 | 0 | 1293 | 2004 |
+| tests/cases/arrays/inline_allocates_nothing | 0 | 0 | 0 | 1291 | 2004 |
 | tests/cases/arrays/inline_empty | 17 | 1079 | 1079 | 2943 | 6604 |
 | tests/cases/arrays/narrow_elements_packed | 56 | 3608 | 4938 | 31446 | 19276 |
 | tests/cases/arrays/push/push_in_place_amortized | 1 | 64 | 112 | 423 | 1108 |
@@ -69,22 +69,22 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/index_map_fusion | 74 | 3911 | 4439 | 6924 | 20432 |
 | tests/cases/optimizations/inline_early_exit | 13 | 791 | 791 | 1008 | 4144 |
 | tests/cases/optimizations/inline_inspected | 12 | 842 | 764 | 680 | 5412 |
-| tests/cases/optimizations/inline_loop_shaped | 0 | 0 | 0 | 355 | 816 |
+| tests/cases/optimizations/inline_loop_shaped | 0 | 0 | 0 | 353 | 816 |
 | tests/cases/optimizations/inline_mutating_method | 11 | 298 | 298 | 1192 | 3976 |
 | tests/cases/optimizations/inspect_only_args | 1 | 21 | 21 | 1487 | 1644 |
 | tests/cases/optimizations/is_empty_keeps_push_in_place | 0 | 0 | 0 | 2 | 28 |
 | tests/cases/optimizations/join_emptiness_fusion | 52 | 3702 | 3414 | 8105 | 27868 |
-| tests/cases/optimizations/loop_fusion_pipelines | 20 | 1584 | 1536 | 26112 | 16988 |
-| tests/cases/optimizations/loop_fusion_reductions | 0 | 0 | 0 | 1108 | 2992 |
+| tests/cases/optimizations/loop_fusion_pipelines | 20 | 1584 | 1536 | 26023 | 16988 |
+| tests/cases/optimizations/loop_fusion_reductions | 0 | 0 | 0 | 1105 | 2992 |
 | tests/cases/optimizations/loop_fusion_refusals | 16 | 1036 | 924 | 4598 | 10528 |
-| tests/cases/optimizations/loop_map_fusion | 30 | 1887 | 3919 | 20595 | 6620 |
+| tests/cases/optimizations/loop_map_fusion | 30 | 1887 | 3919 | 20395 | 6620 |
 | tests/cases/optimizations/loop_reverse_fusion | 29 | 1746 | 3340 | 11282 | 8680 |
 | tests/cases/optimizations/loop_reverse_merge | 6 | 241 | 64 | 1794 | 5060 |
 | tests/cases/optimizations/loop_split_fusion | 99 | 6540 | 2877 | 8190 | 13932 |
 | tests/cases/optimizations/loop_tuple_windows_fusion | 11 | 329 | 6297 | 24887 | 7144 |
 | tests/cases/optimizations/map_find_if_fusion | 8 | 1926 | 3958 | 12214 | 3592 |
 | tests/cases/optimizations/map_map_fusion | 21 | 1153 | 1185 | 4251 | 10868 |
-| tests/cases/optimizations/map_reduce_fusion | 31 | 1898 | 1845 | 5290 | 13008 |
+| tests/cases/optimizations/map_reduce_fusion | 31 | 1898 | 1845 | 5287 | 13008 |
 | tests/cases/optimizations/map_to_dict_fusion | 14 | 732 | 852 | 1477 | 4292 |
 | tests/cases/optimizations/map_value_or_unwraps | 5 | 440 | 440 | 1543 | 4980 |
 | tests/cases/optimizations/move_last_use | 78 | 5027 | 5019 | 16238 | 23160 |

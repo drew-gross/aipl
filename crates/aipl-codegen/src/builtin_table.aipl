@@ -50,18 +50,6 @@ pub variant BuiltinTag =
     | SameCase
     | CaseName
     | CaseOf
-    | CountIsLessThan
-    | CountIsAtMost
-    | CountIsGreaterThan
-    | CountIsAtLeast
-    | CountIsEqual
-    | CountIsNotEqual
-    | CountIfIsLessThan
-    | CountIfIsAtMost
-    | CountIfIsGreaterThan
-    | CountIfIsAtLeast
-    | CountIfIsEqual
-    | CountIfIsNotEqual
     | First
     | Only
     | GridGet
@@ -152,11 +140,8 @@ pub variant BuiltinTag =
     | CollectOk
     | CollectSome
     | CollectOkDict
-    | MapFindIf
     | MapJoin
     | Reduce
-    | MapReduce
-    | FilterMapReduce
     | SplitMap
     | FindMap
     | ReverseFindMap
@@ -583,30 +568,6 @@ embed COLLECT_OK_DICT_SOURCE: str from "../../aipl-mono/src/builtin_collect_ok_d
 
 embed COUNT_SOURCE: str from "../../aipl-mono/src/builtin_count.aipl";
 
-embed COUNT_IF_IS_AT_LEAST_SOURCE: str from "../../aipl-mono/src/builtin_count_if_is_at_least.aipl";
-
-embed COUNT_IF_IS_AT_MOST_SOURCE: str from "../../aipl-mono/src/builtin_count_if_is_at_most.aipl";
-
-embed COUNT_IF_IS_EQUAL_SOURCE: str from "../../aipl-mono/src/builtin_count_if_is_equal.aipl";
-
-embed COUNT_IF_IS_GREATER_THAN_SOURCE: str from "../../aipl-mono/src/builtin_count_if_is_greater_than.aipl";
-
-embed COUNT_IF_IS_LESS_THAN_SOURCE: str from "../../aipl-mono/src/builtin_count_if_is_less_than.aipl";
-
-embed COUNT_IF_IS_NOT_EQUAL_SOURCE: str from "../../aipl-mono/src/builtin_count_if_is_not_equal.aipl";
-
-embed COUNT_IS_AT_LEAST_SOURCE: str from "../../aipl-mono/src/builtin_count_is_at_least.aipl";
-
-embed COUNT_IS_AT_MOST_SOURCE: str from "../../aipl-mono/src/builtin_count_is_at_most.aipl";
-
-embed COUNT_IS_EQUAL_SOURCE: str from "../../aipl-mono/src/builtin_count_is_equal.aipl";
-
-embed COUNT_IS_GREATER_THAN_SOURCE: str from "../../aipl-mono/src/builtin_count_is_greater_than.aipl";
-
-embed COUNT_IS_LESS_THAN_SOURCE: str from "../../aipl-mono/src/builtin_count_is_less_than.aipl";
-
-embed COUNT_IS_NOT_EQUAL_SOURCE: str from "../../aipl-mono/src/builtin_count_is_not_equal.aipl";
-
 embed COUNT_WHILE_SOURCE: str from "../../aipl-mono/src/builtin_count_while.aipl";
 
 embed DIFFERENCE_SOURCE: str from "../../aipl-mono/src/builtin_difference.aipl";
@@ -630,8 +591,6 @@ embed EXTEND_FILTER_SOURCE: str from "../../aipl-mono/src/builtin_extend_filter.
 embed EXTEND_MAP_SOURCE: str from "../../aipl-mono/src/builtin_extend_map.aipl";
 
 embed EXTEND_OPTIONAL_SOURCE: str from "../../aipl-mono/src/builtin_extend_optional.aipl";
-
-embed FILTER_MAP_REDUCE_SOURCE: str from "../../aipl-mono/src/builtin_filter_map_reduce.aipl";
 
 embed FIND_INDEX_SOURCE: str from "../../aipl-mono/src/builtin_find_index.aipl";
 
@@ -670,13 +629,9 @@ embed IS_SOME_AND_SOURCE: str from "../../aipl-mono/src/builtin_is_some_and.aipl
 
 embed MAP_ERR_SOURCE: str from "../../aipl-mono/src/builtin_map_err.aipl";
 
-embed MAP_FIND_IF_SOURCE: str from "../../aipl-mono/src/builtin_map_find_if.aipl";
-
 embed MAP_JOIN_SOURCE: str from "../../aipl-mono/src/builtin_map_join.aipl";
 
 embed MAP_OK_SOURCE: str from "../../aipl-mono/src/builtin_map_ok.aipl";
-
-embed MAP_REDUCE_SOURCE: str from "../../aipl-mono/src/builtin_map_reduce.aipl";
 
 embed INDEX_BY_SOURCE: str from "../../aipl-mono/src/builtin_index_by.aipl";
 
@@ -701,6 +656,8 @@ embed PARSE_JSON_SOURCE: str from "../../aipl-mono/src/builtin_parse_json.aipl";
 embed RANGE_SOURCE: str from "../../aipl-mono/src/builtin_range.aipl";
 
 embed READ_KEY_SOURCE: str from "../../aipl-mono/src/builtin_read_key.aipl";
+
+embed SPLIT_MAP_SOURCE: str from "../../aipl-mono/src/builtin_split_map.aipl";
 
 embed REDUCE_SOURCE: str from "../../aipl-mono/src/builtin_reduce.aipl";
 
@@ -731,8 +688,6 @@ embed COLLECT_ARMS_DICT_SOURCE: str from "../../aipl-mono/src/builtin_collect_ar
 embed COLLECT_ARMS_OPTIONAL_SOURCE: str from "../../aipl-mono/src/builtin_collect_arms_optional.aipl";
 
 embed SORT_BY_SOURCE: str from "../../aipl-mono/src/builtin_sort_by.aipl";
-
-embed SPLIT_MAP_SOURCE: str from "../../aipl-mono/src/builtin_split_map.aipl";
 
 embed TABULATE_SOURCE: str from "../../aipl-mono/src/builtin_tabulate.aipl";
 
@@ -813,66 +768,6 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
     SameCase: BuiltinEntry { import_name: "same_case", definition: Declared },
     CaseName: BuiltinEntry { import_name: "case_name", definition: Declared },
     CaseOf: BuiltinEntry { import_name: "case_of", definition: Declared },
-    CountIsLessThan: BuiltinEntry {
-        import_name: "count_is_less_than",
-        definition: Written("builtin_count_is_less_than.aipl"),
-        source: some(COUNT_IS_LESS_THAN_SOURCE),
-    },
-    CountIsAtMost: BuiltinEntry {
-        import_name: "count_is_at_most",
-        definition: Written("builtin_count_is_at_most.aipl"),
-        source: some(COUNT_IS_AT_MOST_SOURCE),
-    },
-    CountIsGreaterThan: BuiltinEntry {
-        import_name: "count_is_greater_than",
-        definition: Written("builtin_count_is_greater_than.aipl"),
-        source: some(COUNT_IS_GREATER_THAN_SOURCE),
-    },
-    CountIsAtLeast: BuiltinEntry {
-        import_name: "count_is_at_least",
-        definition: Written("builtin_count_is_at_least.aipl"),
-        source: some(COUNT_IS_AT_LEAST_SOURCE),
-    },
-    CountIsEqual: BuiltinEntry {
-        import_name: "count_is_equal",
-        definition: Written("builtin_count_is_equal.aipl"),
-        source: some(COUNT_IS_EQUAL_SOURCE),
-    },
-    CountIsNotEqual: BuiltinEntry {
-        import_name: "count_is_not_equal",
-        definition: Written("builtin_count_is_not_equal.aipl"),
-        source: some(COUNT_IS_NOT_EQUAL_SOURCE),
-    },
-    CountIfIsLessThan: BuiltinEntry {
-        import_name: "count_if_is_less_than",
-        definition: Written("builtin_count_if_is_less_than.aipl"),
-        source: some(COUNT_IF_IS_LESS_THAN_SOURCE),
-    },
-    CountIfIsAtMost: BuiltinEntry {
-        import_name: "count_if_is_at_most",
-        definition: Written("builtin_count_if_is_at_most.aipl"),
-        source: some(COUNT_IF_IS_AT_MOST_SOURCE),
-    },
-    CountIfIsGreaterThan: BuiltinEntry {
-        import_name: "count_if_is_greater_than",
-        definition: Written("builtin_count_if_is_greater_than.aipl"),
-        source: some(COUNT_IF_IS_GREATER_THAN_SOURCE),
-    },
-    CountIfIsAtLeast: BuiltinEntry {
-        import_name: "count_if_is_at_least",
-        definition: Written("builtin_count_if_is_at_least.aipl"),
-        source: some(COUNT_IF_IS_AT_LEAST_SOURCE),
-    },
-    CountIfIsEqual: BuiltinEntry {
-        import_name: "count_if_is_equal",
-        definition: Written("builtin_count_if_is_equal.aipl"),
-        source: some(COUNT_IF_IS_EQUAL_SOURCE),
-    },
-    CountIfIsNotEqual: BuiltinEntry {
-        import_name: "count_if_is_not_equal",
-        definition: Written("builtin_count_if_is_not_equal.aipl"),
-        source: some(COUNT_IF_IS_NOT_EQUAL_SOURCE),
-    },
     First: BuiltinEntry {
         import_name: "first",
         definition: Written("builtin_first.aipl"),
@@ -1243,35 +1138,20 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         source: some(COLLECT_OK_DICT_SOURCE),
         library: InternalLibrary,
     },
-    MapFindIf: BuiltinEntry {
-        import_name: "map_find_if",
-        definition: Written("builtin_map_find_if.aipl"),
-        source: some(MAP_FIND_IF_SOURCE),
-    },
     MapJoin: BuiltinEntry {
         import_name: "map_join",
         definition: Written("builtin_map_join.aipl"),
         source: some(MAP_JOIN_SOURCE),
     },
-    Reduce: BuiltinEntry {
-        import_name: "reduce",
-        definition: Written("builtin_reduce.aipl"),
-        source: some(REDUCE_SOURCE),
-    },
-    MapReduce: BuiltinEntry {
-        import_name: "map_reduce",
-        definition: Written("builtin_map_reduce.aipl"),
-        source: some(MAP_REDUCE_SOURCE),
-    },
-    FilterMapReduce: BuiltinEntry {
-        import_name: "filter_map_reduce",
-        definition: Written("builtin_filter_map_reduce.aipl"),
-        source: some(FILTER_MAP_REDUCE_SOURCE),
-    },
     SplitMap: BuiltinEntry {
         import_name: "split_map",
         definition: Written("builtin_split_map.aipl"),
         source: some(SPLIT_MAP_SOURCE),
+    },
+    Reduce: BuiltinEntry {
+        import_name: "reduce",
+        definition: Written("builtin_reduce.aipl"),
+        source: some(REDUCE_SOURCE),
     },
     FindMap: BuiltinEntry {
         import_name: "find_map",

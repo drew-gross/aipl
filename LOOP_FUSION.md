@@ -163,15 +163,11 @@ producer free of exits, and, when the consumer exits early, a producer that sure
 `while`, no call of an instance that might not). `inline_loop_shaped.aipl` pins a user-function
 pipeline merged to no calls and no array; `loop_fusion_refusals.aipl` pins the refusals.
 
-- [ ] User loop into `map` costs 1836 instructions against the hand loop's 1811 (+25, one allocation
-  each): find where the 25 go. Stages over an owned or fresh array already cost exactly what the loop does
-  (`loop_fusion_pipelines.aipl` states it), since a loop that consumes an in-place `map`/`filter` takes
-  the push loop it stands for (`map_in_place_as_pushes`).
 - [ ] A producer that pushes at several sites (an arm of an `if` each, or two pushes in a step) merges: the
   consumer's step is copied to each site, its binders renamed, and refused when the copies would add more than
-  `MULTI_SITE_GROWTH` nodes (`loop_fusion_refusals.aipl` states the refusal). A merged one costs about one
-  instruction more per consumer step than the loop written by hand (1586 against 1536 and 1511 on 50
-  elements; no array is built): find it. A consumer with an index needs no widening: `for (i, x)` is lowered
+  `MULTI_SITE_GROWTH` nodes (`loop_fusion_refusals.aipl` states the refusal). A merged one costs exactly what the
+  loop written by hand does (`loop_fusion_pipelines.aipl` states it); a step's leftover constants are
+  trimmed by `drop_discarded_unit`. A consumer with an index needs no widening: `for (i, x)` is lowered
   to a plain loop with a counter before loops merge, and `loop_fusion_pipelines.aipl` states that a numbered
   consumer, an early-leaving one included, costs what the loop with a counter does.
 - [ ] Unit-level cases for the refusals the pass makes silently (a consumer state read by the
@@ -200,8 +196,7 @@ rules, which still take `map` into `reduce` before it; stage 5 removes that rule
 - [ ] `index` (`xs.map(f)[i]` as `xs[i].map(f)`) stays in `fuse_pinned.rs` for a text receiver only: `map`
   of text can be typed only inside a fused chain, as `map_join`'s. An array receiver is the merge's
   (`indexed_producer`: the loop's step run on `source[i]`, or the loop over `source[span]`).
-- [ ] Callees that existed only for a fused form (`map_find_if`, `map_reduce`, `filter_map_reduce`, `count_is_*`, `count_if_is_*`, `extend_map` (blocked on `in_place_spread` in `spreads.aipl`, which still emits it), ...)
-  and their builtin sources and codegen go with their last user; each deletion is its own task.
+- [ ] `extend_map`, `extend_filter` and `extend_filter_map` are the last fused-form callees: they wait on `in_place_spread` in `spreads.aipl`, which still emits them. Each deletion is a two-round bootstrap (drop the table entry, rules and sources and regenerate the artifact, then drop the `Callee` variant).
 - [ ] `fuse_pinned.rs` shrinks to the rules that are not loop merges (`comparison`, `slice`), or is deleted if nothing is left.
 
 ## Done when

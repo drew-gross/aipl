@@ -1612,6 +1612,11 @@ fn replace_pushes(e: &mut Typed, acc: &str, with: &mut dyn FnMut(Typed) -> Typed
     total
 }
 
+/// A constant standing in the last slot of an assignment, where nothing reads it.
+fn is_placeholder(e: &Typed) -> bool {
+    matches!(e.kind, TExprKind::Int(_) | TExprKind::Bool(_))
+}
+
 /// The `()` that ends the last step of a loop body, when the body's value is discarded: the constant
 /// is only an instruction per element. `keep_type` is set where the value is not discarded after all
 /// (an `if` arm must still agree with the other), so only a step that is already `()` loses its tail.
@@ -1620,20 +1625,45 @@ fn drop_discarded_unit(e: &mut Typed, keep_type: bool) {
     if let TExprKind::Seq(first, _) = &mut e.kind {
         drop_discarded_unit(first, false);
     }
+    // An assignment followed by the rest of the step is one whose last slot holds the rest.
+    if let TExprKind::Seq(first, _) = &e.kind {
+        if matches!(&first.kind, TExprKind::Assign(_, _, tail) if tail.kind == TExprKind::Unit) {
+            let ty = e.ty.clone();
+            let TExprKind::Seq(first, rest) = std::mem::replace(&mut e.kind, TExprKind::Unit)
+            else {
+                unreachable!("matched above");
+            };
+            let TExprKind::Assign(target, value, _) = first.kind else {
+                unreachable!("matched above");
+            };
+            e.kind = TExprKind::Assign(target, value, rest);
+            e.ty = ty;
+        }
+    }
     match &mut e.kind {
         TExprKind::Seq(first, last)
             if last.kind == TExprKind::Unit
                 && (!keep_type
                     // An assignment or a sequence of them is `()` whatever it assigns; any other
                     // step is typed by what it holds, which need not be `()`.
+                    || (matches!(&first.kind, TExprKind::Assign(_, _, tail)
+                            if tail.kind == TExprKind::Unit || is_placeholder(tail))
                     || (first.ty == ConcreteType::Unit
-                        && matches!(&first.kind, TExprKind::Assign(_, _, tail)
-                            | TExprKind::Seq(_, tail) if tail.kind == TExprKind::Unit))) =>
+                        && matches!(&first.kind, TExprKind::Seq(_, tail)
+                            if tail.kind == TExprKind::Unit)))) =>
         {
-            let first = std::mem::replace(
+            let mut first = std::mem::replace(
                 &mut **first,
                 TExpr::new(TExprKind::Unit, ConcreteType::Unit, 0..0),
             );
+            // The step's value is `()`, which its last statement now is.
+            if let TExprKind::Assign(_, _, tail) = &mut first.kind {
+                if is_placeholder(tail) {
+                    tail.kind = TExprKind::Unit;
+                    tail.ty = ConcreteType::Unit;
+                }
+                first.ty = ConcreteType::Unit;
+            }
             *e = first;
             drop_discarded_unit(e, keep_type);
         }
@@ -1646,13 +1676,15 @@ fn drop_discarded_unit(e: &mut Typed, keep_type: bool) {
                 drop_discarded_unit(arm, true);
             }
         }
-        // An assignment that ends a step the value of which is never read carries a constant in
-        // its last slot, which costs an instruction each time the step runs.
-        TExprKind::Assign(_, _, tail)
-            if !keep_type && matches!(tail.kind, TExprKind::Int(_) | TExprKind::Bool(_)) =>
-        {
-            tail.kind = TExprKind::Unit;
-            tail.ty = ConcreteType::Unit;
+        // The last slot of an assignment holds the rest of the step. At the end of a step whose value
+        // is never read it can be a constant, which costs an instruction each time the step runs.
+        TExprKind::Assign(_, _, tail) => {
+            if !keep_type && is_placeholder(tail) {
+                tail.kind = TExprKind::Unit;
+                tail.ty = ConcreteType::Unit;
+            } else {
+                drop_discarded_unit(tail, keep_type);
+            }
         }
         _ => {}
     }

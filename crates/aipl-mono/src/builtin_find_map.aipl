@@ -16,8 +16,8 @@ import { equal as ==, greater_than as >, to_digit, wrapping_mul as * } from buil
 # every `f(x)` is `none` — stopping at that element. A `str` receiver iterates
 # its chars.
 #
-# See `find_if` for a predicate on the elements themselves, and `map_find_if`
-# for a predicate on the mapped values.
+# See `find_if` for a predicate on the elements themselves; `xs.map(f).find_if(p)` is a
+# predicate on the mapped values.
 pub fn find_map<T: any, U: any>(self: T[], f: (T) -> U?) -> U? {
     for (let x : self) {
         if (let some(y) = f(x)) { return some(y); };

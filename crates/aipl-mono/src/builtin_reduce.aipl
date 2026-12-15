@@ -9,8 +9,6 @@
 # compiler lowers `xs.minimum()` to `xs.reduce(min)` (see `Callee::reduction_step`
 # and `lower_reductions` in aipl-mono), so each reduction is just a name for a
 # step, and the step's own implementation is the only code that distinguishes it.
-# `map_reduce` and `filter_map_reduce` are this with a mapping (and a filter) in
-# front, and the fusion pass writes them for exactly those chains.
 
 import {
     equal as ==,

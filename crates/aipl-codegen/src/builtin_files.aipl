@@ -29,23 +29,9 @@ import {
     CollectArmsSet,
     CollectOk,
     CollectOkDict,
-    Count,
     CountIf,
-    CountIfIsAtLeast,
-    CountIfIsAtMost,
-    CountIfIsEqual,
-    CountIfIsGreaterThan,
-    CountIfIsLessThan,
-    CountIfIsNotEqual,
-    CountIsAtLeast,
-    CountIsAtMost,
-    CountIsEqual,
-    CountIsGreaterThan,
-    CountIsLessThan,
-    CountIsNotEqual,
     EnumDictAt,
     EnumDictOf,
-    Equal,
     Extend,
     ExtendFilter,
     ExtendFilterMap,
@@ -54,15 +40,12 @@ import {
     Filter,
     FilterDict,
     FilterMap,
-    FilterMapReduce,
     FilterOptional,
     FilterSet,
     FilterSetAscending,
     FilterSetDescending,
     FindIf,
     First,
-    GreaterThan,
-    GreaterThanOrEqual,
     GridFrom,
     GridGet,
     GridIsInBoundsOf,
@@ -74,16 +57,11 @@ import {
     Join,
     Last,
     Len,
-    LessThan,
-    LessThanOrEqual,
     Map,
-    MapFindIf,
     MapJoin,
-    MapReduce,
     MapToDict,
     Maximum,
     Minimum,
-    NotEqual,
     ReadKey,
     Reduce,
     Sort,
@@ -218,7 +196,7 @@ fn annotates_type(self: Expr, name: str) -> bool {
 
 # The AIPL-implemented builtins a program reaching `present` may come to call without naming
 # them: what a pass after the checker rewrites a call into. A fusion of two calls needs both
-# (`map` then `find_if` becomes `map_find_if`); a lowering needs the one it lowers (a reduction
+# (`map` then `join` becomes `map_join`); a lowering needs the one it lowers (a reduction
 # becomes `reduce`, `extend` of an optional
 # `extend_optional`, an unsigned `int_parse` `int_parse_unsigned`).
 #
@@ -230,49 +208,16 @@ pub fn companions(present: #{BuiltinTag}) -> #{BuiltinTag} {
     let reduction = present.has(Minimum) || present.has(Maximum);
     let filters = present.has(Filter) || present.has(FilterMap);
     let rules: (bool, BuiltinTag)[] = [
-        (present.has(Map) && present.has(FindIf), MapFindIf),
         (present.has(Map) && present.has(Join), MapJoin),
         (present.has(Map) && present.has(ToDict), MapToDict),
         (reduction, Reduce),
         // `xs.sort().first()` / `.last()` become `minimum` / `maximum`, which are reductions.
         (present.has(Sort) && (present.has(First) || present.has(Last)), Reduce),
-        (reduction && present.has(Map), MapReduce),
-        (reduction && filters, FilterMapReduce),
         (filters, CountIf),
         // `xs.filter(p).first()` / `.last()` become a `find_if`.
         (present.has(Filter) && (present.has(First) || present.has(Last)), FindIf),
         // `xs.filter(p).is_nonempty()` / `.is_empty()` become an `any`.
         (filters && (present.has(IsEmpty) || present.has(IsNonempty)), Any),
-        // `xs.count_if(p) <op> n` stops counting once the answer is settled; each comparison, in
-        // either operand order, is its own builtin.
-        (
-            present.has(CountIf) && (present.has(LessThan) || present.has(GreaterThan)),
-            CountIfIsLessThan,
-        ),
-        (
-            present.has(CountIf) && (present.has(LessThanOrEqual) || present.has(
-                GreaterThanOrEqual,
-            )),
-            CountIfIsAtMost,
-        ),
-        (
-            present.has(CountIf) && (present.has(LessThan) || present.has(GreaterThan)),
-            CountIfIsGreaterThan,
-        ),
-        (
-            present.has(CountIf) && (present.has(LessThanOrEqual) || present.has(
-                GreaterThanOrEqual,
-            )),
-            CountIfIsAtLeast,
-        ),
-        (present.has(CountIf) && present.has(Equal), CountIfIsEqual),
-        (present.has(CountIf) && present.has(NotEqual), CountIfIsNotEqual),
-        (present.has(Count), CountIsLessThan),
-        (present.has(Count), CountIsAtMost),
-        (present.has(Count), CountIsGreaterThan),
-        (present.has(Count), CountIsAtLeast),
-        (present.has(Count), CountIsEqual),
-        (present.has(Count), CountIsNotEqual),
         (present.has(Extend), ExtendOptional),
         // The folder rewrites an `extend` or a spread of these into the `extend_*` builtins.
         (present.has(Map), ExtendMap),
@@ -303,15 +248,7 @@ pub fn companions(present: #{BuiltinTag}) -> #{BuiltinTag} {
     found
 }.test({
     assert(companions(#{}).is_empty());
-    assert(companions(#{Map, FindIf}) == #{MapFindIf, ExtendMap});
+    assert(companions(#{Map, FindIf}) == #{ExtendMap});
     assert(companions(#{Minimum}) == #{Reduce});
     assert(companions(#{Sort, First}) == #{Reduce});
-    assert(companions(#{Count}) == #{
-        CountIsLessThan,
-        CountIsAtMost,
-        CountIsGreaterThan,
-        CountIsAtLeast,
-        CountIsEqual,
-        CountIsNotEqual,
-    });
 })

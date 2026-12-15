@@ -85,7 +85,7 @@ benchmark({
 
     // A `filter` in front of the `map` fuses too: `filter(p).map(f)` is already
     // one `filter_map` by the time the reduction is reached, and `filter_map`
-    // feeding a reduction is `filter_map_reduce` — selecting, mapping and
+    // feeding a reduction is one loop — selecting, mapping and
     // combining in one pass with no array at all. (Taking the reduction before
     // the `filter` has fused would leave the `filter` a pass of its own, and an
     // array of the surviving lines, which is what the order of the rules guards.)

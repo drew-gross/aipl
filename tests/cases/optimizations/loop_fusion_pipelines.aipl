@@ -340,7 +340,8 @@ benchmark({
     // A user loop at either end costs what the single loop does.
     let i = measure("user loop into map", numbers, odds_doubled);
     let j = measure("user loop into map, as a loop", numbers, odds_doubled_loop);
-    assert(i.allocations <= j.allocations);
+    assert(i.allocations == j.allocations);
+    assert(i.instructions == j.instructions);
     let k = measure("map into user loop", numbers, doubled_total);
     let l = measure("map into user loop, as a loop", numbers, doubled_total_loop);
     assert(k.allocations == l.allocations);
@@ -355,8 +356,18 @@ benchmark({
     assert(y.allocations == 0);
 
     // A producer that pushes at two places has no array between it and its consumer either.
-    assert(measure("push in each arm", numbers, adjusted_total).allocations == 0);
-    assert(measure("two pushes in a step", numbers, odds_twice_total).allocations == 0);
+    let push_in_each_arm = measure("push in each arm", numbers, adjusted_total);
+    let each_arm_loop = measure("push in each arm, as a loop", numbers, adjusted_total_loop);
+    assert(push_in_each_arm.allocations == 0);
+    assert(push_in_each_arm.instructions == each_arm_loop.instructions);
+    let two_pushes = measure("two pushes in a step", numbers, odds_twice_total);
+    let two_pushes_loop = measure(
+        "two pushes in a step, as a loop",
+        numbers,
+        odds_twice_total_loop,
+    );
+    assert(two_pushes.allocations == 0);
+    assert(two_pushes.instructions == two_pushes_loop.instructions);
 
     // Three stages: no array between any of them.
     let m = measure("filter, map, find_if", numbers, first_big_odd_double);

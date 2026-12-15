@@ -42,7 +42,7 @@ deallocations     0
 reallocations     0
 bytes allocated   0
 peak live bytes   0
-instructions      355
+instructions      353
 binary size       2584 bytes (code 816, data 472, metadata 1296)
 
 function                   calls  code bytes
