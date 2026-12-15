@@ -74,8 +74,8 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/inspect_only_args | 1 | 21 | 21 | 1487 | 1644 |
 | tests/cases/optimizations/is_empty_keeps_push_in_place | 0 | 0 | 0 | 2 | 28 |
 | tests/cases/optimizations/join_emptiness_fusion | 38 | 2558 | 2558 | 5337 | 11152 |
-| tests/cases/optimizations/loop_fusion_pipelines | 14 | 1024 | 648 | 15207 | 10804 |
-| tests/cases/optimizations/loop_fusion_reductions | 0 | 0 | 0 | 1109 | 2992 |
+| tests/cases/optimizations/loop_fusion_pipelines | 14 | 1024 | 648 | 15158 | 10804 |
+| tests/cases/optimizations/loop_fusion_reductions | 0 | 0 | 0 | 1108 | 2992 |
 | tests/cases/optimizations/loop_fusion_refusals | 16 | 1036 | 924 | 3775 | 9344 |
 | tests/cases/optimizations/loop_map_fusion | 30 | 1887 | 3919 | 20595 | 6620 |
 | tests/cases/optimizations/loop_reverse_fusion | 29 | 1746 | 3340 | 11282 | 8680 |
@@ -88,7 +88,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/map_to_dict_fusion | 14 | 732 | 852 | 1477 | 4292 |
 | tests/cases/optimizations/map_value_or_unwraps | 5 | 440 | 440 | 1543 | 4980 |
 | tests/cases/optimizations/move_last_use | 78 | 5027 | 5019 | 16238 | 23160 |
-| tests/cases/optimizations/predicate_fusion | 1823 | 117656 | 65135 | 126957 | 38676 |
+| tests/cases/optimizations/predicate_fusion | 1823 | 117656 | 65135 | 124874 | 38140 |
 | tests/cases/optimizations/read_only_builtin_args | 14 | 492 | 395 | 3589 | 6496 |
 | tests/cases/optimizations/reuse_matched_value | 35 | 2412 | 2412 | 2853 | 8136 |
 | tests/cases/optimizations/shared_ctor_wrapper | 9 | 609 | 609 | 1743 | 3880 |

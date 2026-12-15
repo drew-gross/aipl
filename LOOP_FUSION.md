@@ -6,8 +6,7 @@ A pipeline such as `xs.filter(p).map(f).find_if(q)` is today made cheap by a set
 each know one *pair* (or shape) of builtins. The optimizer's pre-monomorphization passes, in order
 (`crates/aipl-codegen/src/lib.rs`, the `Pass::` list near line 3600): `inline_inspected`,
 `inline_small`, `inline_single_use_bindings`, `fuse_operations`
-(`aipl-mono/src/fuse_pinned.rs`, ~1260 lines: `predicate`, `predicate_end`,
-`slice`, `chain`, `loops`, `index`), `counting_variants`,
+(`aipl-mono/src/fuse_pinned.rs`, ~1260 lines: `slice`, `chain`, `loops`, `index`), `counting_variants`,
 `fold_lengths`, `appending_variants`, `fold_extends`, `fold_constants`, `sink_bindings`,
 `fuse_try_with`. `lower_reductions` runs after them and turns `minimum`/`maximum` into `reduce`.
 
@@ -204,15 +203,11 @@ rules, which still take `map` into `reduce` before it; stage 5 removes that rule
   keeping positions. Retiring it takes a generic "index of a one-push-per-element producer" rule
   (the element's own step applied at `source[i]`, a `Span` index slicing the source); deleting it
   without one moves `index_map_fusion` (+7.5% instructions) and breaks its zero-allocation claims.
-- [ ] `predicate`, `predicate_end` (now `last` only), `join_is_*`: deleting each regresses its case
-  (`predicate_fusion` +1.5% for `predicate`, +5.3% for `last`; the `join_emptiness_fusion`
-  allocation claims). `last` of a producer reads from the far end (`last(xs).map(f)`, a reverse
-  `find_if`), which a forward merged walk cannot match; `join_is_*` need a generic merge for a
-  reduction whose exit depends on the whole result (`any`/`all` over `join`).
+- [ ] `join_is_*`: deleting them fails the `join_emptiness_fusion` allocation claims; they need a
+  generic merge for a reduction whose exit depends on the whole result (`any`/`all` over `join`).
 - [ ] Callees that existed only for a fused form (`map_find_if`, `map_reduce`, `filter_map_reduce`, `count_is_*`, `count_if_is_*`, `extend_map` (blocked on `in_place_spread` in `spreads.aipl`, which still emits it), ...)
   and their builtin sources and codegen go with their last user; each deletion is its own task.
-- [ ] `fuse_pinned.rs` shrinks to the rules that are not loop merges (`comparison`, `slice`,
-  `predicate_*`), or is deleted if nothing is left.
+- [ ] `fuse_pinned.rs` shrinks to the rules that are not loop merges (`comparison`, `slice`), or is deleted if nothing is left.
 
 ## Done when
 

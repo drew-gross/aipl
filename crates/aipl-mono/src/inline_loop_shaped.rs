@@ -571,7 +571,7 @@ fn rewrite(
     // `join` of it is a walk that appends each part to a buffer, and its `reverse` is the same loop
     // run from the far end. The merge joins each to the loop, so the call is a plain consumer of
     // that array.
-    let walks_the_array = matches!(&e.kind, TExprKind::Index(_, position) if position.kind == TExprKind::Int(0))
+    let walks_the_array = matches!(&e.kind, TExprKind::Index(_, position) if position.kind == TExprKind::Int(0) || is_length_minus_one(position))
         || matches!(
             &e.kind,
             TExprKind::Call {
@@ -592,4 +592,15 @@ fn rewrite(
             used,
         )
     });
+}
+
+/// `len(..) - 1`, the position `last` reads.
+fn is_length_minus_one(position: &Typed) -> bool {
+    matches!(
+        &position.kind,
+        TExprKind::Call { callee: Callee::WrappingSub, args, .. }
+            if matches!(args.as_slice(), [length, one]
+                if one.kind == TExprKind::Int(1)
+                    && matches!(&length.kind, TExprKind::Call { callee: Callee::Len, .. }))
+    )
 }

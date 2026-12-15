@@ -4,10 +4,10 @@
 //! helper values it introduces take the type of what they stand for (an element's, a function's
 //! result).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use aipl_syntax::ast::{Callee, Item, Primitive, SeqShape};
-use aipl_syntax::typed::{TExpr, TExprKind, TLambdaParam, TMatchArm, TPattern, TProgram, Ty};
+use aipl_syntax::typed::{TExpr, TExprKind, TMatchArm, TPattern, TProgram, Ty};
 use aipl_syntax::Names;
 
 use crate::passes::Scope;
@@ -62,10 +62,7 @@ fn try_fuse(e: &P, outer: Option<&Callee>, guards: &Guards, names: &mut Names) -
         TExprKind::Call { callee, args, .. } => {
             match (aipl_syntax::binop_for_builtin(callee), args.as_slice()) {
                 (Some(_), [_, _]) => None,
-                _ => predicate(e, guards.blocked, names)
-                    .or_else(|| predicate_end(e, guards.blocked))
-                    .or_else(|| slice(e))
-                    .or_else(|| chain(e, outer)),
+                _ => slice(e).or_else(|| chain(e, outer)),
             }
         }
         TExprKind::For(..) => return loops(e, names),
@@ -144,24 +141,6 @@ fn element_of(ty: &Ty) -> Option<Ty> {
     }
 }
 
-fn fn_param(f: &P) -> Option<Ty> {
-    match &f.ty {
-        Ty::Fn(params, _, _, _) => params.first().cloned(),
-        _ => None,
-    }
-}
-
-fn fn_result(f: &P) -> Option<Ty> {
-    match &f.ty {
-        Ty::Fn(_, ret, _, _) => Some((**ret).clone()),
-        _ => None,
-    }
-}
-
-fn ident(name: &str, ty: Ty, like: &P) -> P {
-    TExpr::new(TExprKind::Ident(name.to_string()), ty, like.span.clone())
-}
-
 fn call(
     callee: Callee,
     type_args: Vec<Ty>,
@@ -182,52 +161,12 @@ fn call(
     )
 }
 
-/// `func` applied to the bare name `arg` (see `loop_fusions::apply`).
-fn apply(func: &P, arg: P) -> Option<P> {
-    let TExprKind::Ident(arg_name) = &arg.kind else {
-        unreachable!("the fused loop variable is always a bare identifier");
-    };
-    match &func.kind {
-        TExprKind::Lambda(params, body) => {
-            let [param] = params.as_slice() else {
-                return None;
-            };
-            let map = HashMap::from([(param.name.clone(), arg_name.clone())]);
-            Some(crate::typed_util::rename_scoped(body, &map, None))
-        }
-        TExprKind::Ident(g) => {
-            let result = fn_result(func)?;
-            Some(TExpr::new(
-                TExprKind::Call {
-                    callee: Callee::resolve(g.clone()),
-                    type_args: Vec::new(),
-                    args: vec![arg],
-                    method_style: false,
-                },
-                result,
-                func.span.clone(),
-            ))
-        }
-        _ => None,
-    }
-}
-
 fn is_pure(func: &P, blocked: &HashSet<String>) -> bool {
     match &func.kind {
         TExprKind::Lambda(_, body) => crate::sink::can_defer_typed(body, blocked),
         TExprKind::Ident(g) => !blocked.contains(g),
         _ => false,
     }
-}
-
-fn lambda(param: TLambdaParam<Ty>, body: P, like: &P) -> P {
-    let ty = Ty::Fn(
-        vec![param.ty.clone()],
-        Box::new(body.ty.clone()),
-        Vec::new(),
-        false,
-    );
-    TExpr::rebuilt(TExprKind::Lambda(vec![param], Box::new(body)), ty, like)
 }
 
 // ---- slices ----
@@ -309,252 +248,6 @@ fn index(whole: &P, blocked: &HashSet<String>) -> Option<P> {
         whole,
     );
     Some(under_bindings(bindings, whole, mapped))
-}
-
-// ---- predicates ----
-
-enum Stage<'a> {
-    Map { f: &'a P },
-    Filter { p: &'a P },
-    FilterMap { p: &'a P, f: &'a P },
-}
-
-impl<'a> Stage<'a> {
-    fn of(callee: &Callee, args: &'a [P]) -> Option<(&'a P, Stage<'a>)> {
-        match (callee, args) {
-            (Callee::Map, [source, f]) => Some((source, Stage::Map { f })),
-            (Callee::Filter, [source, p]) => Some((source, Stage::Filter { p })),
-            (Callee::FilterMap, [source, p, f]) => Some((source, Stage::FilterMap { p, f })),
-            _ => None,
-        }
-    }
-
-    fn functions(&self) -> Vec<&'a P> {
-        match self {
-            Stage::Map { f } => vec![f],
-            Stage::Filter { p } => vec![p],
-            Stage::FilterMap { p, f } => vec![p, f],
-        }
-    }
-
-    fn first_function(&self) -> &'a P {
-        match self {
-            Stage::Map { f } => f,
-            Stage::Filter { p } | Stage::FilterMap { p, .. } => p,
-        }
-    }
-
-    fn mapping(&self) -> Option<&'a P> {
-        match self {
-            Stage::Map { f } | Stage::FilterMap { f, .. } => Some(f),
-            Stage::Filter { .. } => None,
-        }
-    }
-
-    fn feeds(&self, consumer: &Callee) -> bool {
-        match self {
-            Stage::Map { .. } => matches!(
-                consumer,
-                Callee::Any | Callee::All | Callee::CountIf | Callee::FindMap | Callee::FindIndex
-            ),
-            Stage::FilterMap { .. } => matches!(
-                consumer,
-                Callee::Any | Callee::All | Callee::CountIf | Callee::FindMap
-            ),
-            Stage::Filter { .. } => matches!(
-                consumer,
-                Callee::Any
-                    | Callee::All
-                    | Callee::CountIf
-                    | Callee::FindIf
-                    | Callee::FindMap
-                    | Callee::Filter
-            ),
-        }
-    }
-}
-
-fn predicate_end(whole: &P, blocked: &HashSet<String>) -> Option<P> {
-    let TExprKind::Call {
-        callee: end,
-        type_args,
-        args,
-        method_style,
-    } = &whole.kind
-    else {
-        return None;
-    };
-    let [receiver] = args.as_slice() else {
-        return None;
-    };
-    // `first` of a producer is the merge's: a walk that leaves at the first element. `last` is
-    // not, since the merge walks forward and this reads from the far end.
-    if *end != Callee::Last {
-        return None;
-    }
-    let (bindings, inner) = through_bindings(receiver);
-    let TExprKind::Call {
-        callee: stage_callee,
-        type_args: stage_type_args,
-        args: inner_args,
-        ..
-    } = &inner.kind
-    else {
-        return None;
-    };
-    let (source, stage) = Stage::of(stage_callee, inner_args)?;
-    if !stage.functions().into_iter().all(|f| is_pure(f, blocked)) {
-        return None;
-    }
-    let walked = |source: &P| {
-        call(
-            Callee::Reverse,
-            type_args.first().cloned().into_iter().collect(),
-            vec![source.clone()],
-            false,
-            source.ty.clone(),
-            whole,
-        )
-    };
-    let found_ty = |source: &P| element_of(&source.ty).map(|e| Ty::Optional(Box::new(e)));
-    let call_ty = match &stage {
-        Stage::Map { .. } | Stage::FilterMap { .. } => whole.ty.clone(),
-        Stage::Filter { .. } => whole.ty.clone(),
-    };
-    let fused = match stage {
-        Stage::Map { f } => {
-            let element = call(
-                end.clone(),
-                type_args.clone(),
-                vec![source.clone()],
-                false,
-                found_ty(source)?,
-                whole,
-            );
-            call(
-                Callee::Map,
-                stage_type_args.clone(),
-                vec![element, f.clone()],
-                *method_style,
-                call_ty,
-                whole,
-            )
-        }
-        Stage::Filter { p } => call(
-            Callee::FindIf,
-            type_args.clone(),
-            vec![walked(source), p.clone()],
-            *method_style,
-            call_ty,
-            whole,
-        ),
-        Stage::FilterMap { p, f } => {
-            let found = call(
-                Callee::FindIf,
-                type_args.clone(),
-                vec![walked(source), p.clone()],
-                *method_style,
-                found_ty(source)?,
-                whole,
-            );
-            call(
-                Callee::Map,
-                stage_type_args.clone(),
-                vec![found, f.clone()],
-                *method_style,
-                call_ty,
-                whole,
-            )
-        }
-    };
-    Some(under_bindings(bindings, whole, fused))
-}
-
-fn predicate(whole: &P, blocked: &HashSet<String>, names: &mut Names) -> Option<P> {
-    let TExprKind::Call {
-        callee: consumer,
-        type_args,
-        args,
-        method_style,
-    } = &whole.kind
-    else {
-        return None;
-    };
-    let [receiver, g] = args.as_slice() else {
-        return None;
-    };
-    let (bindings, inner) = through_bindings(receiver);
-    let TExprKind::Call {
-        callee: stage_callee,
-        args: inner_args,
-        ..
-    } = &inner.kind
-    else {
-        return None;
-    };
-    let (source, stage) = Stage::of(stage_callee, inner_args)?;
-    if !stage.feeds(consumer) {
-        return None;
-    }
-    if bindings.iter().any(|b| mentions_free(g, b.name)) {
-        return None;
-    }
-    if !is_pure(g, blocked) || !stage.functions().into_iter().all(|f| is_pure(f, blocked)) {
-        return None;
-    }
-    if matches!(stage.mapping().map(|f| &f.kind), Some(TExprKind::Lambda(_, body)) if crate::typed_util::contains_context_literal(body))
-    {
-        return None;
-    }
-    let group = names.group("predicate");
-    let (x, y) = (format!("{group}_x"), format!("{group}_y"));
-    let x_ty = fn_param(stage.first_function())?;
-    let mapped_then_g = |f: &P| {
-        let f_of_x = apply(f, ident(&x, x_ty.clone(), whole))?;
-        let y_ty = fn_result(f)?;
-        let g_of_y = apply(g, ident(&y, y_ty, whole))?;
-        let ty = g_of_y.ty.clone();
-        Some(TExpr::rebuilt(
-            TExprKind::Let(y.clone(), Box::new(f_of_x), Box::new(g_of_y), false),
-            ty,
-            g,
-        ))
-    };
-    let guarded = |p: &P, kept: P| {
-        let p_of_x = apply(p, ident(&x, x_ty.clone(), whole))?;
-        let ty = kept.ty.clone();
-        let miss = match consumer {
-            Callee::All => TExprKind::Bool(true),
-            Callee::FindMap => TExprKind::None,
-            _ => TExprKind::Bool(false),
-        };
-        let missed = TExpr::new(miss, ty.clone(), g.span.clone());
-        Some(TExpr::rebuilt(
-            TExprKind::If(Box::new(p_of_x), Box::new(kept), Box::new(missed)),
-            ty,
-            g,
-        ))
-    };
-    let body = match &stage {
-        Stage::Map { f } => mapped_then_g(f)?,
-        Stage::Filter { p } => guarded(p, apply(g, ident(&x, x_ty.clone(), whole))?)?,
-        Stage::FilterMap { p, f } => guarded(p, mapped_then_g(f)?)?,
-    };
-    let param = TLambdaParam {
-        name: x,
-        ty: x_ty.clone(),
-        span: stage.first_function().span.clone(),
-    };
-    let composed = lambda(param, body, g);
-    let fused = call(
-        consumer.clone(),
-        type_args.clone(),
-        vec![source.clone(), composed],
-        *method_style,
-        whole.ty.clone(),
-        whole,
-    );
-    Some(under_bindings(bindings, whole, fused))
 }
 
 // ---- chains ----

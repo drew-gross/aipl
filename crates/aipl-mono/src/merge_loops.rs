@@ -103,7 +103,20 @@ fn merge_in(e: &mut Typed, facts: &Program) {
         return;
     }
     // Kept only when the merge happens: unmerged, the native question is cheaper.
-    for as_walk in [emptiness_as_walk, join_as_walk, first_as_walk] {
+    let last_as_walk = |walk: &mut Typed| {
+        last_as_reversed_first(walk);
+        if let TExprKind::Let(_, value, _, _) = &mut walk.kind {
+            reverse_producer(value, facts);
+        }
+        first_as_walk(walk);
+    };
+    let as_walks: [&dyn Fn(&mut Typed); 4] = [
+        &emptiness_as_walk,
+        &join_as_walk,
+        &first_as_walk,
+        &last_as_walk,
+    ];
+    for as_walk in as_walks {
         let mut walk = e.clone();
         as_walk(&mut walk);
         if let Some(merged) = merged(&walk, facts) {
@@ -393,6 +406,61 @@ fn emptiness_as_walk(e: &mut Typed) {
     );
     let block = node(TExprKind::Block(label, Box::new(body)), &bool_ty);
     e.kind = TExprKind::Let(name, Box::new(array), Box::new(block), false);
+}
+
+/// `let p = <producer>; p[len(p) - 1]` (what `last` is once inlined) as the first element of the
+/// reversed array: `let p = reverse(<producer>); p[0]`, which `reverse_producer` turns into the
+/// producer run from the far end and `first_as_walk` into a walk that leaves at its first element.
+fn last_as_reversed_first(e: &mut Typed) {
+    let TExprKind::Let(name, array, body, false) = &mut e.kind else {
+        return;
+    };
+    let TExprKind::Index(indexed, position) = &mut body.kind else {
+        return;
+    };
+    let TExprKind::Call {
+        callee: Callee::WrappingSub,
+        args,
+        ..
+    } = &position.kind
+    else {
+        return;
+    };
+    let [length, one] = args.as_slice() else {
+        return;
+    };
+    let TExprKind::Call {
+        callee: Callee::Len,
+        args: measured,
+        ..
+    } = &length.kind
+    else {
+        return;
+    };
+    if indexed.kind != TExprKind::Ident(name.clone())
+        || measured.as_slice().iter().any(|m| m.kind != indexed.kind)
+        || measured.len() != 1
+        || one.kind != TExprKind::Int(1)
+        || producer_of(array).is_none()
+    {
+        return;
+    }
+    **position = TExpr::rebuilt(TExprKind::Int(0), position.ty.clone(), position);
+    let element_ty = array.ty.clone();
+    let reversed = TExpr::rebuilt(
+        TExprKind::Call {
+            callee: Callee::Reverse,
+            type_args: match &element_ty {
+                ConcreteType::Array(element) => vec![(**element).clone()],
+                _ => Vec::new(),
+            },
+            args: vec![(**array).clone()],
+            method_style: false,
+        },
+        element_ty,
+        array,
+    );
+    **array = reversed;
 }
 
 /// `let p = <producer>; p[0]` (what `first` is once inlined) as a walk that leaves with the first

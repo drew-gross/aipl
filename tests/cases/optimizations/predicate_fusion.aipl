@@ -1,9 +1,8 @@
-# Operation fusion: a `map` or `filter` feeding a call that asks a predicate of
-# each element collapses into one pass over the source. `xs.map(f).any(p)` is
-# `xs.any(|x| p(f(x)))`, and `xs.filter(p).count_if(q)` is
-# `xs.count_if(|x| p(x) && q(x))` — no array of mapped values or survivors is
-# built, and `any`, `all` and `find_if` stop at the answer without having run
-# the first stage on the elements past it.
+# Loop merge: a `map` or `filter` feeding a call that asks a predicate of each element becomes
+# one pass over the source. `xs.map(f).any(p)` is a loop that applies `f` and `p` to each element,
+# and `xs.filter(p).count_if(q)` a loop that counts the elements both accept — no array of mapped
+# values or survivors is built, and `any`, `all` and `find_if` stop at the answer without having
+# run the first stage on the elements past it.
 #
 # Every fused result is compared against the same chain through a binding that is
 # used twice (`slow`), which keeps the intermediate array alive and so keeps the

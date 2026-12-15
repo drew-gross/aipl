@@ -81,10 +81,23 @@ pub fn loop_shape<'a, T: TyRepr>(
         });
         rest = next;
     }
-    let (walk, result) = match &rest.kind {
+    let (mut walk, result) = match &rest.kind {
         TExprKind::Seq(first, after) => (&**first, Some(&**after)),
         _ => (rest, None),
     };
+    // Bindings that wrap only the loop (the counter an indexed loop is lowered to) are setup too,
+    // as long as the result does not read them.
+    while let (TExprKind::Let(name, value, next, mutable), Some(after)) = (&walk.kind, result) {
+        if walks(value) || has_exit(value) || mentions_free(after, name) {
+            return None;
+        }
+        setup.push(Setup {
+            name,
+            value,
+            mutable: *mutable,
+        });
+        walk = next;
+    }
     let TExprKind::For(element, index, iterable, loop_body) = &walk.kind else {
         return None;
     };
