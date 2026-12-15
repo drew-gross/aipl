@@ -198,11 +198,9 @@ rules, which still take `map` into `reduce` before it; stage 5 removes that rule
   merging by `fuse_chains_post_mono`; a row retires with its pair rule once nothing needs it before
   mono. Deleting a rule must leave every `tests/performance_baseline.md` row no worse (the
   `map_map` rule is gone on that criterion).
-- [ ] `index` (`xs.map(f)[i]` as `xs[i].map(f)`) is not a loop merge: nothing walks the mapped array,
-  a single element is read from it. It stays, with `slice`, as a rewrite that relies on `map`
-  keeping positions. Retiring it takes a generic "index of a one-push-per-element producer" rule
-  (the element's own step applied at `source[i]`, a `Span` index slicing the source); deleting it
-  without one moves `index_map_fusion` (+7.5% instructions) and breaks its zero-allocation claims.
+- [ ] `index` (`xs.map(f)[i]` as `xs[i].map(f)`) stays in `fuse_pinned.rs` for a text receiver only: `map`
+  of text can be typed only inside a fused chain, as `map_join`'s. An array receiver is the merge's
+  (`indexed_producer`: the loop's step run on `source[i]`, or the loop over `source[span]`).
 - [ ] Callees that existed only for a fused form (`map_find_if`, `map_reduce`, `filter_map_reduce`, `count_is_*`, `count_if_is_*`, `extend_map` (blocked on `in_place_spread` in `spreads.aipl`, which still emits it), ...)
   and their builtin sources and codegen go with their last user; each deletion is its own task.
 - [ ] `fuse_pinned.rs` shrinks to the rules that are not loop merges (`comparison`, `slice`), or is deleted if nothing is left.

@@ -1,7 +1,9 @@
 # An index of a mapped sequence: `xs.map(f)[i]` applies `f` to every element and
 # builds the whole mapped array, only to read one element back out and drop the
-# rest — so it collapses into `xs[i].map(f)`, the optional's `map`, which
-# allocates nothing and calls `f` once.
+# rest. The loop merge reads one element of the source, `xs[i]`, and runs the loop's
+# step on it, which allocates nothing and calls `f` once. It does the same for a loop of the user's
+# own, so long as each of its
+# steps pushes once and none depends on another.
 #
 # The `--- report ---` below is what says it fired: a fused shape generates no
 # `aipl_array_with_cap`/`aipl_array_push_mut` pair for the mapped array and
@@ -28,9 +30,11 @@
 import {
     Span,
     equal as ==,
+    greater_than as >,
     len,
     map,
     measure,
+    push,
     value_or,
     wrapping_add_assign as +=,
     wrapping_mul as *,
@@ -93,6 +97,32 @@ fn dbl(n: i64) -> i64 { n * 2 }.benchmark({
     assert(measure("first token's text", n, |nd| nd.token_texts(src)[0]).allocations == 0);
 })
 
+// A loop of the user's own, not a `map`: the merge reads one element of it all the same, whatever
+// the step does on the way to its push.
+fn labelled(xs: i64[]) -> str[] {
+    mut out = [];
+    for (let x : xs) {
+        let n = x * 2;
+        if (x > 3) {
+            set out.push(`big{n}`);
+        } else {
+            set out.push(`small{n}`);
+        };
+    }
+    out
+}
+
+// Each total carries the ones before it, so position `i` cannot be had from element `i` alone.
+fn totals(xs: i64[]) -> i64[] {
+    mut sum = 0;
+    mut out = [];
+    for (let x : xs) {
+        set sum += x;
+        set out.push(sum);
+    }
+    out
+}
+
 fn bracket(c: char) -> str { `[{c}]` }
 
 # The `own_texts` shape: a mapped array whose caller reads one element.
@@ -133,6 +163,13 @@ test({
     );
     assert(`{n.token_texts(src)[9].value_or("?")}` == "?");
 
+    // A loop with a branch in its step, and a loop whose steps depend on one another.
+    assert(
+        `{labelled(v)[1]} {labelled(v)[4]} {labelled(v)[9]}` == `some("small4") some("big10") none`,
+    );
+    assert(`{labelled(v)[Span { start: 2, end: 4 }]}` == `["small6", "big8"]`);
+    assert(`{totals(v)[3]} {totals(v)[0]}` == "some(10) some(1)");
+
     // A `str` receiver, which is the `char` sequence and not an array block —
     // so the fused `s[i]` is a `char?` where the unfused `map` built a `str[]`.
     assert(`{"abc".map(bracket)[1]}` == `some("[b]")`);
@@ -144,28 +181,30 @@ test({
     assert(`{walk(v)}` == "30");
 })
 --- report ---
-allocations       19
-deallocations     19
-reallocations     0
-bytes allocated   991
-peak live bytes   991
-instructions      2665
-binary size       16760 bytes (code 10960, data 1218, metadata 4582)
+allocations       74
+deallocations     74
+reallocations     10
+bytes allocated   3911
+peak live bytes   4439
+instructions      6924
+binary size       29312 bytes (code 20432, data 1730, metadata 7150)
 
 function                   calls  code bytes
-__test$__test_block_1          1        9132
-__to_str_i64                   1         200
+__test$__test_block_1          1       17840
+__to_str_i64                  18         200
 __to_str_i64$arr               1         696
-__to_str_i64$opt               6         372
-__to_str_str$opt               1         456
-aipl_arr_inc                   1    external
-aipl_array_dec                 2    external
+__to_str_i64$opt               8         372
+__to_str_str$arr               1         764
+__to_str_str$opt               4         456
+aipl_arr_inc                   2    external
+aipl_array_dec                 8    external
 aipl_array_new                 1    external
-aipl_assert                    9    external
-aipl_i64_len                  14    external
+aipl_array_with_cap            1    external
+aipl_assert                   12    external
+aipl_i64_len                  52    external
 aipl_test_begin                1    external
 aipl_test_end                  1    external
 aipl_test_summary              1    external
-aipl_write_bytes              16    external
-aipl_write_i64                 7    external
+aipl_write_bytes              32    external
+aipl_write_i64                26    external
 main                           1         104

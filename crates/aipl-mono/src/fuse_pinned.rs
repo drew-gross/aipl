@@ -203,6 +203,11 @@ fn slice(whole: &P) -> Option<P> {
 
 // ---- index ----
 
+// ---- index ----
+
+/// `xs.map(f)[i]` as `xs[i].map(f)` for a receiver that is not an array. The loop merge does the
+/// same for an array (`indexed_producer`); a text receiver is not a loop the later passes can
+/// lower, so only this rewrite can type `map` of it.
 fn index(whole: &P, blocked: &HashSet<String>) -> Option<P> {
     let TExprKind::Index(recv, idx) = &whole.kind else {
         return None;
@@ -220,7 +225,7 @@ fn index(whole: &P, blocked: &HashSet<String>) -> Option<P> {
     let [xs, f] = args.as_slice() else {
         return None;
     };
-    if !is_pure(f, blocked) {
+    if matches!(xs.ty, Ty::Array(_)) || !is_pure(f, blocked) {
         return None;
     }
     if bindings.iter().any(|b| mentions_free(idx, b.name)) {

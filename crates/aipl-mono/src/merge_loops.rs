@@ -26,7 +26,7 @@
 use std::collections::HashSet;
 
 use aipl_syntax::ast::{Callee, ConcreteType, Primitive};
-use aipl_syntax::typed::{TExpr, TExprKind};
+use aipl_syntax::typed::{TExpr, TExprKind, TMatchArm, TPattern};
 
 use crate::passes::Scope;
 use crate::sink::{reaches_blocked_typed, undeferrable_fns_post_mono};
@@ -100,6 +100,10 @@ fn merge_in(e: &mut Typed, facts: &Program) {
     join_emptiness_as_walk(e);
     each_child_mut(e, &mut |child| merge_in(child, facts));
     reverse_producer(e, facts);
+    if let Some(indexed) = indexed_producer(e, facts) {
+        *e = indexed;
+        return;
+    }
     bind_walked_producer(e);
     if let Some(merged) = merged(e, facts) {
         *e = merged;
@@ -113,10 +117,15 @@ fn merge_in(e: &mut Typed, facts: &Program) {
         }
         first_as_walk(walk);
     };
-    let as_walks: [&dyn Fn(&mut Typed); 4] = [
+    let first_of_index = |walk: &mut Typed| {
+        bind_indexed_producer(walk);
+        first_as_walk(walk);
+    };
+    let as_walks: [&dyn Fn(&mut Typed); 5] = [
         &emptiness_as_walk,
         &join_as_walk,
         &first_as_walk,
+        &first_of_index,
         &last_as_walk,
     ];
     for as_walk in as_walks {
@@ -327,6 +336,253 @@ fn is_atom(e: &Typed) -> bool {
         || matches!(&e.kind, TExprKind::ArrayLit(elems) if elems.is_empty())
 }
 
+/// An index of the array a loop builds, `<producer>[i]`, as the loop's step run on the one element it
+/// would make position `i` from. (`first` and `last` of a loop are walks that leave at the first
+/// element, which `first_as_walk` makes.)
+///
+/// Only for a loop that pushes once for each element of its source, in order, and whose steps do
+/// not depend on one another: position `i` of what it builds comes from position `i` of what it
+/// walks. An integer index becomes
+/// `let mut found = none; match source[i] { some(x) => <step, its push setting found>, none => () }; found`;
+/// a `Span` index becomes the loop over `source[span]`, so the steps run for those elements only.
+fn indexed_producer(e: &Typed, facts: &Program) -> Option<Typed> {
+    let TExprKind::Index(producer_expr, index) = &e.kind else {
+        return None;
+    };
+    let (producer_expr, index) = (&**producer_expr, &**index);
+    let producer = producer_of(producer_expr)?;
+    let TExprKind::For(element, None, source, body) = &producer.walk.kind else {
+        return None;
+    };
+    let TExprKind::Ident(source_name) = &source.kind else {
+        return None;
+    };
+    let ConcreteType::Array(source_element) = &source.ty else {
+        return None;
+    };
+    if pushes_exactly_once_per_step(body, producer.name).is_none()
+        || pushes_inside_a_loop(body, producer.name, false)
+        || uses_try_or_closure(body)
+        || leaves_its_body(body, &mut Vec::new())
+        || reaches_blocked_typed(producer_expr, &facts.blocked)
+        || mentions_outside_length(producer_expr, source_name) != 1
+        || producer
+            .setup
+            .iter()
+            .enumerate()
+            .any(|(i, l)| i != producer.built && mentions_free(l, producer.name))
+    {
+        return None;
+    }
+    let mut declared: HashSet<&str> = HashSet::new();
+    collect_body_binders(body, &mut |n| {
+        declared.insert(n);
+    });
+    let mut assigned = HashSet::new();
+    assigned_names(body, &mut assigned);
+    if assigned
+        .iter()
+        .any(|n| n != producer.name && !declared.contains(n.as_str()))
+    {
+        return None;
+    }
+    let is_span = matches!(&index.ty, ConcreteType::Named(n) if n == aipl_syntax::SPAN_TYPE);
+    if is_span {
+        // The loop over the slice of what it walked.
+        let mut sliced = producer_expr.clone();
+        let slice = |source: &Typed| {
+            TExpr::rebuilt(
+                TExprKind::Index(Box::new(source.clone()), Box::new(index.clone())),
+                source.ty.clone(),
+                source,
+            )
+        };
+        return rewrite_binding(&mut sliced, source_name, &slice).then_some(sliced);
+    }
+    let found_ty = e.ty.clone();
+    let ConcreteType::Optional(_) = &found_ty else {
+        return None;
+    };
+    let span = e.span.clone();
+    let node = |kind, ty: &ConcreteType| TExpr::new(kind, ty.clone(), span.clone());
+    let read = node(
+        TExprKind::Index(
+            Box::new(node(TExprKind::Ident(source_name.clone()), &source.ty)),
+            Box::new(index.clone()),
+        ),
+        &ConcreteType::Optional(source_element.clone()),
+    );
+    let arm = |name: &str, bindings: Vec<String>, body: Typed| TMatchArm {
+        pattern: TPattern::Ctor {
+            name: name.to_string(),
+            bindings,
+            ignore_payload: false,
+        },
+        body,
+        span: span.clone(),
+    };
+    // A step that is only the push answers with what it pushes.
+    let mut only_push = &**body;
+    while let TExprKind::Seq(first, last) = &only_push.kind {
+        if last.kind != TExprKind::Unit {
+            break;
+        }
+        only_push = first;
+    }
+    let pushed = match &only_push.kind {
+        TExprKind::Assign(target, value, _)
+            if target.kind == TExprKind::Ident(producer.name.into()) =>
+        {
+            match &value.kind {
+                TExprKind::Call {
+                    callee: Callee::Push,
+                    args,
+                    ..
+                } => match args.as_slice() {
+                    [array, pushed]
+                        if array.kind == TExprKind::Ident(producer.name.into())
+                            && !mentions_free(pushed, producer.name) =>
+                    {
+                        Some(pushed)
+                    }
+                    _ => None,
+                },
+                _ => None,
+            }
+        }
+        _ => None,
+    };
+    let mut merged = match pushed {
+        Some(pushed) => node(
+            TExprKind::Match(
+                Box::new(read),
+                vec![
+                    arm(
+                        "some",
+                        vec![element.clone()],
+                        node(
+                            TExprKind::Call {
+                                callee: Callee::Some,
+                                type_args: vec![pushed.ty.clone()],
+                                args: vec![pushed.clone()],
+                                method_style: false,
+                            },
+                            &found_ty,
+                        ),
+                    ),
+                    arm("none", Vec::new(), node(TExprKind::None, &found_ty)),
+                ],
+            ),
+            &found_ty,
+        ),
+        None => {
+            let found = format!("$indexed_{}", span.start);
+            let mut step = (**body).clone();
+            let mut make: Option<Box<dyn FnOnce(Typed) -> Typed>> = Some(Box::new({
+                let (found, found_ty, span) = (found.clone(), found_ty.clone(), span.clone());
+                move |pushed: Typed| {
+                    let node = |kind, ty: &ConcreteType| TExpr::new(kind, ty.clone(), span.clone());
+                    let element_ty = pushed.ty.clone();
+                    node(
+                        TExprKind::Assign(
+                            Box::new(node(TExprKind::Ident(found), &found_ty)),
+                            Box::new(node(
+                                TExprKind::Call {
+                                    callee: Callee::Some,
+                                    type_args: vec![element_ty],
+                                    args: vec![pushed],
+                                    method_style: false,
+                                },
+                                &found_ty,
+                            )),
+                            Box::new(node(TExprKind::Unit, &ConcreteType::Unit)),
+                        ),
+                        &ConcreteType::Unit,
+                    )
+                }
+            }));
+            if !replace_push(&mut step, producer.name, &mut make) || make.is_some() {
+                return None;
+            }
+            if mentions_free(&step, producer.name) {
+                return None;
+            }
+            let at_index = node(
+                TExprKind::Match(
+                    Box::new(read),
+                    vec![
+                        arm("some", vec![element.clone()], step),
+                        arm(
+                            "none",
+                            Vec::new(),
+                            node(TExprKind::Unit, &ConcreteType::Unit),
+                        ),
+                    ],
+                ),
+                &ConcreteType::Unit,
+            );
+            let answer = node(
+                TExprKind::Seq(
+                    Box::new(at_index),
+                    Box::new(node(TExprKind::Ident(found.clone()), &found_ty)),
+                ),
+                &found_ty,
+            );
+            node(
+                TExprKind::Let(
+                    found,
+                    Box::new(node(TExprKind::None, &found_ty)),
+                    Box::new(answer),
+                    true,
+                ),
+                &found_ty,
+            )
+        }
+    };
+    for (i, l) in producer.setup.iter().enumerate().rev() {
+        if i == producer.built {
+            continue;
+        }
+        let TExprKind::Let(name, value, _, mutable) = &l.kind else {
+            return None;
+        };
+        let mut around = (*l).clone();
+        around.ty = found_ty.clone();
+        around.kind = TExprKind::Let(name.clone(), value.clone(), Box::new(merged), *mutable);
+        merged = around;
+    }
+    Some(merged)
+}
+
+/// Whether `e` pushes onto `acc` exactly once whatever path it takes, with nothing in it that
+/// loops or leaves.
+fn pushes_exactly_once_per_step(e: &Typed, acc: &str) -> Option<()> {
+    let once = match &e.kind {
+        TExprKind::Assign(target, value, _) => {
+            target.kind == TExprKind::Ident(acc.into())
+                && matches!(
+                    &value.kind,
+                    TExprKind::Call {
+                        callee: Callee::Push,
+                        ..
+                    }
+                )
+        }
+        TExprKind::Let(_, _, body, _) => pushes_exactly_once_per_step(body, acc).is_some(),
+        TExprKind::Seq(first, second) => {
+            (pushes_exactly_once_per_step(first, acc).is_some() && !mentions_free(second, acc))
+                || (pushes_exactly_once_per_step(second, acc).is_some()
+                    && !mentions_free(first, acc))
+        }
+        TExprKind::If(_, then, els) => {
+            pushes_exactly_once_per_step(then, acc).is_some()
+                && pushes_exactly_once_per_step(els, acc).is_some()
+        }
+        _ => false,
+    };
+    once.then_some(())
+}
+
 /// `reverse(<producer>)` as the producer over the reversed array it walks: the elements it makes
 /// come out in the order `reverse` would give them without the array of them being built, and the
 /// result is itself a producer, so a consumer can merge with it.
@@ -402,6 +658,22 @@ fn reverse_producer(e: &mut Typed, facts: &Program) {
         return;
     }
     *e = producer_expr;
+}
+
+/// Bind `name` to `change` of its value, in the `let` that binds it along the spine of `e`;
+/// whether there is one (an immutable binding is the only kind a view of it can stand in for).
+fn rewrite_binding(e: &mut Typed, name: &str, change: &dyn Fn(&Typed) -> Typed) -> bool {
+    let TExprKind::Let(bound, value, body, mutable) = &mut e.kind else {
+        return false;
+    };
+    if bound != name {
+        return rewrite_binding(body, name, change);
+    }
+    if *mutable {
+        return false;
+    }
+    **value = change(value);
+    true
 }
 
 /// Bind `name` to its value reversed, in the `let` that binds it along the spine of `e`; whether
@@ -607,6 +879,29 @@ fn emptiness_as_walk(e: &mut Typed) {
     );
     let block = node(TExprKind::Block(label, Box::new(body)), &bool_ty);
     e.kind = TExprKind::Let(name, Box::new(array), Box::new(block), false);
+}
+
+/// `<producer>[0]` as `let p = <producer>; p[0]`, the shape `first_as_walk` reads.
+fn bind_indexed_producer(e: &mut Typed) {
+    let TExprKind::Index(array, position) = &e.kind else {
+        return;
+    };
+    if position.kind != TExprKind::Int(0) || producer_of(array).is_none() {
+        return;
+    }
+    let name = format!("$indexed_{}", e.span.start);
+    let ty = e.ty.clone();
+    let like = e.clone();
+    let TExprKind::Index(array, position) = std::mem::replace(&mut e.kind, TExprKind::Unit) else {
+        unreachable!("matched above");
+    };
+    let bound = TExpr::rebuilt(TExprKind::Ident(name.clone()), array.ty.clone(), &array);
+    let read = TExpr::rebuilt(
+        TExprKind::Index(Box::new(bound), position),
+        ty.clone(),
+        &like,
+    );
+    e.kind = TExprKind::Let(name, array, Box::new(read), false);
 }
 
 /// `let p = <producer>; p[len(p) - 1]` (what `last` is once inlined) as the first element of the
