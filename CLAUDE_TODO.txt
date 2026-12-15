@@ -193,8 +193,12 @@ optimizer / destination-passing:
   `$into` variants for optional and result producers
   leading-spread literals (`[..xs.map(f).join(), b]`) still build then copy
   unchecked push (Round 3 of the $into project)
-  LOOP_FUSION.md: inline functions that are one loop over an array and merge producer/consumer loops into one `for`, to replace the per-pair fusions in fuse_pinned.rs
-  loop_shape (LOOP_FUSION.md) widenings left out for simplicity: nested loops in the body or result, `while` loops, a `str`/set/dict iterable, assigning to the walked element, setup statements that are not bindings, a body using `?` or closures
+  loop_shape widenings left out for simplicity: nested loops in the body or result, `while` loops, a `str`/set/dict iterable, assigning to the walked element, setup statements that are not bindings, a body using `?` or closures
+  loop merge: unit-level cases for its silent refusals (a consumer state the producer reads, a name the producer binds that the consumer reads), beside loop_fusion_refusals.aipl
+  loop merge: `merge_loops` runs every round of the post-mono pipeline and inlining grows bodies; measure with refresh_perfmon (build-time row) and add a size cap if it moved
+  loop merge: stages whose early exit is not about the current element (a length check on the whole array) are not merged; `zip`, `cartesian_product`, `tuple_windows` and `split` (several streams) keep their own rules; reductions with an accumulator (`fold`, `reduce`, `count_if`, `maximum`) as consumers merge, but confirm they compose with `lower_reductions`
+  fuse_pinned.rs: `sort>first/last` is unmeasured against the loop; `split>len` and `to_str>len` stay while they beat it (split>len is a native counting pass; to_str>len counts digits without building the text); `index` stays for a text receiver (`text.map(f)` types only inside a fused chain); shrinks to `comparison`/`slice`/those rows, or goes
+  `extend_map`, `extend_filter`, `extend_filter_map` and their builtin sources go once `in_place_spread` in spreads.aipl stops emitting them (two-round bootstrap: drop table entry, rules and sources, regenerate the artifact, then the `Callee` variants)
 
 codegen/types:
   enum dict `#@{K: V}`: `K` is not checked to be a payload-free variant until a literal or index meets it (the prelude struct's parameter is bound `any`, since a `variant` bound on a struct parameter reads as an unknown type)

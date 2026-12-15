@@ -1,5 +1,5 @@
 # Pipelines that must keep their intermediate array, because walking it once, lazily, would
-# change what the program does. The loops are merged only where nothing can tell (`LOOP_FUSION.md`),
+# change what the program does. The loops are merged only where nothing can tell,
 # so each function here answers, and prints, exactly what it would with no merging at all.
 
 import {

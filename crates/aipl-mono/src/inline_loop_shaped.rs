@@ -1,4 +1,4 @@
-//! Inlining the loops a pipeline is made of (`LOOP_FUSION.md`).
+//! Inlining the loops a pipeline is made of.
 //!
 //! A call to a function that is a loop over an array ([`crate::loop_shape`]) is replaced by its
 //! body when it sits in a pipeline: the array it walks is the result of another such call, so the

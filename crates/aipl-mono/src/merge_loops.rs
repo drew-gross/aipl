@@ -1,4 +1,4 @@
-//! Merging a loop that builds an array into the loop that walks it (`LOOP_FUSION.md`).
+//! Merging a loop that builds an array into the loop that walks it.
 //!
 //! After [`crate::inline_loop_shaped_post_mono`] a pipeline's loops sit in one body:
 //!

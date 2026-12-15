@@ -1,5 +1,5 @@
 # A stage that feeds a reduction (`reduce`, `fold`, `count_if`, `maximum`) is merged into the
-# reduction's loop, so no array is built between them (`LOOP_FUSION.md`).
+# reduction's loop, so no array is built between them.
 
 import {
     count_if,

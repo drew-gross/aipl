@@ -1,7 +1,7 @@
 //! The element-level pairs of [`crate::fuse_pinned`]'s chain table, over the monomorphized program.
 //!
 //! A pair such as `len(to_str(x))` is fused to one call before monomorphization when the two are
-//! written next to each other. Merging loops (`LOOP_FUSION.md`) puts the two next to each other
+//! written next to each other. Merging loops (`merge_loops`) puts the two next to each other
 //! where they were not: the `map` that renders each element and the `map` that measures it become
 //! one loop whose body, once the sinker has moved the rendered string to where it is read, is that
 //! very pair. This applies the table to them there.

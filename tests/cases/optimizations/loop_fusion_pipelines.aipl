@@ -3,9 +3,8 @@
 # A stage that builds an array for the next stage to walk once costs an allocation the single
 # loop does not. Today some pipelines (a `map` into a `find_if`, a `filter` into a `count_if`) are
 # made as cheap as the loop by a rule for that pair, and the pass that merges a loop into the loop
-# walking its output (`LOOP_FUSION.md`) does the same for any pair, a user function that is a loop
-# among them. The benchmark states the pipelines that do cost what their loop does; those that do
-# not yet are listed in `LOOP_FUSION.md`.
+# walking its output (`merge_loops`) does the same for any pair, a user function that is a loop
+# among them. The benchmark states the pipelines that do cost what their loop does.
 
 import {
     any,
@@ -245,7 +244,7 @@ fn odds_twice_total_loop(xs: i64[]) -> i64 {
 }
 
 // A check on the whole array sits between two stages: it answers `none` for a short array, so the
-// later stages must not run on `xs[0]` alone. Not a streaming stage; see `LOOP_FUSION.md`.
+// later stages must not run on `xs[0]` alone. Not a streaming stage.
 fn longer_than(self: i64[], n: u64) -> i64[]? { if (n < self.len()) { some(self) } else { none } }
 
 fn first_after_check(xs: i64[]) -> i64? {

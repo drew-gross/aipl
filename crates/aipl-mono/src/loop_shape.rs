@@ -1,4 +1,4 @@
-//! What it means for a function to be *a loop over an array* (`LOOP_FUSION.md`).
+//! What it means for a function to be *a loop over an array*.
 //!
 //! The pass that inlines such functions and the one that merges the loops they leave behind both
 //! need the same description of one: which parameter is walked, what is set up before the walk,
