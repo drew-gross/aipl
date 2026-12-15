@@ -85,6 +85,6 @@ pub fn dedent(self: str) -> str {
     // fusions replace. The instruction count is not pinned here:
     // `tests/performance_baseline.md` holds it for this file, exactly, and
     // refreshes it with the code.
-    assert(bytes_allocated == 2774);
-    assert(peak_live_bytes == 3780);
+    assert(bytes_allocated == 2504);
+    assert(peak_live_bytes == 4520);
 })

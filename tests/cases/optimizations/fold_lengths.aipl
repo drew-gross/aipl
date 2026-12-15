@@ -75,16 +75,16 @@ test({
 --- report ---
 allocations       22
 deallocations     22
-reallocations     0
-bytes allocated   1186
+reallocations     3
+bytes allocated   1138
 peak live bytes   1186
-instructions      2567
-binary size       12168 bytes (code 8008, data 700, metadata 3460)
+instructions      2249
+binary size       10816 bytes (code 6812, data 700, metadata 3304)
 
 function                                                                 calls  code bytes
 __builtin_count_if$i64$lam$is_big                                            2         148
-__builtin_extend_map$i64$i64$lam$__test$__test_block_1$lambda0$own0          1         652
-__test$__test_block_1                                                        1        6704
+__builtin_extend_map$i64$i64$lam$__test$__test_block_1$lambda1$own0          1         652
+__test$__test_block_1                                                        1        5508
 __to_str_i64                                                                 2         200
 __to_str_u64                                                                 8         200
 aipl_array_dec                                                               2    external

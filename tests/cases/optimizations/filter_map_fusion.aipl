@@ -120,32 +120,29 @@ test({
     assert(points(1)[0].to_str() == "some(2)");
 })
 --- report ---
-allocations       17
-deallocations     17
-reallocations     49
-bytes allocated   3651
-peak live bytes   17875
-instructions      47825
-binary size       11312 bytes (code 7048, data 938, metadata 3326)
+allocations       19
+deallocations     19
+reallocations     50
+bytes allocated   6091
+peak live bytes   21123
+instructions      47304
+binary size       10656 bytes (code 6616, data 938, metadata 3102)
 
-function                                     calls  code bytes
-__test$__test_block_1                            1        4436
-__test$__test_block_1$filter16$own0              1         456
-__test$__test_block_1$filter8$own0               1         524
-__test$__test_block_1$filter_map13$own0          1         532
-__to_str_i64$opt                                 4         372
-__to_str_u64                                     4         200
-aipl_array_dec                                   9    external
-aipl_array_new                                   2    external
-aipl_array_with_cap                              1    external
-aipl_assert                                      8    external
-aipl_i64_len                                     8    external
-aipl_test_begin                                  1    external
-aipl_test_end                                    1    external
-aipl_test_summary                                1    external
-aipl_u64_len                                     8    external
-aipl_write_bytes                                 8    external
-aipl_write_i64                                   4    external
-aipl_write_u64                                   4    external
-main                                             1         104
-many                                             5         424
+function                   calls  code bytes
+__test$__test_block_1          1        5516
+__to_str_i64$opt               4         372
+__to_str_u64                   4         200
+aipl_array_dec                11    external
+aipl_array_new                 2    external
+aipl_array_with_cap            4    external
+aipl_assert                    8    external
+aipl_i64_len                   8    external
+aipl_test_begin                1    external
+aipl_test_end                  1    external
+aipl_test_summary              1    external
+aipl_u64_len                   8    external
+aipl_write_bytes               8    external
+aipl_write_i64                 4    external
+aipl_write_u64                 4    external
+main                           1         104
+many                           5         424

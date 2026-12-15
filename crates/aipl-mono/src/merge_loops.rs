@@ -99,7 +99,7 @@ fn merge_in(e: &mut Typed, facts: &Program) {
         return;
     }
     // Kept only when the merge happens: unmerged, the native question is cheaper.
-    for as_walk in [emptiness_as_walk, join_as_walk] {
+    for as_walk in [emptiness_as_walk, join_as_walk, first_as_walk] {
         let mut walk = e.clone();
         as_walk(&mut walk);
         if let Some(merged) = merged(&walk, facts) {
@@ -160,6 +160,64 @@ fn emptiness_as_walk(e: &mut Typed) {
     );
     let block = node(TExprKind::Block(label, Box::new(body)), &bool_ty);
     e.kind = TExprKind::Let(name, Box::new(array), Box::new(block), false);
+}
+
+/// `let p = <producer>; p[0]` (what `first` is once inlined) as a walk that leaves with the first
+/// element: `let p = <producer>; block { for x in p { break some(x) }; none }`, a consumer the
+/// merge can join to the producer, so the producer stops at the element it makes first.
+fn first_as_walk(e: &mut Typed) {
+    let TExprKind::Let(name, array, body, false) = &e.kind else {
+        return;
+    };
+    let TExprKind::Index(indexed, position) = &body.kind else {
+        return;
+    };
+    if indexed.kind != TExprKind::Ident(name.clone())
+        || position.kind != TExprKind::Int(0)
+        || producer_of(array).is_none()
+    {
+        return;
+    }
+    let ConcreteType::Array(element_ty) = &array.ty else {
+        return;
+    };
+    let element_ty = (**element_ty).clone();
+    let (name, array_ty) = (name.clone(), array.ty.clone());
+    let span = body.span.clone();
+    let found_ty = body.ty.clone();
+    let node = |kind, ty: &ConcreteType| TExpr::new(kind, ty.clone(), span.clone());
+    let label = format!("$first_exit_{}", span.start);
+    let element = format!("$first_element_{}", span.start);
+    let found = node(
+        TExprKind::Call {
+            callee: Callee::Some,
+            type_args: vec![element_ty.clone()],
+            args: vec![node(TExprKind::Ident(element.clone()), &element_ty)],
+            method_style: false,
+        },
+        &found_ty,
+    );
+    let leave = node(
+        TExprKind::Break(label.clone(), Box::new(found)),
+        &ConcreteType::Unit,
+    );
+    let walk = node(
+        TExprKind::For(
+            element,
+            None,
+            Box::new(node(TExprKind::Ident(name), &array_ty)),
+            Box::new(leave),
+        ),
+        &ConcreteType::Unit,
+    );
+    let walked = node(
+        TExprKind::Seq(Box::new(walk), Box::new(node(TExprKind::None, &found_ty))),
+        &found_ty,
+    );
+    let TExprKind::Let(_, _, body, _) = &mut e.kind else {
+        return;
+    };
+    **body = node(TExprKind::Block(label, Box::new(walked)), &found_ty);
 }
 
 /// `join(<producer>, sep)` as a walk that appends each part to one buffer:

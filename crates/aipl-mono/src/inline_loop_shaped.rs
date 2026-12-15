@@ -507,7 +507,12 @@ fn rewrite(
     if let TExprKind::Let(name, value, body, false) = &mut e.kind {
         // An in-place producer is also taken when what walks it is a loop already in the body: a
         // consumer that was inlined earlier, which has no buffer of its own to write over.
-        let plain_walk = || loop_call(value, loops).is_some() && walked_once_by_for(body, name);
+        // `first` is that loop's element at 0, which a walk that leaves at the first element reads
+        // (`first_as_walk`), so the producer is a loop already when it is asked for.
+        let first_of = matches!(&body.kind, TExprKind::Index(indexed, position)
+            if indexed.kind == TExprKind::Ident(name.clone()) && position.kind == TExprKind::Int(0));
+        let plain_walk =
+            || loop_call(value, loops).is_some() && (walked_once_by_for(body, name) || first_of);
         if (loop_call(value, loops).is_some_and(|l| !l.in_place)
             || crate::merge_loops::builds_by_pushes(value, blocked))
             && walked_once(body, name, loops)
@@ -565,13 +570,14 @@ fn rewrite(
     // Whether a loop's array has an element is asked by a walk that leaves at the first one, and a
     // `join` of it is a walk that appends each part to a buffer. The merge joins either to the
     // loop, so the call is a plain consumer of that array.
-    let asks_emptiness = matches!(
-        &e.kind,
-        TExprKind::Call {
-            callee: Callee::IsEmpty | Callee::IsNonempty | Callee::Join,
-            ..
-        }
-    );
+    let asks_emptiness = matches!(&e.kind, TExprKind::Index(_, position) if position.kind == TExprKind::Int(0))
+        || matches!(
+            &e.kind,
+            TExprKind::Call {
+                callee: Callee::IsEmpty | Callee::IsNonempty | Callee::Join,
+                ..
+            }
+        );
     each_child_mut(e, &mut |child| {
         rewrite(
             child,

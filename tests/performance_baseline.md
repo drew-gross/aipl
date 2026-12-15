@@ -19,11 +19,11 @@ cargo test --test cases -- --ignored refresh_baseline
 
 | Test | allocations | bytes allocated | peak live bytes | instructions | code bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| crates/aipl-codegen/src/dedent | 11 | 870 | 128 | 19678 | 5920 |
+| crates/aipl-codegen/src/dedent | 11 | 872 | 128 | 17957 | 4640 |
 | crates/aipl-codegen/src/is_operator_name | 498 | 6422680 | 166728 | 4955406 | 202188 |
 | crates/aipl-mono/src/builtin_measure | 0 | 0 | 0 | 86 | 384 |
-| crates/aipl-mono/src/builtin_parse_json | 3693 | 539418 | 24151 | 1916467 | 327292 |
-| crates/aipl-mono/src/builtin_tabulate | 117 | 8021 | 1578 | 26588 | 21304 |
+| crates/aipl-mono/src/builtin_parse_json | 3687 | 538666 | 24079 | 1911563 | 321452 |
+| crates/aipl-mono/src/builtin_tabulate | 117 | 8021 | 1578 | 24470 | 20440 |
 | tests/cases/arrays/extend/extend_reserves_once | 2 | 50 | 290 | 427 | 1744 |
 | tests/cases/arrays/extend/push_loop_reallocates | 2 | 50 | 290 | 608 | 980 |
 | tests/cases/arrays/inline_allocates_nothing | 0 | 0 | 0 | 1293 | 2004 |
@@ -56,14 +56,14 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/const_fold | 0 | 0 | 0 | 150 | 776 |
 | tests/cases/optimizations/count_fusion | 54 | 9746 | 3250 | 47769 | 12320 |
 | tests/cases/optimizations/count_if_fusion | 1747 | 115360 | 4516 | 105910 | 19664 |
-| tests/cases/optimizations/counting_variant | 566 | 31500 | 24746 | 117444 | 11784 |
+| tests/cases/optimizations/counting_variant | 565 | 31404 | 24258 | 106106 | 11116 |
 | tests/cases/optimizations/counting_variant_not_fused | 16 | 1154 | 1154 | 2793 | 6908 |
 | tests/cases/optimizations/ctor_eq_unwrap | 54 | 3477 | 3477 | 7807 | 9980 |
 | tests/cases/optimizations/filter_emptiness_fusion | 198 | 12412 | 6136 | 15047 | 9780 |
-| tests/cases/optimizations/filter_map_fusion | 17 | 3651 | 17875 | 47825 | 7048 |
+| tests/cases/optimizations/filter_map_fusion | 19 | 6091 | 21123 | 47304 | 6616 |
 | tests/cases/optimizations/fold_emptiness_and_index | 29 | 2146 | 2146 | 3069 | 11868 |
 | tests/cases/optimizations/fold_extends_value_or | 39 | 2447 | 2423 | 9975 | 15272 |
-| tests/cases/optimizations/fold_lengths | 22 | 1186 | 1186 | 2567 | 8008 |
+| tests/cases/optimizations/fold_lengths | 22 | 1138 | 1186 | 2249 | 6812 |
 | tests/cases/optimizations/fold_match | 11 | 620 | 620 | 640 | 2976 |
 | tests/cases/optimizations/in_place_map_chain | 2 | 96 | 96 | 917 | 1484 |
 | tests/cases/optimizations/index_map_fusion | 19 | 991 | 991 | 2665 | 10960 |
@@ -87,7 +87,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/map_to_dict_fusion | 14 | 732 | 852 | 1477 | 4292 |
 | tests/cases/optimizations/map_value_or_unwraps | 5 | 440 | 440 | 1543 | 4980 |
 | tests/cases/optimizations/move_last_use | 78 | 5027 | 5019 | 16238 | 23160 |
-| tests/cases/optimizations/predicate_fusion | 1823 | 117656 | 65135 | 127786 | 38800 |
+| tests/cases/optimizations/predicate_fusion | 1823 | 117656 | 65135 | 126957 | 38676 |
 | tests/cases/optimizations/read_only_builtin_args | 14 | 492 | 395 | 3589 | 6496 |
 | tests/cases/optimizations/reuse_matched_value | 35 | 2412 | 2412 | 2853 | 8136 |
 | tests/cases/optimizations/shared_ctor_wrapper | 9 | 609 | 609 | 1743 | 3880 |
@@ -98,11 +98,11 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/sort_end_fusion | 127 | 7856 | 3894 | 13108 | 12668 |
 | tests/cases/optimizations/split_len_fusion | 12 | 573 | 534 | 915 | 4004 |
 | tests/cases/optimizations/split_len_fusion_effects | 5 | 385 | 385 | 1004 | 5024 |
-| tests/cases/optimizations/split_map_fusion | 34 | 2480 | 2026 | 2856 | 9640 |
+| tests/cases/optimizations/split_map_fusion | 34 | 2480 | 2026 | 2664 | 8388 |
 | tests/cases/optimizations/spread_joined_into_literal | 5 | 240 | 336 | 1283 | 2640 |
 | tests/cases/optimizations/spread_mapped_into_literal | 49 | 4320 | 5304 | 6638 | 11960 |
 | tests/cases/optimizations/struct_move_in | 44 | 2802 | 2842 | 9837 | 18768 |
-| tests/cases/optimizations/subst_single_use_binding | 17 | 1097 | 1062 | 3106 | 8104 |
+| tests/cases/optimizations/subst_single_use_binding | 16 | 1057 | 1022 | 2806 | 6412 |
 | tests/cases/optimizations/to_str_len_fusion | 22 | 1234 | 1234 | 1464 | 5420 |
 | tests/cases/optimizations/to_str_len_fusion_effects | 5 | 302 | 302 | 1019 | 5200 |
 | tests/cases/optimizations/try_with_fusion | 10 | 3248 | 3248 | 59208 | 6284 |

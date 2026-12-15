@@ -387,7 +387,9 @@ fn predicate_end(whole: &P, blocked: &HashSet<String>) -> Option<P> {
     let [receiver] = args.as_slice() else {
         return None;
     };
-    if !matches!(end, Callee::First | Callee::Last) {
+    // `first` of a producer is the merge's: a walk that leaves at the first element. `last` is
+    // not, since the merge walks forward and this reads from the far end.
+    if *end != Callee::Last {
         return None;
     }
     let (bindings, inner) = through_bindings(receiver);
@@ -404,16 +406,15 @@ fn predicate_end(whole: &P, blocked: &HashSet<String>) -> Option<P> {
     if !stage.functions().into_iter().all(|f| is_pure(f, blocked)) {
         return None;
     }
-    let walked = |source: &P| match end {
-        Callee::First => source.clone(),
-        _ => call(
+    let walked = |source: &P| {
+        call(
             Callee::Reverse,
             type_args.first().cloned().into_iter().collect(),
             vec![source.clone()],
             false,
             source.ty.clone(),
             whole,
-        ),
+        )
     };
     let found_ty = |source: &P| element_of(&source.ty).map(|e| Ty::Optional(Box::new(e)));
     let call_ty = match &stage {
@@ -609,7 +610,15 @@ fn chain(whole: &P, outer: Option<&Callee>) -> Option<P> {
     else {
         return None;
     };
-    let into = chain_row(inner_name, name)?.clone();
+    let into = match (inner_name, name) {
+        // A `map` over an array is the loop merge's to join (`join_as_walk`). One over text is
+        // not a loop the later passes can lower: only this fusion can type it.
+        (Callee::Map, Callee::Join) => match inner_args.first().map(|source| &source.ty) {
+            Some(Ty::Array(_)) | None => return None,
+            Some(_) => Callee::MapJoin,
+        },
+        _ => chain_row(inner_name, name)?.clone(),
+    };
     if bindings
         .iter()
         .any(|b| rest.iter().any(|a| mentions_free(a, b.name)))
