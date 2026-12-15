@@ -60,7 +60,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/counting_variant_not_fused | 16 | 1154 | 1154 | 2793 | 6908 |
 | tests/cases/optimizations/ctor_eq_unwrap | 54 | 3477 | 3477 | 7807 | 9980 |
 | tests/cases/optimizations/filter_emptiness_fusion | 198 | 12412 | 6136 | 15047 | 9780 |
-| tests/cases/optimizations/filter_map_fusion | 18 | 4467 | 18691 | 47723 | 6000 |
+| tests/cases/optimizations/filter_map_fusion | 15 | 395 | 14619 | 44539 | 4740 |
 | tests/cases/optimizations/fold_emptiness_and_index | 29 | 2146 | 2146 | 3069 | 11868 |
 | tests/cases/optimizations/fold_extends_value_or | 39 | 2447 | 2423 | 9975 | 15272 |
 | tests/cases/optimizations/fold_lengths | 22 | 1138 | 1186 | 2249 | 6812 |

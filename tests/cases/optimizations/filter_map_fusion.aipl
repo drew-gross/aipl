@@ -120,21 +120,20 @@ test({
     assert(points(1)[0].to_str() == "some(2)");
 })
 --- report ---
-allocations       18
-deallocations     18
+allocations       15
+deallocations     15
 reallocations     49
-bytes allocated   4467
-peak live bytes   18691
-instructions      47723
-binary size       9976 bytes (code 6000, data 938, metadata 3038)
+bytes allocated   395
+peak live bytes   14619
+instructions      44539
+binary size       8448 bytes (code 4740, data 930, metadata 2778)
 
 function                   calls  code bytes
-__test$__test_block_1          1        4900
+__test$__test_block_1          1        3640
 __to_str_i64$opt               4         372
 __to_str_u64                   4         200
-aipl_array_dec                10    external
+aipl_array_dec                 7    external
 aipl_array_new                 2    external
-aipl_array_with_cap            3    external
 aipl_assert                    8    external
 aipl_i64_len                   8    external
 aipl_test_begin                1    external

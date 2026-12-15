@@ -1574,7 +1574,9 @@ fn merged(e: &Typed, facts: &Program) -> Option<Typed> {
     // Effects and termination, over both loops whole: the order of their steps changes.
     // The consumer may have effects: a producer with none cannot tell when they happen.
     if reaches_blocked_typed(producer_expr, &facts.blocked)
-        || (exits_early && may_not_return(producer_expr, &facts.known, &facts.terminating))
+        // Only the loop's steps can be skipped by a walk that leaves early: the producer's setup runs
+        // ahead of the loop either way.
+        || (exits_early && may_not_return(producer.walk, &facts.known, &facts.terminating))
     {
         return None;
     }
