@@ -567,22 +567,23 @@ fn rewrite(
             return;
         }
     }
-    // Whether a loop's array has an element is asked by a walk that leaves at the first one, and a
-    // `join` of it is a walk that appends each part to a buffer. The merge joins either to the
-    // loop, so the call is a plain consumer of that array.
-    let asks_emptiness = matches!(&e.kind, TExprKind::Index(_, position) if position.kind == TExprKind::Int(0))
+    // Whether a loop's array has an element is asked by a walk that leaves at the first one, a
+    // `join` of it is a walk that appends each part to a buffer, and its `reverse` is the same loop
+    // run from the far end. The merge joins each to the loop, so the call is a plain consumer of
+    // that array.
+    let walks_the_array = matches!(&e.kind, TExprKind::Index(_, position) if position.kind == TExprKind::Int(0))
         || matches!(
             &e.kind,
             TExprKind::Call {
-                callee: Callee::IsEmpty | Callee::IsNonempty | Callee::Join,
+                callee: Callee::IsEmpty | Callee::IsNonempty | Callee::Join | Callee::Reverse,
                 ..
             }
         );
     each_child_mut(e, &mut |child| {
         rewrite(
             child,
-            asks_emptiness,
-            asks_emptiness,
+            walks_the_array,
+            walks_the_array,
             fed,
             loops,
             blocked,

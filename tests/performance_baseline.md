@@ -22,7 +22,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | crates/aipl-codegen/src/dedent | 11 | 872 | 128 | 17957 | 4640 |
 | crates/aipl-codegen/src/is_operator_name | 498 | 6422680 | 166728 | 4955406 | 202188 |
 | crates/aipl-mono/src/builtin_measure | 0 | 0 | 0 | 86 | 384 |
-| crates/aipl-mono/src/builtin_parse_json | 3687 | 538666 | 24079 | 1911563 | 321452 |
+| crates/aipl-mono/src/builtin_parse_json | 3687 | 538666 | 24079 | 1911381 | 321408 |
 | crates/aipl-mono/src/builtin_tabulate | 117 | 8021 | 1578 | 24470 | 20440 |
 | tests/cases/arrays/extend/extend_reserves_once | 2 | 50 | 290 | 427 | 1744 |
 | tests/cases/arrays/extend/push_loop_reallocates | 2 | 50 | 290 | 608 | 980 |
@@ -79,6 +79,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/loop_fusion_refusals | 16 | 1036 | 924 | 3775 | 9344 |
 | tests/cases/optimizations/loop_map_fusion | 30 | 1887 | 3919 | 20595 | 6620 |
 | tests/cases/optimizations/loop_reverse_fusion | 29 | 1746 | 3340 | 11282 | 8680 |
+| tests/cases/optimizations/loop_reverse_merge | 6 | 241 | 64 | 1794 | 5060 |
 | tests/cases/optimizations/loop_split_fusion | 99 | 6540 | 2877 | 8190 | 13932 |
 | tests/cases/optimizations/loop_tuple_windows_fusion | 11 | 329 | 6297 | 24887 | 7144 |
 | tests/cases/optimizations/map_find_if_fusion | 8 | 1926 | 3958 | 12214 | 3592 |

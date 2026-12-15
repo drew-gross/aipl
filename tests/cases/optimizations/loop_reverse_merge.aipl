@@ -1,0 +1,70 @@
+# Loop merge: `reverse` of a loop's array is the same loop run from the far end.
+#
+# `xs.map(f).reverse()` would build the mapped array and then reverse it. When each step of the
+# loop stands alone (it reads its own element, carries nothing to the next step, has no effect and
+# pushes at most once), the elements come out in reversed order from a loop that walks `xs`
+# backwards, so neither array is built, and `first` of the result stops at the last element of `xs`.
+# A loop whose steps depend on one another keeps its order, and `reverse` is then the reverse of
+# what the loop built.
+
+import {
+    equal as ==,
+    filter,
+    first,
+    greater_than as >,
+    is_empty,
+    join,
+    map,
+    measure,
+    push,
+    reverse,
+    to_str,
+    wrapping_add as +,
+    wrapping_add_assign as +=,
+} from builtins;
+
+fn doubled_backwards(xs: i64[]) -> i64[] { xs.map(|x| x + x).reverse() }.test({
+    assert(doubled_backwards([1, 2, 3]) == [6, 4, 2]);
+    assert(doubled_backwards([]).is_empty());
+}).benchmark({
+    // The reversed array is built once, already in order.
+    assert(measure("all", [1, 2, 3, 4, 5, 6, 7, 8], doubled_backwards).allocations == 1);
+})
+
+fn big_backwards(xs: i64[]) -> str { xs.reverse().filter(|x| x > 1)$to_str().join(sep=",") }.test({
+    assert(big_backwards([1, 2, 3]) == "3,2");
+    assert(big_backwards([1]) == "");
+})
+
+fn last_doubled(xs: i64[]) -> i64? { xs.map(|x| x + x).reverse().first() }.test({
+    assert(last_doubled([1, 2, 3])? == 6);
+    assert(last_doubled([]) == none);
+}).benchmark({
+    // The last element is read straight from `xs`: nothing is built, and the cost is the same at
+    // any length.
+    let short = measure("short", [1, 2], last_doubled);
+    let long = measure("long", [1, 2, 3, 4, 5, 6, 7, 8], last_doubled);
+    assert(short.allocations == 0);
+    assert(short.instructions == long.instructions);
+})
+
+// Each sum carries the ones before it, so the loop cannot be run from the far end.
+fn running_sums(xs: i64[]) -> i64[] {
+    mut total = 0;
+    mut sums = [];
+    for (let x : xs) {
+        set total += x;
+        set sums.push(total);
+    }
+    sums
+}.test({
+    assert(running_sums([1, 2, 3]) == [1, 3, 6]);
+})
+
+fn running_sums_backwards(xs: i64[]) -> i64[] { running_sums(xs).reverse() }.test({
+    assert(running_sums_backwards([1, 2, 3]) == [6, 3, 1]);
+})
+
+fn text_backwards(text: str) -> str { text.reverse() }.test({
+    assert(text_backwards("abc") == "cba");
+})

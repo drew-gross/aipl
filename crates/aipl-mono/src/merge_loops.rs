@@ -75,7 +75,10 @@ pub fn merge_loops_post_mono(
     crate::typed_util::map_bodies(
         program,
         |name| scope.covers(name),
-        |_, body| merge_in(body, &program_facts),
+        |_, body| {
+            merge_in(body, &program_facts);
+            walk_reversed_arrays_backwards(body);
+        },
     )
 }
 
@@ -93,6 +96,7 @@ fn may_not_return(e: &Typed, known: &HashSet<String>, terminating: &HashSet<Stri
 
 fn merge_in(e: &mut Typed, facts: &Program) {
     each_child_mut(e, &mut |child| merge_in(child, facts));
+    reverse_producer(e, facts);
     bind_walked_producer(e);
     if let Some(merged) = merged(e, facts) {
         *e = merged;
@@ -107,6 +111,235 @@ fn merge_in(e: &mut Typed, facts: &Program) {
             return;
         }
     }
+}
+
+/// `reverse(<producer>)` as the producer over the reversed array it walks: the elements it makes
+/// come out in the order `reverse` would give them without the array of them being built, and the
+/// result is itself a producer, so a consumer can merge with it.
+///
+/// Only a producer whose steps do not depend on one another (no state carried from one step to the
+/// next, no effect, one push at most) makes the same elements in the same pairing when walked from
+/// the far end.
+fn reverse_producer(e: &mut Typed, facts: &Program) {
+    let TExprKind::Call {
+        callee: Callee::Reverse,
+        args,
+        ..
+    } = &e.kind
+    else {
+        return;
+    };
+    let [producer_expr] = args.as_slice() else {
+        return;
+    };
+    let Some(producer) = producer_of(producer_expr) else {
+        return;
+    };
+    let TExprKind::For(_, None, source, body) = &producer.walk.kind else {
+        return;
+    };
+    let TExprKind::Ident(source_name) = &source.kind else {
+        return;
+    };
+    if !matches!(source.ty, ConcreteType::Array(_))
+        || !pushes_at_most_once_per_step(body, producer.name)
+        || pushes_inside_a_loop(body, producer.name, false)
+        || uses_try_or_closure(body)
+        || leaves_its_body(body, &mut Vec::new())
+        || reaches_blocked_typed(producer_expr, &facts.blocked)
+    {
+        return;
+    }
+    // Nothing the body assigns outlives its step, except the array being built.
+    let mut declared: HashSet<&str> = HashSet::new();
+    collect_body_binders(body, &mut |n| {
+        declared.insert(n);
+    });
+    let mut assigned = HashSet::new();
+    assigned_names(body, &mut assigned);
+    if assigned
+        .iter()
+        .any(|n| n != producer.name && !declared.contains(n.as_str()))
+    {
+        return;
+    }
+    // The source is read only to be walked (and sized: reversing does not change a length), so
+    // walking it from the far end is all that changes.
+    let source_name = source_name.clone();
+    if mentions_outside_length(producer_expr, &source_name) != 1 {
+        return;
+    }
+    let TExprKind::Call {
+        type_args,
+        method_style,
+        ..
+    } = &e.kind
+    else {
+        return;
+    };
+    let (type_args, method_style) = (type_args.clone(), *method_style);
+    let TExprKind::Call { args, .. } = &mut e.kind else {
+        return;
+    };
+    let mut producer_expr = args.remove(0);
+    if !reverse_binding(&mut producer_expr, &source_name, &type_args, method_style) {
+        // Put back what was taken: the source is bound outside the producer.
+        *args = vec![producer_expr];
+        return;
+    }
+    *e = producer_expr;
+}
+
+/// Bind `name` to its value reversed, in the `let` that binds it along the spine of `e`; whether
+/// there is one (an immutable binding is the only kind a reversed view can stand in for).
+fn reverse_binding(
+    e: &mut Typed,
+    name: &str,
+    type_args: &[ConcreteType],
+    method_style: bool,
+) -> bool {
+    let TExprKind::Let(bound, value, body, mutable) = &mut e.kind else {
+        return false;
+    };
+    if bound != name {
+        return reverse_binding(body, name, type_args, method_style);
+    }
+    if *mutable {
+        return false;
+    }
+    let reversed = TExpr::rebuilt(
+        TExprKind::Call {
+            callee: Callee::Reverse,
+            type_args: type_args.to_vec(),
+            args: vec![(**value).clone()],
+            method_style,
+        },
+        value.ty.clone(),
+        value,
+    );
+    **value = reversed;
+    true
+}
+
+/// How many times `e` mentions `name`, not counting where it is only asked its length.
+fn mentions_outside_length(e: &Typed, name: &str) -> usize {
+    if let TExprKind::Call {
+        callee: Callee::Len,
+        args,
+        ..
+    } = &e.kind
+    {
+        if matches!(args.as_slice(), [only] if only.kind == TExprKind::Ident(name.into())) {
+            return 0;
+        }
+    }
+    if matches!(&e.kind, TExprKind::Ident(n) if n == name) {
+        return 1;
+    }
+    let mut below = 0;
+    let _ = any_child(e, |c| {
+        below += mentions_outside_length(c, name);
+        false
+    });
+    below
+}
+
+/// `let n = reverse(xs); .. for x in n { .. } ..` with that one walk the only use of `n`, as a walk
+/// of `xs` from the far end: no reversed view is made, and the loop reads the elements in place.
+fn walk_reversed_arrays_backwards(e: &mut Typed) {
+    each_child_mut(e, &mut |child| walk_reversed_arrays_backwards(child));
+    let TExprKind::Let(name, value, scope, false) = &e.kind else {
+        return;
+    };
+    let TExprKind::Call {
+        callee: Callee::Reverse,
+        args,
+        ..
+    } = &value.kind
+    else {
+        return;
+    };
+    let [array] = args.as_slice() else {
+        return;
+    };
+    let TExprKind::Ident(array_name) = &array.kind else {
+        return;
+    };
+    // The walk happens later than the `let`, so what it reads must be the same then, and the
+    // name it reads must mean the same thing where the walk stands.
+    let mut assigned = HashSet::new();
+    assigned_names(scope, &mut assigned);
+    let mut declared: HashSet<&str> = HashSet::new();
+    collect_body_binders(scope, &mut |n| {
+        declared.insert(n);
+    });
+    if mentions_outside_length(scope, name) != 1
+        || assigned.contains(array_name)
+        || declared.contains(array_name.as_str())
+    {
+        return;
+    }
+    let (name, array) = (name.clone(), array.clone());
+    let TExprKind::Let(_, _, scope, _) = &mut e.kind else {
+        return;
+    };
+    let mut scope = std::mem::replace(
+        &mut **scope,
+        TExpr::new(TExprKind::Unit, ConcreteType::Unit, array.span.clone()),
+    );
+    if !wrap_walk_backwards(&mut scope, &name, &array) {
+        // Not walked by a plain `for` after all: the binding stays as it was.
+        let TExprKind::Let(_, _, slot, _) = &mut e.kind else {
+            return;
+        };
+        **slot = scope;
+        return;
+    }
+    length_of_original(&mut scope, &name, &array);
+    *e = scope;
+}
+
+/// The length of the reversed `name` as the length of `array`, which is the same.
+fn length_of_original(e: &mut Typed, name: &str, array: &Typed) {
+    if let TExprKind::Call {
+        callee: Callee::Len,
+        args,
+        ..
+    } = &mut e.kind
+    {
+        if matches!(args.as_slice(), [only] if only.kind == TExprKind::Ident(name.into())) {
+            args[0] = array.clone();
+            return;
+        }
+    }
+    each_child_mut(e, &mut |child| length_of_original(child, name, array));
+}
+
+/// Make the iterable of the `for` over `name` the backward walk of `array`, wherever the loop is
+/// under `e`; whether there was one.
+fn wrap_walk_backwards(e: &mut Typed, name: &str, array: &Typed) -> bool {
+    if let TExprKind::For(_, _, iterable, _) = &mut e.kind {
+        if iterable.kind == TExprKind::Ident(name.into()) {
+            **iterable = TExpr::rebuilt(
+                TExprKind::Call {
+                    callee: Callee::ReverseIter,
+                    type_args: Vec::new(),
+                    args: vec![array.clone()],
+                    method_style: false,
+                },
+                iterable.ty.clone(),
+                iterable,
+            );
+            return true;
+        }
+    }
+    let mut found = false;
+    each_child_mut(e, &mut |child| {
+        if !found {
+            found = wrap_walk_backwards(child, name, array);
+        }
+    });
+    found
 }
 
 /// `is_nonempty(<producer>)` / `is_empty(<producer>)` as a walk that leaves at the first element:
