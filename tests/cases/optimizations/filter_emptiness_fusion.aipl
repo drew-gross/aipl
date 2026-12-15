@@ -1,4 +1,4 @@
-# Operation fusion: the emptiness questions of a `filter`. `xs.filter(p).is_nonempty()`
+# Loop fusion: the emptiness questions of a `filter`. `xs.filter(p).is_nonempty()`
 # asks whether any element passes, and builds the array of every one that does to
 # find out; it is `xs.any(p)`, which stops at the first. `is_empty` is the same
 # question negated. A `filter_map` is the same with its mapping dropped.

@@ -257,15 +257,17 @@ fn filter_in_place_as_pushes(body: &Typed) -> Option<Typed> {
     let TExprKind::Seq(keep_call, _) = &kept.kind else {
         return None;
     };
+    // What is written for a kept element: itself, or (an in-place `filter_map`, the `filter`
+    // composed with a `map`) the mapped value.
     let TExprKind::Call {
-        callee: Callee::FilterKeep,
+        callee: Callee::FilterKeep | Callee::MapSet,
         args,
         ..
     } = &keep_call.kind
     else {
         return None;
     };
-    let [_, _, kept_element] = args.as_slice() else {
+    let [_, _, kept_element, ..] = args.as_slice() else {
         return None;
     };
     let result = body.ty.clone();
@@ -480,6 +482,27 @@ fn rewrite(
     names: &mut Names,
     used: &mut HashSet<String>,
 ) {
+    // A `for` over a loop's call walks an array nothing else holds: bound to a name, it is the
+    // local a loop below walks, which the case after this one inlines.
+    if let TExprKind::For(_, None, iterable, _) = &e.kind {
+        if !matches!(iterable.kind, TExprKind::Ident(_)) && loop_call(iterable, loops).is_some() {
+            let ty = e.ty.clone();
+            let TExprKind::For(var, index, iterable, body) =
+                std::mem::replace(&mut e.kind, TExprKind::Unit)
+            else {
+                unreachable!("matched above");
+            };
+            let name = names.fresh("loop", "walked");
+            let walked_ty = iterable.ty.clone();
+            let walked = TExpr::rebuilt(TExprKind::Ident(name.clone()), walked_ty, &iterable);
+            let walk = TExpr::rebuilt(
+                TExprKind::For(var, index, Box::new(walked), body),
+                ty.clone(),
+                e,
+            );
+            e.kind = TExprKind::Let(name, iterable, Box::new(walk), false);
+        }
+    }
     // A local bound to a loop's result that a loop below walks, and only walks.
     if let TExprKind::Let(name, value, body, false) = &mut e.kind {
         // An in-place producer is also taken when what walks it is a loop already in the body: a
@@ -539,9 +562,26 @@ fn rewrite(
             return;
         }
     }
+    // The question whether a loop's array has an element is asked by a walk that leaves at the
+    // first one, which the merge joins to the loop: it is a plain consumer of that array.
+    let asks_emptiness = matches!(
+        &e.kind,
+        TExprKind::Call {
+            callee: Callee::IsEmpty | Callee::IsNonempty,
+            ..
+        }
+    );
     each_child_mut(e, &mut |child| {
         rewrite(
-            child, false, false, fed, loops, blocked, within, names, used,
+            child,
+            asks_emptiness,
+            asks_emptiness,
+            fed,
+            loops,
+            blocked,
+            within,
+            names,
+            used,
         )
     });
 }

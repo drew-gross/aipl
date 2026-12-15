@@ -45,7 +45,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/functions/owned_inplace | 2 | 88 | 88 | 733 | 1584 |
 | tests/cases/functions/owned_inplace_bool | 2 | 34 | 34 | 669 | 1320 |
 | tests/cases/functions/owned_struct_chain | 15 | 1761 | 1761 | 33331 | 5128 |
-| tests/cases/lambdas/filter_in_place | 5 | 408 | 408 | 2335 | 5656 |
+| tests/cases/lambdas/filter_in_place | 5 | 408 | 408 | 2330 | 5652 |
 | tests/cases/lambdas/map_in_place | 16 | 972 | 1004 | 2983 | 7276 |
 | tests/cases/optimizations/appending_variant | 404 | 24508 | 24730 | 60172 | 10876 |
 | tests/cases/optimizations/appending_variant_accumulator | 6 | 368 | 376 | 3632 | 6304 |
@@ -59,7 +59,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/counting_variant | 566 | 31500 | 24746 | 117444 | 11784 |
 | tests/cases/optimizations/counting_variant_not_fused | 16 | 1154 | 1154 | 2793 | 6908 |
 | tests/cases/optimizations/ctor_eq_unwrap | 54 | 3477 | 3477 | 7807 | 9980 |
-| tests/cases/optimizations/filter_emptiness_fusion | 198 | 12412 | 6136 | 15199 | 9468 |
+| tests/cases/optimizations/filter_emptiness_fusion | 198 | 12412 | 6136 | 15047 | 9780 |
 | tests/cases/optimizations/filter_map_fusion | 17 | 3651 | 17875 | 47825 | 7048 |
 | tests/cases/optimizations/fold_emptiness_and_index | 29 | 2146 | 2146 | 3069 | 11868 |
 | tests/cases/optimizations/fold_extends_value_or | 39 | 2447 | 2423 | 9975 | 15272 |
@@ -74,10 +74,10 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/inspect_only_args | 1 | 21 | 21 | 1487 | 1644 |
 | tests/cases/optimizations/is_empty_keeps_push_in_place | 0 | 0 | 0 | 2 | 28 |
 | tests/cases/optimizations/join_emptiness_fusion | 38 | 2558 | 2558 | 5337 | 11152 |
-| tests/cases/optimizations/loop_fusion_pipelines | 14 | 1024 | 648 | 15293 | 11208 |
+| tests/cases/optimizations/loop_fusion_pipelines | 14 | 1024 | 648 | 15207 | 10804 |
 | tests/cases/optimizations/loop_fusion_reductions | 0 | 0 | 0 | 1109 | 2992 |
 | tests/cases/optimizations/loop_fusion_refusals | 16 | 1036 | 924 | 3775 | 9344 |
-| tests/cases/optimizations/loop_map_fusion | 30 | 1887 | 3919 | 20596 | 6620 |
+| tests/cases/optimizations/loop_map_fusion | 30 | 1887 | 3919 | 20595 | 6620 |
 | tests/cases/optimizations/loop_reverse_fusion | 29 | 1746 | 3340 | 11282 | 8680 |
 | tests/cases/optimizations/loop_split_fusion | 99 | 6540 | 2877 | 8190 | 13932 |
 | tests/cases/optimizations/loop_tuple_windows_fusion | 11 | 329 | 6297 | 24887 | 7144 |

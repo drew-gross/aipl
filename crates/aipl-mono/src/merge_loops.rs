@@ -93,9 +93,95 @@ fn may_not_return(e: &Typed, known: &HashSet<String>, terminating: &HashSet<Stri
 
 fn merge_in(e: &mut Typed, facts: &Program) {
     each_child_mut(e, &mut |child| merge_in(child, facts));
+    bind_walked_producer(e);
     if let Some(merged) = merged(e, facts) {
         *e = merged;
+        return;
     }
+    // Kept only when the merge happens: unmerged, the native question is cheaper.
+    let mut walk = e.clone();
+    emptiness_as_walk(&mut walk);
+    if let Some(merged) = merged(&walk, facts) {
+        *e = merged;
+    }
+}
+
+/// `is_nonempty(<producer>)` / `is_empty(<producer>)` as a walk that leaves at the first element:
+/// `let p = <producer>; block { for x in p { break true }; false }`, a consumer the merge can
+/// join to the producer, so the question is answered by the first element the producer makes.
+fn emptiness_as_walk(e: &mut Typed) {
+    let TExprKind::Call {
+        callee: asked @ (Callee::IsEmpty | Callee::IsNonempty),
+        args,
+        ..
+    } = &e.kind
+    else {
+        return;
+    };
+    let [array] = args.as_slice() else {
+        return;
+    };
+    if matches!(array.kind, TExprKind::Ident(_)) || producer_of(array).is_none() {
+        return;
+    }
+    let nonempty = *asked == Callee::IsNonempty;
+    let array = array.clone();
+    let span = e.span.clone();
+    let bool_ty = e.ty.clone();
+    let node = |kind, ty: &ConcreteType| TExpr::new(kind, ty.clone(), span.clone());
+    let name = format!("$emptiness_{}", span.start);
+    let label = format!("$emptiness_exit_{}", span.start);
+    let walked = node(TExprKind::Ident(name.clone()), &array.ty);
+    let leave = node(
+        TExprKind::Break(
+            label.clone(),
+            Box::new(node(TExprKind::Bool(nonempty), &bool_ty)),
+        ),
+        &ConcreteType::Unit,
+    );
+    let walk = node(
+        TExprKind::For(
+            format!("$emptiness_element_{}", span.start),
+            None,
+            Box::new(walked),
+            Box::new(leave),
+        ),
+        &ConcreteType::Unit,
+    );
+    let body = node(
+        TExprKind::Seq(
+            Box::new(walk),
+            Box::new(node(TExprKind::Bool(!nonempty), &bool_ty)),
+        ),
+        &bool_ty,
+    );
+    let block = node(TExprKind::Block(label, Box::new(body)), &bool_ty);
+    e.kind = TExprKind::Let(name, Box::new(array), Box::new(block), false);
+}
+
+/// `for x in <producer> { body }` as `let p = <producer>; for x in p { body }`, the shape a merge
+/// reads: the array a producer builds, and the one loop that walks it.
+fn bind_walked_producer(e: &mut Typed) {
+    let TExprKind::For(var, None, iterable, _) = &e.kind else {
+        return;
+    };
+    if matches!(iterable.kind, TExprKind::Ident(_)) || producer_of(iterable).is_none() {
+        return;
+    }
+    let name = format!("$walked_{var}");
+    let ty = e.ty.clone();
+    let TExprKind::For(var, index, iterable, body) =
+        std::mem::replace(&mut e.kind, TExprKind::Unit)
+    else {
+        unreachable!("matched above");
+    };
+    let walked = TExpr::rebuilt(
+        TExprKind::Ident(name.clone()),
+        iterable.ty.clone(),
+        &iterable,
+    );
+    let walk = TExpr::rebuilt(TExprKind::For(var, index, Box::new(walked), body), ty, e);
+    e.kind = TExprKind::Let(name, iterable, Box::new(walk), false);
 }
 
 /// A loop that builds an array: the bindings made before it, and the `for` whose body pushes.
@@ -428,10 +514,14 @@ fn merged(e: &Typed, facts: &Program) -> Option<Typed> {
     collect_body_binders(consumer_body, &mut |n| {
         consumer_declared.insert(n);
     });
+    // What the consumer assigns that neither it nor the pipeline declares is state of the code
+    // around both, which the producer may not read: its steps now run between the consumer's.
     if uses_try_or_closure(consumer_body)
-        || consumer_assigns
-            .iter()
-            .any(|n| !state.contains(&n.as_str()) && !consumer_declared.contains(n.as_str()))
+        || consumer_assigns.iter().any(|n| {
+            !state.contains(&n.as_str())
+                && !consumer_declared.contains(n.as_str())
+                && mentions_free(producer_expr, n)
+        })
     {
         return None;
     }
@@ -464,8 +554,8 @@ fn merged(e: &Typed, facts: &Program) -> Option<Typed> {
     let exits_early = leaves_its_body(consumer_body, &mut Vec::new());
 
     // Effects and termination, over both loops whole: the order of their steps changes.
+    // The consumer may have effects: a producer with none cannot tell when they happen.
     if reaches_blocked_typed(producer_expr, &facts.blocked)
-        || reaches_blocked_typed(&consumer, &facts.blocked)
         || (exits_early && may_not_return(producer_expr, &facts.known, &facts.terminating))
     {
         return None;

@@ -64,12 +64,11 @@ fn try_fuse(e: &P, outer: Option<&Callee>, guards: &Guards, names: &mut Names) -
                 (Some(_), [_, _]) => None,
                 _ => predicate(e, guards.blocked, names)
                     .or_else(|| predicate_end(e, guards.blocked))
-                    .or_else(|| predicate_emptiness(e, guards.blocked))
                     .or_else(|| slice(e))
                     .or_else(|| chain(e, outer)),
             }
         }
-        TExprKind::For(..) => return loops(e, guards.blocked, names),
+        TExprKind::For(..) => return loops(e, names),
         TExprKind::Index(..) => return index(e, guards.blocked),
         _ => None,
     }?;
@@ -470,83 +469,6 @@ fn predicate_end(whole: &P, blocked: &HashSet<String>) -> Option<P> {
     Some(under_bindings(bindings, whole, fused))
 }
 
-fn predicate_emptiness(whole: &P, blocked: &HashSet<String>) -> Option<P> {
-    let TExprKind::Call {
-        callee: asked,
-        args,
-        method_style,
-        ..
-    } = &whole.kind
-    else {
-        return None;
-    };
-    let [receiver] = args.as_slice() else {
-        return None;
-    };
-    if !matches!(asked, Callee::IsEmpty | Callee::IsNonempty) {
-        return None;
-    }
-    let (bindings, inner) = through_bindings(receiver);
-    let TExprKind::Call {
-        callee: stage_callee,
-        type_args: stage_type_args,
-        args: inner_args,
-        ..
-    } = &inner.kind
-    else {
-        return None;
-    };
-    let (source, stage) = Stage::of(stage_callee, inner_args)?;
-    // A `map` keeps how many elements there are, so the question is the one its filter answers.
-    let (source, stage_type_args, stage) = match stage {
-        Stage::Map { f } => {
-            let TExprKind::Call {
-                callee: Callee::Filter,
-                type_args,
-                args,
-                ..
-            } = &source.kind
-            else {
-                return None;
-            };
-            let [filtered, p] = args.as_slice() else {
-                return None;
-            };
-            if !is_pure(f, blocked) {
-                return None;
-            }
-            (filtered, type_args, Stage::Filter { p })
-        }
-        stage => (source, stage_type_args, stage),
-    };
-    let (Stage::Filter { p } | Stage::FilterMap { p, .. }) = &stage else {
-        return None;
-    };
-    if !stage.functions().into_iter().all(|f| is_pure(f, blocked)) {
-        return None;
-    }
-    let any = call(
-        Callee::Any,
-        stage_type_args.iter().take(1).cloned().collect(),
-        vec![source.clone(), (*p).clone()],
-        *method_style,
-        Ty::Primitive(Primitive::Bool),
-        whole,
-    );
-    let answer = match asked {
-        Callee::IsNonempty => any,
-        _ => call(
-            Callee::LogicalNot,
-            Vec::new(),
-            vec![any],
-            false,
-            Ty::Primitive(Primitive::Bool),
-            whole,
-        ),
-    };
-    Some(under_bindings(bindings, whole, answer))
-}
-
 fn predicate(whole: &P, blocked: &HashSet<String>, names: &mut Names) -> Option<P> {
     let TExprKind::Call {
         callee: consumer,
@@ -638,7 +560,6 @@ fn predicate(whole: &P, blocked: &HashSet<String>, names: &mut Names) -> Option<
 
 const CHAINS: &[(Callee, Callee, Callee)] = &[
     (Callee::Map, Callee::Join, Callee::MapJoin),
-    (Callee::Map, Callee::ToDict, Callee::MapToDict),
     (Callee::Join, Callee::IsNonempty, Callee::JoinIsNonempty),
     (Callee::Join, Callee::IsEmpty, Callee::JoinIsEmpty),
     (Callee::Split, Callee::Map, Callee::SplitMap),
@@ -706,7 +627,7 @@ fn chain(whole: &P, outer: Option<&Callee>) -> Option<P> {
 
 // ---- loops ----
 
-fn loops(whole: &P, blocked: &HashSet<String>, names: &mut Names) -> Option<P> {
+fn loops(whole: &P, names: &mut Names) -> Option<P> {
     let TExprKind::For(var, index, iterable, body) = &whole.kind else {
         return None;
     };
@@ -784,73 +705,7 @@ fn loops(whole: &P, blocked: &HashSet<String>, names: &mut Names) -> Option<P> {
         let fused = product(whole, var, recv, other, iterable, body, names)?;
         return Some(rebuild(fused));
     }
-    if index.is_some() {
-        return None;
-    }
-    // (keep, map): which of the call's functions filter and which map.
-    let (keep_at, map_at) = match name {
-        Callee::Map => (None, Some(0)),
-        Callee::Filter => (Some(0), None),
-        Callee::FilterMap => (Some(0), Some(1)),
-        _ => return None,
-    };
-    let (recv, fns) = args.split_first()?;
-    if fns.len() != usize::from(keep_at.is_some()) + usize::from(map_at.is_some()) {
-        return None;
-    }
-    let keep = keep_at.map(|i: usize| &fns[i]);
-    let map = map_at.map(|i: usize| &fns[i]);
-    let mut written = HashSet::new();
-    assigned_names(body, &mut written);
-    for func in [keep, map].into_iter().flatten() {
-        if !is_pure(func, blocked) {
-            return None;
-        }
-        let mut read = HashSet::new();
-        read_names(func, &mut read);
-        if read.iter().any(|n| written.contains(n)) {
-            return None;
-        }
-    }
-    let element = element_of(&recv.ty)?;
-    let elem = names.fresh("fuse", var);
-    let elem_ref = || {
-        TExpr::new(
-            TExprKind::Ident(elem.clone()),
-            element.clone(),
-            iterable.span.clone(),
-        )
-    };
-    let mapped = match map {
-        Some(func) => apply(func, elem_ref())?,
-        None => elem_ref(),
-    };
-    let mut inner = TExpr::new(
-        TExprKind::Let(var.clone(), Box::new(mapped), body.clone(), false),
-        body.ty.clone(),
-        iterable.span.clone(),
-    );
-    if let Some(pred) = keep {
-        let unit = || TExpr::new(TExprKind::Unit, Ty::Unit, iterable.span.clone());
-        inner = TExpr::new(
-            TExprKind::If(
-                Box::new(apply(pred, elem_ref())?),
-                Box::new(TExpr::new(
-                    TExprKind::Seq(Box::new(inner), Box::new(unit())),
-                    Ty::Unit,
-                    iterable.span.clone(),
-                )),
-                Box::new(unit()),
-            ),
-            Ty::Unit,
-            iterable.span.clone(),
-        );
-    }
-    Some(rebuild(TExpr::rebuilt(
-        TExprKind::For(elem.clone(), None, Box::new(recv.clone()), Box::new(inner)),
-        whole.ty.clone(),
-        whole,
-    )))
+    None
 }
 
 fn windows(
