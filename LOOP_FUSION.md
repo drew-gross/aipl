@@ -108,13 +108,9 @@ a stage changes what the dogfooded artifact emits.
 `tests/cases/optimizations/loop_fusion_pipelines.aipl` tests the behavior of every target pipeline
 (including a user `fn` loop at either end, `collect_some`, a three-stage chain, and the
 whole-array check over lengths 0, 5 and 6) and benchmarks filter→map, map→find_if and
-filter→count_if against their hand loops. `loop_fusion_refusals.aipl` holds the effectful
+filter→count_if against their hand loops, and states the pipelines the merge makes (a user loop into `map`, `map` into a user loop, the three-stage chain, stages over a fresh array) as costing what their loop does. `loop_fusion_refusals.aipl` holds the effectful
 producer, the `while` producer under an early-exiting consumer, an array that is both walked
 and measured, and one built once and walked by two loops (its benchmark states one allocation).
-
-- [ ] Benchmark claims for the pipelines no pair rule fuses (user fn loops, `collect_some`→any,
-  the three-stage chain), each added in the stage whose pass makes it hold. A stage ends green, so
-  none is written before it holds.
 
 ### 2a. Done: a labelled block and break in the pinned tree
 
@@ -167,16 +163,17 @@ producer free of exits, and, when the consumer exits early, a producer that sure
 `while`, no call of an instance that might not). `inline_loop_shaped.aipl` pins a user-function
 pipeline merged to no calls and no array; `loop_fusion_refusals.aipl` pins the refusals.
 
-- [ ] Pipelines whose stage is expanded in place: a `map`/`filter` of an *owned* receiver
-  (the `$own0` instances, and `measure`'s input) uses `ArrWritable`/`MapSet`/`Filter*` and is not
-  a push loop, so it neither inlines nor merges. `three stages` (`filter→map→find_if`) and `user
-  loop→map` do not reach the loop's allocation count in `loop_fusion_pipelines.aipl` for this
-  reason, and `doubled_total`/`odds_total` allocate once under `measure` where the same pipeline
-  in a plain function allocates nothing. Either lower the in-place forms to the push loop when a
-  loop consumes them, or give the intrinsics a meaning a merge can drop. Add the benchmark claims
-  once they hold.
-- [ ] A producer that pushes at more than one site, or a consumer with an index (`for (i, x)`),
-  is refused; widen when a case needs it.
+- [ ] User loop into `map` costs 1836 instructions against the hand loop's 1811 (+25, one allocation
+  each): find where the 25 go. Stages over an owned or fresh array already cost exactly what the loop does
+  (`loop_fusion_pipelines.aipl` states it), since a loop that consumes an in-place `map`/`filter` takes
+  the push loop it stands for (`map_in_place_as_pushes`).
+- [ ] A producer that pushes at several sites (an arm of an `if` each, or two pushes in a step) merges: the
+  consumer's step is copied to each site, its binders renamed, and refused when the copies would add more than
+  `MULTI_SITE_GROWTH` nodes (`loop_fusion_refusals.aipl` states the refusal). A merged one costs about one
+  instruction more per consumer step than the loop written by hand (1586 against 1536 and 1511 on 50
+  elements; no array is built): find it. A consumer with an index needs no widening: `for (i, x)` is lowered
+  to a plain loop with a counter before loops merge, and `loop_fusion_pipelines.aipl` states that a numbered
+  consumer, an early-leaving one included, costs what the loop with a counter does.
 - [ ] Unit-level cases for the refusals the pass makes silently (a consumer state read by the
   producer, a name the producer binds that the consumer reads), beside `loop_fusion_refusals.aipl`.
 - Watch: the pass runs every round of the post-mono pipeline; the `perfmon` build-time row.

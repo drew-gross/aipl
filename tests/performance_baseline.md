@@ -74,9 +74,9 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/inspect_only_args | 1 | 21 | 21 | 1487 | 1644 |
 | tests/cases/optimizations/is_empty_keeps_push_in_place | 0 | 0 | 0 | 2 | 28 |
 | tests/cases/optimizations/join_emptiness_fusion | 52 | 3702 | 3414 | 8105 | 27868 |
-| tests/cases/optimizations/loop_fusion_pipelines | 14 | 1024 | 648 | 15684 | 12080 |
+| tests/cases/optimizations/loop_fusion_pipelines | 20 | 1584 | 1536 | 26112 | 16988 |
 | tests/cases/optimizations/loop_fusion_reductions | 0 | 0 | 0 | 1108 | 2992 |
-| tests/cases/optimizations/loop_fusion_refusals | 16 | 1036 | 924 | 3775 | 9344 |
+| tests/cases/optimizations/loop_fusion_refusals | 16 | 1036 | 924 | 4598 | 10528 |
 | tests/cases/optimizations/loop_map_fusion | 30 | 1887 | 3919 | 20595 | 6620 |
 | tests/cases/optimizations/loop_reverse_fusion | 29 | 1746 | 3340 | 11282 | 8680 |
 | tests/cases/optimizations/loop_reverse_merge | 6 | 241 | 64 | 1794 | 5060 |

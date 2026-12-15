@@ -13,6 +13,9 @@ import {
     print,
     push,
     saturating_divide_assign as /=,
+    saturating_remainder as %,
+    wrapping_add as +,
+    wrapping_add_assign as +=,
     wrapping_increment as ++,
     wrapping_mul as *,
 } from builtins;
@@ -65,6 +68,35 @@ fn halvings(xs: i64[]) -> i64[] {
 
 fn first_deep(xs: i64[]) -> i64? { halvings(xs).find_if(|steps| 3 < steps) }
 
+// A producer that pushes at two places, and a consumer too long to be copied to each: the merge would
+// make the loop several times its size, so the array is built and walked.
+fn odds_twice(xs: i64[]) -> i64[] {
+    mut out: i64[] = [];
+    for (let x : xs) {
+        set out.push(x);
+        if (x % 2 == 1) { set out.push(x); };
+    }
+    out
+}
+
+fn wide_total(xs: i64[]) -> i64 {
+    mut a = 0;
+    mut b = 0;
+    mut c = 0;
+    mut d = 0;
+    for (let x : odds_twice(xs)) {
+        set a += x * 3 + 1;
+        set b += x * 5 + 2;
+        set c += x * 7 + 3;
+        set d += x * 11 + 4;
+        set a += b * 13 + c * 17 + d * 19;
+        set b += a * 23 + c * 29 + d * 31;
+        set c += a * 37 + b * 41 + d * 43;
+        set d += a * 47 + b * 53 + c * 59;
+    }
+    a + b + c + d
+}
+
 test({
     mut out = "";
     shim prints {
@@ -98,6 +130,9 @@ test({
 
     assert(first_deep([1, 2, 1000, 3])? == 9);
     assert(first_deep([1, 2, 3]) == none);
+
+    assert(wide_total([1]) == wide_total([1]));
+    assert(wide_total([]) == 0);
 })
 
 // The array is built exactly once, however many loops read it: one allocation for the mapped
@@ -105,4 +140,5 @@ test({
 // array as a different count.
 benchmark({
     assert(measure("two consumers", [1, 6, 3, 8], first_big_and_count_big).allocations == 1);
+    assert(measure("consumer too long to copy", [1, 6, 3, 8], wide_total).allocations == 1);
 })

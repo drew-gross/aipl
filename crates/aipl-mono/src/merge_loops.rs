@@ -23,17 +23,23 @@
 //! sure to finish (so a consumer that leaves early does not skip a step that would not have
 //! returned).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use aipl_syntax::ast::{Callee, ConcreteType, Primitive};
 use aipl_syntax::typed::{TExpr, TExprKind, TMatchArm, TPattern};
+use aipl_syntax::Names;
 
 use crate::passes::Scope;
 use crate::sink::{reaches_blocked_typed, undeferrable_fns_post_mono};
 use crate::typed_util::{
-    any_child, assigned_names, collect_body_binders, each_child_mut, mentions_free, Typed,
+    any_child, assigned_names, body_size, collect_body_binders, distinct_binders, each_child_mut,
+    mentions_free, rename_scoped, Typed,
 };
 use crate::MonoProgram;
+
+/// The most code a merge may copy to run the consumer's step at each of a producer's push sites,
+/// counted in nodes of the consumer's step for every site after the first.
+const MULTI_SITE_GROWTH: usize = 40;
 
 /// What a merge asks of the program as a whole.
 struct Program {
@@ -72,11 +78,11 @@ pub fn merge_loops_post_mono(
         known,
         terminating,
     };
-    crate::typed_util::map_bodies(
+    crate::typed_util::map_bodies_named(
         program,
         |name| scope.covers(name),
-        |_, body| {
-            merge_in(body, &program_facts);
+        |_, body, names| {
+            merge_in(body, &program_facts, names);
             walk_views_in_place(body);
         },
     )
@@ -94,18 +100,18 @@ fn may_not_return(e: &Typed, known: &HashSet<String>, terminating: &HashSet<Stri
     any_child(e, |c| may_not_return(c, known, terminating))
 }
 
-fn merge_in(e: &mut Typed, facts: &Program) {
+fn merge_in(e: &mut Typed, facts: &Program, names: &mut Names) {
     // Ahead of the children: the `join` under the question must still be a `join`, not the buffer
     // a merge would have made of it.
     join_emptiness_as_walk(e);
-    each_child_mut(e, &mut |child| merge_in(child, facts));
+    each_child_mut(e, &mut |child| merge_in(child, facts, names));
     reverse_producer(e, facts);
     if let Some(indexed) = indexed_producer(e, facts) {
         *e = indexed;
         return;
     }
     bind_walked_producer(e);
-    if let Some(merged) = merged(e, facts) {
+    if let Some(merged) = merged(e, facts, names) {
         *e = merged;
         return;
     }
@@ -132,7 +138,7 @@ fn merge_in(e: &mut Typed, facts: &Program) {
     for as_walk in as_walks {
         let mut walk = e.clone();
         as_walk(&mut walk);
-        if let Some(merged) = merged(&walk, facts) {
+        if let Some(merged) = merged(&walk, facts, names) {
             *e = merged;
             return;
         }
@@ -491,14 +497,14 @@ fn indexed_producer(e: &Typed, facts: &Program) -> Option<Typed> {
         None => {
             let found = format!("$indexed_{}", span.start);
             let mut step = (**body).clone();
-            let mut make: Option<Box<dyn FnOnce(Typed) -> Typed>> = Some(Box::new({
+            let mut make = {
                 let (found, found_ty, span) = (found.clone(), found_ty.clone(), span.clone());
                 move |pushed: Typed| {
                     let node = |kind, ty: &ConcreteType| TExpr::new(kind, ty.clone(), span.clone());
                     let element_ty = pushed.ty.clone();
                     node(
                         TExprKind::Assign(
-                            Box::new(node(TExprKind::Ident(found), &found_ty)),
+                            Box::new(node(TExprKind::Ident(found.clone()), &found_ty)),
                             Box::new(node(
                                 TExprKind::Call {
                                     callee: Callee::Some,
@@ -513,8 +519,8 @@ fn indexed_producer(e: &Typed, facts: &Program) -> Option<Typed> {
                         &ConcreteType::Unit,
                     )
                 }
-            }));
-            if !replace_push(&mut step, producer.name, &mut make) || make.is_some() {
+            };
+            if replace_pushes(&mut step, producer.name, &mut make) != Some(1) {
                 return None;
             }
             if mentions_free(&step, producer.name) {
@@ -1561,43 +1567,59 @@ fn pushes_at_most_once_per_step(e: &Typed, acc: &str) -> bool {
     }
 }
 
-/// Swap the one `acc.push(v)` under `e` for `with(v)`; whether there was exactly one and `acc` is
-/// read nowhere else.
-fn replace_push(
-    e: &mut Typed,
-    acc: &str,
-    with: &mut Option<Box<dyn FnOnce(Typed) -> Typed>>,
-) -> bool {
-    if let TExprKind::Assign(target, value, _) = &e.kind {
+/// Swap each `acc.push(v)` under `e` for `with(v)`, and say how many there were; `None` when `acc` is
+/// used in any other way. The statements that follow a push (an `Assign`'s last slot holds the rest
+/// of the step) stay after what stands in its place.
+fn replace_pushes(e: &mut Typed, acc: &str, with: &mut dyn FnMut(Typed) -> Typed) -> Option<usize> {
+    if let TExprKind::Assign(target, value, tail) = &mut e.kind {
         if target.kind == TExprKind::Ident(acc.into()) {
-            if let TExprKind::Call {
+            let TExprKind::Call {
                 callee: Callee::Push,
                 args,
                 ..
             } = &value.kind
-            {
-                if let [array, pushed] = args.as_slice() {
-                    if array.kind == TExprKind::Ident(acc.into()) && !mentions_free(pushed, acc) {
-                        let Some(make) = with.take() else {
-                            return false;
-                        };
-                        *e = make(pushed.clone());
-                        return true;
-                    }
-                }
+            else {
+                return None;
+            };
+            let [array, pushed] = args.as_slice() else {
+                return None;
+            };
+            if array.kind != TExprKind::Ident(acc.into()) || mentions_free(pushed, acc) {
+                return None;
             }
-            return false;
+            let pushed = pushed.clone();
+            let following = replace_pushes(tail, acc, with)?;
+            let replaced = with(pushed);
+            let rest = std::mem::replace(
+                &mut **tail,
+                TExpr::new(TExprKind::Unit, ConcreteType::Unit, 0..0),
+            );
+            *e = match rest.kind {
+                TExprKind::Unit => replaced,
+                _ => {
+                    let (ty, span) = (e.ty.clone(), e.span.clone());
+                    TExpr::new(TExprKind::Seq(Box::new(replaced), Box::new(rest)), ty, span)
+                }
+            };
+            return Some(1 + following);
         }
     }
-    let mut ok = true;
-    each_child_mut(e, &mut |c| ok &= replace_push(c, acc, with));
-    ok
+    let mut total = Some(0);
+    each_child_mut(e, &mut |c| {
+        let found = replace_pushes(c, acc, with);
+        total = total.zip(found).map(|(a, b)| a + b);
+    });
+    total
 }
 
 /// The `()` that ends the last step of a loop body, when the body's value is discarded: the constant
 /// is only an instruction per element. `keep_type` is set where the value is not discarded after all
 /// (an `if` arm must still agree with the other), so only a step that is already `()` loses its tail.
 fn drop_discarded_unit(e: &mut Typed, keep_type: bool) {
+    // What stands first is run for its effect, so its own tail value is never read.
+    if let TExprKind::Seq(first, _) = &mut e.kind {
+        drop_discarded_unit(first, false);
+    }
     match &mut e.kind {
         TExprKind::Seq(first, last)
             if last.kind == TExprKind::Unit
@@ -1623,6 +1645,14 @@ fn drop_discarded_unit(e: &mut Typed, keep_type: bool) {
             for arm in [then, els] {
                 drop_discarded_unit(arm, true);
             }
+        }
+        // An assignment that ends a step the value of which is never read carries a constant in
+        // its last slot, which costs an instruction each time the step runs.
+        TExprKind::Assign(_, _, tail)
+            if !keep_type && matches!(tail.kind, TExprKind::Int(_) | TExprKind::Bool(_)) =>
+        {
+            tail.kind = TExprKind::Unit;
+            tail.ty = ConcreteType::Unit;
         }
         _ => {}
     }
@@ -1660,7 +1690,7 @@ fn uses_try_or_closure(e: &Typed) -> bool {
 }
 
 /// `e`, `let p = <producer> in <consumer>`, as one loop, when it is one.
-fn merged(e: &Typed, facts: &Program) -> Option<Typed> {
+fn merged(e: &Typed, facts: &Program, names: &mut Names) -> Option<Typed> {
     let TExprKind::Let(p, producer_expr, consumer, false) = &e.kind else {
         return None;
     };
@@ -1760,27 +1790,72 @@ fn merged(e: &Typed, facts: &Program) -> Option<Typed> {
         return None;
     }
 
-    // The merged loop.
+    // The merged loop. The consumer's step takes the place of each push, a copy of it (its own
+    // binders renamed) at every site after the first.
     let consumer_element = element.clone();
     let consumer_body = (**consumer_body).clone();
     let mut new_body = (**producer_body).clone();
-    let mut make: Option<Box<dyn FnOnce(Typed) -> Typed>> = Some(Box::new(move |pushed: Typed| {
+    let mut copies = 0;
+    let mut make = |pushed: Typed| {
         let span = pushed.span.clone();
+        let (element, body) = match copies {
+            0 => (consumer_element.clone(), consumer_body.clone()),
+            _ => {
+                let step = TExpr::new(
+                    TExprKind::Let(
+                        consumer_element.clone(),
+                        Box::new(pushed.clone()),
+                        Box::new(consumer_body.clone()),
+                        false,
+                    ),
+                    ConcreteType::Unit,
+                    span.clone(),
+                );
+                let TExpr {
+                    kind: TExprKind::Let(element, _, body, _),
+                    ..
+                } = distinct_binders(&step, names)
+                else {
+                    unreachable!("a `let` renames to a `let`");
+                };
+                (element, *body)
+            }
+        };
+        copies += 1;
         // The push was a statement, so what stands in its place is one: the consumer's body is
         // run for its effect, whatever it evaluates to.
         let done = TExpr::new(TExprKind::Unit, ConcreteType::Unit, span.clone());
+        // A name that is pushed is read where the consumer reads its element: nothing runs in
+        // between, so it needs no binding of its own.
+        if let TExprKind::Ident(pushed_name) = &pushed.kind {
+            let renamed = rename_scoped(
+                &body,
+                &HashMap::from([(element, pushed_name.clone())]),
+                None,
+            );
+            return TExpr::new(
+                TExprKind::Seq(Box::new(renamed), Box::new(done)),
+                ConcreteType::Unit,
+                span,
+            );
+        }
         let step = TExpr::new(
-            TExprKind::Seq(Box::new(consumer_body), Box::new(done)),
+            TExprKind::Seq(Box::new(body), Box::new(done)),
             ConcreteType::Unit,
             span.clone(),
         );
         TExpr::new(
-            TExprKind::Let(consumer_element, Box::new(pushed), Box::new(step), false),
+            TExprKind::Let(element, Box::new(pushed), Box::new(step), false),
             ConcreteType::Unit,
             span,
         )
-    }));
-    if !replace_push(&mut new_body, producer.name, &mut make) || make.is_some() {
+    };
+    let Some(sites) = replace_pushes(&mut new_body, producer.name, &mut make) else {
+        return None;
+    };
+    // A step that makes several elements runs the consumer's step at each, so the code is copied: not
+    // when that would make the loop much larger than the two it replaces.
+    if sites == 0 || (sites > 1 && (sites - 1) * body_size(&consumer_body) > MULTI_SITE_GROWTH) {
         return None;
     }
     if mentions_free(&new_body, producer.name) {
