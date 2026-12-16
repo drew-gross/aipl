@@ -342,7 +342,7 @@ fn lowered_expr(self: Expr) -> CoreExpr {
     assert(
         expr(Range(ident("a"), ident("b")))
             .lowered_expr()
-            .show_expr() == "Construct(__builtin_Span, [start: a, end: b])",
+            .show_expr() == "__builtin_Span { start: a, end: b }",
     );
 
     // An interpolation is the `__template_interp` call.
@@ -352,12 +352,12 @@ fn lowered_expr(self: Expr) -> CoreExpr {
     assert(
         expr(Projection(ident("p"), "x", none))
             .lowered_expr()
-            .show_expr() == "p.<Map>(Lambda([__map$0_0], __map$0_0.x))",
+            .show_expr() == "p.<Map>(|__map$0_0| __map$0_0.x)",
     );
     assert(
         expr(Projection(ident("p"), "f", some([ident("a")])))
             .lowered_expr()
-            .show_expr() == "p.<Map>(Lambda([__map$0_0], __map$0_0.f(a)))",
+            .show_expr() == "p.<Map>(|__map$0_0| __map$0_0.f(a))",
     );
 
     // The element sits where the step's name is written, so an error about it points at the name.
@@ -373,7 +373,7 @@ fn lowered_expr(self: Expr) -> CoreExpr {
     assert(
         tuple
             .lowered_expr()
-            .show_expr() == "Let(__tpat$0, v, Let(a, __tpat$0._0, Let(b, __tpat$0._1, a)))",
+            .show_expr() == "let __tpat$0 = v; let a = __tpat$0._0; let b = __tpat$0._1; a",
     );
 
     // A struct pattern annotates the temporary with the struct, which is what
@@ -386,17 +386,17 @@ fn lowered_expr(self: Expr) -> CoreExpr {
     assert(
         record
             .lowered_expr()
-            .show_expr() == "Let(__spat$0: P, v, Let(x, __spat$0.x, Let(b, __spat$0.y, b)))",
+            .show_expr() == "let __spat$0: P = v; let x = __spat$0.x; let b = __spat$0.y; b",
     );
     let mutable = expr(LetPattern(ByStruct("P", ["x"], ["x"], true), ident("v"), ident("x")));
-    assert(mutable.lowered_expr().show_expr() == "Let(__spat$0: P, v, Mut(x, __spat$0.x, x))");
+    assert(mutable.lowered_expr().show_expr() == "let __spat$0: P = v; mut x = __spat$0.x; x");
 
     // A case pattern reads each name with a `match` of its own.
     let arm = expr(LetPattern(ByCase("Pair", ["a", "b"]), ident("v"), ident("a")));
     assert(
         arm
             .lowered_expr()
-            .show_expr() == "Let(__cpat$0, v, Let(a, Match(__cpat$0, [Pair(a, _) => a]), Let(b, Match(__cpat$0, [Pair(_, b) => b]), a)))",
+            .show_expr() == "let __cpat$0 = v; let a = match (__cpat$0) { Pair(a, _) => a }; let b = match (__cpat$0) { Pair(_, b) => b }; a",
     );
 
     // A `continue` ends its iteration: what follows it moves into the arm that falls through.
@@ -407,7 +407,7 @@ fn lowered_expr(self: Expr) -> CoreExpr {
             expr(Seq(ident("rest"), num(0))),
         )),
     ));
-    assert(skipping.lowered_expr().show_expr() == "While(b, Seq(If(c, (), Seq(rest, ())), 0))");
+    assert(skipping.lowered_expr().show_expr() == "while (b) { if (c) {} else { rest; }; 0 }");
 
     // `matches` is the `match` of its alternatives, each `true`, and a `_ => false` after them.
     let test = expr(Matches(
@@ -417,7 +417,7 @@ fn lowered_expr(self: Expr) -> CoreExpr {
             MatchArm { pattern: Ctor("B", ignore_payload=true), body: ident("true"), span: 0..0 },
         ],
     ));
-    assert(test.lowered_expr().show_expr() == "Match(v, [A => true, B(..) => true, _ => false])");
+    assert(test.lowered_expr().show_expr() == "match (v) { A => true, B(..) => true, _ => false }");
 
     // A loop over a pattern is a loop over a temporary with the reads in front of
     // the body; an index rides along.
@@ -425,31 +425,31 @@ fn lowered_expr(self: Expr) -> CoreExpr {
     assert(
         looped
             .lowered_expr()
-            .show_expr() == "For([i], __fpat$0, xs, Let(a, __fpat$0._0, Let(b, __fpat$0._1, a)))",
+            .show_expr() == "for (let i, __fpat$0 : xs) { let a = __fpat$0._0; let b = __fpat$0._1; a }",
     );
 
     // A plain name is a binding that takes nothing apart: the `let` or loop itself.
     assert(
         expr(LetPattern(Name("a"), ident("v"), ident("a")))
             .lowered_expr()
-            .show_expr() == "Let(a, v, a)",
+            .show_expr() == "let a = v; a",
     );
     assert(
         expr(ForPattern(Name("a"), ident("xs"), ident("a"), index=some("i")))
             .lowered_expr()
-            .show_expr() == "For([i], a, xs, a)",
+            .show_expr() == "for (let i, a : xs) { a }",
     );
 
     // An alias is the value bound to its name, with the inner binding read off that name.
     assert(
         expr(LetPattern(Alias("p", ByStruct("P", ["x"], ["x"], false)), ident("v"), ident("x")))
             .lowered_expr()
-            .show_expr() == "Let(p: P, v, Let(x, p.x, x))",
+            .show_expr() == "let p: P = v; let x = p.x; x",
     );
     assert(
         expr(ForPattern(Alias("p", ByCase("W", ["c"])), ident("xs"), ident("c")))
             .lowered_expr()
-            .show_expr() == "For(p, xs, Let(c, Match(p, [W(c) => c]), c))",
+            .show_expr() == "for (let p : xs) { let c = match (p) { W(c) => c }; c }",
     );
 
     // A struct pattern inside another pattern becomes a binder, and the arm's body
@@ -462,7 +462,7 @@ fn lowered_expr(self: Expr) -> CoreExpr {
     assert(
         expr(IfLet(inside, ident("v"), ident("z")))
             .lowered_expr()
-            .show_expr() == "IfLet([__npat$4_0] => Let(__spat$4_0: P, __npat$4_0, Let(x, __spat$4_0.x, x)), v, z)",
+            .show_expr() == "if (let [__npat$4_0] = v) { let __spat$4_0: P = __npat$4_0; let x = __spat$4_0.x; x } else { z }",
     );
 
     // The forms are lowered wherever they sit.

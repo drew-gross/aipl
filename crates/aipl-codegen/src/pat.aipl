@@ -142,8 +142,8 @@ fn binder_name(self: Pat) -> str {
 pub fn show_pat(self: Pat) -> str {
     match (self) {
         Wildcard => "_",
-        Str(s) => `Str({s})`,
-        Char(c) => `Char({c})`,
+        Str(s) => s.quoted('"'),
+        Char(c) => `{c}`.quoted('\''),
         Array(elems) => `[{show_elements(elems)}]`,
         ArrayRest(elems) => if (elems.is_empty()) {
             "[..]"
@@ -168,8 +168,8 @@ pub fn show_pat(self: Pat) -> str {
     assert(Ctor("some", bindings=["v"]).show_pat() == "some(v)");
     assert(Ctor("Pair", bindings=["a", "b"]).show_pat() == "Pair(a, b)");
     assert(Ctor("Circle", ignore_payload=true).show_pat() == "Circle(..)");
-    assert(Str("hi").show_pat() == "Str(hi)");
-    assert(Char('x').show_pat() == "Char(x)");
+    assert(Str("hi").show_pat() == `"hi"`);
+    assert(Char('x').show_pat() == "'x'");
     assert(
         Array([
             element(ElementKind.Number(1)),

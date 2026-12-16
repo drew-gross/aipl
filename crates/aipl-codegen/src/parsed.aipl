@@ -102,14 +102,14 @@ pub fn resolve_body(name: str, body: ParsedBody, return_ty: SuperType?) -> Expr!
     assert(resolve_body("f", Block(num(1)), none)?.show_expr() == "1");
     let fields = [FieldInit { name: "x", value: num(1) }];
     let shorthand = Construct(fields, 0..0);
-    assert(resolve_body("f", shorthand, some(Named("P")))?.show_expr() == "Construct(P, [x: 1])");
+    assert(resolve_body("f", shorthand, some(Named("P")))?.show_expr() == "P { x: 1 }");
     // A generic return contributes its base name.
     assert(
         resolve_body(
             "f",
             shorthand,
             some(Generic("Pair", [Named("T")])),
-        )?.show_expr() == "Construct(Pair, [x: 1])",
+        )?.show_expr() == "Pair { x: 1 }",
     );
     // No return type, or one that is not a struct, has nothing to name.
     assert(resolve_body("f", shorthand, none).is_err_and(|e| e.span == 0..0));

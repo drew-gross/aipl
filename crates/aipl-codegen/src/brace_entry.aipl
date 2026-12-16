@@ -80,20 +80,16 @@ pub fn brace_literal(entries: BraceEntry[], order: SetOrder, span: Span) -> Expr
     };
     ok(at(SetLit(keys, order), span))
 }.test({
-    assert(
-        brace_literal([Key(num(1)), Key(num(2))], Unordered, 0..0)?.show_expr() == "Set([1, 2])",
-    );
-    assert(brace_literal([Pair(num(1), num(2))], Unordered, 0..0)?.show_expr() == "Dict([1: 2])");
+    assert(brace_literal([Key(num(1)), Key(num(2))], Unordered, 0..0)?.show_expr() == "#{1, 2}");
+    assert(brace_literal([Pair(num(1), num(2))], Unordered, 0..0)?.show_expr() == "#{1: 2}");
     // Empty is a set: nothing said "key: value".
-    assert(brace_literal([], Unordered, 0..0)?.show_expr() == "Set([])");
+    assert(brace_literal([], Unordered, 0..0)?.show_expr() == "#{}");
     assert(brace_literal([Key(num(1)), Pair(num(1), num(2))], Unordered, 0..0).is_err_and(
         |e| e.message == BRACE_MIX_MESSAGE,
     ));
     // An ordered literal carries its order, and is never a dict.
-    assert(
-        brace_literal([Key(num(2)), Key(num(1))], Desc, 0..0)?.show_expr() == "Set([2, 1], Desc)",
-    );
-    assert(brace_literal([], Asc, 0..0)?.show_expr() == "Set([], Asc)");
+    assert(brace_literal([Key(num(2)), Key(num(1))], Desc, 0..0)?.show_expr() == "#>{2, 1}");
+    assert(brace_literal([], Asc, 0..0)?.show_expr() == "#<{}");
     assert(brace_literal([Pair(num(1), num(2))], Desc, 0..0).is_err_and(
         |e| e.message == ORDERED_PAIRS_MESSAGE,
     ));
@@ -125,7 +121,7 @@ pub fn enum_dict_literal(entries: BraceEntry[], span: Span) -> Expr!ParseError {
 }.test({
     let literal = enum_dict_literal([Pair(ident("A"), num(1)), Pair(ident("B"), num(2))], 0..0)?;
     assert(
-        literal.show_expr() == "<EnumDictOf>([A, B], Lambda([$enum_key], Match($enum_key, [A => 1, B => 2])))",
+        literal.show_expr() == "<EnumDictOf>([A, B], |$enum_key| match ($enum_key) { A => 1, B => 2 })",
     );
     assert(enum_dict_literal([Key(num(1))], 0..0).is_err_and(
         |e| e.message == ENUM_DICT_KEYS_MESSAGE,

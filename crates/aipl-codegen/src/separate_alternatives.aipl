@@ -105,7 +105,7 @@ pub fn separated_alternatives(self: DeclaredItem) -> DeclaredItem {
         "variant V = A | B fn f(v: V) -> i64 { match (v) { A | B => { let x = 1; x } } }",
     ) == [
         "variant V(A | B)",
-        "fn f(v: V) -> i64 = Match(v, [A => Let(x, 1, x), B => Let($alt38_1_x, 1, $alt38_1_x)])",
+        "fn f(v: V) -> i64 = match (v) { A => { let x = 1; x }, B => { let $alt38_1_x = 1; $alt38_1_x } }",
     ]);
 
     // A pattern's binders are renamed with the body's uses of them; a name the arm only mentions
@@ -114,7 +114,7 @@ pub fn separated_alternatives(self: DeclaredItem) -> DeclaredItem {
         "variant V = A(i64) | B(i64) fn f(v: V, k: i64) -> i64 { match (v) { A(n) | B(n) => g(n, k) } }",
     ) == [
         "variant V(A(i64) | B(i64))",
-        "fn f(v: V, k: i64) -> i64 = Match(v, [A(n) => g(n, k), B($alt56_1_n) => g($alt56_1_n, k)])",
+        "fn f(v: V, k: i64) -> i64 = match (v) { A(n) => g(n, k), B($alt56_1_n) => g($alt56_1_n, k) }",
     ]);
 
     // Alike arms are alike whether or not they were written as alternatives, and each later one
@@ -123,19 +123,19 @@ pub fn separated_alternatives(self: DeclaredItem) -> DeclaredItem {
         "variant V = A | B | C fn f(v: V) -> i64 { match (v) { A | B => { let x = 1; x }, C => { let x = 1; x } } }",
     ) == [
         "variant V(A | B | C)",
-        "fn f(v: V) -> i64 = Match(v, [A => Let(x, 1, x), B => Let($alt42_1_x, 1, $alt42_1_x), C => Let($alt42_2_x, 1, $alt42_2_x)])",
+        "fn f(v: V) -> i64 = match (v) { A => { let x = 1; x }, B => { let $alt42_1_x = 1; $alt42_1_x }, C => { let $alt42_2_x = 1; $alt42_2_x } }",
     ]);
     // Arms with different bodies are left as they are.
     assert(arms_of("variant V = A | B fn f(v: V) -> i64 { match (v) { A => 1, B => 2 } }") == [
         "variant V(A | B)",
-        "fn f(v: V) -> i64 = Match(v, [A => 1, B => 2])",
+        "fn f(v: V) -> i64 = match (v) { A => 1, B => 2 }",
     ]);
     // A lambda's parameters and the binders in its body are binders too.
     assert(arms_of(
         "variant V = A | B fn f(v: V) -> i64 { match (v) { A | B => [1].map(|y| { let z = y; z }).len() } }",
     ) == [
         "variant V(A | B)",
-        "fn f(v: V) -> i64 = Match(v, [A => [1].map(Lambda([y], Let(z, y, z))).len(), B => [1].map(Lambda([$alt38_1_y], Let($alt38_1_z, $alt38_1_y, $alt38_1_z))).len()])",
+        "fn f(v: V) -> i64 = match (v) { A => [1].map(|y| { let z = y; z }).len(), B => [1].map(|$alt38_1_y| { let $alt38_1_z = $alt38_1_y; $alt38_1_z }).len() }",
     ]);
 })
 

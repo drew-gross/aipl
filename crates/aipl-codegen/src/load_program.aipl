@@ -129,7 +129,7 @@ pub fn load_program(
             "/builtins",
         )?;
         assert(items$show_item() == [
-            "fn name() -> str = Str(a)",
+            `fn name() -> str = "a"`,
             "fn g() -> i64 = 5",
             "fn h() -> str = __const$TEXT()",
             "struct P(x: i64 = 5)",
@@ -240,7 +240,7 @@ pub fn load_program(
             `pub fn __m{a}__a() = ()`,
             `pub fn __m{b}__b() = ()`,
             `fn __m{b}____test$b() = ()`,
-            `fn g() = Seq(__m{b}__b(), __m{a}__a())`,
+            `fn g() = __m{b}__b(); __m{a}__a()`,
             "fn __test$g() = ()",
         ]);
     };

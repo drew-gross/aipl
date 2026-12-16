@@ -5135,12 +5135,12 @@ pub fn lower_aipl_pattern(src: str) -> Pat!ParseError {
     assert(pat_dump("ok((a, b))") == "ok((a, b))");
     assert(pat_dump("Pair(Nil, x)") == "Pair(Nil, x)");
     assert(pat_dump("(a, (b, c))") == "(a, (b, c))");
-    assert(pat_dump(`some("s")`) == "some(Str(s))");
+    assert(pat_dump(`some("s")`) == `some("s")`);
     // The same-bindings check reads the binders of a nested pattern.
     assert(
         expr_dump(
             "match (p) { (1, x) | (x, 1) => x, _ => 0 }",
-        ) == "Match(p, [(1, x) => x, (x, 1) => x, _ => 0])",
+        ) == "match (p) { (1, x) => x, (x, 1) => x, _ => 0 }",
     );
     assert(
         expr_dump(
@@ -5151,14 +5151,14 @@ pub fn lower_aipl_pattern(src: str) -> Pat!ParseError {
     // Literal patterns carry their *value*, so the escape is decoded and the
     // delimiters are gone — which is the whole difference between a pattern
     // that matches `a`-newline-`b` and one that matches a backslash.
-    assert(pat_dump(`"s"`) == "Str(s)");
-    assert(pat_dump(`"a\\nb"`) == "Str(a\nb)");
-    assert(pat_dump("'x'") == "Char(x)");
-    assert(pat_dump("""'\n'""") == "Char(\n)");
+    assert(pat_dump(`"s"`) == `"s"`);
+    assert(pat_dump(`"a\\nb"`) == `"a\\nb"`);
+    assert(pat_dump("'x'") == "'x'");
+    assert(pat_dump("""'\n'""") == """'\n'""");
 
     // A template with no interpolation lexes as a string literal, so it is one
     // here too.
-    assert(pat_dump("`t`") == "Str(t)");
+    assert(pat_dump("`t`") == `"t"`);
 })
 
 # One AIPL **expression**, lowered to the AST.
@@ -5179,72 +5179,68 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
     assert(expr_dump("f(1.5, 2)") == "f(1.5, 2)");
 
     // Type arguments follow the callee's name, in a free call and a method call.
-    assert(expr_dump("f::<u8>(x)") == "TypeArgs(f(x), [u8])");
-    assert(expr_dump("xs.g::<u8, str>(1)") == "TypeArgs(xs.g(1), [u8, str])");
-    assert(expr_dump("f::<u8[]>()") == "TypeArgs(f(), [u8[]])");
+    assert(expr_dump("f::<u8>(x)") == "f::<u8>(x)");
+    assert(expr_dump("xs.g::<u8, str>(1)") == "xs.g::<u8, str>(1)");
+    assert(expr_dump("f::<u8[]>()") == "f::<u8[]>()");
     // A comparison is still a comparison.
-    assert(expr_dump("a < b") == "<(a, b)");
+    assert(expr_dump("a < b") == "a < b");
     assert(expr_dump("true") == "true");
     assert(expr_dump("false") == "false");
     assert(expr_dump("none") == "none");
-    assert(expr_dump(`"s"`) == "Str(s)");
-    assert(expr_dump("'c'") == "Char(c)");
+    assert(expr_dump(`"s"`) == `"s"`);
+    assert(expr_dump("'c'") == "'c'");
     assert(expr_dump("x") == "x");
 
     // `-1` is one token: the lexer claims the sign when a digit follows it, so
     // only a *spaced* minus is the unary operator.
     assert(expr_dump("-1") == "-1");
-    assert(expr_dump("- 1") == "-(1)");
-    assert(expr_dump("-x") == "-(x)");
+    assert(expr_dump("- 1") == "-1");
+    assert(expr_dump("-x") == "-x");
 
     // Every operator is a call on its spelling — there is no operator node, and
     // nothing downstream can tell one was written.
-    assert(expr_dump("a + b") == "+(a, b)");
-    assert(expr_dump("!x") == "!(x)");
+    assert(expr_dump("a + b") == "a + b");
+    assert(expr_dump("!x") == "!x");
     // Precedence and associativity, which is what the `Climb` table encodes.
-    assert(expr_dump("1 + 2 * 3") == "+(1, *(2, 3))");
-    assert(expr_dump("1 * 2 + 3") == "+(*(1, 2), 3)");
-    assert(expr_dump("a - b - c") == "-(-(a, b), c)");
-    assert(expr_dump("a == b && c") == "&&(==(a, b), c)");
-    assert(expr_dump("a || b && c") == "||(a, &&(b, c))");
+    assert(expr_dump("1 + 2 * 3") == "1 + (2 * 3)");
+    assert(expr_dump("1 * 2 + 3") == "(1 * 2) + 3");
+    assert(expr_dump("a - b - c") == "(a - b) - c");
+    assert(expr_dump("a == b && c") == "(a == b) && c");
+    assert(expr_dump("a || b && c") == "a || (b && c)");
 
     // A range is sugar for constructing the builtin `Span`, which is why it
     // needs no import.
-    assert(expr_dump("a..b") == "Construct(__builtin_Span, [start: a, end: b])");
+    assert(expr_dump("a..b") == "__builtin_Span { start: a, end: b }");
     // ...except written *as* an index, where it folds straight into a slice.
-    assert(expr_dump("s[1..2]") == "Slice(s, 1, 2)");
-    assert(expr_dump("s[1..]") == "Slice(s, 1, )");
-    assert(expr_dump("s[..2]") == "Slice(s, , 2)");
-    assert(expr_dump("s[i]") == "Index(s, i)");
+    assert(expr_dump("s[1..2]") == "s[1..2]");
+    assert(expr_dump("s[1..]") == "s[1..]");
+    assert(expr_dump("s[..2]") == "s[..2]");
+    assert(expr_dump("s[i]") == "s[i]");
 
     // Postfix chains, left to right. A tuple slot is the field `_0`.
     assert(expr_dump("p.x") == "p.x");
     assert(expr_dump("p.0") == "p._0");
     assert(expr_dump("p.-1") == "error: tuple index must be a non-negative integer");
-    assert(expr_dump("x?") == "Try(x)");
+    assert(expr_dump("x?") == "x?");
     // `x!` is the error a result holds, as an optional: a call of the builtin that says so.
     assert(expr_dump("x!") == "<ErrorOf>(x)");
-    assert(expr_dump("f(a)!?") == "Try(<ErrorOf>(f(a)))");
+    assert(expr_dump("f(a)!?") == "<ErrorOf>(f(a))?");
     assert(expr_dump("a.b(1)!") == "<ErrorOf>(a.b(1))");
     assert(expr_dump("p!.q") == "<ErrorOf>(p).q");
     assert(expr_dump("a != b") == expr_dump("a!=b"));
     assert(expr_dump("a.b.c") == "a.b.c");
 
     // `$` maps a member over the receiver: a field, a tuple slot, or a call.
-    assert(expr_dump("v$f") == "v.<Map>(Lambda([__map$0_3], __map$0_3.f))");
-    assert(expr_dump("v$0") == "v.<Map>(Lambda([__map$0_3], __map$0_3._0))");
-    assert(expr_dump("v$f(1, w)") == "v.<Map>(Lambda([__map$0_9], __map$0_9.f(1, w)))");
-    assert(
-        expr_dump(
-            "v$f$g",
-        ) == "v.<Map>(Lambda([__map$0_3], __map$0_3.f)).<Map>(Lambda([__map$0_5], __map$0_5.g))",
-    );
+    assert(expr_dump("v$f") == "v.<Map>(|__map$0_3| __map$0_3.f)");
+    assert(expr_dump("v$0") == "v.<Map>(|__map$0_3| __map$0_3._0)");
+    assert(expr_dump("v$f(1, w)") == "v.<Map>(|__map$0_9| __map$0_9.f(1, w))");
+    assert(expr_dump("v$f$g") == "v.<Map>(|__map$0_3| __map$0_3.f).<Map>(|__map$0_5| __map$0_5.g)");
     assert(
         expr_dump(
             "v$f(w$g)",
-        ) == "v.<Map>(Lambda([__map$0_8], __map$0_8.f(w.<Map>(Lambda([__map$4_7], __map$4_7.g)))))",
+        ) == "v.<Map>(|__map$0_8| __map$0_8.f(w.<Map>(|__map$4_7| __map$4_7.g)))",
     );
-    assert(expr_dump("v$f.len()") == "v.<Map>(Lambda([__map$0_3], __map$0_3.f)).len()");
+    assert(expr_dump("v$f.len()") == "v.<Map>(|__map$0_3| __map$0_3.f).len()");
     assert(expr_dump("v$-1") == "error: tuple index must be a non-negative integer");
 
     // A method call folds its receiver in as the first argument, so `xs.f(1)`
@@ -5258,21 +5254,21 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
     );
     assert(expr_dump("push(xs, 1)") == "push(xs, 1)");
     assert(expr_dump("f()") == "f()");
-    assert(expr_dump("a.b(1).c[2]?") == "Try(Index(a.b(1).c, 2))");
+    assert(expr_dump("a.b(1).c[2]?") == "a.b(1).c[2]?");
 
     // Struct literals, including the shorthand and the spread.
-    assert(expr_dump("P { x: 1, y }") == "Construct(P, [x: 1, y: y])");
-    assert(expr_dump("P { ..base, x: 1 }") == "Construct(P, [..base, x: 1])");
-    assert(expr_dump("P {}") == "Construct(P, [])");
+    assert(expr_dump("P { x: 1, y }") == "P { x: 1, y: y }");
+    assert(expr_dump("P { ..base, x: 1 }") == "P { ..base, x: 1 }");
+    assert(expr_dump("P {}") == "P {}");
 
     // Array, tuple and paren. A tuple needs the comma; one expression in
     // parentheses is just that expression.
     assert(expr_dump("[1, 2]") == "[1, 2]");
     assert(expr_dump("[1, ..rest]") == "[1, ..rest]");
-    assert(expr_dump("(1, 2)") == "Tuple(1, 2)");
-    assert(expr_dump("(1, 2,)") == "Tuple(1, 2)");
+    assert(expr_dump("(1, 2)") == "(1, 2)");
+    assert(expr_dump("(1, 2,)") == "(1, 2)");
     assert(expr_dump("(1)") == "1");
-    assert(expr_dump("(1 + 2) * 3") == "*(+(1, 2), 3)");
+    assert(expr_dump("(1 + 2) * 3") == "(1 + 2) * 3");
     // A spread survives only in an array literal.
     assert(
         expr_dump(
@@ -5281,63 +5277,67 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
     );
 
     // `#{ .. }` is a set, a dict, or an empty of either — and never a mix.
-    assert(expr_dump("#{1, 2}") == "Set([1, 2])");
-    assert(expr_dump("#>{1, 2}") == "Set([1, 2], Desc)");
+    assert(expr_dump("#{1, 2}") == "#{1, 2}");
+    assert(expr_dump("#>{1, 2}") == "#>{1, 2}");
     assert(
         expr_dump(
             "#@{A: 1, B: 2}",
-        ) == "<EnumDictOf>([A, B], Lambda([$enum_key], Match($enum_key, [A => 1, B => 2])))",
+        ) == "<EnumDictOf>([A, B], |$enum_key| match ($enum_key) { A => 1, B => 2 })",
     );
     assert(
         expr_dump(
             "#@{V.A: 1}",
-        ) == "<EnumDictOf>([V.A], Lambda([$enum_key], Match($enum_key, [V.A => 1])))",
+        ) == "<EnumDictOf>([V.A], |$enum_key| match ($enum_key) { V.A => 1 })",
     );
-    assert(expr_dump("#<{}") == "Set([], Asc)");
-    assert(expr_dump("#{1: 2}") == "Dict([1: 2])");
-    assert(expr_dump("#{}") == "Set([])");
+    assert(expr_dump("#<{}") == "#<{}");
+    assert(expr_dump("#{1: 2}") == "#{1: 2}");
+    assert(expr_dump("#{}") == "#{}");
     assert(expr_dump("#{1, 2: 3}").starts_with("""error: a "#{ .. }" literal can't mix"""));
 
     // A set literal takes `..` spreads, among its elements or alone; a dict does not.
-    assert(expr_dump("#{..a, 1}") == "Set([..a, 1])");
-    assert(expr_dump("#>{1, ..a, ..b}") == "Set([1, ..a, ..b], Desc)");
+    assert(expr_dump("#{..a, 1}") == "#{..a, 1}");
+    assert(expr_dump("#>{1, ..a, ..b}") == "#>{1, ..a, ..b}");
     assert(expr_dump("#{1: 2, ..a}").starts_with("error: a `..` spread is only allowed in a set"));
 
     // A template is a concat chain over `__template_interp` of each interpolation (the
     // `Interpolation` node, once desugared), folded from the tail backwards.
-    assert(
-        expr_dump(
-            "`a{x}b`",
-        ) == "<TemplateConcat>(<TemplateConcat>(Str(a), <TemplateInterp>(x)), Str(b))",
-    );
+    assert(expr_dump("`a{x}b`") == "`a{x}b`");
 
     // Arguments: lambdas, bare operators, keyword arguments.
-    assert(expr_dump("f(|x| x)") == "f(Lambda([x], x))");
-    assert(expr_dump("f(|x: i64| x)") == "f(Lambda([x: i64], x))");
-    assert(expr_dump("f(|| 1)") == "f(Lambda([], 1))");
-    assert(expr_dump("f(+)") == "f(Lambda([lhs, rhs], +(lhs, rhs)))");
-    assert(expr_dump("f(k = 1)") == "f(Kw(k, 1))");
-    assert(expr_dump("f(k?= o)") == "f(KwFwd(k, o))");
+    assert(expr_dump("f(|x| x)") == "f(|x| x)");
+    assert(expr_dump("f(|x: i64| x)") == "f(|x: i64| x)");
+    assert(expr_dump("f(|| 1)") == "f(|| 1)");
+    assert(expr_dump("f(+)") == "f(|lhs, rhs| lhs + rhs)");
+    assert(expr_dump("f(k = 1)") == "f(k=1)");
+    assert(expr_dump("f(k?= o)") == "f(k?=o)");
     // A lambda in value position takes a block body; it builds the same node.
-    assert(expr_dump("|x| { x }") == "Lambda([x], x)");
-    assert(expr_dump("|| { 1 }") == "Lambda([], 1)");
+    assert(expr_dump("|x| { x }") == "|x| x");
+    assert(expr_dump("|| { 1 }") == "|| 1");
 
     // A capture list in front of a lambda names what the closure mutates: a variable of the
     // enclosing function, or state it starts with.
-    assert(expr_dump("f([mut total] |x| x)") == "f(Lambda([x], x, [mut total]))");
-    assert(expr_dump("f([mut a, mut n = 0] || 1)") == "f(Lambda([], 1, [mut a, mut n = 0]))");
-    assert(expr_dump("[mut total] |x| { x }") == "Lambda([x], x, [mut total])");
-    assert(expr_dump("[mut n = 1] || { n }") == "Lambda([], n, [mut n = 1])");
+    assert(expr_dump("f([mut total] |x| x)") == "f(|x| x)");
+    assert(expr_dump("f([mut a, mut n = 0] || 1)") == "f(|| 1)");
+    assert(expr_dump("[mut total] |x| { x }") == "|x| x");
+    assert(expr_dump("[mut n = 1] || { n }") == "|| n");
     // An array literal is still one.
     assert(expr_dump("[a, b]") == "[a, b]");
 
     // `if`, with and without an `else`, and the ladder. An else-less `if` gets
     // a synthetic unit, so it is typed exactly like `if (..) { .. } else {}`.
-    assert(expr_dump("if (a) { 1 } else { 2 }") == "If(a, 1, 2)");
-    assert(expr_dump("if (a) { 1 }") == "If(a, 1, ())");
-    assert(expr_dump("if (a) { }") == "If(a, (), ())");
-    assert(expr_dump("if (a) { 1 } else if (b) { 2 } else { 3 }") == "If(a, 1, If(b, 2, 3))");
-    assert(expr_dump("if (let some(v) = o) { v } else { 0 }") == "IfLet(some(v) => v, o, 0)");
+    assert(expr_dump("if (a) { 1 } else { 2 }") == "if (a) { 1 } else { 2 }");
+    assert(expr_dump("if (a) { 1 }") == "if (a) { 1 }");
+    assert(expr_dump("if (a) { }") == "if (a) {}");
+    assert(
+        expr_dump(
+            "if (a) { 1 } else if (b) { 2 } else { 3 }",
+        ) == "if (a) { 1 } else { if (b) { 2 } else { 3 } }",
+    );
+    assert(
+        expr_dump(
+            "if (let some(v) = o) { v } else { 0 }",
+        ) == "if (let some(v) = o) { v } else { 0 }",
+    );
 
     // A lambda parameter takes its argument apart as a function's does: a struct is
     // a typed parameter read field by field, a tuple is read by slot, a case by a
@@ -5345,49 +5345,49 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
     assert(
         expr_dump(
             "xs.map(|P { x, y as b }| b)",
-        ) == "xs.map(Lambda([__spat$8: P], Let(x, __spat$8.x, Let(b, __spat$8.y, b))))",
+        ) == "xs.map(|__spat$8: P| { let x = __spat$8.x; let b = __spat$8.y; b })",
     );
-    assert(expr_dump("xs.map(|p: P { x }| x)") == "xs.map(Lambda([p: P], Let(x, p.x, x)))");
+    assert(expr_dump("xs.map(|p: P { x }| x)") == "xs.map(|p: P| { let x = p.x; x })");
     assert(
-        expr_dump(
-            "xs.map(|p: W(c)| c)",
-        ) == "xs.map(Lambda([p: W], Let(c, Match(p, [W(c) => c]), c)))",
+        expr_dump("xs.map(|p: W(c)| c)") == "xs.map(|p: W| { let c = match (p) { W(c) => c }; c })",
     );
     assert(
         expr_dump(
             "xs.map(|(a, b)| a)",
-        ) == "xs.map(Lambda([__tpat$8], Let(a, __tpat$8._0, Let(b, __tpat$8._1, a))))",
+        ) == "xs.map(|__tpat$8| { let a = __tpat$8._0; let b = __tpat$8._1; a })",
     );
     assert(
         expr_dump(
             "xs.map(|W(c), d: i64| c)",
-        ) == "xs.map(Lambda([__cpat$8: W, d: i64], Let(c, Match(__cpat$8, [W(c) => c]), c)))",
+        ) == "xs.map(|__cpat$8: W, d: i64| { let c = match (__cpat$8) { W(c) => c }; c })",
     );
-    assert(expr_dump("if (let some(v) = o) { v }") == "IfLet(some(v) => v, o, ())");
+    assert(expr_dump("if (let some(v) = o) { v }") == "if (let some(v) = o) { v }");
 
     // A block is a right-nested `Seq`, and an `expr;` is what puts one there.
-    assert(expr_dump("if (a) { f(); 1 }") == "If(a, Seq(f(), 1), ())");
-    assert(expr_dump("if (a) { f(); }") == "If(a, Seq(f(), ()), ())");
+    assert(expr_dump("if (a) { f(); 1 }") == "if (a) { f(); 1 }");
+    assert(expr_dump("if (a) { f(); }") == "if (a) { f(); }");
 
     // `match`, and the alternation that expands to one arm per pattern.
-    assert(expr_dump("match (v) { A(x) => x, _ => 0 }") == "Match(v, [A(x) => x, _ => 0])");
+    assert(expr_dump("match (v) { A(x) => x, _ => 0 }") == "match (v) { A(x) => x, _ => 0 }");
     // Several scrutinees are the tuple `match (a, b)` spells.
     assert(
         expr_dump(
             "match (a, b) { (1, x) => x, _ => 0 }",
-        ) == "Match(Tuple(a, b), [(1, x) => x, _ => 0])",
+        ) == "match ((a, b)) { (1, x) => x, _ => 0 }",
     );
     assert(
         expr_dump(
             "match (v) { A(x) | B(x) => x, _ => 0 }",
-        ) == "Match(v, [A(x) => x, B(x) => x, _ => 0])",
+        ) == "match (v) { A(x) => x, B(x) => x, _ => 0 }",
     );
-    assert(expr_dump("match (v) { A(..) => 1, _ => 0 }") == "Match(v, [A(..) => 1, _ => 0])");
-    assert(expr_dump("match (xs) { [a, b] => a, _ => 0 }") == "Match(xs, [[a, b] => a, _ => 0])");
+    assert(expr_dump("match (v) { A(..) => 1, _ => 0 }") == "match (v) { A(..) => 1, _ => 0 }");
+    assert(expr_dump("match (xs) { [a, b] => a, _ => 0 }") == "match (xs) { [a, b] => a, _ => 0 }");
 
     // A trailing `..` makes the array pattern "at least these", and is only that.
-    assert(expr_dump("match (xs) { [a, ..] => a, _ => 0 }") == "Match(xs, [[a, ..] => a, _ => 0])");
-    assert(expr_dump("match (xs) { [..] => 0 }") == "Match(xs, [[..] => 0])");
+    assert(
+        expr_dump("match (xs) { [a, ..] => a, _ => 0 }") == "match (xs) { [a, ..] => a, _ => 0 }",
+    );
+    assert(expr_dump("match (xs) { [..] => 0 }") == "match (xs) { [..] => 0 }");
     assert(
         expr_dump(
             "match (xs) { [a, .., b] => a, _ => 0 }",
@@ -5403,7 +5403,7 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
             "match (v) { A(x, ..) => x, _ => 0 }",
         ) == "error: `..` is only allowed as the last element of an array pattern, as in `[a, ..]`",
     );
-    assert(expr_dump("""match (s) { "a" => 1, _ => 0 }""") == "Match(s, [Str(a) => 1, _ => 0])");
+    assert(expr_dump("""match (s) { "a" => 1, _ => 0 }""") == """match (s) { "a" => 1, _ => 0 }""");
 
     // Alternatives that disagree about what they bind are refused here rather
     // than left to fail as an unbound name somewhere in the shared body.
@@ -5419,18 +5419,18 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
     );
 
     // `shim`, whose bindings are a list and whose body is a block.
-    assert(expr_dump("shim prints { print = p } { g() }") == "Shim(prints, [print = p], g())");
+    assert(expr_dump("shim prints { print = p } { g() }") == "shim prints { print = p } { g() }");
 
     // A closure is bound under a name of its own and lowers to a `let` around the shim.
     assert(
         expr_dump(
             "shim prints { print = |s| { g(s); } } { h() }",
-        ) == "Let($shimfn$print$22, Lambda([s], Seq(g(s), ())), Shim(prints, [print = $shimfn$print$22], h()))",
+        ) == "let $shimfn$print$22 = |s| { g(s); }; shim prints { print = $shimfn$print$22 } { h() }",
     );
     assert(
         expr_dump(
             "shim clock { now_nanos = || 5, monotonic_now = f } { h() }",
-        ) == "Let($shimfn$now_nanos$28, Lambda([], 5), Shim(clock, [now_nanos = $shimfn$now_nanos$28, monotonic_now = f], h()))",
+        ) == "let $shimfn$now_nanos$28 = || 5; shim clock { now_nanos = $shimfn$now_nanos$28, monotonic_now = f } { h() }",
     );
     assert(expr_dump("shim prints { print = 1 } { g() }").starts_with(
         `error: "print" is bound to a function's name or to a closure`,
@@ -5440,12 +5440,12 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
     assert(
         expr_dump(
             "shim random seeded_with_int(7) { g() }",
-        ) == "Shim(random, [random_u64 = __random_next], Seq(<RandomSeed>(7), g()))",
+        ) == "shim random { random_u64 = __random_next } { <RandomSeed>(7); g() }",
     );
     assert(
         expr_dump(
             "shim random seeded_with_clock() { g() }",
-        ) == "Shim(random, [random_u64 = __random_next], Seq(<RandomSeedFromClock>(), g()))",
+        ) == "shim random { random_u64 = __random_next } { <RandomSeedFromClock>(); g() }",
     );
     assert(expr_dump("shim random { p() } { g() }").contains("<RandomSeedFromClock>()"));
     assert(expr_dump("shim prints { p() } { g() }").starts_with(
@@ -5462,7 +5462,7 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
     ));
 
     // And a block with a statement in it, which the statement slice completes.
-    assert(expr_dump("if (a) { let x = 1; x }") == "If(a, Let(x, 1, x), ())");
+    assert(expr_dump("if (a) { let x = 1; x }") == "if (a) { let x = 1; x }");
 })
 
 # One AIPL **block**, lowered to the AST — the statement slice's entry point.
@@ -5490,69 +5490,69 @@ pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
     assert(
         block_dump(
             "{ let Wrap(P { x, y }) = v; x }",
-        ) == "Let(__cpat$25, v, Let(x, Match(__cpat$25, [Wrap(__npat$25_0) => Let(__spat$25_0: P, __npat$25_0, Let(x, __spat$25_0.x, x))]), Let(y, Match(__cpat$25, [Wrap(__npat$25_0) => Let(__spat$25_0: P, __npat$25_0, Let(y, __spat$25_0.y, y))]), x)))",
+        ) == "let __cpat$25 = v; let x = match (__cpat$25) { Wrap(__npat$25_0) => { let __spat$25_0: P = __npat$25_0; let x = __spat$25_0.x; x } }; let y = match (__cpat$25) { Wrap(__npat$25_0) => { let __spat$25_0: P = __npat$25_0; let y = __spat$25_0.y; y } }; x",
     );
     assert(
         block_dump(
             "{ let (P { x }, n) = v; x }",
-        ) == "Let(__cpat$21, v, Let(x, Match(__cpat$21, [(__npat$21_0, _) => Let(__spat$21_0: P, __npat$21_0, Let(x, __spat$21_0.x, x))]), Let(n, Match(__cpat$21, [(_, n) => n]), x)))",
+        ) == "let __cpat$21 = v; let x = match (__cpat$21) { (__npat$21_0, _) => { let __spat$21_0: P = __npat$21_0; let x = __spat$21_0.x; x } }; let n = match (__cpat$21) { (_, n) => n }; x",
     );
     assert(
         block_dump(
             "{ let Some(P { x }) = v else { return 0; }; x }",
-        ) == "IfLet(Some(__npat$1_0) => Let(__spat$1_0: P, __npat$1_0, Let(x, __spat$1_0.x, x)), v, Seq(Return(0), ()))",
+        ) == "if (let Some(__npat$1_0) = v) { let __spat$1_0: P = __npat$1_0; let x = __spat$1_0.x; x } else { return 0; }",
     );
 
     // The two bindings, with and without an annotation. Each wraps the rest of
     // the block, which is what makes a block a chain rather than a list.
-    assert(block_dump("{ let x = 1; x }") == "Let(x, 1, x)");
-    assert(block_dump("{ let x: i64 = 1; x }") == "Let(x: i64, 1, x)");
-    assert(block_dump("{ mut x = 1; x }") == "Mut(x, 1, x)");
-    assert(block_dump("{ mut x: u8 = 1; x }") == "Mut(x: u8, 1, x)");
-    assert(block_dump("{ let x = 1; let y = 2; x }") == "Let(x, 1, Let(y, 2, x))");
+    assert(block_dump("{ let x = 1; x }") == "let x = 1; x");
+    assert(block_dump("{ let x: i64 = 1; x }") == "let x: i64 = 1; x");
+    assert(block_dump("{ mut x = 1; x }") == "mut x = 1; x");
+    assert(block_dump("{ mut x: u8 = 1; x }") == "mut x: u8 = 1; x");
+    assert(block_dump("{ let x = 1; let y = 2; x }") == "let x = 1; let y = 2; x");
 
     // A block with no trailing expression is unit-valued; one with statements
     // after the value is a `Seq`.
     assert(block_dump("{ }") == "()");
-    assert(block_dump("{ f(); }") == "Seq(f(), ())");
-    assert(block_dump("{ f(); 1 }") == "Seq(f(), 1)");
+    assert(block_dump("{ f(); }") == "f();");
+    assert(block_dump("{ f(); 1 }") == "f(); 1");
 
     // `set` in its nine spellings. The step and compound forms are ordinary
     // operator calls on the binding, each gated on the operator written rather
     // than on the one it collapses to.
-    assert(block_dump("{ set x = 1; }") == "Assign(x, 1, ())");
-    assert(block_dump("{ set x++; }") == "Assign(x, ++(x, 1), ())");
-    assert(block_dump("{ set x--; }") == "Assign(x, --(x, 1), ())");
-    assert(block_dump("{ set x += 2; }") == "Assign(x, +=(x, 2), ())");
-    assert(block_dump("{ set x -= 2; }") == "Assign(x, -=(x, 2), ())");
-    assert(block_dump("{ set x *= 2; }") == "Assign(x, *=(x, 2), ())");
-    assert(block_dump("{ set x /= 2; }") == "Assign(x, /=(x, 2), ())");
+    assert(block_dump("{ set x = 1; }") == "set x = 1;");
+    assert(block_dump("{ set x++; }") == "set x = x ++ 1;");
+    assert(block_dump("{ set x--; }") == "set x = x -- 1;");
+    assert(block_dump("{ set x += 2; }") == "set x = x += 2;");
+    assert(block_dump("{ set x -= 2; }") == "set x = x -= 2;");
+    assert(block_dump("{ set x *= 2; }") == "set x = x *= 2;");
+    assert(block_dump("{ set x /= 2; }") == "set x = x /= 2;");
 
     // The writeback of a mutating method call: the receiver folds in as the
     // first argument, and the `set` is what writes the result back.
-    assert(block_dump("{ set x.push(1); }") == "Assign(x, x.push(1), ())");
-    assert(block_dump("{ set a.b = 1; }") == "Assign(a.b, 1, ())");
-    assert(block_dump("{ set a.b.c = 1; }") == "Assign(a.b.c, 1, ())");
+    assert(block_dump("{ set x.push(1); }") == "set x = x.push(1);");
+    assert(block_dump("{ set a.b = 1; }") == "set a.b = 1;");
+    assert(block_dump("{ set a.b.c = 1; }") == "set a.b.c = 1;");
 
     // Every form takes a field path as its target, desugared around the path
     // the way it is around a name; the method's receiver is the path minus the
     // method, and a call with nothing before it has nothing to write back to.
-    assert(block_dump("{ set a.b++; }") == "Assign(a.b, ++(a.b, 1), ())");
-    assert(block_dump("{ set a.b.c--; }") == "Assign(a.b.c, --(a.b.c, 1), ())");
-    assert(block_dump("{ set a.b += 2; }") == "Assign(a.b, +=(a.b, 2), ())");
-    assert(block_dump("{ set a.b.xs.push(1); }") == "Assign(a.b.xs, a.b.xs.push(1), ())");
+    assert(block_dump("{ set a.b++; }") == "set a.b = a.b ++ 1;");
+    assert(block_dump("{ set a.b.c--; }") == "set a.b.c = a.b.c -- 1;");
+    assert(block_dump("{ set a.b += 2; }") == "set a.b = a.b += 2;");
+    assert(block_dump("{ set a.b.xs.push(1); }") == "set a.b.xs = a.b.xs.push(1);");
 
     // An indexed write is a guarded `try_set`; a plain index is read twice, any
     // other is bound first.
     assert(
         block_dump(
             "{ set xs[i] = 1 else { return none; }; }",
-        ) == "Seq(IfLet(some(..) => Assign(xs, <WithOrSelf>(xs, i, 1), ()), Index(xs, i), Seq(Return(none), ())), ())",
+        ) == "if (let some(..) = xs[i]) { set xs = <WithOrSelf>(xs, i, 1); } else { return none; };",
     );
     assert(
         block_dump(
             "{ set g[r, c + 1] = 1 else {}; }",
-        ) == "Seq(Let(__iset1$6, +(c, 1), IfLet(some(..) => Assign(g, <GridTrySet>(g, r, __iset1$6, 1), ()), <GridGet>(g, r, __iset1$6), ())), ())",
+        ) == "let __iset1$6 = c + 1; if (let some(..) = <GridGet>(g, r, __iset1$6)) { set g = <GridTrySet>(g, r, __iset1$6, 1); };",
     );
     // The `else` is not optional.
     assert(
@@ -5561,55 +5561,55 @@ pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
         ) == "error: an indexed write can miss, because the index may be off the end: say what happens then, as in `set xs[i] = x else { return none; };`, or `else {}` to do nothing",
     );
     // `set f(x);` calls a closure and writes it back.
-    assert(block_dump("{ set f(1); }") == "Assign(f, f(1), ())");
-    assert(block_dump("{ set f(1, 2); }") == "Assign(f, f(1, 2), ())");
+    assert(block_dump("{ set f(1); }") == "set f = f(1);");
+    assert(block_dump("{ set f(1, 2); }") == "set f = f(1, 2);");
 
     // The statements that produce no binding sit in front of the rest as a
     // `Seq`. A loop body takes no trailing expression, so its own value is a
     // synthetic `0` — the loop expression's result.
-    assert(block_dump("{ return 1; }") == "Seq(Return(1), ())");
+    assert(block_dump("{ return 1; }") == "return 1;");
 
     // A `continue` moves what follows it into the arm that falls through, in a loop of any kind;
     // one that cannot be moved stays, as a call nothing defines, and the program is refused.
     assert(
         block_dump(
             "{ for (let x : xs) { if (c) { continue; }; f(x); } }",
-        ) == "Seq(For(x, xs, Seq(If(c, (), Seq(f(x), ())), 0)), ())",
+        ) == "for (let x : xs) { if (c) {} else { f(x); }; 0 };",
     );
     assert(
         block_dump(
             "{ while (b) { if (c) { continue; }; f(); g(); } }",
-        ) == "Seq(While(b, Seq(If(c, (), Seq(f(), Seq(g(), ()))), 0)), ())",
+        ) == "while (b) { if (c) {} else { f(); g(); }; 0 };",
     );
     assert(
         block_dump(
             "{ while (let some(c) = f()) { if (c) { continue; }; g(c); } }",
-        ) == "Seq(Mut(__while_let_more, true, Seq(While(__while_let_more, Seq(IfLet(some(c) => Seq(If(c, (), Seq(g(c), ())), ()), f(), Assign(__while_let_more, false, ())), 0)), ())), ())",
+        ) == "mut __while_let_more = true; while (__while_let_more) { if (let some(c) = f()) { if (c) {} else { g(c); }; } else { set __while_let_more = false; }; 0 };;",
     );
     assert(
         block_dump(
             "{ for (let x : xs) { match (x) { A => { continue; }, B => { f(); }, }; g(); } }",
-        ) == "Seq(For(x, xs, Seq(Match(x, [A => (), B => Seq(f(), Seq(g(), ()))]), 0)), ())",
+        ) == "for (let x : xs) { match (x) { A => (), B => { f(); g(); } }; 0 };",
     );
     assert(
         block_dump(
             "{ for (let x : xs) { if (c) { continue; } else { f(); }; g(); } }",
-        ) == "Seq(For(x, xs, Seq(If(c, (), Seq(f(), Seq(g(), ()))), 0)), ())",
+        ) == "for (let x : xs) { if (c) {} else { f(); g(); }; 0 };",
     );
     assert(
         block_dump(
             "{ for (let x : xs) { if (c) { f(); } else { g(); continue; }; h(); } }",
-        ) == "Seq(For(x, xs, Seq(If(c, Seq(f(), Seq(h(), ())), Seq(g(), ())), 0)), ())",
+        ) == "for (let x : xs) { if (c) { f(); h(); } else { g(); }; 0 };",
     );
     assert(
         block_dump(
             "{ for (let x : xs) { if (c) { f(); continue; } else { g(); continue; }; h(); } }",
-        ) == "Seq(For(x, xs, Seq(If(c, Seq(f(), ()), Seq(g(), ())), 0)), ())",
+        ) == "for (let x : xs) { if (c) { f(); } else { g(); }; 0 };",
     );
     assert(
         block_dump(
             "{ for (let x : xs) { match (x) { A => f(), B => g(), }; continue; } }",
-        ) == "Seq(For(x, xs, Seq(Match(x, [A => f(), B => g()]), ())), ())",
+        ) == "for (let x : xs) { match (x) { A => f(), B => g() }; };",
     );
     assert(
         block_dump(
@@ -5620,13 +5620,13 @@ pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
     assert(
         block_dump(
             "{ for (let x : xs) { let some(v) = x else { continue; }; f(v); g(v); } }",
-        ) == "Seq(For(x, xs, Seq(IfLet(some(v) => Seq(f(v), Seq(g(v), ())), x, ()), 0)), ())",
+        ) == "for (let x : xs) { if (let some(v) = x) { f(v); g(v); }; 0 };",
     );
     // `matches` lowers to a `match` with one `true` arm per alternative and `_ => false` after.
     assert(
         block_dump(
             "{ matches (x) { A(..) | B | Pair(_, _) } }",
-        ) == "Match(x, [A(..) => true, B => true, Pair(_, _) => true, _ => false])",
+        ) == "match (x) { A(..) => true, B => true, Pair(_, _) => true, _ => false }",
     );
     assert(
         block_dump(
@@ -5638,22 +5638,22 @@ pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
             "{ matches (x) { v } }",
         ) == """error: `matches` binds no names, but this pattern binds "v" — write `..` or `_` for what is not read""",
     );
-    assert(block_dump("{ !matches (x) { A } }") == "!(Match(x, [A => true, _ => false]))");
-    assert(block_dump("{ while (b) { } }") == "Seq(While(b, 0), ())");
+    assert(block_dump("{ !matches (x) { A } }") == "!(match (x) { A => true, _ => false })");
+    assert(block_dump("{ while (b) { } }") == "while (b) { 0 };");
     assert(
         block_dump(
             "{ while (let some(c) = f()) { g(c); } }",
-        ) == "Seq(Mut(__while_let_more, true, Seq(While(__while_let_more, IfLet(some(c) => Seq(g(c), 0), f(), Assign(__while_let_more, false, 0))), ())), ())",
+        ) == "mut __while_let_more = true; while (__while_let_more) { if (let some(c) = f()) { g(c); 0 } else { set __while_let_more = false; 0 } };;",
     );
-    assert(block_dump("{ while (b) { f(); } }") == "Seq(While(b, Seq(f(), 0)), ())");
-    assert(block_dump("{ for (let x : xs) { f(x); } }") == "Seq(For(x, xs, Seq(f(x), 0)), ())");
+    assert(block_dump("{ while (b) { f(); } }") == "while (b) { f(); 0 };");
+    assert(block_dump("{ for (let x : xs) { f(x); } }") == "for (let x : xs) { f(x); 0 };");
 
     // `let (a, b) = p;` binds a temporary and reads the tuple slots off it.
     // The temporary is named after the value's start, so nesting cannot collide.
     assert(
         block_dump(
             "{ let (a, b) = p; a }",
-        ) == "Let(__tpat$15, p, Let(a, __tpat$15._0, Let(b, __tpat$15._1, a)))",
+        ) == "let __tpat$15 = p; let a = __tpat$15._0; let b = __tpat$15._1; a",
     );
     assert(
         block_dump(
@@ -5668,16 +5668,16 @@ pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
     assert(
         block_dump(
             "{ let P { x, y } = p; x }",
-        ) == "Let(__spat$19: P, p, Let(x, __spat$19.x, Let(y, __spat$19.y, x)))",
+        ) == "let __spat$19: P = p; let x = __spat$19.x; let y = __spat$19.y; x",
     );
-    assert(block_dump("{ mut P { x } = p; x }") == "Let(__spat$16: P, p, Mut(x, __spat$16.x, x))");
+    assert(block_dump("{ mut P { x } = p; x }") == "let __spat$16: P = p; mut x = __spat$16.x; x");
 
     // `let Case(a, b) = e;` reads each name with a `match` of its own, so the rest
     // of the block stays outside any arm.
     assert(
         block_dump(
             "{ let Pair(a, b) = p; a }",
-        ) == "Let(__cpat$19, p, Let(a, Match(__cpat$19, [Pair(a, _) => a]), Let(b, Match(__cpat$19, [Pair(_, b) => b]), a)))",
+        ) == "let __cpat$19 = p; let a = match (__cpat$19) { Pair(a, _) => a }; let b = match (__cpat$19) { Pair(_, b) => b }; a",
     );
 
     // A destructuring `let` or `for` is kept as written until it is lowered, which
@@ -5688,52 +5688,52 @@ pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
             err(e) => `error: {e.message}`,
         }
     }
-    assert(surface_dump("{ let (a, b) = t; a }") == "LetPattern((a, b), t, a)");
-    assert(surface_dump("{ let P { x, y as b } = p; b }") == "LetPattern(P { x, y as b }, p, b)");
-    assert(surface_dump("{ mut P { x } = p; x }") == "LetPattern(mut P { x }, p, x)");
-    assert(surface_dump("{ let Pair(a, b) = p; a }") == "LetPattern(Pair(a, b), p, a)");
+    assert(surface_dump("{ let (a, b) = t; a }") == "let (a, b) = t; a");
+    assert(surface_dump("{ let P { x, y as b } = p; b }") == "let P { x, y as b } = p; b");
+    assert(surface_dump("{ mut P { x } = p; x }") == "let mut P { x } = p; x");
+    assert(surface_dump("{ let Pair(a, b) = p; a }") == "let Pair(a, b) = p; a");
     assert(
         surface_dump(
             "{ for (let (a, b) : xs) { f(a); } 0 }",
-        ) == "Seq(ForPattern((a, b), xs, Seq(f(a), 0)), 0)",
+        ) == "for (let (a, b) : xs) { f(a); 0 }; 0",
     );
     assert(
         surface_dump(
             "{ for (let i, P { x } : xs) { f(x); } 0 }",
-        ) == "Seq(ForPattern([i], P { x }, xs, Seq(f(x), 0)), 0)",
+        ) == "for (let i, P { x } : xs) { f(x); 0 }; 0",
     );
     assert(
         surface_dump(
             "{ for (let Pair(a, b) : xs) { f(a); } 0 }",
-        ) == "Seq(ForPattern(Pair(a, b), xs, Seq(f(a), 0)), 0)",
+        ) == "for (let Pair(a, b) : xs) { f(a); 0 }; 0",
     );
     assert(
         surface_dump(
             "{ for (let i, Import(P { x }) : xs) { f(x); } 0 }",
-        ) == "Seq(ForPattern([i], Import(P { x }), xs, Seq(f(x), 0)), 0)",
+        ) == "for (let i, Import(P { x }) : xs) { f(x); 0 }; 0",
     );
 
     // A name bound to the whole value that is also taken apart.
     // A plain loop over a call starts like an alias and is not one.
     assert(
-        surface_dump("{ for (let x : f(y)) { g(x); } 0 }") == "Seq(For(x, f(y), Seq(g(x), 0)), 0)",
+        surface_dump("{ for (let x : f(y)) { g(x); } 0 }") == "for (let x : f(y)) { g(x); 0 }; 0",
     );
     assert(
         surface_dump(
             "{ for (let i, x : f(y)) { g(x); } 0 }",
-        ) == "Seq(For([i], x, f(y), Seq(g(x), 0)), 0)",
+        ) == "for (let i, x : f(y)) { g(x); 0 }; 0",
     );
-    assert(surface_dump("{ let p: P { x } = v; x }") == "LetPattern(p: P { x }, v, x)");
-    assert(surface_dump("{ let p: Pair(a, b) = v; a }") == "LetPattern(p: Pair(a, b), v, a)");
+    assert(surface_dump("{ let p: P { x } = v; x }") == "let p: P { x } = v; x");
+    assert(surface_dump("{ let p: Pair(a, b) = v; a }") == "let p: Pair(a, b) = v; a");
     assert(
         surface_dump(
             "{ for (let p: P { x } : xs) { f(x); } 0 }",
-        ) == "Seq(ForPattern(p: P { x }, xs, Seq(f(x), 0)), 0)",
+        ) == "for (let p: P { x } : xs) { f(x); 0 }; 0",
     );
     assert(
         surface_dump(
             "{ for (let i, p: Wrap(c) : xs) { f(c); } 0 }",
-        ) == "Seq(ForPattern([i], p: Wrap(c), xs, Seq(f(c), 0)), 0)",
+        ) == "for (let i, p: Wrap(c) : xs) { f(c); 0 }; 0",
     );
 
     // `let PATTERN = e else { .. };` binds the pattern's names in the rest of the
@@ -5742,32 +5742,34 @@ pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
     assert(
         block_dump(
             "{ let some(v) = o else { return none; }; v }",
-        ) == "IfLet(some(v) => v, o, Seq(Return(none), ()))",
+        ) == "if (let some(v) = o) { v } else { return none; }",
     );
     assert(
         block_dump(
             "{ let Pair(a, b) = p else { return 0; }; a }",
-        ) == "IfLet(Pair(a, b) => a, p, Seq(Return(0), ()))",
+        ) == "if (let Pair(a, b) = p) { a } else { return 0; }",
     );
     // Any pattern a `match` arm takes: an array, a nested constructor, a literal.
     assert(
         block_dump(
             "{ let [a, ..] = xs else { return 0; }; a }",
-        ) == "IfLet([a, ..] => a, xs, Seq(Return(0), ()))",
+        ) == "if (let [a, ..] = xs) { a } else { return 0; }",
     );
     assert(
         block_dump(
             "{ let (some(a), b) = t else { return 0; }; a }",
-        ) == "IfLet((some(a), b) => a, t, Seq(Return(0), ()))",
+        ) == "if (let (some(a), b) = t) { a } else { return 0; }",
     );
     assert(
-        block_dump("{ let 5 = n else { return 0; }; 1 }") == "IfLet(5 => 1, n, Seq(Return(0), ()))",
+        block_dump(
+            "{ let 5 = n else { return 0; }; 1 }",
+        ) == "if (let 5 = n) { 1 } else { return 0; }",
     );
     // The block returns on every path through it.
     assert(
         block_dump(
             "{ let some(v) = o else { if (c) { return 1; } else { return 2; } }; v }",
-        ) == "IfLet(some(v) => v, o, If(c, Seq(Return(1), ()), Seq(Return(2), ())))",
+        ) == "if (let some(v) = o) { v } else { if (c) { return 1; } else { return 2; } }",
     );
 
     // A block that can fall out would leave the names unbound below it, and a
@@ -5794,15 +5796,15 @@ pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
     assert(
         block_dump(
             "{ let P { x as a, y } = p; a }",
-        ) == "Let(__spat$24: P, p, Let(a, __spat$24.x, Let(y, __spat$24.y, a)))",
+        ) == "let __spat$24: P = p; let a = __spat$24.x; let y = __spat$24.y; a",
     );
     assert(
-        block_dump("{ mut P { x as a } = p; a }") == "Let(__spat$21: P, p, Mut(a, __spat$21.x, a))",
+        block_dump("{ mut P { x as a } = p; a }") == "let __spat$21: P = p; mut a = __spat$21.x; a",
     );
     assert(
         block_dump(
             "{ let P { x, y as b, z } = p; b }",
-        ) == "Let(__spat$27: P, p, Let(x, __spat$27.x, Let(b, __spat$27.y, Let(z, __spat$27.z, b))))",
+        ) == "let __spat$27: P = p; let x = __spat$27.x; let b = __spat$27.y; let z = __spat$27.z; b",
     );
 
     // `for (let (a, b) : ps)` is a plain loop over a temporary with the field
@@ -5810,7 +5812,7 @@ pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
     assert(
         block_dump(
             "{ for (let (a, b) : ps) { f(a); } }",
-        ) == "Seq(For(__fpat$20, ps, Let(a, __fpat$20._0, Let(b, __fpat$20._1, Seq(f(a), 0)))), ())",
+        ) == "for (let __fpat$20 : ps) { let a = __fpat$20._0; let b = __fpat$20._1; f(a); 0 };",
     );
     assert(
         block_dump(
@@ -5824,7 +5826,7 @@ pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
     assert(
         block_dump(
             "{ for (let P { x, y as b } : ps) { f(x); } }",
-        ) == "Seq(For(__fpat$29, ps, Let(__spat$29: P, __fpat$29, Let(x, __spat$29.x, Let(b, __spat$29.y, Seq(f(x), 0))))), ())",
+        ) == "for (let __fpat$29 : ps) { let __spat$29: P = __fpat$29; let x = __spat$29.x; let b = __spat$29.y; f(x); 0 };",
     );
 
     // A case pattern in the header reads the payload in front of the body, as the
@@ -5832,34 +5834,32 @@ pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
     assert(
         block_dump(
             "{ for (let Wrap(x) : ps) { f(x); } }",
-        ) == "Seq(For(__fpat$21, ps, Let(x, Match(__fpat$21, [Wrap(x) => x]), Seq(f(x), 0))), ())",
+        ) == "for (let __fpat$21 : ps) { let x = match (__fpat$21) { Wrap(x) => x }; f(x); 0 };",
     );
     assert(
         block_dump(
             "{ for (let i, Wrap(x) : ps) { f(x); } }",
-        ) == "Seq(For([i], __fpat$24, ps, Let(x, Match(__fpat$24, [Wrap(x) => x]), Seq(f(x), 0))), ())",
+        ) == "for (let i, __fpat$24 : ps) { let x = match (__fpat$24) { Wrap(x) => x }; f(x); 0 };",
     );
 
     // With an index, which stays on the loop and leads the pattern.
     assert(
         block_dump(
             "{ for (let i, P { x } : ps) { f(x); } }",
-        ) == "Seq(For([i], __fpat$24, ps, Let(__spat$24: P, __fpat$24, Let(x, __spat$24.x, Seq(f(x), 0)))), ())",
+        ) == "for (let i, __fpat$24 : ps) { let __spat$24: P = __fpat$24; let x = __spat$24.x; f(x); 0 };",
     );
 
     // `for (let i, x : xs)` keeps both binders on the node — the index is
     // printed in brackets — and is lowered no further here: what an index is
     // depends on what is iterated, and only mono knows that.
-    assert(
-        block_dump("{ for (let i, x : xs) { f(x); } }") == "Seq(For([i], x, xs, Seq(f(x), 0)), ())",
-    );
+    assert(block_dump("{ for (let i, x : xs) { f(x); } }") == "for (let i, x : xs) { f(x); 0 };");
 
     // `for (let i, (a, b) : ps)` composes the two: the index on the node, the
     // tuple's field reads prepended to the body.
     assert(
         block_dump(
             "{ for (let i, (a, b) : ps) { f(a); } }",
-        ) == "Seq(For([i], __fpat$23, ps, Let(a, __fpat$23._0, Let(b, __fpat$23._1, Seq(f(a), 0)))), ())",
+        ) == "for (let i, __fpat$23 : ps) { let a = __fpat$23._0; let b = __fpat$23._1; f(a); 0 };",
     );
     assert(
         block_dump(
@@ -5898,12 +5898,12 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     assert(
         program_dump(
             "fn f(self: Wrap(P { x, y }), n: i64) -> i64 { x }",
-        ) == "fn f(self: Wrap, n: i64) -> i64 = Let(x, Match(self, [Wrap(__npat$5_0) => Let(__spat$5_0: P, __npat$5_0, Let(x, __spat$5_0.x, x))]), Let(y, Match(self, [Wrap(__npat$5_0) => Let(__spat$5_0: P, __npat$5_0, Let(y, __spat$5_0.y, y))]), x))",
+        ) == "fn f(self: Wrap, n: i64) -> i64 = let x = match (self) { Wrap(__npat$5_0) => { let __spat$5_0: P = __npat$5_0; let x = __spat$5_0.x; x } }; let y = match (self) { Wrap(__npat$5_0) => { let __spat$5_0: P = __npat$5_0; let y = __spat$5_0.y; y } }; x",
     );
     assert(
         program_dump(
             "fn f(Wrap(P { x })) -> i64 { x }",
-        ) == "fn f(__cpat$5: Wrap) -> i64 = Let(x, Match(__cpat$5, [Wrap(__npat$5_0) => Let(__spat$5_0: P, __npat$5_0, Let(x, __spat$5_0.x, x))]), x)",
+        ) == "fn f(__cpat$5: Wrap) -> i64 = let x = match (__cpat$5) { Wrap(__npat$5_0) => { let __spat$5_0: P = __npat$5_0; let x = __spat$5_0.x; x } }; x",
     );
 
     // An `embed` is a constant that takes its text from a file, which the parser does not read.
@@ -5929,13 +5929,11 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
             "fn f<T: any, U: variant>(a: T) -> U { g(a) }",
         ) == "fn f<T: any, U: variant>(a: T) -> U = g(a)",
     );
-    assert(
-        program_dump("fn f() !prints !reads { g(); }") == "fn f() !prints !reads = Seq(g(), ())",
-    );
+    assert(program_dump("fn f() !prints !reads { g(); }") == "fn f() !prints !reads = g();");
     assert(
         written_dump(
             "fn f() -> i64 { 1 }.test({ assert(f() == 1); })",
-        ) == "fn f() -> i64 = 1 .test(Seq(assert(==(f(), 1)), ()))",
+        ) == "fn f() -> i64 = 1 .test(assert(f() == 1);)",
     );
 
     // A top-level `test({ .. })` is a function made for it, named by its order among the
@@ -5943,12 +5941,12 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     assert(
         written_dump(
             "test({ assert(1 == 1); })",
-        ) == "fn __test_block_1() = () .test(Seq(assert(==(1, 1)), ()))",
+        ) == "fn __test_block_1() = () .test(assert(1 == 1);)",
     );
     assert(
         written_dump(
             "fn f() {}\n\n  test({ fn g() {} g(); })",
-        ) == "fn f() = ()\nfn __test_block_1() = () .test(Seq(g(), ()) fn g() = ())",
+        ) == "fn f() = ()\nfn __test_block_1() = () .test(g(); fn g() = ())",
     );
 
     // A top-level `benchmark({ .. })` is a function made for it carrying the block as its
@@ -5956,7 +5954,7 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     assert(
         written_dump(
             "benchmark({ assert(1 == 1); })",
-        ) == "fn __benchmark_block_1() = () .benchmark(Seq(assert(==(1, 1)), ()))",
+        ) == "fn __benchmark_block_1() = () .benchmark(assert(1 == 1);)",
     );
     assert(
         written_dump(
@@ -5986,7 +5984,7 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     assert(
         written_dump(
             "fn f() -> i64 { 1 }.test({ fn g() -> i64 { 1 } assert(f() == g()); fn h() { } })",
-        ) == "fn f() -> i64 = 1 .test(Seq(assert(==(f(), g())), ()) fn g() -> i64 = 1 fn h() = ())",
+        ) == "fn f() -> i64 = 1 .test(assert(f() == g()); fn g() -> i64 = 1 fn h() = ())",
     );
     assert(
         written_dump(
@@ -6010,12 +6008,12 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     assert(
         written_dump(
             "fn f() -> i64 { 1 }.benchmark({ assert(f() == 1); })",
-        ) == "fn f() -> i64 = 1 .benchmark(Seq(assert(==(f(), 1)), ()))",
+        ) == "fn f() -> i64 = 1 .benchmark(assert(f() == 1);)",
     );
     assert(
         written_dump(
             "fn f() -> i64 { 1 }.benchmark({ fn g() -> i64 { 1 } assert(f() == g()); })",
-        ) == "fn f() -> i64 = 1 .benchmark(Seq(assert(==(f(), g())), ()) fn g() -> i64 = 1)",
+        ) == "fn f() -> i64 = 1 .benchmark(assert(f() == g()); fn g() -> i64 = 1)",
     );
     assert(
         written_dump(
@@ -6083,7 +6081,7 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     assert(
         program_dump(
             """fn f(z: i64+, k: str+ = ["a"]) { }""",
-        ) == "fn f(z: i64[] without []+, k: str[] without []+ = [Str(a)]) = ()",
+        ) == `fn f(z: i64[] without []+, k: str[] without []+ = ["a"]) = ()`,
     );
     assert(program_dump("fn f(c: char+) { }") == "fn f(c: str+) = ()");
 
@@ -6092,21 +6090,21 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     assert(
         program_dump(
             "fn f(Point { x, y }) -> i64 { x }",
-        ) == "fn f(__spat$5: Point) -> i64 = Let(x, __spat$5.x, Let(y, __spat$5.y, x))",
+        ) == "fn f(__spat$5: Point) -> i64 = let x = __spat$5.x; let y = __spat$5.y; x",
     );
 
     // The type's arguments go before the fields.
     assert(
         program_dump(
             "fn f(Node<Circle> { kind }) -> i64 { kind }",
-        ) == "fn f(__spat$5: Node<Circle>) -> i64 = Let(kind, __spat$5.kind, kind)",
+        ) == "fn f(__spat$5: Node<Circle>) -> i64 = let kind = __spat$5.kind; kind",
     );
 
     // Named too: `self: Node<Circle> { kind }`.
     assert(
         program_dump(
             "fn f(self: Node<Circle> { kind }) -> i64 { kind }",
-        ) == "fn f(self: Node<Circle>) -> i64 = Let(kind, self.kind, kind)",
+        ) == "fn f(self: Node<Circle>) -> i64 = let kind = self.kind; kind",
     );
 
     // `self: Span { start, end }` is the same, with the parameter named: the
@@ -6114,7 +6112,7 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     assert(
         program_dump(
             "fn f(self: Span { start, end as e }) -> Span { self }",
-        ) == "fn f(self: Span) -> Span = Let(start, self.start, Let(e, self.end, self))",
+        ) == "fn f(self: Span) -> Span = let start = self.start; let e = self.end; self",
     );
 
     // `Import(decl)` is the same for a parameter that can only be one case: its
@@ -6122,12 +6120,12 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     assert(
         program_dump(
             "fn f(Import(decl)) -> i64 { decl }",
-        ) == "fn f(__cpat$5: Import) -> i64 = Let(decl, Match(__cpat$5, [Import(decl) => decl]), decl)",
+        ) == "fn f(__cpat$5: Import) -> i64 = let decl = match (__cpat$5) { Import(decl) => decl }; decl",
     );
     assert(
         program_dump(
             "fn f(self: Pair(a, b)) -> i64 { b }",
-        ) == "fn f(self: Pair) -> i64 = Let(a, Match(self, [Pair(a, _) => a]), Let(b, Match(self, [Pair(_, b) => b]), b))",
+        ) == "fn f(self: Pair) -> i64 = let a = match (self) { Pair(a, _) => a }; let b = match (self) { Pair(_, b) => b }; b",
     );
 
     // The `{ field: value }` body shorthand, which resolves against the return
@@ -6135,14 +6133,10 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     assert(
         program_dump(
             "fn f(v: i64) -> P { v, next: none }",
-        ) == "fn f(v: i64) -> P = Construct(P, [v: v, next: none])",
+        ) == "fn f(v: i64) -> P = P { v: v, next: none }",
     );
-    assert(
-        program_dump(
-            "fn f(v: P) -> P { ..v, x: 1 }",
-        ) == "fn f(v: P) -> P = Construct(P, [..v, x: 1])",
-    );
-    assert(program_dump("fn f(v: i64) -> P { v, }") == "fn f(v: i64) -> P = Construct(P, [v: v])");
+    assert(program_dump("fn f(v: P) -> P { ..v, x: 1 }") == "fn f(v: P) -> P = P { ..v, x: 1 }");
+    assert(program_dump("fn f(v: i64) -> P { v, }") == "fn f(v: i64) -> P = P { v: v }");
     // The shorthand names no type, so the return type has to.
     assert(
         program_dump(
@@ -6394,7 +6388,7 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     """) == """
         import [equal as ==] from builtins
         doc(A point.) struct P(x: i64, y: i64)
-        pub fn same(a: P, b: P) -> bool = ==(a.x, b.x)
+        pub fn same(a: P, b: P) -> bool = a.x == b.x
     """);
 })
 
@@ -6542,7 +6536,7 @@ pub fn aipl_parse_surface_file(src: str) -> ParsedFile!ParseFailure {
         14..21,
         22..23,
     ]);
-    assert(program.show_program() == "fn f() = Seq(g(), ())");
+    assert(program.show_program() == "fn f() = g();");
 
     // Every named parameter shape, lowered. The six are six distinct runs of
     // positions — which position holds the lowered type, and whether one holds
@@ -6562,9 +6556,9 @@ pub fn aipl_parse_surface_file(src: str) -> ParsedFile!ParseFailure {
     assert(
         aipl_parse_file(
             "fn h(g: i64[,]) { g[1, 2]; }",
-        )?.program.show_program() == "fn h(g: __builtin_Grid<i64>) = Seq(<GridGet>(g, 1, 2), ())",
+        )?.program.show_program() == "fn h(g: __builtin_Grid<i64>) = <GridGet>(g, 1, 2);",
     );
-    let want_suffixes = "fn h(v: i64) = Seq(v.a, Seq(v._0, Seq(v.m(1), Seq(Index(v, 2), Seq(Slice(v, , 3), Seq(Slice(v, 4, ), Seq(Try(v), ())))))))";
+    let want_suffixes = "fn h(v: i64) = v.a; v._0; v.m(1); v[2]; v[..3]; v[4..]; v?;";
     assert(suffixes.program.show_program() == want_suffixes);
 
     // The seventh shape, the destructuring one, which holds a repetition and so
@@ -6572,10 +6566,10 @@ pub fn aipl_parse_surface_file(src: str) -> ParsedFile!ParseFailure {
     let destructured = aipl_parse_file("fn g(Point { x, y }) { }")?;
     let renamed = aipl_parse_file("fn g(Point { x as px, y }) { }")?;
     assert(
-        renamed.program.show_program() == "fn g(__spat$5: Point) = Let(px, __spat$5.x, Let(y, __spat$5.y, ()))",
+        renamed.program.show_program() == "fn g(__spat$5: Point) = let px = __spat$5.x; let y = __spat$5.y;",
     );
     assert(
-        destructured.program.show_program() == "fn g(__spat$5: Point) = Let(x, __spat$5.x, Let(y, __spat$5.y, ()))",
+        destructured.program.show_program() == "fn g(__spat$5: Point) = let x = __spat$5.x; let y = __spat$5.y;",
     );
     assert(allows == [16..24]);
 

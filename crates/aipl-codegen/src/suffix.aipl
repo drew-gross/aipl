@@ -88,13 +88,13 @@ pub fn apply_suffix(recv: Expr, suf: Suffix, span: Span) -> Expr {
             p,
             MethodTyped(spelled("f"), [UnitTy], [num(1)]),
             0..0,
-        ).show_expr() == "TypeArgs(p.f(1), [()])",
+        ).show_expr() == "p.f::<()>(1)",
     );
-    assert(apply_suffix(p, Index(num(1)), 0..0).show_expr() == "Index(p, 1)");
+    assert(apply_suffix(p, Index(num(1)), 0..0).show_expr() == "p[1]");
     assert(apply_suffix(p, Index2(num(1), num(2)), 0..0).show_expr() == "<GridGet>(p, 1, 2)");
-    assert(apply_suffix(p, SliceFrom(num(1)), 0..0).show_expr() == "Slice(p, 1, )");
-    assert(apply_suffix(p, SliceTo(num(2)), 0..0).show_expr() == "Slice(p, , 2)");
-    assert(apply_suffix(p, Try, 0..0).show_expr() == "Try(p)");
+    assert(apply_suffix(p, SliceFrom(num(1)), 0..0).show_expr() == "p[1..]");
+    assert(apply_suffix(p, SliceTo(num(2)), 0..0).show_expr() == "p[..2]");
+    assert(apply_suffix(p, Try, 0..0).show_expr() == "p?");
     assert(apply_suffix(p, ErrorOf, 0..0).show_expr() == "<ErrorOf>(p)");
 
     // `$` maps the step over the receiver: `p$x` is `p.map(|x| x.x)`, with the
@@ -111,7 +111,7 @@ pub fn apply_suffix(recv: Expr, suf: Suffix, span: Span) -> Expr {
     assert(apply_suffix(p, MapMethod(at_5, []), 0..8).name_span == 5..6);
     // A range literal written as an index is the closed slice form.
     let range = at(Range(num(1), num(2)), 0..0);
-    assert(apply_suffix(p, Index(range), 0..0).show_expr() == "Slice(p, 1, 2)");
+    assert(apply_suffix(p, Index(range), 0..0).show_expr() == "p[1..2]");
 })
 
 # A name as it would be written at no particular place — the tests' spelling.

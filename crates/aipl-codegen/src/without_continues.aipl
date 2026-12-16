@@ -75,12 +75,10 @@ pub fn without_continues(self: Expr) -> Expr {
     let skip = expr(If(ident("c"), expr(Seq(expr(Continue), expr(Unit))), expr(Unit)));
 
     // Nothing to do.
-    assert(dump(expr(Seq(ident("a"), end))) == "Seq(a, 0)");
+    assert(dump(expr(Seq(ident("a"), end))) == "a; 0");
 
     // A guard clause: what follows goes in the arm that falls through.
-    assert(
-        dump(expr(Seq(skip, expr(Seq(ident("rest"), end))))) == "Seq(If(c, (), Seq(rest, ())), 0)",
-    );
+    assert(dump(expr(Seq(skip, expr(Seq(ident("rest"), end))))) == "if (c) {} else { rest; }; 0");
 
     // Several guards nest, each moving the rest of the body in.
     let second = expr(If(ident("d"), expr(Seq(expr(Continue), expr(Unit))), expr(Unit)));
@@ -88,7 +86,7 @@ pub fn without_continues(self: Expr) -> Expr {
         dump(expr(Seq(
             skip,
             expr(Seq(second, expr(Seq(ident("rest"), end)))),
-        ))) == "Seq(If(c, (), Seq(If(d, (), Seq(rest, ())), ())), 0)",
+        ))) == "if (c) {} else { if (d) {} else { rest; }; }; 0",
     );
 
     // A statement before the guard stays before it.
@@ -96,22 +94,20 @@ pub fn without_continues(self: Expr) -> Expr {
         dump(expr(Seq(
             ident("a"),
             expr(Seq(skip, expr(Seq(ident("rest"), end)))),
-        ))) == "Seq(a, Seq(If(c, (), Seq(rest, ())), 0))",
+        ))) == "a; if (c) {} else { rest; }; 0",
     );
 
     // The arm that does the work falls through, and the other is the `continue`.
     let other = expr(If(ident("c"), expr(Unit), expr(Seq(expr(Continue), expr(Unit)))));
-    assert(
-        dump(expr(Seq(other, expr(Seq(ident("rest"), end))))) == "Seq(If(c, Seq(rest, ()), ()), 0)",
-    );
+    assert(dump(expr(Seq(other, expr(Seq(ident("rest"), end))))) == "if (c) { rest; }; 0");
 
     // A `continue` that is the last thing the body does has nothing to move.
-    assert(dump(expr(Seq(ident("a"), expr(Seq(expr(Continue), end))))) == "Seq(a, ())");
+    assert(dump(expr(Seq(ident("a"), expr(Seq(expr(Continue), end))))) == "a;");
 
     // A `let` on the way keeps the rest in its scope, unless the rest mentions what the `let` binds
     // anew... which it cannot, as it is that very scope; the shape that is refused is the arm.
     let bound = expr(Let("t", none, ident("v"), expr(Seq(skip, expr(Seq(ident("t"), end))))));
-    assert(dump(bound) == "Let(t, v, Seq(If(c, (), Seq(t, ())), 0))");
+    assert(dump(bound) == "let t = v; if (c) {} else { t; }; 0");
 
     // The arm that exits may do work first.
     let both = expr(If(
@@ -129,16 +125,13 @@ pub fn without_continues(self: Expr) -> Expr {
         expr(Unit),
     ));
     assert(
-        dump(expr(Seq(
-            both,
-            expr(Seq(ident("rest"), end)),
-        ))) == "Seq(If(c, Seq(x, ()), Seq(rest, ())), 0)",
+        dump(expr(Seq(both, expr(Seq(ident("rest"), end))))) == "if (c) { x; } else { rest; }; 0",
     );
     assert(
         dump(expr(Seq(
             split,
             expr(Seq(ident("rest"), end)),
-        ))) == "Seq(If(c, Seq(If(d, Seq(Continue, ()), ()), ()), ()), Seq(rest, 0))",
+        ))) == "if (c) { if (d) { continue; }; }; rest; 0",
     );
 
     // A closure's `continue` is not the loop's, and a nested loop was rewritten when it was built.

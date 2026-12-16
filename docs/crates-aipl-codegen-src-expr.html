@@ -150,7 +150,7 @@
             <a class="anchor" href="#item-name_at">name_at</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$6109: Span) -&#62; str</code></pre>
+          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$6286: Span) -&#62; str</code></pre>
 
           <div class="doc"><p>The name of the variable a parameter bound as <code>self</code> is lowered to, for a parameter that starts at <code>span</code>: the name it was written with, and for a destructuring built from where it starts, which no source can spell.</p></div>
 
@@ -703,7 +703,7 @@
           </h3>
           <pre class="signature"><code>pub fn show_expr(self: Expr) -&#62; str</code></pre>
 
-          <div class="doc"><p>An expression as a one-line structural dump. Spans are left out: they are what 5e has to settle and what would make every assertion unreadable in the meantime, and none of them is what a lowering test is asking about.</p><p>A free call renders <code>f(a, b)</code> and a method call <code>a.f(b)</code>, so the <code>method_style</code> flag is visible without a tag of its own — the two spellings are the two things it distinguishes.</p></div>
+          <div class="doc"><p>An expression as one line of AIPL, written the way the source would write it. Spans are left out: they are what 5e has to settle and what would make every assertion unreadable in the meantime, and none of them is what a lowering test is asking about.</p><p>A free call renders <code>f(a, b)</code> and a method call <code>a.f(b)</code>, so the <code>method_style</code> flag is visible without a tag of its own. An operator call is infix (<code>a + b</code>, <code>!a</code>, <code>a++</code>), its operands parenthesized when they are operators themselves, and a template is a template. What is not source is what the compiler made: a call it synthesized is <code>&lt;Callee&gt;(..)</code>, and the statements of a block are written one after another with no braces around them (<code>let x = 1; x</code>), since the block's own braces belong to the construct that holds it.</p></div>
 
 
 
@@ -1063,6 +1063,171 @@
         <p class="note">Not importable from another file.</p>
 
 
+        <section class="item" id="item-braced">
+          <h3>
+            <a class="anchor" href="#item-braced">braced</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn braced(text: str) -&#62; str</code></pre>
+
+          <div class="doc"><p><code>{text}</code>, with a space inside unless there is nothing to put there: how a construct writes the braces around what it holds.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-then">
+          <h3>
+            <a class="anchor" href="#item-then">then</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn then(self: str, rest: Expr) -&#62; str</code></pre>
+
+          <div class="doc"><p><code>self</code> with <code>rest</code> run on after it, the way statements follow one another in a block. A rest that is nothing (<code>()</code>) leaves <code>self</code> as the whole of it.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-is_unit">
+          <h3>
+            <a class="anchor" href="#item-is_unit">is_unit</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn is_unit(self: ExprKind) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> is <code>()</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-show_block">
+          <h3>
+            <a class="anchor" href="#item-show_block">show_block</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn show_block(self: Expr) -&#62; str</code></pre>
+
+          <div class="doc"><p>The statements <code>self</code> is written as in braces: <code>{ a; b }</code>, and <code>{}</code> for none.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-show_branch">
+          <h3>
+            <a class="anchor" href="#item-show_branch">show_branch</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn show_branch(self: Expr) -&#62; str</code></pre>
+
+          <div class="doc"><p><code>self</code> as the value of a match arm or a lambda: braced when it is statements, and bare when it is one expression.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-operand">
+          <h3>
+            <a class="anchor" href="#item-operand">operand</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn operand(self: Expr) -&#62; str</code></pre>
+
+          <div class="doc"><p><code>self</code> as the operand of an operator, a receiver or a field read: parenthesized when it would otherwise take the surrounding expression's text for its own.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-set_mark">
+          <h3>
+            <a class="anchor" href="#item-set_mark">set_mark</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn set_mark(self: SetOrder) -&#62; str</code></pre>
+
+          <div class="doc"><p>The mark of a set literal's order: <code>#{..}</code> promises none, <code>#&gt;{..}</code> walks largest first and <code>#&lt;{..}</code> smallest first.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-escaped">
+          <h3>
+            <a class="anchor" href="#item-escaped">escaped</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn escaped(self: str, specials: str) -&#62; str</code></pre>
+
+          <div class="doc"><p><code>self</code> as the inside of a string, a character or a template literal: backslash, newline and tab escaped, and so is each character of <code>specials</code>, the ones that end or open something there.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-escape_char">
+          <h3>
+            <a class="anchor" href="#item-escape_char">escape_char</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn escape_char(self: char, specials: str) -&#62; str</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-show_template">
+          <h3>
+            <a class="anchor" href="#item-show_template">show_template</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn show_template(self: Expr) -&#62; str</code></pre>
+
+          <div class="doc"><p>A template, as written: the segments of its concat chain, escaped, with each interpolation braced.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-template_parts">
+          <h3>
+            <a class="anchor" href="#item-template_parts">template_parts</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn template_parts(self: Expr) -&#62; str[]</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-show_arms">
           <h3>
             <a class="anchor" href="#item-show_arms">show_arms</a>
@@ -1098,28 +1263,10 @@
             <a class="anchor" href="#item-show_call">show_call</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn show_call(name: str, args: Expr[], method_style: bool) -&#62; str</code></pre>
+          <pre class="signature"><code>fn show_call(name: str, args: Expr[], method_style: bool, callee: Callee, written: str) -&#62; str</code></pre>
 
-          <div class="doc"><p>A call, in the spelling its <code>method_style</code> flag says was written.</p></div>
+          <div class="doc"><p>A call, in the spelling its <code>method_style</code> flag says was written, with the type arguments <code>written</code> after the name (<code>::&lt;i64&gt;</code>, or nothing).</p></div>
 
-
-          <ul class="slots">
-
-            <li><code>name: str</code>
-
-            </li>
-
-            <li><code>args: Expr[]</code>
-
-            </li>
-
-            <li><code>method_style: bool</code>
-
-              <div class="doc"><p>Whether it was written <code>recv.f(..)</code>: the receiver is <code>args[0]</code> for a method call and an ordinary argument for a free one.</p></div>
-
-            </li>
-
-          </ul>
 
 
         </section>
@@ -1149,21 +1296,6 @@
           <pre class="signature"><code>fn show_ann(self: SuperType?) -&#62; str</code></pre>
 
           <div class="doc"><p><code>: T</code> when a binding or a lambda parameter was annotated, and nothing when it was not — so the dump reads like the source did.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-show_captures">
-          <h3>
-            <a class="anchor" href="#item-show_captures">show_captures</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn show_captures(self: Capture[]) -&#62; str</code></pre>
-
-          <div class="doc"><p>The capture list of a lambda in a dump: nothing when there is none, else <code>, [mut a, mut b = 0]</code>.</p></div>
 
 
 

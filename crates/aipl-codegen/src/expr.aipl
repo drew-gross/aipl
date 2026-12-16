@@ -7,15 +7,20 @@ import {
     as_case,
     case_name,
     collect_some,
+    contains,
     equal as ==,
     filter,
     find_if,
     first,
     is_empty,
+    is_nonempty,
     is_some,
     join,
     len,
+    less_than as <,
+    logical_and as &&,
     logical_not as !,
+    logical_or as ||,
     map,
     max,
     min,
@@ -33,13 +38,16 @@ import {
     Len,
     Local,
     TemplateConcat,
+    TemplateInterp,
     Unresolved,
     arm_name,
 } from "./builtin_table.aipl";
-import { Ctor, Pat, Wildcard, pat_bindings, show_pat } from "./pat.aipl";
+import { is_operator_name } from "./is_operator_name.aipl";
+import { Ctor, Pat, Wildcard, pat_bindings, quoted, show_pat } from "./pat.aipl";
 import { I64 } from "./prim.aipl";
 import {
     Array,
+    Asc,
     Desc,
     Named,
     Primitive,
@@ -48,7 +56,6 @@ import {
     TypeVar,
     Unordered,
     promoted,
-    show_order,
     type_text,
 } from "./ty.aipl";
 import { to_array } from sets;
@@ -414,98 +421,175 @@ pub fn join_spans(a: Span, b: Span) -> Span {
     min(a.start, b.start)..max(a.end, b.end)
 }
 
-# An expression as a one-line structural dump. Spans are left out: they are what
-# 5e has to settle and what would make every assertion unreadable in the
+# An expression as one line of AIPL, written the way the source would write it. Spans are left
+# out: they are what 5e has to settle and what would make every assertion unreadable in the
 # meantime, and none of them is what a lowering test is asking about.
 #
-# A free call renders `f(a, b)` and a method call `a.f(b)`, so the `method_style`
-# flag is visible without a tag of its own — the two spellings are the two
-# things it distinguishes.
+# A free call renders `f(a, b)` and a method call `a.f(b)`, so the `method_style` flag is visible
+# without a tag of its own. An operator call is infix (`a + b`, `!a`, `a++`), its operands
+# parenthesized when they are operators themselves, and a template is a template. What is not
+# source is what the compiler made: a call it synthesized is `<Callee>(..)`, and the statements of
+# a block are written one after another with no braces around them (`let x = 1; x`), since the
+# block's own braces belong to the construct that holds it.
 pub fn show_expr(self: Expr) -> str {
     match (self.kind) {
         Num(n) => `{n}`,
         FloatLit(text) => text,
         Bool(b) => if (b) { "true" } else { "false" },
-        Str(s) => `Str({s})`,
-        Char(c) => `Char({c})`,
+        Str(s) => s.quoted('"'),
+        Char(c) => `{c}`.quoted('\''),
         Ident(n, _) => n,
-        Call(name, args, method_style, callee) => show_call(name.shown(callee), args, method_style),
-        If(c, t, f) => `If({c.show_expr()}, {t.show_expr()}, {f.show_expr()})`,
-        Construct(name, fields) => `Construct({name}, [{show_field_inits(fields)}])`,
-        Field(e, name) => `{e.show_expr()}.{name}`,
-        Let(name, ty, value, body, mutable) => `{if (mutable) { "Mut" } else { "Let" }}({name}{show_ann(ty)}, {value.show_expr()}, {body.show_expr()})`,
-        Assign(lhs, value, body) => `Assign({lhs.show_expr()}, {value.show_expr()}, {body.show_expr()})`,
-        For(name, iterable, body, index) => match (index) {
-            // Bracketed so a plain loop prints exactly as it always has and an
-            // indexed one is unmistakable.
-            some(i) => `For([{i}], {name}, {iterable.show_expr()}, {body.show_expr()})`,
-            none => `For({name}, {iterable.show_expr()}, {body.show_expr()})`,
-        },
-        While(cond, body) => `While({cond.show_expr()}, {body.show_expr()})`,
-        Shim(effect, bindings, body) => `Shim({effect}, [{show_binds(bindings)}], {body.show_expr()})`,
-        None => "none",
-        Match(e, arms) => `Match({e.show_expr()}, [{show_arms(arms)}])`,
-        IfLet(arm, e, f) => `IfLet({arm.show_arm()}, {e.show_expr()}, {f.show_expr()})`,
-        LetElse(arm, e, other) => `LetElse({arm.show_arm()}, {e.show_expr()}, {other.show_arm()})`,
-        ArrayLit(es) => `[{show_exprs(es)}]`,
-        Spread(e) => `..{e.show_expr()}`,
-        SetLit(es, o) => `Set([{show_exprs(es)}]{o.show_order()})`,
-        DictLit(ps) => `Dict([{ps$show_dict_entry().join(sep=", ")}])`,
-        Index(a, i) => `Index({a.show_expr()}, {i.show_expr()})`,
-        Slice(a, lo, hi) => `Slice({a.show_expr()}, {show_opt_expr(lo)}, {show_opt_expr(hi)})`,
-        Try(e) => `Try({e.show_expr()})`,
-        Unit => "()",
-        Seq(a, b) => `Seq({a.show_expr()}, {b.show_expr()})`,
-        Return(e) => `Return({e.show_expr()})`,
-        Lambda(ps, body, captures) => `Lambda([{ps$show_lambda_param().join(sep=", ")}], {body.show_expr()}{captures.show_captures()})`,
-        TupleLit(es) => `Tuple({show_exprs(es)})`,
-        TypeArgs(call, tys) => `TypeArgs({call.show_expr()}, [{tys$type_text().join(sep=", ")}])`,
-        KwArg(name, value, forwarded) => if (forwarded) {
-            `KwFwd({name}, {value.show_expr()})`
+        Call(name, args, method_style, callee) => show_call(
+            name.shown(callee),
+            args,
+            method_style,
+            callee,
+            "",
+        ),
+        If(c, t, f) => if (f.kind.is_unit()) {
+            `if ({c.show_expr()}) {t.show_block()}`
         } else {
-            `Kw({name}, {value.show_expr()})`
+            `if ({c.show_expr()}) {t.show_block()} else {f.show_block()}`
         },
-        LetPattern(binding, value, body) => `LetPattern({binding.show_binding()}, {value.show_expr()}, {body.show_expr()})`,
-        ProviderShim(provider, args, body) => `ProviderShim({provider}, [{show_exprs(args)}], {body.show_expr()})`,
-        Interpolation(value) => `Interpolation({value.show_expr()})`,
-        Range(start, end) => `{start.show_expr()}..{end.show_expr()}`,
-        Matches(e, arms) => `Matches({e.show_expr()}, [{show_arms(arms)}])`,
-        Continue => "Continue",
+        Construct(name, fields) => `{name} {if (fields.is_empty()) { "{}" } else { `\{ {show_field_inits(fields)} \}` }}`,
+        Field(e, name) => `{e.operand()}.{name}`,
+        Let(name, ty, value, body, mutable) => `{if (mutable) { "mut" } else { "let" }} {name}{show_ann(ty)} = {value.show_expr()};`.then(
+            body,
+        ),
+        Assign(lhs, value, body) => `set {lhs.show_expr()} = {value.show_expr()};`.then(body),
+        For(name, iterable, body, index) => match (index) {
+            some(i) => `for (let {i}, {name} : {iterable.show_expr()}) {body.show_block()}`,
+            none => `for (let {name} : {iterable.show_expr()}) {body.show_block()}`,
+        },
+        While(cond, body) => `while ({cond.show_expr()}) {body.show_block()}`,
+        Shim(effect, bindings, body) => `shim {effect} {braced(show_binds(bindings))} {body.show_block()}`,
+        None => "none",
+        Match(e, arms) => `match ({e.show_expr()}) {braced(show_arms(arms))}`,
+        IfLet(arm, e, f) => {
+            let head = `if (let {arm.pattern.show_pat()} = {e.show_expr()}) {arm.body.show_block()}`;
+            if (f.kind.is_unit()) { head } else { `{head} else {f.show_block()}` }
+        },
+        LetElse(arm, e, other) => `let {arm.pattern.show_pat()} = {e.show_expr()} else {other.body.show_block()};`.then(
+            arm.body,
+        ),
+        ArrayLit(es) => `[{show_exprs(es)}]`,
+        Spread(e) => `..{e.operand()}`,
+        SetLit(es, o) => `#{o.set_mark()}\{{show_exprs(es)}\}`,
+        DictLit(ps) => `#\{{ps$show_dict_entry().join(sep=", ")}\}`,
+        Index(a, i) => `{a.operand()}[{i.show_expr()}]`,
+        Slice(a, lo, hi) => `{a.operand()}[{show_opt_expr(lo)}..{show_opt_expr(hi)}]`,
+        Try(e) => `{e.operand()}?`,
+        Unit => "()",
+        Seq(a, b) => `{a.show_expr()};`.then(b),
+        Return(e) => if (e.kind.is_unit()) { "return" } else { `return {e.show_expr()}` },
+        Lambda(ps, body, _) => `|{ps$show_lambda_param().join(sep=", ")}| {body.show_branch()}`,
+        TupleLit(es) => `({show_exprs(es)})`,
+        TypeArgs(call, tys) => match (call.kind) {
+            Call(name, args, method_style, callee) => {
+                let written = `::<{tys$type_text().join(sep=", ")}>`;
+                show_call(name.shown(callee), args, method_style, callee, written)
+            },
+            _ => `{call.show_expr()}::<{tys$type_text().join(sep=", ")}>`,
+        },
+        KwArg(name, value, forwarded) => if (forwarded) {
+            `{name}?={value.show_expr()}`
+        } else {
+            `{name}={value.show_expr()}`
+        },
+        LetPattern(binding, value, body) => `let {binding.show_binding()} = {value.show_expr()};`.then(
+            body,
+        ),
+        ProviderShim(provider, args, body) => `shim random {provider}({show_exprs(args)}) {body.show_block()}`,
+        Interpolation(_) => self.show_template(),
+        Range(start, end) => `{start.operand()}..{end.operand()}`,
+        Matches(e, arms) => `matches ({e.show_expr()}) {braced(arms$pattern$show_pat().join(sep=", "))}`,
+        Continue => "continue",
         Projection(receiver, name, args) => match (args) {
-            none => `{receiver.show_expr()}${name}`,
-            some(arguments) => `{receiver.show_expr()}${name}({show_exprs(arguments)})`,
+            none => `{receiver.operand()}${name}`,
+            some(arguments) => `{receiver.operand()}${name}({show_exprs(arguments)})`,
         },
         ForPattern(binding, iterable, body, index) => match (index) {
-            some(i) => `ForPattern([{i}], {binding.show_binding()}, {iterable.show_expr()}, {body.show_expr()})`,
-            none => `ForPattern({binding.show_binding()}, {iterable.show_expr()}, {body.show_expr()})`,
+            some(i) => `for (let {i}, {binding.show_binding()} : {iterable.show_expr()}) {body.show_block()}`,
+            none => `for (let {binding.show_binding()} : {iterable.show_expr()}) {body.show_block()}`,
         },
     }
 }.test({
     let three = num(3);
     assert(three.show_expr() == "3");
     assert(ident("x").show_expr() == "x");
-    assert(expr(Str("hi")).show_expr() == "Str(hi)");
-    assert(expr(Char('c')).show_expr() == "Char(c)");
+    assert(expr(Str("hi")).show_expr() == `"hi"`);
+    assert(expr(Str(`a"b\\c\nd`)).show_expr() == `"a\\"b\\\\c\\nd"`);
+    assert(expr(Char('c')).show_expr() == "'c'");
+    assert(expr(Char('\'')).show_expr() == """'\''""");
     assert(expr(Bool(true)).show_expr() == "true");
     assert(expr(None).show_expr() == "none");
     assert(expr(Unit).show_expr() == "()");
-    assert(expr(Try(three)).show_expr() == "Try(3)");
+    assert(expr(Try(three)).show_expr() == "3?");
+    assert(expr(Continue).show_expr() == "continue");
     // The two call spellings, which is what `method_style` is for.
-    assert(expr(Call(Spelled("+"), [three, three], false, Unresolved)).show_expr() == "+(3, 3)");
     assert(
         expr(Call(Spelled("f"), [ident("xs"), three], true, Unresolved)).show_expr() == "xs.f(3)",
     );
     assert(expr(Call(Spelled("f"), [ident("xs")], true, Unresolved)).show_expr() == "xs.f()");
+    assert(expr(Call(Spelled("f"), [three, three], false, Unresolved)).show_expr() == "f(3, 3)");
+
+    // Operators are infix, prefix or postfix as they were written, and an operand that is one
+    // itself keeps its parentheses.
+    let sum = expr(Call(Spelled("+"), [three, three], false, Unresolved));
+    assert(sum.show_expr() == "3 + 3");
+    assert(
+        expr(Call(Spelled("*"), [sum, ident("x")], false, Unresolved)).show_expr() == "(3 + 3) * x",
+    );
+    assert(expr(Call(Spelled("!"), [ident("b")], false, Unresolved)).show_expr() == "!b");
+    assert(expr(Call(Spelled("++"), [ident("i")], false, Unresolved)).show_expr() == "i++");
+    assert(
+        expr(Call(Spelled("+="), [ident("i"), three], false, Unresolved)).show_expr() == "i += 3",
+    );
     assert(expr(Field(ident("p"), "x")).show_expr() == "p.x");
+    assert(expr(Field(sum, "x")).show_expr() == "(3 + 3).x");
     assert(expr(Spread(ident("xs"))).show_expr() == "..xs");
+    assert(expr(Range(num(0), ident("n"))).show_expr() == "0..n");
+    assert(expr(Index(ident("a"), three)).show_expr() == "a[3]");
     assert(expr(ArrayLit([three, three])).show_expr() == "[3, 3]");
-    assert(expr(TupleLit([three, ident("x")])).show_expr() == "Tuple(3, x)");
-    assert(expr(SetLit([three], Unordered)).show_expr() == "Set([3])");
-    assert(expr(SetLit([three], Desc)).show_expr() == "Set([3], Desc)");
-    assert(expr(DictLit([(three, ident("v"))])).show_expr() == "Dict([3: v])");
-    assert(expr(Slice(ident("s"), some(three), none)).show_expr() == "Slice(s, 3, )");
-    assert(expr(Slice(ident("s"), none, some(three))).show_expr() == "Slice(s, , 3)");
-    assert(expr(Slice(ident("s"), some(three), some(three))).show_expr() == "Slice(s, 3, 3)");
+    assert(expr(TupleLit([three, ident("x")])).show_expr() == "(3, x)");
+    assert(expr(SetLit([three], Unordered)).show_expr() == "#{3}");
+    assert(expr(SetLit([], Unordered)).show_expr() == "#{}");
+    assert(expr(SetLit([three], Desc)).show_expr() == "#>{3}");
+    assert(expr(SetLit([], Asc)).show_expr() == "#<{}");
+    assert(expr(DictLit([(three, ident("v"))])).show_expr() == "#{3: v}");
+    assert(expr(Slice(ident("s"), some(three), none)).show_expr() == "s[3..]");
+    assert(expr(Slice(ident("s"), none, some(three))).show_expr() == "s[..3]");
+    assert(expr(Slice(ident("s"), some(three), some(three))).show_expr() == "s[3..3]");
+    assert(
+        expr(Construct("P", [FieldInit { name: "x", value: three }])).show_expr() == "P { x: 3 }",
+    );
+    assert(expr(Construct("P", [])).show_expr() == "P {}");
+
+    // Control flow is written with its braces; a block's statements run on one after another.
+    assert(expr(If(ident("c"), three, num(4))).show_expr() == "if (c) { 3 } else { 4 }");
+    assert(expr(If(ident("c"), three, expr(Unit))).show_expr() == "if (c) { 3 }");
+    assert(
+        expr(While(
+            ident("c"),
+            expr(Seq(ident("a"), expr(Unit))),
+        )).show_expr() == "while (c) { a; }",
+    );
+    assert(
+        expr(For(
+            "x",
+            ident("xs"),
+            expr(Seq(ident("a"), ident("b"))),
+        )).show_expr() == "for (let x : xs) { a; b }",
+    );
+    assert(
+        expr(For(
+            "x",
+            ident("xs"),
+            ident("a"),
+            index=some("i"),
+        )).show_expr() == "for (let i, x : xs) { a }",
+    );
+    assert(expr(Return(three)).show_expr() == "return 3");
 
     // The annotation is written where the source writes it, and vanishes when
     // there is none.
@@ -514,9 +598,15 @@ pub fn show_expr(self: Expr) -> str {
         expr(TypeArgs(
             expr(Call(Spelled("f"), [three], false, Unresolved)),
             [i64_ty],
-        )).show_expr() == "TypeArgs(f(3), [i64])",
+        )).show_expr() == "f::<i64>(3)",
     );
-    assert(expr(Let("x", none, three, ident("x"))).show_expr() == "Let(x, 3, x)");
+    assert(
+        expr(TypeArgs(
+            expr(Call(Spelled("f"), [ident("xs"), three], true, Unresolved)),
+            [i64_ty],
+        )).show_expr() == "xs.f::<i64>(3)",
+    );
+    assert(expr(Let("x", none, three, ident("x"))).show_expr() == "let x = 3; x");
     assert(
         expr(Let(
             "x",
@@ -524,26 +614,157 @@ pub fn show_expr(self: Expr) -> str {
             three,
             ident("x"),
             mutable=true,
-        )).show_expr() == "Mut(x: i64, 3, x)",
+        )).show_expr() == "mut x: i64 = 3; x",
     );
+    assert(expr(Assign(ident("x"), three, expr(Unit))).show_expr() == "set x = 3;");
     assert(
-        expr(Shim("prints", [("print", "p")], three)).show_expr() == "Shim(prints, [print = p], 3)",
+        expr(Shim(
+            "prints",
+            [("print", "p")],
+            three,
+        )).show_expr() == "shim prints { print = p } { 3 }",
     );
     let arm = MatchArm { pattern: Ctor("some", bindings=["v"]), body: ident("v"), span: 0..0 };
-    assert(expr(Match(ident("o"), [arm])).show_expr() == "Match(o, [some(v) => v])");
+    assert(expr(Match(ident("o"), [arm])).show_expr() == "match (o) { some(v) => v }");
+    assert(expr(IfLet(arm, ident("o"), expr(Unit))).show_expr() == "if (let some(v) = o) { v }");
     assert(
         expr(Lambda(
             [LambdaParam { binding: Name("x"), ty: none, span: 0..0 }],
             three,
-        )).show_expr() == "Lambda([x], 3)",
+        )).show_expr() == "|x| 3",
     );
     assert(
         expr(Lambda(
             [LambdaParam { binding: Name("x"), ty: some(i64_ty), span: 0..0 }],
             three,
-        )).show_expr() == "Lambda([x: i64], 3)",
+        )).show_expr() == "|x: i64| 3",
     );
+    assert(expr(KwArg("sep", three, false)).show_expr() == "sep=3");
+    assert(expr(KwArg("sep", ident("o"), true)).show_expr() == "sep?=o");
+    assert(expr(Projection(ident("xs"), "f", some([three]))).show_expr() == "xs$f(3)");
+    assert(expr(Projection(ident("xs"), "name", none)).show_expr() == "xs$name");
+
+    // A template is a template: its text is escaped and each interpolation is braced.
+    let template = expr(Call(
+        Synthesized,
+        [
+            expr(Call(
+                Synthesized,
+                [expr(Str("a`")), expr(Interpolation(ident("x")))],
+                false,
+                TemplateConcat,
+            )),
+            expr(Str("b")),
+        ],
+        false,
+        TemplateConcat,
+    ));
+    assert(template.show_expr() == """`a\`{x}b`""");
 })
+
+# `{text}`, with a space inside unless there is nothing to put there: how a construct writes the
+# braces around what it holds.
+fn braced(text: str) -> str { if (text.is_empty()) { "{}" } else { `\{ {text} \}` } }
+
+# `self` with `rest` run on after it, the way statements follow one another in a block. A rest
+# that is nothing (`()`) leaves `self` as the whole of it.
+fn then(self: str, rest: Expr) -> str {
+    if (rest.kind.is_unit()) { self } else { `{self} {rest.show_expr()}` }
+}
+
+# Whether `self` is `()`.
+fn is_unit(self: ExprKind) -> bool { matches (self) { Unit } }
+
+# The statements `self` is written as in braces: `{ a; b }`, and `{}` for none.
+fn show_block(self: Expr) -> str {
+    braced(if (self.kind.is_unit()) { "" } else { self.show_expr() })
+}
+
+# `self` as the value of a match arm or a lambda: braced when it is statements, and bare when it
+# is one expression.
+fn show_branch(self: Expr) -> str {
+    match (self.kind) {
+        Let(..)
+        | Assign(..)
+        | Seq(..)
+        | LetPattern(..)
+        | LetElse(..)
+        | For(..)
+        | ForPattern(..)
+        | While(..) => self.show_block(),
+        _ => self.show_expr(),
+    }
+}
+
+# `self` as the operand of an operator, a receiver or a field read: parenthesized when it would
+# otherwise take the surrounding expression's text for its own.
+fn operand(self: Expr) -> str {
+    let loose = match (self.kind) {
+        Call(name, args, method_style, callee) => !method_style && name
+            .shown(callee)
+            .is_operator_name() && args.len() < 3 && args.is_nonempty(),
+        Range(..)
+        | Lambda(..)
+        | If(..)
+        | Match(..)
+        | IfLet(..)
+        | Let(..)
+        | Seq(..)
+        | Assign(..)
+        | Return(..)
+        | LetPattern(..)
+        | LetElse(..)
+        | Matches(..) => true,
+        _ => false,
+    };
+    if (loose) { `({self.show_expr()})` } else { self.show_expr() }
+}
+
+# The mark of a set literal's order: `#{..}` promises none, `#>{..}` walks largest first and
+# `#<{..}`
+# smallest first.
+fn set_mark(self: SetOrder) -> str {
+    match (self) {
+        Unordered => "",
+        Desc => ">",
+        Asc => "<",
+    }
+}.test({
+    assert(Unordered.set_mark() == "");
+    assert(Desc.set_mark() == ">");
+    assert(Asc.set_mark() == "<");
+})
+
+# `self` as the inside of a string, a character or a template literal: backslash, newline and tab
+# escaped, and so is each character of `specials`, the ones that end or open something there.
+fn escaped(self: str, specials: str) -> str { self$escape_char(specials).join() }.test({
+    assert("plain".escaped(`"`) == "plain");
+    assert(`a"b`.escaped(`"`) == """a\"b""");
+    assert(`a"b`.escaped("'") == `a"b`);
+    assert("a\\b\nc\td".escaped("") == """a\\b\nc\td""");
+    assert("{x}".escaped("`{") == """\{x}""");
+})
+
+fn escape_char(self: char, specials: str) -> str {
+    if (self == '\\') { return """\\"""; };
+    if (self == '\n') { return """\n"""; };
+    if (self == '\t') { return """\t"""; };
+    let text = `{self}`;
+    if (specials.contains(text)) { `\\{text}` } else { text }
+}
+
+# A template, as written: the segments of its concat chain, escaped, with each interpolation
+# braced.
+fn show_template(self: Expr) -> str { `\`{self.template_parts().join()}\`` }
+
+fn template_parts(self: Expr) -> str[] {
+    match (self.kind) {
+        Call(_, [value], _, TemplateInterp) | Interpolation(value) => [`\{{value.show_expr()}\}`],
+        Call(_, args, _, TemplateConcat) => args$template_parts().join(),
+        Str(s) => [s.escaped("`{")],
+        _ => [`\{{self.show_expr()}\}`],
+    }
+}
 
 # An `Expr` at an empty span — the shorthand this file's own tests are written
 # with, and the one every synthesized node uses (a template's `Str` segments,
@@ -591,7 +812,7 @@ pub fn is_ident(self: ExprKind, name: str) -> bool {
 })
 
 # One match arm as `pattern => body`.
-pub fn show_arm(self: MatchArm) -> str { `{self.pattern.show_pat()} => {self.body.show_expr()}` }
+pub fn show_arm(self: MatchArm) -> str { `{self.pattern.show_pat()} => {self.body.show_branch()}` }
 
 fn show_arms(self: MatchArm[]) -> str { self$show_arm().join(sep=", ") }
 
@@ -608,18 +829,37 @@ fn shown(self: CallName, callee: Callee) -> str {
     assert(Synthesized.shown(Builtin(Len)) == "<Len>");
 })
 
-# A call, in the spelling its `method_style` flag says was written.
-fn show_call(
-    name: str,
-    args: Expr[],
-    # Whether it was written `recv.f(..)`: the receiver is `args[0]` for a method call and an
-    # ordinary argument for a free one.
-    method_style: bool,
-) -> str {
-    if (!method_style) { return `{name}({show_exprs(args)})`; };
+# A call, in the spelling its `method_style` flag says was written, with the type arguments
+# `written` after the name (`::<i64>`, or nothing).
+fn show_call(name: str, args: Expr[], method_style: bool, callee: Callee, written: str) -> str {
+    if (callee == TemplateConcat) {
+        return Expr {
+            kind: Call(Synthesized, args, false, callee),
+            span: 0..0,
+            value_span: 0..0,
+            name_span: 0..0,
+            source: "",
+        }.show_template();
+    };
+    if (!method_style && written.is_empty() && name.is_operator_name()) {
+        match (args) {
+            [only] => {
+                return if (name == "++" || name == "--") {
+                    `{only.operand()}{name}`
+                } else {
+                    `{name}{only.operand()}`
+                };
+            },
+            [left, right] => {
+                return `{left.operand()} {name} {right.operand()}`;
+            },
+            _ => {},
+        };
+    };
+    if (!method_style) { return `{name}{written}({show_exprs(args)})`; };
     match (args.first()) {
-        some(recv) => `{recv.show_expr()}.{name}({show_exprs(args[1..])})`,
-        none => `{name}({show_exprs(args)})`,
+        some(recv) => `{recv.operand()}.{name}{written}({show_exprs(args[1..])})`,
+        none => `{name}{written}({show_exprs(args)})`,
     }
 }
 
@@ -630,16 +870,6 @@ fn show_opt_expr(self: Expr?) -> str { self$show_expr().value_or("") }
 # `: T` when a binding or a lambda parameter was annotated, and nothing when it
 # was not — so the dump reads like the source did.
 fn show_ann(self: SuperType?) -> str { self.map(|t| `: {t.type_text()}`).value_or("") }
-
-# The capture list of a lambda in a dump: nothing when there is none, else `, [mut a, mut b = 0]`.
-fn show_captures(self: Capture[]) -> str {
-    if (self.is_empty()) { return ""; };
-    let shown = self.map(|c| match (c.init) {
-        some(init) => `mut {c.name} = {init.show_expr()}`,
-        none => `mut {c.name}`,
-    });
-    `, [{shown.join(sep=", ")}]`
-}
 
 fn show_lambda_param(self: LambdaParam) -> str {
     `{self.binding.show_binding()}{show_ann(self.ty)}`
@@ -1175,7 +1405,7 @@ pub struct Read { field: str, base: str }
 pub fn descendants(self: Expr) -> Expr[] { [self, ..self.subexprs()$descendants().join()] }.test({
     assert(ident("x").descendants() == [ident("x")]);
     let call = expr(Call(Spelled("f"), [ident("a"), expr(Try(ident("b")))], false, Unresolved));
-    assert(call.descendants()$show_expr() == ["f(a, Try(b))", "a", "Try(b)", "b"]);
+    assert(call.descendants()$show_expr() == ["f(a, b?)", "a", "b?", "b"]);
 })
 
 # `self` and every expression under it whose kind is the case `arm`, outermost first. The case
@@ -1189,7 +1419,7 @@ pub fn descendants_of_kind<A: arm of ExprKind>(self: Expr) -> Expr<A>[] {
 }.test({
     let call = expr(Call(Spelled("f"), [ident("a"), expr(Try(ident("b")))], false, Unresolved));
     assert(call.descendants_of_kind::<Ident>()$show_expr() == ["a", "b"]);
-    assert(call.descendants_of_kind::<Try>()$show_expr() == ["Try(b)"]);
+    assert(call.descendants_of_kind::<Try>()$show_expr() == ["b?"]);
     assert(call.descendants_of_kind::<Num>().is_empty());
     // The kind of each is taken apart as the one case.
     let Expr { kind, source } = call.descendants_of_kind::<Try>()[0]?;
@@ -1205,7 +1435,7 @@ pub fn mutable_bindings(self: Expr) -> Expr<Let>[] {
 }.test({
     let kept = expr(Let("a", none, ident("x"), ident("a"), mutable=true));
     let wrapped = expr(Let("b", none, kept, ident("b")));
-    assert(wrapped.mutable_bindings()$show_expr() == ["Mut(a, x, a)"]);
+    assert(wrapped.mutable_bindings()$show_expr() == ["mut a = x; a"]);
     assert(ident("x").mutable_bindings().is_empty());
 })
 
