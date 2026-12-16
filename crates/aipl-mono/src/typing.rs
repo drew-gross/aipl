@@ -329,7 +329,9 @@ impl<'a> TypeValidator<'a> {
                 cases.retain(|(c, _)| c != excluded);
                 Some(cases)
             }
-            Type::Without(base, Exclusion::EmptyArray) => self.cases_of(base),
+            Type::Without(base, Exclusion::EmptyArray | Exclusion::ArmCase(_)) => {
+                self.cases_of(base)
+            }
             // `C throughout` also leaves out `C` of the type itself.
             Type::Without(base, Exclusion::Throughout(excluded)) => {
                 let mut cases = self.cases_of(base)?;
@@ -421,6 +423,16 @@ impl TypeValidator<'_> {
             Type::Case(v) => match &**v {
                 Type::TypeVar(_) => Ok(()),
                 Type::Named(n) if self.variant_cases(n).is_some() => Ok(()),
+                // `Case<A>`, `A` an arm parameter: the case `A` stands for, as a value. It is
+                // `V` less the cases `A` excludes, and which they are is settled by the call.
+                Type::Without(base, Exclusion::NamedCase(n))
+                    if matches!(&**base, Type::TypeVar(_))
+                        && type_params
+                            .iter()
+                            .any(|p| p.strip_prefix('$') == Some(n.as_str())) =>
+                {
+                    Ok(())
+                }
                 other => Err(Error::msg(format!(
                     "{ctx}: Case<{}> — a case belongs to a variant, and {} is not one",
                     aipl_syntax::type_name(other),
@@ -487,7 +499,12 @@ impl TypeValidator<'_> {
                     // type parameter is let through for the same reason as
                     // above, and an exclusion already made leaves nothing to
                     // exclude twice.
-                    (Exclusion::NamedCase(_) | Exclusion::Throughout(_), Type::TypeVar(_)) => Ok(()),
+                    (
+                        Exclusion::NamedCase(_) | Exclusion::Throughout(_) | Exclusion::ArmCase(_),
+                        Type::TypeVar(_),
+                    ) => Ok(()),
+                    // The case an arm parameter stands for is settled by the call.
+                    (Exclusion::ArmCase(_), _) => Ok(()),
                     // `V without C throughout`: the base is a struct or variant, and `C` is a
                     // case something in it can hold.
                     (Exclusion::Throughout(case), other) => {

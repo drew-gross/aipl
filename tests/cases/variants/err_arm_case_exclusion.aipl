@@ -1,0 +1,14 @@
+variant Shape = Circle(r: i64) | Square(side: i64) | Dot
+
+fn no_circle<V: variant, A: arm of V>(self: V, arm: Case<A>, other: V without A) -> V without A {
+    other
+}
+
+// The value handed over may be the case that was to be left out.
+fn bad(shape: Shape) -> Shape without Circle { shape.no_circle::<Circle>(Circle(1)) }
+--- check --compile ---
+error: fn "no_circle" arg 2: expected Shape without Circle, got Shape: nothing shows it is not Circle
+ --> ./tests/cases/variants/err_arm_case_exclusion.aipl:8:74
+  |
+8 | fn bad(shape: Shape) -> Shape without Circle { shape.no_circle::<Circle>(Circle(1)) }
+  |                                                                          ^^^^^^^^^

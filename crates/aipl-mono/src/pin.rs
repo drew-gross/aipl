@@ -118,6 +118,9 @@ struct Table {
     /// The refinement parameters of the calls under way, by the `$X#n` name each goes by: the
     /// case names it stands for, once a call has said.
     case_slots: HashMap<String, Option<Vec<String>>>,
+    /// The cases of each declared variant, so a refinement parameter that stands for one case can
+    /// be spelled as the case it leaves: the variant's less the ones the parameter excludes.
+    variant_cases: HashMap<String, Vec<String>>,
     /// The effect parameters of the calls under way, by the `!E#n` name each goes by: the effects
     /// it stands for, once an argument has said.
     effect_slots: HashMap<String, Option<Vec<String>>>,
@@ -242,7 +245,7 @@ impl Table {
         let mut out = Vec::new();
         let mut cur = self.follow(t);
         while let It::Without(inner, x) = cur {
-            out.extend(self.expand(x));
+            out.extend(self.expand(x, inner));
             cur = self.follow(inner);
         }
         out
@@ -262,9 +265,33 @@ impl Table {
         cur
     }
 
-    /// `x`, or the exclusions a call's refinement parameter stands for once it is settled.
-    fn expand(&self, x: &aipl_syntax::ast::Exclusion) -> Vec<aipl_syntax::ast::Exclusion> {
+    /// `x`, or the exclusions a call's refinement parameter stands for once it is settled. `base`
+    /// is what `x` is written on: an arm parameter's own case is the variant's cases less the ones
+    /// the parameter excludes, so it needs the variant to be known.
+    fn expand(
+        &self,
+        x: &aipl_syntax::ast::Exclusion,
+        base: &It,
+    ) -> Vec<aipl_syntax::ast::Exclusion> {
         use aipl_syntax::ast::Exclusion;
+        if let Exclusion::ArmCase(n) = x {
+            let mut underneath = self.follow(base);
+            while let It::Without(inner, _) = underneath {
+                underneath = self.follow(inner);
+            }
+            let (Some(Some(others)), It::Named(variant)) = (self.case_slots.get(n), underneath)
+            else {
+                return vec![x.clone()];
+            };
+            let Some(cases) = self.variant_cases.get(variant) else {
+                return vec![x.clone()];
+            };
+            return cases
+                .iter()
+                .filter(|c| !others.contains(c))
+                .map(|c| Exclusion::NamedCase(c.clone()))
+                .collect();
+        }
         let (Exclusion::NamedCase(n) | Exclusion::Throughout(n)) = x else {
             return vec![x.clone()];
         };
@@ -1276,7 +1303,14 @@ fn pinner_for<'a>(
 ) -> Pinner<'a> {
     Pinner {
         decls,
-        table: Table::default(),
+        table: Table {
+            variant_cases: decls
+                .variants
+                .iter()
+                .map(|(name, cases)| (name.clone(), cases.iter().map(|(c, _)| c.clone()).collect()))
+                .collect(),
+            ..Table::default()
+        },
         ret: It::Unit,
         rigid: type_vars.iter().map(|t| t.name.clone()).collect(),
         env: HashMap::new(),
@@ -2069,6 +2103,9 @@ impl Pinner<'_> {
                     Exclusion::Throughout(n) if self.case_names.contains_key(n) => {
                         Exclusion::Throughout(self.case_names[n].clone())
                     }
+                    Exclusion::ArmCase(n) if self.case_names.contains_key(n) => {
+                        Exclusion::ArmCase(self.case_names[n].clone())
+                    }
                     other => other.clone(),
                 };
                 It::Without(Box::new(go(self, t)?), x)
@@ -2229,7 +2266,7 @@ impl Pinner<'_> {
             TExprKind::ArrayLit(items) => match x {
                 Exclusion::EmptyArray => !items.is_empty(),
                 Exclusion::Throughout(c) => items.iter().all(|item| self.clean_of(item, c)),
-                Exclusion::NamedCase(_) => false,
+                Exclusion::NamedCase(_) | Exclusion::ArmCase(_) => false,
             },
             _ => match x {
                 Exclusion::NamedCase(d) => {
@@ -2241,7 +2278,9 @@ impl Pinner<'_> {
                 Exclusion::Throughout(c) => {
                     self.type_is_clean_of(&e.ty, c) || self.shows_throughout(e, c)
                 }
-                Exclusion::EmptyArray => excluded_by(&self.table.exclusions(&e.ty), x),
+                Exclusion::EmptyArray | Exclusion::ArmCase(_) => {
+                    excluded_by(&self.table.exclusions(&e.ty), x)
+                }
             },
         }
     }
@@ -4681,7 +4720,7 @@ impl Pinner<'_> {
         match raw {
             It::Without(inner, x) => self
                 .table
-                .expand(&x)
+                .expand(&x, &inner)
                 .into_iter()
                 .fold(*boxed(&inner), |t, x| Type::Without(Box::new(t), x)),
             It::Opt(t) => Type::Optional(boxed(&t)),
@@ -4812,7 +4851,8 @@ impl Pinner<'_> {
             .filter_map(|x| match x {
                 aipl_syntax::ast::Exclusion::NamedCase(p)
                 | aipl_syntax::ast::Exclusion::Throughout(p) => Some(p),
-                aipl_syntax::ast::Exclusion::EmptyArray => None,
+                aipl_syntax::ast::Exclusion::EmptyArray
+                | aipl_syntax::ast::Exclusion::ArmCase(_) => None,
             })
             .filter(|p| self.domains.contains_key(p))
             .collect();
@@ -4892,6 +4932,7 @@ impl Pinner<'_> {
         &mut self,
         ret: It,
         arm: &Expr,
+        arm_ty: &It,
         builtin: &str,
         variant: &It,
     ) -> Res<It> {
@@ -4901,8 +4942,10 @@ impl Pinner<'_> {
         let [matched, rest] = sides.as_slice() else {
             return Ok(It::Gen(tuple, sides));
         };
-        let matched = self.refine_collected_arms(matched.clone(), arm, builtin, variant, true)?;
-        let rest = self.refine_collected_arms(rest.clone(), arm, builtin, variant, false)?;
+        let matched =
+            self.refine_collected_arms(matched.clone(), arm, arm_ty, builtin, variant, true)?;
+        let rest =
+            self.refine_collected_arms(rest.clone(), arm, arm_ty, builtin, variant, false)?;
         Ok(It::Gen(tuple, vec![matched, rest]))
     }
 
@@ -4912,6 +4955,9 @@ impl Pinner<'_> {
         &mut self,
         ret: It,
         arm: &Expr,
+        // The type of the argument that is the case: a refinement parameter's (`Case<A>`) says
+        // which case it is when the argument names no constructor.
+        arm_ty: &It,
         builtin: &str,
         variant: &It,
         of_the_case: bool,
@@ -4955,6 +5001,32 @@ impl Pinner<'_> {
         } else {
             return Ok(ret);
         };
+        // A case that is itself a refinement parameter's (`arm: Case<A>`) names no constructor, but
+        // its type says what it is: the elements that are `A`, or every other case.
+        let mut named: Vec<String> = Vec::new();
+        let It::Case(written) = self.table.shallow(arm_ty) else {
+            return reject("a case argument is not a `Case<..>`", &arm.span);
+        };
+        let mut cur = self.table.chase(&written);
+        while let It::Without(inner, x) = cur {
+            if let aipl_syntax::ast::Exclusion::NamedCase(n) = &x {
+                if self.domains.contains_key(n) || self.table.case_slots.contains_key(n) {
+                    named.push(n.clone());
+                }
+            }
+            cur = self.table.chase(&inner);
+        }
+        if !named.is_empty() {
+            let refined = named.iter().fold(elem, |acc, n| {
+                let x = if of_the_case {
+                    aipl_syntax::ast::Exclusion::NamedCase(n.clone())
+                } else {
+                    aipl_syntax::ast::Exclusion::ArmCase(n.clone())
+                };
+                It::Without(Box::new(acc), x)
+            });
+            return Ok(wrap(rebuild(refined)));
+        }
         let elem_ty = self.table.resolve(&elem).to_type();
         let view = TypeView::new(self.decls);
         // Inside a generic body the variant is a type variable and has no cases to name.
@@ -6933,7 +7005,8 @@ impl Pinner<'_> {
         };
         if *callee == Callee::PartitionArms {
             if let It::Case(variant) = self.table.shallow(&ptys[1]) {
-                let ret = self.refine_partitioned_arms(ret, &args[1], name, &variant)?;
+                let ret =
+                    self.refine_partitioned_arms(ret, &args[1], &typed_args[1].ty, name, &variant)?;
                 return Ok(self.node(
                     K::Call {
                         callee: emitted,
@@ -6962,7 +7035,14 @@ impl Pinner<'_> {
                 };
                 // `reject_arms` keeps what is not the case; the others, what is.
                 let of_the_case = *callee != Callee::RejectArms;
-                self.refine_collected_arms(ret, &args[i], name, &variant, of_the_case)?
+                self.refine_collected_arms(
+                    ret,
+                    &args[i],
+                    &typed_args[i].ty,
+                    name,
+                    &variant,
+                    of_the_case,
+                )?
             }
             None => ret,
         };
@@ -7250,13 +7330,43 @@ impl Pinner<'_> {
             };
             if let It::Case(variant) = self.table.shallow(expected) {
                 // The case is a tag: what its variant is refined to is no part of it.
+                let written = variant.clone();
                 let (built, variant) = (self.table.shallow(&built), self.table.shallow(&variant));
                 self.agree(&built, &variant)
                     .map_err(|m| Failure::Rejected(Error::at(m, arg.span.clone())))?;
+                self.settle_arm_from_constructor(&written, &built, arg);
             }
             typed.ty = expected.clone();
         }
         Ok(typed)
+    }
+
+    /// A constructor given where `Case<A>` is wanted, `A` an arm parameter nothing has settled, says
+    /// which case `A` stands for: the one the constructor names, which excludes every other case of
+    /// `built`.
+    fn settle_arm_from_constructor(&mut self, variant: &It, built: &It, ctor: &Expr) {
+        let Some((case, _)) = aipl_syntax::ctor_ref_case(ctor) else {
+            return;
+        };
+        let bare = case.split('@').next().unwrap_or(case).to_string();
+        let It::Named(name) = self.table.shallow(built) else {
+            return;
+        };
+        let Some(cases) = self.table.variant_cases.get(&name).cloned() else {
+            return;
+        };
+        let others: Vec<String> = cases.into_iter().filter(|c| *c != bare).collect();
+        let mut cur = self.table.chase(variant);
+        while let It::Without(inner, x) = cur {
+            if let aipl_syntax::ast::Exclusion::NamedCase(n) = &x {
+                if matches!(self.table.case_slots.get(n), Some(None)) {
+                    self.table
+                        .case_slots
+                        .insert(n.clone(), Some(others.clone()));
+                }
+            }
+            cur = self.table.chase(&inner);
+        }
     }
 
     fn arg_inner(&mut self, arg: &Expr, expected: &It) -> Res<TExpr<It>> {
@@ -7541,9 +7651,10 @@ fn case_domains(sig: &aipl_syntax::ast::Signature) -> Result<HashMap<String, Str
         out: &mut HashMap<String, String>,
     ) {
         match t {
-            Type::Without(base, aipl_syntax::ast::Exclusion::NamedCase(n))
-                if params.contains(n) =>
-            {
+            Type::Without(
+                base,
+                aipl_syntax::ast::Exclusion::NamedCase(n) | aipl_syntax::ast::Exclusion::ArmCase(n),
+            ) if params.contains(n) => {
                 match aipl_syntax::unrefined(base) {
                     Type::Named(v) => {
                         out.entry(n.clone()).or_insert_with(|| v.clone());
@@ -7682,7 +7793,10 @@ impl crate::match_check::MatchInfo for TypeView<'_> {
                 cases.retain(|(c, _)| c != excluded);
                 Some(cases)
             }
-            Type::Without(base, aipl_syntax::ast::Exclusion::EmptyArray) => self.cases_of(base),
+            Type::Without(
+                base,
+                aipl_syntax::ast::Exclusion::EmptyArray | aipl_syntax::ast::Exclusion::ArmCase(_),
+            ) => self.cases_of(base),
             // `V without C throughout` has the cases of `V` less `C`, and each payload is
             // refined the same way.
             Type::Without(base, aipl_syntax::ast::Exclusion::Throughout(excluded)) => {

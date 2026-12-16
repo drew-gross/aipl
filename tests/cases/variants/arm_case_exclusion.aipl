@@ -1,0 +1,38 @@
+# `V without A`, with `A: arm of V`, leaves out the one case `A` stands for, where the bare `A`
+# is every other case. `arm: Case<A>` is that case as a value, written at a call as a type
+# argument, and a collection made with it is typed by it inside the generic body.
+
+import { equal as ==, is_empty, reject_arms } from builtins;
+
+variant Shape = Circle(r: i64) | Square(side: i64) | Dot
+
+// What a value without the case written is held to.
+fn no_circle<V: variant, A: arm of V>(self: V, arm: Case<A>, other: V without A) -> V without A {
+    other
+}.test({
+    let shape: Shape = Dot;
+    assert(shape.no_circle::<Circle>(Dot) == Dot);
+})
+
+fn side_of(self: Shape without Square) -> i64 {
+    match (self) {
+        Circle(r) => r,
+        Dot => 0,
+    }
+}.test({
+    assert(Circle(3).side_of() == 3);
+})
+
+// The result of the call goes where a value without that case is wanted.
+fn without_square(shape: Shape) -> i64 { shape.no_circle::<Square>(Dot).side_of() }.test({
+    assert(without_square(Circle(1)) == 0);
+})
+
+// The elements `reject_arms` keeps are typed by the case the parameter stands for, inside the body.
+fn others<V: variant, A: arm of V>(self: V[], arm: Case<A>) -> (V without A)[] {
+    self.reject_arms(arm)
+}.test({
+    let shapes = [Circle(1), Square(2), Dot];
+    assert(shapes.others::<Square>() == [Circle(1), Dot]);
+    assert(shapes.others::<Circle>().is_empty() == false);
+})

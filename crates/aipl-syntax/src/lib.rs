@@ -1508,6 +1508,12 @@ pub mod ast {
         /// anything it holds that can itself hold one. Last in the enum so an
         /// artifact built before it decodes as it did.
         Throughout(String),
+        /// `V without A`, where `A` is an arm parameter (`<A: arm of V>`): the one case `A`
+        /// stands for, which is what is left of `V` once the cases `A` excludes are gone.
+        /// Rust-only: it is read off a written `V without A` in a signature, so no source
+        /// spells another exclusion this way. Last in the enum so an artifact built before it
+        /// decodes as it did.
+        ArmCase(String),
     }
 
     impl Exclusion {
@@ -1517,6 +1523,7 @@ pub mod ast {
                 Exclusion::EmptyArray => "[]".to_string(),
                 Exclusion::NamedCase(name) => name.clone(),
                 Exclusion::Throughout(name) => format!("{name} throughout"),
+                Exclusion::ArmCase(name) => name.clone(),
             }
         }
     }
@@ -2745,6 +2752,8 @@ pub fn flex_fit(
             // What `C throughout` asks of everything a value holds is the
             // pinner's to check; no literal is granted it here.
             ast::Exclusion::Throughout(_) => Ok(None),
+            // Which case an arm parameter stands for is settled by the call, not by a literal.
+            ast::Exclusion::ArmCase(_) => Ok(None),
         },
         _ => Ok(None),
     }
@@ -3723,7 +3732,7 @@ fn __builtin_try_set<T: any>(
     # What the element becomes.
     value: T,
 ) {}
-// NOTE: `all`, `grid_of`, `words`, `cartesian_product`, `count_while`, `count_if`, `find_if`, `only`, `remove_index`, `collect_arms`, `partition_arms`, `reject_arms`, `as_case`, `collect_ok`, `collect_some`, `find_index`, `find_map`, `map_join`,
+// NOTE: `all`, `grid_of`, `words`, `cartesian_product`, `count_while`, `count_if`, `find_if`, `only`, `remove_index`, `collect_arms`, `partition_arms`, `reject_arms`, `as_case`, `refine`, `collect_ok`, `collect_some`, `find_index`, `find_map`, `map_join`,
 // `reduce`, `repeat`, `split_map`, `reverse_find_map`, `nonempty_first`, `nonempty_last`, `ensure_nonempty`,
 // `is_all_whitespace`, `is_some_and`, `is_none_or`, `int_parse`, `trim_while`, `try_map`,
 // `extend_optional`, `inline_str`, `measure`, `range`, `set_map`, `difference`, `intersection`, `insert`, `parse_json`, `to_dict`, `map_to_dict`, `index`, `values`, `tuple_windows`, `union_all`, `zip`, `render`, `distinct`, `tabulate`, `pad`,

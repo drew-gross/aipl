@@ -1984,6 +1984,7 @@ pub const DOGFOOD_EMBEDDED_FILES: &[&str] = &[
     "aipl-mono/src/builtin_all.aipl",
     "aipl-mono/src/builtin_any.aipl",
     "aipl-mono/src/builtin_as_case.aipl",
+    "aipl-mono/src/builtin_refine.aipl",
     "aipl-mono/src/builtin_cartesian_product.aipl",
     "aipl-mono/src/builtin_collect_arms.aipl",
     "aipl-mono/src/builtin_partition_arms.aipl",

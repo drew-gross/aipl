@@ -1,0 +1,61 @@
+# The AIPL implementation of the `refine` builtin. The loader names this function by the canonical
+# name `__builtin_refine` (see `aipl_syntax::aipl_builtins`), so a user's
+# `shape.refine::<Circle>(|c| ..)` resolves through the ordinary generic machinery — the in-file
+# name `refine` is only for this file's own tests, which read exactly like user code.
+#
+# The call is typed more precisely than the body is written. `A: arm of V` is the case written as
+# the type argument, so the callback receives the value as that case alone (`c.r`, `let Circle(r) =
+# c;`) and has to return the variant *without* it, and so does the call: a value that was a
+# `Circle` has been turned into something else, and one that was not is passed on untouched. The
+# refinement costs nothing at run time.
+#
+# It is the building block for passes that rewrite one case of a tree away: the result of a
+# `refine` is a type that needs no arm for the case it handled.
+
+import { as_case, equal as ==, nonempty_first, reject_arms, wrapping_mul as * } from builtins;
+import { assume_nonempty } from internal;
+
+# What the tests refine.
+variant Shape = Circle(r: i64) | Square(side: i64) | Dot
+
+# What the tests hand a value without a `Circle` to.
+fn sides(self: Shape without Circle) -> i64 {
+    match (self) {
+        Square(side) => side,
+        Dot => 0,
+    }
+}.test({
+    assert(Square(4).sides() == 4);
+    assert(Dot.sides() == 0);
+})
+
+# `self` as `f` makes it when it is the case written as the type argument, and `self` otherwise:
+# `shape.refine::<Circle>(|c| Square(c.r))`. The result is `V` without that case, which is what
+# lets the rest be taken apart with no arm for it.
+#
+# See `as_case` for reading a value as one case without rewriting it.
+pub fn refine<V: variant, A: arm of V>(self: V, arm: Case<A>, f: (A) -> V without A) -> V without A {
+    if (let some(matched) = self.as_case(arm)) {
+        f(matched)
+    } else {
+        // `self` is not `arm` here, so `reject_arms` keeps it: the array has the one element, and
+        // is not tested for it.
+        [self].reject_arms(arm).assume_nonempty().nonempty_first()
+    }
+}.test({
+    // The case written is rewritten, with its payload at hand.
+    assert(Circle(3).refine::<Circle>(|c| Square(c.r * 2)) == Square(6));
+    assert(Circle(3).refine::<Circle>(|c| Dot) == Dot);
+    // Any other case is passed on as it was.
+    assert(Square(5).refine::<Circle>(|c| Dot) == Square(5));
+    assert(Dot.refine::<Circle>(|c| Dot) == Dot);
+    // The free-call form is the same call.
+    assert(refine::<Circle>(Circle(1), |c| Dot) == Dot);
+    // The result needs no arm for what was refined.
+    let shape: Shape = Circle(2);
+    assert(shape.refine::<Circle>(|c| Square(c.r)).sides() == 2);
+    let other: Shape = Square(7);
+    assert(other.refine::<Circle>(|c| Dot).sides() == 7);
+    // A case without a payload is refined the same way.
+    assert(Dot.refine::<Dot>(|d| Square(1)) == Square(1));
+})

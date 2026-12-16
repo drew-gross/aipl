@@ -294,6 +294,14 @@ fn function(v: &FfiValue) -> R<ast::Function> {
     params.extend(each(field(declared, "keywords")?, param)?);
     let mut return_ty = maybe(field(sig, "return_ty")?, ty)?;
     for (arm, of) in &arms {
+        // `V without A` written in the signature leaves out the one case `A` stands for, which is
+        // not what the bare `A` below stands for (every other case).
+        for p in &mut params {
+            written_exclusion_is_the_case(&mut p.ty, arm);
+        }
+        if let Some(r) = &mut return_ty {
+            written_exclusion_is_the_case(r, arm);
+        }
         let stands_for = ast::Type::Without(
             Box::new(ast::Type::TypeVar(of.clone())),
             ast::Exclusion::NamedCase(arm.clone()),
@@ -320,6 +328,36 @@ fn function(v: &FfiValue) -> R<ast::Function> {
         body: expr(field(v, "body")?)?,
         doc: maybe(field(v, "doc")?, text)?,
     })
+}
+
+/// `t` with every `without A` written on it, `A` being the arm parameter `arm`, read as leaving out
+/// the case `A` stands for.
+fn written_exclusion_is_the_case(t: &mut ast::Type, arm: &str) {
+    use ast::Type as T;
+    match t {
+        T::Without(i, x) => {
+            if matches!(x, ast::Exclusion::NamedCase(n) if n == arm) {
+                *x = ast::Exclusion::ArmCase(arm.to_string());
+            }
+            written_exclusion_is_the_case(i, arm)
+        }
+        T::Case(i) | T::Optional(i) | T::Array(i) | T::Set(i, _) => {
+            written_exclusion_is_the_case(i, arm)
+        }
+        T::Dict(a, b) | T::Result(a, b) => {
+            written_exclusion_is_the_case(a, arm);
+            written_exclusion_is_the_case(b, arm);
+        }
+        T::Fn(ps, r, _, _) => {
+            ps.iter_mut()
+                .for_each(|p| written_exclusion_is_the_case(p, arm));
+            written_exclusion_is_the_case(r, arm);
+        }
+        T::Tuple(es) | T::Generic(_, es) => es
+            .iter_mut()
+            .for_each(|e| written_exclusion_is_the_case(e, arm)),
+        _ => {}
+    }
 }
 
 /// `t` with every use of the type variable `name` written as `with`.
