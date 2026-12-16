@@ -357,13 +357,12 @@ pub variant ExprKind =
     # is the checker's to decide, from the position it sits in, and a literal has to be
     # rounded once, to the width it lands at.
     | FloatLit(str)
-    # `receiver$name` and `receiver$name(args)`: the field read, or the method called, on each
-    # element of `receiver`. Written syntax, kept as it was written so the lints see the
-    # projection rather than the `map` and lambda it means; `desugar.aipl` lowers it to
-    # `receiver.map(|element| element.name)` and nothing downstream of it ever sees the node. The
-    # projection's `name_span` is the step's name.
-    | FieldProjection(receiver: Expr, name: str)
-    | MethodProjection(receiver: Expr, name: str, args: Expr[])
+    # `receiver$name` and `receiver$name(args)`: the field read (`args` is `none`), or the method
+    # called (`args` is `some`), on each element of `receiver`. Written syntax, kept as it was
+    # written so the lints see the projection rather than the `map` and lambda it means;
+    # `desugar.aipl` lowers it to `receiver.map(|element| element.name)` and nothing downstream of
+    # it ever sees the node. The projection's `name_span` is the step's name.
+    | Projection(receiver: Expr, name: str, args: Expr[]?)
     # The `{e}` of a template, as written, so the lints see an interpolation rather than the
     # `__template_interp` call (`to_str` under another name) it means; `desugar.aipl` lowers it
     # to that call and nothing downstream of it ever sees the node.
@@ -473,8 +472,10 @@ pub fn show_expr(self: Expr) -> str {
         Range(start, end) => `{start.show_expr()}..{end.show_expr()}`,
         Matches(e, arms) => `Matches({e.show_expr()}, [{show_arms(arms)}])`,
         Continue => "Continue",
-        FieldProjection(receiver, name) => `{receiver.show_expr()}${name}`,
-        MethodProjection(receiver, name, args) => `{receiver.show_expr()}${name}({show_exprs(args)})`,
+        Projection(receiver, name, args) => match (args) {
+            none => `{receiver.show_expr()}${name}`,
+            some(arguments) => `{receiver.show_expr()}${name}({show_exprs(arguments)})`,
+        },
         ForPattern(binding, iterable, body, index) => match (index) {
             some(i) => `ForPattern([{i}], {binding.show_binding()}, {iterable.show_expr()}, {body.show_expr()})`,
             none => `ForPattern({binding.show_binding()}, {iterable.show_expr()}, {body.show_expr()})`,
@@ -818,8 +819,7 @@ pub fn mapped<X: cases>(
             }
             Matches(f(scrutinee), arms)
         },
-        FieldProjection(receiver, name) => FieldProjection(f(receiver), name),
-        MethodProjection(receiver, name, args) => MethodProjection(f(receiver), name, args.map(f)),
+        Projection(receiver, name, args) => Projection(f(receiver), name, args$map(f)),
         ForPattern(pattern, iterable, body, index) => ForPattern(
             pattern,
             f(iterable),
@@ -934,10 +934,9 @@ pub fn subexprs(self: Expr) -> Expr[] {
         | Continue => [],
         Call(_, args, _, _) | ArrayLit(args) | SetLit(args, _) | TupleLit(args) => args,
         ProviderShim(_, args, body) => [..args, body],
-        MethodProjection(receiver, _, args) => [receiver, ..args],
+        Projection(receiver, _, args) => [receiver, ..args.value_or([])],
         Range(start, end) => [start, end],
         Field(x, _)
-        | FieldProjection(x, _)
         | Interpolation(x)
         | Try(x)
         | Return(x)
@@ -1023,10 +1022,9 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
                 children[..args.len()],
                 kid(args.len()),
             ),
-            MethodProjection(_, name, _) => MethodProjection(kid(0), name, children[1..]),
+            Projection(_, name, args) => Projection(kid(0), name, args.map(|_| children[1..])),
             Range(..) => Range(kid(0), kid(1)),
             Field(_, name) => Field(kid(0), name),
-            FieldProjection(_, name) => FieldProjection(kid(0), name),
             Interpolation(..) => Interpolation(kid(0)),
             Try(..) => Try(kid(0)),
             Return(..) => Return(kid(0)),

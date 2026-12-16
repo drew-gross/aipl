@@ -37,7 +37,6 @@ import {
     ExprKind,
     Field,
     FieldInit,
-    FieldProjection,
     FloatLit,
     For,
     ForPattern,
@@ -55,10 +54,10 @@ import {
     Match,
     MatchArm,
     Matches,
-    MethodProjection,
     Name,
     None,
     Num,
+    Projection,
     ProviderShim,
     Range,
     Return,
@@ -303,8 +302,7 @@ fn renamed_kind(kind: ExprKind, prefix: str, bound: #{str}) -> ExprKind {
         | LetPattern(..)
         | ForPattern(..)
         | ProviderShim(..)
-        | FieldProjection(..)
-        | MethodProjection(..)
+        | Projection(..)
         | Interpolation(..)
         | Range(..)
         | Matches(..) => kind,

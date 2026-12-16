@@ -57,7 +57,6 @@ import {
     ExprKind,
     Field,
     FieldInit,
-    FieldProjection,
     FloatLit,
     For,
     ForPattern,
@@ -75,9 +74,9 @@ import {
     Match,
     MatchArm,
     Matches,
-    MethodProjection,
     None,
     Num,
+    Projection,
     ProviderShim,
     Range,
     Return,
@@ -596,8 +595,7 @@ fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
         | LetPattern(..)
         | ForPattern(..)
         | ProviderShim(..)
-        | FieldProjection(..)
-        | MethodProjection(..)
+        | Projection(..)
         | Interpolation(..)
         | Range(..)
         | Matches(..)

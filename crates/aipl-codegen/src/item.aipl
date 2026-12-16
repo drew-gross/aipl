@@ -8,6 +8,7 @@ import {
     collect_some,
     equal as ==,
     is_empty,
+    is_some,
     join,
     logical_not as !,
     map,
@@ -35,7 +36,6 @@ import {
     ExprKind,
     Field,
     FieldInit,
-    FieldProjection,
     FloatLit,
     For,
     ForPattern,
@@ -51,10 +51,10 @@ import {
     LetPattern,
     Match,
     Matches,
-    MethodProjection,
     Name,
     None,
     Num,
+    Projection,
     ProviderShim,
     Range,
     Read,
@@ -669,7 +669,7 @@ pub fn own_names(self: Expr) -> #{str} {
         // A provider shim names the provider function it calls.
         ProviderShim(provider, _, _) => #{provider},
         // A projection's method is a call of it.
-        MethodProjection(_, name, _) => #{name},
+        Projection(_, name, args) => if (args.is_some()) { #{name} } else { #{} },
         Let(_, ty, _, _, _) => ty.optional_ty_names(),
         Lambda(params, _, _) => #{
             ..params$ty$optional_ty_names().union_all(),
@@ -695,7 +695,6 @@ pub fn own_names(self: Expr) -> #{str} {
         | Continue
         | If(..)
         | Field(..)
-        | FieldProjection(..)
         | Interpolation(..)
         | Range(..)
         | Assign(..)

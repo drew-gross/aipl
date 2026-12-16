@@ -67,7 +67,6 @@ import {
     Expr,
     Field,
     FieldInit,
-    FieldProjection,
     FloatLit,
     For,
     ForPattern,
@@ -85,9 +84,9 @@ import {
     Match,
     MatchArm,
     Matches,
-    MethodProjection,
     None,
     Num,
+    Projection,
     ProviderShim,
     Range,
     Return,
@@ -140,8 +139,10 @@ pub fn expr_text(self: Expr) -> str {
         Call(..) => k.call_text(""),
         TypeArgs(inner, types) => inner.type_args_text(types),
         Field(receiver, name) => `{receiver.operand_text()}.{name.slot_shown()}`,
-        FieldProjection(receiver, name) => `{receiver.operand_text()}${name.slot_shown()}`,
-        MethodProjection(receiver, name, args) => `{receiver.operand_text()}${name}({args.texts()})`,
+        Projection(receiver, name, args) => match (args) {
+            none => `{receiver.operand_text()}${name.slot_shown()}`,
+            some(arguments) => `{receiver.operand_text()}${name}({arguments.texts()})`,
+        },
         Index(receiver, index) => `{receiver.operand_text()}[{index.expr_text()}]`,
         Slice(receiver, start, end) => `{receiver.operand_text()}[{start.bound_text()}..{end.bound_text()}]`,
         Try(inner) => `{inner.operand_text()}?`,
@@ -313,8 +314,7 @@ fn is_tight(self: Expr) -> bool {
         | Unit
         | TypeArgs(..)
         | Field(..)
-        | FieldProjection(..)
-        | MethodProjection(..)
+        | Projection(..)
         | Index(..)
         | Slice(..)
         | Try(..)

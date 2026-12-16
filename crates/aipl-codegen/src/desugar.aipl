@@ -62,7 +62,6 @@ import {
     ExprKind,
     Field,
     FieldInit,
-    FieldProjection,
     For,
     ForPattern,
     Ident,
@@ -77,9 +76,9 @@ import {
     Match,
     MatchArm,
     Matches,
-    MethodProjection,
     Name,
     Num,
+    Projection,
     ProviderShim,
     Range,
     Seq,
@@ -335,21 +334,7 @@ fn lowered_expr(self: Expr) -> CoreExpr {
             let rendered = value.lowered_expr();
             core_at(Call(Synthesized, [rendered], false, TemplateInterp), rendered.span)
         },
-        FieldProjection(receiver, name) => receiver
-            .lowered_expr()
-            .projected(self, |element: CoreExpr| core_at(Field(element, name), self.span)),
-        MethodProjection(receiver, name, args) => {
-            let lowered = args$lowered_expr();
-            receiver
-                .lowered_expr()
-                .projected(
-                    self,
-                    |element: CoreExpr| core_at(
-                        Call(Spelled(name), [element, ..lowered], true, Unresolved),
-                        self.span,
-                    ),
-                )
-        },
+        Projection(receiver, name, args) => receiver.lowered_expr().projected(self, name, args),
         _ => core_with_kind(self, mapped(kind, lowered_expr)).with_binders_lowered(),
     }
 }.test({
@@ -365,18 +350,18 @@ fn lowered_expr(self: Expr) -> CoreExpr {
 
     // A projection is a `map` over a lambda whose element is named for where the projection is.
     assert(
-        expr(FieldProjection(ident("p"), "x"))
+        expr(Projection(ident("p"), "x", none))
             .lowered_expr()
             .show_expr() == "p.<Map>(Lambda([__map$0_0], __map$0_0.x))",
     );
     assert(
-        expr(MethodProjection(ident("p"), "f", [ident("a")]))
+        expr(Projection(ident("p"), "f", some([ident("a")])))
             .lowered_expr()
             .show_expr() == "p.<Map>(Lambda([__map$0_0], __map$0_0.f(a)))",
     );
 
     // The element sits where the step's name is written, so an error about it points at the name.
-    let named = expr(FieldProjection(ident("p"), "x")).named_at(5..6);
+    let named = expr(Projection(ident("p"), "x", none)).named_at(5..6);
     let Call(_, arguments, _, _) = named.lowered_expr().kind.as_case::<Call>()?;
     let Lambda(_, step, _) = arguments[1]?.kind.as_case::<Lambda>()?;
     assert(step.name_span == 5..6);
@@ -708,8 +693,7 @@ variant CoreExpr = Expr without (
     LetPattern,
     ForPattern,
     ProviderShim,
-    FieldProjection,
-    MethodProjection,
+    Projection,
     Interpolation,
     Range,
     Matches,
@@ -721,8 +705,7 @@ variant CoreKind = ExprKind without (
     LetPattern,
     ForPattern,
     ProviderShim,
-    FieldProjection,
-    MethodProjection,
+    Projection,
     Interpolation,
     Range,
     Matches,
@@ -734,8 +717,7 @@ variant CoreFieldInit = FieldInit without (
     LetPattern,
     ForPattern,
     ProviderShim,
-    FieldProjection,
-    MethodProjection,
+    Projection,
     Interpolation,
     Range,
     Matches,
@@ -747,23 +729,31 @@ variant CoreMatchArm = MatchArm without (
     LetPattern,
     ForPattern,
     ProviderShim,
-    FieldProjection,
-    MethodProjection,
+    Projection,
     Interpolation,
     Range,
     Matches,
     Continue,
 ) throughout
 
-# What `receiver$step` means: `receiver.map(|e| step)`, where `step` is the projection written
-# against the element `e`, which sits where the step's name is written so an error about it points
-# at the name. The element's name has a `$` in it, so no source can spell it and an argument of
-# the step can never mean it by accident; it carries the projection's span, so no two projections
-# of a function name their element alike.
-fn projected(self: CoreExpr, Expr { span, name_span }, step: (CoreExpr) -> CoreExpr) -> CoreExpr {
-    let name = `__map${span.start}_{span.end}`;
-    let element = LambdaParam { binding: Name(name), ty: none, span };
-    let body = step(core_at(Ident(name), name_span)).core_named_at(name_span);
+# What `receiver$name` and `receiver$name(args)` mean: `receiver.map(|e| e.name)` and
+# `receiver.map(|e| e.name(args))`, a field read when `args` is `none` and a method call when it is
+# `some`. `e` sits where the projection's name is written so an error about it points at the name.
+# The element's name has a `$` in it, so no source can spell it and an argument can never mean it
+# by accident; it carries the projection's span, so no two projections of a function name their
+# element alike.
+fn projected(self: CoreExpr, Expr { span, name_span }, name: str, args: Expr[]?) -> CoreExpr {
+    let element_name = `__map${span.start}_{span.end}`;
+    let element = LambdaParam { binding: Name(element_name), ty: none, span };
+    let used = core_at(Ident(element_name), name_span);
+    let step = match (args) {
+        none => core_at(Field(used, name), span),
+        some(arguments) => core_at(
+            Call(Spelled(name), [used, ..arguments$lowered_expr()], true, Unresolved),
+            span,
+        ),
+    };
+    let body = step.core_named_at(name_span);
     core_at(
         Call(Synthesized, [self, core_at(Lambda([element], body), span)], true, Builtin(Map)),
         span,

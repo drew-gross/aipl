@@ -8,9 +8,8 @@ import {
     Call,
     Expr,
     Field as FieldExpr,
-    FieldProjection,
     Index as IndexExpr,
-    MethodProjection,
+    Projection,
     Range,
     Slice,
     Spelled,
@@ -75,8 +74,8 @@ pub fn apply_suffix(recv: Expr, suf: Suffix, span: Span) -> Expr {
         Try => at(TryExpr(recv), span),
         // `recv!` is the error a result holds, as an optional.
         ErrorOf => at(Call(Synthesized, [recv], false, Builtin(ErrorOfCallee)), span),
-        MapField(name) => at(FieldProjection(recv, name.text), span).named_at(name.span),
-        MapMethod(name, args) => at(MethodProjection(recv, name.text, args), span).named_at(
+        MapField(name) => at(Projection(recv, name.text, none), span).named_at(name.span),
+        MapMethod(name, args) => at(Projection(recv, name.text, some(args)), span).named_at(
             name.span,
         ),
     }

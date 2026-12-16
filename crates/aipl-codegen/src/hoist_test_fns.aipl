@@ -43,7 +43,7 @@ import {
     Call,
     Expr,
     Ident,
-    MethodProjection,
+    Projection,
     Spelled,
     Unit,
     at,
@@ -226,10 +226,11 @@ fn rename_uses(self: Expr, renames: #{str: str}) -> Expr {
             method_style,
             Unresolved,
         ),
-        MethodProjection(receiver, name, args) => MethodProjection(
+        // A method is a call of the helper; a field is not.
+        Projection(receiver, name, some(args)) => Projection(
             receiver,
             name.renamed(renames),
-            args,
+            some(args),
         ),
         _ => self.kind,
     };
@@ -248,7 +249,7 @@ fn rename_uses(self: Expr, renames: #{str: str}) -> Expr {
     );
     // A projection's method is a call of it.
     assert(
-        expr(MethodProjection(ident("x"), "four", []))
+        expr(Projection(ident("x"), "four", some([])))
             .rename_uses(renames)
             .show_expr() == "x$__test$f$four()",
     );
