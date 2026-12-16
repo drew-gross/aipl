@@ -39,50 +39,10 @@ pub variant ResolvedType = SuperType without Named throughout
 # too (`C throughout`).
 pub variant Exclusion = EmptyArray | NamedCase(str) | Throughout(str)
 
-# The excluded value as the user writes it after `without`.
-pub fn show_exclusion(self: Exclusion) -> str {
-    match (self) {
-        EmptyArray => "[]",
-        NamedCase(name) => name,
-        Throughout(name) => `{name} throughout`,
-    }
-}.test({
-    assert(EmptyArray.show_exclusion() == "[]");
-    assert(NamedCase("Leaf").show_exclusion() == "Leaf");
-    assert(Throughout("Leaf").show_exclusion() == "Leaf throughout");
-})
-
 # How a set orders its elements: `#{T}` promises no order, `#>{T}` walks
 # largest first, `#<{T}` smallest first. The two ordered forms require an `ord`
 # element type; all three are distinct types.
 pub variant SetOrder = Unordered | Desc | Asc
-
-# The dump suffix for an order: nothing for the unordered set, so the plain
-# `Set(i64)` reads as it always has.
-pub fn show_order(self: SetOrder) -> str {
-    match (self) {
-        Unordered => "",
-        Desc => ", Desc",
-        Asc => ", Asc",
-    }
-}.test({
-    assert(Unordered.show_order() == "");
-    assert(Desc.show_order() == ", Desc");
-    assert(Asc.show_order() == ", Asc");
-})
-
-# What follows a function type's parameters, as written: ` mut !prints !reads_files`, and nothing
-# for a type that mutates nothing and performs no effect.
-fn effects_text(self: str[], mutating: bool) -> str {
-    let mut_text = if (mutating) { " mut" } else { "" };
-    `{mut_text}{self.map(|effect| ` !{effect}`).join(sep="")}`
-}.test({
-    assert([].effects_text(false) == "");
-    assert([].effects_text(true) == " mut");
-    assert(["prints"].effects_text(false) == " !prints");
-    assert(["prints", "reads_files"].effects_text(false) == " !prints !reads_files");
-    assert(["prints"].effects_text(true) == " mut !prints");
-})
 
 # A type as it is written in source: `i64[]`, `str?`, `#>{i64}`, `(i64, str) -> bool`. The
 # structural dump below keeps which way a type nested; this is the spelling a diagnostic
@@ -100,10 +60,20 @@ pub fn type_text(self: SuperType) -> str {
         Set(t, o) => `#{o.set_spelling()}\{{t.type_text()}\}`,
         Dict(k, v) => `#\{{k.type_text()}: {v.type_text()}\}`,
         Result(o, e) => `{o.suffix_operand()}!{e.suffix_operand()}`,
-        Fn(ps, r, effects, mutating) => `({ps$type_text().join(sep=", ")}){effects.effects_text(mutating)} -> {r.type_text()}`,
+        Fn(ps, r, effects, mutating) => {
+            let mutation = if (mutating) { " mut" } else { "" };
+            `({ps$type_text().join(sep=", ")}){mutation}{effects.map(|effect| ` !{effect}`).join()} -> {r.type_text()}`
+        },
         Tuple(ts) => `({ts$type_text().join(sep=", ")})`,
         Generic(n, args) => `{n}<{args$type_text().join(sep=", ")}>`,
-        Without(t, x) => `{t.type_text()} without {x.show_exclusion()}`,
+        Without(t, x) => {
+            let excluded = match (x) {
+                EmptyArray => "[]",
+                NamedCase(name) => name,
+                Throughout(name) => `{name} throughout`,
+            };
+            `{t.type_text()} without {excluded}`
+        },
     }
 }.test({
     let i64_ty: SuperType = Primitive(I64);
@@ -125,6 +95,10 @@ pub fn type_text(self: SuperType) -> str {
     assert(Generic("Box", [i64_ty]).type_text() == "Box<i64>");
     assert(Case(Named("Shape")).type_text() == "Case<Shape>");
     assert(TypeVar("").type_text() == "any");
+
+    assert(Without(Array(i64_ty), EmptyArray).type_text() == "i64[] without []");
+    assert(Without(Named("V"), NamedCase("Leaf")).type_text() == "V without Leaf");
+    assert(Without(Named("V"), Throughout("Leaf")).type_text() == "V without Leaf throughout");
 
     // A refinement binds looser than every suffix, so a suffix wraps it in parentheses.
     assert(Optional(Without(Array(i64_ty), EmptyArray)).type_text() == "(i64[] without [])?");

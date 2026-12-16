@@ -56,6 +56,7 @@ import {
     TypeVar,
     Unordered,
     promoted,
+    set_spelling,
     type_text,
 } from "./ty.aipl";
 import { to_array } from sets;
@@ -474,7 +475,7 @@ pub fn show_expr(self: Expr) -> str {
         ),
         ArrayLit(es) => `[{show_exprs(es)}]`,
         Spread(e) => `..{e.operand()}`,
-        SetLit(es, o) => `#{o.set_mark()}\{{show_exprs(es)}\}`,
+        SetLit(es, o) => `#{o.set_spelling()}\{{show_exprs(es)}\}`,
         DictLit(ps) => `#\{{ps$show_dict_entry().join(sep=", ")}\}`,
         Index(a, i) => `{a.operand()}[{i.show_expr()}]`,
         Slice(a, lo, hi) => `{a.operand()}[{show_opt_expr(lo)}..{show_opt_expr(hi)}]`,
@@ -719,21 +720,6 @@ fn operand(self: Expr) -> str {
     };
     if (loose) { `({self.show_expr()})` } else { self.show_expr() }
 }
-
-# The mark of a set literal's order: `#{..}` promises none, `#>{..}` walks largest first and
-# `#<{..}`
-# smallest first.
-fn set_mark(self: SetOrder) -> str {
-    match (self) {
-        Unordered => "",
-        Desc => ">",
-        Asc => "<",
-    }
-}.test({
-    assert(Unordered.set_mark() == "");
-    assert(Desc.set_mark() == ">");
-    assert(Asc.set_mark() == "<");
-})
 
 # `self` as the inside of a string, a character or a template literal: backslash, newline and tab
 # escaped, and so is each character of `specials`, the ones that end or open something there.
