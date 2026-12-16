@@ -27,7 +27,7 @@
             <a class="anchor" href="#item-reject_arms">reject_arms</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn reject_arms&#60;T: variant&#62;(self: T[], arm: Case&#60;T&#62;) -&#62; T[]</code></pre>
+          <pre class="signature"><code>pub fn reject_arms&#60;V: variant&#62;(self: V[], A: Case&#60;V without A&#62;) -&#62; (V without A)[]</code></pre>
 
           <div class="doc"><p>The elements of <code>self</code> that are not the case <code>arm</code>, in order. <code>arm</code> is a constructor name, payload-carrying or not: <code>shapes.reject_arms::&lt;Circle&gt;()</code>. An array with only that case gives an empty one.</p><p>See <code>collect_arms</code> for keeping the elements of a case instead, and <code>partition_arms</code> for both halves at once.</p></div>
 

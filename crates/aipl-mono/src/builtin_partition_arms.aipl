@@ -9,6 +9,7 @@
 # in either branch.
 
 import { case_of, equal as ==, is_empty, len, push } from builtins;
+import { assume_case, assume_not_case } from internal;
 
 # What the tests partition.
 variant Shape = Circle(i64) | Square(i64) | Dot
@@ -17,14 +18,17 @@ variant Shape = Circle(i64) | Square(i64) | Dot
 # `self`: `let (circles, others) = shapes.partition_arms::<Circle>();`.
 #
 # See `collect_arms` where only the elements of the case are wanted.
-pub fn partition_arms<T: variant>(self: T[], arm: Case<T>) -> (T[], T[]) {
-    mut matched: T[] = [];
-    mut rest: T[] = [];
+pub fn partition_arms<V: variant, A: arm of V>(self: V[]) -> (A[], (V without A)[]) {
+    mut matched: A[] = [];
+    mut rest: (V without A)[] = [];
     for (let x : self) {
-        if (x.case_of() == arm) {
-            set matched.push(x);
+        // The case is a value here, not a name a `match` could take, which is what the lint asks
+        // for.
+        let here = x.case_of() == A; #[allow]
+        if (here) {
+            set matched.push(x.assume_case(A));
         } else {
-            set rest.push(x);
+            set rest.push(x.assume_not_case(A));
         };
     }
     (matched, rest)

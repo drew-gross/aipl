@@ -3698,6 +3698,12 @@ fn __builtin_last<T: any>(self: T[]) -> T? { none }
 # `erase_refinements` then replaces it with its argument, which is what it is
 # at runtime.
 fn __builtin_assume_nonempty<T: any>(self: T[]) -> T[] without [] { __builtin_assume_nonempty(self) }
+# `self` as the case `arm` stands for, granted without a test — see `Callee::AssumeCase`. A
+# signature only, and erased as `assume_nonempty` is.
+fn __builtin_assume_case<V: variant, A: arm of V>(self: V, arm: Case<A>) -> A { __builtin_assume_case(self, arm) }
+# `self` as any case but the one `arm` stands for, granted without a test — see
+# `Callee::AssumeNotCase`. A signature only, and erased as `assume_nonempty` is.
+fn __builtin_assume_not_case<V: variant, A: arm of V>(self: V, arm: Case<A>) -> V without A { __builtin_assume_not_case(self, arm) }
 fn __builtin_drop_first<T: any>(self: T[]) -> T[] { self }
 fn __builtin_drop_last<T: any>(self: T[]) -> T[] { self }
 fn __builtin_drop_n<T: any>(self: T[], n: u64) -> T[] { self }
@@ -4530,9 +4536,15 @@ fn erase_assumptions(e: &mut ast::Expr) {
     for child in e.children_mut() {
         erase_assumptions(child);
     }
-    if let ast::ExprKind::Call(Callee::AssumeNonempty, args, _) = &mut e.kind {
-        if args.len() == 1 {
-            *e = args.pop().expect("one argument");
+    if let ast::ExprKind::Call(
+        Callee::AssumeNonempty | Callee::AssumeCase | Callee::AssumeNotCase,
+        args,
+        _,
+    ) = &mut e.kind
+    {
+        // The value is the first argument; `assume_case`'s second is the case it was granted as.
+        if !args.is_empty() {
+            *e = args.swap_remove(0);
         }
     }
 }

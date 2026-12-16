@@ -34,13 +34,13 @@ fn sides(self: Shape without Circle) -> i64 {
 # lets the rest be taken apart with no arm for it.
 #
 # See `as_case` for reading a value as one case without rewriting it.
-pub fn refine<V: variant, A: arm of V>(self: V, arm: Case<A>, f: (A) -> V without A) -> V without A {
-    if (let some(matched) = self.as_case(arm)) {
+pub fn refine<V: variant, A: arm of V>(self: V, f: (A) -> V without A) -> V without A {
+    if (let some(matched) = self.as_case::<A>()) {
         f(matched)
     } else {
-        // `self` is not `arm` here, so `reject_arms` keeps it: the array has the one element, and
+        // `self` is not `A` here, so `reject_arms` keeps it: the array has the one element, and
         // is not tested for it.
-        [self].reject_arms(arm).assume_nonempty().nonempty_first()
+        [self].reject_arms::<A>().assume_nonempty().nonempty_first()
     }
 }.test({
     // The case written is rewritten, with its payload at hand.

@@ -25,7 +25,7 @@
             <a class="anchor" href="#item-collect_arms_set">collect_arms_set</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn collect_arms_set&#60;T: variant&#62;(self: #{T}, arm: Case&#60;T&#62;) -&#62; #{T}</code></pre>
+          <pre class="signature"><code>pub fn collect_arms_set&#60;V: variant&#62;(self: #{V}, A: Case&#60;V without A&#62;) -&#62; #{V without A}</code></pre>
 
           <div class="doc"><p>The values of <code>self</code> that are the case <code>arm</code>.</p><p>The form of <code>collect_arms</code> for a set receiver. The checker types a call of <code>collect_arms</code> and emits this builtin for it, so no file names it but this one's own tests.</p></div>
 

@@ -99,6 +99,13 @@ pub enum Callee {
     /// refinement it introduces (`erase_refinements`), so no pass past the
     /// checker ever sees it.
     AssumeNonempty,
+    /// `assume_case(self: V, arm: Case<A>) -> A` — `self` as the case `arm` stands for, granted
+    /// without a test. Internal, for the builtins whose result is typed more precisely than
+    /// their body can show (`as_case`'s `A?`). Erased like [`Callee::AssumeNonempty`].
+    AssumeCase,
+    /// `assume_not_case(self: V, arm: Case<A>) -> V without A` — `self` as any case but the one
+    /// `arm` stands for, granted without a test. The other half of [`Callee::AssumeCase`].
+    AssumeNotCase,
     DropFirst,
     DropLast,
     DropN,
@@ -539,6 +546,8 @@ impl Callee {
         Callee::NonemptyLast,
         Callee::EnsureNonempty,
         Callee::AssumeNonempty,
+        Callee::AssumeCase,
+        Callee::AssumeNotCase,
         Callee::DropFirst,
         Callee::DropLast,
         Callee::DropN,
@@ -803,6 +812,8 @@ impl Callee {
             Callee::NonemptyLast => "__builtin_nonempty_last",
             Callee::EnsureNonempty => "__builtin_ensure_nonempty",
             Callee::AssumeNonempty => "__builtin_assume_nonempty",
+            Callee::AssumeCase => "__builtin_assume_case",
+            Callee::AssumeNotCase => "__builtin_assume_not_case",
             Callee::DropFirst => "__builtin_drop_first",
             Callee::DropLast => "__builtin_drop_last",
             Callee::DropN => "__builtin_drop_n",

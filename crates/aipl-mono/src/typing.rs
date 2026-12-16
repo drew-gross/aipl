@@ -309,6 +309,11 @@ impl<'a> TypeValidator<'a> {
         is_set_elem(t)
             || match t {
                 Type::Optional(inner) => self.is_set_member(inner),
+                // A refined element is the element it refines, whatever that is; the base is
+                // checked where it is declared.
+                Type::Without(base, _) => {
+                    matches!(&**base, Type::TypeVar(_)) || self.is_set_member(base)
+                }
                 Type::Named(n) => {
                     self.struct_fields(n).is_some() || self.variant_cases(n).is_some()
                 }
@@ -791,25 +796,6 @@ pub(crate) fn filter_signature(
     let seen = Type::TypeVar(names[names.len() - 1].to_string());
     if let Some(Type::Fn(params, ..)) = sig.params.get_mut(1).map(|p| &mut p.ty) {
         params[0] = seen;
-    }
-    sig.params[0].ty = receiver.clone();
-    sig.return_ty = Some(receiver);
-    sig
-}
-
-/// `collect_arms` over `receiver`, a set, dict or optional type of the variant `T`, with a dict's
-/// key `K` when `keyed`: the result is the receiver's type.
-pub(crate) fn collect_arms_signature(
-    array_form: &Signature,
-    receiver: Type,
-    keyed: bool,
-) -> Signature {
-    let mut sig = array_form.clone();
-    if keyed {
-        let mut key = sig.type_vars[0].clone();
-        key.name = "K".to_string();
-        key.bound = aipl_syntax::ast::Bound::Any;
-        sig.type_vars.insert(0, key);
     }
     sig.params[0].ty = receiver.clone();
     sig.return_ty = Some(receiver);

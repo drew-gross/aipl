@@ -115,6 +115,7 @@ pub(crate) fn expand_keyword_args(program: &Program, root_index: u32) -> Result<
         kw_tmps: 0,
         names: aipl_syntax::Names::new(),
         current_fn: String::new(),
+        current_arms: Vec::new(),
         keyword_uses: Vec::new(),
     };
 
@@ -144,6 +145,12 @@ pub(crate) fn expand_keyword_args(program: &Program, root_index: u32) -> Result<
                 return Ok(item.clone());
             };
             cx.current_fn = f.name.text.clone();
+            cx.current_arms = f
+                .sig
+                .arm_params
+                .iter()
+                .map(|(arm, _)| arm.clone())
+                .collect();
             // What the function holds, so the names expansion makes are unlike all of it.
             cx.names = aipl_syntax::Names::of_expr(&f.body);
             for p in &f.sig.params {
@@ -342,6 +349,9 @@ struct Expander {
     /// written in the program so far: in which function, where the name is
     /// written, which function it was passed to and for which parameter.
     current_fn: String,
+    /// The arm parameters of that function: a case written as one of them is the parameter's own
+    /// value, which the function was handed.
+    current_arms: Vec<String>,
     keyword_uses: Vec<(String, Span, String, String)>,
     fns: HashMap<String, FnKwInfo>,
     /// Memoized *expanded* default expressions per function (in keyword
@@ -777,6 +787,13 @@ impl Expander {
         ty: &Type,
         span: &Span,
     ) -> Result<String, Error> {
+        // The arm parameter of the function being expanded: its case is the value it was handed,
+        // which the function holds under the parameter's own name.
+        if let Type::TypeVar(n) | Type::Named(n) = ty {
+            if self.current_arms.contains(n) {
+                return Ok(n.clone());
+            }
+        }
         // A case of a generic variant written without its arguments is left as its name.
         if let Type::Named(n) | Type::Generic(n, _) = ty {
             if n.contains('@') {

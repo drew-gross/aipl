@@ -23,9 +23,8 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::typing::{
-    check_result_inspected, collect_arms_signature, collect_ok_dict_signature, display,
-    filter_signature, no_outer_assign, optional_map_signature, span_map_signature,
-    undeclared_effect_message, Pos, ValueForm,
+    check_result_inspected, collect_ok_dict_signature, display, filter_signature, no_outer_assign,
+    optional_map_signature, span_map_signature, undeclared_effect_message, Pos, ValueForm,
 };
 use aipl_syntax::ast::{
     Callee, Capture, Expr, ExprKind, Function, Item, Pattern, Primitive, Program, Signature, Type,
@@ -281,7 +280,14 @@ impl Table {
             }
             let (Some(Some(others)), It::Named(variant)) = (self.case_slots.get(n), underneath)
             else {
-                return vec![x.clone()];
+                // A parameter settled to another parameter that is not settled itself (inside a
+                // generic body) is that parameter.
+                return match (self.case_slots.get(n), underneath) {
+                    (Some(Some(others)), It::Rigid(_)) if others.len() == 1 => {
+                        vec![Exclusion::ArmCase(others[0].clone())]
+                    }
+                    _ => vec![x.clone()],
+                };
             };
             let Some(cases) = self.variant_cases.get(variant) else {
                 return vec![x.clone()];
@@ -371,6 +377,10 @@ impl Table {
     /// yet, to the cases `given` excludes.
     fn bind_open_slots(&mut self, given: &It, wanted: &It) {
         use aipl_syntax::ast::Exclusion;
+        // A case value's refinement is the refinement of the variant it is a case of.
+        if let (It::Case(g), It::Case(w)) = (self.chase(given), self.chase(wanted)) {
+            return self.bind_open_slots(&g, &w);
+        }
         let have = self.exclusions(given);
         let mut cur = self.chase(wanted);
         while let It::Without(inner, x) = cur {
@@ -4926,29 +4936,6 @@ impl Pinner<'_> {
         }
     }
 
-    /// The type of `xs.partition_arms::<Circle>()`: the array of the elements that are the case,
-    /// and the array of those that are not, each typed as the variant less what it cannot hold.
-    fn refine_partitioned_arms(
-        &mut self,
-        ret: It,
-        arm: &Expr,
-        arm_ty: &It,
-        builtin: &str,
-        variant: &It,
-    ) -> Res<It> {
-        let It::Gen(tuple, sides) = self.table.shallow(&ret) else {
-            return Ok(ret);
-        };
-        let [matched, rest] = sides.as_slice() else {
-            return Ok(It::Gen(tuple, sides));
-        };
-        let matched =
-            self.refine_collected_arms(matched.clone(), arm, arm_ty, builtin, variant, true)?;
-        let rest =
-            self.refine_collected_arms(rest.clone(), arm, arm_ty, builtin, variant, false)?;
-        Ok(It::Gen(tuple, vec![matched, rest]))
-    }
-
     /// `ret`, a collection of the variant, with its elements typed as the case `arm` names where
     /// `of_the_case`, and as every other case where not.
     fn refine_collected_arms(
@@ -7003,22 +6990,6 @@ impl Pinner<'_> {
             }
             _ => ret,
         };
-        if *callee == Callee::PartitionArms {
-            if let It::Case(variant) = self.table.shallow(&ptys[1]) {
-                let ret =
-                    self.refine_partitioned_arms(ret, &args[1], &typed_args[1].ty, name, &variant)?;
-                return Ok(self.node(
-                    K::Call {
-                        callee: emitted,
-                        type_args,
-                        args: typed_args,
-                        method_style,
-                    },
-                    ret,
-                    e,
-                ));
-            }
-        }
         let case_param = ptys.iter().position(|p| {
             let (It::Case(v), It::Arr(e) | It::Opt(e) | It::Set(e, _) | It::Dict(_, e)) =
                 (self.table.shallow(p), self.table.shallow(&ret))
@@ -7074,22 +7045,15 @@ impl Pinner<'_> {
             return Some((Callee::CollectOkDict, collect_ok_dict_signature(array_form)));
         }
         if *callee == Callee::CollectArms {
-            let var = |name: &str| Box::new(Type::TypeVar(name.to_string()));
-            let (form, receiver, key) = match self.table.shallow(receiver) {
-                It::Set(..) => (
-                    Callee::CollectArmsSet,
-                    Type::Set(var("T"), aipl_syntax::ast::SetOrder::Unordered),
-                    false,
-                ),
-                It::Dict(..) => (
-                    Callee::CollectArmsDict,
-                    Type::Dict(var("K"), var("T")),
-                    true,
-                ),
-                It::Opt(_) => (Callee::CollectArmsOptional, Type::Optional(var("T")), false),
+            // The form for each kind of receiver is a builtin of its own, with its own signature.
+            let form = match self.table.shallow(receiver) {
+                It::Set(..) => Callee::CollectArmsSet,
+                It::Dict(..) => Callee::CollectArmsDict,
+                It::Opt(_) => Callee::CollectArmsOptional,
                 _ => return None,
             };
-            return Some((form, collect_arms_signature(array_form, receiver, key)));
+            let sig = self.decls.sigs.get(form.name())?.sig.clone();
+            return Some((form, sig));
         }
         use aipl_syntax::ast::SetOrder;
         let var = |name: &str| Box::new(Type::TypeVar(name.to_string()));

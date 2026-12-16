@@ -313,6 +313,42 @@ fn function(v: &FfiValue) -> R<ast::Function> {
             replace_type_var(r, arm, &stands_for);
         }
     }
+    let mut body = expr(field(v, "body")?)?;
+    // An arm parameter the body uses as a value (`x.as_case::<A>()`, `A` itself) is a case the
+    // function needs at run time, which the call supplies: a trailing parameter named for it,
+    // before the keyword ones. A call writes the case as its type argument and the loader fills
+    // the argument in.
+    for (arm, of) in &arms {
+        // A bare `A` in an annotation inside the body is the arm type, as it is in the signature.
+        let stands_for = ast::Type::Without(
+            Box::new(ast::Type::TypeVar(of.clone())),
+            ast::Exclusion::NamedCase(arm.clone()),
+        );
+        arm_type_in_annotations(&mut body, arm, &stands_for);
+        if !names_as_value(&body, arm) {
+            continue;
+        }
+        let at = params
+            .iter()
+            .position(|p| p.default.is_some())
+            .unwrap_or(params.len());
+        params.insert(
+            at,
+            ast::Param {
+                doc: None,
+                name: arm.clone(),
+                name_span: ast::NameSpan(0..0),
+                ty: ast::Type::Case(Box::new(ast::Type::Without(
+                    Box::new(ast::Type::TypeVar(of.clone())),
+                    ast::Exclusion::NamedCase(arm.clone()),
+                ))),
+                mutable: false,
+                arity: ast::Arity::One,
+                default: None,
+                implicit_some: false,
+            },
+        );
+    }
     Ok(ast::Function {
         name: span_str(field(v, "name")?)?,
         visibility: function_visibility(v)?,
@@ -325,9 +361,45 @@ fn function(v: &FfiValue) -> R<ast::Function> {
             effects: each(field(sig, "effects")?, text)?,
             return_ty,
         },
-        body: expr(field(v, "body")?)?,
+        body,
         doc: maybe(field(v, "doc")?, text)?,
     })
+}
+
+/// `e` with the arm parameter `arm` written as the type of a `let` or a lambda parameter read as
+/// the arm type `stands_for`. A type argument (`x.as_case::<A>()`) names the case, and is left.
+fn arm_type_in_annotations(e: &mut ast::Expr, arm: &str, stands_for: &ast::Type) {
+    match &mut e.kind {
+        ast::ExprKind::Let(_, Some(t), _, _, _) => {
+            written_exclusion_is_the_case(t, arm);
+            replace_type_var(t, arm, stands_for)
+        }
+        ast::ExprKind::Lambda(params, _, _) => {
+            for p in params {
+                if let Some(t) = &mut p.ty {
+                    written_exclusion_is_the_case(t, arm);
+                    replace_type_var(t, arm, stands_for);
+                }
+            }
+        }
+        _ => {}
+    }
+    for child in e.children_mut() {
+        arm_type_in_annotations(child, arm, stands_for);
+    }
+}
+
+/// Whether `e` reads the arm parameter `arm` as a value: `arm` itself, or written as the type
+/// argument of a call (`x.as_case::<A>()`).
+fn names_as_value(e: &ast::Expr, arm: &str) -> bool {
+    let named = match &e.kind {
+        ast::ExprKind::Ident(n) => n == arm,
+        ast::ExprKind::TypeArgs(_, tys) => tys
+            .iter()
+            .any(|t| matches!(t, ast::Type::TypeVar(n) | ast::Type::Named(n) if n == arm)),
+        _ => false,
+    };
+    named || e.children().any(|c| names_as_value(c, arm))
 }
 
 /// `t` with every `without A` written on it, `A` being the arm parameter `arm`, read as leaving out

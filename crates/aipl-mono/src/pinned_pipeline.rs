@@ -20,13 +20,14 @@ fn retarget(e: &mut TExpr<Ty>) {
     each_child_mut(e, &mut retarget);
     // The checker's view of a refined array is the array it is at run time.
     if let TExprKind::Call {
-        callee: Callee::AssumeNonempty,
+        callee: Callee::AssumeNonempty | Callee::AssumeCase | Callee::AssumeNotCase,
         args,
         ..
     } = &mut e.kind
     {
-        if args.len() == 1 {
-            *e = args.pop().expect("one argument");
+        // The value is the first argument; `assume_case`'s second is the case it was granted as.
+        if !args.is_empty() {
+            *e = args.swap_remove(0);
             return;
         }
     }

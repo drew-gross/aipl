@@ -4,11 +4,9 @@
 # through the ordinary generic machinery — the in-file name `as_case` is only for
 # this file's own tests, which read exactly like user code.
 #
-# What the body returns is a `T?`, but a call in a user's file is typed more
-# precisely than that: the checker reads the case off the constructor reference
-# passed as `arm` and types the result as an optional of `T` *without every other
-# case* — `Circle?`, the one case's own type — exactly as `collect_arms` types its
-# array. The value is the same either way, so the refinement costs nothing at run
+# `A: arm of V` is the case written as the type argument, so the result is an optional of `V`
+# *without every other case* — `Circle?`, the one case's own type — exactly as `collect_arms`
+# types its array. The value is the same either way, so the refinement costs nothing at run
 # time, and `if (let some(c) = shape.as_case::<Circle>())` hands back something a
 # `let Circle(r) = c;` takes apart with no `match`.
 #
@@ -16,17 +14,19 @@
 # `match_case_as_case` lint asks for.
 
 import { case_of, equal as ==, not_equal as != } from builtins;
+import { assume_case } from internal;
 
 # What the tests convert.
 variant Shape = Circle(i64) | Square(i64) | Dot
 
-# `self` as the case `arm`, or `none` when it is another. `arm` is a constructor
-# name, payload-carrying or not: `shape.as_case::<Circle>()`.
+# `self` as the case `A` stands for, or `none` when it is another. The case is written as a type
+# argument, a constructor name payload-carrying or not: `shape.as_case::<Circle>()`.
 #
 # See `collect_arms` for keeping the elements of an array that are one case, and
 # `case_of` for reading which case a single value is.
-pub fn as_case<T: variant>(self: T, arm: Case<T>) -> T? {
-    if (self.case_of() == arm) { some(self) } else { none }
+pub fn as_case<V: variant, A: arm of V>(self: V) -> A? {
+    // The case is a value here, not a name a `match` could take, which is what the lint asks for.
+    if (self.case_of() == A) { some(self.assume_case(A)) } else { none } #[allow]
 }.test({
     assert((Circle(1).as_case::<Circle>())? == Circle(1));
     assert(Square(2).as_case::<Circle>() == none);

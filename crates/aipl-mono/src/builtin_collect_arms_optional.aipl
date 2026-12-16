@@ -1,4 +1,4 @@
-import { case_of, equal as ==, filter } from builtins;
+import { as_case, equal as == } from builtins;
 
 # What the tests collect from.
 variant Shape = Circle(i64) | Square(i64) | Dot
@@ -8,8 +8,11 @@ variant Shape = Circle(i64) | Square(i64) | Dot
 # The form of `collect_arms` for an optional receiver. The checker types a call of `collect_arms`
 # and
 # emits this builtin for it, so no file names it but this one's own tests.
-pub fn collect_arms_optional<T: variant>(self: T?, arm: Case<T>) -> T? {
-    self.filter(|x| x.case_of() == arm)
+pub fn collect_arms_optional<V: variant, A: arm of V>(self: V?) -> A? {
+    match (self) {
+        some(x) => x.as_case::<A>(),
+        none => none,
+    }
 }.test({
     assert(some(Circle(1)).collect_arms_optional(Circle)? == Circle(1));
     assert(some(Dot).collect_arms_optional(Circle) == none);

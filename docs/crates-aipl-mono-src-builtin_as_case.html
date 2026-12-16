@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_as_case.aipl</code></h1>
 
-      <div class="module-doc"><p>The AIPL implementation of the <code>as_case</code> builtin. The loader names this function by the canonical name <code>__builtin_as_case</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>shape.as_case::&lt;Circle&gt;()</code> resolves through the ordinary generic machinery — the in-file name <code>as_case</code> is only for this file's own tests, which read exactly like user code.</p><p>What the body returns is a <code>T?</code>, but a call in a user's file is typed more precisely than that: the checker reads the case off the constructor reference passed as <code>arm</code> and types the result as an optional of <code>T</code> <em>without every other case</em> — <code>Circle?</code>, the one case's own type — exactly as <code>collect_arms</code> types its array. The value is the same either way, so the refinement costs nothing at run time, and <code>if (let some(c) = shape.as_case::&lt;Circle&gt;())</code> hands back something a <code>let Circle(r) = c;</code> takes apart with no <code>match</code>.</p><p>The shorthand for <code>match (x) { Circle(..) =&gt; some(x), _ =&gt; none }</code>, which the <code>match_case_as_case</code> lint asks for.</p></div>
+      <div class="module-doc"><p>The AIPL implementation of the <code>as_case</code> builtin. The loader names this function by the canonical name <code>__builtin_as_case</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>shape.as_case::&lt;Circle&gt;()</code> resolves through the ordinary generic machinery — the in-file name <code>as_case</code> is only for this file's own tests, which read exactly like user code.</p><p><code>A: arm of V</code> is the case written as the type argument, so the result is an optional of <code>V</code> <em>without every other case</em> — <code>Circle?</code>, the one case's own type — exactly as <code>collect_arms</code> types its array. The value is the same either way, so the refinement costs nothing at run time, and <code>if (let some(c) = shape.as_case::&lt;Circle&gt;())</code> hands back something a <code>let Circle(r) = c;</code> takes apart with no <code>match</code>.</p><p>The shorthand for <code>match (x) { Circle(..) =&gt; some(x), _ =&gt; none }</code>, which the <code>match_case_as_case</code> lint asks for.</p></div>
 
 
 
@@ -27,9 +27,9 @@
             <a class="anchor" href="#item-as_case">as_case</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn as_case&#60;T: variant&#62;(self: T, arm: Case&#60;T&#62;) -&#62; T?</code></pre>
+          <pre class="signature"><code>pub fn as_case&#60;V: variant&#62;(self: V, A: Case&#60;V without A&#62;) -&#62; (V without A)?</code></pre>
 
-          <div class="doc"><p><code>self</code> as the case <code>arm</code>, or <code>none</code> when it is another. <code>arm</code> is a constructor name, payload-carrying or not: <code>shape.as_case::&lt;Circle&gt;()</code>.</p><p>See <code>collect_arms</code> for keeping the elements of an array that are one case, and <code>case_of</code> for reading which case a single value is.</p></div>
+          <div class="doc"><p><code>self</code> as the case <code>A</code> stands for, or <code>none</code> when it is another. The case is written as a type argument, a constructor name payload-carrying or not: <code>shape.as_case::&lt;Circle&gt;()</code>.</p><p>See <code>collect_arms</code> for keeping the elements of an array that are one case, and <code>case_of</code> for reading which case a single value is.</p></div>
 
 
 
