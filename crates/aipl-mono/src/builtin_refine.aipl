@@ -12,8 +12,7 @@
 # It is the building block for passes that rewrite one case of a tree away: the result of a
 # `refine` is a type that needs no arm for the case it handled.
 
-import { as_case, equal as ==, nonempty_first, reject_arms, wrapping_mul as * } from builtins;
-import { assume_nonempty } from internal;
+import { equal as ==, wrapping_mul as * } from builtins;
 
 # What the tests refine.
 variant Shape = Circle(r: i64) | Square(side: i64) | Dot
@@ -35,12 +34,9 @@ fn sides(self: Shape without Circle) -> i64 {
 #
 # See `as_case` for reading a value as one case without rewriting it.
 pub fn refine<V: variant, A: arm of V>(self: V, f: (A) -> V without A) -> V without A {
-    if (let some(matched) = self.as_case::<A>()) {
-        f(matched)
-    } else {
-        // `self` is not `A` here, so `reject_arms` keeps it: the array has the one element, and
-        // is not tested for it.
-        [self].reject_arms::<A>().assume_nonempty().nonempty_first()
+    match (self) {
+        A(matched) => f(matched),
+        _ => self,
     }
 }.test({
     // The case written is rewritten, with its payload at hand.

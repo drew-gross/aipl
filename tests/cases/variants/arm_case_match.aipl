@@ -1,0 +1,44 @@
+# A function generic over one case of a declared variant (`<A: arm of Shape>`) can match on that
+# case: `A(found)` is the case itself, as the type `A`, and the arm after it sees the value less
+# that case, so what it returns needs no arm for it.
+
+import { equal as == } from builtins;
+
+variant Shape = Circle(r: i64) | Square(side: i64) | Dot
+
+# The sides a shape has, which no `Circle` has a say in.
+fn sides(self: Shape without Circle) -> i64 {
+    match (self) {
+        Square(side) => side,
+        Dot => 0,
+    }
+}.test({
+    assert(Square(4).sides() == 4);
+    assert(Dot.sides() == 0);
+})
+
+# `self` as `replacement` when it is the case written as the type argument, and otherwise as it is.
+pub fn replaced<A: arm of Shape>(self: Shape, replacement: Shape without A) -> Shape without A {
+    match (self) {
+        A(..) => replacement,
+        rest => rest,
+    }
+}.test({
+    assert(Circle(1).replaced::<Circle>(Dot) == Dot);
+    assert(Square(2).replaced::<Circle>(Dot) == Square(2));
+    assert(Dot.replaced::<Dot>(Square(3)) == Square(3));
+    // What it returns needs no arm for the case replaced.
+    assert(Circle(5).replaced::<Circle>(Square(6)).sides() == 6);
+    assert(Square(7).replaced::<Circle>(Dot).sides() == 7);
+})
+
+# The case itself, as a shape, with the scrutinee named in the arm that follows.
+pub fn kept<A: arm of Shape>(self: Shape) -> Shape {
+    match (self) {
+        A(found) => found,
+        _ => Dot,
+    }
+}.test({
+    assert(Circle(1).kept::<Circle>() == Circle(1));
+    assert(Square(2).kept::<Circle>() == Dot);
+})

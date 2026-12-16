@@ -12,8 +12,7 @@
 # costs nothing at run time — but a `match` on one needs no arm for the case that was
 # rejected, and the elements go wherever the variant less that case is taken.
 
-import { case_of, collect_some, equal as ==, is_empty, len, map, not_equal as != } from builtins;
-import { assume_not_case } from internal;
+import { collect_some, equal as ==, is_empty, len, map } from builtins;
 
 # What the tests reject from.
 variant Shape = Circle(i64) | Square(i64) | Dot
@@ -25,7 +24,12 @@ variant Shape = Circle(i64) | Square(i64) | Dot
 # See `collect_arms` for keeping the elements of a case instead, and `partition_arms` for
 # both halves at once.
 pub fn reject_arms<V: variant, A: arm of V>(self: V[]) -> (V without A)[] {
-    self.map(|x| if (x.case_of() != A) { some(x.assume_not_case(A)) } else { none }).collect_some()
+    self
+        .map(|x| match (x) {
+            A(..) => none,
+            _ => some(x),
+        })
+        .collect_some()
 }.test({
     // The result is typed less the case, so a `match` needs no arm for it.
     fn weight(self: Shape without Circle) -> i64 {

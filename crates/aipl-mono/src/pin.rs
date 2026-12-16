@@ -292,6 +292,13 @@ impl Table {
             let Some(cases) = self.variant_cases.get(variant) else {
                 return vec![x.clone()];
             };
+            // A parameter settled to another parameter's own case (inside a generic body) is
+            // that case: it names no case of the variant to take away.
+            if let [only] = others.as_slice() {
+                if !cases.contains(only) {
+                    return vec![Exclusion::ArmCase(only.clone())];
+                }
+            }
             return cases
                 .iter()
                 .filter(|c| !others.contains(c))
@@ -827,6 +834,10 @@ struct Pinner<'a> {
     /// The arm parameters of the calls made so far, which must have been settled by the end:
     /// the function called, the parameter, its slot and the call.
     arm_slots: Vec<(String, String, String, Span)>,
+    /// What a case written as a type argument says its variant is, to be checked once the
+    /// arguments have said what the variant is refined to: fixing it earlier would take the
+    /// refinement from the arguments.
+    written_variants: Vec<(It, It, Span)>,
     /// Generic variant constructions, whose type arguments must come from their payload, the
     /// expected type or an annotation.
     variant_constructions: Vec<Construction>,
@@ -1331,6 +1342,7 @@ fn pinner_for<'a>(
         calls: Vec::new(),
         constructions: Vec::new(),
         arm_slots: Vec::new(),
+        written_variants: Vec::new(),
         variant_constructions: Vec::new(),
         own_bounds: type_vars
             .iter()
@@ -4588,9 +4600,8 @@ impl Pinner<'_> {
                     );
                 }
                 if let Some(i) = sig.type_vars.iter().position(|tp| tp.name == *of) {
-                    self.agree(&type_args[i], &base).or_else(|m| {
-                        reject(format!("the type argument does not fit ({m})"), span)
-                    })?;
+                    self.written_variants
+                        .push((type_args[i].clone(), base, span.clone()));
                 }
                 self.table
                     .case_slots
@@ -6647,12 +6658,26 @@ impl Pinner<'_> {
                 record.from = sources(&sig.type_vars, &slots);
             }
         }
-        // Plain arguments first, so a closure is typed knowing what the others pinned.
+        // A case first, since which case a call is about is what the types of the others are
+        // written in; then plain arguments, so a closure is typed knowing what they pinned.
         let mut slots: Vec<Option<TExpr<It>>> = vec![None; args.len()];
-        for pass in 0..2 {
+        // (Each argument's turn is fixed up front: typing one can settle the type of another.)
+        let classes: Vec<usize> = args
+            .iter()
+            .enumerate()
+            .map(|(i, arg)| {
+                if matches!(arg.kind, ExprKind::Lambda(..)) {
+                    2
+                } else if matches!(self.table.shallow(&ptys[i]), It::Case(_)) {
+                    0
+                } else {
+                    1
+                }
+            })
+            .collect();
+        for pass in 0..3 {
             for (i, arg) in args.iter().enumerate() {
-                let is_closure = matches!(arg.kind, ExprKind::Lambda(..));
-                if slots[i].is_some() || is_closure != (pass == 1) {
+                if slots[i].is_some() || classes[i] != pass {
                     continue;
                 }
                 let mut typed = if sig.params[i].arity == aipl_syntax::ast::Arity::ReturnsMany {
@@ -6787,6 +6812,11 @@ impl Pinner<'_> {
             }
         }
         let typed_args: Vec<TExpr<It>> = slots.into_iter().map(|s| s.unwrap()).collect();
+        for (variable, base, span) in std::mem::take(&mut self.written_variants) {
+            let (variable, base) = (self.table.shallow(&variable), self.table.shallow(&base));
+            self.agree(&variable, &base)
+                .or_else(|m| reject(format!("the type argument does not fit ({m})"), &span))?;
+        }
         for (param, slot) in &effect_slots {
             if sig.effects.contains(param) {
                 for effect in self.table.settled_effects(std::slice::from_ref(slot)) {
@@ -7149,8 +7179,14 @@ impl Pinner<'_> {
                 // The case is a tag: what its variant is refined to is no part of it.
                 let written = variant.clone();
                 let (built, variant) = (self.table.shallow(&built), self.table.shallow(&variant));
-                self.agree(&built, &variant)
-                    .map_err(|m| Failure::Rejected(Error::at(m, arg.span.clone())))?;
+                if matches!(variant, It::Var(_)) {
+                    // Not fixed yet: the other arguments say what the variant is refined to.
+                    self.written_variants
+                        .push((built.clone(), variant.clone(), arg.span.clone()));
+                } else {
+                    self.agree(&built, &variant)
+                        .map_err(|m| Failure::Rejected(Error::at(m, arg.span.clone())))?;
+                }
                 self.settle_arm_from_constructor(&written, &built, arg);
             }
             typed.ty = expected.clone();

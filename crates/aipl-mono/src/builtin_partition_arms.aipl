@@ -8,8 +8,7 @@
 # No lint steers callers here: a loop that sorts elements into two arrays by case may do other work
 # in either branch.
 
-import { case_of, equal as ==, is_empty, len, push } from builtins;
-import { assume_case, assume_not_case } from internal;
+import { equal as ==, is_empty, len, push } from builtins;
 
 # What the tests partition.
 variant Shape = Circle(i64) | Square(i64) | Dot
@@ -22,13 +21,13 @@ pub fn partition_arms<V: variant, A: arm of V>(self: V[]) -> (A[], (V without A)
     mut matched: A[] = [];
     mut rest: (V without A)[] = [];
     for (let x : self) {
-        // The case is a value here, not a name a `match` could take, which is what the lint asks
-        // for.
-        let here = x.case_of() == A; #[allow]
-        if (here) {
-            set matched.push(x.assume_case(A));
-        } else {
-            set rest.push(x.assume_not_case(A));
+        match (x) {
+            A(found) => {
+                set matched.push(found);
+            },
+            _ => {
+                set rest.push(x);
+            },
         };
     }
     (matched, rest)

@@ -13,8 +13,7 @@
 # The shorthand for `match (x) { Circle(..) => some(x), _ => none }`, which the
 # `match_case_as_case` lint asks for.
 
-import { case_of, equal as ==, not_equal as != } from builtins;
-import { assume_case } from internal;
+import { equal as ==, not_equal as != } from builtins;
 
 # What the tests convert.
 variant Shape = Circle(i64) | Square(i64) | Dot
@@ -25,8 +24,10 @@ variant Shape = Circle(i64) | Square(i64) | Dot
 # See `collect_arms` for keeping the elements of an array that are one case, and
 # `case_of` for reading which case a single value is.
 pub fn as_case<V: variant, A: arm of V>(self: V) -> A? {
-    // The case is a value here, not a name a `match` could take, which is what the lint asks for.
-    if (self.case_of() == A) { some(self.assume_case(A)) } else { none } #[allow]
+    match (self) {
+        A(matched) => some(matched),
+        _ => none,
+    }
 }.test({
     assert((Circle(1).as_case::<Circle>())? == Circle(1));
     assert(Square(2).as_case::<Circle>() == none);

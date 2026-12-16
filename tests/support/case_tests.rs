@@ -951,6 +951,7 @@ case_tests! {
     cases_tuples_trailing_comma = "cases/tuples/trailing_comma",
     cases_tuples_vec_of_tuples = "cases/tuples/vec_of_tuples",
     cases_variants_arm_case_exclusion = "cases/variants/arm_case_exclusion",
+    cases_variants_arm_case_match = "cases/variants/arm_case_match",
     cases_variants_arm_parameter = "cases/variants/arm_parameter",
     cases_variants_arm_types = "cases/variants/arm_types",
     cases_variants_as_case = "cases/variants/as_case",

@@ -332,6 +332,9 @@ fn function(v: &FfiValue) -> R<ast::Function> {
     // function needs at run time, which the call supplies: a trailing parameter named for it,
     // before the keyword ones. A call writes the case as its type argument and the loader fills
     // the argument in.
+    for (arm, _) in &arms {
+        arm_matches(&mut body, arm, &mut 0);
+    }
     for (arm, of) in &arms {
         // A bare `A` in an annotation inside the body is the arm type, as it is in the signature.
         let stands_for = ast::Type::Without(
@@ -401,6 +404,95 @@ fn arm_type_in_annotations(e: &mut ast::Expr, arm: &str, stands_for: &ast::Type)
     for child in e.children_mut() {
         arm_type_in_annotations(child, arm, stands_for);
     }
+}
+
+/// `match (value) { A(matched) => then, rest => otherwise }`, `A` an arm parameter, as the test of
+/// the case `A` stands for: `then` sees the value as that case, and `otherwise` sees it as every
+/// other. The value is read once, and a binder (or the scrutinee itself, when it is a plain name)
+/// is the value less the case in `otherwise`. Any other match on `A` is left for the checker to
+/// refuse as an unknown constructor.
+fn arm_matches(e: &mut ast::Expr, arm: &str, counter: &mut usize) {
+    for child in e.children_mut() {
+        arm_matches(child, arm, counter);
+    }
+    let ast::ExprKind::Match(scrutinee, arms) = &mut e.kind else {
+        return;
+    };
+    let [first, second] = arms.as_mut_slice() else {
+        return;
+    };
+    let ast::Pattern::Ctor {
+        name,
+        bindings,
+        ignore_payload,
+    } = &first.pattern
+    else {
+        return;
+    };
+    if name != arm || bindings.len() > 1 || (*ignore_payload && !bindings.is_empty()) {
+        return;
+    }
+    let rest = match &second.pattern {
+        ast::Pattern::Wildcard => None,
+        ast::Pattern::Bind(name) => Some(name.clone()),
+        // A bare name is a nullary constructor until the checker finds it names none.
+        ast::Pattern::Ctor {
+            name,
+            bindings,
+            ignore_payload: false,
+        } if bindings.is_empty()
+            && name.starts_with(|c: char| c.is_lowercase() || c == '_')
+            && name != "none" =>
+        {
+            Some(name.clone())
+        }
+        _ => return,
+    };
+    let matched = bindings.first().cloned();
+    let span = e.span.clone();
+    let at = |kind| ast::Expr::new(kind, span.clone());
+    let ident = |name: &str| at(ast::ExprKind::Ident(name.to_string()));
+    let call = |callee, args| at(ast::ExprKind::Call(callee, args, false));
+    let subject = format!("$arm_subject{}", *counter);
+    *counter += 1;
+    let test = call(
+        ast::Callee::Equal,
+        vec![call(ast::Callee::CaseOf, vec![ident(&subject)]), ident(arm)],
+    );
+    let bind = |name: &str, callee, body: ast::Expr| {
+        at(ast::ExprKind::Let(
+            name.to_string(),
+            None,
+            Box::new(call(callee, vec![ident(&subject), ident(arm)])),
+            Box::new(body),
+            false,
+        ))
+    };
+    let then = match matched {
+        Some(name) => bind(&name, ast::Callee::AssumeCase, first.body.clone()),
+        None => first.body.clone(),
+    };
+    let mut otherwise = second.body.clone();
+    let narrowed = match (&rest, &scrutinee.kind) {
+        (Some(name), _) => Some(name.clone()),
+        (None, ast::ExprKind::Ident(name)) => Some(name.clone()),
+        (None, _) => None,
+    };
+    if let Some(name) = narrowed {
+        otherwise = bind(&name, ast::Callee::AssumeNotCase, otherwise);
+    }
+    let value = std::mem::replace(&mut **scrutinee, ident(&subject));
+    e.kind = ast::ExprKind::Let(
+        subject,
+        None,
+        Box::new(value),
+        Box::new(at(ast::ExprKind::If(
+            Box::new(test),
+            Box::new(then),
+            Box::new(otherwise),
+        ))),
+        false,
+    );
 }
 
 /// Whether `e` reads the arm parameter `arm` as a value: `arm` itself, or written as the type
