@@ -270,6 +270,20 @@ fn function(v: &FfiValue) -> R<ast::Function> {
     let FfiValue::Array(written) = field(sig, "type_vars")? else {
         return Err("expected an array of type parameters".to_string());
     };
+    // What each arm parameter's `of` names: a type parameter of the list, or else a declared variant.
+    let mut type_param_names: Vec<String> = Vec::new();
+    for tp in written {
+        if variant(field(tp, "bound")?)?.0 != "Arm" {
+            type_param_names.push(text(field(tp, "name")?)?);
+        }
+    }
+    let variant_of = |of: &str| -> ast::Type {
+        if type_param_names.iter().any(|n| n == of) {
+            ast::Type::TypeVar(of.to_string())
+        } else {
+            ast::Type::Named(of.to_string())
+        }
+    };
     for tp in written {
         match variant(field(tp, "bound")?)? {
             ("Arm", payload) => {
@@ -303,7 +317,7 @@ fn function(v: &FfiValue) -> R<ast::Function> {
             written_exclusion_is_the_case(r, arm);
         }
         let stands_for = ast::Type::Without(
-            Box::new(ast::Type::TypeVar(of.clone())),
+            Box::new(variant_of(of)),
             ast::Exclusion::NamedCase(arm.clone()),
         );
         for p in &mut params {
@@ -321,7 +335,7 @@ fn function(v: &FfiValue) -> R<ast::Function> {
     for (arm, of) in &arms {
         // A bare `A` in an annotation inside the body is the arm type, as it is in the signature.
         let stands_for = ast::Type::Without(
-            Box::new(ast::Type::TypeVar(of.clone())),
+            Box::new(variant_of(of)),
             ast::Exclusion::NamedCase(arm.clone()),
         );
         arm_type_in_annotations(&mut body, arm, &stands_for);
@@ -339,7 +353,7 @@ fn function(v: &FfiValue) -> R<ast::Function> {
                 name: arm.clone(),
                 name_span: ast::NameSpan(0..0),
                 ty: ast::Type::Case(Box::new(ast::Type::Without(
-                    Box::new(ast::Type::TypeVar(of.clone())),
+                    Box::new(variant_of(of)),
                     ast::Exclusion::NamedCase(arm.clone()),
                 ))),
                 mutable: false,

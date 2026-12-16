@@ -3981,10 +3981,12 @@ fn lower_effect(src: str, node: Parts, kids: Ast[]) -> Ast {
 fn lower_type_params(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
     let params = kids.try_map(|k| as_type_param(k, sp))?;
-    // `A: arm of V` is a case of `V`, so `V` has to be a variant parameter of the same list.
+
+    // `A: arm of V` is a case of `V`: a `variant` parameter of the same list, or a declared
+    // variant (a name no parameter of the list has, which the checker finds the declaration of).
     for (let param : params) {
         if (let BoundArm(of) = param.bound) {
-            if (!params.any(|other| other.name == of && other.bound == BoundVariant)) {
+            if (params.any(|other| other.name == of && other.bound != BoundVariant)) {
                 return err(ParseError {
                     message: `"{param.name}" is a case of "{of}", which is not a \`variant\` type parameter of this list`,
                     span: param.name_span,
@@ -6602,9 +6604,8 @@ pub fn aipl_parse_surface_file(src: str) -> ParsedFile!ParseFailure {
 
     // An arm parameter names a `variant` parameter of its own list.
     assert(messages("fn f<V: variant, A: arm of V>(a: V) { }").is_empty());
-    assert(messages("fn f<A: arm of V>(a: A) { }") == [
-        ```"A" is a case of "V", which is not a `variant` type parameter of this list```,
-    ]);
+    // A name the list does not have is a declared variant, left to the checker.
+    assert(messages("fn f<A: arm of Shape>(a: A) { }").is_empty());
     assert(messages("fn f<V, A: arm of V>(a: V) { }") == [
         ```"A" is a case of "V", which is not a `variant` type parameter of this list```,
     ]);

@@ -150,7 +150,7 @@
             <a class="anchor" href="#item-name_at">name_at</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$6122: Span) -&#62; str</code></pre>
+          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$6109: Span) -&#62; str</code></pre>
 
           <div class="doc"><p>The name of the variable a parameter bound as <code>self</code> is lowered to, for a parameter that starts at <code>span</code>: the name it was written with, and for a destructuring built from where it starts, which no source can spell.</p></div>
 
@@ -971,7 +971,7 @@
             <a class="anchor" href="#item-descendants_of_kind">descendants_of_kind</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn descendants_of_kind(self: Expr, arm: Case&#60;ExprKind&#62;) -&#62; Expr[]</code></pre>
+          <pre class="signature"><code>pub fn descendants_of_kind(self: Expr, A: Case&#60;ExprKind without A&#62;) -&#62; Expr&#60;ExprKind without A&#62;[]</code></pre>
 
           <div class="doc"><p><code>self</code> and every expression under it whose kind is the case <code>arm</code>, outermost first. The case is written as a type argument, as <code>collect_arms</code> takes it, and the result is typed as that case alone: <code>body.descendants_of_kind::&lt;Slice&gt;()</code> is a list of <code>Expr&lt;Slice&gt;</code>.</p></div>
 

@@ -431,7 +431,8 @@ impl TypeValidator<'_> {
                 // `Case<A>`, `A` an arm parameter: the case `A` stands for, as a value. It is
                 // `V` less the cases `A` excludes, and which they are is settled by the call.
                 Type::Without(base, Exclusion::NamedCase(n))
-                    if matches!(&**base, Type::TypeVar(_))
+                    if (matches!(&**base, Type::TypeVar(_))
+                        || matches!(&**base, Type::Named(v) if self.variant_cases(v).is_some()))
                         && type_params
                             .iter()
                             .any(|p| p.strip_prefix('$') == Some(n.as_str())) =>

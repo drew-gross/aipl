@@ -4906,153 +4906,6 @@ impl Pinner<'_> {
         Ok(())
     }
 
-    /// The type of `xs.collect_arms::<Circle>()` or `x.as_case::<Circle>()`: the array (or optional) of
-    /// the variant less every case but the one named, so a `match` on it needs that arm alone.
-    /// When `element` is a generic struct holding `variant` as a type argument: the struct's
-    /// template, its arguments and which of them is the variant. A concrete application is an
-    /// instance named for the template and its arguments (`Tagged$Shape`), which is read back
-    /// here when every argument is the variant, the one case an instance name says in full.
-    fn holds_variant(&self, element: &It, variant: &It) -> Option<(String, Vec<It>, usize)> {
-        let wanted = self.table.resolve(variant);
-        match self.table.shallow(element) {
-            It::Gen(name, args) => {
-                let i = args.iter().position(|a| self.table.resolve(a) == wanted)?;
-                Some((name, args, i))
-            }
-            It::Named(inst) => {
-                let (template, parts) = inst.split_once('$')?;
-                let declared = self.decls.generic_structs.get(template)?;
-                let It::Named(plain) = self.table.shallow(variant) else {
-                    return None;
-                };
-                let parts: Vec<&str> = parts.split('$').collect();
-                if parts.len() != declared.type_vars.len() || parts.iter().any(|p| *p != plain) {
-                    return None;
-                }
-                let args = vec![It::Named(plain); parts.len()];
-                Some((template.to_string(), args, 0))
-            }
-            _ => None,
-        }
-    }
-
-    /// `ret`, a collection of the variant, with its elements typed as the case `arm` names where
-    /// `of_the_case`, and as every other case where not.
-    fn refine_collected_arms(
-        &mut self,
-        ret: It,
-        arm: &Expr,
-        // The type of the argument that is the case: a refinement parameter's (`Case<A>`) says
-        // which case it is when the argument names no constructor.
-        arm_ty: &It,
-        builtin: &str,
-        variant: &It,
-        of_the_case: bool,
-    ) -> Res<It> {
-        let shallow = self.table.shallow(&ret);
-        let (element, wrap): (It, Box<dyn Fn(It) -> It>) = match &shallow {
-            It::Arr(elem) => ((**elem).clone(), Box::new(|t| It::Arr(Box::new(t)))),
-            It::Opt(elem) => ((**elem).clone(), Box::new(|t| It::Opt(Box::new(t)))),
-            It::Set(elem, order) => {
-                let order = *order;
-                (
-                    (**elem).clone(),
-                    Box::new(move |t| It::Set(Box::new(t), order)),
-                )
-            }
-            It::Dict(key, value) => {
-                let key = key.clone();
-                (
-                    (**value).clone(),
-                    Box::new(move |t| It::Dict(key.clone(), Box::new(t))),
-                )
-            }
-            _ => return Ok(ret),
-        };
-        // The element is the variant, or a generic struct holding it as a type argument
-        // (`Expr<ExprKind>`), whose argument is what is refined.
-        let wanted = self.table.resolve(variant);
-        let (elem, rebuild): (It, Box<dyn Fn(It) -> It>) = if self.table.resolve(&element) == wanted
-        {
-            (element, Box::new(|t| t))
-        } else if let Some((name, args, i)) = self.holds_variant(&element, variant) {
-            let slot = args[i].clone();
-            (
-                slot,
-                Box::new(move |t| {
-                    let mut args = args.clone();
-                    args[i] = t;
-                    It::Gen(name.clone(), args)
-                }),
-            )
-        } else {
-            return Ok(ret);
-        };
-        // A case that is itself a refinement parameter's (`arm: Case<A>`) names no constructor, but
-        // its type says what it is: the elements that are `A`, or every other case.
-        let mut named: Vec<String> = Vec::new();
-        let It::Case(written) = self.table.shallow(arm_ty) else {
-            return reject("a case argument is not a `Case<..>`", &arm.span);
-        };
-        let mut cur = self.table.chase(&written);
-        while let It::Without(inner, x) = cur {
-            if let aipl_syntax::ast::Exclusion::NamedCase(n) = &x {
-                if self.domains.contains_key(n) || self.table.case_slots.contains_key(n) {
-                    named.push(n.clone());
-                }
-            }
-            cur = self.table.chase(&inner);
-        }
-        if !named.is_empty() {
-            let refined = named.iter().fold(elem, |acc, n| {
-                let x = if of_the_case {
-                    aipl_syntax::ast::Exclusion::NamedCase(n.clone())
-                } else {
-                    aipl_syntax::ast::Exclusion::ArmCase(n.clone())
-                };
-                It::Without(Box::new(acc), x)
-            });
-            return Ok(wrap(rebuild(refined)));
-        }
-        let elem_ty = self.table.resolve(&elem).to_type();
-        let view = TypeView::new(self.decls);
-        // Inside a generic body the variant is a type variable and has no cases to name.
-        let Some(cases) = crate::match_check::MatchInfo::cases_of(&view, &elem_ty) else {
-            return Ok(ret);
-        };
-        let Some((case, _)) = aipl_syntax::ctor_ref_case(arm) else {
-            return reject(
-                format!(
-                    "{short:?} needs the case written as a type argument, as in \
-                     `x.{short}::<Circle>()` — a value of type `Case<..>` does not say \
-                     which case it holds until run time, so the result could not be typed by it",
-                    short = builtin.trim_start_matches("__builtin_"),
-                ),
-                &arm.span,
-            );
-        };
-        let case = case.split('@').next().unwrap_or(case);
-        if !cases.iter().any(|(c, _)| c == case) {
-            return reject(
-                format!(
-                    "{case:?} is not a case of {}",
-                    aipl_syntax::type_name(&elem_ty)
-                ),
-                &arm.span,
-            );
-        }
-        let refined = cases
-            .iter()
-            .filter(|(c, _)| (c != case) == of_the_case)
-            .fold(elem, |acc, (c, _)| {
-                It::Without(
-                    Box::new(acc),
-                    aipl_syntax::ast::Exclusion::NamedCase(c.clone()),
-                )
-            });
-        Ok(wrap(rebuild(refined)))
-    }
-
     /// A `match` is a statement or an expression by what its arms produce, and must sit where its
     /// value is discarded or used accordingly.
     fn match_kind(
@@ -6990,33 +6843,6 @@ impl Pinner<'_> {
             }
             _ => ret,
         };
-        let case_param = ptys.iter().position(|p| {
-            let (It::Case(v), It::Arr(e) | It::Opt(e) | It::Set(e, _) | It::Dict(_, e)) =
-                (self.table.shallow(p), self.table.shallow(&ret))
-            else {
-                return false;
-            };
-            let wanted = self.table.resolve(&v);
-            self.table.resolve(&e) == wanted || self.holds_variant(&e, &v).is_some()
-        });
-        let ret = match case_param {
-            Some(i) => {
-                let It::Case(variant) = self.table.shallow(&ptys[i]) else {
-                    unreachable!("found as a `Case` above")
-                };
-                // `reject_arms` keeps what is not the case; the others, what is.
-                let of_the_case = *callee != Callee::RejectArms;
-                self.refine_collected_arms(
-                    ret,
-                    &args[i],
-                    &typed_args[i].ty,
-                    name,
-                    &variant,
-                    of_the_case,
-                )?
-            }
-            None => ret,
-        };
         Ok(self.node(
             K::Call {
                 callee: emitted,
@@ -7279,6 +7105,33 @@ impl Pinner<'_> {
 
     fn arg(&mut self, arg: &Expr, expected: &It) -> Res<TExpr<It>> {
         let mut typed = self.arg_inner(arg, expected)?;
+        // A case that is only a value says which variant, not which case, so it cannot settle the
+        // arm parameter the `Case<A>` stands for.
+        if let It::Case(variant) = self.table.shallow(expected) {
+            // (A value whose own type names the arm it holds, as a generic body's `A` does, is
+            // fine.)
+            let says_which = matches!(
+                self.table.shallow(&typed.ty),
+                It::Case(inner) if matches!(self.table.chase(&inner), It::Without(..))
+            );
+            if aipl_syntax::ctor_ref_case(arg).is_none() && !says_which {
+                let mut cur = self.table.chase(&variant);
+                while let It::Without(inner, x) = cur {
+                    if let aipl_syntax::ast::Exclusion::NamedCase(n) = &x {
+                        if matches!(self.table.case_slots.get(n), Some(None)) {
+                            return reject(
+                                "the case has to be written as a type argument, as in \
+                                 `x.as_case::<Circle>()` — a value of type `Case<..>` does not say \
+                                 which case it holds until run time, so the result could not be \
+                                 typed by it",
+                                &arg.span,
+                            );
+                        }
+                    }
+                    cur = self.table.chase(&inner);
+                }
+            }
+        }
         // A constructor's name where a `Case<V>` is wanted is that case, not the constructor function.
         if matches!(self.table.shallow(expected), It::Case(_))
             && matches!(
@@ -7600,7 +7453,13 @@ fn typed_pattern_case(p: &TPattern<It>) -> Option<&str> {
 /// parameters and arm parameters, or all but the type parameters its arm parameters determine.
 fn explicit_lengths(sig: &aipl_syntax::ast::Signature) -> Vec<usize> {
     let all = sig.type_vars.len() + sig.arm_params.len();
-    let mut determined: Vec<&String> = sig.arm_params.iter().map(|(_, of)| of).collect();
+    // A declared variant is no type parameter, so nothing is left out for it.
+    let mut determined: Vec<&String> = sig
+        .arm_params
+        .iter()
+        .map(|(_, of)| of)
+        .filter(|of| sig.type_vars.iter().any(|tp| tp.name == **of))
+        .collect();
     determined.sort();
     determined.dedup();
     vec![all, all - determined.len()]

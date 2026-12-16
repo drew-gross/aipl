@@ -1,12 +1,12 @@
-# `arm of V` needs `V` to be a `variant` type parameter of the same list.
+# `arm of V`, `V` a type parameter of the same list, needs it to be a `variant` one.
 
-fn widen<A: arm of V>(x: A) -> A { x }
+fn widen<V, A: arm of V>(x: A) -> V { x }
 
 pub fn id(n: i64) -> i64 { n }
 
 --- check --compile ---
 error: "A" is a case of "V", which is not a `variant` type parameter of this list
- --> ./tests/cases/variants/err_arm_of_not_a_variant_parameter.aipl:3:10
+ --> ./tests/cases/variants/err_arm_of_not_a_variant_parameter.aipl:3:13
   |
-3 | fn widen<A: arm of V>(x: A) -> A { x }
-  |          ^
+3 | fn widen<V, A: arm of V>(x: A) -> V { x }
+  |             ^

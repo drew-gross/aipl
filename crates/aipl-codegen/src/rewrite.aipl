@@ -27,6 +27,15 @@ import {
 } from builtins;
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import {
+    Any as BoundAny,
+    Arm as BoundArm,
+    Cases as BoundCases,
+    Effects as BoundEffects,
+    Int as BoundInt,
+    Ord as BoundOrd,
+    Variant as BoundVariant,
+} from "./bound.aipl";
+import {
     BUILTINS,
     BuiltinEntry,
     BuiltinTag,
@@ -286,6 +295,15 @@ fn rewrite_type_params(self: TypeParam[], r: Resolve) -> TypeParam[] {
 
 fn rewrite_type_param(self: TypeParam, r: Resolve, all_params: TypeParam[]) -> TypeParam {
     ..self,
+    bound: match (self.bound) {
+        // `arm of V` names a variant of some file unless `V` is a parameter of the list.
+        BoundArm(of) => if (all_params.any(|param| param.name == of)) {
+            self.bound
+        } else {
+            BoundArm(r.resolved_name(of))
+        },
+        BoundAny | BoundOrd | BoundInt | BoundVariant | BoundCases | BoundEffects => self.bound,
+    },
     default: self.default$rewrite_ty(r, all_params),
 }
 

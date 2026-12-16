@@ -6,7 +6,6 @@ import {
     Span,
     as_case,
     case_name,
-    case_of,
     collect_some,
     equal as ==,
     filter,
@@ -1182,8 +1181,11 @@ pub fn descendants(self: Expr) -> Expr[] { [self, ..self.subexprs()$descendants(
 # `self` and every expression under it whose kind is the case `arm`, outermost first. The case
 # is written as a type argument, as `collect_arms` takes it, and the result is typed as that
 # case alone: `body.descendants_of_kind::<Slice>()` is a list of `Expr<Slice>`.
-pub fn descendants_of_kind(self: Expr, arm: Case<ExprKind>) -> Expr[] {
-    self.descendants().filter(|node| node.kind.case_of() == arm)
+pub fn descendants_of_kind<A: arm of ExprKind>(self: Expr) -> Expr<A>[] {
+    self
+        .descendants()
+        .map(|node| node.kind.as_case::<A>().map(|kind| Expr { ..node, kind }))
+        .collect_some()
 }.test({
     let call = expr(Call(Spelled("f"), [ident("a"), expr(Try(ident("b")))], false, Unresolved));
     assert(call.descendants_of_kind::<Ident>()$show_expr() == ["a", "b"]);
