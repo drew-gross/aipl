@@ -455,7 +455,7 @@ import {
     Unit as TyUnit,
     Unordered,
     Without as TyWithout,
-    show_ty,
+    type_text,
 } from "./ty.aipl";
 import { written_names } from "./written_names.aipl";
 
@@ -3840,9 +3840,9 @@ fn lower_embed_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let ty = as_ty(kid(kids, 0, sp)?, sp)?;
     let path_at = toks.len() - 2;
     let path_span = spans[path_at].value_or(node.tok_span());
-    if (ty.show_ty() != "str") {
+    if (ty.type_text() != "str") {
         return err(ParseError {
-            message: `an \`embed\` holds a \`str\`, not {ty.show_ty()}: no other type is taken yet`,
+            message: `an \`embed\` holds a \`str\`, not {ty.type_text()}: no other type is taken yet`,
             span: sub_span(node.children, 0, sp),
         });
     };
@@ -4950,9 +4950,9 @@ pub fn import_decl_doc(src: str) -> Doc!ParseError {
 # `parse` is `parse_cst` followed by `lower`, so this is the whole pipeline: the
 # concrete tree is built and discarded, and what comes back is a `Ty` that means
 # the same thing `aipl_parser`'s build actions mean by it. The assertions below
-# are written against `show_ty`'s structural dump rather than against a
-# re-rendering of the source, because the question a lowering has to answer is
-# which way `i64?[]` nested, and a re-rendering gives that back either way.
+# are written against the type rendered back from the `Ty`, not against the source
+# text, because the question a lowering has to answer is which way `i64?[]`
+# nested, and `i64?[]` and `i64[]?` render differently.
 pub fn lower_aipl_ty(src: str) -> Ty!ParseError {
     as_ty(parse(src, lex_lossless(src)?, aipl_grammar(), "ty")?, 0..src.len())
 }.test({
@@ -4960,7 +4960,7 @@ pub fn lower_aipl_ty(src: str) -> Ty!ParseError {
     // reads as one line whichever it is.
     fn ty_dump(src: str) -> str {
         match (lower_aipl_ty(src)) {
-            ok(t) => t.show_ty(),
+            ok(t) => t.type_text(),
             err(e) => `error: {e.message}`,
         }
     }
@@ -4974,77 +4974,73 @@ pub fn lower_aipl_ty(src: str) -> Ty!ParseError {
 
     // The suffix run, in source order — this is the assertion that says the
     // fold goes left to right and not the other way.
-    assert(ty_dump("i64?") == "Optional(i64)");
-    assert(ty_dump("i64[]") == "Array(i64)");
-    assert(ty_dump("i64?[]") == "Array(Optional(i64))");
-    assert(ty_dump("i64[]?") == "Optional(Array(i64))");
-    assert(ty_dump("i64[][]") == "Array(Array(i64))");
+    assert(ty_dump("i64?") == "i64?");
+    assert(ty_dump("i64[]") == "i64[]");
+    assert(ty_dump("i64?[]") == "i64?[]");
+    assert(ty_dump("i64[]?") == "i64[]?");
+    assert(ty_dump("i64[][]") == "i64[][]");
 
     // Sets and dicts, and a suffix on one.
-    assert(ty_dump("#{str}") == "Set(str)");
-    assert(ty_dump("#>{u64}") == "Set(u64, Desc)");
-    assert(ty_dump("#@{Tag: str}") == "Generic(__builtin_EnumDict, Tag, str)");
-    assert(ty_dump("#<{str}[]") == "Array(Set(str, Asc))");
-    assert(ty_dump("#{str: i64}") == "Dict(str, i64)");
-    assert(ty_dump("#{str: i64}[]") == "Array(Dict(str, i64))");
-    assert(ty_dump("#{i64}?") == "Optional(Set(i64))");
-    assert(ty_dump("#{str: i64[]}") == "Dict(str, Array(i64))");
+    assert(ty_dump("#{str}") == "#{str}");
+    assert(ty_dump("#>{u64}") == "#>{u64}");
+    assert(ty_dump("#@{Tag: str}") == "__builtin_EnumDict<Tag, str>");
+    assert(ty_dump("#<{str}[]") == "#<{str}[]");
+    assert(ty_dump("#{str: i64}") == "#{str: i64}");
+    assert(ty_dump("#{str: i64}[]") == "#{str: i64}[]");
+    assert(ty_dump("#{i64}?") == "#{i64}?");
+    assert(ty_dump("#{str: i64[]}") == "#{str: i64[]}");
 
     // Generic application, and `Case<V>` — the one base name that is not one.
-    assert(ty_dump("Box<i64>") == "Generic(Box, i64)");
-    assert(ty_dump("Map<str, i64>") == "Generic(Map, str, i64)");
-    assert(ty_dump("Box<T>[]") == "Array(Generic(Box, T))");
+    assert(ty_dump("Box<i64>") == "Box<i64>");
+    assert(ty_dump("Map<str, i64>") == "Map<str, i64>");
+    assert(ty_dump("Box<T>[]") == "Box<T>[]");
 
     // A grid is the builtin generic `__builtin_Grid`; `[,]` composes with the
     // other suffixes in the order written.
-    assert(ty_dump("i64[,]") == "Generic(__builtin_Grid, i64)");
-    assert(ty_dump("i64[,][]") == "Array(Generic(__builtin_Grid, i64))");
-    assert(ty_dump("i64[][,]") == "Generic(__builtin_Grid, Array(i64))");
-    assert(ty_dump("i64[,]?") == "Optional(Generic(__builtin_Grid, i64))");
-    assert(ty_dump("Case<V>") == "Case(V)");
+    assert(ty_dump("i64[,]") == "__builtin_Grid<i64>");
+    assert(ty_dump("i64[,][]") == "__builtin_Grid<i64>[]");
+    assert(ty_dump("i64[][,]") == "__builtin_Grid<i64[]>");
+    assert(ty_dump("i64[,]?") == "__builtin_Grid<i64>?");
+    assert(ty_dump("Case<V>") == "Case<V>");
     assert(ty_dump("Case<A, B>") == "error: Case<V> takes one type argument, got 2");
 
     // Results, including the void-ok form, whose ok side is unit.
-    assert(ty_dump("i64!str") == "Result(i64, str)");
-    assert(ty_dump("str[]!Error") == "Result(Array(str), Error)");
-    assert(ty_dump("!Error") == "Result((), Error)");
+    assert(ty_dump("i64!str") == "i64!str");
+    assert(ty_dump("str[]!Error") == "str[]!Error");
+    assert(ty_dump("!Error") == "()!Error");
 
     // The parenthesized forms. A function type takes any arity, a tuple needs
     // two — so the same parenthesized list is fine on the left of `->` and a
     // refusal on its own.
-    assert(ty_dump("(i64, str) -> bool") == "Fn([i64, str], bool)");
-    assert(ty_dump("(i64) -> str") == "Fn([i64], str)");
-    assert(ty_dump("() -> bool") == "Fn([], bool)");
-    assert(ty_dump("(i64) -> (str) -> bool") == "Fn([i64], Fn([str], bool))");
+    assert(ty_dump("(i64, str) -> bool") == "(i64, str) -> bool");
+    assert(ty_dump("(i64) -> str") == "(i64) -> str");
+    assert(ty_dump("() -> bool") == "() -> bool");
+    assert(ty_dump("(i64) -> (str) -> bool") == "(i64) -> (str) -> bool");
 
     // The effects a call performs sit between the parameters and the arrow. A `!` after
     // the list that no arrow follows is still a result.
-    assert(ty_dump("(i64) !prints -> str") == "Fn([i64], str, !prints)");
-    assert(ty_dump("() mut -> ()") == "Fn([], (), mut)");
+    assert(ty_dump("(i64) !prints -> str") == "(i64) !prints -> str");
+    assert(ty_dump("() mut -> ()") == "() mut -> ()");
     assert(
-        ty_dump(
-            "(i64, str) mut !prints !clock -> bool",
-        ) == "Fn([i64, str], bool, mut !prints !clock)",
+        ty_dump("(i64, str) mut !prints !clock -> bool") == "(i64, str) mut !prints !clock -> bool",
     );
-    assert(ty_dump("() !prints !reads_files -> bool") == "Fn([], bool, !prints !reads_files)");
+    assert(ty_dump("() !prints !reads_files -> bool") == "() !prints !reads_files -> bool");
     assert(
-        ty_dump(
-            "(i64) !prints -> (str) !clock -> bool",
-        ) == "Fn([i64], Fn([str], bool, !clock), !prints)",
+        ty_dump("(i64) !prints -> (str) !clock -> bool") == "(i64) !prints -> (str) !clock -> bool",
     );
-    assert(ty_dump("(i64)!Error") == "Result(i64, Error)");
-    assert(ty_dump("(i64, str)!Error") == "Result(Tuple(i64, str), Error)");
-    assert(ty_dump("(i64, str)") == "Tuple(i64, str)");
-    assert(ty_dump("(i64, str)[]") == "Array(Tuple(i64, str))");
-    assert(ty_dump("(i64, str)?") == "Optional(Tuple(i64, str))");
-    assert(ty_dump("(i64, str)!Error") == "Result(Tuple(i64, str), Error)");
-    assert(ty_dump("(Box<T>, i64[])") == "Tuple(Generic(Box, T), Array(i64))");
+    assert(ty_dump("(i64)!Error") == "i64!Error");
+    assert(ty_dump("(i64, str)!Error") == "(i64, str)!Error");
+    assert(ty_dump("(i64, str)") == "(i64, str)");
+    assert(ty_dump("(i64, str)[]") == "(i64, str)[]");
+    assert(ty_dump("(i64, str)?") == "(i64, str)?");
+    assert(ty_dump("(i64, str)!Error") == "(i64, str)!Error");
+    assert(ty_dump("(Box<T>, i64[])") == "(Box<T>, i64[])");
 
     // One element in parens is a grouping, not a tuple.
     assert(ty_dump("(i64)") == "i64");
-    assert(ty_dump("(i64)[]") == "Array(i64)");
-    assert(ty_dump("(i64)?") == "Optional(i64)");
-    assert(ty_dump("(i64)!Error") == "Result(i64, Error)");
+    assert(ty_dump("(i64)[]") == "i64[]");
+    assert(ty_dump("(i64)?") == "i64?");
+    assert(ty_dump("(i64)!Error") == "i64!Error");
 
     // The arity refusal names the suffix that was actually written, which is
     // what makes the advice runnable rather than generic.
@@ -5060,35 +5056,31 @@ pub fn lower_aipl_ty(src: str) -> Ty!ParseError {
 
     // A refinement: `without` applies to the whole type on its left, binds
     // looser than every suffix, and takes a grouping to sit under one.
-    assert(ty_dump("i64[] without []") == "Without(Array(i64), [])");
-    assert(ty_dump("(i64[] without [])?") == "Optional(Without(Array(i64), []))");
-    assert(ty_dump("(T[] without [])[]") == "Array(Without(Array(T), []))");
-    assert(ty_dump("Box<T[] without []>") == "Generic(Box, Without(Array(T), []))");
-    assert(ty_dump("(i64[] without []) -> bool") == "Fn([Without(Array(i64), [])], bool)");
-    assert(ty_dump("i64[]!Error without []") == "Without(Result(Array(i64), Error), [])");
+    assert(ty_dump("i64[] without []") == "i64[] without []");
+    assert(ty_dump("(i64[] without [])?") == "(i64[] without [])?");
+    assert(ty_dump("(T[] without [])[]") == "(T[] without [])[]");
+    assert(ty_dump("Box<T[] without []>") == "Box<T[] without []>");
+    assert(ty_dump("(i64[] without []) -> bool") == "(i64[] without []) -> bool");
+    assert(ty_dump("i64[]!Error without []") == "i64[]!Error without []");
 
     // What is excluded may be a case, by name; the base is then a variant.
-    assert(ty_dump("V without C") == "Without(V, C)");
-    assert(ty_dump("Tree<T> without Leaf") == "Without(Generic(Tree, T), Leaf)");
-    assert(ty_dump("(V without C)?") == "Optional(Without(V, C))");
-    assert(ty_dump("(V without C) without D") == "Without(Without(V, C), D)");
+    assert(ty_dump("V without C") == "V without C");
+    assert(ty_dump("Tree<T> without Leaf") == "Tree<T> without Leaf");
+    assert(ty_dump("(V without C)?") == "(V without C)?");
+    assert(ty_dump("(V without C) without D") == "V without C without D");
 
     // A case may be left out of everything the type holds, not only of the type.
-    assert(ty_dump("V without C throughout") == "Without(V, C throughout)");
-    assert(ty_dump("(V without C throughout) without D") == "Without(Without(V, C throughout), D)");
+    assert(ty_dump("V without C throughout") == "V without C throughout");
+    assert(ty_dump("(V without C throughout) without D") == "V without C throughout without D");
 
     // Several cases at once: the list is the clauses it stands for, in order, and a trailing
     // comma is allowed as in any list.
-    assert(ty_dump("V without (C, D)") == "Without(Without(V, C), D)");
-    assert(ty_dump("V without (C, D,)") == "Without(Without(V, C), D)");
-    assert(ty_dump("V without (C)") == "Without(V, C)");
-    assert(
-        ty_dump("V without (C, D) throughout") == "Without(Without(V, C throughout), D throughout)",
-    );
-    assert(ty_dump("V without A without (C, D)") == "Without(Without(Without(V, A), C), D)");
-    assert(
-        ty_dump("Tree<T> without Leaf throughout") == "Without(Generic(Tree, T), Leaf throughout)",
-    );
+    assert(ty_dump("V without (C, D)") == "V without C without D");
+    assert(ty_dump("V without (C, D,)") == "V without C without D");
+    assert(ty_dump("V without (C)") == "V without C");
+    assert(ty_dump("V without (C, D) throughout") == "V without C throughout without D throughout");
+    assert(ty_dump("V without A without (C, D)") == "V without A without C without D");
+    assert(ty_dump("Tree<T> without Leaf throughout") == "Tree<T> without Leaf throughout");
 })
 
 # One AIPL **pattern**, lowered to the AST.
@@ -5187,7 +5179,7 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
     // Type arguments follow the callee's name, in a free call and a method call.
     assert(expr_dump("f::<u8>(x)") == "TypeArgs(f(x), [u8])");
     assert(expr_dump("xs.g::<u8, str>(1)") == "TypeArgs(xs.g(1), [u8, str])");
-    assert(expr_dump("f::<u8[]>()") == "TypeArgs(f(), [Array(u8)])");
+    assert(expr_dump("f::<u8[]>()") == "TypeArgs(f(), [u8[]])");
     // A comparison is still a comparison.
     assert(expr_dump("a < b") == "<(a, b)");
     assert(expr_dump("true") == "true");
@@ -6053,9 +6045,7 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     // generic uses.
     assert(program_dump("fn f<T>(a: T) { }") == "fn f<T: any>(a: T) = ()");
     // A type parameter may carry a default, with or without a bound.
-    assert(
-        program_dump("fn f<T: any = i64>(a: T[]) { }") == "fn f<T: any = i64>(a: Array(T)) = ()",
-    );
+    assert(program_dump("fn f<T: any = i64>(a: T[]) { }") == "fn f<T: any = i64>(a: T[]) = ()");
     assert(program_dump("fn f<T = str>(a: T) { }") == "fn f<T: any = str>(a: T) = ()");
     assert(
         program_dump(
@@ -6079,19 +6069,19 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     assert(
         program_dump(
             "fn f(mut xs: i64[], z: i64*, k?: u64 = none) { }",
-        ) == "fn f(mut xs: Array(i64), z: Array(i64)*, k?: Optional(u64) = none) = ()",
+        ) == "fn f(mut xs: i64[], z: i64[]*, k?: u64? = none) = ()",
     );
     assert(program_dump("fn f(c: char*) { }") == "fn f(c: str*) = ()");
 
     // A `*` after a function type is on its result: the body sees the function returning the
     // sequence, and the parameter is not a variadic of functions.
-    assert(program_dump("fn f(g: (i64) -> i64*) { }") == "fn f(g: Fn([i64], Array(i64))*) = ()");
-    assert(program_dump("fn f(g: ((i64) -> i64)*) { }") == "fn f(g: Fn([i64], Array(i64))*) = ()");
+    assert(program_dump("fn f(g: (i64) -> i64*) { }") == "fn f(g: (i64) -> i64[]*) = ()");
+    assert(program_dump("fn f(g: ((i64) -> i64)*) { }") == "fn f(g: (i64) -> i64[]*) = ()");
     // `T+` is the non-empty sequence: the body may take its first element.
     assert(
         program_dump(
             """fn f(z: i64+, k: str+ = ["a"]) { }""",
-        ) == "fn f(z: Without(Array(i64), [])+, k: Without(Array(str), [])+ = [Str(a)]) = ()",
+        ) == "fn f(z: i64[] without []+, k: str[] without []+ = [Str(a)]) = ()",
     );
     assert(program_dump("fn f(c: char+) { }") == "fn f(c: str+) = ()");
 
@@ -6107,14 +6097,14 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     assert(
         program_dump(
             "fn f(Node<Circle> { kind }) -> i64 { kind }",
-        ) == "fn f(__spat$5: Generic(Node, Circle)) -> i64 = Let(kind, __spat$5.kind, kind)",
+        ) == "fn f(__spat$5: Node<Circle>) -> i64 = Let(kind, __spat$5.kind, kind)",
     );
 
     // Named too: `self: Node<Circle> { kind }`.
     assert(
         program_dump(
             "fn f(self: Node<Circle> { kind }) -> i64 { kind }",
-        ) == "fn f(self: Generic(Node, Circle)) -> i64 = Let(kind, self.kind, kind)",
+        ) == "fn f(self: Node<Circle>) -> i64 = Let(kind, self.kind, kind)",
     );
 
     // `self: Span { start, end }` is the same, with the parameter named: the
@@ -6180,7 +6170,7 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
         """) == "struct P(doc(across\nand more) x: i64, y: i64 = 0)",
     );
     assert(program_dump("pub variant V = A | B") == "pub variant V(A | B)");
-    assert(program_dump("pub variant W = V without C") == "pub variant W = Without(V, C)");
+    assert(program_dump("pub variant W = V without C") == "pub variant W = V without C");
     assert(program_dump("# Docs.\npub variant V = A") == "doc(Docs.) pub variant V(A)");
     assert(
         program_dump(
@@ -6190,7 +6180,7 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     assert(
         program_dump(
             "variant V = A | B(i64) | C(x: i64, y: i64 = 1) | D(max?: u64 = none)",
-        ) == "variant V(A | B(i64) | C(x: i64, y: i64 = 1) | D(max?: Optional(u64) = none))",
+        ) == "variant V(A | B(i64) | C(x: i64, y: i64 = 1) | D(max?: u64? = none))",
     );
 
     // A case takes `# ..` lines of its own, above its `|`. The variant's docs
@@ -6223,21 +6213,21 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
                     min: u64 = 0,
                     max?: u64 = none
                 )
-        """) == "variant V(Many(doc(The repeated rule.) str, doc(Fewest accepted.) min: u64 = 0, max?: Optional(u64) = none))",
+        """) == "variant V(Many(doc(The repeated rule.) str, doc(Fewest accepted.) min: u64 = 0, max?: u64? = none))",
     );
     // The first case's `|` is optional; every later one is required.
     assert(program_dump("variant V = A\n| B") == "variant V(A | B)");
 
     // A variant refined by leaving a case out. It opens as a one-case variant
     // does, and the `without` is what makes it the other thing.
-    assert(program_dump("variant W = V without C") == "variant W = Without(V, C)");
+    assert(program_dump("variant W = V without C") == "variant W = V without C");
     assert(
         program_dump(
             "variant W<T> = Tree<T> without Leaf",
-        ) == "variant W<T: any> = Without(Generic(Tree, T), Leaf)",
+        ) == "variant W<T: any> = Tree<T> without Leaf",
     );
     assert(
-        program_dump("# Docs.\nvariant W = V without C") == "doc(Docs.) variant W = Without(V, C)",
+        program_dump("# Docs.\nvariant W = V without C") == "doc(Docs.) variant W = V without C",
     );
     assert(program_dump("variant V = A") == "variant V(A)");
     assert(program_dump("variant V = | A | B") == "variant V(A | B)");
@@ -6266,7 +6256,7 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     assert(
         program_dump(
             "fn f(\n    # Self.\n    mut self: i64,\n    # Rest.\n    xs: i64*,\n) { }",
-        ) == "fn f(doc(Self.) mut self: i64, doc(Rest.) xs: Array(i64)*) = ()",
+        ) == "fn f(doc(Self.) mut self: i64, doc(Rest.) xs: i64[]*) = ()",
     );
     assert(program_dump("fn f(\n    # Point.\n    Point { x, y },\n) { }").starts_with(
         "fn f(doc(Point.) ",
@@ -6559,7 +6549,7 @@ pub fn aipl_parse_surface_file(src: str) -> ParsedFile!ParseFailure {
     let named = aipl_parse_file(
         "fn f(a: i64, mut b: i64, e: i64*, g: i64+, c: i64 = 1, d?: i64 = none) { }",
     )?;
-    let want = "fn f(a: i64, mut b: i64, e: Array(i64)*, g: Without(Array(i64), [])+, c: i64 = 1, d?: Optional(i64) = none) = ()";
+    let want = "fn f(a: i64, mut b: i64, e: i64[]*, g: i64[] without []+, c: i64 = 1, d?: i64? = none) = ()";
     assert(named.program.show_program() == want);
 
     // Every postfix step, lowered. The seven are seven distinct runs of
@@ -6570,7 +6560,7 @@ pub fn aipl_parse_surface_file(src: str) -> ParsedFile!ParseFailure {
     assert(
         aipl_parse_file(
             "fn h(g: i64[,]) { g[1, 2]; }",
-        )?.program.show_program() == "fn h(g: Generic(__builtin_Grid, i64)) = Seq(<GridGet>(g, 1, 2), ())",
+        )?.program.show_program() == "fn h(g: __builtin_Grid<i64>) = Seq(<GridGet>(g, 1, 2), ())",
     );
     let want_suffixes = "fn h(v: i64) = Seq(v.a, Seq(v._0, Seq(v.m(1), Seq(Index(v, 2), Seq(Slice(v, , 3), Seq(Slice(v, 4, ), Seq(Try(v), ())))))))";
     assert(suffixes.program.show_program() == want_suffixes);

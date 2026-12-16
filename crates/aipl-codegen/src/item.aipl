@@ -101,7 +101,7 @@ import {
     TypeVar,
     Unit as TyUnit,
     Without,
-    show_ty,
+    type_text,
 } from "./ty.aipl";
 import { to_set, union_all } from sets;
 
@@ -507,7 +507,7 @@ pub fn show_item(self: SuperItem) -> str {
         LoweredFn(f) => show_fn(f),
         Struct(s) => `{show_doc(s.doc)}{show_pub(s.is_pub)}struct {s.name.text}{show_type_params(s.type_vars)}({s.fields$show_field_decl().join(sep=", ")})`,
         Variant(v) => `{show_doc(v.doc)}{show_pub(v.is_pub)}variant {v.name.text}{show_type_params(v.type_vars)}({v.cases$show_case().join(sep=" | ")})`,
-        Refinement(r) => `{show_doc(r.doc)}{show_pub(r.is_pub)}variant {r.name.text}{show_type_params(r.type_vars)} = {r.target.show_ty()}`,
+        Refinement(r) => `{show_doc(r.doc)}{show_pub(r.is_pub)}variant {r.name.text}{show_type_params(r.type_vars)} = {r.target.type_text()}`,
         Import(d) => `import [{d.names$show_import_name().join(sep=", ")}] from {show_import_source(d.source)}`,
         Const(c) => match (c.embedded) {
             some(Embedding { path }) => `{show_doc(c.doc)}embed {c.name.text}{show_const_ty(c.ty)} from "{path}"`,
@@ -541,7 +541,7 @@ pub fn show_item(self: SuperItem) -> str {
         type_vars: no_params,
         target: Without(Named("V"), NamedCase("C")),
     };
-    assert(Refinement(r).show_item() == "variant W = Without(V, C)");
+    assert(Refinement(r).show_item() == "variant W = V without C");
 })
 
 fn show_pub(is_pub: bool) -> str { if (is_pub) { "pub " } else { "" } }.test({
@@ -562,7 +562,7 @@ fn show_fn(self: Function) -> str {
     };
     let Signature { return_ty, effects, type_vars, params } = self.sig;
     let params = params.ordered();
-    let ret = return_ty.map(|t| ` -> {t.show_ty()}`).value_or("");
+    let ret = return_ty.map(|t| ` -> {t.type_text()}`).value_or("");
     let effect_marks = effects$effect_marker().join();
     `{show_doc(self.doc)}{vis}fn {self.name.text}{show_type_params(type_vars)}({params$show_param().join(sep=", ")}){effect_marks}{ret} = {self.body.show_expr()}`
 }
@@ -583,7 +583,7 @@ fn effect_marker(self: str) -> str { ` !{self}` }
 fn show_doc(self: str?) -> str { self.map(|d| `doc({d}) `).value_or("") }
 
 # A constant's annotation, or nothing when it was not written.
-fn show_const_ty(self: Ty?) -> str { self.map(|t| `: {show_ty(t)}`).value_or("") }
+fn show_const_ty(self: Ty?) -> str { self.map(|t| `: {t.type_text()}`).value_or("") }
 
 fn show_type_params(self: TypeParam[]) -> str {
     if (self.is_empty()) { return ""; };
@@ -591,19 +591,19 @@ fn show_type_params(self: TypeParam[]) -> str {
 }
 
 fn show_type_param(self: TypeParam) -> str {
-    `{self.name}: {self.bound.show_bound()}{self.default.map(|d| ` = {show_ty(d)}`).value_or("")}`
+    `{self.name}: {self.bound.show_bound()}{self.default.map(|d| ` = {d.type_text()}`).value_or("")}`
 }
 
 fn show_param(self: Param) -> str {
     let prefix = if (self.mutable) { "mut " } else { "" };
     let opt = if (self.implicit_some) { "?" } else { "" };
-    `{show_doc(self.doc)}{prefix}{self.synthesized_name()}{opt}: {self.ty.show_ty()}{self.arity.arity_marker()}{show_default(self.default)}`
+    `{show_doc(self.doc)}{prefix}{self.synthesized_name()}{opt}: {self.ty.type_text()}{self.arity.arity_marker()}{show_default(self.default)}`
 }
 
 fn show_default(self: Expr?) -> str { self.map(|e| ` = {e.show_expr()}`).value_or("") }
 
 fn show_field_decl(self: FieldDecl) -> str {
-    `{show_doc(self.doc)}{self.name.text}: {self.ty.show_ty()}{show_default(self.default)}`
+    `{show_doc(self.doc)}{self.name.text}: {self.ty.type_text()}{show_default(self.default)}`
 }
 
 fn show_case(self: VariantCase) -> str {
@@ -614,8 +614,8 @@ fn show_case(self: VariantCase) -> str {
 
 fn show_case_param(self: CaseParam) -> str {
     let slot = match (self.name) {
-        some(n) => `{n}{opt_marker(self.implicit_some)}: {self.ty.show_ty()}{show_default(self.default)}`,
-        none => self.ty.show_ty(),
+        some(n) => `{n}{opt_marker(self.implicit_some)}: {self.ty.type_text()}{show_default(self.default)}`,
+        none => self.ty.type_text(),
     };
     `{show_doc(self.doc)}{slot}`
 }

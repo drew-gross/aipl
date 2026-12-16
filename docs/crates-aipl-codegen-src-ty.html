@@ -246,21 +246,6 @@
 
 
 
-        <section class="item" id="item-show_ty">
-          <h3>
-            <a class="anchor" href="#item-show_ty">show_ty</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>pub fn show_ty(self: Ty) -&#62; str</code></pre>
-
-          <div class="doc"><p>A type as a one-line structural dump: constructors named, leaves bare. It is the oracle the lowering's tests assert against, so it is deliberately <em>not</em> the source spelling — <code>Array(Optional(i64))</code> says which way <code>i64?[]</code> nested, where re-rendering the source could not.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-promoted">
           <h3>
             <a class="anchor" href="#item-promoted">promoted</a>
@@ -269,21 +254,6 @@
           <pre class="signature"><code>pub fn promoted(self: Ty, vars: str[]) -&#62; Ty</code></pre>
 
           <div class="doc"><p><code>self</code> with every <code>Named</code> whose name is one of <code>vars</code> made a <code>TypeVar</code>, at any depth. A declared type parameter shadows a type of the same name, so the promotion is by name alone.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-show_tys">
-          <h3>
-            <a class="anchor" href="#item-show_tys">show_tys</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>pub fn show_tys(self: Ty[]) -&#62; str</code></pre>
-
-          <div class="doc"><p>The elements of a type list, comma-separated. An empty list renders empty, which is what <code>() -&gt; R</code> and <code>Foo&lt;&gt;</code> would need if either could be written.</p></div>
 
 
 
@@ -306,21 +276,6 @@
           <pre class="signature"><code>fn effects_text(self: str[], mutating: bool) -&#62; str</code></pre>
 
           <div class="doc"><p>What follows a function type's parameters, as written: <code> mut !prints !reads_files</code>, and nothing for a type that mutates nothing and performs no effect.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-show_effects">
-          <h3>
-            <a class="anchor" href="#item-show_effects">show_effects</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn show_effects(self: str[], mutating: bool) -&#62; str</code></pre>
-
-          <div class="doc"><p>What a function type's <code>mut</code> and effects add to <code>show_ty</code>'s form: <code>, mut !prints</code>, and nothing for none.</p></div>
 
 
 

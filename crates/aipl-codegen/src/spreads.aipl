@@ -633,37 +633,37 @@ pub fn spreads_desugared(self: Declared[]) -> Declared[] {
     }
     // a literal opening with a spread seeds from its operand, sized by the plain elements.
     assert(written("fn f(a: i64[], b: i64) -> i64[] { [..a, b] }") == [
-        "fn f(a: Array(i64), b: i64) -> Array(i64) = Mut(__spread$0, <ArrReserve>(a, 1), Assign(__spread$0, <ArrAppend>(__spread$0, b), __spread$0))",
+        "fn f(a: i64[], b: i64) -> i64[] = Mut(__spread$0, <ArrReserve>(a, 1), Assign(__spread$0, <ArrAppend>(__spread$0, b), __spread$0))",
     ]);
     // a name's length is read, so the operand is not hoisted.
     assert(written("fn f(a: i64[], b: i64) -> i64[] { [b, ..a, b] }") == [
-        "fn f(a: Array(i64), b: i64) -> Array(i64) = Mut(__spread$0, <ArrReserve>([b], <WrappingAdd>(1, a.<SpreadLen>())), Assign(__spread$0, <ArrConcat>(__spread$0, a), Assign(__spread$0, <ArrAppend>(__spread$0, b), __spread$0)))",
+        "fn f(a: i64[], b: i64) -> i64[] = Mut(__spread$0, <ArrReserve>([b], <WrappingAdd>(1, a.<SpreadLen>())), Assign(__spread$0, <ArrConcat>(__spread$0, a), Assign(__spread$0, <ArrAppend>(__spread$0, b), __spread$0)))",
     ]);
     // a call has no length without running it, so every element is bound first, in order.
     assert(written("fn f(a: i64[]) -> i64[] { [..g(a), 1] }") == [
-        "fn f(a: Array(i64)) -> Array(i64) = Let(__spread$0_0, g(a), Let(__spread$0_1, 1, Mut(__spread$0, <ArrReserve>(__spread$0_0, 1), Assign(__spread$0, <ArrAppend>(__spread$0, __spread$0_1), __spread$0))))",
+        "fn f(a: i64[]) -> i64[] = Let(__spread$0_0, g(a), Let(__spread$0_1, 1, Mut(__spread$0, <ArrReserve>(__spread$0_0, 1), Assign(__spread$0, <ArrAppend>(__spread$0, __spread$0_1), __spread$0))))",
     ]);
     // a map is as long as its receiver, so it is sized without running it.
     assert(written("fn f(a: i64[], b: i64) -> i64[] { [..a, ..a.__builtin_map(h)] }") == [
-        "fn f(a: Array(i64), b: i64) -> Array(i64) = Mut(__spread$0, <ArrReserve>(a, <WrappingAdd>(0, a.<SpreadLen>())), Assign(__spread$0, <ArrConcat>(__spread$0, a.__builtin_map(h)), __spread$0))",
+        "fn f(a: i64[], b: i64) -> i64[] = Mut(__spread$0, <ArrReserve>(a, <WrappingAdd>(0, a.<SpreadLen>())), Assign(__spread$0, <ArrConcat>(__spread$0, a.__builtin_map(h)), __spread$0))",
     ]);
     // a leading element and a walked operand build in place.
     assert(written("fn f(a: i64[], b: i64) -> i64[] { [b, ..a.__builtin_map(h), b, ..a] }") == [
-        "fn f(a: Array(i64), b: i64) -> Array(i64) = Mut(__spread$0, [b], Assign(__spread$0, __spread$0.<Reserve>(<WrappingAdd>(<WrappingAdd>(1, a.<SpreadLen>()), a.<SpreadLen>())), Assign(__spread$0, __spread$0.<ExtendMap>(a, h), Assign(__spread$0, __spread$0.<Push>(b), Assign(__spread$0, __spread$0.<Extend>(a), __spread$0)))))",
+        "fn f(a: i64[], b: i64) -> i64[] = Mut(__spread$0, [b], Assign(__spread$0, __spread$0.<Reserve>(<WrappingAdd>(<WrappingAdd>(1, a.<SpreadLen>()), a.<SpreadLen>())), Assign(__spread$0, __spread$0.<ExtendMap>(a, h), Assign(__spread$0, __spread$0.<Push>(b), Assign(__spread$0, __spread$0.<Extend>(a), __spread$0)))))",
     ]);
     // a filter can only shorten its receiver, which bounds the room.
     assert(written(
         "fn f(a: i64[], b: i64) -> i64[] { [b, ..a.__builtin_filter(h), ..a.__builtin_filter_map(h, h)] }",
     ) == [
-        "fn f(a: Array(i64), b: i64) -> Array(i64) = Mut(__spread$0, [b], Assign(__spread$0, __spread$0.<Reserve>(<WrappingAdd>(<WrappingAdd>(0, a.<SpreadLen>()), a.<SpreadLen>())), Assign(__spread$0, __spread$0.<ExtendFilter>(a, h), Assign(__spread$0, __spread$0.<ExtendFilterMap>(a, h, h), __spread$0))))",
+        "fn f(a: i64[], b: i64) -> i64[] = Mut(__spread$0, [b], Assign(__spread$0, __spread$0.<Reserve>(<WrappingAdd>(<WrappingAdd>(0, a.<SpreadLen>()), a.<SpreadLen>())), Assign(__spread$0, __spread$0.<ExtendFilter>(a, h), Assign(__spread$0, __spread$0.<ExtendFilterMap>(a, h, h), __spread$0))))",
     ]);
     // a set spread is a chain of unions in the literal's order.
     assert(written("fn f(a: #{i64}) -> #{i64} { #{..a, 1} }") == [
-        "fn f(a: Set(i64)) -> Set(i64) = <Union>(<Union>(Set([]), a), Set([1]))",
+        "fn f(a: #{i64}) -> #{i64} = <Union>(<Union>(Set([]), a), Set([1]))",
     ]);
     // the leading elements seed the set and each run is unioned in.
     assert(written("fn f(a: #{i64}, b: #{i64}) -> #{i64} { #{1, ..a, 2, 3, ..b} }") == [
-        "fn f(a: Set(i64), b: Set(i64)) -> Set(i64) = <Union>(<Union>(<Union>(Set([1]), a), Set([2, 3])), b)",
+        "fn f(a: #{i64}, b: #{i64}) -> #{i64} = <Union>(<Union>(<Union>(Set([1]), a), Set([2, 3])), b)",
     ]);
     // a struct spread binds its operand, annotated, and reads the fields it was not given.
     assert(written("struct T { a: i64, b: i64 } fn f(t: T) -> T { T { ..t, a: 1 } }") == [
@@ -674,8 +674,8 @@ pub fn spreads_desugared(self: Declared[]) -> Declared[] {
     assert(written(
         "struct Box<X> { v: X, w: X } fn f(t: Box<i64>) -> i64 { let Box { v } = t; v }",
     ) == [
-        "struct Box<X: any>(v: TypeVar(X), w: TypeVar(X))",
-        "fn f(t: Generic(Box, i64)) -> i64 = Let(__spat$72, t, Let(v, __spat$72.v, v))",
+        "struct Box<X: any>(v: X, w: X)",
+        "fn f(t: Box<i64>) -> i64 = Let(__spat$72, t, Let(v, __spat$72.v, v))",
     ]);
     // a plain struct's destructuring keeps it.
     assert(written("struct T { a: i64 } fn f(t: T) -> i64 { let T { a } = t; a }") == [
@@ -684,11 +684,11 @@ pub fn spreads_desugared(self: Declared[]) -> Declared[] {
     ]);
     // a literal that is only a spread.
     assert(written("fn f(a: i64[]) -> i64[] { [..a] }") == [
-        "fn f(a: Array(i64)) -> Array(i64) = Mut(__spread$0, <ArrReserve>(a, 0), __spread$0)",
+        "fn f(a: i64[]) -> i64[] = Mut(__spread$0, <ArrReserve>(a, 0), __spread$0)",
     ]);
     // spreads in sibling literals are numbered in the order met.
     assert(written("fn f(a: i64[], b: i64[]) -> i64[] { [[..a], [..b]]$len() }") == [
-        "fn f(a: Array(i64), b: Array(i64)) -> Array(i64) = [Mut(__spread$0, <ArrReserve>(a, 0), __spread$0), Mut(__spread$1, <ArrReserve>(b, 0), __spread$1)].<Map>(Lambda([__map$36_56], __map$36_56.len()))",
+        "fn f(a: i64[], b: i64[]) -> i64[] = [Mut(__spread$0, <ArrReserve>(a, 0), __spread$0), Mut(__spread$1, <ArrReserve>(b, 0), __spread$1)].<Map>(Lambda([__map$36_56], __map$36_56.len()))",
     ]);
 })
 

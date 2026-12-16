@@ -120,6 +120,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  promoted in ty.aipl should be a refinement
   delete split_map() since splice().map() is just as fast now
   change spread literal desugaring into a refinement.
   make a better way to render asts back to aipl, then use it in assertions of e.g. optimizations and other transforms to verify the transforms. Maybe it can also be used for a user-facing refactoring tool.
@@ -342,6 +343,7 @@ char:
   make non-ascii lits e.g. VT and 0xFF spellable (for is_whitespace), but also separate types for strings that can contain those
 
 lsp:
+  go-to-def on a function doesn't seem to work when the function is defined in a test (e.g. written in spreads.aipl)
   make lsp relaunch itself when there is a new version
   auto-complete with auto-add imports
   integrate file watcher so that llms changing a file doesn't result in stale go tos

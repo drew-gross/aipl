@@ -50,7 +50,7 @@ import {
     Unordered,
     promoted,
     show_order,
-    show_ty,
+    type_text,
 } from "./ty.aipl";
 import { to_array } from sets;
 
@@ -461,7 +461,7 @@ pub fn show_expr(self: Expr) -> str {
         Return(e) => `Return({e.show_expr()})`,
         Lambda(ps, body, captures) => `Lambda([{ps$show_lambda_param().join(sep=", ")}], {body.show_expr()}{captures.show_captures()})`,
         TupleLit(es) => `Tuple({show_exprs(es)})`,
-        TypeArgs(call, tys) => `TypeArgs({call.show_expr()}, [{tys.map(show_ty).join(sep=", ")}])`,
+        TypeArgs(call, tys) => `TypeArgs({call.show_expr()}, [{tys$type_text().join(sep=", ")}])`,
         KwArg(name, value, forwarded) => if (forwarded) {
             `KwFwd({name}, {value.show_expr()})`
         } else {
@@ -629,7 +629,7 @@ fn show_opt_expr(self: Expr?) -> str { self$show_expr().value_or("") }
 
 # `: T` when a binding or a lambda parameter was annotated, and nothing when it
 # was not — so the dump reads like the source did.
-fn show_ann(self: Ty?) -> str { self.map(|t| `: {t.show_ty()}`).value_or("") }
+fn show_ann(self: Ty?) -> str { self.map(|t| `: {t.type_text()}`).value_or("") }
 
 # The capture list of a lambda in a dump: nothing when there is none, else `, [mut a, mut b = 0]`.
 fn show_captures(self: Capture[]) -> str {

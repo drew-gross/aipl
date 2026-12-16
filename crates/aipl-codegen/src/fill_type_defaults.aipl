@@ -69,27 +69,27 @@ pub fn filled_type_defaults(self: Declared[]) -> Declared[] {
     assert(filled(
         "struct Pair<A, B = i64> { a: A, b: B } fn f(p: Pair<str>) { } fn g(p: Pair<str, bool>) { }",
     ) == [
-        "struct Pair<A: any, B: any = i64>(a: TypeVar(A), b: TypeVar(B))",
-        "fn f(p: Generic(Pair, str, i64)) = ()",
-        "fn g(p: Generic(Pair, str, bool)) = ()",
+        "struct Pair<A: any, B: any = i64>(a: A, b: B)",
+        "fn f(p: Pair<str, i64>) = ()",
+        "fn g(p: Pair<str, bool>) = ()",
     ]);
     // The type is filled wherever it is written, the declaration's own fields among them.
     assert(filled(
         "struct Box<T = i64> { v: T } struct Holder { b: Box, c: Box[] } fn f() -> Box? { none }",
     ) == [
-        "struct Box<T: any = i64>(v: TypeVar(T))",
-        "struct Holder(b: Generic(Box, i64), c: Array(Generic(Box, i64)))",
-        "fn f() -> Optional(Generic(Box, i64)) = none",
+        "struct Box<T: any = i64>(v: T)",
+        "struct Holder(b: Box<i64>, c: Box<i64>[])",
+        "fn f() -> Box<i64>? = none",
     ]);
     // A parameter with no default cannot be filled, so the type stays as written.
     assert(filled("struct Pair<A, B = i64> { a: A, b: B } fn f(p: Pair) { }") == [
-        "struct Pair<A: any, B: any = i64>(a: TypeVar(A), b: TypeVar(B))",
+        "struct Pair<A: any, B: any = i64>(a: A, b: B)",
         "fn f(p: Pair) = ()",
     ]);
     // Nothing is filled when no declaration has a default.
     assert(filled("struct Box<T> { v: T } fn f(b: Box<i64>) { }") == [
-        "struct Box<T: any>(v: TypeVar(T))",
-        "fn f(b: Generic(Box, i64)) = ()",
+        "struct Box<T: any>(v: T)",
+        "fn f(b: Box<i64>) = ()",
     ]);
 })
 

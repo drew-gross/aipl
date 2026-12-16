@@ -153,12 +153,12 @@ pub fn expand_refinements(self: Declared[]) -> Expanded!RefinementFault {
     // A mention is replaced by the target, and the declaration is gone.
     assert(expand("variant V = A | B | C variant W = V without B fn f(x: W) -> W[] { [x] }")? == [
         "variant V(A | B | C)",
-        "fn f(x: Without(V, B)) -> Array(Without(V, B)) = [x]",
+        "fn f(x: V without B) -> (V without B)[] = [x]",
     ]);
     // One refinement refines another.
     assert(expand(
         "variant V = A | B | C variant W = V without B variant X = W without C fn f(x: X) { }",
-    )? == ["variant V(A | B | C)", "fn f(x: Without(Without(V, B), C)) = ()"]);
+    )? == ["variant V(A | B | C)", "fn f(x: V without B without C) = ()"]);
 
     // An arm type is its variant less every other case, and is declared only where it is written.
     let arms = declarations("variant Shape = Circle(i64) | Square(i64) | Dot fn f(x: Place) { }");
@@ -167,7 +167,7 @@ pub fn expand_refinements(self: Declared[]) -> Expanded!RefinementFault {
         .expand_refinements()?;
     assert(arm_items$show_item() == [
         "variant Shape(Circle(i64) | Square(i64) | Dot)",
-        "fn f(x: Without(Without(Shape, Circle), Dot)) = ()",
+        "fn f(x: Shape without Circle without Dot) = ()",
     ]);
 
     // Declarations that nothing mentions are held to the rules too, by the declaration's name.

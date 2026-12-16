@@ -253,11 +253,11 @@ pub fn rewrite_item(self: Declared, r: Resolve) -> Declared {
     assert(rewritten("fn f() -> i64 { g() }") == ["fn __m1__f() -> i64 = g()"]);
     // A parameter shadows a global of its name, so a name that is in no view stays as written.
     assert(rewritten("fn h(k: (i64) -> i64) -> i64 { k(1) }") == [
-        "fn h(k: Fn([i64], i64)) -> i64 = k(1)",
+        "fn h(k: (i64) -> i64) -> i64 = k(1)",
     ]);
     // An imported builtin is called by its canonical name.
     assert(rewritten("fn h(xs: i64[]) -> i64 { xs.len() }") == [
-        "fn h(xs: Array(i64)) -> i64 = xs.__builtin_len()",
+        "fn h(xs: i64[]) -> i64 = xs.__builtin_len()",
     ]);
     // A case in a pattern is qualified by its variant, bare or written `V.A`.
     assert(rewritten("fn h(s: Shape) -> i64 { match (s) { Circle => 1, Shape.Circle => 2 } }") == [
@@ -268,10 +268,10 @@ pub fn rewrite_item(self: Declared, r: Resolve) -> Declared {
     ]);
     // A `let` shadows a global of its name.
     assert(rewritten("fn h(g: (i64) -> i64) -> i64 { let f = 1; f }") == [
-        "fn h(g: Fn([i64], i64)) -> i64 = Let(f, 1, f)",
+        "fn h(g: (i64) -> i64) -> i64 = Let(f, 1, f)",
     ]);
     assert(rewritten("fn h(xs: i64[]) -> i64 { xs.map(|x| f(x)).len() }") == [
-        "fn h(xs: Array(i64)) -> i64 = xs.map(Lambda([x], __m1__f(x))).__builtin_len()",
+        "fn h(xs: i64[]) -> i64 = xs.map(Lambda([x], __m1__f(x))).__builtin_len()",
     ]);
 })
 

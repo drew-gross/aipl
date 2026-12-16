@@ -166,7 +166,7 @@ pub fn load_program(
             none,
             "/builtins",
         )?;
-        assert(items$show_item() == ["variant V(A | B)", "fn f(x: Without(V, B)) = ()"]);
+        assert(items$show_item() == ["variant V(A | B)", "fn f(x: V without B) = ()"]);
         let refused = load_program(
             [Text("./main.aipl", "variant V = A | B variant W = V without Z")],
             "./main.aipl",

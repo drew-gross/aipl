@@ -52,8 +52,8 @@ pub fn promote_type_vars(self: Program) -> Program {
     """)?.program;
     let shown = parsed.promote_type_vars().show_program();
     assert(shown == """
-        struct Box<T: any>(value: TypeVar(T), label: str)
-        fn first<T: any>(self: Array(TypeVar(T))) -> Optional(TypeVar(T)) = Let(seed: Optional(TypeVar(T)), none, seed)
+        struct Box<T: any>(value: T, label: str)
+        fn first<T: any>(self: T[]) -> T? = Let(seed: T?, none, seed)
         fn plain(b: Box) -> Box = b
     """);
 })

@@ -94,8 +94,8 @@ pub fn parse_and_partial_load(src: str) -> PartialLoad!ParseFailure {
         })
     """)?;
     let shown = generic.program.show_program();
-    assert(shown.contains("fn id<T: any>(x: TypeVar(T)) -> TypeVar(T)"));
-    assert(shown.contains("(u: TypeVar(U)) -> TypeVar(U)"));
+    assert(shown.contains("fn id<T: any>(x: T) -> T"));
+    assert(shown.contains("(u: U) -> U"));
 
     // A `.test` helper is hoisted right after its function, and its uses in the
     // block and in the other helpers are renamed with it.
