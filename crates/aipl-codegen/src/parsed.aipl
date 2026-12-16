@@ -19,7 +19,7 @@ import {
 } from "./expr.aipl";
 import { Function } from "./item.aipl";
 import { Pat } from "./pat.aipl";
-import { Generic, Named, Ty, Unit, type_text } from "./ty.aipl";
+import { Generic, Named, SuperType, Unit, type_text } from "./ty.aipl";
 
 # One keyword statement, after its own production has read it and before the
 # rest of the block is in scope. `wrap_stmt` is what folds it together with that
@@ -29,8 +29,8 @@ import { Generic, Named, Ty, Unit, type_text } from "./ty.aipl";
 # Parser-local: the AST has no statement node, so this shape exists only between
 # the production and the fold.
 pub variant Stmt =
-    | Let(name: str, name_span: Span, ty: Ty?, value: Expr)
-    | Mut(name: str, name_span: Span, ty: Ty?, value: Expr)
+    | Let(name: str, name_span: Span, ty: SuperType?, value: Expr)
+    | Mut(name: str, name_span: Span, ty: SuperType?, value: Expr)
     # `let (a, b) = v;`, `let Case(a) = v;`, `let T { x } = v;` and the `mut` struct
     # form: the pattern as written, kept for `desugar.aipl` to lower, and where its
     # names are written. `span` is the value's.
@@ -90,7 +90,7 @@ pub struct TestBlock { fns: Function[], body: Expr? }
 # The body, with the struct-literal shorthand resolved. What it builds is
 # exactly the `EConstruct` the long form parses to, so nothing downstream of the
 # parser sees the sugar at all.
-pub fn resolve_body(name: str, body: ParsedBody, return_ty: Ty?) -> Expr!ParseError {
+pub fn resolve_body(name: str, body: ParsedBody, return_ty: SuperType?) -> Expr!ParseError {
     match (body) {
         Block(e) => ok(e),
         Construct(fields, span) => {
@@ -119,7 +119,7 @@ pub fn resolve_body(name: str, body: ParsedBody, return_ty: Ty?) -> Expr!ParseEr
 # The shorthand names no type, so the return type has to. A generic return
 # (`-> Pair<i64>`) contributes its base name and infers its arguments, exactly
 # as writing `Pair { .. }` would.
-fn construct_ty_name(name: str, return_ty: Ty?, span: Span) -> str!ParseError {
+fn construct_ty_name(name: str, return_ty: SuperType?, span: Span) -> str!ParseError {
     let declared = return_ty.value_or_err(ParseError {
         message: `fn "{name}": a \`\{ field: value, .. \}\` body needs a struct return type to name, but this function declares no return type; add \`-> Struct\`, or give the literal its type`,
         span,

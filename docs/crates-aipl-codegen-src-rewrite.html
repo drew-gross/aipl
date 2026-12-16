@@ -106,7 +106,7 @@
             <a class="anchor" href="#item-rewrite_item">rewrite_item</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn rewrite_item(self: Declared, r: Resolve) -&#62; Declared</code></pre>
+          <pre class="signature"><code>pub fn rewrite_item(self: DeclaredItem, r: Resolve) -&#62; DeclaredItem</code></pre>
 
           <div class="doc"><p>Rewrite one item.</p></div>
 
@@ -308,7 +308,7 @@
             <a class="anchor" href="#item-rewrite_ty">rewrite_ty</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn rewrite_ty(self: Ty, r: Resolve, type_vars: TypeParam[]) -&#62; Ty</code></pre>
+          <pre class="signature"><code>fn rewrite_ty(self: SuperType, r: Resolve, type_vars: TypeParam[]) -&#62; SuperType</code></pre>
 
           <div class="doc"><p><code>self</code> with every name it writes resolved through the view. <code>type_vars</code> are the type parameters in scope, which are local names, not global ones.</p></div>
 
@@ -323,7 +323,7 @@
             <a class="anchor" href="#item-qualifier">qualifier</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn qualifier(__spat$13697: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
+          <pre class="signature"><code>fn qualifier(__spat$13842: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
 
           <div class="doc"><p>The variant a bare <code>V</code> names, if <code>V.member</code> is one of its cases and <code>V</code> is not a local.</p></div>
 

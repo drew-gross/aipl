@@ -144,7 +144,7 @@ import {
     nested_or_ctor,
     pat_bindings,
 } from "./pat.aipl";
-import { Named as TyNamed } from "./ty.aipl";
+import { Declared } from "./ty.aipl";
 import { tail_marker, unit_tail, without_continues } from "./without_continues.aipl";
 
 # `self` with every destructuring form lowered, in every expression it holds, or the first
@@ -1070,7 +1070,7 @@ fn destructure_struct(
 ) -> CoreExpr {
     let inner = bind_fields_mut(names, tmp, span, acc, fields, mutable, spelled);
     let outer_span = join_spans(span, inner.span);
-    core_at(Let(tmp, some(TyNamed(struct_name)), value, inner), outer_span)
+    core_at(Let(tmp, some(Declared(struct_name)), value, inner), outer_span)
 }
 
 # A destructured parameter's bindings in front of `body`: the case's payload, or

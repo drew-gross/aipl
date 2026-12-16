@@ -100,7 +100,7 @@ import {
     CaseParam,
     Const,
     ConstDecl,
-    Declared,
+    DeclaredItem,
     FieldDecl,
     Function,
     Import,
@@ -138,6 +138,7 @@ import {
     Any,
     Array as TyArray,
     Case,
+    Declared,
     Dict,
     Fn as TyFn,
     Generic,
@@ -146,8 +147,8 @@ import {
     Primitive,
     Result,
     Set as TySet,
+    SuperType,
     Tuple as TyTuple,
-    Ty,
     TypeVar,
     Unit as TyUnit,
     Without,
@@ -213,7 +214,7 @@ fn global(self: Resolve, name: str) -> str? { self.names.get(name)$global_text()
 fn resolved_name(self: Resolve, name: str) -> str { self.global(name).value_or(name) }
 
 # Rewrite one item.
-pub fn rewrite_item(self: Declared, r: Resolve) -> Declared {
+pub fn rewrite_item(self: DeclaredItem, r: Resolve) -> DeclaredItem {
     match (self) {
         LoweredFn(f) => LoweredFn(rewrite_function(f, r)),
         Struct(s) => Struct(rewrite_struct(s, r)),
@@ -370,13 +371,14 @@ fn rewrite_case(self: VariantCase, r: Resolve, type_vars: TypeParam[]) -> Varian
 
 # `self` with every name it writes resolved through the view. `type_vars` are the type parameters
 # in scope, which are local names, not global ones.
-fn rewrite_ty(self: Ty, r: Resolve, type_vars: TypeParam[]) -> Ty {
+fn rewrite_ty(self: SuperType, r: Resolve, type_vars: TypeParam[]) -> SuperType {
     match (self) {
         // Nothing here names anything.
         TyUnit | Primitive(..) | Any | TypeVar(..) => self,
         Case(inner) => Case(rewrite_ty(inner, r, type_vars)),
         // `Error` is the ambient builtin type; any other name is a struct or variant of some file.
         TyNamed(name) => if (name == "Error") { self } else { TyNamed(r.resolved_name(name)) },
+        Declared(name) => if (name == "Error") { self } else { Declared(r.resolved_name(name)) },
         Optional(inner) => Optional(rewrite_ty(inner, r, type_vars)),
         TyArray(inner) => TyArray(rewrite_ty(inner, r, type_vars)),
         Without(base, excluded) => Without(rewrite_ty(base, r, type_vars), excluded),

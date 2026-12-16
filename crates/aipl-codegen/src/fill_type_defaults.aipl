@@ -20,12 +20,13 @@ import {
     not_equal as !=,
     reject_arms,
 } from builtins;
-import { Declared, Import, Struct, TypeParam, Variant, show_item } from "./item.aipl";
+import { DeclaredItem, Import, Struct, TypeParam, Variant, show_item } from "./item.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { map_types } from "./refinements.aipl";
 import {
     Array,
     Case,
+    Declared,
     Dict,
     Fn,
     Generic,
@@ -33,14 +34,14 @@ import {
     Optional,
     Result,
     Set,
+    SuperType,
     Tuple,
-    Ty,
     Without,
 } from "./ty.aipl";
 
 # `self` with each type that leaves out parameters that have defaults written with them.
-pub fn filled_type_defaults(self: Declared[]) -> Declared[] {
-    mut defaults: #{str: Ty?[]} = #{};
+pub fn filled_type_defaults(self: DeclaredItem[]) -> DeclaredItem[] {
+    mut defaults: #{str: SuperType?[]} = #{};
     for (let item : self) {
         match (item) {
             Struct(declared) => {
@@ -98,7 +99,7 @@ fn any_default(self: TypeParam[]) -> bool { self$default.collect_some().is_nonem
 
 # `self` with every type in it that names a declaration with defaults, and leaves out parameters
 # that have them, given the defaults of the ones it left out. Inner types first.
-fn filled(self: Ty, defaults: #{str: Ty?[]}) -> Ty {
+fn filled(self: SuperType, defaults: #{str: SuperType?[]}) -> SuperType {
     let inner = match (self) {
         Case(of) => Case(of.filled(defaults)),
         Optional(of) => Optional(of.filled(defaults)),
@@ -126,16 +127,16 @@ fn filled(self: Ty, defaults: #{str: Ty?[]}) -> Ty {
 }
 
 # The declaration `self` names and how many arguments it gives it, when it names one.
-fn declared_name(self: Ty) -> (str, u64)? {
+fn declared_name(self: SuperType) -> (str, u64)? {
     match (self) {
-        Named(name) => some((name, 0)),
+        Named(name) | Declared(name) => some((name, 0)),
         Generic(name, arguments) => some((name, arguments.len())),
         _ => none,
     }
 }
 
 # The arguments a type already gives its declaration.
-fn given_arguments(self: Ty) -> Ty[] {
+fn given_arguments(self: SuperType) -> SuperType[] {
     match (self) {
         Generic(_, arguments) => arguments,
         _ => [],

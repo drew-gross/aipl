@@ -1,21 +1,22 @@
 # A declaration's own type parameters, made type variables.
 #
-# A type parameter is written as an ordinary identifier, so a parse leaves every
-# mention of one as a `Named` type. Once the declaration is known, the mentions
-# that are its own parameters are `TypeVar`s: in a function's signature and
-# annotations, in a struct's fields, in a variant's payloads, in a refinement's
-# target. A type parameter shadows a type of the same name.
+# A type is written as an ordinary identifier, so a parse leaves every mention of a type
+# parameter, a struct or a variant as a `Named`. Once the declaration is known, each is decided:
+# its own type parameters become `TypeVar`s and every other name a `Declared`, in a function's
+# signature and annotations, a struct's fields, a variant's payloads, a constant's type and a
+# refinement's target. A type parameter shadows a type of the same name. No `Named` is left.
 #
 # It is done to a whole `Program` rather than inside the parse because it needs
 # a declaration's own parameter list, and it is done for every path alike, so no
 # later pass has to ask whether a `Named` is really a variable.
 
-import { equal as ==, is_empty, map } from builtins;
+import { equal as ==, map } from builtins;
 import { promoted_annotations } from "./expr.aipl";
 import { aipl_parse_file } from "./grammar_aipl.aipl";
 import {
     CaseParam,
     Const,
+    ConstDecl,
     FieldDecl,
     Function,
     Import,
@@ -67,13 +68,17 @@ fn promote_item(self: Item) -> Item {
             ..r,
             target: r.target.promoted(r.type_vars$name),
         }),
-        Const(..) | Import(..) => self,
+        Const(c) => Const(ConstDecl {
+            ..c,
+            ty: c.ty$promoted([]),
+            value: c.value.promoted_annotations([]),
+        }),
+        Import(..) => self,
     }
 }
 
 fn promoted_function(self: Function) -> Function {
     let vars = self.sig.type_vars$name;
-    if (vars.is_empty()) { return self; };
     Function {
         ..self,
         sig: Signature {
@@ -87,7 +92,6 @@ fn promoted_function(self: Function) -> Function {
 
 fn promoted_struct(self: StructDecl) -> StructDecl {
     let vars = self.type_vars$name;
-    if (vars.is_empty()) { return self; };
     StructDecl {
         ..self,
         fields: self.fields.map(|f| FieldDecl {
@@ -100,7 +104,6 @@ fn promoted_struct(self: StructDecl) -> StructDecl {
 
 fn promoted_variant(self: VariantDecl) -> VariantDecl {
     let vars = self.type_vars$name;
-    if (vars.is_empty()) { return self; };
     VariantDecl { ..self, cases: self.cases$promoted_case(vars) }
 }
 

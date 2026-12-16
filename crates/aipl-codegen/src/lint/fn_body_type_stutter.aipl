@@ -22,7 +22,7 @@ import {
 } from builtins;
 import { Construct, Expr, FieldInit, is_ident } from "../expr.aipl";
 import { Function } from "../item.aipl";
-import { Generic, Named, Ty } from "../ty.aipl";
+import { Generic, Named, SuperType } from "../ty.aipl";
 import { LintHit, lint_function_unfilled, lint_message, shown } from "./lint_hit.aipl";
 
 # The hit for a function whose body is a literal of its return type, or none.
@@ -95,7 +95,7 @@ pub fn fn_body_type_stutter(Function { name as function, shorthand_body, sig, bo
 })
 
 # The type name a return type offers a literal, if it offers one.
-fn literal_name(self: Ty?) -> str? {
+fn literal_name(self: SuperType?) -> str? {
     match (self) {
         some(Named(name)) => some(name),
         some(Generic(base, _)) => some(base),

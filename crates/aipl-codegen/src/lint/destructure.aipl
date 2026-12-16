@@ -111,7 +111,7 @@ import {
 } from "../expr.aipl";
 import { Function, One, Param, Signature, ordered, pattern_reads } from "../item.aipl";
 import { Array, ArrayNested, Ctor, Nested, Pat, is_binder_name, show_pat } from "../pat.aipl";
-import { Named, Ty } from "../ty.aipl";
+import { Named, SuperType } from "../ty.aipl";
 import { Uses, is_name, sole_fields, uses_of } from "./field_uses.aipl";
 import { LintHit, lint_function_messages, lint_message } from "./lint_hit.aipl";
 
@@ -651,7 +651,13 @@ fn pattern_case(self: Pat) -> str? {
 }
 
 # The hit for `let name = value; inner`, at its value.
-fn binding_hit(name: str, annotation: Ty?, value: Expr, inner: Expr, reads: Read[]) -> LintHit? {
+fn binding_hit(
+    name: str,
+    annotation: SuperType?,
+    value: Expr,
+    inner: Expr,
+    reads: Read[],
+) -> LintHit? {
     // A name the parser made (`__iset1$6`, the `seed$provider` of a shim) was never
     // written by the author, who cannot put an `#[allow]` on it. The destructuring
     // forms are not among them: this reads the program before they are lowered.

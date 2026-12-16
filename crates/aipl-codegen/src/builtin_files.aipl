@@ -74,7 +74,7 @@ import { Call, Expr, Let, descendants, descendants_of_kind } from "./expr.aipl";
 import { ParseFailure } from "./grammar_aipl.aipl";
 import { Const, Import, Item, LoweredFn, Refinement, Struct, Variant, ordered } from "./item.aipl";
 import { parse_and_partial_load } from "./parse_and_partial_load.aipl";
-import { Ty, type_text } from "./ty.aipl";
+import { SuperType, type_text } from "./ty.aipl";
 import { has, insert } from sets;
 
 # The builtin an import of `name` from `library` brings in: the builtin spelled that way, or the one
@@ -171,7 +171,7 @@ fn mentions_type(self: Item[], name: str) -> bool {
     assert(!items("fn f(g: i64[]) { }")?.mentions_type("Grid"));
 })
 
-fn names_type(self: Ty, name: str) -> bool { self.type_text().contains(name) }
+fn names_type(self: SuperType, name: str) -> bool { self.type_text().contains(name) }
 
 fn declares_type(self: Item, name: str) -> bool {
     match (self) {

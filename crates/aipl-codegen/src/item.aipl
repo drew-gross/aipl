@@ -87,6 +87,7 @@ import {
     Any,
     Array as TyArray,
     Case,
+    Declared,
     Dict,
     Fn as TyFn,
     Generic,
@@ -96,8 +97,8 @@ import {
     Primitive,
     Result,
     Set as TySet,
+    SuperType,
     Tuple as TyTuple,
-    Ty,
     TypeVar,
     Unit as TyUnit,
     Without,
@@ -108,7 +109,7 @@ import { to_set, union_all } from sets;
 pub struct TypeParam {
     name: str,
     bound: Bound,
-    default: Ty?,
+    default: SuperType?,
     # Where the parameter's name is written in the `<..>` list.
     name_span: Span = 0..0,
 }
@@ -138,7 +139,7 @@ pub struct Param {
     binding: Binding,
     # The type the *body* sees, which is not always the one written: a variadic `x: T*` / `x: T+`
     # stores the sequence type, and a `k?: T` stores `T?`.
-    ty: Ty,
+    ty: SuperType,
     mutable: bool,
     arity: Arity,
     default: Expr?,
@@ -227,7 +228,7 @@ pub struct Signature {
     type_vars: TypeParam[],
     params: Params,
     effects: str[],
-    return_ty: Ty?,
+    return_ty: SuperType?,
     # Whether the first parameter is named `self`, which is what makes `recv.f(..)` a call of it.
     is_method: bool,
 }
@@ -328,7 +329,7 @@ pub struct Attributes {
 # attribute name, which is where a diagnostic about the attribute points.
 pub struct BenchmarkBlock { body: Expr, fns: Function[], span: Span }
 
-pub struct FieldDecl { name: SpanStr, ty: Ty, default: Expr?, doc: str? = none }
+pub struct FieldDecl { name: SpanStr, ty: SuperType, default: Expr?, doc: str? = none }
 
 pub struct StructDecl {
     name: SpanStr,
@@ -343,7 +344,7 @@ pub struct StructDecl {
 # moved onto the name.
 pub struct CaseParam {
     name: str?,
-    ty: Ty,
+    ty: SuperType,
     default: Expr?,
     implicit_some: bool,
     doc: str?,
@@ -372,7 +373,7 @@ pub struct RefinementDecl {
     doc: str?,
     type_vars: TypeParam[],
     # Always the `Without` the declaration spells.
-    target: Ty,
+    target: SuperType,
     is_pub: bool = false,
 }
 
@@ -386,7 +387,7 @@ pub struct ConstDecl {
     # ALL_CAPS, and a literal value.
     name: SpanStr,
     is_pub: bool,
-    ty: Ty?,
+    ty: SuperType?,
     # The literal. For an `embed`, the parser gives it an empty `str`, and `load_files`, which is
     # what reads files, puts the file's text here.
     value: Expr,
@@ -453,7 +454,7 @@ pub variant WrittenItem = SuperItem without LoweredFn
 pub variant Item = SuperItem without WrittenFn
 
 # An item of a loaded file: what is declared, its imports already taken out and held apart.
-pub variant Declared = Item without Import
+pub variant DeclaredItem = Item without Import
 
 # `aipl_syntax::ast::Program`, less its `sources` map: a single parsed file has none, and the loader
 # fills one in when it flattens several files together.
@@ -583,7 +584,7 @@ fn effect_marker(self: str) -> str { ` !{self}` }
 fn show_doc(self: str?) -> str { self.map(|d| `doc({d}) `).value_or("") }
 
 # A constant's annotation, or nothing when it was not written.
-fn show_const_ty(self: Ty?) -> str { self.map(|t| `: {t.type_text()}`).value_or("") }
+fn show_const_ty(self: SuperType?) -> str { self.map(|t| `: {t.type_text()}`).value_or("") }
 
 fn show_type_params(self: TypeParam[]) -> str {
     if (self.is_empty()) { return ""; };
@@ -641,7 +642,7 @@ fn show_import_source(self: ImportSource) -> str {
 pub fn names(self: FieldDecl) -> #{str} { ty_and_default_names(self.ty, self.default) }
 
 # The names a declared type and an optional default expression mention.
-pub fn ty_and_default_names(ty: Ty, default: Expr?) -> #{str} {
+pub fn ty_and_default_names(ty: SuperType, default: Expr?) -> #{str} {
     #{..ty.ty_names(), ..default$names_in().value_or(#{})}
 }
 
@@ -768,18 +769,18 @@ pub fn path_names(name: str) -> #{str} {
 })
 
 # The names an annotation mentions, none when it was not written.
-pub fn optional_ty_names(self: Ty?) -> #{str} { self$ty_names().value_or(#{}) }.test({
+pub fn optional_ty_names(self: SuperType?) -> #{str} { self$ty_names().value_or(#{}) }.test({
     assert(some(Named("A")).optional_ty_names() == #{"A"});
-    let unwritten: Ty? = none;
+    let unwritten: SuperType? = none;
     assert(unwritten.optional_ty_names() == #{});
 })
 
 # Every name `self` mentions, so an import used only in a type position still
-# counts as used. Variants are spelled out rather than wildcarded so a new `Ty`
+# counts as used. Variants are spelled out rather than wildcarded so a new `SuperType`
 # forces a decision here.
-pub fn ty_names(self: Ty) -> #{str} {
+pub fn ty_names(self: SuperType) -> #{str} {
     match (self) {
-        Named(name) => #{name},
+        Named(name) | Declared(name) => #{name},
         // `Case<V>` mentions `V`, so importing a variant to name one of its cases
         // counts as using the import.
         Case(inner)
@@ -846,7 +847,7 @@ pub fn item_names(self: Item) -> #{str} {
 # parameters, the defaults of a struct's fields, and of the payload slots of a variant's cases. A
 # default is spliced into call sites, so a constant used in one is substituted here like any other
 # use.
-pub fn roots(self: Declared) -> Expr[] {
+pub fn roots(self: DeclaredItem) -> Expr[] {
     match (self) {
         LoweredFn(f) => [..f.sig.params.ordered()$default.collect_some(), f.body],
         Struct(s) => s.fields$default.collect_some(),
@@ -856,7 +857,7 @@ pub fn roots(self: Declared) -> Expr[] {
 }
 
 # `self` with `f` applied to each of its roots, in place.
-pub fn map_roots(self: Declared, f: (Expr) -> Expr) -> Declared {
+pub fn map_roots(self: DeclaredItem, f: (Expr) -> Expr) -> DeclaredItem {
     match (self) {
         LoweredFn(function) => LoweredFn(Function {
             ..function,

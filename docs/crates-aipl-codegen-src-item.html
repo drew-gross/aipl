@@ -42,7 +42,7 @@
 
             </li>
 
-            <li><code>default: Ty?</code>
+            <li><code>default: SuperType?</code>
 
             </li>
 
@@ -156,7 +156,7 @@
 
             </li>
 
-            <li><code>ty: Ty</code>
+            <li><code>ty: SuperType</code>
 
               <div class="doc"><p>The type the <em>body</em> sees, which is not always the one written: a variadic <code>x: T*</code> / <code>x: T+</code> stores the sequence type, and a <code>k?: T</code> stores <code>T?</code>.</p></div>
 
@@ -358,7 +358,7 @@
 
             </li>
 
-            <li><code>return_ty: Ty?</code>
+            <li><code>return_ty: SuperType?</code>
 
             </li>
 
@@ -622,7 +622,7 @@
 
             </li>
 
-            <li><code>ty: Ty</code>
+            <li><code>ty: SuperType</code>
 
             </li>
 
@@ -711,7 +711,7 @@
 
             </li>
 
-            <li><code>target: Ty</code>
+            <li><code>target: SuperType</code>
 
               <div class="doc"><p>Always the <code>Without</code> the declaration spells.</p></div>
 
@@ -750,7 +750,7 @@
 
             </li>
 
-            <li><code>ty: Ty?</code>
+            <li><code>ty: SuperType?</code>
 
             </li>
 
@@ -906,12 +906,12 @@
 
 
 
-        <section class="item" id="item-Declared">
+        <section class="item" id="item-DeclaredItem">
           <h3>
-            <a class="anchor" href="#item-Declared">Declared</a>
+            <a class="anchor" href="#item-DeclaredItem">DeclaredItem</a>
             <span class="kind kind-variant">variant</span>
           </h3>
-          <pre class="signature"><code>variant Declared = Item without Import</code></pre>
+          <pre class="signature"><code>variant DeclaredItem = Item without Import</code></pre>
 
           <div class="doc"><p>An item of a loaded file: what is declared, its imports already taken out and held apart.</p></div>
 
@@ -1030,7 +1030,7 @@
             <a class="anchor" href="#item-ty_and_default_names">ty_and_default_names</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn ty_and_default_names(ty: Ty, default: Expr?) -&#62; #{str}</code></pre>
+          <pre class="signature"><code>pub fn ty_and_default_names(ty: SuperType, default: Expr?) -&#62; #{str}</code></pre>
 
           <div class="doc"><p>The names a declared type and an optional default expression mention.</p></div>
 
@@ -1120,7 +1120,7 @@
             <a class="anchor" href="#item-optional_ty_names">optional_ty_names</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn optional_ty_names(self: Ty?) -&#62; #{str}</code></pre>
+          <pre class="signature"><code>pub fn optional_ty_names(self: SuperType?) -&#62; #{str}</code></pre>
 
           <div class="doc"><p>The names an annotation mentions, none when it was not written.</p></div>
 
@@ -1135,9 +1135,9 @@
             <a class="anchor" href="#item-ty_names">ty_names</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn ty_names(self: Ty) -&#62; #{str}</code></pre>
+          <pre class="signature"><code>pub fn ty_names(self: SuperType) -&#62; #{str}</code></pre>
 
-          <div class="doc"><p>Every name <code>self</code> mentions, so an import used only in a type position still counts as used. Variants are spelled out rather than wildcarded so a new <code>Ty</code> forces a decision here.</p></div>
+          <div class="doc"><p>Every name <code>self</code> mentions, so an import used only in a type position still counts as used. Variants are spelled out rather than wildcarded so a new <code>SuperType</code> forces a decision here.</p></div>
 
 
 
@@ -1210,7 +1210,7 @@
             <a class="anchor" href="#item-roots">roots</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn roots(self: Declared) -&#62; Expr[]</code></pre>
+          <pre class="signature"><code>pub fn roots(self: DeclaredItem) -&#62; Expr[]</code></pre>
 
           <div class="doc"><p>The expressions a declaration holds at its roots: a function's body and the defaults of its parameters, the defaults of a struct's fields, and of the payload slots of a variant's cases. A default is spliced into call sites, so a constant used in one is substituted here like any other use.</p></div>
 
@@ -1225,7 +1225,7 @@
             <a class="anchor" href="#item-map_roots">map_roots</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn map_roots(self: Declared, f: (Expr) -&#62; Expr) -&#62; Declared</code></pre>
+          <pre class="signature"><code>pub fn map_roots(self: DeclaredItem, f: (Expr) -&#62; Expr) -&#62; DeclaredItem</code></pre>
 
           <div class="doc"><p><code>self</code> with <code>f</code> applied to each of its roots, in place.</p></div>
 
@@ -1422,7 +1422,7 @@
             <a class="anchor" href="#item-show_const_ty">show_const_ty</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn show_const_ty(self: Ty?) -&#62; str</code></pre>
+          <pre class="signature"><code>fn show_const_ty(self: SuperType?) -&#62; str</code></pre>
 
           <div class="doc"><p>A constant's annotation, or nothing when it was not written.</p></div>
 

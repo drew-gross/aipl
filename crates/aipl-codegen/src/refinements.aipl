@@ -48,7 +48,7 @@ import {
     CaseParam,
     Const,
     ConstDecl,
-    Declared,
+    DeclaredItem,
     FieldDecl,
     Function,
     Import,
@@ -73,6 +73,7 @@ import {
     Any,
     Array,
     Case,
+    Declared,
     Dict,
     EmptyArray,
     Exclusion,
@@ -84,9 +85,9 @@ import {
     Primitive,
     Result,
     Set,
+    SuperType,
     Throughout,
     Tuple,
-    Ty,
     TypeVar,
     Unit,
     Without,
@@ -98,11 +99,11 @@ import {
 pub struct RefinementFault { name: str, message: str, span: Span }
 
 # A refinement declaration with its target expanded.
-pub struct ExpandedRefinement { name: SpanStr, target: Ty }
+pub struct ExpandedRefinement { name: SpanStr, target: SuperType }
 
 # `self` with the declarations gone and every mention expanded, and each declaration's own target as
 # it expands, used or not.
-pub struct Expanded { items: Declared[], declared: ExpandedRefinement[] }
+pub struct Expanded { items: DeclaredItem[], declared: ExpandedRefinement[] }
 
 # `self` with every named refinement replaced by what it stands for. The declarations' own targets
 # are expanded first, in the order they are written, then every use, so which of several faults is
@@ -111,7 +112,7 @@ pub struct Expanded { items: Declared[], declared: ExpandedRefinement[] }
 # it
 # refines must be a variant, and each case it leaves out one that variant has. The checker holds a
 # written `V without C` to the same rules.
-pub fn expand_refinements(self: Declared[]) -> Expanded!RefinementFault {
+pub fn expand_refinements(self: DeclaredItem[]) -> Expanded!RefinementFault {
     let items = self.filter(|item| !matches (item) { Refinement(..) });
     let written = self
         .collect_arms::<Refinement>()
@@ -135,7 +136,7 @@ pub fn expand_refinements(self: Declared[]) -> Expanded!RefinementFault {
     if (let some(fault) = declared.find_map(|d| d.target_fault(cases))) { return err(fault); };
     ok(Expanded { items: items$map_types(|ty| ty.settled(decls)), declared })
 }.test({
-    fn declarations(source: str) -> Declared[] {
+    fn declarations(source: str) -> DeclaredItem[] {
         let parsed = parse_and_bake(source, "t.aipl");
         if (let ok(PartialLoad { program }) = parsed) {
             let (_, rest) = program.items.partition_arms::<Import>();
@@ -163,7 +164,7 @@ pub fn expand_refinements(self: Declared[]) -> Expanded!RefinementFault {
     // An arm type is its variant less every other case, and is declared only where it is written.
     let arms = declarations("variant Shape = Circle(i64) | Square(i64) | Dot fn f(x: Place) { }");
     let Expanded { items as arm_items } = arms
-        $map_types(|ty| if (ty == Named("Place")) { Named("Square@Shape") } else { ty })
+        $map_types(|ty| if (ty == Declared("Place")) { Declared("Square@Shape") } else { ty })
         .expand_refinements()?;
     assert(arm_items$show_item() == [
         "variant Shape(Circle(i64) | Square(i64) | Dot)",
@@ -183,7 +184,7 @@ pub fn expand_refinements(self: Declared[]) -> Expanded!RefinementFault {
 })
 
 # `self` as it stands once every refinement in it is expanded, or as it is when one cannot be.
-fn settled(self: Ty, decls: #{str: RefinementDecl}) -> Ty {
+fn settled(self: SuperType, decls: #{str: RefinementDecl}) -> SuperType {
     match (self.expanded(decls, [])) {
         ok(ty) => ty,
         err(..) => self,
@@ -192,9 +193,13 @@ fn settled(self: Ty, decls: #{str: RefinementDecl}) -> Ty {
 
 # `self` with every refinement in it replaced, recursively. `stack` holds the refinements being
 # expanded, which is how a cycle is told from a chain.
-fn expanded(self: Ty, decls: #{str: RefinementDecl}, stack: str[]) -> Ty!RefinementFault {
+fn expanded(
+    self: SuperType,
+    decls: #{str: RefinementDecl},
+    stack: str[],
+) -> SuperType!RefinementFault {
     match (self) {
-        Named(name) => self.refinement_use(name, [], decls, stack),
+        Named(name) | Declared(name) => self.refinement_use(name, [], decls, stack),
         Generic(name, args) => self.generic_use(name, args, decls, stack),
         Case(inner) => inner.expanded(decls, stack).map_ok(Case),
         Optional(inner) => inner.expanded(decls, stack).map_ok(Optional),
@@ -225,7 +230,7 @@ fn expanded(self: Ty, decls: #{str: RefinementDecl}, stack: str[]) -> Ty!Refinem
         Unit | Primitive(..) | TypeVar(..) | Any => ok(self),
     }
 }.test({
-    fn declarations(source: str) -> Declared[] {
+    fn declarations(source: str) -> DeclaredItem[] {
         let parsed = parse_and_bake(source, "t.aipl");
         if (let ok(PartialLoad { program }) = parsed) {
             let (_, rest) = program.items.partition_arms::<Import>();
@@ -237,7 +242,7 @@ fn expanded(self: Ty, decls: #{str: RefinementDecl}, stack: str[]) -> Ty!Refinem
     fn decls(source: str) -> #{str: RefinementDecl} {
         declarations(source).collect_arms::<Refinement>()$0.index(|decl| decl.name.text)
     }
-    fn shown(source: str, ty: Ty) -> str!str {
+    fn shown(source: str, ty: SuperType) -> str!str {
         ty.expanded(decls(source), []).map_ok(type_text).map_err(|fault| fault.message)
     }
     let refinements = "variant V = A | B variant W = V without A variant G<T> = V without B";
@@ -258,22 +263,24 @@ fn expanded(self: Ty, decls: #{str: RefinementDecl}, stack: str[]) -> Ty!Refinem
     ) == err(`"X" refines itself: X -> Y -> X`));
 })
 
-fn pair_expanded(first: Ty, second: Ty, decls: #{str: RefinementDecl}, stack: str[]) -> (
-    Ty,
-    Ty
-)!RefinementFault {
+fn pair_expanded(
+    first: SuperType,
+    second: SuperType,
+    decls: #{str: RefinementDecl},
+    stack: str[],
+) -> (SuperType, SuperType)!RefinementFault {
     let expanded_first = first.expanded(decls, stack)?;
     ok((expanded_first, second.expanded(decls, stack)?))
 }
 
 fn fn_expanded(
-    params: Ty[],
-    returned: Ty,
+    params: SuperType[],
+    returned: SuperType,
     effects: str[],
     mutating: bool,
     decls: #{str: RefinementDecl},
     stack: str[],
-) -> Ty!RefinementFault {
+) -> SuperType!RefinementFault {
     let expanded_params = params.try_map(|param| param.expanded(decls, stack))?;
     ok(Fn(expanded_params, returned.expanded(decls, stack)?, effects, mutating=mutating))
 }
@@ -281,12 +288,12 @@ fn fn_expanded(
 # `self`, the type `Generic(name, args)`, expanded: its arguments first, then itself when `name` is
 # a refinement.
 fn generic_use(
-    self: Ty,
+    self: SuperType,
     name: str,
-    args: Ty[],
+    args: SuperType[],
     decls: #{str: RefinementDecl},
     stack: str[],
-) -> Ty!RefinementFault {
+) -> SuperType!RefinementFault {
     let expanded_args = args.try_map(|arg| arg.expanded(decls, stack))?;
     if (!decls.contains_key(name)) { return ok(Generic(name, expanded_args)); };
     self.refinement_use(name, expanded_args, decls, stack)
@@ -295,19 +302,21 @@ fn generic_use(
 # `self`, a mention of `name` given `args`, replaced by the target of the refinement of that name,
 # if it is one.
 fn refinement_use(
-    self: Ty,
+    self: SuperType,
     name: str,
-    args: Ty[],
+    args: SuperType[],
     decls: #{str: RefinementDecl},
     stack: str[],
-) -> Ty!RefinementFault {
+) -> SuperType!RefinementFault {
     let some(decl) = decls.get(name) else { return ok(self); };
     let fault = |message: str| { RefinementFault { name, message, span: decl.name.span } };
 
     // A case of a generic variant written bare, as a struct pattern's temporary is
     // (`let Has { value } = h`), has its type arguments inferred: the checker settles them from the
     // value.
-    if (matches (self) { Named(..) } && name.contains("@") && decl.type_vars.is_nonempty()) {
+    if (matches (self) { Named(..) | Declared(..) } && name.contains(
+        "@",
+    ) && decl.type_vars.is_nonempty()) {
         return ok(self);
     };
     if (args.len() != decl.type_vars.len()) {
@@ -324,7 +333,7 @@ fn refinement_use(
 }
 
 # `self` with each type variable of `types` replaced by its type.
-fn substituted(self: Ty, types: #{str: Ty}) -> Ty {
+fn substituted(self: SuperType, types: #{str: SuperType}) -> SuperType {
     match (self) {
         TypeVar(name) => types.get(name).value_or(self),
         Case(inner) => Case(inner.substituted(types)),
@@ -342,7 +351,7 @@ fn substituted(self: Ty, types: #{str: Ty}) -> Ty {
         ),
         Tuple(elements) => Tuple(elements$substituted(types)),
         Generic(name, args) => Generic(name, args$substituted(types)),
-        Unit | Primitive(..) | Named(..) | Any => self,
+        Unit | Primitive(..) | Named(..) | Declared(..) | Any => self,
     }
 }.test({
     let types = #{"T": Array(Named("P"))};
@@ -356,9 +365,9 @@ fn substituted(self: Ty, types: #{str: Ty}) -> Ty {
 })
 
 # The names written in `self` that are an arm type's, `Case@Variant`.
-fn qualified_names(self: Ty) -> str[] {
+fn qualified_names(self: SuperType) -> str[] {
     match (self) {
-        Named(name) => if (name.contains("@")) { [name] } else { [] },
+        Named(name) | Declared(name) => if (name.contains("@")) { [name] } else { [] },
         Generic(name, args) => [
             ..if (name.contains("@")) { [name] } else { [] },
             ..args$qualified_names().join(),
@@ -387,7 +396,7 @@ fn qualified_names(self: Ty) -> str[] {
 # The declarations of the arm types `self` writes. Only the ones it mentions are declared, found by
 # reading every type it holds. A generic variant's arm type takes the variant's own type arguments
 # (`Some<i64>`), which is what declaring it with the variant's type parameters makes it do.
-fn arm_type_decls(self: Declared[]) -> RefinementDecl[] {
+fn arm_type_decls(self: DeclaredItem[]) -> RefinementDecl[] {
     let written = self.types()$qualified_names().join();
     if (written.is_empty()) { return []; };
     self
@@ -404,8 +413,8 @@ fn arm_type_decls(self: Declared[]) -> RefinementDecl[] {
 # The declaration of the arm type of `case`, a case of `self`: `self` less every other case, folded
 # in declaration order as `collect_arms` types its result, so the two spell one type.
 fn arm_type_decl(self: VariantDecl, case: VariantCase) -> RefinementDecl {
-    let base: Ty = if (self.type_vars.is_empty()) {
-        Named(self.name.text)
+    let base: SuperType = if (self.type_vars.is_empty()) {
+        Declared(self.name.text)
     } else {
         Generic(self.name.text, self.type_vars$name.map(TypeVar))
     };
@@ -426,7 +435,7 @@ fn arm_type_decl(self: VariantDecl, case: VariantCase) -> RefinementDecl {
 fn target_fault(self: ExpandedRefinement, cases: #{str: str[]}) -> RefinementFault? {
     let Peeled { base, excluded } = self.target.peeled();
     let held = match (base) {
-        Named(name) | Generic(name, _) => cases.get(name),
+        Named(name) | Declared(name) | Generic(name, _) => cases.get(name),
         _ => none,
     };
     let fault = |message: str| {
@@ -453,7 +462,7 @@ fn target_fault(self: ExpandedRefinement, cases: #{str: str[]}) -> RefinementFau
     })
 }.test({
     let cases = #{"V": ["A", "B"]};
-    fn refinement(target: Ty) -> ExpandedRefinement {
+    fn refinement(target: SuperType) -> ExpandedRefinement {
         name: SpanStr { text: "W", span: 3..4 },
         target,
     }
@@ -473,10 +482,10 @@ fn target_fault(self: ExpandedRefinement, cases: #{str: str[]}) -> RefinementFau
 })
 
 # What a target leaves out of what: the type `base` less each of `excluded`, outermost first.
-struct Peeled { base: Ty, excluded: Exclusion[] }
+struct Peeled { base: SuperType, excluded: Exclusion[] }
 
 # `self` as the type it refines and what it leaves out of it.
-fn peeled(self: Ty) -> Peeled {
+fn peeled(self: SuperType) -> Peeled {
     match (self) {
         Without(inner, exclusion) => {
             let Peeled { base, excluded } = inner.peeled();
@@ -488,11 +497,11 @@ fn peeled(self: Ty) -> Peeled {
 
 # Every type `self` writes or records: the signatures, fields and payload slots of each item first,
 # then the annotations inside the bodies, in the order `map_types` visits them.
-fn types(self: Declared[]) -> Ty[] {
+fn types(self: DeclaredItem[]) -> SuperType[] {
     [..self$signature_types().join(), ..self$roots().join()$descendants().join()$own_types().join()]
 }.test({
     // Every site `types` reads is one `map_types` rewrites, and no other.
-    fn declarations(source: str) -> Declared[] {
+    fn declarations(source: str) -> DeclaredItem[] {
         let parsed = parse_and_bake(source, "t.aipl");
         if (let ok(PartialLoad { program }) = parsed) {
             let (_, rest) = program.items.partition_arms::<Import>();
@@ -511,7 +520,7 @@ fn types(self: Declared[]) -> Ty[] {
 })
 
 # The types in the declaration `self` itself, apart from its bodies.
-fn signature_types(self: Declared) -> Ty[] {
+fn signature_types(self: DeclaredItem) -> SuperType[] {
     match (self) {
         LoweredFn(function) => [..function.sig.params.ordered()$ty, ..function.sig.return_ty],
         Struct(declared) => declared.fields$ty,
@@ -524,7 +533,7 @@ fn signature_types(self: Declared) -> Ty[] {
 # The types `self`, one expression, writes of its own: an annotation, a lambda's parameters', and
 # the
 # arguments of a call's type arguments.
-fn own_types(self: Expr) -> Ty[] {
+fn own_types(self: Expr) -> SuperType[] {
     match (self.kind) {
         Let(_, ty, _, _, _) => [..ty],
         Lambda(params, _, _) => params$ty.collect_some(),
@@ -534,11 +543,11 @@ fn own_types(self: Expr) -> Ty[] {
 }
 
 # `self` with `f` applied to every type it writes, in the order `types` reads them.
-pub fn map_types(self: Declared, f: (Ty) -> Ty) -> Declared {
+pub fn map_types(self: DeclaredItem, f: (SuperType) -> SuperType) -> DeclaredItem {
     self.with_signature_types(f).map_roots(|root| root.map_expr_types(f))
 }
 
-fn with_signature_types(self: Declared, f: (Ty) -> Ty) -> Declared {
+fn with_signature_types(self: DeclaredItem, f: (SuperType) -> SuperType) -> DeclaredItem {
     match (self) {
         LoweredFn(function) => LoweredFn(Function {
             ..function,
@@ -568,7 +577,7 @@ fn with_signature_types(self: Declared, f: (Ty) -> Ty) -> Declared {
 }
 
 # `self` with `f` applied to every type written in it or under it.
-fn map_expr_types(self: Expr, f: (Ty) -> Ty) -> Expr {
+fn map_expr_types(self: Expr, f: (SuperType) -> SuperType) -> Expr {
     let mapped = self.map_subexprs(|child| child.map_expr_types(f));
     Expr {
         ..mapped,

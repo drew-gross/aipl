@@ -525,7 +525,7 @@ fn ty(v: &FfiValue) -> R<ast::Type> {
         "Primitive" => T::Primitive(primitive(at(payload, 0, case)?)?),
         // A float is a builtin type a file imports, so the loader's rewrite names it by its
         // canonical name and the checker is given the primitive it stands for.
-        "Named" => {
+        "Named" | "Declared" => {
             let name = text(at(payload, 0, case)?)?;
             match aipl_syntax::float_primitive_of_canonical(&name) {
                 Some(float) => T::Primitive(float),
@@ -552,7 +552,7 @@ fn ty(v: &FfiValue) -> R<ast::Type> {
         ),
         "Any" => T::Any,
         "Without" => T::Without(one(0)?, exclusion(at(payload, 1, case)?)?),
-        other => return Err(unknown("Ty", other)),
+        other => return Err(unknown("SuperType", other)),
     })
 }
 

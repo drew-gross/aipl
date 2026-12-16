@@ -94,7 +94,7 @@
 
             </li>
 
-            <li><code>ty: Ty?</code>
+            <li><code>ty: SuperType?</code>
 
               <div class="doc"><p>The annotation from <code>|x: i64| ..</code>, absent for the bare <code>|x| ..</code> form.</p></div>
 
@@ -150,7 +150,7 @@
             <a class="anchor" href="#item-name_at">name_at</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$6108: Span) -&#62; str</code></pre>
+          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$6122: Span) -&#62; str</code></pre>
 
           <div class="doc"><p>The name of the variable a parameter bound as <code>self</code> is lowered to, for a parameter that starts at <code>span</code>: the name it was written with, and for a destructuring built from where it starts, which no source can spell.</p></div>
 
@@ -432,7 +432,7 @@
 
             </li>
 
-            <li id="item-Let"><code>Let(name: str, ty: Ty?, value: Expr, body: Expr, mutable: bool = false)</code>
+            <li id="item-Let"><code>Let(name: str, ty: SuperType?, value: Expr, body: Expr, mutable: bool = false)</code>
 
               <div class="doc"><p><code>let name = value; body</code>, or <code>mut name = value; body</code> when <code>mutable</code> is set.</p></div>
 
@@ -552,7 +552,7 @@
 
             </li>
 
-            <li id="item-TypeArgs"><code>TypeArgs(Expr, Ty[])</code>
+            <li id="item-TypeArgs"><code>TypeArgs(Expr, SuperType[])</code>
 
               <div class="doc"><p><code>f::&lt;T, U&gt;(args)</code>: the call, and the types written between the angles. Last in the variant so an artifact built before it decodes as it always did.</p></div>
 
@@ -933,7 +933,7 @@
           </h3>
           <pre class="signature"><code>pub fn promoted_annotations(self: Expr, vars: str[]) -&#62; Expr</code></pre>
 
-          <div class="doc"><p><code>self</code> and every expression under it with the declared type parameters in <code>vars</code> made <code>TypeVar</code>s in the annotations a body holds: a <code>let</code> or <code>mut</code> binding's, and a lambda parameter's.</p></div>
+          <div class="doc"><p><code>self</code> and every expression under it with each written type name decided, in the annotations a body holds: a <code>let</code> or <code>mut</code> binding's and a lambda parameter's. The names in <code>vars</code> are the declared type parameters; any other is a reference to a declared type.</p></div>
 
 
 
@@ -1151,7 +1151,7 @@
             <a class="anchor" href="#item-show_ann">show_ann</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn show_ann(self: Ty?) -&#62; str</code></pre>
+          <pre class="signature"><code>fn show_ann(self: SuperType?) -&#62; str</code></pre>
 
           <div class="doc"><p><code>: T</code> when a binding or a lambda parameter was annotated, and nothing when it was not — so the dump reads like the source did.</p></div>
 

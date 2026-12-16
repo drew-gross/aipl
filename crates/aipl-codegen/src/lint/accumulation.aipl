@@ -54,7 +54,7 @@ import {
 } from "../expr.aipl";
 import { lower_aipl_block_surface } from "../grammar_aipl.aipl";
 import { resolved_with_builtins } from "../resolve_callees.aipl";
-import { Ty } from "../ty.aipl";
+import { SuperType } from "../ty.aipl";
 import { mentions_any } from "./field_uses.aipl";
 import { LintHit, Named } from "./lint_hit.aipl";
 import { is_lambda_safe, iterable_text, lone_statement } from "./loop_shape.aipl";
@@ -64,7 +64,7 @@ import { is_lambda_safe, iterable_text, lone_statement } from "./loop_shape.aipl
 # as `index`, for the two-binder form) and runs `body` for it.
 pub struct SeededLoop {
     name: str,
-    annotation: Ty?,
+    annotation: SuperType?,
     seed: Expr,
     variable: str,
     index: str?,

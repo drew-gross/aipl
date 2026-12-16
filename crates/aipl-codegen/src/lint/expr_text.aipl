@@ -109,7 +109,7 @@ import {
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { pat_text, quoted } from "../pat.aipl";
 import { requote } from "../requote.aipl";
-import { Ty, set_spelling, type_text } from "../ty.aipl";
+import { SuperType, set_spelling, type_text } from "../ty.aipl";
 import { lint_function_messages, lint_message } from "./lint_hit.aipl";
 import { slot_shown } from "./places.aipl";
 
@@ -414,7 +414,7 @@ fn plain_call_text(self: str, args: Expr[], method_style: bool, type_args: str) 
 }
 
 # The call `self` with the types written between angle brackets after its name.
-fn type_args_text(self: Expr, types: Ty[]) -> str {
+fn type_args_text(self: Expr, types: SuperType[]) -> str {
     let written = `::<{types$type_text().join(sep=", ")}>`;
     let k = self.kind;
     match (k) {
@@ -537,7 +537,7 @@ fn else_text(self: Expr) -> str {
 fn arm_text(self: MatchArm) -> str { `{self.pattern.pat_text()} => {self.body.body_text()}` }
 
 # The `: T` that follows a binding annotated with a type.
-fn annotation_text(self: Ty?) -> str {
+fn annotation_text(self: SuperType?) -> str {
     if (let some(ty) = self) { `: {ty.type_text()}` } else { "" }
 }
 

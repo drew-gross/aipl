@@ -97,7 +97,7 @@ import {
     Builtins,
     Const,
     ConstDecl,
-    Declared,
+    DeclaredItem,
     Embedding,
     Import,
     ImportDecl,
@@ -205,7 +205,7 @@ pub struct LoadedFile {
     id: i64,
     source: str,
     # The file's declarations, less its imports.
-    items: Declared[],
+    items: DeclaredItem[],
     imports: ResolvedImport[],
     # The AIPL-implemented builtins the file may call without importing them (see
     # `syntax_builtins`).
@@ -219,7 +219,7 @@ pub struct LoadedFile {
     # Whether the file is the root, whose names keep their written form (see `global_name`): known
     # once the file is among the loaded ones.
     is_root: bool = false,
-    rewritten: Declared[] = [],
+    rewritten: DeclaredItem[] = [],
     # The variants the file defines: known once its place in the load order is.
     variants: VariantCases[] = [],
     # Every name the file can use, its own and the imported ones, and where each import is: known
@@ -896,7 +896,7 @@ fn with_embeds(
     project_root: str?,
     data: #{str: str},
 ) !read_files -> LoadedFile!Diagnostic[] {
-    mut items: Declared[] = [];
+    mut items: DeclaredItem[] = [];
     mut problems: Diagnostic[] = [];
     for (let item : self.items) {
         let Const(declared) = item else {
@@ -1034,7 +1034,7 @@ fn load_source(path: str, source: str) -> FileResult {
 }
 
 # What `self` declares.
-fn declaration(self: Declared) -> Declaration {
+fn declaration(self: DeclaredItem) -> Declaration {
     match (self) {
         LoweredFn(f) => Declaration {
             name: f.name,

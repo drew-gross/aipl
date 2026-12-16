@@ -90,7 +90,7 @@ import {
 import {
     CaseParam,
     Const,
-    Declared,
+    DeclaredItem,
     FieldDecl,
     Function,
     Import,
@@ -108,7 +108,7 @@ import {
 } from "./item.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { canonical_text } from "./rewrite.aipl";
-import { Generic, Named, SetOrder, Ty, Unordered } from "./ty.aipl";
+import { Declared, Generic, Named, SetOrder, SuperType, Unordered } from "./ty.aipl";
 
 # The prefix of the binding a `..base` struct spread makes of its operand, which the checker
 # recognizes to say what a failed annotation means (`SPREAD_BASE_PREFIX` in `aipl_syntax`).
@@ -131,7 +131,7 @@ struct Desugared { expr: Expr, next: Counts }
 struct StructFields { names: str[], generic: bool }
 
 # The field list of every struct in `self`, by the struct's name.
-fn struct_table(self: Declared[]) -> #{str: StructFields} {
+fn struct_table(self: DeclaredItem[]) -> #{str: StructFields} {
     mut table: #{str: StructFields} = #{};
     for (let item : self) {
         if (let Struct(StructDecl { name, type_vars, fields }) = item) {
@@ -534,7 +534,7 @@ fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, number: u64) 
         };
     }
     set fields.extend(given.filter(|init| !names.contains(init.name)));
-    let annotation = if (generic) { none } else { some(Named(name)) };
+    let annotation = if (generic) { none } else { some(Declared(name)) };
     let built = Expr { ..self, kind: Construct(name, fields) };
     some(Expr { ..self, kind: Let(binding, annotation, base, built) })
 }
@@ -545,10 +545,10 @@ fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, number: u64) 
 # dropped for those. The parser cannot make this call: it has no struct table, and only knows the
 # name the user wrote. Every other binding keeps its annotation untouched, so a hand-written
 # `let b: Box = ..` is still an error.
-fn destructure_annotation(name: str, ty: Ty?, structs: #{str: StructFields}) -> Ty? {
+fn destructure_annotation(name: str, ty: SuperType?, structs: #{str: StructFields}) -> SuperType? {
     if (!name.starts_with(DESTRUCTURE_BASE_PREFIX)) { return ty; };
     match (ty) {
-        some(Named(text)) | some(Generic(text, _)) => if (structs
+        some(Named(text)) | some(Declared(text)) | some(Generic(text, _)) => if (structs
             .get(text)
             .is_some_and(|fields| fields.generic)) {
             none
@@ -614,10 +614,10 @@ fn desugared(self: Expr, structs: #{str: StructFields}, used: Counts) -> Desugar
 
 # `items` with every spread in them written out. The numbers run on through the items in order,
 # and through each function's defaults and then its body.
-pub fn spreads_desugared(self: Declared[]) -> Declared[] {
+pub fn spreads_desugared(self: DeclaredItem[]) -> DeclaredItem[] {
     let structs = self.struct_table();
     mut counts = Counts {};
-    mut done: Declared[] = [];
+    mut done: DeclaredItem[] = [];
     for (let item : self) {
         let ItemDesugared { item as desugared_item, next } = item.item_desugared(structs, counts);
         set done.push(desugared_item);
@@ -693,11 +693,11 @@ pub fn spreads_desugared(self: Declared[]) -> Declared[] {
 })
 
 # An item with its spreads written out, and the numbers after it.
-struct ItemDesugared { item: Declared, next: Counts }
+struct ItemDesugared { item: DeclaredItem, next: Counts }
 
 # `self`, a declaration, with the expressions under it desugared: a function's defaults and
 # then its body, the defaults of a struct's fields, and of the payload slots of a variant's cases.
-fn item_desugared(self: Declared, structs: #{str: StructFields}, used: Counts) -> ItemDesugared {
+fn item_desugared(self: DeclaredItem, structs: #{str: StructFields}, used: Counts) -> ItemDesugared {
     match (self) {
         LoweredFn(function) => {
             mut counts = used;

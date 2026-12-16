@@ -22,14 +22,14 @@
         <h2 id="public">Public</h2>
 
 
-        <section class="item" id="item-Ty">
+        <section class="item" id="item-SuperType">
           <h3>
-            <a class="anchor" href="#item-Ty">Ty</a>
+            <a class="anchor" href="#item-SuperType">SuperType</a>
             <span class="kind kind-variant">variant</span>
           </h3>
-          <pre class="signature"><code>variant Ty</code></pre>
+          <pre class="signature"><code>variant SuperType</code></pre>
 
-          <div class="doc"><p><code>aipl_syntax::ast::Type</code>, less the four checker sentinels (see the header).</p><p>A type parameter is written as an ordinary identifier and reaches the parser's output as <code>Named</code>; <code>promoted</code> is what turns the ones a declaration declared into <code>TypeVar</code>s afterwards.</p></div>
+          <div class="doc"><p><code>aipl_syntax::ast::Type</code>, less the four checker sentinels (see the header).</p><p>A type written as an identifier reaches the parser's output as <code>Named</code>, whether it is a type parameter or a reference to a declared type; <code>promoted</code> decides which, turning each into a <code>TypeVar</code> or a <code>Declared</code>. A <code>Declared</code> is not checked to exist: that is the checker's.</p></div>
 
 
 
@@ -50,7 +50,7 @@
 
             </li>
 
-            <li id="item-Case"><code>Case(Ty)</code>
+            <li id="item-Case"><code>Case(SuperType)</code>
 
 
             </li>
@@ -60,44 +60,44 @@
 
             </li>
 
-            <li id="item-Optional"><code>Optional(Ty)</code>
+            <li id="item-Optional"><code>Optional(SuperType)</code>
 
 
             </li>
 
-            <li id="item-Array"><code>Array(Ty)</code>
+            <li id="item-Array"><code>Array(SuperType)</code>
 
 
             </li>
 
-            <li id="item-Set"><code>Set(Ty, SetOrder)</code>
+            <li id="item-Set"><code>Set(SuperType, SetOrder)</code>
 
 
             </li>
 
-            <li id="item-Dict"><code>Dict(Ty, Ty)</code>
+            <li id="item-Dict"><code>Dict(SuperType, SuperType)</code>
 
 
             </li>
 
-            <li id="item-Result"><code>Result(Ty, Ty)</code>
+            <li id="item-Result"><code>Result(SuperType, SuperType)</code>
 
 
             </li>
 
-            <li id="item-Fn"><code>Fn(Ty[], Ty, str[], mutating: bool = false)</code>
+            <li id="item-Fn"><code>Fn(SuperType[], SuperType, str[], mutating: bool = false)</code>
 
               <div class="doc"><p><code>mutating</code> is last so an artifact built before it decodes a function type as the plain one it was.</p></div>
 
 
             </li>
 
-            <li id="item-Tuple"><code>Tuple(Ty[])</code>
+            <li id="item-Tuple"><code>Tuple(SuperType[])</code>
 
 
             </li>
 
-            <li id="item-Generic"><code>Generic(str, Ty[])</code>
+            <li id="item-Generic"><code>Generic(str, SuperType[])</code>
 
 
             </li>
@@ -107,12 +107,34 @@
 
             </li>
 
-            <li id="item-Without"><code>Without(Ty, Exclusion)</code>
+            <li id="item-Without"><code>Without(SuperType, Exclusion)</code>
+
+
+            </li>
+
+            <li id="item-Declared"><code>Declared(str)</code>
+
+              <div class="doc"><p>Added last so an artifact built before it decodes the cases it had.</p></div>
 
 
             </li>
 
           </ul>
+
+        </section>
+
+
+
+        <section class="item" id="item-ResolvedType">
+          <h3>
+            <a class="anchor" href="#item-ResolvedType">ResolvedType</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant ResolvedType = SuperType without Named throughout</code></pre>
+
+          <div class="doc"><p>A type once <code>promoted</code> has decided what each <code>Named</code> is.</p></div>
+
+
 
         </section>
 
@@ -221,7 +243,7 @@
             <a class="anchor" href="#item-type_text">type_text</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn type_text(self: Ty) -&#62; str</code></pre>
+          <pre class="signature"><code>pub fn type_text(self: SuperType) -&#62; str</code></pre>
 
           <div class="doc"><p>A type as it is written in source: <code>i64[]</code>, <code>str?</code>, <code>#&gt;{i64}</code>, <code>(i64, str) -&gt; bool</code>. The structural dump below keeps which way a type nested; this is the spelling a diagnostic quotes back, and it is the one <code>aipl_syntax::type_name</code> gives.</p></div>
 
@@ -251,9 +273,9 @@
             <a class="anchor" href="#item-promoted">promoted</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn promoted(self: Ty, vars: str[]) -&#62; Ty</code></pre>
+          <pre class="signature"><code>pub fn promoted(self: SuperType, vars: str[]) -&#62; ResolvedType</code></pre>
 
-          <div class="doc"><p><code>self</code> with every <code>Named</code> whose name is one of <code>vars</code> made a <code>TypeVar</code>, at any depth. A declared type parameter shadows a type of the same name, so the promotion is by name alone.</p></div>
+          <div class="doc"><p><code>self</code> with each <code>Named</code> made a <code>TypeVar</code> when its name is one of <code>vars</code> and a <code>Declared</code> otherwise, at any depth. A declared type parameter shadows a type of the same name, so the decision is by name alone, and a type that is already a <code>TypeVar</code> or a <code>Declared</code> is kept. Whether a <code>Declared</code> names anything is not decided here.</p></div>
 
 
 
@@ -288,7 +310,7 @@
             <a class="anchor" href="#item-suffix_operand">suffix_operand</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn suffix_operand(self: Ty) -&#62; str</code></pre>
+          <pre class="signature"><code>fn suffix_operand(self: SuperType) -&#62; str</code></pre>
 
           <div class="doc"><p><code>self</code> as the operand of a postfix <code>?</code>, <code>[]</code> or <code>!E</code>: parenthesized when it is a <code>without</code> refinement, which binds looser than every suffix.</p></div>
 

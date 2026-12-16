@@ -45,7 +45,7 @@ import {
     Named,
     Primitive,
     SetOrder,
-    Ty,
+    SuperType,
     TypeVar,
     Unordered,
     promoted,
@@ -124,7 +124,7 @@ pub struct LambdaParam {
     # of the body; after that the binding is always a `Name`.
     binding: Binding,
     # The annotation from `|x: i64| ..`, absent for the bare `|x| ..` form.
-    ty: Ty?,
+    ty: SuperType?,
     span: Span,
     written: WrittenNames? = none,
 }
@@ -295,7 +295,7 @@ pub variant ExprKind =
     | Construct(str, FieldInit[])
     | Field(Expr, str)
     # `let name = value; body`, or `mut name = value; body` when `mutable` is set.
-    | Let(name: str, ty: Ty?, value: Expr, body: Expr, mutable: bool = false)
+    | Let(name: str, ty: SuperType?, value: Expr, body: Expr, mutable: bool = false)
     | Assign(lhs: Expr, value: Expr, body: Expr)
     # The loop's element binder, what it walks, its body, and the *index*
     # binder of the two-binder form `for (let i, x : xs)` (`none` for the plain
@@ -336,7 +336,7 @@ pub variant ExprKind =
     | KwArg(name: str, value: Expr, forwarded: bool)
     # `f::<T, U>(args)`: the call, and the types written between the angles.
     # Last in the variant so an artifact built before it decodes as it always did.
-    | TypeArgs(Expr, Ty[])
+    | TypeArgs(Expr, SuperType[])
     # `let T { x, y } = v; rest`, `let (a, b) = v; rest` and `let Case(a) = v; rest`:
     # the pattern, what it takes apart, and the rest of the block. Written
     # syntax, kept as it was written so the lints see it; `desugar.aipl` lowers it
@@ -509,7 +509,7 @@ pub fn show_expr(self: Expr) -> str {
 
     // The annotation is written where the source writes it, and vanishes when
     // there is none.
-    let i64_ty: Ty = Primitive(I64);
+    let i64_ty: SuperType = Primitive(I64);
     assert(
         expr(TypeArgs(
             expr(Call(Spelled("f"), [three], false, Unresolved)),
@@ -629,7 +629,7 @@ fn show_opt_expr(self: Expr?) -> str { self$show_expr().value_or("") }
 
 # `: T` when a binding or a lambda parameter was annotated, and nothing when it
 # was not — so the dump reads like the source did.
-fn show_ann(self: Ty?) -> str { self.map(|t| `: {t.type_text()}`).value_or("") }
+fn show_ann(self: SuperType?) -> str { self.map(|t| `: {t.type_text()}`).value_or("") }
 
 # The capture list of a lambda in a dump: nothing when there is none, else `, [mut a, mut b = 0]`.
 fn show_captures(self: Capture[]) -> str {
@@ -1119,9 +1119,9 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
     );
 })
 
-# `self` and every expression under it with the declared type parameters in
-# `vars` made `TypeVar`s in the annotations a body holds: a `let` or `mut`
-# binding's, and a lambda parameter's.
+# `self` and every expression under it with each written type name decided, in the annotations a
+# body holds: a `let` or `mut` binding's and a lambda parameter's. The names in `vars` are the
+# declared type parameters; any other is a reference to a declared type.
 pub fn promoted_annotations(self: Expr, vars: str[]) -> Expr {
     let kind = match (self.kind) {
         Let(name, ty, value, body, mutable) => Let(

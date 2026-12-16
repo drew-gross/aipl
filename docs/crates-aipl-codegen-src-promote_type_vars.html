@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-codegen/src/promote_type_vars.aipl</code></h1>
 
-      <div class="module-doc"><p>A declaration's own type parameters, made type variables.</p><p>A type parameter is written as an ordinary identifier, so a parse leaves every mention of one as a <code>Named</code> type. Once the declaration is known, the mentions that are its own parameters are <code>TypeVar</code>s: in a function's signature and annotations, in a struct's fields, in a variant's payloads, in a refinement's target. A type parameter shadows a type of the same name.</p><p>It is done to a whole <code>Program</code> rather than inside the parse because it needs a declaration's own parameter list, and it is done for every path alike, so no later pass has to ask whether a <code>Named</code> is really a variable.</p></div>
+      <div class="module-doc"><p>A declaration's own type parameters, made type variables.</p><p>A type is written as an ordinary identifier, so a parse leaves every mention of a type parameter, a struct or a variant as a <code>Named</code>. Once the declaration is known, each is decided: its own type parameters become <code>TypeVar</code>s and every other name a <code>Declared</code>, in a function's signature and annotations, a struct's fields, a variant's payloads, a constant's type and a refinement's target. A type parameter shadows a type of the same name. No <code>Named</code> is left.</p><p>It is done to a whole <code>Program</code> rather than inside the parse because it needs a declaration's own parameter list, and it is done for every path alike, so no later pass has to ask whether a <code>Named</code> is really a variable.</p></div>
 
 
 

@@ -34,8 +34,8 @@ import {
     Primitive,
     Result,
     Set,
+    SuperType,
     Tuple,
-    Ty,
     TypeVar,
     Without,
 } from "./ty.aipl";
@@ -90,7 +90,7 @@ pub fn describe(self: str) -> str {
 
 # Whether `self` mentions a generic type parameter, a declared `<T>` or the anonymous `any`, and so
 # not a runtime type until monomorphization has said which.
-pub fn mentions_type_variable(self: Ty) -> bool {
+pub fn mentions_type_variable(self: SuperType) -> bool {
     match (self) {
         TypeVar(..) | Any => true,
         Case(inner)

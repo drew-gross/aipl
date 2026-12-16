@@ -82,7 +82,7 @@ import {
     show_expr,
     synthesized_name as lambda_param_name,
 } from "./expr.aipl";
-import { Declared, Import, map_roots, show_item } from "./item.aipl";
+import { DeclaredItem, Import, map_roots, show_item } from "./item.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { pat_bindings, renamed_bindings } from "./pat.aipl";
 import { has, to_set, union } from sets;
@@ -92,7 +92,9 @@ import { has, to_set, union } from sets;
 let SHIM_CLOSURE_PREFIX = "$shimfn$";
 
 # `self` with each `match` in its roots separated, innermost first.
-pub fn separated_alternatives(self: Declared) -> Declared { self.map_roots(separated) }.test({
+pub fn separated_alternatives(self: DeclaredItem) -> DeclaredItem {
+    self.map_roots(separated)
+}.test({
     fn arms_of(source: str) -> str[] {
         let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
             return ["does not parse"];

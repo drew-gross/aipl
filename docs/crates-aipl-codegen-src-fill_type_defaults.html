@@ -27,7 +27,7 @@
             <a class="anchor" href="#item-filled_type_defaults">filled_type_defaults</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn filled_type_defaults(self: Declared[]) -&#62; Declared[]</code></pre>
+          <pre class="signature"><code>pub fn filled_type_defaults(self: DeclaredItem[]) -&#62; DeclaredItem[]</code></pre>
 
           <div class="doc"><p><code>self</code> with each type that leaves out parameters that have defaults written with them.</p></div>
 
@@ -64,7 +64,7 @@
             <a class="anchor" href="#item-filled">filled</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn filled(self: Ty, defaults: #{str: Ty?[]}) -&#62; Ty</code></pre>
+          <pre class="signature"><code>fn filled(self: SuperType, defaults: #{str: SuperType?[]}) -&#62; SuperType</code></pre>
 
           <div class="doc"><p><code>self</code> with every type in it that names a declaration with defaults, and leaves out parameters that have them, given the defaults of the ones it left out. Inner types first.</p></div>
 
@@ -79,7 +79,7 @@
             <a class="anchor" href="#item-declared_name">declared_name</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn declared_name(self: Ty) -&#62; (str, u64)?</code></pre>
+          <pre class="signature"><code>fn declared_name(self: SuperType) -&#62; (str, u64)?</code></pre>
 
           <div class="doc"><p>The declaration <code>self</code> names and how many arguments it gives it, when it names one.</p></div>
 
@@ -94,7 +94,7 @@
             <a class="anchor" href="#item-given_arguments">given_arguments</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn given_arguments(self: Ty) -&#62; Ty[]</code></pre>
+          <pre class="signature"><code>fn given_arguments(self: SuperType) -&#62; SuperType[]</code></pre>
 
           <div class="doc"><p>The arguments a type already gives its declaration.</p></div>
 

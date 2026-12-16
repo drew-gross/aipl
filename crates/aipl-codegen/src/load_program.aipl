@@ -34,7 +34,7 @@ import { filled_type_defaults } from "./fill_type_defaults.aipl";
 import {
     Const,
     ConstDecl,
-    Declared,
+    DeclaredItem,
     Function,
     LoweredFn,
     Params,
@@ -84,7 +84,7 @@ fn diagnosed_in(self: RefinementFault, files: LoadedFile[]) -> Diagnostic {
 # the order they were loaded.
 struct LoadedProgram {
     # The items of every file, in the order of the files' paths, constants substituted away.
-    items: Declared[],
+    items: DeclaredItem[],
     constant_uses: ConstantUse[],
     sources: ProgramSource[],
     # Where in `sources` the file whose names are kept as written is.
@@ -248,7 +248,7 @@ pub fn load_program(
 
 # The items of `files` as one list, file by file in the order of the files' paths. A file keeps its
 # test code when it is the root or is not a builtin's.
-fn merged_items(self: LoadedFile[]) -> Declared[] {
+fn merged_items(self: LoadedFile[]) -> DeclaredItem[] {
     self
         .sort_by(|a, b| a.path.components_precede_in(b.path))
         .map(|file| {
@@ -278,14 +278,14 @@ fn components_precede_in(self: str, other: str) -> bool {
 
 # Whether `self` is a `.test` block, a helper declared in one, or the function a `.benchmark` block
 # stands as.
-fn is_test_item(self: Declared) -> bool {
+fn is_test_item(self: DeclaredItem) -> bool {
     match (self) {
         LoweredFn(f) => f.visibility.is_test_code(),
         Struct(..) | Variant(..) | Refinement(..) | Const(..) => false,
     }
 }
 
-struct Substituted { items: Declared[], constant_uses: ConstantUse[] }
+struct Substituted { items: DeclaredItem[], constant_uses: ConstantUse[] }
 
 # `self` with every use of a top-level constant replaced by what it stands for, and the
 # declarations dropped. A literal is spliced into each use. Any other value becomes a function of no
@@ -295,9 +295,9 @@ struct Substituted { items: Declared[], constant_uses: ConstantUse[] }
 # Every reference is a final global name by now, so a constant's uses are exactly the `Ident`s
 # naming it: a local keeps the name the author wrote and a constant has been mangled, so they cannot
 # collide.
-fn substitute_constants(self: Declared[]) -> Substituted {
+fn substitute_constants(self: DeclaredItem[]) -> Substituted {
     mut values: #{str: Expr} = #{};
-    mut initializers: Declared[] = [];
+    mut initializers: DeclaredItem[] = [];
     for (let ConstDecl { name as constant_name, value, ty, doc } : self.collect_arms::<Const>()$0) {
         let name = constant_name.text;
         if (value.is_const_literal()) {
@@ -344,12 +344,12 @@ fn spliced(self: Expr, values: #{str: Expr}) -> Expr {
     }
 }
 
-fn spliced_items(self: Declared[], values: #{str: Expr}) -> Declared[] {
+fn spliced_items(self: DeclaredItem[], values: #{str: Expr}) -> DeclaredItem[] {
     self$map_roots(|root| root.spliced(values))
 }
 
 # The global name of the item `self` declares, which is what a use inside it is held by.
-fn holder(self: Declared) -> str {
+fn holder(self: DeclaredItem) -> str {
     match (self) {
         LoweredFn(f) => f.name.text,
         Struct(s) => s.name.text,
@@ -359,7 +359,7 @@ fn holder(self: Declared) -> str {
 }
 
 # Where `self` uses a constant of `values`, outermost and leftmost first.
-fn constant_uses(self: Declared, values: #{str: Expr}) -> ConstantUse[] {
+fn constant_uses(self: DeclaredItem, values: #{str: Expr}) -> ConstantUse[] {
     let holder = self.holder();
     self.roots()$descendants().join()$constant_use(holder, values).collect_some()
 }

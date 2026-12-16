@@ -23,7 +23,7 @@ import {
     num,
     show_expr,
 } from "./expr.aipl";
-import { Ty, Unit as UnitTy } from "./ty.aipl";
+import { SuperType, Unit as UnitTy } from "./ty.aipl";
 
 # One postfix step, before it has a receiver to apply to. `postfix` is an atom
 # followed by a run of these, and a `suffix` on its own is not an expression —
@@ -35,7 +35,7 @@ import { Ty, Unit as UnitTy } from "./ty.aipl";
 pub variant Suffix =
     | Field(SpanStr)
     | Method(name: SpanStr, args: Expr[])
-    | MethodTyped(name: SpanStr, tys: Ty[], args: Expr[])
+    | MethodTyped(name: SpanStr, tys: SuperType[], args: Expr[])
     | Index(Expr)
     | Index2(Expr, Expr)
     | SliceFrom(Expr)

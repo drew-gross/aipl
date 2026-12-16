@@ -27,7 +27,7 @@
             <a class="anchor" href="#item-spreads_desugared">spreads_desugared</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn spreads_desugared(self: Declared[]) -&#62; Declared[]</code></pre>
+          <pre class="signature"><code>pub fn spreads_desugared(self: DeclaredItem[]) -&#62; DeclaredItem[]</code></pre>
 
           <div class="doc"><p><code>items</code> with every spread in them written out. The numbers run on through the items in order, and through each function's defaults and then its body.</p></div>
 
@@ -124,7 +124,7 @@
             <a class="anchor" href="#item-struct_table">struct_table</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn struct_table(self: Declared[]) -&#62; #{str: StructFields}</code></pre>
+          <pre class="signature"><code>fn struct_table(self: DeclaredItem[]) -&#62; #{str: StructFields}</code></pre>
 
           <div class="doc"><p>The field list of every struct in <code>self</code>, by the struct's name.</p></div>
 
@@ -394,7 +394,7 @@
             <a class="anchor" href="#item-destructure_annotation">destructure_annotation</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn destructure_annotation(name: str, ty: Ty?, structs: #{str: StructFields}) -&#62; Ty?</code></pre>
+          <pre class="signature"><code>fn destructure_annotation(name: str, ty: SuperType?, structs: #{str: StructFields}) -&#62; SuperType?</code></pre>
 
           <div class="doc"><p>The annotation a <code>let T { .. } = value;</code> scrutinee binding keeps. <code>T</code> pins the pattern to one struct, which is the whole point of writing it, but a generic struct names a template rather than a type, and there is nothing to pin it to until monomorphization, so the annotation is dropped for those. The parser cannot make this call: it has no struct table, and only knows the name the user wrote. Every other binding keeps its annotation untouched, so a hand-written <code>let b: Box = ..</code> is still an error.</p></div>
 
@@ -439,7 +439,7 @@
             <a class="anchor" href="#item-item_desugared">item_desugared</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn item_desugared(self: Declared, structs: #{str: StructFields}, used: Counts) -&#62; ItemDesugared</code></pre>
+          <pre class="signature"><code>fn item_desugared(self: DeclaredItem, structs: #{str: StructFields}, used: Counts) -&#62; ItemDesugared</code></pre>
 
           <div class="doc"><p><code>self</code>, a declaration, with the expressions under it desugared: a function's defaults and then its body, the defaults of a struct's fields, and of the payload slots of a variant's cases.</p></div>
 

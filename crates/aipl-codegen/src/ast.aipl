@@ -9,7 +9,7 @@
 # expression): `prim.aipl`, `ty.aipl`, `expr.aipl`, `pat.aipl`, `suffix.aipl`,
 # `brace_entry.aipl`, `bound.aipl`, `item.aipl` and `parsed.aipl`. A file that
 # needs two of a name renames one on import — which is why this one imports
-# `Ty as TyNode`: its own `Ty` case wraps it.
+# `SuperType as TyNode`: its own `SuperType` case wraps it.
 #
 # Two rules keep the two declarations comparable by eye and, later, by test:
 #
@@ -56,7 +56,7 @@ import {
 import { FnAttr, ParsedBody, Stmt as StmtNode, TestBlock as TestBlockNode } from "./parsed.aipl";
 import { Pat as PatNode } from "./pat.aipl";
 import { Suffix as SuffixNode, Try } from "./suffix.aipl";
-import { Exclusion as ExclusionNode, Ty as TyNode, Unit } from "./ty.aipl";
+import { Exclusion as ExclusionNode, SuperType as TyNode, Unit } from "./ty.aipl";
 
 # The one type every `build` in `grammar_aipl.aipl` returns, whatever the
 # production is about — `Build<A>` pins a single `A` for a whole grammar, so a
@@ -72,7 +72,7 @@ import { Exclusion as ExclusionNode, Ty as TyNode, Unit } from "./ty.aipl";
 # written `..`, which is what `Pat`'s `Ctor`/`Nested` need and no node of its
 # own.
 pub variant Ast =
-    | Ty(TyNode)
+    | SuperType(TyNode)
     | Tys(TyNode[])
     | Exclusions(ExclusionNode[])
     | Pat(PatNode)
@@ -125,7 +125,7 @@ pub variant Ast =
 # a lowering bug rather than a bad program — the grammar guarantees the shape —
 pub fn ast_case_name(self: Ast) -> str {
     match (self) {
-        Ty(..) => "a type",
+        SuperType(..) => "a type",
         Tys(..) => "a list of types",
         Exclusions(..) => "a `without` exclusion",
         Pat(..) => "a pattern",
@@ -165,7 +165,7 @@ pub fn ast_case_name(self: Ast) -> str {
         Const(..) => "a constant",
     }
 }.test({
-    assert(Ty(Unit).ast_case_name() == "a type");
+    assert(SuperType(Unit).ast_case_name() == "a type");
     assert(Expr(num(1)).ast_case_name() == "an expression");
     assert(Suffix(Try).ast_case_name() == "a postfix suffix");
 })

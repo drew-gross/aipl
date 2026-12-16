@@ -72,7 +72,7 @@
             <a class="anchor" href="#item-expand_refinements">expand_refinements</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn expand_refinements(self: Declared[]) -&#62; Expanded!RefinementFault</code></pre>
+          <pre class="signature"><code>pub fn expand_refinements(self: DeclaredItem[]) -&#62; Expanded!RefinementFault</code></pre>
 
           <div class="doc"><p><code>self</code> with every named refinement replaced by what it stands for. The declarations' own targets are expanded first, in the order they are written, then every use, so which of several faults is reported does not depend on a map. A declaration that nothing mentions leaves no type behind for the checker to validate, so each is held here to the rules for a <code>variant W = V without C</code>: what it refines must be a variant, and each case it leaves out one that variant has. The checker holds a written <code>V without C</code> to the same rules.</p></div>
 
@@ -87,7 +87,7 @@
             <a class="anchor" href="#item-map_types">map_types</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn map_types(self: Declared, f: (Ty) -&#62; Ty) -&#62; Declared</code></pre>
+          <pre class="signature"><code>pub fn map_types(self: DeclaredItem, f: (SuperType) -&#62; SuperType) -&#62; DeclaredItem</code></pre>
 
           <div class="doc"><p><code>self</code> with <code>f</code> applied to every type it writes, in the order <code>types</code> reads them.</p></div>
 
@@ -109,7 +109,7 @@
             <a class="anchor" href="#item-settled">settled</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn settled(self: Ty, decls: #{str: RefinementDecl}) -&#62; Ty</code></pre>
+          <pre class="signature"><code>fn settled(self: SuperType, decls: #{str: RefinementDecl}) -&#62; SuperType</code></pre>
 
           <div class="doc"><p><code>self</code> as it stands once every refinement in it is expanded, or as it is when one cannot be.</p></div>
 
@@ -124,7 +124,7 @@
             <a class="anchor" href="#item-expanded">expanded</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn expanded(self: Ty, decls: #{str: RefinementDecl}, stack: str[]) -&#62; Ty!RefinementFault</code></pre>
+          <pre class="signature"><code>fn expanded(self: SuperType, decls: #{str: RefinementDecl}, stack: str[]) -&#62; SuperType!RefinementFault</code></pre>
 
           <div class="doc"><p><code>self</code> with every refinement in it replaced, recursively. <code>stack</code> holds the refinements being expanded, which is how a cycle is told from a chain.</p></div>
 
@@ -139,7 +139,7 @@
             <a class="anchor" href="#item-pair_expanded">pair_expanded</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn pair_expanded(first: Ty, second: Ty, decls: #{str: RefinementDecl}, stack: str[]) -&#62; (Ty, Ty)!RefinementFault</code></pre>
+          <pre class="signature"><code>fn pair_expanded(first: SuperType, second: SuperType, decls: #{str: RefinementDecl}, stack: str[]) -&#62; (SuperType, SuperType)!RefinementFault</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -154,7 +154,7 @@
             <a class="anchor" href="#item-fn_expanded">fn_expanded</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn fn_expanded(params: Ty[], returned: Ty, effects: str[], mutating: bool, decls: #{str: RefinementDecl}, stack: str[]) -&#62; Ty!RefinementFault</code></pre>
+          <pre class="signature"><code>fn fn_expanded(params: SuperType[], returned: SuperType, effects: str[], mutating: bool, decls: #{str: RefinementDecl}, stack: str[]) -&#62; SuperType!RefinementFault</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -169,7 +169,7 @@
             <a class="anchor" href="#item-generic_use">generic_use</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn generic_use(self: Ty, name: str, args: Ty[], decls: #{str: RefinementDecl}, stack: str[]) -&#62; Ty!RefinementFault</code></pre>
+          <pre class="signature"><code>fn generic_use(self: SuperType, name: str, args: SuperType[], decls: #{str: RefinementDecl}, stack: str[]) -&#62; SuperType!RefinementFault</code></pre>
 
           <div class="doc"><p><code>self</code>, the type <code>Generic(name, args)</code>, expanded: its arguments first, then itself when <code>name</code> is a refinement.</p></div>
 
@@ -184,7 +184,7 @@
             <a class="anchor" href="#item-refinement_use">refinement_use</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn refinement_use(self: Ty, name: str, args: Ty[], decls: #{str: RefinementDecl}, stack: str[]) -&#62; Ty!RefinementFault</code></pre>
+          <pre class="signature"><code>fn refinement_use(self: SuperType, name: str, args: SuperType[], decls: #{str: RefinementDecl}, stack: str[]) -&#62; SuperType!RefinementFault</code></pre>
 
           <div class="doc"><p><code>self</code>, a mention of <code>name</code> given <code>args</code>, replaced by the target of the refinement of that name, if it is one.</p></div>
 
@@ -199,7 +199,7 @@
             <a class="anchor" href="#item-substituted">substituted</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn substituted(self: Ty, types: #{str: Ty}) -&#62; Ty</code></pre>
+          <pre class="signature"><code>fn substituted(self: SuperType, types: #{str: SuperType}) -&#62; SuperType</code></pre>
 
           <div class="doc"><p><code>self</code> with each type variable of <code>types</code> replaced by its type.</p></div>
 
@@ -214,7 +214,7 @@
             <a class="anchor" href="#item-qualified_names">qualified_names</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn qualified_names(self: Ty) -&#62; str[]</code></pre>
+          <pre class="signature"><code>fn qualified_names(self: SuperType) -&#62; str[]</code></pre>
 
           <div class="doc"><p>The names written in <code>self</code> that are an arm type's, <code>Case@Variant</code>.</p></div>
 
@@ -229,7 +229,7 @@
             <a class="anchor" href="#item-arm_type_decls">arm_type_decls</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn arm_type_decls(self: Declared[]) -&#62; RefinementDecl[]</code></pre>
+          <pre class="signature"><code>fn arm_type_decls(self: DeclaredItem[]) -&#62; RefinementDecl[]</code></pre>
 
           <div class="doc"><p>The declarations of the arm types <code>self</code> writes. Only the ones it mentions are declared, found by reading every type it holds. A generic variant's arm type takes the variant's own type arguments (<code>Some&lt;i64&gt;</code>), which is what declaring it with the variant's type parameters makes it do.</p></div>
 
@@ -289,7 +289,7 @@
             <a class="anchor" href="#item-peeled">peeled</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn peeled(self: Ty) -&#62; Peeled</code></pre>
+          <pre class="signature"><code>fn peeled(self: SuperType) -&#62; Peeled</code></pre>
 
           <div class="doc"><p><code>self</code> as the type it refines and what it leaves out of it.</p></div>
 
@@ -304,7 +304,7 @@
             <a class="anchor" href="#item-types">types</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn types(self: Declared[]) -&#62; Ty[]</code></pre>
+          <pre class="signature"><code>fn types(self: DeclaredItem[]) -&#62; SuperType[]</code></pre>
 
           <div class="doc"><p>Every type <code>self</code> writes or records: the signatures, fields and payload slots of each item first, then the annotations inside the bodies, in the order <code>map_types</code> visits them.</p></div>
 
@@ -319,7 +319,7 @@
             <a class="anchor" href="#item-signature_types">signature_types</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn signature_types(self: Declared) -&#62; Ty[]</code></pre>
+          <pre class="signature"><code>fn signature_types(self: DeclaredItem) -&#62; SuperType[]</code></pre>
 
           <div class="doc"><p>The types in the declaration <code>self</code> itself, apart from its bodies.</p></div>
 
@@ -334,7 +334,7 @@
             <a class="anchor" href="#item-own_types">own_types</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn own_types(self: Expr) -&#62; Ty[]</code></pre>
+          <pre class="signature"><code>fn own_types(self: Expr) -&#62; SuperType[]</code></pre>
 
           <div class="doc"><p>The types <code>self</code>, one expression, writes of its own: an annotation, a lambda's parameters', and the arguments of a call's type arguments.</p></div>
 
@@ -349,7 +349,7 @@
             <a class="anchor" href="#item-with_signature_types">with_signature_types</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn with_signature_types(self: Declared, f: (Ty) -&#62; Ty) -&#62; Declared</code></pre>
+          <pre class="signature"><code>fn with_signature_types(self: DeclaredItem, f: (SuperType) -&#62; SuperType) -&#62; DeclaredItem</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -364,7 +364,7 @@
             <a class="anchor" href="#item-map_expr_types">map_expr_types</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn map_expr_types(self: Expr, f: (Ty) -&#62; Ty) -&#62; Expr</code></pre>
+          <pre class="signature"><code>fn map_expr_types(self: Expr, f: (SuperType) -&#62; SuperType) -&#62; Expr</code></pre>
 
           <div class="doc"><p><code>self</code> with <code>f</code> applied to every type written in it or under it.</p></div>
 

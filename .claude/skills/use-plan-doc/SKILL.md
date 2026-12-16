@@ -1,9 +1,13 @@
 ---
 name: use-plan-doc
-description: Run a multi-round piece of work from a plan document in the repo — write the plan (context, committed decisions, numbered stages with checklists), point at it from one line of CLAUDE_TODO.txt, keep it forward-looking as work proceeds, and delete it when the main thrust is done. Use when a task will take several handoffs or sessions, when asked to "make a plan doc", or when resuming work that a plan doc already describes.
+description: Run a multi-round piece of work from a plan document in the repo — write the plan (context, committed decisions, numbered stages with checklists), point at it from one line of CLAUDE_TODO.txt, keep it forward-looking as work proceeds, and delete it when the main thrust is done. Use only when the user asks for a plan doc, or when resuming work that a plan doc already describes. A large task is not a reason to write one: do it in one go unless asked.
 ---
 
 # Using a plan doc
+
+**Write a plan doc only when the user asks for one.** Size, risk or the number of rounds a task
+might take is not a request: do the whole task, and say what is left in the report. The rest of
+this skill applies once the user has asked for a plan doc, or when one already exists.
 
 A plan doc is how a project too big for one task stays on course across rounds and
 sessions. It says where the work is going and what is left, and nothing else. Name the

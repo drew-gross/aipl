@@ -132,9 +132,9 @@
             <a class="anchor" href="#item-lower_aipl_ty">lower_aipl_ty</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn lower_aipl_ty(src: str) -&#62; Ty!ParseError</code></pre>
+          <pre class="signature"><code>pub fn lower_aipl_ty(src: str) -&#62; SuperType!ParseError</code></pre>
 
-          <div class="doc"><p>One AIPL <strong>type</strong>, lowered to the AST — the stage-5d claim for the slice that is finished, stated where it can be checked.</p><p><code>parse</code> is <code>parse_cst</code> followed by <code>lower</code>, so this is the whole pipeline: the concrete tree is built and discarded, and what comes back is a <code>Ty</code> that means the same thing <code>aipl_parser</code>'s build actions mean by it. The assertions below are written against the type rendered back from the <code>Ty</code>, not against the source text, because the question a lowering has to answer is which way <code>i64?[]</code> nested, and <code>i64?[]</code> and <code>i64[]?</code> render differently.</p></div>
+          <div class="doc"><p>One AIPL <strong>type</strong>, lowered to the AST — the stage-5d claim for the slice that is finished, stated where it can be checked.</p><p><code>parse</code> is <code>parse_cst</code> followed by <code>lower</code>, so this is the whole pipeline: the concrete tree is built and discarded, and what comes back is a <code>SuperType</code> that means the same thing <code>aipl_parser</code>'s build actions mean by it. The assertions below are written against the type rendered back from the <code>SuperType</code>, not against the source text, because the question a lowering has to answer is which way <code>i64?[]</code> nested, and <code>i64?[]</code> and <code>i64[]?</code> render differently.</p></div>
 
 
 
@@ -829,7 +829,7 @@
             <a class="anchor" href="#item-matches_expr">matches_expr</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn matches_expr(__spat$78547: Parts, kids: Ast[], src: str, tsp: Span, sp: Span) -&#62; Expr!ParseError</code></pre>
+          <pre class="signature"><code>fn matches_expr(__spat$78568: Parts, kids: Ast[], src: str, tsp: Span, sp: Span) -&#62; Expr!ParseError</code></pre>
 
           <div class="doc"><p><code>matches (e) { P | Q }</code>: the scrutinee, and one arm per alternative with <code>true</code> for its body. The <code>false</code> of the other cases is <code>desugar.aipl</code>'s to add. An alternative binds no name, since nothing reads it: it says <code>..</code> or <code>_</code> for what it does not care about.</p></div>
 
@@ -889,7 +889,7 @@
             <a class="anchor" href="#item-shim_head">shim_head</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn shim_head(src: str, __spat$81478: Parts, sp: Span) -&#62; ShimHead!ParseError</code></pre>
+          <pre class="signature"><code>fn shim_head(src: str, __spat$81499: Parts, sp: Span) -&#62; ShimHead!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -1538,7 +1538,7 @@ shim random seeded_with_clock() { body }
             <a class="anchor" href="#item-named_binding">named_binding</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn named_binding(mutable: bool, name: str, name_span: Span, ty: Ty?, value: Expr) -&#62; Stmt</code></pre>
+          <pre class="signature"><code>fn named_binding(mutable: bool, name: str, name_span: Span, ty: SuperType?, value: Expr) -&#62; Stmt</code></pre>
 
           <div class="doc"><p><code>let name = e;</code> and <code>mut name = e;</code>, with the annotation when one was written.</p></div>
 
@@ -1617,7 +1617,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-is_plain_index">is_plain_index</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn is_plain_index(__spat$124462: Expr) -&#62; bool</code></pre>
+          <pre class="signature"><code>fn is_plain_index(__spat$124490: Expr) -&#62; bool</code></pre>
 
           <div class="doc"><p>Whether <code>e</code> is cheap and pure enough to read more than once.</p></div>
 
@@ -1962,14 +1962,14 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-written_in">written_in</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn written_in(__spat$141754: Parts, src: str, skip: u64, stop: str, bare_is_case: bool) -&#62; WrittenNames</code></pre>
+          <pre class="signature"><code>fn written_in(__spat$141782: Parts, src: str, skip: u64, stop: str, bare_is_case: bool) -&#62; WrittenNames</code></pre>
 
           <div class="doc"><p>The names written in the tokens of <code>node</code> after its first <code>skip</code> and before the first <code>stop</code>.</p></div>
 
 
           <ul class="slots">
 
-            <li><code>__spat$141754: Parts</code>
+            <li><code>__spat$141782: Parts</code>
 
             </li>
 
@@ -2718,7 +2718,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-variadic_seq_ty">variadic_seq_ty</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn variadic_seq_ty(elem: Ty) -&#62; Ty</code></pre>
+          <pre class="signature"><code>fn variadic_seq_ty(elem: SuperType) -&#62; SuperType</code></pre>
 
           <div class="doc"><p><code>x: T*</code> stores the sequence type: <code>str</code> when the element is <code>char</code> (an AIPL string <em>is</em> the char sequence), otherwise <code>T[]</code>. The element type stays recoverable from it.</p></div>
 
@@ -2733,7 +2733,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-nonempty_seq_ty">nonempty_seq_ty</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn nonempty_seq_ty(elem: Ty) -&#62; Ty</code></pre>
+          <pre class="signature"><code>fn nonempty_seq_ty(elem: SuperType) -&#62; SuperType</code></pre>
 
           <div class="doc"><p><code>x: T+</code> stores the sequence type refined to what the body may rely on: <code>T[] without []</code>. A <code>char+</code> stays <code>str</code>, since a <code>str</code> has no refinement to take yet — the call site is still held to one element or more.</p></div>
 
@@ -2988,7 +2988,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-doc_lines_between">doc_lines_between</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$190499: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
+          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$190562: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
 
           <div class="doc"><p>The <code># ..</code> lines among <code>node</code>'s own tokens that start in <code>lo..hi</code>.</p></div>
 
@@ -2999,7 +2999,7 @@ if (let some(..) = target[__iset$N]) {
 
             </li>
 
-            <li><code>__spat$190499: Parts</code>
+            <li><code>__spat$190562: Parts</code>
 
             </li>
 
@@ -3673,7 +3673,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-as_ty">as_ty</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_ty(v: Ast, span: Span) -&#62; Ty!ParseError</code></pre>
+          <pre class="signature"><code>fn as_ty(v: Ast, span: Span) -&#62; SuperType!ParseError</code></pre>
 
           <div class="doc"><p>The projections out of <code>Ast</code>, one per case a <code>build</code> reads. Each is an <code>if let</code> rather than a <code>match</code>: a <code>match</code> on a fourteen-case variant has to spell every other case out, once per projection, and what they all do is the same refusal.</p></div>
 
@@ -3718,7 +3718,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-tuple_ty">tuple_ty</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn tuple_ty(ts: Ty[], example: str, span: Span) -&#62; Ty!ParseError</code></pre>
+          <pre class="signature"><code>fn tuple_ty(ts: SuperType[], example: str, span: Span) -&#62; SuperType!ParseError</code></pre>
 
           <div class="doc"><p>A parenthesized list used as a tuple — or, with one element, as a grouping: <code>(T[] without [])?</code> is how a refined type takes a suffix, since <code>without</code> binds looser than any. The arity is validated in the lowering rather than in the grammar: <code>(A)</code> and <code>()</code> are parenthesized lists that parse, and only what follows them says whether they were meant as a tuple or as a function type's parameters. <code>example</code> completes the advice with the suffix that was actually written.</p></div>
 
@@ -3733,7 +3733,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-named_ty">named_ty</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn named_ty(name: str) -&#62; Ty</code></pre>
+          <pre class="signature"><code>fn named_ty(name: str) -&#62; SuperType</code></pre>
 
           <div class="doc"><p>What a bare type identifier names: a primitive, the anonymous bound <code>any</code>, or something declared elsewhere — a struct, a variant, a type parameter, <code>Error</code>. The same three-way decision <code>BaseTy::Named</code>'s action makes, in the same order.</p></div>
 

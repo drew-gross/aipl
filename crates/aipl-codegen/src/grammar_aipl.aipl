@@ -209,8 +209,8 @@ import {
     Stmt as AStmt,
     Struct as AStruct,
     Suffix as ASuffix,
+    SuperType as ATy,
     TestBlock as ATestBlock,
-    Ty as ATy,
     TypeParam as ATypeParam,
     TypeParams as ATypeParams,
     Tys as ATys,
@@ -449,9 +449,9 @@ import {
     Result as TyResult,
     Set as TySet,
     SetOrder,
+    SuperType,
     Throughout,
     Tuple as TyTuple,
-    Ty,
     Unit as TyUnit,
     Unordered,
     Without as TyWithout,
@@ -1746,7 +1746,7 @@ fn lower_postfix(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # What follows a callee's name in `name::<A, B>(args)`: the types between the
 # angles and then the argument list. They arrive as the call's children in that
 # order, the arguments last.
-struct TypedCall { tys: Ty[], args: Expr[] }
+struct TypedCall { tys: SuperType[], args: Expr[] }
 
 fn typed_call(kids: Ast[], sp: Span) -> TypedCall!ParseError {
     let last = kids
@@ -2898,7 +2898,7 @@ pub fn diverges(self: Expr) -> bool {
 }
 
 # `let name = e;` and `mut name = e;`, with the annotation when one was written.
-fn named_binding(mutable: bool, name: str, name_span: Span, ty: Ty?, value: Expr) -> Stmt {
+fn named_binding(mutable: bool, name: str, name_span: Span, ty: SuperType?, value: Expr) -> Stmt {
     if (mutable) { return SMut(name, name_span, ty, value); };
     SLet(name, name_span, ty, value)
 }
@@ -4002,7 +4002,7 @@ fn lower_type_param(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
     let name_span = node.first_tok(node.tok_span());
     // The default is the one child the rule has: a type.
-    let default: Ty? = match (kids) {
+    let default: SuperType? = match (kids) {
         [written, ..] => some(as_ty(written, sp)?),
         _ => none,
     };
@@ -4252,7 +4252,7 @@ fn named_param(
 # `x: T*` stores the sequence type: `str` when the element is `char` (an AIPL
 # string *is* the char sequence), otherwise `T[]`. The element type stays
 # recoverable from it.
-fn variadic_seq_ty(elem: Ty) -> Ty {
+fn variadic_seq_ty(elem: SuperType) -> SuperType {
     if (let TyPrimitive(p) = elem) { if (p == CharPrim) { return TyPrimitive(StrPrim); }; };
     TyArray(elem)
 }
@@ -4260,7 +4260,7 @@ fn variadic_seq_ty(elem: Ty) -> Ty {
 # `x: T+` stores the sequence type refined to what the body may rely on:
 # `T[] without []`. A `char+` stays `str`, since a `str` has no refinement to
 # take yet — the call site is still held to one element or more.
-fn nonempty_seq_ty(elem: Ty) -> Ty {
+fn nonempty_seq_ty(elem: SuperType) -> SuperType {
     let seq = variadic_seq_ty(elem);
     if (let TyArray(..) = seq) { TyWithout(seq, EmptyArray) } else { seq }
 }
@@ -4702,7 +4702,7 @@ fn lower_function(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     mut type_vars: TypeParam[] = [];
     mut params: Param[] = [];
     mut effects: str[] = [];
-    mut return_ty: Ty? = none;
+    mut return_ty: SuperType? = none;
     mut body: ParsedBody = PBlock(at(Unit, sp));
     mut test_body: Expr? = none;
     mut test_fns: Function[] = [];
@@ -4948,12 +4948,12 @@ pub fn import_decl_doc(src: str) -> Doc!ParseError {
 # is finished, stated where it can be checked.
 #
 # `parse` is `parse_cst` followed by `lower`, so this is the whole pipeline: the
-# concrete tree is built and discarded, and what comes back is a `Ty` that means
+# concrete tree is built and discarded, and what comes back is a `SuperType` that means
 # the same thing `aipl_parser`'s build actions mean by it. The assertions below
-# are written against the type rendered back from the `Ty`, not against the source
+# are written against the type rendered back from the `SuperType`, not against the source
 # text, because the question a lowering has to answer is which way `i64?[]`
 # nested, and `i64?[]` and `i64[]?` render differently.
-pub fn lower_aipl_ty(src: str) -> Ty!ParseError {
+pub fn lower_aipl_ty(src: str) -> SuperType!ParseError {
     as_ty(parse(src, lex_lossless(src)?, aipl_grammar(), "ty")?, 0..src.len())
 }.test({
     // A lowered type as text, or the refusal that stopped it — so an assertion above
@@ -7175,7 +7175,7 @@ fn wrong_kind(want: str, got: Ast, span: Span) -> ParseError {
 # The projections out of `Ast`, one per case a `build` reads. Each is an `if let`
 # rather than a `match`: a `match` on a fourteen-case variant has to spell every
 # other case out, once per projection, and what they all do is the same refusal.
-fn as_ty(v: Ast, span: Span) -> Ty!ParseError {
+fn as_ty(v: Ast, span: Span) -> SuperType!ParseError {
     if (let ATy(t) = v) { return ok(t); };
     err(wrong_kind("a type", v, span))
 }
@@ -7199,7 +7199,7 @@ fn kid(kids: Ast[], i: u64, span: Span) -> Ast!ParseError {
 # follows them says whether they
 # were meant as a tuple or as a function type's parameters. `example` completes
 # the advice with the suffix that was actually written.
-fn tuple_ty(ts: Ty[], example: str, span: Span) -> Ty!ParseError {
+fn tuple_ty(ts: SuperType[], example: str, span: Span) -> SuperType!ParseError {
     match (ts) {
         [] => err(ParseError {
             message: `a tuple type needs at least 2 elements, e.g. (i64, str){example}`,
@@ -7213,7 +7213,7 @@ fn tuple_ty(ts: Ty[], example: str, span: Span) -> Ty!ParseError {
 # What a bare type identifier names: a primitive, the anonymous bound `any`, or
 # something declared elsewhere — a struct, a variant, a type parameter, `Error`.
 # The same three-way decision `BaseTy::Named`'s action makes, in the same order.
-fn named_ty(name: str) -> Ty {
+fn named_ty(name: str) -> SuperType {
     match (prim_from_name(name)) {
         some(p) => TyPrimitive(p),
         none => if (name == "any") { TyAny } else { TyNamed(name) },

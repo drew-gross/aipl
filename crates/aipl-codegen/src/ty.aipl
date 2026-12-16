@@ -6,27 +6,32 @@ import { I64, Prim, Str, prim_name } from "./prim.aipl";
 
 # `aipl_syntax::ast::Type`, less the four checker sentinels (see the header).
 #
-# A type parameter is written as an ordinary identifier and reaches the parser's
-# output as `Named`; `promoted` is what turns the ones a declaration declared
-# into `TypeVar`s afterwards.
-pub variant Ty =
+# A type written as an identifier reaches the parser's output as `Named`, whether it is a type
+# parameter or a reference to a declared type; `promoted` decides which, turning each into a
+# `TypeVar` or a `Declared`. A `Declared` is not checked to exist: that is the checker's.
+pub variant SuperType =
     | Unit
     | Primitive(Prim)
     | Named(str)
-    | Case(Ty)
+    | Case(SuperType)
     | TypeVar(str)
-    | Optional(Ty)
-    | Array(Ty)
-    | Set(Ty, SetOrder)
-    | Dict(Ty, Ty)
-    | Result(Ty, Ty)
+    | Optional(SuperType)
+    | Array(SuperType)
+    | Set(SuperType, SetOrder)
+    | Dict(SuperType, SuperType)
+    | Result(SuperType, SuperType)
     # `mutating` is last so an artifact built before it decodes a function type as the plain one
     # it was.
-    | Fn(Ty[], Ty, str[], mutating: bool = false)
-    | Tuple(Ty[])
-    | Generic(str, Ty[])
+    | Fn(SuperType[], SuperType, str[], mutating: bool = false)
+    | Tuple(SuperType[])
+    | Generic(str, SuperType[])
     | Any
-    | Without(Ty, Exclusion)
+    | Without(SuperType, Exclusion)
+    # Added last so an artifact built before it decodes the cases it had.
+    | Declared(str)
+
+# A type once `promoted` has decided what each `Named` is.
+pub variant ResolvedType = SuperType without Named throughout
 
 # What a `T without X` type leaves out — the `X`. One case per kind of value the
 # checker knows how to exclude: the empty array literal, `[]`, or a case of a
@@ -82,11 +87,11 @@ fn effects_text(self: str[], mutating: bool) -> str {
 # A type as it is written in source: `i64[]`, `str?`, `#>{i64}`, `(i64, str) -> bool`. The
 # structural dump below keeps which way a type nested; this is the spelling a diagnostic
 # quotes back, and it is the one `aipl_syntax::type_name` gives.
-pub fn type_text(self: Ty) -> str {
+pub fn type_text(self: SuperType) -> str {
     match (self) {
         Unit => "()",
         Primitive(p) => p.prim_name(),
-        Named(n) => n,
+        Named(n) | Declared(n) => n,
         Any => "any",
         TypeVar(n) => if (n == "") { "any" } else { n },
         Case(t) => `Case<{t.type_text()}>`,
@@ -101,7 +106,7 @@ pub fn type_text(self: Ty) -> str {
         Without(t, x) => `{t.type_text()} without {x.show_exclusion()}`,
     }
 }.test({
-    let i64_ty: Ty = Primitive(I64);
+    let i64_ty: SuperType = Primitive(I64);
     assert(i64_ty.type_text() == "i64");
     assert(Array(Optional(i64_ty)).type_text() == "i64?[]");
     assert(Set(i64_ty, Unordered).type_text() == "#{i64}");
@@ -127,7 +132,7 @@ pub fn type_text(self: Ty) -> str {
 
 # `self` as the operand of a postfix `?`, `[]` or `!E`: parenthesized when it is a `without`
 # refinement, which binds looser than every suffix.
-fn suffix_operand(self: Ty) -> str {
+fn suffix_operand(self: SuperType) -> str {
     match (self) {
         Without(..) => `({self.type_text()})`,
         _ => self.type_text(),
@@ -144,13 +149,14 @@ pub fn set_spelling(self: SetOrder) -> str {
     }
 }
 
-# `self` with every `Named` whose name is one of `vars` made a `TypeVar`, at any
-# depth. A declared type parameter shadows a type of the same name, so the
-# promotion is by name alone.
-pub fn promoted(self: Ty, vars: str[]) -> Ty {
+# `self` with each `Named` made a `TypeVar` when its name is one of `vars` and a `Declared`
+# otherwise, at any depth. A declared type parameter shadows a type of the same name, so the
+# decision is by name alone, and a type that is already a `TypeVar` or a `Declared` is kept.
+# Whether a `Declared` names anything is not decided here.
+pub fn promoted(self: SuperType, vars: str[]) -> ResolvedType {
     match (self) {
-        Named(n) => if (vars.contains(n)) { TypeVar(n) } else { self },
-        Unit | Primitive(..) | TypeVar(..) | Any => self,
+        Named(n) => if (vars.contains(n)) { TypeVar(n) } else { Declared(n) },
+        Unit | Primitive(..) | Any | TypeVar(..) | Declared(..) => self,
         Case(t) => Case(t.promoted(vars)),
         Optional(t) => Optional(t.promoted(vars)),
         Array(t) => Array(t.promoted(vars)),
@@ -170,12 +176,12 @@ pub fn promoted(self: Ty, vars: str[]) -> Ty {
 }.test({
     let vars = ["T"];
     assert(Named("T").promoted(vars) == TypeVar("T"));
-    assert(Named("P").promoted(vars) == Named("P")); // not declared
+    assert(Named("P").promoted(vars) == Declared("P")); // not a type parameter
     assert(Primitive(I64).promoted(vars) == Primitive(I64));
     // At every depth, through every constructor that holds a type.
     assert(Array(Optional(Named("T"))).promoted(vars) == Array(Optional(TypeVar("T"))));
     assert(Set(Named("T"), Desc).promoted(vars) == Set(TypeVar("T"), Desc));
-    assert(Dict(Named("T"), Named("P")).promoted(vars) == Dict(TypeVar("T"), Named("P")));
+    assert(Dict(Named("T"), Named("P")).promoted(vars) == Dict(TypeVar("T"), Declared("P")));
     assert(Result(Named("T"), Named("T")).promoted(vars) == Result(TypeVar("T"), TypeVar("T")));
     assert(Case(Named("T")).promoted(vars) == Case(TypeVar("T")));
     assert(Without(Array(Named("T")), EmptyArray).promoted(vars) == Without(
@@ -190,5 +196,5 @@ pub fn promoted(self: Ty, vars: str[]) -> Ty {
     assert(Tuple([Named("T"), Any]).promoted(vars) == Tuple([TypeVar("T"), Any]));
     assert(Generic("Box", [Named("T")]).promoted(vars) == Generic("Box", [TypeVar("T")]));
     let none_declared: str[] = [];
-    assert(Named("T").promoted(none_declared) == Named("T"));
+    assert(Named("T").promoted(none_declared) == Declared("T"));
 })
