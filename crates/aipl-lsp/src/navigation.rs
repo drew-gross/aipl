@@ -19,7 +19,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use aipl_codegen::Frontend;
-use aipl_syntax::ast::{Item, TypeParam};
+use aipl_syntax::ast::{Item, TypeParam, Visibility};
 use aipl_syntax::resolution::Target;
 use aipl_syntax::{mangled_file_id, source_position, Span};
 
@@ -167,7 +167,18 @@ impl Navigation {
         let mut item_starts: HashMap<PathBuf, Vec<(usize, Vec<&TypeParam>)>> = HashMap::new();
         for item in &frontend.program.items {
             match item {
-                Item::Fn(f) if aipl_loader::unmangled_name(&f.name).starts_with("__test") => {}
+                // A block's body and the function standing for a `.benchmark` block are named for
+                // what they hang from and written nowhere. A helper declared in a block is
+                // written, so it is a declaration like any other, and a call to it from the
+                // block goes to it.
+                Item::Fn(f)
+                    if matches!(
+                        f.visibility,
+                        Visibility::Test { .. }
+                            | Visibility::BenchmarkBody { .. }
+                            | Visibility::BenchmarkStandIn { .. }
+                            | Visibility::BlockCarrier
+                    ) => {}
                 Item::Fn(f) => {
                     if let Some(file) = file_of(&f.name).filter(|_| written(&f.name.span)) {
                         item_starts

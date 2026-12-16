@@ -343,7 +343,6 @@ char:
   make non-ascii lits e.g. VT and 0xFF spellable (for is_whitespace), but also separate types for strings that can contain those
 
 lsp:
-  go-to-def on a function doesn't seem to work when the function is defined in a test (e.g. written in spreads.aipl)
   make lsp relaunch itself when there is a new version
   auto-complete with auto-add imports
   integrate file watcher so that llms changing a file doesn't result in stale go tos

@@ -2076,6 +2076,30 @@ fn a_constant_goes_to_its_declaration() {
     );
 }
 
+const TEST_HELPER: &str = "import { equal as ==, wrapping_mul as * } from builtins;\n\
+                           \n\
+                           fn four() -> i64 { 4 }.test({\n\
+                           \x20   fn doubled(n: i64) -> i64 { n * 2 }\n\
+                           \x20   assert(doubled(four()) == 8);\n\
+                           })\n";
+
+/// A function declared inside a `.test` block is a declaration like any other: a call to it from
+/// the block goes to it, and so does a call from another helper.
+#[test]
+fn a_helper_declared_in_a_test_block_goes_to_its_declaration() {
+    let workspace = Workspace::new("test_helper", &[("main.aipl", TEST_HELPER)]);
+    let mut server = opened(&workspace, "main.aipl");
+    let uri = workspace.uri("main.aipl");
+    assert_eq!(
+        definition_starts(&mut server, &uri, TEST_HELPER, "doubled(four"),
+        vec![cursor_on(TEST_HELPER, "doubled(n")]
+    );
+    assert_eq!(
+        definition_starts(&mut server, &uri, TEST_HELPER, "four()) =="),
+        vec![cursor_on(TEST_HELPER, "four() ->")]
+    );
+}
+
 const ALTERNATIVES: &str = "variant Named = Name(text: str) | Alias(text: str, source: str)\n\
                             \n\
                             fn text_of(n: Named) -> str { match (n) { Name(text) | Alias(text, _) => text } }\n\
