@@ -1,0 +1,61 @@
+import {
+    collect_some,
+    equal as ==,
+    filter,
+    is_some,
+    less_than as <,
+    logical_and as &&,
+    logical_not as !,
+    measure,
+} from builtins;
+import { BUILTINS } from "./builtin_table.aipl";
+import { has, to_set } from sets;
+
+# Whether `self` spells an operator written between two operands, as `a + b` and `a && b` are:
+# the formatter lays out what follows one of these as a chain of operands.
+#
+# It is the spelling of a builtin the table gives an operator and two operands, that is not a step
+# or compound form of another (`++` and `+=` run the plain `+`'s, and are written as statements).
+# The list of spellings is the table's, as a set, built once when it is first read.
+let BINARY_OPERATOR_SPELLINGS: #{str} = BUILTINS.values
+    .filter(|entry| entry.operands == 2 && !entry.implementation.is_some())
+    $operator
+    .collect_some()
+    .to_set();
+
+pub fn is_binary_operator(self: str) -> bool { BINARY_OPERATOR_SPELLINGS.has(self) }.test({
+    assert("+".is_binary_operator());
+    assert("-".is_binary_operator());
+    assert("*".is_binary_operator());
+    assert("/".is_binary_operator());
+    assert("%".is_binary_operator());
+    assert("==".is_binary_operator());
+    assert("!=".is_binary_operator());
+    assert("<".is_binary_operator());
+    assert(">".is_binary_operator());
+    assert("<=".is_binary_operator());
+    assert(">=".is_binary_operator());
+    assert("&&".is_binary_operator());
+    assert("||".is_binary_operator());
+
+    // An operator written on one operand.
+    assert(!"!".is_binary_operator());
+    // Step and compound forms are statements, not operands joined by an operator.
+    assert(!"++".is_binary_operator());
+    assert(!"--".is_binary_operator());
+    assert(!"+=".is_binary_operator());
+    assert(!"-=".is_binary_operator());
+    // Not operators at all.
+    assert(!"wrapping_add".is_binary_operator());
+    assert(!"=".is_binary_operator());
+    assert(!"".is_binary_operator());
+}).benchmark({
+    // Asked of every token after an operand, so it is a lookup in a set, not a walk of the table.
+    assert("=".is_binary_operator() == false);
+    let operator = measure("operator", "+", is_binary_operator);
+    let other = measure("not an operator", "map", is_binary_operator);
+    assert(operator.allocations == 0);
+    assert(other.allocations == 0);
+    assert(operator.instructions == other.instructions);
+    assert(other.instructions < 100);
+})

@@ -107,16 +107,12 @@ import {
     written,
 } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
+import { is_binary_operator } from "../is_binary_operator.aipl";
 import { pat_text, quoted } from "../pat.aipl";
 import { requote } from "../requote.aipl";
 import { SuperType, set_spelling, type_text } from "../ty.aipl";
 import { lint_function_messages, lint_message } from "./lint_hit.aipl";
 import { slot_shown } from "./places.aipl";
-
-# The operators written between two operands.
-fn is_infix(self: str) -> bool {
-    ["+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">=", "&&", "||"].contains(self)
-}
 
 # The operators written before one operand.
 fn is_prefix(self: str) -> bool { ["!", "-"].contains(self) }
@@ -306,9 +302,9 @@ fn is_tight(self: Expr) -> bool {
         Call(name, args, _, _) => !name
             .written()
             .is_some_and(
-                |text| text.is_infix() && args.len() == 2 || text.is_prefix() && args.len() == 1,
+                |text| text.is_binary_operator() && args.len() == 2 || text.is_prefix() && args.len() == 1,
             ),
-        UnresolvedCall(name, args, _) => !(name.is_infix() && args.len() == 2 || name.is_prefix() && args.len() == 1),
+        UnresolvedCall(name, args, _) => !(name.is_binary_operator() && args.len() == 2 || name.is_prefix() && args.len() == 1),
         Bool(..)
         | Str(..)
         | Char(..)
@@ -368,7 +364,7 @@ fn call_text(self: Call(written, args, method_style, callee), type_args: str) ->
 # method call, `f(..)` otherwise, with `type_args` after the name.
 fn spelled_call_text(self: str, args: Expr[], method_style: bool, type_args: str) -> str {
     match (args) {
-        [left, right] => if (self.is_infix()) {
+        [left, right] => if (self.is_binary_operator()) {
             `{left.operand_text()} {self} {right.operand_text()}`
         } else {
             self.plain_call_text(args, method_style, type_args)

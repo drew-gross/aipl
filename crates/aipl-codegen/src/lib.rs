@@ -2140,6 +2140,8 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./int_fits.aipl",
     "./operator_named_forms.aipl",
     "./is_operator_name.aipl",
+    "./is_binary_operator.aipl",
+    "./is_step_or_compound_operator.aipl",
     "./constructor_gate.aipl",
     "./operator_gate.aipl",
     "./rewrite.aipl",

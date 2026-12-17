@@ -19,6 +19,7 @@ import {
 } from builtins;
 import { Expr, UnresolvedCall, subexprs } from "./expr.aipl";
 import { is_operator_name } from "./is_operator_name.aipl";
+import { is_step_or_compound_operator } from "./is_step_or_compound_operator.aipl";
 import { LoweredFn } from "./item.aipl";
 import {
     operator_named_forms,
@@ -112,7 +113,7 @@ fn miscounted(name: str, count: u64, bound: #{str: str?}) -> str? {
         |spelling| spelling.operator_named_forms().contains(builtin),
     )?;
     // The step and compound forms are not checked here.
-    if (["++", "--", "+=", "-=", "*=", "/="].contains(spelling)) { return none; };
+    if (spelling.is_step_or_compound_operator()) { return none; };
     let arity = builtin.operator_operands()?;
     if (count == arity) { return none; };
     let plural = if (arity == 1) { "" } else { "s" };

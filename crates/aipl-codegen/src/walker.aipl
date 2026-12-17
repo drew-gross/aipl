@@ -66,6 +66,7 @@ import {
     print,
 } from "./doc.aipl";
 import { import_decl_doc } from "./grammar_aipl.aipl";
+import { is_binary_operator } from "./is_binary_operator.aipl";
 import {
     AiplTok,
     AllowMarker,
@@ -2275,7 +2276,7 @@ fn binop_expr(self: W) -> WDoc!FmtError {
 fn binop_tail(self: W, acc0: Doc[]) -> WDocs!FmtError {
     mut w = self;
     mut acc = acc0;
-    while (is_binop(w.peek_text())) {
+    while (w.peek_text().is_binary_operator()) {
         let op = w.bump();
         let lead_rhs = op.w.lead();
         let rhs = lead_rhs.w.unary()?;
@@ -2296,10 +2297,6 @@ fn binop_tail(self: W, acc0: Doc[]) -> WDocs!FmtError {
         set w = rhs.w;
     }
     ok(WDocs { w, docs: acc })
-}
-
-fn is_binop(t: str) -> bool {
-    t == "+" || t == "-" || t == "*" || t == "/" || t == "%" || t == "==" || t == "!=" || t == "<" || t == ">" || t == "<=" || t == ">=" || t == "&&" || t == "||"
 }
 
 fn unary(self: W) -> WDoc!FmtError {

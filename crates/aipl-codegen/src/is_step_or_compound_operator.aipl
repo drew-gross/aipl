@@ -1,0 +1,50 @@
+import {
+    collect_some,
+    equal as ==,
+    filter,
+    is_some,
+    less_than as <,
+    logical_not as !,
+    measure,
+} from builtins;
+import { BUILTINS } from "./builtin_table.aipl";
+import { has, to_set } from sets;
+
+# Whether `self` spells a step or compound form of an operator: `++`, `--`, `+=` and the rest, which
+# are written as statements and run the plain operator's implementation.
+#
+# It is a spelling the table gives a builtin that runs another builtin's implementation, so the
+# list is the table's, as a set, built once when it is first read.
+let STEP_OR_COMPOUND_SPELLINGS: #{str} = BUILTINS.values
+    .filter(|entry| entry.implementation.is_some())
+    $operator
+    .collect_some()
+    .to_set();
+
+pub fn is_step_or_compound_operator(self: str) -> bool {
+    STEP_OR_COMPOUND_SPELLINGS.has(self)
+}.test({
+    assert("++".is_step_or_compound_operator());
+    assert("--".is_step_or_compound_operator());
+    assert("+=".is_step_or_compound_operator());
+    assert("-=".is_step_or_compound_operator());
+    assert("*=".is_step_or_compound_operator());
+    assert("/=".is_step_or_compound_operator());
+
+    // The plain operators are not.
+    assert(!"+".is_step_or_compound_operator());
+    assert(!"==".is_step_or_compound_operator());
+    assert(!"!".is_step_or_compound_operator());
+    // Nor is a name.
+    assert(!"wrapping_increment".is_step_or_compound_operator());
+    assert(!"".is_step_or_compound_operator());
+}).benchmark({
+    // A lookup in a set, not a walk of the table.
+    assert("=".is_step_or_compound_operator() == false);
+    let step = measure("step", "++", is_step_or_compound_operator);
+    let other = measure("not an operator", "map", is_step_or_compound_operator);
+    assert(step.allocations == 0);
+    assert(other.allocations == 0);
+    assert(step.instructions == other.instructions);
+    assert(other.instructions < 100);
+})

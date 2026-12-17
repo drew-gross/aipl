@@ -280,7 +280,6 @@ misc cleanup:
   lex doc comments as one big token, not one per line
   a function value may be *called* through a parameter but not stored into a field or a constructor from one, so `Mk` has to be written at the call site where the name is still a name
   p.name == "self" and p.name.starts_with("__") should be stored vars, not derived from string matching
-  DRY up operator name lists (is_binop, is_operator_name), maybe make a struct to describe each op?
   what is `walker.aipl`'s space-splitting test tokenizer? Can it be removed?
   made logical not more like the rest of the operators (lower it to a call immediately)
   rename saturating_remainder to total_remainder (maybe also do total_divide?)
@@ -1227,7 +1226,6 @@ I built and measured three fixes, cumulatively:
 
 walker.aipl:
   we should be able to have the formatter operator on the ast directly and not need spans into the source. Or more generally, don't lose information in parsing that is used in formatting (primarily by deciding we don't acutally need that info in formatting)
-  replace is_binop with is_operator_name
   check if the w "loops" can be improved using mut self arguments
   SpacedBracesNoTrailing seems like it shouldn't be necessary if the writer knows whether to add trailing or not based on breaks
 
