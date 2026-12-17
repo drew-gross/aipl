@@ -17,15 +17,14 @@ import {
     all,
     any,
     as_case,
+    collect_arms,
     contains,
     count_while,
     equal as ==,
-    extend,
     filter,
     find_if,
     first,
     get,
-    insert_key,
     is_nonempty,
     is_some,
     is_some_and,
@@ -33,6 +32,8 @@ import {
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
+    map,
+    map_to_dict,
     narrow,
     not_equal as !=,
     push,
@@ -84,7 +85,7 @@ import {
     UnresolvedCall,
     UnresolvedName,
     at,
-    ident,
+    call_arguments,
     subexprs,
     with_subexprs,
 } from "./expr.aipl";
@@ -133,16 +134,12 @@ struct StructFields { names: str[], generic: bool }
 
 # The field list of every struct in `self`, by the struct's name.
 fn struct_table(self: DeclaredItem[]) -> #{str: StructFields} {
-    mut table: #{str: StructFields} = #{};
-    for (let item : self) {
-        if (let Struct(StructDecl { name, type_vars, fields }) = item) {
-            set table = table.insert_key(
-                name.text,
-                StructFields { names: fields$name$text, generic: type_vars.is_nonempty() },
-            );
-        };
-    }
-    table
+    self
+        .collect_arms::<Struct>()
+        .map_to_dict(|Struct(StructDecl { name, type_vars, fields })| (
+            name.text,
+            StructFields { names: fields$name$text, generic: type_vars.is_nonempty() },
+        ))
 }
 
 # Whether `self` is a `..xs` element of a literal.
@@ -211,17 +208,6 @@ fn cheap_len(self: Expr) -> Expr? {
         _ => none,
     }
 }
-
-# The arguments of a call, written or already resolved.
-fn call_arguments(self: ExprKind) -> Expr[]? {
-    match (self) {
-        Call(_, args, _, _) | UnresolvedCall(_, args, _) => some(args),
-        _ => none,
-    }
-}.test({
-    assert(UnresolvedCall("f", [ident("x")], false).call_arguments()?.len() == 1);
-    assert(Num(1).call_arguments() == none);
-})
 
 # Whether `self` is a spread operand the folder walks rather than builds: `xs.map(f)`,
 # `xs.filter(p)`, `xs.filter_map(p, f)` and `xss.join()`.
@@ -538,18 +524,17 @@ fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, number: u64) 
     let binding = `{SPREAD_BASE_PREFIX}{number}`;
     let base_ref = at(UnresolvedName(binding), head.value.span);
     let given = inits[1..];
-    mut fields: FieldInit[] = [];
-    for (let field : names) {
-        if (let some(init) = given.find_if(|init| init.name == field)) {
-            set fields.push(init);
-        } else {
-            set fields.push(FieldInit {
-                name: field,
-                value: at(Field(base_ref, field), head.value.span),
-            });
-        };
-    }
-    set fields.extend(given.filter(|init| !names.contains(init.name)));
+    let fields = [
+        ..names.map(
+            |field| given
+                .find_if(|init| init.name == field)
+                .value_or(FieldInit {
+                    name: field,
+                    value: at(Field(base_ref, field), head.value.span),
+                }),
+        ),
+        ..given.filter(|init| !names.contains(init.name)),
+    ];
     let annotation = if (generic) { none } else { some(Declared(name)) };
     let built = Expr { ..self, kind: Construct(name, fields) };
     some(Expr { ..self, kind: Let(binding, annotation, base, built) })
