@@ -99,12 +99,12 @@ deallocations     16
 reallocations     0
 bytes allocated   1057
 peak live bytes   1022
-instructions      2806
-binary size       9584 bytes (code 6412, data 279, metadata 2893)
+instructions      2820
+binary size       9784 bytes (code 6532, data 279, metadata 2973)
 
 function                                 calls  code bytes
 __aipl_const_teardown                        1          88
-__test$__test_block_1                        1        3260
+__test$__test_block_1                        1        3360
 __test$__test_block_1$shim_closure0          0        1380
 __test$__test_block_1$shim_closure1          6        1380
 __to_str_i64                                 5         200
@@ -117,3 +117,4 @@ aipl_test_end                                1    external
 aipl_test_summary                            1    external
 aipl_write_i64                               5    external
 main                                         1         104
+write_between                                1          20

@@ -26,6 +26,7 @@ pub variant Shape = Circle(r: i64) | Square(i64) | Empty   // `pub` exports ever
 - Bounds: `any`, `ord`, `variant`. `<E: effects>` is an effect parameter: write `f: () !E -> T` and `!E` on the function, and each call's effects are what the function given for `E` performs (`value_or_eval`). First param named `self` makes `x.f(y)` ≡ `f(x, y)`. Predicates: `fn is_x(self: T) -> bool`.
 - Param/let destructuring: `fn f(P { x, y as b })`, `let (a, b) = t;`, `let Circle(r) = s else { return none; };`.
 - `fn main() { .. }` void; effects (`!prints`, `!read_files`, ..) must be declared by callers too.
+- A function with no parameters and no effects that returns a value (`fn table() -> T[] { .. }`) is computed once and each call copies the cached result, like a constant's use, so it is the wrong way to build a fresh buffer to mutate or to measure; give a builder a parameter (`fn many(count: i64)`). A body that is a literal is inlined instead. Test helpers and `main` are never cached.
 
 ## Types
 `i64 u64 u8 .. bool char str`, floats (`import { IEEE754Float64 as Float } from builtins;`, or `as F32`/`as F64` when a file uses both; never mixed with ints), `T[]`, `T?`, `T!E`, `T[,]` grid, `#{T}` set (`#>{T}` `#<{T}` ordered), `#{K: V}` dict, `#@{K: V}` total enum dict (K a variant; every case has a value, so `d[case]` is a `V` not `V?`; `d.keys` / `d.values` in declaration order),

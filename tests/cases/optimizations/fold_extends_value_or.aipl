@@ -95,10 +95,10 @@ fn plain(o: i64?) -> i64[] {
 fn twin(n: i64) -> i64[] { [n, n + 1, n + 2] }
 
 // A receiver with room to spare, built outside the measured window.
-fn roomy() -> i64[] {
+fn roomy(length: i64) -> i64[] {
     mut v: i64[] = [];
     mut i: i64 = 0;
-    while (i != 5) {
+    while (i != length) {
         set v.push(9);
         set i++;
     }
@@ -112,23 +112,27 @@ fn appended(v: i64[], o: i64?) -> i64[] {
     out
 }.benchmark({
     // What the fold rewrites it to, written out.
-    let folded = measure("folded", roomy(), |v| appended(v, some(3)));
-    let by_hand = measure("by hand", roomy(), |v| matched(v, some(3)));
+    let folded = measure("folded", roomy(5), |v| appended(v, some(3)));
+    let by_hand = measure("by hand", roomy(5), |v| matched(v, some(3)));
     assert(folded.allocations == 2);
     assert(folded.allocations == by_hand.allocations);
     assert(folded.bytes_allocated == by_hand.bytes_allocated);
 
     // The optional's result is read twice, so it cannot be appended where it is
     // produced: it exists, and so does an array for it.
-    let kept = measure("kept", roomy(), |v| keeping(v, some(3)));
+    let kept = measure("kept", roomy(5), |v| keeping(v, some(3)));
     assert(kept.allocations == 1);
     assert(kept.bytes_allocated == 40);
 
     // `none` builds nothing and calls nothing.
-    let nothing = measure("none", roomy(), |v| appended(v, none));
+    let nothing = measure("none", roomy(5), |v| appended(v, none));
     assert(nothing.allocations == 0);
     assert(
-        nothing.instructions == measure("none by hand", roomy(), |v| matched(v, none)).instructions,
+        nothing.instructions == measure(
+            "none by hand",
+            roomy(5),
+            |v| matched(v, none),
+        ).instructions,
     );
 })
 

@@ -67,22 +67,23 @@ test({
     assert(xs[9..].starts_with([]).to_str() == "true");
 })
 --- report ---
-allocations       15
-deallocations     15
+allocations       14
+deallocations     14
 reallocations     0
-bytes allocated   3511
-peak live bytes   3511
-instructions      20828
-binary size       11240 bytes (code 6064, data 1798, metadata 3378)
+bytes allocated   1887
+peak live bytes   1887
+instructions      11320
+binary size       11896 bytes (code 6488, data 1798, metadata 3610)
 
 function                   calls  code bytes
-__builtin_repeat$i64           2         660
-__test$__test_block_1          1        5080
+__aipl_const_teardown          1         148
+__test$__test_block_1          1        5348
 __to_str_bool                 13         220
-aipl_array_dec                 2    external
+aipl_array_dec                 1    external
 aipl_assert                   13    external
 aipl_test_begin                1    external
 aipl_test_end                  1    external
 aipl_test_summary              1    external
 aipl_write_bytes              13    external
 main                           1         104
+many                           1         668

@@ -2193,6 +2193,34 @@ struct Generic {
     sig: Signature,
 }
 
+/// Whether a function is computed once and answered from a cache after that, like a constant: it
+/// takes no arguments, declares no effects (`no_arguments_or_effects`) and returns a value, so
+/// every call to it can only give the same result, and it is an ordinary function, not test code
+/// or an entry point, which something other than a call runs.
+///
+/// A function that returns a function is not one: a closure it returns holds state of its own,
+/// which every caller would then share. A body no larger than a leaf is not worth a cache, and a
+/// pass may still inline it.
+pub fn is_cached_nullary(
+    visibility: &aipl_syntax::ast::Visibility,
+    no_arguments_or_effects: bool,
+    returns_value: bool,
+) -> bool {
+    no_arguments_or_effects
+        && returns_value
+        && matches!(
+            visibility,
+            aipl_syntax::ast::Visibility::Public | aipl_syntax::ast::Visibility::Private
+        )
+}
+
+/// Whether `f` is computed once and answered from a cache ([`is_cached_nullary`]), which inlining
+/// it would give up: its body would run again at every call. A body no larger than a leaf is
+/// cheaper to inline than to cache.
+pub(crate) fn keeps_its_cache(f: &ConcreteFn) -> bool {
+    f.is_cached_nullary() && typed_util::body_size(&f.body) > 0
+}
+
 /// A fully-resolved function: every type variable has been substituted (there
 /// are none left) and ownership/representation specialization decisions are
 /// final, so it's ready for codegen. Distinct from [`Function`] (the AST type),
@@ -2258,6 +2286,18 @@ impl<Body> ConcreteFn<Body> {
     /// differ — see [`ConcreteFn::abi_return_type`].
     pub fn return_type(&self) -> ConcreteType {
         self.return_ty.clone().unwrap_or(ConcreteType::Unit)
+    }
+
+    /// Whether a call to the function is answered from a cache, as the use of a constant is: see
+    /// [`is_cached_nullary`].
+    pub fn is_cached_nullary(&self) -> bool {
+        is_cached_nullary(
+            &self.visibility,
+            self.params.is_empty() && self.effects.is_empty() && !self.effects_by_type,
+            self.return_ty.as_ref().is_some_and(|ty| {
+                *ty != ConcreteType::Unit && !closure_conversion::is_function_value(ty)
+            }),
+        )
     }
 
     /// A mutating method: `fn f(mut self: T, ...)`. It returns nothing to the
@@ -4811,6 +4851,7 @@ pub fn inline_small_post_mono(
                 && !f.visibility.is_test_body()
                 // See `inline_candidates`.
                 && !aipl_syntax::is_constant_initializer(&f.name)
+                && !keeps_its_cache(f)
                 // Never rebound by a local, so a call site means the function it
                 // appears to.
                 && !binders.contains(f.name.as_str())
@@ -4898,6 +4939,7 @@ fn is_inline_candidate_before_shape_mono(
         && !f.visibility.is_test_body()
         // See `inline_candidates`.
         && !aipl_syntax::is_constant_initializer(&f.name)
+        && !keeps_its_cache(f)
         && f.name != "__test_main"
         && !skip.contains(f.name.as_str())
         && tally.binders.get(f.name.as_str()).is_none_or(|bound| *bound == 0)

@@ -107,6 +107,20 @@ fn abstract_params(f: &TFunction) -> bool {
             .is_some_and(|t| mentions_abstract_type(&t.to_type()))
 }
 
+/// Whether `f` is computed once and answered from a cache ([`crate::is_cached_nullary`]), which
+/// inlining it would give up: its body would run again at every call. A body no larger than a
+/// leaf is cheaper to inline than to cache.
+fn keeps_its_cache(f: &TFunction) -> bool {
+    crate::is_cached_nullary(
+        &f.visibility,
+        f.sig.params.is_empty() && f.sig.effects.is_empty(),
+        f.sig
+            .return_ty
+            .as_ref()
+            .is_some_and(|ty| !matches!(ty, Ty::Unit | Ty::Fn(..))),
+    ) && body_size(&f.body) > 0
+}
+
 fn is_single_use_candidate(
     f: &TFunction,
     counts: &HashMap<&str, usize>,
@@ -125,6 +139,7 @@ fn is_single_use_candidate(
         // inside it.
         && !f.visibility.is_test_body()
         && !aipl_syntax::is_constant_initializer(&f.name.text)
+        && !keeps_its_cache(f)
         && !skip.contains(f.name.text.as_str())
         && !binders.contains(f.name.text.as_str())
         && f.sig.type_vars.is_empty()
@@ -190,6 +205,7 @@ fn inline_candidates(
                 && wanted.is_none_or(|w| w.contains(f.name.text.as_str()))
                 && f.name.text != "main"
                 && !aipl_syntax::is_constant_initializer(&f.name.text)
+                && !keeps_its_cache(f)
                 && f.sig.type_vars.is_empty()
                 && !abstract_params(f)
                 && !binders.contains(f.name.text.as_str())

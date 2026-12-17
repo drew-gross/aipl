@@ -1,0 +1,54 @@
+# A function that takes no arguments and declares no effects can only ever give one answer, so a
+# call to it is answered from the cache a constant's use is: the body runs on the first call, and
+# every call after copies the result.
+
+import {
+    equal as ==,
+    greater_than as >,
+    len,
+    less_than as <,
+    map,
+    measure,
+    print,
+    push,
+    repeat,
+    wrapping_add as +,
+} from builtins;
+
+fn table() -> i64[] { [1].repeat(100).map(|i| i + 1) }.test({
+    assert(table().len() == 100);
+
+    // The cache is not the caller's to change: a copy made from it is the caller's own.
+    mut mine = table();
+    set mine.push(0);
+    assert(mine.len() == 101);
+    assert(table().len() == 100);
+}).benchmark({
+    // Nothing has called it yet, so the first window builds the table and the second only reads it.
+    let first = measure("first call", 0, |n| table().len() + n);
+    let second = measure("second call", 0, |n| table().len() + n);
+    assert(first.allocations > 0);
+    assert(second.allocations == 0);
+    assert(second.instructions < first.instructions);
+})
+
+# An effect is something a call does, not only something it returns, so a function that declares
+# one runs every time.
+fn stamped() !prints -> i64 {
+    print("stamp");
+    1
+}.test({
+    mut log: str[] = [];
+    shim prints {
+        print = |text| {
+            set log.push(text);
+        },
+        put = |text| {
+            set log.push(text);
+        },
+    } {
+        stamped();
+        stamped();
+    };
+    assert(log.len() == 2);
+})

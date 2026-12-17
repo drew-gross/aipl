@@ -38,16 +38,16 @@ import {
     wrapping_mul as *,
 } from builtins;
 
-fn many() -> i64[] {
+fn many(count: i64) -> i64[] {
     mut xs = [0];
     mut n = 0;
-    while (n < 200) {
+    while (n < count) {
         set n++;
         set xs.push(n);
     }
     xs
 }.benchmark({
-    let source = measure("source alone", 0, |_| many());
+    let source = measure("source alone", 0, |_| many(200));
 
     // A uniquely-owned source is compacted into its own buffer: the fused chain
     // allocates nothing of its own, and is the hand-written `filter_map` call down
@@ -59,7 +59,7 @@ fn many() -> i64[] {
     assert(owned_chain.instructions == by_hand.instructions);
 
     // A borrowed source gets one output, reserved once.
-    let xs = many();
+    let xs = many(200);
     let Measurement { allocations, bytes_allocated } = measure(
         "borrowed",
         xs,
@@ -70,7 +70,7 @@ fn many() -> i64[] {
 
     // A composite element cannot be compacted in place, so the fusion is where an
     // allocation is saved: one output array beside the source, not two.
-    let points_source = measure("points source alone", 0, |_| pts());
+    let points_source = measure("points source alone", 0, |_| pts(100));
     let kept = measure("points", 1, points);
     assert(kept.allocations == points_source.allocations + 1);
 })
@@ -79,20 +79,20 @@ fn many() -> i64[] {
 // `filter` reserves that same output and `map` then walks it a second time.
 fn borrowed(xs: i64[], lo: i64) -> i64[] { xs.filter(|x| lo <= x).map(|x| x * 2) }
 
-// A uniquely-owned source — nothing else holds `many()`'s buffer — so the loop
+// A uniquely-owned source — nothing else holds `many(200)`'s buffer — so the loop
 // compacts into it and never allocates at all.
-fn owned(lo: i64) -> i64[] { many().filter(|x| lo <= x).map(|x| x * 2) }
+fn owned(lo: i64) -> i64[] { many(200).filter(|x| lo <= x).map(|x| x * 2) }
 
 // Written out by hand, this is what the two above cost: the same loop, to the
 // instruction.
-fn spelled_out(lo: i64) -> i64[] { many().filter_map(|x| lo <= x, |x| x * 2) }
+fn spelled_out(lo: i64) -> i64[] { many(200).filter_map(|x| lo <= x, |x| x * 2) }
 
 struct Pt { x: i64, y: i64 }
 
-fn pts() -> Pt[] {
+fn pts(count: i64) -> Pt[] {
     mut ps = [Pt { x: 0, y: 0 }];
     mut n = 0;
-    while (n < 100) {
+    while (n < count) {
         set n++;
         set ps.push(Pt { x: n, y: 2 });
     }
@@ -104,10 +104,10 @@ fn pts() -> Pt[] {
 // then builds a second array from that one. This is where the fusion saves an
 // allocation rather than only a traversal — there is one output, reserved once
 // to the source length.
-fn points(lo: i64) -> i64[] { pts().filter(|p| lo <= p.x).map(|p| p.x * p.y) }
+fn points(lo: i64) -> i64[] { pts(100).filter(|p| lo <= p.x).map(|p| p.x * p.y) }
 
 test({
-    let xs = many();
+    let xs = many(200);
     assert(borrowed(xs, 150).len().to_str() == "51");
     assert(owned(150).len().to_str() == "51");
     assert(spelled_out(150).len().to_str() == "51");
@@ -125,11 +125,11 @@ deallocations     15
 reallocations     49
 bytes allocated   395
 peak live bytes   14619
-instructions      44539
-binary size       8448 bytes (code 4740, data 930, metadata 2778)
+instructions      43539
+binary size       8488 bytes (code 4784, data 930, metadata 2774)
 
 function                   calls  code bytes
-__test$__test_block_1          1        3640
+__test$__test_block_1          1        3668
 __to_str_i64$opt               4         372
 __to_str_u64                   4         200
 aipl_array_dec                 7    external
@@ -144,4 +144,4 @@ aipl_write_bytes               8    external
 aipl_write_i64                 4    external
 aipl_write_u64                 4    external
 main                           1         104
-many                           5         424
+many                           5         440

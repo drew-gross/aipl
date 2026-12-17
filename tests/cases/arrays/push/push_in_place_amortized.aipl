@@ -26,16 +26,18 @@ deallocations     1
 reallocations     1
 bytes allocated   64
 peak live bytes   112
-instructions      423
-binary size       2416 bytes (code 1108, data 190, metadata 1118)
+instructions      527
+binary size       3216 bytes (code 1632, data 193, metadata 1391)
 
-function                 calls  code bytes
-__eq_i64$arr                 1         260
-__test$grown                 1         748
-aipl_array_dec               2    external
-aipl_array_with_cap          1    external
-aipl_assert                  1    external
-aipl_test_begin              1    external
-aipl_test_end                1    external
-aipl_test_summary            1    external
-main                         1         100
+function                   calls  code bytes
+__aipl_const_teardown          1         148
+__eq_i64$arr                   1         260
+__test$grown                   1         376
+aipl_array_dec                 2    external
+aipl_array_with_cap            1    external
+aipl_assert                    1    external
+aipl_test_begin                1    external
+aipl_test_end                  1    external
+aipl_test_summary              1    external
+grown                          1         748
+main                           1         100

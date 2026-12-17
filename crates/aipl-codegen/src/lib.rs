@@ -1574,6 +1574,8 @@ struct FuncInfo {
     /// `v.f(...)`. At the ABI level it returns the mutated `self` (its
     /// `return_ty`), which the call site stores back into `v`.
     is_mutating: bool,
+    /// See [`aipl_mono::is_cached_nullary`]: a call is answered from a constant's cache.
+    cached: bool,
 }
 
 impl FuncInfo {
@@ -4025,6 +4027,7 @@ fn compile_program<M: Module>(
             effects: f.effects.clone(),
             effects_by_type: f.effects_by_type,
             is_mutating: f.is_mutating(),
+            cached: f.is_cached_nullary(),
         };
         funcs.insert(f.name.clone(), info);
         decls.push((id, f));
@@ -5044,6 +5047,7 @@ fn entry_funcs(
                     effects: Vec::new(),
                     effects_by_type: false,
                     is_mutating: false,
+                    cached: false,
                 },
             ))
         })
@@ -8459,6 +8463,7 @@ fn register_builtins(funcs: &mut HashMap<String, FuncInfo>) -> Builtins {
                 effects: effects.iter().map(|s| s.to_string()).collect(),
                 effects_by_type: false,
                 is_mutating: false,
+                cached: false,
             },
         );
     }
@@ -22033,7 +22038,10 @@ fn compile_call_expr_direct<M: Module>(
                     span.clone(),
                 ));
             }
-            if aipl_syntax::is_constant_initializer(name) && args.is_empty() {
+            if args.is_empty()
+                && (aipl_syntax::is_constant_initializer(name)
+                    || (info.cached && constant_slot_available(cx.builtins, name)))
+            {
                 return compile_constant_use(module, builder, cx, scopes, name, &info, span);
             }
             // `name` already names the right instance (borrow or owned) chosen
@@ -22082,6 +22090,15 @@ fn constant_slot(
         }
     };
     Ok(builtins.const_base + index)
+}
+
+/// Whether the call to the nullary function `name` can be answered from a cache slot: it has one
+/// already, or there is one left. A program that has used them all calls the function as it
+/// would any other, where a constant is an error.
+fn constant_slot_available(builtins: &Builtins, name: &str) -> bool {
+    let constants = builtins.constants.borrow();
+    constants.iter().any(|(n, _)| n == name)
+        || builtins.const_base + constants.len() < aipl_syntax::CONST_SLOT_COUNT
 }
 
 /// A use of a shim closure's cell: the cache block that holds the value of the

@@ -352,6 +352,7 @@ fn loops_of(program: &MonoProgram) -> HashMap<String, Loop> {
                 && f.name != "__test_main"
                 && !f.visibility.is_test_body()
                 && !aipl_syntax::is_constant_initializer(&f.name)
+                && !crate::keeps_its_cache(f)
                 && !binders.contains(f.name.as_str())
                 && !f.is_directly_recursive()
                 && f.params.iter().all(|p| !p.mutable)

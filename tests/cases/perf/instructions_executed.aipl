@@ -14,11 +14,11 @@ import {
     wrapping_increment as ++,
 } from builtins;
 
-fn triangle() -> i64 {
+fn triangle(digits: str) -> i64 {
     mut sum = 0;
     mut i = 1;
     // Ten iterations (one per byte of the string).
-    for (let _c : "0123456789") {
+    for (let _c : digits) {
         set sum += i;
         set i++;
     }
@@ -35,10 +35,10 @@ fn triangle() -> i64 {
     }
 
     // Deterministic: the same call counts the same, every time.
-    let first = measure("first", 0, |_| triangle());
-    let again = measure("again", 0, |_| triangle());
+    let first = measure("first", "0123456789", triangle);
+    let again = measure("again", "0123456789", triangle);
     assert(first.instructions == again.instructions);
-    assert(first.instructions == 466);
+    assert(first.instructions == 457);
 
     // *Executed* instructions: a loop body counts once per iteration, so more
     // iterations cost more, from nothing at all up.
@@ -60,7 +60,7 @@ test({
             set out = `{out}{text}`;
         },
     } {
-        print(to_str(triangle())); // 1+2+...+10 = 55
+        print(to_str(triangle("0123456789"))); // 1+2+...+10 = 55
     };
     assert(out == "55\n");
 })

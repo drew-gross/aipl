@@ -25,6 +25,18 @@ use crate::{ConcreteFn, ConcreteParam};
 /// the lifted function's name.
 pub(crate) const MAKE_PREFIX: &str = "__closure$";
 
+/// Whether `ty` is a function value: a code address, or the variant a capturing closure became.
+pub(crate) fn is_function_value(ty: &ConcreteType) -> bool {
+    match ty {
+        ConcreteType::Fn(..) => true,
+        ConcreteType::Named(name) => name.starts_with(VARIANT_PREFIX),
+        _ => false,
+    }
+}
+
+/// The name a function type's variant starts with, followed by its number.
+const VARIANT_PREFIX: &str = "Closure$";
+
 /// One function type being made into a variant.
 struct Signature {
     params: Vec<ConcreteType>,
@@ -369,7 +381,7 @@ fn find_makers(e: &Typed, signatures: &mut Vec<Signature>) {
                     signatures.push(Signature {
                         params: params.clone(),
                         ret: (**ret).clone(),
-                        variant: format!("Closure${n}"),
+                        variant: format!("{VARIANT_PREFIX}{n}"),
                         apply: format!("apply${n}"),
                         cases: Vec::new(),
                     });
