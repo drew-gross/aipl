@@ -2018,7 +2018,6 @@ pub const DOGFOOD_EMBEDDED_FILES: &[&str] = &[
     "aipl-mono/src/builtin_first.aipl",
     "aipl-mono/src/builtin_fold.aipl",
     "aipl-mono/src/builtin_enum_dict.aipl",
-    "aipl-mono/src/builtin_enum_dict_at.aipl",
     "aipl-mono/src/builtin_grid_from.aipl",
     "aipl-mono/src/builtin_grid_get.aipl",
     "aipl-mono/src/builtin_grid_is_in_bounds_of.aipl",
@@ -18882,6 +18881,78 @@ fn compile_call_expr_direct<M: Module>(
                 .ins()
                 .load(types::I64, MemFlagsData::trusted(), v, 0);
             (tag, ConcreteType::Primitive(Primitive::U64))
+        }
+        Callee::EnumDictAt => {
+            // `d.enum_dict_at(key)`, which is `d[key]` on a total enum dict: the dict's `values`
+            // are in the order the variant declares its cases, so the value for `key` is the
+            // one at the key's ordinal. Every case has a value, so there is no bounds test and
+            // no optional; the answer is read like a field, a reference of its own.
+            let [dict, key] = args else {
+                return Err(arity_bug(name, 2, args.len(), &span));
+            };
+            let (dict_v, dict_ty) = compile_expr(module, builder, cx, scopes, dict)?;
+            let (key_v, _) = compile_expr(module, builder, cx, scopes, key)?;
+            let values = match &dict_ty {
+                ConcreteType::Named(n) => cx
+                    .structs
+                    .get(n)
+                    .and_then(TypeDef::as_struct)
+                    .and_then(|layout| layout.field("values")),
+                _ => None,
+            };
+            let Some(FieldLayout {
+                ty: values_ty,
+                offset,
+                ..
+            }) = values
+            else {
+                return Err(Error::at(
+                    format!(
+                        "\"enum_dict_at\" is only callable on an enum dict, got {}",
+                        type_name(&dict_ty)
+                    ),
+                    dict.span.clone(),
+                ));
+            };
+            let ConcreteType::Array(elem) = values_ty else {
+                return Err(Error::at(
+                    "an enum dict's values are not an array (compiler bug)",
+                    span.clone(),
+                ));
+            };
+            let elem = (**elem).clone();
+            let array = component(builder, dict_v, *offset, values_ty, structs);
+            let view = arr_view(builder, array, values_ty, structs);
+            let ordinal = builder
+                .ins()
+                .load(types::I64, MemFlagsData::trusted(), key_v, 0);
+            let v = load_view_elem(builder, view, ordinal, &elem, structs);
+            // The element stays in the dict, which owns its copy: the result is a reference of
+            // its own, as for a field read (see `TExprKind::Field`).
+            let v = if needs_drop(&elem, structs) {
+                let v = if is_composite(&elem, structs) {
+                    let snapshot = value_slot(builder, &elem, structs);
+                    let copy = builder.ins().stack_addr(types::I64, snapshot, 0);
+                    copy_composite(builder, copy, v, &elem, structs);
+                    copy
+                } else {
+                    v
+                };
+                emit_retain(builder, module, builtins, structs, v, &elem);
+                scopes
+                    .last_mut()
+                    .expect("scope")
+                    .push(Tracked::new(v, &elem));
+                v
+            } else if is_composite(&elem, structs) {
+                let snapshot = value_slot(builder, &elem, structs);
+                let copy = builder.ins().stack_addr(types::I64, snapshot, 0);
+                copy_composite(builder, copy, v, &elem, structs);
+                copy
+            } else {
+                v
+            };
+            (v, elem)
         }
         Callee::SameCase => {
             // `a.same_case(b)`: do these share a constructor, payloads ignored?

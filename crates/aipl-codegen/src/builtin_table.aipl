@@ -748,8 +748,6 @@ embed FIND_IF_SOURCE: str from "../../aipl-mono/src/builtin_find_if.aipl";
 
 embed ENUM_DICT_SOURCE: str from "../../aipl-mono/src/builtin_enum_dict.aipl";
 
-embed ENUM_DICT_AT_SOURCE: str from "../../aipl-mono/src/builtin_enum_dict_at.aipl";
-
 # The whole table: one entry for each tag, which the type checks. A constant, so it is built once
 # however often it is read.
 pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
@@ -1050,9 +1048,8 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
     },
     EnumDictAt: BuiltinEntry {
         import_name: "enum_dict_at",
-        definition: Written("builtin_enum_dict_at.aipl"),
+        definition: Declared,
         library: InternalLibrary,
-        source: some(ENUM_DICT_AT_SOURCE),
     },
     CaseOrdinal: BuiltinEntry {
         import_name: "case_ordinal",

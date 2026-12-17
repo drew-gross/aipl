@@ -1,7 +1,7 @@
 # A total enum dict, `#@{K: V}`: one value for each case of a variant, found by the case, with
 # no failure to handle.
 
-import { equal as == } from builtins;
+import { equal as ==, is_empty } from builtins;
 
 variant Color = Red | Green | Blue
 
@@ -26,4 +26,29 @@ fn name_of(color: Color) -> str {
 fn listed() -> str[] { #@{Blue: "b", Red: "r", Green: "g"}.values }.test({
     assert(listed() == ["r", "g", "b"]);
     assert(#@{Blue: 1, Red: 2, Green: 3}.keys == [Red, Green, Blue]);
+})
+
+// Values of every representation come back as a value of their own: a scalar, a struct, an
+// optional (an inline composite) and an array.
+struct Point { x: i64, y: i64 }
+
+fn scalars() -> #@{Color: i64} { #@{Red: 1, Green: 2, Blue: 3} }.test({
+    assert(scalars()[Green] == 2);
+})
+
+fn points() -> #@{Color: Point} {
+    #@{Red: Point { x: 1, y: 2 }, Green: Point { x: 3, y: 4 }, Blue: Point { x: 5, y: 6 }}
+}.test({
+    assert(points()[Blue] == Point { x: 5, y: 6 });
+    assert(points()[Red].y == 2);
+})
+
+fn maybes() -> #@{Color: i64?} { #@{Red: some(1), Green: none, Blue: some(3)} }.test({
+    assert(maybes()[Red]? == 1);
+    assert(maybes()[Green] == none);
+})
+
+fn lists() -> #@{Color: str[]} { #@{Red: ["a"], Green: [], Blue: ["b", "c"]} }.test({
+    assert(lists()[Blue] == ["b", "c"]);
+    assert(lists()[Green].is_empty());
 })

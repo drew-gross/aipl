@@ -3691,6 +3691,11 @@ fn __builtin_case_name<T: variant>(self: T) -> str { "" }
 fn __builtin_case_of<T: variant>(self: T) -> Case<T> { __builtin_case_of(self) }
 # Which case `self` is, counted from 0 in the order the variant declares them.
 fn __builtin_case_ordinal<T: variant>(self: T) -> u64 { 0 }
+# The value of the total enum dict `self` for `key`: `self[key]`. Every case has a value, so the
+# answer is a `V`, not a `V?`.
+fn __builtin_enum_dict_at<K: variant, V: any>(self: __builtin_EnumDict<K, V>, key: K) -> V {
+    __builtin_enum_dict_at(self, key)
+}
 fn __builtin_first<T: any>(self: T[]) -> T? { none }
 fn __builtin_last<T: any>(self: T[]) -> T? { none }
 # The refinement `T[] without []` granted without a test — see

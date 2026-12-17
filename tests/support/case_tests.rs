@@ -1216,7 +1216,6 @@ case_tests! {
     crates_aipl_mono_src_builtin_ebnf = "crates/aipl-mono/src/builtin_ebnf",
     crates_aipl_mono_src_builtin_ensure_nonempty = "crates/aipl-mono/src/builtin_ensure_nonempty",
     crates_aipl_mono_src_builtin_enum_dict = "crates/aipl-mono/src/builtin_enum_dict",
-    crates_aipl_mono_src_builtin_enum_dict_at = "crates/aipl-mono/src/builtin_enum_dict_at",
     crates_aipl_mono_src_builtin_error_of = "crates/aipl-mono/src/builtin_error_of",
     crates_aipl_mono_src_builtin_extend_filter = "crates/aipl-mono/src/builtin_extend_filter",
     crates_aipl_mono_src_builtin_extend_filter_map = "crates/aipl-mono/src/builtin_extend_filter_map",
