@@ -517,6 +517,8 @@
 
             <li id="item-Try"><code>Try(Expr)</code>
 
+              <div class="doc"><p><code>operand?</code>: the operand is an optional or a result. On <code>some(v)</code> or <code>ok(v)</code> it is <code>v</code>; on <code>none</code> or <code>err(e)</code> it leaves the enclosing function at once, after releasing everything live in it, returning <code>none</code> or <code>err(e)</code>, so it is an early exit in the way <code>Return</code> is.</p><p>Which of the two it is, and what the early exit does, depends on types and on where it sits, none of which is known before type inference, so <code>Try</code> is not lowered to a <code>match</code> and a <code>return</code> the way a <code>let .. else</code> is. The checker requires an enclosing function that returns the same kind (a result with the same error type), or a lambda whose return type is still open, which the operand's kind then fixes. Codegen emits it directly. In a <code>.test</code> body a <code>none</code> or <code>err</code> fails the test with its message instead of returning, and in a <code>main -&gt; !Error</code> an <code>err</code> prints <code>error: &lt;message&gt;</code> and exits 1.</p></div>
+
 
             </li>
 

@@ -333,6 +333,17 @@ pub variant ExprKind =
     # bound means the receiver's own edge — the start clamps to the beginning, the
     # end to the length — and `receiver[..]` is not a form.
     | Slice(receiver: Expr, start: Expr?, end: Expr?)
+    # `operand?`: the operand is an optional or a result. On `some(v)` or `ok(v)` it is `v`; on
+    # `none` or `err(e)` it leaves the enclosing function at once, after releasing everything live
+    # in it, returning `none` or `err(e)`, so it is an early exit in the way `Return` is.
+    #
+    # Which of the two it is, and what the early exit does, depends on types and on where it sits,
+    # none of which is known before type inference, so `Try` is not lowered to a `match` and a
+    # `return` the way a `let .. else` is. The checker requires an enclosing function that returns
+    # the same kind (a result with the same error type), or a lambda whose return type is still
+    # open, which the operand's kind then fixes. Codegen emits it directly. In a `.test` body a
+    # `none` or `err` fails the test with its message instead of returning, and in a
+    # `main -> !Error` an `err` prints `error: <message>` and exits 1.
     | Try(Expr)
     | Unit
     | Seq(Expr, Expr)

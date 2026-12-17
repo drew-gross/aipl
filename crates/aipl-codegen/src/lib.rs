@@ -4178,6 +4178,22 @@ fn compile_program<M: Module>(
         }
     }
 
+    // The refcount helpers of the large struct and variant types, which every body above and
+    // every helper drained before this one can ask for. A helper's body asks only for those of
+    // the types it contains, so drain until none is left.
+    loop {
+        let batch = std::mem::take(&mut builtins.rc_glue.borrow_mut().pending);
+        if batch.is_empty() {
+            break;
+        }
+        for (ty, op, weak_scc, id) in batch {
+            define_rc_glue_fn(
+                module, &mut ctx, &mut fbc, &builtins, &structs, id, &ty, op, weak_scc, &mut ir,
+                instrument,
+            )?;
+        }
+    }
+
     let ir = annotate_ir(&ir, module);
     Ok((funcs, structs, ir))
 }
@@ -8029,6 +8045,9 @@ struct Builtins {
     /// The type of each cell a shim closure keeps a captured variable in, by cell
     /// number (`aipl_mono::MonoProgram::shim_cells`).
     shim_cells: Vec<ConcreteType>,
+    /// The out-of-line retain and drop helpers of the struct and variant types whose
+    /// refcount operation is too big to repeat at every site (see [`emit_rc_w`]).
+    rc_glue: RefCell<RcGlue>,
 }
 
 /// What one runtime-call parameter or result is, in ABI terms.
@@ -8379,6 +8398,17 @@ impl Builtins {
         builder.ins().call(f, args);
     }
 
+    /// The call-ready `FuncRef` for the module function `id`, reusing the cached ref when
+    /// it was already imported into this function.
+    fn func_ref<M: Module>(&self, module: &mut M, func: &mut Function, id: FuncId) -> FuncRef {
+        if let Some(&fref) = self.func_refs.borrow().get(&id) {
+            return fref;
+        }
+        let fref = module.declare_func_in_func(id, func);
+        self.func_refs.borrow_mut().insert(id, fref);
+        fref
+    }
+
     /// Clear the per-function `FuncRef` cache. Must be called at the start of
     /// every `define_*` function so stale refs from the previous `Function` are
     /// never reused (Cranelift clears `ctx.func` via `module.clear_context`).
@@ -8570,6 +8600,7 @@ fn register_builtins(funcs: &mut HashMap<String, FuncInfo>) -> Builtins {
         constant_teardown: Cell::new(None),
         const_base: 0,
         shim_cells: Vec::new(),
+        rc_glue: RefCell::new(RcGlue::default()),
     }
 }
 
@@ -12013,8 +12044,187 @@ fn emit_rec_release_strong<M: Module>(
 /// group is internal and counts on the `weak` counter instead of `strong`.
 /// Only boxed-value construction and the generated per-type drop helpers pass
 /// `Some`; everything else goes through `emit_rc`.
+///
+/// A struct or variant whose operation is [`RC_GLUE_THRESHOLD`] heap releases or more is done by
+/// a function of its own (`__rc_drop_<type>` / `__rc_retain_<type>`), so each site is one call:
+/// the expansion is a tag test per case and every case's heap fields, repeated at every drop,
+/// including every early exit, by every live value of the type.
 #[allow(clippy::too_many_arguments)]
 fn emit_rc_w<M: Module>(
+    builder: &mut FunctionBuilder,
+    module: &mut M,
+    builtins: &Builtins,
+    structs: &HashMap<String, TypeDef>,
+    v: Value,
+    ty: &ConcreteType,
+    op: RcOp,
+    weak_scc: Option<u32>,
+) {
+    if !needs_drop(ty, structs) {
+        return;
+    }
+    if let ConcreteType::Named(n) = ty {
+        let aggregate = structs
+            .get(n)
+            .is_some_and(|d| !d.boxed() && (d.as_struct().is_some() || d.as_variant().is_some()));
+        if aggregate && rc_glue_cost(builtins, structs, ty) >= RC_GLUE_THRESHOLD {
+            let id = rc_glue_func(module, builtins, ty, op, weak_scc);
+            let callee = builtins.func_ref(module, builder.func, id);
+            builder.ins().call(callee, &[v]);
+            return;
+        }
+    }
+    emit_rc_expanded(builder, module, builtins, structs, v, ty, op, weak_scc);
+}
+
+/// How many heap releases a struct or variant must come to before its retain or drop is a
+/// function of its own instead of being expanded at the site.
+const RC_GLUE_THRESHOLD: usize = 3;
+
+/// The out-of-line refcount helpers, declared on first use and defined once the functions that
+/// asked for them are (see [`define_rc_glue_fn`]).
+#[derive(Default)]
+struct RcGlue {
+    /// `(type, is_drop, weak context)` → its helper.
+    fns: HashMap<(ConcreteType, bool, Option<u32>), FuncId>,
+    /// The helpers still to be defined.
+    pending: Vec<(ConcreteType, RcOp, Option<u32>, FuncId)>,
+    /// What [`rc_glue_cost`] has worked out, by type.
+    cost: HashMap<ConcreteType, usize>,
+}
+
+/// How many heap releases expanding a retain or drop of a `ty` inline comes to: one per `str`,
+/// array or boxed value reached, with a variant counting the cases that hold any.
+fn rc_glue_cost(
+    builtins: &Builtins,
+    structs: &HashMap<String, TypeDef>,
+    ty: &ConcreteType,
+) -> usize {
+    if let Some(&known) = builtins.rc_glue.borrow().cost.get(ty) {
+        return known;
+    }
+    let cost = if !needs_drop(ty, structs) {
+        0
+    } else {
+        match ty {
+            ConcreteType::Named(n) => match structs.get(n) {
+                Some(d) if d.boxed() => 1,
+                Some(TypeDef::Struct(_)) => structs[n]
+                    .as_struct()
+                    .map(|l| {
+                        l.fields
+                            .iter()
+                            .map(|f| rc_glue_cost(builtins, structs, &f.ty))
+                            .sum()
+                    })
+                    .unwrap_or(0),
+                Some(TypeDef::Variant(_)) => structs[n]
+                    .as_variant()
+                    .map(|v| {
+                        v.cases
+                            .iter()
+                            .map(|c| {
+                                c.fields
+                                    .iter()
+                                    .map(|f| rc_glue_cost(builtins, structs, &f.ty))
+                                    .sum::<usize>()
+                            })
+                            .sum()
+                    })
+                    .unwrap_or(0),
+                None => 0,
+            },
+            ConcreteType::Optional(_) => rc_glue_cost(builtins, structs, opt_core(ty)),
+            ConcreteType::Result(ok_ty, err_ty) => {
+                rc_glue_cost(builtins, structs, ok_ty) + rc_glue_cost(builtins, structs, err_ty)
+            }
+            _ => 1,
+        }
+    };
+    builtins.rc_glue.borrow_mut().cost.insert(ty.clone(), cost);
+    cost
+}
+
+/// The helper that retains or drops a `ty`, taking the address of the value; declared the first
+/// time it is asked for.
+fn rc_glue_func<M: Module>(
+    module: &mut M,
+    builtins: &Builtins,
+    ty: &ConcreteType,
+    op: RcOp,
+    weak_scc: Option<u32>,
+) -> FuncId {
+    let is_drop = op == RcOp::Drop;
+    let mut glue = builtins.rc_glue.borrow_mut();
+    if let Some(&id) = glue.fns.get(&(ty.clone(), is_drop, weak_scc)) {
+        return id;
+    }
+    let verb = if is_drop { "drop" } else { "retain" };
+    let weak = weak_scc.map_or(String::new(), |group| format!("$weak{group}"));
+    let sym = format!("__rc_{verb}_{}{weak}${}", type_symbol(ty), glue.fns.len());
+    let mut sig = module.make_signature();
+    sig.params.push(AbiParam::new(types::I64)); // the value's address
+    let id = module
+        .declare_function(&sym, Linkage::Local, &sig)
+        .expect("declare refcount helper");
+    glue.fns.insert((ty.clone(), is_drop, weak_scc), id);
+    glue.pending.push((ty.clone(), op, weak_scc, id));
+    id
+}
+
+/// Define a `__rc_drop_<type>` / `__rc_retain_<type>` helper: the refcount operation, expanded
+/// once.
+#[allow(clippy::too_many_arguments)]
+fn define_rc_glue_fn<M: Module>(
+    module: &mut M,
+    ctx: &mut Context,
+    fbc: &mut FunctionBuilderContext,
+    builtins: &Builtins,
+    structs: &HashMap<String, TypeDef>,
+    id: FuncId,
+    ty: &ConcreteType,
+    op: RcOp,
+    weak_scc: Option<u32>,
+    ir_out: &mut String,
+    instrument: bool,
+) -> Result<(), Error> {
+    builtins.clear_func_cache();
+    ctx.func.signature.params.push(AbiParam::new(types::I64));
+    {
+        let mut builder = FunctionBuilder::new(&mut ctx.func, fbc);
+        let entry = builder.create_block();
+        builder.append_block_params_for_function_params(entry);
+        builder.switch_to_block(entry);
+        builder.seal_block(entry);
+        let v = builder.block_params(entry)[0];
+        emit_rc_expanded(&mut builder, module, builtins, structs, v, ty, op, weak_scc);
+        builder.ins().return_(&[]);
+        builder.finalize(module.target_config());
+    }
+    ctx.func.name = UserFuncName::user(0, id.as_u32());
+    if want_ir_text() {
+        ir_out.push_str(&fix_data_ref_names(
+            &ctx.func,
+            &format!("{}\n", ctx.func.display()),
+        ));
+    }
+    // The expansion moved out of its callers still runs, so its instructions are counted as
+    // they were when they sat in the caller's blocks.
+    if instrument {
+        let count_fn = builtins.id(module, "aipl_count_insns");
+        instrument_insn_count(module, &mut ctx.func, count_fn);
+        let call_fn = builtins.id(module, "aipl_count_call");
+        instrument_call_count(module, &mut ctx.func, id, call_fn)?;
+    }
+    object_cache::define_function(module, id, ctx)
+        .map_err(|e| Error::msg(format!("define refcount helper: {e}")))?;
+    module.clear_context(ctx);
+    Ok(())
+}
+
+/// [`emit_rc_w`] with the expansion written out at the site, whatever the type's size.
+#[allow(clippy::too_many_arguments)]
+fn emit_rc_expanded<M: Module>(
     builder: &mut FunctionBuilder,
     module: &mut M,
     builtins: &Builtins,
