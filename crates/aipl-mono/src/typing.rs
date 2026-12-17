@@ -927,6 +927,7 @@ pub(crate) fn needs_lock(k: &ExprKind) -> bool {
                     | Callee::Narrow
                     | Callee::CollectArms
                     | Callee::AsCase
+                    | Callee::IsCase
             )
         }
         _ => false,

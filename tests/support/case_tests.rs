@@ -1249,6 +1249,7 @@ case_tests! {
     crates_aipl_mono_src_builtin_intersection = "crates/aipl-mono/src/builtin_intersection",
     crates_aipl_mono_src_builtin_intersperse = "crates/aipl-mono/src/builtin_intersperse",
     crates_aipl_mono_src_builtin_is_all_whitespace = "crates/aipl-mono/src/builtin_is_all_whitespace",
+    crates_aipl_mono_src_builtin_is_case = "crates/aipl-mono/src/builtin_is_case",
     crates_aipl_mono_src_builtin_is_err_and = "crates/aipl-mono/src/builtin_is_err_and",
     crates_aipl_mono_src_builtin_is_in_bounds_of = "crates/aipl-mono/src/builtin_is_in_bounds_of",
     crates_aipl_mono_src_builtin_is_none_or = "crates/aipl-mono/src/builtin_is_none_or",

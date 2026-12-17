@@ -23,6 +23,7 @@ import {
     drop_last,
     equal as ==,
     filter,
+    is_case,
     is_empty,
     is_nonempty,
     is_some,
@@ -289,11 +290,6 @@ pub fn is_liftable(self: Expr, acc: str) -> bool {
     assert(!lower_aipl_block_surface("{ f(a?) }")?.resolved_with_builtins([]).is_liftable("out"));
 })
 
-# Whether the loop walks a range (`a..b`), which is not an
-# array: only `map` takes one, so a guard has no `filter` to become and an element
-# added unchanged is the range as an array, which has no spelling to advise.
-pub fn is_range(self: Accumulation) -> bool { matches (self.seeded.iterable.kind) { Range(..) } }
-
 # Whether the loop adds something derived from its element, rather than the element
 # itself, which a pipeline just leaves out.
 pub fn maps(self: Accumulation) -> bool { !self.added.kind.is_ident(self.seeded.variable) }
@@ -302,7 +298,7 @@ pub fn maps(self: Accumulation) -> bool { !self.added.kind.is_ident(self.seeded.
 # array and only `map` takes one, so a guard has no `filter` to become, and an element
 # added unchanged is the range as an array, which has no spelling.
 pub fn is_advisable(self: Accumulation) -> bool {
-    !self.is_range() || (!self.guard.is_some() && self.maps())
+    !self.seeded.iterable.kind.is_case::<Range>() || (!self.guard.is_some() && self.maps())
 }
 
 # The stages of the pipeline that select and derive the loop's elements: a `filter`

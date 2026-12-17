@@ -7,6 +7,7 @@ import {
     any,
     collect_some,
     equal as ==,
+    is_case,
     is_err_and,
     is_nonempty,
     logical_and as &&,
@@ -31,12 +32,12 @@ import {
     MatchArm,
     Name,
     SetLit,
+    Spread,
     Str,
     Synthesized,
     UnresolvedName,
     at,
     ident,
-    is_spread,
     num,
     show_expr,
 } from "./expr.aipl";
@@ -66,7 +67,7 @@ pub fn brace_literal(entries: BraceEntry[], order: SetOrder, span: Span) -> Expr
             },
         };
     }
-    if (pairs.is_nonempty() && keys.any(is_spread)) {
+    if (pairs.is_nonempty() && keys.any(|key| key.kind.is_case::<Spread>())) {
         return err(ParseError { message: DICT_SPREAD_MESSAGE, span });
     };
     if (keys.is_nonempty() && pairs.is_nonempty()) {

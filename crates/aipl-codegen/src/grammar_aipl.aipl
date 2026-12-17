@@ -72,6 +72,7 @@ import {
     fold,
     greater_than as >,
     int_parse,
+    is_case,
     is_digit,
     is_empty,
     is_nonempty,
@@ -281,7 +282,6 @@ import {
     While,
     WrittenNames,
     at,
-    is_spread,
     join_spans,
     named_at,
     show_expr,
@@ -2250,7 +2250,7 @@ fn lower_args(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # shared by calls, the mutating writeback and array patterns, so the grammar
 # admits one everywhere and only the array literal leaves it in place.
 fn no_spread(args: Expr[], context: str) -> Expr[]!ParseError {
-    if (let some(a) = args.find_if(is_spread)) {
+    if (let some(a) = args.find_if(|argument| argument.kind.is_case::<Spread>())) {
         return err(ParseError {
             message: `\`..\` spread is only allowed in an array or set literal, not in {context}`,
             span: a.span,

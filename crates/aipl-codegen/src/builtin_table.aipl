@@ -138,6 +138,7 @@ pub variant BuiltinTag =
     | PartitionArms
     | RejectArms
     | AsCase
+    | IsCase
     | Refine
     | CollectOk
     | CollectSome
@@ -551,6 +552,8 @@ pub fn builtin_imported(library: str, name: str) -> BuiltinTag? {
 
 # The sources of the builtins the table carries, embedded as the compiler is built.
 embed AS_CASE_SOURCE: str from "../../aipl-mono/src/builtin_as_case.aipl";
+
+embed IS_CASE_SOURCE: str from "../../aipl-mono/src/builtin_is_case.aipl";
 
 embed REFINE_SOURCE: str from "../../aipl-mono/src/builtin_refine.aipl";
 
@@ -1125,6 +1128,11 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         import_name: "as_case",
         definition: Written("builtin_as_case.aipl"),
         source: some(AS_CASE_SOURCE),
+    },
+    IsCase: BuiltinEntry {
+        import_name: "is_case",
+        definition: Written("builtin_is_case.aipl"),
+        source: some(IS_CASE_SOURCE),
     },
     Refine: BuiltinEntry {
         import_name: "refine",

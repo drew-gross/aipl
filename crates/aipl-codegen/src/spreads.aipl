@@ -25,6 +25,7 @@ import {
     find_if,
     first,
     get,
+    is_case,
     is_nonempty,
     is_some,
     is_some_and,
@@ -142,9 +143,6 @@ fn struct_table(self: DeclaredItem[]) -> #{str: StructFields} {
         ))
 }
 
-# Whether `self` is a `..xs` element of a literal.
-fn is_spread(self: Expr) -> bool { matches (self.kind) { Spread(..) } }
-
 # Whether `self` is a call of the builtin `tag`: written under its canonical name, as the loader
 # renames a call, or made by a desugaring (a `xs$f()` projection is a synthesized `map`).
 fn calls(self: Expr, tag: BuiltinTag) -> bool {
@@ -193,7 +191,7 @@ fn cheap_len(self: Expr) -> Expr? {
     match (self.kind) {
         UnresolvedName(..) => some(length),
         Field(..) => if (self.is_name_path()) { some(length) } else { none },
-        ArrayLit(elements) => if (elements.any(is_spread)) {
+        ArrayLit(elements) => if (elements.any(|element| element.kind.is_case::<Spread>())) {
             none
         } else {
             some(at(Num(elements.len().narrow()?), self.span))
@@ -250,7 +248,7 @@ fn builtin_call(tag: BuiltinTag, args: Expr[], method_style: bool, span: Span) -
 # Each operand appears once, and the unions nest left to right, so the operands are evaluated in
 # the order they are written.
 fn set_spread(elements: Expr[], order: SetOrder, span: Span) -> ExprKind {
-    let leading = elements.count_while(|element| !element.is_spread());
+    let leading = elements.count_while(|element| !element.kind.is_case::<Spread>());
     mut acc = at(SetLit(elements[..leading], order), span);
     mut run: Expr[] = [];
     for (let element : elements[leading..]) {
@@ -345,7 +343,9 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     // each later element written into it as a mutating call. A walked operand is then one call
     // (`extend_map` and its siblings) that appends as it produces, where the block below would
     // build the operand's array and copy it in.
-    if (!elements.first().is_some_and(is_spread) && elements.any(spreads_walked)) {
+    if (!elements.first().is_some_and(|element| element.kind.is_case::<Spread>()) && elements.any(
+        spreads_walked,
+    )) {
         return in_place_spread(elements, span, number);
     };
     // All of the spreads' operands are needed twice, or none is hoisted (see above).
@@ -373,13 +373,13 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     let acc_ref = at(UnresolvedName(acc), span);
 
     // The seed, and the elements still to be appended after it.
-    let leading = written.count_while(|element| !element.is_spread());
+    let leading = written.count_while(|element| !element.kind.is_case::<Spread>());
     let seed = if (let Spread(operand) = written[0].value_or(acc_ref).kind) {
         operand
     } else {
         at(ArrayLit(written[..leading]), span)
     };
-    let rest = if (written.first().is_some_and(is_spread)) {
+    let rest = if (written.first().is_some_and(|element| element.kind.is_case::<Spread>())) {
         written[1..]
     } else {
         written[leading..]
@@ -389,7 +389,7 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     // right onto the constant. A bare literal, not a conversion: this only runs for a literal that
     // has a spread, so the count is always summed with at least one length and flexes to its type.
     mut extra = at(
-        Num(rest.filter(|element| !element.is_spread()).len().narrow().value_or(0)),
+        Num(rest.filter(|element| !element.kind.is_case::<Spread>()).len().narrow().value_or(0)),
         span,
     );
     for (let element : rest) {
@@ -443,7 +443,7 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
 fn in_place_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     let acc = `__spread${number}`;
     let acc_ref = at(UnresolvedName(acc), span);
-    let leading = elements.count_while(|element| !element.is_spread());
+    let leading = elements.count_while(|element| !element.kind.is_case::<Spread>());
     let rest = elements[leading..];
 
     // `set $s.<callee>(args..); rest`, the mutating-call form every writeback takes.
@@ -453,7 +453,7 @@ fn in_place_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     };
 
     mut room = at(
-        Num(rest.filter(|element| !element.is_spread()).len().narrow().value_or(0)),
+        Num(rest.filter(|element| !element.kind.is_case::<Spread>()).len().narrow().value_or(0)),
         span,
     );
     for (let element : rest) {
@@ -520,7 +520,7 @@ fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, number: u64) 
     let some(head) = inits.first() else { return none; };
     let Spread(base) = head.value.kind.as_case::<Spread>()?;
     let some(StructFields { names, generic }) = structs.get(name) else { return none; };
-    if (inits.filter(|init| init.value.is_spread()).len() != 1) { return none; };
+    if (inits.filter(|init| init.value.kind.is_case::<Spread>()).len() != 1) { return none; };
     let binding = `{SPREAD_BASE_PREFIX}{number}`;
     let base_ref = at(UnresolvedName(binding), head.value.span);
     let given = inits[1..];
@@ -580,7 +580,7 @@ fn desugared(self: Expr, structs: #{str: StructFields}, used: Counts) -> Desugar
     }
     let rebuilt = opened.with_subexprs(children);
     match (rebuilt.kind) {
-        ArrayLit(elements) => if (elements.any(is_spread)) {
+        ArrayLit(elements) => if (elements.any(|element| element.kind.is_case::<Spread>())) {
             Desugared {
                 expr: Expr { ..rebuilt, kind: array_spread(elements, rebuilt.span, counts.arrays) },
                 next: Counts { ..counts, arrays: counts.arrays + 1 },
@@ -588,7 +588,7 @@ fn desugared(self: Expr, structs: #{str: StructFields}, used: Counts) -> Desugar
         } else {
             Desugared { expr: rebuilt, next: counts }
         },
-        SetLit(elements, order) => if (elements.any(is_spread)) {
+        SetLit(elements, order) => if (elements.any(|element| element.kind.is_case::<Spread>())) {
             Desugared {
                 expr: Expr { ..rebuilt, kind: set_spread(elements, order, rebuilt.span) },
                 next: counts,

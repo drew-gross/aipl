@@ -27,6 +27,7 @@ import {
     all,
     contains,
     equal as ==,
+    is_case,
     is_empty,
     logical_and as &&,
     logical_not as !,
@@ -63,7 +64,9 @@ pub fn map_constant_repeat(self: Call(_, arguments, _, callee)) -> LintHit? {
 
     let [receiver, lambda] = arguments else { return none; };
     let Lambda([parameter], constant, []) = lambda.kind else { return none; };
-    if (receiver.is_range() || !constant.is_constant(parameter.binding.binders())) { return none; };
+    if (receiver.kind.is_case::<Range>() || !constant.is_constant(parameter.binding.binders())) {
+        return none;
+    };
     some(LintHit {
         named: [
             Named { text: `"`, builtin: Map },
@@ -134,7 +137,3 @@ fn is_constant(self: Expr, parameters: str[]) -> bool {
         _ => false,
     }
 }
-
-# Whether `self` is a range (`a..b`) — the one receiver of `map` that is known from syntax alone
-# not to be an array or an optional.
-fn is_range(self: Expr) -> bool { matches (self.kind) { Range(..) } }

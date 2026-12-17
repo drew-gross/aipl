@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">270 files, 2842 items.</p>
+      <p class="summary">271 files, 2845 items.</p>
 
       <ul class="files">
 
@@ -154,7 +154,7 @@
           <p class="file-summary">Every importable builtin: which tag it is, where its signature and documentation come from, what else its source exports, and the library an import takes it from.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-builtin_table.html#private">108 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-builtin_table.html#private">109 private</a></span>
 
 
           <ul class="items">
@@ -639,11 +639,6 @@
 
             <li>
               <a href="crates-aipl-codegen-src-expr.html#item-map_subexprs"><code>map_subexprs</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-expr.html#item-is_spread"><code>is_spread</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -1910,11 +1905,6 @@
             </li>
 
             <li>
-              <a href="crates-aipl-codegen-src-lint-accumulation.html#item-is_range"><code>is_range</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
               <a href="crates-aipl-codegen-src-lint-accumulation.html#item-maps"><code>maps</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
@@ -2925,7 +2915,7 @@
           <p class="file-summary">The <code>map_constant_repeat</code> lint:</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-lint-map_constant_repeat.html#private">2 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-lint-map_constant_repeat.html#private">1 private</a></span>
 
 
           <ul class="items">
@@ -4616,7 +4606,7 @@
           <p class="file-summary">The <code>..</code> spreads of array, set and struct literals, written out as the code they stand for, so that nothing after the load ever sees a <code>Spread</code>:</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-spreads.html#private">27 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-spreads.html#private">26 private</a></span>
 
 
           <ul class="items">
@@ -6079,6 +6069,26 @@
 
             <li>
               <a href="crates-aipl-mono-src-builtin_is_all_whitespace.html#item-is_all_whitespace"><code>is_all_whitespace</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-mono-src-builtin_is_case.html">crates/aipl-mono/src/builtin_is_case.aipl</a>
+
+          <p class="file-summary">The AIPL implementation of the <code>is_case</code> builtin. The loader names this function by the canonical name <code>__builtin_is_case</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>shape.is_case::&lt;Circle&gt;()</code> resolves through the ordinary generic machinery — the in-file name <code>is_case</code> is only for this file's own tests, which read exactly like user code.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-mono-src-builtin_is_case.html#private">1 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_is_case.html#item-is_case"><code>is_case</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
