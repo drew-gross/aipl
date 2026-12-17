@@ -377,12 +377,12 @@ fn decode_history(self: Json) -> Match[]!str {
 # one kept. A match whose opponent has no copy of it is kept.
 fn without_mirrors(self: Match[]) -> Match[] {
     let listed = self
-        .map(|each| `{each.first_deck_id}|{each.second_deck_id}|{each.round}`)
-        .to_set();
-    self.filter(|each| {
-        each.first_deck_id < each.second_deck_id || !listed.has(
-            `{each.second_deck_id}|{each.first_deck_id}|{each.round}`,
+        .map(
+            |Match { first_deck_id, second_deck_id, round }| `{first_deck_id}|{second_deck_id}|{round}`,
         )
+        .to_set();
+    self.filter(|Match { first_deck_id, second_deck_id, round }| {
+        first_deck_id < second_deck_id || !listed.has(`{second_deck_id}|{first_deck_id}|{round}`)
     })
 }.test({
     let win = Match {
@@ -466,7 +466,10 @@ pub fn decode_metagame(self: Json) -> Metagame!str {
     }
     let decoded = decks.try_map(decode_deck)?;
     let standings: #{str: Record} = histories
-        .map(|each| (standing_key(each.first_deck_id, each.round), each.first_before))
+        .map(|Match { first_deck_id, round, first_before }| (
+            standing_key(first_deck_id, round),
+            first_before,
+        ))
         .to_dict();
     let games = histories
         .without_mirrors()

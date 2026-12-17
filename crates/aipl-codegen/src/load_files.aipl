@@ -99,6 +99,7 @@ import {
     ConstDecl,
     DeclaredItem,
     Embedding,
+    Function,
     Import,
     ImportDecl,
     ImportName,
@@ -295,15 +296,15 @@ fn embedded_and_checked(
     // the file that writes it, and is not followed.
     let escapes = loaded.imports
         .collect_arms::<FromFile>()
-        .filter(|dependency| dependency.written.is_absolute() || dependency.target.leaves())
-        .map(|dependency| in_file(
+        .filter(|FromFile { written, target }| written.is_absolute() || target.leaves())
+        .map(|FromFile { written, span }| in_file(
             file_source(unembedded.path, loaded.source),
-            if (dependency.written.is_absolute()) {
-                `import "{dependency.written}" is an absolute path, and {ABSOLUTE_PATH_REASON}`
+            if (written.is_absolute()) {
+                `import "{written}" is an absolute path, and {ABSOLUTE_PATH_REASON}`
             } else {
-                `import "{dependency.written}" leaves the project root, and a build reads nothing outside it`
+                `import "{written}" leaves the project root, and a build reads nothing outside it`
             },
-            dependency.span,
+            span,
         ));
     Tried { file: loaded, errors: [..errors, ..escapes] }
 }
@@ -332,7 +333,7 @@ pub fn load_files(
     // The files the host supplied for an `embed` to read, by path.
     let data: #{str: str} = roots
         .collect_arms::<Data>()
-        .map(|file| (file.path, file.source))
+        .map(|Data { path, source }| (path, source))
         .to_dict();
 
     // What came of each file tried, by path, so that every file there is a problem in is reported
@@ -809,13 +810,13 @@ fn imported_by(self: Pending) -> ImportedBy? {
 fn sectioned_imports(self: LoadedFile, results: #{str: FileResult}) -> Diagnostic[] {
     self.imports
         .collect_arms::<FromFile>()
-        .map(|dependency| {
-            let imported = results.get(dependency.target)?.file?;
+        .map(|FromFile { target, written, span }| {
+            let imported = results.get(target)?.file?;
             let name = imported.source.first_section_name()?;
             some(in_file(
                 file_source(self.path, self.source),
-                `import "{dependency.written}": that file has a \`--- {name} ---\` section, which makes it a case of its own, and a file with sections cannot be imported — move what is shared into a file without sections`,
-                dependency.span,
+                `import "{written}": that file has a \`--- {name} ---\` section, which makes it a case of its own, and a file with sections cannot be imported — move what is shared into a file without sections`,
+                span,
             ))
         })
         .collect_some()
@@ -860,7 +861,7 @@ fn stub(
 fn reached(self: LoadedFile) -> #{BuiltinTag} {
     let imported = self.imports
         .collect_arms::<FromLibrary>()
-        .map(|bringing| bringing.names.map(|name| imported_tag(bringing.library, name.name)))
+        .map(|FromLibrary { names, library }| names.map(|name| imported_tag(library, name.name)))
         .join()
         .collect_some();
     #{..imported, ..self.syntax_builtins}
@@ -985,11 +986,11 @@ fn unprovided_imports(
 ) -> Diagnostic[] {
     self.imports
         .collect_arms::<FromFile>()
-        .filter(|dependency| project_root == none && !tried.contains_key(dependency.target))
-        .map(|dependency| in_file(
+        .filter(|FromFile { target }| project_root == none && !tried.contains_key(target))
+        .map(|FromFile { target, span }| in_file(
             file_source(self.path, self.source),
-            `imported module "{dependency.target.file_label()}" was not provided to compile_sources. Sources: {supplied}`,
-            dependency.span,
+            `imported module "{target.file_label()}" was not provided to compile_sources. Sources: {supplied}`,
+            span,
         ))
 }
 
@@ -1224,7 +1225,10 @@ fn operator_gated(self: LoadedFile) -> LoadedFile!Diagnostic[] {
         .collect_arms::<LoweredFn>()
         $0
         .map(
-            |f| [f.body, ..f.sig.params.ordered()$default.collect_some()]
+            |Function { body as f_body, sig }| [
+                f_body,
+                ..sig.params.ordered()$default.collect_some(),
+            ]
                 .map(|body| operator_problems(body, bound))
                 .join(),
         )
@@ -1249,7 +1253,10 @@ fn constructors_gated(self: LoadedFile, ctor_cases: #{str: str[]}) -> Diagnostic
         .collect_arms::<LoweredFn>()
         $0
         .map(
-            |f| [f.body, ..f.sig.params.ordered()$default.collect_some()]
+            |Function { body as f_body, sig }| [
+                f_body,
+                ..sig.params.ordered()$default.collect_some(),
+            ]
                 .map(|body| constructor_problems(body, resolve))
                 .join(),
         )

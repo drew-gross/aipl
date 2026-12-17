@@ -4,7 +4,7 @@
 # read a type off — so every answer has to come from where the constructor
 # sits.
 
-import { equal as ==, first, len, map, print, to_str, value_or } from builtins;
+import { equal as ==, first, len, print, to_str } from builtins;
 
 variant Tok = Space | Word(str)
 
@@ -39,7 +39,10 @@ fn count(hs: Holder<Tok2>[]) -> u64 { hs.len() }
 
 // The fields, rather than the whole struct: a generic instance renders under
 // its mangled name, which is not what this case is about.
-fn shown(p: Pair<Tok>) -> str { p.holders.first().map(|h| `{h.tag}={h.slot}`).value_or("empty") }
+fn shown(p: Pair<Tok>) -> str {
+    let some(Holder { tag, slot }) = p.holders.first() else { return "empty"; };
+    `{tag}={slot}`
+}
 
 test({
     mut out = "";

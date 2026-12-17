@@ -492,13 +492,13 @@ fn with_binders_lowered(self: CoreExpr) -> CoreExpr {
                 }),
                 params.fold(
                     body,
-                    |result: CoreExpr, p: LambdaParam| {
+                    |result: CoreExpr, LambdaParam { binding, span, written }| {
                         bind_param_pattern(
-                            p.binding.name_at(p.span),
-                            p.binding,
-                            p.span,
+                            binding.name_at(span),
+                            binding,
+                            span,
                             result,
-                            p.written.value_or(WrittenNames {}),
+                            written.value_or(WrittenNames {}),
                         )
                     },
                     direction=Right,

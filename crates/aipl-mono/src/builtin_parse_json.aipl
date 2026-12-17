@@ -53,6 +53,7 @@ import {
     Keyword,
     Kid,
     Kids,
+    LexError,
     LexResult,
     Literal as Lit,
     Many,
@@ -249,7 +250,7 @@ pub fn json_grammar() -> Grammar<JsonTok, Json> {
 }
 
 fn lex_json(src: str) -> LexResult<JsonTok>!ParseError {
-    src.lex(json_rules()).map_err(|e| ParseError { message: e.message, span: e.span })
+    src.lex(json_rules()).map_err(|LexError { message, span }| ParseError { message, span })
 }
 
 # The lossless concrete tree for `src` — every byte of it under exactly one
@@ -273,7 +274,7 @@ fn parse_document(src: str) -> Json!ParseError {
 # syntax is wider than any one AIPL type — reading one is the consumer's policy
 # (`int_parse`). Strings are decoded for their escapes.
 pub fn parse(self: str) -> Json!str {
-    parse_document(self).map_err(|e| `{e.message} (at byte {e.span.start})`)
+    parse_document(self).map_err(|ParseError { message, span }| `{message} (at byte {span.start})`)
 }.test({
     // ---- the terminal classes, one at a time ----
     assert(parse("null")? == Null);

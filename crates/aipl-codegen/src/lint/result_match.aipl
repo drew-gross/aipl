@@ -56,7 +56,10 @@ pub fn result_match(self: Match(scrutinee, arms)) -> ResultMatch? {
                 $kind
                 $result_match()
                 .collect_some()
-                .map(|m| lint_message(`{m.ok_binder} {m.err_binder}`, span=0..0)),
+                .map(|ResultMatch { ok_binder, err_binder }| lint_message(
+                    `{ok_binder} {err_binder}`,
+                    span=0..0,
+                )),
         )
     }
     assert(shapes("fn f(r: i64!str) -> i64 { match (r) { ok(v) => v, err(e) => 0 } }")? == ["v e"]);
@@ -122,8 +125,8 @@ fn ok_arm_flags(body: str) -> str!ParseFailure {
             $kind
             $result_match()
             .collect_some()
-            .map(|m| lint_message(
-                `{m.ok_body.passes_through(Ok, m.ok_binder)} {m.ok_body.rebuilds(Ok, m.ok_binder)}`,
+            .map(|ResultMatch { ok_body, ok_binder }| lint_message(
+                `{ok_body.passes_through(Ok, ok_binder)} {ok_body.rebuilds(Ok, ok_binder)}`,
                 span=0..0,
             )),
     )?;

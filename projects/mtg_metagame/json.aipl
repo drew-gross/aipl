@@ -8,7 +8,11 @@ import { Array, Bool, Json, Member, Null, Number, Object, String } from json;
 # repeated, the first.
 pub fn field(self: Json, key: str) -> Json? {
     match (self) {
-        Object(members) => members.find_map(|m| if (m.key == key) { some(m.value) } else { none }),
+        Object(members) => members.find_map(|Member { key as m_key, value }| if (m_key == key) {
+            some(value)
+        } else {
+            none
+        }),
         Null | Bool(..) | Number(..) | String(..) | Array(..) => none,
     }
 }.test({

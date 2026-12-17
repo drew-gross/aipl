@@ -60,6 +60,7 @@ import {
 import { aipl_parse_surface_file } from "./grammar_aipl.aipl";
 import {
     Attributes,
+    BenchmarkBlock,
     BenchmarkBody,
     BenchmarkStandIn,
     BlockCarrier,
@@ -118,7 +119,11 @@ fn lowered(self: Function) -> Item { LoweredFn(self) }
 # block's helpers, each followed by the function its own `.test` block is.
 fn function_items(self: Function, Attributes { test_body, test_fns, benchmark }) -> Function[] {
     let stand_in = benchmark
-        .map(|block| self.benchmark_function(block.span).hoisted(some(block.body), block.fns))
+        .map(
+            |BenchmarkBlock { span, body, fns }| self
+                .benchmark_function(span)
+                .hoisted(some(body), fns),
+        )
         .value_or([]);
     // A top-level `benchmark({ .. })`'s carrier is the benchmark's own function.
     let carrier = if (self.name.text.is_unattached_benchmark()) {

@@ -39,6 +39,7 @@ import {
     Ok,
     Some,
     TAGGED_ENTRIES,
+    TaggedEntry,
     Union,
     User,
     builtin_imported,
@@ -229,7 +230,7 @@ fn expressions(self: Item) -> Expr[] {
 pub fn resolve_with_every_builtin(self: Program) -> ResolvedProgram {
     let own = self.items.collect_arms::<LoweredFn>()$declared_name();
     let named = TAGGED_ENTRIES
-        .map(|row| (row.entry.import_name, Builtin(row.tag)))
+        .map(|TaggedEntry { entry, tag }| (entry.import_name, Builtin(tag)))
         .filter(|(name, _)| !own.contains(name));
     mut operators: (str, Callee)[] = [];
     for (let operator : operator_spellings()) {

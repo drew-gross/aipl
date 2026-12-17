@@ -75,7 +75,7 @@ fn diagnosed_in(self: RefinementFault, files: LoadedFile[]) -> Diagnostic {
     Diagnostic {
         message: self.message,
         span: some(self.span),
-        file: declaring.map(|file| file_source(file.path, file.source)),
+        file: declaring.map(|LoadedFile { path, source }| file_source(path, source)),
     }
 }
 
@@ -250,9 +250,9 @@ pub fn load_program(
 fn merged_items(self: LoadedFile[]) -> DeclaredItem[] {
     self
         .sort_by(|a, b| a.path.components_precede_in(b.path))
-        .map(|file| {
-            let keeps_tests = file.is_root || !file.builtin;
-            file.rewritten.filter(|item| keeps_tests || !item.is_test_item())
+        .map(|LoadedFile { is_root, builtin, rewritten }| {
+            let keeps_tests = is_root || !builtin;
+            rewritten.filter(|item| keeps_tests || !item.is_test_item())
         })
         .join()
 }

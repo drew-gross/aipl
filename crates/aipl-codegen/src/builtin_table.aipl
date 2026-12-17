@@ -1299,6 +1299,7 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
             "Float",
             "Int",
             "Keyword",
+            "LexError",
             "LexResult",
             "Of",
             "OneChar",

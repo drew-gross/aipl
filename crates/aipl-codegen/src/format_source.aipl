@@ -52,7 +52,7 @@ import {
     wrapping_increment as ++,
 } from builtins;
 import { ParseError } from "../../aipl-mono/src/builtin_grammar.aipl";
-import { LexResult, Token } from "../../aipl-mono/src/builtin_lexer.aipl";
+import { LexError, LexResult, Token } from "../../aipl-mono/src/builtin_lexer.aipl";
 import { clean_trailing_whitespace } from "./clean_trailing_whitespace.aipl";
 import { ParseFailure, aipl_parse_file } from "./grammar_aipl.aipl";
 import {
@@ -165,7 +165,7 @@ pub fn format_source(src: str, width: u64) -> str!FmtError {
 fn first_error(ParseFailure { errors }) -> FmtError {
     errors
         .first()
-        .map(|e| FmtError { message: e.message, span: e.span })
+        .map(|ParseError { message, span }| FmtError { message, span })
         .value_or(FmtError { message: "the file does not parse", span: 0..0 })
 }.test({
     assert(first_error(ParseFailure {
@@ -232,10 +232,10 @@ fn fmt_layout(
 # reordered statement is an import-hoisting bug, a reordered token is a layout
 # bug, and they want different reading.
 fn verify_same_tokens(input: str, output: str) -> !FmtError {
-    let before = lex_aipl(input).map_err(|e| FmtError { message: e.message, span: e.span })?;
-    let after = lex_aipl(output).map_err(|e| FmtError {
-        message: `formatter produced unlexable output: {e.message}`,
-        span: e.span,
+    let before = lex_aipl(input).map_err(|LexError { message, span }| FmtError { message, span })?;
+    let after = lex_aipl(output).map_err(|LexError { message, span }| FmtError {
+        message: `formatter produced unlexable output: {message}`,
+        span,
     })?;
     let was = token_fingerprint(with_doc_words(before));
     let now = token_fingerprint(with_doc_words(after));

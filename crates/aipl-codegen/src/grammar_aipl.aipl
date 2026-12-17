@@ -159,6 +159,7 @@ import {
     prod_names,
 } from "../../aipl-mono/src/builtin_grammar.aipl";
 import {
+    LexError,
     LexResult,
     SpanStr,
     keep_skipped,
@@ -6429,7 +6430,7 @@ fn aipl_space(l: str, r: str) -> bool {
 pub fn lex_lossless(text: str) -> LexResult<AiplTok>!ParseError {
     text
         .lex(aipl_rules().keep_skipped())
-        .map_err(|e| ParseError { message: e.message, span: e.span })
+        .map_err(|LexError { message, span }| ParseError { message, span })
 }
 
 # `src` lowered to the AST, as the AST — the FFI entry the Rust side rebuilds an

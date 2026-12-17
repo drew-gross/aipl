@@ -43,7 +43,13 @@ import { FindIndex, Some } from "../builtin_table.aipl";
 import { Function } from "../item.aipl";
 import { mentions_any } from "./field_uses.aipl";
 import { LintHit, lint_function_unfilled, shown, unfilled } from "./lint_hit.aipl";
-import { answers_none, is_lambda_safe, iterable_text, search_loops } from "./loop_shape.aipl";
+import {
+    SearchLoop,
+    answers_none,
+    is_lambda_safe,
+    iterable_text,
+    search_loops,
+} from "./loop_shape.aipl";
 import { passes_through } from "./result_match.aipl";
 
 # A hit for each indexed loop in the function that returns the position of the first
@@ -51,19 +57,19 @@ import { passes_through } from "./result_match.aipl";
 pub fn return_loop_find_index(Function { body }) -> LintHit[] {
     body
         .search_loops()
-        .map(|found| {
-            let some(index) = found.index else { return none; };
-            if (!found.rest.answers_none() || !found.returned.passes_through(
+        .map(|SearchLoop { index as found_index, rest, returned, condition, iterable, variable, statement }| {
+            let some(index) = found_index else { return none; };
+            if (!rest.answers_none() || !returned.passes_through(
                 Some,
                 index,
-            ) || found.condition.mentions_any(index) || !found.condition.is_lambda_safe()) {
+            ) || condition.mentions_any(index) || !condition.is_lambda_safe()) {
                 return none;
             };
             some(unfilled(
                 FindIndex,
-                `this loop returns the position of the first element passing a test, and "none" otherwise — write "return {found.iterable.iterable_text()}.`,
-                `(|{found.variable}| ..);" and drop the loop`,
-                found.statement.span,
+                `this loop returns the position of the first element passing a test, and "none" otherwise — write "return {iterable.iterable_text()}.`,
+                `(|{variable}| ..);" and drop the loop`,
+                statement.span,
             ))
         })
         .collect_some()

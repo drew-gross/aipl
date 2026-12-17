@@ -73,6 +73,7 @@ import {
     Bare,
     CharRun,
     Int,
+    LexError,
     LexResult,
     OneChar,
     TokenRule,
@@ -237,7 +238,7 @@ pub fn calc_grammar() -> Grammar<CalcTok, Calc> {
 })
 
 fn lex_calc(src: str) -> LexResult<CalcTok>!ParseError {
-    src.lex(CALC_RULES).map_err(|e| ParseError { message: e.message, span: e.span })
+    src.lex(CALC_RULES).map_err(|LexError { message, span }| ParseError { message, span })
 }
 
 # The lossless concrete tree for `src`. Use this when the tree is the point;

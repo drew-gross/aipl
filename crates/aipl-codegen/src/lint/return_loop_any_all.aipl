@@ -54,24 +54,24 @@ import { All, Any, Builtin, LogicalNot } from "../builtin_table.aipl";
 import { Bool, Call, Return, Seq } from "../expr.aipl";
 import { Function } from "../item.aipl";
 import { LintHit, lint_function_unfilled, shown, unfilled } from "./lint_hit.aipl";
-import { is_lambda_safe, iterable_text, search_loops } from "./loop_shape.aipl";
+import { SearchLoop, is_lambda_safe, iterable_text, search_loops } from "./loop_shape.aipl";
 
 # A hit for each loop in the program that reports whether some or every element passes a
 # test.
 pub fn return_loop_any_all(Function { body }) -> LintHit[] {
     body
         .search_loops()
-        .map(|found| {
+        .map(|SearchLoop { index, condition, returned as found_returned, rest, iterable, variable, statement as found_statement }| {
             // An *indexed* loop is not this shape: `any`/`all` pass each element and have
             // no index to pass with it, so the rewrite would silently drop whatever the
             // body did with it.
-            if (found.index.is_some() || !found.condition.is_lambda_safe()) { return none; };
-            let Bool(returned) = found.returned.kind else { return none; };
+            if (index.is_some() || !condition.is_lambda_safe()) { return none; };
+            let Bool(returned) = found_returned.kind else { return none; };
 
             // What the loop falls through to: a bare `true`/`false` as the block's tail,
             // or an explicit `return true;`. Anything else, and the fall-through does
             // work neither builtin would do.
-            let answer = match (found.rest.kind) {
+            let answer = match (rest.kind) {
                 Bool(literal) => some(literal),
                 Seq(statement, _) => if (let Return(value) = statement.kind) {
                     if (let Bool(literal) = value.kind) { some(literal) } else { none }
@@ -89,7 +89,7 @@ pub fn return_loop_any_all(Function { body }) -> LintHit[] {
             // `return true` / `false` is `any` of the condition as written; `return
             // false` / `true` is `all` of it with the negation lifted off.
             if (!returned) {
-                let Call(_, operands, _, Builtin(LogicalNot)) = found.condition.kind else {
+                let Call(_, operands, _, Builtin(LogicalNot)) = condition.kind else {
                     return none;
                 };
                 if (operands.len() != 1) { return none; };
@@ -105,9 +105,9 @@ pub fn return_loop_any_all(Function { body }) -> LintHit[] {
             let note = if (returned) { "" } else { ` (the condition with its "!" removed)` };
             some(unfilled(
                 if (returned) { Any } else { All },
-                `this loop reports {what} — write "return {found.iterable.iterable_text()}.`,
-                `(|{found.variable}| ..);"{note} and drop the loop`,
-                found.statement.span,
+                `this loop reports {what} — write "return {iterable.iterable_text()}.`,
+                `(|{variable}| ..);"{note} and drop the loop`,
+                found_statement.span,
             ))
         })
         .collect_some()

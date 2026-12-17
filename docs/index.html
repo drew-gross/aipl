@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">270 files, 2837 items.</p>
+      <p class="summary">270 files, 2842 items.</p>
 
       <ul class="files">
 
@@ -609,6 +609,11 @@
 
             <li>
               <a href="crates-aipl-codegen-src-expr.html#item-is_ident"><code>is_ident</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-expr.html#item-call_arguments"><code>call_arguments</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -2240,7 +2245,7 @@
           <p class="file-summary">The <code>destructure</code> lint: a name that a pattern could take apart, because the value itself is never used — only its fields are. Four places bind such a name, and the argument is the same for each:</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-lint-destructure.html#private">24 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-lint-destructure.html#private">27 private</a></span>
 
 
           <ul class="items">
@@ -2875,7 +2880,7 @@
           <p class="file-summary">What the lints on a loop share: the one statement a block holds, an expression that can move into a lambda, how advice quotes what a loop walks, and the loop that searches for the first element passing a test and returns from inside.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-lint-loop_shape.html#private">5 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-lint-loop_shape.html#private">4 private</a></span>
 
 
           <ul class="items">
@@ -2893,6 +2898,11 @@
             <li>
               <a href="crates-aipl-codegen-src-lint-loop_shape.html#item-iterable_text"><code>iterable_text</code></a>
               <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-lint-loop_shape.html#item-SearchLoop"><code>SearchLoop</code></a>
+              <span class="kind kind-struct">struct</span>
             </li>
 
             <li>
@@ -4606,7 +4616,7 @@
           <p class="file-summary">The <code>..</code> spreads of array, set and struct literals, written out as the code they stand for, so that nothing after the load ever sees a <code>Spread</code>:</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-spreads.html#private">28 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-spreads.html#private">27 private</a></span>
 
 
           <ul class="items">
@@ -4771,7 +4781,7 @@
           <p class="file-summary">The formatter's token-stream walker. It walks the token stream <code>lex_aipl</code> produces — not the AST, since the parser desugars as it builds (template literals, <code>set n++</code>, destructuring), so an AST can't be printed back faithfully — and builds a <code>Doc</code> layout tree for <code>print</code> to lay out.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-walker.html#private">196 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-walker.html#private">197 private</a></span>
 
 
           <ul class="items">

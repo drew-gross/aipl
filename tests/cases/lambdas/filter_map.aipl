@@ -77,6 +77,6 @@ fn between(xs: i64[], lo: i64, k: i64) -> i64[] { xs.filter_map(|x| lo <= x, |x|
 // copying path whatever it is called with — and computes the same answer.
 struct Pt { x: i64, y: i64 }
 
-fn xs_of(ps: Pt[], lo: i64) -> i64[] { ps.filter_map(|p| lo <= p.x, |p| p.x * p.y) }.test({
+fn xs_of(ps: Pt[], lo: i64) -> i64[] { ps.filter_map(|p| lo <= p.x, |Pt { x, y }| x * y) }.test({
     assert(xs_of([Pt { x: 1, y: 2 }, Pt { x: 5, y: 3 }], 2) == [15]);
 })

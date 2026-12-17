@@ -30,7 +30,7 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
             <a class="anchor" href="#item-destructure">destructure</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn destructure(__spat$5559: Function) -&#62; LintHit[]</code></pre>
+          <pre class="signature"><code>pub fn destructure(__spat$5617: Function) -&#62; LintHit[]</code></pre>
 
           <div class="doc"><p>A hit for each parameter, <code>let</code> and pattern slot in the program whose name is only ever taken apart.</p></div>
 
@@ -105,6 +105,11 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
             </li>
 
             <li id="item-Element"><code>Element</code>
+
+
+            </li>
+
+            <li id="item-LambdaParameter"><code>LambdaParameter(str?)</code>
 
 
             </li>
@@ -245,6 +250,21 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
           <pre class="signature"><code>fn loop_hit(name: str, body: Expr, reads: Read[]) -&#62; LintHit?</code></pre>
 
           <div class="doc"><p>The hit for a <code>for</code> loop's element <code>name</code>, used in <code>body</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-lambda_hit">
+          <h3>
+            <a class="anchor" href="#item-lambda_hit">lambda_hit</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn lambda_hit(self: LambdaParam, body: Expr, reads: Read[]) -&#62; LintHit?</code></pre>
+
+          <div class="doc"><p>The hit for a lambda's parameter, used in <code>body</code>: a plain name that is only taken apart. A parameter that is already a pattern is the author's own.</p></div>
 
 
 
@@ -499,6 +519,36 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
           <pre class="signature"><code>fn element_opening_message(name: str, ty: str, fields: str[]) -&#62; str</code></pre>
 
           <div class="doc"><p>What is said of a loop's element <code>name</code> that a <code>let</code> opening the body takes apart.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-lambda_message">
+          <h3>
+            <a class="anchor" href="#item-lambda_message">lambda_message</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn lambda_message(name: str, ty: str, fields: str[]) -&#62; str</code></pre>
+
+          <div class="doc"><p>What is said of a lambda's parameter <code>name</code>, whose <code>fields</code> are the ones read.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-lambda_opening_message">
+          <h3>
+            <a class="anchor" href="#item-lambda_opening_message">lambda_opening_message</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn lambda_opening_message(name: str, ty: str, fields: str[]) -&#62; str</code></pre>
+
+          <div class="doc"><p>What is said of a lambda's parameter <code>name</code> that a <code>let</code> opening the body takes apart.</p></div>
 
 
 

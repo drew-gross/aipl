@@ -40,7 +40,9 @@ pub fn squelch(
     // Every squelchable hit that survives says how to keep it, so no lint spells that out in its
     // own message.
     let kept = hits
-        .filter(|h| !h.squelchable || !marker_lines.any(|line| line == src.line_of(h.span.start)))
+        .filter(|FilledHit { squelchable, span }| !squelchable || !marker_lines.any(|line| line == src.line_of(
+            span.start,
+        )))
         $advised();
     let stale = allows.filter(|marker| !hit_lines.any(|line| line == src.line_of(marker.start)));
     [..kept, ..stale$unmatched_marker()]

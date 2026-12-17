@@ -413,7 +413,7 @@ pub fn winrate_matrix(decks: Deck[], games: Match[], identifiers: Identifier[]) 
             let members = listed.filter(|each| each.0.archetype == archetype && each.0.sub == some(
                 sub.name,
             ));
-            let mine = seen.filter(|each| each.player == archetype && each.player_sub == some(
+            let mine = seen.filter(|Observation { player, player_sub }| player == archetype && player_sub == some(
                 sub.name,
             ));
             set sub_archetypes.push(SubArchetype {

@@ -104,7 +104,7 @@ fn pts(count: i64) -> Pt[] {
 // then builds a second array from that one. This is where the fusion saves an
 // allocation rather than only a traversal — there is one output, reserved once
 // to the source length.
-fn points(lo: i64) -> i64[] { pts(100).filter(|p| lo <= p.x).map(|p| p.x * p.y) }
+fn points(lo: i64) -> i64[] { pts(100).filter(|p| lo <= p.x).map(|Pt { x, y }| x * y) }
 
 test({
     let xs = many(200);

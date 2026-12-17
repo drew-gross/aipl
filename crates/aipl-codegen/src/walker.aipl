@@ -47,7 +47,8 @@ import {
     wrapping_add_assign as +=,
     wrapping_increment as ++,
 } from builtins;
-import { LexResult } from "../../aipl-mono/src/builtin_lexer.aipl";
+import { ParseError } from "../../aipl-mono/src/builtin_grammar.aipl";
+import { LexError, LexResult, Token } from "../../aipl-mono/src/builtin_lexer.aipl";
 import {
     BlankLine,
     BreakParent,
@@ -550,15 +551,15 @@ fn comma_list_docs(items: Doc[], style: ListStyle) -> Doc {
 # trailing `--- section ---` blocks, stripping trailing whitespace, validating
 # with the real parser, and the token-preservation check.
 pub fn format_program(src: str, width: u64) -> str!FmtError {
-    let LexResult { tokens, trivia } = lex_aipl(src).map_err(|e| FmtError {
-        message: e.message,
-        span: e.span,
+    let LexResult { tokens, trivia } = lex_aipl(src).map_err(|LexError { message, span }| FmtError {
+        message,
+        span,
     })?;
 
     // The lexer's tokens as the walker's own `(kind, span)` pairs. Trivia is
     // comments and `#[allow]` markers only — whitespace is a `skip` rule, so it
     // never reaches the trivia stream, and only its spans are kept.
-    let toks = tokens.map(|t| FmtTok { kind: fmt_kind(t.kind), span: t.text.span });
+    let toks = tokens.map(fmt_tok);
     let w = new_walker(src, toks, trivia$text$span);
     let WDoc { w as done, doc } = w.program()?;
 
@@ -572,6 +573,9 @@ pub fn format_program(src: str, width: u64) -> str!FmtError {
         }),
     }
 }
+
+# A lexer token as the walker's own `(kind, span)` pair.
+fn fmt_tok(Token<AiplTok> { kind, text }) -> FmtTok { kind: fmt_kind(kind), span: text.span }
 
 # A lexer token kind as the kind the walker dispatches on. A template's
 # delimiters and text runs keep classes of their own, so `atom` can see a
@@ -735,9 +739,9 @@ fn import_item(self: W) -> WImport!FmtError {
     }
     let done = w.expect(";")?.w;
     let end = done.last_end;
-    let doc = import_decl_doc(self.src[start..end]).map_err(|e| FmtError {
-        message: e.message,
-        span: e.span.start + start..e.span.end + start,
+    let doc = import_decl_doc(self.src[start..end]).map_err(|ParseError { message, span }| FmtError {
+        message,
+        span: span.start + start..span.end + start,
     })?;
     ok(WImport { w: done.skip_comments_before(end), source, doc })
 }
@@ -2434,7 +2438,7 @@ fn index_or_from(self: W) -> WDocs!FmtError {
 # The chain layout: a `SoftLine` before every call segment, so a break puts each
 # `.method(..)` on its own line while field access stays glued.
 fn chain_docs(segs: Seg[]) -> Doc[] {
-    segs.map(|s: Seg| if (s.is_call) { [SoftLine, s.doc] } else { [s.doc] }).join()
+    segs.map(|Seg { is_call, doc }| if (is_call) { [SoftLine, doc] } else { [doc] }).join()
 }
 
 // ---------- atoms ----------
@@ -3393,11 +3397,11 @@ fn call_arg_list(args: Doc[], hug: bool) -> Doc {
 # how `# { str : i64 }` sat here as a set type when `# ` in fact opens a doc
 # comment. Avoiding that is worth the `?` on every call below.
 fn walker_of(src: str) -> W!FmtError {
-    let LexResult { tokens, trivia } = lex_aipl(src).map_err(|e| FmtError {
-        message: e.message,
-        span: e.span,
+    let LexResult { tokens, trivia } = lex_aipl(src).map_err(|LexError { message, span }| FmtError {
+        message,
+        span,
     })?;
-    let toks = tokens.map(|t| FmtTok { kind: fmt_kind(t.kind), span: t.text.span });
+    let toks = tokens.map(fmt_tok);
     ok(new_walker(src, toks, trivia$text$span))
 }.test({
     // The real lexer, so a test writes source and gets the tokens the formatter

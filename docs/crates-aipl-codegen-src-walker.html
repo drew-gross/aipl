@@ -481,7 +481,7 @@
             <a class="anchor" href="#item-take_comment">take_comment</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn take_comment(self: W, __spat$15593: Span) -&#62; W</code></pre>
+          <pre class="signature"><code>fn take_comment(self: W, __spat$15681: Span) -&#62; W</code></pre>
 
           <div class="doc"><p>Consume comment <code>c</code>: step past it and mark it as the last thing emitted. The Rust <code>pop_front</code> + <code>last_end</code> update, as one move.</p></div>
 
@@ -603,6 +603,21 @@
           <pre class="signature"><code>fn comma_list_docs(items: Doc[], style: ListStyle) -&#62; Doc</code></pre>
 
           <div class="doc"><p>A bracketed comma list that either fits on one line or breaks to one item per indented line with a trailing comma. Width decisions happen at print time, so this only describes both layouts.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-fmt_tok">
+          <h3>
+            <a class="anchor" href="#item-fmt_tok">fmt_tok</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn fmt_tok(__spat$20412: Token&#60;AiplTok&#62;) -&#62; FmtTok</code></pre>
+
+          <div class="doc"><p>A lexer token as the walker's own <code>(kind, span)</code> pair.</p></div>
 
 
 
@@ -1805,7 +1820,7 @@
             <a class="anchor" href="#item-range_has_stmt">range_has_stmt</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn range_has_stmt(self: W, __spat$67424: Span) -&#62; bool</code></pre>
+          <pre class="signature"><code>fn range_has_stmt(self: W, __spat$67633: Span) -&#62; bool</code></pre>
 
           <div class="doc"><p>Whether any token in <code>[lo, hi)</code> is a <code>;</code> or a <code>fn</code>. A loop, not recursion: this scans every token of a block, so on a large one the recursive form ran the native stack out (AIPL does not guarantee tail-call elimination).</p></div>
 

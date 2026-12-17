@@ -217,14 +217,14 @@ pub fn renamed(self: Expr, renames: #{str: str}) -> Expr {
                 kind: Lambda(
                     params,
                     body.renamed(renames.less(own)),
-                    captures=captures.map(|capture| Capture {
-                        name: if (capture.init.is_some()) {
-                            capture.name
+                    captures=captures.map(|Capture { init, name, span }| Capture {
+                        name: if (init.is_some()) {
+                            name
                         } else {
-                            renames.get(capture.name).value_or(capture.name)
+                            renames.get(name).value_or(name)
                         },
-                        init: capture.init$renamed(renames),
-                        span: capture.span,
+                        init: init$renamed(renames),
+                        span,
                     }),
                 ),
             }

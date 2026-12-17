@@ -136,6 +136,7 @@ import {
 import {
     Bare,
     CharRun,
+    LexError,
     LexResult,
     Of,
     OneChar,
@@ -940,9 +941,8 @@ fn can_reach<K: variant, A: any>(
 ) -> bool {
     // A grammar whose FIRST sets and productions disagree in length is not
     // one this can prune; let the match decide.
-    p.toks[pos]
-        .map(|t| p.firsts[i]$can_start(t.kind.case_of(), t.text.text).value_or(true))
-        .value_or(true)
+    let some(Token { kind, text }) = p.toks[pos] else { return true; };
+    p.firsts[i]$can_start(kind.case_of(), text.text).value_or(true)
 }
 
 # The `Step` a pruned production yields — the one its rule would have produced,
@@ -1094,7 +1094,7 @@ fn find_prec(
     min_power: u64,
 ) -> Prec? {
     if (text.is_empty()) { return none; };
-    precs.find_if(|pr| min_power <= pr.power && pr.ops.contains(text))
+    precs.find_if(|Prec { power, ops }| min_power <= power && ops.contains(text))
 }
 
 fn match_climb<K: variant, A: any>(
@@ -2334,7 +2334,7 @@ fn tok_rules() -> TokenRule<Tok>[] {
 # Lexing and parsing report failure in the same shape but not the same type, so
 # the tests convert once here rather than at every call.
 fn lex_toks(src: str, rules: TokenRule<Tok>[]) -> LexResult<Tok>!ParseError {
-    src.lex(rules).map_err(|e| ParseError { message: e.message, span: e.span })
+    src.lex(rules).map_err(|LexError { message, span }| ParseError { message, span })
 }
 
 variant Node = Atom(str) | List(Node[])

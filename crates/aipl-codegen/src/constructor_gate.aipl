@@ -68,7 +68,7 @@ pub fn constructor_problems(body: Expr, r: Resolve) -> ConstructorProblem[] {
         $cases
         .join()
         .filter(|written| !written.is_imported(r))
-        .map(|written| ConstructorProblem { name: written.text, span: written.span })
+        .map(|WrittenName { text, span }| ConstructorProblem { name: text, span })
 }.test({
     fn problems(source: str, r: Resolve) -> str[] {
         let parsed = parse_and_bake(source, "t.aipl");

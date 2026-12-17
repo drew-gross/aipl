@@ -50,28 +50,34 @@ import {
     shown,
     unfilled,
 } from "./lint_hit.aipl";
-import { answers_none, is_lambda_safe, iterable_text, search_loops } from "./loop_shape.aipl";
+import {
+    SearchLoop,
+    answers_none,
+    is_lambda_safe,
+    iterable_text,
+    search_loops,
+} from "./loop_shape.aipl";
 import { passes_through } from "./result_match.aipl";
 
 # A hit for each loop in the function that returns the first element passing a test.
 pub fn return_loop_find_if(Function { body }) -> LintHit[] {
     body
         .search_loops()
-        .map(|found| {
+        .map(|SearchLoop { index, rest, returned, variable, condition, iterable, statement }| {
             // An *indexed* loop is `find_index`'s: `find_if` passes each element and has no
             // index to pass with it, so the rewrite would silently drop whatever the body
             // did with it.
-            if (found.index.is_some() || !found.rest.answers_none() || !found.returned.passes_through(
+            if (index.is_some() || !rest.answers_none() || !returned.passes_through(
                 Some,
-                found.variable,
-            ) || !found.condition.is_lambda_safe()) {
+                variable,
+            ) || !condition.is_lambda_safe()) {
                 return none;
             };
             some(unfilled(
                 FindIf,
-                `this loop returns the first element passing a test, and "none" otherwise — write "return {found.iterable.iterable_text()}.`,
-                `(|{found.variable}| ..);" and drop the loop`,
-                found.statement.span,
+                `this loop returns the first element passing a test, and "none" otherwise — write "return {iterable.iterable_text()}.`,
+                `(|{variable}| ..);" and drop the loop`,
+                statement.span,
             ))
         })
         .collect_some()

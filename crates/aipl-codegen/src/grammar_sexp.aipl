@@ -49,6 +49,7 @@ import {
 import {
     Bare,
     CharRun,
+    LexError,
     LexResult,
     Of,
     OneChar,
@@ -142,7 +143,7 @@ pub fn sexp_grammar() -> Grammar<SexpKind, Sexp> {
 # Lexing and parsing report failure in the same shape but not the same type, so
 # the conversion happens once, here.
 fn lex_sexp(src: str) -> LexResult<SexpKind>!ParseError {
-    src.lex(sexp_rules()).map_err(|e| ParseError { message: e.message, span: e.span })
+    src.lex(sexp_rules()).map_err(|LexError { message, span }| ParseError { message, span })
 }
 
 # The lossless concrete tree for `src` — every byte of it under exactly one

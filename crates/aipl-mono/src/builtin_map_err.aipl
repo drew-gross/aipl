@@ -50,7 +50,7 @@ pub fn map_err<T: any, E: any, F: any>(self: T!E, f: (E) -> F) -> T!F {
     // rewrite — the shape the formatter's lex/format boundary uses.
     assert(
         lex("bad")
-            .map_err(|e| FmtError { message: e.message, span: e.span })
+            .map_err(|LexError { message, span }| FmtError { message, span })
             .is_err_and(|e| e.span == 3),
     );
 

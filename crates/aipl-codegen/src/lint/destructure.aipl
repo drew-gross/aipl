@@ -80,6 +80,8 @@ import {
     is_some,
     is_some_and,
     join,
+    len,
+    less_than as <,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
@@ -100,6 +102,8 @@ import {
     For,
     ForPattern,
     IfLet,
+    Lambda,
+    LambdaParam,
     Let,
     LetElse,
     LetPattern,
@@ -155,6 +159,15 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
             .map(|For(name, _, loop_body, _)| loop_hit(name, loop_body, reads))
             .collect_some(),
         ..body
+            .descendants_of_kind::<Lambda>()
+            $kind
+            .map(
+                |Lambda(params, lambda_body, _)| params
+                    $lambda_hit(lambda_body, reads)
+                    .collect_some(),
+            )
+            .join(),
+        ..body
             .descendants_of_kind::<ForPattern>()
             $kind
             .map(|ForPattern(pattern, iterable, loop_body, _)| {
@@ -196,6 +209,52 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
             destructure,
         )?.is_empty(),
     );
+
+    // ---- the parameter of a lambda ----
+    assert(lint_function_messages(
+        "fn f(ps: Point[]) -> i64[] { ps.map(|p| p.x + p.y) }",
+        destructure,
+    )? == [
+        `only the fields of "p" are read — destructure it in the lambda instead: "|<Type> \{ x, y \}| .."`,
+    ]);
+    // A written annotation names the struct.
+    assert(lint_function_messages(
+        "fn f(ps: Point[]) -> i64[] { ps.map(|p: Point| p.x + p.y) }",
+        destructure,
+    )? == [
+        `only the fields of "p" are read — destructure it in the lambda instead: "|Point \{ x, y \}| .."`,
+    ]);
+    // One field is a projection, `ps$x`, not a pattern.
+    assert(
+        lint_function_messages(
+            "fn f(ps: Point[]) -> i64[] { ps.map(|p| p.x) }",
+            destructure,
+        )?.is_empty(),
+    );
+    // A `let` that opens the body takes it apart.
+    assert(lint_function_messages(
+        "fn f(ps: Point[]) -> i64[] { ps.map(|p| { let Point { x } = p; x }) }",
+        destructure,
+    )? == [
+        ```"p" is only taken apart by a destructuring `let` — destructure it in the lambda instead: "|Point \{ x \}| .."```,
+    ]);
+
+    // Not the shape: the parameter is used whole, already a pattern, or its fields are not the
+    // whole story.
+    assert(
+        lint_function_messages(
+            "fn f(ps: Point[]) { ps.map(|p| g(p, p.x)) }",
+            destructure,
+        )?.is_empty(),
+    );
+    assert(
+        lint_function_messages(
+            "fn f(ps: Point[]) { ps.map(|Point { x }| x) }",
+            destructure,
+        )?.is_empty(),
+    );
+    assert(lint_function_messages("fn f(ps: Point[]) { ps.map(|p| p) }", destructure)?.is_empty());
+    assert(lint_function_messages("fn f(ps: Point[]) { ps.map(|_| 1) }", destructure)?.is_empty());
 
     // ---- the element of a `for` ----
     assert(lint_function_messages(
@@ -558,7 +617,7 @@ variant Taken = Fields(str[]) | Opening(Span, str, str[])
 # Where a name is bound, and what the advice says about it: a parameter of a
 # struct type, a `let` with the struct its annotation names, or a slot of a case
 # pattern (a tuple's has no case) over these names, or the element of a `for`.
-variant Place = Parameter(str) | Bound(str?) | Slot(str?, str[]) | Element
+variant Place = Parameter(str) | Bound(str?) | Slot(str?, str[]) | Element | LambdaParameter(str?)
 
 # How `name` is taken apart in `scope`, when it is.
 fn taken_apart(
@@ -684,6 +743,24 @@ fn loop_hit(name: str, body: Expr, reads: Read[]) -> LintHit? {
     some(lint_message(advice(Element, name, taken), span=body.span))
 }
 
+# The hit for a lambda's parameter, used in `body`: a plain name that is only taken apart. A
+# parameter that is already a pattern is the author's own.
+fn lambda_hit(self: LambdaParam, body: Expr, reads: Read[]) -> LintHit? {
+    let Name(name) = self.binding.as_case::<Name>()?;
+    // The parser's own temporaries are not the author's to rewrite, and `_` binds nothing.
+    if (name == "_" || name.contains("$")) { return none; };
+    let written = match (self.ty) {
+        some(Named(struct_name)) => some(struct_name),
+        _ => none,
+    };
+    let taken = body.taken_apart(name, reads, none, written)?;
+
+    // One field read off the parameter is a projection, `$field`, which says it more briefly than
+    // a pattern does.
+    if (let Fields(fields) = taken) { if (fields.len() < 2) { return none; }; };
+    some(lint_message(advice(LambdaParameter(written), name, taken), span=body.span))
+}
+
 # The hits for the slots of `pattern`, the names it binds over `scope`, at `at`.
 fn slot_hits(
     self: Binding,
@@ -782,6 +859,10 @@ fn advice(
             Fields(fields) => element_message(name, "<Type>", fields),
             Opening(_, named, fields) => element_opening_message(name, named, fields),
         },
+        LambdaParameter(annotation) => match (taken) {
+            Fields(fields) => lambda_message(name, annotation.value_or("<Type>"), fields),
+            Opening(_, named, fields) => lambda_opening_message(name, named, fields),
+        },
         Slot(case_name, names) => match (taken) {
             Fields(fields) => slot_message(
                 name,
@@ -842,6 +923,16 @@ fn element_message(name: str, ty: str, fields: str[]) -> str {
 # What is said of a loop's element `name` that a `let` opening the body takes apart.
 fn element_opening_message(name: str, ty: str, fields: str[]) -> str {
     `"{name}" is only taken apart by a destructuring \`let\` — destructure it in the loop instead: "for (let {ty} \{ {fields.join(sep=", ")} \} : ...)"`
+}
+
+# What is said of a lambda's parameter `name`, whose `fields` are the ones read.
+fn lambda_message(name: str, ty: str, fields: str[]) -> str {
+    `only the fields of "{name}" are read — destructure it in the lambda instead: "|{ty} \{ {fields.join(sep=", ")} \}| .."`
+}
+
+# What is said of a lambda's parameter `name` that a `let` opening the body takes apart.
+fn lambda_opening_message(name: str, ty: str, fields: str[]) -> str {
+    `"{name}" is only taken apart by a destructuring \`let\` — destructure it in the lambda instead: "|{ty} \{ {fields.join(sep=", ")} \}| .."`
 }
 
 # What is said of the slot `name`, whose pattern would read `rewritten`.

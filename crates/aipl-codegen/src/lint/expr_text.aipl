@@ -566,9 +566,9 @@ pub fn binding_text(self: Binding) -> str {
 # The capture list in front of a lambda, `[mut total, mut n = 0] `, and nothing for none.
 fn captures_text(self: Capture[]) -> str {
     if (self.is_empty()) { return ""; };
-    let entries = self.map(|c| match (c.init) {
-        some(init) => `mut {c.name} = {init.expr_text()}`,
-        none => `mut {c.name}`,
+    let entries = self.map(|Capture { init as c_init, name }| match (c_init) {
+        some(init) => `mut {name} = {init.expr_text()}`,
+        none => `mut {name}`,
     });
     `[{entries.join(sep=", ")}] `
 }
