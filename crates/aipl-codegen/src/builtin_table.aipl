@@ -66,7 +66,6 @@ pub variant BuiltinTag =
     | NonemptyFirst
     | NonemptyLast
     | EnsureNonempty
-    | AssumeNonempty
     | AssumeCase
     | AssumeNotCase
     | DropFirst
@@ -848,11 +847,6 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         import_name: "ensure_nonempty",
         definition: Written("builtin_ensure_nonempty.aipl"),
         source: some(ENSURE_NONEMPTY_SOURCE),
-    },
-    AssumeNonempty: BuiltinEntry {
-        import_name: "assume_nonempty",
-        definition: Declared,
-        library: InternalLibrary,
     },
     AssumeCase: BuiltinEntry {
         import_name: "assume_case",

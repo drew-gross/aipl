@@ -3698,16 +3698,12 @@ fn __builtin_enum_dict_at<K: variant, V: any>(self: __builtin_EnumDict<K, V>, ke
 }
 fn __builtin_first<T: any>(self: T[]) -> T? { none }
 fn __builtin_last<T: any>(self: T[]) -> T? { none }
-# The refinement `T[] without []` granted without a test — see
-# `Callee::AssumeNonempty`. A signature only: the checker types the call, and
-# `erase_refinements` then replaces it with its argument, which is what it is
-# at runtime.
-fn __builtin_assume_nonempty<T: any>(self: T[]) -> T[] without [] { __builtin_assume_nonempty(self) }
 # `self` as the case `arm` stands for, granted without a test — see `Callee::AssumeCase`. A
-# signature only, and erased as `assume_nonempty` is.
+# signature only: the checker types the call, and `erase_refinements` then replaces it with its
+# argument, which is what it is at runtime.
 fn __builtin_assume_case<V: variant, A: arm of V>(self: V, arm: Case<A>) -> A { __builtin_assume_case(self, arm) }
 # `self` as any case but the one `arm` stands for, granted without a test — see
-# `Callee::AssumeNotCase`. A signature only, and erased as `assume_nonempty` is.
+# `Callee::AssumeNotCase`. A signature only, and erased as `assume_case` is.
 fn __builtin_assume_not_case<V: variant, A: arm of V>(self: V, arm: Case<A>) -> V without A { __builtin_assume_not_case(self, arm) }
 fn __builtin_drop_first<T: any>(self: T[]) -> T[] { self }
 fn __builtin_drop_last<T: any>(self: T[]) -> T[] { self }
@@ -4523,7 +4519,7 @@ pub fn erase_refinement_ty(t: &Type) -> Type {
 /// Every `without` refinement in `program` replaced by its base type — in
 /// signatures, field and payload declarations, `let`/`mut` annotations, lambda
 /// parameters, and the types the checker stamped on expressions — and every
-/// `assume_nonempty(x)` call, which only introduced one, replaced by `x`.
+/// `assume_case(x, ..)` and `assume_not_case(x, ..)` call, which only introduced one, replaced by `x`.
 ///
 /// A refinement is a promise the checker has finished verifying by the time it
 /// hands the program on, and it is not a representation: `T[] without []` is
@@ -4535,18 +4531,13 @@ pub fn erase_refinements(program: &mut ast::Program) {
     each_body_mut(program, &mut erase_assumptions);
 }
 
-/// [`erase_refinements`] for the `assume_nonempty` calls in one expression
+/// [`erase_refinements`] for the `assume_case` and `assume_not_case` calls in one expression
 /// tree: each becomes its argument.
 fn erase_assumptions(e: &mut ast::Expr) {
     for child in e.children_mut() {
         erase_assumptions(child);
     }
-    if let ast::ExprKind::Call(
-        Callee::AssumeNonempty | Callee::AssumeCase | Callee::AssumeNotCase,
-        args,
-        _,
-    ) = &mut e.kind
-    {
+    if let ast::ExprKind::Call(Callee::AssumeCase | Callee::AssumeNotCase, args, _) = &mut e.kind {
         // The value is the first argument; `assume_case`'s second is the case it was granted as.
         if !args.is_empty() {
             *e = args.swap_remove(0);

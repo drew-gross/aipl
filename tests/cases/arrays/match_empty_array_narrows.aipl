@@ -1,0 +1,14 @@
+# An arm that matches the empty array leaves the arms below it with an array that is not empty:
+# a `_` there holds a `T[] without []`, which `nonempty_first` takes.
+
+import { equal as ==, nonempty_first } from builtins;
+
+fn first_or(xs: i64[], fallback: i64) -> i64 {
+    match (xs) {
+        [] => fallback,
+        _ => xs.nonempty_first(),
+    }
+}.test({
+    assert(first_or([], 9) == 9);
+    assert(first_or([4, 5], 9) == 4);
+})

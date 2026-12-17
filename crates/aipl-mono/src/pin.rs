@@ -3795,6 +3795,9 @@ impl Pinner<'_> {
                 let mut out = Vec::new();
                 let mut live: Vec<usize> = Vec::new();
                 let mut covered: Vec<String> = Vec::new();
+                // Whether an arm above matched exactly the empty array, which leaves the array
+                // for a `_` or a binder below it non-empty.
+                let mut empty_matched = false;
                 for arm in arms {
                     self.excluded_case(&st, &excluded, &arm.pattern, &arm.span)?;
                     // A `_` stands for the unnamed cases of a variant; an optional's and a
@@ -3816,7 +3819,19 @@ impl Pinner<'_> {
                     self.begin_pattern(arm);
                     // What a `_` or a binder stands for is the scrutinee less the cases above it.
                     let remaining = if matches!(arm.pattern, Pattern::Wildcard | Pattern::Bind(_)) {
-                        self.narrowed(&scrut.ty, &covered)
+                        let remaining = self.narrowed(&scrut.ty, &covered);
+                        let lacks_empty = self
+                            .table
+                            .exclusions(&remaining)
+                            .contains(&aipl_syntax::ast::Exclusion::EmptyArray);
+                        if empty_matched && matches!(st, It::Arr(_)) && !lacks_empty {
+                            It::Without(
+                                Box::new(remaining),
+                                aipl_syntax::ast::Exclusion::EmptyArray,
+                            )
+                        } else {
+                            remaining
+                        }
                     } else {
                         scrut.ty.clone()
                     };
@@ -3880,6 +3895,9 @@ impl Pinner<'_> {
                     }
                     if let Pattern::Ctor { name, .. } = &arm.pattern {
                         covered.push(name.split('@').next().unwrap_or(name).to_string());
+                    }
+                    if matches!(&arm.pattern, Pattern::Array(elements) if elements.is_empty()) {
+                        empty_matched = true;
                     }
                     out.push(TMatchArm {
                         pattern,

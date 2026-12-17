@@ -20,7 +20,7 @@ fn retarget(e: &mut TExpr<Ty>) {
     each_child_mut(e, &mut retarget);
     // The checker's view of a refined array is the array it is at run time.
     if let TExprKind::Call {
-        callee: Callee::AssumeNonempty | Callee::AssumeCase | Callee::AssumeNotCase,
+        callee: Callee::AssumeCase | Callee::AssumeNotCase,
         args,
         ..
     } = &mut e.kind
