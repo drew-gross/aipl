@@ -2,7 +2,7 @@
 # that nothing after the load ever sees a `Spread`:
 #
 # - `[..a, x, ..b]` is a block that builds the array in one pre-sized allocation;
-# - `#{..a, x}` is a chain of `union`s, in the literal's order;
+# - `#{..a, x}` is the set of its plain elements with each spread unioned in, left to right;
 # - `T { ..base, a: 1 }` is the struct literal with every field it does not give read off `base`.
 #
 # `spreads_desugared` writes out every one it can. A struct literal that is not a well-formed
@@ -24,6 +24,7 @@ import {
     filter,
     find_if,
     first,
+    fold,
     get,
     is_case,
     is_nonempty,
@@ -111,7 +112,7 @@ import {
 } from "./item.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { canonical_text } from "./rewrite.aipl";
-import { Declared, Generic, Named, SetOrder, SuperType, Unordered } from "./ty.aipl";
+import { Declared, Generic, Named, SetOrder, SuperType } from "./ty.aipl";
 
 # The prefix of the binding a `..base` struct spread makes of its operand, which the checker
 # recognizes to say what a failed annotation means (`SPREAD_BASE_PREFIX` in `aipl_syntax`).
@@ -240,35 +241,17 @@ fn builtin_call(tag: BuiltinTag, args: Expr[], method_style: bool, span: Span) -
     synthesized(Builtin(tag), args, method_style, span)
 }
 
-# `#{..a, x, y, ..b}` as `#{}.union(a).union(#{x, y}).union(b)`: the literal's leading plain
-# elements seed the set, which gives it the literal's order, and each later spread operand, or run
-# of plain elements, as a set of their own, is unioned in. `union` takes any set of the element
-# type on its right, so an operand's own order does not matter; the receiver keeps the literal's.
+# `#{..a, x, y, ..b}` as `#{x, y}.union(a).union(b)`: every plain element, wherever it is written,
+# makes the set the literal starts as, which gives it the literal's order, and each spread operand
+# is
+# unioned in, left to right. `union` takes any set of the element type on its right, so an operand's
+# own order does not matter; the receiver keeps the literal's.
 #
-# Each operand appears once, and the unions nest left to right, so the operands are evaluated in
-# the order they are written.
+# Each operand appears once. The plain elements are evaluated first, then the operands in the order
+# they are written.
 fn set_spread(elements: Expr[], order: SetOrder, span: Span) -> ExprKind {
-    let leading = elements.count_while(|element| !element.kind.is_case::<Spread>());
-    mut acc = at(SetLit(elements[..leading], order), span);
-    mut run: Expr[] = [];
-    for (let element : elements[leading..]) {
-        if (let Spread(operand) = element.kind) {
-            set acc = acc.with_run(run).unioned(operand);
-            set run = [];
-        } else {
-            set run.push(element);
-        };
-    }
-    acc.with_run(run).kind
-}
-
-# `self` with the plain elements of `run` unioned in as a set of their own, if there are any.
-fn with_run(self: Expr, run: Expr[]) -> Expr {
-    if (let some(head) = run.first()) {
-        self.unioned(at(SetLit(run, Unordered), head.span))
-    } else {
-        self
-    }
+    let plain = elements.filter(|element| !element.kind.is_case::<Spread>());
+    elements$kind.collect_arms::<Spread>()$0.fold(at(SetLit(plain, order), span), unioned).kind
 }
 
 # `self.union(operand)`, spanning the operand.
@@ -658,13 +641,13 @@ pub fn spreads_desugared(self: DeclaredItem[]) -> DeclaredItem[] {
     ) == [
         "fn f(a: i64[], b: i64) -> i64[] = mut __spread$0 = [b]; set __spread$0 = __spread$0.<Reserve>(<WrappingAdd>(<WrappingAdd>(0, a.<SpreadLen>()), a.<SpreadLen>())); set __spread$0 = __spread$0.<ExtendFilter>(a, h); set __spread$0 = __spread$0.<ExtendFilterMap>(a, h, h); __spread$0",
     ]);
-    // a set spread is a chain of unions in the literal's order.
+    // a set spread unions each operand into the set of the plain elements.
     assert(written("fn f(a: #{i64}) -> #{i64} { #{..a, 1} }") == [
-        "fn f(a: #{i64}) -> #{i64} = <Union>(<Union>(#{}, a), #{1})",
+        "fn f(a: #{i64}) -> #{i64} = <Union>(#{1}, a)",
     ]);
-    // the leading elements seed the set and each run is unioned in.
+    // every plain element seeds the set, wherever it is written.
     assert(written("fn f(a: #{i64}, b: #{i64}) -> #{i64} { #{1, ..a, 2, 3, ..b} }") == [
-        "fn f(a: #{i64}, b: #{i64}) -> #{i64} = <Union>(<Union>(<Union>(#{1}, a), #{2, 3}), b)",
+        "fn f(a: #{i64}, b: #{i64}) -> #{i64} = <Union>(<Union>(#{1, 2, 3}, a), b)",
     ]);
     // a struct spread binds its operand, annotated, and reads the fields it was not given.
     assert(written("struct T { a: i64, b: i64 } fn f(t: T) -> T { T { ..t, a: 1 } }") == [

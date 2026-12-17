@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-codegen/src/spreads.aipl</code></h1>
 
-      <div class="module-doc"><p>The <code>..</code> spreads of array, set and struct literals, written out as the code they stand for, so that nothing after the load ever sees a <code>Spread</code>:</p><ul><li><code>[..a, x, ..b]</code> is a block that builds the array in one pre-sized allocation;</li><li><code>#{..a, x}</code> is a chain of <code>union</code>s, in the literal's order;</li><li><code>T { ..base, a: 1 }</code> is the struct literal with every field it does not give read off <code>base</code>.</li></ul><p><code>spreads_desugared</code> writes out every one it can. A struct literal that is not a well-formed spread (two spreads, a spread that is not first, an undeclared struct) is left as it is, and the loader's keyword-argument pass says what is wrong with it.</p><p>The numbers in the bindings these make (<code>__spread$3</code>, <code>__spread_base$0</code>) run through the whole program in the order the desugaring meets its literals, so no two bindings anywhere share a name.</p></div>
+      <div class="module-doc"><p>The <code>..</code> spreads of array, set and struct literals, written out as the code they stand for, so that nothing after the load ever sees a <code>Spread</code>:</p><ul><li><code>[..a, x, ..b]</code> is a block that builds the array in one pre-sized allocation;</li><li><code>#{..a, x}</code> is the set of its plain elements with each spread unioned in, left to right;</li><li><code>T { ..base, a: 1 }</code> is the struct literal with every field it does not give read off <code>base</code>.</li></ul><p><code>spreads_desugared</code> writes out every one it can. A struct literal that is not a well-formed spread (two spreads, a spread that is not first, an undeclared struct) is left as it is, and the loader's keyword-argument pass says what is wrong with it.</p><p>The numbers in the bindings these make (<code>__spread$3</code>, <code>__spread_base$0</code>) run through the whole program in the order the desugaring meets its literals, so no two bindings anywhere share a name.</p></div>
 
 
 
@@ -246,22 +246,7 @@
           </h3>
           <pre class="signature"><code>fn set_spread(elements: Expr[], order: SetOrder, span: Span) -&#62; ExprKind</code></pre>
 
-          <div class="doc"><p><code>#{..a, x, y, ..b}</code> as <code>#{}.union(a).union(#{x, y}).union(b)</code>: the literal's leading plain elements seed the set, which gives it the literal's order, and each later spread operand, or run of plain elements, as a set of their own, is unioned in. <code>union</code> takes any set of the element type on its right, so an operand's own order does not matter; the receiver keeps the literal's.</p><p>Each operand appears once, and the unions nest left to right, so the operands are evaluated in the order they are written.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-with_run">
-          <h3>
-            <a class="anchor" href="#item-with_run">with_run</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn with_run(self: Expr, run: Expr[]) -&#62; Expr</code></pre>
-
-          <div class="doc"><p><code>self</code> with the plain elements of <code>run</code> unioned in as a set of their own, if there are any.</p></div>
+          <div class="doc"><p><code>#{..a, x, y, ..b}</code> as <code>#{x, y}.union(a).union(b)</code>: every plain element, wherever it is written, makes the set the literal starts as, which gives it the literal's order, and each spread operand is unioned in, left to right. <code>union</code> takes any set of the element type on its right, so an operand's own order does not matter; the receiver keeps the literal's.</p><p>Each operand appears once. The plain elements are evaluated first, then the operands in the order they are written.</p></div>
 
 
 

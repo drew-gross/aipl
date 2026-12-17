@@ -1,6 +1,6 @@
 # Every operand and element of a set literal holding a spread is evaluated exactly
-# once, in the order it is written. The `print`s pin it down: `a b c`, not a
-# repeat of any of them.
+# once: the plain elements first, then the operands in the order they are written. The `print`s
+# pin it down, not a repeat of any of them.
 
 import { equal as ==, len, print } from builtins;
 
@@ -32,11 +32,11 @@ test({
         print(`{(#{..a(), plain(1), plain(2), ..b(), plain(3)}).len()}`);
     };
     assert(out == """
-        a
         p1
         p2
-        b
         p3
+        a
+        b
         3
 
     """);
