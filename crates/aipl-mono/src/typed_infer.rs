@@ -1621,34 +1621,36 @@ impl Mono<'_> {
         self.scope_names.truncate(depth);
         self.lower_in_place(&mut otherwise);
         let else_span = otherwise.span.clone();
-        let else_arms: Vec<TMatchArm<ConcreteType>> = if crate::is_str_repr(&scrutinee_ty)
-            || matches!(
-                &scrutinee_ty,
-                Type::Array(_) | Type::Primitive(aipl_syntax::ast::Primitive::Char)
-            ) {
-            vec![TMatchArm {
-                pattern: TPattern::Wildcard,
-                body: otherwise,
-                span: else_span,
-            }]
-        } else {
-            let given = match &arm.pattern {
-                TPattern::Ctor { name, .. } => name.split('@').next().unwrap_or(name).to_string(),
-                _ => String::new(),
+        // One catch-all arm takes everything the pattern does not: for a variant, whatever its
+        // number of cases, so the else branch is written once rather than once per case. An
+        // optional or a result has exactly one other case and codegen matches it by name.
+        let else_arms: Vec<TMatchArm<ConcreteType>> =
+            if matches!(&scrutinee_ty, Type::Optional(_) | Type::Result(..)) {
+                let given = match &arm.pattern {
+                    TPattern::Ctor { name, .. } => {
+                        name.split('@').next().unwrap_or(name).to_string()
+                    }
+                    _ => String::new(),
+                };
+                self.other_cases(&scrutinee_ty, &given)
+                    .into_iter()
+                    .map(|(case, payload)| TMatchArm {
+                        pattern: TPattern::Ctor {
+                            name: case,
+                            bindings: vec!["_".to_string(); payload.len()],
+                            ignore_payload: false,
+                        },
+                        body: otherwise.clone(),
+                        span: else_span.clone(),
+                    })
+                    .collect()
+            } else {
+                vec![TMatchArm {
+                    pattern: TPattern::Wildcard,
+                    body: otherwise,
+                    span: else_span,
+                }]
             };
-            self.other_cases(&scrutinee_ty, &given)
-                .into_iter()
-                .map(|(case, payload)| TMatchArm {
-                    pattern: TPattern::Ctor {
-                        name: case,
-                        bindings: vec!["_".to_string(); payload.len()],
-                        ignore_payload: false,
-                    },
-                    body: crate::typed_util::distinct_binders(&otherwise, &mut self.names),
-                    span: else_span.clone(),
-                })
-                .collect()
-        };
         let mut arms = vec![arm];
         arms.extend(else_arms);
         let mut out = TExpr::new(TExprKind::Match(Box::new(scrutinee), arms), ty, span);

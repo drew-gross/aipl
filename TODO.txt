@@ -773,6 +773,7 @@ design:
   apis should express intent
 
 optimizations:
+  check if ? early returns are causing codegen to be slow or code size to blow up
   loop merge: when two producers are compared for equality, it should generate one item from each producer, compare, discard, and move on to the next (or return immediately if not equal)
   with_capacity should do better pre-allocation (not 8 bytes)
   is_operator_name should be a lightning fast set lookup
