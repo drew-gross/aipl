@@ -1253,6 +1253,7 @@ case_tests! {
     crates_aipl_mono_src_builtin_is_err_and = "crates/aipl-mono/src/builtin_is_err_and",
     crates_aipl_mono_src_builtin_is_in_bounds_of = "crates/aipl-mono/src/builtin_is_in_bounds_of",
     crates_aipl_mono_src_builtin_is_none_or = "crates/aipl-mono/src/builtin_is_none_or",
+    crates_aipl_mono_src_builtin_is_not_case = "crates/aipl-mono/src/builtin_is_not_case",
     crates_aipl_mono_src_builtin_is_some_and = "crates/aipl-mono/src/builtin_is_some_and",
     crates_aipl_mono_src_builtin_last = "crates/aipl-mono/src/builtin_last",
     crates_aipl_mono_src_builtin_lexer = "crates/aipl-mono/src/builtin_lexer",

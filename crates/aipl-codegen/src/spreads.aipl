@@ -28,6 +28,7 @@ import {
     get,
     is_case,
     is_nonempty,
+    is_not_case,
     is_some,
     is_some_and,
     len,
@@ -250,7 +251,7 @@ fn builtin_call(tag: BuiltinTag, args: Expr[], method_style: bool, span: Span) -
 # Each operand appears once. The plain elements are evaluated first, then the operands in the order
 # they are written.
 fn set_spread(elements: Expr[], order: SetOrder, span: Span) -> ExprKind {
-    let plain = elements.filter(|element| !element.kind.is_case::<Spread>());
+    let plain = elements.filter(|element| element.kind.is_not_case::<Spread>());
     elements$kind.collect_arms::<Spread>()$0.fold(at(SetLit(plain, order), span), unioned).kind
 }
 
@@ -356,7 +357,7 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     let acc_ref = at(UnresolvedName(acc), span);
 
     // The seed, and the elements still to be appended after it.
-    let leading = written.count_while(|element| !element.kind.is_case::<Spread>());
+    let leading = written.count_while(|element| element.kind.is_not_case::<Spread>());
     let seed = if (let Spread(operand) = written[0].value_or(acc_ref).kind) {
         operand
     } else {
@@ -372,7 +373,7 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     // right onto the constant. A bare literal, not a conversion: this only runs for a literal that
     // has a spread, so the count is always summed with at least one length and flexes to its type.
     mut extra = at(
-        Num(rest.filter(|element| !element.kind.is_case::<Spread>()).len().narrow().value_or(0)),
+        Num(rest.filter(|element| element.kind.is_not_case::<Spread>()).len().narrow().value_or(0)),
         span,
     );
     for (let element : rest) {
@@ -426,7 +427,7 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
 fn in_place_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     let acc = `__spread${number}`;
     let acc_ref = at(UnresolvedName(acc), span);
-    let leading = elements.count_while(|element| !element.kind.is_case::<Spread>());
+    let leading = elements.count_while(|element| element.kind.is_not_case::<Spread>());
     let rest = elements[leading..];
 
     // `set $s.<callee>(args..); rest`, the mutating-call form every writeback takes.
@@ -436,7 +437,7 @@ fn in_place_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     };
 
     mut room = at(
-        Num(rest.filter(|element| !element.kind.is_case::<Spread>()).len().narrow().value_or(0)),
+        Num(rest.filter(|element| element.kind.is_not_case::<Spread>()).len().narrow().value_or(0)),
         span,
     );
     for (let element : rest) {

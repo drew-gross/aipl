@@ -205,6 +205,7 @@ lexer / parse_json:
   the per-byte cache and the rules' first-byte sets are rebuilt for every `lex_all`, so a source of a few tokens still pays for them (the lexer's own test case, over five-rule rule sets, costs 49% more instructions, and lex_aipl's 15%); the rules themselves are rebuilt per call too (`aipl_rules()`, `json_rules()`), and a constant cannot hold a computed value
 
 optimizer / destination-passing:
+  `is_not_case` (builtin_is_not_case.aipl) is 6 non-leaf exprs, over `DEFAULT_INLINE_MAX_EXPRS` (4), so a filter over it with 2+ call sites pays a call per element (+2 instr/elem vs `!is_case`; `AIPL_INLINE_MAX_EXPRS=6` removes it): make it an intrinsic, or count the hidden Case argument less, or inline builtins by a size of their own
   arrays/extend/extend_reserves_once regressed 218 -> 427 instructions (code 1008 -> 1760) in Round 1; uninvestigated
   `$into` variants for optional and result producers
   leading-spread literals (`[..xs.map(f).join(), b]`) still build then copy

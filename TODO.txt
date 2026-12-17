@@ -120,6 +120,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  ExprKind at should be defined and used as a self method
   spread should be a desugaring i.e. CoreExpr should be without Spread
   desugar Try(Expr) using a post-type-checking lowering pass (since we need to know if it's an option or error)
   remove assume_nonempty and assume_case (should be doable by making arm of arguments usable as match cases)
