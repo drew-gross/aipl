@@ -78,17 +78,135 @@ impl Parts {
     }
 }
 
+/// What a worker's time on a file is spent in. Everything a worker does that is none of these is
+/// `other` (reading the file, staging its directory, assembling the report).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Phase {
+    /// Loading the file and compiling it, up to the point its tests could run.
+    Compiling,
+    /// Running the `.test` blocks in the JIT.
+    Testing,
+    /// Checking the file's format, and rewriting it under `--fix`.
+    Formatting,
+    /// Building and running the `.benchmark` blocks in the instrumented build.
+    Benchmarks,
+    /// The instrumented runs that hold the tests and `main` to freeing what they allocate.
+    LeakGate,
+    /// The file's recorded sections: what `main` does, a pinned `report`, the baseline row, and the
+    /// `check` sections, each of which runs a child `aipl check`.
+    Sections,
+    /// Writing repaired sections back under `--fix`.
+    Fixing,
+}
+
+impl Phase {
+    const ALL: [Phase; 7] = [
+        Phase::Compiling,
+        Phase::Testing,
+        Phase::Formatting,
+        Phase::Benchmarks,
+        Phase::LeakGate,
+        Phase::Sections,
+        Phase::Fixing,
+    ];
+
+    fn name(self) -> &'static str {
+        match self {
+            Phase::Compiling => "compiling",
+            Phase::Testing => "testing",
+            Phase::Formatting => "formatting",
+            Phase::Benchmarks => "benchmarks",
+            Phase::LeakGate => "leak gate",
+            Phase::Sections => "sections",
+            Phase::Fixing => "fixing",
+        }
+    }
+}
+
+/// What the workers of a run spent their time on, added up across every worker: a sum of work, not
+/// a span of the clock, so with several workers it exceeds the run's own time.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Spent {
+    /// In the order of [`Phase::ALL`].
+    phases: [std::time::Duration; 7],
+    /// The workers' busy time that no phase accounts for.
+    other: std::time::Duration,
+}
+
+/// Time the workers have spent in each phase, in nanoseconds. One `check` run per process, so a
+/// process-wide tally is the whole run's; [`take_spent`] reads it and starts again.
+static TALLIES: [std::sync::atomic::AtomicU64; 7] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 7];
+
+/// Adds the time from its creation to its drop to a phase's tally, so a phase that leaves its
+/// scope early (a diagnostic returned with `?`) is still counted.
+pub struct Timer {
+    phase: Phase,
+    started: std::time::Instant,
+}
+
+impl Timer {
+    pub fn start(phase: Phase) -> Timer {
+        Timer {
+            phase,
+            started: std::time::Instant::now(),
+        }
+    }
+}
+
+impl Drop for Timer {
+    fn drop(&mut self) {
+        let nanos = u64::try_from(self.started.elapsed().as_nanos()).unwrap_or(u64::MAX);
+        TALLIES[self.phase as usize].fetch_add(nanos, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// What the run spent, given the total time its workers were busy: each phase as timed, and
+/// whatever is left of that total as `other`.
+pub fn take_spent(busy: std::time::Duration) -> Spent {
+    let mut spent = Spent::default();
+    for phase in Phase::ALL {
+        spent.phases[phase as usize] = std::time::Duration::from_nanos(
+            TALLIES[phase as usize].swap(0, std::sync::atomic::Ordering::Relaxed),
+        );
+    }
+    spent.other = busy.saturating_sub(spent.phases.iter().sum());
+    spent
+}
+
+/// A duration to read at a glance: seconds from one second up, milliseconds below it.
+fn render_duration(duration: std::time::Duration) -> String {
+    if duration >= std::time::Duration::from_secs(1) {
+        format!("{:.1}s", duration.as_secs_f64())
+    } else {
+        format!("{:.0}ms", duration.as_secs_f64() * 1000.0)
+    }
+}
+
 /// The line `check` ends with on stderr, saying what the run took: `check: 1179 files in 306.2s
-/// (12 threads)`. Stderr, not stdout: the time differs on every run, and what `check` prints on
-/// stdout is recorded byte for byte by the `check` sections and read by the gate.
-pub fn render_runtime(files: usize, elapsed: std::time::Duration, threads: usize) -> String {
+/// (12 threads; worker time: compiling 2600.4s, testing 610.3s, formatting 41ms, ..., other 12ms)`.
+/// Stderr, not stdout: the time differs on every run, and what `check` prints on stdout is
+/// recorded byte for byte by the `check` sections and read by the gate.
+pub fn render_runtime(
+    files: usize,
+    elapsed: std::time::Duration,
+    threads: usize,
+    spent: Spent,
+) -> String {
     let plural =
         |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+    let worker_time: Vec<String> = Phase::ALL
+        .iter()
+        .map(|&phase| (phase.name(), spent.phases[phase as usize]))
+        .chain([("other", spent.other)])
+        .map(|(name, duration)| format!("{name} {}", render_duration(duration)))
+        .collect();
     format!(
-        "check: {} in {:.1}s ({})\n",
+        "check: {} in {:.1}s ({}; worker time: {})\n",
         plural(files, "file", "files"),
         elapsed.as_secs_f64(),
-        plural(threads, "thread", "threads")
+        plural(threads, "thread", "threads"),
+        worker_time.join(", "),
     )
 }
 
@@ -472,14 +590,50 @@ mod tests {
     #[test]
     fn the_runtime_is_one_line_naming_the_files_the_time_and_the_threads() {
         use std::time::Duration;
+        let mut spent = Spent::default();
+        spent.phases[Phase::Compiling as usize] = Duration::from_millis(2_600_400);
+        spent.phases[Phase::Testing as usize] = Duration::from_millis(610_300);
+        spent.phases[Phase::Formatting as usize] = Duration::from_millis(41);
+        spent.other = Duration::from_millis(1_000);
         assert_eq!(
-            render_runtime(1179, Duration::from_millis(306_240), 12),
-            "check: 1179 files in 306.2s (12 threads)\n"
+            render_runtime(1179, Duration::from_millis(306_240), 12, spent),
+            "check: 1179 files in 306.2s (12 threads; worker time: compiling 2600.4s, testing 610.3s, formatting 41ms, benchmarks 0ms, leak gate 0ms, sections 0ms, fixing 0ms, other 1.0s)\n"
         );
         assert_eq!(
-            render_runtime(1, Duration::from_millis(40), 1),
-            "check: 1 file in 0.0s (1 thread)\n"
+            render_runtime(1, Duration::from_millis(40), 1, Spent::default()),
+            "check: 1 file in 0.0s (1 thread; worker time: compiling 0ms, testing 0ms, formatting 0ms, benchmarks 0ms, leak gate 0ms, sections 0ms, fixing 0ms, other 0ms)\n"
         );
+    }
+
+    #[test]
+    fn what_no_phase_accounts_for_is_other() {
+        use std::time::Duration;
+        {
+            let _compiling = Timer::start(Phase::Compiling);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        {
+            let _testing = Timer::start(Phase::Testing);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let spent = take_spent(Duration::from_secs(10));
+        assert!(spent.phases[Phase::Compiling as usize] >= Duration::from_millis(5));
+        assert!(spent.phases[Phase::Testing as usize] >= Duration::from_millis(5));
+        assert_eq!(
+            spent.phases.iter().sum::<Duration>() + spent.other,
+            Duration::from_secs(10)
+        );
+        // Read once: the tally starts again.
+        assert_eq!(take_spent(Duration::ZERO), Spent::default());
+    }
+
+    #[test]
+    fn a_duration_is_in_seconds_from_one_second_and_in_milliseconds_below() {
+        use std::time::Duration;
+        assert_eq!(render_duration(Duration::from_millis(1_049)), "1.0s");
+        assert_eq!(render_duration(Duration::from_millis(999)), "999ms");
+        assert_eq!(render_duration(Duration::from_micros(400)), "0ms");
+        assert_eq!(render_duration(Duration::from_micros(41_400)), "41ms");
     }
 
     #[test]

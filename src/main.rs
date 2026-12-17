@@ -135,7 +135,13 @@ a part leaves the file's recorded sections and `--baseline` out, since they desc
 runs of `main` and of the whole file. The exit status is non-zero exactly when a chosen
 part reports a failure.
 A run ends with one line on stderr saying what it took (`check: 1179 files in 306.2s (12
-threads)`), which stdout, being recorded and parsed, leaves out.
+threads; worker time: compiling 2600.4s, testing 610.3s, formatting 41ms, ..., other 1.0s)`),
+which stdout, being recorded and parsed, leaves out. The worker time is summed over the workers,
+so it exceeds the run's own time when several work at once. It is split into compiling (loading
+and compiling a file), testing (running its `.test` blocks), formatting, benchmarks, the leak
+gate, sections (what `main` does, a pinned `report`, the baseline row, the `check` sections),
+fixing, and `other` for what none of those account for. A time under a second is in
+milliseconds.
 `--batch` reports one file as a batch does, with its file named in its failures and the totals line a
 caller can read, instead of the single-file report.
 `--jobs n` sets how many files are checked at once: one per core by default. The files are
@@ -467,6 +473,8 @@ fn check_file(
     dbg: DebugOptions,
 ) -> Result<Checked, String> {
     let render = |e| render_err_at(&staged.entry, label, e);
+    // Loading and compiling, up to the run of the tests below.
+    let compiling = check::Timer::start(check::Phase::Compiling);
     if let (Some(section_label), Some(_)) = (section_label, &spec.errors) {
         // Loaded from the text the section was recorded against (`spec.source`),
         // not whatever the loader would cut from the file, so an end-of-file
@@ -521,7 +529,9 @@ fn check_file(
     // diagnostics are the same however the run was asked for.
     let comp = Compilation::new(&test_program, dbg, &[])
         .map_err(|errors| render(test_program.diagnose(errors)))?;
+    drop(compiling);
     if parts.tests {
+        let _testing = check::Timer::start(check::Phase::Testing);
         exit_code = comp.run_cli("main", &[]).map_err(|e| e.to_string())?;
         run.absorb(aipl::codegen::take_test_run());
     }
@@ -530,6 +540,7 @@ fn check_file(
     // instrumented build, which the JIT is not. Their failures print as the tests'
     // do and their tallies join the same aggregate, so a failing block fails the
     // file exactly as a failing test does — and, like one, stops nothing else.
+    let benchmarking = check::Timer::start(check::Phase::Benchmarks);
     let benchmarks = if parts.benchmarks {
         aipl::codegen::build_benchmark_program(&program)
     } else {
@@ -572,6 +583,7 @@ fn check_file(
             Err(aipl::perf::MeasureError::Run(msg)) => return Err(msg),
         }
     }
+    drop(benchmarking);
 
     // The leak gate: an instrumented run must free every block it allocates. It covers the
     // tests (the synthesized driver, run once) and, when `check` is running `main` anyway
@@ -590,6 +602,7 @@ fn check_file(
         .iter()
         .any(|item| matches!(item, aipl::ast::Item::Fn(f) if f.name == "main"));
     let measured_by_baseline = baseline.is_some() && section_label.is_some() && !has_main;
+    let leak_gating = check::Timer::start(check::Phase::LeakGate);
     let leaks = leak_gate(
         &program,
         spec,
@@ -598,7 +611,9 @@ fn check_file(
         section_label.is_some(),
         label,
         dbg,
-    )?;
+    );
+    drop(leak_gating);
+    let leaks = leaks?;
     if !leaks.is_empty() {
         let batch_label = aipl::codegen::test_file().unwrap_or_default();
         let at = if batch_label.is_empty() {
@@ -618,6 +633,7 @@ fn check_file(
         exit_code = 1;
     }
 
+    let _sectioning = check::Timer::start(check::Phase::Sections);
     let mut found = Vec::new();
     if section_label.is_some() && sections::runs_main(spec) {
         let stem = staged
@@ -874,6 +890,7 @@ fn check_resolved(
         checked.traces = None;
     }
     if let (Some(section_label), None) = (&section_label, &spec.errors) {
+        let _sectioning = check::Timer::start(check::Phase::Sections);
         checked
             .sections
             .extend(sections::projections(spec, |flags| {
@@ -1010,6 +1027,7 @@ fn check_path(
     // Reported before the tests run, and either way: the point is to end the
     // invocation knowing about every problem, not just the first kind.
     let formatting = if format {
+        let _formatting = check::Timer::start(check::Phase::Formatting);
         let (formatting, rewritten) = check_format(path, &src, fix);
         if let Some(rewritten) = rewritten {
             src = rewritten;
@@ -1051,6 +1069,7 @@ fn check_path(
     run.absorb(aipl::codegen::take_test_run());
     let outcome = outcome.map(|mut checked| {
         if fix {
+            let _fixing = check::Timer::start(check::Phase::Fixing);
             apply_fixes(path, &mut checked);
         }
         checked
@@ -1222,6 +1241,8 @@ fn check_cmd(args: &[String]) -> ExitCode {
     let finished: std::sync::Mutex<Vec<Option<CheckResult>>> =
         std::sync::Mutex::new((0..resolved.len()).map(|_| None).collect());
     let ready = std::sync::Condvar::new();
+    // What the workers spent on files, summed over the workers, for the timing line.
+    let busy_nanos = std::sync::atomic::AtomicU64::new(0);
 
     let mut totals = BatchTotals::default();
     let mut passed = true;
@@ -1247,6 +1268,7 @@ fn check_cmd(args: &[String]) -> ExitCode {
                         }
                         // A panic is this file's failure, not a result that never comes: the
                         // report is waiting on it, and would wait for ever.
+                        let busy_from = std::time::Instant::now();
                         let checked =
                             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                                 check_path(
@@ -1276,6 +1298,10 @@ fn check_cmd(args: &[String]) -> ExitCode {
                                 outcome: Err(format!("error: checking {label} panicked: {why}")),
                             }
                         });
+                        busy_nanos.fetch_add(
+                            u64::try_from(busy_from.elapsed().as_nanos()).unwrap_or(u64::MAX),
+                            std::sync::atomic::Ordering::Relaxed,
+                        );
                         finished.lock().unwrap_or_else(|e| e.into_inner())[at] = Some(result);
                         ready.notify_all();
                     }
@@ -1310,7 +1336,14 @@ fn check_cmd(args: &[String]) -> ExitCode {
     }
     eprint!(
         "{}",
-        check::render_runtime(resolved.len(), started.elapsed(), jobs)
+        check::render_runtime(
+            resolved.len(),
+            started.elapsed(),
+            jobs,
+            check::take_spent(std::time::Duration::from_nanos(
+                busy_nanos.load(std::sync::atomic::Ordering::Relaxed)
+            )),
+        )
     );
     if passed {
         ExitCode::SUCCESS

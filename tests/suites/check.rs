@@ -573,7 +573,33 @@ fn a_run_says_on_stderr_what_it_took() {
         .rsplit_once(" in ")
         .expect("a runtime line");
     assert_eq!(head, "check: 2 files");
-    assert!(seconds.ends_with("s (2 threads)"), "{stderr}");
+    // The times differ on every run; the shape of the line is what is pinned.
+    let (_, spent) = seconds
+        .split_once("s (2 threads; worker time: ")
+        .expect("the threads and the worker time");
+    let phases: Vec<&str> = spent.trim_end_matches(')').split(", ").collect();
+    let names = [
+        "compiling",
+        "testing",
+        "formatting",
+        "benchmarks",
+        "leak gate",
+        "sections",
+        "fixing",
+        "other",
+    ];
+    assert_eq!(phases.len(), names.len(), "{stderr}");
+    for (phase, name) in phases.iter().zip(names) {
+        let time = phase
+            .strip_prefix(&format!("{name} "))
+            .unwrap_or_else(|| panic!("{name} in {stderr}"));
+        // Seconds from one second up, milliseconds below it.
+        let number = time
+            .strip_suffix("ms")
+            .or_else(|| time.strip_suffix('s'))
+            .unwrap_or_else(|| panic!("a time in {stderr}"));
+        number.parse::<f64>().expect("a number");
+    }
     assert!(!String::from_utf8_lossy(&out.stdout).contains("threads"));
 }
 
