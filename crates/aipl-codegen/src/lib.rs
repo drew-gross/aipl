@@ -3852,14 +3852,45 @@ fn lowered(
         return Ok(found);
     }
     let result = Rc::new(lower_program(program, entries, dbg)?);
+    remember_lowered(program.clone(), entries.to_vec(), Rc::clone(&result));
+    Ok(result)
+}
+
+/// Keep `result` as what `program` lowers to for `entries`, in place of the oldest of the last
+/// [`LOWERED_KEPT`] if they are all taken.
+fn remember_lowered(program: Program, entries: Vec<String>, result: Rc<aipl_mono::MonoProgram>) {
     LOWERED.with(|kept| {
         let mut kept = kept.borrow_mut();
         if kept.len() == LOWERED_KEPT {
             kept.remove(0);
         }
-        kept.push((program.clone(), entries.to_vec(), Rc::clone(&result)));
+        kept.push((program, entries, result));
     });
-    Ok(result)
+}
+
+/// A program lowered for compilation, which one thread made and another can adopt: the program
+/// compiled from (as [`Compilation::new`] and [`ObjectCompilation::new`] receive it, with `main`
+/// already taking the CLI arguments) and what it lowered to.
+pub struct Prelowered {
+    program: Program,
+    lowered: aipl_mono::MonoProgram,
+}
+
+/// Lower `program` for compiling it with no entries but `main`, remembering the result on this
+/// thread as compiling it would, and give back a copy another thread can [`adopt_lowered`]. The
+/// front end is most of what compiling a program costs and the cache that shares it between a
+/// program's builds is per thread, so a build on another thread starts from this.
+pub fn prelowered(program: &Program, dbg: DebugOptions) -> Result<Prelowered, Vec<Error>> {
+    let lowered = lowered(program, &[], dbg)?;
+    Ok(Prelowered {
+        program: program.clone(),
+        lowered: (*lowered).clone(),
+    })
+}
+
+/// Make `prelowered` the result a compilation of its program on this thread starts from.
+pub fn adopt_lowered(prelowered: Prelowered) {
+    remember_lowered(prelowered.program, Vec::new(), Rc::new(prelowered.lowered));
 }
 
 thread_local! {

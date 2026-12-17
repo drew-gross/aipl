@@ -516,6 +516,32 @@ fn check_file(
     drop(loading);
     // The rest compiles the program: lowering it and generating its code in the JIT.
     let jit_compiling = check::Timer::start(check::Phase::JitCompile);
+    // A library's baseline measurement is a run of the very same test driver the leak gate would
+    // build, link and run, held to the same leak rule (`sections::baseline`), so with a baseline
+    // to compare the gate does not make that run twice.
+    let has_main = program
+        .items
+        .iter()
+        .any(|item| matches!(item, aipl::ast::Item::Fn(f) if f.name == "main"));
+    let measured_by_baseline = baseline.is_some() && section_label.is_some() && !has_main;
+    let gates_tests = parts.tests && !measured_by_baseline && has_test_blocks(&program);
+    // The instrumented build of the tests is made while the JIT compiles and runs them: both start
+    // from the one lowering, done here first, and the rest is code generation, which the two do
+    // apart.
+    let tests_build = if gates_tests {
+        let prelowered = aipl::codegen::prelowered(&test_program, dbg)
+            .map_err(|errors| render(test_program.diagnose(errors)))?;
+        Some(TestsBuild::start(
+            aipl::perf::test_driver_as_main(&program),
+            prelowered,
+            staged_stem(staged),
+            spec,
+            label,
+            dbg,
+        ))
+    } else {
+        None
+    };
     // That program has no `main` of the file's own (the driver takes its place), so its body would
     // go unchecked, and some of what is refused about a body is found only once it is compiled:
     // compile the program the tests were always built from as well, and keep only what it says.
@@ -600,19 +626,11 @@ fn check_file(
         .file_stem()
         .and_then(OsStr::to_str)
         .unwrap_or("a.out");
-    // A library's baseline measurement is a run of the very same test driver this gate would
-    // build, link and run, held to the same leak rule (`sections::baseline`), so with a baseline
-    // to compare the gate does not make that run twice.
-    let has_main = program
-        .items
-        .iter()
-        .any(|item| matches!(item, aipl::ast::Item::Fn(f) if f.name == "main"));
-    let measured_by_baseline = baseline.is_some() && section_label.is_some() && !has_main;
     let leaks = leak_gate(
         &program,
         spec,
         stem,
-        parts.tests && !measured_by_baseline,
+        tests_build,
         section_label.is_some(),
         label,
         dbg,
@@ -702,27 +720,29 @@ fn leak_gate(
     program: &aipl::ast::Program,
     spec: &SpecFields,
     stem: &str,
-    tests_ran: bool,
+    tests_build: Option<TestsBuild>,
     sections_on: bool,
     label: &str,
     dbg: DebugOptions,
 ) -> Result<Vec<(&'static str, aipl::perf::Leak)>, String> {
-    let has_tests = tests_ran
-        && program.items.iter().any(|item| {
-            matches!(item, aipl::ast::Item::Fn(f) if matches!(f.visibility, aipl::ast::Visibility::Test { .. }))
-        });
     let main_runs = sections_on && sections::runs_main(spec) && spec.report.is_none();
-    let mut runs: Vec<(&'static str, aipl::ast::Program)> = Vec::new();
-    if has_tests {
-        runs.push((
-            "memory leak in tests",
-            aipl::perf::test_driver_as_main(program),
-        ));
+    let mut leaks = Vec::new();
+    // The tests were built while they ran in the JIT.
+    if let Some(build) = tests_build {
+        let (dir, exe) = build.finish()?;
+        let result = {
+            let _running = check::Timer::start(check::Phase::LeakGateRun);
+            aipl::perf::leak_check(&exe, &spec.cli, &dir).map_err(|e| e.render(&spec.source, label))
+        };
+        let _ = std::fs::remove_dir_all(&dir);
+        if let Some(leak) = result? {
+            leaks.push(("memory leak in tests", leak));
+        }
     }
+    let mut runs: Vec<(&'static str, aipl::ast::Program)> = Vec::new();
     if main_runs {
         runs.push(("memory leak in main", aipl::perf::measured_program(program)));
     }
-    let mut leaks = Vec::new();
     for (what, driver) in runs {
         let dir = binary::scratch_dir("check-leaks").map_err(|e| e.to_string())?;
         let result = aipl::stage_companions(&dir, &spec.extra_files)
@@ -742,6 +762,91 @@ fn leak_gate(
         }
     }
     Ok(leaks)
+}
+
+/// Whether `program` has a `.test` block to run.
+fn has_test_blocks(program: &aipl::ast::Program) -> bool {
+    program.items.iter().any(|item| {
+        matches!(item, aipl::ast::Item::Fn(f) if matches!(f.visibility, aipl::ast::Visibility::Test { .. }))
+    })
+}
+
+/// The name a file's executables are built under.
+fn staged_stem(staged: &Staged) -> String {
+    staged
+        .entry
+        .file_stem()
+        .and_then(OsStr::to_str)
+        .unwrap_or("a.out")
+        .to_string()
+}
+
+/// The instrumented build of a file's tests, made on a thread of its own while the JIT compiles and
+/// runs them: the directory it runs in, and the executable in it.
+struct TestsBuild {
+    handle: Option<std::thread::JoinHandle<Result<(PathBuf, PathBuf), String>>>,
+}
+
+impl TestsBuild {
+    /// Start building `driver` on a new thread, from `prelowered`, with the file's companions
+    /// staged in the directory it will run in.
+    fn start(
+        driver: aipl::ast::Program,
+        prelowered: aipl::codegen::Prelowered,
+        stem: String,
+        spec: &SpecFields,
+        label: &str,
+        dbg: DebugOptions,
+    ) -> TestsBuild {
+        let companions = spec.extra_files.clone();
+        let source = spec.source.clone();
+        let label = label.to_string();
+        let handle = std::thread::Builder::new()
+            // As `main`'s worker has: debug codegen recurses per AST node.
+            .stack_size(256 * 1024 * 1024)
+            .spawn(move || {
+                let dir = binary::scratch_dir("check-leaks").map_err(|e| e.to_string())?;
+                let built = aipl::stage_companions(&dir, &companions)
+                    .map_err(|e| format!("stage companions in {}: {e}", dir.display()))
+                    .and_then(|()| {
+                        aipl::codegen::adopt_lowered(prelowered);
+                        let _building = check::Timer::start(check::Phase::LeakGateBuild);
+                        aipl::perf::build_instrumented(&driver, &stem, &dir, dbg)
+                            .map_err(|e| e.render(&source, &label))
+                    });
+                match built {
+                    Ok(exe) => Ok((dir, exe)),
+                    Err(message) => {
+                        let _ = std::fs::remove_dir_all(&dir);
+                        Err(message)
+                    }
+                }
+            })
+            .expect("spawn a build thread");
+        TestsBuild {
+            handle: Some(handle),
+        }
+    }
+
+    /// Wait for the build, and take the directory and executable it made.
+    fn finish(mut self) -> Result<(PathBuf, PathBuf), String> {
+        let handle = self.handle.take().expect("a build not yet finished");
+        handle
+            .join()
+            .unwrap_or_else(|_| Err("the leak gate's build thread panicked".to_string()))
+    }
+}
+
+impl Drop for TestsBuild {
+    /// A file that stops before its leak gate (a test run that failed to start) leaves the build
+    /// to finish, and then its directory is removed.
+    fn drop(&mut self) {
+        if let Some(handle) = self.handle.take() {
+            if let Ok(Ok((dir, _))) = handle.join() {
+                let _ = std::fs::remove_dir_all(dir);
+            }
+        }
+    }
 }
 
 /// A file's trailing sections, parsed. An unreadable file is an error naming it.
