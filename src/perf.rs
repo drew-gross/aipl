@@ -12,7 +12,7 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::ast::{Item, Program};
@@ -260,16 +260,33 @@ fn run_instrumented(
     dir: &Path,
     dbg: DebugOptions,
 ) -> Result<String, MeasureError> {
+    let exe = build_instrumented(program, stem, dir, dbg)?;
+    run_built(&exe, cli, dir)
+}
+
+/// Compile `program` against the instrumented runtime and link it into `dir`, returning the
+/// executable. [`run_built`] runs it.
+pub fn build_instrumented(
+    program: &Program,
+    stem: &str,
+    dir: &Path,
+    dbg: DebugOptions,
+) -> Result<PathBuf, MeasureError> {
     let instrumented = ObjectCompilation::new(program, stem, dbg, true)
         .and_then(|c| c.emit().map_err(Vec::from))
         .map_err(|errors| MeasureError::Compile(program.diagnose(errors)))?;
 
     let exe = dir.join(binary::default_exe_name(&format!("{stem}_instr")));
     binary::link_instrumented(&instrumented, &exe).map_err(MeasureError::Link)?;
+    Ok(exe)
+}
 
+/// Run an executable [`build_instrumented`] made once in `dir` with `cli` as its arguments, and
+/// return the statistics text the runtime wrote at exit.
+fn run_built(exe: &Path, cli: &[String], dir: &Path) -> Result<String, MeasureError> {
     let stats_path = dir.join("alloc_stats.txt");
     let _ = fs::remove_file(&stats_path);
-    let output = Command::new(&exe)
+    let output = Command::new(exe)
         .args(cli)
         .current_dir(dir)
         .env("AIPL_ALLOC_STATS", &stats_path)
@@ -302,20 +319,14 @@ pub struct Leak {
     pub deallocations: u64,
 }
 
-/// Run `program` (one that has a `main`: [`measured_program`] or [`test_driver_as_main`] makes
-/// one) once in an instrumented build in `dir`, with `cli` as its arguments, and report whether it
-/// freed every block it allocated.
+/// Run `exe`, an instrumented build of a program that has a `main` ([`measured_program`] or
+/// [`test_driver_as_main`] makes one; [`build_instrumented`] builds it), once in `dir` with `cli`
+/// as its arguments, and report whether it freed every block it allocated.
 ///
 /// This is the leak gate and nothing else: the production object, the binary-size split and the
 /// per-function table that [`measure`] also produces are not built.
-pub fn leak_check(
-    program: &Program,
-    stem: &str,
-    cli: &[String],
-    dir: &Path,
-    dbg: DebugOptions,
-) -> Result<Option<Leak>, MeasureError> {
-    let contents = run_instrumented(program, stem, cli, dir, dbg)?;
+pub fn leak_check(exe: &Path, cli: &[String], dir: &Path) -> Result<Option<Leak>, MeasureError> {
+    let contents = run_built(exe, cli, dir)?;
     let count = |key: &str| {
         contents
             .lines()

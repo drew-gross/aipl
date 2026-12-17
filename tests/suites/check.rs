@@ -579,11 +579,13 @@ fn a_run_says_on_stderr_what_it_took() {
         .expect("the threads and the worker time");
     let phases: Vec<&str> = spent.trim_end_matches(')').split(", ").collect();
     let names = [
-        "compiling",
+        "loading",
+        "jit compile",
         "testing",
         "formatting",
         "benchmarks",
-        "leak gate",
+        "leak gate build",
+        "leak gate run",
         "sections",
         "fixing",
         "other",

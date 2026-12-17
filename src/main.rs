@@ -135,13 +135,14 @@ a part leaves the file's recorded sections and `--baseline` out, since they desc
 runs of `main` and of the whole file. The exit status is non-zero exactly when a chosen
 part reports a failure.
 A run ends with one line on stderr saying what it took (`check: 1179 files in 306.2s (12
-threads; worker time: compiling 2600.4s, testing 610.3s, formatting 41ms, ..., other 1.0s)`),
-which stdout, being recorded and parsed, leaves out. The worker time is summed over the workers,
-so it exceeds the run's own time when several work at once. It is split into compiling (loading
-and compiling a file), testing (running its `.test` blocks), formatting, benchmarks, the leak
-gate, sections (what `main` does, a pinned `report`, the baseline row, the `check` sections),
-fixing, and `other` for what none of those account for. A time under a second is in
-milliseconds.
+threads; worker time: loading 4.1s, jit compile 2600.4s, testing 610.3s, formatting 41ms, ...,
+other 1.0s)`), which stdout, being recorded and parsed, leaves out. The worker time is summed
+over the workers, so it exceeds the run's own time when several work at once. It is split into
+loading (reading and checking a file's program), jit compile (lowering it and generating its code
+for the JIT), testing (running its `.test` blocks), formatting, benchmarks, the leak gate's build
+(compiling and linking the instrumented program) and run, sections (what `main` does, a pinned
+`report`, the baseline row, the `check` sections), fixing, and `other` for what none of those
+account for. A time under a second is in milliseconds.
 `--batch` reports one file as a batch does, with its file named in its failures and the totals line a
 caller can read, instead of the single-file report.
 `--jobs n` sets how many files are checked at once: one per core by default. The files are
@@ -473,14 +474,16 @@ fn check_file(
     dbg: DebugOptions,
 ) -> Result<Checked, String> {
     let render = |e| render_err_at(&staged.entry, label, e);
-    // Loading and compiling, up to the run of the tests below.
-    let compiling = check::Timer::start(check::Phase::Compiling);
+    // Loading and checking the program, up to compiling it.
+    let loading = check::Timer::start(check::Phase::Loading);
     if let (Some(section_label), Some(_)) = (section_label, &spec.errors) {
         // Loaded from the text the section was recorded against (`spec.source`),
         // not whatever the loader would cut from the file, so an end-of-file
         // diagnostic sits where it did when the section was written.
         let compiled = loader::load_program_overlay(&staged.entry, &staged.root, &spec.source)
             .and_then(|program| {
+                drop(loading);
+                let _jit_compiling = check::Timer::start(check::Phase::JitCompile);
                 Compilation::new(&program, dbg, &aipl::codegen::all_functions(&program))
                     .map(|_| ())
                     .map_err(|errors| program.diagnose(errors))
@@ -510,6 +513,9 @@ fn check_file(
     let test_program =
         aipl::codegen::binary_entry_program(&aipl::perf::test_driver_as_main(&program))
             .map_err(|e| e.to_string())?;
+    drop(loading);
+    // The rest compiles the program: lowering it and generating its code in the JIT.
+    let jit_compiling = check::Timer::start(check::Phase::JitCompile);
     // That program has no `main` of the file's own (the driver takes its place), so its body would
     // go unchecked, and some of what is refused about a body is found only once it is compiled:
     // compile the program the tests were always built from as well, and keep only what it says.
@@ -529,7 +535,7 @@ fn check_file(
     // diagnostics are the same however the run was asked for.
     let comp = Compilation::new(&test_program, dbg, &[])
         .map_err(|errors| render(test_program.diagnose(errors)))?;
-    drop(compiling);
+    drop(jit_compiling);
     if parts.tests {
         let _testing = check::Timer::start(check::Phase::Testing);
         exit_code = comp.run_cli("main", &[]).map_err(|e| e.to_string())?;
@@ -602,7 +608,6 @@ fn check_file(
         .iter()
         .any(|item| matches!(item, aipl::ast::Item::Fn(f) if f.name == "main"));
     let measured_by_baseline = baseline.is_some() && section_label.is_some() && !has_main;
-    let leak_gating = check::Timer::start(check::Phase::LeakGate);
     let leaks = leak_gate(
         &program,
         spec,
@@ -611,9 +616,7 @@ fn check_file(
         section_label.is_some(),
         label,
         dbg,
-    );
-    drop(leak_gating);
-    let leaks = leaks?;
+    )?;
     if !leaks.is_empty() {
         let batch_label = aipl::codegen::test_file().unwrap_or_default();
         let at = if batch_label.is_empty() {
@@ -725,7 +728,12 @@ fn leak_gate(
         let result = aipl::stage_companions(&dir, &spec.extra_files)
             .map_err(|e| format!("stage companions in {}: {e}", dir.display()))
             .and_then(|()| {
-                aipl::perf::leak_check(&driver, stem, &spec.cli, &dir, dbg)
+                let building = check::Timer::start(check::Phase::LeakGateBuild);
+                let exe = aipl::perf::build_instrumented(&driver, stem, &dir, dbg)
+                    .map_err(|e| e.render(&spec.source, label))?;
+                drop(building);
+                let _running = check::Timer::start(check::Phase::LeakGateRun);
+                aipl::perf::leak_check(&exe, &spec.cli, &dir)
                     .map_err(|e| e.render(&spec.source, label))
             });
         let _ = std::fs::remove_dir_all(&dir);

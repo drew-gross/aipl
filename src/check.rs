@@ -78,20 +78,28 @@ impl Parts {
     }
 }
 
+/// How many [`Phase`]s there are.
+const PHASES: usize = 9;
+
 /// What a worker's time on a file is spent in. Everything a worker does that is none of these is
 /// `other` (reading the file, staging its directory, assembling the report).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
-    /// Loading the file and compiling it, up to the point its tests could run.
-    Compiling,
+    /// Reading the file's program in and checking it, up to compiling it.
+    Loading,
+    /// Lowering the program and compiling it in the JIT, ready to run its tests.
+    JitCompile,
     /// Running the `.test` blocks in the JIT.
     Testing,
     /// Checking the file's format, and rewriting it under `--fix`.
     Formatting,
     /// Building and running the `.benchmark` blocks in the instrumented build.
     Benchmarks,
-    /// The instrumented runs that hold the tests and `main` to freeing what they allocate.
-    LeakGate,
+    /// Compiling and linking the instrumented builds that hold the tests and `main` to freeing what
+    /// they allocate.
+    LeakGateBuild,
+    /// Running those builds.
+    LeakGateRun,
     /// The file's recorded sections: what `main` does, a pinned `report`, the baseline row, and the
     /// `check` sections, each of which runs a child `aipl check`.
     Sections,
@@ -100,23 +108,27 @@ pub enum Phase {
 }
 
 impl Phase {
-    const ALL: [Phase; 7] = [
-        Phase::Compiling,
+    const ALL: [Phase; PHASES] = [
+        Phase::Loading,
+        Phase::JitCompile,
         Phase::Testing,
         Phase::Formatting,
         Phase::Benchmarks,
-        Phase::LeakGate,
+        Phase::LeakGateBuild,
+        Phase::LeakGateRun,
         Phase::Sections,
         Phase::Fixing,
     ];
 
     fn name(self) -> &'static str {
         match self {
-            Phase::Compiling => "compiling",
+            Phase::Loading => "loading",
+            Phase::JitCompile => "jit compile",
             Phase::Testing => "testing",
             Phase::Formatting => "formatting",
             Phase::Benchmarks => "benchmarks",
-            Phase::LeakGate => "leak gate",
+            Phase::LeakGateBuild => "leak gate build",
+            Phase::LeakGateRun => "leak gate run",
             Phase::Sections => "sections",
             Phase::Fixing => "fixing",
         }
@@ -128,15 +140,15 @@ impl Phase {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Spent {
     /// In the order of [`Phase::ALL`].
-    phases: [std::time::Duration; 7],
+    phases: [std::time::Duration; PHASES],
     /// The workers' busy time that no phase accounts for.
     other: std::time::Duration,
 }
 
 /// Time the workers have spent in each phase, in nanoseconds. One `check` run per process, so a
 /// process-wide tally is the whole run's; [`take_spent`] reads it and starts again.
-static TALLIES: [std::sync::atomic::AtomicU64; 7] =
-    [const { std::sync::atomic::AtomicU64::new(0) }; 7];
+static TALLIES: [std::sync::atomic::AtomicU64; PHASES] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; PHASES];
 
 /// Adds the time from its creation to its drop to a phase's tally, so a phase that leaves its
 /// scope early (a diagnostic returned with `?`) is still counted.
@@ -184,7 +196,7 @@ fn render_duration(duration: std::time::Duration) -> String {
 }
 
 /// The line `check` ends with on stderr, saying what the run took: `check: 1179 files in 306.2s
-/// (12 threads; worker time: compiling 2600.4s, testing 610.3s, formatting 41ms, ..., other 12ms)`.
+/// (12 threads; worker time: loading 4.1s, jit compile 2600.4s, testing 610.3s, formatting 41ms, ..., other 12ms)`.
 /// Stderr, not stdout: the time differs on every run, and what `check` prints on stdout is
 /// recorded byte for byte by the `check` sections and read by the gate.
 pub fn render_runtime(
@@ -591,17 +603,18 @@ mod tests {
     fn the_runtime_is_one_line_naming_the_files_the_time_and_the_threads() {
         use std::time::Duration;
         let mut spent = Spent::default();
-        spent.phases[Phase::Compiling as usize] = Duration::from_millis(2_600_400);
+        spent.phases[Phase::Loading as usize] = Duration::from_millis(4_100);
+        spent.phases[Phase::JitCompile as usize] = Duration::from_millis(2_600_400);
         spent.phases[Phase::Testing as usize] = Duration::from_millis(610_300);
         spent.phases[Phase::Formatting as usize] = Duration::from_millis(41);
         spent.other = Duration::from_millis(1_000);
         assert_eq!(
             render_runtime(1179, Duration::from_millis(306_240), 12, spent),
-            "check: 1179 files in 306.2s (12 threads; worker time: compiling 2600.4s, testing 610.3s, formatting 41ms, benchmarks 0ms, leak gate 0ms, sections 0ms, fixing 0ms, other 1.0s)\n"
+            "check: 1179 files in 306.2s (12 threads; worker time: loading 4.1s, jit compile 2600.4s, testing 610.3s, formatting 41ms, benchmarks 0ms, leak gate build 0ms, leak gate run 0ms, sections 0ms, fixing 0ms, other 1.0s)\n"
         );
         assert_eq!(
             render_runtime(1, Duration::from_millis(40), 1, Spent::default()),
-            "check: 1 file in 0.0s (1 thread; worker time: compiling 0ms, testing 0ms, formatting 0ms, benchmarks 0ms, leak gate 0ms, sections 0ms, fixing 0ms, other 0ms)\n"
+            "check: 1 file in 0.0s (1 thread; worker time: loading 0ms, jit compile 0ms, testing 0ms, formatting 0ms, benchmarks 0ms, leak gate build 0ms, leak gate run 0ms, sections 0ms, fixing 0ms, other 0ms)\n"
         );
     }
 
@@ -609,7 +622,7 @@ mod tests {
     fn what_no_phase_accounts_for_is_other() {
         use std::time::Duration;
         {
-            let _compiling = Timer::start(Phase::Compiling);
+            let _loading = Timer::start(Phase::Loading);
             std::thread::sleep(Duration::from_millis(5));
         }
         {
@@ -617,7 +630,7 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         let spent = take_spent(Duration::from_secs(10));
-        assert!(spent.phases[Phase::Compiling as usize] >= Duration::from_millis(5));
+        assert!(spent.phases[Phase::Loading as usize] >= Duration::from_millis(5));
         assert!(spent.phases[Phase::Testing as usize] >= Duration::from_millis(5));
         assert_eq!(
             spent.phases.iter().sum::<Duration>() + spent.other,
