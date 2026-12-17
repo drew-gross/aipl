@@ -17,7 +17,7 @@ import {
     map,
     value_or,
 } from builtins;
-import { Call, Expr, Spelled, subexprs } from "./expr.aipl";
+import { Expr, UnresolvedCall, subexprs } from "./expr.aipl";
 import { is_operator_name } from "./is_operator_name.aipl";
 import { LoweredFn } from "./item.aipl";
 import {
@@ -35,7 +35,7 @@ pub struct OperatorProblem { message: str, span: Span }
 # use, each with the operator builtin it stands for when it stands for one.
 pub fn operator_problems(body: Expr, bound: #{str: str?}) -> OperatorProblem[] {
     let here = match (body.kind) {
-        Call(Spelled(name), args, _, _) => (if (name.is_operator_name() && !bound.contains_key(
+        UnresolvedCall(name, args, _) => (if (name.is_operator_name() && !bound.contains_key(
             name,
         )) {
             unimported(name, args.len(), bound)

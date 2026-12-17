@@ -76,14 +76,15 @@ import {
     ExprKind,
     Field,
     FieldInit,
-    Ident,
     Let,
     Num,
     SetLit,
-    Spelled,
     Spread,
     Synthesized,
+    UnresolvedCall,
+    UnresolvedName,
     at,
+    ident,
     subexprs,
     with_subexprs,
 } from "./expr.aipl";
@@ -151,7 +152,7 @@ fn is_spread(self: Expr) -> bool { matches (self.kind) { Spread(..) } }
 # renames a call, or made by a desugaring (a `xs$f()` projection is a synthesized `map`).
 fn calls(self: Expr, tag: BuiltinTag) -> bool {
     match (self.kind) {
-        Call(Spelled(text), _, _, _) => text == BUILTINS[tag].canonical_text(),
+        UnresolvedCall(text, _, _) => text == BUILTINS[tag].canonical_text(),
         Call(Synthesized, _, _, Builtin(made)) => made == tag,
         _ => false,
     }
@@ -161,7 +162,7 @@ fn calls(self: Expr, tag: BuiltinTag) -> bool {
 # than computed, and so free to read again.
 fn is_name_path(self: Expr) -> bool {
     match (self.kind) {
-        Ident(..) => true,
+        UnresolvedName(..) => true,
         Field(base, _) => base.is_name_path(),
         _ => false,
     }
@@ -193,14 +194,16 @@ fn is_name_path(self: Expr) -> bool {
 fn cheap_len(self: Expr) -> Expr? {
     let length = synthesized(SpreadLen, [self], true, self.span);
     match (self.kind) {
-        Ident(..) => some(length),
+        UnresolvedName(..) => some(length),
         Field(..) => if (self.is_name_path()) { some(length) } else { none },
         ArrayLit(elements) => if (elements.any(is_spread)) {
             none
         } else {
             some(at(Num(elements.len().narrow()?), self.span))
         },
-        Call(_, args, _, _) => if (self.calls(Map) || self.calls(Sort) || self.calls(Reverse)) {
+        Call(_, args, _, _) | UnresolvedCall(_, args, _) => if (self.calls(Map) || self.calls(
+            Sort,
+        ) || self.calls(Reverse)) {
             args.first()?.cheap_len()
         } else {
             none
@@ -208,6 +211,17 @@ fn cheap_len(self: Expr) -> Expr? {
         _ => none,
     }
 }
+
+# The arguments of a call, written or already resolved.
+fn call_arguments(self: ExprKind) -> Expr[]? {
+    match (self) {
+        Call(_, args, _, _) | UnresolvedCall(_, args, _) => some(args),
+        _ => none,
+    }
+}.test({
+    assert(UnresolvedCall("f", [ident("x")], false).call_arguments()?.len() == 1);
+    assert(Num(1).call_arguments() == none);
+})
 
 # Whether `self` is a spread operand the folder walks rather than builds: `xs.map(f)`,
 # `xs.filter(p)`, `xs.filter_map(p, f)` and `xss.join()`.
@@ -221,7 +235,9 @@ fn is_walked(self: Expr) -> bool {
 # bound; appending past it grows the array.
 fn max_len(self: Expr) -> Expr? {
     match (self.kind) {
-        Call(_, args, _, _) => if (self.calls(Filter) || self.calls(FilterMap)) {
+        Call(_, args, _, _) | UnresolvedCall(_, args, _) => if (self.calls(Filter) || self.calls(
+            FilterMap,
+        )) {
             args.first()?.cheap_len()
         } else {
             self.cheap_len()
@@ -354,7 +370,7 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
         set written = [];
         for (let i, element : elements) {
             let name = `__spread${number}_{i}`;
-            let read = at(Ident(name), element.span);
+            let read = at(UnresolvedName(name), element.span);
 
             // The operand of a `Spread` is what gets bound, not the `Spread` node, which is not an
             // expression of its own; the element then reads as a spread of the binding.
@@ -368,7 +384,7 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
         }
     };
     let acc = `__spread${number}`;
-    let acc_ref = at(Ident(acc), span);
+    let acc_ref = at(UnresolvedName(acc), span);
 
     // The seed, and the elements still to be appended after it.
     let leading = written.count_while(|element| !element.is_spread());
@@ -440,7 +456,7 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
 # grows when its elements arrive.
 fn in_place_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     let acc = `__spread${number}`;
-    let acc_ref = at(Ident(acc), span);
+    let acc_ref = at(UnresolvedName(acc), span);
     let leading = elements.count_while(|element| !element.is_spread());
     let rest = elements[leading..];
 
@@ -465,7 +481,7 @@ fn in_place_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     for (let element : rest.reverse()) {
         let place = element.span;
         if (let Spread(operand) = element.kind) {
-            let Call(_, args, _, _) = operand.kind else {
+            let some(args) = operand.kind.call_arguments() else {
                 set body = step(Builtin(Extend), [operand], body, place);
                 continue;
             };
@@ -520,7 +536,7 @@ fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, number: u64) 
     let some(StructFields { names, generic }) = structs.get(name) else { return none; };
     if (inits.filter(|init| init.value.is_spread()).len() != 1) { return none; };
     let binding = `{SPREAD_BASE_PREFIX}{number}`;
-    let base_ref = at(Ident(binding), head.value.span);
+    let base_ref = at(UnresolvedName(binding), head.value.span);
     let given = inits[1..];
     mut fields: FieldInit[] = [];
     for (let field : names) {

@@ -39,7 +39,6 @@ import {
     BUILTINS,
     BuiltinEntry,
     BuiltinTag,
-    Callee,
     Declared as DefinitionDeclared,
     Described,
     Equal,
@@ -100,9 +99,10 @@ import {
     TupleLit,
     TypeArgs,
     Unit,
+    UnresolvedCall,
+    UnresolvedName,
     While,
     synthesized_name as lambda_param_name,
-    written,
 } from "./expr.aipl";
 import {
     CaseParam,
@@ -420,7 +420,7 @@ fn rewrite_ty(self: SuperType, r: Resolve, type_vars: TypeParam[]) -> SuperType 
 
 # The variant a bare `V` names, if `V.member` is one of its cases and `V` is not a local.
 fn qualifier(Expr { kind }, member: str, r: Resolve, locals: #{str}) -> str? {
-    let Ident(name, _) = kind.as_case::<Ident>()?;
+    let UnresolvedName(name) = kind.as_case::<UnresolvedName>()?;
     if (locals.has(name)) { return none; };
     let owner = r.global(name)?;
     if (r.ctor_cases.get(owner).is_some_and(|cases| cases.contains(member))) {
@@ -523,20 +523,31 @@ fn rewrite_expr(self: Expr, r: Resolve, locals: #{str}) -> Expr {
 fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
     match (kind) {
         Num(..) | FloatLit(..) | Bool(..) | Str(..) | Char(..) | Unit | None => kind,
-        Ident(name, callee) => if (locals.has(name)) {
+        UnresolvedName(name) => if (locals.has(name)) {
             kind
         } else {
-            Ident(r.resolved_name(name), callee=callee)
+            UnresolvedName(r.resolved_name(name))
         },
+        UnresolvedCall(name, args, method_style) => rewrite_call(
+            name,
+            args,
+            method_style,
+            r,
+            locals,
+        ),
         // A call the compiler made has no name to resolve; only its arguments are rewritten.
-        Call(name, args, method_style, callee) => match (name.written()) {
-            some(text) => rewrite_call(text, args, method_style, callee, r, locals),
-            none => Call(name, args$rewrite_expr(r, locals), method_style, callee),
-        },
+        Call(name, args, method_style, callee) => Call(
+            name,
+            args$rewrite_expr(r, locals),
+            method_style,
+            callee,
+        ),
+        // A name `resolve_callees` has already decided is rewritten like the one it came from.
+        Ident(..) => kind,
         Construct(name, fields) => Construct(r.resolved_name(name), fields$rewrite_init(r, locals)),
         Field(object, field) => match (qualifier(object, field, r, locals)) {
             // `V.A`: a case without a payload, used as a value.
-            some(owner) => Ident(`{field}@{owner}`),
+            some(owner) => UnresolvedName(`{field}@{owner}`),
             none => Field(rewrite_expr(object, r, locals), field),
         },
         // The binders of an arm's pattern are locals of its body.
@@ -672,7 +683,6 @@ fn rewrite_call(
     name: str,
     args: Expr[],
     method_style: bool,
-    callee: Callee,
     r: Resolve,
     locals: #{str},
 ) -> ExprKind {
@@ -682,11 +692,10 @@ fn rewrite_call(
     if (method_style) {
         if (let some(receiver) = args.first()) {
             if (let some(owner) = qualifier(receiver, name, r, locals)) {
-                return Call(
-                    Spelled(`{name}@{owner}`),
+                return UnresolvedCall(
+                    `{name}@{owner}`,
                     args.drop_first()$rewrite_expr(r, locals),
                     false,
-                    callee,
                 );
             };
         };
@@ -699,5 +708,5 @@ fn rewrite_call(
     if (locals.has(name) && r.resolved_name(name) == name) {
         return Call(Spelled(name), args$rewrite_expr(r, locals), method_style, Local(name));
     };
-    Call(Spelled(r.resolved_name(name)), args$rewrite_expr(r, locals), method_style, callee)
+    UnresolvedCall(r.resolved_name(name), args$rewrite_expr(r, locals), method_style)
 }

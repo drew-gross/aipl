@@ -38,14 +38,12 @@ import {
     value_or,
 } from builtins;
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
-import { Unresolved } from "./builtin_table.aipl";
 import {
-    Call,
     Expr,
-    Ident,
     Projection,
-    Spelled,
     Unit,
+    UnresolvedCall,
+    UnresolvedName,
     at,
     expr,
     ident,
@@ -219,12 +217,11 @@ fn renamed(
 # renamed.
 fn rename_uses(self: Expr, renames: #{str: str}) -> Expr {
     let kind = match (self.kind) {
-        Ident(name, callee) => Ident(name.renamed(renames), callee=callee),
-        Call(Spelled(text), args, method_style, _) => Call(
-            Spelled(text.renamed(renames)),
+        UnresolvedName(name) => UnresolvedName(name.renamed(renames)),
+        UnresolvedCall(text, args, method_style) => UnresolvedCall(
+            text.renamed(renames),
             args,
             method_style,
-            Unresolved,
         ),
         // A method is a call of the helper; a field is not.
         Projection(receiver, name, some(args)) => Projection(
@@ -238,11 +235,10 @@ fn rename_uses(self: Expr, renames: #{str: str}) -> Expr {
 }.test({
     let renames = #{"four": "__test$f$four"};
     // A call, a value use, and a use nested in both.
-    let used = expr(Call(
-        Spelled("four"),
-        [ident("four"), expr(Call(Spelled("g"), [ident("four")], false, Unresolved))],
+    let used = expr(UnresolvedCall(
+        "four",
+        [ident("four"), expr(UnresolvedCall("g", [ident("four")], false))],
         false,
-        Unresolved,
     ));
     assert(
         used.rename_uses(renames).show_expr() == "__test$f$four(__test$f$four, g(__test$f$four))",
@@ -256,7 +252,7 @@ fn rename_uses(self: Expr, renames: #{str: str}) -> Expr {
     // A name that is not renamed, and a method-style call's receiver.
     assert(ident("other").rename_uses(renames).show_expr() == "other");
     assert(
-        expr(Call(Spelled("four"), [ident("x")], true, Unresolved))
+        expr(UnresolvedCall("four", [ident("x")], true))
             .rename_uses(renames)
             .show_expr() == "x.__test$f$four()",
     );

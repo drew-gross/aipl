@@ -25,7 +25,6 @@ import {
     Expr,
     ExprKind,
     Field,
-    Ident,
     Lambda,
     LambdaParam,
     Match,
@@ -34,6 +33,7 @@ import {
     SetLit,
     Str,
     Synthesized,
+    UnresolvedName,
     at,
     ident,
     is_spread,
@@ -108,7 +108,7 @@ pub fn enum_dict_literal(entries: BraceEntry[], span: Span) -> Expr!ParseError {
     let arms = entries.try_map(|entry| entry.enum_dict_arm(span))?;
     let cases = entries$enum_dict_key().collect_some();
     let key = LambdaParam { binding: Name("$enum_key"), ty: none, span };
-    let body = at(Match(at(Ident("$enum_key"), span), arms), span);
+    let body = at(Match(at(UnresolvedName("$enum_key"), span), arms), span);
     ok(at(
         Call(
             Synthesized,
@@ -153,8 +153,8 @@ fn enum_dict_arm(self: BraceEntry, span: Span) -> MatchArm!ParseError {
 # The case a key names, bare (`A`) or qualified (`Variant.A`).
 fn written_case(self: ExprKind) -> str? {
     match (self) {
-        Ident(name, _) => some(name),
-        Field(owner, case) => if (let Ident(owner_name, _) = owner.kind) {
+        UnresolvedName(name) => some(name),
+        Field(owner, case) => if (let UnresolvedName(owner_name) = owner.kind) {
             some(`{owner_name}.{case}`)
         } else {
             none
@@ -162,7 +162,7 @@ fn written_case(self: ExprKind) -> str? {
         _ => none,
     }
 }.test({
-    assert(Ident("A").written_case()? == "A");
+    assert(UnresolvedName("A").written_case()? == "A");
     assert(Field(ident("V"), "A").written_case()? == "V.A");
     assert(Field(ident("V"), "A").written_case()? == "V.A");
     assert(Str("a").written_case() == none);

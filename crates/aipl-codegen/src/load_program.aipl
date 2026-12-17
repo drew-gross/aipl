@@ -28,8 +28,7 @@ import {
     value_or,
 } from builtins;
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
-import { Unresolved } from "./builtin_table.aipl";
-import { Call, Expr, Ident, Spelled, descendants, map_subexprs } from "./expr.aipl";
+import { Expr, UnresolvedCall, UnresolvedName, descendants, map_subexprs } from "./expr.aipl";
 import { filled_type_defaults } from "./fill_type_defaults.aipl";
 import {
     Const,
@@ -305,10 +304,7 @@ fn substitute_constants(self: DeclaredItem[]) -> Substituted {
             continue;
         };
         let initializer = name.constant_initializer_name();
-        set values.insert_key(
-            name,
-            Expr { ..value, kind: Call(Spelled(initializer), [], false, Unresolved) },
-        );
+        set values.insert_key(name, Expr { ..value, kind: UnresolvedCall(initializer, [], false) });
         set initializers.push(LoweredFn(Function {
             name: SpanStr { ..constant_name, text: initializer },
             visibility: Private,
@@ -335,7 +331,7 @@ fn substitute_constants(self: DeclaredItem[]) -> Substituted {
 # so that a diagnostic about the value points at where it was written.
 fn spliced(self: Expr, values: #{str: Expr}) -> Expr {
     match (self.kind) {
-        Ident(name, _) => if (let some(value) = values.get(name)) {
+        UnresolvedName(name) => if (let some(value) = values.get(name)) {
             Expr { ..self, kind: value.kind }
         } else {
             self
@@ -365,7 +361,7 @@ fn constant_uses(self: DeclaredItem, values: #{str: Expr}) -> ConstantUse[] {
 }
 
 fn constant_use(self: Expr, holder: str, values: #{str: Expr}) -> ConstantUse? {
-    let Ident(name, _) = self.kind.as_case::<Ident>()?;
+    let UnresolvedName(name) = self.kind.as_case::<UnresolvedName>()?;
     if (!values.contains_key(name)) { return none; };
     some(ConstantUse {
         holder,

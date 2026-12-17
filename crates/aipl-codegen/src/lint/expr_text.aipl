@@ -48,7 +48,6 @@ import {
     TemplateConcat,
     TemplateInterp,
     Trace,
-    Unresolved,
     User,
     WithOrSelf,
 } from "../builtin_table.aipl";
@@ -101,6 +100,8 @@ import {
     TupleLit,
     TypeArgs,
     Unit,
+    UnresolvedCall,
+    UnresolvedName,
     While,
     show_binding,
     written,
@@ -132,11 +133,12 @@ pub fn expr_text(self: Expr) -> str {
         Bool(b) => `{b}`,
         Str(text) => text.quoted('"').requote(),
         Char(c) => `{c}`.quoted('\''),
-        Ident(name, _) => name,
+        Ident(name, _) | UnresolvedName(name) => name,
         None => "none",
         Continue => "continue",
         Unit => "()",
         Call(..) => k.call_text(""),
+        UnresolvedCall(name, args, method_style) => name.spelled_call_text(args, method_style, ""),
         TypeArgs(inner, types) => inner.type_args_text(types),
         Field(receiver, name) => `{receiver.operand_text()}.{name.slot_shown()}`,
         Projection(receiver, name, args) => match (args) {
@@ -306,10 +308,12 @@ fn is_tight(self: Expr) -> bool {
             .is_some_and(
                 |text| text.is_infix() && args.len() == 2 || text.is_prefix() && args.len() == 1,
             ),
+        UnresolvedCall(name, args, _) => !(name.is_infix() && args.len() == 2 || name.is_prefix() && args.len() == 1),
         Bool(..)
         | Str(..)
         | Char(..)
         | Ident(..)
+        | UnresolvedName(..)
         | None
         | Unit
         | TypeArgs(..)
@@ -357,18 +361,24 @@ fn bound_text(self: Expr?) -> str { if (let some(bound) = self) { bound.expr_tex
 # otherwise, with `type_args` (`::<T>`, or nothing) after the name.
 fn call_text(self: Call(written, args, method_style, callee), type_args: str) -> str {
     let Spelled(name) = written else { return callee.synthesized_call_text(args, type_args); };
+    name.spelled_call_text(args, method_style, type_args)
+}
+
+# A call to the function `self`, as written: infix or prefix for an operator, `recv.f(..)` for a
+# method call, `f(..)` otherwise, with `type_args` after the name.
+fn spelled_call_text(self: str, args: Expr[], method_style: bool, type_args: str) -> str {
     match (args) {
-        [left, right] => if (name.is_infix()) {
-            `{left.operand_text()} {name} {right.operand_text()}`
+        [left, right] => if (self.is_infix()) {
+            `{left.operand_text()} {self} {right.operand_text()}`
         } else {
-            name.plain_call_text(args, method_style, type_args)
+            self.plain_call_text(args, method_style, type_args)
         },
-        [operand] => if (name.is_prefix()) {
-            `{name}{operand.operand_text()}`
+        [operand] => if (self.is_prefix()) {
+            `{self}{operand.operand_text()}`
         } else {
-            name.plain_call_text(args, method_style, type_args)
+            self.plain_call_text(args, method_style, type_args)
         },
-        _ => name.plain_call_text(args, method_style, type_args),
+        _ => self.plain_call_text(args, method_style, type_args),
     }
 }
 
@@ -397,7 +407,7 @@ fn internal_name(self: Callee) -> str {
         ArrConcat => "__aipl_arr_concat",
         SpreadLen => "__aipl_spread_len",
         Builtin(tag) => `__builtin_{BUILTINS[tag].import_name}`,
-        Some | Ok | Err | User(..) | Local(..) | Unresolved => self.case_name(),
+        Some | Ok | Err | User(..) | Local(..) => self.case_name(),
     }
 }
 
@@ -419,6 +429,11 @@ fn type_args_text(self: Expr, types: SuperType[]) -> str {
     let k = self.kind;
     match (k) {
         Call(..) => k.call_text(written),
+        UnresolvedCall(name, args, method_style) => name.spelled_call_text(
+            args,
+            method_style,
+            written,
+        ),
         _ => `{self.operand_text()}{written}`,
     }
 }

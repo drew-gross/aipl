@@ -9,8 +9,7 @@
 
 import { collect_arms, equal as ==, map } from builtins;
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
-import { Unresolved } from "./builtin_table.aipl";
-import { Call, Expr, Ident, Spelled, at, map_subexprs, subexprs } from "./expr.aipl";
+import { Expr, UnresolvedCall, UnresolvedName, at, map_subexprs, subexprs } from "./expr.aipl";
 import {
     Attributes,
     BenchmarkBlock,
@@ -44,7 +43,7 @@ pub fn with_source_text(self: WrittenProgram, text: str) -> WrittenProgram {
 }.test({
     // Each expression holds what was written for it, children included.
     let text = "fn f() { g(a) }";
-    let call = at(Call(Spelled("g"), [at(Ident("a"), 11..12)], false, Unresolved), 9..13);
+    let call = at(UnresolvedCall("g", [at(UnresolvedName("a"), 11..12)], false), 9..13);
     assert(call.sourced(text).source == "g(a)");
     assert(call.sourced(text).subexprs()$source == ["a"]);
 

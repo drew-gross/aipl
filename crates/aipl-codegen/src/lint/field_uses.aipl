@@ -47,6 +47,7 @@ import {
 } from "../expr.aipl";
 import { lower_aipl_block_surface } from "../grammar_aipl.aipl";
 import { pat_bindings } from "../pat.aipl";
+import { resolved_with_builtins } from "../resolve_callees.aipl";
 
 # How a name is used inside an expression. `mentions == field_reads` is the whole
 # question: it says the value itself is never used, only its parts, which is
@@ -74,7 +75,7 @@ pub fn uses_of(self: Expr, name: str) -> Uses {
     }
 }.test({
     fn uses(src: str, name: str) -> Uses!ParseError {
-        ok(lower_aipl_block_surface(src)?.uses_of(name))
+        ok(lower_aipl_block_surface(src)?.resolved_with_builtins([]).uses_of(name))
     }
     let both = uses("{ f(p.a, p.b, p.a) }", "p")?;
     assert(both.mentions == 3);
@@ -129,7 +130,7 @@ pub fn sole_fields(
     }))
 }.test({
     fn sole(src: str, name: str) -> str[]?!ParseError {
-        let body = lower_aipl_block_surface(src)?;
+        let body = lower_aipl_block_surface(src)?.resolved_with_builtins([]);
         ok(body.sole_fields(name, body.field_reads(), none))
     }
     assert(sole("{ f(p.a, p.b) }", "p")?? == ["a", "b"]);
@@ -144,8 +145,8 @@ pub fn sole_fields(
     assert(sole("{ 1 }", "p")? == none);
 
     fn with_value(src: str, value: str) -> str[]?!ParseError {
-        let body = lower_aipl_block_surface(src)?;
-        let bound = lower_aipl_block_surface(value)?;
+        let body = lower_aipl_block_surface(src)?.resolved_with_builtins([]);
+        let bound = lower_aipl_block_surface(value)?.resolved_with_builtins([]);
         ok(body.sole_fields("p", [..body.field_reads(), ..bound.field_reads()], some(bound)))
     }
     // A read in the value runs before the pattern binds, so it is not a second base.
@@ -185,8 +186,14 @@ fn rebinds(self: Expr, name: str) -> bool {
 
 # The name of every bare identifier in `self`, in order, one per mention.
 pub fn identifiers(self: Expr) -> str[] { self.descendants_of_kind::<Ident>()$kind$name }.test({
-    assert(lower_aipl_block_surface("{ f(a, b) + a }")?.identifiers() == ["a", "b", "a"]);
-    assert(lower_aipl_block_surface("{ 1 }")?.identifiers().is_empty());
+    assert(
+        lower_aipl_block_surface("{ f(a, b) + a }")?.resolved_with_builtins([]).identifiers() == [
+            "a",
+            "b",
+            "a",
+        ],
+    );
+    assert(lower_aipl_block_surface("{ 1 }")?.resolved_with_builtins([]).identifiers().is_empty());
 })
 
 # Whether `self` mentions any of `names` as a bare identifier.
@@ -194,14 +201,14 @@ pub fn mentions_any(self: Expr, names: str*) -> bool {
     self.identifiers().any(|name| names.contains(name))
 }.test({
     fn mentions(src: str, names: str[]) -> bool!ParseError {
-        ok(lower_aipl_block_surface(src)?.mentions_any(names))
+        ok(lower_aipl_block_surface(src)?.resolved_with_builtins([]).mentions_any(names))
     }
     assert(mentions("{ f(a) }", ["a"])?);
     assert(!mentions("{ f(b) }", ["a"])?);
     assert(!mentions("{ f(a) }", [])?);
     assert(mentions("{ f(a, c) }", ["a", "c"])?);
     // One name may be given bare.
-    assert(lower_aipl_block_surface("{ f(a) }")?.mentions_any("a"));
+    assert(lower_aipl_block_surface("{ f(a) }")?.resolved_with_builtins([]).mentions_any("a"));
 })
 
 # Whether one of `self` is read off more than one base, discounting the reads in

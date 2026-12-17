@@ -150,7 +150,7 @@
             <a class="anchor" href="#item-name_at">name_at</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$6286: Span) -&#62; str</code></pre>
+          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$6288: Span) -&#62; str</code></pre>
 
           <div class="doc"><p>The name of the variable a parameter bound as <code>self</code> is lowered to, for a parameter that starts at <code>span</code>: the name it was written with, and for a destructuring built from where it starts, which no source can spell.</p></div>
 
@@ -403,16 +403,16 @@
 
             </li>
 
-            <li id="item-Ident"><code>Ident(name: str, callee: Callee = Unresolved)</code>
+            <li id="item-Ident"><code>Ident(name: str, callee: Callee)</code>
 
-              <div class="doc"><p><code>callee</code> is what the name is to when it is used as a function value (<code>xs.map(f)</code>): the parser writes <code>Unresolved</code>, and <code>resolve_callees.aipl</code> decides it like a call's.</p></div>
+              <div class="doc"><p>A name used as a value once <code>resolve_callees.aipl</code> has decided what it is: <code>callee</code> is what it is to when it is used as a function value (<code>xs.map(f)</code>). A name a file wrote is an <code>UnresolvedName</code> until then.</p></div>
 
 
             </li>
 
             <li id="item-Call"><code>Call(name: CallName, args: Expr[], method_style: bool, callee: Callee)</code>
 
-              <div class="doc"><p><code>callee</code> is what the name is to: the parser writes <code>Unresolved</code>, and <code>resolve_callees.aipl</code> decides from the file's imports and locals for the lints. It is last so an artifact built before it decodes as it always did.</p></div>
+              <div class="doc"><p>A call once <code>resolve_callees.aipl</code> has decided what it is to (<code>callee</code>), or one the compiler made of another form, which is to its callee from the start. A call a file wrote is an <code>UnresolvedCall</code> until the first.</p></div>
 
 
             </li>
@@ -622,6 +622,20 @@
 
             </li>
 
+            <li id="item-UnresolvedName"><code>UnresolvedName(name: str)</code>
+
+              <div class="doc"><p>A name a file wrote as a value, before <code>resolve_callees.aipl</code> decides what it is (a local, a function of the file's, an import) and rewrites it to an <code>Ident</code> that says so.</p></div>
+
+
+            </li>
+
+            <li id="item-UnresolvedCall"><code>UnresolvedCall(name: str, args: Expr[], method_style: bool)</code>
+
+              <div class="doc"><p>A call a file wrote, <code>f(a)</code> or <code>a.f()</code>, before <code>resolve_callees.aipl</code> decides what <code>name</code> is to and rewrites it to a <code>Call</code> that says so. <code>method_style</code> is as <code>Call</code>'s is.</p></div>
+
+
+            </li>
+
           </ul>
 
         </section>
@@ -779,6 +793,36 @@
           <pre class="signature"><code>pub fn ident(name: str) -&#62; Expr</code></pre>
 
           <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-local_ident">
+          <h3>
+            <a class="anchor" href="#item-local_ident">local_ident</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn local_ident(name: str) -&#62; Expr</code></pre>
+
+          <div class="doc"><p>The name of a local used as a value, as <code>resolve_callees.aipl</code> writes it: what <code>ident</code> writes, resolved.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-ident_name">
+          <h3>
+            <a class="anchor" href="#item-ident_name">ident_name</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn ident_name(self: ExprKind) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The name <code>self</code> is, when it is a name used as a value: one a file wrote or one resolved.</p></div>
 
 
 
@@ -1153,21 +1197,6 @@
 
 
 
-        <section class="item" id="item-set_mark">
-          <h3>
-            <a class="anchor" href="#item-set_mark">set_mark</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn set_mark(self: SetOrder) -&#62; str</code></pre>
-
-          <div class="doc"><p>The mark of a set literal's order: <code>#{..}</code> promises none, <code>#&gt;{..}</code> walks largest first and <code>#&lt;{..}</code> smallest first.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-escaped">
           <h3>
             <a class="anchor" href="#item-escaped">escaped</a>
@@ -1263,7 +1292,7 @@
             <a class="anchor" href="#item-show_call">show_call</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn show_call(name: str, args: Expr[], method_style: bool, callee: Callee, written: str) -&#62; str</code></pre>
+          <pre class="signature"><code>fn show_call(name: str, args: Expr[], method_style: bool, is_template: bool, written: str) -&#62; str</code></pre>
 
           <div class="doc"><p>A call, in the spelling its <code>method_style</code> flag says was written, with the type arguments <code>written</code> after the name (<code>::&lt;i64&gt;</code>, or nothing).</p></div>
 

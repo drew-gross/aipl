@@ -8,8 +8,8 @@
 #
 # Only the lints read the result. The program the rest of the compiler gets is the one before it.
 #
-# The result is typed as what it is: a `ResolvedProgram` has no `Unresolved` callee anywhere in it,
-# so the lints, which take one, cannot be handed a program that skipped this pass.
+# The result is typed as what it is: a `ResolvedProgram` has no `UnresolvedName` or `UnresolvedCall`
+# anywhere in it, so the lints, which take one, cannot be handed a program that skipped this pass.
 
 import {
     as_case,
@@ -40,7 +40,6 @@ import {
     Some,
     TAGGED_ENTRIES,
     Union,
-    Unresolved,
     User,
     builtin_imported,
 } from "./builtin_table.aipl";
@@ -87,11 +86,12 @@ import {
     Spelled,
     Spread,
     Str,
-    Synthesized,
     Try,
     TupleLit,
     TypeArgs,
     Unit,
+    UnresolvedCall,
+    UnresolvedName,
     While,
     binders,
     descendants_of_kind,
@@ -135,13 +135,13 @@ import { operator_named_forms, operator_spellings } from "./operator_named_forms
 import { pat_bindings } from "./pat.aipl";
 
 # The tree the lints are handed: a program whose every call says what it is to.
-pub variant ResolvedProgram = Program without Unresolved throughout
+pub variant ResolvedProgram = Program without (UnresolvedName, UnresolvedCall) throughout
 
-variant ResolvedItem = Item without Unresolved throughout
+variant ResolvedItem = Item without (UnresolvedName, UnresolvedCall) throughout
 
-variant ResolvedExpr = Expr without Unresolved throughout
+variant ResolvedExpr = Expr without (UnresolvedName, UnresolvedCall) throughout
 
-variant ResolvedKind = ExprKind without Unresolved throughout
+variant ResolvedKind = ExprKind without (UnresolvedName, UnresolvedCall) throughout
 
 # `self` with the `callee` of each call in it decided.
 pub fn resolve_callees(self: Program) -> ResolvedProgram {
@@ -316,15 +316,15 @@ fn imported_pair(self: ImportName, library: str) -> (str, Callee)? {
     some((self.local(), Builtin(tag)))
 }
 
-variant ResolvedFunction = Function without Unresolved throughout
+variant ResolvedFunction = Function without (UnresolvedName, UnresolvedCall) throughout
 
-variant ResolvedParam = Param without Unresolved throughout
+variant ResolvedParam = Param without (UnresolvedName, UnresolvedCall) throughout
 
-variant ResolvedFieldDecl = FieldDecl without Unresolved throughout
+variant ResolvedFieldDecl = FieldDecl without (UnresolvedName, UnresolvedCall) throughout
 
-variant ResolvedCaseParam = CaseParam without Unresolved throughout
+variant ResolvedCaseParam = CaseParam without (UnresolvedName, UnresolvedCall) throughout
 
-variant ResolvedVariantCase = VariantCase without Unresolved throughout
+variant ResolvedVariantCase = VariantCase without (UnresolvedName, UnresolvedCall) throughout
 
 # `self` with every call in it resolved against `imported`. A declaration's defaults are
 # expressions too, and no local is in scope for them.
@@ -369,19 +369,6 @@ fn resolved_slot(self: CaseParam, imported: #{str: Callee}) -> ResolvedCaseParam
     CaseParam { ..self, default: self.default$resolved(imported, []) }
 }
 
-variant ResolvedCallee = Callee without Unresolved
-
-# `self`, which the import table gives, as a callee that is decided: the table lists no
-# `Unresolved`,
-# so the case here only keeps the type honest.
-fn settled(self: Callee, name: str) -> ResolvedCallee {
-    let callee = self;
-    match (callee) {
-        Unresolved => User(name, false),
-        _ => callee,
-    }
-}
-
 # What the call to `name` is to.
 fn callee_of(
     name: str,
@@ -389,11 +376,11 @@ fn callee_of(
     imported: #{str: Callee},
     # The names in scope that hold a value.
     locals: str[],
-) -> ResolvedCallee {
+) -> Callee {
     if (locals.contains(name)) {
         Local(name)
     } else if (let some(found) = imported.get(name)) {
-        found.settled(name)
+        found
     } else if (name == "some") {
         Some
     } else if (name == "ok") {
@@ -435,18 +422,21 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: str[]) -> Res
         Bool(b) => Bool(b),
         Str(s) => Str(s),
         Char(c) => Char(c),
-        Ident(name, _) => Ident(name, callee=callee_of(name, imported, locals)),
+        Ident(name, callee) => Ident(name, callee),
+        UnresolvedName(name) => Ident(name, callee_of(name, imported, locals)),
         None => None,
         Unit => Unit,
         Call(name, args, method_style, callee) => Call(
             name,
             args$resolved(imported, locals),
             method_style,
-            match (name) {
-                Spelled(text) => callee_of(text, imported, locals),
-                // The compiler made it with the callee it is to; `settled` only keeps the type honest.
-                Synthesized => callee.settled(""),
-            },
+            callee,
+        ),
+        UnresolvedCall(name, args, method_style) => Call(
+            Spelled(name),
+            args$resolved(imported, locals),
+            method_style,
+            callee_of(name, imported, locals),
         ),
         If(cond, then_branch, else_branch) => If(
             cond.resolved(imported, locals),
@@ -511,7 +501,7 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: str[]) -> Res
         Seq(first, rest) => Seq(first.resolved(imported, locals), rest.resolved(imported, locals)),
         Return(x) => Return(x.resolved(imported, locals)),
         Lambda(params, body, written) => {
-            mut captures: (Capture without Unresolved throughout)[] = [];
+            mut captures: (Capture without (UnresolvedName, UnresolvedCall) throughout)[] = [];
             for (let Capture { name, init, span } : written) {
                 set captures.push(Capture { name, init: init$resolved(imported, locals), span });
             }
@@ -568,9 +558,9 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: str[]) -> Res
 # The names an optional loop index binds.
 fn bound(self: str?) -> str[] { if (let some(name) = self) { [name] } else { [] } }
 
-variant ResolvedFieldInit = FieldInit without Unresolved throughout
+variant ResolvedFieldInit = FieldInit without (UnresolvedName, UnresolvedCall) throughout
 
-variant ResolvedMatchArm = MatchArm without Unresolved throughout
+variant ResolvedMatchArm = MatchArm without (UnresolvedName, UnresolvedCall) throughout
 
 # `self` with its value resolved.
 fn resolved_init(self: FieldInit, imported: #{str: Callee}, locals: str[]) -> ResolvedFieldInit {

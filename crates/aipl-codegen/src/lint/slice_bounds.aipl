@@ -2,8 +2,8 @@
 # share.
 
 import { equal as ==, logical_not as ! } from builtins;
-import { Unresolved } from "../builtin_table.aipl";
-import { Call, Expr, Num, Spelled, expr, ident, num, show_expr } from "../expr.aipl";
+import { Builtin, IsEmpty, Len } from "../builtin_table.aipl";
+import { Call, Expr, Num, Spelled, expr, local_ident, num, show_expr } from "../expr.aipl";
 
 # Whether `self` is `len(receiver)`: the receiver's own length, however it was
 # spelled (`x.len()` is the free call `len(x)`). Spans are ignored, so the two must
@@ -14,11 +14,11 @@ pub fn is_len_of(self: Expr, receiver: Expr) -> bool {
         _ => false,
     }
 }.test({
-    let xs = ident("xs");
-    assert(expr(Call(Spelled("len"), [xs], true, Unresolved)).is_len_of(xs));
-    assert(!expr(Call(Spelled("len"), [xs], true, Unresolved)).is_len_of(ident("ys")));
-    assert(!expr(Call(Spelled("size"), [xs], true, Unresolved)).is_len_of(xs));
-    assert(!expr(Call(Spelled("len"), [xs, xs], false, Unresolved)).is_len_of(xs));
+    let xs = local_ident("xs");
+    assert(expr(Call(Spelled("len"), [xs], true, Builtin(Len))).is_len_of(xs));
+    assert(!expr(Call(Spelled("len"), [xs], true, Builtin(Len))).is_len_of(local_ident("ys")));
+    assert(!expr(Call(Spelled("size"), [xs], true, Builtin(IsEmpty))).is_len_of(xs));
+    assert(!expr(Call(Spelled("len"), [xs, xs], false, Builtin(Len))).is_len_of(xs));
     assert(!xs.is_len_of(xs));
 })
 

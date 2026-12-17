@@ -971,7 +971,14 @@ fn expr_kind(v: &FfiValue) -> R<ast::ExprKind> {
         "Bool" => K::Bool(flag(at(payload, 0, case)?)?),
         "Str" => K::Str(name(0)?),
         "Char" => K::Char(byte(at(payload, 0, case)?)?),
-        "Ident" => K::Ident(name(0)?),
+        "Ident" | "UnresolvedName" => K::Ident(name(0)?),
+        // A call a file wrote, before `resolve_callees` decides what it is to: it is resolved by
+        // its name here, as a `Call` with a `Spelled` name is.
+        "UnresolvedCall" => K::Call(
+            ast::Callee::resolve(name(0)?),
+            each(at(payload, 1, case)?, expr)?,
+            flag(at(payload, 2, case)?)?,
+        ),
         "Call" => K::Call(
             call_callee(at(payload, 0, case)?, at(payload, 3, case)?)?,
             each(at(payload, 1, case)?, expr)?,

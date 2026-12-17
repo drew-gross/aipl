@@ -73,6 +73,8 @@ import {
     TupleLit,
     TypeArgs,
     Unit,
+    UnresolvedCall,
+    UnresolvedName,
     While,
     WrittenName,
     WrittenNames,
@@ -191,7 +193,13 @@ fn renamed_expr(self: Expr, prefix: str, bound: #{str}) -> Expr {
 fn renamed_kind(kind: ExprKind, prefix: str, bound: #{str}) -> ExprKind {
     match (kind) {
         Num(..) | FloatLit(..) | Bool(..) | Str(..) | Char(..) | Unit | None | Continue => kind,
-        Ident(name, callee) => Ident(sub(name, prefix, bound), callee=callee),
+        UnresolvedName(name) => UnresolvedName(sub(name, prefix, bound)),
+        Ident(name, callee) => Ident(sub(name, prefix, bound), callee),
+        UnresolvedCall(name, args, method_style) => UnresolvedCall(
+            name,
+            args$renamed_expr(prefix, bound),
+            method_style,
+        ),
         // Only a call through a local that holds a function names one of the binders.
         Call(name, args, method_style, callee) => match (callee) {
             Local(local) => Call(

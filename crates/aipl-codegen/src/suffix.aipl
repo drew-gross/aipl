@@ -3,7 +3,7 @@
 
 import { Span, equal as == } from builtins;
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
-import { Builtin, ErrorOf as ErrorOfCallee, GridGet, Unresolved } from "./builtin_table.aipl";
+import { Builtin, ErrorOf as ErrorOfCallee, GridGet } from "./builtin_table.aipl";
 import {
     Call,
     Expr,
@@ -12,10 +12,10 @@ import {
     Projection,
     Range,
     Slice,
-    Spelled,
     Synthesized,
     Try as TryExpr,
     TypeArgs,
+    UnresolvedCall,
     at,
     ident,
     named_at,
@@ -50,15 +50,12 @@ pub variant Suffix =
 pub fn apply_suffix(recv: Expr, suf: Suffix, span: Span) -> Expr {
     match (suf) {
         Field(name) => at(FieldExpr(recv, name.text), span).named_at(name.span),
-        Method(name, args) => at(
-            Call(Spelled(name.text), [recv, ..args], true, Unresolved),
-            span,
-        ).named_at(name.span),
+        Method(name, args) => at(UnresolvedCall(name.text, [recv, ..args], true), span).named_at(
+            name.span,
+        ),
         MethodTyped(name, tys, args) => at(
             TypeArgs(
-                at(Call(Spelled(name.text), [recv, ..args], true, Unresolved), span).named_at(
-                    name.span,
-                ),
+                at(UnresolvedCall(name.text, [recv, ..args], true), span).named_at(name.span),
                 tys,
             ),
             span,

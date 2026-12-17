@@ -14,7 +14,7 @@ import {
     logical_not as !,
     starts_with,
 } from builtins;
-import { Expr, Field, Ident, Try, expr, ident } from "../expr.aipl";
+import { Expr, Field, Ident, Try, expr, local_ident } from "../expr.aipl";
 
 # The name a place is rooted in: `p` for `p` and for `p.a.b`, and `none` for anything that is not a
 # place.
@@ -25,9 +25,9 @@ pub fn root_name(self: Expr) -> str? {
         _ => none,
     }
 }.test({
-    assert(ident("p").root_name()? == "p");
-    assert(expr(Field(expr(Field(ident("p"), "a")), "b")).root_name()? == "p");
-    assert(expr(Field(expr(Try(ident("p"))), "a")).root_name() == none);
+    assert(local_ident("p").root_name()? == "p");
+    assert(expr(Field(expr(Field(local_ident("p"), "a")), "b")).root_name()? == "p");
+    assert(expr(Field(expr(Try(local_ident("p"))), "a")).root_name() == none);
 })
 
 # Whether `self` and `other` name the same place, however far apart they are written: the tree
@@ -41,12 +41,12 @@ pub fn is_same_place(self: Expr, other: Expr) -> bool {
         _ => false,
     }
 }.test({
-    assert(ident("p").is_same_place(Expr { ..ident("p"), span: 4..5 }));
-    assert(!ident("p").is_same_place(ident("q")));
-    let path = expr(Field(ident("p"), "a"));
+    assert(local_ident("p").is_same_place(Expr { ..local_ident("p"), span: 4..5 }));
+    assert(!local_ident("p").is_same_place(local_ident("q")));
+    let path = expr(Field(local_ident("p"), "a"));
     assert(path.is_same_place(Expr { ..path, span: 1..4 }));
-    assert(!path.is_same_place(expr(Field(ident("p"), "b"))));
-    assert(!path.is_same_place(ident("p")));
+    assert(!path.is_same_place(expr(Field(local_ident("p"), "b"))));
+    assert(!path.is_same_place(local_ident("p")));
 })
 
 # A tuple slot is the field `_0`, written `0`; any other field is its own name.
@@ -71,8 +71,8 @@ pub fn place_text(self: Expr) -> str? {
     let Field(receiver, name) = self.kind.as_case::<Field>()?;
     some(`{receiver.place_text()?}.{name.slot_shown()}`)
 }.test({
-    assert(ident("p").place_text()? == "p");
-    assert(expr(Field(expr(Field(ident("p"), "a")), "b")).place_text()? == "p.a.b");
-    assert(expr(Field(ident("t"), "_0")).place_text()? == "t.0");
-    assert(expr(Try(ident("p"))).place_text() == none);
+    assert(local_ident("p").place_text()? == "p");
+    assert(expr(Field(expr(Field(local_ident("p"), "a")), "b")).place_text()? == "p.a.b");
+    assert(expr(Field(local_ident("t"), "_0")).place_text()? == "t.0");
+    assert(expr(Try(local_ident("p"))).place_text() == none);
 })

@@ -284,9 +284,9 @@ fn block_pushes(src: str, acc: str, adder: BuiltinTag) -> str[]!ParseError {
 pub fn is_liftable(self: Expr, acc: str) -> bool {
     self.is_lambda_safe() && !self.mentions_any(acc)
 }.test({
-    assert(lower_aipl_block_surface("{ f(a) }")?.is_liftable("out"));
-    assert(!lower_aipl_block_surface("{ f(out) }")?.is_liftable("out"));
-    assert(!lower_aipl_block_surface("{ f(a?) }")?.is_liftable("out"));
+    assert(lower_aipl_block_surface("{ f(a) }")?.resolved_with_builtins([]).is_liftable("out"));
+    assert(!lower_aipl_block_surface("{ f(out) }")?.resolved_with_builtins([]).is_liftable("out"));
+    assert(!lower_aipl_block_surface("{ f(a?) }")?.resolved_with_builtins([]).is_liftable("out"));
 })
 
 # Whether the loop walks a range (`a..b`), which is not an

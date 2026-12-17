@@ -34,7 +34,6 @@ import {
     Len,
     Map,
     Union,
-    Unresolved,
     spelling,
 } from "../builtin_table.aipl";
 import {
@@ -50,10 +49,11 @@ import {
     Match,
     SetLit,
     Slice,
-    Spelled,
+    UnresolvedCall,
     descendants_of_kind,
     expr,
     ident,
+    local_ident,
     mutable_bindings,
     written,
 } from "../expr.aipl";
@@ -308,10 +308,10 @@ pub fn spans_its_text(self: Expr) -> bool {
         _ => false,
     }
 }.test({
-    assert(ident("x").spans_its_text());
-    assert(expr(Field(ident("p"), "x")).spans_its_text());
-    assert(!expr(Call(Spelled("f"), [ident("x")], false, Unresolved)).spans_its_text());
-    assert(!expr(Field(expr(Call(Spelled("f"), [], false, Unresolved)), "x")).spans_its_text());
+    assert(local_ident("x").spans_its_text());
+    assert(expr(Field(local_ident("p"), "x")).spans_its_text());
+    assert(!expr(UnresolvedCall("f", [ident("x")], false)).spans_its_text());
+    assert(!expr(Field(expr(UnresolvedCall("f", [], false)), "x")).spans_its_text());
 })
 
 # Lints come in two kinds. A *program* lint is a function of the whole `Program`

@@ -74,14 +74,14 @@
 
 
 
-        <section class="item" id="item-written_read">
+        <section class="item" id="item-read_unless_bound">
           <h3>
-            <a class="anchor" href="#item-written_read">written_read</a>
+            <a class="anchor" href="#item-read_unless_bound">read_unless_bound</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn written_read(self: CallName, bound: str[]) -&#62; str[]</code></pre>
+          <pre class="signature"><code>fn read_unless_bound(self: str, bound: str[]) -&#62; str[]</code></pre>
 
-          <div class="doc"><p>The function <code>self</code> names, when the call is written and no binder of that name is in scope.</p></div>
+          <div class="doc"><p><code>self</code> as a read of the name, unless a binder of that name is in scope.</p></div>
 
 
 

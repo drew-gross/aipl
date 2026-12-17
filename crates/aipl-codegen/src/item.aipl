@@ -17,7 +17,7 @@ import {
 } from builtins;
 import { SpanStr, span_str } from "../../aipl-mono/src/builtin_lexer.aipl";
 import { Bound, show_bound } from "./bound.aipl";
-import { Builtin, ToSet, Unresolved } from "./builtin_table.aipl";
+import { Builtin, ToSet } from "./builtin_table.aipl";
 import {
     Alias,
     ArrayLit,
@@ -70,6 +70,8 @@ import {
     TupleLit,
     TypeArgs,
     Unit,
+    UnresolvedCall,
+    UnresolvedName,
     While,
     WrittenNames,
     expr,
@@ -410,7 +412,7 @@ pub fn is_const_literal(self: Expr) -> bool {
         // Only a *literal* receiver qualifies: `xs.to_set()` over a binding is a computation like any
         // other. The call is named by the builtin's canonical name once its file's names are
         // resolved, and tagged with the builtin before then.
-        Call(Spelled("__builtin_to_set"), [argument], _, _)
+        UnresolvedCall("__builtin_to_set", [argument], _)
         | Call(_, [argument], _, Builtin(ToSet)) => (matches (argument.kind) { Str(..) }),
         _ => false,
     }
@@ -423,8 +425,8 @@ pub fn is_const_literal(self: Expr) -> bool {
     }
     assert(to_set(expr(Str("ab"))).is_const_literal());
     assert(!to_set(ident("xs")).is_const_literal());
-    let resolved = expr(Call(Spelled("__builtin_to_set"), [expr(Str("ab"))], false, Unresolved));
-    assert(resolved.is_const_literal());
+    let written = expr(UnresolvedCall("__builtin_to_set", [expr(Str("ab"))], false));
+    assert(written.is_const_literal());
 })
 
 # The name of the function that computes the top-level constant `name` when its value is not a
@@ -650,7 +652,7 @@ pub fn ty_and_default_names(ty: SuperType, default: Expr?) -> #{str} {
 pub fn names_in(self: Expr) -> #{str} {
     #{..self.own_names(), ..self.subexprs()$names_in().union_all()}
 }.test({
-    assert(expr(Call(Spelled("f"), [ident("x")], false, Unresolved)).names_in() == #{"f", "x"});
+    assert(expr(UnresolvedCall("f", [ident("x")], false)).names_in() == #{"f", "x"});
     assert(expr(TypeArgs(ident("f"), [Named("Circle")])).names_in() == #{"f", "Circle"});
     assert(expr(LetPattern(
         ByStruct("P", ["x"], ["x"], false),
@@ -662,8 +664,9 @@ pub fn names_in(self: Expr) -> #{str} {
 # The names `e` itself mentions, not those of its sub-expressions.
 pub fn own_names(self: Expr) -> #{str} {
     match (self.kind) {
-        Ident(name, _) | ExprKind.Construct(name, _) => #{name},
+        Ident(name, _) | UnresolvedName(name) | ExprKind.Construct(name, _) => #{name},
         Call(name, _, _, _) => name.written().map(|text| #{text}).value_or(#{}),
+        UnresolvedCall(name, _, _) => #{name},
         // A shim's name and bindings all name functions.
         Shim(effect, bindings, _) => #{effect, ..bindings$to_set().union_all()},
         // A provider shim names the provider function it calls.

@@ -291,11 +291,10 @@ pub variant Callee =
     | SpreadLen
     | User(name: str, is_method: bool)
     | Local(name: str)
-    | Unresolved
 
 # Whether a call to `self` can be written with the first argument as its receiver: a function of
 # the file's own that takes `self` first, or a builtin. A local that holds a function, a reserved
-# name and an unresolved call cannot.
+# name cannot.
 pub fn is_method_callable(self: Callee) -> bool {
     match (self) {
         User(_, is_method) => is_method,
@@ -314,8 +313,7 @@ pub fn is_method_callable(self: Callee) -> bool {
         | ArrReserve
         | ArrAppend
         | ArrConcat
-        | SpreadLen
-        | Unresolved => false,
+        | SpreadLen => false,
     }
 }.test({
     assert(Builtin(Len).is_method_callable());

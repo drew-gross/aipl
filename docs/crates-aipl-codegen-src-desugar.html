@@ -433,7 +433,7 @@
             <a class="anchor" href="#item-projected">projected</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn projected(self: CoreExpr, __spat$25247: Expr, name: str, args: Expr[]?) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn projected(self: CoreExpr, __spat$25265: Expr, name: str, args: Expr[]?) -&#62; CoreExpr</code></pre>
 
           <div class="doc"><p>What <code>receiver$name</code> and <code>receiver$name(args)</code> mean: <code>receiver.map(|e| e.name)</code> and <code>receiver.map(|e| e.name(args))</code>, a field read when <code>args</code> is <code>none</code> and a method call when it is <code>some</code>. <code>e</code> sits where the projection's name is written so an error about it points at the name. The element's name has a <code>$</code> in it, so no source can spell it and an argument can never mean it by accident; it carries the projection's span, so no two projections of a function name their element alike.</p></div>
 
@@ -581,7 +581,7 @@
             <a class="anchor" href="#item-bind_fields_mut">bind_fields_mut</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn bind_fields_mut(names: str[], tmp: str, span: Span, rest: CoreExpr, fields: str[], mutable: bool, __spat$31976: WrittenStruct) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn bind_fields_mut(names: str[], tmp: str, span: Span, rest: CoreExpr, fields: str[], mutable: bool, __spat$32057: WrittenStruct) -&#62; CoreExpr</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -701,7 +701,7 @@
             <a class="anchor" href="#item-bind_one_param">bind_one_param</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn bind_one_param(__spat$37511: Param, body: CoreExpr) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn bind_one_param(__spat$37619: Param, body: CoreExpr) -&#62; CoreExpr</code></pre>
 
           <div class="doc"><p>A destructured parameter's bindings in front of <code>body</code>: the case's payload, or the struct's fields, read off the parameter itself. Folded from the right by the caller so they come out in source order.</p></div>
 

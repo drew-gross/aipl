@@ -994,9 +994,9 @@ gui:
   2026-11-25 22:45:46.326 main[97759:120934980] NSKeyBindingManager: Bad key binding selector for '^@' = 'noop'
 
 todo app:
-  add todos
 
 check:
+  split time into time spend compiling the code and time spend running the compiled code
   make a flag to not print runtime (for sections and machines) then put runtime back into stdout (not stderr)
   make a flag for machine readable output that handoff can use
   check on a folder so we can e.g. check all the lints at oncez

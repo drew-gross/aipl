@@ -39,7 +39,6 @@ import {
     Local,
     TemplateConcat,
     TemplateInterp,
-    Unresolved,
     arm_name,
 } from "./builtin_table.aipl";
 import { is_operator_name } from "./is_operator_name.aipl";
@@ -291,12 +290,13 @@ pub variant ExprKind =
     | Bool(bool)
     | Str(str)
     | Char(char)
-    # `callee` is what the name is to when it is used as a function value (`xs.map(f)`): the parser
-    # writes `Unresolved`, and `resolve_callees.aipl` decides it like a call's.
-    | Ident(name: str, callee: Callee = Unresolved)
-    # `callee` is what the name is to: the parser writes `Unresolved`, and `resolve_callees.aipl`
-    # decides from the file's imports and locals for the lints. It is last so an artifact built
-    # before it decodes as it always did.
+    # A name used as a value once `resolve_callees.aipl` has decided what it is: `callee` is what
+    # it is to when it is used as a function value (`xs.map(f)`). A name a file wrote is an
+    # `UnresolvedName` until then.
+    | Ident(name: str, callee: Callee)
+    # A call once `resolve_callees.aipl` has decided what it is to (`callee`), or one the compiler
+    # made of another form, which is to its callee from the start. A call a file wrote is an
+    # `UnresolvedCall` until the first.
     | Call(name: CallName, args: Expr[], method_style: bool, callee: Callee)
     | If(Expr, Expr, Expr)
     | Construct(str, FieldInit[])
@@ -388,6 +388,12 @@ pub variant ExprKind =
     # left is one that cannot be, which a lint reports, and nothing downstream of it ever sees the
     # node. Last in the variant so an artifact built before it decodes as it always did.
     | Continue
+    # A name a file wrote as a value, before `resolve_callees.aipl` decides what it is (a local, a
+    # function of the file's, an import) and rewrites it to an `Ident` that says so.
+    | UnresolvedName(name: str)
+    # A call a file wrote, `f(a)` or `a.f()`, before `resolve_callees.aipl` decides what `name` is
+    # to and rewrites it to a `Call` that says so. `method_style` is as `Call`'s is.
+    | UnresolvedCall(name: str, args: Expr[], method_style: bool)
 
 # What a `let`, a `for` or a parameter binds a value to, as written. A plain name
 # is the simplest binding; the rest take the value apart. A tuple's slots are its
@@ -439,12 +445,13 @@ pub fn show_expr(self: Expr) -> str {
         Bool(b) => if (b) { "true" } else { "false" },
         Str(s) => s.quoted('"'),
         Char(c) => `{c}`.quoted('\''),
-        Ident(n, _) => n,
+        Ident(n, _) | UnresolvedName(n) => n,
+        UnresolvedCall(name, args, method_style) => show_call(name, args, method_style, false, ""),
         Call(name, args, method_style, callee) => show_call(
             name.shown(callee),
             args,
             method_style,
-            callee,
+            callee == TemplateConcat,
             "",
         ),
         If(c, t, f) => if (f.kind.is_unit()) {
@@ -488,7 +495,11 @@ pub fn show_expr(self: Expr) -> str {
         TypeArgs(call, tys) => match (call.kind) {
             Call(name, args, method_style, callee) => {
                 let written = `::<{tys$type_text().join(sep=", ")}>`;
-                show_call(name.shown(callee), args, method_style, callee, written)
+                show_call(name.shown(callee), args, method_style, callee == TemplateConcat, written)
+            },
+            UnresolvedCall(name, args, method_style) => {
+                let written = `::<{tys$type_text().join(sep=", ")}>`;
+                show_call(name, args, method_style, false, written)
             },
             _ => `{call.show_expr()}::<{tys$type_text().join(sep=", ")}>`,
         },
@@ -528,24 +539,18 @@ pub fn show_expr(self: Expr) -> str {
     assert(expr(Try(three)).show_expr() == "3?");
     assert(expr(Continue).show_expr() == "continue");
     // The two call spellings, which is what `method_style` is for.
-    assert(
-        expr(Call(Spelled("f"), [ident("xs"), three], true, Unresolved)).show_expr() == "xs.f(3)",
-    );
-    assert(expr(Call(Spelled("f"), [ident("xs")], true, Unresolved)).show_expr() == "xs.f()");
-    assert(expr(Call(Spelled("f"), [three, three], false, Unresolved)).show_expr() == "f(3, 3)");
+    assert(expr(UnresolvedCall("f", [ident("xs"), three], true)).show_expr() == "xs.f(3)");
+    assert(expr(UnresolvedCall("f", [ident("xs")], true)).show_expr() == "xs.f()");
+    assert(expr(UnresolvedCall("f", [three, three], false)).show_expr() == "f(3, 3)");
 
     // Operators are infix, prefix or postfix as they were written, and an operand that is one
     // itself keeps its parentheses.
-    let sum = expr(Call(Spelled("+"), [three, three], false, Unresolved));
+    let sum = expr(UnresolvedCall("+", [three, three], false));
     assert(sum.show_expr() == "3 + 3");
-    assert(
-        expr(Call(Spelled("*"), [sum, ident("x")], false, Unresolved)).show_expr() == "(3 + 3) * x",
-    );
-    assert(expr(Call(Spelled("!"), [ident("b")], false, Unresolved)).show_expr() == "!b");
-    assert(expr(Call(Spelled("++"), [ident("i")], false, Unresolved)).show_expr() == "i++");
-    assert(
-        expr(Call(Spelled("+="), [ident("i"), three], false, Unresolved)).show_expr() == "i += 3",
-    );
+    assert(expr(UnresolvedCall("*", [sum, ident("x")], false)).show_expr() == "(3 + 3) * x");
+    assert(expr(UnresolvedCall("!", [ident("b")], false)).show_expr() == "!b");
+    assert(expr(UnresolvedCall("++", [ident("i")], false)).show_expr() == "i++");
+    assert(expr(UnresolvedCall("+=", [ident("i"), three], false)).show_expr() == "i += 3");
     assert(expr(Field(ident("p"), "x")).show_expr() == "p.x");
     assert(expr(Field(sum, "x")).show_expr() == "(3 + 3).x");
     assert(expr(Spread(ident("xs"))).show_expr() == "..xs");
@@ -597,13 +602,13 @@ pub fn show_expr(self: Expr) -> str {
     let i64_ty: SuperType = Primitive(I64);
     assert(
         expr(TypeArgs(
-            expr(Call(Spelled("f"), [three], false, Unresolved)),
+            expr(UnresolvedCall("f", [three], false)),
             [i64_ty],
         )).show_expr() == "f::<i64>(3)",
     );
     assert(
         expr(TypeArgs(
-            expr(Call(Spelled("f"), [ident("xs"), three], true, Unresolved)),
+            expr(UnresolvedCall("f", [ident("xs"), three], true)),
             [i64_ty],
         )).show_expr() == "xs.f::<i64>(3)",
     );
@@ -704,6 +709,7 @@ fn operand(self: Expr) -> str {
         Call(name, args, method_style, callee) => !method_style && name
             .shown(callee)
             .is_operator_name() && args.len() < 3 && args.is_nonempty(),
+        UnresolvedCall(name, args, method_style) => !method_style && name.is_operator_name() && args.len() < 3 && args.is_nonempty(),
         Range(..)
         | Lambda(..)
         | If(..)
@@ -774,26 +780,42 @@ pub fn expr(kind: ExprKind) -> Expr {
 
 # `self` with the span of its name recorded — see `Expr`.
 pub fn named_at(self: Expr, name_span: Span) -> Expr { ..self, name_span }.test({
-    assert(at(Ident("x"), 4..9).named_at(4..5).name_span == 4..5);
-    assert(at(Ident("x"), 4..9).named_at(4..5).span == 4..9);
+    assert(at(UnresolvedName("x"), 4..9).named_at(4..5).name_span == 4..5);
+    assert(at(UnresolvedName("x"), 4..9).named_at(4..5).span == 4..9);
     assert(expr(Num(1)).name_span == 0..0);
 })
 
 # The two synthesized leaves that come up most.
 pub fn num(v: i64) -> Expr { expr(Num(v)) }
 
-pub fn ident(name: str) -> Expr { expr(Ident(name)) }
+pub fn ident(name: str) -> Expr { expr(UnresolvedName(name)) }
+
+# The name of a local used as a value, as `resolve_callees.aipl` writes it: what `ident` writes,
+# resolved.
+pub fn local_ident(name: str) -> Expr { expr(Ident(name, Local(name))) }
+
+# The name `self` is, when it is a name used as a value: one a file wrote or one resolved.
+pub fn ident_name(self: ExprKind) -> str? {
+    match (self) {
+        Ident(name, _) | UnresolvedName(name) => some(name),
+        _ => none,
+    }
+}.test({
+    assert(UnresolvedName("x").ident_name()? == "x");
+    assert(Ident("x", Local("x")).ident_name()? == "x");
+    assert(Num(1).ident_name() == none);
+})
 
 # Whether `self` is the name `name` used as a value, whatever it is resolved to.
 pub fn is_ident(self: ExprKind, name: str) -> bool {
     match (self) {
-        Ident(found, _) => found == name,
+        Ident(found, _) | UnresolvedName(found) => found == name,
         _ => false,
     }
 }.test({
-    assert(Ident("x").is_ident("x"));
-    assert(Ident("x", callee=Local("x")).is_ident("x"));
-    assert(!Ident("x").is_ident("y"));
+    assert(UnresolvedName("x").is_ident("x"));
+    assert(Ident("x", Local("x")).is_ident("x"));
+    assert(!UnresolvedName("x").is_ident("y"));
     assert(!Num(1).is_ident("x"));
 })
 
@@ -817,10 +839,10 @@ fn shown(self: CallName, callee: Callee) -> str {
 
 # A call, in the spelling its `method_style` flag says was written, with the type arguments
 # `written` after the name (`::<i64>`, or nothing).
-fn show_call(name: str, args: Expr[], method_style: bool, callee: Callee, written: str) -> str {
-    if (callee == TemplateConcat) {
+fn show_call(name: str, args: Expr[], method_style: bool, is_template: bool, written: str) -> str {
+    if (is_template) {
         return Expr {
-            kind: Call(Synthesized, args, false, callee),
+            kind: Call(Synthesized, args, false, TemplateConcat),
             span: 0..0,
             value_span: 0..0,
             name_span: 0..0,
@@ -940,10 +962,12 @@ pub fn mapped<X: cases>(
         Bool(b) => Bool(b),
         Str(s) => Str(s),
         Char(c) => Char(c),
-        Ident(name, callee) => Ident(name, callee=callee),
+        Ident(name, callee) => Ident(name, callee),
+        UnresolvedName(name) => UnresolvedName(name),
         None => None,
         Unit => Unit,
         Call(name, args, method_style, callee) => Call(name, args.map(f), method_style, callee),
+        UnresolvedCall(name, args, method_style) => UnresolvedCall(name, args.map(f), method_style),
         If(cond, then_branch, else_branch) => If(f(cond), f(then_branch), f(else_branch)),
         Construct(name, written) => {
             mut inits: (FieldInit without X throughout)[] = []; #[allow]
@@ -1058,13 +1082,12 @@ pub fn map_subexprs(self: Expr, f: (Expr) -> Expr) -> Expr {
     // A leaf has nothing to map.
     assert(ident("x").map_subexprs(wrap).show_expr() == "x");
     // Only the direct children are wrapped, not their children.
-    let call = expr(Call(Spelled("f"), [ident("a"), expr(Try(ident("b")))], false, Unresolved));
+    let call = expr(UnresolvedCall("f", [ident("a"), expr(Try(ident("b")))], false));
     assert(
-        call.map_subexprs(wrap).show_expr() == show_expr(expr(Call(
-            Spelled("f"),
+        call.map_subexprs(wrap).show_expr() == show_expr(expr(UnresolvedCall(
+            "f",
             [expr(Try(ident("a"))), expr(Try(expr(Try(ident("b")))))],
             false,
-            Unresolved,
         ))),
     );
     // A binder's name and type are not sub-expressions; its value and body are.
@@ -1144,10 +1167,15 @@ pub fn subexprs(self: Expr) -> Expr[] {
         | Str(..)
         | Char(..)
         | Ident(..)
+        | UnresolvedName(..)
         | None
         | Unit
         | Continue => [],
-        Call(_, args, _, _) | ArrayLit(args) | SetLit(args, _) | TupleLit(args) => args,
+        Call(_, args, _, _)
+        | UnresolvedCall(_, args, _)
+        | ArrayLit(args)
+        | SetLit(args, _)
+        | TupleLit(args) => args,
         ProviderShim(_, args, body) => [..args, body],
         Projection(receiver, _, args) => [receiver, ..args.value_or([])],
         Range(start, end) => [start, end],
@@ -1181,7 +1209,7 @@ pub fn subexprs(self: Expr) -> Expr[] {
     }
 }.test({
     assert(ident("x").subexprs().is_empty());
-    let call = expr(Call(Spelled("f"), [ident("a"), num(1)], false, Unresolved));
+    let call = expr(UnresolvedCall("f", [ident("a"), num(1)], false));
     assert(call.subexprs() == [ident("a"), num(1)]);
     // A binder's name and type are not sub-expressions; its value and body are.
     assert(expr(Let("v", none, ident("a"), ident("b"))).subexprs() == [ident("a"), ident("b")]);
@@ -1225,10 +1253,12 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
             | Str(..)
             | Char(..)
             | Ident(..)
+            | UnresolvedName(..)
             | None
             | Unit
             | Continue => self.kind,
             Call(name, _, method_style, callee) => Call(name, children, method_style, callee),
+            UnresolvedCall(name, _, method_style) => UnresolvedCall(name, children, method_style),
             ArrayLit(..) => ArrayLit(children),
             SetLit(_, order) => SetLit(children, order),
             TupleLit(..) => TupleLit(children),
@@ -1301,7 +1331,7 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
     // It undoes `subexprs`: handing a node its own children back changes nothing, whatever the
     // kind holds beside them.
     let shapes = [
-        expr(Call(Spelled("f"), [ident("a"), num(1)], false, Unresolved)),
+        expr(UnresolvedCall("f", [ident("a"), num(1)], false)),
         expr(Let("v", none, ident("a"), ident("b"))),
         expr(Match(
             ident("s"),
@@ -1390,7 +1420,7 @@ pub struct Read { field: str, base: str }
 # `self` and every expression under it, outermost first.
 pub fn descendants(self: Expr) -> Expr[] { [self, ..self.subexprs()$descendants().join()] }.test({
     assert(ident("x").descendants() == [ident("x")]);
-    let call = expr(Call(Spelled("f"), [ident("a"), expr(Try(ident("b")))], false, Unresolved));
+    let call = expr(UnresolvedCall("f", [ident("a"), expr(Try(ident("b")))], false));
     assert(call.descendants()$show_expr() == ["f(a, b?)", "a", "b?", "b"]);
 })
 
@@ -1403,8 +1433,8 @@ pub fn descendants_of_kind<A: arm of ExprKind>(self: Expr) -> Expr<A>[] {
         .map(|node| node.kind.as_case::<A>().map(|kind| Expr { ..node, kind }))
         .collect_some()
 }.test({
-    let call = expr(Call(Spelled("f"), [ident("a"), expr(Try(ident("b")))], false, Unresolved));
-    assert(call.descendants_of_kind::<Ident>()$show_expr() == ["a", "b"]);
+    let call = expr(UnresolvedCall("f", [ident("a"), expr(Try(ident("b")))], false));
+    assert(call.descendants_of_kind::<UnresolvedName>()$show_expr() == ["a", "b"]);
     assert(call.descendants_of_kind::<Try>()$show_expr() == ["b?"]);
     assert(call.descendants_of_kind::<Num>().is_empty());
     // The kind of each is taken apart as the one case.
@@ -1428,7 +1458,7 @@ pub fn mutable_bindings(self: Expr) -> Expr<Let>[] {
 # The field read `self` is, when it reads one off a plain name.
 pub fn read(self: Expr) -> Read? {
     let Field(base, field) = self.kind.as_case::<Field>()?;
-    let Ident(name, _) = base.kind.as_case::<Ident>()?;
+    let name = base.kind.ident_name()?;
     some(Read { field, base: name })
 }.test({
     assert(expr(Field(ident("p"), "x")).read()? == Read { field: "x", base: "p" });

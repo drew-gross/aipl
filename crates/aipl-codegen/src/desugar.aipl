@@ -45,7 +45,6 @@ import {
     RandomSeed,
     RandomSeedFromClock,
     TemplateInterp,
-    Unresolved,
 } from "./builtin_table.aipl";
 import {
     Alias,
@@ -64,7 +63,6 @@ import {
     FieldInit,
     For,
     ForPattern,
-    Ident,
     If,
     IfLet,
     Interpolation,
@@ -83,9 +81,10 @@ import {
     Range,
     Seq,
     Shim,
-    Spelled,
     Synthesized,
     Unit,
+    UnresolvedCall,
+    UnresolvedName,
     While,
     WrittenName,
     WrittenNames,
@@ -533,7 +532,7 @@ fn random_shim(provider: str, args: CoreExpr[], body: CoreExpr, head: Span) -> C
                         body: core_at(
                             Call(
                                 Synthesized,
-                                [core_at(Ident("seed$provider"), head)],
+                                [core_at(UnresolvedName("seed$provider"), head)],
                                 false,
                                 RandomSeed,
                             ),
@@ -575,7 +574,7 @@ fn lifted_arm(self: CoreMatchArm) -> CoreMatchArm {
                 struct_name,
                 fields,
                 names,
-                core_at(Ident(binder), span),
+                core_at(UnresolvedName(binder), span),
                 span,
                 rest,
                 false,
@@ -745,11 +744,11 @@ variant CoreMatchArm = MatchArm without (
 fn projected(self: CoreExpr, Expr { span, name_span }, name: str, args: Expr[]?) -> CoreExpr {
     let element_name = `__map${span.start}_{span.end}`;
     let element = LambdaParam { binding: Name(element_name), ty: none, span };
-    let used = core_at(Ident(element_name), name_span);
+    let used = core_at(UnresolvedName(element_name), name_span);
     let step = match (args) {
         none => core_at(Field(used, name), span),
         some(arguments) => core_at(
-            Call(Spelled(name), [used, ..arguments$lowered_expr()], true, Unresolved),
+            UnresolvedCall(name, [used, ..arguments$lowered_expr()], true),
             span,
         ),
     };
@@ -882,7 +881,7 @@ fn bind_off(
             struct_name,
             fields,
             names,
-            core_at(Ident(tmp), span),
+            core_at(UnresolvedName(tmp), span),
             span,
             body,
             mutable,
@@ -892,7 +891,10 @@ fn bind_off(
         ByPattern(pattern) => bind_pattern(pattern, tmp, span, body, written),
         Alias(name, inner) => {
             let rest = bind_off(inner, name, span, body, written);
-            core_at(Let(name, none, core_at(Ident(tmp), span), rest), join_spans(span, rest.span))
+            core_at(
+                Let(name, none, core_at(UnresolvedName(tmp), span), rest),
+                join_spans(span, rest.span),
+            )
         },
     }
 }
@@ -935,7 +937,7 @@ fn bind_fields_mut(
         let field_at = spelled_fields[i]$span.value_or(0..0);
         let binder_at = binders[i]$span.value_or(0..0);
         let field = core_at(
-            Field(core_at(Ident(tmp), span), fields[i].value_or("")),
+            Field(core_at(UnresolvedName(tmp), span), fields[i].value_or("")),
             span,
         ).core_named_at(field_at);
         let inner_span = join_spans(span, result.span);
@@ -985,11 +987,11 @@ fn bind_pattern(
         let name = names[i].value_or("");
         let arm = MatchArm {
             pattern: pattern.keeping(name),
-            body: core_at(Ident(name), span),
+            body: core_at(UnresolvedName(name), span),
             span,
             written: some(written),
         }.lifted_arm();
-        let read = core_at(Match(core_at(Ident(tmp), span), [arm]), span);
+        let read = core_at(Match(core_at(UnresolvedName(tmp), span), [arm]), span);
         set result = core_at(
             Let(name, none, read, result),
             join_spans(span, result.span),
@@ -1110,7 +1112,7 @@ fn bind_param_pattern(
         } else {
             let rest = bind_param_pattern(name, inner, span, body, written);
             core_at(
-                Let(name, none, core_at(Ident(parameter), span), rest),
+                Let(name, none, core_at(UnresolvedName(parameter), span), rest),
                 join_spans(span, rest.span),
             )
         },
