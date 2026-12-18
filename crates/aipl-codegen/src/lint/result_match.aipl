@@ -91,7 +91,7 @@ pub fn ok_first(a: MatchArm, b: MatchArm) -> bool {
 # Whether `self` is `constructor(binder)`: the arm hands its own binding straight back to
 # the constructor it came from.
 pub fn passes_through(self: Expr, constructor: Callee, binder: str) -> bool {
-    self.wraps_with(constructor).is_some_and(|wrapped| wrapped.kind.is_ident(binder))
+    self.wraps_with(constructor)$kind.is_some_and(|kind| kind.is_ident(binder))
 }.test({
     assert(ok_arm_flags("ok(v)")? == "true false");
     assert(ok_arm_flags("ok(v + 1)")? == "false true");

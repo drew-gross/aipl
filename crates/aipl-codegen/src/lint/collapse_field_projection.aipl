@@ -3,8 +3,9 @@
 #
 #     assigns.any(|assign| assign.kind.lhs.mentions_any(names))
 #
-# `any`, `all` and `count_if` reduce a sequence to one value, so what each element is *called*
-# is nothing the result keeps. When the lambda starts by taking a member off its parameter
+# `any`, `all`, `count_if`, `count_while`, `find_index`, `find_map` and `is_some_and` answer with
+# a bool, a count, an index or what the lambda made, so what each element is *called* is nothing
+# the result keeps. When the lambda starts by taking a member off its parameter
 # (`assign.kind.lhs`) and then does something with it, the member can be projected out first
 # — `assigns$kind$lhs.any(|lhs| lhs.mentions_any(names))` — and the lambda then works on what it
 # is about, with the path to it written once and in front.
@@ -36,7 +37,16 @@ import {
     logical_not as !,
     logical_or as ||,
 } from builtins;
-import { All, Any, Builtin, CountIf } from "../builtin_table.aipl";
+import {
+    All,
+    Any,
+    Builtin,
+    CountIf,
+    CountWhile,
+    FindIndex,
+    FindMap,
+    IsSomeAnd,
+} from "../builtin_table.aipl";
 import {
     Call,
     Expr,
@@ -55,11 +65,13 @@ import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown, unfilled } from "./lint_hit.aipl";
 import { slot_shown } from "./places.aipl";
 
-# The advice for the call `self`, when it is an `any`, `all` or `count_if` whose lambda starts by
+# The advice for the call `self`, when it is one of the builtins above whose lambda starts by
 # reading a member of its parameter.
 pub fn collapse_field_projection(self: Call) -> LintHit? {
     let Call(_, [receiver, argument], _, Builtin(collapse)) = self else { return none; };
-    if (![Any, All, CountIf].contains(collapse)) { return none; };
+    if (![Any, All, CountIf, CountWhile, FindIndex, FindMap, IsSomeAnd].contains(collapse)) {
+        return none;
+    };
     let Lambda([parameter], body, []) = argument.kind else { return none; };
     if (parameter.ty.is_some()) { return none; };
     // The call may carry the type arguments it was written with: `a.kind.is_case::<Spread>()`.
@@ -115,6 +127,33 @@ pub fn collapse_field_projection(self: Call) -> LintHit? {
         "collapse_field_projection",
     )?.shown() == [
         `the lambda reads a member of each element before using it — project it first, write "xs$kind.CountIf(g)"`,
+    ]);
+
+    // The other builtins that keep nothing of the element: how many lead, where the first is,
+    // what the first made, and whether an optional holds one.
+    assert(lint_with_unfilled(
+        "struct A { kind: i64 } fn f(xs: A[]) -> u64 { xs.count_while(|a| a.kind.g()) }",
+        "collapse_field_projection",
+    )?.shown() == [
+        `the lambda reads a member of each element before using it — project it first, write "xs$kind.CountWhile(g)"`,
+    ]);
+    assert(lint_with_unfilled(
+        "struct A { kind: i64 } fn f(xs: A[]) -> u64? { xs.find_index(|a| a.kind.g()) }",
+        "collapse_field_projection",
+    )?.shown() == [
+        `the lambda reads a member of each element before using it — project it first, write "xs$kind.FindIndex(g)"`,
+    ]);
+    assert(lint_with_unfilled(
+        "struct A { kind: i64 } fn f(xs: A[]) -> i64? { xs.find_map(|a| a.kind.g(1)) }",
+        "collapse_field_projection",
+    )?.shown() == [
+        `the lambda reads a member of each element before using it — project it first, write "xs$kind.FindMap(|..| ..)"`,
+    ]);
+    assert(lint_with_unfilled(
+        "struct A { kind: i64 } fn f(o: A?) -> bool { o.is_some_and(|a| a.kind.g()) }",
+        "collapse_field_projection",
+    )?.shown() == [
+        `the lambda reads a member of each element before using it — project it first, write "o$kind.IsSomeAnd(g)"`,
     ]);
 
     // Not the shape: no member read (the call is on the element itself), only member reads and no

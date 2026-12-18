@@ -328,9 +328,7 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     // each later element written into it as a mutating call. A walked operand is then one call
     // (`extend_map` and its siblings) that appends as it produces, where the block below would
     // build the operand's array and copy it in.
-    if (!elements.first().is_some_and(|element| element.kind.is_case::<Spread>()) && elements.any(
-        spreads_walked,
-    )) {
+    if (!elements.first()$kind.is_some_and(is_case::<Spread>) && elements.any(spreads_walked)) {
         return in_place_spread(elements, span, number);
     };
     // All of the spreads' operands are needed twice, or none is hoisted (see above).
@@ -358,13 +356,13 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     let acc_ref = at(UnresolvedName(acc), span);
 
     // The seed, and the elements still to be appended after it.
-    let leading = written.count_while(|element| element.kind.is_not_case::<Spread>());
+    let leading = written$kind.count_while(is_not_case::<Spread>);
     let seed = if (let Spread(operand) = written[0].value_or(acc_ref).kind) {
         operand
     } else {
         at(ArrayLit(written[..leading]), span)
     };
-    let rest = if (written.first().is_some_and(|element| element.kind.is_case::<Spread>())) {
+    let rest = if (written.first()$kind.is_some_and(is_case::<Spread>)) {
         written[1..]
     } else {
         written[leading..]
@@ -425,7 +423,7 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
 fn in_place_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     let acc = `__spread${number}`;
     let acc_ref = at(UnresolvedName(acc), span);
-    let leading = elements.count_while(|element| element.kind.is_not_case::<Spread>());
+    let leading = elements$kind.count_while(is_not_case::<Spread>);
     let rest = elements[leading..];
 
     // `set $s.<callee>(args..); rest`, the mutating-call form every writeback takes.
