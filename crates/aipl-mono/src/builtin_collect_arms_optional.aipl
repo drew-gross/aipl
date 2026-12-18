@@ -14,7 +14,7 @@ pub fn collect_arms_optional<V: variant, A: arm of V>(self: V?) -> A? {
         none => none,
     }
 }.test({
-    assert(some(Circle(1)).collect_arms_optional(Circle)? == Circle(1));
-    assert(some(Dot).collect_arms_optional(Circle) == none);
-    assert(none.collect_arms_optional(Dot) == none);
+    assert(some(Circle(1)).collect_arms_optional::<Circle>()? == Circle(1));
+    assert(some(Dot).collect_arms_optional::<Circle>() == none);
+    assert(none.collect_arms_optional::<Dot>() == none);
 })

@@ -1,6 +1,6 @@
 # `V without A`, with `A: arm of V`, leaves out the one case `A` stands for, where the bare `A`
-# is every other case. `arm: Case<A>` is that case as a value, written at a call as a type
-# argument, and a collection made with it is typed by it inside the generic body.
+# is every other case. The case is written at a call as a type argument, and a function that
+# passes it on (`reject_arms::<A>()`) is typed by it inside the generic body.
 
 import { equal as ==, is_empty, reject_arms } from builtins;
 
@@ -29,9 +29,7 @@ fn without_square(shape: Shape) -> i64 { shape.no_circle::<Square>(Dot).side_of(
 })
 
 // The elements `reject_arms` keeps are typed by the case the parameter stands for, inside the body.
-fn others<V: variant, A: arm of V>(self: V[], arm: Case<A>) -> (V without A)[] {
-    self.reject_arms(arm)
-}.test({
+fn others<V: variant, A: arm of V>(self: V[]) -> (V without A)[] { self.reject_arms::<A>() }.test({
     let shapes = [Circle(1), Square(2), Dot];
     assert(shapes.others::<Square>() == [Circle(1), Dot]);
     assert(shapes.others::<Circle>().is_empty() == false);

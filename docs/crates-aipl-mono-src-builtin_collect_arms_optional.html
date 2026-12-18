@@ -25,7 +25,7 @@
             <a class="anchor" href="#item-collect_arms_optional">collect_arms_optional</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn collect_arms_optional&#60;V: variant&#62;(self: V?, A: Case&#60;V without A&#62;) -&#62; (V without A)?</code></pre>
+          <pre class="signature"><code>pub fn collect_arms_optional&#60;V: variant&#62;(self: V?) -&#62; (V without A)?</code></pre>
 
           <div class="doc"><p><code>self</code> if what it carries is the case <code>arm</code>, and otherwise <code>none</code>.</p><p>The form of <code>collect_arms</code> for an optional receiver. The checker types a call of <code>collect_arms</code> and emits this builtin for it, so no file names it but this one's own tests.</p></div>
 

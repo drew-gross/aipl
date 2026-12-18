@@ -14,6 +14,6 @@ pub fn collect_arms_dict<K: any, V: variant, A: arm of V>(self: #{K: V}) -> #{K:
     }
     out
 }.test({
-    assert(#{"a": Circle(1), "b": Dot}.collect_arms_dict(Circle) == #{"a": Circle(1)});
-    assert(#{1: Dot}.collect_arms_dict(Square) == #{});
+    assert(#{"a": Circle(1), "b": Dot}.collect_arms_dict::<str, Circle>() == #{"a": Circle(1)});
+    assert(#{1: Dot}.collect_arms_dict::<i64, Square>() == #{});
 })

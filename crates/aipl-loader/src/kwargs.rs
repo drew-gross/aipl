@@ -277,13 +277,6 @@ fn short_name(callee: &Callee) -> &str {
     callee.name().trim_start_matches("__builtin_")
 }
 
-fn takes_case(callee: &Callee) -> bool {
-    matches!(
-        callee,
-        Callee::AsCase | Callee::CollectArms | Callee::PartitionArms | Callee::RejectArms
-    )
-}
-
 fn ctor_name(v: &VariantDecl, c: &VariantCase) -> String {
     format!("{}@{}", c.name, v.name)
 }
@@ -891,30 +884,6 @@ impl Expander {
             }
             ExprKind::Call(name, args, method_style) => {
                 let from_type_argument = std::mem::take(&mut self.case_from_type_argument);
-                // The constructor as an argument (`x.as_case::<Circle>()`) is what a case written as a
-                // type argument becomes, and is not a spelling of its own. A variable in that
-                // position (as in the builtins' own bodies) is left to the checker.
-                if takes_case(name)
-                    && !from_type_argument
-                    && matches!(args.get(1).map(|a| &a.kind), Some(ExprKind::Ident(n)) if n.contains('@'))
-                {
-                    return Err(Error::at(
-                        format!(
-                            "write the case of {short} as a type argument, as in `{short}::<Circle>(..)`",
-                            short = short_name(name)
-                        ),
-                        e.span.clone(),
-                    ));
-                }
-                if takes_case(name) && args.len() == 1 {
-                    return Err(Error::at(
-                        format!(
-                            "{short} needs the case as a type argument, as in `{short}::<Circle>(..)`",
-                            short = short_name(name)
-                        ),
-                        e.span.clone(),
-                    ));
-                }
                 // Expand within each argument first (a keyword argument's value
                 // is expanded; the KwArg wrapper itself is handled below).
                 //

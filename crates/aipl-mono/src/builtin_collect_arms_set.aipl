@@ -12,6 +12,6 @@ variant Shape = Circle(i64) | Square(i64) | Dot
 pub fn collect_arms_set<V: variant, A: arm of V>(self: #{V}) -> #{A} {
     self.filter(|x| x.case_of() == A).set_map(|x| x.assume_case(A)) #[allow]
 }.test({
-    assert(#{Circle(1), Square(2), Dot}.collect_arms_set(Circle) == #{Circle(1)});
-    assert(#{Dot}.collect_arms_set(Square) == #{});
+    assert(#{Circle(1), Square(2), Dot}.collect_arms_set::<Circle>() == #{Circle(1)});
+    assert(#{Dot}.collect_arms_set::<Square>() == #{});
 })

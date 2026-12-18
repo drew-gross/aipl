@@ -328,10 +328,8 @@ fn function(v: &FfiValue) -> R<ast::Function> {
         }
     }
     let mut body = expr(field(v, "body")?)?;
-    // An arm parameter the body uses as a value (`x.as_case::<A>()`, `A` itself) is a case the
-    // function needs at run time, which the call supplies: a trailing parameter named for it,
-    // before the keyword ones. A call writes the case as its type argument and the loader fills
-    // the argument in.
+    // An arm parameter the body uses as a value (`x.as_case::<A>()`, `A` itself) reads the case the
+    // call was made for, which the checker gives it as a type argument.
     for (arm, _) in &arms {
         arm_matches(&mut body, arm, &mut 0);
     }
@@ -342,29 +340,6 @@ fn function(v: &FfiValue) -> R<ast::Function> {
             ast::Exclusion::NamedCase(arm.clone()),
         );
         arm_type_in_annotations(&mut body, arm, &stands_for);
-        if !names_as_value(&body, arm) {
-            continue;
-        }
-        let at = params
-            .iter()
-            .position(|p| p.default.is_some())
-            .unwrap_or(params.len());
-        params.insert(
-            at,
-            ast::Param {
-                doc: None,
-                name: arm.clone(),
-                name_span: ast::NameSpan(0..0),
-                ty: ast::Type::Case(Box::new(ast::Type::Without(
-                    Box::new(variant_of(of)),
-                    ast::Exclusion::NamedCase(arm.clone()),
-                ))),
-                mutable: false,
-                arity: ast::Arity::One,
-                default: None,
-                implicit_some: false,
-            },
-        );
     }
     Ok(ast::Function {
         name: span_str(field(v, "name")?)?,
@@ -493,19 +468,6 @@ fn arm_matches(e: &mut ast::Expr, arm: &str, counter: &mut usize) {
         ))),
         false,
     );
-}
-
-/// Whether `e` reads the arm parameter `arm` as a value: `arm` itself, or written as the type
-/// argument of a call (`x.as_case::<A>()`).
-fn names_as_value(e: &ast::Expr, arm: &str) -> bool {
-    let named = match &e.kind {
-        ast::ExprKind::Ident(n) => n == arm,
-        ast::ExprKind::TypeArgs(_, tys) => tys
-            .iter()
-            .any(|t| matches!(t, ast::Type::TypeVar(n) | ast::Type::Named(n) if n == arm)),
-        _ => false,
-    };
-    named || e.children().any(|c| names_as_value(c, arm))
 }
 
 /// `t` with every `without A` written on it, `A` being the arm parameter `arm`, read as leaving out

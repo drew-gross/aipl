@@ -36,8 +36,6 @@ mod fold;
 pub use fold::{fold_constants_pinned, fold_matches_pinned, fold_matches_post_mono};
 
 mod fuse_chains_post_mono;
-mod specialize_case_arguments;
-pub use specialize_case_arguments::specialize_case_arguments_post_mono;
 mod fuse_in_place_maps;
 pub use fuse_in_place_maps::fuse_in_place_maps_post_mono;
 mod decide_early;
@@ -4068,7 +4066,7 @@ fn normalize(f: &Function) -> Result<Generic, Error> {
     // Every declared type parameter must appear in a parameter or in the return
     // type, or nothing at a call could ever say what it is. One that only the
     // return type mentions is taken from where the call's result goes.
-    for tp in &f.sig.type_vars {
+    for tp in f.sig.type_vars.iter().filter(|tp| tp.bound != Bound::Arm) {
         let in_return = f
             .sig
             .return_ty

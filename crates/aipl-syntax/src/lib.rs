@@ -676,6 +676,10 @@ pub mod ast {
         /// the signature (`f: () !E -> T`) and the function itself (`!E`) name it, and each
         /// call settles it to the effects of the functions given for it.
         Effects,
+        /// One case of a variant, written `<A: arm of V>`: not a type but a value the call
+        /// supplies as a type argument, the case the function is about. A signature keeps it among
+        /// its type variables, after the others, so a copy is made for each case it is called with.
+        Arm,
     }
 
     impl Bound {
@@ -702,6 +706,7 @@ pub mod ast {
                 Bound::Variant => "variant",
                 Bound::Cases => "cases",
                 Bound::Effects => "effects",
+                Bound::Arm => "arm",
             }
         }
 
@@ -718,6 +723,8 @@ pub mod ast {
                 Bound::Any => true,
                 // A refinement parameter is not a type, so no type satisfies it.
                 Bound::Cases | Bound::Effects => false,
+                // A case, not a type: it is checked where it is written.
+                Bound::Arm => true,
                 Bound::Ord => matches!(
                     ty,
                     Type::Primitive(p)

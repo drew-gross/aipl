@@ -27,7 +27,7 @@
             <a class="anchor" href="#item-is_not_case">is_not_case</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn is_not_case&#60;V: variant&#62;(self: V, A: Case&#60;V without A&#62;) -&#62; bool</code></pre>
+          <pre class="signature"><code>pub fn is_not_case&#60;V: variant&#62;(self: V) -&#62; bool</code></pre>
 
           <div class="doc"><p>Whether <code>self</code> is a case other than the one <code>A</code> stands for, whatever its payload. The case is written as a type argument, a constructor name payload-carrying or not: <code>shape.is_not_case::&lt;Circle&gt;()</code>.</p><p>See <code>is_case</code> for the question itself.</p></div>
 

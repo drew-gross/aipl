@@ -129,6 +129,11 @@ struct Table {
 /// Monomorphization names those variables its own way, so a type mentioning one cannot be substituted there.
 pub const ANONYMOUS_ANY: &str = "any$";
 
+/// The name an arm parameter's entry among a call's type arguments goes by while the call is being
+/// typed: an application of it to the parameter's slot and the variant it is a case of, which
+/// becomes the case itself once the slot is settled.
+const ARM_ENTRY: &str = "$arm";
+
 /// A generic instance's name (`Box$i64`) -> the template and arguments it is the application of.
 pub type Instances = HashMap<String, (String, Vec<Ty>)>;
 
@@ -553,6 +558,7 @@ impl Table {
                     Ord::Var(_) => PinnedOrder::Unordered,
                 },
             ),
+            It::Gen(base, args) if base == ARM_ENTRY => self.resolved_arm(&args[0], &args[1]),
             It::Gen(base, args) => {
                 let args: Vec<Ty> = args.iter().map(|a| self.resolve_or(a, unknown)).collect();
                 if args.iter().any(Ty::mentions_var) {
@@ -585,6 +591,40 @@ impl Table {
                     PinnedOrder::Unordered,
                 ),
             },
+        }
+    }
+
+    /// The type argument an arm parameter's entry stands for: the case its `slot` settled to (the
+    /// variant's cases less the ones the slot lists), or, when the slot was settled to this
+    /// function's own arm parameter, that parameter. A case is written as its name. A parameter
+    /// that stands for no single case (one inferred from an argument that is the whole variant, or
+    /// from several of its cases) is `()`: a body reading it as a value has no tag to read.
+    fn resolved_arm(&self, slot: &It, variant: &It) -> Ty {
+        let It::Named(slot) = slot else {
+            unreachable!("an arm entry names its slot");
+        };
+        let Some(Some(others)) = self.case_slots.get(slot) else {
+            return Ty::Unit;
+        };
+        if let [own] = others.as_slice() {
+            if let Some(own) = own.strip_prefix('$') {
+                return Ty::Var(own.to_string());
+            }
+        }
+        let variant = match self.shallow(variant) {
+            It::Named(v) | It::Gen(v, _) => v,
+            _ => return Ty::Unit,
+        };
+        let cases = self
+            .variant_cases
+            .get(variant.split('$').next().unwrap_or(&variant));
+        match cases.map(|cs| {
+            cs.iter()
+                .filter(|c| !others.contains(c))
+                .collect::<Vec<_>>()
+        }) {
+            Some(left) if left.len() == 1 => Ty::Named(left[0].clone()),
+            _ => Ty::Unit,
         }
     }
 
@@ -838,6 +878,13 @@ struct Pinner<'a> {
     /// arguments have said what the variant is refined to: fixing it earlier would take the
     /// refinement from the arguments.
     written_variants: Vec<(It, It, Span)>,
+    /// The arm parameters of the function being typed, with the variant each is a case of: the
+    /// name of one written as a call's type argument hands that call this function's own case.
+    arm_names: HashMap<String, String>,
+    /// Set while a call is typed against the form of a builtin that its receiver picks (the dict
+    /// form of `collect_arms`): the type arguments written are those of the array form, so they
+    /// are all arms, whatever type parameters the form has of its own.
+    explicit_arms_only: bool,
     /// Generic variant constructions, whose type arguments must come from their payload, the
     /// expected type or an annotation.
     variant_constructions: Vec<Construction>,
@@ -1343,6 +1390,8 @@ fn pinner_for<'a>(
         constructions: Vec::new(),
         arm_slots: Vec::new(),
         written_variants: Vec::new(),
+        arm_names: HashMap::new(),
+        explicit_arms_only: false,
         variant_constructions: Vec::new(),
         own_bounds: type_vars
             .iter()
@@ -1483,6 +1532,30 @@ fn pin_function_in(p: &mut Pinner<'_>, decls: &Decls, f: &Function) -> Res<TFunc
         p.case_names.insert(name.clone(), format!("${name}"));
         p.domains.insert(format!("${name}"), variant);
     }
+    p.arm_names = f.sig.arm_params.iter().cloned().collect();
+    // An arm parameter is a type argument, and a body that names it as a value reads the case it
+    // stands for: a `Case` of the variant less the case itself.
+    for (arm, of) in &f.sig.arm_params {
+        let variant = if f.sig.type_vars.iter().any(|t| t.name == *of) {
+            Type::TypeVar(of.clone())
+        } else {
+            Type::Named(of.clone())
+        };
+        let written = Type::Case(Box::new(Type::Without(
+            Box::new(variant),
+            aipl_syntax::ast::Exclusion::NamedCase(arm.clone()),
+        )));
+        let ty = p.lower(&written, &none, &f.name.span)?;
+        p.env.insert(
+            arm.clone(),
+            Binding {
+                ty,
+                mutable: false,
+                binder: None,
+                cell: false,
+            },
+        );
+    }
     let mut param_tys = Vec::new();
     for param in &f.sig.params {
         let ty = p.lower(&param.ty, &none, &f.name.span)?;
@@ -1597,6 +1670,15 @@ fn pin_function_in(p: &mut Pinner<'_>, decls: &Decls, f: &Function) -> Res<TFunc
         type_vars.push(TTypeParam {
             name: format!("{ANONYMOUS_ANY}{n}"),
             bound: aipl_syntax::ast::Bound::Any,
+            default: None,
+            name_span: Default::default(),
+        });
+    }
+    // Each arm parameter is a type argument after those: the case a call is about.
+    for (arm, _) in &f.sig.arm_params {
+        type_vars.push(TTypeParam {
+            name: arm.clone(),
+            bound: aipl_syntax::ast::Bound::Arm,
             default: None,
             name_span: Default::default(),
         });
@@ -2037,6 +2119,16 @@ impl Pinner<'_> {
 
     fn fresh(&mut self) -> It {
         self.table.fresh(Kind::Any)
+    }
+
+    /// The variant `of` a function's arm parameter is a case of, as a type.
+    fn lower_own_variant(&mut self, of: &str, span: &Span) -> Res<It> {
+        let written = if self.own_bounds.contains_key(of) {
+            Type::TypeVar(of.to_string())
+        } else {
+            Type::Named(of.to_string())
+        };
+        self.lower(&written, &HashMap::new(), span)
     }
 
     /// A written type as an inference type; `args` says what each of a callee's type variables is
@@ -4524,6 +4616,7 @@ impl Pinner<'_> {
         }
         // `f::<u8>(x)`: the written type arguments are the variables' types.
         let mut written_arms: Vec<(String, It)> = Vec::new();
+        let mut forwarded_arms: Vec<(String, String)> = Vec::new();
         if let Some(written) = self.explicit_args.take() {
             let mut given = written;
             if sig.arm_params.is_empty() {
@@ -4535,24 +4628,36 @@ impl Pinner<'_> {
             // determines, when the list is the short one), then the arm parameters.
             let determined: Vec<&String> = sig.arm_params.iter().map(|(_, of)| of).collect();
             let all = given.len() == sig.type_vars.len() + sig.arm_params.len();
+            let arms_only = std::mem::take(&mut self.explicit_arms_only);
             let listed: Vec<usize> = (0..sig.type_vars.len())
                 .filter(|i| {
-                    sig.arm_params.is_empty()
-                        || all
-                        || !determined.contains(&&sig.type_vars[*i].name)
+                    !arms_only
+                        && (sig.arm_params.is_empty()
+                            || all
+                            || !determined.contains(&&sig.type_vars[*i].name))
                 })
                 .collect();
             for (slot, ty) in given.iter().enumerate() {
-                let ty = self.lower(ty, &HashMap::new(), span)?;
                 match listed.get(slot) {
                     Some(i) if sig.arm_params.is_empty() || slot < listed.len() => {
+                        let ty = self.lower(ty, &HashMap::new(), span)?;
                         self.agree(&type_args[*i], &ty).or_else(|m| {
                             reject(format!("the type argument does not fit ({m})"), span)
                         })?;
                     }
                     _ => {
                         let arm = &sig.arm_params[slot - listed.len()];
-                        written_arms.push((arm.0.clone(), ty));
+                        match ty {
+                            // This function's own arm parameter: the case it is about is the
+                            // case the call is about.
+                            Type::TypeVar(n) | Type::Named(n) if self.arm_names.contains_key(n) => {
+                                forwarded_arms.push((arm.0.clone(), n.clone()));
+                            }
+                            _ => {
+                                let ty = self.lower(ty, &HashMap::new(), span)?;
+                                written_arms.push((arm.0.clone(), ty));
+                            }
+                        }
                     }
                 }
             }
@@ -4625,6 +4730,23 @@ impl Pinner<'_> {
                     .case_slots
                     .insert(names[&arm].clone(), Some(members));
             }
+            for (arm, own) in std::mem::take(&mut forwarded_arms) {
+                let of = &sig
+                    .arm_params
+                    .iter()
+                    .find(|(a, _)| *a == arm)
+                    .expect("an arm parameter")
+                    .1;
+                if let Some(i) = sig.type_vars.iter().position(|tp| tp.name == *of) {
+                    let own_variant = self.arm_names[&own].clone();
+                    let base = self.lower_own_variant(&own_variant, span)?;
+                    self.written_variants
+                        .push((type_args[i].clone(), base, span.clone()));
+                }
+                self.table
+                    .case_slots
+                    .insert(names[&arm].clone(), Some(vec![format!("${own}")]));
+            }
             Some(std::mem::replace(&mut self.case_names, names))
         };
         let before = std::mem::replace(&mut self.instantiating, true);
@@ -4645,11 +4767,29 @@ impl Pinner<'_> {
             Ok((ptys, ret))
         })();
         self.instantiating = before;
+        // Each arm parameter is a type argument after the others: the case it settles to, read
+        // once the body is done and every call has had its say (see `Table::resolved_arm`).
+        let arm_entries: Vec<It> = sig
+            .arm_params
+            .iter()
+            .filter_map(|(arm, of)| {
+                let slot = self.case_names.get(arm)?.clone();
+                let variant = match sig.type_vars.iter().position(|tp| tp.name == *of) {
+                    Some(i) => type_args[i].clone(),
+                    None => It::Named(of.clone()),
+                };
+                Some(It::Gen(
+                    ARM_ENTRY.to_string(),
+                    vec![It::Named(slot), variant],
+                ))
+            })
+            .collect();
         if let Some(names) = saved_names {
             self.case_names = names;
         }
         let (ptys, ret) = lowered?;
         type_args.extend(std::mem::take(&mut self.anonymous_vars));
+        type_args.extend(arm_entries);
         Ok((ptys, ret, type_args))
     }
 
@@ -6580,14 +6720,20 @@ impl Pinner<'_> {
         // than the one named.
         let mut emitted = callee.clone();
         let arity = match callee {
-            Callee::Filter | Callee::CollectArms => Some(2),
-            Callee::CollectOk => Some(1),
+            Callee::Filter => Some(2),
+            Callee::CollectArms | Callee::CollectOk => Some(1),
             _ => None,
         };
         if arity == Some(args.len()) {
-            let receiver = self.expr(&args[0])?;
+            // The type arguments written belong to this call, not to a call in the receiver.
+            let pending = self.explicit_args.take();
+            let receiver = self.expr(&args[0]);
+            self.explicit_args = pending;
+            let receiver = receiver?;
             if let Some((form, shaped)) = self.collection_form(callee, &receiver.ty, &sig) {
                 (emitted, sig) = (form, shaped);
+                self.explicit_arms_only =
+                    *callee == Callee::CollectArms && self.explicit_args.is_some();
             }
         }
         // `(row, column).is_in_bounds_of(grid)`, and `grid.try_set((row, column), value)`.
@@ -6630,6 +6776,15 @@ impl Pinner<'_> {
                 }
                 _ => {}
             }
+        }
+        // A case handed over as an argument, where the function takes it as a type argument.
+        if !sig.arm_params.is_empty() && args.len() == sig.params.len() + 1 {
+            return reject(
+                "the case has to be written as a type argument, as in \
+                 `x.as_case::<Circle>()` — a value of type `Case<..>` does not say which case \
+                 it holds until run time, so the result could not be typed by it",
+                &args[args.len() - 1].span,
+            );
         }
         if sig.params.len() != args.len() {
             return reject(
@@ -7571,6 +7726,16 @@ fn case_domains(sig: &aipl_syntax::ast::Signature) -> Result<HashMap<String, Str
     }
     if let Some(r) = &sig.return_ty {
         walk(r, &sig.case_params, &sig.arm_params, &mut out);
+    }
+    // An arm parameter names the variant it is a case of in its own declaration, so the signature
+    // need not write `without` on it.
+    for (arm, of) in &sig.arm_params {
+        let domain = if sig.type_vars.iter().any(|t| t.name == *of) {
+            format!("<{of}>")
+        } else {
+            of.clone()
+        };
+        out.entry(arm.clone()).or_insert(domain);
     }
     for name in &sig.case_params {
         if !out.contains_key(name) {

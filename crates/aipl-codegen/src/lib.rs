@@ -3708,13 +3708,6 @@ fn lower_program(
     // instances and a second crop of bindings only one branch reads — and the
     // passes feed each other here exactly as they do before mono.
     let post_mono: Vec<Pass<aipl_mono::MonoProgram>> = vec![
-        // A call that hands a function a case written in source calls a copy of it for that case,
-        // so the comparison against the case is against a literal the passes below fold. First:
-        // the copies are what the inlining below then sees.
-        Pass::whole_program("specialize_case_arguments_post_mono", {
-            let entry_set = entry_set.clone();
-            move |program| aipl_mono::specialize_case_arguments_post_mono(program, &entry_set)
-        }),
         // A `count` compared against a bound, as the loop that ends once the comparison is
         // settled. First: any other inlining would hide the call.
         Pass::whole_program("decide_early_post_mono", {

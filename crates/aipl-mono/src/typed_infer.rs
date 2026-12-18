@@ -775,6 +775,18 @@ impl Mono<'_> {
             next += 1;
         }
         let mut body = expanded.map_types(&mut |t| concrete(t))?;
+        // An arm parameter the body reads as a value is the tag of the case this instance was made
+        // for.
+        for arm in source
+            .sig
+            .type_vars
+            .iter()
+            .filter(|t| t.bound == aipl_syntax::ast::Bound::Arm)
+        {
+            if let Some(Type::Named(case)) = type_args.get(&arm.name) {
+                self.read_arm_as_tag(&mut body, &arm.name, case);
+            }
+        }
         let mut has_rope = false;
         body.walk(&mut |n| {
             has_rope |= matches!(&n.kind, TExprKind::Call { callee: Callee::RopeStr, args, .. } if args.len() == 2);
@@ -1117,6 +1129,25 @@ impl Mono<'_> {
             && receiver
                 .and_then(|t| concrete(t))
                 .is_some_and(|t| self.fn_field_ret(&t.to_type(), name).is_some())
+    }
+
+    /// `body` with each read of the arm parameter `arm` the tag of `case`, in the variant the read's
+    /// type is a `Case` of.
+    fn read_arm_as_tag(&self, body: &mut TExpr<ConcreteType>, arm: &str, case: &str) {
+        if let (TExprKind::Ident(n), ConcreteType::Case(variant)) = (&body.kind, &body.ty) {
+            if n == arm {
+                let tag = self
+                    .variants
+                    .get(variant)
+                    .or_else(|| self.syn_variants.get(variant))
+                    .and_then(|cases| cases.iter().position(|(c, _)| c == case));
+                if let Some(tag) = tag {
+                    body.kind = TExprKind::Int(tag as i64);
+                }
+                return;
+            }
+        }
+        crate::typed_util::each_child_mut(body, &mut |c| self.read_arm_as_tag(c, arm, case));
     }
 
     /// The tag of the case a constructor reference names (`__ctor$V$C` or `C@V`), when `ty` is the
