@@ -619,6 +619,7 @@ case_tests! {
     cases_optimizations_builds_into_struct_stays_in_place = "cases/optimizations/builds_into_struct_stays_in_place",
     cases_optimizations_cached_nullary_functions = "cases/optimizations/cached_nullary_functions",
     cases_optimizations_cartesian_product_loop_fusion = "cases/optimizations/cartesian_product_loop_fusion",
+    cases_optimizations_case_argument_specialized = "cases/optimizations/case_argument_specialized",
     cases_optimizations_const_array_literal = "cases/optimizations/const_array_literal",
     cases_optimizations_const_fold = "cases/optimizations/const_fold",
     cases_optimizations_const_fold_saturating = "cases/optimizations/const_fold_saturating",

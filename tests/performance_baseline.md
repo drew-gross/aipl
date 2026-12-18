@@ -55,6 +55,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/builds_into_struct_stays_in_place | 4 | 256 | 64 | 2894 | 5708 |
 | tests/cases/optimizations/cached_nullary_functions | 5 | 2592 | 1640 | 13411 | 5824 |
 | tests/cases/optimizations/cartesian_product_loop_fusion | 5 | 147 | 387 | 1306 | 2600 |
+| tests/cases/optimizations/case_argument_specialized | 4 | 162 | 162 | 511 | 1876 |
 | tests/cases/optimizations/const_array_literal | 52 | 3354 | 3354 | 10555 | 19408 |
 | tests/cases/optimizations/const_fold | 0 | 0 | 0 | 150 | 756 |
 | tests/cases/optimizations/count_fusion | 51 | 4874 | 4874 | 19592 | 16732 |

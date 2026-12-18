@@ -1,0 +1,33 @@
+# A function that takes the case it is about as a type argument (`is_case::<Square>()`) is called
+# through a copy made for that case, so its comparison is against a literal. The report pins that
+# the function itself is no longer in the program, only the copy for the case written.
+
+import { count_if, is_case, is_not_case, print } from builtins;
+
+variant Shape = Circle(r: i64) | Square(side: i64) | Dot
+
+fn main() !prints {
+    print(`{[Dot, Square(1), Circle(2)].count_if(|x| x.is_case::<Square>())}`);
+    print(`{[Dot, Square(1), Circle(2)].count_if(|x| x.is_not_case::<Square>())}`);
+}
+--- stdout ---
+1
+2
+--- report ---
+allocations       4
+deallocations     4
+reallocations     0
+bytes allocated   162
+peak live bytes   162
+instructions      511
+binary size       3208 bytes (code 1876, data 1, metadata 1331)
+
+function                          calls  code bytes
+__builtin_is_case$Shape$c1_1          6          28
+__to_str_u64                          2         200
+aipl_array_dec                        2    external
+aipl_array_new                        2    external
+aipl_shim_get                         2    external
+aipl_u64_len                          4    external
+aipl_write_u64                        2    external
+main                                  1        1648

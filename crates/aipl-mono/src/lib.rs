@@ -36,6 +36,8 @@ mod fold;
 pub use fold::{fold_constants_pinned, fold_matches_pinned, fold_matches_post_mono};
 
 mod fuse_chains_post_mono;
+mod specialize_case_arguments;
+pub use specialize_case_arguments::specialize_case_arguments_post_mono;
 mod fuse_in_place_maps;
 pub use fuse_in_place_maps::fuse_in_place_maps_post_mono;
 mod decide_early;
