@@ -2578,6 +2578,10 @@ fn name_atom(self: W) -> WDoc!FmtError {
             doc: Concat([Text(n.text), typed.doc, call_arg_list(args.docs, hug)]),
         });
     };
+    // A name written with type arguments and no call is a function value.
+    if (n.w.peek_text() == "::") {
+        return ok(WDoc { w: typed.w, doc: Concat([Text(n.text), typed.doc]) });
+    };
     if (n.w.peek_text() == "{") { return n.w.bump().w.struct_atom(n.text); };
     ok(WDoc { w: n.w, doc: Text(n.text) })
 }

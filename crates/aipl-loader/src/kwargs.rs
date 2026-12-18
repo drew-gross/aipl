@@ -1080,6 +1080,54 @@ impl Expander {
                 self.case_from_type_argument = true;
                 return self.expand_expr(&call, locals);
             }
+            // `is_case::<Square>` written as a value: a function named with its type arguments. A
+            // function value is a single address, so the name becomes the lambda
+            // `|a| is_case::<Square>(a)`, whose parameter types come from where it is passed and
+            // whose call is instantiated with those arguments.
+            ExprKind::TypeArgs(x, tys)
+                if matches!(&x.kind, ExprKind::Ident(name)
+                    if !locals.contains(name) && self.fns.contains_key(name.as_str())) =>
+            {
+                let ExprKind::Ident(name) = &x.kind else {
+                    unreachable!("matched above")
+                };
+                let info = &self.fns[name.as_str()];
+                if !info.kw.is_empty() {
+                    return Err(Error::at(
+                        format!(
+                            "{} has keyword parameters, so it cannot be passed as a \
+                             function value",
+                            describe(name)
+                        ),
+                        e.span.clone(),
+                    ));
+                }
+                let arity = info.positional.len();
+                let params: Vec<LambdaParam> = (0..arity)
+                    .map(|_| LambdaParam {
+                        name: self.names.temp("argument"),
+                        ty: None,
+                        span: x.span.clone(),
+                    })
+                    .collect();
+                let arguments = params
+                    .iter()
+                    .map(|p| Expr::new(ExprKind::Ident(p.name.clone()), x.span.clone()))
+                    .collect();
+                let call = Expr::new(
+                    ExprKind::Call(Callee::resolve(name.clone()), arguments, false),
+                    x.span.clone(),
+                );
+                let typed = Expr::new(
+                    ExprKind::TypeArgs(Box::new(call), tys.clone()),
+                    x.span.clone(),
+                );
+                let lambda = Expr {
+                    kind: ExprKind::Lambda(params, Box::new(typed), Vec::new()),
+                    ..e.clone()
+                };
+                return self.expand_expr(&lambda, locals);
+            }
             ExprKind::TypeArgs(x, tys) => {
                 ExprKind::TypeArgs(Box::new(self.expand_expr(x, locals)?), tys.clone())
             }

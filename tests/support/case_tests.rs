@@ -963,6 +963,7 @@ case_tests! {
     cases_variants_boxed_match_arm_payload = "cases/variants/boxed_match_arm_payload",
     cases_variants_case_field_by_index = "cases/variants/case_field_by_index",
     cases_variants_case_fields = "cases/variants/case_fields",
+    cases_variants_case_function_value = "cases/variants/case_function_value",
     cases_variants_case_name = "cases/variants/case_name",
     cases_variants_case_parameter = "cases/variants/case_parameter",
     cases_variants_case_type = "cases/variants/case_type",

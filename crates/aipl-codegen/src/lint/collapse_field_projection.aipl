@@ -18,8 +18,8 @@
 # would replace.
 #
 # When the call has no arguments but the member, the lambda only forwards it and the advice passes
-# the
-# function by name (`assigns$kind$lhs.any(is_empty)`).
+# the function by name (`assigns$kind$lhs.any(is_empty)`), with the type arguments it was called
+# with (`assigns$kind.count_if(is_case::<Spread>)`).
 #
 # The hit points at the receiver, a short span that begins on the line an `#[allow]` goes on.
 
@@ -37,8 +37,18 @@ import {
     logical_or as ||,
 } from builtins;
 import { All, Any, Builtin, CountIf } from "../builtin_table.aipl";
-import { Call, Expr, Field, Ident, Lambda, synthesized_name, written } from "../expr.aipl";
+import {
+    Call,
+    Expr,
+    Field,
+    Ident,
+    Lambda,
+    TypeArgs,
+    synthesized_name,
+    written,
+} from "../expr.aipl";
 import { is_operator_name } from "../is_operator_name.aipl";
+import { type_text } from "../ty.aipl";
 import { operand_text } from "./expr_text.aipl";
 import { mentions_any } from "./field_uses.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
@@ -52,7 +62,14 @@ pub fn collapse_field_projection(self: Call) -> LintHit? {
     if (![Any, All, CountIf].contains(collapse)) { return none; };
     let Lambda([parameter], body, []) = argument.kind else { return none; };
     if (parameter.ty.is_some()) { return none; };
-    let Call(spelled, arguments, _, _) = body.kind.as_case::<Call>()?;
+    // The call may carry the type arguments it was written with: `a.kind.is_case::<Spread>()`.
+    let call = if (let TypeArgs(typed, _) = body.kind) { typed } else { body };
+    let type_arguments = if (let TypeArgs(_, types) = body.kind) {
+        `::<{types$type_text().join(sep=", ")}>`
+    } else {
+        ""
+    };
+    let Call(spelled, arguments, _, _) = call.kind.as_case::<Call>()?;
     let name = spelled.written()?;
     let target = arguments.first()?;
     let steps = target.member_steps(parameter.synthesized_name())?;
@@ -64,7 +81,11 @@ pub fn collapse_field_projection(self: Call) -> LintHit? {
     some(unfilled(
         collapse,
         `the lambda reads a member of each element before using it — project it first, write "{receiver.operand_text()}{steps.join()}.`,
-        if (arguments.drop_first().is_empty()) { `({name})"` } else { `(|..| ..)"` },
+        if (arguments.drop_first().is_empty()) {
+            `({name}{type_arguments})"`
+        } else {
+            `(|..| ..)"`
+        },
         target.span,
     ))
 }.test({
@@ -81,6 +102,13 @@ pub fn collapse_field_projection(self: Call) -> LintHit? {
         "collapse_field_projection",
     )?.shown() == [
         `the lambda reads a member of each element before using it — project it first, write "xs$kind.All(g)"`,
+    ]);
+    // The type arguments the call was written with go with the name.
+    assert(lint_with_unfilled(
+        "variant V = P(i64) | Q struct W { v: V } fn f(ws: W[]) -> u64 { ws.count_if(|w| w.v.is_case::<P>()) }",
+        "collapse_field_projection",
+    )?.shown() == [
+        `the lambda reads a member of each element before using it — project it first, write "ws$v.CountIf(is_case::<P>)"`,
     ]);
     assert(lint_with_unfilled(
         "struct A { kind: i64 } fn f(xs: A[]) -> u64 { xs.count_if(|a| a.kind.g()) }",

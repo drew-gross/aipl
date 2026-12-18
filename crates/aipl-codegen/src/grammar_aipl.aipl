@@ -1340,6 +1340,14 @@ fn expressions() -> Production<AiplTok, Ast>[] {
             Many(Named("ty"), min=1, sep=Lit(","), trailing_sep=false, nested_in=ANGLES),
             nest("(", Named("args"), ")", LOOSE),
         ]),
+        // `name::<A, B>` — the same function named without calling it: a function value
+        // with its type arguments written out. It comes after the call so that `(` after the
+        // angles still makes a call.
+        Then([
+            Term(Name),
+            Lit("::"),
+            Many(Named("ty"), min=1, sep=Lit(","), trailing_sep=false, nested_in=ANGLES),
+        ]),
         Then([Term(Name), nest("(", Named("args"), ")", LOOSE)]),
         Then([Term(Name), Many(Named("field_init"), sep=Lit(","), nested_in=BRACES, spaced=true)]),
         Term(Name),
@@ -1912,6 +1920,17 @@ fn lower_atom(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             // of the three name forms was written.
             match (toks) {
                 [_, "::", ..] => {
+                    // The call's own tokens end in its `)`; a function value written with
+                    // type arguments has only the angles after the name.
+                    if (toks.last() != some(")")) {
+                        return ok(AExpr(at(
+                            TypeArgs(
+                                at(UnresolvedName(head), tsp).named_at(tsp),
+                                kids.try_map(|k| as_ty(k, sp))?,
+                            ),
+                            sp,
+                        )));
+                    };
                     let TypedCall { tys, args } = typed_call(kids, sp)?;
                     ok(AExpr(at(
                         TypeArgs(
@@ -5182,6 +5201,9 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
     assert(expr_dump("f::<u8>(x)") == "f::<u8>(x)");
     assert(expr_dump("xs.g::<u8, str>(1)") == "xs.g::<u8, str>(1)");
     assert(expr_dump("f::<u8[]>()") == "f::<u8[]>()");
+    // Without a call it is a function value: the name and its type arguments.
+    assert(expr_dump("f::<u8>") == "f::<u8>");
+    assert(expr_dump("xs.count_if(is_case::<Square>)") == "xs.count_if(is_case::<Square>)");
     // A comparison is still a comparison.
     assert(expr_dump("a < b") == "a < b");
     assert(expr_dump("true") == "true");

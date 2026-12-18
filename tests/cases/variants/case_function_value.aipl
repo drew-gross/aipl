@@ -1,0 +1,22 @@
+import { count_if, equal as ==, is_case, is_not_case } from builtins;
+
+variant Shape = Circle(r: i64) | Square(side: i64) | Dot
+
+struct Tagged { name: str, shape: Shape }
+
+# `name::<T>` without a call is the function with its type arguments written, passed as a value.
+# It is the lambda `|shape| shape.is_case::<Square>()`, with the parameter typed from where it is
+# passed.
+fn squares(shapes: Shape[]) -> u64 { shapes.count_if(is_case::<Square>) }.test({
+    assert(squares([Circle(1), Square(2), Dot, Square(3)]) == 2);
+    assert(squares([]) == 0);
+})
+
+fn others(shapes: Shape[]) -> u64 { shapes.count_if(is_not_case::<Square>) }.test({
+    assert(others([Circle(1), Square(2), Dot]) == 2);
+})
+
+// It is an ordinary argument, so a step can read the field it is applied to.
+fn dots(tagged: Tagged[]) -> u64 { tagged$shape.count_if(is_case::<Dot>) }.test({
+    assert(dots([Tagged { name: "a", shape: Dot }, Tagged { name: "b", shape: Circle(1) }]) == 1);
+})

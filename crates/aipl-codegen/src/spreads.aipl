@@ -194,7 +194,7 @@ fn cheap_len(self: Expr) -> Expr? {
     match (self.kind) {
         UnresolvedName(..) => some(length),
         Field(..) => if (self.is_name_path()) { some(length) } else { none },
-        ArrayLit(elements) => if (elements.any(|element| element.kind.is_case::<Spread>())) {
+        ArrayLit(elements) => if (elements$kind.any(is_case::<Spread>)) {
             none
         } else {
             some(at(Num(elements.len().narrow()?), self.span))
@@ -373,10 +373,7 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     // How much `rest` adds: one per plain element, the operand's length per spread, summed left to
     // right onto the constant. A bare literal, not a conversion: this only runs for a literal that
     // has a spread, so the count is always summed with at least one length and flexes to its type.
-    mut extra = at(
-        Num(rest.count_if(|element| element.kind.is_not_case::<Spread>()).narrow().value_or(0)),
-        span,
-    );
+    mut extra = at(Num(rest$kind.count_if(is_not_case::<Spread>).narrow().value_or(0)), span);
     for (let element : rest) {
         let Spread(operand) = element.kind else { continue; };
 
@@ -437,10 +434,7 @@ fn in_place_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
         at(Assign(acc_ref, call, next), place)
     };
 
-    mut room = at(
-        Num(rest.count_if(|element| element.kind.is_not_case::<Spread>()).narrow().value_or(0)),
-        span,
-    );
+    mut room = at(Num(rest$kind.count_if(is_not_case::<Spread>).narrow().value_or(0)), span);
     for (let element : rest) {
         let Spread(operand) = element.kind else { continue; };
         if (let some(length) = operand.max_len()) {
@@ -505,7 +499,7 @@ fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, number: u64) 
     let some(head) = inits.first() else { return none; };
     let Spread(base) = head.value.kind.as_case::<Spread>()?;
     let some(StructFields { names, generic }) = structs.get(name) else { return none; };
-    if (inits.count_if(|init| init.value.kind.is_case::<Spread>()) != 1) { return none; };
+    if (inits$value$kind.count_if(is_case::<Spread>) != 1) { return none; };
     let binding = `{SPREAD_BASE_PREFIX}{number}`;
     let base_ref = at(UnresolvedName(binding), head.value.span);
     let given = inits[1..];
@@ -565,7 +559,7 @@ fn desugared(self: Expr, structs: #{str: StructFields}, used: Counts) -> Desugar
     }
     let rebuilt = opened.with_subexprs(children);
     match (rebuilt.kind) {
-        ArrayLit(elements) => if (elements.any(|element| element.kind.is_case::<Spread>())) {
+        ArrayLit(elements) => if (elements$kind.any(is_case::<Spread>)) {
             Desugared {
                 expr: Expr { ..rebuilt, kind: array_spread(elements, rebuilt.span, counts.arrays) },
                 next: Counts { ..counts, arrays: counts.arrays + 1 },
@@ -573,7 +567,7 @@ fn desugared(self: Expr, structs: #{str: StructFields}, used: Counts) -> Desugar
         } else {
             Desugared { expr: rebuilt, next: counts }
         },
-        SetLit(elements, order) => if (elements.any(|element| element.kind.is_case::<Spread>())) {
+        SetLit(elements, order) => if (elements$kind.any(is_case::<Spread>)) {
             Desugared {
                 expr: Expr { ..rebuilt, kind: set_spread(elements, order, rebuilt.span) },
                 next: counts,
