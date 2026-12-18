@@ -639,7 +639,7 @@ skills:
   make a "likely reruns" skill that describes when to preemptively run which tests to refill and avoid extra runs of handoff (note: better caching may make this partly unnecessary)
 
 lint:
-  max.is_some_and(|m| m == 1) should lint to max == some(1)
+  max.is_some_and(|m| m == 1) should lint to max == some(1). Also just get rid of is_some_and maybe? x.is_some_and(foo) -> x$foo() == some(true)
   lint against spreading an array literal #{..[1,2,3], 4} is weird
   do linting before lowering template literals to TemplateConcat calls
   some lints would work better if they knew whether an identifier was a type or a variable
@@ -777,6 +777,7 @@ design:
   apis should express intent
 
 optimizations:
+  inline more when consumer would cancel a constructor
   more aggresive const folding for e.g. no-arg-no-effect functions that build tables.
   loop merge: when two producers are compared for equality, it should generate one item from each producer, compare, discard, and move on to the next (or return immediately if not equal)
   with_capacity should do better pre-allocation (not 8 bytes)

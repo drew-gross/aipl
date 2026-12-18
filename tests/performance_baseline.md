@@ -20,11 +20,11 @@ cargo test --test cases -- --ignored refresh_baseline
 | Test | allocations | bytes allocated | peak live bytes | instructions | code bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | crates/aipl-codegen/src/dedent | 11 | 872 | 128 | 17940 | 4640 |
-| crates/aipl-codegen/src/is_binary_operator | 247 | 227856 | 130944 | 2361225 | 188424 |
-| crates/aipl-codegen/src/is_operator_name | 245 | 224464 | 73136 | 2337358 | 190572 |
-| crates/aipl-codegen/src/is_step_or_compound_operator | 247 | 227496 | 67320 | 2324663 | 185028 |
+| crates/aipl-codegen/src/is_binary_operator | 249 | 231672 | 131984 | 2400440 | 189696 |
+| crates/aipl-codegen/src/is_operator_name | 247 | 228248 | 73664 | 2376347 | 191844 |
+| crates/aipl-codegen/src/is_step_or_compound_operator | 249 | 231312 | 67880 | 2363556 | 186300 |
 | crates/aipl-mono/src/builtin_measure | 0 | 0 | 0 | 86 | 384 |
-| crates/aipl-mono/src/builtin_parse_json | 2711 | 297634 | 23887 | 1859612 | 269608 |
+| crates/aipl-mono/src/builtin_parse_json | 2711 | 297634 | 23887 | 1859034 | 269268 |
 | crates/aipl-mono/src/builtin_tabulate | 117 | 8021 | 1578 | 24456 | 20440 |
 | tests/cases/arrays/extend/extend_reserves_once | 2 | 202 | 202 | 271 | 1372 |
 | tests/cases/arrays/extend/push_loop_reallocates | 2 | 50 | 290 | 695 | 1484 |
@@ -63,6 +63,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/counting_variant | 565 | 31404 | 24258 | 106106 | 11116 |
 | tests/cases/optimizations/counting_variant_not_fused | 16 | 1154 | 1154 | 2793 | 6908 |
 | tests/cases/optimizations/ctor_eq_unwrap | 54 | 3477 | 3477 | 7807 | 9980 |
+| tests/cases/optimizations/dict_lookup_consumed | 6 | 736 | 576 | 3828 | 15740 |
 | tests/cases/optimizations/filter_emptiness_fusion | 198 | 12412 | 6136 | 15047 | 9780 |
 | tests/cases/optimizations/filter_map_fusion | 15 | 395 | 14619 | 43539 | 4784 |
 | tests/cases/optimizations/fold_emptiness_and_index | 29 | 2146 | 2146 | 3083 | 11948 |

@@ -103,7 +103,7 @@
 use crate::passes::Scope;
 use std::collections::HashSet;
 
-use aipl_syntax::ast::ConcreteType;
+use aipl_syntax::ast::{ConcreteType, Primitive};
 use aipl_syntax::typed::{TExpr, TExprKind, TFieldInit, TMatchArm, TPattern};
 use aipl_syntax::Names;
 
@@ -180,21 +180,38 @@ fn rewrite(e: &Typed, limits: &Limits, names: &mut Names) -> Typed {
     each_child_mut(&mut out, &mut |child| {
         *child = rewrite(child, limits, names)
     });
-    match &out.kind {
-        TExprKind::Try(inner) if ends_in(inner, is_optional_or_result) => push_try(inner, &out),
+    if let Some(done) = eliminate(&out, limits, names) {
+        return done;
+    }
+    // A producer the pass cannot see into is opened up only when the pair then cancels; where
+    // it does not, the call stays as it was.
+    if let Some(opened) = expose_producers(&out, names) {
+        if let Some(done) = eliminate(&opened, limits, names) {
+            return done;
+        }
+    }
+    out
+}
+
+/// `out` with its eliminator cancelled against the constructors its operand ends in, or `None`
+/// when `out` is not an eliminator or its operand does not end in constructors the pass can push
+/// through.
+fn eliminate(out: &Typed, limits: &Limits, names: &mut Names) -> Option<Typed> {
+    Some(match &out.kind {
+        TExprKind::Try(inner) if ends_in(inner, is_optional_or_result) => push_try(inner, out),
         TExprKind::Match(scrutinee, arms)
             if ends_in(scrutinee, is_matchable)
                 && match_can_move(scrutinee, arms, limits, false) =>
         {
-            push_match(scrutinee, arms, &out, &|_| None, names)
+            push_match(scrutinee, arms, out, &|_| None, names)
         }
         TExprKind::Let(name, value, body, false) if ends_in(value, is_matchable) => {
-            match_through_binding(name, declared(&out), value, body, limits, names).unwrap_or(out)
+            return match_through_binding(name, declared(out), value, body, limits, names);
         }
         TExprKind::Field(base, field)
             if ends_in(base, is_struct) && field_can_move(base, field, limits) =>
         {
-            push_field(base, field, &out, limits)
+            push_field(base, field, out, limits)
         }
         TExprKind::Call {
             callee: op @ (Callee::Equal | Callee::NotEqual),
@@ -208,21 +225,181 @@ fn rewrite(e: &Typed, limits: &Limits, names: &mut Names) -> Typed {
             let (other, constructor) = match sides {
                 (None, Some(k)) => (&args[0], k),
                 (Some(k), None) => (&args[1], k),
-                _ => return out,
+                _ => return None,
             };
-            let unwrapped = unwrap_equality(
-                *op == Callee::Equal,
-                other,
-                constructor,
-                &out,
-                limits,
-                names,
-            );
+            let unwrapped =
+                unwrap_equality(*op == Callee::Equal, other, constructor, out, limits, names);
             // The `match` this built is an eliminator in its own right: give it
             // the same chance the walk gives one the program wrote.
             rewrite(&unwrapped, limits, names)
         }
-        _ => out,
+        _ => return None,
+    })
+}
+
+/// `out` with each native optional producer its eliminator's operand ends in written out as the
+/// constructors it builds, so [`eliminate`] can cancel against them: `get(d, k)` becomes
+/// `let slot = dict_slot(d, k); if slot != 0 { some(slot_value(slot)) } else { none }`. `None`
+/// when `out` is not an eliminator of an optional or has no such producer to open.
+///
+/// A producer builds its optional itself, in a stack slot, in both of its branches; opened up it
+/// is an `if` whose branches build `some` and `none` in the tree, where this pass can see them.
+/// The consumer of an optional is then one test and no stores, however it consumes it, and
+/// the same expansion serves every producer a row below names.
+fn expose_producers(out: &Typed, names: &mut Names) -> Option<Typed> {
+    let rebuilt = |kind: TExprKind<ConcreteType>| {
+        let mut opened = node(kind, out.ty.clone(), out);
+        opened.annotation = out.annotation.clone();
+        opened
+    };
+    Some(match &out.kind {
+        TExprKind::Try(inner) => rebuilt(TExprKind::Try(Box::new(open_leaves(inner, names)?))),
+        TExprKind::Match(scrutinee, arms) => rebuilt(TExprKind::Match(
+            Box::new(open_leaves(scrutinee, names)?),
+            arms.clone(),
+        )),
+        TExprKind::Let(name, value, body, false) => rebuilt(TExprKind::Let(
+            name.clone(),
+            Box::new(open_leaves(value, names)?),
+            body.clone(),
+            false,
+        )),
+        _ => return None,
+    })
+}
+
+/// `e` with each producer call at one of its leaves (see [`leaves`]) opened up, or `None` when it
+/// ends in none.
+fn open_leaves(e: &Typed, names: &mut Names) -> Option<Typed> {
+    let carried = |body: &Typed, names: &mut Names| open_leaves(body, names);
+    let kind = match &e.kind {
+        TExprKind::Let(n, v, body, mutable) => TExprKind::Let(
+            n.clone(),
+            v.clone(),
+            Box::new(carried(body, names)?),
+            *mutable,
+        ),
+        TExprKind::Assign(lhs, v, body) => {
+            TExprKind::Assign(lhs.clone(), v.clone(), Box::new(carried(body, names)?))
+        }
+        TExprKind::Seq(a, body) => TExprKind::Seq(a.clone(), Box::new(carried(body, names)?)),
+        TExprKind::If(c, t, f) => {
+            let (t2, f2) = (open_leaves(t, names), open_leaves(f, names));
+            if t2.is_none() && f2.is_none() {
+                return None;
+            }
+            TExprKind::If(
+                c.clone(),
+                Box::new(t2.unwrap_or_else(|| (**t).clone())),
+                Box::new(f2.unwrap_or_else(|| (**f).clone())),
+            )
+        }
+        TExprKind::Match(scrutinee, arms) => {
+            let opened: Vec<Option<Typed>> =
+                arms.iter().map(|a| open_leaves(&a.body, names)).collect();
+            if opened.iter().all(Option::is_none) {
+                return None;
+            }
+            TExprKind::Match(
+                scrutinee.clone(),
+                arms.iter()
+                    .zip(opened)
+                    .map(|(a, body)| Arm {
+                        body: body.unwrap_or_else(|| a.body.clone()),
+                        ..a.clone()
+                    })
+                    .collect(),
+            )
+        }
+        _ => return open_producer(e, names),
+    };
+    let mut out = node(kind, e.ty.clone(), e);
+    out.annotation = e.annotation.clone();
+    Some(out)
+}
+
+/// The constructors a native optional producer builds, as the `if` and `let` that build them in
+/// the tree, or `None` for a call that is not one the pass knows (or whose operands the rewrite
+/// could not read twice: see [`is_place`]).
+fn open_producer(call: &Typed, names: &mut Names) -> Option<Typed> {
+    let TExprKind::Call {
+        callee: Callee::Get,
+        type_args,
+        args,
+        ..
+    } = &call.kind
+    else {
+        return None;
+    };
+    let [dict, key] = args.as_slice() else {
+        return None;
+    };
+    // The address `dict_slot` finds points into the dict, so the dict has to still be there when
+    // the value is read: a variable or a field of one is, a temporary may not be.
+    if !is_place(dict) {
+        return None;
+    }
+    let ConcreteType::Optional(value) = &call.ty else {
+        return None;
+    };
+    let address = ConcreteType::Primitive(Primitive::U64);
+    let slot = names.group("slot");
+    let built = |kind: TExprKind<ConcreteType>, ty: ConcreteType| node(kind, ty, call);
+    let native = |callee: Callee, type_args: Vec<ConcreteType>, args: Vec<Typed>, ty| {
+        built(
+            TExprKind::Call {
+                callee,
+                type_args,
+                args,
+                method_style: false,
+            },
+            ty,
+        )
+    };
+    let found = native(
+        Callee::DictSlot,
+        type_args.clone(),
+        vec![dict.clone(), key.clone()],
+        address.clone(),
+    );
+    let at_slot = || built(TExprKind::Ident(slot.clone()), address.clone());
+    let present = native(
+        Callee::NotEqual,
+        Vec::new(),
+        vec![at_slot(), built(TExprKind::Int(0), address.clone())],
+        ConcreteType::Primitive(Primitive::Bool),
+    );
+    let hit = native(
+        Callee::Some,
+        Vec::new(),
+        vec![native(
+            Callee::SlotValue,
+            vec![(**value).clone()],
+            vec![at_slot()],
+            (**value).clone(),
+        )],
+        call.ty.clone(),
+    );
+    let branch = built(
+        TExprKind::If(
+            Box::new(present),
+            Box::new(hit),
+            Box::new(built(TExprKind::None, call.ty.clone())),
+        ),
+        call.ty.clone(),
+    );
+    Some(built(
+        TExprKind::Let(slot.clone(), Box::new(found), Box::new(branch), false),
+        call.ty.clone(),
+    ))
+}
+
+/// Whether `e` names storage that outlives its own evaluation: a variable, or a field of one.
+fn is_place(e: &Typed) -> bool {
+    match &e.kind {
+        TExprKind::Ident(name) => !is_variant_constructor(name),
+        TExprKind::Field(base, _) => is_place(base),
+        _ => false,
     }
 }
 
@@ -1030,6 +1207,121 @@ mod tests {
         };
         assert!(matches!(&t.kind, TExprKind::Ident(v) if v == "x"));
         assert!(matches!(&f.kind, TExprKind::Try(inner) if matches!(inner.kind, TExprKind::None)));
+    }
+
+    fn optional_of_u64() -> ConcreteType {
+        ConcreteType::Optional(Box::new(ConcreteType::Primitive(Primitive::U64)))
+    }
+
+    fn lookup(dict: Typed) -> Typed {
+        TExpr::new(
+            TExprKind::Call {
+                callee: Callee::Get,
+                type_args: Vec::new(),
+                args: vec![dict, id("k")],
+                method_style: false,
+            },
+            optional_of_u64(),
+            0..0,
+        )
+    }
+
+    /// The call the `slot` binding of an opened lookup is, and the `if` it tests the address with.
+    fn opened(out: &Typed) -> (&Callee, &Typed) {
+        let TExprKind::Let(_, found, body, false) = &out.kind else {
+            panic!("expected the lookup opened under a binding for its address, got {out:?}");
+        };
+        let TExprKind::Call { callee, .. } = &found.kind else {
+            panic!("expected the binding to hold a call, got {found:?}");
+        };
+        (callee, body)
+    }
+
+    #[test]
+    fn a_match_on_a_lookup_of_a_variable_is_decided_by_the_address() {
+        let matched = e(TExprKind::Match(
+            Box::new(lookup(id("d"))),
+            vec![
+                arm("some", &["v"], id("v")),
+                arm("none", &[], e(TExprKind::Int(0))),
+            ],
+        ));
+        let out = rewrite(&matched, &limits(8), &mut Names::new());
+        let (callee, body) = opened(&out);
+        assert_eq!(callee, &Callee::DictSlot);
+        let TExprKind::If(_, hit, miss) = &body.kind else {
+            panic!("expected the `match` replaced by an `if`, got {body:?}");
+        };
+        // The `some` arm is its payload, read at the address; the `none` arm is its body as written.
+        assert!(
+            matches!(
+                &hit.kind,
+                TExprKind::Call {
+                    callee: Callee::SlotValue,
+                    ..
+                }
+            ),
+            "got {hit:?}"
+        );
+        assert!(matches!(miss.kind, TExprKind::Int(0)));
+    }
+
+    #[test]
+    fn a_try_on_a_lookup_of_a_field_keeps_the_early_return_in_the_miss_branch() {
+        let field = e(TExprKind::Field(Box::new(id("table")), "entries".into()));
+        let out = rewrite(
+            &e(TExprKind::Try(Box::new(lookup(field)))),
+            &limits(8),
+            &mut Names::new(),
+        );
+        let (callee, body) = opened(&out);
+        assert_eq!(callee, &Callee::DictSlot);
+        let TExprKind::If(_, hit, miss) = &body.kind else {
+            panic!("expected the `?` inside the `if`, got {body:?}");
+        };
+        assert!(matches!(
+            &hit.kind,
+            TExprKind::Call {
+                callee: Callee::SlotValue,
+                ..
+            }
+        ));
+        assert!(
+            matches!(&miss.kind, TExprKind::Try(inner) if matches!(inner.kind, TExprKind::None))
+        );
+    }
+
+    #[test]
+    fn a_lookup_in_a_temporary_dict_is_left_to_build_its_optional() {
+        // The address would be into a dict that is gone by the time the value is read.
+        let matched = e(TExprKind::Match(
+            Box::new(lookup(user("make", vec![]))),
+            vec![
+                arm("some", &["v"], id("v")),
+                arm("none", &[], e(TExprKind::Int(0))),
+            ],
+        ));
+        let out = rewrite(&matched, &limits(8), &mut Names::new());
+        assert!(matches!(out.kind, TExprKind::Match(..)), "got {out:?}");
+    }
+
+    #[test]
+    fn a_lookup_the_arms_cannot_be_pushed_into_is_left_alone() {
+        // More duplicated text than the budget allows: the wildcard arm would be copied to both
+        // branches, so the pair does not cancel and the lookup stays whole.
+        let big = (0..20).fold(id("v"), |acc, _| {
+            call(Callee::WrappingAdd, vec![acc, id("v")])
+        });
+        let matched = e(TExprKind::Match(
+            Box::new(lookup(id("d"))),
+            vec![Arm {
+                pattern: Pattern::Wildcard,
+                body: big,
+                span: 0..0,
+            }],
+        ));
+        let out = rewrite(&matched, &limits(2), &mut Names::new());
+        assert!(matches!(out.kind, TExprKind::Match(..)), "got {out:?}");
     }
 
     #[test]

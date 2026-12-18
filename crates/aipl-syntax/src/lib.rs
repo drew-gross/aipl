@@ -3640,6 +3640,11 @@ fn __builtin_to_set<T: any>(self: T[]) -> #{T} { #{} }
 
 # Dict ops: lookup (none if absent), membership, and removal.
 fn __builtin_get<K: any, V: any>(self: #{K: V}, key: K) -> V? { none }
+# The entry-finding half of `get`: the address of the value bound to `key`, or 0. Made by known-constructor
+# elimination, never written.
+fn __builtin_dict_slot<K: any, V: any>(self: #{K: V}, key: K) -> u64 { 0 }
+# The loading half of `get`: a retained copy of the value at an address `dict_slot` found.
+fn __builtin_slot_value<V: any>(slot: u64) -> V { __builtin_slot_value(slot) }
 # True if a value is stored under `key`.
 fn __builtin_contains_key<K: any, V: any>(self: #{K: V}, key: K) -> bool { false }
 # Drop `key`'s entry, in place. A key the dict does not hold is not an error —

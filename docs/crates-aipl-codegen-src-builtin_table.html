@@ -855,6 +855,16 @@
 
             </li>
 
+            <li id="item-DictSlot"><code>DictSlot</code>
+
+
+            </li>
+
+            <li id="item-SlotValue"><code>SlotValue</code>
+
+
+            </li>
+
             <li id="item-ContainsKey"><code>ContainsKey</code>
 
 
@@ -2423,6 +2433,16 @@
         library: SetsLibrary,
     },
     Get: BuiltinEntry { import_name: &#34;get&#34;, definition: Declared },
+    DictSlot: BuiltinEntry {
+        import_name: &#34;dict_slot&#34;,
+        definition: Declared,
+        library: InternalLibrary,
+    },
+    SlotValue: BuiltinEntry {
+        import_name: &#34;slot_value&#34;,
+        definition: Declared,
+        library: InternalLibrary,
+    },
     ContainsKey: BuiltinEntry { import_name: &#34;contains_key&#34;, definition: Declared },
     RemoveKey: BuiltinEntry { import_name: &#34;remove_key&#34;, definition: Declared },
     InsertKey: BuiltinEntry { import_name: &#34;insert_key&#34;, definition: Declared },

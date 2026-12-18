@@ -336,6 +336,14 @@ pub enum Callee {
     /// `insert(mut self: #{T}, element: T)` — add `element` to the set `self` names.
     Insert,
     Get,
+    /// `dict_slot(self: #{K: V}, key: K) -> u64` — the address of the value `self` binds to `key`, or 0
+    /// when it binds none. The half of `get` that finds the entry, with no optional built: known-constructor
+    /// elimination expands a `get` it is about to take apart into this, a test of the address, and
+    /// [`Callee::SlotValue`]. The address is valid until `self` is next written.
+    DictSlot,
+    /// `slot_value(slot: u64) -> V` — a copy of the `V` at an address [`Callee::DictSlot`] found, retained as
+    /// a `some` payload is, so it outlives the dict it was read from.
+    SlotValue,
     ContainsKey,
     RemoveKey,
     /// `insert_key(mut self: #{K: V}, key: K, value: V)` — bind `key` to `value`,
@@ -680,6 +688,8 @@ impl Callee {
         Callee::Intersection,
         Callee::Insert,
         Callee::Get,
+        Callee::DictSlot,
+        Callee::SlotValue,
         Callee::ContainsKey,
         Callee::RemoveKey,
         Callee::InsertKey,
@@ -950,6 +960,8 @@ impl Callee {
             Callee::Intersection => "__builtin_intersection",
             Callee::Insert => "__builtin_insert",
             Callee::Get => "__builtin_get",
+            Callee::DictSlot => "__builtin_dict_slot",
+            Callee::SlotValue => "__builtin_slot_value",
             Callee::ContainsKey => "__builtin_contains_key",
             Callee::RemoveKey => "__builtin_remove_key",
             Callee::InsertKey => "__builtin_insert_key",

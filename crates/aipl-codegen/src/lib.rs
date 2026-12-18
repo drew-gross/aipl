@@ -20625,6 +20625,73 @@ fn compile_call_expr_direct<M: Module>(
             }
             (sbase, result_ty)
         }
+        Callee::DictSlot => {
+            // `dict_slot(d: #{K: V}, key: K) -> u64` — `get`'s lookup without its optional: the
+            // address of the value bound to `key`, or 0. Borrows the dict, which the address
+            // points into, so it holds only until the dict is written or dropped.
+            let [dict, key] = args else {
+                return Err(arity_bug(name, 2, args.len(), &span));
+            };
+            let (dict_v, dict_ty) = compile_expr(module, builder, cx, scopes, dict)?;
+            let ConcreteType::Dict(key_ty, val_ty) = &dict_ty else {
+                return Err(Error::at(
+                    format!("\"dict_slot\" expects a dict, got {}", type_name(&dict_ty)),
+                    dict.span.clone(),
+                ));
+            };
+            let (key_v, key_t) = compile_expr(module, builder, cx, scopes, key)?;
+            let key_t = flex_int_ty(key, &key_t, key_ty);
+            expect_type(&key_t, key_ty, "dict_slot key", key.span.clone())?;
+            // Spilled by key type, as `get` spills it.
+            let ks = value_slot(builder, key_ty, structs);
+            let key_ptr = builder.ins().stack_addr(types::I64, ks, 0);
+            store_array_elem(builder, key_ptr, key_v, key_ty, structs);
+            let psz = builder
+                .ins()
+                .iconst(types::I64, dict_pair_size(key_ty, val_ty, structs));
+            let str_cmp = builder.ins().iconst(types::I64, str_cmp_width(key_ty));
+            let slot = builtins.call(
+                module,
+                builder,
+                "aipl_dict_get",
+                &[dict_v, key_ptr, psz, str_cmp],
+            );
+            (slot, ConcreteType::Primitive(Primitive::U64))
+        }
+        Callee::SlotValue => {
+            // `slot_value(slot: u64) -> V` — a copy of the value at an address `dict_slot` found,
+            // retained as the payload of `get`'s `some` is, and owned by the enclosing scope.
+            let [slot] = args else {
+                return Err(arity_bug(name, 1, args.len(), &span));
+            };
+            let (addr, _) = compile_expr(module, builder, cx, scopes, slot)?;
+            // The value's type is the call's own: nothing in the address says it.
+            let Some(val_ty) = locked.clone() else {
+                return Err(Error::at(
+                    "internal error: \"slot_value\" reached codegen with no type".to_string(),
+                    span,
+                ));
+            };
+            let val = component(builder, addr, 0, &val_ty, structs);
+            // A composite is addressed by `component`, which here points into the dict: copy it
+            // out so the value outlives the dict.
+            let owned = if is_composite(&val_ty, structs) {
+                let copy = value_slot(builder, &val_ty, structs);
+                let copy_addr = builder.ins().stack_addr(types::I64, copy, 0);
+                store_array_elem(builder, copy_addr, val, &val_ty, structs);
+                copy_addr
+            } else {
+                val
+            };
+            emit_retain(builder, module, builtins, structs, owned, &val_ty);
+            if needs_drop(&val_ty, structs) {
+                scopes
+                    .last_mut()
+                    .expect("scope")
+                    .push(Tracked::new(owned, &val_ty));
+            }
+            (owned, val_ty)
+        }
         Callee::RemoveKey => {
             // `set d.remove_key(k);` — the in-place writeback form, the same one
             // `push`/`extend` reach codegen in: receiver in `args[0]`, the result

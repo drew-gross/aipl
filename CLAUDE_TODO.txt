@@ -208,6 +208,8 @@ optimizer / destination-passing:
   `inline_small_post_mono` runs once, so a call exposed by an inlining in the same round (`is_not_case`'s copy calling `is_case`'s copy) stays a call when two closures use it.
   `is_not_case` (builtin_is_not_case.aipl) is 6 non-leaf exprs, over `DEFAULT_INLINE_MAX_EXPRS` (4), so a filter over it with 2+ call sites pays a call per element (+2 instr/elem vs `!is_case`; `AIPL_INLINE_MAX_EXPRS=6` removes it): make it an intrinsic, or count the hidden Case argument less, or inline builtins by a size of their own
   arrays/extend/extend_reserves_once regressed 218 -> 427 instructions (code 1008 -> 1760) in Round 1; uninvestigated
+  native optional producers other than `get` still build their optional in a stack slot for a consumer that takes it apart at once: `xs[i]` (an `Index` node), `first`/`last`, `is_some(get(..))`; known-constructor elimination opens `get` through `open_producer` (known_constructor_elimination.rs), one arm per producer. Its `some(slot_value(..))` copies and retains the value even where the arm only reads a field of it (a heap struct pays a retain and a release per lookup): bind the payload as a borrow of the dict entry
+  a lookup of a temporary dict (`make().get(k)`) is not opened, since its address would outlive the temporary's drop; opening it needs the temporary bound and kept alive across the read
   `$into` variants for optional and result producers
   leading-spread literals (`[..xs.map(f).join(), b]`) still build then copy
   unchecked push (Round 3 of the $into project)

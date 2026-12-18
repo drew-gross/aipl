@@ -204,6 +204,8 @@ pub variant BuiltinTag =
     | Intersection
     | Insert
     | Get
+    | DictSlot
+    | SlotValue
     | ContainsKey
     | RemoveKey
     | InsertKey
@@ -1450,6 +1452,16 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         library: SetsLibrary,
     },
     Get: BuiltinEntry { import_name: "get", definition: Declared },
+    DictSlot: BuiltinEntry {
+        import_name: "dict_slot",
+        definition: Declared,
+        library: InternalLibrary,
+    },
+    SlotValue: BuiltinEntry {
+        import_name: "slot_value",
+        definition: Declared,
+        library: InternalLibrary,
+    },
     ContainsKey: BuiltinEntry { import_name: "contains_key", definition: Declared },
     RemoveKey: BuiltinEntry { import_name: "remove_key", definition: Declared },
     InsertKey: BuiltinEntry { import_name: "insert_key", definition: Declared },

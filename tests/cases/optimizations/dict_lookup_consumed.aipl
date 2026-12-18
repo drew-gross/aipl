@@ -1,0 +1,110 @@
+# A dict lookup that is taken apart on the spot (`match`, `?`, `value_or`, `is_some_and`,
+# `== some(..)`) is one test of whether the key is bound and, where it is, a read of the
+# value: the optional `get` would build is never built. A lookup whose dict is a temporary
+# keeps building it, since the address it would test is gone with the temporary.
+
+import {
+    Measurement,
+    equal as ==,
+    first,
+    get,
+    insert_key,
+    is_nonempty,
+    is_some_and,
+    len,
+    logical_not as !,
+    measure,
+    value_or,
+} from builtins;
+
+struct Entry { name: str, tags: str[] }
+
+fn table() -> #{str: Entry} {
+    #{"a": Entry { name: "alpha", tags: ["x", "y"] }, "b": Entry { name: "beta", tags: [] }}
+}
+
+fn tag_count(entries: #{str: Entry}, key: str) -> u64 {
+    match (entries.get(key)) {
+        some(entry) => entry.tags.len(),
+        none => 0, #[allow]
+    }
+}.test({
+    assert(tag_count(table(), "a") == 2);
+    assert(tag_count(table(), "b") == 0);
+    assert(tag_count(table(), "c") == 0);
+})
+
+fn name_or(entries: #{str: Entry}, key: str) -> str { entries.get(key)$name.value_or("none") }.test({
+    assert(name_or(table(), "a") == "alpha");
+    assert(name_or(table(), "c") == "none");
+})
+
+fn has_tags(entries: #{str: Entry}, key: str) -> bool {
+    entries.get(key)$tags.is_some_and(is_nonempty)
+}.test({
+    assert(has_tags(table(), "a"));
+    assert(!has_tags(table(), "b"));
+    assert(!has_tags(table(), "c"));
+})
+
+fn is_named(entries: #{str: Entry}, key: str, name: str) -> bool {
+    entries.get(key)$name == some(name)
+}.test({
+    assert(is_named(table(), "a", "alpha"));
+    assert(!is_named(table(), "a", "beta"));
+    assert(!is_named(table(), "c", "alpha"));
+})
+
+fn first_tag(entries: #{str: Entry}, key: str) -> str? {
+    let Entry { tags } = entries.get(key)?;
+    tags.first()
+}.test({
+    assert(first_tag(table(), "a")? == "x");
+    assert(first_tag(table(), "b") == none);
+    assert(first_tag(table(), "c") == none);
+})
+
+# The value read out is a copy: writing the dict afterwards leaves it as it was.
+fn tags_before_write(table: #{str: Entry}, key: str) -> u64 {
+    mut entries = table;
+    let before = match (entries.get(key)) {
+        some(entry) => entry.tags,
+        none => [], #[allow]
+    };
+    set entries.insert_key(key, Entry { name: "replaced", tags: [] });
+    before.len()
+}.test({
+    assert(tags_before_write(table(), "a") == 2);
+    assert(tags_before_write(table(), "c") == 0);
+})
+
+# A dict that is a temporary is not a place the address can outlive, so this lookup is not opened.
+fn temporary_dict(key: str) -> u64 {
+    match (table().get(key)) {
+        some(entry) => entry.tags.len(),
+        none => 0, #[allow]
+    }
+}.test({
+    assert(temporary_dict("a") == 2);
+    assert(temporary_dict("c") == 0);
+})
+
+fn count_or_zero(counts: #{str: u64}, key: str) -> u64 { counts.get(key).value_or(0) }.test({
+    assert(count_or_zero(#{"a": 7}, "a") == 7);
+    assert(count_or_zero(#{"a": 7}, "b") == 0);
+}).benchmark({
+    let counts: #{str: u64} = #{"a": 7};
+    // Found or not, one test of the address and a select: no optional is built to be taken apart.
+    assert(measure("hit", "a", |key| count_or_zero(counts, key)) == Measurement {
+        allocations: 0,
+        bytes_allocated: 0,
+        peak_live_bytes: 0,
+        instructions: 23,
+    });
+    assert(measure("miss", "b", |key| count_or_zero(counts, key)) == Measurement {
+        allocations: 0,
+        bytes_allocated: 0,
+        peak_live_bytes: 0,
+        instructions: 23,
+    });
+})
