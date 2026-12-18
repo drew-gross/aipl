@@ -1,0 +1,95 @@
+# The `filter_len_count_if` lint:
+#
+#     xs.filter(p).len()
+#
+# — how many elements satisfy `p`, written as a chain that collects every one of them into an
+# array only to read its length. `xs.count_if(p)` says it in one word and keeps no array.
+#
+# Only a `len` of a `filter` qualifies, wherever the receiver and the predicate come from. A
+# `len` of anything else, a `filter` that is not the one thing `len` reads (`xs.filter(p).map(f)
+# .len()`, `xs.filter(p).first()`), and a name the file binds to a function of its own are what
+# the callee tags rule out: the lint reads what each call is, not what it is called.
+#
+# The hit points at the whole chain, the `len` call that ends it.
+
+import { equal as ==, is_empty, len, not_equal as !=, only } from builtins;
+import { Builtin, CountIf, Filter, Len } from "../builtin_table.aipl";
+import { Call, Expr } from "../expr.aipl";
+import { lint_with_unfilled } from "./lint.aipl";
+import { LintHit, Named, shown } from "./lint_hit.aipl";
+
+# The advice for the call `self`, when it is the length of a `filter`.
+pub fn filter_len_count_if(self: Call(_, arguments, _, callee)) -> LintHit? {
+    if (callee != Builtin(Len)) { return none; };
+    let Expr { kind } = arguments.only()?;
+    let Call(_, inner_arguments, _, Builtin(Filter)) = kind else { return none; };
+    if (inner_arguments.len() != 2) { return none; };
+    some(LintHit {
+        named: [
+            Named { text: `"`, builtin: Filter },
+            Named { text: `" then "`, builtin: Len },
+            Named {
+                text: `()" collects every match into an array to count it — write "`,
+                builtin: CountIf,
+            },
+        ],
+        tail: `(..)" over the predicate, which counts them without building one`,
+    })
+}.test({
+    assert(lint_with_unfilled(
+        "fn f(xs: i64[]) -> u64 { xs.filter(g).len() }",
+        "filter_len_count_if",
+    )?.shown() == [
+        `"Filter" then "Len()" collects every match into an array to count it — write "CountIf(..)" over the predicate, which counts them without building one`,
+    ]);
+
+    // The free-call spelling and a lambda predicate are the same chain.
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: i64[]) -> u64 { len(filter(xs, |x| x > 0)) }",
+            "filter_len_count_if",
+        )?.len() == 1,
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: i64[]) -> u64 { xs.filter(|x| g(x)).len() }",
+            "filter_len_count_if",
+        )?.len() == 1,
+    );
+
+    // Not the shape: the length of something else, a filter that goes on to something other than
+    // `len`, and a `len` of a longer chain, which `count_if` could not replace without rewriting
+    // the part between.
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: i64[]) -> u64 { xs.len() }",
+            "filter_len_count_if",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: i64[]) -> i64? { xs.filter(g).first() }",
+            "filter_len_count_if",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: i64[]) -> u64 { xs.filter(g).map(h).len() }",
+            "filter_len_count_if",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: i64[]) -> u64 { xs.map(h).len() }",
+            "filter_len_count_if",
+        )?.is_empty(),
+    );
+
+    // A `len` the file defines itself is another function answering another question.
+    assert(
+        lint_with_unfilled(
+            "fn len(self: i64[]) -> u64 { 0 } fn f(xs: i64[]) -> u64 { xs.filter(g).len() }",
+            "filter_len_count_if",
+        )?.is_empty(),
+    );
+})

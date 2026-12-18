@@ -2263,6 +2263,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./lint/set_spread_push.aipl",
     "./lint/step_by_one.aipl",
     "./lint/compound_assign.aipl",
+    "./lint/filter_len_count_if.aipl",
     "./lint/len_gt_zero.aipl",
     "./lint/value_or_compare.aipl",
     "./lint/is_empty_longhand.aipl",

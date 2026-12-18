@@ -35,6 +35,7 @@ import { destructure } from "./destructure.aipl";
 import { duplicate_import_source } from "./duplicate_import_source.aipl";
 import { extend_loop_map_join } from "./extend_loop_map_join.aipl";
 import { field_init_shorthand } from "./field_init_shorthand.aipl";
+import { filter_len_count_if } from "./filter_len_count_if.aipl";
 import { fn_body_type_stutter } from "./fn_body_type_stutter.aipl";
 import { identity_lambda } from "./identity_lambda.aipl";
 import { import_non_aipl_file } from "./import_non_aipl_file.aipl";
@@ -176,6 +177,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "map_pair_to_dict", run: OfCall(|call| [..call.map_pair_to_dict()]) },
         Lint { name: "with_value_or_self", run: OfCall(with_value_or_self) },
         Lint { name: "case_of_equal_matches", run: OfCall(case_of_equal_matches) },
+        Lint { name: "filter_len_count_if", run: OfCall(filter_len_count_if) },
         Lint { name: "len_gt_zero", run: OfCall(len_gt_zero) },
         Lint { name: "is_empty_longhand", run: OfCall(is_empty_longhand) },
         Lint { name: "compare_empty_array", run: OfCall(compare_empty_array) },

@@ -141,7 +141,7 @@ fn doubled_total_loop(xs: i64[]) -> i64 {
 
 // Stages that work in place on an array they own: a fresh one, and three `map`s in a row.
 
-fn fresh_big_doubles(n: i64) -> u64 { filled(n).map(double).filter(is_big).len() }
+fn fresh_big_doubles(n: i64) -> u64 { filled(n).map(double).filter(is_big).len() } #[allow]
 
 fn fresh_big_doubles_loop(n: i64) -> u64 {
     mut count = 0;

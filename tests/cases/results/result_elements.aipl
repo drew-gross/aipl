@@ -73,7 +73,7 @@ fn array_operations() -> u64 {
     mut grown = xs;
     set grown.extend([err(2)]);
     set grown.push(ok("z"));
-    xs.reverse().len() + xs.drop_last().len() + xs.filter(is_good).len() + grown.len()
+    xs.reverse().len() + xs.drop_last().len() + xs.filter(is_good).len() + grown.len() #[allow]
 }.test({
     let xs = sample();
     assert(xs.first()? == ok("a"));

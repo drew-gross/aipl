@@ -9,9 +9,9 @@
 # where the list is and handed down to the components as a callback.
 
 import {
+    count_if,
     drop_first,
     equal as ==,
-    filter,
     first,
     is_empty,
     len,
@@ -110,7 +110,7 @@ fn todo_app(
     add: () mut -> (),
 ) -> Element {
     let label = if (self.is_empty()) { "Add your first todo" } else { "Add a todo" };
-    let left = self.filter(|todo| !todo.done).len();
+    let left = self.count_if(|todo| !todo.done);
     Column(
         [
             ..header(),

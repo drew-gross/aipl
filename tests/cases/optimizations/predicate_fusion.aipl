@@ -92,7 +92,7 @@ fn slow_search(xs: i64[]) -> str {
 }
 
 fn fast_search(xs: i64[]) -> str {
-    `{xs.map(dbl).find_map(positive)} {xs.map(dbl).find_index(big)} {xs.filter(big).find_map(positive)} {xs.filter(big).map(dbl).find_map(positive)} {xs.map(dbl).len() + xs.filter(big).len()}`
+    `{xs.map(dbl).find_map(positive)} {xs.map(dbl).find_index(big)} {xs.filter(big).find_map(positive)} {xs.filter(big).map(dbl).find_map(positive)} {xs.map(dbl).len() + xs.filter(big).len()}` #[allow]
 }
 
 fn filter_twice(xs: i64[]) -> i64[] { xs.filter(big).filter(even) }

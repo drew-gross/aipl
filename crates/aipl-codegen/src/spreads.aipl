@@ -19,6 +19,7 @@ import {
     as_case,
     collect_arms,
     contains,
+    count_if,
     count_while,
     equal as ==,
     filter,
@@ -373,7 +374,7 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     // right onto the constant. A bare literal, not a conversion: this only runs for a literal that
     // has a spread, so the count is always summed with at least one length and flexes to its type.
     mut extra = at(
-        Num(rest.filter(|element| element.kind.is_not_case::<Spread>()).len().narrow().value_or(0)),
+        Num(rest.count_if(|element| element.kind.is_not_case::<Spread>()).narrow().value_or(0)),
         span,
     );
     for (let element : rest) {
@@ -437,7 +438,7 @@ fn in_place_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     };
 
     mut room = at(
-        Num(rest.filter(|element| element.kind.is_not_case::<Spread>()).len().narrow().value_or(0)),
+        Num(rest.count_if(|element| element.kind.is_not_case::<Spread>()).narrow().value_or(0)),
         span,
     );
     for (let element : rest) {
@@ -504,7 +505,7 @@ fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, number: u64) 
     let some(head) = inits.first() else { return none; };
     let Spread(base) = head.value.kind.as_case::<Spread>()?;
     let some(StructFields { names, generic }) = structs.get(name) else { return none; };
-    if (inits.filter(|init| init.value.kind.is_case::<Spread>()).len() != 1) { return none; };
+    if (inits.count_if(|init| init.value.kind.is_case::<Spread>()) != 1) { return none; };
     let binding = `{SPREAD_BASE_PREFIX}{number}`;
     let base_ref = at(UnresolvedName(binding), head.value.span);
     let given = inits[1..];

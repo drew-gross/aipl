@@ -65,7 +65,7 @@ test({
     let xs = source();
     assert(`{[].len()} {[7, 8, 9].len()} {[0, ..xs, ..xs].len()}` == "0 3 9");
     assert(`{xs.sort().len()} {xs.reverse().len()}` == "4 4");
-    assert(`{xs.filter(is_big).len()} {xs.filter_map(is_big, double).len()}` == "2 2");
+    assert(`{xs.filter(is_big).len()} {xs.filter_map(is_big, double).len()}` == "2 2"); #[allow]
     assert(`{xs.map(pair).join().len()}` == "8");
 
     // Not folded, and right anyway: a `map` is left where it is, and so is the
