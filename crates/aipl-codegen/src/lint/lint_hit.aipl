@@ -55,7 +55,6 @@ import {
     ident,
     local_ident,
     mutable_bindings,
-    written,
 } from "../expr.aipl";
 import { ParseFailure, aipl_parse_surface_file } from "../grammar_aipl.aipl";
 import { hoist_test_fns } from "../hoist_test_fns.aipl";
@@ -531,13 +530,13 @@ pub fn run_lints(self: Function, lints: Lint[]) -> LintHit[] {
     assert(lint_function_messages(
         "fn f() { g(h(1)); }",
         |function| function.run_lints([
-            named("calls", OfCall(|call| [lint_message(call.name.written().value_or(""))])),
+            named("calls", OfCall(|call| [lint_message(call.name.value_or(""))])),
         ]),
     )? == ["g", "h"]);
     assert(lint_function_unfilled(
         "fn f() { g(h(1)); }",
         |function| function.run_lints([
-            named("calls", OfCall(|call| [lint_message(call.name.written().value_or(""))])),
+            named("calls", OfCall(|call| [lint_message(call.name.value_or(""))])),
         ]),
     )?
         $span

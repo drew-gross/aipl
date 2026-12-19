@@ -21,7 +21,7 @@ import { LintHit, lint_message } from "./lint_hit.aipl";
 import { receiver_text } from "./option_match.aipl";
 
 # The advice for the call `self`, when it is `==` between a `case_of()` and a case written by name.
-pub fn case_of_equal_matches(self: Call(_, operands, _, callee)) -> LintHit? {
+pub fn case_of_equal_matches(self: Call(callee, operands, _, _)) -> LintHit? {
     if (callee != Builtin(Equal)) { return none; };
     let [left, right] = operands else { return none; };
     let read = if (left.case_read() != none) { left } else { right };
@@ -75,7 +75,7 @@ pub fn case_of_equal_matches(self: Call(_, operands, _, callee)) -> LintHit? {
 
 # The value `self` reads the case of, when it is a one-argument `case_of(..)` call.
 fn case_read(self: Expr) -> Expr? {
-    let Call(_, [value], _, Builtin(CaseOf)) = self.kind else { return none; };
+    let Call(Builtin(CaseOf), [value], _, _) = self.kind else { return none; };
     some(value)
 }
 

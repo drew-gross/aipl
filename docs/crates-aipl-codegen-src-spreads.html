@@ -209,42 +209,12 @@
 
 
 
-        <section class="item" id="item-synthesized">
-          <h3>
-            <a class="anchor" href="#item-synthesized">synthesized</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn synthesized(callee: Callee, args: Expr[], method_style: bool, span: Span) -&#62; Expr</code></pre>
-
-          <div class="doc"><p>A call the compiler makes, to the function <code>callee</code> names.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-builtin_call">
-          <h3>
-            <a class="anchor" href="#item-builtin_call">builtin_call</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn builtin_call(tag: BuiltinTag, args: Expr[], method_style: bool, span: Span) -&#62; Expr</code></pre>
-
-          <div class="doc"><p>A call of the builtin <code>tag</code>, as the compiler writes one.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-set_spread">
           <h3>
             <a class="anchor" href="#item-set_spread">set_spread</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn set_spread(__cpat$8818: SetLit, span: Span) -&#62; ExprKind without SetLit</code></pre>
+          <pre class="signature"><code>fn set_spread(__cpat$8386: SetLit, span: Span) -&#62; ExprKind without SetLit</code></pre>
 
           <div class="doc"><p><code>#{..a, x, y, ..b}</code> as <code>#{}.union(a).union(b).union(#{x, y})</code>: the spread operands are unioned into an empty set of the literal's order, left to right, and the plain elements, wherever they are written, make the set unioned in last. <code>union</code> takes any set of the element type on its right, so an operand's own order does not matter; the receiver keeps the literal's.</p><p>The node returned is the last <code>union</code>, never a set literal. Each operand appears once, and the operands are evaluated in the order they are written, before the plain elements.</p></div>
 

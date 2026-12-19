@@ -21,10 +21,10 @@ import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, Named, shown } from "./lint_hit.aipl";
 
 # The advice for the call `self`, when it is a `map(..).find_if(is_some)` chain.
-pub fn map_find_if_some(self: Call(_, arguments, _, callee)) -> LintHit? {
+pub fn map_find_if_some(self: Call(callee, arguments, _, _)) -> LintHit? {
     if (callee != Builtin(FindIf)) { return none; };
     let [mapped, predicate] = arguments else { return none; };
-    let Call(_, inner_arguments, _, Builtin(Map)) = mapped.kind else { return none; };
+    let Call(Builtin(Map), inner_arguments, _, _) = mapped.kind else { return none; };
     let Ident(_, Builtin(IsSome)) = predicate.kind else { return none; };
     if (inner_arguments.len() != 2) { return none; };
     some(LintHit {

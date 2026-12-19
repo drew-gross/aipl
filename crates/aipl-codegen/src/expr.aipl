@@ -268,23 +268,6 @@ pub fn names_written(self: MatchArm) -> WrittenNames {
 # `Call`'s `method_style` is the one bit that says which spelling was written:
 # `recv.f(a)` is stored as the free call `f(recv, a)` with the flag set, so the
 # receiver is `args[0]` either way.
-# What a call is written as. A call a file wrote has its name; one the compiler made of another
-# form (a template's concatenation, an assertion's rewrite, a grid read) has none, and is to the
-# function its `callee` says. The name a function needs to be linked under is made from the
-# callee where it is needed, not recorded on the call.
-pub variant CallName = Spelled(text: str) | Synthesized
-
-# The name a file wrote for the call, or `none` for a call the compiler made.
-pub fn written(self: CallName) -> str? {
-    match (self) {
-        Spelled(text) => some(text),
-        Synthesized => none,
-    }
-}.test({
-    assert(Spelled("f").written()? == "f");
-    assert(Synthesized.written() == none);
-})
-
 pub variant ExprKind =
     | Num(i64)
     | Bool(bool)
@@ -295,9 +278,13 @@ pub variant ExprKind =
     # `UnresolvedName` until then.
     | Ident(name: str, callee: Callee)
     # A call once `resolve_callees.aipl` has decided what it is to (`callee`), or one the compiler
-    # made of another form, which is to its callee from the start. A call a file wrote is an
-    # `UnresolvedCall` until the first.
-    | Call(name: CallName, args: Expr[], method_style: bool, callee: Callee)
+    # made of another form (a template's concatenation, an assertion's rewrite, a grid read), which
+    # is to its callee from the start. A call a file wrote is an `UnresolvedCall` until the first.
+    #
+    # `name` is what the file wrote for the call, and `none` for one the compiler made; the name a
+    # function needs to be linked under is made from the callee where it is needed, not recorded
+    # on the call. `method_style` is `recv.f(a)` rather than `f(recv, a)`, as below.
+    | Call(callee: Callee, args: Expr[], name: str? = none, method_style: bool = false)
     | If(Expr, Expr, Expr)
     | Construct(str, FieldInit[])
     | Field(Expr, str)
@@ -458,7 +445,7 @@ pub fn show_expr(self: Expr) -> str {
         Char(c) => `{c}`.quoted('\''),
         Ident(n, _) | UnresolvedName(n) => n,
         UnresolvedCall(name, args, method_style) => show_call(name, args, method_style, false, ""),
-        Call(name, args, method_style, callee) => show_call(
+        Call(callee, args, name, method_style) => show_call(
             name.shown(callee),
             args,
             method_style,
@@ -504,7 +491,7 @@ pub fn show_expr(self: Expr) -> str {
         Lambda(ps, body, _) => `|{ps$show_lambda_param().join(sep=", ")}| {body.show_branch()}`,
         TupleLit(es) => `({show_exprs(es)})`,
         TypeArgs(call, tys) => match (call.kind) {
-            Call(name, args, method_style, callee) => {
+            Call(callee, args, name, method_style) => {
                 let written = `::<{tys$type_text().join(sep=", ")}>`;
                 show_call(name.shown(callee), args, method_style, callee == TemplateConcat, written)
             },
@@ -663,18 +650,11 @@ pub fn show_expr(self: Expr) -> str {
 
     // A template is a template: its text is escaped and each interpolation is braced.
     let template = expr(Call(
-        Synthesized,
+        TemplateConcat,
         [
-            expr(Call(
-                Synthesized,
-                [expr(Str("a`")), expr(Interpolation(ident("x")))],
-                false,
-                TemplateConcat,
-            )),
+            expr(Call(TemplateConcat, [expr(Str("a`")), expr(Interpolation(ident("x")))])),
             expr(Str("b")),
         ],
-        false,
-        TemplateConcat,
     ));
     assert(template.show_expr() == """`a\`{x}b`""");
 })
@@ -717,7 +697,7 @@ fn show_branch(self: Expr) -> str {
 # otherwise take the surrounding expression's text for its own.
 fn operand(self: Expr) -> str {
     let loose = match (self.kind) {
-        Call(name, args, method_style, callee) => !method_style && name
+        Call(callee, args, name, method_style) => !method_style && name
             .shown(callee)
             .is_operator_name() && args.len() < 3 && args.is_nonempty(),
         UnresolvedCall(name, args, method_style) => !method_style && name.is_operator_name() && args.len() < 3 && args.is_nonempty(),
@@ -762,8 +742,8 @@ fn show_template(self: Expr) -> str { `\`{self.template_parts().join()}\`` }
 
 fn template_parts(self: Expr) -> str[] {
     match (self.kind) {
-        Call(_, [value], _, TemplateInterp) | Interpolation(value) => [`\{{value.show_expr()}\}`],
-        Call(_, args, _, TemplateConcat) => args$template_parts().join(),
+        Call(TemplateInterp, [value], _, _) | Interpolation(value) => [`\{{value.show_expr()}\}`],
+        Call(TemplateConcat, args, _, _) => args$template_parts().join(),
         Str(s) => [s.escaped("`{")],
         _ => [`\{{self.show_expr()}\}`],
     }
@@ -848,15 +828,10 @@ fn show_arms(self: MatchArm[]) -> str { self$show_arm().join(sep=", ") }
 
 # The text for a call's name: the one written, or for a call the compiler made the case of its
 # callee in angle brackets.
-fn shown(self: CallName, callee: Callee) -> str {
-    match (self) {
-        Spelled(text) => text,
-        Synthesized => `<{callee.arm_name()}>`,
-    }
-}.test({
-    assert(Spelled("f").shown(Builtin(Len)) == "f");
-    assert(Synthesized.shown(TemplateConcat) == "<TemplateConcat>");
-    assert(Synthesized.shown(Builtin(Len)) == "<Len>");
+fn shown(self: str?, callee: Callee) -> str { self.value_or(`<{callee.arm_name()}>`) }.test({
+    assert(some("f").shown(Builtin(Len)) == "f");
+    assert(none.shown(TemplateConcat) == "<TemplateConcat>");
+    assert(none.shown(Builtin(Len)) == "<Len>");
 })
 
 # A call, in the spelling its `method_style` flag says was written, with the type arguments
@@ -864,7 +839,7 @@ fn shown(self: CallName, callee: Callee) -> str {
 fn show_call(name: str, args: Expr[], method_style: bool, is_template: bool, written: str) -> str {
     if (is_template) {
         return Expr {
-            kind: Call(Synthesized, args, false, TemplateConcat),
+            kind: Call(TemplateConcat, args),
             span: 0..0,
             value_span: 0..0,
             name_span: 0..0,
@@ -988,7 +963,12 @@ pub fn mapped<X: cases>(
         UnresolvedName(name) => UnresolvedName(name),
         None => None,
         Unit => Unit,
-        Call(name, args, method_style, callee) => Call(name, args.map(f), method_style, callee),
+        Call(callee, args, name, method_style) => Call(
+            callee,
+            args.map(f),
+            name=name,
+            method_style=method_style,
+        ),
         UnresolvedCall(name, args, method_style) => UnresolvedCall(name, args.map(f), method_style),
         If(cond, then_branch, else_branch) => If(f(cond), f(then_branch), f(else_branch)),
         Construct(name, written) => {
@@ -1270,7 +1250,12 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
             | None
             | Unit
             | Continue => self.kind,
-            Call(name, _, method_style, callee) => Call(name, children, method_style, callee),
+            Call(callee, _, name, method_style) => Call(
+                callee,
+                children,
+                name=name,
+                method_style=method_style,
+            ),
             UnresolvedCall(name, _, method_style) => UnresolvedCall(name, children, method_style),
             ArrayLit(..) => ArrayLit(children),
             SetLit(_, order) => SetLit(children, order),

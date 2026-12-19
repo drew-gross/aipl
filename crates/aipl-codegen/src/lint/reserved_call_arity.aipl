@@ -6,7 +6,7 @@
 # The hit cannot be squelched: a marker would leave a call the rewrite does not understand.
 
 import { collect_some, equal as ==, is_empty, len } from builtins;
-import { Call, Expr, Spelled, descendants_of_kind } from "../expr.aipl";
+import { Call, Expr, descendants_of_kind } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { Function } from "../item.aipl";
 import { LintHit, lint_function_unfilled, lint_message, shown } from "./lint_hit.aipl";
@@ -35,7 +35,7 @@ pub fn reserved_call_arity(Function { body }) -> LintHit[] {
 
 # The hit for the call `self`, when it is of a reserved name with other than one argument.
 fn arity_hit(self: Expr<Call>) -> LintHit? {
-    let Call(Spelled(name), args, _, _) = self.kind else { return none; };
+    let Call(_, args, some(name), _) = self.kind else { return none; };
     let takes = if (name == "trace") {
         "the expression to print"
     } else if (name == "assert") {

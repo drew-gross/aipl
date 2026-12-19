@@ -81,7 +81,6 @@ import {
     Range,
     Seq,
     Shim,
-    Synthesized,
     Unit,
     UnresolvedCall,
     UnresolvedName,
@@ -327,7 +326,7 @@ fn lowered_expr(self: Expr) -> CoreExpr {
         },
         Interpolation(value) => {
             let rendered = value.lowered_expr();
-            Call(Synthesized, [rendered], false, TemplateInterp).core_at(rendered.span)
+            Call(TemplateInterp, [rendered]).core_at(rendered.span)
         },
         Projection(receiver, name, args) => receiver.lowered_expr().projected(self, name, args),
         _ => core_with_kind(self, mapped(kind, lowered_expr)).with_binders_lowered(),
@@ -517,19 +516,16 @@ fn core_with_kind(
 # `seeded_with_clock()` from the clock, and `seeded_with_provider(p)` from a value that
 # holds the seed to start from, `none` for the clock.
 fn random_shim(provider: str, args: CoreExpr[], body: CoreExpr, head: Span) -> CoreExpr {
-    let clock = Call(Synthesized, [], false, RandomSeedFromClock).core_at(head);
+    let clock = Call(RandomSeedFromClock, []).core_at(head);
     let seeding = match (provider) {
-        "seeded_with_int" => Call(Synthesized, args, false, RandomSeed).core_at(head),
+        "seeded_with_int" => Call(RandomSeed, args).core_at(head),
         "seeded_with_provider" => match (args.first()) {
             some(value) => IfLet(
                 MatchArm {
                     pattern: PatCtor("some", bindings=["seed$provider"]),
-                    body: Call(
-                        Synthesized,
-                        [UnresolvedName("seed$provider").core_at(head)],
-                        false,
-                        RandomSeed,
-                    ).core_at(head),
+                    body: Call(RandomSeed, [UnresolvedName("seed$provider").core_at(head)]).core_at(
+                        head,
+                    ),
                     span: head,
                     written: none,
                 },
@@ -743,7 +739,7 @@ fn projected(self: CoreExpr, Expr { span, name_span }, name: str, args: Expr[]?)
         ),
     };
     let body = step.core_named_at(name_span);
-    Call(Synthesized, [self, Lambda([element], body).core_at(span)], true, Builtin(Map)).core_at(
+    Call(Builtin(Map), [self, Lambda([element], body).core_at(span)], method_style=true).core_at(
         span,
     )
 }

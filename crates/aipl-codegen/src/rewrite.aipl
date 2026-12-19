@@ -92,7 +92,6 @@ import {
     SetLit,
     Shim,
     Slice,
-    Spelled,
     Spread,
     Str,
     Try,
@@ -536,11 +535,11 @@ fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
             locals,
         ),
         // A call the compiler made has no name to resolve; only its arguments are rewritten.
-        Call(name, args, method_style, callee) => Call(
-            name,
-            args$rewrite_expr(r, locals),
-            method_style,
+        Call(callee, args, name, method_style) => Call(
             callee,
+            args$rewrite_expr(r, locals),
+            name=name,
+            method_style=method_style,
         ),
         // A name `resolve_callees` has already decided is rewritten like the one it came from.
         Ident(..) => kind,
@@ -706,7 +705,12 @@ fn rewrite_call(
     // functions, which keep theirs, so a local of that spelling is the one called: it is recorded as
     // one, and no global can then be taken for it or it for a global.
     if (locals.has(name) && r.resolved_name(name) == name) {
-        return Call(Spelled(name), args$rewrite_expr(r, locals), method_style, Local(name));
+        return Call(
+            Local(name),
+            args$rewrite_expr(r, locals),
+            name=some(name),
+            method_style=method_style,
+        );
     };
     UnresolvedCall(r.resolved_name(name), args$rewrite_expr(r, locals), method_style)
 }

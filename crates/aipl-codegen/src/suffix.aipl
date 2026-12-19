@@ -12,7 +12,6 @@ import {
     Projection,
     Range,
     Slice,
-    Synthesized,
     Try as TryExpr,
     TypeArgs,
     UnresolvedCall,
@@ -59,14 +58,12 @@ pub fn apply_suffix(recv: Expr, suf: Suffix, span: Span) -> Expr {
         ).at(span),
         Index(index) => index_or_slice(recv, index, span),
         // `recv[row, column]` reads one cell of a grid; the builtin answers `none` off the grid.
-        Index2(row, column) => Call(Synthesized, [recv, row, column], false, Builtin(GridGet)).at(
-            span,
-        ),
+        Index2(row, column) => Call(Builtin(GridGet), [recv, row, column]).at(span),
         SliceFrom(lo) => Slice(recv, some(lo), none).at(span),
         SliceTo(hi) => Slice(recv, none, some(hi)).at(span),
         Try => TryExpr(recv).at(span),
         // `recv!` is the error a result holds, as an optional.
-        ErrorOf => Call(Synthesized, [recv], false, Builtin(ErrorOfCallee)).at(span),
+        ErrorOf => Call(Builtin(ErrorOfCallee), [recv]).at(span),
         MapField(name) => Projection(recv, name.text, none).at(span).named_at(name.span),
         MapMethod(name, args) => Projection(recv, name.text, some(args))
             .at(span)

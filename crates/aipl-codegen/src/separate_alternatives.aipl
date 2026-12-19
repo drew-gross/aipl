@@ -65,10 +65,8 @@ import {
     SetLit,
     Shim,
     Slice,
-    Spelled,
     Spread,
     Str,
-    Synthesized,
     Try,
     TupleLit,
     TypeArgs,
@@ -201,17 +199,19 @@ fn renamed_kind(kind: ExprKind, prefix: str, bound: #{str}) -> ExprKind {
             method_style,
         ),
         // Only a call through a local that holds a function names one of the binders.
-        Call(name, args, method_style, callee) => match (callee) {
+        Call(callee, args, name, method_style) => match (callee) {
             Local(local) => Call(
-                match (name) {
-                    Spelled(text) => Spelled(sub(text, prefix, bound)),
-                    Synthesized => Synthesized,
-                },
-                args$renamed_expr(prefix, bound),
-                method_style,
                 Local(sub(local, prefix, bound)),
+                args$renamed_expr(prefix, bound),
+                name=name.map(|text| sub(text, prefix, bound)),
+                method_style=method_style,
             ),
-            _ => Call(name, args$renamed_expr(prefix, bound), method_style, callee),
+            _ => Call(
+                callee,
+                args$renamed_expr(prefix, bound),
+                name=name,
+                method_style=method_style,
+            ),
         },
         Try(x) => Try(x.renamed_expr(prefix, bound)),
         Return(x) => Return(x.renamed_expr(prefix, bound)),

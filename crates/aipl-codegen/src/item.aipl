@@ -63,7 +63,6 @@ import {
     SetLit,
     Shim,
     Slice,
-    Spelled,
     Spread,
     Str,
     Try,
@@ -81,7 +80,6 @@ import {
     reads_off,
     show_expr,
     subexprs,
-    written,
 } from "./expr.aipl";
 import { Pat } from "./pat.aipl";
 import { I64 } from "./prim.aipl";
@@ -413,7 +411,7 @@ pub fn is_const_literal(self: Expr) -> bool {
         // other. The call is named by the builtin's canonical name once its file's names are
         // resolved, and tagged with the builtin before then.
         UnresolvedCall("__builtin_to_set", [argument], _)
-        | Call(_, [argument], _, Builtin(ToSet)) => (matches (argument.kind) { Str(..) }),
+        | Call(Builtin(ToSet), [argument], _, _) => (matches (argument.kind) { Str(..) }),
         _ => false,
     }
 }.test({
@@ -421,7 +419,7 @@ pub fn is_const_literal(self: Expr) -> bool {
     assert(expr(Unit).is_const_literal());
     assert(!ident("x").is_const_literal());
     fn to_set(receiver: Expr) -> Expr {
-        expr(Call(Spelled("to_set"), [receiver], false, Builtin(ToSet)))
+        expr(Call(Builtin(ToSet), [receiver], name=some("to_set")))
     }
     assert(to_set(expr(Str("ab"))).is_const_literal());
     assert(!to_set(ident("xs")).is_const_literal());
@@ -665,7 +663,7 @@ pub fn names_in(self: Expr) -> #{str} {
 pub fn own_names(self: Expr) -> #{str} {
     match (self.kind) {
         Ident(name, _) | UnresolvedName(name) | ExprKind.Construct(name, _) => #{name},
-        Call(name, _, _, _) => name.written().map(|text| #{text}).value_or(#{}),
+        Call(_, _, name, _) => name.map(|text| #{text}).value_or(#{}),
         UnresolvedCall(name, _, _) => #{name},
         // A shim's name and bindings all name functions.
         Shim(effect, bindings, _) => #{effect, ..bindings$to_set().union_all()},

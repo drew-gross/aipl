@@ -39,7 +39,6 @@ import {
     None,
     Num,
     Shim,
-    Spelled,
     Str,
     Unit,
     UnresolvedCall,
@@ -50,7 +49,6 @@ import {
     num,
     subexprs,
     synthesized_name,
-    written,
 } from "./expr.aipl";
 import { Ctor, Wildcard, pat_bindings } from "./pat.aipl";
 
@@ -97,8 +95,8 @@ pub fn free_names(self: Expr) -> str[] { self.free_beyond([]).distinct() }.test(
 fn free_beyond(self: Expr, bound: str[]) -> str[] {
     match (self.kind) {
         Ident(name, _) | UnresolvedName(name) => name.read_unless_bound(bound),
-        Call(name, args, _, _) => [
-            ..name.written()$read_unless_bound(bound).value_or([]),
+        Call(_, args, name, _) => [
+            ..name$read_unless_bound(bound).value_or([]),
             ..args$free_beyond(bound).join(),
         ],
         UnresolvedCall(name, args, _) => [
@@ -155,16 +153,19 @@ pub fn renamed(self: Expr, renames: #{str: str}) -> Expr {
             ..self,
             kind: UnresolvedCall(name, args$renamed(renames), method_style),
         },
-        Call(name, args, method_style, callee) => {
+        Call(callee, args, name, method_style) => {
             let target = match (callee) {
                 Local(local) => Local(renames.get(local).value_or(local)),
                 _ => callee,
             };
             let spelled = match (callee) {
-                Local(local) => Spelled(renames.get(local).value_or(local)),
+                Local(local) => some(renames.get(local).value_or(local)),
                 _ => name,
             };
-            Expr { ..self, kind: Call(spelled, args$renamed(renames), method_style, target) }
+            Expr {
+                ..self,
+                kind: Call(target, args$renamed(renames), name=spelled, method_style=method_style),
+            }
         },
         Shim(effect, bindings, body) => Expr {
             ..self,
@@ -238,8 +239,8 @@ pub fn renamed(self: Expr, renames: #{str: str}) -> Expr {
     let sum = expr(UnresolvedCall("f", [ident("a"), ident("b")], false));
     assert(sum.renamed(renames) == expr(UnresolvedCall("f", [ident("$kw0_a"), ident("b")], false)));
     // A call through a parameter is a call of the renamed name.
-    let through = expr(Call(Spelled("a"), [], false, Local("a")));
-    assert(through.renamed(renames) == expr(Call(Spelled("$kw0_a"), [], false, Local("$kw0_a"))));
+    let through = expr(Call(Local("a"), [], name=some("a")));
+    assert(through.renamed(renames) == expr(Call(Local("$kw0_a"), [], name=some("$kw0_a"))));
     // A binder of the name is the local within its body, and only there.
     let shadowed = expr(Let("a", none, ident("a"), ident("a")));
     assert(shadowed.renamed(renames) == expr(Let("a", none, ident("$kw0_a"), ident("a"))));

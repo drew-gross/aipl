@@ -84,7 +84,6 @@ import {
     SetLit,
     Shim,
     Slice,
-    Spelled,
     Spread,
     Str,
     Try,
@@ -206,7 +205,7 @@ fn callees_called(self: Item[]) -> Callee[] {
         .map(|body| body.descendants_of_kind::<Call>())
         .join()
         .map(|call| {
-            let Call(_, _, _, callee) = call.kind;
+            let Call(callee, _, _, _) = call.kind;
             callee
         })
 }
@@ -278,9 +277,9 @@ pub fn resolved_with_builtins(self: Expr, names: str[]) -> ResolvedExpr {
     self.resolved(imported, [])
 }.test({
     let block = lower_aipl_block_surface("{ len(x) }")?;
-    let Call(_, _, _, callee) = block.resolved_with_builtins(["len"]).kind.as_case::<Call>()?;
+    let Call(callee, _, _, _) = block.resolved_with_builtins(["len"]).kind.as_case::<Call>()?;
     assert(callee == Builtin(Len));
-    let Call(_, _, _, other) = block.resolved_with_builtins([]).kind.as_case::<Call>()?;
+    let Call(other, _, _, _) = block.resolved_with_builtins([]).kind.as_case::<Call>()?;
     assert(other == User("len", false));
 })
 
@@ -427,17 +426,17 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: str[]) -> Res
         UnresolvedName(name) => Ident(name, callee_of(name, imported, locals)),
         None => None,
         Unit => Unit,
-        Call(name, args, method_style, callee) => Call(
-            name,
-            args$resolved(imported, locals),
-            method_style,
+        Call(callee, args, name, method_style) => Call(
             callee,
+            args$resolved(imported, locals),
+            name=name,
+            method_style=method_style,
         ),
         UnresolvedCall(name, args, method_style) => Call(
-            Spelled(name),
-            args$resolved(imported, locals),
-            method_style,
             callee_of(name, imported, locals),
+            args$resolved(imported, locals),
+            name=some(name),
+            method_style=method_style,
         ),
         If(cond, then_branch, else_branch) => If(
             cond.resolved(imported, locals),

@@ -34,7 +34,6 @@ import {
     SetLit,
     Spread,
     Str,
-    Synthesized,
     UnresolvedName,
     at,
     ident,
@@ -110,12 +109,7 @@ pub fn enum_dict_literal(entries: BraceEntry[], span: Span) -> Expr!ParseError {
     let cases = entries$enum_dict_key().collect_some();
     let key = LambdaParam { binding: Name("$enum_key"), ty: none, span };
     let body = Match(UnresolvedName("$enum_key").at(span), arms).at(span);
-    ok(Call(
-        Synthesized,
-        [ArrayLit(cases).at(span), Lambda([key], body).at(span)],
-        false,
-        Builtin(EnumDictOf),
-    ).at(span))
+    ok(Call(Builtin(EnumDictOf), [ArrayLit(cases).at(span), Lambda([key], body).at(span)]).at(span))
 }.test({
     let literal = enum_dict_literal([Pair(ident("A"), num(1)), Pair(ident("B"), num(2))], 0..0)?;
     assert(

@@ -7,7 +7,7 @@
 # The hit cannot be squelched: a marker would leave an assertion nothing runs.
 
 import { collect_some, equal as ==, is_empty } from builtins;
-import { Call, Expr, Spelled, descendants_of_kind } from "../expr.aipl";
+import { Call, Expr, descendants_of_kind } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { Function, is_test_code } from "../item.aipl";
 import { LintHit, lint_function_unfilled, lint_message, shown } from "./lint_hit.aipl";
@@ -32,7 +32,7 @@ pub fn assert_outside_test(Function { visibility, body }) -> LintHit[] {
 
 # The hit for the call `self`, when it is of `assert`.
 fn assertion(self: Expr<Call>) -> LintHit? {
-    let Call(Spelled("assert"), _, _, _) = self.kind else { return none; };
+    let Call(_, _, some("assert"), _) = self.kind else { return none; };
     some(lint_message(
         "`assert` is only for test code: it records a failure against the test that is running, and nothing is running one here",
         span=self.span,

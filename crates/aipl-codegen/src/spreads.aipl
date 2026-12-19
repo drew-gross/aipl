@@ -86,7 +86,6 @@ import {
     Num,
     SetLit,
     Spread,
-    Synthesized,
     UnresolvedCall,
     UnresolvedName,
     at,
@@ -152,7 +151,7 @@ fn struct_table(self: DeclaredItem[]) -> #{str: StructFields} {
 fn calls(self: Expr, tag: BuiltinTag) -> bool {
     match (self.kind) {
         UnresolvedCall(text, _, _) => text == BUILTINS[tag].canonical_text(),
-        Call(Synthesized, _, _, Builtin(made)) => made == tag,
+        Call(Builtin(made), _, none, _) => made == tag,
         _ => false,
     }
 }
@@ -191,7 +190,7 @@ fn is_name_path(self: Expr) -> bool {
 # Being wrong in that direction costs a binding; being wrong in the other would evaluate
 # something twice.
 fn cheap_len(self: Expr) -> Expr? {
-    let length = synthesized(SpreadLen, [self], true, self.span);
+    let length = Call(SpreadLen, [self], method_style=true).at(self.span);
     match (self.kind) {
         UnresolvedName(..) => some(length),
         Field(..) => if (self.is_name_path()) { some(length) } else { none },
@@ -234,16 +233,6 @@ fn max_len(self: Expr) -> Expr? {
     }
 }
 
-# A call the compiler makes, to the function `callee` names.
-fn synthesized(callee: Callee, args: Expr[], method_style: bool, span: Span) -> Expr {
-    Call(Synthesized, args, method_style, callee).at(span)
-}
-
-# A call of the builtin `tag`, as the compiler writes one.
-fn builtin_call(tag: BuiltinTag, args: Expr[], method_style: bool, span: Span) -> Expr {
-    synthesized(Builtin(tag), args, method_style, span)
-}
-
 # `#{..a, x, y, ..b}` as `#{}.union(a).union(b).union(#{x, y})`: the spread operands are unioned
 # into an empty set of the literal's order, left to right, and the plain elements, wherever they are
 # written, make the set unioned in last. `union` takes any set of the element type on its right, so
@@ -255,16 +244,14 @@ fn set_spread(SetLit(elements, order), span: Span) -> ExprKind without SetLit {
     let plain = elements.filter(|element| element.kind.is_not_case::<Spread>());
     let operands = elements$kind.collect_arms::<Spread>()$0;
     Call(
-        Synthesized,
-        [operands.fold(SetLit([], order).at(span), unioned), SetLit(plain, order).at(span)],
-        false,
         Builtin(Union),
+        [operands.fold(SetLit([], order).at(span), unioned), SetLit(plain, order).at(span)],
     )
 }
 
 # `self.union(operand)`, spanning the operand.
 fn unioned(self: Expr, operand: Expr) -> Expr {
-    builtin_call(Union, [self, operand], false, operand.span)
+    Call(Builtin(Union), [self, operand]).at(operand.span)
 }
 
 # Whether the spread operand `self` can be sized without evaluating it, or is not a spread.
@@ -385,8 +372,8 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
         // a plain `len` of the binding otherwise, the binding being a bare name and so cheap.
         let length = operand
             .cheap_len()
-            .value_or(synthesized(SpreadLen, [operand], true, element.span));
-        set extra = builtin_call(WrappingAdd, [extra, length], false, element.span);
+            .value_or(Call(SpreadLen, [operand], method_style=true).at(element.span));
+        set extra = Call(Builtin(WrappingAdd), [extra, length]).at(element.span);
     }
 
     // `set <acc> = <intrinsic>(<acc>, <arg>);` then `rest`, folded in from the right onto the
@@ -394,13 +381,13 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     mut body = acc_ref;
     for (let element : rest.reverse()) {
         let step = if (let Spread(operand) = element.kind) {
-            synthesized(ArrConcat, [acc_ref, operand], false, element.span)
+            Call(ArrConcat, [acc_ref, operand]).at(element.span)
         } else {
-            synthesized(ArrAppend, [acc_ref, element], false, element.span)
+            Call(ArrAppend, [acc_ref, element]).at(element.span)
         };
         set body = Assign(acc_ref, step, body).at(element.span);
     }
-    let reserved = synthesized(ArrReserve, [seed, extra], false, span);
+    let reserved = Call(ArrReserve, [seed, extra]).at(span);
     mut block = Let(acc, none, reserved, body, mutable=true).at(span);
     // The hoists, outermost first, so the elements are evaluated in the order they are written.
     for (let Hoisted { name, value } : hoisted.reverse()) {
@@ -434,7 +421,7 @@ fn in_place_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
 
     // `set $s.<callee>(args..); rest`, the mutating-call form every writeback takes.
     let step = |callee: Callee, args: Expr[], next: Expr, place: Span| {
-        let call = synthesized(callee, [acc_ref, ..args], true, place);
+        let call = Call(callee, [acc_ref, ..args], method_style=true).at(place);
         Assign(acc_ref, call, next).at(place)
     };
 
@@ -442,7 +429,7 @@ fn in_place_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     for (let element : rest) {
         let Spread(operand) = element.kind else { continue; };
         if (let some(length) = operand.max_len()) {
-            set room = builtin_call(WrappingAdd, [room, length], false, element.span);
+            set room = Call(Builtin(WrappingAdd), [room, length]).at(element.span);
         };
     }
 

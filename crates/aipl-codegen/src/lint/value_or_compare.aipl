@@ -31,14 +31,14 @@ import {
     value_or,
 } from builtins;
 import { Builtin, Equal, NotEqual, ValueOr } from "../builtin_table.aipl";
-import { Bool, Call, Char, Expr, Num, Str, written } from "../expr.aipl";
+import { Bool, Call, Char, Expr, Num, Str } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { lint_str, lint_with_unfilled } from "./lint.aipl";
 import { LintHit, lint_message } from "./lint_hit.aipl";
 
 # The hit for the comparison `self`, when it compares a `value_or` of one literal with a different
 # literal.
-pub fn value_or_compare(self: Call(_, args, _, callee)) -> LintHit? {
+pub fn value_or_compare(self: Call(callee, args, _, _)) -> LintHit? {
     let operator = if (callee == Builtin(Equal)) {
         "=="
     } else if (callee == Builtin(NotEqual)) {
@@ -118,10 +118,10 @@ pub fn value_or_compare(self: Call(_, args, _, callee)) -> LintHit? {
 
 # `(optional, default, name)` when `self` is a call to `value_or`, spelled `name`.
 pub fn fill(self: Expr) -> (Expr, Expr, str)? {
-    let Call(name, args, _, callee) = self.kind.as_case::<Call>()?;
+    let Call(callee, args, name, _) = self.kind.as_case::<Call>()?;
     if (callee != Builtin(ValueOr)) { return none; };
     let [optional, default] = args else { return none; };
-    some((optional, default, name.written()?))
+    some((optional, default, name?))
 }
 
 pub fn is_literal(self: Expr) -> bool {

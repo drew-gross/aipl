@@ -273,7 +273,6 @@ import {
     Shim,
     Spread,
     Str,
-    Synthesized,
     TupleLit,
     TypeArgs,
     Unit,
@@ -2249,7 +2248,7 @@ fn interp_call(e: Expr) -> Expr {
 
 fn concat_call(a: Expr, b: Expr) -> Expr {
     let span = join_spans(a.span, b.span);
-    Call(Synthesized, [a, b], false, TemplateConcat).at(span)
+    Call(TemplateConcat, [a, b]).at(span)
 }
 
 # `args` — the comma-separated list every call, array literal and array pattern
@@ -3030,12 +3029,12 @@ fn indexed_write(
         });
     let grid = indexes.len() == 2;
     let read = if (grid) {
-        Call(Synthesized, [target, ..reads], false, Builtin(GridGet)).at(sp)
+        Call(Builtin(GridGet), [target, ..reads]).at(sp)
     } else {
         Index(target, reads[0].value_or(target)).at(sp)
     };
     let write_callee = if (grid) { Builtin(GridTrySet) } else { WithOrSelf };
-    let write = Call(Synthesized, [target, ..reads, value], false, write_callee).at(sp);
+    let write = Call(write_callee, [target, ..reads, value]).at(sp);
     let arm = MatchArm {
         pattern: PatCtor("some", ignore_payload=true),
         body: Assign(target, write, Unit.at(sp)).at(sp),

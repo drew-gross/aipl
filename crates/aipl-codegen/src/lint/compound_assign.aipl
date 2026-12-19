@@ -65,7 +65,7 @@ struct Compound { builtin: BuiltinTag, commutative: bool }
 pub fn compound_assign(self: Assign(target, value, _)) -> LintHit? {
     let name = target.place_text()?;
     // An operator use is a call of the builtin, whatever the file calls it.
-    let Call(_, [left, right], _, callee) = value.kind else { return none; };
+    let Call(callee, [left, right], _, _) = value.kind else { return none; };
     let Compound { builtin, commutative } = callee.builtin_tag()?.compound_of()?;
 
     // The receiver on the left works for every operator; on the right only where the operation is

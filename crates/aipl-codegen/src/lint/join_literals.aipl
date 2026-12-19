@@ -28,7 +28,7 @@ import { LintHit, lint_message } from "./lint_hit.aipl";
 fn is_text_literal(self: Expr) -> bool {
     match (self.kind) {
         Str(..) => true,
-        Call(_, _, _, callee) => callee == TemplateConcat,
+        Call(callee, _, _, _) => callee == TemplateConcat,
         _ => false,
     }
 }
@@ -43,7 +43,7 @@ fn is_literal_separator(self: Expr[]) -> bool {
 }
 
 # The hit for the call `self`, when it joins a list of literals.
-pub fn join_literals(self: Call(_, arguments, _, callee)) -> LintHit? {
+pub fn join_literals(self: Call(callee, arguments, _, _)) -> LintHit? {
     if (callee != Builtin(Join)) { return none; };
     let ArrayLit(elements) = arguments.first()?.kind.as_case::<ArrayLit>()?;
     let [first, ..] = elements else { return none; };

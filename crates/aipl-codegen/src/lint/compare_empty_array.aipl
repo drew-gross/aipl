@@ -21,7 +21,7 @@ import { LintHit, advice, shown } from "./lint_hit.aipl";
 
 # The advice for the call `self`, when it is a comparison of something with an empty array literal
 # for equality or inequality.
-pub fn compare_empty_array(self: Call(_, args, _, callee)) -> LintHit? {
+pub fn compare_empty_array(self: Call(callee, args, _, _)) -> LintHit? {
     let builtin = if (callee == Builtin(Equal)) {
         IsEmpty
     } else if (callee == Builtin(NotEqual)) {

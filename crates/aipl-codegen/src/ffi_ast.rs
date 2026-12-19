@@ -897,29 +897,32 @@ fn pattern_element(v: &FfiValue) -> R<ast::Expr> {
     Ok(ast::Expr::new(kind, span(field(v, "span")?)?))
 }
 
-/// What a call is to. A call a file wrote has the name it wrote, which is resolved here (an
-/// artifact built before `CallName` holds the bare text); one the compiler made of another form has
-/// no name, and is to the function its callee case says.
-fn call_callee(name: &FfiValue, callee: &FfiValue) -> R<ast::Callee> {
-    if let FfiValue::Str(written) = name {
-        return Ok(ast::Callee::resolve(written.clone()));
-    }
-    match variant(name)? {
+/// What a call is to. A call a file wrote has the name it wrote, which is resolved here; one the
+/// compiler made of another form has no name, and is to the function its callee case says.
+fn call_callee(name: Option<String>, callee: &FfiValue) -> R<ast::Callee> {
+    match name {
         // A call through a local that holds a function says so in its callee.
-        ("Spelled", payload) => {
-            let written = text(at(payload, 0, "Spelled")?)?;
-            match variant(callee)? {
-                ("Local", _) => Ok(ast::Callee::Local(written)),
-                _ => Ok(ast::Callee::resolve(written)),
-            }
-        }
-        ("Synthesized", _) => {
+        Some(written) => match variant(callee)? {
+            ("Local", _) => Ok(ast::Callee::Local(written)),
+            _ => Ok(ast::Callee::resolve(written)),
+        },
+        None => {
             let case = callee_case(callee)?;
             ast::Callee::from_case_name(case)
                 .ok_or_else(|| format!("a synthesized call to {case}, which is no function"))
         }
-        (other, _) => Err(unknown("CallName", other)),
     }
+}
+
+/// A `Call`'s slots as `(name, args, method_style, callee)`; the AIPL case holds them as
+/// `(callee, args, name, method_style)`.
+fn call_slots(payload: &[FfiValue]) -> R<(Option<String>, &FfiValue, &FfiValue, &FfiValue)> {
+    Ok((
+        maybe(at(payload, 2, "Call")?, text)?,
+        at(payload, 1, "Call")?,
+        at(payload, 3, "Call")?,
+        at(payload, 0, "Call")?,
+    ))
 }
 
 fn expr_kind(v: &FfiValue) -> R<ast::ExprKind> {
@@ -941,11 +944,14 @@ fn expr_kind(v: &FfiValue) -> R<ast::ExprKind> {
             each(at(payload, 1, case)?, expr)?,
             flag(at(payload, 2, case)?)?,
         ),
-        "Call" => K::Call(
-            call_callee(at(payload, 0, case)?, at(payload, 3, case)?)?,
-            each(at(payload, 1, case)?, expr)?,
-            flag(at(payload, 2, case)?)?,
-        ),
+        "Call" => {
+            let (written, args, method_style, callee) = call_slots(payload)?;
+            K::Call(
+                call_callee(written, callee)?,
+                each(args, expr)?,
+                flag(method_style)?,
+            )
+        }
         "If" => K::If(sub(0)?, sub(1)?, sub(2)?),
         "Construct" => K::Construct(name(0)?, each(at(payload, 1, case)?, field_init)?),
         "Field" => K::Field(sub(0)?, name(1)?),
