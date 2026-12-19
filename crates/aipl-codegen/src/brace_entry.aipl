@@ -77,9 +77,9 @@ pub fn brace_literal(entries: BraceEntry[], order: SetOrder, span: Span) -> Expr
         if (!order.same_case(Unordered)) {
             return err(ParseError { message: ORDERED_PAIRS_MESSAGE, span });
         };
-        return ok(at(DictLit(pairs), span));
+        return ok(DictLit(pairs).at(span));
     };
-    ok(at(SetLit(keys, order), span))
+    ok(SetLit(keys, order).at(span))
 }.test({
     assert(brace_literal([Key(num(1)), Key(num(2))], Unordered, 0..0)?.show_expr() == "#{1, 2}");
     assert(brace_literal([Pair(num(1), num(2))], Unordered, 0..0)?.show_expr() == "#{1: 2}");
@@ -109,16 +109,13 @@ pub fn enum_dict_literal(entries: BraceEntry[], span: Span) -> Expr!ParseError {
     let arms = entries.try_map(|entry| entry.enum_dict_arm(span))?;
     let cases = entries$enum_dict_key().collect_some();
     let key = LambdaParam { binding: Name("$enum_key"), ty: none, span };
-    let body = at(Match(at(UnresolvedName("$enum_key"), span), arms), span);
-    ok(at(
-        Call(
-            Synthesized,
-            [at(ArrayLit(cases), span), at(Lambda([key], body), span)],
-            false,
-            Builtin(EnumDictOf),
-        ),
-        span,
-    ))
+    let body = Match(UnresolvedName("$enum_key").at(span), arms).at(span);
+    ok(Call(
+        Synthesized,
+        [ArrayLit(cases).at(span), Lambda([key], body).at(span)],
+        false,
+        Builtin(EnumDictOf),
+    ).at(span))
 }.test({
     let literal = enum_dict_literal([Pair(ident("A"), num(1)), Pair(ident("B"), num(2))], 0..0)?;
     assert(

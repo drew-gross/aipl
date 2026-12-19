@@ -198,7 +198,7 @@ fn cheap_len(self: Expr) -> Expr? {
         ArrayLit(elements) => if (elements$kind.any(is_case::<Spread>)) {
             none
         } else {
-            some(at(Num(elements.len().narrow()?), self.span))
+            some(Num(elements.len().narrow()?).at(self.span))
         },
         Call(_, args, _, _) | UnresolvedCall(_, args, _) => if (self.calls(Map) || self.calls(
             Sort,
@@ -236,7 +236,7 @@ fn max_len(self: Expr) -> Expr? {
 
 # A call the compiler makes, to the function `callee` names.
 fn synthesized(callee: Callee, args: Expr[], method_style: bool, span: Span) -> Expr {
-    at(Call(Synthesized, args, method_style, callee), span)
+    Call(Synthesized, args, method_style, callee).at(span)
 }
 
 # A call of the builtin `tag`, as the compiler writes one.
@@ -256,7 +256,7 @@ fn set_spread(SetLit(elements, order), span: Span) -> ExprKind without SetLit {
     let operands = elements$kind.collect_arms::<Spread>()$0;
     Call(
         Synthesized,
-        [operands.fold(at(SetLit([], order), span), unioned), at(SetLit(plain, order), span)],
+        [operands.fold(SetLit([], order).at(span), unioned), SetLit(plain, order).at(span)],
         false,
         Builtin(Union),
     )
@@ -345,13 +345,13 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
         set written = [];
         for (let i, element : elements) {
             let name = `__spread${number}_{i}`;
-            let read = at(UnresolvedName(name), element.span);
+            let read = UnresolvedName(name).at(element.span);
 
             // The operand of a `Spread` is what gets bound, not the `Spread` node, which is not an
             // expression of its own; the element then reads as a spread of the binding.
             if (let Spread(operand) = element.kind) {
                 set hoisted.push(Hoisted { name, value: operand, read });
-                set written.push(at(Spread(read), element.span));
+                set written.push(Spread(read).at(element.span));
             } else {
                 set hoisted.push(Hoisted { name, value: element, read });
                 set written.push(read);
@@ -359,14 +359,14 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
         }
     };
     let acc = `__spread${number}`;
-    let acc_ref = at(UnresolvedName(acc), span);
+    let acc_ref = UnresolvedName(acc).at(span);
 
     // The seed, and the elements still to be appended after it.
     let leading = written$kind.count_while(is_not_case::<Spread>);
     let seed = if (let Spread(operand) = written[0].value_or(acc_ref).kind) {
         operand
     } else {
-        at(ArrayLit(written[..leading]), span)
+        ArrayLit(written[..leading]).at(span)
     };
     let rest = if (written.first()$kind.is_some_and(is_case::<Spread>)) {
         written[1..]
@@ -377,7 +377,7 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     // How much `rest` adds: one per plain element, the operand's length per spread, summed left to
     // right onto the constant. A bare literal, not a conversion: this only runs for a literal that
     // has a spread, so the count is always summed with at least one length and flexes to its type.
-    mut extra = at(Num(rest$kind.count_if(is_not_case::<Spread>).narrow().value_or(0)), span);
+    mut extra = Num(rest$kind.count_if(is_not_case::<Spread>).narrow().value_or(0)).at(span);
     for (let element : rest) {
         let Spread(operand) = element.kind else { continue; };
 
@@ -398,13 +398,13 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
         } else {
             synthesized(ArrAppend, [acc_ref, element], false, element.span)
         };
-        set body = at(Assign(acc_ref, step, body), element.span);
+        set body = Assign(acc_ref, step, body).at(element.span);
     }
     let reserved = synthesized(ArrReserve, [seed, extra], false, span);
-    mut block = at(Let(acc, none, reserved, body, mutable=true), span);
+    mut block = Let(acc, none, reserved, body, mutable=true).at(span);
     // The hoists, outermost first, so the elements are evaluated in the order they are written.
     for (let Hoisted { name, value } : hoisted.reverse()) {
-        set block = at(Let(name, none, value, block), span);
+        set block = Let(name, none, value, block).at(span);
     }
     block.kind
 }
@@ -428,17 +428,17 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
 # grows when its elements arrive.
 fn in_place_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     let acc = `__spread${number}`;
-    let acc_ref = at(UnresolvedName(acc), span);
+    let acc_ref = UnresolvedName(acc).at(span);
     let leading = elements$kind.count_while(is_not_case::<Spread>);
     let rest = elements[leading..];
 
     // `set $s.<callee>(args..); rest`, the mutating-call form every writeback takes.
     let step = |callee: Callee, args: Expr[], next: Expr, place: Span| {
         let call = synthesized(callee, [acc_ref, ..args], true, place);
-        at(Assign(acc_ref, call, next), place)
+        Assign(acc_ref, call, next).at(place)
     };
 
-    mut room = at(Num(rest$kind.count_if(is_not_case::<Spread>).narrow().value_or(0)), span);
+    mut room = Num(rest$kind.count_if(is_not_case::<Spread>).narrow().value_or(0)).at(span);
     for (let element : rest) {
         let Spread(operand) = element.kind else { continue; };
         if (let some(length) = operand.max_len()) {
@@ -473,7 +473,7 @@ fn in_place_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
         };
     }
     let reserved = step(Builtin(Reserve), [room], body, span);
-    Let(acc, none, at(ArrayLit(elements[..leading]), span), reserved, mutable=true)
+    Let(acc, none, ArrayLit(elements[..leading]).at(span), reserved, mutable=true)
 }
 
 # `self`, a struct literal with a `..base` spread, with the fields the spread stands for: every
@@ -505,7 +505,7 @@ fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, number: u64) 
     let some(StructFields { names, generic }) = structs.get(name) else { return none; };
     if (inits$value$kind.count_if(is_case::<Spread>) != 1) { return none; };
     let binding = `{SPREAD_BASE_PREFIX}{number}`;
-    let base_ref = at(UnresolvedName(binding), head.value.span);
+    let base_ref = UnresolvedName(binding).at(head.value.span);
     let given = inits[1..];
     let fields = [
         ..names.map(
@@ -513,7 +513,7 @@ fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, number: u64) 
                 .find_if(|init| init.name == field)
                 .value_or(FieldInit {
                     name: field,
-                    value: at(Field(base_ref, field), head.value.span),
+                    value: Field(base_ref, field).at(head.value.span),
                 }),
         ),
         ..given.filter(|init| !names.contains(init.name)),

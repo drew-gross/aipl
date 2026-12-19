@@ -97,7 +97,7 @@ fn location(self: Expr, Baking { src, label }) -> str { `{label}:{source_loc(src
 # `assert(cond)` as `__assert(cond, "sub/lib.aipl:13 cond")`, which is what the `check` failure
 # report names.
 fn assert_call(self: Expr, baking: Baking) -> ExprKind {
-    Call(Synthesized, [self, at(Str(self.location(baking)), self.span)], false, Assert)
+    Call(Synthesized, [self, Str(self.location(baking)).at(self.span)], false, Assert)
 }
 
 # The block `trace(self)` becomes. It evaluates to `self`, so the value is bound once and handed
@@ -112,23 +112,20 @@ fn assert_call(self: Expr, baking: Baking) -> ExprKind {
 # with any name written in source.
 fn trace_block(self: Expr, baking: Baking) -> ExprKind {
     let name = `__trace_value_{self.span.start}`;
-    let value = at(UnresolvedName(name), self.span);
-    let message = at(
-        Call(
-            Synthesized,
-            [
-                at(Str(`{self.location(baking)} = `), self.span),
-                at(Call(Synthesized, [value], false, TemplateInterp), self.span),
-            ],
-            false,
-            TemplateConcat,
-        ),
-        self.span,
-    );
+    let value = UnresolvedName(name).at(self.span);
+    let message = Call(
+        Synthesized,
+        [
+            Str(`{self.location(baking)} = `).at(self.span),
+            Call(Synthesized, [value], false, TemplateInterp).at(self.span),
+        ],
+        false,
+        TemplateConcat,
+    ).at(self.span);
     Let(
         name,
         none,
         self,
-        at(Seq(at(Call(Synthesized, [message], false, Trace), self.span), value), self.span),
+        Seq(Call(Synthesized, [message], false, Trace).at(self.span), value).at(self.span),
     )
 }

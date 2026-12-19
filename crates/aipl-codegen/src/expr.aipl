@@ -769,18 +769,18 @@ fn template_parts(self: Expr) -> str[] {
     }
 }
 
-# An `Expr` at an empty span — the shorthand this file's own tests are written
-# with, and the one every synthesized node uses (a template's `Str` segments,
-# An expression node at a span — the constructor every lowering uses.
-pub fn at(kind: ExprKind, span: Span) -> Expr {
-    kind,
+# An expression node of kind `self` at `span` — the constructor every lowering uses.
+pub fn at(self: ExprKind, span: Span) -> Expr {
+    kind: self,
     span,
     value_span: 0..0,
     name_span: 0..0,
     source: "",
 }
 
-# an else-less `if`'s unit branch, an open slice's `0`).
+# An `Expr` at an empty span — the shorthand this file's own tests are written with, and the one
+# every synthesized node uses (a template's `Str` segments, an else-less `if`'s unit branch, an open
+# slice's `0`).
 pub fn expr(kind: ExprKind) -> Expr {
     kind,
     span: 0..0,
@@ -791,8 +791,8 @@ pub fn expr(kind: ExprKind) -> Expr {
 
 # `self` with the span of its name recorded — see `Expr`.
 pub fn named_at(self: Expr, name_span: Span) -> Expr { ..self, name_span }.test({
-    assert(at(UnresolvedName("x"), 4..9).named_at(4..5).name_span == 4..5);
-    assert(at(UnresolvedName("x"), 4..9).named_at(4..5).span == 4..9);
+    assert(UnresolvedName("x").at(4..9).named_at(4..5).name_span == 4..5);
+    assert(UnresolvedName("x").at(4..9).named_at(4..5).span == 4..9);
     assert(expr(Num(1)).name_span == 0..0);
 })
 
@@ -1165,7 +1165,7 @@ pub fn map_subexprs(self: Expr, f: (Expr) -> Expr) -> Expr {
         ))),
     );
     // The node's span survives.
-    assert(at(Try(ident("x")), 3..7).map_subexprs(wrap).span == 3..7);
+    assert(Try(ident("x")).at(3..7).map_subexprs(wrap).span == 3..7);
 })
 
 # The direct sub-expressions of `self`, in the order Rust's `each_subexpr` visits

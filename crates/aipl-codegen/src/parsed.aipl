@@ -95,7 +95,7 @@ pub fn resolve_body(name: str, body: ParsedBody, return_ty: SuperType?) -> Expr!
         Block(e) => ok(e),
         Construct(fields, span) => {
             let ty_name = construct_ty_name(name, return_ty, span)?;
-            ok(at(ConstructExpr(ty_name, fields), span))
+            ok(ConstructExpr(ty_name, fields).at(span))
         },
     }
 }.test({

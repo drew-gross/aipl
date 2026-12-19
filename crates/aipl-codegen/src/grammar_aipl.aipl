@@ -1714,8 +1714,8 @@ fn lower_expr(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let rhs = kid_expr(kids, 1, sp)?;
     let tsp = node.tok_span();
     let op = node.own_token_text(src);
-    if (op == "..") { return ok(AExpr(at(Range(lhs, rhs), tsp))); };
-    ok(AExpr(at(UnresolvedCall(op, [lhs, rhs], false), tsp)))
+    if (op == "..") { return ok(AExpr(Range(lhs, rhs).at(tsp))); };
+    ok(AExpr(UnresolvedCall(op, [lhs, rhs], false).at(tsp)))
 }
 
 # `unary` — `-x`, `!x`, or the postfix it wraps. Both are ordinary calls on their spelling, like
@@ -1726,8 +1726,8 @@ fn lower_unary(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let inner = kid_expr(kids, 0, sp)?;
     let tsp = node.tok_span();
     let op = node.own_token_text(src);
-    if (op == "-") { return ok(AExpr(at(UnresolvedCall("-", [inner], false), tsp))); };
-    if (op == "!") { return ok(AExpr(at(UnresolvedCall("!", [inner], false), tsp))); };
+    if (op == "-") { return ok(AExpr(UnresolvedCall("-", [inner], false).at(tsp))); };
+    if (op == "!") { return ok(AExpr(UnresolvedCall("!", [inner], false).at(tsp))); };
     ok(AExpr(inner))
 }
 
@@ -1878,19 +1878,19 @@ fn lower_atom(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             if (head == "match") { return ok(AExpr(match_expr(kids, tsp, sp)?)); };
             if (head == "matches") { return ok(AExpr(matches_expr(node, kids, src, tsp, sp)?)); };
             if (head == "shim") { return ok(AExpr(shim_expr(src, node, kids, sp)?)); };
-            if (head == "true") { return ok(AExpr(at(Bool(true), tsp))); };
-            if (head == "false") { return ok(AExpr(at(Bool(false), tsp))); };
-            if (head == "none") { return ok(AExpr(at(None, tsp))); };
+            if (head == "true") { return ok(AExpr(Bool(true).at(tsp))); };
+            if (head == "false") { return ok(AExpr(Bool(false).at(tsp))); };
+            if (head == "none") { return ok(AExpr(None.at(tsp))); };
 
             // A grouping paren holds one expression; a tuple holds two or more, which
             // is what the comma after the first bought.
             if (head == "(") {
                 if (kids.len() == 1) { return ok(AExpr(kid_expr(kids, 0, sp)?)); };
-                return ok(AExpr(at(TupleLit(kids.try_map(|k| as_expr(k, sp))?), tsp)));
+                return ok(AExpr(TupleLit(kids.try_map(|k| as_expr(k, sp))?).at(tsp)));
             };
             // The array literal and the set literal are the places a `..` spread survives.
             if (head == "[") {
-                return ok(AExpr(at(ArrayLit(as_exprs(kid(kids, 0, sp)?, sp)?), tsp)));
+                return ok(AExpr(ArrayLit(as_exprs(kid(kids, 0, sp)?, sp)?).at(tsp)));
             };
             if (head == "#") {
                 if (toks[1] == some("@")) {
@@ -1901,17 +1901,17 @@ fn lower_atom(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             };
             if (head == "|" || head == "||") { return ok(AExpr(lambda_of(kids, tsp, sp)?)); };
             if (head.starts_with('"') || head.starts_with('`')) {
-                return ok(AExpr(at(Str(str_lit_value(head)), tsp)));
+                return ok(AExpr(Str(str_lit_value(head)).at(tsp)));
             };
             if (head.starts_with('\'')) {
                 let c = char_lit_value(head).value_or_err(ParseError {
                     message: "a char literal holds exactly one character",
                     span: sp,
                 })?;
-                return ok(AExpr(at(Char(c), tsp)));
+                return ok(AExpr(Char(c).at(tsp)));
             };
-            if (let some(n) = head.int_parse()) { return ok(AExpr(at(Num(n), tsp))); };
-            if (head.is_float_literal()) { return ok(AExpr(at(FloatLit(head), tsp))); };
+            if (let some(n) = head.int_parse()) { return ok(AExpr(Num(n).at(tsp))); };
+            if (head.is_float_literal()) { return ok(AExpr(FloatLit(head).at(tsp))); };
 
             // What is left opens with an identifier, and the token after it says which
             // of the three name forms was written.
@@ -1923,38 +1923,31 @@ fn lower_atom(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                     // The call's own tokens end in its `)`; a function value written with
                     // type arguments has only the angles after the name.
                     if (toks.last() != some(")")) {
-                        return ok(AExpr(at(
-                            TypeArgs(
-                                at(UnresolvedName(head), tsp).named_at(tsp),
-                                kids.try_map(|k| as_ty(k, sp))?,
-                            ),
-                            sp,
-                        )));
+                        return ok(AExpr(TypeArgs(
+                            UnresolvedName(head).at(tsp).named_at(tsp),
+                            kids.try_map(|k| as_ty(k, sp))?,
+                        ).at(sp)));
                     };
                     let TypedCall { tys, args } = typed_call(kids, sp)?;
-                    ok(AExpr(at(
-                        TypeArgs(
-                            at(UnresolvedCall(head, args, false), tsp).named_at(node.first_tok(
-                                tsp,
-                            )),
-                            tys,
-                        ),
-                        sp,
-                    )))
+                    ok(AExpr(TypeArgs(
+                        UnresolvedCall(head, args, false).at(tsp).named_at(node.first_tok(tsp)),
+                        tys,
+                    ).at(sp)))
                 },
                 [_, "(", ..] => {
                     let args = no_spread(as_exprs(kid(kids, 0, sp)?, sp)?, "a call argument list")?;
-                    ok(AExpr(at(UnresolvedCall(head, args, false), tsp).named_at(node.first_tok(
-                        tsp,
-                    ))))
+                    ok(AExpr(
+                        UnresolvedCall(head, args, false).at(tsp).named_at(node.first_tok(tsp)),
+                    ))
                 },
                 [_, "{", ..] => {
-                    ok(AExpr(at(
-                        Construct(head, kids.try_map(|k| as_field_init(k, sp))?),
-                        tsp,
-                    ).named_at(node.first_tok(tsp))))
+                    ok(AExpr(
+                        Construct(head, kids.try_map(|k| as_field_init(k, sp))?)
+                            .at(tsp)
+                            .named_at(node.first_tok(tsp)),
+                    ))
                 },
-                _ => ok(AExpr(at(UnresolvedName(head), tsp).named_at(tsp))),
+                _ => ok(AExpr(UnresolvedName(head).at(tsp).named_at(tsp))),
             }
         },
         // A rule that matched no token of its own is a single pass-through child.
@@ -1977,11 +1970,11 @@ fn match_expr(kids: Ast[], tsp: Span, sp: Span) -> Expr!ParseError {
         };
     }
     match (parts) {
-        [only] => ok(at(Match(only, arms), tsp)),
+        [only] => ok(Match(only, arms).at(tsp)),
         [first, ..] => {
             let last = parts.last().value_or(first);
-            let scrutinee = at(TupleLit(parts), join_spans(first.span, last.span));
-            ok(at(Match(scrutinee, arms), tsp))
+            let scrutinee = TupleLit(parts).at(join_spans(first.span, last.span));
+            ok(Match(scrutinee, arms).at(tsp))
         },
         _ => err(ParseError { message: "a match needs a scrutinee", span: sp }),
     }
@@ -2011,12 +2004,12 @@ fn matches_expr(
         };
         set arms.push(MatchArm {
             pattern: pat,
-            body: at(Bool(true), span),
+            body: Bool(true).at(span),
             span,
             written: some(sub_written(subs, i + 1, src, true)),
         });
     }
-    ok(at(Matches(scrutinee, arms), tsp))
+    ok(Matches(scrutinee, arms).at(tsp))
 }
 
 # The names `self` binds: the ones `pat_bindings` reads, and a bare lowercase name, which at
@@ -2054,11 +2047,11 @@ fn shim_expr(src: str, node: Parts, kids: Ast[], sp: Span) -> Expr!ParseError {
             let body = kid_expr(kids, last, sp)?;
             let named = kids[..last].try_map(|k| as_bind(k, sp))?;
             let binds = named.map(|b| (b.op, b.name));
-            mut wrapped = at(Shim(effect, binds, body), span);
+            mut wrapped = Shim(effect, binds, body).at(span);
             // Each closure is a `let` around the shim, named by the binding that uses it.
             for (let bind : named) {
                 if (let some(closure) = bind.closure) {
-                    set wrapped = at(Let(bind.name, none, closure, wrapped), span);
+                    set wrapped = Let(bind.name, none, closure, wrapped).at(span);
                 };
             }
             ok(wrapped)
@@ -2114,10 +2107,11 @@ fn provider_shim_expr(src: str, node: Parts, kids: Ast[], sp: Span) -> Expr!Pars
     let body = kid_expr(kids, 1, sp)?;
     match (node.own_texts(src)) {
         [_, _, provider, ..] => match ((provider, args.len())) {
-            ("seeded_with_int", 1) | ("seeded_with_clock", 0) => ok(at(
-                ProviderShim(provider, args, body),
-                span,
-            )),
+            ("seeded_with_int", 1) | ("seeded_with_clock", 0) => ok(ProviderShim(
+                provider,
+                args,
+                body,
+            ).at(span)),
             _ => err(ParseError {
                 message: `\`shim random\` has providers \`seeded_with_int(seed)\` and \`seeded_with_clock()\`; \`{provider}\` with {args.len()} argument(s) is neither`,
                 span,
@@ -2135,7 +2129,7 @@ fn provider_block_shim_expr(src: str, node: Parts, kids: Ast[], sp: Span) -> Exp
     let at_head = provider_head(src, node, sp)?.span;
     let provider = kid_expr(kids, 0, sp)?;
     let body = kid_expr(kids, 1, sp)?;
-    ok(at(ProviderShim("seeded_with_provider", [provider], body), at_head))
+    ok(ProviderShim("seeded_with_provider", [provider], body).at(at_head))
 }
 
 # `if (..) { .. }` and `if (let p = e) { .. }`, with or without an `else`. Both
@@ -2152,11 +2146,11 @@ fn lower_if(src: str, node: Parts, kids: Ast[]) -> Expr!ParseError {
             span: sub_span(subs, 0, tsp),
             written: some(sub_written(subs, 0, src, true)),
         };
-        return ok(at(IfLet(arm, kid_expr(kids, 1, sp)?, else_or_unit(kids, 3, tsp, sp)?), tsp));
+        return ok(IfLet(arm, kid_expr(kids, 1, sp)?, else_or_unit(kids, 3, tsp, sp)?).at(tsp));
     };
     let cond = kid_expr(kids, 0, sp)?;
     let then_branch = kid_expr(kids, 1, sp)?;
-    ok(at(If(cond, then_branch, else_or_unit(kids, 2, tsp, sp)?), tsp))
+    ok(If(cond, then_branch, else_or_unit(kids, 2, tsp, sp)?).at(tsp))
 }
 
 # The `else` branch, or the synthetic unit an else-less `if` gets — so it is
@@ -2164,7 +2158,7 @@ fn lower_if(src: str, node: Parts, kids: Ast[]) -> Expr!ParseError {
 fn else_or_unit(kids: Ast[], i: u64, tsp: Span, sp: Span) -> Expr!ParseError {
     match (kids[i]) {
         some(k) => as_expr(k, sp),
-        none => ok(at(Unit, tsp)),
+        none => ok(Unit.at(tsp)),
     }
 }
 
@@ -2189,7 +2183,7 @@ fn lower_template(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     };
     let segs = template_segments(raw, template_slots(toks));
     let exprs = kids.try_map(|k| as_expr(k, sp))?;
-    ok(AExpr(at(template_chain(segs, exprs, sp).kind, node.tok_span())))
+    ok(AExpr(template_chain(segs, exprs, sp).kind.at(node.tok_span())))
 }
 
 # A template's text slots, as written: one per gap, with an empty string where
@@ -2236,7 +2230,7 @@ fn template_slots(toks: str[]) -> str[] {
 # that is the tree the parser's right-recursive `template_rest` produces, and
 # the concat chain has to agree with it.
 fn template_chain(segs: str[], exprs: Expr[], sp: Span) -> Expr {
-    let tail = at(Str(segs[exprs.len()].value_or("")), sp);
+    let tail = Str(segs[exprs.len()].value_or("")).at(sp);
     let pieces = zip(segs, exprs, with=|s: str, e: Expr| { interpolation_piece(s, e, sp) });
     pieces.fold(tail, |rest, piece| { concat_call(piece, rest) }, direction=Right)
 }
@@ -2244,18 +2238,18 @@ fn template_chain(segs: str[], exprs: Expr[], sp: Span) -> Expr {
 # One link of the chain: the segment in front of an interpolation, joined to
 # the interpolation itself.
 fn interpolation_piece(segment: str, e: Expr, sp: Span) -> Expr {
-    concat_call(at(Str(segment), sp), interp_call(e))
+    concat_call(Str(segment).at(sp), interp_call(e))
 }
 
 # The `{e}` of a template, as written. `desugar.aipl` lowers it to `__template_interp`.
 fn interp_call(e: Expr) -> Expr {
     let span = e.span;
-    at(Interpolation(e), span)
+    Interpolation(e).at(span)
 }
 
 fn concat_call(a: Expr, b: Expr) -> Expr {
     let span = join_spans(a.span, b.span);
-    at(Call(Synthesized, [a, b], false, TemplateConcat), span)
+    Call(Synthesized, [a, b], false, TemplateConcat).at(span)
 }
 
 # `args` — the comma-separated list every call, array literal and array pattern
@@ -2292,7 +2286,7 @@ fn lower_arg(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         [_, x] => {
             let value = slot_expr(x, kids, sp)?;
             let span = value.span;
-            ok(AExpr(at(Spread(value), span)))
+            ok(AExpr(Spread(value).at(span)))
         },
         // `k = v`, and `k?= v` forwarding an optional into a `k?: T` parameter.
         // The `?` is a position of its own, so its presence is the arity — where
@@ -2316,7 +2310,7 @@ fn kw_arg(
         .slot_span()
         .value_or_err(ParseError { message: "a keyword argument has no name", span: sp })?;
     let span = join_spans(name_span, v.span);
-    ok(AExpr(at(KwArg(name.slot_text(src), v, implicit_some), span).named_at(name_span)))
+    ok(AExpr(KwArg(name.slot_text(src), v, implicit_some).at(span).named_at(name_span)))
 }
 
 # `op_value` — an operator passed as a value (`apply(2, 3, +)`) is a binary
@@ -2324,19 +2318,16 @@ fn kw_arg(
 # and leaves the operator gated like any other use.
 fn lower_op_value(src: str, node: Parts, kids: Ast[]) -> Ast {
     let tsp = node.tok_span();
-    let body = at(
-        UnresolvedCall(
-            node.own_token_text(src),
-            [at(UnresolvedName("lhs"), tsp), at(UnresolvedName("rhs"), tsp)],
-            false,
-        ),
-        tsp,
-    );
+    let body = UnresolvedCall(
+        node.own_token_text(src),
+        [UnresolvedName("lhs").at(tsp), UnresolvedName("rhs").at(tsp)],
+        false,
+    ).at(tsp);
     let params = [
         LambdaParam { binding: Binding.Name("lhs"), ty: none, span: tsp },
         LambdaParam { binding: Binding.Name("rhs"), ty: none, span: tsp },
     ];
-    AExpr(at(Lambda(params, body), tsp))
+    AExpr(Lambda(params, body).at(tsp))
 }
 
 # `lambda` — `|a, b| body`, or the no-parameter `|| body`. The `||` is one
@@ -2353,7 +2344,7 @@ fn lower_lambda(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             let body = kid_expr(rest, 0, sp)?;
             let span = body.span;
             let no_params: LambdaParam[] = [];
-            ok(AExpr(at(Lambda(no_params, body, captures=captures), span)))
+            ok(AExpr(Lambda(no_params, body, captures=captures).at(span)))
         },
         _ => ok(AExpr(lambda_of(kids, node.tok_span(), sp)?)),
     }
@@ -2366,7 +2357,7 @@ fn lambda_of(written: Ast[], span: Span, sp: Span) -> Expr!ParseError {
     let (captures, kids) = split_captures(written);
     let last = kids.len() - 1;
     let body = kid_expr(kids, last, sp)?;
-    ok(at(Lambda(kids[..last].try_map(|k| as_lambda_param(k, sp))?, body, captures=captures), span))
+    ok(Lambda(kids[..last].try_map(|k| as_lambda_param(k, sp))?, body, captures=captures).at(span))
 }
 
 # The capture list a lambda's children start with, if it has one, and the rest.
@@ -2475,7 +2466,7 @@ fn lower_field_init(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         [_, b] => {
             let base = slot_expr(b, kids, sp)?;
             let span = base.span;
-            ok(AFieldInit(FieldInit { name: "", value: at(Spread(base), span) }))
+            ok(AFieldInit(FieldInit { name: "", value: Spread(base).at(span) }))
         },
         [n, _, v] => ok(AFieldInit(FieldInit {
             name: n.slot_text(src),
@@ -2488,7 +2479,7 @@ fn lower_field_init(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             let span = n.slot_span().value_or(node.tok_span());
             ok(AFieldInit(FieldInit {
                 name,
-                value: at(UnresolvedName(name), span).named_at(span),
+                value: UnresolvedName(name).at(span).named_at(span),
                 name_span: span,
                 shorthand: true,
             }))
@@ -2515,7 +2506,7 @@ fn lower_entry(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         [_, x] => {
             let value = slot_expr(x, kids, sp)?;
             let span = value.span;
-            ok(AEntry(Key(at(Spread(value), span))))
+            ok(AEntry(Key(Spread(value).at(span))))
         },
         [k] => ok(AEntry(Key(slot_expr(k, kids, sp)?))),
         _ => err(ParseError { message: "an entry matched no alternative", span: sp }),
@@ -2605,7 +2596,7 @@ fn lower_block_body(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 
     // Empty: the block's value is unit. Its span is empty too; `block_tail`
     // repairs that from the block's own `{`.
-    if (kids.is_empty()) { return ok(AExpr(at(Unit, 0..0))); };
+    if (kids.is_empty()) { return ok(AExpr(Unit.at(0..0))); };
 
     // A keyword statement and the rest of the block, folded into the chain the
     // block is.
@@ -2620,7 +2611,7 @@ fn lower_block_body(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     match (as_exprs(kid(kids, 1, sp)?, sp)?) {
         [rest, ..] => {
             let span = join_spans(value.span, rest.span);
-            ok(AExpr(at(Seq(value, rest), span)))
+            ok(AExpr(Seq(value, rest).at(span)))
         },
         _ => ok(AExpr(value)),
     }
@@ -2930,14 +2921,14 @@ fn lower_assign_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 
     // The target: `set` then names joined by `.`. `at` ends on the first token
     // that is neither, which is the form's own operator.
-    mut target = at(UnresolvedName(name), name_span).named_at(name_span);
+    mut target = UnresolvedName(name).at(name_span).named_at(name_span);
     mut at_op = 2;
     while (toks[at_op] == some(".")) {
         let member = toks[at_op + 1].value_or("");
         let member_span = spans[at_op + 1].value_or(name_span);
-        set target = at(Field(target, member), join_spans(name_span, member_span)).named_at(
-            member_span,
-        );
+        set target = Field(target, member)
+            .at(join_spans(name_span, member_span))
+            .named_at(member_span);
         set at_op += 2;
     }
     let op = toks[at_op].value_or("");
@@ -2958,7 +2949,7 @@ fn lower_assign_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     // operator carry the operator's own span, so a missing import points at it.
     if (op == "++" || op == "--") {
         let span = join_spans(name_span, op_span);
-        let value = at(UnresolvedCall(op, [target, at(Num(1), op_span)], false), span);
+        let value = UnresolvedCall(op, [target, Num(1).at(op_span)], false).at(span);
         return ok(AStmt(SAssign(target, value, span)));
     };
 
@@ -2967,7 +2958,7 @@ fn lower_assign_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     if (COMPOUND_OPS.contains(op)) {
         let rhs = kid_expr(kids, 0, sp)?;
         let span = join_spans(name_span, rhs.span);
-        let value = at(UnresolvedCall(op, [target, rhs], false), op_span);
+        let value = UnresolvedCall(op, [target, rhs], false).at(op_span);
         return ok(AStmt(SAssign(target, value, span)));
     };
 
@@ -2981,9 +2972,9 @@ fn lower_assign_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             let args = no_spread(as_exprs(kid(kids, 0, sp)?, sp)?, "a method call")?;
             let end = args.last()$span.value_or(target.span);
             let span = join_spans(name_span, end);
-            let value = at(UnresolvedCall(method, [recv, ..args], true), span).named_at(
-                target.name_span,
-            );
+            let value = UnresolvedCall(method, [recv, ..args], true)
+                .at(span)
+                .named_at(target.name_span);
             return ok(AStmt(SAssign(recv, value, span)));
         };
 
@@ -2992,7 +2983,7 @@ fn lower_assign_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         let args = no_spread(as_exprs(kid(kids, 0, sp)?, sp)?, "a closure call")?;
         let end = args.last()$span.value_or(target.span);
         let span = join_spans(name_span, end);
-        let value = at(UnresolvedCall(name, args, false), span).named_at(name_span);
+        let value = UnresolvedCall(name, args, false).at(span).named_at(name_span);
         return ok(AStmt(SAssign(target, value, span)));
     };
     let value = kid_expr(kids, 0, sp)?;
@@ -3034,29 +3025,29 @@ fn indexed_write(
             if (is_plain_index(index)) {
                 index
             } else {
-                at(UnresolvedName(names[i].value_or("")), sp)
+                UnresolvedName(names[i].value_or("")).at(sp)
             }
         });
     let grid = indexes.len() == 2;
     let read = if (grid) {
-        at(Call(Synthesized, [target, ..reads], false, Builtin(GridGet)), sp)
+        Call(Synthesized, [target, ..reads], false, Builtin(GridGet)).at(sp)
     } else {
-        at(Index(target, reads[0].value_or(target)), sp)
+        Index(target, reads[0].value_or(target)).at(sp)
     };
     let write_callee = if (grid) { Builtin(GridTrySet) } else { WithOrSelf };
-    let write = at(Call(Synthesized, [target, ..reads, value], false, write_callee), sp);
+    let write = Call(Synthesized, [target, ..reads, value], false, write_callee).at(sp);
     let arm = MatchArm {
         pattern: PatCtor("some", ignore_payload=true),
-        body: at(Assign(target, write, at(Unit, sp)), sp),
+        body: Assign(target, write, Unit.at(sp)).at(sp),
         span: sp,
     };
-    mut head = at(IfLet(arm, read, handler), sp);
+    mut head = IfLet(arm, read, handler).at(sp);
     mut i = indexes.len();
     while (i > 0) {
         set i--;
         let index = indexes[i].value_or(target);
         if (!is_plain_index(index)) {
-            set head = at(Let(names[i].value_or(""), none, index, head), sp);
+            set head = Let(names[i].value_or(""), none, index, head).at(sp);
         };
     }
     SEffect(head, sp)
@@ -3152,26 +3143,26 @@ fn wrap_stmt(stmt: Stmt, acc: Expr) -> Expr {
     match (stmt) {
         SLet(name, name_span, ty, value) => {
             let span = join_spans(name_span, acc.span);
-            at(Let(name, ty, value, acc), span).named_at(name_span)
+            Let(name, ty, value, acc).at(span).named_at(name_span)
         },
         SMut(name, name_span, ty, value) => {
             let span = join_spans(name_span, acc.span);
-            at(Let(name, ty, value, acc, mutable=true), span).named_at(name_span)
+            Let(name, ty, value, acc, mutable=true).at(span).named_at(name_span)
         },
         // The statement's own span, not the usual join with the rest of the
         // block: an error against this node (an immutable target, an unknown
         // field) should point at the statement, not at whatever follows it.
-        SAssign(lhs, value, span) => at(Assign(lhs, value, acc), span),
+        SAssign(lhs, value, span) => Assign(lhs, value, acc).at(span),
         SWhile(cond, body, while_span) => {
             let span = join_spans(while_span, acc.span);
-            seq(at(While(cond, body), while_span), acc, span)
+            seq(While(cond, body).at(while_span), acc, span)
         },
         // The rest of the block is unreachable after a `return`, but it stays in
         // the tree so the checker and codegen see a well-formed block.
         SEffect(head, span) => seq(head, acc, join_spans(span, acc.span)),
         SReturn(value, ret_span) => {
             let span = join_spans(ret_span, acc.span);
-            seq(at(Return(value), ret_span), acc, span)
+            seq(Return(value).at(ret_span), acc, span)
         },
         SFor(name, name_span, index, iterable, body, for_span) => for_chain(
             name,
@@ -3200,12 +3191,12 @@ fn wrap_stmt(stmt: Stmt, acc: Expr) -> Expr {
                 some(failed) => LetElse(arm, value, failed),
                 none => IfLet(arm, value, otherwise),
             };
-            at(kind, join_spans(span, acc.span))
+            kind.at(join_spans(span, acc.span))
         },
     }
 }
 
-fn seq(head: Expr, rest: Expr, span: Span) -> Expr { at(Seq(head, rest), span) }
+fn seq(head: Expr, rest: Expr, span: Span) -> Expr { Seq(head, rest).at(span) }
 
 # The `for` loop and the rest of the block. Both binders are carried on the node
 # — the element one and, for `for (let i, x : xs)`, the index one — and nothing
@@ -3224,7 +3215,7 @@ fn for_chain(
     acc: Expr,
 ) -> Expr {
     let span = join_spans(name_span, acc.span);
-    seq(at(For(name, iterable, body, index=index), for_span).named_at(name_span), acc, span)
+    seq(For(name, iterable, body, index=index).at(for_span).named_at(name_span), acc, span)
 }
 
 # `while (cond) { body }`. No keyword or paren token carries a span of its own,
@@ -3258,13 +3249,10 @@ fn lower_while_let(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         written: some(sub_written(subs, 0, src, true)),
     };
     let flag = "__while_let_more";
-    let stop = at(
-        Assign(at(UnresolvedName(flag), tsp), at(Bool(false), tsp), at(Num(0), tsp)),
-        tsp,
-    );
-    let step = at(IfLet(arm, scrutinee, stop), span);
-    let looped = seq(at(While(at(UnresolvedName(flag), tsp), step), span), at(Unit, tsp), span);
-    ok(AStmt(SEffect(at(Let(flag, none, at(Bool(true), tsp), looped, mutable=true), span), span)))
+    let stop = Assign(UnresolvedName(flag).at(tsp), Bool(false).at(tsp), Num(0).at(tsp)).at(tsp);
+    let step = IfLet(arm, scrutinee, stop).at(span);
+    let looped = seq(While(UnresolvedName(flag).at(tsp), step).at(span), Unit.at(tsp), span);
+    ok(AStmt(SEffect(Let(flag, none, Bool(true).at(tsp), looped, mutable=true).at(span), span)))
 }
 
 fn lower_return_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
@@ -3278,7 +3266,7 @@ fn lower_return_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # (`without_continues.aipl`).
 fn lower_continue_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let span = node.tok_span();
-    ok(AStmt(SEffect(at(Continue, span), span)))
+    ok(AStmt(SEffect(Continue.at(span), span)))
 }
 
 # `loop_inner` — a loop body admits no trailing expression, so every expression
@@ -3286,7 +3274,7 @@ fn lower_continue_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # at-end body is a synthetic `0`, matching the loop expression's own result.
 fn lower_loop_inner(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
-    if (kids.is_empty()) { return ok(AExpr(at(Num(0), 0..0))); };
+    if (kids.is_empty()) { return ok(AExpr(Num(0).at(0..0))); };
     let head = kid(kids, 0, sp)?;
     let rest = kid_expr(kids, 1, sp)?;
     if (let AStmt(st) = head) { return ok(AExpr(wrap_stmt(st, rest))); };
@@ -3870,7 +3858,7 @@ fn lower_embed_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         name,
         is_pub,
         ty: some(ty),
-        value: at(Str(""), path_span),
+        value: Str("").at(path_span),
         doc: none,
         embedded: some(Embedding {
             path: str_lit_value(toks[path_at].value_or("")),
@@ -4309,7 +4297,7 @@ fn lower_construct_fields(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError 
         ["..", ..] => {
             let base = kid_expr(kids, 0, sp)?;
             let span = base.span;
-            let first = FieldInit { name: "", value: at(Spread(base), span) };
+            let first = FieldInit { name: "", value: Spread(base).at(span) };
             ok(AFieldInits([first, ..kids[1..].try_map(|k| as_field_init(k, sp))?]))
         },
         // `{ name, rest.. }` — a leading shorthand field, which is also how the
@@ -4317,7 +4305,7 @@ fn lower_construct_fields(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError 
         [head, ",", ..] => {
             let first = FieldInit {
                 name: head,
-                value: at(UnresolvedName(head), name_span).named_at(name_span),
+                value: UnresolvedName(head).at(name_span).named_at(name_span),
                 name_span,
                 shorthand: true,
             };
@@ -4377,7 +4365,7 @@ fn lower_fn_attr(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                     });
                 };
             }
-            ok(AAttr(FnAttr { name, body: body.value_or(at(Unit, 0..0)), fns, span: name_span }))
+            ok(AAttr(FnAttr { name, body: body.value_or(Unit.at(0..0)), fns, span: name_span }))
         },
         _ => err(ParseError { message: "a function attribute matched no token", span: sp }),
     }
@@ -4389,7 +4377,7 @@ fn lower_test_block(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
     let brace = node.first_tok(node.tok_span());
     let TestBlock { fns, body } = as_test_block(kid(kids, 0, sp)?, sp)?;
-    let repaired = repair_block_value(body.value_or(at(Unit, 0..0)), brace);
+    let repaired = repair_block_value(body.value_or(Unit.at(0..0)), brace);
     ok(ATestBlock(TestBlock { fns, body: some(Expr { ..repaired.0, value_span: repaired.1 }) }))
 }
 
@@ -4428,13 +4416,13 @@ fn lower_test_body(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         let rest = as_test_block(kid(kids, 1, sp)?, sp)?;
         return ok(ATestBlock(TestBlock {
             ..rest,
-            body: some(wrap_stmt(st, rest.body.value_or(at(Unit, 0..0)))),
+            body: some(wrap_stmt(st, rest.body.value_or(Unit.at(0..0)))),
         }));
     };
     let value = kid_expr(kids, 0, sp)?;
     let tail = as_test_block(kid(kids, 1, sp)?, sp)?;
     let body = tail.body
-        .map(|rest| at(Seq(value, rest), join_spans(value.span, rest.span)))
+        .map(|rest| Seq(value, rest).at(join_spans(value.span, rest.span)))
         .value_or(value);
     ok(ATestBlock(TestBlock { ..tail, body: some(body) }))
 }
@@ -4445,7 +4433,7 @@ fn lower_test_tail(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
     if (kids.is_empty()) { return ok(ATestBlock(TestBlock { fns: [], body: none })); };
     let rest = as_test_block(kid(kids, 0, sp)?, sp)?;
-    ok(ATestBlock(TestBlock { ..rest, body: some(rest.body.value_or(at(Unit, 0..0))) }))
+    ok(ATestBlock(TestBlock { ..rest, body: some(rest.body.value_or(Unit.at(0..0))) }))
 }
 
 fn as_test_block(v: Ast, span: Span) -> TestBlock!ParseError {
@@ -4474,12 +4462,12 @@ fn lower_test_item(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                 return_ty: none,
                 is_method: false,
             },
-            body: at(Unit, sp),
+            body: Unit.at(sp),
             shorthand_body: false,
             doc: none,
         },
         Attributes {
-            test_body: some(body.value_or(at(Unit, 0..0))),
+            test_body: some(body.value_or(Unit.at(0..0))),
             test_fns: fns,
             benchmark: none,
         },
@@ -4504,14 +4492,14 @@ fn lower_benchmark_item(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                 return_ty: none,
                 is_method: false,
             },
-            body: at(Unit, sp),
+            body: Unit.at(sp),
             shorthand_body: false,
             doc: none,
         },
         Attributes {
             test_body: none,
             test_fns: [],
-            benchmark: some(BenchmarkBlock { body: body.value_or(at(Unit, 0..0)), fns, span: at }),
+            benchmark: some(BenchmarkBlock { body: body.value_or(Unit.at(0..0)), fns, span: at }),
         },
     ))
 }
@@ -4724,7 +4712,7 @@ fn lower_function(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     mut params: Param[] = [];
     mut effects: str[] = [];
     mut return_ty: SuperType? = none;
-    mut body: ParsedBody = PBlock(at(Unit, sp));
+    mut body: ParsedBody = PBlock(Unit.at(sp));
     mut test_body: Expr? = none;
     mut test_fns: Function[] = [];
     mut benchmark: BenchmarkBlock? = none;

@@ -147,7 +147,7 @@ fn benchmark_function(self: Function, span: Span) -> Function {
         return_ty: none,
         is_method: false,
     },
-    body: at(Unit, span),
+    body: Unit.at(span),
     doc: none,
 }
 

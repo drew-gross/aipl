@@ -43,7 +43,7 @@ pub fn with_source_text(self: WrittenProgram, text: str) -> WrittenProgram {
 }.test({
     // Each expression holds what was written for it, children included.
     let text = "fn f() { g(a) }";
-    let call = at(UnresolvedCall("g", [at(UnresolvedName("a"), 11..12)], false), 9..13);
+    let call = UnresolvedCall("g", [UnresolvedName("a").at(11..12)], false).at(9..13);
     assert(call.sourced(text).source == "g(a)");
     assert(call.sourced(text).subexprs()$source == ["a"]);
 

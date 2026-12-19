@@ -732,9 +732,9 @@
             <a class="anchor" href="#item-at">at</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn at(kind: ExprKind, span: Span) -&#62; Expr</code></pre>
+          <pre class="signature"><code>pub fn at(self: ExprKind, span: Span) -&#62; Expr</code></pre>
 
-          <div class="doc"><p>An <code>Expr</code> at an empty span — the shorthand this file's own tests are written with, and the one every synthesized node uses (a template's <code>Str</code> segments, An expression node at a span — the constructor every lowering uses.</p></div>
+          <div class="doc"><p>An expression node of kind <code>self</code> at <code>span</code> — the constructor every lowering uses.</p></div>
 
 
 
@@ -749,7 +749,7 @@
           </h3>
           <pre class="signature"><code>pub fn expr(kind: ExprKind) -&#62; Expr</code></pre>
 
-          <div class="doc"><p>an else-less <code>if</code>'s unit branch, an open slice's <code>0</code>).</p></div>
+          <div class="doc"><p>An <code>Expr</code> at an empty span — the shorthand this file's own tests are written with, and the one every synthesized node uses (a template's <code>Str</code> segments, an else-less <code>if</code>'s unit branch, an open slice's <code>0</code>).</p></div>
 
 
 

@@ -49,32 +49,28 @@ pub variant Suffix =
 # exactly as the free call `f(recv, a)`.
 pub fn apply_suffix(recv: Expr, suf: Suffix, span: Span) -> Expr {
     match (suf) {
-        Field(name) => at(FieldExpr(recv, name.text), span).named_at(name.span),
-        Method(name, args) => at(UnresolvedCall(name.text, [recv, ..args], true), span).named_at(
-            name.span,
-        ),
-        MethodTyped(name, tys, args) => at(
-            TypeArgs(
-                at(UnresolvedCall(name.text, [recv, ..args], true), span).named_at(name.span),
-                tys,
-            ),
-            span,
-        ),
+        Field(name) => FieldExpr(recv, name.text).at(span).named_at(name.span),
+        Method(name, args) => UnresolvedCall(name.text, [recv, ..args], true)
+            .at(span)
+            .named_at(name.span),
+        MethodTyped(name, tys, args) => TypeArgs(
+            UnresolvedCall(name.text, [recv, ..args], true).at(span).named_at(name.span),
+            tys,
+        ).at(span),
         Index(index) => index_or_slice(recv, index, span),
         // `recv[row, column]` reads one cell of a grid; the builtin answers `none` off the grid.
-        Index2(row, column) => at(
-            Call(Synthesized, [recv, row, column], false, Builtin(GridGet)),
+        Index2(row, column) => Call(Synthesized, [recv, row, column], false, Builtin(GridGet)).at(
             span,
         ),
-        SliceFrom(lo) => at(Slice(recv, some(lo), none), span),
-        SliceTo(hi) => at(Slice(recv, none, some(hi)), span),
-        Try => at(TryExpr(recv), span),
+        SliceFrom(lo) => Slice(recv, some(lo), none).at(span),
+        SliceTo(hi) => Slice(recv, none, some(hi)).at(span),
+        Try => TryExpr(recv).at(span),
         // `recv!` is the error a result holds, as an optional.
-        ErrorOf => at(Call(Synthesized, [recv], false, Builtin(ErrorOfCallee)), span),
-        MapField(name) => at(Projection(recv, name.text, none), span).named_at(name.span),
-        MapMethod(name, args) => at(Projection(recv, name.text, some(args)), span).named_at(
-            name.span,
-        ),
+        ErrorOf => Call(Synthesized, [recv], false, Builtin(ErrorOfCallee)).at(span),
+        MapField(name) => Projection(recv, name.text, none).at(span).named_at(name.span),
+        MapMethod(name, args) => Projection(recv, name.text, some(args))
+            .at(span)
+            .named_at(name.span),
     }
 }.test({
     let p = ident("p");
@@ -107,7 +103,7 @@ pub fn apply_suffix(recv: Expr, suf: Suffix, span: Span) -> Expr {
     assert(apply_suffix(p, MapField(at_5), 0..6).name_span == 5..6);
     assert(apply_suffix(p, MapMethod(at_5, []), 0..8).name_span == 5..6);
     // A range literal written as an index is the closed slice form.
-    let range = at(Range(num(1), num(2)), 0..0);
+    let range = Range(num(1), num(2)).at(0..0);
     assert(apply_suffix(p, Index(range), 0..0).show_expr() == "p[1..2]");
 })
 
@@ -120,8 +116,8 @@ fn spelled(text: str) -> SpanStr { text, span: 0..0 }
 # result) stays an index and takes the `Span`-index sugar path instead.
 fn index_or_slice(recv: Expr, index: Expr, span: Span) -> Expr {
     match (index.range_bounds()) {
-        some(b) => at(Slice(recv, some(b.0), some(b.1)), span),
-        none => at(IndexExpr(recv, index), span),
+        some(b) => Slice(recv, some(b.0), some(b.1)).at(span),
+        none => IndexExpr(recv, index).at(span),
     }
 }
 

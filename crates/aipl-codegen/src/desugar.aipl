@@ -164,7 +164,7 @@ pub fn desugared(self: Expr) -> CoreExpr!ParseError {
     assert(ident("x").desugared()? == ident("x"));
 
     // A `continue` with no loop to move it out of is refused where it is written.
-    let stray = expr(Seq(at(Continue, 3..11), ident("a")));
+    let stray = expr(Seq(Continue.at(3..11), ident("a")));
     assert(stray.desugared()!? == ParseError {
         message: "`continue` is not supported in this position",
         span: 3..11,
@@ -283,7 +283,7 @@ fn lowered_expr(self: Expr) -> CoreExpr {
                 arm
             };
             let matched = Expr { ..self, kind: Match(value, [rest, otherwise]) }.lowered_expr();
-            if (statement) { core_at(Seq(matched, end.lowered_expr()), self.span) } else { matched }
+            if (statement) { Seq(matched, end.lowered_expr()).core_at(self.span) } else { matched }
         },
         ForPattern(binding, iterable, body, index) => for_pattern(
             binding,
@@ -304,10 +304,10 @@ fn lowered_expr(self: Expr) -> CoreExpr {
                 FieldInit { name: "start", value: start.lowered_expr() },
                 FieldInit { name: "end", value: end.lowered_expr() },
             ];
-            core_at(Construct("__builtin_Span", bounds), span)
+            Construct("__builtin_Span", bounds).core_at(span)
         },
         // Refused by `desugared` and `desugar` before anything is lowered.
-        Continue => core_at(Unit, self.span),
+        Continue => Unit.core_at(self.span),
         Matches(scrutinee, arms) => {
             let span = self.span;
 
@@ -317,21 +317,17 @@ fn lowered_expr(self: Expr) -> CoreExpr {
             for (let arm : arms) {
                 set lowered.push(MatchArm {
                     pattern: arm.pattern,
-                    body: core_at(Bool(true), arm.span),
+                    body: Bool(true).core_at(arm.span),
                     span: arm.span,
                     written: arm.written,
                 });
             }
-            set lowered.push(MatchArm {
-                pattern: Wildcard,
-                body: core_at(Bool(false), span),
-                span,
-            });
-            core_at(Match(scrutinee.lowered_expr(), lowered), span)
+            set lowered.push(MatchArm { pattern: Wildcard, body: Bool(false).core_at(span), span });
+            Match(scrutinee.lowered_expr(), lowered).core_at(span)
         },
         Interpolation(value) => {
             let rendered = value.lowered_expr();
-            core_at(Call(Synthesized, [rendered], false, TemplateInterp), rendered.span)
+            Call(Synthesized, [rendered], false, TemplateInterp).core_at(rendered.span)
         },
         Projection(receiver, name, args) => receiver.lowered_expr().projected(self, name, args),
         _ => core_with_kind(self, mapped(kind, lowered_expr)).with_binders_lowered(),
@@ -521,40 +517,35 @@ fn core_with_kind(
 # `seeded_with_clock()` from the clock, and `seeded_with_provider(p)` from a value that
 # holds the seed to start from, `none` for the clock.
 fn random_shim(provider: str, args: CoreExpr[], body: CoreExpr, head: Span) -> CoreExpr {
-    let clock = core_at(Call(Synthesized, [], false, RandomSeedFromClock), head);
+    let clock = Call(Synthesized, [], false, RandomSeedFromClock).core_at(head);
     let seeding = match (provider) {
-        "seeded_with_int" => core_at(Call(Synthesized, args, false, RandomSeed), head),
+        "seeded_with_int" => Call(Synthesized, args, false, RandomSeed).core_at(head),
         "seeded_with_provider" => match (args.first()) {
-            some(value) => core_at(
-                IfLet(
-                    MatchArm {
-                        pattern: PatCtor("some", bindings=["seed$provider"]),
-                        body: core_at(
-                            Call(
-                                Synthesized,
-                                [core_at(UnresolvedName("seed$provider"), head)],
-                                false,
-                                RandomSeed,
-                            ),
-                            head,
-                        ),
-                        span: head,
-                        written: none,
-                    },
-                    core_at(Field(value, "seed"), head),
-                    clock,
-                ),
-                head,
-            ),
+            some(value) => IfLet(
+                MatchArm {
+                    pattern: PatCtor("some", bindings=["seed$provider"]),
+                    body: Call(
+                        Synthesized,
+                        [UnresolvedName("seed$provider").core_at(head)],
+                        false,
+                        RandomSeed,
+                    ).core_at(head),
+                    span: head,
+                    written: none,
+                },
+                Field(value, "seed").core_at(head),
+                clock,
+            ).core_at(head),
             // Not `map`: what a closure builds is not held to the clean type here.
             none => clock, #[allow]
         },
         _ => clock,
     };
-    core_at(
-        Shim("random", [("random_u64", "__random_next")], core_at(Seq(seeding, body), body.span)),
-        head,
-    )
+    Shim(
+        "random",
+        [("random_u64", "__random_next")],
+        Seq(seeding, body).core_at(body.span),
+    ).core_at(head)
 }
 
 # A struct pattern nested in another pattern — `[Point { x, y }]` — always
@@ -574,7 +565,7 @@ fn lifted_arm(self: CoreMatchArm) -> CoreMatchArm {
                 struct_name,
                 fields,
                 names,
-                core_at(UnresolvedName(binder), span),
+                UnresolvedName(binder).core_at(span),
                 span,
                 rest,
                 false,
@@ -744,24 +735,22 @@ variant CoreMatchArm = MatchArm without (
 fn projected(self: CoreExpr, Expr { span, name_span }, name: str, args: Expr[]?) -> CoreExpr {
     let element_name = `__map${span.start}_{span.end}`;
     let element = LambdaParam { binding: Name(element_name), ty: none, span };
-    let used = core_at(UnresolvedName(element_name), name_span);
+    let used = UnresolvedName(element_name).core_at(name_span);
     let step = match (args) {
-        none => core_at(Field(used, name), span),
-        some(arguments) => core_at(
-            UnresolvedCall(name, [used, ..arguments$lowered_expr()], true),
+        none => Field(used, name).core_at(span),
+        some(arguments) => UnresolvedCall(name, [used, ..arguments$lowered_expr()], true).core_at(
             span,
         ),
     };
     let body = step.core_named_at(name_span);
-    core_at(
-        Call(Synthesized, [self, core_at(Lambda([element], body), span)], true, Builtin(Map)),
+    Call(Synthesized, [self, Lambda([element], body).core_at(span)], true, Builtin(Map)).core_at(
         span,
     )
 }
 
 # `at`, for a kind that holds no surface form, so what it builds holds none either.
-fn core_at(kind: CoreKind, span: Span) -> CoreExpr {
-    Expr { kind, span, value_span: 0..0, name_span: 0..0, source: "" }
+fn core_at(self: CoreKind, span: Span) -> CoreExpr {
+    Expr { kind: self, span, value_span: 0..0, name_span: 0..0, source: "" }
 }
 
 # `named_at`, for an expression that holds no surface form.
@@ -786,16 +775,16 @@ fn let_pattern(
 ) -> CoreExpr {
     let span = value.span;
     match (binding) {
-        Name(name) => core_at(Let(name, none, value, body), join_spans(span, body.span)),
+        Name(name) => Let(name, none, value, body).core_at(join_spans(span, body.span)),
         ByTuple(names) => {
             let tmp = `__tpat${span.start}`;
             let inner = bind_fields(names, tmp, span, body, tuple_slot_names(names), written);
-            core_at(Let(tmp, none, value, inner), join_spans(span, inner.span))
+            Let(tmp, none, value, inner).core_at(join_spans(span, inner.span))
         },
         ByCase(case_name, names) => {
             let tmp = `__cpat${span.start}`;
             let inner = bind_arm(case_name, names, tmp, span, body, written);
-            core_at(Let(tmp, none, value, inner), join_spans(span, inner.span))
+            Let(tmp, none, value, inner).core_at(join_spans(span, inner.span))
         },
         ByStruct(struct_name, fields, names, mutable) => destructure_struct(
             struct_name,
@@ -811,7 +800,7 @@ fn let_pattern(
         ByPattern(pattern) => {
             let tmp = `__cpat${span.start}`;
             let inner = bind_pattern(pattern, tmp, span, body, written);
-            core_at(Let(tmp, none, value, inner), join_spans(span, inner.span))
+            Let(tmp, none, value, inner).core_at(join_spans(span, inner.span))
         },
         // The value is the name, and the inner binding reads its parts off it. A struct
         // annotates the name itself, which is what holds the value to the struct written.
@@ -829,7 +818,7 @@ fn let_pattern(
             ),
             _ => {
                 let rest = bind_off(inner, name, span, body, written);
-                core_at(Let(name, none, value, rest), join_spans(span, rest.span))
+                Let(name, none, value, rest).core_at(join_spans(span, rest.span))
             },
         },
     }
@@ -850,15 +839,15 @@ fn for_pattern(
     let span = iterable.span;
     // A plain name is the loop variable itself, and so is an alias's.
     if (let Name(name) = binding) {
-        return core_at(For(name, iterable, body, index=index), join_spans(span, body.span));
+        return For(name, iterable, body, index=index).core_at(join_spans(span, body.span));
     };
     if (let Alias(name, inner) = binding) {
         let rest = bind_off(inner, name, span, body, written);
-        return core_at(For(name, iterable, rest, index=index), join_spans(span, rest.span));
+        return For(name, iterable, rest, index=index).core_at(join_spans(span, rest.span));
     };
     let tmp = `__fpat${span.start}`;
     let inner = bind_off(binding, tmp, span, body, written);
-    core_at(For(tmp, iterable, inner, index=index), join_spans(span, inner.span))
+    For(tmp, iterable, inner, index=index).core_at(join_spans(span, inner.span))
 }
 
 # The names `binding` binds, read off the variable `tmp` in front of `body`. A
@@ -881,7 +870,7 @@ fn bind_off(
             struct_name,
             fields,
             names,
-            core_at(UnresolvedName(tmp), span),
+            UnresolvedName(tmp).core_at(span),
             span,
             body,
             mutable,
@@ -891,10 +880,10 @@ fn bind_off(
         ByPattern(pattern) => bind_pattern(pattern, tmp, span, body, written),
         Alias(name, inner) => {
             let rest = bind_off(inner, name, span, body, written);
-            core_at(
-                Let(name, none, core_at(UnresolvedName(tmp), span), rest),
-                join_spans(span, rest.span),
-            )
+            Let(name, none, UnresolvedName(tmp).core_at(span), rest).core_at(join_spans(
+                span,
+                rest.span,
+            ))
         },
     }
 }
@@ -936,16 +925,14 @@ fn bind_fields_mut(
         set i--;
         let field_at = spelled_fields[i]$span.value_or(0..0);
         let binder_at = binders[i]$span.value_or(0..0);
-        let field = core_at(
-            Field(core_at(UnresolvedName(tmp), span), fields[i].value_or("")),
-            span,
-        ).core_named_at(field_at);
+        let field = Field(UnresolvedName(tmp).core_at(span), fields[i].value_or(""))
+            .core_at(span)
+            .core_named_at(field_at);
         let inner_span = join_spans(span, result.span);
         let name = names[i].value_or("");
-        set result = core_at(
-            Let(name, none, field, result, mutable=mutable),
-            inner_span,
-        ).core_named_at(binder_at);
+        set result = Let(name, none, field, result, mutable=mutable)
+            .core_at(inner_span)
+            .core_named_at(binder_at);
     }
     result
 }
@@ -987,15 +974,14 @@ fn bind_pattern(
         let name = names[i].value_or("");
         let arm = MatchArm {
             pattern: pattern.keeping(name),
-            body: core_at(UnresolvedName(name), span),
+            body: UnresolvedName(name).core_at(span),
             span,
             written: some(written),
         }.lifted_arm();
-        let read = core_at(Match(core_at(UnresolvedName(tmp), span), [arm]), span);
-        set result = core_at(
-            Let(name, none, read, result),
-            join_spans(span, result.span),
-        ).core_named_at(written.binder_span(name));
+        let read = Match(UnresolvedName(tmp).core_at(span), [arm]).core_at(span);
+        set result = Let(name, none, read, result)
+            .core_at(join_spans(span, result.span))
+            .core_named_at(written.binder_span(name));
     }
     result
 }
@@ -1062,7 +1048,7 @@ fn destructure_struct(
 ) -> CoreExpr {
     let inner = bind_fields_mut(names, tmp, span, acc, fields, mutable, spelled);
     let outer_span = join_spans(span, inner.span);
-    core_at(Let(tmp, some(Declared(struct_name)), value, inner), outer_span)
+    Let(tmp, some(Declared(struct_name)), value, inner).core_at(outer_span)
 }
 
 # A destructured parameter's bindings in front of `body`: the case's payload, or
@@ -1111,10 +1097,10 @@ fn bind_param_pattern(
             bind_param_pattern(parameter, inner, span, body, written)
         } else {
             let rest = bind_param_pattern(name, inner, span, body, written);
-            core_at(
-                Let(name, none, core_at(UnresolvedName(parameter), span), rest),
-                join_spans(span, rest.span),
-            )
+            Let(name, none, UnresolvedName(parameter).core_at(span), rest).core_at(join_spans(
+                span,
+                rest.span,
+            ))
         },
     }
 }
