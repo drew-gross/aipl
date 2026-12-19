@@ -244,9 +244,9 @@
             <a class="anchor" href="#item-set_spread">set_spread</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn set_spread(elements: Expr[], order: SetOrder, span: Span) -&#62; ExprKind</code></pre>
+          <pre class="signature"><code>fn set_spread(__cpat$8820: SetLit, span: Span) -&#62; ExprKind without SetLit</code></pre>
 
-          <div class="doc"><p><code>#{..a, x, y, ..b}</code> as <code>#{x, y}.union(a).union(b)</code>: every plain element, wherever it is written, makes the set the literal starts as, which gives it the literal's order, and each spread operand is unioned in, left to right. <code>union</code> takes any set of the element type on its right, so an operand's own order does not matter; the receiver keeps the literal's.</p><p>Each operand appears once. The plain elements are evaluated first, then the operands in the order they are written.</p></div>
+          <div class="doc"><p><code>#{..a, x, y, ..b}</code> as <code>#{}.union(a).union(b).union(#{x, y})</code>: the spread operands are unioned into an empty set of the literal's order, left to right, and the plain elements, wherever they are written, make the set unioned in last. <code>union</code> takes any set of the element type on its right, so an operand's own order does not matter; the receiver keeps the literal's.</p><p>The node returned is the last <code>union</code>, never a set literal. Each operand appears once, and the operands are evaluated in the order they are written, before the plain elements.</p></div>
 
 
 

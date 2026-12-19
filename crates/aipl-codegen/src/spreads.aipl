@@ -21,8 +21,6 @@ import {
     contains,
     count_if,
     count_while,
-    drop_last,
-    ensure_nonempty,
     equal as ==,
     filter,
     find_if,
@@ -41,7 +39,6 @@ import {
     map,
     map_to_dict,
     narrow,
-    nonempty_last,
     not_equal as !=,
     push,
     refine,
@@ -247,30 +244,22 @@ fn builtin_call(tag: BuiltinTag, args: Expr[], method_style: bool, span: Span) -
     synthesized(Builtin(tag), args, method_style, span)
 }
 
-# `#{..a, x, y, ..b}` as `#{x, y}.union(a).union(b)`: every plain element, wherever it is written,
-# makes the set the literal starts as, which gives it the literal's order, and each spread operand
-# is unioned in, left to right. `union` takes any set of the element type on its right, so an
-# operand's own order does not matter; the receiver keeps the literal's.
+# `#{..a, x, y, ..b}` as `#{}.union(a).union(b).union(#{x, y})`: the spread operands are unioned
+# into an empty set of the literal's order, left to right, and the plain elements, wherever they are
+# written, make the set unioned in last. `union` takes any set of the element type on its right, so
+# an operand's own order does not matter; the receiver keeps the literal's.
 #
-# `operands` are the literal's spread operands, which there is at least one of, so the last union
-# is the node returned and it is never a set literal.
-#
-# Each operand appears once. The plain elements are evaluated first, then the operands in the order
-# they are written.
-fn set_spread(
-    SetLit(elements, order),
-    operands: Expr[] without [],
-    span: Span,
-) -> ExprKind without SetLit {
+# The node returned is the last `union`, never a set literal. Each operand appears once, and the
+# operands are evaluated in the order they are written, before the plain elements.
+fn set_spread(SetLit(elements, order), span: Span) -> ExprKind without SetLit {
     let plain = elements.filter(|element| element.kind.is_not_case::<Spread>());
-    let receiver = operands.drop_last().fold(at(SetLit(plain, order), span), unioned);
-    Call(Synthesized, [receiver, operands.nonempty_last()], false, Builtin(Union))
-}
-
-# The operands of the spreads among `self`, the elements of a set literal, in the order written,
-# or `none` when it has none.
-fn spread_operands(self: Expr[]) -> (Expr[] without [])? {
-    self$kind.collect_arms::<Spread>()$0.ensure_nonempty()
+    let operands = elements$kind.collect_arms::<Spread>()$0;
+    Call(
+        Synthesized,
+        [operands.fold(at(SetLit([], order), span), unioned), at(SetLit(plain, order), span)],
+        false,
+        Builtin(Union),
+    )
 }
 
 # `self.union(operand)`, spanning the operand.
@@ -586,15 +575,11 @@ fn desugared(self: Expr, structs: #{str: StructFields}, used: Counts) -> Desugar
         } else {
             Desugared { expr: rebuilt, next: counts }
         },
-        SetLit(elements, _) => if (let some(operands) = elements.spread_operands()) {
+        SetLit(elements, _) => if (elements$kind.any(is_case::<Spread>)) {
             Desugared {
                 expr: Expr {
                     ..rebuilt,
-                    kind: whole.refine::<SetLit>(|literal| set_spread(
-                        literal,
-                        operands,
-                        rebuilt.span,
-                    )),
+                    kind: whole.refine::<SetLit>(|literal| set_spread(literal, rebuilt.span)),
                 },
                 next: counts,
             }
@@ -665,11 +650,11 @@ pub fn spreads_desugared(self: DeclaredItem[]) -> DeclaredItem[] {
     ]);
     // a set spread unions each operand into the set of the plain elements.
     assert(written("fn f(a: #{i64}) -> #{i64} { #{..a, 1} }") == [
-        "fn f(a: #{i64}) -> #{i64} = <Union>(#{1}, a)",
+        "fn f(a: #{i64}) -> #{i64} = <Union>(<Union>(#{}, a), #{1})",
     ]);
     // every plain element seeds the set, wherever it is written.
     assert(written("fn f(a: #{i64}, b: #{i64}) -> #{i64} { #{1, ..a, 2, 3, ..b} }") == [
-        "fn f(a: #{i64}, b: #{i64}) -> #{i64} = <Union>(<Union>(#{1, 2, 3}, a), b)",
+        "fn f(a: #{i64}, b: #{i64}) -> #{i64} = <Union>(<Union>(<Union>(#{}, a), b), #{1, 2, 3})",
     ]);
     // a struct spread binds its operand, annotated, and reads the fields it was not given.
     assert(written("struct T { a: i64, b: i64 } fn f(t: T) -> T { T { ..t, a: 1 } }") == [
