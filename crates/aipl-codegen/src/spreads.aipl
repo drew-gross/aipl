@@ -21,6 +21,8 @@ import {
     contains,
     count_if,
     count_while,
+    drop_last,
+    ensure_nonempty,
     equal as ==,
     filter,
     find_if,
@@ -39,8 +41,10 @@ import {
     map,
     map_to_dict,
     narrow,
+    nonempty_last,
     not_equal as !=,
     push,
+    refine,
     reject_arms,
     reverse,
     starts_with,
@@ -114,7 +118,7 @@ import {
 } from "./item.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { canonical_text } from "./rewrite.aipl";
-import { Declared, Generic, Named, SetOrder, SuperType } from "./ty.aipl";
+import { Declared, Generic, Named, SuperType } from "./ty.aipl";
 
 # The prefix of the binding a `..base` struct spread makes of its operand, which the checker
 # recognizes to say what a failed annotation means (`SPREAD_BASE_PREFIX` in `aipl_syntax`).
@@ -245,15 +249,28 @@ fn builtin_call(tag: BuiltinTag, args: Expr[], method_style: bool, span: Span) -
 
 # `#{..a, x, y, ..b}` as `#{x, y}.union(a).union(b)`: every plain element, wherever it is written,
 # makes the set the literal starts as, which gives it the literal's order, and each spread operand
-# is
-# unioned in, left to right. `union` takes any set of the element type on its right, so an operand's
-# own order does not matter; the receiver keeps the literal's.
+# is unioned in, left to right. `union` takes any set of the element type on its right, so an
+# operand's own order does not matter; the receiver keeps the literal's.
+#
+# `operands` are the literal's spread operands, which there is at least one of, so the last union
+# is the node returned and it is never a set literal.
 #
 # Each operand appears once. The plain elements are evaluated first, then the operands in the order
 # they are written.
-fn set_spread(elements: Expr[], order: SetOrder, span: Span) -> ExprKind {
+fn set_spread(
+    SetLit(elements, order),
+    operands: Expr[] without [],
+    span: Span,
+) -> ExprKind without SetLit {
     let plain = elements.filter(|element| element.kind.is_not_case::<Spread>());
-    elements$kind.collect_arms::<Spread>()$0.fold(at(SetLit(plain, order), span), unioned).kind
+    let receiver = operands.drop_last().fold(at(SetLit(plain, order), span), unioned);
+    Call(Synthesized, [receiver, operands.nonempty_last()], false, Builtin(Union))
+}
+
+# The operands of the spreads among `self`, the elements of a set literal, in the order written,
+# or `none` when it has none.
+fn spread_operands(self: Expr[]) -> (Expr[] without [])? {
+    self$kind.collect_arms::<Spread>()$0.ensure_nonempty()
 }
 
 # `self.union(operand)`, spanning the operand.
@@ -556,6 +573,10 @@ fn desugared(self: Expr, structs: #{str: StructFields}, used: Counts) -> Desugar
         set counts = next;
     }
     let rebuilt = opened.with_subexprs(children);
+
+    // The whole kind, for `refine`: in the arms below `rebuilt.kind` is narrowed to the case the
+    // arm matched, and the call needs the cases it is narrowed away from.
+    let whole: ExprKind = rebuilt.kind;
     match (rebuilt.kind) {
         ArrayLit(elements) => if (elements$kind.any(is_case::<Spread>)) {
             Desugared {
@@ -565,9 +586,16 @@ fn desugared(self: Expr, structs: #{str: StructFields}, used: Counts) -> Desugar
         } else {
             Desugared { expr: rebuilt, next: counts }
         },
-        SetLit(elements, order) => if (elements$kind.any(is_case::<Spread>)) {
+        SetLit(elements, _) => if (let some(operands) = elements.spread_operands()) {
             Desugared {
-                expr: Expr { ..rebuilt, kind: set_spread(elements, order, rebuilt.span) },
+                expr: Expr {
+                    ..rebuilt,
+                    kind: whole.refine::<SetLit>(|literal| set_spread(
+                        literal,
+                        operands,
+                        rebuilt.span,
+                    )),
+                },
                 next: counts,
             }
         } else {
