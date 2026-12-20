@@ -4,6 +4,7 @@
 import {
     Span,
     any,
+    as_case,
     collect_arms,
     collect_some,
     contains,
@@ -14,10 +15,12 @@ import {
     is_empty,
     is_err_and,
     is_nonempty,
+    is_some,
     join,
     len,
     logical_and as &&,
     logical_not as !,
+    logical_or as ||,
     map,
     not_equal as !=,
     value_or,
@@ -27,6 +30,7 @@ import {
     Any,
     AsCase,
     BUILTINS,
+    Builtin,
     BuiltinEntry,
     BuiltinTag,
     Equal,
@@ -51,10 +55,12 @@ import {
     SetLit,
     Slice,
     UnresolvedCall,
+    descendants,
     descendants_of_kind,
     expr,
     ident,
     local_ident,
+    map_subexprs,
     mutable_bindings,
 } from "../expr.aipl";
 import { ParseFailure, aipl_parse_surface_file } from "../grammar_aipl.aipl";
@@ -66,6 +72,7 @@ import {
     resolve_with_every_builtin,
 } from "../resolve_callees.aipl";
 import { tail_matches } from "./case_match.aipl";
+import { expr_text } from "./expr_text.aipl";
 import { Request, Spelling, is_builtin_named, spelled } from "./spelling.aipl";
 
 # A hit a lint finds, written for the file it was found in.
@@ -95,6 +102,10 @@ pub struct LintHit {
     # (`run_lints`), or over a function at the function's name ([`unfilled_hits`]).
     span: Span = 0..0,
     squelchable: bool = true,
+    # What the code the hit points at could be written as instead. It is shown after the message, as
+    # the file would write it: each call the lint made up is written under the name the file imports
+    # its builtin by, and the imports it lacks are named, as for the builtins in `named`.
+    replacement: Expr? = none,
 }
 
 # Some text and what its message goes on to name. An operator builtin is written as its operator
@@ -151,16 +162,87 @@ pub fn at(self: LintHit, span: Span) -> LintHit {
     assert(unfilled(Len, "use ", "()", 3..4).at(1..2).span == 3..4);
 })
 
+# The call `self` made up, as the builtin it calls and whether it is called as a method: what
+# decides
+# how the file can write it, since an operator has no method spelling. `none` for a call a file
+# wrote
+# itself, which carries the name it was written under.
+fn made_call(self: Call(callee, _, written, method_style)) -> (BuiltinTag, bool)? {
+    let Builtin(tag) = callee.as_case::<Builtin>()?;
+    if (written.is_some()) { return none; };
+    some((tag, method_style))
+}.test({
+    assert(Call(Builtin(Len), [ident("x")]).made_call()? == (Len, false));
+    assert(Call(Builtin(Len), [ident("x")], method_style=true).made_call()? == (Len, true));
+    assert(Call(Builtin(Len), [ident("x")], name=some("size")).made_call() == none);
+})
+
+# Every call in `self` that a lint made up, each once.
+fn made_calls(self: Expr) -> (BuiltinTag, bool)[] {
+    self.descendants()$kind.collect_arms::<Call>()$made_call().collect_some().distinct()
+}.test({
+    let both = expr(Call(
+        Builtin(Union),
+        [
+            expr(Call(Builtin(Len), [ident("x")], method_style=true)),
+            expr(Call(Builtin(Len), [ident("y")], method_style=true)),
+        ],
+    ));
+    assert(both.made_calls() == [(Union, false), (Len, true)]);
+})
+
+# `self` with each call a lint made up written under the name `written` gives it.
+fn with_spellings(self: Expr, written: (BuiltinTag, bool) -> str) -> Expr {
+    let rebuilt = self.map_subexprs(|child| child.with_spellings(written));
+    match (rebuilt.kind) {
+        Call(Builtin(tag), args, none, method_style) => Expr {
+            ..rebuilt,
+            kind: Call(
+                Builtin(tag),
+                args,
+                name=some(written(tag, method_style)),
+                method_style=method_style,
+            ),
+        },
+        _ => rebuilt,
+    }
+}.test({
+    let made = expr(Call(Builtin(Len), [ident("x")], method_style=true));
+    assert(made.with_spellings(|tag, method_style| "size").expr_text() == "x.size()");
+    assert(made.with_spellings(|tag, method_style| `{tag}`).expr_text() == "x.Len()");
+})
+
+# What a hit's replacement adds to its message, and the spellings that took.
+struct Written { text: str, spellings: Spelling[] }
+
+# The text a hit's replacement adds to its message, with each call it made up written as `spell`
+# says. `none` when some call cannot be written.
+fn written_replacement(self: Expr, spell: (BuiltinTag, bool) -> Spelling?) -> Written? {
+    let needs = self.made_calls();
+    let spellings = needs.map(|(tag, method_style)| spell(tag, method_style)).collect_some();
+    if (spellings.len() != needs.len()) { return none; };
+    let text = self
+        .with_spellings(|tag, method_style| spell(tag, method_style)$text.value_or(""))
+        .expr_text();
+    some(Written { text: ` — write "{text}"`, spellings })
+}
+
 # `self` as the hit it is for a file that writes each thing it names as `spell` says, or `none`
 # when some of them cannot be written: the advice is dropped.
 pub fn filled_with(self: LintHit, spell: (BuiltinTag, bool) -> Spelling?) -> FilledHit? {
-    let spellings = self.named
+    let named_spellings = self.named
         .map(|Named { builtin, by_name }| spell(builtin, by_name))
         .collect_some();
-    if (spellings.len() != self.named.len()) { return none; };
+    if (named_spellings.len() != self.named.len()) { return none; };
+    let written = if (let some(replacement) = self.replacement) {
+        replacement.written_replacement(spell)?
+    } else {
+        Written { text: "", spellings: [] }
+    };
+    let spellings = [..named_spellings, ..written.spellings];
     let text = zip(
         self.named,
-        spellings,
+        named_spellings,
         with=|part: Named, spelling: Spelling| { `{part.text}{spelling.text}` },
     ).join();
     let requests = spellings$request.collect_some().distinct();
@@ -170,7 +252,10 @@ pub fn filled_with(self: LintHit, spell: (BuiltinTag, bool) -> Spelling?) -> Fil
     } else {
         ""
     };
-    some(FilledHit { ..hit(`{text}{self.tail}{hint}`, self.span), squelchable: self.squelchable })
+    some(FilledHit {
+        ..hit(`{text}{self.tail}{written.text}{hint}`, self.span),
+        squelchable: self.squelchable,
+    })
 }.test({
     let advice = unfilled(AsCase, "write ", "(x)", 4..5);
     assert(advice.filled_with(
@@ -655,7 +740,15 @@ pub fn lint_lints_filled_messages(src: str, lints: Lint[]) -> str[]!ParseFailure
 # the longhand that `any` replaces, and advising it to call `any` would have it call itself.
 fn outside_its_definition(self: Function, hits: LintHit[]) -> LintHit[] {
     if (hits.is_empty()) { return []; };
-    hits.filter(|hit| !hit.named$builtin$is_builtin_named(self.name.text).any())
+    hits.filter(|hit| !hit.names_builtin(self.name.text))
+}
+
+# Whether the advice `self` gives names the builtin whose import name is `name`, in its message or
+# in its replacement.
+fn names_builtin(self: LintHit, name: str) -> bool {
+    self.named$builtin$is_builtin_named(name).any() || self.replacement
+        .map(|replacement| { replacement.made_calls()$0$is_builtin_named(name).any() })
+        .value_or(false)
 }
 
 # What the function lint `lint` reports for the program `src` parses to, filled in
@@ -696,9 +789,14 @@ pub fn lint_function_messages(src: str, lint: (Function) -> LintHit*) -> str[]!P
 # then the closing stretch. Not what a file's author is shown, which is `filled`'s, but enough for a
 # lint's tests to say what advice it gives.
 pub fn shown(self: LintHit[]) -> str[] {
-    self.map(
-        |LintHit { named, tail }| `{named.map(|Named { text, builtin }| `{text}{builtin}`).join()}{tail}`,
-    )
+    self.map(|LintHit { named, tail, replacement }| {
+        let advised = replacement
+            .map(
+                |replacement| ` — write "{replacement.with_spellings(|tag, method_style| `{tag}`).expr_text()}"`,
+            )
+            .value_or("");
+        `{named.map(|Named { text, builtin }| `{text}{builtin}`).join()}{tail}{advised}`
+    })
 }.test({
     assert([unfilled(Len, "use ", "()", 1..2)].shown() == ["use Len()"]);
 })

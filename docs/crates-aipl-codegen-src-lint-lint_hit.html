@@ -100,6 +100,12 @@
 
             </li>
 
+            <li><code>replacement: Expr? = none</code>
+
+              <div class="doc"><p>What the code the hit points at could be written as instead. It is shown after the message, as the file would write it: each call the lint made up is written under the name the file imports its builtin by, and the imports it lacks are named, as for the builtins in <code>named</code>.</p></div>
+
+            </li>
+
           </ul>
 
 
@@ -730,6 +736,81 @@
         <p class="note">Not importable from another file.</p>
 
 
+        <section class="item" id="item-made_call">
+          <h3>
+            <a class="anchor" href="#item-made_call">made_call</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn made_call(self: Call) -&#62; (BuiltinTag, bool)?</code></pre>
+
+          <div class="doc"><p>The call <code>self</code> made up, as the builtin it calls and whether it is called as a method: what decides how the file can write it, since an operator has no method spelling. <code>none</code> for a call a file wrote itself, which carries the name it was written under.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-made_calls">
+          <h3>
+            <a class="anchor" href="#item-made_calls">made_calls</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn made_calls(self: Expr) -&#62; (BuiltinTag, bool)[]</code></pre>
+
+          <div class="doc"><p>Every call in <code>self</code> that a lint made up, each once.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-with_spellings">
+          <h3>
+            <a class="anchor" href="#item-with_spellings">with_spellings</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn with_spellings(self: Expr, written: (BuiltinTag, bool) -&#62; str) -&#62; Expr</code></pre>
+
+          <div class="doc"><p><code>self</code> with each call a lint made up written under the name <code>written</code> gives it.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Written">
+          <h3>
+            <a class="anchor" href="#item-Written">Written</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Written</code></pre>
+
+          <div class="doc"><p>What a hit's replacement adds to its message, and the spellings that took.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-written_replacement">
+          <h3>
+            <a class="anchor" href="#item-written_replacement">written_replacement</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn written_replacement(self: Expr, spell: (BuiltinTag, bool) -&#62; Spelling?) -&#62; Written?</code></pre>
+
+          <div class="doc"><p>The text a hit's replacement adds to its message, with each call it made up written as <code>spell</code> says. <code>none</code> when some call cannot be written.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-declared">
           <h3>
             <a class="anchor" href="#item-declared">declared</a>
@@ -753,6 +834,21 @@
           <pre class="signature"><code>fn outside_its_definition(self: Function, hits: LintHit[]) -&#62; LintHit[]</code></pre>
 
           <div class="doc"><p><code>hits</code> less those that advise the builtin <code>self</code> is itself: a function written to be <code>any</code> holds the longhand that <code>any</code> replaces, and advising it to call <code>any</code> would have it call itself.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-names_builtin">
+          <h3>
+            <a class="anchor" href="#item-names_builtin">names_builtin</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn names_builtin(self: LintHit, name: str) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether the advice <code>self</code> gives names the builtin whose import name is <code>name</code>, in its message or in its replacement.</p></div>
 
 
 
