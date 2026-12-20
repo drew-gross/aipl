@@ -33,7 +33,7 @@ fn map_a_lambda() !prints -> i64[] {
 
 fn filter_by_name() !prints -> i64[] { [1, 2].filter(loud_big) }
 
-fn any_by_name() !prints -> bool { [1, 2].any(loud_big) }
+fn any_by_name() !prints -> bool { [1, 2].map(loud_big).any() }
 
 # A user function whose parameter performs the effect takes both.
 fn each(xs: i64[], f: (i64) !prints -> i64) !prints -> i64 {
@@ -67,5 +67,5 @@ error: fn "loud_big" has effect "!prints" but the function type it is given does
 error: fn "loud_big" has effect "!prints" but the function type it is given does not allow it
   --> ./tests/cases/effects/err_effectful_function_to_higher_order.aipl:36:47
    |
-36 | fn any_by_name() !prints -> bool { [1, 2].any(loud_big) }
+36 | fn any_by_name() !prints -> bool { [1, 2].map(loud_big).any() }
    |                                               ^^^^^^^^

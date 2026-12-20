@@ -46,18 +46,23 @@ fn message(name: str) -> str {
 fn is_mentioned(self: Expr, name: str) -> bool {
     self.uses_of(name).mentions != 0 || self
         .descendants_of_kind::<Call>()
-        .any(|call| {
+        .map(|call| {
             let Call(_, _, callee, _) = call.kind;
             callee == some(name)
-        }) || self
+        })
+        .any() || self
         .descendants_of_kind::<Lambda>()
         $kind
-        .any(|Lambda(_, _, captures)| captures.any(
-            |Capture { init, name as c_name }| init == none && c_name == name,
-        )) || self
+        .map(
+            |Lambda(_, _, captures)| captures
+                .map(|Capture { init, name as c_name }| init == none && c_name == name)
+                .any(),
+        )
+        .any() || self
         .descendants_of_kind::<Shim>()
         $kind
-        .any(|Shim(_, bindings, _)| bindings.any(|(_, bound)| bound == name))
+        .map(|Shim(_, bindings, _)| bindings.map(|(_, bound)| bound == name).any())
+        .any()
 }.test({
     fn mentioned(src: str, name: str) -> bool!ParseError {
         ok(lower_aipl_block_surface(src)?.resolved_with_builtins([]).is_mentioned(name))

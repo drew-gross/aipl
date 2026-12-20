@@ -873,7 +873,7 @@ fn match_expect<K: variant, A: any>(
 
     // Once to a token: the same slip met again down another path — the parse
     // backtracks over a region more than once — is not a second error.
-    let seen = joined.recorded.any(|prior| prior.pos == slip.pos);
+    let seen = joined.recorded.map(|prior| prior.pos == slip.pos).any();
     let recorded = if (seen) { joined.recorded } else { [..joined.recorded, slip] };
     ok(Step { hit: true, pos, kids: [missing], far: Far { ..joined, recorded } })
 }
@@ -1063,7 +1063,7 @@ fn rule_nullable<K: variant>(r: LinkedRule<K>, firsts: First<K>[]) -> bool {
     match (r) {
         Term(..) | Literal(..) | Refuse(..) => false,
         Then(rs) => rs.all(|sub| rule_nullable(sub, firsts)),
-        OneOf(rs) => rs.any(|sub| rule_nullable(sub, firsts)),
+        OneOf(rs) => rs.map(|sub| rule_nullable(sub, firsts)).any(),
         // A bracket pair always matches at least its two brackets, so a
         // bracketed repetition is never nullable however small its minimum.
         Many(sub, min, _, _, _, _, nested_in, _, _, _, _) => match (nested_in) {
@@ -1160,7 +1160,7 @@ fn climb<K: variant, A: any>(
                 // Only when some level is still in reach: at a `min_power` above
                 // every level, no operator would have been taken and claiming
                 // one was expected would be a lie.
-                if (precs.any(|pr| min_power <= pr.power)) {
+                if (precs.map(|pr| min_power <= pr.power).any()) {
                     set f = far_miss(f, cp, "an operator");
                 };
                 set going = false;
@@ -1456,7 +1456,7 @@ fn recovered_errors<K: variant, A: any>(
         };
     }
     if (let some(e) = last) {
-        let clash = out.any(|prior| prior.span == e.span);
+        let clash = out.map(|prior| prior.span == e.span).any();
         if (clash && last_wins) { set out = out.filter(|prior| prior.span != e.span); };
         if (!clash || last_wins) { set out.push(e); };
     };

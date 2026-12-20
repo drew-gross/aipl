@@ -29,7 +29,6 @@ import {
     last,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
 } from builtins;
 import { Bool, Expr, Match, TupleLit } from "../expr.aipl";
@@ -47,12 +46,12 @@ pub fn match_bool_arms_matches(self: Match(scrutinee, arms)) -> LintHit? {
     if (fallthrough.pattern != Wildcard || listed.is_empty()) { return none; };
     let otherwise = fallthrough.body.bool_value()?;
     if (!listed.all(|arm| arm.body.bool_value() == some(!otherwise))) { return none; };
-    if (listed.any(|arm| arm.pattern.matches_binders().is_nonempty())) { return none; };
-    if (listed$pattern.any(is_array_rest)) { return none; };
+    if (listed$pattern$matches_binders()$is_nonempty().any()) { return none; };
+    if (listed$pattern$is_array_rest().any()) { return none; };
     if (scrutinee.kind.as_case::<TupleLit>() != none) { return none; };
     let negation = if (otherwise) { "!" } else { "" };
     some(lint_message(
-        `this \`match\` only answers whether its value is one of the cases it lists — write "{negation}matches ({scrutinee.default_text()}) \{ {listed$pattern.map(pat_text).join(sep=" | ")} \}" instead`,
+        `this \`match\` only answers whether its value is one of the cases it lists — write "{negation}matches ({scrutinee.default_text()}) \{ {listed$pattern$pat_text().join(sep=" | ")} \}" instead`,
         span=fallthrough.body.span,
     ))
 }.test({

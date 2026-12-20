@@ -290,21 +290,6 @@ impl Mono<'_> {
             return self.is_known_grid(&args[1].ty, concrete)
                 && args.iter().all(|a| self.supported(a, concrete));
         }
-        if matches!(callee, Callee::Any)
-            && args.len() == 2
-            && matches!(concrete(&args[0].ty), Some(ConcreteType::Named(n)) if aipl_syntax::is_grid_instance(&n))
-        {
-            return concrete(&args[0].ty).is_some_and(|t| {
-                let ConcreteType::Named(n) = t else {
-                    return false;
-                };
-                self.structs
-                    .get(&n)
-                    .or_else(|| self.syn_structs.get(&n))
-                    .is_some_and(|fs| fs.iter().any(|(f, _, _)| f == "cells"))
-            }) && (self.is_function_argument(&args[1]) && function_argument(&args[1]))
-                && self.supported(&args[0], concrete);
-        }
         if self.is_typed_expansion(callee, args, concrete) {
             return args.iter().all(|a| match &a.kind {
                 TExprKind::Lambda(..) | TExprKind::Ident(_) if self.is_function_argument(a) => {
@@ -997,47 +982,6 @@ impl Mono<'_> {
             // The pair comes first: `(row, column).is_in_bounds_of(grid)`.
             (Callee::IsInBoundsOf, [pair, grid]) => {
                 self.grid_call(Callee::GridIsInBoundsOf, grid, pair, Vec::new(), e)
-            }
-            // A grid is walked by its cells, row by row.
-            (Callee::Any, [grid, predicate]) => {
-                let ConcreteType::Named(instance) = &grid.ty else {
-                    return None;
-                };
-                if !aipl_syntax::is_grid_instance(instance) {
-                    return None;
-                }
-                let cells_ty = self
-                    .structs
-                    .get(instance)
-                    .or_else(|| self.syn_structs.get(instance))?
-                    .iter()
-                    .find(|(n, _, _)| n == "cells")?
-                    .1
-                    .to_concrete()?;
-                let cells = TExpr::new(
-                    TExprKind::Field(Box::new(grid.clone()), "cells".to_string()),
-                    cells_ty,
-                    span.clone(),
-                );
-                let TExprKind::Call {
-                    callee,
-                    type_args,
-                    method_style,
-                    ..
-                } = &e.kind
-                else {
-                    return None;
-                };
-                Some(TExpr::new(
-                    TExprKind::Call {
-                        callee: callee.clone(),
-                        type_args: type_args.clone(),
-                        args: vec![cells, predicate.clone()],
-                        method_style: *method_style,
-                    },
-                    e.ty.clone(),
-                    span,
-                ))
             }
             _ => None,
         }
@@ -1800,7 +1744,6 @@ fn is_expanded(callee: &Callee) -> bool {
             | Callee::FilterMap
             | Callee::ToArray
             | Callee::WithOrSelf
-            | Callee::Any
             | Callee::Extend
             | Callee::RopeStr
             | Callee::ShimCellGet

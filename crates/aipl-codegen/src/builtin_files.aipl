@@ -159,9 +159,7 @@ pub fn syntax_builtins(self: Item[]) -> BuiltinTag[] {
 # declaration, or a `let` annotation — the places that make a grid operation of an index, a
 # literal or a `try_set`. Errs toward yes.
 fn mentions_type(self: Item[], name: str) -> bool {
-    self.any(|item| item.declares_type(name)) || self
-        .roots_of()
-        .any(|root| root.annotates_type(name))
+    self$declares_type(name).any() || self.roots_of()$annotates_type(name).any()
 }.test({
     fn items(src: str) -> Item[]!ParseFailure { ok(parse_and_partial_load(src)?.program.items) }
     assert(items("fn f(g: i64[,]) { }")?.mentions_type("Grid"));
@@ -175,11 +173,11 @@ fn names_type(self: SuperType, name: str) -> bool { self.type_text().contains(na
 
 fn declares_type(self: Item, name: str) -> bool {
     match (self) {
-        LoweredFn(f) => f.sig.params.ordered()$ty.any(|ty| ty.names_type(name)) || f.sig.return_ty
+        LoweredFn(f) => f.sig.params.ordered()$ty$names_type(name).any() || f.sig.return_ty
             $names_type(name)
             .value_or(false),
-        Struct(s) => s.fields$ty.any(|ty| ty.names_type(name)),
-        Variant(v) => v.cases$payload.join()$ty.any(|ty| ty.names_type(name)),
+        Struct(s) => s.fields$ty$names_type(name).any(),
+        Variant(v) => v.cases$payload.join()$ty$names_type(name).any(),
         Const(..) | Refinement(..) | Import(..) => false,
     }
 }
@@ -188,10 +186,11 @@ fn declares_type(self: Item, name: str) -> bool {
 fn annotates_type(self: Expr, name: str) -> bool {
     self
         .descendants()
-        .any(|node| match (node.kind) {
+        .map(|node| match (node.kind) {
             Let(_, some(ty), _, _, _) => ty.names_type(name),
             _ => false,
         })
+        .any()
 }
 
 # The AIPL-implemented builtins a program reaching `present` may come to call without naming

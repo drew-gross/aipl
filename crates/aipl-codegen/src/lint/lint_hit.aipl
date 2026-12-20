@@ -11,9 +11,11 @@ import {
     equal as ==,
     extend,
     filter,
+    find_index,
     is_empty,
     is_err_and,
     is_nonempty,
+    is_some,
     join,
     len,
     logical_and as &&,
@@ -620,7 +622,7 @@ pub fn lint_lints_filled_messages(src: str, lints: Lint[]) -> str[]!ParseFailure
 # the longhand that `any` replaces, and advising it to call `any` would have it call itself.
 fn outside_its_definition(self: Function, hits: LintHit[]) -> LintHit[] {
     if (hits.is_empty()) { return []; };
-    hits.filter(|hit| !hit.named$builtin.any(|builtin| builtin.is_builtin_named(self.name.text)))
+    hits.filter(|hit| !hit.named$builtin$is_builtin_named(self.name.text).any())
 }
 
 # What the function lint `lint` reports for the program `src` parses to, filled in
@@ -684,7 +686,9 @@ pub let SMALL: str = "abcdefghijklmnopqrstuvwxyz";
 
 # At least one capital letter, and no lowercase one: how a top-level constant is named.
 pub fn is_screaming_snake_case(self: str) -> bool {
-    self.any(|c| CAPITALS.contains(c)) && !self.any(|c| SMALL.contains(c))
+    self.find_index(|c| CAPITALS.contains(c)).is_some() && !self
+        .find_index(|c| SMALL.contains(c))
+        .is_some()
 }.test({
     assert("MAX".is_screaming_snake_case());
     assert("S_KEYWORD".is_screaming_snake_case());

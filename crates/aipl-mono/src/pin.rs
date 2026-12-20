@@ -6861,16 +6861,7 @@ impl Pinner<'_> {
                 // A span given to `cartesian_product` is the array of its positions.
                 let as_positions = *callee == Callee::CartesianProduct
                     && matches!(self.table.shallow(&typed.ty), It::Named(ref n) if n == aipl_syntax::SPAN_TYPE);
-                // `any` takes a grid as the array of its cells.
-                let cells = if *callee == Callee::Any && i == 0 {
-                    self.grid_cells(&typed.ty, &arg.span)?
-                } else {
-                    None
-                };
-                let as_positions = as_positions || cells.is_some();
-                let seen_ty = if let Some(cells) = cells {
-                    cells
-                } else if as_positions {
+                let seen_ty = if as_positions {
                     It::Arr(Box::new(It::Prim(Primitive::U64)))
                 } else {
                     typed.ty.clone()

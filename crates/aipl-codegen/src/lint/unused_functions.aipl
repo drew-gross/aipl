@@ -56,13 +56,13 @@ fn is_private(self: Visibility) -> bool { matches (self) { Private | Helper(..) 
 # A hit for each private function nothing else mentions, at its name.
 pub fn unused_functions(program: Program) -> LintHit[] {
     let declarations = program.functions();
-    if (!declarations.any(|function| !function.visibility.is_private())) { return []; };
+    if (!declarations.map(|function| !function.visibility.is_private()).any()) { return []; };
     let elsewhere = program.items$non_function_names().union_all();
     let mentions = declarations$mentions();
     declarations
         .filter(|function| function.visibility.is_private())
         .filter(|function| !elsewhere.has(function.name.text))
-        .filter(|function| !mentions.any(|m| m.is_mention_of(function.name.text)))
+        .filter(|function| !mentions$is_mention_of(function.name.text).any())
         .map(|function| lint_message(unused_message(function.name.text), span=function.name.span))
 }.test({
     // A private function nothing mentions is reported, at its name.

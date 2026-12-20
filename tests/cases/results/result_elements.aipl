@@ -81,7 +81,7 @@ fn array_operations() -> u64 {
     assert(xs.reverse() == [ok("c"), err(1), ok("a")]);
     assert(xs.drop_last() == [ok("a"), err(1)]);
     assert(xs.count_if(|r| !r.is_good()) == 1);
-    assert(xs.any(|r| !r.is_good()));
+    assert(xs.map(|r| !r.is_good()).any());
     assert(xs.find_if(|r| !r.is_good())? == err(1));
     // The array it was copied from keeps what it had.
     mut grown = xs;

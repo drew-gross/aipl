@@ -100,10 +100,10 @@ pub fn mentions_type_variable(self: SuperType) -> bool {
         | Without(inner, _) => inner.mentions_type_variable(),
         Dict(key, value)
         | Result(key, value) => key.mentions_type_variable() || value.mentions_type_variable(),
-        Fn(parameters, returned, _, _) => parameters.any(
-            mentions_type_variable,
-        ) || returned.mentions_type_variable(),
-        Tuple(items) | Generic(_, items) => items.any(mentions_type_variable),
+        Fn(parameters, returned, _, _) => parameters
+            $mentions_type_variable()
+            .any() || returned.mentions_type_variable(),
+        Tuple(items) | Generic(_, items) => items$mentions_type_variable().any(),
         _ => false,
     }
 }.test({

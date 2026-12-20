@@ -194,7 +194,7 @@ fn cheap_len(self: Expr) -> Expr? {
     match (self.kind) {
         UnresolvedName(..) => some(length),
         Field(..) => if (self.is_name_path()) { some(length) } else { none },
-        ArrayLit(elements) => if (elements$kind.any(is_case::<Spread>)) {
+        ArrayLit(elements) => if (elements$kind.map(is_case::<Spread>).any()) {
             none
         } else {
             some(Num(elements.len().narrow()?).at(self.span))
@@ -321,7 +321,7 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     // each later element written into it as a mutating call. A walked operand is then one call
     // (`extend_map` and its siblings) that appends as it produces, where the block below would
     // build the operand's array and copy it in.
-    if (!elements.first()$kind.is_some_and(is_case::<Spread>) && elements.any(spreads_walked)) {
+    if (!elements.first()$kind.is_some_and(is_case::<Spread>) && elements$spreads_walked().any()) {
         return in_place_spread(elements, span, number);
     };
     // All of the spreads' operands are needed twice, or none is hoisted (see above).
@@ -399,7 +399,7 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
 # The in-place form of an array literal that spreads a walked operand (see `array_spread`):
 #
 # ```
-# ["a", ..xs.map(f), "c", ..ys]
+# ["a", ..xs$f(), "c", ..ys]
 #   =>  mut $s = ["a"];
 #       set $s.reserve(1 + len(xs) + len(ys));
 #       set $s.extend_map(xs, f);
@@ -554,7 +554,7 @@ fn desugared(self: Expr, structs: #{str: StructFields}, used: Counts) -> Desugar
     // arm matched, and the call needs the cases it is narrowed away from.
     let whole: ExprKind = rebuilt.kind;
     match (rebuilt.kind) {
-        ArrayLit(elements) => if (elements$kind.any(is_case::<Spread>)) {
+        ArrayLit(elements) => if (elements$kind.map(is_case::<Spread>).any()) {
             Desugared {
                 expr: Expr { ..rebuilt, kind: array_spread(elements, rebuilt.span, counts.arrays) },
                 next: Counts { ..counts, arrays: counts.arrays + 1 },
@@ -562,7 +562,7 @@ fn desugared(self: Expr, structs: #{str: StructFields}, used: Counts) -> Desugar
         } else {
             Desugared { expr: rebuilt, next: counts }
         },
-        SetLit(elements, _) => if (elements$kind.any(is_case::<Spread>)) {
+        SetLit(elements, _) => if (elements$kind.map(is_case::<Spread>).any()) {
             Desugared {
                 expr: Expr {
                     ..rebuilt,

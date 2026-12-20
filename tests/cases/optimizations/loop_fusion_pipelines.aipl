@@ -47,7 +47,7 @@ fn first_big_double(xs: i64[]) -> i64? { xs.map(double).find_if(is_big) }
 
 fn count_big_odds(xs: i64[]) -> u64 { xs.filter(is_odd).count_if(is_big) }
 
-fn any_big_half(xs: i64[]) -> bool { xs.map(half).collect_some().any(is_big) }
+fn any_big_half(xs: i64[]) -> bool { xs.map(half).collect_some().map(is_big).any() }
 
 fn first_big_odd_double(xs: i64[]) -> i64? { xs.filter(is_odd).map(double).find_if(is_big) }
 

@@ -1150,7 +1150,7 @@ pub fn winrate_svg(self: Matrix, name: str) -> str {
         });
         let hull_markup = `<desc class="hull-baseline" data-record="{baseline.win},{baseline.loss},{baseline.draw}"/>{cards$hull_card_markup().join()}`;
         let line = y + CELL / 2 - 17;
-        let expander = if (sub_archetypes.any(|each| each.parent == row)) {
+        let expander = if (sub_archetypes.map(|each| each.parent == row).any()) {
             `<text class="expander" data-expand="{row}" x="6" y="{line}">▸</text>`
         } else {
             ""

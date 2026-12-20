@@ -296,7 +296,7 @@ fn rewrite_type_param(self: TypeParam, r: Resolve, all_params: TypeParam[]) -> T
     ..self,
     bound: match (self.bound) {
         // `arm of V` names a variant of some file unless `V` is a parameter of the list.
-        BoundArm(of) => if (all_params.any(|param| param.name == of)) {
+        BoundArm(of) => if (all_params.map(|param| param.name == of).any()) {
             self.bound
         } else {
             BoundArm(r.resolved_name(of))
@@ -411,7 +411,11 @@ fn rewrite_ty(self: SuperType, r: Resolve, type_vars: TypeParam[]) -> SuperType 
         // `Foo<A, B>`: the template's name is a user struct or variant unless it is a type
         // parameter in scope.
         Generic(name, args) => Generic(
-            if (type_vars.any(|var| var.name == name)) { name } else { r.resolved_name(name) },
+            if (type_vars.map(|var| var.name == name).any()) {
+                name
+            } else {
+                r.resolved_name(name)
+            },
             args$rewrite_ty(r, type_vars),
         ),
     }

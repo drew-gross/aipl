@@ -35,13 +35,13 @@ import {
 
 fn dbl(x: i64) -> i64 { x * 2 }
 
-fn big(x: i64) -> bool { x > 5 }
+fn big(self: i64) -> bool { self > 5 }
 
-fn even(x: i64) -> bool { x % 2 == 0 }
+fn even(self: i64) -> bool { self % 2 == 0 }
 
-fn huge(x: i64) -> bool { x > 12 }
+fn huge(self: i64) -> bool { self > 12 }
 
-fn any_mapped(xs: i64[]) -> bool { xs.map(dbl).any(big) }.benchmark({
+fn any_mapped(xs: i64[]) -> bool { xs.map(dbl)$big().any() }.benchmark({
     let near = [3, 1, 1, 1];
     let far = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 3];
     assert(measure("hit first", near, any_mapped).allocations == 0);
@@ -81,7 +81,7 @@ fn last_doubled(xs: i64[]) -> i64? { xs.map(dbl).last() }.benchmark({
 
 fn udbl(x: u64) -> u64 { x * 2 }
 
-fn ubig(x: u64) -> bool { x > 3 }
+fn ubig(self: u64) -> bool { self > 3 }
 
 fn positive(x: i64) -> i64? { if (x > 6) { some(x) } else { none } }
 
@@ -100,11 +100,11 @@ fn filter_twice(xs: i64[]) -> i64[] { xs.filter(big).filter(even) }
 fn slow(xs: i64[]) -> str {
     let mapped = xs.map(dbl);
     let kept = xs.filter(big);
-    `{mapped.any(big)} {mapped.all(big)} {mapped.count_if(even)} {kept.any(even)} {kept.all(even)} {kept.count_if(even)} {kept.find_if(even)} {kept.filter(even)} {mapped.first()} {mapped.last()} {kept.first()} {kept.last()} {kept.map(dbl).any(huge)} {kept.map(dbl).all(huge)} {kept.map(dbl).count_if(huge)} {kept.map(dbl).first()} {kept.map(dbl).last()} {mapped.len() + mapped.len()}`
+    `{mapped$big().any()} {mapped.all(big)} {mapped.count_if(even)} {kept$even().any()} {kept.all(even)} {kept.count_if(even)} {kept.find_if(even)} {kept.filter(even)} {mapped.first()} {mapped.last()} {kept.first()} {kept.last()} {kept.map(dbl)$huge().any()} {kept.map(dbl).all(huge)} {kept.map(dbl).count_if(huge)} {kept.map(dbl).first()} {kept.map(dbl).last()} {mapped.len() + mapped.len()}`
 }
 
 fn fast(xs: i64[]) -> str {
-    `{xs.map(dbl).any(big)} {xs.map(dbl).all(big)} {xs.map(dbl).count_if(even)} {xs.filter(big).any(even)} {xs.filter(big).all(even)} {xs.filter(big).count_if(even)} {xs.filter(big).find_if(even)} {xs.filter(big).filter(even)} {first_doubled(xs)} {last_doubled(xs)} {first_big(xs)} {last_big(xs)} {xs.filter(big).map(dbl).any(huge)} {xs.filter(big).map(dbl).all(huge)} {xs.filter(big).map(dbl).count_if(huge)} {xs.filter(big).map(dbl).first()} {xs.filter(big).map(dbl).last()} {xs.len() + xs.len()}`
+    `{xs.map(dbl)$big().any()} {xs.map(dbl).all(big)} {xs.map(dbl).count_if(even)} {xs.filter(big)$even().any()} {xs.filter(big).all(even)} {xs.filter(big).count_if(even)} {xs.filter(big).find_if(even)} {xs.filter(big).filter(even)} {first_doubled(xs)} {last_doubled(xs)} {first_big(xs)} {last_big(xs)} {xs.filter(big).map(dbl)$huge().any()} {xs.filter(big).map(dbl).all(huge)} {xs.filter(big).map(dbl).count_if(huge)} {xs.filter(big).map(dbl).first()} {xs.filter(big).map(dbl).last()} {xs.len() + xs.len()}`
 }
 
 test({
@@ -132,7 +132,7 @@ test({
         // call a range: it is the array of positions `map` makes of it.
         let positions = 0..6;
         print(
-            `{positions.map(udbl).any(ubig)} {positions.map(udbl).all(ubig)} {positions.map(udbl).count_if(ubig)} {positions.map(udbl).first()} {positions.map(udbl).last()}`,
+            `{positions.map(udbl)$ubig().any()} {positions.map(udbl).all(ubig)} {positions.map(udbl).count_if(ubig)} {positions.map(udbl).first()} {positions.map(udbl).last()}`,
         );
     };
     assert(out == """

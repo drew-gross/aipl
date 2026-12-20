@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_any.aipl</code></h1>
 
-      <div class="module-doc"><p>The AIPL implementation of the <code>any</code> builtin — the dual of <code>all</code> (see <code>builtin_all.aipl</code>). The loader names this function by the canonical name <code>__builtin_any</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.any(pred)</code> specializes through the ordinary generic / higher-order machinery — the in-file name <code>any</code> is only for this file's own tests, which read exactly like user code.</p></div>
+      <div class="module-doc"><p>The AIPL implementation of the <code>any</code> builtin — the dual of <code>all</code> (see <code>builtin_all.aipl</code>). The loader names this function by the canonical name <code>__builtin_any</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>flags.any()</code> specializes through the ordinary generic / higher-order machinery — the in-file name <code>any</code> is only for this file's own tests, which read exactly like user code.</p></div>
 
 
 
@@ -27,9 +27,9 @@
             <a class="anchor" href="#item-any">any</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn any&#60;T: any&#62;(self: T[], pred: (T) -&#62; bool) -&#62; bool</code></pre>
+          <pre class="signature"><code>pub fn any(self: bool[]) -&#62; bool</code></pre>
 
-          <div class="doc"><p>True when at least one element satisfies <code>pred</code>, short-circuiting at the first element that does; an empty array is false.</p></div>
+          <div class="doc"><p>True when at least one of <code>self</code> is true, stopping at the first that is; an empty array is false.</p><p>It takes the flags rather than a test to run on each element: <code>xs.map(test).any()</code> says the same as a test passed to <code>any</code>, and the <code>map</code> can be the <code>xs$field</code> or <code>xs$method()</code> projection of a field or a method. The <code>map</code> fuses into the loop here, so a test is run on elements only up to the first that passes it and no array of flags is built.</p></div>
 
 
 

@@ -7,7 +7,7 @@
 # No lint steers the longhand: grouping by a key has too many spellings for a shape that could be
 # advised precisely.
 
-import { any, equal as ==, filter, greater_than as >, is_empty, len, push } from builtins;
+import { any, equal as ==, filter, greater_than as >, is_empty, len, map, push } from builtins;
 
 # The elements of `self` that share their `key` with another, gathered by key: one array for each
 # key that more than one element has, holding all of them in the order they appear, and the arrays
@@ -18,7 +18,7 @@ pub fn gather_duplicates<T: any, U: any>(self: T[], key: (T) -> U) -> T[][] {
     mut gathered: T[][] = [];
     for (let x : self) {
         let k = key(x);
-        if (seen.any(|each| each == k)) { continue; };
+        if (seen.map(|each| each == k).any()) { continue; };
         set seen.push(k);
         let group = self.filter(|other| key(other) == k);
         if (group.len() > 1) { set gathered.push(group); };

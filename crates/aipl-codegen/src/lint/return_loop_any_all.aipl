@@ -50,10 +50,10 @@ import {
     not_equal as !=,
     to_str,
 } from builtins;
-import { All, Any, Builtin, LogicalNot } from "../builtin_table.aipl";
+import { All, Any, Builtin, LogicalNot, Map } from "../builtin_table.aipl";
 import { Bool, Call, Return, Seq } from "../expr.aipl";
 import { Function } from "../item.aipl";
-import { LintHit, lint_function_unfilled, shown, unfilled } from "./lint_hit.aipl";
+import { LintHit, Named, lint_function_unfilled, shown, unfilled } from "./lint_hit.aipl";
 import { SearchLoop, is_lambda_safe, iterable_text, search_loops } from "./loop_shape.aipl";
 
 # A hit for each loop in the program that reports whether some or every element passes a
@@ -103,12 +103,24 @@ pub fn return_loop_any_all(Function { body }) -> LintHit[] {
             // The `all` rewrite takes the condition with its `!` removed, which is the one
             // part of the advice a reader could get backwards, so it is said.
             let note = if (returned) { "" } else { ` (the condition with its "!" removed)` };
-            some(unfilled(
-                if (returned) { Any } else { All },
-                `this loop reports {what} — write "return {iterable.iterable_text()}.`,
-                `(|{variable}| ..);"{note} and drop the loop`,
-                found_statement.span,
-            ))
+            let advice = `this loop reports {what} — write "return {iterable.iterable_text()}.`;
+            some(if (returned) {
+                LintHit {
+                    named: [
+                        Named { text: advice, builtin: Map },
+                        Named { text: `(|{variable}| ..).`, builtin: Any },
+                    ],
+                    tail: `();" and drop the loop`,
+                    span: found_statement.span,
+                }
+            } else {
+                unfilled(
+                    All,
+                    advice,
+                    `(|{variable}| ..);"{note} and drop the loop`,
+                    found_statement.span,
+                )
+            })
         })
         .collect_some()
 }.test({
@@ -118,13 +130,13 @@ pub fn return_loop_any_all(Function { body }) -> LintHit[] {
         "fn f(xs: i64[]) -> bool { for (let x : xs) { if (x > 1) { return true; }; } false }",
         return_loop_any_all,
     )?.shown() == [
-        `this loop reports whether any element passes a test — write "return xs.Any(|x| ..);" and drop the loop`,
+        `this loop reports whether any element passes a test — write "return xs.Map(|x| ..).Any();" and drop the loop`,
     ]);
     assert(lint_function_unfilled(
         "fn f(xs: i64[]) -> bool { for (let x : xs) { if (x > 1) { return true; }; } return false; }",
         return_loop_any_all,
     )?.shown() == [
-        `this loop reports whether any element passes a test — write "return xs.Any(|x| ..);" and drop the loop`,
+        `this loop reports whether any element passes a test — write "return xs.Map(|x| ..).Any();" and drop the loop`,
     ]);
     assert(lint_function_unfilled(
         "fn f(xs: i64[]) -> bool { for (let x : xs) { if (!big(x)) { return false; }; } true }",
@@ -301,7 +313,7 @@ pub fn return_loop_any_all(Function { body }) -> LintHit[] {
         """,
         return_loop_any_all,
     )?.shown() == [
-        `this loop reports whether any element passes a test — write "return xs.Any(|x| ..);" and drop the loop`,
+        `this loop reports whether any element passes a test — write "return xs.Map(|x| ..).Any();" and drop the loop`,
     ]);
 
     // The `all` direction: an early `return false` under a negated condition,
@@ -321,7 +333,7 @@ pub fn return_loop_any_all(Function { body }) -> LintHit[] {
         """,
         return_loop_any_all,
     )?.shown() == [
-        `this loop reports whether any element passes a test — write "return xs.Any(|x| ..);" and drop the loop`,
+        `this loop reports whether any element passes a test — write "return xs.Map(|x| ..).Any();" and drop the loop`,
     ]);
 
     // A receiver whose span does not cover its text gets the `<iterable>`
@@ -337,7 +349,7 @@ pub fn return_loop_any_all(Function { body }) -> LintHit[] {
         """,
         return_loop_any_all,
     )?.shown() == [
-        `this loop reports whether any element passes a test — write "return <iterable>.Any(|x| ..);" and drop the loop`,
+        `this loop reports whether any element passes a test — write "return <iterable>.Map(|x| ..).Any();" and drop the loop`,
     ]);
 
     // `#[allow]` keeps the longhand, and the rewrite it asks for agrees with it.
@@ -362,7 +374,7 @@ pub fn return_loop_any_all(Function { body }) -> LintHit[] {
     // proven to agree — including on the empty receiver, where the two builtins
     // disagree with each other (`any` is false, `all` is true) and a reader most
     // wants the short form to be the one they can trust.
-    fn has_big_short(xs: i64[], lo: i64) -> bool { xs.any(|x| x > lo) }
+    fn has_big_short(xs: i64[], lo: i64) -> bool { xs.map(|x| x > lo).any() }
     fn all_big_short(xs: i64[], lo: i64) -> bool { xs.all(|x| x > lo) }
     let empty: i64[] = [];
     assert(has_big([1, 5, 9], 4).to_str() == "true");

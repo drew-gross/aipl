@@ -12,7 +12,7 @@
 # the same program passes under the JIT. `MallocScribble=1` makes a regression crash
 # deterministically.
 
-import { any, as_case, equal as ==, join, print } from builtins;
+import { any, as_case, equal as ==, join, map, print } from builtins;
 
 struct Expr { kind: ExprKind, source: str }
 
@@ -31,7 +31,7 @@ fn guard(self: Expr) -> bool? {
     let Seq(first, _) = self.kind.as_case::<Seq>()?;
     let If(condition, _) = first.kind.as_case::<If>()?;
     let reads = condition.names_of();
-    some([self].any(|node| node.names_of() == reads))
+    some([self].map(|node| node.names_of() == reads).any())
 }
 
 fn name() -> Expr { kind: Name, source: "" }

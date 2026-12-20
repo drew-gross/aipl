@@ -15,6 +15,7 @@ import {
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
+    map,
     push,
     read_file_to_string,
     try_map,
@@ -101,11 +102,11 @@ fn holdings(self: Deck) -> Holdings {
 
 # Whether a deck with `Holdings { main, held }` is the archetype `self`.
 fn identifies(self: Identifier, Holdings { main, held }) -> bool {
-    self.cards.all(|c| held.has(c)) && !self.not_cards.any(|c| held.has(
-        c,
-    )) && self.maindeck_cards.all(|c| main.has(c)) && !self.not_maindeck_cards.any(|c| main.has(
-        c,
-    )) && (self.any_cards.is_empty() || self.any_cards.any(|c| held.has(c)))
+    self.cards.all(|c| held.has(c)) && !self.not_cards
+        .map(|c| held.has(c))
+        .any() && self.maindeck_cards.all(|c| main.has(c)) && !self.not_maindeck_cards
+        .map(|c| main.has(c))
+        .any() && (self.any_cards.is_empty() || self.any_cards.map(|c| held.has(c)).any())
 }.test({
     let deck = Deck {
         deck_id: "d",

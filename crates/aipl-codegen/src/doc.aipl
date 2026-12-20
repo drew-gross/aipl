@@ -100,7 +100,7 @@ fn has_hard(self: Doc) -> bool {
     match (self) {
         Text(s) | RawBlock(s) => s.contains("\n"),
         Prose(..) => false,
-        Concat(ds) => ds.any(has_hard),
+        Concat(ds) => ds$has_hard().any(),
         Line | SoftLine => false,
         IfBroken(_) => false,
         HardLine | BlankLine | BreakParent => true,

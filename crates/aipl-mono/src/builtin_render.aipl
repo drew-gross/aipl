@@ -33,6 +33,7 @@ import {
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
+    map,
     max,
     min,
     not_equal as !=,
@@ -183,7 +184,7 @@ fn round_significant(self: str, count: u64) -> str {
     let round_up = rest
         .first()
         .is_some_and(|next| {
-            next > 5 || (next == 5 && (rest.drop_first().any(|d| d != 0) || kept
+            next > 5 || (next == 5 && (rest.drop_first().map(|d| d != 0).any() || kept
                 .last()
                 .value_or(0) % 2 == 1))
         });

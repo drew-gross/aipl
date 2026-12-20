@@ -7,14 +7,14 @@
 # the `to_set` spelling is the cheaper one for a type with an order, so advising against it would
 # be wrong for some callers.
 
-import { any, equal as ==, logical_not as !, push } from builtins;
+import { any, equal as ==, logical_not as !, map, push } from builtins;
 
 # Whether some element appears more than once. Elements are compared with `==`, so a type that has
 # none (a float) is refused. It stops at the first repeat. Callable as a method.
 pub fn has_duplicates<T: any>(self: T[]) -> bool {
     mut seen: T[] = [];
     for (let x : self) {
-        if (seen.any(|each| each == x)) { return true; };
+        if (seen.map(|each| each == x).any()) { return true; };
         set seen.push(x);
     }
     false

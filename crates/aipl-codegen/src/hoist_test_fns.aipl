@@ -98,12 +98,12 @@ pub fn hoist_test_fns(self: WrittenProgram) -> Program {
         benchmark({ f(); })
     """)?.program.hoist_test_fns().items;
     let functions = items.collect_arms::<LoweredFn>()$0;
-    assert(functions$visibility.any(|v| v == Test("f")));
-    assert(functions$visibility.any(|v| v == Helper("helper", "f")));
-    assert(functions$visibility.any(|v| v == Helper("measured", "f")));
-    assert(functions$visibility.any(|v| v == BenchmarkStandIn("f")));
-    assert(functions$visibility.any(|v| v == BenchmarkBody("f")));
-    assert(functions$visibility.any(|v| v == BlockCarrier));
+    assert(functions$visibility.map(|v| v == Test("f")).any());
+    assert(functions$visibility.map(|v| v == Helper("helper", "f")).any());
+    assert(functions$visibility.map(|v| v == Helper("measured", "f")).any());
+    assert(functions$visibility.map(|v| v == BenchmarkStandIn("f")).any());
+    assert(functions$visibility.map(|v| v == BenchmarkBody("f")).any());
+    assert(functions$visibility.map(|v| v == BlockCarrier).any());
 })
 
 fn hoisted_items(self: WrittenItem) -> Item[] {

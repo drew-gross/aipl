@@ -161,9 +161,9 @@ fn chain(self: Expr, parameter: str) -> str[]? {
     // (`p[i, j]` is `__builtin_grid_get`) is no method, so its callee is not one a `$` step could
     // name; and a `$` the author wrote inside the lambda is a projection node, not a call, so it
     // is not a step of this chain either.
-    if (name.is_operator_name() || name == parameter || rest.any(|argument| argument.mentions_any(
-        parameter,
-    )) || !(method_style || callee.is_method_callable())) {
+    if (name.is_operator_name() || name == parameter || rest
+        $mentions_any(parameter)
+        .any() || !(method_style || callee.is_method_callable())) {
         return none;
     };
     let steps = target.chain(parameter)?;

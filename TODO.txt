@@ -120,7 +120,10 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
-  amke Call's name arg str? with default none and none==synthesized. Also make method style default to false, and then get rid of all the one-line helpers that just construct a call
+  vec$equal(val) should work (stutters less)
+  UPPERCASE_LETTERS and LOWERCASE_LETTERS should be builtin, and sets (currently CAPITALS and SMALL in lint_hit)
+  is_screaming_snake_case should use any somehow (needs to work on strings many?)
+  .all() should be non-pred, like .any(). count_if, etc. too.
   ExprKind at should be defined and used as a self method
   spread should be a desugaring i.e. CoreExpr should be without Spread
   desugar Try(Expr) using a post-type-checking lowering pass (since we need to know if it's an option or error)

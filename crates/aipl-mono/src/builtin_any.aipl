@@ -1,20 +1,24 @@
 # The AIPL implementation of the `any` builtin — the dual of `all` (see
 # `builtin_all.aipl`). The loader names this function by the canonical name
-# `__builtin_any` (see `aipl_syntax::aipl_builtins`), so a user's `xs.any(pred)`
+# `__builtin_any` (see `aipl_syntax::aipl_builtins`), so a user's `flags.any()`
 # specializes through the ordinary generic / higher-order machinery — the
 # in-file name `any` is only for this file's own tests, which read exactly like
 # user code.
 
-import { equal as ==, filter, greater_than as >, logical_not as ! } from builtins;
+import { equal as ==, filter, greater_than as >, logical_not as !, map } from builtins;
 
-# True when at least one element satisfies `pred`, short-circuiting at the first
-# element that does; an empty array is false.
-pub fn any<T: any>(self: T[], pred: (T) -> bool) -> bool {
+# True when at least one of `self` is true, stopping at the first that is; an empty array is false.
+#
+# It takes the flags rather than a test to run on each element: `xs.map(test).any()` says the same
+# as a test passed to `any`, and the `map` can be the `xs$field` or `xs$method()` projection of a
+# field or a method. The `map` fuses into the loop here, so a test is run on elements only up to the
+# first that passes it and no array of flags is built.
+pub fn any(self: bool[]) -> bool {
     // This loop is the longhand `return_loop_any_all` asks to replace, and it is also the
     // *implementation* of the shorthand. The lint says nothing here, since the file defines
     // `any` itself.
-    for (let x : self) {
-        if (pred(x)) { return true; };
+    for (let flag : self) {
+        if (flag) { return true; };
     }
     false
 }.test({
@@ -22,15 +26,16 @@ pub fn any<T: any>(self: T[], pred: (T) -> bool) -> bool {
     assert(is_nine(9));
     assert(!is_nine(8));
 
-    assert([1, 2, 9].any(|x| x > 5)); // 9 satisfies it
-    assert(![2, 4, 6].any(|x| x > 6)); // none does -> false
-    assert(any([5, 4], |x| x == 4)); // free-call form
-    assert(['a', 'b'].any(|c| c == 'b')); // any comparable element type
-    assert("abc".any(|c| c == 'b')); // a str receiver iterates its chars
-    assert(!"aaa".any(|c| c == 'b'));
-    assert([8, 9].any(is_nine)); // a named predicate, no lambda
+    assert([true, false].any()); // one is enough
+    assert(![false, false].any()); // none is -> false
+    assert(![].any()); // an empty array is false
+    assert([1, 2, 9].map(|x| x > 5).any()); // 9 satisfies it
+    assert(![2, 4, 6].map(|x| x > 6).any()); // none does -> false
+    assert(any([5, 4].map(|x| x == 4))); // free-call form
+    assert(['a', 'b'].map(|c| c == 'b').any()); // any comparable element type
+    assert([8, 9]$is_nine().any()); // a method, as a projection
     // False on an empty array (a typed empty from `filter`).
-    assert(![1, 2].filter(is_nine).any(|x| x == 99));
+    assert(![1, 2].filter(is_nine)$is_nine().any());
     let limit = 3;
-    assert([1, 5].any(|x| x > limit)); // a captured bound
+    assert([1, 5].map(|x| x > limit).any()); // a captured bound
 })

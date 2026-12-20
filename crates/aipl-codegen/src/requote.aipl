@@ -416,13 +416,13 @@ pub fn retemplate(
     # The interpolations' source, which is the same in both forms and is copied through.
     interps: str[],
 ) -> str {
-    let any_newline = segs.any(|s| s.contains('\n')) || interps.any(|s| s.contains('\n'));
+    let any_newline = segs$contains('\n').any() || interps$contains('\n').any();
     let want_raw = if (any_newline) {
         raw
     } else if (raw) {
         !segs.all(raw_seg_fits_single)
     } else {
-        segs.all(single_seg_fits_raw) && segs.any(single_seg_saves)
+        segs.all(single_seg_fits_raw) && segs$single_seg_saves().any()
     };
     if (want_raw == raw) { return join_template(raw, segs, interps); };
     let moved = if (want_raw) { segs$single_to_raw() } else { segs };

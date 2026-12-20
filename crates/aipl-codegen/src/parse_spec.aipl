@@ -18,6 +18,7 @@ import {
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
+    map,
     not_equal as !=,
     push,
     starts_with,
@@ -267,13 +268,13 @@ let CHECK_PARTS: str[] = ["--format", "--compile", "--tests", "--benchmarks"];
 fn check_projection(name: str) -> str!str {
     let flags = name.words().drop_n(1);
     for (let flag : flags) {
-        if (!CHECK_PARTS.any(|part| part == flag)) {
+        if (!CHECK_PARTS.map(|part| part == flag).any()) {
             return err(
                 `unknown flag "{flag}" in "--- {name} ---": a check section names the parts of \`aipl check\` it pins, {CHECK_PARTS.join(sep=", ")}`,
             );
         };
     }
-    let canonical = CHECK_PARTS.filter(|part| flags.any(|flag| flag == part));
+    let canonical = CHECK_PARTS.filter(|part| flags.map(|flag| flag == part).any());
     if (canonical.len() != flags.len()) {
         return err(`a flag is given twice in "--- {name} ---"`);
     };
@@ -295,7 +296,7 @@ fn with_check(
     # What it must be.
     body: str,
 ) -> Spec!str {
-    if (spec.checks.any(|existing| existing.projection == projection)) {
+    if (spec.checks.map(|existing| existing.projection == projection).any()) {
         return err(`two sections pin the same part of \`aipl check\`'s output ("{projection}")`);
     };
     mut checks = spec.checks;

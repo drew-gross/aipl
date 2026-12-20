@@ -147,7 +147,9 @@ fn place_mines(
 ) !random {
     let cells: (u64, u64)[] = (0..self.height()).cartesian_product(0..self.width());
     let clear = [away_from, ..self.neighbors(away_from)];
-    let candidates = cells.filter(|cell| !self.is_mine(cell) && !clear.any(|near| near == cell));
+    let candidates = cells.filter(
+        |cell| !self.is_mine(cell) && !clear.map(|near| near == cell).any(),
+    );
     let wanted = min(count, candidates.len());
     mut placed: u64 = 0;
     while (placed < wanted) {
@@ -167,7 +169,7 @@ fn place_mines(
         };
         assert(placed.mine_count() == 10);
         // None among the cell and its neighbours.
-        assert(![middle, ..placed.neighbors(middle)].any(|cell| placed.is_mine(cell)));
+        assert(![middle, ..placed.neighbors(middle)].map(|cell| placed.is_mine(cell)).any());
     }
     // The same seed, the same mines.
     mut once = board;
@@ -303,9 +305,9 @@ fn toggle_flag(mut self: Mark[,], cell: (u64, u64)) {
 # Whether the game is still going: lost once a mine is revealed, won once every
 # cell without a mine is.
 fn status(self: Mark[,]) -> Status {
-    if (self.any(|mark| mark == Revealed(true))) {
+    if (self.cells.map(|mark| mark == Revealed(true)).any()) {
         Lost
-    } else if (self.any(|mark| mark == Hidden(false) || mark == Flagged(false))) {
+    } else if (self.cells.map(|mark| mark == Hidden(false) || mark == Flagged(false)).any()) {
         Playing
     } else {
         Won

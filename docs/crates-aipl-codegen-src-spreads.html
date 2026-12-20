@@ -214,7 +214,7 @@
             <a class="anchor" href="#item-set_spread">set_spread</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn set_spread(__cpat$8386: SetLit, span: Span) -&#62; ExprKind without SetLit</code></pre>
+          <pre class="signature"><code>fn set_spread(__cpat$8392: SetLit, span: Span) -&#62; ExprKind without SetLit</code></pre>
 
           <div class="doc"><p><code>#{..a, x, y, ..b}</code> as <code>#{}.union(a).union(b).union(#{x, y})</code>: the spread operands are unioned into an empty set of the literal's order, left to right, and the plain elements, wherever they are written, make the set unioned in last. <code>union</code> takes any set of the element type on its right, so an operand's own order does not matter; the receiver keeps the literal's.</p><p>The node returned is the last <code>union</code>, never a set literal. Each operand appears once, and the operands are evaluated in the order they are written, before the plain elements.</p></div>
 
@@ -306,7 +306,7 @@
           </h3>
           <pre class="signature"><code>fn in_place_spread(elements: Expr[], span: Span, number: u64) -&#62; ExprKind</code></pre>
 
-          <div class="doc"><p>The in-place form of an array literal that spreads a walked operand (see <code>array_spread</code>):</p><p><code>[&quot;a&quot;, ..xs.map(f), &quot;c&quot;, ..ys] =&gt;  mut $s = [&quot;a&quot;]; set $s.reserve(1 + len(xs) + len(ys)); set $s.extend_map(xs, f); set $s.push(&quot;c&quot;); set $s.extend(ys); $s</code></p><p><code>$s</code> starts as an array literal, which is what makes it a binding that grows in place. Every operand stays where it is written, in order, because each call runs in turn on the one array; nothing is hoisted, since no length is needed before the first append. The room is what can be read off cheaply (<code>max_len</code>); an operand with no cheap bound adds nothing to it and the array grows when its elements arrive.</p></div>
+          <div class="doc"><p>The in-place form of an array literal that spreads a walked operand (see <code>array_spread</code>):</p><p><code>[&quot;a&quot;, ..xs$f(), &quot;c&quot;, ..ys] =&gt;  mut $s = [&quot;a&quot;]; set $s.reserve(1 + len(xs) + len(ys)); set $s.extend_map(xs, f); set $s.push(&quot;c&quot;); set $s.extend(ys); $s</code></p><p><code>$s</code> starts as an array literal, which is what makes it a binding that grows in place. Every operand stays where it is written, in order, because each call runs in turn on the one array; nothing is hoisted, since no length is needed before the first append. The room is what can be read off cheaply (<code>max_len</code>); an operand with no cheap bound adds nothing to it and the array grows when its elements arrive.</p></div>
 
 
 

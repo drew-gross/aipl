@@ -43,6 +43,7 @@ import {
     is_some,
     logical_not as !,
     logical_or as ||,
+    map,
     value_or,
 } from builtins;
 import { Assert, Err, Ok, ValueOrErr } from "../builtin_table.aipl";
@@ -105,9 +106,10 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
     // one too.
     let stays = built
         .descendants()
-        .any(|e| matches (e.kind) {
+        .map(|e| matches (e.kind) {
             Try(..) | Return(..) | Assign(..) | For(..) | While(..) | Call(Assert, _, _, _)
-        });
+        })
+        .any();
     if (stays || sig.effects.is_nonempty() || visibility.is_test_code()) { return none; };
 
     // A single token splices back verbatim, escapes and quotes included, while

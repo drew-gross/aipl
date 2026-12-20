@@ -107,9 +107,9 @@ fn forwarded(self: Expr<Lambda>, advised: Span[]) -> LintHit? {
     if (advised.contains(self.span)) { return none; };
     let Call(_, arguments, spelled, _) = body.kind.as_case::<Call>()?;
     let name = spelled?;
-    if (name.is_operator_name() || arguments.len() != parameters.len() || parameters.any(
-        |parameter| parameter.synthesized_name() == name,
-    )) {
+    if (name.is_operator_name() || arguments.len() != parameters.len() || parameters
+        .map(|parameter| parameter.synthesized_name() == name)
+        .any()) {
         return none;
     };
     let forwards = zip(

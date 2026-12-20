@@ -3992,7 +3992,7 @@ fn lower_type_params(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     // variant (a name no parameter of the list has, which the checker finds the declaration of).
     for (let param : params) {
         if (let BoundArm(of) = param.bound) {
-            if (params.any(|other| other.name == of && other.bound != BoundVariant)) {
+            if (params.map(|other| other.name == of && other.bound != BoundVariant).any()) {
                 return err(ParseError {
                     message: `"{param.name}" is a case of "{of}", which is not a \`variant\` type parameter of this list`,
                     span: param.name_span,
@@ -4357,7 +4357,7 @@ fn lower_fn_attr(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             // Two helpers of one name would hoist to one name; refuse it here, where
             // the names are still the ones written.
             for (let i, f : fns) {
-                if (fns[..i].any(|g| g.name.text == f.name.text)) {
+                if (fns[..i].map(|g| g.name.text == f.name.text).any()) {
                     return err(ParseError {
                         message: `duplicate function "{f.name.text}" in this \`.{name}\` block`,
                         span: name_span,

@@ -576,7 +576,7 @@ fn up_to_any_len(
 ) -> u64!LexError {
     mut i: u64 = 0;
     while (i < self.len()) {
-        if (stops.any(|stop| self[i..].starts_with(stop))) { return ok(i); };
+        if (stops.map(|stop| self[i..].starts_with(stop)).any()) { return ok(i); };
         let c = self[i].value_or(' '); // in bounds: the loop condition holds
         let escaped = self[i + 1];
         if (c == '\\' && escapes.is_nonempty() && escaped.is_some_and(|e| escapes.has(e))) {
