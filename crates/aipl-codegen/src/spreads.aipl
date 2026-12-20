@@ -315,7 +315,7 @@ struct Hoisted { name: str, value: Expr, read: Expr }
 # needs no `import { push }`. They are emitted unconditionally: this runs before type checking, so
 # it cannot know the element representation. Codegen does, and routes `char[]` and `bool[]` back
 # to the ordinary push lowering.
-fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
+fn array_spread(ArrayLit(elements), span: Span, number: u64) -> ExprKind without ArrayLit {
     // A literal that opens with a plain element and spreads a `map`, `filter`, `filter_map` or
     // `join` is built in place instead: an array of the leading elements, room for the rest, and
     // each later element written into it as a mutating call. A walked operand is then one call
@@ -365,15 +365,15 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
     // right onto the constant. A bare literal, not a conversion: this only runs for a literal that
     // has a spread, so the count is always summed with at least one length and flexes to its type.
     mut extra = Num(rest$kind.count_if(is_not_case::<Spread>).narrow().value_or(0)).at(span);
-    for (let element : rest) {
-        let Spread(operand) = element.kind else { continue; };
+    for (let Expr { kind, span as place } : rest) {
+        let Spread(operand) = kind else { continue; };
 
         // `cheap_len` where it has an answer, which is every spread here when nothing was hoisted;
         // a plain `len` of the binding otherwise, the binding being a bare name and so cheap.
         let length = operand
             .cheap_len()
-            .value_or(Call(SpreadLen, [operand], method_style=true).at(element.span));
-        set extra = Call(Builtin(WrappingAdd), [extra, length]).at(element.span);
+            .value_or(Call(SpreadLen, [operand], method_style=true).at(place));
+        set extra = Call(Builtin(WrappingAdd), [extra, length]).at(place);
     }
 
     // `set <acc> = <intrinsic>(<acc>, <arg>);` then `rest`, folded in from the right onto the
@@ -388,12 +388,19 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
         set body = Assign(acc_ref, step, body).at(element.span);
     }
     let reserved = Call(ArrReserve, [seed, extra]).at(span);
-    mut block = Let(acc, none, reserved, body, mutable=true).at(span);
-    // The hoists, outermost first, so the elements are evaluated in the order they are written.
-    for (let Hoisted { name, value } : hoisted.reverse()) {
-        set block = Let(name, none, value, block).at(span);
+
+    // The hoists, outermost first, so the elements are evaluated in the order they are written. The
+    // node returned is the outermost `Let`, the hoist or the accumulator's own, never an array literal.
+    match (hoisted.first()) {
+        some(Hoisted { name, value }) => {
+            mut block = Let(acc, none, reserved, body, mutable=true).at(span);
+            for (let Hoisted { name, value } : hoisted[1..].reverse()) {
+                set block = Let(name, none, value, block).at(span);
+            }
+            Let(name, none, value, block)
+        },
+        none => Let(acc, none, reserved, body, mutable=true),
     }
-    block.kind
 }
 
 # The in-place form of an array literal that spreads a walked operand (see `array_spread`):
@@ -413,7 +420,7 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
 # nothing is hoisted, since no length is needed before the first append. The room is what can be
 # read off cheaply (`max_len`); an operand with no cheap bound adds nothing to it and the array
 # grows when its elements arrive.
-fn in_place_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
+fn in_place_spread(elements: Expr[], span: Span, number: u64) -> ExprKind without ArrayLit {
     let acc = `__spread${number}`;
     let acc_ref = UnresolvedName(acc).at(span);
     let leading = elements$kind.count_while(is_not_case::<Spread>);
@@ -556,7 +563,14 @@ fn desugared(self: Expr, structs: #{str: StructFields}, used: Counts) -> Desugar
     match (rebuilt.kind) {
         ArrayLit(elements) => if (elements$kind.map(is_case::<Spread>).any()) {
             Desugared {
-                expr: Expr { ..rebuilt, kind: array_spread(elements, rebuilt.span, counts.arrays) },
+                expr: Expr {
+                    ..rebuilt,
+                    kind: whole.refine::<ArrayLit>(|literal| array_spread(
+                        literal,
+                        rebuilt.span,
+                        counts.arrays,
+                    )),
+                },
                 next: Counts { ..counts, arrays: counts.arrays + 1 },
             }
         } else {

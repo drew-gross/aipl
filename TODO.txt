@@ -645,6 +645,7 @@ skills:
 
 lint:
   rendering lints (in shown() and in messages) should use the operator form when it is preferred
+  return fixits in more lints
   max.is_some_and(|m| m == 1) should lint to max == some(1). Also just get rid of is_some_and maybe? x.is_some_and(foo) -> x$foo() == some(true)
   lint against spreading an array literal #{..[1,2,3], 4} is weird
   do linting before lowering template literals to TemplateConcat calls
