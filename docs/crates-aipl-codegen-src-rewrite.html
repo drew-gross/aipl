@@ -168,6 +168,21 @@
 
 
 
+        <section class="item" id="item-callee_of">
+          <h3>
+            <a class="anchor" href="#item-callee_of">callee_of</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn callee_of(self: Resolve, name: str) -&#62; Callee</code></pre>
+
+          <div class="doc"><p>What a call to <code>name</code> is to in the rewritten program: the builtin or the global function the file's view says it stands for, a name the language reserves, and otherwise the function of that name, which the checker refuses if there is none. An operator is the builtin that implements it. The <code>is_method</code> of a <code>User</code> says nothing here: the Rust side the rewritten program goes to has no use for it.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-resolved_name">
           <h3>
             <a class="anchor" href="#item-resolved_name">resolved_name</a>
@@ -323,7 +338,7 @@
             <a class="anchor" href="#item-qualifier">qualifier</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn qualifier(__spat$14468: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
+          <pre class="signature"><code>fn qualifier(__spat$16215: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
 
           <div class="doc"><p>The variant a bare <code>V</code> names, if <code>V.member</code> is one of its cases and <code>V</code> is not a local.</p></div>
 

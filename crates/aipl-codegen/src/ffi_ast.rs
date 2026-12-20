@@ -906,11 +906,48 @@ fn call_callee(name: Option<String>, callee: &FfiValue) -> R<ast::Callee> {
             ("Local", _) => Ok(ast::Callee::Local(written)),
             _ => Ok(ast::Callee::resolve(written)),
         },
-        None => {
-            let case = callee_case(callee)?;
-            ast::Callee::from_case_name(case)
-                .ok_or_else(|| format!("a synthesized call to {case}, which is no function"))
-        }
+        None => match variant(callee)? {
+            // A function by the name it has in the merged program, and a local that holds one.
+            ("User", payload) => Ok(ast::Callee::User(text(at(payload, 0, "User")?)?)),
+            ("Local", payload) => Ok(ast::Callee::Local(text(at(payload, 0, "Local")?)?)),
+            _ => {
+                let case = callee_case(callee)?;
+                ast::Callee::from_case_name(case)
+                    .ok_or_else(|| format!("a synthesized call to {case}, which is no function"))
+            }
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn case(name: &str, payload: Vec<FfiValue>) -> FfiValue {
+        FfiValue::Variant(name.to_string(), payload)
+    }
+
+    #[test]
+    fn a_call_with_no_written_name_is_to_the_function_its_callee_names() {
+        let user = case(
+            "User",
+            vec![FfiValue::Str("__m3__f".into()), FfiValue::Int(1)],
+        );
+        assert_eq!(
+            call_callee(None, &user).unwrap(),
+            ast::Callee::User("__m3__f".into())
+        );
+        let local = case("Local", vec![FfiValue::Str("f".into())]);
+        assert_eq!(
+            call_callee(None, &local).unwrap(),
+            ast::Callee::Local("f".into())
+        );
+        let builtin = case("Builtin", vec![case("Len", vec![])]);
+        assert_eq!(call_callee(None, &builtin).unwrap(), ast::Callee::Len);
+        assert_eq!(
+            call_callee(None, &case("Some", vec![])).unwrap(),
+            ast::Callee::Some
+        );
     }
 }
 

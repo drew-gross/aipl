@@ -37,8 +37,10 @@ import {
 } from "./bound.aipl";
 import {
     BUILTINS,
+    Builtin,
     BuiltinEntry,
     BuiltinTag,
+    Callee,
     Declared as DefinitionDeclared,
     Described,
     Equal,
@@ -46,6 +48,8 @@ import {
     Len,
     Local,
     SaturatingDivide,
+    Some,
+    User,
     WrappingAdd,
     Written,
     implemented_by,
@@ -141,6 +145,7 @@ import {
     is_binder_name,
     pat_bindings,
 } from "./pat.aipl";
+import { callees_called, reserved_callee } from "./resolve_callees.aipl";
 import {
     Any,
     Array as TyArray,
@@ -217,6 +222,23 @@ fn global(self: Resolve, name: str) -> str? { self.names.get(name)$global_text()
     assert(resolve.global("g") == none);
 })
 
+# What a call to `name` is to in the rewritten program: the builtin or the global function the
+# file's view says it stands for, a name the language reserves, and otherwise the function of that
+# name, which the checker refuses if there is none. An operator is the builtin that implements it.
+# The `is_method` of a `User` says nothing here: the Rust side the rewritten program goes to has no
+# use for it.
+fn callee_of(self: Resolve, name: str) -> Callee {
+    match (self.names.get(name)) {
+        some(OfBuiltin(tag)) => Builtin(tag),
+        some(OfOperator(operator)) => match (operator.operator_implementation()) {
+            some(tag) => Builtin(tag),
+            none => User(operator, false),
+        },
+        some(Named(global)) => User(global, false),
+        none => name.reserved_callee().value_or(User(name, false)),
+    }
+}
+
 # The name `self` stands for, or itself when the file cannot use it.
 fn resolved_name(self: Resolve, name: str) -> str { self.global(name).value_or(name) }
 
@@ -257,6 +279,18 @@ pub fn rewrite_item(self: DeclaredItem, r: Resolve) -> DeclaredItem {
         };
         program.items.reject_arms::<Import>()$rewrite_item(resolve())$show_item()
     }
+    // What each call in the rewritten program is to, which the Rust side reads in place of the name.
+    fn called(source: str) -> Callee[] {
+        let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else { return []; };
+        program.items.reject_arms::<Import>()$rewrite_item(resolve()).callees_called()
+    }
+    assert(called("fn f() -> i64 { g() }") == [User("g", false)]);
+    assert(called("fn h() -> i64 { f() }") == [User("__m1__f", false)]);
+    assert(called("fn h(xs: i64[]) -> i64 { xs.len() }") == [Builtin(Len)]);
+    assert(called("fn h(k: (i64) -> i64) -> i64 { k(1) }") == [Local("k")]);
+    assert(called("fn h(x: i64) -> i64? { some(x) }") == [Some]);
+    assert(called("fn h() -> Shape { Circle() }") == [User("Circle@__m1__Shape", false)]);
+
     // A function's name, and a call to a name that is not in view.
     assert(rewritten("fn f() -> i64 { g() }") == ["fn __m1__f() -> i64 = g()"]);
     // A parameter shadows a global of its name, so a name that is in no view stays as written.
@@ -695,10 +729,10 @@ fn rewrite_call(
     if (method_style) {
         if (let some(receiver) = args.first()) {
             if (let some(owner) = qualifier(receiver, name, r, locals)) {
-                return UnresolvedCall(
-                    `{name}@{owner}`,
+                return Call(
+                    User(`{name}@{owner}`, false),
                     args.drop_first()$rewrite_expr(r, locals),
-                    false,
+                    name=some(`{name}@{owner}`),
                 );
             };
         };
@@ -716,5 +750,10 @@ fn rewrite_call(
             method_style=method_style,
         );
     };
-    UnresolvedCall(r.resolved_name(name), args$rewrite_expr(r, locals), method_style)
+    Call(
+        r.callee_of(name),
+        args$rewrite_expr(r, locals),
+        name=some(r.resolved_name(name)),
+        method_style=method_style,
+    )
 }

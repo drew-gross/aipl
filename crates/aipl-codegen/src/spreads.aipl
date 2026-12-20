@@ -146,12 +146,13 @@ fn struct_table(self: DeclaredItem[]) -> #{str: StructFields} {
         ))
 }
 
-# Whether `self` is a call of the builtin `tag`: written under its canonical name, as the loader
-# renames a call, or made by a desugaring (a `xs$f()` projection is a synthesized `map`).
+# Whether `self` is a call of the builtin `tag`: one whose callee is known (a call the loader has
+# resolved, or one a desugaring made: a `xs$f()` projection is a synthesized `map`), or one still
+# written under the builtin's canonical name.
 fn calls(self: Expr, tag: BuiltinTag) -> bool {
     match (self.kind) {
         UnresolvedCall(text, _, _) => text == BUILTINS[tag].canonical_text(),
-        Call(Builtin(made), _, none, _) => made == tag,
+        Call(Builtin(made), _, _, _) => made == tag,
         _ => false,
     }
 }

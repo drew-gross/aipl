@@ -1,10 +1,12 @@
-# Which builtin each call is to, for the lints.
+# What each call is to, for the lints.
 #
 # A call names a function as the file spells it, and a file may import a builtin under any name
 # (`import { len as length } from builtins;`), so what a call is to is a fact about the file's
-# imports and not about the text. This fills in the `callee` of every call to a name the file
-# imported from a builtins library, leaving `none` for a call to anything else: a function of the
-# file's own, a constructor, or a local that holds a function and so hides the import.
+# imports and not about the text. This decides the `callee` of every call: a builtin the file
+# imports, under whatever name; a local that holds a function, which hides an import of its name;
+# one
+# of the names the language reserves; and otherwise the function of that name (`User`), whether the
+# file declares it, imports it from another file, or neither, which is for the checker to refuse.
 #
 # Only the lints read the result. The program the rest of the compiler gets is the one before it.
 #
@@ -198,7 +200,7 @@ pub fn resolve_callees(self: Program) -> ResolvedProgram {
 fn declared_name(self: LoweredFn(Function { name })) -> str { name.text }
 
 # The callee of each call in the program's functions and defaults, outermost first.
-fn callees_called(self: Item[]) -> Callee[] {
+pub fn callees_called(self: Item[]) -> Callee[] {
     self
         $expressions()
         .join()
@@ -369,6 +371,21 @@ fn resolved_slot(self: CaseParam, imported: #{str: Callee}) -> ResolvedCaseParam
     CaseParam { ..self, default: self.default$resolved(imported, []) }
 }
 
+# The callee a name the language reserves stands for, or none for any other name.
+pub fn reserved_callee(self: str) -> Callee? {
+    match (self) {
+        "some" => some(Some),
+        "ok" => some(Ok),
+        "err" => some(Err),
+        "assert" => some(Assert),
+        _ => none,
+    }
+}.test({
+    assert("some".reserved_callee()? == Some);
+    assert("assert".reserved_callee()? == Assert);
+    assert("len".reserved_callee() == none);
+})
+
 # What the call to `name` is to.
 fn callee_of(
     name: str,
@@ -381,16 +398,8 @@ fn callee_of(
         Local(name)
     } else if (let some(found) = imported.get(name)) {
         found
-    } else if (name == "some") {
-        Some
-    } else if (name == "ok") {
-        Ok
-    } else if (name == "err") {
-        Err
-    } else if (name == "assert") {
-        Assert
     } else {
-        User(name, false)
+        name.reserved_callee().value_or(User(name, false))
     }
 }
 
