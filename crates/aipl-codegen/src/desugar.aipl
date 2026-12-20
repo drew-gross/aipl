@@ -24,6 +24,7 @@ import {
     first,
     fold,
     greater_than as >,
+    is_case,
     is_empty,
     join,
     len,
@@ -34,6 +35,7 @@ import {
     not_equal as !=,
     push,
     range,
+    refine,
     value_or,
     wrapping_add as +,
     wrapping_decrement as --,
@@ -263,7 +265,18 @@ fn with_continues_lifted(self: ExprKind) -> ExprKind {
 fn lowered_expr(self: Expr) -> CoreExpr {
     let kind = self.kind.with_continues_lifted();
     let written = self.written.value_or(WrittenNames {});
-    match (kind) {
+
+    // The stages, each taking one surface case away from the kind the next sees. A stage rewrites
+    // its case and leaves the lowering of the children to the match below, which reaches every kind
+    // that is left. The node a stage made is not the one that was written, so it holds none of the
+    // written node's spans of a name or a value, nor its source: a name resolves at the span of the
+    // name written there, and the rewritten node does not name what the written one did.
+    let staged = kind.refine::<Projection>(|projection| projected(
+        projection,
+        self.span,
+        self.name_span,
+    ));
+    match (staged) {
         LetPattern(binding, value, body) => let_pattern(
             binding,
             value.lowered_expr(),
@@ -328,8 +341,10 @@ fn lowered_expr(self: Expr) -> CoreExpr {
             let rendered = value.lowered_expr();
             Call(TemplateInterp, [rendered]).core_at(rendered.span)
         },
-        Projection(receiver, name, args) => receiver.lowered_expr().projected(self, name, args),
-        _ => core_with_kind(self, mapped(kind, lowered_expr)).with_binders_lowered(),
+        _ => core_with_kind(
+            if (kind.is_case::<Projection>()) { Unit.at(self.span) } else { self },
+            mapped(staged, lowered_expr),
+        ).with_binders_lowered(),
     }
 }.test({
     // A range is the `Span` construct.
@@ -352,6 +367,29 @@ fn lowered_expr(self: Expr) -> CoreExpr {
         expr(Projection(ident("p"), "f", some([ident("a")])))
             .lowered_expr()
             .show_expr() == "p.<Map>(|__map$0_0| __map$0_0.f(a))",
+    );
+
+    // A projection in an argument, in the receiver, and in a lambda that is an argument is each
+    // lowered, with an element of its own.
+    let inner = Projection(ident("q"), "g", none).at(3..4);
+    assert(
+        Projection(ident("p"), "f", some([inner]))
+            .at(1..2)
+            .lowered_expr()
+            .show_expr() == "p.<Map>(|__map$1_2| __map$1_2.f(q.<Map>(|__map$3_4| __map$3_4.g)))",
+    );
+    assert(
+        Projection(Projection(ident("p"), "f", none).at(1..2), "g", none)
+            .at(3..4)
+            .lowered_expr()
+            .show_expr() == "p.<Map>(|__map$1_2| __map$1_2.f).<Map>(|__map$3_4| __map$3_4.g)",
+    );
+    let lambda = Lambda([LambdaParam { binding: Name("y"), ty: none, span: 0..0 }], inner).at(5..6);
+    assert(
+        Projection(ident("p"), "f", some([lambda]))
+            .at(1..2)
+            .lowered_expr()
+            .show_expr() == "p.<Map>(|__map$1_2| __map$1_2.f(|y| q.<Map>(|__map$3_4| __map$3_4.g)))",
     );
 
     // The element sits where the step's name is written, so an error about it points at the name.
@@ -728,19 +766,25 @@ variant CoreMatchArm = MatchArm without (
 # The element's name has a `$` in it, so no source can spell it and an argument can never mean it
 # by accident; it carries the projection's span, so no two projections of a function name their
 # element alike.
-fn projected(self: CoreExpr, Expr { span, name_span }, name: str, args: Expr[]?) -> CoreExpr {
+#
+# Only the projection itself is rewritten: the receiver and the arguments are as written, and
+# `lowered_expr` lowers them with every other child.
+fn projected(
+    Projection(receiver, name, args),
+    span: Span,
+    name_span: Span,
+) -> ExprKind without Projection {
     let element_name = `__map${span.start}_{span.end}`;
     let element = LambdaParam { binding: Name(element_name), ty: none, span };
-    let used = UnresolvedName(element_name).core_at(name_span);
+    let used = UnresolvedName(element_name).at(name_span);
     let step = match (args) {
-        none => Field(used, name).core_at(span),
-        some(arguments) => UnresolvedCall(name, [used, ..arguments$lowered_expr()], true).core_at(
-            span,
-        ),
+        none => Field(used, name).at(span),
+        some(arguments) => UnresolvedCall(name, [used, ..arguments], true).at(span),
     };
-    let body = step.core_named_at(name_span);
-    Call(Builtin(Map), [self, Lambda([element], body).core_at(span)], method_style=true).core_at(
-        span,
+    Call(
+        Builtin(Map),
+        [receiver, Lambda([element], step.named_at(name_span)).at(span)],
+        method_style=true,
     )
 }
 
