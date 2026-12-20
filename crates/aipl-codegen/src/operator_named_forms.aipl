@@ -73,6 +73,6 @@ pub fn operator_operands(self: str) -> u64? {
 pub fn operator_spellings() -> str[] {
     operator_entries()$entry$operator.collect_some().distinct()
 }.test({
-    assert(operator_spellings().all(|spelling| spelling.operator_named_forms().is_nonempty()));
+    assert(operator_spellings()$operator_named_forms()$is_nonempty().all());
     assert(operator_spellings().len() == 20);
 })

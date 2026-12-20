@@ -15,7 +15,7 @@
 # its spelling and is constant when its operands are; an ordinary call can do
 # anything.
 
-import { all, equal as ==, is_some_and, logical_and as &&, logical_not as ! } from builtins;
+import { all, equal as ==, is_some_and, logical_and as &&, logical_not as !, map } from builtins;
 import {
     ArrayLit,
     Bool,
@@ -40,17 +40,17 @@ import { lint_function_messages, lint_message } from "./lint_hit.aipl";
 pub fn is_constant_default(self: Expr) -> bool {
     match (self.kind) {
         Num(..) | Bool(..) | Str(..) | Char(..) | Ident(..) | None | Unit => true,
-        Construct(_, inits) => inits$value.all(is_constant_default),
-        ArrayLit(elements) | SetLit(elements, _) | TupleLit(elements) => elements.all(
-            is_constant_default,
-        ),
-        DictLit(pairs) => pairs.all(
-            |pair| pair.0.is_constant_default() && pair.1.is_constant_default(),
-        ),
+        Construct(_, inits) => inits$value$is_constant_default().all(),
+        ArrayLit(elements) | SetLit(elements, _) | TupleLit(elements) => elements
+            $is_constant_default()
+            .all(),
+        DictLit(pairs) => pairs
+            .map(|pair| pair.0.is_constant_default() && pair.1.is_constant_default())
+            .all(),
         Field(inner, _) => inner.is_constant_default(),
-        Call(_, arguments, name, _) => name.is_some_and(is_operator_name) && arguments.all(
-            is_constant_default,
-        ),
+        Call(_, arguments, name, _) => name.is_some_and(is_operator_name) && arguments
+            $is_constant_default()
+            .all(),
         _ => false,
     }
 }.test({

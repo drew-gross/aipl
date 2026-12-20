@@ -1,18 +1,23 @@
 # The AIPL implementation of the `all` builtin. The loader names this function
 # by the canonical name `__builtin_all` (see `aipl_syntax::aipl_builtins`), so a
-# user's `xs.all(pred)` specializes through the ordinary generic / higher-order
+# user's `flags.all()` specializes through the ordinary generic / higher-order
 # machinery — the in-file name `all` is only for this file's own tests, which
 # read exactly like user code.
 
-import { equal as ==, filter, less_than_or_equal as <=, logical_not as ! } from builtins;
+import { equal as ==, filter, less_than_or_equal as <=, logical_not as !, map } from builtins;
 
-# True when every element satisfies `pred`, short-circuiting at the first element
-# that fails it; an empty array is vacuously true.
-pub fn all<T: any>(self: T[], pred: (T) -> bool) -> bool {
+# True when every one of `self` is true, stopping at the first that is not; an empty array is
+# vacuously true.
+#
+# It takes the flags rather than a test to run on each element: `xs.map(test).all()` says the same
+# as a test passed to `all`, and the `map` can be the `xs$field` or `xs$method()` projection of a
+# field or a method. The `map` fuses into the loop here, so a test is run on elements only up to
+# the first that fails it and no array of flags is built.
+pub fn all(self: bool[]) -> bool {
     // As in `builtin_any.aipl`: this loop is what `all` *is*. The lint that asks for `all` says
     // nothing here, since the file defines that name itself.
-    for (let x : self) {
-        if (!pred(x)) { return false; };
+    for (let flag : self) {
+        if (!flag) { return false; };
     }
     true
 }.test({
@@ -20,15 +25,16 @@ pub fn all<T: any>(self: T[], pred: (T) -> bool) -> bool {
     assert(is_nine(9));
     assert(!is_nine(8));
 
-    assert([2, 4, 6].all(|x| x <= 6)); // every element satisfies it
-    assert(![1, 2, 9].all(|x| x <= 5)); // 9 fails -> false
-    assert(all([5, 5], |x| x == 5)); // free-call form
-    assert(['a', 'a', 'a'].all(|c| c == 'a')); // any comparable element type
-    assert("aaa".all(|c| c == 'a')); // a str receiver iterates its chars
-    assert(!"aab".all(|c| c == 'a'));
-    assert([9, 9].all(is_nine)); // a named predicate, no lambda
+    assert([true, true].all()); // every one is true
+    assert(![true, false].all()); // one false is enough
+    assert([].all()); // an empty array is vacuously true
+    assert([2, 4, 6].map(|x| x <= 6).all()); // every element satisfies it
+    assert(![1, 2, 9].map(|x| x <= 5).all()); // 9 fails -> false
+    assert(all([5, 5].map(|x| x == 5))); // free-call form
+    assert(['a', 'a', 'a'].map(|c| c == 'a').all()); // any comparable element type
+    assert([9, 9]$is_nine().all()); // a method, as a projection
     // Vacuously true on an empty array (a typed empty from `filter`).
-    assert([1, 2].filter(is_nine).all(|x| x == 99));
+    assert([1, 2].filter(is_nine)$is_nine().all());
     let limit = 3;
-    assert([1, 2].all(|x| x <= limit)); // a captured bound
+    assert([1, 2].map(|x| x <= limit).all()); // a captured bound
 })

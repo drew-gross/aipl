@@ -49,7 +49,7 @@ pub fn case_pattern(self: Pat) -> CasePattern? {
     };
     let Nested(case, slots) = self.as_case::<Nested>()?;
     let bindings = slots$binder_slot();
-    if (!bindings.all(is_some)) { return none; };
+    if (!bindings$is_some().all()) { return none; };
     case.declared_case(bindings$value_or("_"))
 }.test({
     assert(Ctor("Circle", bindings=["r"]).case_pattern()? == CasePattern {

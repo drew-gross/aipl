@@ -53,7 +53,7 @@ import {
 import { All, Any, Builtin, LogicalNot, Map } from "../builtin_table.aipl";
 import { Bool, Call, Return, Seq } from "../expr.aipl";
 import { Function } from "../item.aipl";
-import { LintHit, Named, lint_function_unfilled, shown, unfilled } from "./lint_hit.aipl";
+import { LintHit, Named, lint_function_unfilled, shown } from "./lint_hit.aipl";
 import { SearchLoop, is_lambda_safe, iterable_text, search_loops } from "./loop_shape.aipl";
 
 # A hit for each loop in the program that reports whether some or every element passes a
@@ -104,22 +104,16 @@ pub fn return_loop_any_all(Function { body }) -> LintHit[] {
             // part of the advice a reader could get backwards, so it is said.
             let note = if (returned) { "" } else { ` (the condition with its "!" removed)` };
             let advice = `this loop reports {what} — write "return {iterable.iterable_text()}.`;
-            some(if (returned) {
-                LintHit {
-                    named: [
-                        Named { text: advice, builtin: Map },
-                        Named { text: `(|{variable}| ..).`, builtin: Any },
-                    ],
-                    tail: `();" and drop the loop`,
-                    span: found_statement.span,
-                }
-            } else {
-                unfilled(
-                    All,
-                    advice,
-                    `(|{variable}| ..);"{note} and drop the loop`,
-                    found_statement.span,
-                )
+            some(LintHit {
+                named: [
+                    Named { text: advice, builtin: Map },
+                    Named {
+                        text: `(|{variable}| ..).`,
+                        builtin: if (returned) { Any } else { All },
+                    },
+                ],
+                tail: `();"{note} and drop the loop`,
+                span: found_statement.span,
             })
         })
         .collect_some()
@@ -142,7 +136,7 @@ pub fn return_loop_any_all(Function { body }) -> LintHit[] {
         "fn f(xs: i64[]) -> bool { for (let x : xs) { if (!big(x)) { return false; }; } true }",
         return_loop_any_all,
     )?.shown() == [
-        `this loop reports whether every element passes a test — write "return xs.All(|x| ..);" (the condition with its "!" removed) and drop the loop`,
+        `this loop reports whether every element passes a test — write "return xs.Map(|x| ..).All();" (the condition with its "!" removed) and drop the loop`,
     ]);
 
     // An import the file lacks is named, and an alias is followed.
@@ -375,7 +369,7 @@ pub fn return_loop_any_all(Function { body }) -> LintHit[] {
     // disagree with each other (`any` is false, `all` is true) and a reader most
     // wants the short form to be the one they can trust.
     fn has_big_short(xs: i64[], lo: i64) -> bool { xs.map(|x| x > lo).any() }
-    fn all_big_short(xs: i64[], lo: i64) -> bool { xs.all(|x| x > lo) }
+    fn all_big_short(xs: i64[], lo: i64) -> bool { xs.map(|x| x > lo).all() }
     let empty: i64[] = [];
     assert(has_big([1, 5, 9], 4).to_str() == "true");
     assert(has_big_short([1, 5, 9], 4).to_str() == "true");

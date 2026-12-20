@@ -119,7 +119,7 @@ fn forwarded(self: Expr<Lambda>, advised: Span[]) -> LintHit? {
             argument.kind.is_ident(parameter.synthesized_name())
         },
     );
-    if (!forwards.all(|same| same)) { return none; };
+    if (!forwards.map(|same| same).all()) { return none; };
     some(lint_message(
         `lambda only forwards its argument(s) to "{name}" — pass "{name}" directly`,
         span=self.span,

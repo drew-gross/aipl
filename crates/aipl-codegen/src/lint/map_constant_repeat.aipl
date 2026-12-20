@@ -32,6 +32,7 @@ import {
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
+    map,
     not_equal as !=,
 } from builtins;
 import { Builtin, Len, Map, Repeat } from "../builtin_table.aipl";
@@ -128,12 +129,12 @@ fn is_constant(self: Expr, parameters: str[]) -> bool {
     match (self.kind) {
         Num(..) | Bool(..) | Str(..) | Char(..) | None | Unit => true,
         Ident(name, _) => !parameters.contains(name),
-        Construct(_, inits) => inits$value.all(|value| value.is_constant(parameters)),
-        ArrayLit(elements) | TupleLit(elements) => elements.all(|e| e.is_constant(parameters)),
-        SetLit(elements, _) => elements.all(|e| e.is_constant(parameters)),
-        DictLit(pairs) => pairs.all(
-            |pair| pair.0.is_constant(parameters) && pair.1.is_constant(parameters),
-        ),
+        Construct(_, inits) => inits$value$is_constant(parameters).all(),
+        ArrayLit(elements) | TupleLit(elements) => elements$is_constant(parameters).all(),
+        SetLit(elements, _) => elements$is_constant(parameters).all(),
+        DictLit(pairs) => pairs
+            .map(|pair| pair.0.is_constant(parameters) && pair.1.is_constant(parameters))
+            .all(),
         _ => false,
     }
 }

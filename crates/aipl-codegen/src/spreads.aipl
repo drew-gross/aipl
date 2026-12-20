@@ -325,7 +325,7 @@ fn array_spread(elements: Expr[], span: Span, number: u64) -> ExprKind {
         return in_place_spread(elements, span, number);
     };
     // All of the spreads' operands are needed twice, or none is hoisted (see above).
-    let hoist = !elements.all(is_measurable);
+    let hoist = !elements$is_measurable().all();
     mut hoisted: Hoisted[] = [];
     mut written: Expr[] = elements;
     if (hoist) {

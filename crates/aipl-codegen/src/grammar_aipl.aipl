@@ -2891,7 +2891,7 @@ pub fn diverges(self: Expr) -> bool {
         Let(_, _, _, rest, _) | Assign(_, _, rest) => rest.diverges(),
         If(_, then, otherwise) => then.diverges() && otherwise.diverges(),
         IfLet(arm, _, otherwise) => arm.body.diverges() && otherwise.diverges(),
-        Match(_, arms) => arms.is_nonempty() && arms$body.all(diverges),
+        Match(_, arms) => arms.is_nonempty() && arms$body$diverges().all(),
         LetElse(arm, _, otherwise) => arm.body.diverges() && otherwise.body.diverges(),
         _ => false,
     }
@@ -3334,7 +3334,7 @@ fn lower_match_arm(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # is the simple form's, and the decision tree that compiles the nested form
 # dispatches on exact lengths.
 fn array_pattern(elems: Pat[], subs: Cst[], rest: bool, span: Span) -> Pat!ParseError {
-    if (!elems.all(is_plain_elem)) {
+    if (!elems$is_plain_elem().all()) {
         if (rest) {
             return err(ParseError {
                 message: "an array pattern ending in `..` holds only names, `_` and literals",

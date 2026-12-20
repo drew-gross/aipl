@@ -3,12 +3,13 @@
 # here.
 
 import {
-    all,
     as_case,
     drop_first,
     equal as ==,
+    find_index,
     greater_than as >,
     is_digit,
+    is_some,
     len,
     logical_and as &&,
     logical_not as !,
@@ -51,7 +52,10 @@ pub fn is_same_place(self: Expr, other: Expr) -> bool {
 
 # A tuple slot is the field `_0`, written `0`; any other field is its own name.
 pub fn slot_shown(self: str) -> str {
-    if (self.starts_with("_") && self.len() > 1 && self.drop_first().all(is_digit)) {
+    if (self.starts_with("_") && self.len() > 1 && !self
+        .drop_first()
+        .find_index(|char| !char.is_digit())
+        .is_some()) {
         self.drop_first()
     } else {
         self

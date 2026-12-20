@@ -1,13 +1,14 @@
 # The `collapse_field_projection` lint: a collapsing call whose lambda reads a member of its
 # element before doing anything else.
 #
-#     assigns.all(|assign| assign.kind.lhs.mentions_any(names))
+#     assigns.count_if(|assign| assign.kind.lhs.mentions_any(names))
 #
-# `any`, `all`, `count_if`, `count_while`, `find_index`, `find_map` and `is_some_and` answer with
+# `count_if`, `count_while`, `find_index`, `find_map` and `is_some_and` answer with
 # a bool, a count, an index or what the lambda made, so what each element is *called* is nothing
 # the result keeps. When the lambda starts by taking a member off its parameter
 # (`assign.kind.lhs`) and then does something with it, the member can be projected out first
-# — `assigns$kind$lhs.all(|lhs| lhs.mentions_any(names))` — and the lambda then works on what it
+# — `assigns$kind$lhs.count_if(|lhs| lhs.mentions_any(names))` — and the lambda then works on
+# what it
 # is about, with the path to it written once and in front.
 #
 # Only the shape where the lambda's whole body is one call whose receiver is the parameter taken
@@ -19,7 +20,8 @@
 # would replace.
 #
 # When the call has no arguments but the member, the lambda only forwards it and the advice passes
-# the function by name (`assigns$kind$lhs.all(is_empty)`), with the type arguments it was called
+# the function by name (`assigns$kind$lhs.count_if(is_empty)`), with the type arguments it was
+# called
 # with (`assigns$kind.count_if(is_case::<Spread>)`).
 #
 # The hit points at the receiver, a short span that begins on the line an `#[allow]` goes on.
@@ -37,15 +39,7 @@ import {
     logical_not as !,
     logical_or as ||,
 } from builtins;
-import {
-    All,
-    Builtin,
-    CountIf,
-    CountWhile,
-    FindIndex,
-    FindMap,
-    IsSomeAnd,
-} from "../builtin_table.aipl";
+import { Builtin, CountIf, CountWhile, FindIndex, FindMap, IsSomeAnd } from "../builtin_table.aipl";
 import { Call, Expr, Field, Ident, Lambda, TypeArgs, synthesized_name } from "../expr.aipl";
 import { is_operator_name } from "../is_operator_name.aipl";
 import { type_text } from "../ty.aipl";
@@ -59,9 +53,7 @@ import { slot_shown } from "./places.aipl";
 # reading a member of its parameter.
 pub fn collapse_field_projection(self: Call) -> LintHit? {
     let Call(Builtin(collapse), [receiver, argument], _, _) = self else { return none; };
-    if (![All, CountIf, CountWhile, FindIndex, FindMap, IsSomeAnd].contains(collapse)) {
-        return none;
-    };
+    if (![CountIf, CountWhile, FindIndex, FindMap, IsSomeAnd].contains(collapse)) { return none; };
     let Lambda([parameter], body, []) = argument.kind else { return none; };
     if (parameter.ty.is_some()) { return none; };
     // The call may carry the type arguments it was written with: `a.kind.is_case::<Spread>()`.
@@ -94,17 +86,17 @@ pub fn collapse_field_projection(self: Call) -> LintHit? {
 }.test({
     // Each collapsing builtin, a chain of members, and a single member.
     assert(lint_with_unfilled(
-        "struct A { kind: K } struct K { lhs: i64 } fn f(xs: A[]) -> bool { xs.all(|a| a.kind.lhs.g(1)) }",
+        "struct A { kind: K } struct K { lhs: i64 } fn f(xs: A[]) -> bool { xs.count_if(|a| a.kind.lhs.g(1)) }",
         "collapse_field_projection",
     )?.shown() == [
-        `the lambda reads a member of each element before using it — project it first, write "xs$kind$lhs.All(|..| ..)"`,
+        `the lambda reads a member of each element before using it — project it first, write "xs$kind$lhs.CountIf(|..| ..)"`,
     ]);
     // A call with nothing but the member is the function itself, passed by name.
     assert(lint_with_unfilled(
-        "struct A { kind: i64 } fn f(xs: A[]) -> bool { xs.all(|a| a.kind.g()) }",
+        "struct A { kind: i64 } fn f(xs: A[]) -> bool { xs.count_if(|a| a.kind.g()) }",
         "collapse_field_projection",
     )?.shown() == [
-        `the lambda reads a member of each element before using it — project it first, write "xs$kind.All(g)"`,
+        `the lambda reads a member of each element before using it — project it first, write "xs$kind.CountIf(g)"`,
     ]);
     // The type arguments the call was written with go with the name.
     assert(lint_with_unfilled(
@@ -152,37 +144,37 @@ pub fn collapse_field_projection(self: Call) -> LintHit? {
     // call, and a builtin that hands back the element or the projection.
     assert(
         lint_with_unfilled(
-            "struct A { kind: i64 } fn f(xs: A[]) -> bool { xs.all(|a| a.g(1)) }",
+            "struct A { kind: i64 } fn f(xs: A[]) -> bool { xs.count_if(|a| a.g(1)) }",
             "collapse_field_projection",
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "struct A { ok: bool } fn f(xs: A[]) -> bool { xs.all(|a| a.ok) }",
+            "struct A { ok: bool } fn f(xs: A[]) -> bool { xs.count_if(|a| a.ok) }",
             "collapse_field_projection",
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "struct A { n: i64 } fn f(xs: A[]) -> bool { xs.all(|a| a.n == 1) }",
+            "struct A { n: i64 } fn f(xs: A[]) -> bool { xs.count_if(|a| a.n == 1) }",
             "collapse_field_projection",
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "struct A { n: i64 } fn f(xs: A[]) -> bool { xs.all(|a| a.n.g(a)) }",
+            "struct A { n: i64 } fn f(xs: A[]) -> bool { xs.count_if(|a| a.n.g(a)) }",
             "collapse_field_projection",
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "struct A { n: i64 } fn f(xs: A[]) -> bool { xs.all(|a: A| a.n.g()) }",
+            "struct A { n: i64 } fn f(xs: A[]) -> bool { xs.count_if(|a: A| a.n.g()) }",
             "collapse_field_projection",
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
-            "struct A { n: i64 } fn f(xs: A[]) -> bool { xs.all(|a| { let m = a.n; m.g() }) }",
+            "struct A { n: i64 } fn f(xs: A[]) -> bool { xs.count_if(|a| { let m = a.n; m.g() }) }",
             "collapse_field_projection",
         )?.is_empty(),
     );

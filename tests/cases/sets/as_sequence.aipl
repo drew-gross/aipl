@@ -6,16 +6,7 @@
 # `#{T}` position too: `#{T}` promises nothing about order, so handing it an
 # ordered set loses nothing, and every set is the same array block underneath.
 
-import {
-    all,
-    count_if,
-    equal as ==,
-    find_if,
-    greater_than as >,
-    join,
-    print,
-    to_str,
-} from builtins;
+import { count_if, equal as ==, find_if, greater_than as >, join, print, to_str } from builtins;
 import { set_map, to_set, union_all } from sets;
 
 test({
@@ -30,7 +21,7 @@ test({
     } {
         let s = [3, 1, 2, 3].to_set();
         print(s.set_map(to_str).join(sep=", "));
-        print(`{s.all(|x| x > 0)} {s.find_if(|x| x > 2)} {s.count_if(|x| x > 1)}`);
+        print(`{s.find_if(|x| x > 2)} {s.count_if(|x| x > 1)}`);
         let asc: #<{i64} = [3, 1, 2].to_set();
         print(asc.set_map(to_str).join(sep=" "));
         let desc: #>{i64} = [3, 1, 2].to_set();
@@ -50,7 +41,7 @@ test({
     };
     assert(out == """
         3, 1, 2
-        true some(3) 2
+        some(3) 2
         1 2 3
         3 2 1
         ab-cd

@@ -420,9 +420,9 @@ pub fn retemplate(
     let want_raw = if (any_newline) {
         raw
     } else if (raw) {
-        !segs.all(raw_seg_fits_single)
+        !segs$raw_seg_fits_single().all()
     } else {
-        segs.all(single_seg_fits_raw) && segs$single_seg_saves().any()
+        segs$single_seg_fits_raw().all() && segs$single_seg_saves().any()
     };
     if (want_raw == raw) { return join_template(raw, segs, interps); };
     let moved = if (want_raw) { segs$single_to_raw() } else { segs };

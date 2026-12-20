@@ -100,11 +100,11 @@ fn filter_twice(xs: i64[]) -> i64[] { xs.filter(big).filter(even) }
 fn slow(xs: i64[]) -> str {
     let mapped = xs.map(dbl);
     let kept = xs.filter(big);
-    `{mapped$big().any()} {mapped.all(big)} {mapped.count_if(even)} {kept$even().any()} {kept.all(even)} {kept.count_if(even)} {kept.find_if(even)} {kept.filter(even)} {mapped.first()} {mapped.last()} {kept.first()} {kept.last()} {kept.map(dbl)$huge().any()} {kept.map(dbl).all(huge)} {kept.map(dbl).count_if(huge)} {kept.map(dbl).first()} {kept.map(dbl).last()} {mapped.len() + mapped.len()}`
+    `{mapped$big().any()} {mapped$big().all()} {mapped.count_if(even)} {kept$even().any()} {kept$even().all()} {kept.count_if(even)} {kept.find_if(even)} {kept.filter(even)} {mapped.first()} {mapped.last()} {kept.first()} {kept.last()} {kept.map(dbl)$huge().any()} {kept.map(dbl)$huge().all()} {kept.map(dbl).count_if(huge)} {kept.map(dbl).first()} {kept.map(dbl).last()} {mapped.len() + mapped.len()}`
 }
 
 fn fast(xs: i64[]) -> str {
-    `{xs.map(dbl)$big().any()} {xs.map(dbl).all(big)} {xs.map(dbl).count_if(even)} {xs.filter(big)$even().any()} {xs.filter(big).all(even)} {xs.filter(big).count_if(even)} {xs.filter(big).find_if(even)} {xs.filter(big).filter(even)} {first_doubled(xs)} {last_doubled(xs)} {first_big(xs)} {last_big(xs)} {xs.filter(big).map(dbl)$huge().any()} {xs.filter(big).map(dbl).all(huge)} {xs.filter(big).map(dbl).count_if(huge)} {xs.filter(big).map(dbl).first()} {xs.filter(big).map(dbl).last()} {xs.len() + xs.len()}`
+    `{xs.map(dbl)$big().any()} {xs.map(dbl)$big().all()} {xs.map(dbl).count_if(even)} {xs.filter(big)$even().any()} {xs.filter(big)$even().all()} {xs.filter(big).count_if(even)} {xs.filter(big).find_if(even)} {xs.filter(big).filter(even)} {first_doubled(xs)} {last_doubled(xs)} {first_big(xs)} {last_big(xs)} {xs.filter(big).map(dbl)$huge().any()} {xs.filter(big).map(dbl)$huge().all()} {xs.filter(big).map(dbl).count_if(huge)} {xs.filter(big).map(dbl).first()} {xs.filter(big).map(dbl).last()} {xs.len() + xs.len()}`
 }
 
 test({
@@ -132,7 +132,7 @@ test({
         // call a range: it is the array of positions `map` makes of it.
         let positions = 0..6;
         print(
-            `{positions.map(udbl)$ubig().any()} {positions.map(udbl).all(ubig)} {positions.map(udbl).count_if(ubig)} {positions.map(udbl).first()} {positions.map(udbl).last()}`,
+            `{positions.map(udbl)$ubig().any()} {positions.map(udbl)$ubig().all()} {positions.map(udbl).count_if(ubig)} {positions.map(udbl).first()} {positions.map(udbl).last()}`,
         );
     };
     assert(out == """

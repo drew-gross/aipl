@@ -17,6 +17,7 @@ import {
     is_empty,
     logical_not as !,
     logical_or as ||,
+    map,
     not_equal as !=,
 } from builtins;
 import { Builtin, Join, TemplateConcat } from "../builtin_table.aipl";
@@ -36,10 +37,12 @@ fn is_text_literal(self: Expr) -> bool {
 # Whether `self`, the arguments of a `join` after its receiver, put a literal or nothing between
 # the elements.
 fn is_literal_separator(self: Expr[]) -> bool {
-    self.all(|argument| match (argument.kind) {
-        KwArg("sep", value, _) => value.is_text_literal(),
-        _ => argument.is_text_literal(),
-    })
+    self
+        .map(|argument| match (argument.kind) {
+            KwArg("sep", value, _) => value.is_text_literal(),
+            _ => argument.is_text_literal(),
+        })
+        .all()
 }
 
 # The hit for the call `self`, when it joins a list of literals.
@@ -47,7 +50,7 @@ pub fn join_literals(self: Call(callee, arguments, _, _)) -> LintHit? {
     if (callee != Builtin(Join)) { return none; };
     let ArrayLit(elements) = arguments.first()?.kind.as_case::<ArrayLit>()?;
     let [first, ..] = elements else { return none; };
-    if (!elements.all(is_text_literal) || !arguments.drop_first().is_literal_separator()) {
+    if (!elements$is_text_literal().all() || !arguments.drop_first().is_literal_separator()) {
         return none;
     };
     some(lint_message(

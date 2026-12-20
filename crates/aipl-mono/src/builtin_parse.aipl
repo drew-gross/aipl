@@ -1062,7 +1062,7 @@ fn seq_labels<K: variant, A: any>(
 fn rule_nullable<K: variant>(r: LinkedRule<K>, firsts: First<K>[]) -> bool {
     match (r) {
         Term(..) | Literal(..) | Refuse(..) => false,
-        Then(rs) => rs.all(|sub| rule_nullable(sub, firsts)),
+        Then(rs) => rs.map(|sub| rule_nullable(sub, firsts)).all(),
         OneOf(rs) => rs.map(|sub| rule_nullable(sub, firsts)).any(),
         // A bracket pair always matches at least its two brackets, so a
         // bracketed repetition is never nullable however small its minimum.

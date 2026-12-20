@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_all.aipl</code></h1>
 
-      <div class="module-doc"><p>The AIPL implementation of the <code>all</code> builtin. The loader names this function by the canonical name <code>__builtin_all</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.all(pred)</code> specializes through the ordinary generic / higher-order machinery — the in-file name <code>all</code> is only for this file's own tests, which read exactly like user code.</p></div>
+      <div class="module-doc"><p>The AIPL implementation of the <code>all</code> builtin. The loader names this function by the canonical name <code>__builtin_all</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>flags.all()</code> specializes through the ordinary generic / higher-order machinery — the in-file name <code>all</code> is only for this file's own tests, which read exactly like user code.</p></div>
 
 
 
@@ -27,9 +27,9 @@
             <a class="anchor" href="#item-all">all</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn all&#60;T: any&#62;(self: T[], pred: (T) -&#62; bool) -&#62; bool</code></pre>
+          <pre class="signature"><code>pub fn all(self: bool[]) -&#62; bool</code></pre>
 
-          <div class="doc"><p>True when every element satisfies <code>pred</code>, short-circuiting at the first element that fails it; an empty array is vacuously true.</p></div>
+          <div class="doc"><p>True when every one of <code>self</code> is true, stopping at the first that is not; an empty array is vacuously true.</p><p>It takes the flags rather than a test to run on each element: <code>xs.map(test).all()</code> says the same as a test passed to <code>all</code>, and the <code>map</code> can be the <code>xs$field</code> or <code>xs$method()</code> projection of a field or a method. The <code>map</code> fuses into the loop here, so a test is run on elements only up to the first that fails it and no array of flags is built.</p></div>
 
 
 

@@ -110,7 +110,7 @@ pub fn is_binder_name(self: str) -> bool {
 # sub-pattern arrives as a nullary `Ctor` (the parser cannot tell a binder from
 # a case by shape alone), which is what the binder test reads.
 pub fn nested_or_ctor(name: str, args: Pat[]) -> Pat {
-    if (args.all(is_plain_binder)) { return Ctor(name, bindings=args$binder_name()); };
+    if (args$is_plain_binder().all()) { return Ctor(name, bindings=args$binder_name()); };
     Nested(name, args)
 }.test({
     let plain: Pat[] = [Ctor("a"), Ctor("b")];

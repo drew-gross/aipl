@@ -445,7 +445,7 @@ fn target_fault(self: ExpandedRefinement, cases: #{str: str[]}) -> RefinementFau
     // `C throughout` reaches into what a struct holds, so a struct may be its base; the checker's
     // validation of the expanded type says whether anything in it can hold a `C`.
     let some(known_cases) = held else {
-        let reaching = excluded.all(|x| matches (x) { Throughout(..) });
+        let reaching = excluded.map(|x| matches (x) { Throughout(..) }).all();
         if (excluded.is_nonempty() && reaching) { return none; };
         return fault(`"{self.name.text}" refines {base.type_text()}, which is not a variant`);
     };

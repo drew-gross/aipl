@@ -541,7 +541,7 @@ fn start_mining(self: Session) !random -> Session {
             assert(mined);
             assert(game.mine_count() == MINE_COUNT);
             let opened = [cursor, ..game.neighbors(cursor)];
-            assert(opened.all(|cell| game[cell] == some(Revealed(false))));
+            assert(opened.map(|cell| game[cell] == some(Revealed(false))).all());
         }
     }
 })
@@ -632,9 +632,11 @@ fn play(self: Session) !prints !random !read_stdin_raw !terminal -> Mark[,] {
     let first = fresh.play_typed([REVEAL_KEY]);
     assert(first.game.status() == Playing);
     assert(first.game[middle]? == Revealed(false));
-    assert([middle, ..first.game.neighbors(middle)].all(|cell| first.game[cell] == some(Revealed(
-        false,
-    ))));
+    assert(
+        [middle, ..first.game.neighbors(middle)]
+            .map(|cell| first.game[cell] == some(Revealed(false)))
+            .all(),
+    );
     let flag_first = Session { ..fresh, game: fresh.game.toggle_flag((0, 0)) };
     let kept = flag_first.play_typed([REVEAL_KEY]);
     assert(kept.game[(0, 0)]? == Flagged(kept.game.is_mine((0, 0))));
