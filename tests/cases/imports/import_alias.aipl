@@ -1,9 +1,16 @@
 # `import { name as local }` binds an imported item under a different local
 # name — for both path imports and builtins. The alias is what the importing
 # file uses; the original name is what the source exports.
+#
+# A file may import one builtin under several spellings at once: its own name, an operator
+# (`equal as ==`) and a plain alias (`equal as is_equal_to`). They are the same function, so
+# each call below is one program however it is written, and the plain alias can be called as a
+# method like any other function.
 
-import { equal as ==, print, to_str as show } from builtins;
+import { equal, equal as ==, equal as is_equal_to, print, to_str as show } from builtins;
 import { greeting, helper as double } from "./util.aipl";
+
+struct Point { x: i64, y: i64 }
 
 test({
     mut out = "";
@@ -23,6 +30,17 @@ test({
         hi
 
     """);
+
+    // One builtin under three spellings.
+    assert(equal(1, 1));
+    assert(1 == 1);
+    assert(equal("a", "a"));
+    assert("a".is_equal_to("a"));
+    assert([1, 2].is_equal_to([1, 2]));
+    assert(Point { x: 1, y: 2 }.is_equal_to(Point { x: 1, y: 2 }));
+    // They agree when the answer is false, too.
+    assert(equal(1, 2) == false);
+    assert("a".is_equal_to("b") == false);
 })
 --- file: util.aipl ---
 import { wrapping_mul as * } from builtins;
