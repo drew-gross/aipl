@@ -5,7 +5,7 @@
 # in-file name `any` is only for this file's own tests, which read exactly like
 # user code.
 
-import { equal as ==, filter, greater_than as >, logical_not as !, map } from builtins;
+import { equal, equal as ==, filter, greater_than as >, logical_not as !, map } from builtins;
 
 # True when at least one of `self` is true, stopping at the first that is; an empty array is false.
 #
@@ -31,8 +31,8 @@ pub fn any(self: bool[]) -> bool {
     assert(![].any()); // an empty array is false
     assert([1, 2, 9].map(|x| x > 5).any()); // 9 satisfies it
     assert(![2, 4, 6].map(|x| x > 6).any()); // none does -> false
-    assert(any([5, 4].map(|x| x == 4))); // free-call form
-    assert(['a', 'b'].map(|c| c == 'b').any()); // any comparable element type
+    assert(any([5, 4]$equal(4))); // free-call form
+    assert(['a', 'b']$equal('b').any()); // any comparable element type
     assert([8, 9]$is_nine().any()); // a method, as a projection
     // False on an empty array (a typed empty from `filter`).
     assert(![1, 2].filter(is_nine)$is_nine().any());

@@ -1,0 +1,120 @@
+# The `map_equal_projection` lint:
+#
+#     xs.map(|x| x == y)
+#
+# — a lambda that does nothing but compare its argument with something. It names the element
+# only to say it twice, once in the parameter list and once in the comparison. `equal` is a method
+# like any other, so `xs$equal(y)` says it once.
+#
+# Only the operator qualifies: `|x| x.equal(y)` and `|x| equal(x, y)` are already `$` steps, which
+# `use_field_projection` advises, and an operator is never a step there. Only the comparison
+# `==` qualifies, and only when the parameter is its left operand and appears nowhere else in it:
+# `|x| y == x` and `|x| x == x.f()` need the name. A parameter with a type written on it cannot
+# be projected, since `$` has no place to write one.
+#
+# The advice names `equal` by its name, since an operator has no place after a `$`: the name the
+# file imports it under, else `equal` with the import that supplies it. The arguments are not
+# spliced back, since a call's span stops before its closing paren.
+#
+# The lint runs before checking, so it cannot tell a sequence from an optional; `$` maps either,
+# as `map` does. The hit points at the lambda, a short span that begins on the line the
+# `#[allow]` would be written on.
+
+import {
+    as_case,
+    equal as ==,
+    is_empty,
+    is_some,
+    logical_not as !,
+    logical_or as ||,
+    not_equal as !=,
+} from builtins;
+import { Builtin, Equal, Map } from "../builtin_table.aipl";
+import { Call, Lambda, is_ident, synthesized_name } from "../expr.aipl";
+import { is_operator_name } from "../is_operator_name.aipl";
+import { operand_text } from "./expr_text.aipl";
+import { mentions_any } from "./field_uses.aipl";
+import { lint_with_unfilled } from "./lint.aipl";
+import { LintHit, Named, shown } from "./lint_hit.aipl";
+
+# The hit for the call `self`, when it is a `map` whose function compares its argument with
+# something.
+pub fn map_equal_projection(self: Call(callee, arguments, _, _)) -> LintHit? {
+    if (callee != Builtin(Map)) { return none; };
+    let [receiver, lambda] = arguments else { return none; };
+    let Lambda([parameter], body, []) = lambda.kind else { return none; };
+    if (parameter.ty.is_some()) { return none; };
+    let Call(Builtin(Equal), [compared, other], spelled, _) = body.kind.as_case::<Call>()? else {
+        return none;
+    };
+    if (!spelled?.is_operator_name()) { return none; };
+    let name = parameter.synthesized_name();
+    if (!compared.kind.is_ident(name) || other.mentions_any(name)) { return none; };
+    some(LintHit {
+        named: [
+            Named { text: `"`, builtin: Map },
+            Named {
+                text: `" with a lambda that only compares its argument — write "{receiver.operand_text()}$`,
+                builtin: Equal,
+                by_name: true,
+            },
+        ],
+        tail: `(...)"`,
+        span: lambda.span,
+    })
+}.test({
+    // A comparison with a name, a call and a literal, and the receiver written out.
+    assert(lint_with_unfilled("fn f() { xs.map(|x| x == y) }", "map_equal_projection")?.shown() == [
+        `"Map" with a lambda that only compares its argument — write "xs$Equal(...)"`,
+    ]);
+    assert(lint_with_unfilled(
+        "fn f() { xs.map(|x| x == g()) }",
+        "map_equal_projection",
+    )?.shown() == [
+        `"Map" with a lambda that only compares its argument — write "xs$Equal(...)"`,
+    ]);
+    assert(lint_with_unfilled(
+        "fn f() { g().map(|x| x == 1) }",
+        "map_equal_projection",
+    )?.shown() == [
+        `"Map" with a lambda that only compares its argument — write "g()$Equal(...)"`,
+    ]);
+
+    // Not the shape: the parameter on the right, used on both sides, an annotated parameter, a
+    // comparison other than `==`, another operator, the named form (a `$` step already), a
+    // lambda that does more, a function that is not a lambda, and a `map` that is not the builtin.
+    assert(lint_with_unfilled("fn f() { xs.map(|x| y == x) }", "map_equal_projection")?.is_empty());
+    assert(
+        lint_with_unfilled("fn f() { xs.map(|x| x == x.f()) }", "map_equal_projection")?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f() { xs.map(|x: i64| x == 1) }",
+            "map_equal_projection",
+        )?.is_empty(),
+    );
+    assert(lint_with_unfilled("fn f() { xs.map(|x| x != y) }", "map_equal_projection")?.is_empty());
+    assert(lint_with_unfilled("fn f() { xs.map(|x| x < y) }", "map_equal_projection")?.is_empty());
+    assert(
+        lint_with_unfilled("fn f() { xs.map(|x| x.equal(y)) }", "map_equal_projection")?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f() { xs.map(|x| equal(x, y)) }",
+            "map_equal_projection",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f() { xs.map(|x| x == y || x == z) }",
+            "map_equal_projection",
+        )?.is_empty(),
+    );
+    assert(lint_with_unfilled("fn f() { xs.map(g) }", "map_equal_projection")?.is_empty());
+    assert(
+        lint_with_unfilled(
+            "fn map(xs: i64[], f: (i64) -> bool) { } fn f() { xs.map(|x| x == 1) }",
+            "map_equal_projection",
+        )?.is_empty(),
+    );
+})

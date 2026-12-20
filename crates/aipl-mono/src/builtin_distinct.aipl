@@ -14,14 +14,14 @@
 # guard that also does other work) for a shape that could be advised precisely, and a
 # mis-advised lint is worse than none.
 
-import { any, equal as ==, is_empty, logical_not as !, map, push } from builtins;
+import { any, equal, equal as ==, is_empty, logical_not as !, push } from builtins;
 
 # `self` without its repeats: each element once, in the order it first appears. Elements are
 # compared with `==`, so a type that has none (a float) is refused. Callable as a method.
 pub fn distinct<T: any>(self: T[]) -> T[] {
     mut seen: T[] = [];
     for (let x : self) {
-        if (!seen.map(|each| each == x).any()) { set seen.push(x); };
+        if (!seen$equal(x).any()) { set seen.push(x); };
     }
     seen
 }.test({

@@ -10,6 +10,7 @@
 
 import {
     Measurement,
+    equal,
     equal as ==,
     map,
     measure,
@@ -42,7 +43,7 @@ fn doubled(xs: i64[]) -> i64[] { xs.map(|x| x * 2) }.test({
     // str -> bool is NOT in place: a `bool[]` is bit-packed (8 per byte), so it
     // can't reuse the 8-byte-per-element `str` buffer. Built fresh via the
     // copying path; still correct, just not in-place.
-    assert(["a", "bb", "a"].map(|s| s == "a") == [true, false, true]);
+    assert(["a", "bb", "a"]$equal("a") == [true, false, true]);
 }).benchmark({
     // The fresh array, built from a run-time value so it is a heap block rather than
     // a constant, and costing what it costs before anything is mapped over it.
@@ -70,6 +71,6 @@ fn doubled(xs: i64[]) -> i64[] { xs.map(|x| x * 2) }.test({
     // `str` to `bool` cannot reuse the buffer (a `bool[]` is bit-packed), so it
     // builds its result: exactly one allocation more than the array alone.
     let strings = measure("nine strings", "a", |s| [s, s, s, s, s, s, s, s, s]);
-    let packed = measure("str to bool", "a", |s| [s, s, s, s, s, s, s, s, s].map(|t| t == "a"));
+    let packed = measure("str to bool", "a", |s| [s, s, s, s, s, s, s, s, s]$equal("a"));
     assert(packed.allocations == strings.allocations + 1);
 })

@@ -16,12 +16,12 @@
 # The hit points at the fill.
 
 import {
+    equal,
     equal as ==,
     is_empty,
     is_some_and,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
     value_or,
 } from builtins;
@@ -142,7 +142,7 @@ pub fn value_or_same_literal(self: Call(callee, args, _, _)) -> LintHit? {
         let zero = 0;
         x.value_or(zero) == zero
     }
-    fn zero_or_none_short(x: i64?) -> bool { x.map(|value| value == 0).value_or(true) }
+    fn zero_or_none_short(x: i64?) -> bool { x$equal(0).value_or(true) }
     fn present_nonzero(x: i64?) -> bool {
         let zero = 0;
         x.value_or(zero) != zero

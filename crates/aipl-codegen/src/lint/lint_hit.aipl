@@ -29,6 +29,7 @@ import {
     BUILTINS,
     BuiltinEntry,
     BuiltinTag,
+    Equal,
     Filter,
     Join,
     Len,
@@ -96,8 +97,9 @@ pub struct LintHit {
     squelchable: bool = true,
 }
 
-# Some text and what its message goes on to name.
-pub struct Named { text: str, builtin: BuiltinTag }
+# Some text and what its message goes on to name. An operator builtin is written as its operator
+# unless `by_name` asks for its name, for advice that has no place for an operator (`xs$equal(y)`).
+pub struct Named { text: str, builtin: BuiltinTag, by_name: bool = false }
 
 # An unfilled hit at `span` for a message `before` + the builtin's spelling + `after`.
 pub fn unfilled(
@@ -151,8 +153,10 @@ pub fn at(self: LintHit, span: Span) -> LintHit {
 
 # `self` as the hit it is for a file that writes each thing it names as `spell` says, or `none`
 # when some of them cannot be written: the advice is dropped.
-pub fn filled_with(self: LintHit, spell: (BuiltinTag) -> Spelling?) -> FilledHit? {
-    let spellings = self.named.map(|part| spell(part.builtin)).collect_some();
+pub fn filled_with(self: LintHit, spell: (BuiltinTag, bool) -> Spelling?) -> FilledHit? {
+    let spellings = self.named
+        .map(|Named { builtin, by_name }| spell(builtin, by_name))
+        .collect_some();
     if (spellings.len() != self.named.len()) { return none; };
     let text = zip(
         self.named,
@@ -169,17 +173,18 @@ pub fn filled_with(self: LintHit, spell: (BuiltinTag) -> Spelling?) -> FilledHit
     some(FilledHit { ..hit(`{text}{self.tail}{hint}`, self.span), squelchable: self.squelchable })
 }.test({
     let advice = unfilled(AsCase, "write ", "(x)", 4..5);
-    assert(advice.filled_with(|need| some(Spelling {
-        text: "as_case",
-        request: some(Request { library: "builtins", item: "as_case" }),
-    }))? == hit("write as_case(x), importing `as_case` from builtins", 4..5));
-    assert(advice.filled_with(|need| some(Spelling { text: "isa", request: none }))? == hit(
-        "write isa(x)",
-        4..5,
-    ));
+    assert(advice.filled_with(
+        |need, by_name| some(Spelling {
+            text: "as_case",
+            request: some(Request { library: "builtins", item: "as_case" }),
+        }),
+    )? == hit("write as_case(x), importing `as_case` from builtins", 4..5));
+    assert(advice.filled_with(
+        |need, by_name| some(Spelling { text: "isa", request: none }),
+    )? == hit("write isa(x)", 4..5));
 
     // Advice for what cannot be written is dropped.
-    assert(advice.filled_with(|need| none) == none);
+    assert(advice.filled_with(|need, by_name| none) == none);
 
     // Several missing imports read as a sentence: `a` and `b`, or `a`, `b` and `c`.
     let chain = LintHit {
@@ -192,23 +197,27 @@ pub fn filled_with(self: LintHit, spell: (BuiltinTag) -> Spelling?) -> FilledHit
         span: 0..1,
     };
     assert(
-        chain.filled_with(|need| some(Spelling {
-            text: "x",
-            request: some(Request { library: "builtins", item: "x" }),
-        }))?.message == "x.x.x, importing `x` from builtins",
+        chain.filled_with(
+            |need, by_name| some(Spelling {
+                text: "x",
+                request: some(Request { library: "builtins", item: "x" }),
+            }),
+        )?.message == "x.x.x, importing `x` from builtins",
     );
     assert(
-        chain.filled_with(|need| match (need) {
-            Join => some(Spelling { text: "join", request: none }),
-            Filter => some(Spelling {
-                text: "filter",
-                request: some(Request { library: "builtins", item: "filter" }),
-            }),
-            _ => some(Spelling {
-                text: "map",
-                request: some(Request { library: "builtins", item: "map" }),
-            }),
-        })?.message == "filter.map.join, importing `filter` and `map` from builtins",
+        chain.filled_with(
+            |need, by_name| match (need) {
+                Join => some(Spelling { text: "join", request: none }),
+                Filter => some(Spelling {
+                    text: "filter",
+                    request: some(Request { library: "builtins", item: "filter" }),
+                }),
+                _ => some(Spelling {
+                    text: "map",
+                    request: some(Request { library: "builtins", item: "map" }),
+                }),
+            },
+        )?.message == "filter.map.join, importing `filter` and `map` from builtins",
     );
 
     // Imports are grouped by the library they come from.
@@ -218,10 +227,12 @@ pub fn filled_with(self: LintHit, spell: (BuiltinTag) -> Spelling?) -> FilledHit
         span: 1..2,
     };
     assert(
-        pair.filled_with(|need| some(Spelling {
-            text: "n",
-            request: some(Request { library: "builtins", item: "n" }),
-        }))?.message == "a n b n c, importing `n` from builtins",
+        pair.filled_with(
+            |need, by_name| some(Spelling {
+                text: "n",
+                request: some(Request { library: "builtins", item: "n" }),
+            }),
+        )?.message == "a n b n c, importing `n` from builtins",
     );
 })
 
@@ -230,17 +241,19 @@ pub fn filled_with(self: LintHit, spell: (BuiltinTag) -> Spelling?) -> FilledHit
 # it gives.
 pub fn filled_assuming(self: LintHit, spelled: str?) -> str {
     self
-        .filled_with(|tag| {
-            let BuiltinEntry { import_name, library as entry_library } = BUILTINS[tag];
-            let library = entry_library.spelling();
-            some(match (spelled) {
-                some(text) => Spelling { text, request: none },
-                none => Spelling {
-                    text: import_name,
-                    request: some(Request { library, item: import_name }),
-                },
-            })
-        })
+        .filled_with(
+            |tag, by_name| {
+                let BuiltinEntry { import_name, library as entry_library } = BUILTINS[tag];
+                let library = entry_library.spelling();
+                some(match (spelled) {
+                    some(text) => Spelling { text, request: none },
+                    none => Spelling {
+                        text: import_name,
+                        request: some(Request { library, item: import_name }),
+                    },
+                })
+            },
+        )
         $message
         .value_or("")
 }.test({
@@ -255,7 +268,7 @@ pub fn filled_assuming(self: LintHit, spelled: str?) -> str {
 # `self` filled in for the file whose items are `items`.
 pub fn filled(self: LintHit[], items: Item[]) -> FilledHit[] {
     if (self.is_empty()) { return []; };
-    self$filled_with(|need| need.spelled(items)).collect_some()
+    self$filled_with(|need, by_name| need.spelled(items, by_name=by_name)).collect_some()
 }.test({
     let items = aipl_parse_surface_file(
         "import { as_case as isa } from builtins;",
@@ -263,6 +276,28 @@ pub fn filled(self: LintHit[], items: Item[]) -> FilledHit[] {
     assert([unfilled(AsCase, "write ", "(x)", 0..1), unfilled(Len, "use ", "", 1..2)]
         .filled(items)
         $message == ["write isa(x)", "use len, importing `len` from builtins"]);
+
+    // An operator builtin asked for by name is written as the name, whatever operator the file has,
+    // and as the file's own name for it when it has one.
+    let by_name = LintHit {
+        named: [Named { text: "write ", builtin: Equal, by_name: true }],
+        tail: "(x)",
+        span: 0..1,
+    };
+    assert([by_name]
+        .filled(
+            aipl_parse_surface_file(
+                "import { equal as == } from builtins;",
+            )?.program.hoist_test_fns().items,
+        )
+        $message == ["write equal(x), importing `equal` from builtins"]);
+    assert([by_name]
+        .filled(
+            aipl_parse_surface_file(
+                "import { equal as is_equal_to } from builtins;",
+            )?.program.hoist_test_fns().items,
+        )
+        $message == ["write is_equal_to(x)"]);
 
     // A name the file has for something else is not the builtin's: it is imported under another.
     assert([unfilled(Len, "use ", "", 1..2)]

@@ -15,6 +15,7 @@ import {
     count_if,
     drop_first,
     enter_alternate_screen,
+    equal,
     equal as ==,
     extend,
     filter,
@@ -147,9 +148,7 @@ fn place_mines(
 ) !random {
     let cells: (u64, u64)[] = (0..self.height()).cartesian_product(0..self.width());
     let clear = [away_from, ..self.neighbors(away_from)];
-    let candidates = cells.filter(
-        |cell| !self.is_mine(cell) && !clear.map(|near| near == cell).any(),
-    );
+    let candidates = cells.filter(|cell| !self.is_mine(cell) && !clear$equal(cell).any());
     let wanted = min(count, candidates.len());
     mut placed: u64 = 0;
     while (placed < wanted) {
@@ -305,7 +304,7 @@ fn toggle_flag(mut self: Mark[,], cell: (u64, u64)) {
 # Whether the game is still going: lost once a mine is revealed, won once every
 # cell without a mine is.
 fn status(self: Mark[,]) -> Status {
-    if (self.cells.map(|mark| mark == Revealed(true)).any()) {
+    if (self.cells$equal(Revealed(true)).any()) {
         Lost
     } else if (self.cells.map(|mark| mark == Hidden(false) || mark == Flagged(false)).any()) {
         Playing

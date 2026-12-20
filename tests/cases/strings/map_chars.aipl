@@ -5,6 +5,7 @@
 import {
     all,
     any,
+    equal,
     equal as ==,
     is_digit,
     is_empty,
@@ -31,7 +32,7 @@ fn vowels(self: str) -> bool[] { self.map(|c| c == 'a' || c == 'e') }.test({
     assert("bead".vowels() == [false, true, true, false]);
 })
 
-fn captured(self: str, wanted: char) -> bool[] { self.map(|c| c == wanted) }.test({
+fn captured(self: str, wanted: char) -> bool[] { self$equal(wanted) }.test({
     assert("banana".captured('a') == [false, true, false, true, false, true]);
 })
 
@@ -47,7 +48,7 @@ fn any_digit(self: str) -> bool { self$is_digit().any() }.test({
 
 fn built(self: str) -> bool[] {
     // A string built at run time, not a literal.
-    `{self}!`.map(|c| c == '!')
+    `{self}!`$equal('!')
 }.test({
     assert("ab".built() == [false, false, true]);
 })

@@ -114,7 +114,7 @@
           </h3>
           <pre class="signature"><code>struct Named</code></pre>
 
-          <div class="doc"><p>Some text and what its message goes on to name.</p></div>
+          <div class="doc"><p>Some text and what its message goes on to name. An operator builtin is written as its operator unless <code>by_name</code> asks for its name, for advice that has no place for an operator (<code>xs$equal(y)</code>).</p></div>
 
 
 
@@ -255,7 +255,7 @@
             <a class="anchor" href="#item-filled_with">filled_with</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn filled_with(self: LintHit, spell: (BuiltinTag) -&#62; Spelling?) -&#62; FilledHit?</code></pre>
+          <pre class="signature"><code>pub fn filled_with(self: LintHit, spell: (BuiltinTag, bool) -&#62; Spelling?) -&#62; FilledHit?</code></pre>
 
           <div class="doc"><p><code>self</code> as the hit it is for a file that writes each thing it names as <code>spell</code> says, or <code>none</code> when some of them cannot be written: the advice is dropped.</p></div>
 

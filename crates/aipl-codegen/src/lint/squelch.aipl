@@ -10,6 +10,7 @@
 import {
     Span,
     any,
+    equal,
     equal as ==,
     filter,
     is_empty,
@@ -42,13 +43,11 @@ pub fn squelch(
     let kept = hits
         .filter(
             |FilledHit { squelchable, span }| !squelchable || !marker_lines
-                .map(|line| line == src.line_of(span.start))
+                $equal(src.line_of(span.start))
                 .any(),
         )
         $advised();
-    let stale = allows.filter(
-        |marker| !hit_lines.map(|line| line == src.line_of(marker.start)).any(),
-    );
+    let stale = allows.filter(|marker| !hit_lines$equal(src.line_of(marker.start)).any());
     [..kept, ..stale$unmatched_marker()]
 }.test({
     let src = "a\nb #[allow]\nc\nd";

@@ -6,7 +6,7 @@
 # No lint steers the longhand: a loop that collects what was seen before has too many spellings
 # for a shape that could be advised precisely.
 
-import { any, equal as ==, is_empty, map, push } from builtins;
+import { any, equal, equal as ==, is_empty, push } from builtins;
 
 # The repeats in `self`: each element equal to an earlier one, in the order they appear, so the
 # first of each kind is not among them. Elements are compared with `==`, so a type that has none
@@ -15,7 +15,7 @@ pub fn duplicates<T: any>(self: T[]) -> T[] {
     mut seen: T[] = [];
     mut found: T[] = [];
     for (let x : self) {
-        if (seen.map(|each| each == x).any()) {
+        if (seen$equal(x).any()) {
             set found.push(x);
         } else {
             set seen.push(x);

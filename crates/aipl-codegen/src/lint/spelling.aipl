@@ -4,7 +4,10 @@
 # A lint says *which* builtin its advice uses (a `BuiltinTag`) and never how the file
 # spells it. [`spelled`] decides, from the file's imports: the name the file already has one under,
 # or the preferred spelling (the operator for an operator builtin, else the builtin's own name)
-# with the import that makes it available. A spelling the file cannot take — the name is bound to
+# with the import that makes it available. An operator builtin can instead be asked for by *name*,
+# for advice that needs it where an operator cannot stand (`xs$equal(y)`): then the name the file
+# imports it under that is not an operator, or its own name with the import that supplies it. A
+# spelling the file cannot take — the name is bound to
 # something else, or an operator is bound to another flavor — is no spelling at all, and the
 # advice that needed it is dropped, since a rewrite the file cannot write is no advice.
 #
@@ -26,6 +29,7 @@ import {
     join,
     logical_and as &&,
     logical_not as !,
+    logical_or as ||,
     not_equal as !=,
     value_or,
 } from builtins;
@@ -78,9 +82,14 @@ pub fn spelled(
     self: BuiltinTag,
     # The file's items.
     items: Item[],
-) -> Spelling? { items.spelled_builtin(BUILTINS[self]) }.test({
+    # Whether an operator builtin is written by its name rather than as its operator.
+    by_name: bool = false,
+) -> Spelling? { items.spelled_builtin(BUILTINS[self], by_name) }.test({
     fn spelling(src: str, need: BuiltinTag) -> Spelling?!ParseFailure {
         ok(need.spelled(aipl_parse_surface_file(src)?.program.hoist_test_fns().items))
+    }
+    fn named_spelling(src: str, need: BuiltinTag) -> Spelling?!ParseFailure {
+        ok(need.spelled(aipl_parse_surface_file(src)?.program.hoist_test_fns().items, by_name=true))
     }
     fn missing(library: str, item: str) -> Request? { some(Request { library, item }) }
 
@@ -152,21 +161,48 @@ pub fn spelled(
             SaturatingIncrement,
         )? == none,
     );
+
+    // Asked for by name, an operator builtin is its own name with the import that supplies it, and
+    // an operator import does not count.
+    assert(named_spelling("fn f() { }", WrappingAdd)?? == Spelling {
+        text: "wrapping_add",
+        request: missing("builtins", "wrapping_add"),
+    });
+    assert(named_spelling(
+        "import { wrapping_add as + } from builtins;",
+        WrappingAdd,
+    )?? == Spelling { text: "wrapping_add", request: missing("builtins", "wrapping_add") });
+
+    // A name it is already imported under is the one to write, whatever it is called.
+    assert(named_spelling(
+        "import { wrapping_add as +, wrapping_add as plus } from builtins;",
+        WrappingAdd,
+    )?? == Spelling { text: "plus", request: none });
+
+    // The name is the file's own, for something else: the builtin is imported under another one.
+    assert(named_spelling("fn wrapping_add() { }", WrappingAdd)?? == Spelling {
+        text: "builtin_wrapping_add",
+        request: missing("builtins", "wrapping_add as builtin_wrapping_add"),
+    });
+
+    // By name changes nothing for a builtin that is no operator.
+    assert(named_spelling("fn f() { }", Len)?? == spelling("fn f() { }", Len)??);
 })
 
 # The spelling of the builtin `entry` in a file with these `items`.
 fn spelled_builtin(
     self: Item[],
     BuiltinEntry { import_name as name, library as entry_library },
+    by_name: bool,
 ) -> Spelling? {
     let library = entry_library.spelling();
-    let operator = name.operator_provided();
-    // An operator builtin is only usable under its operator spelling.
+    let operator = if (by_name) { none } else { name.operator_provided() };
+    // An operator builtin is usable under its operator spelling, or by name when that is asked for.
     let usable = self
         .imported_under(library, name)
         .filter(|local| match (operator) {
             some(_) => local.is_operator_name(),
-            none => true,
+            none => !by_name || !local.is_operator_name(),
         });
     match (usable.first()) {
         some(text) => some(Spelling { text, request: none }),

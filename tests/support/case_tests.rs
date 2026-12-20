@@ -1118,6 +1118,7 @@ case_tests! {
     crates_aipl_codegen_src_lint_lint_hit = "crates/aipl-codegen/src/lint/lint_hit",
     crates_aipl_codegen_src_lint_loop_shape = "crates/aipl-codegen/src/lint/loop_shape",
     crates_aipl_codegen_src_lint_map_constant_repeat = "crates/aipl-codegen/src/lint/map_constant_repeat",
+    crates_aipl_codegen_src_lint_map_equal_projection = "crates/aipl-codegen/src/lint/map_equal_projection",
     crates_aipl_codegen_src_lint_map_find_if_some = "crates/aipl-codegen/src/lint/map_find_if_some",
     crates_aipl_codegen_src_lint_map_pair_to_dict = "crates/aipl-codegen/src/lint/map_pair_to_dict",
     crates_aipl_codegen_src_lint_match_assert_false_error_of = "crates/aipl-codegen/src/lint/match_assert_false_error_of",

@@ -29,6 +29,7 @@ import {
     Span,
     any,
     collect_arms,
+    equal,
     equal as ==,
     get,
     is_empty,
@@ -98,12 +99,12 @@ pub fn hoist_test_fns(self: WrittenProgram) -> Program {
         benchmark({ f(); })
     """)?.program.hoist_test_fns().items;
     let functions = items.collect_arms::<LoweredFn>()$0;
-    assert(functions$visibility.map(|v| v == Test("f")).any());
-    assert(functions$visibility.map(|v| v == Helper("helper", "f")).any());
-    assert(functions$visibility.map(|v| v == Helper("measured", "f")).any());
-    assert(functions$visibility.map(|v| v == BenchmarkStandIn("f")).any());
-    assert(functions$visibility.map(|v| v == BenchmarkBody("f")).any());
-    assert(functions$visibility.map(|v| v == BlockCarrier).any());
+    assert(functions$visibility$equal(Test("f")).any());
+    assert(functions$visibility$equal(Helper("helper", "f")).any());
+    assert(functions$visibility$equal(Helper("measured", "f")).any());
+    assert(functions$visibility$equal(BenchmarkStandIn("f")).any());
+    assert(functions$visibility$equal(BenchmarkBody("f")).any());
+    assert(functions$visibility$equal(BlockCarrier).any());
 })
 
 fn hoisted_items(self: WrittenItem) -> Item[] {

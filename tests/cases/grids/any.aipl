@@ -1,6 +1,6 @@
 # `any` walks a grid's cells, row by row, and stops at the first that satisfies it.
 
-import { any, equal as ==, greater_than as >, map, print, to_str } from builtins;
+import { any, equal, equal as ==, greater_than as >, map, print, to_str } from builtins;
 
 struct Board { cells: str[,] }
 
@@ -15,11 +15,11 @@ test({
         },
     } {
         let grid: i64[,] = [[1, 2], [3, 4]];
-        print(to_str(grid.cells.map(|x| x == 4).any()));
+        print(to_str(grid.cells$equal(4).any()));
         print(to_str(grid.cells.map(|x| x > 4).any()));
-        print(to_str(grid.cells.map(|x| x == 1).any()));
+        print(to_str(grid.cells$equal(1).any()));
         let board = Board { cells: [["a", "b"]] };
-        print(to_str(board.cells.cells.map(|s| s == "b").any()));
+        print(to_str(board.cells.cells$equal("b").any()));
         let limit = 2;
         print(to_str(grid.cells.map(|x| x > limit).any()));
     };

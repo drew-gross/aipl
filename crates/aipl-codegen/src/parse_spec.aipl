@@ -7,6 +7,7 @@ import {
     any,
     contains,
     drop_n,
+    equal,
     equal as ==,
     extend,
     filter,
@@ -268,13 +269,13 @@ let CHECK_PARTS: str[] = ["--format", "--compile", "--tests", "--benchmarks"];
 fn check_projection(name: str) -> str!str {
     let flags = name.words().drop_n(1);
     for (let flag : flags) {
-        if (!CHECK_PARTS.map(|part| part == flag).any()) {
+        if (!CHECK_PARTS$equal(flag).any()) {
             return err(
                 `unknown flag "{flag}" in "--- {name} ---": a check section names the parts of \`aipl check\` it pins, {CHECK_PARTS.join(sep=", ")}`,
             );
         };
     }
-    let canonical = CHECK_PARTS.filter(|part| flags.map(|flag| flag == part).any());
+    let canonical = CHECK_PARTS.filter(|part| flags$equal(part).any());
     if (canonical.len() != flags.len()) {
         return err(`a flag is given twice in "--- {name} ---"`);
     };
