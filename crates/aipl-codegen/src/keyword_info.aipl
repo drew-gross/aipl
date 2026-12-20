@@ -3,13 +3,12 @@
 # its parameters become a `Params`, see `params.aipl`.
 
 import {
+    all,
     any,
     drop_n,
     equal as ==,
-    find_index,
     greater_than_or_equal as >=,
     is_digit,
-    is_some,
     is_some_and,
     join,
     len,
@@ -70,9 +69,7 @@ fn unmangled(self: str) -> str {
 }
 
 fn is_mangled_id(self: str) -> bool {
-    self.starts_with("m") && self.len() >= 2 && !self[1..]
-        .find_index(|char| !char.is_digit())
-        .is_some()
+    self.starts_with("m") && self.len() >= 2 && self[1..]$is_digit().all()
 }
 
 # How `self` is named in a diagnostic. A variant case's constructor carries the loader's

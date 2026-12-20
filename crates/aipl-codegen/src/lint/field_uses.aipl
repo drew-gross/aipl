@@ -6,17 +6,16 @@
 # a pattern would bind free?
 
 import {
+    all,
     any,
     contains,
     count_if,
     distinct,
     equal as ==,
     filter,
-    find_index,
     greater_than as >,
     is_digit,
     is_empty,
-    is_some,
     is_some_and,
     len,
     logical_and as &&,
@@ -259,9 +258,7 @@ fn bases_outside(
 # that were read. So tuples are left alone rather than advised into a pattern
 # that would not compile.
 pub fn is_tuple_field(self: str) -> bool {
-    self.len() > 1 && self.starts_with("_") && !self[1..]
-        .find_index(|char| !char.is_digit())
-        .is_some()
+    self.len() > 1 && self.starts_with("_") && self[1..]$is_digit().all()
 }.test({
     assert("_0".is_tuple_field());
     assert("_12".is_tuple_field());

@@ -59,6 +59,7 @@ xs$f()  ≡ xs.map(|e| e.f())      xs$field  ≡ xs.map(|e| e.field)
 - A type argument can refine a generic struct's parameter: `self: Expr<Assign>` holds an `Expr` whose `kind` is known to be an `Assign` (what `body.descendants_of_kind::<Assign>()` returns), and a parameter is destructured in place with the arguments before the fields, `fn f(Expr<Assign> { kind })`; then `let Assign(target, value, _) = kind;` needs no `else`.
 - A parameter `f: (A) -> T*` takes a function returning `T[]`, `T?` or one `T` (a lambda or a function's name; the body sees `(A) -> T[]`). A variant payload slot may too (`OfCall((Call) -> LintHit*)`, named or bare). Only a parameter's or payload slot's function type may end in `*`; the lint drivers in `lint_hit.aipl` use it, so a lint may return `LintHit?` or `LintHit[]`. A lambda mixing the shapes (`return []` and a single value) is a type error.
 - `xs.map(f)` over a named function is flagged: write `xs$f()`. A method call needs the fn's first param named `self`.
+- `map` (and `$`) over a `str` maps its chars, so "every char is X" is `s$is_x().all()` and "some char" `s$is_x().any()`; `any`/`all` take only a `bool[]`. `filter`/`filter_map` do not take a string yet.
 - **A test hangs from the function it covers** (`fn f() {..}.test({ .. })`). A test with no function to cover (a language
   feature, not a function) is a top-level `test({ .. })`: rare, reported as `test block N` (its order among the file's), no `#` docs above it.
   Never use a `main` or a dummy function as a place to put tests.

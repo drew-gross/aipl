@@ -272,8 +272,8 @@ fn output_start(element: &ConcreteType, count: impl FnOnce() -> Typed, span: &Sp
 
 impl Mono<'_> {
     /// Whether a call is one of the expansions made from the typed tree: `map`, `filter` and
-    /// `filter_map` over an array (`map` also over an optional or a range), each given lambdas or
-    /// function names of the parameters they take.
+    /// `filter_map` over an array (`map` also over an optional, a range or a string, which it maps
+    /// a char at a time), each given lambdas or function names of the parameters they take.
     pub(crate) fn is_typed_expansion(
         &self,
         callee: &Callee,
@@ -297,8 +297,16 @@ impl Mono<'_> {
             })
         };
         let range = |a: &TExpr<aipl_syntax::typed::Ty>| matches!(&a.ty, aipl_syntax::typed::Ty::Named(n) if n == aipl_syntax::SPAN_TYPE);
+        let text = |a: &TExpr<aipl_syntax::typed::Ty>| {
+            concrete(&a.ty).is_some_and(|t| {
+                matches!(
+                    t,
+                    ConcreteType::Primitive(Primitive::Str) | ConcreteType::ConcatStr
+                )
+            })
+        };
         match (callee, args) {
-            (Callee::Map, [r, f]) => (receiver(r, true) || range(r)) && one_parameter(f),
+            (Callee::Map, [r, f]) => (receiver(r, true) || range(r) || text(r)) && one_parameter(f),
             (Callee::Filter, [r, f]) => receiver(r, false) && one_parameter(f),
             (Callee::FilterMap, [r, p, f]) => {
                 receiver(r, false) && one_parameter(p) && one_parameter(f)
@@ -697,9 +705,18 @@ impl Mono<'_> {
             ConcreteType::Named(n) if n == aipl_syntax::SPAN_TYPE => {
                 (primitive(Primitive::U64), false, true)
             }
-            _ => unreachable!("a typed map is given an array, an optional or a range"),
+            // Mapping a string hands the function each char.
+            ConcreteType::Primitive(Primitive::Str) | ConcreteType::ConcatStr => {
+                (primitive(Primitive::Char), false, false)
+            }
+            _ => unreachable!("a typed map is given an array, an optional, a range or a string"),
         };
+        let over_text = matches!(
+            receiver_ty,
+            ConcreteType::Primitive(Primitive::Str) | ConcreteType::ConcatStr
+        );
         let in_place_receiver = !over_range
+            && !over_text
             && crate::is_heap(&receiver_ty.to_type())
             && crate::typed_infer::fresh_tail(&receiver);
         let Lifted {

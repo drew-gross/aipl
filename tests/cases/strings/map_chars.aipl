@@ -1,0 +1,58 @@
+# `map` over a string hands the function each char, exactly as `for (let c : s)` visits them, and
+# gives a `char`-per-element array of whatever the function returns. A string reads as a `char[]`
+# in every other place a sequence is taken, so `map` is no different.
+
+import {
+    all,
+    any,
+    equal as ==,
+    is_digit,
+    is_empty,
+    logical_not as !,
+    logical_or as ||,
+    map,
+    to_str,
+} from builtins;
+
+fn shout(self: char) -> bool { self == '!' }
+
+fn digits(self: str) -> bool[] { self$is_digit() }.test({
+    // `$` is `map` with a method call, so it reads a string the same way.
+    assert("a1b2".digits() == [false, true, false, true]);
+    // Empty maps to nothing.
+    assert("".digits().is_empty());
+})
+
+fn shouts(self: str) -> bool[] { self$shout() }.test({
+    assert("hi!".shouts() == [false, false, true]);
+})
+
+fn vowels(self: str) -> bool[] { self.map(|c| c == 'a' || c == 'e') }.test({
+    assert("bead".vowels() == [false, true, true, false]);
+})
+
+fn captured(self: str, wanted: char) -> bool[] { self.map(|c| c == wanted) }.test({
+    assert("banana".captured('a') == [false, true, false, true, false, true]);
+})
+
+fn all_digits(self: str) -> bool { self$is_digit().all() }.test({
+    assert("123".all_digits());
+    assert(!"12x".all_digits());
+})
+
+fn any_digit(self: str) -> bool { self$is_digit().any() }.test({
+    assert("ab3".any_digit());
+    assert(!"abc".any_digit());
+})
+
+fn built(self: str) -> bool[] {
+    // A string built at run time, not a literal.
+    `{self}!`.map(|c| c == '!')
+}.test({
+    assert("ab".built() == [false, false, true]);
+})
+
+fn rendered(self: str) -> str { self.map(|c| `<{c}>`).to_str() }.test({
+    // The result is an array of whatever the function returns, not a string.
+    assert("ab".rendered() == `["<a>", "<b>"]`);
+})

@@ -810,6 +810,7 @@ case_tests! {
     cases_strings_literals_err_unterminated_string = "cases/strings/literals/err_unterminated_string",
     cases_strings_literals_print_empty_string = "cases/strings/literals/print_empty_string",
     cases_strings_literals_print_string_literal = "cases/strings/literals/print_string_literal",
+    cases_strings_map_chars = "cases/strings/map_chars",
     cases_strings_map_join_fusion = "cases/strings/map_join_fusion",
     cases_strings_match = "cases/strings/match",
     cases_strings_multiline_output = "cases/strings/multiline_output",

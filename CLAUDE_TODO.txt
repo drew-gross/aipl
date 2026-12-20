@@ -36,7 +36,7 @@ without (refinements; goal: `desugared` returns an Expr that cannot hold LetPatt
   once those hold: annotate `desugared`, then drop the dead LetPattern/ForPattern/ProviderShim arms downstream of desugar (item.aipl own_names, expr.aipl helpers shared with the surface); check ffi_ast.rs still decodes it. Same for Binding and Param::pattern
 
 builtins:
-  no `chars` builtin: `any`/`all` take `bool[]`, so a string cannot be mapped over, and `is_all_whitespace`, `is_screaming_snake_case`, `is_tuple_field`, `is_mangled_id`, `slot_shown` spell "every char" as `!s.find_index(|char| !test).is_some()` and "some char" as `s.find_index(..).is_some()`; a `chars` builtin returning `char[]` would let them read `s.chars()$is_digit().all()`
+  `filter` and `filter_map` over a `str` type-check but fail with "internal error: the typed route declined fn ..": `map` now takes a string (typed_higher_order.rs `lower_map`, `is_typed_expansion`), the other two still want an array receiver (`lower_filter` has an `unreachable!` for anything else); a string filtered gives a `char[]`, not a `str`
 
 function values:
   a lambda whose return type only its body says does not wrap a bare tail into the optional its `?` made it (`|x| { half(x)?; 7 }` is "returns i64, but _? was expected"; write `some(7)`)

@@ -11,11 +11,9 @@ import {
     equal as ==,
     extend,
     filter,
-    find_index,
     is_empty,
     is_err_and,
     is_nonempty,
-    is_some,
     join,
     len,
     logical_and as &&,
@@ -686,9 +684,7 @@ pub let SMALL: str = "abcdefghijklmnopqrstuvwxyz";
 
 # At least one capital letter, and no lowercase one: how a top-level constant is named.
 pub fn is_screaming_snake_case(self: str) -> bool {
-    self.find_index(|c| CAPITALS.contains(c)).is_some() && !self
-        .find_index(|c| SMALL.contains(c))
-        .is_some()
+    self.map(|c| CAPITALS.contains(c)).any() && !self.map(|c| SMALL.contains(c)).any()
 }.test({
     assert("MAX".is_screaming_snake_case());
     assert("S_KEYWORD".is_screaming_snake_case());

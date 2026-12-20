@@ -19,7 +19,7 @@ cargo test --test cases -- --ignored refresh_baseline
 
 | Test | allocations | bytes allocated | peak live bytes | instructions | code bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| crates/aipl-codegen/src/dedent | 11 | 872 | 128 | 18830 | 4680 |
+| crates/aipl-codegen/src/dedent | 11 | 872 | 128 | 17940 | 4640 |
 | crates/aipl-codegen/src/is_binary_operator | 249 | 231672 | 131984 | 2400440 | 189696 |
 | crates/aipl-codegen/src/is_operator_name | 247 | 228248 | 73664 | 2376347 | 191844 |
 | crates/aipl-codegen/src/is_step_or_compound_operator | 249 | 231312 | 67880 | 2363556 | 186300 |
