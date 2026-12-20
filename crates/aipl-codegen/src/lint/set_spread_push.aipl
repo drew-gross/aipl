@@ -90,7 +90,7 @@ pub fn set_spread_push(self: Assign(target, value, _)) -> LintHit? {
         "fn f(xs: i64[], x: i64) -> i64[] { mut out = xs; set out = [..out, x]; out }",
         "set_spread_push",
     )?.shown() == [
-        `this "set" rebuilds "out" from itself only to append to it — append in place: "set out.Push(x);"`,
+        `this "set" rebuilds "out" from itself only to append to it — append in place: "set out.push(x);"`,
     ]);
 
     // A spread appends a whole array, and each is one call, in the names the file imports.
@@ -100,13 +100,13 @@ pub fn set_spread_push(self: Assign(target, value, _)) -> LintHit? {
         "fn f(xs: i64[], x: i64) -> i64[] { mut out = xs; set out = [..out, x, 1, ..xs]; out }",
         "set_spread_push",
     )?.shown() == [
-        `this "set" rebuilds "out" from itself only to append to it — append each in place: "set out.Push(x); set out.Push(1); set out.Extend(xs);"`,
+        `this "set" rebuilds "out" from itself only to append to it — append each in place: "set out.push(x); set out.push(1); set out.extend(xs);"`,
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: i64[], x: i64) -> i64[] { mut out = xs; set out = [..out, g(x)]; out }",
         "set_spread_push",
     )?.shown() == [
-        `this "set" rebuilds "out" from itself only to append to it — append in place: "set out.Push(g(x));"`,
+        `this "set" rebuilds "out" from itself only to append to it — append in place: "set out.push(g(x));"`,
     ]);
 
     // The target may be a field path.
@@ -114,7 +114,7 @@ pub fn set_spread_push(self: Assign(target, value, _)) -> LintHit? {
         "fn f(xs: i64[], x: i64) -> i64[] { mut s = P { a: xs }; set s.a = [..s.a, x]; s.a }",
         "set_spread_push",
     )?.shown() == [
-        `this "set" rebuilds "s.a" from itself only to append to it — append in place: "set s.a.Push(x);"`,
+        `this "set" rebuilds "s.a" from itself only to append to it — append in place: "set s.a.push(x);"`,
     ]);
 
     // Not the shape: the spread is not first, it is of another array, nothing is appended, or
@@ -155,9 +155,9 @@ pub fn set_spread_push(self: Assign(target, value, _)) -> LintHit? {
         """,
         "set_spread_push",
     )?.shown() == [
-        `this "set" rebuilds "out" from itself only to append to it — append in place: "set out.Push(1);"`,
-        `this "set" rebuilds "out" from itself only to append to it — append each in place: "set out.Push(2); set out.Push(3);"`,
-        `this "set" rebuilds "out" from itself only to append to it — append in place: "set out.Extend(more);"`,
+        `this "set" rebuilds "out" from itself only to append to it — append in place: "set out.push(1);"`,
+        `this "set" rebuilds "out" from itself only to append to it — append each in place: "set out.push(2); set out.push(3);"`,
+        `this "set" rebuilds "out" from itself only to append to it — append in place: "set out.extend(more);"`,
     ]);
     assert(lint_with_unfilled(
         """
@@ -167,7 +167,7 @@ pub fn set_spread_push(self: Assign(target, value, _)) -> LintHit? {
         """,
         "set_spread_push",
     )?.shown() == [
-        `this "set" rebuilds "self.hits" from itself only to append to it — append in place: "set self.hits.Push(x);"`,
+        `this "set" rebuilds "self.hits" from itself only to append to it — append in place: "set self.hits.push(x);"`,
     ]);
 
     // Not "set_spread_push": a prepend and a rebuild from a *different* array are not

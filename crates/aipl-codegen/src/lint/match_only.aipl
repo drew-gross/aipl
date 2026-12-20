@@ -82,7 +82,7 @@ pub fn match_only(self: Match(scrutinee, arms)) -> LintHit? {
         "fn f(xs: i64[]) -> i64? { match (xs) { [x] => some(x), _ => none } }",
         "match_only",
     )?.shown() == [
-        """this `match` hands back an array's one element or `none` — write "xs.Only()" instead""",
+        """this `match` hands back an array's one element or `none` — write "xs.only()" instead""",
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64? { match (xs) { [x] => some(x), _ => none } }",
@@ -94,7 +94,7 @@ pub fn match_only(self: Match(scrutinee, arms)) -> LintHit? {
         "fn f(xs: i64[]) -> i64 { match (xs) { [x] => x, _ => 0 } }",
         "match_only",
     )?.shown() == [
-        """this `match` hands back an array's one element or a default — write "xs.Only().ValueOr(0)" instead""",
+        """this `match` hands back an array's one element or a default — write "xs.only().value_or(0)" instead""",
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64 { match (xs) { [x] => x, _ => 0 } }",
@@ -107,13 +107,13 @@ pub fn match_only(self: Match(scrutinee, arms)) -> LintHit? {
         "fn f(p: P) -> P { match (p.xs) { [x] => x, _ => P { x: 0, y: 1 } } }",
         "match_only",
     )?.shown() == [
-        """this `match` hands back an array's one element or a default — write "p.xs.Only().ValueOr(P { x: 0, y: 1 })" instead""",
+        """this `match` hands back an array's one element or a default — write "p.xs.only().value_or(P { x: 0, y: 1 })" instead""",
     ]);
     assert(lint_with_unfilled(
         "fn f(a: i64[], b: i64[]) -> i64? { match (a || b) { [x] => some(x), _ => none } }",
         "match_only",
     )?.shown() == [
-        """this `match` hands back an array's one element or `none` — write "<value>.Only()" instead""",
+        """this `match` hands back an array's one element or `none` — write "<value>.only()" instead""",
     ]);
 
     // Shapes the lint must leave alone.

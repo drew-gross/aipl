@@ -67,13 +67,13 @@ pub fn value_or_same_literal(self: Call(callee, args, _, _)) -> LintHit? {
         "fn f(x: i64?) -> bool { x.value_or(0) == 0 }",
         "value_or_same_literal",
     )?.shown() == [
-        `\`value_or\` of a literal compared with that literal asks for none or that literal — write "x.IsNoneOr(|value| value == 0)"`,
+        `\`value_or\` of a literal compared with that literal asks for none or that literal — write "x.is_none_or(|value| value == 0)"`,
     ]);
     assert(lint_with_unfilled(
         "fn f(x: i64?) -> bool { x.value_or(0) != 0 }",
         "value_or_same_literal",
     )?.shown() == [
-        `\`value_or\` of a literal compared with that literal asks for present and not that literal — write "x.IsSomeAnd(|value| value != 0)"`,
+        `\`value_or\` of a literal compared with that literal asks for present and not that literal — write "x.is_some_and(|value| value != 0)"`,
     ]);
 
     // Either operand order, the call form, a call as the receiver, and every kind of literal.
@@ -81,19 +81,19 @@ pub fn value_or_same_literal(self: Call(callee, args, _, _)) -> LintHit? {
         "fn f(x: char?) -> bool { '.' == x.value_or('.') }",
         "value_or_same_literal",
     )?.shown() == [
-        `\`value_or\` of a literal compared with that literal asks for none or that literal — write "x.IsNoneOr(|value| value == '.')"`,
+        `\`value_or\` of a literal compared with that literal asks for none or that literal — write "x.is_none_or(|value| value == '.')"`,
     ]);
     assert(lint_with_unfilled(
         """fn f(x: str?) -> bool { value_or(x, "") == "" }""",
         "value_or_same_literal",
     )?.shown() == [
-        `\`value_or\` of a literal compared with that literal asks for none or that literal — write "x.IsNoneOr(|value| value == "")"`,
+        `\`value_or\` of a literal compared with that literal asks for none or that literal — write "x.is_none_or(|value| value == "")"`,
     ]);
     assert(lint_with_unfilled(
         "fn f() -> bool { g().value_or(false) == false }",
         "value_or_same_literal",
     )?.shown() == [
-        `\`value_or\` of a literal compared with that literal asks for none or that literal — write "g().IsNoneOr(|value| value == false)"`,
+        `\`value_or\` of a literal compared with that literal asks for none or that literal — write "g().is_none_or(|value| value == false)"`,
     ]);
 
     // The hit points at the fill.

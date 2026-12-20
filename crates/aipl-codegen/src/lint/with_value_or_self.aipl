@@ -56,19 +56,19 @@ pub fn with_value_or_self(self: Call(callee, arguments, _, _)) -> LintHit? {
         "fn f() { xs.with(0, 1).value_or(xs) }",
         "with_value_or_self",
     )?.shown() == [
-        """this `ValueOr` falls back to the array it is replacing in — write "xs.TrySet(..)" and drop the fallback""",
+        """this `value_or` falls back to the array it is replacing in — write "xs.try_set(..)" and drop the fallback""",
     ]);
     assert(lint_with_unfilled(
         "fn f() { p.rows.with(0, 1).value_or(p.rows) }",
         "with_value_or_self",
     )?.shown() == [
-        """this `ValueOr` falls back to the array it is replacing in — write "p.rows.TrySet(..)" and drop the fallback""",
+        """this `value_or` falls back to the array it is replacing in — write "p.rows.try_set(..)" and drop the fallback""",
     ]);
     assert(lint_with_unfilled(
         "fn f() { value_or(with(xs, 2, 5), xs) }",
         "with_value_or_self",
     )?.shown() == [
-        """this `ValueOr` falls back to the array it is replacing in — write "xs.TrySet(..)" and drop the fallback""",
+        """this `value_or` falls back to the array it is replacing in — write "xs.try_set(..)" and drop the fallback""",
     ]);
 
     // Not the shape: another array, an empty one, a different field, a computed fallback, `with`

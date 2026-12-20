@@ -209,7 +209,9 @@ fn with_spellings(self: Expr, written: (BuiltinTag, bool) -> str) -> Expr {
 }.test({
     let made = expr(Call(Builtin(Len), [ident("x")], method_style=true));
     assert(made.with_spellings(|tag, method_style| "size").expr_text() == "x.size()");
-    assert(made.with_spellings(|tag, method_style| `{tag}`).expr_text() == "x.Len()");
+    assert(
+        made.with_spellings(|tag, method_style| BUILTINS[tag].import_name).expr_text() == "x.len()",
+    );
 })
 
 # What a hit's replacement adds to its message, and the spellings that took.
@@ -785,20 +787,21 @@ pub fn lint_function_messages(src: str, lint: (Function) -> LintHit*) -> str[]!P
     ok(lint_function_unfilled(src, lint)?.shown())
 }
 
-# `self` as messages: each stretch of text followed by the builtin it names as `to_str` shows it,
-# then the closing stretch. Not what a file's author is shown, which is `filled`'s, but enough for a
+# `self` as messages: each stretch of text followed by the builtin it names, written as its import
+# name, then the closing stretch. Not what a file's author is shown, which is `filled`'s, but enough
+# for a
 # lint's tests to say what advice it gives.
 pub fn shown(self: LintHit[]) -> str[] {
     self.map(|LintHit { named, tail, replacement }| {
         let advised = replacement
             .map(
-                |replacement| ` — write "{replacement.with_spellings(|tag, method_style| `{tag}`).expr_text()}"`,
+                |replacement| ` — write "{replacement.with_spellings(|tag, method_style| BUILTINS[tag].import_name).expr_text()}"`,
             )
             .value_or("");
-        `{named.map(|Named { text, builtin }| `{text}{builtin}`).join()}{tail}{advised}`
+        `{named.map(|Named { text, builtin }| `{text}{BUILTINS[builtin].import_name}`).join()}{tail}{advised}`
     })
 }.test({
-    assert([unfilled(Len, "use ", "()", 1..2)].shown() == ["use Len()"]);
+    assert([unfilled(Len, "use ", "()", 1..2)].shown() == ["use len()"]);
 })
 
 # `self` as backquoted names, read as a sentence: `a`, `a` and `b`, or `a`, `b` and `c`.

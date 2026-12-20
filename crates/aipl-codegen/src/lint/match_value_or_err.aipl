@@ -145,7 +145,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
         """fn f(o: i64?) -> i64!str { match (o) { some(v) => ok(v), none => err("m") } }""",
         "match_value_or_err",
     )?.shown() == [
-        """this `match` turns an optional into a result — write "o.ValueOrErr("m")" instead""",
+        """this `match` turns an optional into a result — write "o.value_or_err("m")" instead""",
     ]);
     assert(lint_with_unfilled(
         """fn f(o: i64?) -> i64!str { match (o) { some(v) => ok(v), none => err("m") } }""",
@@ -155,7 +155,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
         """fn f(o: i64?) -> i64!str { match (o) { none => err("m"), some(v) => ok(v) } }""",
         "match_value_or_err",
     )?.shown() == [
-        """this `match` turns an optional into a result — write "o.ValueOrErr("m")" instead""",
+        """this `match` turns an optional into a result — write "o.value_or_err("m")" instead""",
     ]);
 
     // An error that is not a single token is named rather than quoted.
@@ -163,13 +163,13 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
         "fn f(o: i64?) -> i64!P { match (o) { some(v) => ok(v), none => err(P { code: 7 }) } }",
         "match_value_or_err",
     )?.shown() == [
-        """this `match` turns an optional into a result — write it as "o.ValueOrErr(..)" with that arm's error""",
+        """this `match` turns an optional into a result — write it as "o.value_or_err(..)" with that arm's error""",
     ]);
     assert(lint_with_unfilled(
         "fn f(o: i64?, t: str) -> i64!str { match (o) { some(v) => ok(v), none => err(g(t)) } }",
         "match_value_or_err",
     )?.shown() == [
-        """this `match` turns an optional into a result — write it as "o.ValueOrErr(..)" with that arm's error""",
+        """this `match` turns an optional into a result — write it as "o.value_or_err(..)" with that arm's error""",
     ]);
 
     // A `some` arm that does more than hand the payload back needs the `?`.
@@ -177,13 +177,13 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
         """fn f(o: i64?) -> T!str { match (o) { some(v) => ok(Tok(v)), none => err("m") } }""",
         "match_value_or_err",
     )?.shown() == [
-        """this `match` turns an optional into a result — write "o.ValueOrErr("m")?" and use the payload directly — `?` does the early return this arm is doing by hand""",
+        """this `match` turns an optional into a result — write "o.value_or_err("m")?" and use the payload directly — `?` does the early return this arm is doing by hand""",
     ]);
     assert(lint_with_unfilled(
         "fn f(o: i64?) -> T!P { match (o) { some(v) => ok(Tok(v)), none => err(P { code: 7 }) } }",
         "match_value_or_err",
     )?.shown() == [
-        """this `match` turns an optional into a result — write it as "o.ValueOrErr(..)?" with that arm's error, and use the payload directly — `?` does the early return this arm is doing by hand""",
+        """this `match` turns an optional into a result — write it as "o.value_or_err(..)?" with that arm's error, and use the payload directly — `?` does the early return this arm is doing by hand""",
     ]);
 
     // The `none` arm may leave with the error instead: the statement form, where the
@@ -192,13 +192,13 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
         """fn f(o: i64?) -> i64!str { match (o) { some(v) => { g(v); }, none => { return err("m"); } }; ok(1) }""",
         "match_value_or_err",
     )?.shown() == [
-        """this `match` turns an optional into a result — write "let v = o.ValueOrErr("m")?;" and continue with the `some` arm's body — `?` does the early return this arm is doing by hand""",
+        """this `match` turns an optional into a result — write "let v = o.value_or_err("m")?;" and continue with the `some` arm's body — `?` does the early return this arm is doing by hand""",
     ]);
     assert(lint_with_unfilled(
         "fn f(o: i64?) -> i64!P { match (o) { some(v) => { g(v); }, none => { return err(P { code: 7 }); } }; ok(1) }",
         "match_value_or_err",
     )?.shown() == [
-        """this `match` turns an optional into a result — write it as "let v = o.ValueOrErr(..)?;" with that arm's error and continue with the `some` arm's body — `?` does the early return this arm is doing by hand""",
+        """this `match` turns an optional into a result — write it as "let v = o.value_or_err(..)?;" with that arm's error and continue with the `some` arm's body — `?` does the early return this arm is doing by hand""",
     ]);
 
     // A call that is not a name or field cannot take the method as written.
@@ -206,7 +206,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
         """fn f(a: i64?, b: i64?) -> i64!str { match (a || b) { some(v) => ok(v), none => err("m") } }""",
         "match_value_or_err",
     )?.shown() == [
-        """this `match` turns an optional into a result — write "<value>.ValueOrErr("m")" instead""",
+        """this `match` turns an optional into a result — write "<value>.value_or_err("m")" instead""",
     ]);
 
     // Not the shape: the `none` arm builds something else, or does more than return the
@@ -391,7 +391,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
         """,
         "match_value_or_err",
     )?.shown() == [
-        """this `match` turns an optional into a result — write "o.ValueOrErr("missing")" instead""",
+        """this `match` turns an optional into a result — write "o.value_or_err("missing")" instead""",
     ]);
     assert(lint_with_unfilled(
         """
@@ -404,7 +404,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
         """,
         "match_value_or_err",
     )?.shown() == [
-        """this `match` turns an optional into a result — write "o.ValueOrErr("missing")" instead""",
+        """this `match` turns an optional into a result — write "o.value_or_err("missing")" instead""",
     ]);
 
     // The `some` arm need not be the identity. `some(v) => ok(f(v))` rewrites just
@@ -422,7 +422,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
         """,
         "match_value_or_err",
     )?.shown() == [
-        """this `match` turns an optional into a result — write "o.ValueOrErr("integer literal overflows i64")?" and use the payload directly — `?` does the early return this arm is doing by hand""",
+        """this `match` turns an optional into a result — write "o.value_or_err("integer literal overflows i64")?" and use the payload directly — `?` does the early return this arm is doing by hand""",
     ]);
 
     // The `none` arm may *leave* with the error instead of yielding it: the
@@ -445,7 +445,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
         """,
         "match_value_or_err",
     )?.shown() == [
-        """this `match` turns an optional into a result — write "let v = o.ValueOrErr("missing")?;" and continue with the `some` arm's body — `?` does the early return this arm is doing by hand""",
+        """this `match` turns an optional into a result — write "let v = o.value_or_err("missing")?;" and continue with the `some` arm's body — `?` does the early return this arm is doing by hand""",
     ]);
     assert(
         lint_with_unfilled(
@@ -470,7 +470,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
         """,
         "match_value_or_err",
     )?.shown() == [
-        """this `match` turns an optional into a result — write it as "o.ValueOrErr(..)" with that arm's error""",
+        """this `match` turns an optional into a result — write it as "o.value_or_err(..)" with that arm's error""",
     ]);
 
     // An inline struct error is "match_value_or_err" too. The message names it rather than
@@ -487,6 +487,6 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
         """,
         "match_value_or_err",
     )?.shown() == [
-        """this `match` turns an optional into a result — write it as "o.ValueOrErr(..)" with that arm's error""",
+        """this `match` turns an optional into a result — write it as "o.value_or_err(..)" with that arm's error""",
     ]);
 })

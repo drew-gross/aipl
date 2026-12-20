@@ -87,13 +87,13 @@ pub fn compound_assign(self: Assign(target, value, _)) -> LintHit? {
         "fn f(x: i64) -> i64 { mut n = x; set n = n + x; n }",
         "compound_assign",
     )?.shown() == [
-        `"n" accumulates onto itself — use the compound form "set n WrappingAddAssign ...;"`,
+        `"n" accumulates onto itself — use the compound form "set n wrapping_add_assign ...;"`,
     ]);
     assert(lint_with_unfilled(
         "fn f(x: i64) -> i64 { mut n = x; set n = x * n; n }",
         "compound_assign",
     )?.shown() == [
-        `"n" accumulates onto itself — use the compound form "set n WrappingMulAssign ...;"`,
+        `"n" accumulates onto itself — use the compound form "set n wrapping_mul_assign ...;"`,
     ]);
 
     // The import to add is named, in the flavor of the operator written.

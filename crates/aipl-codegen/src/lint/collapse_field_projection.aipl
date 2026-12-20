@@ -89,27 +89,27 @@ pub fn collapse_field_projection(self: Call) -> LintHit? {
         "struct A { kind: K } struct K { lhs: i64 } fn f(xs: A[]) -> bool { xs.count_if(|a| a.kind.lhs.g(1)) }",
         "collapse_field_projection",
     )?.shown() == [
-        `the lambda reads a member of each element before using it — project it first, write "xs$kind$lhs.CountIf(|..| ..)"`,
+        `the lambda reads a member of each element before using it — project it first, write "xs$kind$lhs.count_if(|..| ..)"`,
     ]);
     // A call with nothing but the member is the function itself, passed by name.
     assert(lint_with_unfilled(
         "struct A { kind: i64 } fn f(xs: A[]) -> bool { xs.count_if(|a| a.kind.g()) }",
         "collapse_field_projection",
     )?.shown() == [
-        `the lambda reads a member of each element before using it — project it first, write "xs$kind.CountIf(g)"`,
+        `the lambda reads a member of each element before using it — project it first, write "xs$kind.count_if(g)"`,
     ]);
     // The type arguments the call was written with go with the name.
     assert(lint_with_unfilled(
         "variant V = P(i64) | Q struct W { v: V } fn f(ws: W[]) -> u64 { ws.count_if(|w| w.v.is_case::<P>()) }",
         "collapse_field_projection",
     )?.shown() == [
-        `the lambda reads a member of each element before using it — project it first, write "ws$v.CountIf(is_case::<P>)"`,
+        `the lambda reads a member of each element before using it — project it first, write "ws$v.count_if(is_case::<P>)"`,
     ]);
     assert(lint_with_unfilled(
         "struct A { kind: i64 } fn f(xs: A[]) -> u64 { xs.count_if(|a| a.kind.g()) }",
         "collapse_field_projection",
     )?.shown() == [
-        `the lambda reads a member of each element before using it — project it first, write "xs$kind.CountIf(g)"`,
+        `the lambda reads a member of each element before using it — project it first, write "xs$kind.count_if(g)"`,
     ]);
 
     // The other builtins that keep nothing of the element: how many lead, where the first is,
@@ -118,25 +118,25 @@ pub fn collapse_field_projection(self: Call) -> LintHit? {
         "struct A { kind: i64 } fn f(xs: A[]) -> u64 { xs.count_while(|a| a.kind.g()) }",
         "collapse_field_projection",
     )?.shown() == [
-        `the lambda reads a member of each element before using it — project it first, write "xs$kind.CountWhile(g)"`,
+        `the lambda reads a member of each element before using it — project it first, write "xs$kind.count_while(g)"`,
     ]);
     assert(lint_with_unfilled(
         "struct A { kind: i64 } fn f(xs: A[]) -> u64? { xs.find_index(|a| a.kind.g()) }",
         "collapse_field_projection",
     )?.shown() == [
-        `the lambda reads a member of each element before using it — project it first, write "xs$kind.FindIndex(g)"`,
+        `the lambda reads a member of each element before using it — project it first, write "xs$kind.find_index(g)"`,
     ]);
     assert(lint_with_unfilled(
         "struct A { kind: i64 } fn f(xs: A[]) -> i64? { xs.find_map(|a| a.kind.g(1)) }",
         "collapse_field_projection",
     )?.shown() == [
-        `the lambda reads a member of each element before using it — project it first, write "xs$kind.FindMap(|..| ..)"`,
+        `the lambda reads a member of each element before using it — project it first, write "xs$kind.find_map(|..| ..)"`,
     ]);
     assert(lint_with_unfilled(
         "struct A { kind: i64 } fn f(o: A?) -> bool { o.is_some_and(|a| a.kind.g()) }",
         "collapse_field_projection",
     )?.shown() == [
-        `the lambda reads a member of each element before using it — project it first, write "o$kind.IsSomeAnd(g)"`,
+        `the lambda reads a member of each element before using it — project it first, write "o$kind.is_some_and(g)"`,
     ]);
 
     // Not the shape: no member read (the call is on the element itself), only member reads and no

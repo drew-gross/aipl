@@ -22,7 +22,7 @@ pub fn to_set_in_set_spread(self: Expr) -> LintHit[] {
         "fn f(xs: i64[]) -> #{i64} { #{..xs.to_set()} }",
         "to_set_in_set_spread",
     )?.shown() == [
-        "a `..` spread in a set literal takes an array as it is — drop the `ToSet` call",
+        "a `..` spread in a set literal takes an array as it is — drop the `to_set` call",
     ]);
     // Each one is a hit, whatever else the literal holds.
     assert(

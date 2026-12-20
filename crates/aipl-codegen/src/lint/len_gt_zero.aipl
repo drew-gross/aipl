@@ -65,28 +65,28 @@ pub fn len_gt_zero(self: Call(callee, args, _, _)) -> LintHit? {
     assert(lint_with_unfilled(
         "fn f(x: i64[]) -> bool { x.len() > 0 && x.is_nonempty() }",
         "len_gt_zero",
-    )?.shown() == [`a length compared against 0 — write "x.IsNonempty()"`]);
+    )?.shown() == [`a length compared against 0 — write "x.is_nonempty()"`]);
 
     // A call as the receiver is written out, and a missing import is named.
     assert(lint_with_unfilled(
         "fn f(x: i64[]) -> bool { len(x) > 0 && x.is_nonempty() }",
         "len_gt_zero",
-    )?.shown() == [`a length compared against 0 — write "x.IsNonempty()"`]);
+    )?.shown() == [`a length compared against 0 — write "x.is_nonempty()"`]);
     assert(lint_with_unfilled(
         "fn f(x: i64[]) -> bool { f(x).len() > 0 && x.is_nonempty() }",
         "len_gt_zero",
-    )?.shown() == [`a length compared against 0 — write "f(x).IsNonempty()"`]);
+    )?.shown() == [`a length compared against 0 — write "f(x).is_nonempty()"`]);
 
     // An operator use is parenthesized to stay the receiver, and a form with no text is a placeholder.
     assert(lint_with_unfilled(
         "fn f(a: i64[], b: i64[]) -> bool { (a + b).len() > 0 && a.is_nonempty() }",
         "len_gt_zero",
-    )?.shown() == [`a length compared against 0 — write "(a + b).IsNonempty()"`]);
+    )?.shown() == [`a length compared against 0 — write "(a + b).is_nonempty()"`]);
     assert(lint_with_unfilled(
         "fn f(a: i64[], b: i64[], c: bool) -> bool { (if (c) { a } else { b }).len() > 0 && a.is_nonempty() }",
         "len_gt_zero",
     )?.shown() == [
-        "a length compared against 0 — write \"(if (c) { a } else { b }).IsNonempty()\"",
+        "a length compared against 0 — write \"(if (c) { a } else { b }).is_nonempty()\"",
     ]);
 
     assert(
@@ -101,11 +101,11 @@ pub fn len_gt_zero(self: Call(callee, args, _, _)) -> LintHit? {
     assert(lint_with_unfilled(
         "fn f(x: i64[]) -> bool { !x.is_empty() && x.is_nonempty() }",
         "len_gt_zero",
-    )?.shown() == [`a negated emptiness test — write "x.IsNonempty()"`]);
+    )?.shown() == [`a negated emptiness test — write "x.is_nonempty()"`]);
     assert(lint_with_unfilled(
         "fn f(x: i64[]) -> bool { 0 < x.len() && x.is_nonempty() }",
         "len_gt_zero",
-    )?.shown() == [`a length compared against 0 — write "x.IsNonempty()"`]);
+    )?.shown() == [`a length compared against 0 — write "x.is_nonempty()"`]);
     assert(lint_with_unfilled("fn f(x: i64[]) -> bool { 0 > x.len() }", "len_gt_zero")?.is_empty());
     assert(lint_with_unfilled("fn f(x: i64[]) -> bool { 1 < x.len() }", "len_gt_zero")?.is_empty());
     assert(
@@ -115,7 +115,7 @@ pub fn len_gt_zero(self: Call(callee, args, _, _)) -> LintHit? {
         )?.is_empty(),
     );
     assert(lint_with_unfilled("fn f(x: i64[]) -> bool { x.len() > 0 }", "len_gt_zero")?.shown() == [
-        `a length compared against 0 — write "x.IsNonempty()"`,
+        `a length compared against 0 — write "x.is_nonempty()"`,
     ]);
     assert(
         lint_with_unfilled("fn f(x: i64[]) -> bool { x.len() >= 1 }", "len_gt_zero")?.is_empty(),

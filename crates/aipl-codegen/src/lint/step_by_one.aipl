@@ -111,15 +111,15 @@ pub fn step_by_one(self: Assign(target, value, _)) -> LintHit? {
     assert(lint_with_unfilled(
         "fn f(x: i64) -> i64 { mut n = x; set n = n + 1; n }",
         "step_by_one",
-    )?.shown() == [`adding 1 to "n" — use the increment form "set nWrappingIncrement;"`]);
+    )?.shown() == [`adding 1 to "n" — use the increment form "set nwrapping_increment;"`]);
     assert(lint_with_unfilled(
         "fn f(x: i64) -> i64 { mut n = x; set n = 1 + n; n }",
         "step_by_one",
-    )?.shown() == [`adding 1 to "n" — use the increment form "set nWrappingIncrement;"`]);
+    )?.shown() == [`adding 1 to "n" — use the increment form "set nwrapping_increment;"`]);
     assert(lint_with_unfilled(
         "fn f(x: i64) -> i64 { mut n = x; set n = n - 1; n }",
         "step_by_one",
-    )?.shown() == [`subtracting 1 from "n" — use the decrement form "set nWrappingDecrement;"`]);
+    )?.shown() == [`subtracting 1 from "n" — use the decrement form "set nwrapping_decrement;"`]);
 
     // The import to add is named, in the flavor of the operator written; where the file binds `++` to
     // the other flavor there is no step to advise.
@@ -179,11 +179,11 @@ pub fn step_by_one(self: Assign(target, value, _)) -> LintHit? {
     assert(lint_with_unfilled(
         "fn f(x: i64) -> i64 { mut n = x; set n += 1; n }",
         "step_by_one",
-    )?.shown() == [`adding 1 to "n" — use the increment form "set nWrappingIncrement;"`]);
+    )?.shown() == [`adding 1 to "n" — use the increment form "set nwrapping_increment;"`]);
     assert(lint_with_unfilled(
         "fn f(x: i64) -> i64 { mut n = x; set n -= 1; n }",
         "step_by_one",
-    )?.shown() == [`subtracting 1 from "n" — use the decrement form "set nWrappingDecrement;"`]);
+    )?.shown() == [`subtracting 1 from "n" — use the decrement form "set nwrapping_decrement;"`]);
 })
 
 fn is_one(self: Expr) -> bool { self.kind == Num(1) }

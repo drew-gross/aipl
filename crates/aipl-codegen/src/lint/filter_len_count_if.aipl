@@ -40,7 +40,7 @@ pub fn filter_len_count_if(self: Call(callee, arguments, _, _)) -> LintHit? {
         "fn f(xs: i64[]) -> u64 { xs.filter(g).len() }",
         "filter_len_count_if",
     )?.shown() == [
-        `"Filter" then "Len()" collects every match into an array to count it — write "CountIf(..)" over the predicate, which counts them without building one`,
+        `"filter" then "len()" collects every match into an array to count it — write "count_if(..)" over the predicate, which counts them without building one`,
     ]);
 
     // The free-call spelling and a lambda predicate are the same chain.

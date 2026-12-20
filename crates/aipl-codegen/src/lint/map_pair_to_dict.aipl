@@ -43,7 +43,7 @@ pub fn map_pair_to_dict(self: Call(callee, arguments, _, _)) -> LintHit? {
         "fn f() { xs.map(|x| (x.name, x)).to_dict() }",
         "map_pair_to_dict",
     )?.shown() == [
-        `"Map" pairing each element with a key, then "ToDict", is an index by that key — write "xs.IndexBy(|x| x.name)"`,
+        `"map" pairing each element with a key, then "to_dict", is an index by that key — write "xs.index(|x| x.name)"`,
     ]);
 
     // Not the shape: a value made from the element, the element as the key, another name as the

@@ -51,7 +51,7 @@ pub fn continue_guard_filter(Function { body }) -> LintHit[] {
         "fn f(xs: i64[]) { for (let x : xs) { if (!ok(x)) { continue; }; g(x); } }",
         continue_guard_filter,
     )?.shown() == [
-        """this loop opens by skipping elements — write "for (let x : xs.Filter(|x| ..)) { .. }" and drop the guard""",
+        """this loop opens by skipping elements — write "for (let x : xs.filter(|x| ..)) { .. }" and drop the guard""",
     ]);
     assert(
         lint_function_unfilled(

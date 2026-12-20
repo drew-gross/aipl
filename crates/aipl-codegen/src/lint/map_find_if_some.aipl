@@ -45,7 +45,7 @@ pub fn map_find_if_some(self: Call(callee, arguments, _, _)) -> LintHit? {
         "fn f(xs: i64[]) -> i64?? { xs.map(g).find_if(is_some) }",
         "map_find_if_some",
     )?.shown() == [
-        `"Map" then "FindIf(IsSome)" is the first element with an answer, wrapped twice — write "FindMap(..)" over the mapping function, which hands the answer back once`,
+        `"map" then "find_if(is_some)" is the first element with an answer, wrapped twice — write "find_map(..)" over the mapping function, which hands the answer back once`,
     ]);
 
     // Not the shape: another predicate, a lambda that does more, a different first step, and a

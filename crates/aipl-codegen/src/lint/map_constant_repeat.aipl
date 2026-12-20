@@ -85,21 +85,21 @@ pub fn map_constant_repeat(self: Call(callee, arguments, _, _)) -> LintHit? {
 
     // A literal, a name, a construction and an array literal of those are constant.
     assert(lint_with_unfilled("fn f() { xs.map(|x| 0) }", "map_constant_repeat")?.shown() == [
-        `"Map" with a function that ignores its argument builds the same value once per element — for a sequence, write "[0].Repeat(xs.Len())"`,
+        `"map" with a function that ignores its argument builds the same value once per element — for a sequence, write "[0].repeat(xs.len())"`,
     ]);
     assert(lint_with_unfilled("fn f() { xs.map(|x| c) }", "map_constant_repeat")?.shown() == [
-        `"Map" with a function that ignores its argument builds the same value once per element — for a sequence, write "[c].Repeat(xs.Len())"`,
+        `"map" with a function that ignores its argument builds the same value once per element — for a sequence, write "[c].repeat(xs.len())"`,
     ]);
     assert(lint_with_unfilled("""fn f() { xs.map(|x| "") }""", "map_constant_repeat")?.shown() == [
-        `"Map" with a function that ignores its argument builds the same value once per element — for a sequence, write "[""].Repeat(xs.Len())"`,
+        `"map" with a function that ignores its argument builds the same value once per element — for a sequence, write "[""].repeat(xs.len())"`,
     ]);
     assert(lint_with_unfilled("fn f() { xs.map(|x| [c, 1]) }", "map_constant_repeat")?.shown() == [
-        `"Map" with a function that ignores its argument builds the same value once per element — for a sequence, write "[[c, 1]].Repeat(xs.Len())"`,
+        `"map" with a function that ignores its argument builds the same value once per element — for a sequence, write "[[c, 1]].repeat(xs.len())"`,
     ]);
 
     // An iterable that is a call is written out.
     assert(lint_with_unfilled("fn f() { g().map(|x| 0) }", "map_constant_repeat")?.shown() == [
-        `"Map" with a function that ignores its argument builds the same value once per element — for a sequence, write "[0].Repeat(g().Len())"`,
+        `"map" with a function that ignores its argument builds the same value once per element — for a sequence, write "[0].repeat(g().len())"`,
     ]);
 
     // The hit points at the function.

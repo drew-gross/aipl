@@ -47,36 +47,36 @@ pub fn compare_empty_array(self: Call(callee, args, _, _)) -> LintHit? {
     assert(lint_with_unfilled(
         "fn f(x: i64[]) -> bool { x == [] }",
         "compare_empty_array",
-    )?.shown() == [`comparing with an empty array — use "x.IsEmpty()"`]);
+    )?.shown() == [`comparing with an empty array — use "x.is_empty()"`]);
     assert(lint_with_unfilled(
         "fn f(x: i64[]) -> bool { [] == x }",
         "compare_empty_array",
-    )?.shown() == [`comparing with an empty array — use "x.IsEmpty()"`]);
+    )?.shown() == [`comparing with an empty array — use "x.is_empty()"`]);
     assert(lint_with_unfilled("fn f() -> bool { foo() == [] }", "compare_empty_array")?.shown() == [
-        `comparing with an empty array — use "foo().IsEmpty()"`,
+        `comparing with an empty array — use "foo().is_empty()"`,
     ]);
 
     // An operator use is parenthesized to stay the receiver, and a form with no text is a placeholder.
     assert(lint_with_unfilled(
         "fn f(a: i64[], b: i64[]) -> bool { a + b == [] }",
         "compare_empty_array",
-    )?.shown() == [`comparing with an empty array — use "(a + b).IsEmpty()"`]);
+    )?.shown() == [`comparing with an empty array — use "(a + b).is_empty()"`]);
     assert(lint_with_unfilled(
         "fn f(c: bool, a: i64[], b: i64[]) -> bool { (if (c) { a } else { b }) == [] }",
         "compare_empty_array",
     )?.shown() == [
-        "comparing with an empty array — use \"(if (c) { a } else { b }).IsEmpty()\"",
+        "comparing with an empty array — use \"(if (c) { a } else { b }).is_empty()\"",
     ]);
 
     // Inequality is the non-empty test, with either side the literal.
     assert(lint_with_unfilled(
         "fn f(x: i64[]) -> bool { x != [] }",
         "compare_empty_array",
-    )?.shown() == [`comparing with an empty array — use "x.IsNonempty()"`]);
+    )?.shown() == [`comparing with an empty array — use "x.is_nonempty()"`]);
     assert(lint_with_unfilled(
         "fn f(x: i64[]) -> bool { [] != x }",
         "compare_empty_array",
-    )?.shown() == [`comparing with an empty array — use "x.IsNonempty()"`]);
+    )?.shown() == [`comparing with an empty array — use "x.is_nonempty()"`]);
 
     // The hit points at the comparison.
     assert(lint_with_unfilled(

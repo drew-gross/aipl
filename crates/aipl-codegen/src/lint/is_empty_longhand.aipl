@@ -56,21 +56,23 @@ pub fn is_empty_longhand(self: Call(callee, args, _, _)) -> LintHit? {
     assert(lint_with_unfilled(
         "fn f(x: i64[]) -> bool { x.len() == 0 && x.is_empty() }",
         "is_empty_longhand",
-    )?.shown() == [`emptiness asked the long way — use "x.IsEmpty()"`]);
+    )?.shown() == [`emptiness asked the long way — use "x.is_empty()"`]);
     assert(lint_with_unfilled(
         "fn f(x: i64[]) -> bool { 0 == x.len() && x.is_empty() }",
         "is_empty_longhand",
-    )?.shown() == [`emptiness asked the long way — use "x.IsEmpty()"`]);
+    )?.shown() == [`emptiness asked the long way — use "x.is_empty()"`]);
 
     // A call as the receiver is written out, a form with no text is a placeholder, and a missing import is named.
     assert(lint_with_unfilled(
         "fn f(x: i64[]) -> bool { f(x).len() == 0 && x.is_empty() }",
         "is_empty_longhand",
-    )?.shown() == [`emptiness asked the long way — use "f(x).IsEmpty()"`]);
+    )?.shown() == [`emptiness asked the long way — use "f(x).is_empty()"`]);
     assert(lint_with_unfilled(
         "fn f(a: i64[], b: i64[], c: bool) -> bool { (if (c) { a } else { b }).len() == 0 && a.is_empty() }",
         "is_empty_longhand",
-    )?.shown() == ["emptiness asked the long way — use \"(if (c) { a } else { b }).IsEmpty()\""]);
+    )?.shown() == [
+        "emptiness asked the long way — use \"(if (c) { a } else { b }).is_empty()\"",
+    ]);
 
     // `!= 0`, another number, an operator that is not the builtin one, and a `len` of the
     // file's own are not this.
@@ -85,7 +87,7 @@ pub fn is_empty_longhand(self: Call(callee, args, _, _)) -> LintHit? {
     assert(lint_with_unfilled(
         "fn f(x: i64[]) -> bool { len(x) == 0 && x.is_empty() }",
         "is_empty_longhand",
-    )?.shown() == [`emptiness asked the long way — use "x.IsEmpty()"`]);
+    )?.shown() == [`emptiness asked the long way — use "x.is_empty()"`]);
 
     // A `len` of the file's own is a different function answering a different question, and
     // `is_empty` does not even accept what it takes, so advising it would advise code that does not
@@ -104,11 +106,11 @@ pub fn is_empty_longhand(self: Call(callee, args, _, _)) -> LintHit? {
     assert(lint_with_unfilled(
         "fn f(x: i64[]) -> bool { !x.is_nonempty() && x.is_empty() }",
         "is_empty_longhand",
-    )?.shown() == [`emptiness asked the long way — use "x.IsEmpty()"`]);
+    )?.shown() == [`emptiness asked the long way — use "x.is_empty()"`]);
     assert(lint_with_unfilled(
         "fn f(x: i64[]) -> bool { x.len() == 0 }",
         "is_empty_longhand",
-    )?.shown() == [`emptiness asked the long way — use "x.IsEmpty()"`]);
+    )?.shown() == [`emptiness asked the long way — use "x.is_empty()"`]);
 })
 
 # The receiver of the test the one argument `self` negates, when `callee` is `!` and it is

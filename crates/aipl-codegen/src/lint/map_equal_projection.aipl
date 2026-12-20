@@ -65,19 +65,19 @@ pub fn map_equal_projection(self: Call(callee, arguments, _, _)) -> LintHit? {
 }.test({
     // A comparison with a name, a call and a literal, and the receiver written out.
     assert(lint_with_unfilled("fn f() { xs.map(|x| x == y) }", "map_equal_projection")?.shown() == [
-        `"Map" with a lambda that only compares its argument — write "xs$Equal(...)"`,
+        `"map" with a lambda that only compares its argument — write "xs$equal(...)"`,
     ]);
     assert(lint_with_unfilled(
         "fn f() { xs.map(|x| x == g()) }",
         "map_equal_projection",
     )?.shown() == [
-        `"Map" with a lambda that only compares its argument — write "xs$Equal(...)"`,
+        `"map" with a lambda that only compares its argument — write "xs$equal(...)"`,
     ]);
     assert(lint_with_unfilled(
         "fn f() { g().map(|x| x == 1) }",
         "map_equal_projection",
     )?.shown() == [
-        `"Map" with a lambda that only compares its argument — write "g()$Equal(...)"`,
+        `"map" with a lambda that only compares its argument — write "g()$equal(...)"`,
     ]);
 
     // Not the shape: the parameter on the right, used on both sides, an annotated parameter, a
