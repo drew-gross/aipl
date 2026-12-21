@@ -378,43 +378,20 @@ fn sanity_check_entries(_a: &Artifact, comp: &Compilation) {
     // returns.
     let parsed = comp
         .call_values(
-            "parse_and_partial_load",
+            "parse_and_resolve",
             &[FfiValue::Str("fn f(x: i64) -> i64 { x }\n".to_string())],
         )
         .unwrap();
     let parsed = aipl::ffi_ast::parse_file_from_ffi(&parsed)
-        .unwrap_or_else(|e| panic!("dogfooded parse_and_partial_load did not rebuild: {e:?}"));
+        .unwrap_or_else(|e| panic!("dogfooded parse_and_resolve did not rebuild: {e:?}"));
     assert_eq!(parsed.program.items.len(), 1);
     assert!(parsed.lints.is_empty());
     let refused = comp
-        .call_values(
-            "parse_and_partial_load",
-            &[FfiValue::Str("fn f( {".to_string())],
-        )
+        .call_values("parse_and_resolve", &[FfiValue::Str("fn f( {".to_string())])
         .unwrap();
     assert!(
         aipl::ffi_ast::parse_file_from_ffi(&refused).is_err(),
         "a syntax error must come back as one"
-    );
-
-    // The baking parse: a test's `assert` carries where it is written (`LINE TEXT`), behind the
-    // file's name, which only the loader knows and so is an argument.
-    let baked = comp
-        .call_values(
-            "parse_and_bake",
-            &[
-                FfiValue::Str("fn f() {}.test({ assert(1 == 1); })\n".to_string()),
-                FfiValue::Str("./f.aipl".to_string()),
-            ],
-        )
-        .unwrap();
-    let baked = aipl::ffi_ast::parse_file_from_ffi(&baked)
-        .unwrap_or_else(|e| panic!("dogfooded parse_and_bake did not rebuild: {e:?}"));
-    assert!(baked.lints.is_empty());
-    assert!(
-        format!("{:?}", baked.program).contains("./f.aipl:1 1 == 1"),
-        "a baked assert names its file and line: {:?}",
-        baked.program
     );
 
     // Returns the rustc-style location + caret underline block for a span.

@@ -42,9 +42,9 @@
             <a class="anchor" href="#item-resolve_callees">resolve_callees</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn resolve_callees(self: Program) -&#62; ResolvedProgram</code></pre>
+          <pre class="signature"><code>pub fn resolve_callees(self: Program, implemented: bool = false) -&#62; ResolvedProgram</code></pre>
 
-          <div class="doc"><p><code>self</code> with the <code>callee</code> of each call in it decided.</p></div>
+          <div class="doc"><p><code>self</code> with the <code>callee</code> of each call in it decided. With <code>implemented</code>, an imported builtin is the builtin that runs it: an operator's step or compound form is the plain operator, which is what a reader with no row for the flavor (the Rust side) needs.</p></div>
 
 
 
@@ -102,7 +102,7 @@
             <a class="anchor" href="#item-imported_callees">imported_callees</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn imported_callees(self: Item[]) -&#62; #{str: Callee}</code></pre>
+          <pre class="signature"><code>pub fn imported_callees(self: Item[], implemented: bool = false) -&#62; #{str: Callee}</code></pre>
 
           <div class="doc"><p>What each import from a builtins library brings, by the name the file calls it.</p></div>
 
@@ -244,7 +244,7 @@
             <a class="anchor" href="#item-imported_pairs">imported_pairs</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn imported_pairs(self: Import) -&#62; (str, Callee)[]</code></pre>
+          <pre class="signature"><code>fn imported_pairs(self: Import, implemented: bool) -&#62; (str, Callee)[]</code></pre>
 
           <div class="doc"><p>The builtins <code>self</code> imports, as <code>(local name, callee)</code>.</p></div>
 
@@ -274,7 +274,7 @@
             <a class="anchor" href="#item-imported_pair">imported_pair</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn imported_pair(self: ImportName, library: str) -&#62; (str, Callee)?</code></pre>
+          <pre class="signature"><code>fn imported_pair(self: ImportName, library: str, implemented: bool) -&#62; (str, Callee)?</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 

@@ -45,6 +45,7 @@ import {
     Union,
     User,
     builtin_imported,
+    implemented_by,
 } from "./builtin_table.aipl";
 import {
     ArrayLit,
@@ -145,9 +146,11 @@ variant ResolvedExpr = Expr without (UnresolvedName, UnresolvedCall) throughout
 
 variant ResolvedKind = ExprKind without (UnresolvedName, UnresolvedCall) throughout
 
-# `self` with the `callee` of each call in it decided.
-pub fn resolve_callees(self: Program) -> ResolvedProgram {
-    let imported = self.items.imported_callees();
+# `self` with the `callee` of each call in it decided. With `implemented`, an imported builtin is
+# the builtin that runs it: an operator's step or compound form is the plain operator, which is
+# what a reader with no row for the flavor (the Rust side) needs.
+pub fn resolve_callees(self: Program, implemented: bool = false) -> ResolvedProgram {
+    let imported = self.items.imported_callees(implemented=implemented);
     SuperProgram { items: self.items$resolved_item(imported), doc: self.doc }
 }.test({
     fn called(source: str) -> Callee[]!ParseFailure {
@@ -244,7 +247,7 @@ pub fn resolve_with_every_builtin(self: Program) -> ResolvedProgram {
     let imported = [
         ..named,
         ..operators,
-        ..self.items.collect_arms::<Import>()$imported_pairs().join(),
+        ..self.items.collect_arms::<Import>()$imported_pairs(false).join(),
         ..self.items.own_method_pairs(),
     ].to_dict();
     SuperProgram { items: self.items$resolved_item(imported), doc: self.doc }
@@ -273,7 +276,7 @@ pub fn resolve_with_every_builtin(self: Program) -> ResolvedProgram {
 pub fn resolved_with_builtins(self: Expr, names: str[]) -> ResolvedExpr {
     let imported = names
         .map(|name| ImportName { name, alias: none, span: 0..0 })
-        $imported_pair("builtins")
+        $imported_pair("builtins", false)
         .collect_some()
         .to_dict();
     self.resolved(imported, [])
@@ -286,8 +289,11 @@ pub fn resolved_with_builtins(self: Expr, names: str[]) -> ResolvedExpr {
 })
 
 # What each import from a builtins library brings, by the name the file calls it.
-pub fn imported_callees(self: Item[]) -> #{str: Callee} {
-    [..self.collect_arms::<Import>()$imported_pairs().join(), ..self.own_method_pairs()].to_dict()
+pub fn imported_callees(self: Item[], implemented: bool = false) -> #{str: Callee} {
+    [
+        ..self.collect_arms::<Import>()$imported_pairs(implemented).join(),
+        ..self.own_method_pairs(),
+    ].to_dict()
 }
 
 # The file's own functions that take `self` first, as `(name, callee)`: a call to one can be written
@@ -301,8 +307,14 @@ fn method_pair(self: LoweredFn(Function { sig, name })) -> (str, Callee)? {
 }
 
 # The builtins `self` imports, as `(local name, callee)`.
-fn imported_pairs(self: Import(ImportDecl { names, source })) -> (str, Callee)[] {
-    source.builtin_library().map(|library| names$imported_pair(library).collect_some()).value_or([])
+fn imported_pairs(self: Import(ImportDecl { names, source }), implemented: bool) -> (
+    str,
+    Callee
+)[] {
+    source
+        .builtin_library()
+        .map(|library| names$imported_pair(library, implemented).collect_some())
+        .value_or([])
 }
 
 fn builtin_library(self: ImportSource) -> str? {
@@ -313,9 +325,9 @@ fn builtin_library(self: ImportSource) -> str? {
     }
 }
 
-fn imported_pair(self: ImportName, library: str) -> (str, Callee)? {
+fn imported_pair(self: ImportName, library: str, implemented: bool) -> (str, Callee)? {
     let tag = builtin_imported(library, self.name)?;
-    some((self.local(), Builtin(tag)))
+    some((self.local(), Builtin(if (implemented) { tag.implemented_by() } else { tag })))
 }
 
 variant ResolvedFunction = Function without (UnresolvedName, UnresolvedCall) throughout

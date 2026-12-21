@@ -100,8 +100,8 @@ fn use_counts_counts_function_value_references() {
     );
     assert_eq!(c["dbl"], 1);
     assert_eq!(c["doubler"], 0);
-    // Builtins are counted too (inline candidates). `map` is the call here.
-    assert_eq!(c["map"], 1);
+    // Builtins are counted too (inline candidates), by the name every call to one carries.
+    assert_eq!(c["__builtin_map"], 1);
 }
 
 /// Function names remaining after inlining single-use private functions, with nothing but `main`
@@ -290,12 +290,12 @@ fn inline_keeps_a_try() {
 
 #[test]
 fn use_counts_counts_builtins() {
-    // Builtin calls are counted by their callee name.
+    // Builtin calls are counted by the canonical name of their callee.
     let c = counts(
         "import { print } from builtins;
          fn greet() !prints { print(\"hi\"); print(\"bye\") }",
     );
-    assert_eq!(c["print"], 2);
+    assert_eq!(c["__builtin_print"], 2);
     assert_eq!(c["greet"], 0);
 }
 

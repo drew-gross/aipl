@@ -220,11 +220,6 @@ pub fn set_split_test_sections_hook(f: fn(&str) -> (String, String)) {
 static PARSE_HOOK: std::sync::OnceLock<fn(&str) -> Result<Parsed, Vec<Error>>> =
     std::sync::OnceLock::new();
 
-/// The dogfooded AIPL parser that also bakes `assert` and `trace` with the file's name, installed
-/// by the compiler (via [`set_parse_and_bake_hook`]).
-static PARSE_AND_BAKE_HOOK: std::sync::OnceLock<fn(&str, &str) -> Result<Parsed, Vec<Error>>> =
-    std::sync::OnceLock::new();
-
 /// What a parse returns: the program, and the errors of the lints, which ran on the
 /// program on the AIPL side and have already been squelched by the file's `#[allow]`
 /// markers. A file with any is refused.
@@ -237,17 +232,11 @@ pub struct Parsed {
 }
 
 /// Install the parser. The compiler points this at the dogfooded
-/// `parse_and_partial_load` (`parse_and_partial_load.aipl`), run through the embedding FFI and
+/// `parse_and_resolve` (`parse_and_partial_load.aipl`), run through the embedding FFI and
 /// rebuilt into a `Program` on this side. First install wins (the hook is
 /// process-global).
 pub fn set_parse_hook(f: fn(&str) -> Result<Parsed, Vec<Error>>) {
     let _ = PARSE_HOOK.set(f);
-}
-
-/// Install the parser that bakes (`parse_and_bake` in `parse_and_partial_load.aipl`). First
-/// install wins (the hook is process-global).
-pub fn set_parse_and_bake_hook(f: fn(&str, &str) -> Result<Parsed, Vec<Error>>) {
-    let _ = PARSE_AND_BAKE_HOOK.set(f);
 }
 
 /// Parse `input` — a whole source file, expected-output sections and all — to
@@ -284,14 +273,4 @@ pub fn parse_and_lint(input: &str) -> Result<Parsed, Vec<Error>> {
         .get()
         .expect("parse hook not installed before parsing (call install_parser_hooks)");
     hook(input)
-}
-
-/// [`parse_and_lint`], with each `assert(cond)` and each `trace(expr)` rewritten
-/// into the call that carries where it is written, `label` being the name the file goes by in
-/// that location (`sub/lib.aipl`). The lints read the program as written, before the rewrite.
-pub fn parse_and_bake(input: &str, label: &str) -> Result<Parsed, Vec<Error>> {
-    let hook = PARSE_AND_BAKE_HOOK
-        .get()
-        .expect("parse hook not installed before parsing (call install_parser_hooks)");
-    hook(input, label)
 }

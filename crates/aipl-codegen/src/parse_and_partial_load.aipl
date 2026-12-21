@@ -23,6 +23,7 @@
 
 import { Span, contains, equal as ==, is_empty, len, logical_not as !, map_err } from builtins;
 import { baked } from "./bake.aipl";
+import { Builtin, Len, Local, User, WrappingAdd } from "./builtin_table.aipl";
 import { desugar } from "./desugar.aipl";
 import {
     ParseFailure,
@@ -46,7 +47,7 @@ import { lint } from "./lint/lint.aipl";
 import { FilledHit } from "./lint/lint_hit.aipl";
 import { squelch } from "./lint/squelch.aipl";
 import { promote_type_vars } from "./promote_type_vars.aipl";
-import { resolve_callees } from "./resolve_callees.aipl";
+import { callees_called, resolve_callees } from "./resolve_callees.aipl";
 
 # A file as far as the loader has been ported: the program, and the lint errors it
 # has: the hits no `#[allow]` squelches, and the markers that squelch nothing.
@@ -138,6 +139,29 @@ pub fn parse_and_partial_load(src: str) -> PartialLoad!ParseFailure {
     // A top-level `test({ .. })` leaves only the function its block is.
     let standalone = parse_and_partial_load("test({ assert(true); })")?;
     assert(standalone.program.items$item_name() == ["__test$__test_block_1"]);
+})
+
+# `parse_and_partial_load` as the Rust side reads it: every call in the program says what it is to,
+# so nothing on that side has to decide that from the name it was written with.
+pub fn parse_and_resolve(src: str) -> PartialLoad!ParseFailure {
+    let load = parse_and_partial_load(src)?;
+    ok(PartialLoad { ..load, program: load.program.resolve_callees(implemented=true) })
+}.test({
+    // A call to a builtin imported under another name is to that builtin, one to the file's own
+    // function is to it, and a call through a local that holds a function says so.
+    let PartialLoad { program } = parse_and_resolve("""
+        import { len as size } from builtins;
+        fn f() -> u64 { size([1]) }
+        fn g(h: (i64) -> i64) -> i64 { h(f()) }
+    """)?;
+    assert(program.items.callees_called() == [Builtin(Len), Local("h"), User("f", false)]);
+
+    // A builtin that only runs another's implementation is that other builtin.
+    let PartialLoad { program } = parse_and_resolve("""
+        import { wrapping_increment as ++, wrapping_add as + } from builtins;
+        fn f(mut n: i64) { set n++; }
+    """)?;
+    assert(program.items.callees_called() == [Builtin(WrappingAdd)]);
 })
 
 # `parse_and_partial_load`, then the baking of `assert` and `trace` with the name the file goes by,

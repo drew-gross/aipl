@@ -120,6 +120,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  when identifiers are created, instead of using counts that have to be threaded through, assign each file a key at a place where all files are known, and use the key for identifiers
   vec$equal(val) should work (stutters less)
   UPPERCASE_LETTERS and LOWERCASE_LETTERS should be builtin, and sets (currently CAPITALS and SMALL in lint_hit)
   is_screaming_snake_case should use any somehow (needs to work on strings many?)

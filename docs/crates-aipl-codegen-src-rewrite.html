@@ -183,6 +183,38 @@
 
 
 
+        <section class="item" id="item-CANONICAL_BUILTINS">
+          <h3>
+            <a class="anchor" href="#item-CANONICAL_BUILTINS">CANONICAL_BUILTINS</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let CANONICAL_BUILTINS: #{str: BuiltinTag} = TAGGED_ENTRIES
+    .map(|TaggedEntry { tag, entry }| (entry.canonical_text(), tag.implemented_by()))
+    .to_dict()</code></pre>
+
+          <div class="doc"><p>Every builtin by the text a call to it carries, the one that runs it standing for an operator's step or compound form. A constant, so it is built once.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-global_callee">
+          <h3>
+            <a class="anchor" href="#item-global_callee">global_callee</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn global_callee(self: str) -&#62; Callee</code></pre>
+
+          <div class="doc"><p>What a call to the global function <code>self</code> is to: the builtin the text names, or else the function of that name.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-resolved_name">
           <h3>
             <a class="anchor" href="#item-resolved_name">resolved_name</a>
@@ -338,7 +370,7 @@
             <a class="anchor" href="#item-qualifier">qualifier</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn qualifier(__spat$16215: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
+          <pre class="signature"><code>fn qualifier(__spat$17092: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
 
           <div class="doc"><p>The variant a bare <code>V</code> names, if <code>V.member</code> is one of its cases and <code>V</code> is not a local.</p></div>
 

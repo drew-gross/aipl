@@ -28,7 +28,8 @@ import {
     value_or,
 } from builtins;
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
-import { Expr, UnresolvedCall, UnresolvedName, descendants, map_subexprs } from "./expr.aipl";
+import { User } from "./builtin_table.aipl";
+import { Call, Expr, UnresolvedName, descendants, map_subexprs } from "./expr.aipl";
 import { filled_type_defaults } from "./fill_type_defaults.aipl";
 import {
     Const,
@@ -304,7 +305,10 @@ fn substitute_constants(self: DeclaredItem[]) -> Substituted {
             continue;
         };
         let initializer = name.constant_initializer_name();
-        set values.insert_key(name, Expr { ..value, kind: UnresolvedCall(initializer, [], false) });
+        set values.insert_key(
+            name,
+            Expr { ..value, kind: Call(User(initializer, false), [], name=some(initializer)) },
+        );
         set initializers.push(LoweredFn(Function {
             name: SpanStr { ..constant_name, text: initializer },
             visibility: Private,

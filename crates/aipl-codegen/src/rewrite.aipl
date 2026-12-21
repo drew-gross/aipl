@@ -22,6 +22,7 @@ import {
     push,
     reject_arms,
     split,
+    to_dict,
     value_or,
     wrapping_sub as -,
 } from builtins;
@@ -49,6 +50,8 @@ import {
     Local,
     SaturatingDivide,
     Some,
+    TAGGED_ENTRIES,
+    TaggedEntry,
     User,
     WrappingAdd,
     Written,
@@ -234,10 +237,29 @@ fn callee_of(self: Resolve, name: str) -> Callee {
             some(tag) => Builtin(tag),
             none => User(operator, false),
         },
-        some(Named(global)) => User(global, false),
-        none => name.reserved_callee().value_or(User(name, false)),
+        some(Named(global)) => global.global_callee(),
+        none => name.reserved_callee().value_or(name.global_callee()),
     }
 }
+
+# Every builtin by the text a call to it carries, the one that runs it standing for an operator's
+# step or compound form. A constant, so it is built once.
+let CANONICAL_BUILTINS: #{str: BuiltinTag} = TAGGED_ENTRIES
+    .map(|TaggedEntry { tag, entry }| (entry.canonical_text(), tag.implemented_by()))
+    .to_dict();
+
+# What a call to the global function `self` is to: the builtin the text names, or else the function
+# of that name.
+fn global_callee(self: str) -> Callee {
+    match (CANONICAL_BUILTINS.get(self)) {
+        some(tag) => Builtin(tag),
+        none => User(self, false),
+    }
+}.test({
+    assert("__builtin_len".global_callee() == Builtin(Len));
+    assert("__builtin_wrapping_increment".global_callee() == Builtin(WrappingAdd));
+    assert("__m3__len".global_callee() == User("__m3__len", false));
+})
 
 # The name `self` stands for, or itself when the file cannot use it.
 fn resolved_name(self: Resolve, name: str) -> str { self.global(name).value_or(name) }

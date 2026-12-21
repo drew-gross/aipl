@@ -897,25 +897,17 @@ fn pattern_element(v: &FfiValue) -> R<ast::Expr> {
     Ok(ast::Expr::new(kind, span(field(v, "span")?)?))
 }
 
-/// What a call is to. A call a file wrote has the name it wrote, which is resolved here; one the
-/// compiler made of another form has no name, and is to the function its callee case says.
-fn call_callee(name: Option<String>, callee: &FfiValue) -> R<ast::Callee> {
-    match name {
-        // A call through a local that holds a function says so in its callee.
-        Some(written) => match variant(callee)? {
-            ("Local", _) => Ok(ast::Callee::Local(written)),
-            _ => Ok(ast::Callee::resolve(written)),
-        },
-        None => match variant(callee)? {
-            // A function by the name it has in the merged program, and a local that holds one.
-            ("User", payload) => Ok(ast::Callee::User(text(at(payload, 0, "User")?)?)),
-            ("Local", payload) => Ok(ast::Callee::Local(text(at(payload, 0, "Local")?)?)),
-            _ => {
-                let case = callee_case(callee)?;
-                ast::Callee::from_case_name(case)
-                    .ok_or_else(|| format!("a synthesized call to {case}, which is no function"))
-            }
-        },
+/// What a call is to, as its callee case says: a builtin, a function by the name it has in the
+/// program, a local that holds one, or one of the names the language reserves.
+fn call_callee(callee: &FfiValue) -> R<ast::Callee> {
+    match variant(callee)? {
+        ("User", payload) => Ok(ast::Callee::User(text(at(payload, 0, "User")?)?)),
+        ("Local", payload) => Ok(ast::Callee::Local(text(at(payload, 0, "Local")?)?)),
+        _ => {
+            let case = callee_case(callee)?;
+            ast::Callee::from_case_name(case)
+                .ok_or_else(|| format!("a call to {case}, which is no function"))
+        }
     }
 }
 
@@ -928,34 +920,30 @@ mod tests {
     }
 
     #[test]
-    fn a_call_with_no_written_name_is_to_the_function_its_callee_names() {
+    fn a_call_is_to_the_function_its_callee_names() {
         let user = case(
             "User",
             vec![FfiValue::Str("__m3__f".into()), FfiValue::Int(1)],
         );
         assert_eq!(
-            call_callee(None, &user).unwrap(),
+            call_callee(&user).unwrap(),
             ast::Callee::User("__m3__f".into())
         );
         let local = case("Local", vec![FfiValue::Str("f".into())]);
-        assert_eq!(
-            call_callee(None, &local).unwrap(),
-            ast::Callee::Local("f".into())
-        );
+        assert_eq!(call_callee(&local).unwrap(), ast::Callee::Local("f".into()));
         let builtin = case("Builtin", vec![case("Len", vec![])]);
-        assert_eq!(call_callee(None, &builtin).unwrap(), ast::Callee::Len);
+        assert_eq!(call_callee(&builtin).unwrap(), ast::Callee::Len);
         assert_eq!(
-            call_callee(None, &case("Some", vec![])).unwrap(),
+            call_callee(&case("Some", vec![])).unwrap(),
             ast::Callee::Some
         );
     }
 }
 
-/// A `Call`'s slots as `(name, args, method_style, callee)`; the AIPL case holds them as
-/// `(callee, args, name, method_style)`.
-fn call_slots(payload: &[FfiValue]) -> R<(Option<String>, &FfiValue, &FfiValue, &FfiValue)> {
+/// A `Call`'s slots as `(args, method_style, callee)`; the AIPL case holds them as
+/// `(callee, args, name, method_style)`, and the name it was written with is not read here.
+fn call_slots(payload: &[FfiValue]) -> R<(&FfiValue, &FfiValue, &FfiValue)> {
     Ok((
-        maybe(at(payload, 2, "Call")?, text)?,
         at(payload, 1, "Call")?,
         at(payload, 3, "Call")?,
         at(payload, 0, "Call")?,
@@ -974,20 +962,9 @@ fn expr_kind(v: &FfiValue) -> R<ast::ExprKind> {
         "Str" => K::Str(name(0)?),
         "Char" => K::Char(byte(at(payload, 0, case)?)?),
         "Ident" | "UnresolvedName" => K::Ident(name(0)?),
-        // A call a file wrote, before `resolve_callees` decides what it is to: it is resolved by
-        // its name here, as a `Call` with a `Spelled` name is.
-        "UnresolvedCall" => K::Call(
-            ast::Callee::resolve(name(0)?),
-            each(at(payload, 1, case)?, expr)?,
-            flag(at(payload, 2, case)?)?,
-        ),
         "Call" => {
-            let (written, args, method_style, callee) = call_slots(payload)?;
-            K::Call(
-                call_callee(written, callee)?,
-                each(args, expr)?,
-                flag(method_style)?,
-            )
+            let (args, method_style, callee) = call_slots(payload)?;
+            K::Call(call_callee(callee)?, each(args, expr)?, flag(method_style)?)
         }
         "If" => K::If(sub(0)?, sub(1)?, sub(2)?),
         "Construct" => K::Construct(name(0)?, each(at(payload, 1, case)?, field_init)?),

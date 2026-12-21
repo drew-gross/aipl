@@ -2403,8 +2403,7 @@ pub const DOGFOOD_ENTRIES: &[&str] = &[
     "find_files",
     "companion_files",
     "parse_spec",
-    "parse_and_partial_load",
-    "parse_and_bake",
+    "parse_and_resolve",
     "load_program",
     "test_fn_name",
     "format_source",
@@ -2840,7 +2839,7 @@ pub struct SpecFields {
 /// FFI. `none` maps to `None`, `some(span.clone())` to `Some(span.clone())` — no sentinel. No
 /// native fallback; panics if it can't be built or called.
 /// The parser hook (see [`install_parser_hooks`]): a whole source file to its
-/// `Program` and `#[allow]` spans, through the dogfooded `parse_and_partial_load`
+/// `Program` and `#[allow]` spans, through the dogfooded `parse_and_resolve`
 /// (`parse_and_partial_load.aipl`) and the bridge in [`ffi_ast`] that rebuilds the
 /// marshalled AST on this side. A parse failure comes back as the error it was;
 /// a value that does not have the declared shape is a panic, since that is the
@@ -2852,24 +2851,7 @@ const PARSE_RED_ZONE: usize = 8 * 1024 * 1024;
 const PARSE_SEGMENT: usize = 64 * 1024 * 1024;
 
 fn parse_file(src: &str) -> Result<aipl_parser::Parsed, Vec<aipl_syntax::Error>> {
-    parse_entry(
-        "parse_and_partial_load",
-        vec![FfiValue::Str(src.to_string())],
-    )
-}
-
-/// [`parse_file`], with `assert` and `trace` baked under the file name `label`.
-fn parse_file_baked(
-    src: &str,
-    label: &str,
-) -> Result<aipl_parser::Parsed, Vec<aipl_syntax::Error>> {
-    parse_entry(
-        "parse_and_bake",
-        vec![
-            FfiValue::Str(src.to_string()),
-            FfiValue::Str(label.to_string()),
-        ],
-    )
+    parse_entry("parse_and_resolve", vec![FfiValue::Str(src.to_string())])
 }
 
 fn parse_entry(
@@ -3298,7 +3280,6 @@ pub fn install_parser_hooks() {
     aipl_parser::set_split_test_sections_hook(split_test_sections);
     aipl_parser::set_companion_files_hook(companion_files);
     aipl_parser::set_parse_hook(parse_file);
-    aipl_parser::set_parse_and_bake_hook(parse_file_baked);
     aipl_parser::set_token_scopes_hook(marshal_token_scopes);
     aipl_syntax::set_caret_block_hook(caret_block);
     aipl_syntax::set_int_fits_hook(int_fits);
