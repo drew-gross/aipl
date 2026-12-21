@@ -199,7 +199,7 @@
             <a class="anchor" href="#item-core_with_kind">core_with_kind</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn core_with_kind(__spat$18899: Expr, kind: CoreKind) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn core_with_kind(__spat$19018: Expr, kind: CoreKind) -&#62; CoreExpr</code></pre>
 
           <div class="doc"><p><code>base</code> with another kind: its spans and source stay.</p></div>
 
@@ -246,7 +246,7 @@
           </h3>
           <pre class="signature"><code>fn bound_only(self: Found) -&#62; Found</code></pre>
 
-          <div class="doc"><p><code>self</code> with the fields bound to <code>_</code> dropped: they are not read.</p></div>
+          <div class="doc"><p><code>self</code> with the entries bound to <code>_</code> dropped: their fields are not read.</p></div>
 
 
 
@@ -254,14 +254,14 @@
 
 
 
-        <section class="item" id="item-NOWHERE">
+        <section class="item" id="item-placed_entries">
           <h3>
-            <a class="anchor" href="#item-NOWHERE">NOWHERE</a>
-            <span class="kind kind-const">let</span>
+            <a class="anchor" href="#item-placed_entries">placed_entries</a>
+            <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>let NOWHERE: WrittenName = WrittenName { text: &#34;&#34;, span: 0..0 }</code></pre>
+          <pre class="signature"><code>fn placed_entries(fields: str[], names: str[], written: AliasableEntry[]) -&#62; AliasableEntry[]</code></pre>
 
-          <div class="doc"><p>A name that is written nowhere.</p></div>
+          <div class="doc"><p>The entries a struct pattern's <code>fields</code> and the <code>names</code> it binds them as make, each placed where <code>written</code> has the entry at the same position.</p></div>
 
 
 
@@ -433,7 +433,7 @@
             <a class="anchor" href="#item-projected">projected</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn projected(__cpat$26617: Projection, span: Span, name_span: Span) -&#62; ExprKind without Projection</code></pre>
+          <pre class="signature"><code>fn projected(__cpat$26576: Projection, span: Span, name_span: Span) -&#62; ExprKind without Projection</code></pre>
 
           <div class="doc"><p>What <code>receiver$name</code> and <code>receiver$name(args)</code> mean: <code>receiver.map(|e| e.name)</code> and <code>receiver.map(|e| e.name(args))</code>, a field read when <code>args</code> is <code>none</code> and a method call when it is <code>some</code>. <code>e</code> sits where the projection's name is written so an error about it points at the name. The element's name has a <code>$</code> in it, so no source can spell it and an argument can never mean it by accident; it carries the projection's span, so no two projections of a function name their element alike.</p><p>Only the projection itself is rewritten: the receiver and the arguments are as written, and <code>lowered_expr</code> lowers them with every other child.</p></div>
 
@@ -581,7 +581,7 @@
             <a class="anchor" href="#item-bind_fields_mut">bind_fields_mut</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn bind_fields_mut(names: str[], tmp: str, span: Span, rest: CoreExpr, fields: str[], mutable: bool, __spat$33341: WrittenStruct) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn bind_fields_mut(tmp: str, span: Span, rest: CoreExpr, entries: AliasableEntry[], mutable: bool) -&#62; CoreExpr</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -686,7 +686,7 @@
             <a class="anchor" href="#item-destructure_struct">destructure_struct</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn destructure_struct(struct_name: str, fields: str[], names: str[], value: CoreExpr, span: Span, acc: CoreExpr, mutable: bool, tmp: str, spelled: WrittenStruct) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn destructure_struct(struct_name: str, entries: AliasableEntry[], value: CoreExpr, span: Span, acc: CoreExpr, mutable: bool, tmp: str) -&#62; CoreExpr</code></pre>
 
           <div class="doc"><p><code>let T { a, b } = value; rest</code> and its <code>mut</code> twin, as nested bindings. The scrutinee stays an immutable <code>let</code> either way — it is read once per field and never written through — and carries the pattern's type as its annotation, which is what makes the type name mean something rather than decorate the line. The <code>__spat$</code> prefix is <code>aipl_syntax::DESTRUCTURE_BASE_PREFIX</code>, which is how the checker knows to report a mismatch as the destructuring it was.</p></div>
 
@@ -701,7 +701,7 @@
             <a class="anchor" href="#item-bind_one_param">bind_one_param</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn bind_one_param(__spat$38868: Param, body: CoreExpr) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn bind_one_param(__spat$38475: Param, body: CoreExpr) -&#62; CoreExpr</code></pre>
 
           <div class="doc"><p>A destructured parameter's bindings in front of <code>body</code>: the case's payload, or the struct's fields, read off the parameter itself. Folded from the right by the caller so they come out in source order.</p></div>
 

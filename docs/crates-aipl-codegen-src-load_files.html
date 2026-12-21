@@ -283,14 +283,14 @@
 
           <ul class="cases">
 
-            <li id="item-FromFile"><code>FromFile(names: ImportName[], target: str, written: str, span: Span)</code>
+            <li id="item-FromFile"><code>FromFile(names: AliasableEntry[], target: str, written: str, span: Span)</code>
 
               <div class="doc"><p>From another file: <code>target</code> is its path, resolved against the importing file, and <code>written</code> is the path as the importer wrote it.</p></div>
 
 
             </li>
 
-            <li id="item-FromLibrary"><code>FromLibrary(names: ImportName[], library: str, span: Span)</code>
+            <li id="item-FromLibrary"><code>FromLibrary(names: AliasableEntry[], library: str, span: Span)</code>
 
               <div class="doc"><p>From a builtin library (<code>builtins</code>, <code>json</code>).</p></div>
 

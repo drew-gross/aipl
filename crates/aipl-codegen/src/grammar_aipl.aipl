@@ -232,6 +232,7 @@ import { desugar, desugared } from "./desugar.aipl";
 import { Doc, print } from "./doc.aipl";
 import {
     Alias,
+    AliasableEntry,
     ArrayLit,
     Assign,
     Binding,
@@ -281,6 +282,7 @@ import {
     While,
     WrittenNames,
     at,
+    bound,
     join_spans,
     named_at,
     show_expr,
@@ -307,7 +309,6 @@ import {
     Function,
     Import as ItemImport,
     ImportDecl,
-    ImportName,
     Library,
     One,
     OneOrMore,
@@ -2652,40 +2653,39 @@ fn lower_block_tail(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # by its fields for `let T { x, y }`.
 fn binder_names(toks: str[]) -> str[] { toks.filter(|w| !BINDER_PUNCT.contains(w)) }
 
-# The fields a struct pattern reads and the names it binds them as, in order —
-# read off the tokens of its braces, which start at `first`. `x` binds `x` and
-# `x as px` binds `px`; either way the field is the one written first.
+# The entries a struct pattern's braces write, in order — read off the tokens of its braces, which
+# start at `first`, with the span of each token in `spans` (a name past the end of `spans` has no
+# place). `x` is the entry `x` and `x as px` is the entry `x` renamed `px`; either way the field is
+# the one written first.
 #
 # Told apart by the `as` after a field rather than by counting: a field may
 # itself be called `as` (`{ as }` and `{ as as a }` both read as written), because
 # what decides is the token that *follows* it.
-struct FieldBinders { fields: str[], names: str[] }
-
-fn field_binders_of(toks: str[], first: u64) -> FieldBinders {
-    mut fields: str[] = [];
-    mut names: str[] = [];
-    mut rest = toks[first..];
-    while (rest.first() != some("}") && rest.is_nonempty()) {
-        match (rest) {
-            [field, "as", name, ..] => {
-                set fields.push(field);
-                set names.push(name);
-                set rest = rest[3..];
-            },
-            [field, ..] => {
-                set fields.push(field);
-                set names.push(field);
-                set rest = rest[1..];
-            },
-            _ => {},
+fn field_binders_of(toks: str[], spans: Span[], first: u64) -> AliasableEntry[] {
+    mut entries: AliasableEntry[] = [];
+    mut at = first;
+    while (toks[at] != some("}") && toks[at].is_some()) {
+        let name = SpanStr { text: toks[at].value_or(""), span: spans[at].value_or(0..0) };
+        if (toks[at + 1] == some("as") && toks[at + 2].is_some()) {
+            set entries.push(AliasableEntry {
+                name,
+                alias: some(SpanStr {
+                    text: toks[at + 2].value_or(""),
+                    span: spans[at + 2].value_or(0..0),
+                }),
+            });
+            set at += 3;
+        } else {
+            set entries.push(AliasableEntry { name, alias: none });
+            set at++;
         };
-        if (rest.first() == some(",")) { set rest = rest[1..]; };
+        if (toks[at] == some(",")) { set at++; };
     }
-    FieldBinders { fields, names }
+    entries
 }.test({
     fn binders(src: str) -> (str[], str[]) {
-        let FieldBinders { fields, names } = field_binders_of(src.split(" "), 0);
-        (fields, names)
+        let entries = field_binders_of(src.split(" "), [], 0);
+        (entries$name$text, entries$bound()$text)
     }
     assert(binders("x , y }") == (["x", "y"], ["x", "y"]));
     assert(binders("x as a , y }") == (["x", "y"], ["a", "y"]));
@@ -2696,6 +2696,10 @@ fn field_binders_of(toks: str[], first: u64) -> FieldBinders {
     assert(binders("x as as }") == (["x"], ["as"]));
     // Nothing past the closing brace is read.
     assert(binders("x } = v ;") == (["x"], ["x"]));
+    // Each name keeps the place of the token it was read from.
+    let entries = field_binders_of(["x", "as", "a", "}"], [3..4, 5..7, 8..9, 10..11], 0);
+    assert(entries$name$span == [3..4]);
+    assert(entries$bound()$span == [8..9]);
 })
 
 let BINDER_PUNCT: str[] = ["let", "mut", "for", "(", ")", "{", "}", ",", "=", ";", ":"];
@@ -2747,7 +2751,13 @@ fn lower_binding(src: str, node: Parts, kids: Ast[], mutable: bool) -> Ast!Parse
     // `let p: T { x, y } = e;` and `let p: Wrap(inner) = e;` — the name is the whole value,
     // which is taken apart as well.
     if (toks[2] == some(":")) {
-        if (let some(WrittenBinding { binding, type_at }) = written_binding(toks, 1, kids, sp)?) {
+        if (let some(WrittenBinding { binding, type_at }) = written_binding(
+            toks,
+            node.tokens,
+            1,
+            kids,
+            sp,
+        )?) {
             let value = kid_expr(kids, kids.len() - 1, sp)?;
             let spelled = written_in(node, src, type_at, "=", false);
             return ok(AStmt(SLetDestructure(binding, value, value.span, spelled)));
@@ -2812,8 +2822,7 @@ fn lower_binding(src: str, node: Parts, kids: Ast[], mutable: bool) -> Ast!Parse
         // `let T { x, y as py } = e;` — the struct name, then the braces.
         [_, struct_name, "{", ..] => {
             let value = kid_expr(kids, 0, sp)?;
-            let FieldBinders { fields, names } = field_binders_of(toks, 3);
-            let pattern = ByStruct(struct_name, fields, names, mutable);
+            let pattern = ByStruct(struct_name, field_binders_of(toks, node.tokens, 3), mutable);
             ok(AStmt(SLetDestructure(pattern, value, value.span, spelled)))
         },
         // `let x: T = e;` — the annotation is a child, so it comes before the value.
@@ -3084,7 +3093,13 @@ fn lower_for_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 
     // `for (let Import(decl) : xs)`, `for (let T { x, y as b } : xs)` and
     // `for (let p: T { x } : xs)`, each with or without the index.
-    if (let some(WrittenBinding { binding, type_at }) = written_binding(toks, at, kids, sp)?) {
+    if (let some(WrittenBinding { binding, type_at }) = written_binding(
+        toks,
+        node.tokens,
+        at,
+        kids,
+        sp,
+    )?) {
         let spelled = written_in(node, src, type_at, ":", false);
         return ok(AStmt(for_destructure(binding, index, iterable, body, spelled)));
     };
@@ -3575,8 +3590,8 @@ fn lower_pattern(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             };
             if (let some(n) = head.int_parse()) { return ok(APat(PatInt(n))); };
             if (toks[1] == some("{")) {
-                let FieldBinders { fields, names } = field_binders_of(toks, 2);
-                return ok(APat(PatStruct(head, fields, names)));
+                let entries = field_binders_of(toks, node.tokens, 2);
+                return ok(APat(PatStruct(head, entries$name$text, entries$bound()$text)));
             };
             let name = qualified_name(toks, head);
             if (kids.is_empty()) {
@@ -3624,7 +3639,7 @@ fn as_import(v: Ast, span: Span) -> ImportDecl!ParseError {
     err(wrong_kind("an import", v, span))
 }
 
-fn as_import_name(v: Ast, span: Span) -> ImportName!ParseError {
+fn as_import_name(v: Ast, span: Span) -> AliasableEntry!ParseError {
     if (let AImportName(n) = v) { return ok(n); };
     err(wrong_kind("an imported name", v, span))
 }
@@ -3964,15 +3979,22 @@ fn lower_import_name(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let name_span = node.first_tok(node.tok_span());
     match (node.own_texts(src)) {
         // `a as b` spells the alias as a token...
-        [name, "as", alias, ..] => {
-            ok(AImportName(ImportName { name, alias: some(alias), span: name_span }))
-        },
+        [name, "as", alias, ..] => ok(AImportName(AliasableEntry {
+            name: SpanStr { text: name, span: name_span },
+            alias: some(SpanStr { text: alias, span: node.tokens[2].value_or(sp) }),
+        })),
         // ...and `a as +` as the `operator` production, which is a child.
-        [name, "as"] => {
-            let alias = as_name(kid(kids, 0, sp)?, sp)?;
-            ok(AImportName(ImportName { name, alias: some(alias), span: name_span }))
-        },
-        [name, ..] => ok(AImportName(ImportName { name, alias: none, span: name_span })),
+        [name, "as"] => ok(AImportName(AliasableEntry {
+            name: SpanStr { text: name, span: name_span },
+            alias: some(SpanStr {
+                text: as_name(kid(kids, 0, sp)?, sp)?,
+                span: sub_span(node.children, 0, sp),
+            }),
+        })),
+        [name, ..] => ok(AImportName(AliasableEntry {
+            name: SpanStr { text: name, span: name_span },
+            alias: none,
+        })),
         _ => err(ParseError { message: "an import name matched no token", span: sp }),
     }
 }
@@ -4065,6 +4087,7 @@ fn pattern_param(src: str, node: Parts, kids: Ast[], sp: Span) -> Param?!ParseEr
     };
     let some(WrittenBinding { binding, type_name, type_at }) = written_binding(
         toks,
+        node.tokens,
         0,
         kids,
         sp,
@@ -4095,11 +4118,12 @@ fn generic_pattern_param(
 ) -> Param!ParseError {
     let toks = node.own_texts(src);
     let type_name = toks[type_at].value_or("");
-    let FieldBinders { fields, names } = field_binders_of(
+    let entries = field_binders_of(
         toks,
+        node.tokens,
         toks.find_index(|tok| tok == "{").value_or(0) + 1,
     );
-    let binding = ByStruct(type_name, fields, names, false);
+    let binding = ByStruct(type_name, entries, false);
     ok(Param {
         binding: if (type_at == 0) { binding } else { Alias(toks[0].value_or(""), binding) },
         ty: TyGeneric(type_name, kids.try_map(|k| as_ty(k, sp))?),
@@ -4133,22 +4157,25 @@ struct WrittenBinding { binding: Binding, type_name: str, type_at: u64 }
 # The binding written from token `at`: `T { x, y }` or `Case(x, y)`, or a name bound to
 # one of them, `p: T { x, y }`. `none` when the tokens there are neither, as for a plain
 # name, a tuple or an annotation. A case's payload is the first child.
-fn written_binding(toks: str[], at: u64, kids: Ast[], sp: Span) -> WrittenBinding?!ParseError {
+fn written_binding(
+    toks: str[],
+    spans: Span[],
+    at: u64,
+    kids: Ast[],
+    sp: Span,
+) -> WrittenBinding?!ParseError {
     if (toks[at + 1] == some(":")) {
-        let some(inner) = written_binding(toks, at + 2, kids, sp)? else { return ok(none); };
+        let some(inner) = written_binding(toks, spans, at + 2, kids, sp)? else { return ok(none); };
         let name = toks[at].value_or("");
         return ok(some(WrittenBinding { ..inner, binding: Alias(name, inner.binding) }));
     };
     let type_name = toks[at].value_or("");
     match (toks[at + 1].value_or("")) {
-        "{" => {
-            let FieldBinders { fields, names } = field_binders_of(toks, at + 2);
-            ok(some(WrittenBinding {
-                binding: ByStruct(type_name, fields, names, false),
-                type_name,
-                type_at: at,
-            }))
-        },
+        "{" => ok(some(WrittenBinding {
+            binding: ByStruct(type_name, field_binders_of(toks, spans, at + 2), false),
+            type_name,
+            type_at: at,
+        })),
         "(" => {
             let binding = case_pattern(type_name, kid(kids, 0, sp)?, sp)?.as_binding();
             ok(some(WrittenBinding { binding, type_name, type_at: at }))

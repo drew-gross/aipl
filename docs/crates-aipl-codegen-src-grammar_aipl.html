@@ -829,7 +829,7 @@
             <a class="anchor" href="#item-matches_expr">matches_expr</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn matches_expr(__spat$79153: Parts, kids: Ast[], src: str, tsp: Span, sp: Span) -&#62; Expr!ParseError</code></pre>
+          <pre class="signature"><code>fn matches_expr(__spat$79168: Parts, kids: Ast[], src: str, tsp: Span, sp: Span) -&#62; Expr!ParseError</code></pre>
 
           <div class="doc"><p><code>matches (e) { P | Q }</code>: the scrutinee, and one arm per alternative with <code>true</code> for its body. The <code>false</code> of the other cases is <code>desugar.aipl</code>'s to add. An alternative binds no name, since nothing reads it: it says <code>..</code> or <code>_</code> for what it does not care about.</p></div>
 
@@ -889,7 +889,7 @@
             <a class="anchor" href="#item-shim_head">shim_head</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn shim_head(src: str, __spat$82080: Parts, sp: Span) -&#62; ShimHead!ParseError</code></pre>
+          <pre class="signature"><code>fn shim_head(src: str, __spat$82095: Parts, sp: Span) -&#62; ShimHead!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -1398,29 +1398,14 @@ shim random seeded_with_clock() { body }
 
 
 
-        <section class="item" id="item-FieldBinders">
-          <h3>
-            <a class="anchor" href="#item-FieldBinders">FieldBinders</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct FieldBinders</code></pre>
-
-          <div class="doc"><p>The fields a struct pattern reads and the names it binds them as, in order — read off the tokens of its braces, which start at <code>first</code>. <code>x</code> binds <code>x</code> and <code>x as px</code> binds <code>px</code>; either way the field is the one written first.</p><p>Told apart by the <code>as</code> after a field rather than by counting: a field may itself be called <code>as</code> (<code>{ as }</code> and <code>{ as as a }</code> both read as written), because what decides is the token that <em>follows</em> it.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-field_binders_of">
           <h3>
             <a class="anchor" href="#item-field_binders_of">field_binders_of</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn field_binders_of(toks: str[], first: u64) -&#62; FieldBinders</code></pre>
+          <pre class="signature"><code>fn field_binders_of(toks: str[], spans: Span[], first: u64) -&#62; AliasableEntry[]</code></pre>
 
-          <p class="undocumented">Undocumented.</p>
+          <div class="doc"><p>The entries a struct pattern's braces write, in order — read off the tokens of its braces, which start at <code>first</code>, with the span of each token in <code>spans</code> (a name past the end of <code>spans</code> has no place). <code>x</code> is the entry <code>x</code> and <code>x as px</code> is the entry <code>x</code> renamed <code>px</code>; either way the field is the one written first.</p><p>Told apart by the <code>as</code> after a field rather than by counting: a field may itself be called <code>as</code> (<code>{ as }</code> and <code>{ as as a }</code> both read as written), because what decides is the token that <em>follows</em> it.</p></div>
 
 
 
@@ -1617,7 +1602,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-is_plain_index">is_plain_index</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn is_plain_index(__spat$125034: Expr) -&#62; bool</code></pre>
+          <pre class="signature"><code>fn is_plain_index(__spat$125485: Expr) -&#62; bool</code></pre>
 
           <div class="doc"><p>Whether <code>e</code> is cheap and pure enough to read more than once.</p></div>
 
@@ -1962,14 +1947,14 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-written_in">written_in</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn written_in(__spat$142340: Parts, src: str, skip: u64, stop: str, bare_is_case: bool) -&#62; WrittenNames</code></pre>
+          <pre class="signature"><code>fn written_in(__spat$142851: Parts, src: str, skip: u64, stop: str, bare_is_case: bool) -&#62; WrittenNames</code></pre>
 
           <div class="doc"><p>The names written in the tokens of <code>node</code> after its first <code>skip</code> and before the first <code>stop</code>.</p></div>
 
 
           <ul class="slots">
 
-            <li><code>__spat$142340: Parts</code>
+            <li><code>__spat$142851: Parts</code>
 
             </li>
 
@@ -2190,7 +2175,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-as_import_name">as_import_name</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_import_name(v: Ast, span: Span) -&#62; ImportName!ParseError</code></pre>
+          <pre class="signature"><code>fn as_import_name(v: Ast, span: Span) -&#62; AliasableEntry!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -2658,7 +2643,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-written_binding">written_binding</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn written_binding(toks: str[], at: u64, kids: Ast[], sp: Span) -&#62; WrittenBinding?!ParseError</code></pre>
+          <pre class="signature"><code>fn written_binding(toks: str[], spans: Span[], at: u64, kids: Ast[], sp: Span) -&#62; WrittenBinding?!ParseError</code></pre>
 
           <div class="doc"><p>The binding written from token <code>at</code>: <code>T { x, y }</code> or <code>Case(x, y)</code>, or a name bound to one of them, <code>p: T { x, y }</code>. <code>none</code> when the tokens there are neither, as for a plain name, a tuple or an annotation. A case's payload is the first child.</p></div>
 
@@ -2988,7 +2973,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-doc_lines_between">doc_lines_between</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$191226: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
+          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$191976: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
 
           <div class="doc"><p>The <code># ..</code> lines among <code>node</code>'s own tokens that start in <code>lo..hi</code>.</p></div>
 
@@ -2999,7 +2984,7 @@ if (let some(..) = target[__iset$N]) {
 
             </li>
 
-            <li><code>__spat$191226: Parts</code>
+            <li><code>__spat$191976: Parts</code>
 
             </li>
 

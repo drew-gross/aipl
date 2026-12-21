@@ -110,6 +110,7 @@ import {
     MatchArm,
     Name,
     Read,
+    bound,
     descendants_of_kind,
     field_reads,
 } from "../expr.aipl";
@@ -951,10 +952,11 @@ fn slot_opening_message(name: str, rewritten: str) -> str {
 # is not recognised: the earlier pattern would have to spell the rename too.
 fn opening_destructure(self: Expr, name: str, struct_name: str?) -> (Span, str, str[])? {
     let LetPattern(pattern, value, _) = self.kind.as_case::<LetPattern>()?;
-    let ByStruct(named, fields, names, mutable) = pattern.as_case::<ByStruct>()?;
-    if (!struct_name.is_some_and(
-        |s| s != named,
-    ) && !mutable && fields == names && fields.is_nonempty() && value.is_name(name)) {
+    let ByStruct(named, entries, mutable) = pattern.as_case::<ByStruct>()?;
+    let fields = entries$name$text;
+    if (!struct_name.is_some_and(|s| s != named) && !mutable && fields == entries
+        $bound()
+        $text && fields.is_nonempty() && value.is_name(name)) {
         return some((value.span, named, fields));
     };
     none

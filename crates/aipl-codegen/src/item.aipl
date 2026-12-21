@@ -20,6 +20,7 @@ import { Bound, show_bound } from "./bound.aipl";
 import { Builtin, ToSet } from "./builtin_table.aipl";
 import {
     Alias,
+    AliasableEntry,
     ArrayLit,
     Assign,
     Binding,
@@ -73,11 +74,14 @@ import {
     UnresolvedName,
     While,
     WrittenNames,
+    entry,
     expr,
     ident,
     name_at,
     num,
     reads_off,
+    renamed,
+    show_entry,
     show_expr,
     subexprs,
 } from "./expr.aipl";
@@ -118,17 +122,8 @@ pub struct TypeParam {
 # builtins`), or one of the other builtin libraries (`from json`).
 pub variant ImportSource = Path(path: str) | Builtins | Library(name: str)
 
-pub struct ImportName { name: str, alias: str?, span: Span }
-
-# The name an import binds in the importing file: the alias if given, else the
-# exported name.
-pub fn local(self: ImportName) -> str { self.alias.value_or(self.name) }.test({
-    let plain = ImportName { name: "map", alias: none, span: 0..3 };
-    assert(plain.local() == "map");
-    assert(ImportName { ..plain, alias: some("each") }.local() == "each");
-})
-
-pub struct ImportDecl { names: ImportName[], source: ImportSource, source_span: Span }
+# What an import brings, and what it binds each as, as written in its braces.
+pub struct ImportDecl { names: AliasableEntry[], source: ImportSource, source_span: Span }
 
 # One declared parameter.
 pub struct Param {
@@ -169,12 +164,12 @@ pub fn pattern_reads(self: Param) -> Read[] {
         implicit_some: false,
     };
     assert(plain.pattern_reads().is_empty());
-    assert(Param { ..plain, binding: ByStruct("P", ["x"], ["x"], false) }.pattern_reads() == [
+    assert(Param { ..plain, binding: ByStruct("P", [entry("x")], false) }.pattern_reads() == [
         Read { field: "x", base: "__spat$0" },
     ]);
     assert(Param {
         ..plain,
-        binding: Alias("p", ByStruct("P", ["x"], ["x"], false)),
+        binding: Alias("p", ByStruct("P", [entry("x")], false)),
     }.pattern_reads() == [Read { field: "x", base: "p" }]);
 })
 
@@ -509,18 +504,14 @@ pub fn show_item(self: SuperItem) -> str {
         Struct(s) => `{show_doc(s.doc)}{show_pub(s.is_pub)}struct {s.name.text}{show_type_params(s.type_vars)}({s.fields$show_field_decl().join(sep=", ")})`,
         Variant(v) => `{show_doc(v.doc)}{show_pub(v.is_pub)}variant {v.name.text}{show_type_params(v.type_vars)}({v.cases$show_case().join(sep=" | ")})`,
         Refinement(r) => `{show_doc(r.doc)}{show_pub(r.is_pub)}variant {r.name.text}{show_type_params(r.type_vars)} = {r.target.type_text()}`,
-        Import(d) => `import [{d.names$show_import_name().join(sep=", ")}] from {show_import_source(d.source)}`,
+        Import(d) => `import [{d.names$show_entry().join(sep=", ")}] from {show_import_source(d.source)}`,
         Const(c) => match (c.embedded) {
             some(Embedding { path }) => `{show_doc(c.doc)}embed {c.name.text}{show_const_ty(c.ty)} from "{path}"`,
             none => `{show_doc(c.doc)}let {c.name.text}{show_const_ty(c.ty)} = {show_expr(c.value)}`,
         },
     }
 }.test({
-    let d = ImportDecl {
-        names: [ImportName { name: "a", alias: some("b"), span: 0..0 }],
-        source: Builtins,
-        source_span: 0..0,
-    };
+    let d = ImportDecl { names: [renamed("a", "b")], source: Builtins, source_span: 0..0 };
     assert(Import(d).show_item() == "import [a as b] from builtins");
     let no_params: TypeParam[] = [];
     let s = StructDecl {
@@ -626,10 +617,6 @@ fn opt_marker(self: bool) -> str {
     ""
 }
 
-fn show_import_name(self: ImportName) -> str {
-    self.alias.map(|a| `{self.name} as {a}`).value_or(self.name)
-}
-
 fn show_import_source(self: ImportSource) -> str {
     match (self) {
         Path(path) => `"{path}"`,
@@ -653,7 +640,7 @@ pub fn names_in(self: Expr) -> #{str} {
     assert(expr(UnresolvedCall("f", [ident("x")], false)).names_in() == #{"f", "x"});
     assert(expr(TypeArgs(ident("f"), [Named("Circle")])).names_in() == #{"f", "Circle"});
     assert(expr(LetPattern(
-        ByStruct("P", ["x"], ["x"], false),
+        ByStruct("P", [entry("x")], false),
         ident("v"),
         ident("x"),
     )).names_in() == #{"P", "v", "x"});
@@ -722,7 +709,7 @@ pub fn destructure_names(self: Binding) -> #{str} {
     match (self) {
         Name(..) | ByTuple(..) => #{},
         ByCase(case_name, _) => path_names(case_name),
-        ByStruct(struct_name, _, _, _) => #{struct_name},
+        ByStruct(struct_name, _, _) => #{struct_name},
         ByPattern(pattern) => pattern.ctor_names(),
         Alias(_, inner) => inner.destructure_names(),
     }
@@ -730,8 +717,8 @@ pub fn destructure_names(self: Binding) -> #{str} {
     assert(Name("x").destructure_names() == #{});
     assert(ByTuple(["a", "b"]).destructure_names() == #{});
     assert(ByCase("V.A", ["x"]).destructure_names() == #{"V", "V.A"});
-    assert(ByStruct("P", ["x"], ["x"], false).destructure_names() == #{"P"});
-    assert(Alias("p", ByStruct("P", ["x"], ["x"], false)).destructure_names() == #{"P"});
+    assert(ByStruct("P", [entry("x")], false).destructure_names() == #{"P"});
+    assert(Alias("p", ByStruct("P", [entry("x")], false)).destructure_names() == #{"P"});
 })
 
 # The constructors a pattern names, at any depth. A `V.A` path names the variant
@@ -807,7 +794,7 @@ pub fn param_names(self: Param) -> #{str} {
     #{..ty_and_default_names(self.ty, self.default), ..self.binding.destructure_names()}
 }.test({
     let param = Param {
-        binding: ByStruct("P", ["x"], ["x"], false),
+        binding: ByStruct("P", [entry("x")], false),
         ty: Named("T"),
         mutable: false,
         arity: One,

@@ -29,6 +29,7 @@
 import { Span, equal as == } from builtins;
 import { BraceEntry } from "./brace_entry.aipl";
 import {
+    AliasableEntry,
     Capture as CaptureNode,
     Expr as ExprNode,
     FieldInit as FieldInitNode,
@@ -43,7 +44,6 @@ import {
     FieldDecl as FieldDeclNode,
     Function as FunctionNode,
     ImportDecl,
-    ImportName as ImportNameNode,
     Param as ParamNode,
     RefinementDecl,
     StructDecl,
@@ -104,7 +104,7 @@ pub variant Ast =
     # the file can be, so anywhere else it is refused there.
     | DetachedDoc(str, Span, ItemNode)
     | Import(ImportDecl)
-    | ImportName(ImportNameNode)
+    | ImportName(AliasableEntry)
     | Function(FunctionNode, Attributes)
     | TypeParams(TypeParamNode[])
     | TypeParam(TypeParamNode)

@@ -677,10 +677,13 @@ fn import_decl(v: &FfiValue) -> R<ast::ImportDecl> {
 }
 
 fn import_name(v: &FfiValue) -> R<ast::ImportName> {
+    // An entry holds its name and its alias as located text, `{ text, span }`; the span the AST
+    // keeps is the name's.
+    let name = field(v, "name")?;
     Ok(ast::ImportName {
-        name: text(field(v, "name")?)?,
-        alias: maybe(field(v, "alias")?, text)?,
-        span: span(field(v, "span")?)?,
+        name: text(field(name, "text")?)?,
+        alias: maybe(field(v, "alias")?, |alias| text(field(alias, "text")?))?,
+        span: span(field(name, "span")?)?,
     })
 }
 

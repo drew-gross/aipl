@@ -20,6 +20,7 @@ import {
     contains,
     equal as ==,
     extend,
+    filter,
     find_map,
     first,
     fold,
@@ -36,11 +37,13 @@ import {
     push,
     range,
     refine,
+    reverse,
     value_or,
     wrapping_add as +,
     wrapping_decrement as --,
 } from builtins;
 import { ParseError } from "../../aipl-mono/src/builtin_grammar.aipl";
+import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import {
     Builtin,
     Map,
@@ -50,6 +53,7 @@ import {
 } from "./builtin_table.aipl";
 import {
     Alias,
+    AliasableEntry,
     Binding,
     Bool,
     ByCase,
@@ -87,11 +91,11 @@ import {
     UnresolvedCall,
     UnresolvedName,
     While,
-    WrittenName,
     WrittenNames,
-    WrittenStruct,
     at,
     binder_span,
+    bound,
+    entry,
     expr,
     ident,
     join_spans,
@@ -99,6 +103,7 @@ import {
     name_at,
     named_at,
     num,
+    renamed,
     show_expr,
     struct_written,
     subexprs,
@@ -411,7 +416,7 @@ fn lowered_expr(self: Expr) -> CoreExpr {
     // A struct pattern annotates the temporary with the struct, which is what
     // checks the pattern names the right one; `as` reads one field into another name.
     let record = expr(LetPattern(
-        ByStruct("P", ["x", "y"], ["x", "b"], false),
+        ByStruct("P", [entry("x"), renamed("y", "b")], false),
         ident("v"),
         ident("b"),
     ));
@@ -420,7 +425,7 @@ fn lowered_expr(self: Expr) -> CoreExpr {
             .lowered_expr()
             .show_expr() == "let __spat$0: P = v; let x = __spat$0.x; let b = __spat$0.y; b",
     );
-    let mutable = expr(LetPattern(ByStruct("P", ["x"], ["x"], true), ident("v"), ident("x")));
+    let mutable = expr(LetPattern(ByStruct("P", [entry("x")], true), ident("v"), ident("x")));
     assert(mutable.lowered_expr().show_expr() == "let __spat$0: P = v; mut x = __spat$0.x; x");
 
     // A case pattern reads each name with a `match` of its own.
@@ -474,7 +479,7 @@ fn lowered_expr(self: Expr) -> CoreExpr {
 
     // An alias is the value bound to its name, with the inner binding read off that name.
     assert(
-        expr(LetPattern(Alias("p", ByStruct("P", ["x"], ["x"], false)), ident("v"), ident("x")))
+        expr(LetPattern(Alias("p", ByStruct("P", [entry("x")], false)), ident("v"), ident("x")))
             .lowered_expr()
             .show_expr() == "let p: P = v; let x = p.x; x",
     );
@@ -594,17 +599,15 @@ fn lifted_arm(self: CoreMatchArm) -> CoreMatchArm {
     let body = structs.fold(
         self.body,
         |rest: CoreExpr, found: Found| {
-            let Found { binder, struct_name, fields, names, temporary, spelled } = found.bound_only();
+            let Found { binder, struct_name, entries, temporary } = found.bound_only();
             destructure_struct(
                 struct_name,
-                fields,
-                names,
+                entries,
                 UnresolvedName(binder).core_at(span),
                 span,
                 rest,
                 false,
                 temporary,
-                spelled,
             )
         },
         direction=Right,
@@ -612,41 +615,29 @@ fn lifted_arm(self: CoreMatchArm) -> CoreMatchArm {
     MatchArm { ..self, pattern, body }
 }
 
-# `self` with the fields bound to `_` dropped: they are not read.
+# `self` with the entries bound to `_` dropped: their fields are not read.
 fn bound_only(self: Found) -> Found {
-    mut fields: str[] = [];
-    mut names: str[] = [];
-    mut field_places: WrittenName[] = [];
-    mut binder_places: WrittenName[] = [];
-    for (let i, name : self.names) {
-        if (name != "_") {
-            set fields.push(self.fields[i].value_or(""));
-            set names.push(name);
-            set field_places.push(self.spelled.fields[i].value_or(NOWHERE));
-            set binder_places.push(self.spelled.binders[i].value_or(NOWHERE));
-        };
-    }
-    Found {
-        ..self,
-        fields,
-        names,
-        spelled: WrittenStruct { fields: field_places, binders: binder_places },
-    }
+    ..self,
+    entries: self.entries.filter(|entry| entry.bound().text != "_"),
 }
 
-# A name that is written nowhere.
-let NOWHERE: WrittenName = WrittenName { text: "", span: 0..0 };
+# The entries a struct pattern's `fields` and the `names` it binds them as make, each placed where
+# `written` has the entry at the same position.
+fn placed_entries(fields: str[], names: str[], written: AliasableEntry[]) -> AliasableEntry[] {
+    mut entries: AliasableEntry[] = [];
+    for (let i, field : fields) {
+        let place = written[i].value_or(entry(""));
+        set entries.push(AliasableEntry {
+            name: SpanStr { text: field, span: place.name.span },
+            alias: some(SpanStr { text: names[i].value_or(""), span: place.bound().span }),
+        });
+    }
+    entries
+}
 
 # A struct pattern taken out of a pattern: the binder that stands in for it, what
 # it destructures, and the name of the temporary its fields are read off.
-struct Found {
-    binder: str,
-    struct_name: str,
-    fields: str[],
-    names: str[],
-    temporary: str,
-    spelled: WrittenStruct,
-}
+struct Found { binder: str, struct_name: str, entries: AliasableEntry[], temporary: str }
 
 # A pattern with its struct patterns replaced, and what they were, in order.
 struct Lifted { pattern: Pat, structs: Found[] }
@@ -673,10 +664,8 @@ fn lifted(
                 Found {
                     binder: `__npat${tag}_{taken}`,
                     struct_name,
-                    fields,
-                    names,
+                    entries: placed_entries(fields, names, written.struct_written(taken)),
                     temporary: `__spat${tag}_{taken}`,
-                    spelled: written.struct_written(taken),
                 },
             ],
         },
@@ -826,16 +815,14 @@ fn let_pattern(
             let inner = bind_arm(case_name, names, tmp, span, body, written);
             Let(tmp, none, value, inner).core_at(join_spans(span, inner.span))
         },
-        ByStruct(struct_name, fields, names, mutable) => destructure_struct(
+        ByStruct(struct_name, entries, mutable) => destructure_struct(
             struct_name,
-            fields,
-            names,
+            entries,
             value,
             span,
             body,
             mutable,
             `__spat${span.start}`,
-            written.struct_written(0),
         ),
         ByPattern(pattern) => {
             let tmp = `__cpat${span.start}`;
@@ -845,16 +832,14 @@ fn let_pattern(
         // The value is the name, and the inner binding reads its parts off it. A struct
         // annotates the name itself, which is what holds the value to the struct written.
         Alias(name, inner) => match (inner) {
-            ByStruct(struct_name, fields, names, mutable) => destructure_struct(
+            ByStruct(struct_name, entries, mutable) => destructure_struct(
                 struct_name,
-                fields,
-                names,
+                entries,
                 value,
                 span,
                 body,
                 mutable,
                 name,
-                written.struct_written(0),
             ),
             _ => {
                 let rest = bind_off(inner, name, span, body, written);
@@ -906,16 +891,14 @@ fn bind_off(
         Name(..) => body,
         ByTuple(names) => bind_fields(names, tmp, span, body, tuple_slot_names(names), written),
         ByCase(case_name, names) => bind_arm(case_name, names, tmp, span, body, written),
-        ByStruct(struct_name, fields, names, mutable) => destructure_struct(
+        ByStruct(struct_name, entries, mutable) => destructure_struct(
             struct_name,
-            fields,
-            names,
+            entries,
             UnresolvedName(tmp).core_at(span),
             span,
             body,
             mutable,
             `__spat${span.start}`,
-            written.struct_written(0),
         ),
         ByPattern(pattern) => bind_pattern(pattern, tmp, span, body, written),
         Alias(name, inner) => {
@@ -943,36 +926,32 @@ fn bind_fields(
     fields: str[],
     written: WrittenNames,
 ) -> CoreExpr {
-    let spelled = WrittenStruct {
-        fields: [],
-        binders: names.map(|name| WrittenName { text: name, span: written.binder_span(name) }),
-    };
-    bind_fields_mut(names, tmp, span, rest, fields, false, spelled)
+    mut entries: AliasableEntry[] = [];
+    for (let i, name : names) {
+        set entries.push(AliasableEntry {
+            name: SpanStr { text: fields[i].value_or(""), span: 0..0 },
+            alias: some(SpanStr { text: name, span: written.binder_span(name) }),
+        });
+    }
+    bind_fields_mut(tmp, span, rest, entries, false)
 }
 
 fn bind_fields_mut(
-    names: str[],
     tmp: str,
     span: Span,
     rest: CoreExpr,
-    fields: str[],
+    entries: AliasableEntry[],
     mutable: bool,
-    WrittenStruct { fields as spelled_fields, binders },
 ) -> CoreExpr {
     mut result = rest;
-    mut i = names.len();
-    while (i > 0) {
-        set i--;
-        let field_at = spelled_fields[i]$span.value_or(0..0);
-        let binder_at = binders[i]$span.value_or(0..0);
-        let field = Field(UnresolvedName(tmp).core_at(span), fields[i].value_or(""))
+    for (let entry : entries.reverse()) {
+        let field = Field(UnresolvedName(tmp).core_at(span), entry.name.text)
             .core_at(span)
-            .core_named_at(field_at);
+            .core_named_at(entry.name.span);
         let inner_span = join_spans(span, result.span);
-        let name = names[i].value_or("");
-        set result = Let(name, none, field, result, mutable=mutable)
+        set result = Let(entry.bound().text, none, field, result, mutable=mutable)
             .core_at(inner_span)
-            .core_named_at(binder_at);
+            .core_named_at(entry.bound().span);
     }
     result
 }
@@ -1077,16 +1056,14 @@ fn keeping_ident(self: PatElement, name: str) -> PatElement {
 # how the checker knows to report a mismatch as the destructuring it was.
 fn destructure_struct(
     struct_name: str,
-    fields: str[],
-    names: str[],
+    entries: AliasableEntry[],
     value: CoreExpr,
     span: Span,
     acc: CoreExpr,
     mutable: bool,
     tmp: str,
-    spelled: WrittenStruct,
 ) -> CoreExpr {
-    let inner = bind_fields_mut(names, tmp, span, acc, fields, mutable, spelled);
+    let inner = bind_fields_mut(tmp, span, acc, entries, mutable);
     let outer_span = join_spans(span, inner.span);
     Let(tmp, some(Declared(struct_name)), value, inner).core_at(outer_span)
 }
@@ -1114,15 +1091,7 @@ fn bind_param_pattern(
     match (pattern) {
         Name(..) => body,
         ByCase(case_name, names) => bind_arm(case_name, names, parameter, span, body, written),
-        ByStruct(_, fields, names, _) => bind_fields_mut(
-            names,
-            parameter,
-            span,
-            body,
-            fields,
-            false,
-            written.struct_written(0),
-        ),
+        ByStruct(_, entries, _) => bind_fields_mut(parameter, span, body, entries, false),
         ByPattern(pattern) => bind_pattern(pattern, parameter, span, body, written),
         ByTuple(names) => bind_fields(
             names,

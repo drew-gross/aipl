@@ -11,8 +11,9 @@
 # language's, and a marker would leave a file whose declaration is never reached.
 
 import { Span, equal as ==, extend, is_empty } from builtins;
+import { bound } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
-import { Const, Import, ImportDecl, LoweredFn, Program, local } from "../item.aipl";
+import { Const, Import, ImportDecl, LoweredFn, Program } from "../item.aipl";
 import { LintHit, lint_hits, lint_message, shown } from "./lint_hit.aipl";
 
 # A hit for each function, constant and imported name of `program` that is called `assert` or
@@ -29,7 +30,7 @@ pub fn reserved_names_not_bound(Program { items }) -> LintHit[] {
             },
             Import(ImportDecl { names }) => {
                 for (let n : names) {
-                    set hits.extend(n.local().bound_as("an imported name", n.span));
+                    set hits.extend(n.bound().text.bound_as("an imported name", n.name.span));
                 }
             },
             _ => {},

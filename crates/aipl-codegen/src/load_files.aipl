@@ -90,7 +90,7 @@ import {
     spelling,
 } from "./builtin_table.aipl";
 import { advice, constructor_problems } from "./constructor_gate.aipl";
-import { Expr, Str } from "./expr.aipl";
+import { AliasableEntry, Expr, Str, bound } from "./expr.aipl";
 import { file_label, is_absolute, leaves, on_disk } from "./file_labels.aipl";
 import { import_path } from "./import_path.aipl";
 import {
@@ -102,7 +102,6 @@ import {
     Function,
     Import,
     ImportDecl,
-    ImportName,
     Library,
     LoweredFn,
     Path,
@@ -148,9 +147,9 @@ pub variant Pending =
 variant ResolvedImport =
     # From another file: `target` is its path, resolved against the importing file, and `written` is
     # the path as the importer wrote it.
-    | FromFile(names: ImportName[], target: str, written: str, span: Span)
+    | FromFile(names: AliasableEntry[], target: str, written: str, span: Span)
     # From a builtin library (`builtins`, `json`).
-    | FromLibrary(names: ImportName[], library: str, span: Span)
+    | FromLibrary(names: AliasableEntry[], library: str, span: Span)
 
 # What a file declares under one name, as far as other files are concerned. It is known as soon as
 # the file is parsed.
@@ -861,7 +860,10 @@ fn stub(
 fn reached(self: LoadedFile) -> #{BuiltinTag} {
     let imported = self.imports
         .collect_arms::<FromLibrary>()
-        .map(|FromLibrary { names, library }| names.map(|name| imported_tag(library, name.name)))
+        .map(|FromLibrary { names, library }| names.map(|name| imported_tag(
+            library,
+            name.name.text,
+        )))
         .join()
         .collect_some();
     #{..imported, ..self.syntax_builtins}
@@ -1103,16 +1105,16 @@ fn viewed(
     mut problems: Diagnostic[] = [];
 
     // The names imported by path, all of them resolved before any is bound.
-    mut resolved: (ImportName, str)[] = [];
+    mut resolved: (AliasableEntry, str)[] = [];
     for (let dependency : self.imports.collect_arms::<FromFile>()) {
         for (let imported : dependency.names) {
-            let name = imported.name;
+            let name = imported.name.text;
             let source_file = dependency.target.file_label();
             let some(local) = locals.local_of(dependency.target, name) else {
                 set problems.push(in_file(
                     file,
                     `"{name}" is not exported by {source_file}`,
-                    imported.span,
+                    imported.name.span,
                 ));
                 continue;
             };
@@ -1120,7 +1122,7 @@ fn viewed(
                 set problems.push(in_file(
                     file,
                     `"{name}" is private; mark it \`pub\` in {source_file} to import it`,
-                    imported.span,
+                    imported.name.span,
                 ));
                 continue;
             };
@@ -1137,22 +1139,22 @@ fn viewed(
         .to_dict();
     mut sites: ImportSite[] = [];
     for (let (imported, global) : resolved) {
-        let local = imported.alias.value_or(imported.name);
+        let local = imported.bound().text;
         if (view.contains_key(local)) {
             set problems.push(import_conflict(
                 file,
                 label,
                 "import",
                 local,
-                imported.span,
+                imported.name.span,
                 imported_at.get(local),
                 own.get(local)$span,
             ));
             continue;
         };
         set view.insert_key(local, Named(global));
-        set sites.push(ImportSite { span: imported.span, target: Named(global) });
-        set imported_at.insert_key(local, imported.span);
+        set sites.push(ImportSite { span: imported.name.span, target: Named(global) });
+        set imported_at.insert_key(local, imported.name.span);
     }
 
     for (let bringing : self.imports.collect_arms::<FromLibrary>()) {
@@ -1167,8 +1169,8 @@ fn viewed(
             continue;
         };
         for (let imported : bringing.names) {
-            let name = imported.name;
-            let local = imported.alias.value_or(name);
+            let name = imported.name.text;
+            let local = imported.bound().text;
             let ok(target) = builtin_target(
                 library,
                 name,
@@ -1177,24 +1179,24 @@ fn viewed(
                 locals,
                 builtin_dir,
             ) else (err(message)) {
-                set problems.push(in_file(file, message, imported.span));
+                set problems.push(in_file(file, message, imported.name.span));
                 continue;
             };
-            set sites.push(ImportSite { span: imported.span, target });
+            set sites.push(ImportSite { span: imported.name.span, target });
             if (view.contains_key(local)) {
                 set problems.push(import_conflict(
                     file,
                     label,
                     "builtin import",
                     local,
-                    imported.span,
+                    imported.name.span,
                     imported_at.get(local),
                     own.get(local)$span,
                 ));
                 continue;
             };
             set view.insert_key(local, target);
-            set imported_at.insert_key(local, imported.span);
+            set imported_at.insert_key(local, imported.name.span);
         }
     }
 

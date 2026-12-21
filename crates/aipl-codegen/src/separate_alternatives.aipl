@@ -22,8 +22,10 @@ import {
     starts_with,
     value_or,
 } from builtins;
+import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import { Local } from "./builtin_table.aipl";
 import {
+    AliasableEntry,
     ArrayLit,
     Assign,
     Bool,
@@ -76,7 +78,7 @@ import {
     While,
     WrittenName,
     WrittenNames,
-    WrittenStruct,
+    bound,
     map_subexprs,
     show_expr,
     synthesized_name as lambda_param_name,
@@ -329,10 +331,14 @@ fn renamed_arm(self: MatchArm, prefix: str, bound: #{str}) -> MatchArm {
 fn renamed_written(self: WrittenNames, prefix: str) -> WrittenNames {
     ..self,
     binders: self.binders$renamed_name(prefix),
-    structs: self.structs.map(|written| WrittenStruct {
-        ..written,
-        binders: written.binders$renamed_name(prefix),
-    }),
+    structs: self.structs.map(|entries| entries$renamed_entry(prefix)),
+}
+
+# The entry binding the same field under its binder's new name. A field bound under its own name
+# stops being so: the field is read under the name it had, and bound under the new one.
+fn renamed_entry(self: AliasableEntry, prefix: str) -> AliasableEntry {
+    ..self,
+    alias: some(SpanStr { text: own_name(self.bound().text, prefix), span: self.bound().span }),
 }
 
 fn renamed_name(self: WrittenName, prefix: str) -> WrittenName {

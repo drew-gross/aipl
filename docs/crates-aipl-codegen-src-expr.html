@@ -150,7 +150,7 @@
             <a class="anchor" href="#item-name_at">name_at</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$6288: Span) -&#62; str</code></pre>
+          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$6345: Span) -&#62; str</code></pre>
 
           <div class="doc"><p>The name of the variable a parameter bound as <code>self</code> is lowered to, for a parameter that starts at <code>span</code>: the name it was written with, and for a destructuring built from where it starts, which no source can spell.</p></div>
 
@@ -175,14 +175,74 @@
 
 
 
-        <section class="item" id="item-WrittenStruct">
+        <section class="item" id="item-AliasableEntry">
           <h3>
-            <a class="anchor" href="#item-WrittenStruct">WrittenStruct</a>
+            <a class="anchor" href="#item-AliasableEntry">AliasableEntry</a>
             <span class="kind kind-struct">struct</span>
           </h3>
-          <pre class="signature"><code>struct WrittenStruct</code></pre>
+          <pre class="signature"><code>struct AliasableEntry</code></pre>
 
-          <div class="doc"><p>The fields a struct pattern <code>T { a, b as c }</code> reads, in order, and the names it binds them as — <code>a</code> and <code>a</code> for a field bound under its own name.</p></div>
+          <div class="doc"><p>One entry of a braced list that can rename what it names, as written: <code>a</code> or <code>a as b</code>. An import list (<code>{ map, len as size }</code>) and a struct pattern (<code>P { x, y as py }</code>) read the same way: <code>name</code> is what the other side calls it (the exported name, the field) and <code>alias</code> is what it is bound as when that is not the name.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-bound">
+          <h3>
+            <a class="anchor" href="#item-bound">bound</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn bound(self: AliasableEntry) -&#62; SpanStr</code></pre>
+
+          <div class="doc"><p>What the entry is bound as: the alias if there is one, else the name.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-entry">
+          <h3>
+            <a class="anchor" href="#item-entry">entry</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn entry(text: str) -&#62; AliasableEntry</code></pre>
+
+          <div class="doc"><p>The entry that writes <code>text</code> with no alias, and no place.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-renamed">
+          <h3>
+            <a class="anchor" href="#item-renamed">renamed</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn renamed(text: str, alias: str) -&#62; AliasableEntry</code></pre>
+
+          <div class="doc"><p>The entry that writes <code>text as alias</code>, and no place.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-show_entry">
+          <h3>
+            <a class="anchor" href="#item-show_entry">show_entry</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn show_entry(self: AliasableEntry) -&#62; str</code></pre>
+
+          <div class="doc"><p>The entry as one line: <code>a</code>, or <code>a as b</code> when it is renamed.</p></div>
 
 
 
@@ -214,9 +274,9 @@
 
             </li>
 
-            <li><code>structs: WrittenStruct[] = []</code>
+            <li><code>structs: AliasableEntry[][] = []</code>
 
-              <div class="doc"><p>One entry per struct pattern, in source order.</p></div>
+              <div class="doc"><p>The entries each struct pattern writes, one list per struct pattern, in source order.</p></div>
 
             </li>
 
@@ -262,7 +322,7 @@
             <a class="anchor" href="#item-struct_written">struct_written</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn struct_written(self: WrittenNames, i: u64) -&#62; WrittenStruct</code></pre>
+          <pre class="signature"><code>pub fn struct_written(self: WrittenNames, i: u64) -&#62; AliasableEntry[]</code></pre>
 
           <div class="doc"><p>The <code>i</code>th struct pattern's part of <code>self</code>: nothing written if there is none.</p></div>
 
@@ -628,7 +688,7 @@
 
             </li>
 
-            <li id="item-ByStruct"><code>ByStruct(struct_name: str, fields: str[], names: str[], mutable: bool)</code>
+            <li id="item-ByStruct"><code>ByStruct(struct_name: str, entries: AliasableEntry[], mutable: bool)</code>
 
 
             </li>

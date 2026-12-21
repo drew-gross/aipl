@@ -30,8 +30,8 @@ import {
     wrapping_add as +,
     wrapping_increment as ++,
     wrapping_mul as *,
-    zip,
 } from builtins;
+import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import {
     Builtin,
     Callee,
@@ -152,7 +152,7 @@ pub fn synthesized_name(self: LambdaParam) -> str { self.binding.name_at(self.sp
     assert(
         LambdaParam {
             ..plain,
-            binding: ByStruct("P", ["x"], ["x"], false),
+            binding: ByStruct("P", [entry("x")], false),
         }.synthesized_name() == "__spat$4",
     );
 })
@@ -171,7 +171,7 @@ pub fn name_at(self: Binding, Span { start }) -> str {
     assert(Name("x").name_at(4..5) == "x");
     assert(ByTuple(["a", "b"]).name_at(4..5) == "__tpat$4");
     assert(ByCase("W", ["c"]).name_at(4..5) == "__cpat$4");
-    assert(ByStruct("P", ["x"], ["x"], false).name_at(4..5) == "__spat$4");
+    assert(ByStruct("P", [entry("x")], false).name_at(4..5) == "__spat$4");
     assert(Alias("p", ByCase("W", ["c"])).name_at(4..5) == "p");
 })
 
@@ -179,9 +179,34 @@ pub fn name_at(self: Binding, Span { start }) -> str {
 # (`Shape.Circle`) also names the `owner` it was qualified by.
 pub struct WrittenName { text: str, span: Span, owner: str? = none }
 
-# The fields a struct pattern `T { a, b as c }` reads, in order, and the names it
-# binds them as — `a` and `a` for a field bound under its own name.
-pub struct WrittenStruct { fields: WrittenName[], binders: WrittenName[] }
+# One entry of a braced list that can rename what it names, as written: `a` or `a as b`. An import
+# list (`{ map, len as size }`) and a struct pattern (`P { x, y as py }`) read the same way: `name`
+# is what the other side calls it (the exported name, the field) and `alias` is what it is bound as
+# when that is not the name.
+pub struct AliasableEntry { name: SpanStr, alias: SpanStr? }
+
+# What the entry is bound as: the alias if there is one, else the name.
+pub fn bound(self: AliasableEntry) -> SpanStr { self.alias.value_or(self.name) }.test({
+    assert(entry("map").bound() == SpanStr { text: "map", span: 0..0 });
+    assert(renamed("map", "each").bound().text == "each");
+})
+
+# The entry that writes `text` with no alias, and no place.
+pub fn entry(text: str) -> AliasableEntry { name: SpanStr { text, span: 0..0 }, alias: none }
+
+# The entry that writes `text as alias`, and no place.
+pub fn renamed(text: str, alias: str) -> AliasableEntry {
+    name: SpanStr { text, span: 0..0 },
+    alias: some(SpanStr { text: alias, span: 0..0 }),
+}
+
+# The entry as one line: `a`, or `a as b` when it is renamed.
+pub fn show_entry(self: AliasableEntry) -> str {
+    self.alias.map(|alias| `{self.name.text} as {alias.text}`).value_or(self.name.text)
+}.test({
+    assert(entry("x").show_entry() == "x");
+    assert(renamed("x", "y").show_entry() == "x as y");
+})
 
 # The names a pattern spells and where, so a language server can point at them. `Pat` keeps names as
 # text, which is all the compiler needs; this is the part of the source it drops.
@@ -190,8 +215,8 @@ pub struct WrittenNames {
     cases: WrittenName[] = [],
     # The names it binds, outside any struct pattern.
     binders: WrittenName[] = [],
-    # One entry per struct pattern, in source order.
-    structs: WrittenStruct[] = [],
+    # The entries each struct pattern writes, one list per struct pattern, in source order.
+    structs: AliasableEntry[][] = [],
 }
 
 # Where `self` writes `text`, or the empty span for a name that is not written.
@@ -208,28 +233,24 @@ pub fn span_named(self: WrittenName[], text: str) -> Span {
 pub fn binder_span(self: WrittenNames, text: str) -> Span {
     let found = self.binders.span_named(text);
     if (found != 0..0) { return found; };
-    self.structs$binders.join().span_named(text)
+    self.structs.join().find_if(|entry| entry.bound().text == text)$bound()$span.value_or(0..0)
 }.test({
     let direct = WrittenName { text: "a", span: 1..2 };
-    let inner = WrittenName { text: "x", span: 6..7 };
-    let names = WrittenNames {
-        cases: [],
-        binders: [direct],
-        structs: [WrittenStruct { fields: [inner], binders: [inner] }],
-    };
+    let inner = AliasableEntry { name: SpanStr { text: "x", span: 6..7 }, alias: none };
+    let names = WrittenNames { cases: [], binders: [direct], structs: [[inner]] };
     assert(names.binder_span("a") == 1..2);
     assert(names.binder_span("x") == 6..7);
     assert(names.binder_span("y") == 0..0);
 })
 
 # The `i`th struct pattern's part of `self`: nothing written if there is none.
-pub fn struct_written(self: WrittenNames, i: u64) -> WrittenStruct {
-    self.structs[i].value_or(WrittenStruct { fields: [], binders: [] })
+pub fn struct_written(self: WrittenNames, i: u64) -> AliasableEntry[] {
+    self.structs[i].value_or([])
 }.test({
-    let written = WrittenStruct { fields: [WrittenName { text: "f", span: 2..3 }], binders: [] };
+    let written = [entry("f")];
     let names = WrittenNames { cases: [], binders: [], structs: [written] };
     assert(names.struct_written(0) == written);
-    assert(names.struct_written(1).fields.is_empty());
+    assert(names.struct_written(1).is_empty());
 })
 
 # One arm of a `match`, and the `then` half of an `if let`.
@@ -402,7 +423,7 @@ pub variant Binding =
     | Name(name: str)
     | ByTuple(names: str[])
     | ByCase(case_name: str, names: str[])
-    | ByStruct(struct_name: str, fields: str[], names: str[], mutable: bool)
+    | ByStruct(struct_name: str, entries: AliasableEntry[], mutable: bool)
     # A pattern with something nested in it, `Case(Point { x, y })` or
     # `(Point { x }, n)`, which the forms above cannot spell. It is read the way a
     # `match` arm is, so it is any pattern an arm takes; whether it can fail to
@@ -906,16 +927,7 @@ pub fn show_binding(self: Binding) -> str {
         Name(name) => name,
         ByTuple(names) => `({names.join(sep=", ")})`,
         ByCase(case_name, names) => `{case_name}({names.join(sep=", ")})`,
-        ByStruct(struct_name, fields, names, mutable) => {
-            let reads = zip(
-                fields,
-                names,
-                with=|field: str, name: str| {
-                    if (field == name) { name } else { `{field} as {name}` }
-                },
-            );
-            `{if (mutable) { "mut " } else { "" }}{struct_name} \{ {reads.join(sep=", ")} \}`
-        },
+        ByStruct(struct_name, entries, mutable) => `{if (mutable) { "mut " } else { "" }}{struct_name} \{ {entries$show_entry().join(sep=", ")} \}`,
         ByPattern(pattern) => pattern.show_pat(),
         Alias(name, inner) => `{name}: {inner.show_binding()}`,
     }
@@ -927,11 +939,13 @@ pub fn show_binding(self: Binding) -> str {
         ])).show_binding() == "(P { x }, n)",
     );
     assert(Name("x").show_binding() == "x");
-    assert(Alias("p", ByStruct("P", ["x"], ["x"], false)).show_binding() == "p: P { x }");
+    assert(Alias("p", ByStruct("P", [entry("x")], false)).show_binding() == "p: P { x }");
     assert(ByTuple(["a", "b"]).show_binding() == "(a, b)");
     assert(ByCase("Pair", ["a", "_"]).show_binding() == "Pair(a, _)");
-    assert(ByStruct("P", ["x", "y"], ["x", "b"], false).show_binding() == "P { x, y as b }");
-    assert(ByStruct("P", ["x"], ["x"], true).show_binding() == "mut P { x }");
+    assert(
+        ByStruct("P", [entry("x"), renamed("y", "b")], false).show_binding() == "P { x, y as b }",
+    );
+    assert(ByStruct("P", [entry("x")], true).show_binding() == "mut P { x }");
 })
 
 # `Try(e)`: the node `map_subexprs`'s tests map with, easy to see in a dump.
@@ -1482,7 +1496,7 @@ pub fn field_reads(self: Expr) -> Read[] {
     ]);
     // A struct pattern reads its fields off the value it takes apart.
     let pattern = expr(LetPattern(
-        ByStruct("P", ["x", "y"], ["x", "b"], false),
+        ByStruct("P", [entry("x"), renamed("y", "b")], false),
         ident("v"),
         ident("x"),
     ));
@@ -1505,18 +1519,18 @@ fn pattern_reads(self: Expr) -> Read[] {
 # The fields `self` reads off `base`: a struct pattern's, none for the others.
 pub fn reads_off(self: Binding, base: str) -> Read[] {
     match (self) {
-        ByStruct(_, fields, _, _) => fields.map(|field| Read { field, base }),
+        ByStruct(_, entries, _) => entries$name$text.map(|field| Read { field, base }),
         Alias(_, inner) => inner.reads_off(base),
         Name(..) | ByTuple(..) | ByCase(..) | ByPattern(..) => [],
     }
 }.test({
-    assert(ByStruct("P", ["x", "y"], ["a", "b"], false).reads_off("v") == [
+    assert(ByStruct("P", [renamed("x", "a"), renamed("y", "b")], false).reads_off("v") == [
         Read { field: "x", base: "v" },
         Read { field: "y", base: "v" },
     ]);
     assert(ByTuple(["a", "b"]).reads_off("v").is_empty());
     assert(ByCase("C", ["a"]).reads_off("v").is_empty());
-    assert(Alias("p", ByStruct("P", ["x"], ["x"], false)).reads_off("v") == [
+    assert(Alias("p", ByStruct("P", [entry("x")], false)).reads_off("v") == [
         Read { field: "x", base: "v" },
     ]);
 })
@@ -1525,7 +1539,8 @@ pub fn reads_off(self: Binding, base: str) -> Read[] {
 pub fn binders(self: Binding) -> str[] {
     match (self) {
         Name(name) => [name],
-        ByTuple(names) | ByCase(_, names) | ByStruct(_, _, names, _) => names,
+        ByTuple(names) | ByCase(_, names) => names,
+        ByStruct(_, entries, _) => entries$bound()$text,
         ByPattern(pattern) => pattern.pat_bindings(),
         Alias(name, inner) => [name, ..inner.binders()],
     }
@@ -1535,5 +1550,5 @@ pub fn binders(self: Binding) -> str[] {
     assert(Alias("p", ByCase("C", ["a"])).binders() == ["p", "a"]);
     assert(ByTuple(["a", "b"]).binders() == ["a", "b"]);
     assert(ByCase("C", ["a"]).binders() == ["a"]);
-    assert(ByStruct("P", ["x", "y"], ["x", "b"], false).binders() == ["x", "b"]);
+    assert(ByStruct("P", [entry("x"), renamed("y", "b")], false).binders() == ["x", "b"]);
 })

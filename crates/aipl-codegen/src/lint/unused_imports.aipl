@@ -10,7 +10,8 @@
 # false hit costs a build that cannot be made to pass except by `#[allow]`.
 
 import { collect_arms, equal as ==, filter, join, map } from builtins;
-import { Import, ImportDecl, Program, item_names, local } from "../item.aipl";
+import { bound } from "../expr.aipl";
+import { Import, ImportDecl, Program, item_names } from "../item.aipl";
 import { LintHit, lint_hits, lint_message, lint_messages } from "./lint_hit.aipl";
 import { difference, has, to_set, union_all } from sets;
 
@@ -107,13 +108,13 @@ pub fn unused_imports(Program { items }) -> LintHit[] {
 })
 
 # The names `self` brings into the file, as the file spells them.
-fn imported(self: Import(ImportDecl { names })) -> #{str} { names$local().to_set() }
+fn imported(self: Import(ImportDecl { names })) -> #{str} { names$bound()$text.to_set() }
 
 # A hit for each name `self` imports that is in `unused`.
 fn unused_in(self: Import(ImportDecl { names }), unused: #{str}) -> LintHit[] {
     names
-        .filter(|name| unused.has(name.local()))
-        .map(|name| lint_message(unused_message(name.local()), span=name.span))
+        .filter(|entry| unused.has(entry.bound().text))
+        .map(|entry| lint_message(unused_message(entry.bound().text), span=entry.name.span))
 }
 
 # What is said of the import `name`.

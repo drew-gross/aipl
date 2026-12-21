@@ -27,7 +27,8 @@ import {
     wrapping_increment as ++,
     wrapping_sub as -,
 } from builtins;
-import { WrittenName, WrittenNames, WrittenStruct } from "./expr.aipl";
+import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
+import { AliasableEntry, WrittenName, WrittenNames, bound } from "./expr.aipl";
 import { is_binder_name } from "./pat.aipl";
 
 # The names `tokens` spell. A name followed by `(` or written after a `.` is a case, and
@@ -44,7 +45,7 @@ pub fn written_names(
 ) -> WrittenNames {
     mut cases: WrittenName[] = [];
     mut binders: WrittenName[] = [];
-    mut structs: WrittenStruct[] = [];
+    mut structs: AliasableEntry[][] = [];
     mut depth: u64 = 0;
     mut i: u64 = 0;
     while (i < tokens.len()) {
@@ -63,8 +64,8 @@ pub fn written_names(
                     owner: some(token_text(tokens, src, i - 2)),
                 });
             } else if (next == "{") {
-                let StructScan { written, end } = struct_fields(tokens, src, i + 2);
-                set structs.push(written);
+                let StructScan { entries, end } = struct_fields(tokens, src, i + 2);
+                set structs.push(entries);
                 set i = end;
             } else if (next == "(") {
                 set cases.push(WrittenName { text, span: at });
@@ -115,27 +116,16 @@ pub fn written_names(
     assert(r.cases.texts() == ["Square"]);
     assert(r.binders.texts() == ["n"]);
     assert(r.structs.len() == 1);
-    assert(
-        r.structs[0].value_or(WrittenStruct { fields: [], binders: [] }).fields.texts() == [
-            "x",
-            "y",
-        ],
-    );
-    assert(
-        r.structs[0].value_or(WrittenStruct { fields: [], binders: [] }).binders.texts() == [
-            "x",
-            "w",
-        ],
-    );
+    assert(r.structs[0]?$name$text == ["x", "y"]);
+    assert(r.structs[0]?$bound()$text == ["x", "w"]);
 })
 
-# What follows a struct pattern's `{`: the fields it reads and the names it binds
-# them as, and the index of the `}` that closes it.
-struct StructScan { written: WrittenStruct, end: u64 }
+# What follows a struct pattern's `{`: the entries it writes (a field and the name it binds it as),
+# and the index of the `}` that closes it.
+struct StructScan { entries: AliasableEntry[], end: u64 }
 
 fn struct_fields(tokens: Span[], src: str, start: u64) -> StructScan {
-    mut fields: WrittenName[] = [];
-    mut binders: WrittenName[] = [];
+    mut entries: AliasableEntry[] = [];
     mut i = start - 1;
     mut open = true;
     while (open) {
@@ -145,17 +135,20 @@ fn struct_fields(tokens: Span[], src: str, start: u64) -> StructScan {
         if (text == "}" || i >= tokens.len()) {
             set open = false;
         } else if (text.starts_name()) {
-            set fields.push(WrittenName { text, span: at });
+            let name = SpanStr { text, span: at };
             if (token_text(tokens, src, i + 1) == "as") {
                 set i += 2;
-                let name_at = tokens[i].value_or(0..0);
-                set binders.push(WrittenName { text: src[name_at], span: name_at });
+                let alias_at = tokens[i].value_or(0..0);
+                set entries.push(AliasableEntry {
+                    name,
+                    alias: some(SpanStr { text: src[alias_at], span: alias_at }),
+                });
             } else {
-                set binders.push(WrittenName { text, span: at });
+                set entries.push(AliasableEntry { name, alias: none });
             };
         };
     }
-    StructScan { written: WrittenStruct { fields, binders }, end: i }
+    StructScan { entries, end: i }
 }
 
 # The text of token `i`, or the empty string past either end.

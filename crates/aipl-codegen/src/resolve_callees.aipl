@@ -48,6 +48,7 @@ import {
     implemented_by,
 } from "./builtin_table.aipl";
 import {
+    AliasableEntry,
     ArrayLit,
     Assign,
     Bool,
@@ -97,7 +98,9 @@ import {
     UnresolvedName,
     While,
     binders,
+    bound as entry_bound,
     descendants_of_kind,
+    entry,
 } from "./expr.aipl";
 import {
     ParseFailure,
@@ -114,7 +117,6 @@ import {
     Function,
     Import,
     ImportDecl,
-    ImportName,
     ImportSource,
     Item,
     Library,
@@ -131,7 +133,6 @@ import {
     Variant,
     VariantCase,
     VariantDecl,
-    local,
     ordered,
 } from "./item.aipl";
 import { operator_named_forms, operator_spellings } from "./operator_named_forms.aipl";
@@ -274,11 +275,7 @@ pub fn resolve_with_every_builtin(self: Program) -> ResolvedProgram {
 # `self` resolved as in a file that imports each of `names` from builtins under its own name and
 # has nothing else in scope: what a test of a helper over a bare block needs.
 pub fn resolved_with_builtins(self: Expr, names: str[]) -> ResolvedExpr {
-    let imported = names
-        .map(|name| ImportName { name, alias: none, span: 0..0 })
-        $imported_pair("builtins", false)
-        .collect_some()
-        .to_dict();
+    let imported = names.map(entry)$imported_pair("builtins", false).collect_some().to_dict();
     self.resolved(imported, [])
 }.test({
     let block = lower_aipl_block_surface("{ len(x) }")?;
@@ -325,9 +322,9 @@ fn builtin_library(self: ImportSource) -> str? {
     }
 }
 
-fn imported_pair(self: ImportName, library: str, implemented: bool) -> (str, Callee)? {
-    let tag = builtin_imported(library, self.name)?;
-    some((self.local(), Builtin(if (implemented) { tag.implemented_by() } else { tag })))
+fn imported_pair(self: AliasableEntry, library: str, implemented: bool) -> (str, Callee)? {
+    let tag = builtin_imported(library, self.name.text)?;
+    some((self.entry_bound().text, Builtin(if (implemented) { tag.implemented_by() } else { tag })))
 }
 
 variant ResolvedFunction = Function without (UnresolvedName, UnresolvedCall) throughout

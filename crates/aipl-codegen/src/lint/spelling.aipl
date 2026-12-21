@@ -44,6 +44,7 @@ import {
     WrappingAdd,
     spelling,
 } from "../builtin_table.aipl";
+import { bound } from "../expr.aipl";
 import { ParseFailure, aipl_parse_surface_file } from "../grammar_aipl.aipl";
 import { hoist_test_fns } from "../hoist_test_fns.aipl";
 import { is_operator_name } from "../is_operator_name.aipl";
@@ -56,7 +57,6 @@ import {
     Library,
     LoweredFn,
     Path,
-    local,
 } from "../item.aipl";
 import { operator_named_forms, operator_spellings } from "../operator_named_forms.aipl";
 
@@ -260,7 +260,7 @@ fn bound_names(self: Item[]) -> str[] {
     ]
 }
 
-fn imported_locals_of(self: Import(ImportDecl { names })) -> str[] { names$local() }
+fn imported_locals_of(self: Import(ImportDecl { names })) -> str[] { names$bound()$text }
 
 fn function_name(self: LoweredFn(Function { name })) -> str { name.text }
 
@@ -279,12 +279,12 @@ fn imported_under(self: Item[], library: str, name: str) -> str[] {
 fn locals_from(self: Import(ImportDecl { names, source }), library: str, name: str) -> str[] {
     match (source) {
         Builtins => if (library == "builtins") {
-            names.filter(|n| n.name == name)$local()
+            names.filter(|n| n.name.text == name)$bound()$text
         } else {
             []
         },
         Library(named) => if (library == named) {
-            names.filter(|n| n.name == name)$local()
+            names.filter(|n| n.name.text == name)$bound()$text
         } else {
             []
         },
