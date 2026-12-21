@@ -452,6 +452,7 @@ import {
     type_text,
 } from "./ty.aipl";
 import { written_names } from "./written_names.aipl";
+import { has } from sets;
 
 // ---------- the grammar ----------
 
@@ -2624,7 +2625,7 @@ fn lower_block_tail(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # type is a child node rather than a token, so what is left is exactly the names
 # — one for `let x`, two or more for `let (a, b)`, and the struct name followed
 # by its fields for `let T { x, y }`.
-fn binder_names(toks: str[]) -> str[] { toks.filter(|w| !BINDER_PUNCT.contains(w)) }
+fn binder_names(toks: str[]) -> str[] { toks.filter(|w| !BINDER_PUNCT.has(w)) }
 
 # The entries a struct pattern's braces write, in order — read off the tokens of its braces, which
 # start at `first`, with the span of each token in `spans` (a name past the end of `spans` has no
@@ -2675,7 +2676,7 @@ fn field_binders_of(toks: str[], spans: Span[], first: u64) -> AliasableEntry[] 
     assert(entries$bound()$span == [8..9]);
 })
 
-let BINDER_PUNCT: str[] = ["let", "mut", "for", "(", ")", "{", "}", ",", "=", ";", ":"];
+let BINDER_PUNCT: #{str} = #{"let", "mut", "for", "(", ")", "{", "}", ",", "=", ";", ":"};
 
 # `let_stmt` — the plain binding, the annotated one, and the three destructuring
 # forms. The token after `let` says which: `(` opens a tuple pattern; after a
@@ -2929,7 +2930,7 @@ fn lower_assign_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 
     // `set n += e;` is `set n = n += e;`, where `+=` is its own operator (gated
     // on importing `+=`, not `+`) that the loader collapses once gating has run.
-    if (COMPOUND_OPS.contains(op)) {
+    if (COMPOUND_OPS.has(op)) {
         let rhs = kids.kid_expr(0)?;
         let span = join_spans(name_span, rhs.span);
         let value = UnresolvedCall(op, [target, rhs], false).at(op_span);
@@ -2965,7 +2966,7 @@ fn lower_assign_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     ok(AStmt(SAssign(target, value, span)))
 }
 
-let COMPOUND_OPS: str[] = ["+=", "-=", "*=", "/="];
+let COMPOUND_OPS: #{str} = #{"+=", "-=", "*=", "/="};
 
 let UNHANDLED_INDEX_WRITE: str = "an indexed write can miss, because the index may be off the end: say what happens then, as in `set xs[i] = x else { return none; };`, or `else {}` to do nothing";
 
