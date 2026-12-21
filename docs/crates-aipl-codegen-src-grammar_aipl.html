@@ -469,7 +469,7 @@
             <a class="anchor" href="#item-as_expr">as_expr</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_expr(v: Ast, span: Span) -&#62; Expr!ParseError</code></pre>
+          <pre class="signature"><code>fn as_expr(self: Ast) -&#62; Expr!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -484,7 +484,7 @@
             <a class="anchor" href="#item-as_exprs">as_exprs</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_exprs(v: Ast, span: Span) -&#62; Expr[]!ParseError</code></pre>
+          <pre class="signature"><code>fn as_exprs(self: Ast) -&#62; Expr[]!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -499,7 +499,7 @@
             <a class="anchor" href="#item-as_suffix">as_suffix</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_suffix(v: Ast, span: Span) -&#62; Suffix!ParseError</code></pre>
+          <pre class="signature"><code>fn as_suffix(self: Ast) -&#62; Suffix!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -514,7 +514,7 @@
             <a class="anchor" href="#item-as_field_init">as_field_init</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_field_init(v: Ast, span: Span) -&#62; FieldInit!ParseError</code></pre>
+          <pre class="signature"><code>fn as_field_init(self: Ast) -&#62; FieldInit!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -529,7 +529,7 @@
             <a class="anchor" href="#item-as_lambda_param">as_lambda_param</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_lambda_param(v: Ast, span: Span) -&#62; LambdaParam!ParseError</code></pre>
+          <pre class="signature"><code>fn as_lambda_param(self: Ast) -&#62; LambdaParam!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -544,7 +544,7 @@
             <a class="anchor" href="#item-as_entry">as_entry</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_entry(v: Ast, span: Span) -&#62; BraceEntry!ParseError</code></pre>
+          <pre class="signature"><code>fn as_entry(self: Ast) -&#62; BraceEntry!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -559,7 +559,7 @@
             <a class="anchor" href="#item-as_entries">as_entries</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_entries(v: Ast, span: Span) -&#62; BraceEntry[]!ParseError</code></pre>
+          <pre class="signature"><code>fn as_entries(self: Ast) -&#62; BraceEntry[]!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -574,7 +574,7 @@
             <a class="anchor" href="#item-as_arms">as_arms</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_arms(v: Ast, span: Span) -&#62; MatchArm[]!ParseError</code></pre>
+          <pre class="signature"><code>fn as_arms(self: Ast) -&#62; MatchArm[]!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -604,7 +604,7 @@
             <a class="anchor" href="#item-as_bind">as_bind</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_bind(v: Ast, span: Span) -&#62; ShimTarget!ParseError</code></pre>
+          <pre class="signature"><code>fn as_bind(self: Ast) -&#62; ShimTarget!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -619,7 +619,7 @@
             <a class="anchor" href="#item-kid_expr">kid_expr</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn kid_expr(kids: Ast[], i: u64, span: Span) -&#62; Expr!ParseError</code></pre>
+          <pre class="signature"><code>fn kid_expr(self: Ast[], i: u64) -&#62; Expr!ParseError</code></pre>
 
           <div class="doc"><p>Child <code>i</code> as an expression, which most of this file wants.</p></div>
 
@@ -664,7 +664,7 @@
             <a class="anchor" href="#item-lower_postfix">lower_postfix</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lower_postfix(src: str, node: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
+          <pre class="signature"><code>fn lower_postfix(src: str, __spat$67144: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
 
           <div class="doc"><p><code>postfix</code> — an atom and the run of suffixes applied to it, left to right, each step spanning from the atom's start to that suffix's end.</p></div>
 
@@ -829,7 +829,7 @@
             <a class="anchor" href="#item-matches_expr">matches_expr</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn matches_expr(__spat$79168: Parts, kids: Ast[], src: str, tsp: Span, sp: Span) -&#62; Expr!ParseError</code></pre>
+          <pre class="signature"><code>fn matches_expr(__spat$78768: Parts, kids: Ast[], src: str, tsp: Span) -&#62; Expr!ParseError</code></pre>
 
           <div class="doc"><p><code>matches (e) { P | Q }</code>: the scrutinee, and one arm per alternative with <code>true</code> for its body. The <code>false</code> of the other cases is <code>desugar.aipl</code>'s to add. An alternative binds no name, since nothing reads it: it says <code>..</code> or <code>_</code> for what it does not care about.</p></div>
 
@@ -844,7 +844,7 @@
             <a class="anchor" href="#item-is_block_kid">is_block_kid</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn is_block_kid(kid: Ast?, sp: Span) -&#62; bool</code></pre>
+          <pre class="signature"><code>fn is_block_kid(kid: Ast?) -&#62; bool</code></pre>
 
           <div class="doc"><p>Whether <code>kid</code> is an expression, as the first block of <code>shim &lt;effect&gt; { provider } { body }</code> is, rather than a <code>name = name</code> binding.</p></div>
 
@@ -889,7 +889,7 @@
             <a class="anchor" href="#item-shim_head">shim_head</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn shim_head(src: str, __spat$82095: Parts, sp: Span) -&#62; ShimHead!ParseError</code></pre>
+          <pre class="signature"><code>fn shim_head(src: str, __spat$81618: Parts, sp: Span) -&#62; ShimHead!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -968,7 +968,7 @@ shim random seeded_with_clock() { body }
             <a class="anchor" href="#item-else_or_unit">else_or_unit</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn else_or_unit(kids: Ast[], i: u64, tsp: Span, sp: Span) -&#62; Expr!ParseError</code></pre>
+          <pre class="signature"><code>fn else_or_unit(kids: Ast[], i: u64, tsp: Span) -&#62; Expr!ParseError</code></pre>
 
           <div class="doc"><p>The <code>else</code> branch, or the synthetic unit an else-less <code>if</code> gets — so it is typed and lowered exactly like <code>if (..) { .. } else {}</code>.</p></div>
 
@@ -1178,7 +1178,7 @@ shim random seeded_with_clock() { body }
             <a class="anchor" href="#item-lambda_of">lambda_of</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lambda_of(written: Ast[], span: Span, sp: Span) -&#62; Expr!ParseError</code></pre>
+          <pre class="signature"><code>fn lambda_of(written: Ast[], span: Span) -&#62; Expr!ParseError</code></pre>
 
           <div class="doc"><p><code>|a, b| body</code> — the parameters are every child but the last, which is the body. Shared with the value-position lambda in <code>atom</code>, which is the same shape with a block for a body.</p></div>
 
@@ -1602,7 +1602,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-is_plain_index">is_plain_index</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn is_plain_index(__spat$125485: Expr) -&#62; bool</code></pre>
+          <pre class="signature"><code>fn is_plain_index(__spat$124254: Expr) -&#62; bool</code></pre>
 
           <div class="doc"><p>Whether <code>e</code> is cheap and pure enough to read more than once.</p></div>
 
@@ -1947,14 +1947,14 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-written_in">written_in</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn written_in(__spat$142851: Parts, src: str, skip: u64, stop: str, bare_is_case: bool) -&#62; WrittenNames</code></pre>
+          <pre class="signature"><code>fn written_in(__spat$141407: Parts, src: str, skip: u64, stop: str, bare_is_case: bool) -&#62; WrittenNames</code></pre>
 
           <div class="doc"><p>The names written in the tokens of <code>node</code> after its first <code>skip</code> and before the first <code>stop</code>.</p></div>
 
 
           <ul class="slots">
 
-            <li><code>__spat$142851: Parts</code>
+            <li><code>__spat$141407: Parts</code>
 
             </li>
 
@@ -2070,7 +2070,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-as_pat">as_pat</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_pat(v: Ast, span: Span) -&#62; Pat!ParseError</code></pre>
+          <pre class="signature"><code>fn as_pat(self: Ast) -&#62; Pat!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -2130,7 +2130,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-as_name">as_name</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_name(v: Ast, span: Span) -&#62; str!ParseError</code></pre>
+          <pre class="signature"><code>fn as_name(self: Ast) -&#62; str!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -2145,7 +2145,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-as_item">as_item</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_item(v: Ast, span: Span) -&#62; WrittenItem!ParseError</code></pre>
+          <pre class="signature"><code>fn as_item(self: Ast) -&#62; WrittenItem!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -2160,7 +2160,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-as_import">as_import</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_import(v: Ast, span: Span) -&#62; ImportDecl!ParseError</code></pre>
+          <pre class="signature"><code>fn as_import(self: Ast) -&#62; ImportDecl!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -2175,7 +2175,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-as_import_name">as_import_name</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_import_name(v: Ast, span: Span) -&#62; AliasableEntry!ParseError</code></pre>
+          <pre class="signature"><code>fn as_import_name(self: Ast) -&#62; AliasableEntry!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -2190,7 +2190,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-as_type_params">as_type_params</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_type_params(v: Ast, span: Span) -&#62; TypeParam[]!ParseError</code></pre>
+          <pre class="signature"><code>fn as_type_params(self: Ast) -&#62; TypeParam[]!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -2205,7 +2205,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-as_type_param">as_type_param</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_type_param(v: Ast, span: Span) -&#62; TypeParam!ParseError</code></pre>
+          <pre class="signature"><code>fn as_type_param(self: Ast) -&#62; TypeParam!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -2220,7 +2220,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-as_field_decl">as_field_decl</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_field_decl(v: Ast, span: Span) -&#62; FieldDecl!ParseError</code></pre>
+          <pre class="signature"><code>fn as_field_decl(self: Ast) -&#62; FieldDecl!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -2235,7 +2235,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-as_variant_case">as_variant_case</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_variant_case(v: Ast, span: Span) -&#62; VariantCase!ParseError</code></pre>
+          <pre class="signature"><code>fn as_variant_case(self: Ast) -&#62; VariantCase!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -2250,7 +2250,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-as_case_param">as_case_param</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_case_param(v: Ast, span: Span) -&#62; CaseParam!ParseError</code></pre>
+          <pre class="signature"><code>fn as_case_param(self: Ast) -&#62; CaseParam!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -2580,7 +2580,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-generic_pattern_param">generic_pattern_param</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn generic_pattern_param(src: str, node: Parts, kids: Ast[], sp: Span, type_at: u64) -&#62; Param!ParseError</code></pre>
+          <pre class="signature"><code>fn generic_pattern_param(src: str, node: Parts, kids: Ast[], type_at: u64) -&#62; Param!ParseError</code></pre>
 
           <div class="doc"><p>The parameter <code>T&lt;A, B&gt; { x, y }</code> makes: a struct pattern over a type that takes arguments, which are the node's children. Without them the pattern's type would be the bare name, and the arguments a bare name defaults to would be what the fields are read off.</p></div>
 
@@ -2595,7 +2595,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-case_pattern">case_pattern</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn case_pattern(case_name: str, payload: Ast, span: Span) -&#62; Pat!ParseError</code></pre>
+          <pre class="signature"><code>fn case_pattern(case_name: str, payload: Ast) -&#62; Pat!ParseError</code></pre>
 
           <div class="doc"><p>The pattern <code>case_name(..slots..)</code> writes.</p></div>
 
@@ -2609,10 +2609,6 @@ if (let some(..) = target[__iset$N]) {
             <li><code>payload: Ast</code>
 
               <div class="doc"><p>The <code>payload</code> child: it holds the slots, or says they are ignored.</p></div>
-
-            </li>
-
-            <li><code>span: Span</code>
 
             </li>
 
@@ -2823,7 +2819,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-as_test_block">as_test_block</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_test_block(v: Ast, span: Span) -&#62; TestBlock!ParseError</code></pre>
+          <pre class="signature"><code>fn as_test_block(self: Ast) -&#62; TestBlock!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -2973,7 +2969,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-doc_lines_between">doc_lines_between</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$191976: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
+          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$189730: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
 
           <div class="doc"><p>The <code># ..</code> lines among <code>node</code>'s own tokens that start in <code>lo..hi</code>.</p></div>
 
@@ -2984,7 +2980,7 @@ if (let some(..) = target[__iset$N]) {
 
             </li>
 
-            <li><code>__spat$191976: Parts</code>
+            <li><code>__spat$189730: Parts</code>
 
             </li>
 
@@ -3057,7 +3053,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-as_program">as_program</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_program(v: Ast, span: Span) -&#62; WrittenProgram!ParseError</code></pre>
+          <pre class="signature"><code>fn as_program(self: Ast) -&#62; WrittenProgram!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -3643,9 +3639,9 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-wrong_kind">wrong_kind</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn wrong_kind(want: str, got: Ast, span: Span) -&#62; ParseError</code></pre>
+          <pre class="signature"><code>fn wrong_kind(want: str, got: Ast) -&#62; ParseError</code></pre>
 
-          <div class="doc"><p>What a production lowered, where something else was wanted. Every one of these is a lowering bug rather than a bad program — the grammar guarantees the shape — so the message names both sides and leaves it there.</p></div>
+          <div class="doc"><p>What a production lowered, where something else was wanted. Every one of these is a lowering bug rather than a bad program — the grammar guarantees the shape — so the message names both sides and leaves it there. Like a missing child, it names no place: the parse driver puts the node being lowered there.</p></div>
 
 
 
@@ -3658,7 +3654,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-as_ty">as_ty</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_ty(v: Ast, span: Span) -&#62; SuperType!ParseError</code></pre>
+          <pre class="signature"><code>fn as_ty(self: Ast) -&#62; SuperType!ParseError</code></pre>
 
           <div class="doc"><p>The projections out of <code>Ast</code>, one per case a <code>build</code> reads. Each is an <code>if let</code> rather than a <code>match</code>: a <code>match</code> on a fourteen-case variant has to spell every other case out, once per projection, and what they all do is the same refusal.</p></div>
 
@@ -3673,7 +3669,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-as_exclusions">as_exclusions</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_exclusions(v: Ast, span: Span) -&#62; Exclusion[]!ParseError</code></pre>
+          <pre class="signature"><code>fn as_exclusions(self: Ast) -&#62; Exclusion[]!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -3688,7 +3684,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-kid">kid</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn kid(kids: Ast[], i: u64, span: Span) -&#62; Ast!ParseError</code></pre>
+          <pre class="signature"><code>fn kid(self: Ast[], i: u64) -&#62; Ast!ParseError</code></pre>
 
           <div class="doc"><p>Child <code>i</code>, or a refusal. A <code>build</code> reads its children positionally, and a missing one means the rule and the lowering disagree about the production's shape — the failure mode this exists to name.</p></div>
 
@@ -3793,7 +3789,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-lower_base_ty">lower_base_ty</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lower_base_ty(src: str, node: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
+          <pre class="signature"><code>fn lower_base_ty(src: str, __spat$312361: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
 
           <div class="doc"><p><code>base_ty</code> — a core and its <code>?</code>/<code>[]</code> suffix run, applied in source order, so <code>i64?[]</code> is an array of optionals and <code>i64[]?</code> an optional array. The suffixes are literals inside a <code>Many</code> and so are this node's own tokens; <code>[</code> contributes nothing and <code>]</code> is what closes an array suffix.</p></div>
 

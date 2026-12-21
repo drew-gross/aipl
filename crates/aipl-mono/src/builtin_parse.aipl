@@ -198,6 +198,12 @@ fn grammar_fault(message: str) -> Abort {
     input: false,
 }
 
+# `self` with its error placed at `span` when the error names no place (`0..0`, as a grammar error
+# does): a lowering that cannot say where its problem is leaves that to the node it was lowering.
+fn placed_at<A>(self: A!ParseError, span: Span) -> A!ParseError {
+    self.map_err(|error| if (error.span == 0..0) { ParseError { ..error, span } } else { error })
+}
+
 # The `Abort` for a refusal: an error in the input, with what `far` had recorded.
 fn refused(error: ParseError, Far { recorded }) -> Abort { error, recorded, input: true }
 
@@ -1493,10 +1499,10 @@ fn lower_node<K: variant, A: any>(src: str, node: Cst, prods: Production<K, A>[]
                 },
                 TryMk(f) => {
                     let parts = node.parts();
-                    f(src, parts, lower_children(src, parts, prods)?)
+                    f(src, parts, lower_children(src, parts, prods)?).placed_at(node.extent())
                 },
                 Kids(f) => ok(f(lower_children(src, node.parts(), prods)?)),
-                TryKids(f) => f(lower_children(src, node.parts(), prods)?),
+                TryKids(f) => f(lower_children(src, node.parts(), prods)?).placed_at(node.extent()),
                 Kid => only_kid(lower_children(src, node.parts(), prods)?, node.extent()),
             }
         },
@@ -1567,6 +1573,10 @@ pub fn parse<K: variant, A: any>(
     // A `build` that always refuses, for the error-propagation assertion.
     fn refuse(src: str, node: Parts, kids: Node[]) -> Node!ParseError {
         err(ParseError { message: "refused", span: node.span() })
+    }
+
+    fn refuse_unplaced(src: str, node: Parts, kids: Node[]) -> Node!ParseError {
+        err(ParseError { message: "refused", span: 0..0 })
     }
 
     fn labelled_prod(name: str, rule: Rule<Tok>, expect_as: str) -> Production<Tok, Node> {
@@ -1891,6 +1901,13 @@ pub fn parse<K: variant, A: any>(
         prods: [Production { name: "w", rule: r_word, build: TryMk(refuse), layout: Inline }],
     };
     assert(parsed("abc", refuser, "w") == err(ParseError { message: "refused", span: 0..3 }));
+    // One that names no place is placed at the node it was lowering.
+    let unplaced = Grammar {
+        prods: [
+            Production { name: "w", rule: r_word, build: TryMk(refuse_unplaced), layout: Inline },
+        ],
+    };
+    assert(parsed("abc", unplaced, "w") == err(ParseError { message: "refused", span: 0..3 }));
 
     // ---- Kid: the one child, with the count checked by the driver ----
     //

@@ -1641,44 +1641,44 @@ fn child_span(self: Cst) -> Span {
 # spans — a match arm's pattern, one step of a postfix chain.
 fn sub_span(subs: Cst[], i: u64, fallback: Span) -> Span { subs[i]$child_span().value_or(fallback) }
 
-fn as_expr(v: Ast, span: Span) -> Expr!ParseError {
-    if (let AExpr(e) = v) { return ok(e); };
-    err(wrong_kind("an expression", v, span))
+fn as_expr(self: Ast) -> Expr!ParseError {
+    if (let AExpr(e) = self) { return ok(e); };
+    err(wrong_kind("an expression", self))
 }
 
-fn as_exprs(v: Ast, span: Span) -> Expr[]!ParseError {
-    if (let AExprs(es) = v) { return ok(es); };
-    err(wrong_kind("a list of expressions", v, span))
+fn as_exprs(self: Ast) -> Expr[]!ParseError {
+    if (let AExprs(es) = self) { return ok(es); };
+    err(wrong_kind("a list of expressions", self))
 }
 
-fn as_suffix(v: Ast, span: Span) -> Suffix!ParseError {
-    if (let ASuffix(suf) = v) { return ok(suf); };
-    err(wrong_kind("a postfix suffix", v, span))
+fn as_suffix(self: Ast) -> Suffix!ParseError {
+    if (let ASuffix(suf) = self) { return ok(suf); };
+    err(wrong_kind("a postfix suffix", self))
 }
 
-fn as_field_init(v: Ast, span: Span) -> FieldInit!ParseError {
-    if (let AFieldInit(fi) = v) { return ok(fi); };
-    err(wrong_kind("a field initializer", v, span))
+fn as_field_init(self: Ast) -> FieldInit!ParseError {
+    if (let AFieldInit(fi) = self) { return ok(fi); };
+    err(wrong_kind("a field initializer", self))
 }
 
-fn as_lambda_param(v: Ast, span: Span) -> LambdaParam!ParseError {
-    if (let ALambdaParam(lp) = v) { return ok(lp); };
-    err(wrong_kind("a lambda parameter", v, span))
+fn as_lambda_param(self: Ast) -> LambdaParam!ParseError {
+    if (let ALambdaParam(lp) = self) { return ok(lp); };
+    err(wrong_kind("a lambda parameter", self))
 }
 
-fn as_entry(v: Ast, span: Span) -> BraceEntry!ParseError {
-    if (let AEntry(e) = v) { return ok(e); };
-    err(wrong_kind("a brace-literal entry", v, span))
+fn as_entry(self: Ast) -> BraceEntry!ParseError {
+    if (let AEntry(e) = self) { return ok(e); };
+    err(wrong_kind("a brace-literal entry", self))
 }
 
-fn as_entries(v: Ast, span: Span) -> BraceEntry[]!ParseError {
-    if (let AEntries(es) = v) { return ok(es); };
-    err(wrong_kind("a list of brace-literal entries", v, span))
+fn as_entries(self: Ast) -> BraceEntry[]!ParseError {
+    if (let AEntries(es) = self) { return ok(es); };
+    err(wrong_kind("a list of brace-literal entries", self))
 }
 
-fn as_arms(v: Ast, span: Span) -> MatchArm[]!ParseError {
-    if (let AArms(arms) = v) { return ok(arms); };
-    err(wrong_kind("a list of match arms", v, span))
+fn as_arms(self: Ast) -> MatchArm[]!ParseError {
+    if (let AArms(arms) = self) { return ok(arms); };
+    err(wrong_kind("a list of match arms", self))
 }
 
 # A shim binding: the operation, the name of the function it is bound to, and the
@@ -1687,31 +1687,28 @@ fn as_arms(v: Ast, span: Span) -> MatchArm[]!ParseError {
 # name of a function.
 struct ShimTarget { op: str, name: str, closure: Expr? }
 
-fn as_bind(v: Ast, span: Span) -> ShimTarget!ParseError {
-    if (let AShimBind(op, f) = v) { return ok(ShimTarget { op, name: f, closure: none }); };
-    if (let AShimClosure(op, closure) = v) {
+fn as_bind(self: Ast) -> ShimTarget!ParseError {
+    if (let AShimBind(op, f) = self) { return ok(ShimTarget { op, name: f, closure: none }); };
+    if (let AShimClosure(op, closure) = self) {
         return ok(ShimTarget {
             op,
             name: `$shimfn${op}${closure.span.start}`,
             closure: some(closure),
         });
     };
-    err(wrong_kind("a shim binding", v, span))
+    err(wrong_kind("a shim binding", self))
 }
 
 # Child `i` as an expression, which most of this file wants.
-fn kid_expr(kids: Ast[], i: u64, span: Span) -> Expr!ParseError {
-    as_expr(kid(kids, i, span)?, span)
-}
+fn kid_expr(self: Ast[], i: u64) -> Expr!ParseError { self.kid(i)?.as_expr() }
 
 # `expr` — the `Climb` node. A bare operand climbed to itself has one interior
 # child and no token of its own; an application has two children with its
 # operator as a direct leaf between them.
 fn lower_expr(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
-    let lhs = kid_expr(kids, 0, sp)?;
+    let lhs = kids.kid_expr(0)?;
     if (kids.len() != 2) { return ok(AExpr(lhs)); };
-    let rhs = kid_expr(kids, 1, sp)?;
+    let rhs = kids.kid_expr(1)?;
     let tsp = node.tok_span();
     let op = node.own_token_text(src);
     if (op == "..") { return ok(AExpr(Range(lhs, rhs).at(tsp))); };
@@ -1722,8 +1719,7 @@ fn lower_expr(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # every other operator. A minus written directly against a digit is not this: the lexer claims
 # it as part of the number.
 fn lower_unary(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
-    let inner = kid_expr(kids, 0, sp)?;
+    let inner = kids.kid_expr(0)?;
     let tsp = node.tok_span();
     let op = node.own_token_text(src);
     if (op == "-") { return ok(AExpr(UnresolvedCall("-", [inner], false).at(tsp))); };
@@ -1733,13 +1729,11 @@ fn lower_unary(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 
 # `postfix` — an atom and the run of suffixes applied to it, left to right, each
 # step spanning from the atom's start to that suffix's end.
-fn lower_postfix(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
-    let subs = node.children;
-    mut e = kid_expr(kids, 0, sp)?;
+fn lower_postfix(src: str, Parts { children }, kids: Ast[]) -> Ast!ParseError {
+    mut e = kids.kid_expr(0)?;
     for (let i, k : kids[1..]) {
-        let suf = as_suffix(k, sp)?;
-        let end = sub_span(subs, i + 1, e.span);
+        let suf = k.as_suffix()?;
+        let end = sub_span(children, i + 1, e.span);
         set e = apply_suffix(e, suf, join_spans(e.span, end));
     }
     ok(AExpr(e))
@@ -1755,8 +1749,8 @@ fn typed_call(kids: Ast[], sp: Span) -> TypedCall!ParseError {
         .last()
         .value_or_err(ParseError { message: "a typed call has no argument list", span: sp })?;
     ok(TypedCall {
-        tys: kids[..kids.len() - 1].try_map(|k| as_ty(k, sp))?,
-        args: no_spread(as_exprs(last, sp)?, "a call argument list")?,
+        tys: kids[..kids.len() - 1].try_map(as_ty)?,
+        args: no_spread(last.as_exprs()?, "a call argument list")?,
     })
 }
 
@@ -1793,20 +1787,20 @@ fn suffix_by_shape(src: str, node: Parts, kids: Ast[], sp: Span) -> Ast!ParseErr
         [Tok(_), name] => ok(ASuffix(SufField(field_name(slot_name(name, src, sp), sp)?))),
         // `[row, column]`
         [Tok(_), Sub(_), Tok(_), Sub(_), Tok(_)] => ok(ASuffix(SufIndex2(
-            kid_expr(kids, 0, sp)?,
-            kid_expr(kids, 1, sp)?,
+            kids.kid_expr(0)?,
+            kids.kid_expr(1)?,
         ))),
         // `.name(args)`
         [Tok(_), name, Tok(_), Sub(_), Tok(_)] => {
-            let args = no_spread(as_exprs(kid(kids, 0, sp)?, sp)?, "a method call")?;
+            let args = no_spread(kids.kid(0)?.as_exprs()?, "a method call")?;
             ok(ASuffix(SufMethod(slot_name(name, src, sp), args)))
         },
         // `[i]`
-        [Tok(_), Sub(_), Tok(_)] => ok(ASuffix(SufIndex(kid_expr(kids, 0, sp)?))),
+        [Tok(_), Sub(_), Tok(_)] => ok(ASuffix(SufIndex(kids.kid_expr(0)?))),
         // `[..e]` — the open end is the left one.
-        [Tok(_), Tok(_), Sub(_), Tok(_)] => ok(ASuffix(SufSliceTo(kid_expr(kids, 0, sp)?))),
+        [Tok(_), Tok(_), Sub(_), Tok(_)] => ok(ASuffix(SufSliceTo(kids.kid_expr(0)?))),
         // `[e..]`
-        [Tok(_), Sub(_), Tok(_), Tok(_)] => ok(ASuffix(SufSliceFrom(kid_expr(kids, 0, sp)?))),
+        [Tok(_), Sub(_), Tok(_), Tok(_)] => ok(ASuffix(SufSliceFrom(kids.kid_expr(0)?))),
         _ => err(ParseError { message: "a suffix matched no alternative", span: sp }),
     }
 }
@@ -1817,7 +1811,7 @@ fn map_step(src: str, node: Parts, kids: Ast[], sp: Span) -> Suffix!ParseError {
     match (node.slots()) {
         [Tok(_), name] => ok(SufMapField(field_name(slot_name(name, src, sp), sp)?)),
         [Tok(_), name, Tok(_), Sub(_), Tok(_)] => {
-            let args = no_spread(as_exprs(kid(kids, 0, sp)?, sp)?, "a mapped call")?;
+            let args = no_spread(kids.kid(0)?.as_exprs()?, "a mapped call")?;
             ok(SufMapMethod(slot_name(name, src, sp), args))
         },
         _ => err(ParseError { message: "a mapped step matched no alternative", span: sp }),
@@ -1876,7 +1870,7 @@ fn lower_atom(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         [head, ..] => {
             if (head == "if") { return ok(AExpr(lower_if(src, node, kids)?)); };
             if (head == "match") { return ok(AExpr(match_expr(kids, tsp, sp)?)); };
-            if (head == "matches") { return ok(AExpr(matches_expr(node, kids, src, tsp, sp)?)); };
+            if (head == "matches") { return ok(AExpr(matches_expr(node, kids, src, tsp)?)); };
             if (head == "shim") { return ok(AExpr(shim_expr(src, node, kids, sp)?)); };
             if (head == "true") { return ok(AExpr(Bool(true).at(tsp))); };
             if (head == "false") { return ok(AExpr(Bool(false).at(tsp))); };
@@ -1885,21 +1879,19 @@ fn lower_atom(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             // A grouping paren holds one expression; a tuple holds two or more, which
             // is what the comma after the first bought.
             if (head == "(") {
-                if (kids.len() == 1) { return ok(AExpr(kid_expr(kids, 0, sp)?)); };
-                return ok(AExpr(TupleLit(kids.try_map(|k| as_expr(k, sp))?).at(tsp)));
+                if (kids.len() == 1) { return ok(AExpr(kids.kid_expr(0)?)); };
+                return ok(AExpr(TupleLit(kids.try_map(as_expr)?).at(tsp)));
             };
             // The array literal and the set literal are the places a `..` spread survives.
-            if (head == "[") {
-                return ok(AExpr(ArrayLit(as_exprs(kid(kids, 0, sp)?, sp)?).at(tsp)));
-            };
+            if (head == "[") { return ok(AExpr(ArrayLit(kids.kid(0)?.as_exprs()?).at(tsp))); };
             if (head == "#") {
                 if (toks[1] == some("@")) {
-                    return ok(AExpr(enum_dict_literal(as_entries(kid(kids, 0, sp)?, sp)?, tsp)?));
+                    return ok(AExpr(enum_dict_literal(kids.kid(0)?.as_entries()?, tsp)?));
                 };
                 let order = order_after_hash(toks);
-                return ok(AExpr(brace_literal(as_entries(kid(kids, 0, sp)?, sp)?, order, tsp)?));
+                return ok(AExpr(brace_literal(kids.kid(0)?.as_entries()?, order, tsp)?));
             };
-            if (head == "|" || head == "||") { return ok(AExpr(lambda_of(kids, tsp, sp)?)); };
+            if (head == "|" || head == "||") { return ok(AExpr(lambda_of(kids, tsp)?)); };
             if (head.starts_with('"') || head.starts_with('`')) {
                 return ok(AExpr(Str(str_lit_value(head)).at(tsp)));
             };
@@ -1925,7 +1917,7 @@ fn lower_atom(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                     if (toks.last() != some(")")) {
                         return ok(AExpr(TypeArgs(
                             UnresolvedName(head).at(tsp).named_at(tsp),
-                            kids.try_map(|k| as_ty(k, sp))?,
+                            kids.try_map(as_ty)?,
                         ).at(sp)));
                     };
                     let TypedCall { tys, args } = typed_call(kids, sp)?;
@@ -1935,14 +1927,14 @@ fn lower_atom(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                     ).at(sp)))
                 },
                 [_, "(", ..] => {
-                    let args = no_spread(as_exprs(kid(kids, 0, sp)?, sp)?, "a call argument list")?;
+                    let args = no_spread(kids.kid(0)?.as_exprs()?, "a call argument list")?;
                     ok(AExpr(
                         UnresolvedCall(head, args, false).at(tsp).named_at(node.first_tok(tsp)),
                     ))
                 },
                 [_, "{", ..] => {
                     ok(AExpr(
-                        Construct(head, kids.try_map(|k| as_field_init(k, sp))?)
+                        Construct(head, kids.try_map(as_field_init)?)
                             .at(tsp)
                             .named_at(node.first_tok(tsp)),
                     ))
@@ -1951,7 +1943,7 @@ fn lower_atom(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             }
         },
         // A rule that matched no token of its own is a single pass-through child.
-        _ => ok(AExpr(kid_expr(kids, 0, sp)?)),
+        _ => ok(AExpr(kids.kid_expr(0)?)),
     }
 }
 
@@ -1966,7 +1958,7 @@ fn match_expr(kids: Ast[], tsp: Span, sp: Span) -> Expr!ParseError {
         if (let AExpr(e) = k) {
             set parts.push(e);
         } else {
-            set arms.extend(as_arms(k, sp)?);
+            set arms.extend(k.as_arms()?);
         };
     }
     match (parts) {
@@ -1983,15 +1975,9 @@ fn match_expr(kids: Ast[], tsp: Span, sp: Span) -> Expr!ParseError {
 # `matches (e) { P | Q }`: the scrutinee, and one arm per alternative with `true` for its body.
 # The `false` of the other cases is `desugar.aipl`'s to add. An alternative binds no name,
 # since nothing reads it: it says `..` or `_` for what it does not care about.
-fn matches_expr(
-    Parts { children as subs },
-    kids: Ast[],
-    src: str,
-    tsp: Span,
-    sp: Span,
-) -> Expr!ParseError {
-    let scrutinee = kid_expr(kids, 0, sp)?;
-    let heads = kids[1..].try_map(|k| as_pat(k, sp))?;
+fn matches_expr(Parts { children as subs }, kids: Ast[], src: str, tsp: Span) -> Expr!ParseError {
+    let scrutinee = kids.kid_expr(0)?;
+    let heads = kids[1..].try_map(as_pat)?;
     mut arms: MatchArm[] = [];
     for (let i, pat : heads) {
         let span = sub_span(subs, i + 1, tsp);
@@ -2027,8 +2013,8 @@ pub fn matches_binders(self: Pat) -> str[] {
 
 # Whether `kid` is an expression, as the first block of `shim <effect> { provider } { body }`
 # is, rather than a `name = name` binding.
-fn is_block_kid(kid: Ast?, sp: Span) -> bool {
-    kid.is_some_and(|k| match (as_expr(k, sp)) {
+fn is_block_kid(kid: Ast?) -> bool {
+    kid.is_some_and(|k| match (k.as_expr()) {
         ok(..) => true,
         err(..) => false,
     })
@@ -2037,15 +2023,15 @@ fn is_block_kid(kid: Ast?, sp: Span) -> bool {
 # `shim <effect> { op = f, .. } { body }`. Spanned over `shim <effect>` rather
 # than over the whole form: the body's span is empty when it ends in a `;`.
 fn shim_expr(src: str, node: Parts, kids: Ast[], sp: Span) -> Expr!ParseError {
-    if (kids.len() == 2 && is_block_kid(kids[0], sp)) {
+    if (kids.len() == 2 && is_block_kid(kids[0])) {
         return provider_block_shim_expr(src, node, kids, sp);
     };
     match (node.own_texts(src)) {
         [_, _, "{", ..] => {
             let ShimHead { effect, span } = shim_head(src, node, sp)?;
             let last = kids.len() - 1;
-            let body = kid_expr(kids, last, sp)?;
-            let named = kids[..last].try_map(|k| as_bind(k, sp))?;
+            let body = kids.kid_expr(last)?;
+            let named = kids[..last].try_map(as_bind)?;
             let binds = named.map(|b| (b.op, b.name));
             mut wrapped = Shim(effect, binds, body).at(span);
             // Each closure is a `let` around the shim, named by the binding that uses it.
@@ -2103,8 +2089,8 @@ fn provider_head(src: str, node: Parts, sp: Span) -> ShimHead!ParseError {
 #
 fn provider_shim_expr(src: str, node: Parts, kids: Ast[], sp: Span) -> Expr!ParseError {
     let span = provider_head(src, node, sp)?.span;
-    let args = no_spread(as_exprs(kid(kids, 0, sp)?, sp)?, "a shim provider's arguments")?;
-    let body = kid_expr(kids, 1, sp)?;
+    let args = no_spread(kids.kid(0)?.as_exprs()?, "a shim provider's arguments")?;
+    let body = kids.kid_expr(1)?;
     match (node.own_texts(src)) {
         [_, _, provider, ..] => match ((provider, args.len())) {
             ("seeded_with_int", 1) | ("seeded_with_clock", 0) => ok(ProviderShim(
@@ -2127,8 +2113,8 @@ fn provider_shim_expr(src: str, node: Parts, kids: Ast[], sp: Span) -> Expr!Pars
 # like the other providers.
 fn provider_block_shim_expr(src: str, node: Parts, kids: Ast[], sp: Span) -> Expr!ParseError {
     let at_head = provider_head(src, node, sp)?.span;
-    let provider = kid_expr(kids, 0, sp)?;
-    let body = kid_expr(kids, 1, sp)?;
+    let provider = kids.kid_expr(0)?;
+    let body = kids.kid_expr(1)?;
     ok(ProviderShim("seeded_with_provider", [provider], body).at(at_head))
 }
 
@@ -2136,28 +2122,27 @@ fn provider_block_shim_expr(src: str, node: Parts, kids: Ast[], sp: Span) -> Exp
 # are written in two places — an atom, and the tail of an `else` — and build
 # identically wherever they appear, so one lowering serves both.
 fn lower_if(src: str, node: Parts, kids: Ast[]) -> Expr!ParseError {
-    let sp = node.span();
     let tsp = node.tok_span();
     let subs = node.children;
     if (node.own_texts(src).contains("let")) {
         let arm = MatchArm {
-            pattern: as_pat(kid(kids, 0, sp)?, sp)?,
-            body: kid_expr(kids, 2, sp)?,
+            pattern: kids.kid(0)?.as_pat()?,
+            body: kids.kid_expr(2)?,
             span: sub_span(subs, 0, tsp),
             written: some(sub_written(subs, 0, src, true)),
         };
-        return ok(IfLet(arm, kid_expr(kids, 1, sp)?, else_or_unit(kids, 3, tsp, sp)?).at(tsp));
+        return ok(IfLet(arm, kids.kid_expr(1)?, else_or_unit(kids, 3, tsp)?).at(tsp));
     };
-    let cond = kid_expr(kids, 0, sp)?;
-    let then_branch = kid_expr(kids, 1, sp)?;
-    ok(If(cond, then_branch, else_or_unit(kids, 2, tsp, sp)?).at(tsp))
+    let cond = kids.kid_expr(0)?;
+    let then_branch = kids.kid_expr(1)?;
+    ok(If(cond, then_branch, else_or_unit(kids, 2, tsp)?).at(tsp))
 }
 
 # The `else` branch, or the synthetic unit an else-less `if` gets — so it is
 # typed and lowered exactly like `if (..) { .. } else {}`.
-fn else_or_unit(kids: Ast[], i: u64, tsp: Span, sp: Span) -> Expr!ParseError {
+fn else_or_unit(kids: Ast[], i: u64, tsp: Span) -> Expr!ParseError {
     match (kids[i]) {
-        some(k) => as_expr(k, sp),
+        some(k) => k.as_expr(),
         none => ok(Unit.at(tsp)),
     }
 }
@@ -2165,8 +2150,7 @@ fn else_or_unit(kids: Ast[], i: u64, tsp: Span, sp: Span) -> Expr!ParseError {
 # `else_branch` — a block, or another `if` in the else position. The block form
 # is the one with no token of its own.
 fn lower_else_branch(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
-    if (node.tokens.is_empty()) { return ok(AExpr(kid_expr(kids, 0, sp)?)); };
+    if (node.tokens.is_empty()) { return ok(AExpr(kids.kid_expr(0)?)); };
     ok(AExpr(lower_if(src, node, kids)?))
 }
 
@@ -2182,7 +2166,7 @@ fn lower_template(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         _ => false,
     };
     let segs = template_segments(raw, template_slots(toks));
-    let exprs = kids.try_map(|k| as_expr(k, sp))?;
+    let exprs = kids.try_map(as_expr)?;
     ok(AExpr(template_chain(segs, exprs, sp).kind.at(node.tok_span())))
 }
 
@@ -2255,8 +2239,7 @@ fn concat_call(a: Expr, b: Expr) -> Expr {
 # `args` — the comma-separated list every call, array literal and array pattern
 # is built on.
 fn lower_args(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
-    ok(AExprs(kids.try_map(|k| as_expr(k, sp))?))
+    ok(AExprs(kids.try_map(as_expr)?))
 }
 
 # A `..` spread that is not a direct element of an array literal. `args` is
@@ -2333,31 +2316,29 @@ fn lower_op_value(src: str, node: Parts, kids: Ast[]) -> Ast {
 # `lambda` — `|a, b| body`, or the no-parameter `|| body`. The `||` is one
 # token, so its presence is what says the parameter list is empty.
 fn lower_lambda(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
-
     // The *first* token, not the run of them: `|x|` matches two `|` tokens, and
     // their texts run together are indistinguishable from the one `||` token
     // the no-parameter form is.
     match (node.own_texts(src)) {
         ["||", ..] => {
             let (captures, rest) = split_captures(kids);
-            let body = kid_expr(rest, 0, sp)?;
+            let body = rest.kid_expr(0)?;
             let span = body.span;
             let no_params: LambdaParam[] = [];
             ok(AExpr(Lambda(no_params, body, captures=captures).at(span)))
         },
-        _ => ok(AExpr(lambda_of(kids, node.tok_span(), sp)?)),
+        _ => ok(AExpr(lambda_of(kids, node.tok_span())?)),
     }
 }
 
 # `|a, b| body` — the parameters are every child but the last, which is the
 # body. Shared with the value-position lambda in `atom`, which is the same shape
 # with a block for a body.
-fn lambda_of(written: Ast[], span: Span, sp: Span) -> Expr!ParseError {
+fn lambda_of(written: Ast[], span: Span) -> Expr!ParseError {
     let (captures, kids) = split_captures(written);
     let last = kids.len() - 1;
-    let body = kid_expr(kids, last, sp)?;
-    ok(Lambda(kids[..last].try_map(|k| as_lambda_param(k, sp))?, body, captures=captures).at(span))
+    let body = kids.kid_expr(last)?;
+    ok(Lambda(kids[..last].try_map(as_lambda_param)?, body, captures=captures).at(span))
 }
 
 # The capture list a lambda's children start with, if it has one, and the rest.
@@ -2379,10 +2360,9 @@ fn split_captures(kids: Ast[]) -> (Capture[], Ast[]) {
 
 # `captures` — the `[..]` list of a lambda: its entries, in order.
 fn lower_captures(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
     mut captures: Capture[] = [];
     for (let k : kids) {
-        let ACaptures(entry) = k else { return err(wrong_kind("a capture", k, sp)); };
+        let ACaptures(entry) = k else { return err(wrong_kind("a capture", k)); };
         set captures.extend(entry);
     }
     ok(ACaptures(captures))
@@ -2392,7 +2372,7 @@ fn lower_captures(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # if there is one, the only child.
 fn lower_capture(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
-    let init: Expr? = if (kids.is_empty()) { none } else { some(kid_expr(kids, 0, sp)?) };
+    let init: Expr? = if (kids.is_empty()) { none } else { some(kids.kid_expr(0)?) };
     match (node.own_texts(src)) {
         [_, name, ..] => ok(ACaptures([Capture { name, init, span: sp }])),
         _ => err(ParseError { message: "a capture matched no name", span: sp }),
@@ -2443,7 +2423,7 @@ fn lower_lambda_param(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                     span: name_span,
                 }));
             };
-            let ty = as_ty(kid(kids, 0, sp)?, sp)?;
+            let ty = kids.kid(0)?.as_ty()?;
             ok(ALambdaParam(LambdaParam {
                 binding: Binding.Name(name),
                 ty: some(ty),
@@ -2489,8 +2469,7 @@ fn lower_field_init(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 }
 
 fn lower_brace_body(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
-    ok(AEntries(kids.try_map(|k| as_entry(k, sp))?))
+    ok(AEntries(kids.try_map(as_entry)?))
 }
 
 fn lower_entry(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
@@ -2515,7 +2494,7 @@ fn lower_entry(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 
 fn lower_shim_binding(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
-    let value = kid_expr(kids, 0, sp)?;
+    let value = kids.kid_expr(0)?;
     match (node.own_texts(src)) {
         [op, ..] => match (value.kind) {
             UnresolvedName(f) => ok(AShimBind(op, f)),
@@ -2537,9 +2516,8 @@ fn lower_shim_binding(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 // which lives with the statements below.
 
 fn lower_block(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
     let brace = node.first_tok(node.tok_span());
-    let repaired = repair_block_value(kid_expr(kids, 0, sp)?, brace);
+    let repaired = repair_block_value(kids.kid_expr(0)?, brace);
     ok(AExpr(Expr { ..repaired.0, value_span: repaired.1 }))
 }
 
@@ -2592,23 +2570,19 @@ fn block_tail(e: Expr, brace: Span) -> (Expr, Span) {
 # `block_body` — a statement and the rest of the block, an expression and
 # whatever the `;` after it decided, or nothing at all.
 fn lower_block_body(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
-
     // Empty: the block's value is unit. Its span is empty too; `block_tail`
     // repairs that from the block's own `{`.
     if (kids.is_empty()) { return ok(AExpr(Unit.at(0..0))); };
 
     // A keyword statement and the rest of the block, folded into the chain the
     // block is.
-    if (let AStmt(st) = kid(kids, 0, sp)?) {
-        return ok(AExpr(wrap_stmt(st, kid_expr(kids, 1, sp)?)));
-    };
-    let value = kid_expr(kids, 0, sp)?;
+    if (let AStmt(st) = kids.kid(0)?) { return ok(AExpr(wrap_stmt(st, kids.kid_expr(1)?))); };
+    let value = kids.kid_expr(0)?;
 
     // `block_tail` hands back what followed the `;`: nothing when the
     // expression was the block's value, and the rest of the block when it was a
     // statement.
-    match (as_exprs(kid(kids, 1, sp)?, sp)?) {
+    match (kids.kid(1)?.as_exprs()?) {
         [rest, ..] => {
             let span = join_spans(value.span, rest.span);
             ok(AExpr(Seq(value, rest).at(span)))
@@ -2621,8 +2595,7 @@ fn lower_block_body(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # statement, as a list so that "nothing followed" and "this followed" are the
 # empty and one-element cases of one shape.
 fn lower_block_tail(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
-    ok(AExprs(kids.try_map(|k| as_expr(k, sp))?))
+    ok(AExprs(kids.try_map(as_expr)?))
 }
 
 // ---------- lowering: statements ----------
@@ -2758,7 +2731,7 @@ fn lower_binding(src: str, node: Parts, kids: Ast[], mutable: bool) -> Ast!Parse
             kids,
             sp,
         )?) {
-            let value = kid_expr(kids, kids.len() - 1, sp)?;
+            let value = kids.kid_expr(kids.len() - 1)?;
             let spelled = written_in(node, src, type_at, "=", false);
             return ok(AStmt(SLetDestructure(binding, value, value.span, spelled)));
         };
@@ -2770,24 +2743,18 @@ fn lower_binding(src: str, node: Parts, kids: Ast[], mutable: bool) -> Ast!Parse
             let last = kids.len() - 2;
             let rest = last > 0 && kids[last - 1].is_some_and(is_rest);
             let written = if (rest) { kids[..last - 1] } else { kids[..last] };
-            let elems = written.try_map(|k| as_pat(k, sp))?;
+            let elems = written.try_map(as_pat)?;
             let pattern = array_pattern(elems, node.children, rest, node.tok_span())?;
-            let_else(pattern, kid_expr(kids, last, sp)?, kid_expr(kids, last + 1, sp)?, sp, spelled)
+            let_else(pattern, kids.kid_expr(last)?, kids.kid_expr(last + 1)?, sp, spelled)
         },
         // `let PATTERN = e else { .. };` — a pattern the binding forms below do not
         // take, so it is a child of its own.
         [_, "=", ..] => {
-            let pattern = as_pat(kid(kids, 0, sp)?, sp)?;
+            let pattern = kids.kid(0)?.as_pat()?;
             if (has_else) {
-                return let_else(
-                    pattern,
-                    kid_expr(kids, 1, sp)?,
-                    kid_expr(kids, 2, sp)?,
-                    sp,
-                    spelled,
-                );
+                return let_else(pattern, kids.kid_expr(1)?, kids.kid_expr(2)?, sp, spelled);
             };
-            let value = kid_expr(kids, 1, sp)?;
+            let value = kids.kid_expr(1)?;
             ok(AStmt(SLetDestructure(ByPattern(pattern), value, value.span, spelled)))
         },
         // `let (a, b) = e;` — a tuple pattern, spanned at its value like the struct
@@ -2800,39 +2767,39 @@ fn lower_binding(src: str, node: Parts, kids: Ast[], mutable: bool) -> Ast!Parse
                     span: sp,
                 });
             };
-            let value = kid_expr(kids, 0, sp)?;
+            let value = kids.kid_expr(0)?;
             ok(AStmt(SLetDestructure(ByTuple(names), value, value.span, spelled)))
         },
         // `let Import(decl) = e;` — the case name, then its payload's binders.
         [_, case_name, "(", ..] => {
-            let pattern = case_pattern(case_name, kid(kids, 0, sp)?, sp)?;
-            let value = kid_expr(kids, 1, sp)?;
+            let pattern = case_pattern(case_name, kids.kid(0)?)?;
+            let value = kids.kid_expr(1)?;
             if (has_else && kids.len() == 4) {
                 let on_error = MatchArm {
-                    pattern: as_pat(kid(kids, 2, sp)?, sp)?,
-                    body: kid_expr(kids, 3, sp)?,
+                    pattern: kids.kid(2)?.as_pat()?,
+                    body: kids.kid_expr(3)?,
                     span: sub_span(node.children, 2, sp),
                     written: some(sub_written(node.children, 2, src, true)),
                 };
                 return let_else_error(pattern, value, on_error, sp, spelled);
             };
-            if (has_else) { return let_else(pattern, value, kid_expr(kids, 2, sp)?, sp, spelled); };
+            if (has_else) { return let_else(pattern, value, kids.kid_expr(2)?, sp, spelled); };
             ok(AStmt(SLetDestructure(pattern.as_binding(), value, value.span, spelled)))
         },
         // `let T { x, y as py } = e;` — the struct name, then the braces.
         [_, struct_name, "{", ..] => {
-            let value = kid_expr(kids, 0, sp)?;
+            let value = kids.kid_expr(0)?;
             let pattern = ByStruct(struct_name, field_binders_of(toks, node.tokens, 3), mutable);
             ok(AStmt(SLetDestructure(pattern, value, value.span, spelled)))
         },
         // `let x: T = e;` — the annotation is a child, so it comes before the value.
         [_, name, ":", ..] => {
-            let ty = as_ty(kid(kids, 0, sp)?, sp)?;
-            let value = kid_expr(kids, 1, sp)?;
+            let ty = kids.kid(0)?.as_ty()?;
+            let value = kids.kid_expr(1)?;
             ok(AStmt(named_binding(mutable, name, name_span, some(ty), value)))
         },
         [_, name, ..] => {
-            let value = kid_expr(kids, 0, sp)?;
+            let value = kids.kid_expr(0)?;
             ok(AStmt(named_binding(mutable, name, name_span, none, value)))
         },
         _ => err(ParseError { message: "a binding matched no alternative", span: sp }),
@@ -2921,7 +2888,6 @@ fn named_binding(mutable: bool, name: str, name_span: Span, ty: SuperType?, valu
 # the rewrite into nested constructs needs the structs' field lists, which only
 # mono's `infer` knows.
 fn lower_assign_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
     let toks = node.own_texts(src);
     let spans = node.tokens;
     let name = toks[1].value_or("");
@@ -2945,11 +2911,11 @@ fn lower_assign_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     // `set target[i] = value else { .. };` — see `indexed_write`.
     if (op == "[") {
         let two = toks.contains(",");
-        let first = kid_expr(kids, 0, sp)?;
-        let indexes = if (two) { [first, kid_expr(kids, 1, sp)?] } else { [first] };
+        let first = kids.kid_expr(0)?;
+        let indexes = if (two) { [first, kids.kid_expr(1)?] } else { [first] };
         let at_value: u64 = indexes.len();
-        let value = kid_expr(kids, at_value, sp)?;
-        let handler = kid_expr(kids, at_value + 1, sp)?;
+        let value = kids.kid_expr(at_value)?;
+        let handler = kids.kid_expr(at_value + 1)?;
         return ok(AStmt(indexed_write(target, indexes, value, handler, name_span)));
     };
 
@@ -2964,7 +2930,7 @@ fn lower_assign_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     // `set n += e;` is `set n = n += e;`, where `+=` is its own operator (gated
     // on importing `+=`, not `+`) that the loader collapses once gating has run.
     if (COMPOUND_OPS.contains(op)) {
-        let rhs = kid_expr(kids, 0, sp)?;
+        let rhs = kids.kid_expr(0)?;
         let span = join_spans(name_span, rhs.span);
         let value = UnresolvedCall(op, [target, rhs], false).at(op_span);
         return ok(AStmt(SAssign(target, value, span)));
@@ -2977,7 +2943,7 @@ fn lower_assign_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     // receiver is everything before it; a bare `set f(x);` has none and is a closure call.
     if (op == "(") {
         if (let Field(recv, method) = target.kind) {
-            let args = no_spread(as_exprs(kid(kids, 0, sp)?, sp)?, "a method call")?;
+            let args = no_spread(kids.kid(0)?.as_exprs()?, "a method call")?;
             let end = args.last()$span.value_or(target.span);
             let span = join_spans(name_span, end);
             let value = UnresolvedCall(method, [recv, ..args], true)
@@ -2988,13 +2954,13 @@ fn lower_assign_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 
         // `set f(x);` calls a closure that mutates what it captured: `set f = f(x)`, the call
         // answering the closure as the call of a mutating method answers its receiver.
-        let args = no_spread(as_exprs(kid(kids, 0, sp)?, sp)?, "a closure call")?;
+        let args = no_spread(kids.kid(0)?.as_exprs()?, "a closure call")?;
         let end = args.last()$span.value_or(target.span);
         let span = join_spans(name_span, end);
         let value = UnresolvedCall(name, args, false).at(span).named_at(name_span);
         return ok(AStmt(SAssign(target, value, span)));
     };
-    let value = kid_expr(kids, 0, sp)?;
+    let value = kids.kid_expr(0)?;
     let span = join_spans(name_span, value.span);
     ok(AStmt(SAssign(target, value, span)))
 }
@@ -3078,8 +3044,8 @@ fn lower_for_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let names = binder_names(toks);
     // A case pattern's payload is a child ahead of the iterable and the body.
     let payload = kids.len() - 2;
-    let iterable = kid_expr(kids, payload, sp)?;
-    let body = kid_expr(kids, payload + 1, sp)?;
+    let iterable = kids.kid_expr(payload)?;
+    let body = kids.kid_expr(payload + 1)?;
     let written = written_in(node, src, 3, ":", false);
 
     // The index, when one was written, is the name in front of the comma. Its span
@@ -3236,10 +3202,9 @@ fn for_chain(
 # so the statement is spanned from its condition through its body — the same
 # choice `for` makes with its loop variable.
 fn lower_while_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
     if (node.own_texts(src).contains("let")) { return lower_while_let(src, node, kids); };
-    let cond = kid_expr(kids, 0, sp)?;
-    let body = kid_expr(kids, 1, sp)?;
+    let cond = kids.kid_expr(0)?;
+    let body = kids.kid_expr(1)?;
     let span = join_spans(cond.span, body.span);
     ok(AStmt(SWhile(cond, body, span)))
 }
@@ -3250,14 +3215,13 @@ fn lower_while_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # The flag's name cannot be written in source, and a nested loop's flag shadows the
 # outer one only inside the inner loop, where the outer one is never read.
 fn lower_while_let(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
     let tsp = node.tok_span();
     let subs = node.children;
-    let scrutinee = kid_expr(kids, 1, sp)?;
-    let body = kid_expr(kids, 2, sp)?;
+    let scrutinee = kids.kid_expr(1)?;
+    let body = kids.kid_expr(2)?;
     let span = join_spans(scrutinee.span, body.span);
     let arm = MatchArm {
-        pattern: as_pat(kid(kids, 0, sp)?, sp)?,
+        pattern: kids.kid(0)?.as_pat()?,
         body,
         span: sub_span(subs, 0, tsp),
         written: some(sub_written(subs, 0, src, true)),
@@ -3270,8 +3234,7 @@ fn lower_while_let(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 }
 
 fn lower_return_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
-    let value = kid_expr(kids, 0, sp)?;
+    let value = kids.kid_expr(0)?;
     let span = value.span;
     ok(AStmt(SReturn(value, span)))
 }
@@ -3287,12 +3250,11 @@ fn lower_continue_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # in it is an `expr;` statement and the body's own value is never read. An
 # at-end body is a synthetic `0`, matching the loop expression's own result.
 fn lower_loop_inner(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
     if (kids.is_empty()) { return ok(AExpr(Num(0).at(0..0))); };
-    let head = kid(kids, 0, sp)?;
-    let rest = kid_expr(kids, 1, sp)?;
+    let head = kids.kid(0)?;
+    let rest = kids.kid_expr(1)?;
     if (let AStmt(st) = head) { return ok(AExpr(wrap_stmt(st, rest))); };
-    let value = as_expr(head, sp)?;
+    let value = head.as_expr()?;
     let span = join_spans(value.span, rest.span);
     ok(AExpr(seq(value, rest, span)))
 }
@@ -3304,10 +3266,9 @@ fn lower_loop_inner(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # sees an or-pattern. The body is shared, which is what makes the
 # same-bindings check below necessary.
 fn lower_match_arm(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
     let tsp = node.tok_span();
     let last = kids.len() - 1;
-    let body = kid_expr(kids, last, sp)?;
+    let body = kids.kid_expr(last)?;
 
     let subs = node.children;
 
@@ -3321,13 +3282,13 @@ fn lower_match_arm(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             // first ones.
             let rest = last > 0 && kids[last - 1].is_some_and(is_rest);
             let written = if (rest) { kids[..last - 1] } else { kids[..last] };
-            let elems = written.try_map(|k| as_pat(k, sp))?;
+            let elems = written.try_map(as_pat)?;
             let pattern = array_pattern(elems, subs, rest, tsp)?;
             let written = written_in(node, src, 0, "=>", true);
             ok(AArms([MatchArm { pattern, body, span: tsp, written: some(written) }]))
         },
         _ => {
-            let heads = same_bindings(kids[..last].try_map(|k| as_pat(k, sp))?, subs, tsp)?;
+            let heads = same_bindings(kids[..last].try_map(as_pat)?, subs, tsp)?;
             mut arms: MatchArm[] = [];
             for (let i, pat : heads) {
                 let span = arm_span(pat, subs, i, tsp, heads.len() == 1);
@@ -3512,15 +3473,15 @@ fn tokens_between(
     kept
 }
 
-fn as_pat(v: Ast, span: Span) -> Pat!ParseError {
-    if (let APat(pat) = v) { return ok(pat); };
-    if (let ARest(at) = v) {
+fn as_pat(self: Ast) -> Pat!ParseError {
+    if (let APat(pat) = self) { return ok(pat); };
+    if (let ARest(at) = self) {
         return err(ParseError {
             message: "`..` is only allowed as the last element of an array pattern, as in `[a, ..]`",
             span: at,
         });
     };
-    err(wrong_kind("a pattern", v, span))
+    err(wrong_kind("a pattern", self))
 }
 
 # `V.A` is one name with a dot in it — the qualification is not a separate field
@@ -3539,11 +3500,10 @@ fn qualified_name(toks: str[], head: str) -> str {
 # has no child and is read off this node's own token; the other's slots are its
 # `pattern` children.
 fn lower_ctor_payload(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
     let no_slots: Pat[] = [];
     match (node.own_texts(src)) {
         ["..", ..] => ok(APayload(no_slots, true)),
-        _ => ok(APayload(kids.try_map(|k| as_pat(k, sp))?, false)),
+        _ => ok(APayload(kids.try_map(as_pat)?, false)),
     }
 }
 
@@ -3576,7 +3536,7 @@ fn lower_pattern(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             };
             // A tuple pattern: the parenthesized run of two or more patterns.
             if (head == "..") { return ok(ARest(sp)); };
-            if (head == "(") { return ok(APat(PatTuple(kids.try_map(|k| as_pat(k, sp))?))); };
+            if (head == "(") { return ok(APat(PatTuple(kids.try_map(as_pat)?))); };
             if (head == "[") {
                 if (kids.last().is_some_and(is_rest)) {
                     return err(ParseError {
@@ -3584,9 +3544,7 @@ fn lower_pattern(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                         span: sp,
                     });
                 };
-                return ok(APat(
-                    array_pattern(kids.try_map(|k| as_pat(k, sp))?, node.children, false, sp)?,
-                ));
+                return ok(APat(array_pattern(kids.try_map(as_pat)?, node.children, false, sp)?));
             };
             if (let some(n) = head.int_parse()) { return ok(APat(PatInt(n))); };
             if (toks[1] == some("{")) {
@@ -3598,12 +3556,12 @@ fn lower_pattern(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                 if (name == "_") { return ok(APat(PatWildcard)); };
                 return ok(APat(PatCtor(name)));
             };
-            let payload = kid(kids, 0, sp)?;
+            let payload = kids.kid(0)?;
             if (let APayload(slots, ignore_payload) = payload) {
                 if (ignore_payload) { return ok(APat(PatCtor(name, ignore_payload=true))); };
                 return ok(APat(nested_or_ctor(name, slots)));
             };
-            err(wrong_kind("a constructor payload", payload, sp))
+            err(wrong_kind("a constructor payload", payload))
         },
         _ => err(ParseError { message: "a pattern matched no token", span: sp }),
     }
@@ -3624,49 +3582,49 @@ fn lower_pattern(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 //     What it builds is exactly the `Construct` the long form parses to, so
 //     nothing downstream sees the sugar.
 
-fn as_name(v: Ast, span: Span) -> str!ParseError {
-    if (let AName(n) = v) { return ok(n); };
-    err(wrong_kind("a name", v, span))
+fn as_name(self: Ast) -> str!ParseError {
+    if (let AName(n) = self) { return ok(n); };
+    err(wrong_kind("a name", self))
 }
 
-fn as_item(v: Ast, span: Span) -> WrittenItem!ParseError {
-    if (let AItem(it) = v) { return ok(it); };
-    err(wrong_kind("an item", v, span))
+fn as_item(self: Ast) -> WrittenItem!ParseError {
+    if (let AItem(it) = self) { return ok(it); };
+    err(wrong_kind("an item", self))
 }
 
-fn as_import(v: Ast, span: Span) -> ImportDecl!ParseError {
-    if (let AImport(d) = v) { return ok(d); };
-    err(wrong_kind("an import", v, span))
+fn as_import(self: Ast) -> ImportDecl!ParseError {
+    if (let AImport(d) = self) { return ok(d); };
+    err(wrong_kind("an import", self))
 }
 
-fn as_import_name(v: Ast, span: Span) -> AliasableEntry!ParseError {
-    if (let AImportName(n) = v) { return ok(n); };
-    err(wrong_kind("an imported name", v, span))
+fn as_import_name(self: Ast) -> AliasableEntry!ParseError {
+    if (let AImportName(n) = self) { return ok(n); };
+    err(wrong_kind("an imported name", self))
 }
 
-fn as_type_params(v: Ast, span: Span) -> TypeParam[]!ParseError {
-    if (let ATypeParams(tps) = v) { return ok(tps); };
-    err(wrong_kind("a type parameter list", v, span))
+fn as_type_params(self: Ast) -> TypeParam[]!ParseError {
+    if (let ATypeParams(tps) = self) { return ok(tps); };
+    err(wrong_kind("a type parameter list", self))
 }
 
-fn as_type_param(v: Ast, span: Span) -> TypeParam!ParseError {
-    if (let ATypeParam(tp) = v) { return ok(tp); };
-    err(wrong_kind("a type parameter", v, span))
+fn as_type_param(self: Ast) -> TypeParam!ParseError {
+    if (let ATypeParam(tp) = self) { return ok(tp); };
+    err(wrong_kind("a type parameter", self))
 }
 
-fn as_field_decl(v: Ast, span: Span) -> FieldDecl!ParseError {
-    if (let AFieldDecl(f) = v) { return ok(f); };
-    err(wrong_kind("a field declaration", v, span))
+fn as_field_decl(self: Ast) -> FieldDecl!ParseError {
+    if (let AFieldDecl(f) = self) { return ok(f); };
+    err(wrong_kind("a field declaration", self))
 }
 
-fn as_variant_case(v: Ast, span: Span) -> VariantCase!ParseError {
-    if (let AVariantCase(c) = v) { return ok(c); };
-    err(wrong_kind("a variant case", v, span))
+fn as_variant_case(self: Ast) -> VariantCase!ParseError {
+    if (let AVariantCase(c) = self) { return ok(c); };
+    err(wrong_kind("a variant case", self))
 }
 
-fn as_case_param(v: Ast, span: Span) -> CaseParam!ParseError {
-    if (let ACaseParam(cp) = v) { return ok(cp); };
-    err(wrong_kind("a case parameter", v, span))
+fn as_case_param(self: Ast) -> CaseParam!ParseError {
+    if (let ACaseParam(cp) = self) { return ok(cp); };
+    err(wrong_kind("a case parameter", self))
 }
 
 # `program` — every item in the file, and the file's own documentation.
@@ -3680,7 +3638,6 @@ fn as_case_param(v: Ast, span: Span) -> CaseParam!ParseError {
 # A single parsed file has no merged-source map; the loader fills one in when it
 # flattens several files together.
 fn lower_program(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
     mut items: WrittenItem[] = [];
     mut doc: str? = none;
     for (let i, k : kids) {
@@ -3694,7 +3651,7 @@ fn lower_program(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             set doc = some(text);
             set items.push(it);
         } else {
-            set items.push(as_item(k, sp)?);
+            set items.push(k.as_item()?);
         };
     }
     ok(AProgram(SuperProgram { items: items.number_unattached_blocks(), doc }))
@@ -3755,7 +3712,7 @@ fn lower_item(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
     let decl_at = node.children.first()$child_span().value_or(sp);
     let DocSplit { detached, attached } = split_doc_lines(src, node.tokens, decl_at.start);
-    let item = lower_decl(src, kid(kids, 0, sp)?, attached, sp)?;
+    let item = lower_decl(src, kids.kid(0)?, attached, sp)?;
     match (detached) {
         [first, ..] => {
             let end = detached.last().value_or(first).end;
@@ -3787,7 +3744,7 @@ fn lower_decl(src: str, decl: Ast, lines: Span[], sp: Span) -> WrittenItem!Parse
         return ok(ItemRefinement(RefinementDecl { ..r, doc: docs }));
     };
     if (let AConst(c) = decl) { return ok(ItemConst(ConstDecl { ..c, doc: docs })); };
-    let d = as_import(decl, sp)?;
+    let d = decl.as_import()?;
     if (docs.is_some()) {
         return err(ParseError {
             message: "an import cannot be documented — `# ..` lines attach to the declaration below them and an `import` declares nothing; a blank line under the block makes it the file's documentation instead",
@@ -3858,7 +3815,7 @@ fn lower_embed_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let toks = node.own_texts(src);
     let is_pub = starts_pub(toks);
     let at_name: u64 = if (is_pub) { 2 } else { 1 };
-    let ty = as_ty(kid(kids, 0, sp)?, sp)?;
+    let ty = kids.kid(0)?.as_ty()?;
     let path_at = toks.len() - 2;
     let path_span = spans[path_at].value_or(node.tok_span());
     if (ty.type_text() != "str") {
@@ -3889,13 +3846,12 @@ fn lower_embed_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # ALL_CAPS, and a literal value — are the loader's, which is where a name is
 # resolved and where the substitution that makes them matter happens.
 fn lower_const_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
     let spans = node.tokens;
     let is_pub = starts_pub(node.own_texts(src));
     let at_name: u64 = if (is_pub) { 2 } else { 1 };
     let annotated = kids.len() == 2;
-    let ty = if (annotated) { some(as_ty(kid(kids, 0, sp)?, sp)?) } else { none };
-    let value = kid_expr(kids, if (annotated) { 1 } else { 0 }, sp)?;
+    let ty = if (annotated) { some(kids.kid(0)?.as_ty()?) } else { none };
+    let value = kids.kid_expr(if (annotated) { 1 } else { 0 })?;
     ok(AConst(ConstDecl {
         // The name carries its own span — what the diagnostics checking a
         // constant's ALL_CAPS and literal-value rules point at.
@@ -3910,10 +3866,9 @@ fn lower_const_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 }
 
 fn lower_import_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
     let toks = node.own_texts(src);
     let spans = node.tokens;
-    let names = kids.try_map(|k| as_import_name(k, sp))?;
+    let names = kids.try_map(as_import_name)?;
     let i = toks.len() - 2;
     let text = toks[i].value_or("");
     let span = spans[i].value_or(node.tok_span());
@@ -3987,7 +3942,7 @@ fn lower_import_name(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         [name, "as"] => ok(AImportName(AliasableEntry {
             name: SpanStr { text: name, span: name_span },
             alias: some(SpanStr {
-                text: as_name(kid(kids, 0, sp)?, sp)?,
+                text: kids.kid(0)?.as_name()?,
                 span: sub_span(node.children, 0, sp),
             }),
         })),
@@ -4007,8 +3962,7 @@ fn lower_effect(src: str, node: Parts, kids: Ast[]) -> Ast {
 }
 
 fn lower_type_params(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
-    let params = kids.try_map(|k| as_type_param(k, sp))?;
+    let params = kids.try_map(as_type_param)?;
 
     // `A: arm of V` is a case of `V`: a `variant` parameter of the same list, or a declared
     // variant (a name no parameter of the list has, which the checker finds the declaration of).
@@ -4033,7 +3987,7 @@ fn lower_type_param(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let name_span = node.first_tok(node.tok_span());
     // The default is the one child the rule has: a type.
     let default: SuperType? = match (kids) {
-        [written, ..] => some(as_ty(written, sp)?),
+        [written, ..] => some(written.as_ty()?),
         _ => none,
     };
     match (node.own_texts(src)) {
@@ -4061,10 +4015,7 @@ fn lower_type_param(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # scrutinee the caller never named.
 # `documented_param` — a parameter under the `# ..` lines written above it.
 fn lower_documented_param(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
-    let AParam(param) = kid(kids, 0, sp)? else {
-        return err(wrong_kind("a parameter", kid(kids, 0, sp)?, sp));
-    };
+    let AParam(param) = kids.kid(0)? else { return err(wrong_kind("a parameter", kids.kid(0)?)); };
     ok(AParam(Param { ..param, doc: doc_block(node.own_texts(src)) }))
 }
 
@@ -4081,9 +4032,9 @@ fn lower_param(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # recognised by the `{` or `(` after a type name rather than by their shape.
 fn pattern_param(src: str, node: Parts, kids: Ast[], sp: Span) -> Param?!ParseError {
     let toks = node.own_texts(src);
-    if (toks[1] == some("<")) { return ok(some(generic_pattern_param(src, node, kids, sp, 0)?)); };
+    if (toks[1] == some("<")) { return ok(some(generic_pattern_param(src, node, kids, 0)?)); };
     if (toks[1] == some(":") && toks[3] == some("<")) {
-        return ok(some(generic_pattern_param(src, node, kids, sp, 2)?));
+        return ok(some(generic_pattern_param(src, node, kids, 2)?));
     };
     let some(WrittenBinding { binding, type_name, type_at }) = written_binding(
         toks,
@@ -4109,13 +4060,7 @@ fn pattern_param(src: str, node: Parts, kids: Ast[], sp: Span) -> Param?!ParseEr
 # The parameter `T<A, B> { x, y }` makes: a struct pattern over a type that takes arguments, which
 # are the node's children. Without them the pattern's type would be the bare name, and the
 # arguments a bare name defaults to would be what the fields are read off.
-fn generic_pattern_param(
-    src: str,
-    node: Parts,
-    kids: Ast[],
-    sp: Span,
-    type_at: u64,
-) -> Param!ParseError {
+fn generic_pattern_param(src: str, node: Parts, kids: Ast[], type_at: u64) -> Param!ParseError {
     let toks = node.own_texts(src);
     let type_name = toks[type_at].value_or("");
     let entries = field_binders_of(
@@ -4126,7 +4071,7 @@ fn generic_pattern_param(
     let binding = ByStruct(type_name, entries, false);
     ok(Param {
         binding: if (type_at == 0) { binding } else { Alias(toks[0].value_or(""), binding) },
-        ty: TyGeneric(type_name, kids.try_map(|k| as_ty(k, sp))?),
+        ty: TyGeneric(type_name, kids.try_map(as_ty)?),
         mutable: false,
         arity: One,
         default: none,
@@ -4141,10 +4086,9 @@ fn case_pattern(
     case_name: str,
     # The `payload` child: it holds the slots, or says they are ignored.
     payload: Ast,
-    span: Span,
 ) -> Pat!ParseError {
     let APayload(slots, ignore_payload) = payload else {
-        return err(wrong_kind("a constructor payload", payload, span));
+        return err(wrong_kind("a constructor payload", payload));
     };
     if (ignore_payload) { return ok(PatCtor(case_name, ignore_payload=true)); };
     ok(nested_or_ctor(case_name, slots))
@@ -4177,7 +4121,7 @@ fn written_binding(
             type_at: at,
         })),
         "(" => {
-            let binding = case_pattern(type_name, kid(kids, 0, sp)?, sp)?.as_binding();
+            let binding = case_pattern(type_name, kids.kid(0)?)?.as_binding();
             ok(some(WrittenBinding { binding, type_name, type_at: at }))
         },
         _ => ok(none),
@@ -4249,7 +4193,7 @@ fn named_param(
     has_default: bool = false,
     marker: str = "",
 ) -> Ast!ParseError {
-    let written = as_ty(kid(kids, 0, sp)?, sp)?;
+    let written = kids.kid(0)?.as_ty()?;
 
     // A `*` after a function type is on its result, `(A) -> T*`: the body sees the function
     // returning `T[]`, and a call may hand it one returning `T`, `T?` or `T[]`.
@@ -4272,7 +4216,7 @@ fn named_param(
         OneOrMore => nonempty_seq_ty(written),
         One => if (implicit_some) { TyOptional(written) } else { written },
     };
-    let default = if (has_default) { some(kid_expr(kids, 1, sp)?) } else { none };
+    let default = if (has_default) { some(kids.kid_expr(1)?) } else { none };
     ok(AParam(Param {
         binding: Binding.Name(name.slot_text(src)),
         ty,
@@ -4303,12 +4247,11 @@ fn nonempty_seq_ty(elem: SuperType) -> SuperType {
 # `fn_body` — a value block, or the struct-literal shorthand, whose type name
 # comes from the declared return type rather than from the source.
 fn lower_fn_body(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
-    let child = kid(kids, 0, sp)?;
+    let child = kids.kid(0)?;
     if (let AFieldInits(fields) = child) {
         return ok(ABody(PConstruct(fields, sub_span(node.children, 0, node.tok_span()))));
     };
-    ok(ABody(PBlock(as_expr(child, sp)?)))
+    ok(ABody(PBlock(child.as_expr()?)))
 }
 
 # `construct_fields` — the shorthand body's field list. Its first field is
@@ -4321,10 +4264,10 @@ fn lower_construct_fields(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError 
         // `Spread`, exactly as in a written struct literal, so the loader expands
         // it with no knowledge that it came from the shorthand.
         ["..", ..] => {
-            let base = kid_expr(kids, 0, sp)?;
+            let base = kids.kid_expr(0)?;
             let span = base.span;
             let first = FieldInit { name: "", value: Spread(base).at(span) };
-            ok(AFieldInits([first, ..kids[1..].try_map(|k| as_field_init(k, sp))?]))
+            ok(AFieldInits([first, ..kids[1..].try_map(as_field_init)?]))
         },
         // `{ name, rest.. }` — a leading shorthand field, which is also how the
         // trailing-comma form `{ x, }` spells a lone one.
@@ -4335,11 +4278,11 @@ fn lower_construct_fields(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError 
                 name_span,
                 shorthand: true,
             };
-            ok(AFieldInits([first, ..kids.try_map(|k| as_field_init(k, sp))?]))
+            ok(AFieldInits([first, ..kids.try_map(as_field_init)?]))
         },
         [head, ..] => {
-            let first = FieldInit { name: head, value: kid_expr(kids, 0, sp)?, name_span };
-            ok(AFieldInits([first, ..kids[1..].try_map(|k| as_field_init(k, sp))?]))
+            let first = FieldInit { name: head, value: kids.kid_expr(0)?, name_span };
+            ok(AFieldInits([first, ..kids[1..].try_map(as_field_init)?]))
         },
         _ => err(ParseError { message: "a body shorthand matched no token", span: sp }),
     }
@@ -4379,7 +4322,7 @@ fn lower_fn_attr(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             if (name != "test" && name != "benchmark") {
                 return err(ParseError { message: unknown_attr(name), span: name_span });
             };
-            let TestBlock { fns, body } = as_test_block(kid(kids, 0, sp)?, sp)?;
+            let TestBlock { fns, body } = kids.kid(0)?.as_test_block()?;
 
             // Two helpers of one name would hoist to one name; refuse it here, where
             // the names are still the ones written.
@@ -4400,9 +4343,8 @@ fn lower_fn_attr(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # `test_block` — the braces around a `test_body`: the chain's value is located
 # the way `block` does it, and the functions ride along.
 fn lower_test_block(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
     let brace = node.first_tok(node.tok_span());
-    let TestBlock { fns, body } = as_test_block(kid(kids, 0, sp)?, sp)?;
+    let TestBlock { fns, body } = kids.kid(0)?.as_test_block()?;
     let repaired = repair_block_value(body.value_or(Unit.at(0..0)), brace);
     ok(ATestBlock(TestBlock { fns, body: some(Expr { ..repaired.0, value_span: repaired.1 }) }))
 }
@@ -4414,7 +4356,7 @@ fn lower_test_block(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 fn lower_test_body(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
     if (kids.is_empty()) { return ok(ATestBlock(TestBlock { fns: [], body: none })); };
-    if (let AFunction(f, attributes) = kid(kids, 0, sp)?) {
+    if (let AFunction(f, attributes) = kids.kid(0)?) {
         // The refusals point at the declaration — the first child node.
         let fn_span = node.children.first()$child_span().value_or(sp);
         if (f.visibility == Public) {
@@ -4435,18 +4377,18 @@ fn lower_test_body(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                 span: fn_span,
             });
         };
-        let rest = as_test_block(kid(kids, 1, sp)?, sp)?;
+        let rest = kids.kid(1)?.as_test_block()?;
         return ok(ATestBlock(TestBlock { ..rest, fns: [f, ..rest.fns] }));
     };
-    if (let AStmt(st) = kid(kids, 0, sp)?) {
-        let rest = as_test_block(kid(kids, 1, sp)?, sp)?;
+    if (let AStmt(st) = kids.kid(0)?) {
+        let rest = kids.kid(1)?.as_test_block()?;
         return ok(ATestBlock(TestBlock {
             ..rest,
             body: some(wrap_stmt(st, rest.body.value_or(Unit.at(0..0)))),
         }));
     };
-    let value = kid_expr(kids, 0, sp)?;
-    let tail = as_test_block(kid(kids, 1, sp)?, sp)?;
+    let value = kids.kid_expr(0)?;
+    let tail = kids.kid(1)?.as_test_block()?;
     let body = tail.body
         .map(|rest| Seq(value, rest).at(join_spans(value.span, rest.span)))
         .value_or(value);
@@ -4456,15 +4398,14 @@ fn lower_test_body(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # `test_tail` — `block_tail`'s twin: nothing followed (the expression before it
 # was the value), or the rest of the block, which is a chain even when empty.
 fn lower_test_tail(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
     if (kids.is_empty()) { return ok(ATestBlock(TestBlock { fns: [], body: none })); };
-    let rest = as_test_block(kid(kids, 0, sp)?, sp)?;
+    let rest = kids.kid(0)?.as_test_block()?;
     ok(ATestBlock(TestBlock { ..rest, body: some(rest.body.value_or(Unit.at(0..0))) }))
 }
 
-fn as_test_block(v: Ast, span: Span) -> TestBlock!ParseError {
-    if (let ATestBlock(b) = v) { return ok(b); };
-    err(wrong_kind("a test block", v, span))
+fn as_test_block(self: Ast) -> TestBlock!ParseError {
+    if (let ATestBlock(b) = self) { return ok(b); };
+    err(wrong_kind("a test block", self))
 }
 
 # `test_item` — a top-level `test({ .. })`. It is lowered to a function with a
@@ -4472,7 +4413,7 @@ fn as_test_block(v: Ast, span: Span) -> TestBlock!ParseError {
 # how the rest of the compiler already knows to run it.
 fn lower_test_item(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
-    let TestBlock { fns, body } = as_test_block(kid(kids, 0, sp)?, sp)?;
+    let TestBlock { fns, body } = kids.kid(0)?.as_test_block()?;
 
     // Named by `lower_program`, which knows the order. The span is the `test` token's:
     // the node's own runs from the end of the previous item.
@@ -4505,7 +4446,7 @@ fn lower_test_item(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # the block were written on that function.
 fn lower_benchmark_item(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
-    let TestBlock { fns, body } = as_test_block(kid(kids, 0, sp)?, sp)?;
+    let TestBlock { fns, body } = kids.kid(0)?.as_test_block()?;
     let at = node.tokens[0].value_or(sp);
     ok(AFunction(
         Function {
@@ -4543,8 +4484,8 @@ fn lower_struct_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         // The `item` production is what has the docs; this one is reached
         // through it, so the slot is filled in there.
         doc: none,
-        type_vars: as_type_params(kid(kids, 0, sp)?, sp)?,
-        fields: kids[1..].try_map(|k| as_field_decl(k, sp))?,
+        type_vars: kids.kid(0)?.as_type_params()?,
+        fields: kids[1..].try_map(as_field_decl)?,
     }))
 }
 
@@ -4557,9 +4498,9 @@ fn lower_field_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     };
     ok(AFieldDecl(FieldDecl {
         name: span_str(src, name),
-        ty: as_ty(kid(kids, 0, sp)?, sp)?,
+        ty: kids.kid(0)?.as_ty()?,
         doc: doc_block(own.filter(|t| t.starts_with('#'))),
-        default: if (kids.len() == 2) { some(kid_expr(kids, 1, sp)?) } else { none },
+        default: if (kids.len() == 2) { some(kids.kid_expr(1)?) } else { none },
     }))
 }
 
@@ -4574,12 +4515,12 @@ fn slot_kid(self: Slot, kids: Ast[], span: Span) -> Ast!ParseError {
             message: "this position holds a token, not a lowered child",
             span,
         })?;
-    kid(kids, at, span)
+    kids.kid(at)
 }
 
 # `slot_kid` as an expression, the way `kid_expr` is `kid` as one.
 fn slot_expr(self: Slot, kids: Ast[], span: Span) -> Expr!ParseError {
-    as_expr(slot_kid(self, kids, span)?, span)
+    slot_kid(self, kids, span)?.as_expr()
 }
 
 # `variant_decl` — the name, the type parameters, and the cases. The cases'
@@ -4592,7 +4533,7 @@ fn lower_variant_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     mut cases: VariantCase[] = [];
     mut after = sp.start;
     for (let i, k : kids[1..]) {
-        let c = as_variant_case(k, sp)?;
+        let c = k.as_variant_case()?;
         let at = case_nodes[i]$child_span().value_or(sp);
         for (let case : cases) {
             if (c.name.text == case.name.text) {
@@ -4613,7 +4554,7 @@ fn lower_variant_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         name: span_str(src, node.type_name_tok(is_pub, sp)),
         is_pub,
         doc: none,
-        type_vars: as_type_params(kid(kids, 0, sp)?, sp)?,
+        type_vars: kids.kid(0)?.as_type_params()?,
         cases,
     }))
 }
@@ -4624,9 +4565,9 @@ fn lower_variant_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # declaration stands for.
 fn lower_refinement_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
-    mut target = as_ty(kid(kids, 1, sp)?, sp)?;
+    mut target = kids.kid(1)?.as_ty()?;
     for (let x : kids.drop_n(2)) {
-        for (let left_out : as_exclusions(x, sp)?) {
+        for (let left_out : x.as_exclusions()?) {
             set target = TyWithout(target, left_out);
         }
     }
@@ -4635,7 +4576,7 @@ fn lower_refinement_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         name: span_str(src, node.type_name_tok(is_pub, sp)),
         is_pub,
         doc: none,
-        type_vars: as_type_params(kid(kids, 0, sp)?, sp)?,
+        type_vars: kids.kid(0)?.as_type_params()?,
         target,
     }))
 }
@@ -4657,7 +4598,7 @@ fn doc_lines_between(
 # filled in by `lower_variant_decl`, which holds them.
 fn lower_variant_case(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
-    let payload = kids.try_map(|k| as_case_param(k, sp))?;
+    let payload = kids.try_map(as_case_param)?;
     let name = span_str(src, node.first_tok(sp));
     // A case's slots follow the same declaration rules as a function's parameters.
     params_of(`variant case "{name.text}"`, payload.as_params())?;
@@ -4674,7 +4615,7 @@ fn lower_case_param(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let doc = doc_block(own.filter(|t| t.starts_with('#')));
     let many = own.contains("*");
     let toks = own.filter(|t| !t.starts_with('#') && t != "*");
-    let as_written = as_ty(kid(kids, 0, sp)?, sp)?;
+    let as_written = kids.kid(0)?.as_ty()?;
     if (many && !matches (as_written) { TyFn(..) }) {
         return err(ParseError {
             message: "a `*` after a payload slot's type needs a function type, `(A) -> T*`",
@@ -4696,7 +4637,7 @@ fn lower_case_param(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         // `name: T`, `name?: T`, and either with a default.
         [name, ..] => {
             let implicit_some = toks.contains("?");
-            let default = if (kids.len() == 2) { some(kid_expr(kids, 1, sp)?) } else { none };
+            let default = if (kids.len() == 2) { some(kids.kid_expr(1)?) } else { none };
             let ty = if (implicit_some) { TyOptional(written) } else { written };
             // The name is the first token that is not one of the `# ..` doc lines.
             let name_span = own
@@ -4989,7 +4930,7 @@ pub fn import_decl_doc(src: str) -> Doc!ParseError {
 # text, because the question a lowering has to answer is which way `i64?[]`
 # nested, and `i64?[]` and `i64[]?` render differently.
 pub fn lower_aipl_ty(src: str) -> SuperType!ParseError {
-    as_ty(parse(src, lex_lossless(src)?, aipl_grammar(), "ty")?, 0..src.len())
+    parse(src, lex_lossless(src)?, aipl_grammar(), "ty")?.as_ty()
 }.test({
     // A lowered type as text, or the refusal that stopped it — so an assertion above
     // reads as one line whichever it is.
@@ -5124,7 +5065,7 @@ pub fn lower_aipl_ty(src: str) -> SuperType!ParseError {
 # reaches an expression, which is why the destructuring `[a, b]` arm — the one
 # pattern shape that holds expressions — belongs to `match_arm` rather than here.
 pub fn lower_aipl_pattern(src: str) -> Pat!ParseError {
-    as_pat(parse(src, lex_lossless(src)?, aipl_grammar(), "pattern")?, 0..src.len())
+    parse(src, lex_lossless(src)?, aipl_grammar(), "pattern")?.as_pat()
 }.test({
     // A lowered pattern as text, or the refusal that stopped it.
     fn pat_dump(src: str) -> str {
@@ -5202,7 +5143,7 @@ pub fn lower_aipl_pattern(src: str) -> Pat!ParseError {
 # block holding a keyword statement — that slice is next, and a block that holds
 # one refuses rather than dropping it.
 pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
-    ok(as_expr(parse(src, lex_lossless(src)?, aipl_grammar(), "expr")?, 0..src.len())?.desugared()?)
+    ok(parse(src, lex_lossless(src)?, aipl_grammar(), "expr")?.as_expr()?.desugared()?)
 }.test({
     // Literals, and the identifier that is not one. A float literal is kept as written, and
     // a call on an integer or a range over integers is not one.
@@ -5513,7 +5454,7 @@ pub fn lower_aipl_block(src: str) -> Expr!ParseError {
 # `lower_aipl_block`, before the destructuring forms are lowered: the tree the
 # lints read.
 pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
-    as_expr(parse(src, lex_lossless(src)?, aipl_grammar(), "block")?, 0..src.len())
+    parse(src, lex_lossless(src)?, aipl_grammar(), "block")?.as_expr()
 }.test({
     // A lowered block as text, or the refusal that stopped it.
     fn block_dump(src: str) -> str {
@@ -5910,7 +5851,8 @@ pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
 pub fn lower_aipl_program(src: str) -> Program!ParseError {
     let text = aipl_source(src);
     ok(
-        as_program(parse(text, lex_lossless(text)?, aipl_grammar(), "program")?, 0..text.len())?
+        parse(text, lex_lossless(text)?, aipl_grammar(), "program")?
+            .as_program()?
             .hoist_test_fns()
             .desugar()?,
     )
@@ -6428,9 +6370,9 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     """);
 })
 
-fn as_program(v: Ast, span: Span) -> WrittenProgram!ParseError {
-    if (let AProgram(pr) = v) { return ok(pr); };
-    err(wrong_kind("a program", v, span))
+fn as_program(self: Ast) -> WrittenProgram!ParseError {
+    if (let AProgram(pr) = self) { return ok(pr); };
+    err(wrong_kind("a program", self))
 }
 
 # A lowered expression as text, or the refusal that stopped it.
@@ -6549,7 +6491,7 @@ pub fn aipl_parse_surface_file(src: str) -> ParsedFile!ParseFailure {
         span: 0..0,
     }))?;
     let ast = lower(text, tree, GRAMMAR).map_err(failure)?;
-    let program = as_program(ast, 0..text.len()).map_err(failure)?.with_source_text(text);
+    let program = ast.as_program().map_err(failure)?.with_source_text(text);
     ok(ParsedFile { program, allows, type_uses: tree.type_leaves(prod_names(GRAMMAR), false) })
 }.test({
     let LoweredFile { program, allows, type_uses } = aipl_parse_file("fn f() { g(); } #[allow]\n")?;
@@ -7197,30 +7139,31 @@ fn pt(name: str, rule: Rule<AiplTok>, build: Build<Ast>) -> Production<AiplTok, 
 
 # What a production lowered, where something else was wanted. Every one of these
 # is a lowering bug rather than a bad program — the grammar guarantees the shape
-# — so the message names both sides and leaves it there.
-fn wrong_kind(want: str, got: Ast, span: Span) -> ParseError {
+# — so the message names both sides and leaves it there. Like a missing child, it names no
+# place: the parse driver puts the node being lowered there.
+fn wrong_kind(want: str, got: Ast) -> ParseError {
     message: `a production lowered {got.ast_case_name()} where {want} was expected`,
-    span,
+    span: 0..0,
 }
 
 # The projections out of `Ast`, one per case a `build` reads. Each is an `if let`
 # rather than a `match`: a `match` on a fourteen-case variant has to spell every
 # other case out, once per projection, and what they all do is the same refusal.
-fn as_ty(v: Ast, span: Span) -> SuperType!ParseError {
-    if (let ATy(t) = v) { return ok(t); };
-    err(wrong_kind("a type", v, span))
+fn as_ty(self: Ast) -> SuperType!ParseError {
+    if (let ATy(t) = self) { return ok(t); };
+    err(wrong_kind("a type", self))
 }
 
-fn as_exclusions(v: Ast, span: Span) -> Exclusion[]!ParseError {
-    if (let AExclusions(xs) = v) { return ok(xs); };
-    err(wrong_kind("a `without` exclusion", v, span))
+fn as_exclusions(self: Ast) -> Exclusion[]!ParseError {
+    if (let AExclusions(xs) = self) { return ok(xs); };
+    err(wrong_kind("a `without` exclusion", self))
 }
 
 # Child `i`, or a refusal. A `build` reads its children positionally, and a
 # missing one means the rule and the lowering disagree about the production's
 # shape — the failure mode this exists to name.
-fn kid(kids: Ast[], i: u64, span: Span) -> Ast!ParseError {
-    kids[i].value_or_err(ParseError { message: `a production has no child {i}`, span })
+fn kid(self: Ast[], i: u64) -> Ast!ParseError {
+    self[i].value_or_err(ParseError { message: `a production has no child {i}`, span: 0..0 })
 }
 
 # A parenthesized list used as a tuple — or, with one element, as a grouping:
@@ -7258,9 +7201,9 @@ fn lower_ty(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let some(head) = kids.first() else {
         return err(ParseError { message: "a type matched no alternative", span: sp });
     };
-    mut refined = as_ty(head, sp)?;
+    mut refined = head.as_ty()?;
     for (let x : kids.drop_first()) {
-        for (let left_out : as_exclusions(x, sp)?) {
+        for (let left_out : x.as_exclusions()?) {
             set refined = TyWithout(refined, left_out);
         }
     }
@@ -7306,9 +7249,9 @@ fn lower_ty_head(src: str, node: Parts, written: Ast[]) -> Ast!ParseError {
             set kids.push(k);
         };
     }
-    let head = kid(kids, 0, sp)?;
+    let head = kids.kid(0)?;
     if (kids.len() == 2) {
-        let rhs = as_ty(kid(kids, 1, sp)?, sp)?;
+        let rhs = kids.kid(1)?.as_ty()?;
 
         // `(A, B) -> R` and `(A, B)!E`: a list on the left, and the token
         // between says which. Anything else on the left is `A!E`.
@@ -7320,7 +7263,7 @@ fn lower_ty_head(src: str, node: Parts, written: Ast[]) -> Ast!ParseError {
             };
             return ok(ATy(TyResult(tuple_ty(ts, "!Error", sp)?, rhs)));
         };
-        return ok(ATy(TyResult(as_ty(head, sp)?, rhs)));
+        return ok(ATy(TyResult(head.as_ty()?, rhs)));
     };
     if (let ATys(ts) = head) {
         return match (ops) {
@@ -7329,7 +7272,7 @@ fn lower_ty_head(src: str, node: Parts, written: Ast[]) -> Ast!ParseError {
             _ => if (ts.is_empty()) { ok(ATy(TyUnit)) } else { ok(ATy(tuple_ty(ts, "", sp)?)) },
         };
     };
-    let t = as_ty(head, sp)?;
+    let t = head.as_ty()?;
     if (ops == "!") { return ok(ATy(TyResult(TyUnit, t))); };
     ok(ATy(t))
 }
@@ -7338,22 +7281,20 @@ fn lower_ty_head(src: str, node: Parts, written: Ast[]) -> Ast!ParseError {
 # the one production whose value is a list rather than a type, and that is what
 # `lower_ty` reads to tell those forms from the unparenthesized ones.
 fn lower_ty_parens(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
-    ok(ATys(kids.try_map(|k| as_ty(k, sp))?))
+    ok(ATys(kids.try_map(as_ty)?))
 }
 
 # `base_ty` — a core and its `?`/`[]` suffix run, applied in source order, so
 # `i64?[]` is an array of optionals and `i64[]?` an optional array. The suffixes
 # are literals inside a `Many` and so are this node's own tokens; `[` contributes
 # nothing and `]` is what closes an array suffix.
-fn lower_base_ty(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
-    mut ty = as_ty(kid(kids, 0, sp)?, sp)?;
+fn lower_base_ty(src: str, Parts { tokens }, kids: Ast[]) -> Ast!ParseError {
+    mut ty = kids.kid(0)?.as_ty()?;
 
     // `[,]` is three tokens and `[]` is two, so a `]` is an array only when the
     // `,` that would have made it a grid has not just been seen.
     mut in_grid = false;
-    for (let tok : node.tokens) {
+    for (let tok : tokens) {
         match (src[tok]) {
             "?" => {
                 set ty = TyOptional(ty);
@@ -7388,9 +7329,9 @@ fn lower_ty_core(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         [head_tok, ..] => {
             let head = src[head_tok];
             if (head == "#") {
-                let inner = as_ty(kid(kids, 0, sp)?, sp)?;
+                let inner = kids.kid(0)?.as_ty()?;
                 if (kids.len() == 2) {
-                    let value = as_ty(kid(kids, 1, sp)?, sp)?;
+                    let value = kids.kid(1)?.as_ty()?;
                     if (node.own_texts(src)[1] == some("@")) {
                         return ok(ATy(TyGeneric("__builtin_EnumDict", [inner, value])));
                     };
@@ -7399,7 +7340,7 @@ fn lower_ty_core(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                 return ok(ATy(TySet(inner, order_after_hash(node.own_texts(src)))));
             };
             if (kids.is_empty()) { return ok(ATy(named_ty(head))); };
-            let args = kids.try_map(|k| as_ty(k, sp))?;
+            let args = kids.try_map(as_ty)?;
             if (head == "Case") {
                 if (args.len() != 1) {
                     return err(ParseError {
@@ -7407,7 +7348,7 @@ fn lower_ty_core(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                         span: sp,
                     });
                 };
-                return ok(ATy(TyCase(as_ty(kid(kids, 0, sp)?, sp)?)));
+                return ok(ATy(TyCase(kids.kid(0)?.as_ty()?)));
             };
             ok(ATy(TyGeneric(head, args)))
         },
