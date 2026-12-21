@@ -82,6 +82,7 @@ case_tests! {
     cases_arrays_spread_spread_evaluates_once = "cases/arrays/spread/spread_evaluates_once",
     cases_arrays_spread_spread_value_semantics = "cases/arrays/spread/spread_value_semantics",
     cases_arrays_spread_optional = "cases/arrays/spread_optional",
+    cases_arrays_spread_optional_before_plain = "cases/arrays/spread_optional_before_plain",
     cases_arrays_starts_ends_with = "cases/arrays/starts_ends_with",
     cases_arrays_str_array = "cases/arrays/str_array",
     cases_arrays_sum_and_len = "cases/arrays/sum_and_len",

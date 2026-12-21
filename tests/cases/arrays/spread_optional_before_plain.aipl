@@ -1,0 +1,23 @@
+# An optional spread followed by a plain element builds the literal in the block the spread
+# reserved, so no step may copy into a block of its own. This case runs as a program, with a
+# `main`, because only a running case is held to freeing every block it allocates.
+
+import { print } from builtins;
+
+fn before_plain(a: i64?, n: i64) -> i64[] { [0, ..a, n] }
+
+fn before_two_plain(a: i64?, n: i64, m: i64) -> i64[] { [0, ..a, n, m] }
+
+fn between(a: i64?, b: i64[], n: i64) -> i64[] { [0, ..a, ..b, n] }
+
+fn main() !prints {
+    print(`{before_plain(some(5), 9)}`);
+    print(`{before_plain(none, 9)}`);
+    print(`{before_two_plain(some(5), 9, 8)}`);
+    print(`{between(some(5), [6, 7], 9)}`);
+}
+--- stdout ---
+[0, 5, 9]
+[0, 9]
+[0, 5, 9, 8]
+[0, 5, 6, 7, 9]

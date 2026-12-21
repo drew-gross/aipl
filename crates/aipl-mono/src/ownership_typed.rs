@@ -291,7 +291,9 @@ fn aliases_or_unsafe<T: TyRepr>(
                         callee: f,
                         args: cargs,
                         ..
-                    } if (builtin_is_mutating(f.name()) || mutating(f.name()))
+                    } if (builtin_is_mutating(f.name())
+                        || mutating(f.name())
+                        || matches!(f, Callee::ArrAppend | Callee::ArrConcat))
                         && cargs.first().is_some_and(|a| is_receiver(a, name)) =>
                     {
                         iterating || cargs[1..].iter().any(|a| is_n(a) || rec(a))

@@ -23763,7 +23763,12 @@ fn compile_expr_inner<M: Module>(
                     // just as fresh and unaliased as an `[..]` literal, so it's
                     // eligible for the in-place `push` path too — and so is the
                     // block `__arr_writable` hands the in-place `map`/`filter`
-                    // bodies.
+                    // bodies, and the accumulator of an array literal's spread
+                    // (`ArrReserve`: a unique block with room for every element
+                    // the literal still appends). A `push` onto that accumulator
+                    // has to write into its reserved room: a copying one leaves
+                    // the block full, and the append after it grows a block the
+                    // accumulator's slot still names.
                     //
                     // A *constant* literal lives in the data section, and is
                     // exclusive all the same: the first in-place mutation finds
@@ -23774,7 +23779,9 @@ fn compile_expr_inner<M: Module>(
                             || matches!(
                                 &value.kind,
                                 TExprKind::Call {
-                                    callee: Callee::WithCapacity | Callee::ArrWritable,
+                                    callee: Callee::WithCapacity
+                                        | Callee::ArrWritable
+                                        | Callee::ArrReserve,
                                     ..
                                 }
                             )

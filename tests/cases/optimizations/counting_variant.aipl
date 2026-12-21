@@ -67,8 +67,8 @@ deallocations     565
 reallocations     58
 bytes allocated   31404
 peak live bytes   24258
-instructions      106106
-binary size       16016 bytes (code 11116, data 513, metadata 4387)
+instructions      100841
+binary size       15864 bytes (code 10980, data 513, metadata 4371)
 
 function                   calls  code bytes
 __arr_drop_Rule               59         144
@@ -89,5 +89,5 @@ aipl_u64_len                  20    external
 aipl_write_u64                10    external
 deep                         179         724
 main                           1         104
-styles                       293        3044
+styles                       293        2908
 styles$len                    13        1008
