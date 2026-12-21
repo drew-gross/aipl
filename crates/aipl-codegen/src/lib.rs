@@ -1214,6 +1214,17 @@ struct TestState {
     cur_file: Option<String>,
     /// Set by `check`'s batch mode (see [`set_quiet_summary`]).
     quiet_summary: bool,
+    /// When the running test began, kept only while progress is being reported.
+    cur_started: Option<std::time::Instant>,
+}
+
+/// Where a test's start and finish are said (see [`set_test_progress`]): called with the file
+/// the test is in, when `check` was given one, and the line.
+static TEST_PROGRESS: std::sync::OnceLock<fn(Option<&str>, &str)> = std::sync::OnceLock::new();
+
+/// Have every test, from here on, say when it starts and when it finishes, through `say`.
+pub fn set_test_progress(say: fn(Option<&str>, &str)) {
+    let _ = TEST_PROGRESS.set(say);
 }
 
 thread_local! {
@@ -1365,13 +1376,21 @@ fn wide_text(s: *const str24::Str) -> String {
 #[no_mangle]
 extern "C" fn aipl_test_begin(name: *const str24::Str) {
     let name = wide_text(name);
+    let said = TEST_PROGRESS.get().map(|say| {
+        let file = with_tests(|tests| tests.cur_file.clone());
+        (say, file, format!("test {name} ..."))
+    });
     with_tests(|tests| {
         tests.cur_name = Some(name);
         tests.cur_failed = false;
         tests.header_printed = false;
         tests.cur_asserts_passed = 0;
         tests.cur_asserts_failed = 0;
+        tests.cur_started = said.is_some().then(std::time::Instant::now);
     });
+    if let Some((say, file, line)) = said {
+        say(file.as_deref(), &line);
+    }
 }
 
 /// [`aipl_assert`] under the wide ABI.
@@ -1403,6 +1422,21 @@ extern "C" fn aipl_test_fail(msg: *const str24::Str) {
 
 #[no_mangle]
 extern "C" fn aipl_test_end() {
+    let said = with_tests(|tests| {
+        TEST_PROGRESS.get().map(|say| {
+            let took = tests.cur_started.take().map(|at| at.elapsed());
+            let verdict = if tests.cur_failed { "FAIL" } else { "ok" };
+            let name = tests.cur_name.clone().unwrap_or_default();
+            let line = match took {
+                Some(took) => format!("test {name} {verdict} ({took:.1?})"),
+                None => format!("test {name} {verdict}"),
+            };
+            (say, tests.cur_file.clone(), line)
+        })
+    });
+    if let Some((say, file, line)) = said {
+        say(file.as_deref(), &line);
+    }
     with_tests(|tests| {
         let record = TestRecord {
             file: tests.cur_file.clone(),

@@ -159,6 +159,7 @@ pub struct Timer {
 
 impl Timer {
     pub fn start(phase: Phase) -> Timer {
+        say(&format!("{} ...", phase.name()));
         Timer {
             phase,
             started: std::time::Instant::now(),
@@ -168,8 +169,81 @@ impl Timer {
 
 impl Drop for Timer {
     fn drop(&mut self) {
-        let nanos = u64::try_from(self.started.elapsed().as_nanos()).unwrap_or(u64::MAX);
+        let elapsed = self.started.elapsed();
+        let nanos = u64::try_from(elapsed.as_nanos()).unwrap_or(u64::MAX);
         TALLIES[self.phase as usize].fetch_add(nanos, std::sync::atomic::Ordering::Relaxed);
+        say(&format!(
+            "{} done ({})",
+            self.phase.name(),
+            render_duration(elapsed)
+        ));
+    }
+}
+
+/// When progress was switched on (a `check` does, unless given `--no-progress`), which is also
+/// what says it is on.
+static PROGRESS_CLOCK: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+thread_local! {
+    /// The file this worker is checking, which names the lines it says.
+    static FILE: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
+/// Switch progress on: from here every file, every phase of a file and every test says on stderr
+/// when it starts and when it finishes, each line stamped with the seconds since this call, so a
+/// run that stops making progress names the last thing it began.
+pub fn enable_progress() {
+    PROGRESS_CLOCK.get_or_init(std::time::Instant::now);
+    crate::codegen::set_test_progress(|file, message| match file {
+        Some(file) => progress_line(file, message),
+        None => say(message),
+    });
+}
+
+/// Name the file a helper thread works on, so the progress lines it says carry the file's label as
+/// its worker's do.
+pub fn work_on(label: &str) {
+    FILE.with(|file| *file.borrow_mut() = label.to_string());
+}
+
+/// One progress line, whole: workers write at the same time, and a line is one `eprintln!`.
+fn progress_line(file: &str, message: &str) {
+    if let Some(clock) = PROGRESS_CLOCK.get() {
+        eprintln!(
+            "[progress {:>8.1}s] {file}: {message}",
+            clock.elapsed().as_secs_f64()
+        );
+    }
+}
+
+/// A progress line about the file this worker is checking.
+fn say(message: &str) {
+    if PROGRESS_CLOCK.get().is_some() {
+        FILE.with(|file| progress_line(&file.borrow(), message));
+    }
+}
+
+/// A worker's time on one file, said at its start and at its end (however the check leaves).
+pub struct FileProgress {
+    started: std::time::Instant,
+}
+
+impl FileProgress {
+    pub fn enter(label: &str) -> FileProgress {
+        work_on(label);
+        say("start");
+        FileProgress {
+            started: std::time::Instant::now(),
+        }
+    }
+}
+
+impl Drop for FileProgress {
+    fn drop(&mut self) {
+        say(&format!(
+            "done ({})",
+            render_duration(self.started.elapsed())
+        ));
     }
 }
 

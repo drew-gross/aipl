@@ -101,7 +101,7 @@ fn usage(prog: &str) -> String {
   {prog} doc   <file.aipl>                  print the file's and each declaration's `# ..` docs
   {prog} docs  [path...] [-o <dir>]         write an HTML documentation site
   {prog} build <file.aipl> [-o <output>]    link a native binary executable
-  {prog} check [path...] [--format] [--compile] [--tests] [--benchmarks] [--fix] [--ignore-sections] [--baseline <table.md>] [--jobs n] [--batch]
+  {prog} check [path...] [--format] [--compile] [--tests] [--benchmarks] [--fix] [--ignore-sections] [--baseline <table.md>] [--jobs n] [--batch] [--no-progress]
                                             run the tests, and check formatting and each file's sections
   {prog} report <file.aipl> [--machine] [-- args...]  count what a run of the file costs
   {prog} lsp                                serve the Language Server Protocol on stdin/stdout
@@ -124,7 +124,9 @@ those diagnostics, named relative to where `check` was started, and a bare `chec
 of it), `stdout`, `stderr`, `exit code`, `cli` and `expect file: p` (one run of
 its `main`, made only when one of them is present), and `report` (what `aipl
 report` prints for it). `--- file: p ---` sections are staged beside the file so
-its imports and fixtures resolve. `--ignore-sections` checks the tests alone.
+its imports and fixtures resolve. `--ignore-sections` checks the tests alone. `check` says on
+stderr when each file, each phase of it and each test starts and finishes, for finding what a run
+that has stopped was doing; `--no-progress` leaves that out.
 
 `--format`, `--compile`, `--tests` and `--benchmarks` choose the parts of that to run; none
 means all of them. `--format` checks the canonical format only. `--compile` loads and
@@ -805,6 +807,7 @@ impl TestsBuild {
             // As `main`'s worker has: debug codegen recurses per AST node.
             .stack_size(256 * 1024 * 1024)
             .spawn(move || {
+                check::work_on(&label);
                 let dir = binary::scratch_dir("check-leaks").map_err(|e| e.to_string())?;
                 let built = aipl::stage_companions(&dir, &companions)
                     .map_err(|e| format!("stage companions in {}: {e}", dir.display()))
@@ -1024,6 +1027,7 @@ fn run_check_for(project_root: &Path, section_label: &str, flags: &str) -> Resul
         .current_dir(project_root)
         .arg("check")
         .arg("--ignore-sections")
+        .arg("--no-progress")
         .args(flags.split(' ').filter(|flag| !flag.is_empty()))
         .arg(section_label)
         .output()
@@ -1108,6 +1112,7 @@ fn check_path(
     parts: Parts,
     dbg: DebugOptions,
 ) -> CheckResult {
+    let _progress = check::FileProgress::enter(label);
     // The parts the file's own `check` sections pin are run for the sections (see
     // `check_resolved`), not here: a section that records a failing run must not fail the file.
     // Read once: the sections and the format are both read from this text, and a rewrite
@@ -1238,6 +1243,9 @@ fn check_cmd(args: &[String]) -> ExitCode {
     let validate_sections = selected.is_none() && !args.iter().any(|a| a == "--ignore-sections");
     let fix = args.iter().any(|a| a == "--fix");
     let batch = args.iter().any(|a| a == "--batch");
+    if !args.iter().any(|a| a == "--no-progress") {
+        check::enable_progress();
+    }
     let (args, baseline_path) = match take_value_flag(args, "--baseline") {
         Ok(taken) => taken,
         Err(msg) => {
@@ -1269,7 +1277,12 @@ fn check_cmd(args: &[String]) -> ExitCode {
     };
     let args: Vec<String> = args
         .into_iter()
-        .filter(|a| a != "--ignore-sections" && a != "--fix" && a != "--batch")
+        .filter(|a| {
+            !matches!(
+                a.as_str(),
+                "--ignore-sections" | "--fix" | "--batch" | "--no-progress"
+            )
+        })
         .collect();
 
     // One explicit file keeps the single-file report: bare `test <name>` headers

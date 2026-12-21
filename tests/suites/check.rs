@@ -21,6 +21,7 @@ pub(crate) fn without_runtime(stderr: &str) -> String {
         .lines()
         .filter(|line| {
             !(line.starts_with("check: ") && line.contains(" in ") && line.ends_with(')'))
+                && !line.starts_with("[progress ")
         })
         .map(|line| format!("{line}\n"))
         .collect()
@@ -563,7 +564,7 @@ fn a_run_says_on_stderr_what_it_took() {
     fs::write(dir.join("a.aipl"), PASSES).expect("write temp source");
     fs::write(dir.join("b.aipl"), PASSES).expect("write temp source");
     let out = Command::new(env!("CARGO_BIN_EXE_aipl"))
-        .args(["check", "--jobs", "2"])
+        .args(["check", "--jobs", "2", "--no-progress"])
         .current_dir(&dir)
         .output()
         .expect("run aipl check");
@@ -1281,6 +1282,74 @@ fn ignore_sections_checks_the_tests_alone() {
         ),
         (NO_TESTS.to_string(), String::new(), Some(0))
     );
+}
+
+/// `check` says on stderr when a file, each phase of it and each test starts and finishes, and
+/// `--no-progress` leaves that out; stdout is the same either way.
+#[test]
+fn progress_says_when_each_file_phase_and_test_starts_and_finishes() {
+    let src = "import { equal as ==, wrapping_add as + } from builtins;\n\n\
+        fn double(n: i64) -> i64 { n + n }.test({\n    assert(double(2) == 4);\n})\n";
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("check_progress");
+    fs::create_dir_all(&dir).expect("create temp dir");
+    fs::write(dir.join("doubles.aipl"), src).expect("write temp source");
+    let run = |flags: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_aipl"))
+            .arg("check")
+            .args(flags)
+            .arg("doubles.aipl")
+            .current_dir(&dir)
+            .output()
+            .expect("run aipl check")
+    };
+    let quiet = run(&["--no-progress"]);
+    let loud = run(&[]);
+    assert_eq!(quiet.stdout, loud.stdout);
+    assert_eq!(loud.status.code(), Some(0));
+
+    // Each line without its clock and its duration: what is said, in the order a worker says it.
+    let lines: Vec<String> = String::from_utf8_lossy(&loud.stderr)
+        .lines()
+        .filter_map(|line| line.split_once("] ./doubles.aipl: "))
+        .map(|(_, said)| match said.rsplit_once(" (") {
+            Some((before, _)) => before.to_string(),
+            None => said.to_string(),
+        })
+        .collect();
+    // The leak gate's build runs beside the JIT, so only what one thread says has a fixed order.
+    let worker: Vec<&str> = lines
+        .iter()
+        .map(String::as_str)
+        .filter(|line| *line != "leak gate build ..." && *line != "leak gate build done")
+        .collect();
+    assert_eq!(
+        worker,
+        [
+            "start",
+            "formatting ...",
+            "formatting done",
+            "loading ...",
+            "loading done",
+            "jit compile ...",
+            "jit compile done",
+            "testing ...",
+            "test double ...",
+            "test double ok",
+            "testing done",
+            "benchmarks ...",
+            "benchmarks done",
+            "leak gate run ...",
+            "leak gate run done",
+            "sections ...",
+            "sections done",
+            "sections ...",
+            "sections done",
+            "done",
+        ]
+    );
+    assert!(lines.contains(&"leak gate build ...".to_string()));
+    assert!(lines.contains(&"leak gate build done".to_string()));
+    assert!(!String::from_utf8_lossy(&quiet.stderr).contains("[progress"));
 }
 
 #[test]
