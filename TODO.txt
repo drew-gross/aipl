@@ -120,6 +120,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  let_stmt and mut_stmt in the grammar should share more
   lower_binding shouldn't be responsible for checking which bindings are irrefutable, maybe type checking should handle that? Same for checking what's allowed in mut bindings, I think lower_binding can return AStmt and have Let and Mut of StmtNode be the same with a flag instead of separate arms
   binder_names should be set difference
   BINDER_PUNCT should be a set

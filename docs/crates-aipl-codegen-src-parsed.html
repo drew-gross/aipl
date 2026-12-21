@@ -35,12 +35,9 @@
 
           <ul class="cases">
 
-            <li id="item-Let"><code>Let(name: str, name_span: Span, ty: SuperType?, value: Expr)</code>
+            <li id="item-Let"><code>Let(name: str, name_span: Span, ty: SuperType?, value: Expr, mutable: bool = false)</code>
 
-
-            </li>
-
-            <li id="item-Mut"><code>Mut(name: str, name_span: Span, ty: SuperType?, value: Expr)</code>
+              <div class="doc"><p><code>let name = value;</code>, or <code>mut name = value;</code> when <code>mutable</code>.</p></div>
 
 
             </li>

@@ -29,8 +29,8 @@ import { Generic, Named, SuperType, Unit, type_text } from "./ty.aipl";
 # Parser-local: the AST has no statement node, so this shape exists only between
 # the production and the fold.
 pub variant Stmt =
-    | Let(name: str, name_span: Span, ty: SuperType?, value: Expr)
-    | Mut(name: str, name_span: Span, ty: SuperType?, value: Expr)
+    # `let name = value;`, or `mut name = value;` when `mutable`.
+    | Let(name: str, name_span: Span, ty: SuperType?, value: Expr, mutable: bool = false)
     # `let (a, b) = v;`, `let Case(a) = v;`, `let T { x } = v;` and the `mut` struct
     # form: the pattern as written, kept for `desugar.aipl` to lower, and where its
     # names are written. `span` is the value's.

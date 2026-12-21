@@ -368,7 +368,6 @@ import {
     Let as SLet,
     LetDestructure as SLetDestructure,
     LetElse as SLetElse,
-    Mut as SMut,
     ParsedBody,
     Return as SReturn,
     Stmt,
@@ -2797,11 +2796,11 @@ fn lower_binding(src: str, node: Parts, kids: Ast[], mutable: bool) -> Ast!Parse
         [_, name, ":", ..] => {
             let ty = kids.kid(0)?.as_ty()?;
             let value = kids.kid_expr(1)?;
-            ok(AStmt(named_binding(mutable, name, name_span, some(ty), value)))
+            ok(AStmt(SLet(name, name_span, some(ty), value, mutable=mutable)))
         },
         [_, name, ..] => {
             let value = kids.kid_expr(0)?;
-            ok(AStmt(named_binding(mutable, name, name_span, none, value)))
+            ok(AStmt(SLet(name, name_span, none, value, mutable=mutable)))
         },
         _ => err(ParseError { message: "a binding matched no alternative", span: sp }),
     }
@@ -2872,12 +2871,6 @@ pub fn diverges(self: Expr) -> bool {
         LetElse(arm, _, otherwise) => arm.body.diverges() && otherwise.body.diverges(),
         _ => false,
     }
-}
-
-# `let name = e;` and `mut name = e;`, with the annotation when one was written.
-fn named_binding(mutable: bool, name: str, name_span: Span, ty: SuperType?, value: Expr) -> Stmt {
-    if (mutable) { return SMut(name, name_span, ty, value); };
-    SLet(name, name_span, ty, value)
 }
 
 # `assign_stmt` — eight alternatives on one target, told apart by the token
@@ -3122,13 +3115,9 @@ fn for_destructure(
 # `Seq` in front of it for the statements that produce no binding.
 fn wrap_stmt(stmt: Stmt, acc: Expr) -> Expr {
     match (stmt) {
-        SLet(name, name_span, ty, value) => {
+        SLet(name, name_span, ty, value, mutable) => {
             let span = join_spans(name_span, acc.span);
-            Let(name, ty, value, acc).at(span).named_at(name_span)
-        },
-        SMut(name, name_span, ty, value) => {
-            let span = join_spans(name_span, acc.span);
-            Let(name, ty, value, acc, mutable=true).at(span).named_at(name_span)
+            Let(name, ty, value, acc, mutable=mutable).at(span).named_at(name_span)
         },
         // The statement's own span, not the usual join with the rest of the
         // block: an error against this node (an immutable target, an unknown
