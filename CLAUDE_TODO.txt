@@ -36,6 +36,7 @@ without (refinements; goal: `desugared` returns an Expr that cannot hold LetPatt
   once those hold: annotate `desugared`, then drop the dead LetPattern/ForPattern/ProviderShim arms downstream of desugar (item.aipl own_names, expr.aipl helpers shared with the surface); check ffi_ast.rs still decodes it. Same for Binding and Param::pattern
 
 builtins:
+  hand-written alphabets that could use `UPPERCASE_LETTERS` / `LOWERCASE_LETTERS` (builtin sets now): program_sources.aipl:147, lex_aipl.aipl IDENT_START / IDENT_CONT, builtin_lexer.aipl alpha/alnum, builtin_parse_json.aipl json_rules, builtin_parse.aipl tests
   `filter` and `filter_map` over a `str` type-check but fail with "internal error: the typed route declined fn ..": `map` now takes a string (typed_higher_order.rs `lower_map`, `is_typed_expansion`), the other two still want an array receiver (`lower_filter` has an `unreachable!` for anything else); a string filtered gives a `char[]`, not a `str`
 
 function values:

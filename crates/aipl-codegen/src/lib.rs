@@ -2107,6 +2107,7 @@ pub const DOGFOOD_EMBEDDED_FILES: &[&str] = &[
     "aipl-mono/src/builtin_sort_by.aipl",
     "aipl-mono/src/builtin_tabulate.aipl",
     "aipl-mono/src/builtin_to_dict.aipl",
+    "aipl-mono/src/builtin_to_uppercase.aipl",
     "aipl-mono/src/builtin_trim_while.aipl",
     "aipl-mono/src/builtin_try_map.aipl",
     "aipl-mono/src/builtin_tuple_windows.aipl",

@@ -535,6 +535,11 @@
 
             </li>
 
+            <li id="item-ToUppercase"><code>ToUppercase</code>
+
+
+            </li>
+
             <li id="item-Refine"><code>Refine</code>
 
 
@@ -2125,6 +2130,12 @@
         definition: Written(&#34;builtin_is_not_case.aipl&#34;),
         source: some(IS_NOT_CASE_SOURCE),
     },
+    ToUppercase: BuiltinEntry {
+        import_name: &#34;to_uppercase&#34;,
+        definition: Written(&#34;builtin_to_uppercase.aipl&#34;),
+        source: some(TO_UPPERCASE_SOURCE),
+        exports: [&#34;UPPERCASE_LETTERS&#34;, &#34;LOWERCASE_LETTERS&#34;],
+    },
     Refine: BuiltinEntry {
         import_name: &#34;refine&#34;,
         definition: Written(&#34;builtin_refine.aipl&#34;),
@@ -3076,6 +3087,21 @@
             <span class="kind kind-const">let</span>
           </h3>
           <pre class="signature"><code>let IS_NOT_CASE_SOURCE: str = &#34;../../aipl-mono/src/builtin_is_not_case.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-TO_UPPERCASE_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-TO_UPPERCASE_SOURCE">TO_UPPERCASE_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let TO_UPPERCASE_SOURCE: str = &#34;../../aipl-mono/src/builtin_to_uppercase.aipl&#34;</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 

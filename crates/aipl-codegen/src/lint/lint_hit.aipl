@@ -2,12 +2,13 @@
 # side rebuilds each as an `aipl_syntax::Error`.
 
 import {
+    LOWERCASE_LETTERS,
     Span,
+    UPPERCASE_LETTERS,
     any,
     as_case,
     collect_arms,
     collect_some,
-    contains,
     distinct,
     equal as ==,
     extend,
@@ -74,6 +75,7 @@ import {
 import { tail_matches } from "./case_match.aipl";
 import { expr_text } from "./expr_text.aipl";
 import { Request, Spelling, is_builtin_named, spelled } from "./spelling.aipl";
+import { has } from sets;
 
 # A hit a lint finds, written for the file it was found in.
 pub struct FilledHit {
@@ -813,14 +815,9 @@ fn quoted_list(self: str[]) -> str {
     assert(["a", "b", "c"].quoted_list() == "`a`, `b` and `c`");
 })
 
-# The letters, by case: a name is ALL_CAPS when it has one of the first and none of the second.
-pub let CAPITALS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-
-pub let SMALL: str = "abcdefghijklmnopqrstuvwxyz";
-
 # At least one capital letter, and no lowercase one: how a top-level constant is named.
 pub fn is_screaming_snake_case(self: str) -> bool {
-    self.map(|c| CAPITALS.contains(c)).any() && !self.map(|c| SMALL.contains(c)).any()
+    self.map(|c| UPPERCASE_LETTERS.has(c)).any() && !self.map(|c| LOWERCASE_LETTERS.has(c)).any()
 }.test({
     assert("MAX".is_screaming_snake_case());
     assert("S_KEYWORD".is_screaming_snake_case());

@@ -140,6 +140,7 @@ pub variant BuiltinTag =
     | AsCase
     | IsCase
     | IsNotCase
+    | ToUppercase
     | Refine
     | CollectOk
     | CollectSome
@@ -559,6 +560,8 @@ embed AS_CASE_SOURCE: str from "../../aipl-mono/src/builtin_as_case.aipl";
 embed IS_CASE_SOURCE: str from "../../aipl-mono/src/builtin_is_case.aipl";
 
 embed IS_NOT_CASE_SOURCE: str from "../../aipl-mono/src/builtin_is_not_case.aipl";
+
+embed TO_UPPERCASE_SOURCE: str from "../../aipl-mono/src/builtin_to_uppercase.aipl";
 
 embed REFINE_SOURCE: str from "../../aipl-mono/src/builtin_refine.aipl";
 
@@ -1143,6 +1146,12 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         import_name: "is_not_case",
         definition: Written("builtin_is_not_case.aipl"),
         source: some(IS_NOT_CASE_SOURCE),
+    },
+    ToUppercase: BuiltinEntry {
+        import_name: "to_uppercase",
+        definition: Written("builtin_to_uppercase.aipl"),
+        source: some(TO_UPPERCASE_SOURCE),
+        exports: ["UPPERCASE_LETTERS", "LOWERCASE_LETTERS"],
     },
     Refine: BuiltinEntry {
         import_name: "refine",

@@ -6,29 +6,27 @@
 # (`MAX`, `S_KEYWORD`, `HTTP_2`).
 
 import {
-    contains,
+    UPPERCASE_LETTERS,
     ends_with,
     equal as ==,
-    find_index,
     greater_than as >,
     is_empty,
     len,
     logical_and as &&,
     logical_not as !,
-    value_or,
+    to_uppercase,
 } from builtins;
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { ConstDecl } from "../item.aipl";
 import {
-    CAPITALS,
     LintHit,
     OfConstant,
-    SMALL,
     is_screaming_snake_case,
     lint_message,
     lint_program_hits,
     shown,
 } from "./lint_hit.aipl";
+import { has } from sets;
 
 # The hit for the constant `self` when its name is not ALL_CAPS, at the name.
 pub fn constant_name(self: ConstDecl) -> LintHit? {
@@ -59,21 +57,12 @@ pub fn constant_name(self: ConstDecl) -> LintHit? {
 fn screaming_snake_case(self: str) -> str {
     mut out = "";
     for (let i, c : self) {
-        if (CAPITALS.contains(c) && i > 0 && !out.ends_with("_")) { set out = `{out}_`; };
-        set out = `{out}{c.capital()}`;
+        if (UPPERCASE_LETTERS.has(c) && i > 0 && !out.ends_with("_")) { set out = `{out}_`; };
+        set out = `{out}{c.to_uppercase()}`;
     }
     out
 }.test({
     assert("myThing".screaming_snake_case() == "MY_THING");
     assert("max".screaming_snake_case() == "MAX");
     assert("maxValue2".screaming_snake_case() == "MAX_VALUE2");
-})
-
-# `self` as a capital, when it is a small letter.
-fn capital(self: char) -> char {
-    if (let some(i) = SMALL.find_index(|c| c == self)) { CAPITALS[i].value_or(self) } else { self }
-}.test({
-    assert('a'.capital() == 'A');
-    assert('Z'.capital() == 'Z');
-    assert('_'.capital() == '_');
 })

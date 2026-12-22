@@ -1,0 +1,41 @@
+# The AIPL implementation of the `to_uppercase` builtin. The loader names this function by the
+# canonical name `__builtin_to_uppercase` (see `aipl_syntax::aipl_builtins`), so a user's
+# `c.to_uppercase()` resolves through the ordinary machinery: the in-file name `to_uppercase` is
+# only for this file's own tests, which read exactly like user code.
+#
+# The file also holds the two sets of letters a program asks "is this a letter, and which case?"
+# of. A program imports them beside `to_uppercase`:
+# `import { UPPERCASE_LETTERS, LOWERCASE_LETTERS } from builtins;`.
+
+import { equal as ==, get, logical_not as !, to_dict, value_or, zip } from builtins;
+import { has, set_map, to_set } from sets;
+
+# The capital letters, `A` to `Z`.
+pub let UPPERCASE_LETTERS: #{char} = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".to_set();
+
+# The small letters, `a` to `z`.
+pub let LOWERCASE_LETTERS: #{char} = "abcdefghijklmnopqrstuvwxyz".to_set();
+
+# Each small letter with its capital.
+let CAPITALS: #{char: char} = zip(
+    "abcdefghijklmnopqrstuvwxyz",
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+).to_dict();
+
+# `self` as a capital letter when it is a small one, `a` to `z`; any other character comes back
+# unchanged.
+pub fn to_uppercase(self: char) -> char { CAPITALS.get(self).value_or(self) }.test({
+    assert('a'.to_uppercase() == 'A');
+    assert('z'.to_uppercase() == 'Z');
+    // A capital, a digit and a character that is no letter are not changed.
+    assert('Q'.to_uppercase() == 'Q');
+    assert('7'.to_uppercase() == '7');
+    assert('_'.to_uppercase() == '_');
+    assert(to_uppercase('m') == 'M');
+    assert(UPPERCASE_LETTERS.has('Q'));
+    assert(!UPPERCASE_LETTERS.has('q'));
+    assert(LOWERCASE_LETTERS.has('q'));
+    assert(!LOWERCASE_LETTERS.has('1'));
+    // Every small letter has a capital in the other set.
+    assert(LOWERCASE_LETTERS.set_map(to_uppercase) == UPPERCASE_LETTERS);
+})

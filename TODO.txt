@@ -123,13 +123,10 @@ misc cleanup:
   let_stmt and mut_stmt in the grammar should share more
   lower_binding shouldn't be responsible for checking which bindings are irrefutable, maybe type checking should handle that? Same for checking what's allowed in mut bindings, I think lower_binding can return AStmt and have Let and Mut of StmtNode be the same with a flag instead of separate arms
   binder_names should be set difference
-  BINDER_PUNCT should be a set
-  COMPOUND_OPS should be a set, and maybe come from the builtin table
+  COMPOUND_OPS should maybe come from the builtin table
   written_names() seems like it should operator on tokens, not spans
   when identifiers are created, instead of using counts that have to be threaded through, assign each file a key at a place where all files are known, and use the key for identifiers
-  UPPERCASE_LETTERS and LOWERCASE_LETTERS should be builtin, and sets (currently CAPITALS and SMALL in lint_hit)
-  is_screaming_snake_case should use any somehow (needs to work on strings many?)
-  .all() should be non-pred, like .any(). count_if, etc. too.
+  count_if, etc. should be non-pred, like all()/any()
   ExprKind at should be defined and used as a self method
   spread should be a desugaring i.e. CoreExpr should be without Spread
   desugar Try(Expr) using a post-type-checking lowering pass (since we need to know if it's an option or error)
