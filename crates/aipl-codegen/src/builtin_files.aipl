@@ -104,7 +104,7 @@ fn roots_of(self: Item[]) -> Expr[] { self$roots().join() }
 
 # The callees of every call in `self`, once each, in the order first met.
 fn calls(self: Item[]) -> Callee[] {
-    self.roots_of().map(|root| root.descendants_of_kind::<Call>()).join()$callee().distinct()
+    self.roots_of()$descendants_of_kind::<Call>().join()$callee().distinct()
 }
 
 # The callee of a call.

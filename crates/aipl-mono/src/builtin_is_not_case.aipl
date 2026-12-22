@@ -7,7 +7,7 @@
 # The other side of `is_case`, written as a call so a predicate over "anything but this case" reads
 # as one: `shapes.filter(|shape| shape.is_not_case::<Circle>())`.
 
-import { equal as ==, is_case, logical_not as !, map } from builtins;
+import { equal as ==, is_case, logical_not as ! } from builtins;
 
 # What the tests ask about.
 variant Shape = Circle(i64) | Square(i64) | Dot
@@ -31,9 +31,5 @@ pub fn is_not_case<V: variant, A: arm of V>(self: V) -> bool {
     // The payload decides nothing: only which case it is.
     assert(Circle(1).is_not_case::<Circle>() == Circle(2).is_not_case::<Circle>());
     // As a mapped function.
-    assert([Circle(1), Square(2), Dot].map(|shape| shape.is_not_case::<Circle>()) == [
-        false,
-        true,
-        true,
-    ]);
+    assert([Circle(1), Square(2), Dot]$is_not_case::<Circle>() == [false, true, true]);
 })

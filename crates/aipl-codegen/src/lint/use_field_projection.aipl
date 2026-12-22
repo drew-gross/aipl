@@ -26,6 +26,7 @@ import {
     drop_first,
     equal as ==,
     first,
+    is_case,
     is_empty,
     is_some,
     join,
@@ -33,8 +34,9 @@ import {
     logical_or as ||,
 } from builtins;
 import { Builtin, Map, is_method_callable } from "../builtin_table.aipl";
-import { Call, Expr, Field, Ident, Lambda, synthesized_name } from "../expr.aipl";
+import { Call, Expr, Field, Ident, Lambda, TypeArgs, synthesized_name } from "../expr.aipl";
 import { is_operator_name } from "../is_operator_name.aipl";
+import { SuperType, type_text } from "../ty.aipl";
 import { operand_text } from "./expr_text.aipl";
 import { mentions_any } from "./field_uses.aipl";
 import { lint_with_messages } from "./lint.aipl";
@@ -50,6 +52,15 @@ pub fn use_field_projection(self: Call) -> LintHit? {
         if (!callee.is_method_callable()) { return none; };
         return some(lint_message(
             `"map" over the function "{function}" — write "{items}${function}()"`,
+            span=argument.span,
+        ));
+    };
+    // A function written with its type arguments, `is_case::<A>`, is the same step with them kept.
+    if (let TypeArgs(function_expr, types) = argument.kind) {
+        let Ident(function, callee) = function_expr.kind else { return none; };
+        if (!callee.is_method_callable()) { return none; };
+        return some(lint_message(
+            `"map" over the function "{function}" — write "{items}${function}{types.written()}()"`,
             span=argument.span,
         ));
     };
@@ -87,6 +98,24 @@ pub fn use_field_projection(self: Call) -> LintHit? {
         "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { g().map(|p| p.name) }",
         "use_field_projection",
     )? == [`"map" with a lambda that only uses a member of its argument — write "g()$name"`]);
+
+    // The type arguments are kept, on a function name and on a step of a chain.
+    assert(lint_with_messages(
+        "variant V = A(i64) | B(i64) fn f(xs: V[]) -> bool { xs.map(is_case::<A>).any() }",
+        "use_field_projection",
+    )? == [`"map" over the function "is_case" — write "xs$is_case::<A>()"`]);
+    assert(lint_with_messages(
+        "variant V = A(i64) | B(i64) fn f(xs: V[]) -> bool { xs.map(|v| v.is_case::<A>()).any() }",
+        "use_field_projection",
+    )? == [
+        `"map" with a lambda that only uses a member of its argument — write "xs$is_case::<A>()"`,
+    ]);
+    assert(lint_with_messages(
+        "struct S { kind: i64 } fn f(xs: S[]) -> i64[] { xs.map(|s| s.kind.narrow::<u8, str>(1)) }",
+        "use_field_projection",
+    )? == [
+        `"map" with a lambda that only uses a member of its argument — write "xs$kind$narrow::<u8, str>(...)"`,
+    ]);
 
     // Not a step `$` can make: an annotated parameter, the parameter used twice, an operator,
     // a function from elsewhere, and a `map` the file never imported.
@@ -141,10 +170,23 @@ pub fn use_field_projection(self: Call) -> LintHit? {
     );
 })
 
+# The type arguments as they are written after a name: `::<A, B>`.
+fn written(self: SuperType[]) -> str { `::<{self$type_text().join(sep=", ")}>` }
+
 # The `$` steps `self` is made of, outermost last, when it is `parameter` taken through member
 # reads and calls and nothing else; `none` otherwise. A call has to be one `$` can make —
-# its callee's `is_method_callable` — or already be written as a method call.
+# its callee's `is_method_callable` — or already be written as a method call. A call written with
+# type arguments keeps them.
 fn chain(self: Expr, parameter: str) -> str[]? {
+    if (let TypeArgs(call, types) = self.kind) {
+        if (!call.kind.is_case::<Call>()) { return none; };
+        return call.chain_step(parameter, types.written());
+    };
+    self.chain_step(parameter, "")
+}
+
+# [`chain`], with `types` the type arguments written after the step's name, if it is a call.
+fn chain_step(self: Expr, parameter: str, types: str) -> str[]? {
     if (let Ident(name, _) = self.kind) {
         return if (name == parameter) { some([]) } else { none };
     };
@@ -167,5 +209,5 @@ fn chain(self: Expr, parameter: str) -> str[]? {
         return none;
     };
     let steps = target.chain(parameter)?;
-    some([..steps, `${name}({if (rest.is_empty()) { "" } else { "..." }})`])
+    some([..steps, `${name}{types}({if (rest.is_empty()) { "" } else { "..." }})`])
 }

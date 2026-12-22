@@ -12,7 +12,6 @@ import {
     is_nonempty,
     logical_and as &&,
     logical_not as !,
-    map,
     push,
     same_case,
     try_map,
@@ -67,7 +66,7 @@ pub fn brace_literal(entries: BraceEntry[], order: SetOrder, span: Span) -> Expr
             },
         };
     }
-    if (pairs.is_nonempty() && keys$kind.map(is_case::<Spread>).any()) {
+    if (pairs.is_nonempty() && keys$kind$is_case::<Spread>().any()) {
         return err(ParseError { message: DICT_SPREAD_MESSAGE, span });
     };
     if (keys.is_nonempty() && pairs.is_nonempty()) {

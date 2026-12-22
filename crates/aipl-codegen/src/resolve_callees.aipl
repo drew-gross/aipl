@@ -208,7 +208,7 @@ pub fn callees_called(self: Item[]) -> Callee[] {
     self
         $expressions()
         .join()
-        .map(|body| body.descendants_of_kind::<Call>())
+        $descendants_of_kind::<Call>()
         .join()
         .map(|call| {
             let Call(callee, _, _, _) = call.kind;

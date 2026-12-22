@@ -195,7 +195,7 @@ fn cheap_len(self: Expr) -> Expr? {
     match (self.kind) {
         UnresolvedName(..) => some(length),
         Field(..) => if (self.is_name_path()) { some(length) } else { none },
-        ArrayLit(elements) => if (elements$kind.map(is_case::<Spread>).any()) {
+        ArrayLit(elements) => if (elements$kind$is_case::<Spread>().any()) {
             none
         } else {
             some(Num(elements.len().narrow()?).at(self.span))
@@ -562,7 +562,7 @@ fn desugared(self: Expr, structs: #{str: StructFields}, used: Counts) -> Desugar
     // arm matched, and the call needs the cases it is narrowed away from.
     let whole: ExprKind = rebuilt.kind;
     match (rebuilt.kind) {
-        ArrayLit(elements) => if (elements$kind.map(is_case::<Spread>).any()) {
+        ArrayLit(elements) => if (elements$kind$is_case::<Spread>().any()) {
             Desugared {
                 expr: Expr {
                     ..rebuilt,
@@ -577,7 +577,7 @@ fn desugared(self: Expr, structs: #{str: StructFields}, used: Counts) -> Desugar
         } else {
             Desugared { expr: rebuilt, next: counts }
         },
-        SetLit(elements, _) => if (elements$kind.map(is_case::<Spread>).any()) {
+        SetLit(elements, _) => if (elements$kind$is_case::<Spread>().any()) {
             Desugared {
                 expr: Expr {
                     ..rebuilt,

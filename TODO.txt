@@ -120,6 +120,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  builtin_files' calls fn should return a set
   instead of kids.kid(0) everywhere, use let [kid] = kids else { return invalid_production(...); };
   let_stmt and mut_stmt in the grammar should share more
   lower_binding shouldn't be responsible for checking which bindings are irrefutable, maybe type checking should handle that? Same for checking what's allowed in mut bindings, I think lower_binding can return AStmt and have Let and Mut of StmtNode be the same with a flag instead of separate arms
@@ -660,7 +661,6 @@ fix:
   return fixits in more lints, give subset options for each in --fix
 
 lint:
-  why isn't the "use projection" lint firing on crates/aipl-codegen/src/spreads.aipl:198? elements$kind.map(is_case::<Spread>)
   filter.len -> count_if lint probably no longer necessary with loop fusion and .count(true)
   rendering lints (in shown() and in messages) should use the operator form when it is preferred
   max.is_some_and(|m| m == 1) should lint to max == some(1). Also just get rid of is_some_and maybe? x.is_some_and(foo) -> x$foo() == some(true)
