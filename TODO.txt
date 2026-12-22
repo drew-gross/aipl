@@ -791,6 +791,7 @@ design:
   apis should express intent
 
 optimizations:
+  investigate memory optimizations. Maybe make a memory flamegraph.
   inline more when consumer would cancel a constructor
   more aggresive const folding for e.g. no-arg-no-effect functions that build tables.
   loop merge: when two producers are compared for equality, it should generate one item from each producer, compare, discard, and move on to the next (or return immediately if not equal)

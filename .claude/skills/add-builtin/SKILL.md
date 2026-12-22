@@ -213,6 +213,31 @@ the failure list. The one grep worth doing first is over `crates/**/*.aipl` for
 the shape, because a compiler-source hit is the one that breaks every program
 reaching it if the span turns out to be unsquelchable.
 
+## 4b. Changing an existing builtin's signature (not adding one)
+
+A builtin's source text is embedded in the compiler artifact (`embed X_SOURCE: str from ..` in
+`builtin_table.aipl`), so changing a signature is a bootstrap with an order, and the order has to be
+worked out **before the first edit**, not discovered by failed regenerations.
+
+- **List the dependents first**: every `.aipl` that calls it (`grep`), then split them into
+  (a) other builtins (`crates/aipl-mono/src/builtin_*.aipl`) and anything a dogfooded source
+  reaches through one, (b) the other dogfooded compiler sources, (c) tests, projects, examples.
+  The (a) group is the dangerous one: the live artifact embeds *their old text*, and the
+  regeneration compiles the dogfooded sources against it. If an old embedded text calls the old
+  signature, the regeneration cannot pass.
+- **The order that works**: round 1 makes every (a) dependent free of the old form (write it without
+  the builtin, not in the new form, since the live compiler does not know the new form yet) and
+  adds the new definition, with every (b) source still in the old form; `cargo handoff --regen-ir`.
+  Round 2 converts the (a), (b) and (c) call sites to the new form; `--regen-ir` again. Then
+  the full handoff. If the live artifact is already in the broken state, `git checkout` of
+  `dogfood.o` and `dogfood.manifest` is the permitted escape (touch a source before `--regen-ir`).
+- **Say the plan, and the rounds it needs, before starting** when it is more than one round. A change
+  that is more than the signature (making a builtin internal, a lint rewrite, a fusion that targets
+  it) is its own change: land the signature change green first.
+- **Pilot the call-site rewrite on three files** and read the diff before running it on the rest. A
+  predicate passed by name is `$f()` only when its first parameter is `self`; a set receiver has no
+  `map`; a script that matches `.name(` also matches an already converted `.name()`.
+
 ## 5. Finish
 
 `cargo handoff`, once, at the end. Expect it to regenerate the case `#[test]`

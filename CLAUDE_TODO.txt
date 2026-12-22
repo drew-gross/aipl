@@ -98,6 +98,7 @@ effects / shims:
   shim bindings cannot name a helper fn declared in a `.test` block (hoisted name is not resolved); cases use closures instead
 
 check:
+  `aipl check a.aipl b.aipl ..` over many files that include `load_files.aipl` fails 27 of 33 with `read ./x.aipl: unexpected read of /abs/x.aipl` (the message is the read shim in `load_files.aipl`'s own test), with `--jobs 3` and `--batch` too; one file or a pair passes. Probably the process-global shim slot racing other threads' loads; unconfirmed
   `aipl check --fix` should apply the import fixes its own diagnostics name: add a builtin that is used but not imported ("import it with ..."), drop an unused import. A rewrite that changes which builtins a file uses (count_if to map + count) otherwise needs a hand-written script
   `companions` only sees operators used outside test blocks: `fn g(xs: i64?[]) -> .. { xs.filter(is_some) }.test({ assert(g(..).len() == 1); })` fails with `call to undefined fn "__builtin_count_if_is_equal"` (the `==` is only in the test, so the CountIf + Equal rule does not fire)
   the formatter cannot write a spaced `- 1`: it prints `-1`, which lexes as one literal, and its token-stream check then refuses the rewrite ("Minus became IntLit(-1)"); give a spaced minus before a literal a spelling that survives (or accept `-1` as the same tokens)
@@ -210,7 +211,6 @@ lexer / parse_json:
   the per-byte cache and the rules' first-byte sets are rebuilt for every `lex_all`, so a source of a few tokens still pays for them (the lexer's own test case, over five-rule rule sets, costs 49% more instructions, and lex_aipl's 15%); the rules themselves are rebuilt per call too (`aipl_rules()`, `json_rules()`), and a constant cannot hold a computed value
 
 optimizer / destination-passing:
-  `xs.map(p).count(true)` is 413 instructions against 372 for the compiler-internal `count_if(xs, p)` on 20 elements: fuse `map(p).count(true)` into `count_if` (the `filter(p).len()` fusion already targets it); `filter_len_count_if` lint is named for the old advice
   an indexed `for (let i, x : xs)` carries two counters per iteration: the hidden `$idx` and the user's `i`, both bumped by one, and `$idx` feeds nothing but its own bump (`find_index` over a 20-char string costs 70 more instructions than the same loop over `map`+`all`, 3.5 a char, with the lambda already inlined); dead-counter elimination in the indexed-for lowering would remove it
   a comparison used as a bool (`is_case`, `x == lit`) is lowered as a branch diamond (icmp, uextend, brif to blocks that set 1/0, merge) and its consumer branches on the result again: `x.is_case::<A>()` costs 4 instructions an element over a constant predicate, `x.is_not_case::<A>()` 8 (bxor + a second brif). Fold `if c { true } else { false }` to `c` and branch on the icmp directly; ~3 is the floor (load, compare, add).
   `inline_small_post_mono` runs once, so a call exposed by an inlining in the same round (`is_not_case`'s copy calling `is_case`'s copy) stays a call when two closures use it.
