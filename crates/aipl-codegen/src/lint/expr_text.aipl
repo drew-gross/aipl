@@ -135,9 +135,16 @@ pub fn expr_text(self: Expr) -> str {
         UnresolvedCall(name, args, method_style) => name.spelled_call_text(args, method_style, ""),
         TypeArgs(inner, types) => inner.type_args_text(types),
         Field(receiver, name) => `{receiver.operand_text()}.{name.slot_shown()}`,
-        Projection(receiver, name, args) => match (args) {
+        Projection(receiver, name, args, type_args) => match (args) {
             none => `{receiver.operand_text()}${name.slot_shown()}`,
-            some(arguments) => `{receiver.operand_text()}${name}({arguments.texts()})`,
+            some(arguments) => {
+                let written = if (type_args.is_empty()) {
+                    ""
+                } else {
+                    `::<{type_args$type_text().join(sep=", ")}>`
+                };
+                `{receiver.operand_text()}${name}{written}({arguments.texts()})`
+            },
         },
         Index(receiver, index) => `{receiver.operand_text()}[{index.expr_text()}]`,
         Slice(receiver, start, end) => `{receiver.operand_text()}[{start.bound_text()}..{end.bound_text()}]`,

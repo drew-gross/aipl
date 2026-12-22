@@ -53,6 +53,7 @@ import {
     SetOrder,
     SuperType,
     TypeVar,
+    Unit as UnitTy,
     Unordered,
     promoted,
     set_spelling,
@@ -388,7 +389,7 @@ pub variant ExprKind =
     # written so the lints see the projection rather than the `map` and lambda it means;
     # `desugar.aipl` lowers it to `receiver.map(|element| element.name)` and nothing downstream of
     # it ever sees the node. The projection's `name_span` is the step's name.
-    | Projection(receiver: Expr, name: str, args: Expr[]?)
+    | Projection(receiver: Expr, name: str, args: Expr[]?, type_args: SuperType[] = [])
     # The `{e}` of a template, as written, so the lints see an interpolation rather than the
     # `__template_interp` call (`to_str` under another name) it means; `desugar.aipl` lowers it
     # to that call and nothing downstream of it ever sees the node.
@@ -535,9 +536,16 @@ pub fn show_expr(self: Expr) -> str {
         Range(start, end) => `{start.operand()}..{end.operand()}`,
         Matches(e, arms) => `matches ({e.show_expr()}) {braced(arms$pattern$show_pat().join(sep=", "))}`,
         Continue => "continue",
-        Projection(receiver, name, args) => match (args) {
-            none => `{receiver.operand()}${name}`,
-            some(arguments) => `{receiver.operand()}${name}({show_exprs(arguments)})`,
+        Projection(receiver, name, args, type_args) => {
+            let written = if (type_args.is_empty()) {
+                ""
+            } else {
+                `::<{type_args$type_text().join(sep=", ")}>`
+            };
+            match (args) {
+                none => `{receiver.operand()}${name}`,
+                some(arguments) => `{receiver.operand()}${name}{written}({show_exprs(arguments)})`,
+            }
         },
         ForPattern(binding, iterable, body, index) => match (index) {
             some(i) => `for (let {i}, {binding.show_binding()} : {iterable.show_expr()}) {body.show_block()}`,
@@ -668,6 +676,14 @@ pub fn show_expr(self: Expr) -> str {
     assert(expr(KwArg("sep", ident("o"), true)).show_expr() == "sep?=o");
     assert(expr(Projection(ident("xs"), "f", some([three]))).show_expr() == "xs$f(3)");
     assert(expr(Projection(ident("xs"), "name", none)).show_expr() == "xs$name");
+    assert(
+        expr(Projection(
+            ident("xs"),
+            "f",
+            some([]),
+            type_args=[UnitTy],
+        )).show_expr() == "xs$f::<()>()",
+    );
 
     // A template is a template: its text is escaped and each interpolation is braced.
     let template = expr(Call(
@@ -1074,7 +1090,12 @@ pub fn mapped<X: cases>(
             }
             Matches(f(scrutinee), arms)
         },
-        Projection(receiver, name, args) => Projection(f(receiver), name, args$map(f)),
+        Projection(receiver, name, args, type_args) => Projection(
+            f(receiver),
+            name,
+            args$map(f),
+            type_args=type_args,
+        ),
         ForPattern(pattern, iterable, body, index) => ForPattern(
             pattern,
             f(iterable),
@@ -1184,7 +1205,7 @@ pub fn subexprs(self: Expr) -> Expr[] {
         | SetLit(args, _)
         | TupleLit(args) => args,
         ProviderShim(_, args, body) => [..args, body],
-        Projection(receiver, _, args) => [receiver, ..args.value_or([])],
+        Projection(receiver, _, args, _) => [receiver, ..args.value_or([])],
         Range(start, end) => [start, end],
         Field(x, _)
         | Interpolation(x)
@@ -1279,7 +1300,12 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
                 children[..args.len()],
                 kid(args.len()),
             ),
-            Projection(_, name, args) => Projection(kid(0), name, args.map(|_| children[1..])),
+            Projection(_, name, args, type_args) => Projection(
+                kid(0),
+                name,
+                args.map(|_| children[1..]),
+                type_args=type_args,
+            ),
             Range(..) => Range(kid(0), kid(1)),
             Field(_, name) => Field(kid(0), name),
             Interpolation(..) => Interpolation(kid(0)),

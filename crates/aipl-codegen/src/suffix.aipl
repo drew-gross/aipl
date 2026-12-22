@@ -41,7 +41,7 @@ pub variant Suffix =
     | Try
     | ErrorOf
     | MapField(SpanStr)
-    | MapMethod(name: SpanStr, args: Expr[])
+    | MapMethod(name: SpanStr, tys: SuperType[], args: Expr[])
 
 # One postfix step, given the receiver it applies to. A method call folds the
 # receiver in as `args[0]` and flags the method form, so `recv.f(a)` is stored
@@ -65,7 +65,7 @@ pub fn apply_suffix(recv: Expr, suf: Suffix, span: Span) -> Expr {
         // `recv!` is the error a result holds, as an optional.
         ErrorOf => Call(Builtin(ErrorOfCallee), [recv]).at(span),
         MapField(name) => Projection(recv, name.text, none).at(span).named_at(name.span),
-        MapMethod(name, args) => Projection(recv, name.text, some(args))
+        MapMethod(name, tys, args) => Projection(recv, name.text, some(args), type_args=tys)
             .at(span)
             .named_at(name.span),
     }
@@ -90,7 +90,14 @@ pub fn apply_suffix(recv: Expr, suf: Suffix, span: Span) -> Expr {
     // `$` maps the step over the receiver: `p$x` is `p.map(|x| x.x)`, with the
     // element named by something no source can spell.
     assert(apply_suffix(p, MapField(spelled("x")), 0..0).show_expr() == "p$x");
-    assert(apply_suffix(p, MapMethod(spelled("f"), [num(1)]), 0..0).show_expr() == "p$f(1)");
+    assert(apply_suffix(p, MapMethod(spelled("f"), [], [num(1)]), 0..0).show_expr() == "p$f(1)");
+    assert(
+        apply_suffix(
+            p,
+            MapMethod(spelled("f"), [UnitTy], [num(1)]),
+            0..0,
+        ).show_expr() == "p$f::<()>(1)",
+    );
 
     // The name's own span rides on the node it names: the field in `p.x` and in
     // `p$x`, the callee in `p.f(1)`.
@@ -98,7 +105,7 @@ pub fn apply_suffix(recv: Expr, suf: Suffix, span: Span) -> Expr {
     assert(apply_suffix(p, Field(at_5), 0..6).name_span == 5..6);
     assert(apply_suffix(p, Method(at_5, []), 0..8).name_span == 5..6);
     assert(apply_suffix(p, MapField(at_5), 0..6).name_span == 5..6);
-    assert(apply_suffix(p, MapMethod(at_5, []), 0..8).name_span == 5..6);
+    assert(apply_suffix(p, MapMethod(at_5, [], []), 0..8).name_span == 5..6);
     // A range literal written as an index is the closed slice form.
     let range = Range(num(1), num(2)).at(0..0);
     assert(apply_suffix(p, Index(range), 0..0).show_expr() == "p[1..2]");

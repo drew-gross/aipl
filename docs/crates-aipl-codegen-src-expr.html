@@ -150,7 +150,7 @@
             <a class="anchor" href="#item-name_at">name_at</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$6345: Span) -&#62; str</code></pre>
+          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$6365: Span) -&#62; str</code></pre>
 
           <div class="doc"><p>The name of the variable a parameter bound as <code>self</code> is lowered to, for a parameter that starts at <code>span</code>: the name it was written with, and for a destructuring built from where it starts, which no source can spell.</p></div>
 
@@ -605,7 +605,7 @@
 
             </li>
 
-            <li id="item-Projection"><code>Projection(receiver: Expr, name: str, args: Expr[]?)</code>
+            <li id="item-Projection"><code>Projection(receiver: Expr, name: str, args: Expr[]?, type_args: SuperType[] = [])</code>
 
               <div class="doc"><p><code>receiver$name</code> and <code>receiver$name(args)</code>: the field read (<code>args</code> is <code>none</code>), or the method called (<code>args</code> is <code>some</code>), on each element of <code>receiver</code>. Written syntax, kept as it was written so the lints see the projection rather than the <code>map</code> and lambda it means; <code>desugar.aipl</code> lowers it to <code>receiver.map(|element| element.name)</code> and nothing downstream of it ever sees the node. The projection's <code>name_span</code> is the step's name.</p></div>
 

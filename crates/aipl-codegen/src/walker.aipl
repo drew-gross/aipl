@@ -3656,6 +3656,9 @@ fn walker_of(src: str) -> W!FmtError {
             )? == "xs\n    .descendants_of_kind::<LetMut>()\n    $kind\n    $seeded_loop()\n",
     );
     assert(walker_of("xs.f()$kind$g()")?.expr().rendered(100)? == "xs.f()$kind$g()");
+    assert(
+        walker_of("xs$kind$is_case::<A,B>()")?.expr().rendered(100)? == "xs$kind$is_case::<A, B>()",
+    );
     // A `.field` still glues to its left.
     assert(walker_of("a.b.c")?.expr().rendered(100)? == "a.b.c");
     // `!` after an operand is the postfix form, written tight; `?` after it too.

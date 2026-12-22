@@ -87,6 +87,7 @@ import {
     Range,
     Seq,
     Shim,
+    TypeArgs,
     Unit,
     UnresolvedCall,
     UnresolvedName,
@@ -759,7 +760,7 @@ variant CoreMatchArm = MatchArm without (
 # Only the projection itself is rewritten: the receiver and the arguments are as written, and
 # `lowered_expr` lowers them with every other child.
 fn projected(
-    Projection(receiver, name, args),
+    Projection(receiver, name, args, type_args),
     span: Span,
     name_span: Span,
 ) -> ExprKind without Projection {
@@ -767,14 +768,13 @@ fn projected(
     let element = LambdaParam { binding: Name(element_name), ty: none, span };
     let used = UnresolvedName(element_name).at(name_span);
     let step = match (args) {
-        none => Field(used, name).at(span),
-        some(arguments) => UnresolvedCall(name, [used, ..arguments], true).at(span),
+        none => Field(used, name).at(span).named_at(name_span),
+        some(arguments) => {
+            let call = UnresolvedCall(name, [used, ..arguments], true).at(span).named_at(name_span);
+            if (type_args.is_empty()) { call } else { TypeArgs(call, type_args).at(span) }
+        },
     };
-    Call(
-        Builtin(Map),
-        [receiver, Lambda([element], step.named_at(name_span)).at(span)],
-        method_style=true,
-    )
+    Call(Builtin(Map), [receiver, Lambda([element], step).at(span)], method_style=true)
 }
 
 # `at`, for a kind that holds no surface form, so what it builds holds none either.

@@ -1255,6 +1255,13 @@ fn expressions() -> Production<AiplTok, Ast>[] {
         Then([one(Named("expr"), nested_in=BRACKETS)]),
         // `$` maps the step after it over the receiver — `v$name`, `v$0`,
         // `v$name(args)` — as the three member forms above do for a single value.
+        Then([
+            Lit("$"),
+            Term(Name),
+            Lit("::"),
+            Many(Named("ty"), min=1, sep=Lit(","), trailing_sep=false, nested_in=ANGLES),
+            nest("(", Named("args"), ")", LOOSE),
+        ]),
         Then([Lit("$"), Term(Name), nest("(", Named("args"), ")", LOOSE)]),
         Then([Lit("$"), Term(Name)]),
         Then([Lit("$"), Term(IntLit)]),
@@ -1767,6 +1774,10 @@ fn lower_suffix(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     // `.name::<A, B>(args)` has as many type children as it was given types, so
     // no slot pattern can name its shape; the `::` after the name does.
     match (node.own_texts(src)) {
+        ["$", _, "::", ..] => {
+            let TypedCall { tys, args } = typed_call(kids, sp)?;
+            ok(ASuffix(SufMapMethod(span_str(src, node.second_tok(sp)), tys, args)))
+        },
         ["$", ..] => ok(ASuffix(map_step(src, node, kids, sp)?)),
         ["!"] => ok(ASuffix(SufErrorOf)),
         [_, _, "::", ..] => {
@@ -1812,7 +1823,7 @@ fn map_step(src: str, node: Parts, kids: Ast[], sp: Span) -> Suffix!ParseError {
         [Tok(_), name] => ok(SufMapField(field_name(slot_name(name, src, sp), sp)?)),
         [Tok(_), name, Tok(_), Sub(_), Tok(_)] => {
             let args = no_spread(kids.kid(0)?.as_exprs()?, "a mapped call")?;
-            ok(SufMapMethod(slot_name(name, src, sp), args))
+            ok(SufMapMethod(slot_name(name, src, sp), [], args))
         },
         _ => err(ParseError { message: "a mapped step matched no alternative", span: sp }),
     }
@@ -5145,6 +5156,13 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
     // Type arguments follow the callee's name, in a free call and a method call.
     assert(expr_dump("f::<u8>(x)") == "f::<u8>(x)");
     assert(expr_dump("xs.g::<u8, str>(1)") == "xs.g::<u8, str>(1)");
+    // A mapped step takes its type arguments the same way.
+    assert(expr_dump("xs$g::<u8, str>(1)") == "xs.<Map>(|__map$0_18| __map$0_18.g::<u8, str>(1))");
+    assert(
+        expr_dump(
+            "xs$kind$is_case::<Spread>()",
+        ) == "xs.<Map>(|__map$0_7| __map$0_7.kind).<Map>(|__map$0_27| __map$0_27.is_case::<Spread>())",
+    );
     assert(expr_dump("f::<u8[]>()") == "f::<u8[]>()");
     // Without a call it is a function value: the name and its type arguments.
     assert(expr_dump("f::<u8>") == "f::<u8>");

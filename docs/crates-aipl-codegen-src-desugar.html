@@ -199,7 +199,7 @@
             <a class="anchor" href="#item-core_with_kind">core_with_kind</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn core_with_kind(__spat$19018: Expr, kind: CoreKind) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn core_with_kind(__spat$19032: Expr, kind: CoreKind) -&#62; CoreExpr</code></pre>
 
           <div class="doc"><p><code>base</code> with another kind: its spans and source stay.</p></div>
 
@@ -433,7 +433,7 @@
             <a class="anchor" href="#item-projected">projected</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn projected(__cpat$26576: Projection, span: Span, name_span: Span) -&#62; ExprKind without Projection</code></pre>
+          <pre class="signature"><code>fn projected(__cpat$26590: Projection, span: Span, name_span: Span) -&#62; ExprKind without Projection</code></pre>
 
           <div class="doc"><p>What <code>receiver$name</code> and <code>receiver$name(args)</code> mean: <code>receiver.map(|e| e.name)</code> and <code>receiver.map(|e| e.name(args))</code>, a field read when <code>args</code> is <code>none</code> and a method call when it is <code>some</code>. <code>e</code> sits where the projection's name is written so an error about it points at the name. The element's name has a <code>$</code> in it, so no source can spell it and an argument can never mean it by accident; it carries the projection's span, so no two projections of a function name their element alike.</p><p>Only the projection itself is rewritten: the receiver and the arguments are as written, and <code>lowered_expr</code> lowers them with every other child.</p></div>
 
@@ -701,7 +701,7 @@
             <a class="anchor" href="#item-bind_one_param">bind_one_param</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn bind_one_param(__spat$38475: Param, body: CoreExpr) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn bind_one_param(__spat$38616: Param, body: CoreExpr) -&#62; CoreExpr</code></pre>
 
           <div class="doc"><p>A destructured parameter's bindings in front of <code>body</code>: the case's payload, or the struct's fields, read off the parameter itself. Folded from the right by the caller so they come out in source order.</p></div>
 
