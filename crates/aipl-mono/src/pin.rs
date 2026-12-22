@@ -6260,19 +6260,9 @@ impl Pinner<'_> {
                     }
                     return Ok(call(vec![x], It::Arr(Box::new(first)), self));
                 }
-                let It::Set(elem, order) = xt else {
+                let It::Set(elem, _) = xt else {
                     return gap("to_array on this receiver", &e.span);
                 };
-                if self.table.order(order) == Ord::Known(PinnedOrder::Unordered) {
-                    return reject(
-                        format!(
-                            "\"to_array\" needs an ordered set (`#>{{..}}` or `#<{{..}}`) — a {} promises \
-                             no order for its elements to come out in",
-                            self.table.show(&x.ty)
-                        ),
-                        &args[0].span,
-                    );
-                }
                 return Ok(call(vec![x], It::Arr(elem), self));
             }
             Callee::WrappingNegate | Callee::SaturatingNegate | Callee::FloatNegate

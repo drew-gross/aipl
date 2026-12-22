@@ -1,0 +1,37 @@
+# `to_array` on a plain `#{..}` is its elements as an array, in no promised order: a test compares
+# after sorting, or by what is held. An ordered set still gives its order (`ordered.aipl`).
+
+import { equal as ==, len, sort } from builtins;
+import { has, to_array, to_set } from sets;
+
+fn bytes(held: #{u8}) -> u8[] { held.to_array() }
+
+fn letters(held: #{char}) -> char[] { held.to_array() }
+
+fn count(held: #{i64}) -> u64 { held.to_array().len() }
+
+test({
+    // Each element once, whatever order it comes in.
+    assert(#{3, 1, 2, 3, 1}.to_array().sort() == [1, 2, 3]);
+    assert(#{"b", "a", "b"}.to_array().sort() == ["a", "b"]);
+
+    // A narrow integer is a word in a set and packed in an array, so the elements are copied across.
+    assert(bytes(#{7, 5, 7}).sort() == [5, 7]);
+
+    // A char set is a bitfield; the array is built from its bits.
+    assert(letters("xyx".to_set()).len() == 2);
+    assert(letters("xyx".to_set()).to_set().has('x'));
+    assert(letters("xyx".to_set()).to_set().has('y'));
+
+    // Nothing, and one.
+    assert(count(#{}) == 0);
+    assert(count(#{9}) == 1);
+
+    // The array is a value of its own: it can be sorted, and the set it came from is unchanged.
+    assert(#{2, 1}.to_array().sort() == [1, 2]);
+    assert(#{2, 1}.to_array().len() == 2);
+
+    // An ordered set keeps its order.
+    assert(#<{3, 1, 2}.to_array() == [1, 2, 3]);
+    assert(#>{3, 1, 2}.to_array() == [3, 2, 1]);
+})

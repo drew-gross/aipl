@@ -3628,9 +3628,8 @@ fn __builtin_narrow<T: any>(self: T) -> T? { none }
 fn __builtin_has<T: any>(self: #{T}, x: T) -> bool { false }
 # The elements of either set.
 fn __builtin_union<T: any>(self: #{T}, other: #{T}) -> #{T} { self }
-# The elements of an *ordered* set, in its order, as an array — the checker
-# refuses a `#{T}` receiver, whose order is not one to write code against.
-# Free at runtime: a set is an array block, so this is the same block retained.
+# The elements of a set as an array: in its order for a `#<{T}` or `#>{T}`, and in no promised
+# order for a `#{T}`. Free at runtime: a set is an array block, so this is the same block retained.
 fn __builtin_to_array<T: any>(self: #{T}) -> T[] { [] }
 # An array's distinct elements as a set. Which set — `#{T}`, `#>{T}` or
 # `#<{T}` — comes from the use site, like the type of a bare `#{}`: the

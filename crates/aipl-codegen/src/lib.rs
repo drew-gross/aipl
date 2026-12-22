@@ -19969,33 +19969,21 @@ fn compile_call_expr_direct<M: Module>(
             (set_v, set_ty)
         }
         Callee::ToArray => {
-            // `s.to_array() -> T[]` on an ordered set: the elements in the set's
-            // order. A set *is* an array block kept sorted, so the result is the
-            // same block, retained, seen as an array — no copy, except for a
-            // narrow integer element (below). The checker has already refused
-            // an unordered receiver.
+            // `s.to_array() -> T[]`: the elements in the set's order — ascending for `#<`,
+            // descending for `#>`, and for a plain `#{..}` the order they happen to be in,
+            // which is all that set promises. A set *is* an array block, so the result is the
+            // same block, retained, seen as an array — no copy, except for a narrow integer
+            // element (below).
             let [receiver] = args else {
                 return Err(arity_bug(name, 1, args.len(), &span));
             };
             let (ptr, t) = compile_expr(module, builder, cx, scopes, receiver)?;
             let ConcreteType::Set(elem, order) = &t else {
                 return Err(Error::at(
-                    format!(
-                        "\"to_array\" requires an ordered set, got {}",
-                        type_name(&t)
-                    ),
+                    format!("\"to_array\" requires a set, got {}", type_name(&t)),
                     receiver.span.clone(),
                 ));
             };
-            if !order.is_ordered() {
-                return Err(Error::at(
-                    format!(
-                        "\"to_array\" requires an ordered set, got {}",
-                        type_name(&t)
-                    ),
-                    receiver.span.clone(),
-                ));
-            }
             // A set of `char` is not a block but a 256-bit bitfield held inline, so there is no
             // block to share as the array: the members are written out, in the set's order,
             // into a new `char[]` — which is a `str` at runtime, built the way `to_str` builds

@@ -156,7 +156,7 @@ mtg_metagame workarounds:
   json.aipl: `\u` escapes (and \b \f) refused; no char-from-code-point, and `"\u{8}"` isn't a string escape
   `insert_key` is internal, so counting by key means to_dict for positions + an array with try_set; a dict-update/`entry` API would do
   `sort_by` is a quadratic insertion sort; no native sort by key/comparator (card_counts sorts ~500-3000 entries with it)
-  `to_array` needs an ordered set: `let s: #<{str} = xs.to_set()` just to get sorted unique values (a `sorted_unique`/`distinct` builtin?)
+  sorted unique values of an array need `let s: #<{str} = xs.to_set()` before `to_array` (a `sorted_unique` builtin?)
   no `break` in loops: `while (true)` + `return` in a match arm, with an unreachable trailing `err("unreachable")`
   lambdas need a braced body even for a struct literal: `|n| { Card { .. } }`
   `ok(Struct { f: x? })` is required: a bare field-list body can't be a `T!E` return, and `?` on `T?` in a `T!E` fn needs value_or_err

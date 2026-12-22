@@ -617,7 +617,6 @@ utilities:
   get rid of extend_map, it was for extend.map fusion but we have generic loop fusion now.
   replace_range method for lists/strs that take a list/str, a start, and a replacement str, and replaces with the replacement starting at the start. If the replacement goes beyond the end of the list/str, it stops replacing i.e. the operation is length preserving
   (needs syntax) is_case can support multiple cases somehow
-  set to_array method. We often want don't care about the order. Maybe it can be to_unsorted_array? along with to_ascending_array and to_descending_array maybe?
   dict keys util
   all_ok_or_errors with signature (T!E)[] -> T[]!E[]
   is_uppsercase (with fast single-bit check)
