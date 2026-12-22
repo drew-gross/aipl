@@ -4261,9 +4261,8 @@ pub fn is_dict_key(t: &Type) -> bool {
 // ---------- Builtin registry ----------
 
 /// Whether `callee` is a builtin that only the compiler's own sources may import: the table lists
-/// it in the internal library (`reserve` is what `map_join` sizes its buffer with, and `extend_map` is
-/// what the folder turns `set out.extend(xs.map(f))` into). The loader refuses the import
-/// anywhere else.
+/// it in the internal library (`reserve` is what `map_join` sizes its buffer with). The loader
+/// refuses the import anywhere else.
 pub fn is_internal_builtin(callee: &Callee) -> bool {
     builtin::Builtin::of(callee).is_some_and(|builtin| !builtin.is_public())
 }

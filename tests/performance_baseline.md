@@ -20,12 +20,12 @@ cargo test --test cases -- --ignored refresh_baseline
 | Test | allocations | bytes allocated | peak live bytes | instructions | code bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | crates/aipl-codegen/src/dedent | 11 | 872 | 128 | 17898 | 4820 |
-| crates/aipl-codegen/src/is_binary_operator | 251 | 233672 | 132584 | 2413053 | 190556 |
-| crates/aipl-codegen/src/is_operator_name | 249 | 230232 | 74008 | 2388828 | 192704 |
-| crates/aipl-codegen/src/is_step_or_compound_operator | 251 | 233312 | 68240 | 2375989 | 187160 |
+| crates/aipl-codegen/src/is_binary_operator | 248 | 227936 | 131024 | 2354034 | 188228 |
+| crates/aipl-codegen/src/is_operator_name | 246 | 224544 | 73216 | 2330172 | 190376 |
+| crates/aipl-codegen/src/is_step_or_compound_operator | 248 | 227576 | 67400 | 2317477 | 184832 |
 | crates/aipl-mono/src/builtin_measure | 0 | 0 | 0 | 86 | 384 |
 | crates/aipl-mono/src/builtin_parse_json | 2711 | 297634 | 23887 | 1856497 | 269364 |
-| crates/aipl-mono/src/builtin_tabulate | 117 | 8021 | 1578 | 24197 | 20224 |
+| crates/aipl-mono/src/builtin_tabulate | 117 | 8021 | 1578 | 23704 | 19588 |
 | tests/cases/arrays/extend/extend_reserves_once | 2 | 202 | 202 | 271 | 1372 |
 | tests/cases/arrays/extend/push_loop_reallocates | 2 | 50 | 290 | 695 | 1484 |
 | tests/cases/arrays/inline_allocates_nothing | 0 | 0 | 0 | 1291 | 2004 |
@@ -68,7 +68,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/filter_map_fusion | 15 | 395 | 14619 | 43539 | 4784 |
 | tests/cases/optimizations/fold_emptiness_and_index | 29 | 2146 | 2146 | 3083 | 11948 |
 | tests/cases/optimizations/fold_extends_value_or | 39 | 2447 | 2423 | 9975 | 15272 |
-| tests/cases/optimizations/fold_lengths | 22 | 1138 | 1186 | 2336 | 7316 |
+| tests/cases/optimizations/fold_lengths | 22 | 1138 | 1186 | 2179 | 6608 |
 | tests/cases/optimizations/fold_match | 11 | 620 | 620 | 640 | 2976 |
 | tests/cases/optimizations/in_place_map_chain | 2 | 96 | 96 | 917 | 1484 |
 | tests/cases/optimizations/index_map_fusion | 74 | 3911 | 4439 | 6924 | 20432 |
@@ -106,7 +106,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/split_len_fusion_effects | 5 | 385 | 385 | 1004 | 5024 |
 | tests/cases/optimizations/split_map_fusion | 33 | 2336 | 1978 | 2557 | 8140 |
 | tests/cases/optimizations/spread_joined_into_literal | 5 | 240 | 336 | 1283 | 2640 |
-| tests/cases/optimizations/spread_mapped_into_literal | 49 | 4320 | 5304 | 6576 | 11768 |
+| tests/cases/optimizations/spread_mapped_into_literal | 49 | 4320 | 5304 | 5834 | 10588 |
 | tests/cases/optimizations/struct_move_in | 44 | 2802 | 2842 | 9837 | 18768 |
 | tests/cases/optimizations/subst_single_use_binding | 16 | 1057 | 1022 | 2820 | 6532 |
 | tests/cases/optimizations/to_str_len_fusion | 22 | 1234 | 1234 | 1464 | 5420 |

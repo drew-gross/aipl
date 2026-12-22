@@ -120,6 +120,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  the report section table should use builtin tabulate
   builtin_files' calls fn should return a set
   instead of kids.kid(0) everywhere, use let [kid] = kids else { return invalid_production(...); };
   let_stmt and mut_stmt in the grammar should share more

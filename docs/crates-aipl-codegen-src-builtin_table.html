@@ -365,21 +365,6 @@
 
             </li>
 
-            <li id="item-ExtendMap"><code>ExtendMap</code>
-
-
-            </li>
-
-            <li id="item-ExtendFilter"><code>ExtendFilter</code>
-
-
-            </li>
-
-            <li id="item-ExtendFilterMap"><code>ExtendFilterMap</code>
-
-
-            </li>
-
             <li id="item-Reserve"><code>Reserve</code>
 
 
@@ -1334,7 +1319,7 @@
           </h3>
           <pre class="signature"><code>variant BuiltinLibrary</code></pre>
 
-          <div class="doc"><p>A namespace an import names: <code>import { len } from builtins;</code>. <code>Internal</code> is the one a program may not import from: what it holds is reachable only from the compiler's own sources and passes (<code>reserve</code> is what <code>map_join</code> sizes its buffer with, <code>extend_map</code> what the folder turns <code>set out.extend(xs.map(f))</code> into).</p></div>
+          <div class="doc"><p>A namespace an import names: <code>import { len } from builtins;</code>. <code>Internal</code> is the one a program may not import from: what it holds is reachable only from the compiler's own sources and passes (<code>reserve</code> is what <code>map_join</code> sizes its buffer with).</p></div>
 
 
 
@@ -1977,24 +1962,6 @@
         import_name: &#34;extend_optional&#34;,
         definition: Written(&#34;builtin_extend_optional.aipl&#34;),
         source: some(EXTEND_OPTIONAL_SOURCE),
-        library: InternalLibrary,
-    },
-    ExtendMap: BuiltinEntry {
-        import_name: &#34;extend_map&#34;,
-        definition: Written(&#34;builtin_extend_map.aipl&#34;),
-        source: some(EXTEND_MAP_SOURCE),
-        library: InternalLibrary,
-    },
-    ExtendFilter: BuiltinEntry {
-        import_name: &#34;extend_filter&#34;,
-        definition: Written(&#34;builtin_extend_filter.aipl&#34;),
-        source: some(EXTEND_FILTER_SOURCE),
-        library: InternalLibrary,
-    },
-    ExtendFilterMap: BuiltinEntry {
-        import_name: &#34;extend_filter_map&#34;,
-        definition: Written(&#34;builtin_extend_filter_map.aipl&#34;),
-        source: some(EXTEND_FILTER_MAP_SOURCE),
         library: InternalLibrary,
     },
     Reserve: BuiltinEntry {
@@ -3381,36 +3348,6 @@
 
 
 
-        <section class="item" id="item-EXTEND_FILTER_SOURCE">
-          <h3>
-            <a class="anchor" href="#item-EXTEND_FILTER_SOURCE">EXTEND_FILTER_SOURCE</a>
-            <span class="kind kind-const">let</span>
-          </h3>
-          <pre class="signature"><code>let EXTEND_FILTER_SOURCE: str = &#34;../../aipl-mono/src/builtin_extend_filter.aipl&#34;</code></pre>
-
-          <p class="undocumented">Undocumented.</p>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-EXTEND_MAP_SOURCE">
-          <h3>
-            <a class="anchor" href="#item-EXTEND_MAP_SOURCE">EXTEND_MAP_SOURCE</a>
-            <span class="kind kind-const">let</span>
-          </h3>
-          <pre class="signature"><code>let EXTEND_MAP_SOURCE: str = &#34;../../aipl-mono/src/builtin_extend_map.aipl&#34;</code></pre>
-
-          <p class="undocumented">Undocumented.</p>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-EXTEND_OPTIONAL_SOURCE">
           <h3>
             <a class="anchor" href="#item-EXTEND_OPTIONAL_SOURCE">EXTEND_OPTIONAL_SOURCE</a>
@@ -4437,21 +4374,6 @@
             <span class="kind kind-const">let</span>
           </h3>
           <pre class="signature"><code>let DROP_N_SOURCE: str = &#34;../../aipl-mono/src/builtin_drop_n.aipl&#34;</code></pre>
-
-          <p class="undocumented">Undocumented.</p>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-EXTEND_FILTER_MAP_SOURCE">
-          <h3>
-            <a class="anchor" href="#item-EXTEND_FILTER_MAP_SOURCE">EXTEND_FILTER_MAP_SOURCE</a>
-            <span class="kind kind-const">let</span>
-          </h3>
-          <pre class="signature"><code>let EXTEND_FILTER_MAP_SOURCE: str = &#34;../../aipl-mono/src/builtin_extend_filter_map.aipl&#34;</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 

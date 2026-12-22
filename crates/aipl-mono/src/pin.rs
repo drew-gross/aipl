@@ -5965,14 +5965,12 @@ impl Pinner<'_> {
             )));
         }
         // The in-place form appends to the literal's own accumulator, a name no program can write.
-        let appends = matches!(
-            callee,
-            Callee::Extend | Callee::ExtendMap | Callee::ExtendFilter
-        ) && matches!(args.first().map(|a| &a.kind), Some(ExprKind::Ident(n)) if n.starts_with("__spread$"));
+        let appends = matches!(callee, Callee::Extend)
+            && matches!(args.first().map(|a| &a.kind), Some(ExprKind::Ident(n)) if n.starts_with("__spread$"));
         let slot = match callee {
             Callee::SpreadLen | Callee::ArrReserve => 0,
             Callee::ArrConcat => 1,
-            Callee::Extend | Callee::ExtendMap | Callee::ExtendFilter if appends => 1,
+            Callee::Extend if appends => 1,
             _ => return Ok(None),
         };
         let Some(operand) = args.get(slot) else {
@@ -6040,30 +6038,6 @@ impl Pinner<'_> {
         };
         if !optional {
             return Ok(None);
-        }
-        // `extend_map(acc, optional, f)` appends what `optional.map(f)` holds, and
-        // `extend_filter` what `optional.filter(f)` does.
-        let applied = match callee {
-            Callee::ExtendMap => Some(Callee::Map),
-            Callee::ExtendFilter => Some(Callee::Filter),
-            _ => None,
-        };
-        if let Some(applied) = applied {
-            let [accumulator, receiver, function] = args else {
-                return Ok(None);
-            };
-            let mapped = Expr::new(
-                ExprKind::Call(applied, vec![receiver.clone(), function.clone()], true),
-                e.span.clone(),
-            );
-            return Ok(Some(Expr::new(
-                ExprKind::Call(
-                    Callee::Extend,
-                    vec![accumulator.clone(), as_array(mapped)],
-                    true,
-                ),
-                e.span.clone(),
-            )));
         }
         let mut rewritten = args.to_vec();
         rewritten[slot] = as_array(operand.clone());

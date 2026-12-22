@@ -292,13 +292,7 @@ fn append_stmt(value: &P, array_ty: &Ty) -> P {
 fn is_appender(callee: &Callee) -> bool {
     matches!(
         callee,
-        Callee::Push
-            | Callee::Extend
-            | Callee::ExtendMap
-            | Callee::ExtendFilter
-            | Callee::ExtendFilterMap
-            | Callee::ArrAppend
-            | Callee::ArrConcat
+        Callee::Push | Callee::Extend | Callee::ArrAppend | Callee::ArrConcat
     )
 }
 

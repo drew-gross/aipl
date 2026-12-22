@@ -33,9 +33,6 @@ import {
     EnumDictAt,
     EnumDictOf,
     Extend,
-    ExtendFilter,
-    ExtendFilterMap,
-    ExtendMap,
     ExtendOptional,
     Filter,
     FilterDict,
@@ -218,17 +215,12 @@ pub fn companions(present: #{BuiltinTag}) -> #{BuiltinTag} {
         // `xs.filter(p).is_nonempty()` / `.is_empty()` become an `any`.
         (filters && (present.has(IsEmpty) || present.has(IsNonempty)), Any),
         (present.has(Extend), ExtendOptional),
-        // The folder rewrites an `extend` or a spread of these into the `extend_*` builtins.
-        (present.has(Map), ExtendMap),
-        (present.has(Filter), ExtendFilter),
         // The checker emits these for a `filter` of something other than an array.
         (present.has(Filter), FilterSet),
         (present.has(Filter), FilterSetAscending),
         (present.has(Filter), FilterSetDescending),
         (present.has(Filter), FilterDict),
         (present.has(Filter), FilterOptional),
-        // A spread of an optional's `filter` is an `extend_filter` until its type is known.
-        (present.has(ExtendFilter), FilterOptional),
         // As `filter`'s forms are, and each calls the `filter` of its receiver.
         (present.has(CollectOk), CollectOkDict),
         (present.has(CollectArms), CollectArmsSet),
@@ -237,7 +229,6 @@ pub fn companions(present: #{BuiltinTag}) -> #{BuiltinTag} {
         (present.has(CollectArms), FilterSet),
         (present.has(CollectArms), FilterDict),
         (present.has(CollectArms), FilterOptional),
-        (present.has(FilterMap), ExtendFilterMap),
         (present.has(IntParse), IntParseUnsigned),
     ];
     mut found: #{BuiltinTag} = #{};
@@ -247,7 +238,7 @@ pub fn companions(present: #{BuiltinTag}) -> #{BuiltinTag} {
     found
 }.test({
     assert(companions(#{}).is_empty());
-    assert(companions(#{Map, FindIf}) == #{ExtendMap});
+    assert(companions(#{Map, FindIf}).is_empty());
     assert(companions(#{Minimum}) == #{Reduce});
     assert(companions(#{Sort, First}) == #{Reduce});
 })

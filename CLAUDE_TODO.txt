@@ -175,7 +175,6 @@ language perf (from the parse_json investigation; counts are IR instructions via
   (from rewriting builtin_tabulate idiomatically: 12.1k -> 16.3k instr, 60 -> 70 allocs, code bytes +39%; counts below are `measure` on a 4-element input)
   `xs[i].value_or(d)` costs ~46 instr (u64) to ~78 (str) per read vs ~5 ideal (`for (let x : xs)` over the same str: 35/element): fuse into one bounds check + select, no optional built, no retain/release of the str
   array literals that open with a walked spread (`[..xs.map(f), c]`) still build the mapped array (it becomes the seed), and `len([a, ..xs.map(f)])` is no longer folded to `1 + len(xs)` (the in-place form is not a `spread_accumulator`); user functions returning arrays have no destination-passing variant yet except at `set v.extend(g(..))` (plan: ~/.claude/plans/jiggly-wiggling-pumpkin.md, rounds 2-3)
-  the walked-spread call (`extend_map`, a `mut self` method taking a lambda) costs ~140 instr over the hand loop at any size (reserve + call + lambda specialization), so a 4-element spread is 587 vs 444 instr, though 12% under the old build-then-copy (666)
   `[h, ..xs]$len().maximum()` skips the map->reduce fusion (558 instr + 1 alloc vs 315/0 for `xs$len().maximum()`): distribute a map/reduce over a literal's parts (`max(h.len(), xs$len().maximum())`)
   fused `map(f).maximum()` is still 2x the hand loop (315 vs 144 for 4 elements): the accumulator is a `T?` per step; seed from the first element and loop on a plain value
   a `(0..n).map(|i| ..)` closure indexing 3 captured arrays costs 934 instr for 4 elements vs 663 for the same reads in a `for` loop: ~70 instr/element for the captures, on top of the `value_or` item above
@@ -226,7 +225,6 @@ optimizer / destination-passing:
   loop merge: `merge_loops` runs every round of the post-mono pipeline and inlining grows bodies; measure with refresh_perfmon (build-time row) and add a size cap if it moved
   loop merge: stages whose early exit is not about the current element (a length check on the whole array) are not merged; `zip`, `cartesian_product`, `tuple_windows` and `split` (several streams) keep their own rules; reductions with an accumulator (`fold`, `reduce`, `count_if`, `maximum`) as consumers merge, but confirm they compose with `lower_reductions`
   fuse_pinned.rs: `sort>first/last` is unmeasured against the loop; `split>len` and `to_str>len` stay while they beat it (split>len is a native counting pass; to_str>len counts digits without building the text); `index` stays for a text receiver (`text.map(f)` types only inside a fused chain); shrinks to `comparison`/`slice`/those rows, or goes
-  `extend_map`, `extend_filter`, `extend_filter_map` and their builtin sources go once `in_place_spread` in spreads.aipl stops emitting them (two-round bootstrap: drop table entry, rules and sources, regenerate the artifact, then the `Callee` variants)
 
 codegen/types:
   enum dict `#@{K: V}`: `K` is not checked to be a payload-free variant until a literal or index meets it (the prelude struct's parameter is bound `any`, since a `variant` bound on a struct parameter reads as an unknown type)

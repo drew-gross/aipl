@@ -106,9 +106,6 @@ pub variant BuiltinTag =
     | Push
     | Extend
     | ExtendOptional
-    | ExtendMap
-    | ExtendFilter
-    | ExtendFilterMap
     | Reserve
     | IsSome
     | IsSomeAnd
@@ -329,8 +326,7 @@ pub fn is_method_callable(self: Callee) -> bool {
 
 # A namespace an import names: `import { len } from builtins;`. `Internal` is the one a program may
 # not import from: what it holds is reachable only from the compiler's own sources and passes
-# (`reserve` is what `map_join` sizes its buffer with, `extend_map` what the folder turns
-# `set out.extend(xs.map(f))` into).
+# (`reserve` is what `map_join` sizes its buffer with).
 pub variant BuiltinLibrary =
     | BuiltinsLibrary
     | JsonLibrary
@@ -599,10 +595,6 @@ embed ENSURE_NONEMPTY_SOURCE: str from "../../aipl-mono/src/builtin_ensure_nonem
 
 embed ERROR_OF_SOURCE: str from "../../aipl-mono/src/builtin_error_of.aipl";
 
-embed EXTEND_FILTER_SOURCE: str from "../../aipl-mono/src/builtin_extend_filter.aipl";
-
-embed EXTEND_MAP_SOURCE: str from "../../aipl-mono/src/builtin_extend_map.aipl";
-
 embed EXTEND_OPTIONAL_SOURCE: str from "../../aipl-mono/src/builtin_extend_optional.aipl";
 
 embed FIND_INDEX_SOURCE: str from "../../aipl-mono/src/builtin_find_index.aipl";
@@ -741,8 +733,6 @@ embed GRID_FROM_SOURCE: str from "../../aipl-mono/src/builtin_grid_from.aipl";
 embed FIRST_SOURCE: str from "../../aipl-mono/src/builtin_first.aipl";
 
 embed DROP_N_SOURCE: str from "../../aipl-mono/src/builtin_drop_n.aipl";
-
-embed EXTEND_FILTER_MAP_SOURCE: str from "../../aipl-mono/src/builtin_extend_filter_map.aipl";
 
 embed HEIGHT_SOURCE: str from "../../aipl-mono/src/builtin_height.aipl";
 
@@ -994,24 +984,6 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         import_name: "extend_optional",
         definition: Written("builtin_extend_optional.aipl"),
         source: some(EXTEND_OPTIONAL_SOURCE),
-        library: InternalLibrary,
-    },
-    ExtendMap: BuiltinEntry {
-        import_name: "extend_map",
-        definition: Written("builtin_extend_map.aipl"),
-        source: some(EXTEND_MAP_SOURCE),
-        library: InternalLibrary,
-    },
-    ExtendFilter: BuiltinEntry {
-        import_name: "extend_filter",
-        definition: Written("builtin_extend_filter.aipl"),
-        source: some(EXTEND_FILTER_SOURCE),
-        library: InternalLibrary,
-    },
-    ExtendFilterMap: BuiltinEntry {
-        import_name: "extend_filter_map",
-        definition: Written("builtin_extend_filter_map.aipl"),
-        source: some(EXTEND_FILTER_MAP_SOURCE),
         library: InternalLibrary,
     },
     Reserve: BuiltinEntry {

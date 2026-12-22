@@ -58,9 +58,6 @@ import {
     BuiltinTag,
     Callee,
     Extend,
-    ExtendFilter,
-    ExtendFilterMap,
-    ExtendMap,
     Filter,
     FilterMap,
     Join,
@@ -89,7 +86,6 @@ import {
     UnresolvedCall,
     UnresolvedName,
     at,
-    call_arguments,
     subexprs,
     with_subexprs,
 } from "./expr.aipl";
@@ -319,9 +315,9 @@ struct Hoisted { name: str, value: Expr, read: Expr }
 fn array_spread(ArrayLit(elements), span: Span, number: u64) -> ExprKind without ArrayLit {
     // A literal that opens with a plain element and spreads a `map`, `filter`, `filter_map` or
     // `join` is built in place instead: an array of the leading elements, room for the rest, and
-    // each later element written into it as a mutating call. A walked operand is then one call
-    // (`extend_map` and its siblings) that appends as it produces, where the block below would
-    // build the operand's array and copy it in.
+    // each later element written into it as a mutating call. A walked operand is then an `extend`
+    // of the call as written, which is left to loop fusion, where the block below would build the
+    // operand's array and copy it in.
     if (!elements.first()$kind.is_some_and(is_case::<Spread>) && elements$spreads_walked().any()) {
         return in_place_spread(elements, span, number);
     };
@@ -407,10 +403,10 @@ fn array_spread(ArrayLit(elements), span: Span, number: u64) -> ExprKind without
 # The in-place form of an array literal that spreads a walked operand (see `array_spread`):
 #
 # ```
-# ["a", ..xs$f(), "c", ..ys]
+# ["a", ..xs.map(f), "c", ..ys]
 #   =>  mut $s = ["a"];
 #       set $s.reserve(1 + len(xs) + len(ys));
-#       set $s.extend_map(xs, f);
+#       set $s.extend(xs.map(f));
 #       set $s.push("c");
 #       set $s.extend(ys);
 #       $s
@@ -434,38 +430,21 @@ fn in_place_spread(elements: Expr[], span: Span, number: u64) -> ExprKind withou
     };
 
     mut room = Num(rest$kind.count_if(is_not_case::<Spread>).narrow().value_or(0)).at(span);
-    for (let element : rest) {
-        let Spread(operand) = element.kind else { continue; };
+    for (let Expr { kind, span as place } : rest) {
+        let Spread(operand) = kind else { continue; };
         if (let some(length) = operand.max_len()) {
-            set room = Call(Builtin(WrappingAdd), [room, length]).at(element.span);
+            set room = Call(Builtin(WrappingAdd), [room, length]).at(place);
         };
     }
 
     mut body = acc_ref;
     for (let element : rest.reverse()) {
-        let place = element.span;
-        if (let Spread(operand) = element.kind) {
-            let some(args) = operand.kind.call_arguments() else {
-                set body = step(Builtin(Extend), [operand], body, place);
-                continue;
-            };
-            let walking = if (operand.calls(Map) && args.len() == 2) {
-                some(Builtin(ExtendMap))
-            } else if (operand.calls(Filter) && args.len() == 2) {
-                some(Builtin(ExtendFilter))
-            } else if (operand.calls(FilterMap) && args.len() == 3) {
-                some(Builtin(ExtendFilterMap))
-            } else {
-                none
-            };
-            if (let some(callee) = walking) {
-                set body = step(callee, args, body, place);
-            } else {
-                set body = step(Builtin(Extend), [operand], body, place);
-            };
+        let (callee, argument) = if (let Spread(operand) = element.kind) {
+            (Extend, operand)
         } else {
-            set body = step(Builtin(Push), [element], body, place);
+            (Push, element)
         };
+        set body = step(Builtin(callee), [argument], body, element.span);
     }
     let reserved = step(Builtin(Reserve), [room], body, span);
     Let(acc, none, ArrayLit(elements[..leading]).at(span), reserved, mutable=true)
@@ -642,13 +621,13 @@ pub fn spreads_desugared(self: DeclaredItem[]) -> DeclaredItem[] {
     ]);
     // a leading element and a walked operand build in place.
     assert(written("fn f(a: i64[], b: i64) -> i64[] { [b, ..a.__builtin_map(h), b, ..a] }") == [
-        "fn f(a: i64[], b: i64) -> i64[] = mut __spread$0 = [b]; set __spread$0 = __spread$0.<Reserve>(<WrappingAdd>(<WrappingAdd>(1, a.<SpreadLen>()), a.<SpreadLen>())); set __spread$0 = __spread$0.<ExtendMap>(a, h); set __spread$0 = __spread$0.<Push>(b); set __spread$0 = __spread$0.<Extend>(a); __spread$0",
+        "fn f(a: i64[], b: i64) -> i64[] = mut __spread$0 = [b]; set __spread$0 = __spread$0.<Reserve>(<WrappingAdd>(<WrappingAdd>(1, a.<SpreadLen>()), a.<SpreadLen>())); set __spread$0 = __spread$0.<Extend>(a.__builtin_map(h)); set __spread$0 = __spread$0.<Push>(b); set __spread$0 = __spread$0.<Extend>(a); __spread$0",
     ]);
     // a filter can only shorten its receiver, which bounds the room.
     assert(written(
         "fn f(a: i64[], b: i64) -> i64[] { [b, ..a.__builtin_filter(h), ..a.__builtin_filter_map(h, h)] }",
     ) == [
-        "fn f(a: i64[], b: i64) -> i64[] = mut __spread$0 = [b]; set __spread$0 = __spread$0.<Reserve>(<WrappingAdd>(<WrappingAdd>(0, a.<SpreadLen>()), a.<SpreadLen>())); set __spread$0 = __spread$0.<ExtendFilter>(a, h); set __spread$0 = __spread$0.<ExtendFilterMap>(a, h, h); __spread$0",
+        "fn f(a: i64[], b: i64) -> i64[] = mut __spread$0 = [b]; set __spread$0 = __spread$0.<Reserve>(<WrappingAdd>(<WrappingAdd>(0, a.<SpreadLen>()), a.<SpreadLen>())); set __spread$0 = __spread$0.<Extend>(a.__builtin_filter(h)); set __spread$0 = __spread$0.<Extend>(a.__builtin_filter_map(h, h)); __spread$0",
     ]);
     // a set spread unions each operand into the set of the plain elements.
     assert(written("fn f(a: #{i64}) -> #{i64} { #{..a, 1} }") == [

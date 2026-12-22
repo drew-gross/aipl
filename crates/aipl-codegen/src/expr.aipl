@@ -847,17 +847,6 @@ pub fn is_ident(self: ExprKind, name: str) -> bool {
     assert(!Num(1).is_ident("x"));
 })
 
-# The arguments of a call, written or already resolved.
-pub fn call_arguments(self: ExprKind) -> Expr[]? {
-    match (self) {
-        Call(_, args, _, _) | UnresolvedCall(_, args, _) => some(args),
-        _ => none,
-    }
-}.test({
-    assert(UnresolvedCall("f", [ident("x")], false).call_arguments()?.len() == 1);
-    assert(Num(1).call_arguments() == none);
-})
-
 # One match arm as `pattern => body`.
 pub fn show_arm(self: MatchArm) -> str { `{self.pattern.show_pat()} => {self.body.show_branch()}` }
 

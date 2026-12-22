@@ -78,24 +78,23 @@ deallocations     22
 reallocations     3
 bytes allocated   1138
 peak live bytes   1186
-instructions      2336
-binary size       11600 bytes (code 7316, data 705, metadata 3579)
+instructions      2179
+binary size       10680 bytes (code 6608, data 705, metadata 3367)
 
-function                                                                 calls  code bytes
-__aipl_const_teardown                                                        1         148
-__builtin_count_if$i64$lam$is_big                                            2         148
-__builtin_extend_map$i64$i64$lam$__test$__test_block_1$lambda1$own0          1         652
-__test$__test_block_1                                                        1        5724
-__to_str_i64                                                                 2         200
-__to_str_u64                                                                 8         200
-aipl_array_dec                                                               2    external
-aipl_assert                                                                  5    external
-aipl_i64_len                                                                 4    external
-aipl_test_begin                                                              1    external
-aipl_test_end                                                                1    external
-aipl_test_summary                                                            1    external
-aipl_u64_len                                                                16    external
-aipl_write_i64                                                               2    external
-aipl_write_u64                                                               8    external
-main                                                                         1         104
-source                                                                       1         140
+function                               calls  code bytes
+__aipl_const_teardown                      1         148
+__builtin_count_if$i64$lam$is_big          2         148
+__test$__test_block_1                      1        5668
+__to_str_i64                               2         200
+__to_str_u64                               8         200
+aipl_array_dec                             2    external
+aipl_assert                                5    external
+aipl_i64_len                               4    external
+aipl_test_begin                            1    external
+aipl_test_end                              1    external
+aipl_test_summary                          1    external
+aipl_u64_len                              16    external
+aipl_write_i64                             2    external
+aipl_write_u64                             8    external
+main                                       1         104
+source                                     1         140
