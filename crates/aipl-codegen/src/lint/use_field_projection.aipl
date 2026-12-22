@@ -21,6 +21,7 @@
 # sequence from an optional; `$` maps either, as `map` does.
 
 import {
+    Span,
     any,
     as_case,
     drop_first,
@@ -29,49 +30,53 @@ import {
     is_case,
     is_empty,
     is_some,
-    join,
     logical_not as !,
     logical_or as ||,
 } from builtins;
 import { Builtin, Map, is_method_callable } from "../builtin_table.aipl";
-import { Call, Expr, Field, Ident, Lambda, TypeArgs, synthesized_name } from "../expr.aipl";
+import {
+    Call,
+    Expr,
+    Field,
+    Ident,
+    Lambda,
+    Projection,
+    TypeArgs,
+    at,
+    is_ident,
+    synthesized_name,
+} from "../expr.aipl";
 import { is_operator_name } from "../is_operator_name.aipl";
-import { SuperType, type_text } from "../ty.aipl";
-import { operand_text } from "./expr_text.aipl";
+import { SuperType } from "../ty.aipl";
 import { mentions_any } from "./field_uses.aipl";
 import { lint_with_messages } from "./lint.aipl";
-import { LintHit, lint_message } from "./lint_hit.aipl";
-import { slot_shown } from "./places.aipl";
+import { LintHit } from "./lint_hit.aipl";
 
 # The advice for the call `self`, when it is a `map` whose function is a `$` projection, at that
-# function.
+# function. It carries the projection as the replacement, written with the call's own arguments.
 pub fn use_field_projection(self: Call) -> LintHit? {
     let Call(Builtin(Map), [receiver, argument], _, _) = self else { return none; };
-    let items = receiver.operand_text();
     if (let Ident(function, callee) = argument.kind) {
         if (!callee.is_method_callable()) { return none; };
-        return some(lint_message(
-            `"map" over the function "{function}" — write "{items}${function}()"`,
-            span=argument.span,
-        ));
+        return some(receiver.over_function(function, [], argument.span));
     };
     // A function written with its type arguments, `is_case::<A>`, is the same step with them kept.
     if (let TypeArgs(function_expr, types) = argument.kind) {
         let Ident(function, callee) = function_expr.kind else { return none; };
         if (!callee.is_method_callable()) { return none; };
-        return some(lint_message(
-            `"map" over the function "{function}" — write "{items}${function}{types.written()}()"`,
-            span=argument.span,
-        ));
+        return some(receiver.over_function(function, types, argument.span));
     };
     let Lambda([parameter], body, []) = argument.kind else { return none; };
-    if (parameter.ty.is_some()) { return none; };
-    let steps = body.chain(parameter.synthesized_name())?;
-    if (steps.is_empty()) { return none; };
-    some(lint_message(
-        `"map" with a lambda that only uses a member of its argument — write "{items}{steps.join()}"`,
-        span=argument.span,
-    ))
+    if (parameter.ty.is_some() || body.kind.is_ident(parameter.synthesized_name())) {
+        return none;
+    };
+    let replacement = body.chain(parameter.synthesized_name(), receiver)?;
+    some(LintHit {
+        named: [],
+        tail: `"map" with a lambda that only uses a member of its argument`,
+        span: argument.span,
+        replacement: some(replacement),
+    })
 }.test({
     // A member read, a method call with arguments, a chain, a builtin and a function name.
     assert(lint_with_messages(
@@ -81,7 +86,7 @@ pub fn use_field_projection(self: Call) -> LintHit? {
     assert(lint_with_messages(
         "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { xs.map(|p| p.f(1, 2)) }",
         "use_field_projection",
-    )? == [`"map" with a lambda that only uses a member of its argument — write "xs$f(...)"`]);
+    )? == [`"map" with a lambda that only uses a member of its argument — write "xs$f(1, 2)"`]);
     assert(lint_with_messages(
         "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { xs.map(|p| p.a.f().c) }",
         "use_field_projection",
@@ -114,7 +119,7 @@ pub fn use_field_projection(self: Call) -> LintHit? {
         "struct S { kind: i64 } fn f(xs: S[]) -> i64[] { xs.map(|s| s.kind.narrow::<u8, str>(1)) }",
         "use_field_projection",
     )? == [
-        `"map" with a lambda that only uses a member of its argument — write "xs$kind$narrow::<u8, str>(...)"`,
+        `"map" with a lambda that only uses a member of its argument — write "xs$kind$narrow::<u8, str>(1)"`,
     ]);
 
     // Not a step `$` can make: an annotated parameter, the parameter used twice, an operator,
@@ -170,29 +175,34 @@ pub fn use_field_projection(self: Call) -> LintHit? {
     );
 })
 
-# The type arguments as they are written after a name: `::<A, B>`.
-fn written(self: SuperType[]) -> str { `::<{self$type_text().join(sep=", ")}>` }
+# The hit for `receiver` mapped over the function named `function`, written with `types` as its type
+# arguments.
+fn over_function(self: Expr, function: str, types: SuperType[], span: Span) -> LintHit {
+    named: [],
+    tail: `"map" over the function "{function}"`,
+    span,
+    replacement: some(Projection(self, function, some([]), type_args=types).at(0..0)),
+}
 
-# The `$` steps `self` is made of, outermost last, when it is `parameter` taken through member
-# reads and calls and nothing else; `none` otherwise. A call has to be one `$` can make —
-# its callee's `is_method_callable` — or already be written as a method call. A call written with
-# type arguments keeps them.
-fn chain(self: Expr, parameter: str) -> str[]? {
+# What `self` is as a projection of `receiver`, when it is `parameter` taken through member reads
+# and calls and nothing else; `none` otherwise. A call has to be one `$` can make — its callee's
+# `is_method_callable` — or already be written as a method call. A call written with type
+# arguments keeps them.
+fn chain(self: Expr, parameter: str, receiver: Expr) -> Expr? {
     if (let TypeArgs(call, types) = self.kind) {
         if (!call.kind.is_case::<Call>()) { return none; };
-        return call.chain_step(parameter, types.written());
+        return call.chain_step(parameter, receiver, types);
     };
-    self.chain_step(parameter, "")
+    self.chain_step(parameter, receiver, [])
 }
 
 # [`chain`], with `types` the type arguments written after the step's name, if it is a call.
-fn chain_step(self: Expr, parameter: str, types: str) -> str[]? {
+fn chain_step(self: Expr, parameter: str, receiver: Expr, types: SuperType[]) -> Expr? {
     if (let Ident(name, _) = self.kind) {
-        return if (name == parameter) { some([]) } else { none };
+        return if (name == parameter) { some(receiver) } else { none };
     };
     if (let Field(inner, name) = self.kind) {
-        let steps = inner.chain(parameter)?;
-        return some([..steps, `${name.slot_shown()}`]);
+        return some(Projection(inner.chain(parameter, receiver)?, name, none).at(0..0));
     };
     let Call(callee, arguments, spelled, method_style) = self.kind.as_case::<Call>()?;
     let name = spelled?;
@@ -208,6 +218,5 @@ fn chain_step(self: Expr, parameter: str, types: str) -> str[]? {
         .any() || !(method_style || callee.is_method_callable())) {
         return none;
     };
-    let steps = target.chain(parameter)?;
-    some([..steps, `${name}{types}({if (rest.is_empty()) { "" } else { "..." }})`])
+    some(Projection(target.chain(parameter, receiver)?, name, some(rest), type_args=types).at(0..0))
 }
