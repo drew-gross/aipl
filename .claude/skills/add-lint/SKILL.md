@@ -124,4 +124,4 @@ exercise.
 ## 5. Finish
 
 Each lint file needs `.test` blocks (compiler AIPL must be well-tested; section 4 says what they
-hold), a registration, and a `DOGFOOD_SOURCE_FILES` entry. No per-lint fixtures. Then `cargo handoff` once.
+hold), a registration, and a `DOGFOOD_SOURCE_FILES` entry. No per-lint fixtures. Run `aipl check --from-git-diff` over what the change touched as the pre-flight, then `cargo handoff` once.

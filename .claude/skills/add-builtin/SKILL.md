@@ -234,13 +234,17 @@ worked out **before the first edit**, not discovered by failed regenerations.
 - **Say the plan, and the rounds it needs, before starting** when it is more than one round. A change
   that is more than the signature (making a builtin internal, a lint rewrite, a fusion that targets
   it) is its own change: land the signature change green first.
+- **Check what a round changed with `aipl check --from-git-diff`** (every `.aipl` file the tree
+  changes, untracked ones included) before each `--regen-ir`, so a stale call site shows up in one
+  run and not as a failed regeneration. Mind the memory: it uses a thread per core unless `--jobs n`.
 - **Pilot the call-site rewrite on three files** and read the diff before running it on the rest. A
   predicate passed by name is `$f()` only when its first parameter is `self`; a set receiver has no
   `map`; a script that matches `.name(` also matches an already converted `.name()`.
 
 ## 5. Finish
 
-`cargo handoff`, once, at the end. Expect it to regenerate the case `#[test]`
+Run `aipl check --from-git-diff` over what the change touched (the new builtin file, the sites
+you converted, the lint) as the pre-flight, then `cargo handoff`, once, at the end. Expect it to regenerate the case `#[test]`
 list and add a baseline row for each new case, and refresh any row that moved.
 Review the moved rows in its closing report (a builtin that was meant to be free
 should not move them), and confirm no `--- stdout ---` or error *message* body

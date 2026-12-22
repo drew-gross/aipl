@@ -1287,6 +1287,88 @@ fn ignore_sections_checks_the_tests_alone() {
 /// `check` says on stderr when a file, each phase of it and each test starts and finishes, and
 /// `--no-progress` leaves that out; stdout is the same either way.
 #[test]
+fn from_git_diff_checks_the_changed_aipl_files_staged_or_not() {
+    let source = |n: i64| {
+        format!(
+            "import {{ equal as ==, wrapping_add as + }} from builtins;\n\n\
+            fn double(n: i64) -> i64 {{ n + n }}.test({{\n    assert(double({n}) == {});\n}})\n",
+            n + n
+        )
+    };
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("check_from_git_diff");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).expect("create temp dir");
+    let git = |args: &[&str]| {
+        let output = Command::new("git")
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .current_dir(&dir)
+            .output()
+            .expect("run git");
+        assert!(
+            output.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+    let check = || {
+        let output = Command::new(env!("CARGO_BIN_EXE_aipl"))
+            .args(["check", "--from-git-diff", "--no-progress"])
+            .current_dir(&dir)
+            .output()
+            .expect("run aipl check");
+        (
+            output.status.code(),
+            String::from_utf8_lossy(&output.stdout).into_owned(),
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        )
+    };
+    for name in ["kept", "edited", "staged", "removed"] {
+        fs::write(dir.join(format!("{name}.aipl")), source(1)).expect("write source");
+    }
+    fs::write(dir.join("notes.txt"), "a\n").expect("write notes");
+    git(&["init", "-q"]);
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "start"]);
+
+    // Nothing differs from HEAD: nothing to check, and that is not a failure.
+    let (code, stdout, stderr) = check();
+    assert_eq!(
+        (code, stdout.as_str(), stderr.trim()),
+        (Some(0), "", "no changed .aipl files")
+    );
+
+    fs::write(dir.join("edited.aipl"), source(2)).expect("edit");
+    fs::write(dir.join("staged.aipl"), source(3)).expect("edit");
+    git(&["add", "staged.aipl"]);
+    fs::remove_file(dir.join("removed.aipl")).expect("remove");
+    fs::write(dir.join("notes.txt"), "b\n").expect("edit notes");
+    fs::write(dir.join("untracked.aipl"), source(4)).expect("write untracked");
+    fs::write(dir.join(".gitignore"), "ignored.aipl\n").expect("write gitignore");
+    fs::write(dir.join("ignored.aipl"), source(5)).expect("write ignored");
+
+    // The edited file, the staged one and the untracked one, and neither the unchanged, the
+    // deleted, the ignored nor the one that is not source.
+    let (code, stdout, _) = check();
+    assert_eq!(code, Some(0));
+    let checked: Vec<&str> = stdout
+        .lines()
+        .filter(|line| line.ends_with(".aipl:"))
+        .collect();
+    assert_eq!(
+        checked,
+        ["./edited.aipl:", "./staged.aipl:", "./untracked.aipl:"]
+    );
+}
+
+#[test]
 fn progress_says_when_each_file_phase_and_test_starts_and_finishes() {
     let src = "import { equal as ==, wrapping_add as + } from builtins;\n\n\
         fn double(n: i64) -> i64 { n + n }.test({\n    assert(double(2) == 4);\n})\n";

@@ -26,7 +26,7 @@ the checks that fit its risk:
 1. **Every change: run a hand-picked set of tests expected to be relevant to it.** Choose them
    by what the change touches — the case(s) for the feature or bug, the suite module that
    exercises the code, neighbouring cases in the same `tests/cases/<dir>/`, the `.test` blocks of
-   the `.aipl` files you edited (`cargo run -q -- check <file>`). Say in the report which tests
+   the `.aipl` files you edited (`cargo run -q -- check <file>`; `cargo run -q -- check --from-git-diff` runs every `.aipl` file the tree changes, untracked ones included, and is the pre-flight before a full handoff on a change that spans files). Say in the report which tests
    you ran and why those. Format what you touched (`cargo fmt`, `aipl check --fix <file>`).
    A new or deleted case still needs its `#[test]` entry: run
    `cargo test --test cases -- --ignored fill_case_tests`.

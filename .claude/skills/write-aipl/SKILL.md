@@ -5,7 +5,7 @@ description: Terse AIPL syntax and builtin cheat sheet. Use before writing or ed
 
 # Writing AIPL
 
-Verify with `aipl check <file>` (runs `.test` blocks; `--fix` formats). Examples: `tests/cases/**`.
+Verify with `aipl check <file>` (runs `.test` blocks; `--fix` formats); `aipl check --from-git-diff` checks every `.aipl` file the tree has changed (staged, unstaged or untracked), so use it after an edit that spans files. Examples: `tests/cases/**`.
 Full docs: `docs/index.html`; builtin sources: `crates/aipl-mono/src/builtin_*.aipl`; native
 signatures: `BUILTIN_SIGNATURES` in `crates/aipl-syntax/src/lib.rs`.
 

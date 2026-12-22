@@ -101,7 +101,7 @@ fn usage(prog: &str) -> String {
   {prog} doc   <file.aipl>                  print the file's and each declaration's `# ..` docs
   {prog} docs  [path...] [-o <dir>]         write an HTML documentation site
   {prog} build <file.aipl> [-o <output>]    link a native binary executable
-  {prog} check [path...] [--format] [--compile] [--tests] [--benchmarks] [--fix] [--ignore-sections] [--baseline <table.md>] [--jobs n] [--batch] [--no-progress]
+  {prog} check [path...] [--format] [--compile] [--tests] [--benchmarks] [--fix] [--ignore-sections] [--baseline <table.md>] [--jobs n] [--batch] [--no-progress] [--from-git-diff]
                                             run the tests, and check formatting and each file's sections
   {prog} report <file.aipl> [--machine] [-- args...]  count what a run of the file costs
   {prog} lsp                                serve the Language Server Protocol on stdin/stdout
@@ -127,6 +127,11 @@ report` prints for it). `--- file: p ---` sections are staged beside the file so
 its imports and fixtures resolve. `--ignore-sections` checks the tests alone. `check` says on
 stderr when each file, each phase of it and each test starts and finishes, for finding what a run
 that has stopped was doing; `--no-progress` leaves that out.
+
+`--from-git-diff` checks the `.aipl` files that differ from `HEAD`, staged or not, and the ones
+git does not track yet (but not those it ignores), under the working directory, in place of
+checking the whole tree; paths given beside it are checked too. A deleted file is left out. With no
+such file `check` says so and succeeds.
 
 `--format`, `--compile`, `--tests` and `--benchmarks` choose the parts of that to run; none
 means all of them. `--format` checks the canonical format only. `--compile` loads and
@@ -388,6 +393,47 @@ fn exit_code_of(result: Result<ExitCode, String>) -> ExitCode {
 /// neither holds project sources, and descending into them is pure cost. A
 /// directory that can't be read is reported and skipped rather than aborting the
 /// walk, so one unreadable corner doesn't cost you the whole check.
+/// The `.aipl` files under the working directory that differ from `HEAD`, staged or not, and the
+/// ones git does not track yet (those it ignores are not), as paths relative to it. A deleted file
+/// is left out, since there is nothing to check.
+fn changed_aipl_files() -> Result<Vec<PathBuf>, String> {
+    let listed = |args: &[&str]| -> Result<Vec<PathBuf>, String> {
+        let output = std::process::Command::new("git")
+            .args(args)
+            .output()
+            .map_err(|e| format!("--from-git-diff runs `git`, which did not start: {e}"))?;
+        if !output.status.success() {
+            return Err(format!(
+                "--from-git-diff: `git {}` failed: {}",
+                args.join(" "),
+                String::from_utf8_lossy(&output.stderr).trim()
+            ));
+        }
+        Ok(output
+            .stdout
+            .split(|byte| *byte == 0)
+            .filter(|path| !path.is_empty())
+            .map(|path| PathBuf::from(String::from_utf8_lossy(path).into_owned()))
+            .filter(|path| path.extension() == Some(OsStr::new(loader::SOURCE_EXTENSION)))
+            .collect())
+    };
+    let mut files = listed(&[
+        "diff",
+        "HEAD",
+        "--name-only",
+        "-z",
+        "--relative",
+        "--diff-filter=d",
+    ])?;
+    files.extend(listed(&[
+        "ls-files",
+        "--others",
+        "--exclude-standard",
+        "-z",
+    ])?);
+    Ok(files)
+}
+
 fn collect_aipl(dir: &Path, out: &mut Vec<PathBuf>) {
     let entries = match std::fs::read_dir(dir) {
         Ok(e) => e,
@@ -1243,6 +1289,7 @@ fn check_cmd(args: &[String]) -> ExitCode {
     let validate_sections = selected.is_none() && !args.iter().any(|a| a == "--ignore-sections");
     let fix = args.iter().any(|a| a == "--fix");
     let batch = args.iter().any(|a| a == "--batch");
+    let from_git_diff = args.iter().any(|a| a == "--from-git-diff");
     if !args.iter().any(|a| a == "--no-progress") {
         check::enable_progress();
     }
@@ -1280,7 +1327,7 @@ fn check_cmd(args: &[String]) -> ExitCode {
         .filter(|a| {
             !matches!(
                 a.as_str(),
-                "--ignore-sections" | "--fix" | "--batch" | "--no-progress"
+                "--ignore-sections" | "--fix" | "--batch" | "--no-progress" | "--from-git-diff"
             )
         })
         .collect();
@@ -1293,7 +1340,7 @@ fn check_cmd(args: &[String]) -> ExitCode {
     let single = args.len() == 1 && Path::new(&args[0]).is_file() && !batch;
 
     let mut files = Vec::new();
-    if args.is_empty() {
+    if args.is_empty() && !from_git_diff {
         collect_aipl(Path::new("."), &mut files);
     }
     for arg in &args {
@@ -1311,8 +1358,22 @@ fn check_cmd(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     }
+    if from_git_diff {
+        match changed_aipl_files() {
+            Ok(changed) => files.extend(changed),
+            Err(msg) => {
+                eprintln!("{msg}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
     files.sort();
     files.dedup();
+    if files.is_empty() && from_git_diff {
+        // Asked for what changed, and nothing did: that is an answer, not a tree with no sources.
+        eprintln!("no changed .aipl files");
+        return ExitCode::SUCCESS;
+    }
     if files.is_empty() {
         // Checking nothing and reporting success would quietly disarm a handoff
         // that runs a bare `aipl check`, so an empty tree is a failure.
