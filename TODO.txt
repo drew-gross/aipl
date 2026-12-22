@@ -512,6 +512,7 @@ random:
   random strings generator, random char, other types, etc.
 
 shim:
+  there seems to be a race in shims (they are process global but since aipl doesn't have threading yet I would have expected that to be fine?)
   shim_fs helper that lets you provide a path->data map
   better syntax (shim is a weird keyword)
   whole program optimization: if an effect is never shimmed, don't install the shimming code
@@ -649,6 +650,7 @@ skills:
   make a "likely reruns" skill that describes when to preemptively run which tests to refill and avoid extra runs of handoff (note: better caching may make this partly unnecessary)
 
 lint:
+  filter.len -> count_if lint probably no longer necessary with loop fusion and .count(true)
   rendering lints (in shown() and in messages) should use the operator form when it is preferred
   return fixits in more lints
   max.is_some_and(|m| m == 1) should lint to max == some(1). Also just get rid of is_some_and maybe? x.is_some_and(foo) -> x$foo() == some(true)
@@ -1014,6 +1016,7 @@ gui:
 todo app:
 
 check:
+  add a --from-git-diff option that replaces the file list and uses git diff to find the .aipl files that have changed. This is a common workflow, makes sense to support it directly.
   split time into time spend compiling the code and time spend running the compiled code
   make a flag to not print runtime (for sections and machines) then put runtime back into stdout (not stderr)
   make a flag for machine readable output that handoff can use
