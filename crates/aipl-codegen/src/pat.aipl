@@ -3,8 +3,8 @@
 
 import {
     Span,
+    UPPERCASE_LETTERS,
     all,
-    contains,
     equal as ==,
     filter_map,
     is_empty,
@@ -17,6 +17,7 @@ import {
     not_equal as !=,
     zip,
 } from builtins;
+import { has } from sets;
 
 # One element of a simple array pattern, and where it was written: a binder name (`_`
 # included) or a literal. It holds no expression, so a pattern cannot hold a node of the
@@ -96,7 +97,7 @@ pub variant Pat =
 # everything but `none` and a capitalised name. The one rule that needs no type,
 # stated once here and once in `aipl_syntax::ast::is_binder_name`.
 pub fn is_binder_name(self: str) -> bool {
-    self != "none" && !self[0].is_some_and(|c| "ABCDEFGHIJKLMNOPQRSTUVWXYZ".contains(c))
+    self != "none" && !self[0].is_some_and(|c| UPPERCASE_LETTERS.has(c))
 }.test({
     assert("lo".is_binder_name());
     assert("_x".is_binder_name());
