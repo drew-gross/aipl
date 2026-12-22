@@ -110,6 +110,7 @@ pub variant BuiltinTag =
     | IsSome
     | IsSomeAnd
     | IsNoneOr
+    | IsTrue
     | IsErrAnd
     | MapErr
     | ErrorOf
@@ -632,6 +633,8 @@ embed IS_NONE_OR_SOURCE: str from "../../aipl-mono/src/builtin_is_none_or.aipl";
 
 embed IS_SOME_AND_SOURCE: str from "../../aipl-mono/src/builtin_is_some_and.aipl";
 
+embed IS_TRUE_SOURCE: str from "../../aipl-mono/src/builtin_is_true.aipl";
+
 embed MAP_ERR_SOURCE: str from "../../aipl-mono/src/builtin_map_err.aipl";
 
 embed MAP_JOIN_SOURCE: str from "../../aipl-mono/src/builtin_map_join.aipl";
@@ -1001,6 +1004,11 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         import_name: "is_none_or",
         definition: Written("builtin_is_none_or.aipl"),
         source: some(IS_NONE_OR_SOURCE),
+    },
+    IsTrue: BuiltinEntry {
+        import_name: "is_true",
+        definition: Written("builtin_is_true.aipl"),
+        source: some(IS_TRUE_SOURCE),
     },
     IsErrAnd: BuiltinEntry {
         import_name: "is_err_and",

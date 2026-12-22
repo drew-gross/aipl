@@ -1,0 +1,160 @@
+# The `is_some_and_projection` lint:
+#
+#     self.ctor_cases.get(global).is_some_and(|cases| cases.contains(member))
+#
+# — an `is_some_and` whose predicate takes its argument exactly once, at the start of a chain of
+# member reads, method calls and one binary operator. The lambda names the value only to say it
+# once and move on, so the test is better written on the outside: `$` projects it through the
+# optional, and `is_true` ends it, since an optional that holds nothing is not true:
+#
+#     self.ctor_cases.get(global)$contains(member).is_true()
+#
+# A bare function, `parts[1].is_some_and(is_mangled_id)`, is `parts[1]$is_mangled_id().is_true()`,
+# and an operator at the end of the chain is the named form of its builtin, there being no place
+# after a `$` for `==`: `.is_some_and(|p| p.synthesized_name() == "self")` is
+# `$synthesized_name()$equal("self").is_true()`.
+#
+# What qualifies and what does not is `projection_chain.aipl`'s to say (with operators asked for);
+# this lint adds the `is_true` that ends the test. The lint runs before checking, so it cannot tell
+# an optional from anything else with an `is_some_and`; the builtin only takes one.
+#
+# The hit points at the predicate, a short span that begins on the line the `#[allow]` would be
+# written on.
+
+import { equal as ==, is_empty } from builtins;
+import { Builtin, IsSomeAnd, IsTrue } from "../builtin_table.aipl";
+import { Call, at } from "../expr.aipl";
+import { lint_with_messages } from "./lint.aipl";
+import { LintHit } from "./lint_hit.aipl";
+import { Projected, projection_of } from "./projection_chain.aipl";
+
+# The advice for the call `self`, when it is an `is_some_and` whose predicate is a projection.
+pub fn is_some_and_projection(self: Call) -> LintHit? {
+    let Call(Builtin(IsSomeAnd), [receiver, argument], _, _) = self else { return none; };
+    let Projected { replacement, function } = receiver.projection_of(argument, operators=true)?;
+    some(LintHit {
+        named: [],
+        tail: if (let some(name) = function) {
+            `"is_some_and" over the function "{name}"`
+        } else {
+            `"is_some_and" with a lambda that only uses its argument once`
+        },
+        span: argument.span,
+        replacement: some(Call(Builtin(IsTrue), [replacement], method_style=true).at(0..0)),
+    })
+}.test({
+    // A method with an argument, as the issue was found: the lambda says `cases` twice over.
+    assert(lint_with_messages(
+        "fn f(cases: str?, member: str) -> bool { cases.is_some_and(|c| c.contains(member)) }",
+        "is_some_and_projection",
+    )? == [
+        `"is_some_and" with a lambda that only uses its argument once — write "cases$contains(member).is_true()"`,
+    ]);
+
+    // A bare function, indexed receiver included.
+    assert(lint_with_messages(
+        "fn is_mangled_id(self: str) -> bool { true } fn f(parts: str[]) -> bool { parts[1].is_some_and(is_mangled_id) }",
+        "is_some_and_projection",
+    )? == [
+        `"is_some_and" over the function "is_mangled_id" — write "parts[1]$is_mangled_id().is_true()"`,
+    ]);
+
+    // An operator at the end of a chain is the named form of its builtin.
+    assert(lint_with_messages(
+        """fn f(x: str?) -> bool { x.is_some_and(|p| p.trim() == "self") }""",
+        "is_some_and_projection",
+    )? == [
+        `"is_some_and" with a lambda that only uses its argument once — write "x$trim()$equal("self").is_true()"`,
+    ]);
+
+    // Or the whole of the lambda: the parameter is the operator's left operand.
+    assert(lint_with_messages(
+        "fn f(x: char?) -> bool { x.is_some_and(|c| c == 'a') }",
+        "is_some_and_projection",
+    )? == [
+        `"is_some_and" with a lambda that only uses its argument once — write "x$equal('a').is_true()"`,
+    ]);
+
+    // Type arguments are kept, on a function name and on a step of a chain.
+    assert(lint_with_messages(
+        "variant V = A(i64) | B(i64) fn f(x: V?) -> bool { x.is_some_and(is_case::<A>) }",
+        "is_some_and_projection",
+    )? == [`"is_some_and" over the function "is_case" — write "x$is_case::<A>().is_true()"`]);
+    assert(lint_with_messages(
+        "variant V = A(i64) | B(i64) fn f(x: V?) -> bool { x.is_some_and(|v| v.is_case::<A>()) }",
+        "is_some_and_projection",
+    )? == [
+        `"is_some_and" with a lambda that only uses its argument once — write "x$is_case::<A>().is_true()"`,
+    ]);
+
+    // Not a projection: the parameter used twice, not the root of the chain, in an argument,
+    // annotated, or not the left operand of its operator.
+    assert(
+        lint_with_messages(
+            "fn f(x: str?) -> bool { x.is_some_and(|s| s.contains(s)) }",
+            "is_some_and_projection",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_messages(
+            "fn f(x: str?, y: str) -> bool { x.is_some_and(|s| y.contains(s)) }",
+            "is_some_and_projection",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_messages(
+            "fn f(x: str?) -> bool { x.is_some_and(|s: str| s.is_empty()) }",
+            "is_some_and_projection",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_messages(
+            "fn f(x: i64?) -> bool { x.is_some_and(|n| 1 == n) }",
+            "is_some_and_projection",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_messages(
+            "fn f(x: i64?) -> bool { x.is_some_and(|n| n == n.f()) }",
+            "is_some_and_projection",
+        )?.is_empty(),
+    );
+
+    // `&&` and `||` do not evaluate their right operand when the left decides, so `$logical_and(b)`
+    // would run what the lambda did not; and a unary operator is no step with an argument.
+    assert(
+        lint_with_messages(
+            "fn f(x: str?, ok: bool) -> bool { x.is_some_and(|s| s.is_empty() && ok) }",
+            "is_some_and_projection",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_messages(
+            "fn f(x: bool?) -> bool { x.is_some_and(|b| !b) }",
+            "is_some_and_projection",
+        )?.is_empty(),
+    );
+
+    // An operator is only ever the last step: under another it would read worse than the lambda.
+    assert(
+        lint_with_messages(
+            "fn f(x: i64?, m: i64) -> bool { x.is_some_and(|n| n + 1 < m) }",
+            "is_some_and_projection",
+        )?.is_empty(),
+    );
+
+    // A local that holds a function is no method, and a lambda that is only its parameter
+    // is no projection.
+    assert(
+        lint_with_messages(
+            "fn f(x: str?, test: (str) -> bool) -> bool { x.is_some_and(test) }",
+            "is_some_and_projection",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_messages(
+            "fn f(x: bool?) -> bool { x.is_some_and(|b| b) }",
+            "is_some_and_projection",
+        )?.is_empty(),
+    );
+})

@@ -728,7 +728,7 @@
           </h3>
           <pre class="signature"><code>fn made_calls(self: Expr) -&#62; (BuiltinTag, bool)[]</code></pre>
 
-          <div class="doc"><p>Every call in <code>self</code> that a lint made up, each once.</p></div>
+          <div class="doc"><p>Every call in <code>self</code> that a lint made up, each once, and every projection step it made up: a step is written by the builtin's name, since an operator has no place after a <code>$</code>.</p></div>
 
 
 
@@ -743,7 +743,7 @@
           </h3>
           <pre class="signature"><code>fn with_spellings(self: Expr, written: (BuiltinTag, bool) -&#62; str) -&#62; Expr</code></pre>
 
-          <div class="doc"><p><code>self</code> with each call a lint made up written under the name <code>written</code> gives it.</p></div>
+          <div class="doc"><p><code>self</code> with each call and each projection step a lint made up written under the name <code>written</code> gives it.</p></div>
 
 
 

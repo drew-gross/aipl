@@ -12,11 +12,12 @@ import {
     count_if,
     distinct,
     equal as ==,
+    equal,
     filter,
     greater_than as >,
     is_digit,
     is_empty,
-    is_some_and,
+    is_true,
     len,
     logical_and as &&,
     logical_not as !,
@@ -70,7 +71,7 @@ pub fn uses_of(self: Expr, name: str) -> Uses {
     let fields = self.field_reads().filter(|r| r.base == name)$field.distinct();
     Uses {
         mentions: nodes.count_if(|node| node.is_name(name)),
-        field_reads: nodes.count_if(|node| node.read().is_some_and(|r| r.base == name)),
+        field_reads: nodes.count_if(|node| node.read()$base$equal(name).is_true()),
         fields,
         shadowed: nodes$rebinds(name).any(),
     }
@@ -121,9 +122,7 @@ pub fn sole_fields(
     // mention of it is the base of a read the pattern replaces. A name the value mentions is an
     // outer one the pattern would shadow.
     some(fields.map(|field| {
-        if ((field != name && self.mentions_any(field)) || value.is_some_and(|v| v.mentions_any(
-            field,
-        ))) {
+        if ((field != name && self.mentions_any(field)) || value$mentions_any(field).is_true()) {
             `{field} as {name}_{field}`
         } else {
             field

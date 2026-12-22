@@ -17,6 +17,7 @@ import {
     count_if,
     count_while,
     equal as ==,
+    equal,
     first,
     intersperse,
     is_empty,
@@ -24,9 +25,11 @@ import {
     is_nonempty,
     is_some_and,
     is_space,
+    is_true,
     join,
     len,
     less_than as <,
+    less_than,
     less_than_or_equal as <=,
     logical_and as &&,
     logical_not as !,
@@ -643,7 +646,7 @@ fn peek_is_n(
     n: u64,
     # The kind asked about.
     k: FmtKind,
-) -> bool { self.toks[self.pos + n].is_some_and(|t| t.kind == k) }
+) -> bool { self.toks[self.pos + n]$kind$equal(k).is_true() }
 
 # Whether an undrained comment sits before the token at the cursor.
 fn comment_before_cursor(self: W) -> bool {
@@ -3186,7 +3189,7 @@ fn cur_tok(self: W) -> FmtTok { self.peek().value_or(FmtTok { kind: Punct, span:
 
 # Whether the next undrained comment begins before `end`.
 fn comment_starts_before(self: W, end: u64) -> bool {
-    self.comments[self.cpos].is_some_and(|c| c.start < end)
+    self.comments[self.cpos]$start$less_than(end).is_true()
 }
 
 # Step past every undrained comment that begins before `end`, emitting none of
@@ -3305,11 +3308,11 @@ fn top_comma_in(
 # holding a newline (`retemplate` keeps those as written; a raw template on
 # one line may lose its ```` ``` ```` and is not a block).
 fn is_block_tok(self: W, i: u64) -> bool {
-    if (self.toks[i].is_some_and(|t| t.kind == StrTok)) {
+    if (self.toks[i]$kind$equal(StrTok).is_true()) {
         let text = self.tok_text(i).requote();
         return text.contains("\n") && (text.starts_with(`"""`) || text.starts_with("```"));
     };
-    if (self.toks[i].is_some_and(|t| t.kind == TplCloseTok)) {
+    if (self.toks[i]$kind$equal(TplCloseTok).is_true()) {
         let start = self.toks[self.template_head(i)]$span$start.value_or(0);
         let end = self.toks[i]$span$end.value_or(0);
         let text = self.src[start..end];
@@ -3325,9 +3328,9 @@ fn template_head(self: W, i: u64) -> u64 {
     mut j = i;
     mut depth: u64 = 0;
     while (0 < j) {
-        if (self.toks[j].is_some_and(|t| t.kind == TplCloseTok)) {
+        if (self.toks[j]$kind$equal(TplCloseTok).is_true()) {
             set depth++;
-        } else if (self.toks[j].is_some_and(|t| t.kind == TemplateOpenTok)) {
+        } else if (self.toks[j]$kind$equal(TemplateOpenTok).is_true()) {
             set depth--;
             if (depth == 0) { return j; };
         };

@@ -64,6 +64,7 @@ import {
     drop_first,
     drop_n,
     equal as ==,
+    equal,
     extend,
     filter,
     find_if,
@@ -79,6 +80,7 @@ import {
     is_some,
     is_some_and,
     is_space,
+    is_true,
     join,
     last,
     len,
@@ -1848,9 +1850,9 @@ fn field_name(name: SpanStr, span: Span) -> SpanStr!ParseError {
 # which no integer literal does. The lexer has already decided; this is how the token's
 # kind is read back from its text.
 fn is_float_literal(self: str) -> bool {
-    let opens_like_a_number = self.first().is_some_and(is_digit) || (self.first() == some(
+    let opens_like_a_number = self.first()$is_digit().is_true() || (self.first() == some(
         '-',
-    ) && self[1].is_some_and(is_digit));
+    ) && self[1]$is_digit().is_true());
     opens_like_a_number && (self.contains(".") || self.contains("e") || self.contains("E"))
 }.test({
     assert("1.5".is_float_literal());
@@ -4728,10 +4730,7 @@ fn lower_function(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                 params: parameters,
                 effects,
                 return_ty,
-                is_method: parameters
-                    .ordered()
-                    .first()
-                    .is_some_and(|p| p.synthesized_name() == "self"),
+                is_method: parameters.ordered().first()$synthesized_name()$equal("self").is_true(),
             },
             body: resolved,
             shorthand_body: matches (body) { PConstruct(..) },

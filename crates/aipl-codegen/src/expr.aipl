@@ -34,6 +34,7 @@ import {
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import {
     Builtin,
+    BuiltinTag,
     Callee,
     Len,
     Local,
@@ -389,7 +390,17 @@ pub variant ExprKind =
     # written so the lints see the projection rather than the `map` and lambda it means;
     # `desugar.aipl` lowers it to `receiver.map(|element| element.name)` and nothing downstream of
     # it ever sees the node. The projection's `name_span` is the step's name.
-    | Projection(receiver: Expr, name: str, args: Expr[]?, type_args: SuperType[] = [])
+    #
+    # `step` is for a lint's advice: the builtin the step was made up from, with `name` empty. The
+    # advice is written as the file would spell that builtin, which only the framework that shows
+    # it knows (`with_spellings` in `lint_hit.aipl`). A step the author wrote has none.
+    | Projection(
+        receiver: Expr,
+        name: str,
+        args: Expr[]?,
+        type_args: SuperType[] = [],
+        step: BuiltinTag? = none
+    )
     # The `{e}` of a template, as written, so the lints see an interpolation rather than the
     # `__template_interp` call (`to_str` under another name) it means; `desugar.aipl` lowers it
     # to that call and nothing downstream of it ever sees the node.
@@ -536,7 +547,7 @@ pub fn show_expr(self: Expr) -> str {
         Range(start, end) => `{start.operand()}..{end.operand()}`,
         Matches(e, arms) => `matches ({e.show_expr()}) {braced(arms$pattern$show_pat().join(sep=", "))}`,
         Continue => "continue",
-        Projection(receiver, name, args, type_args) => {
+        Projection(receiver, name, args, type_args, _) => {
             let written = if (type_args.is_empty()) {
                 ""
             } else {
@@ -1079,11 +1090,12 @@ pub fn mapped<X: cases>(
             }
             Matches(f(scrutinee), arms)
         },
-        Projection(receiver, name, args, type_args) => Projection(
+        Projection(receiver, name, args, type_args, step) => Projection(
             f(receiver),
             name,
             args$map(f),
             type_args=type_args,
+            step=step,
         ),
         ForPattern(pattern, iterable, body, index) => ForPattern(
             pattern,
@@ -1194,7 +1206,7 @@ pub fn subexprs(self: Expr) -> Expr[] {
         | SetLit(args, _)
         | TupleLit(args) => args,
         ProviderShim(_, args, body) => [..args, body],
-        Projection(receiver, _, args, _) => [receiver, ..args.value_or([])],
+        Projection(receiver, _, args, _, _) => [receiver, ..args.value_or([])],
         Range(start, end) => [start, end],
         Field(x, _)
         | Interpolation(x)
@@ -1289,11 +1301,12 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
                 children[..args.len()],
                 kid(args.len()),
             ),
-            Projection(_, name, args, type_args) => Projection(
+            Projection(_, name, args, type_args, step) => Projection(
                 kid(0),
                 name,
                 args.map(|_| children[1..]),
                 type_args=type_args,
+                step=step,
             ),
             Range(..) => Range(kid(0), kid(1)),
             Field(_, name) => Field(kid(0), name),

@@ -230,11 +230,12 @@ fn rename_uses(self: Expr, renames: #{str: str}) -> Expr {
             method_style,
         ),
         // A method is a call of the helper; a field is not.
-        Projection(receiver, name, some(args), type_args) => Projection(
+        Projection(receiver, name, some(args), type_args, step) => Projection(
             receiver,
             name.renamed(renames),
             some(args),
             type_args=type_args,
+            step=step,
         ),
         _ => self.kind,
     };

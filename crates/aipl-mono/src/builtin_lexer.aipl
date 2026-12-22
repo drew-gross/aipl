@@ -21,6 +21,7 @@ import {
     drop_first,
     drop_last,
     equal as ==,
+    equal,
     extend,
     filter,
     first,
@@ -31,6 +32,7 @@ import {
     is_err_and,
     is_nonempty,
     is_some_and,
+    is_true,
     last,
     len,
     less_than as <,
@@ -411,7 +413,7 @@ pub fn keep_skipped<K>(self: TokenRule<K>[]) -> TokenRule<K>[] {
 
     // And the recorded span is the byte the skipping set threw away.
     let space: Token<Kind>? = "a b".lex([ws, word].keep_skipped())?.trivia[0];
-    assert(space.is_some_and(|tr| tr.text.span == 1..2));
+    assert(space$text$span$equal(1..2).is_true());
 })
 
 # `CharRun`: length of the maximal run at the start of `self` — a `head`
@@ -664,13 +666,13 @@ fn to_eol_unless_len(self: str, marker: str, blocked: #{char}) -> u64 {
 # `int_end` comes back unchanged when neither matches.
 fn number_end(self: str, int_end: u64) -> u64 {
     mut end = int_end;
-    if (self[end] == some('.') && self[end + 1].is_some_and(is_digit)) {
+    if (self[end] == some('.') && self[end + 1]$is_digit().is_true()) {
         set end = end + 1 + self[end + 1..].count_while(is_digit);
     };
     if (self[end].is_some_and(|e| e == 'e' || e == 'E')) {
         let has_sign = self[end + 1].is_some_and(|sign| sign == '+' || sign == '-');
         let digits = if (has_sign) { end + 2 } else { end + 1 };
-        if (self[digits].is_some_and(is_digit)) {
+        if (self[digits]$is_digit().is_true()) {
             set end = digits + self[digits..].count_while(is_digit);
         };
     };
@@ -682,7 +684,7 @@ fn number_end(self: str, int_end: u64) -> u64 {
 # and so is a `-` not immediately followed by a digit, as for `Int`, so the sign is
 # part of a literal exactly where it is part of an integer one.
 fn float_len(self: str) -> u64 {
-    let signed = self.first() == some('-') && self[1].is_some_and(is_digit);
+    let signed = self.first() == some('-') && self[1]$is_digit().is_true();
     let start: u64 = if (signed) { 1 } else { 0 };
     let int_end = start + self[start..].count_while(is_digit);
     if (int_end == start) { return 0; };
@@ -698,7 +700,7 @@ fn float_len(self: str) -> u64 {
 # signed literal while `- 5`/`-x` are the operator; put the operator first and
 # every `-` is the operator and `Int` is unsigned.
 fn int_len(self: str) -> u64 {
-    let signed = self.first() == some('-') && self[1].is_some_and(is_digit);
+    let signed = self.first() == some('-') && self[1]$is_digit().is_true();
     let start: u64 = if (signed) { 1 } else { 0 };
     let digits = self[start..].count_while(is_digit);
     if (digits == 0) { 0 } else { start + digits }

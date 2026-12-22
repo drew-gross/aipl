@@ -25,6 +25,7 @@ import {
     greater_than as >,
     is_digit,
     is_some_and,
+    is_true,
     join,
     last,
     len,
@@ -72,7 +73,7 @@ pub fn render<T: any>(
         let negative = exact.starts_with("-");
         let unsigned = if (negative) { exact[1..] } else { exact };
         // `NaN` and the infinities have no digits to round.
-        if (!unsigned.first().is_some_and(is_digit)) { return exact; };
+        if (!unsigned.first()$is_digit().is_true()) { return exact; };
         let rounded = unsigned.round_significant(max(count, 1));
         return if (negative) { `-{rounded}` } else { rounded };
     };

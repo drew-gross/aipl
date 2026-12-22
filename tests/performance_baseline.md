@@ -20,9 +20,9 @@ cargo test --test cases -- --ignored refresh_baseline
 | Test | allocations | bytes allocated | peak live bytes | instructions | code bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | crates/aipl-codegen/src/dedent | 11 | 872 | 128 | 17898 | 4820 |
-| crates/aipl-codegen/src/is_binary_operator | 248 | 227936 | 131024 | 2354034 | 188228 |
-| crates/aipl-codegen/src/is_operator_name | 246 | 224544 | 73216 | 2330172 | 190376 |
-| crates/aipl-codegen/src/is_step_or_compound_operator | 248 | 227576 | 67400 | 2317477 | 184832 |
+| crates/aipl-codegen/src/is_binary_operator | 249 | 229840 | 131544 | 2373625 | 189036 |
+| crates/aipl-codegen/src/is_operator_name | 247 | 226432 | 73480 | 2349642 | 191184 |
+| crates/aipl-codegen/src/is_step_or_compound_operator | 249 | 229480 | 67680 | 2336899 | 185640 |
 | crates/aipl-mono/src/builtin_measure | 0 | 0 | 0 | 86 | 384 |
 | crates/aipl-mono/src/builtin_parse_json | 2711 | 297634 | 23887 | 1856497 | 269364 |
 | crates/aipl-mono/src/builtin_tabulate | 117 | 8021 | 1578 | 23704 | 19588 |

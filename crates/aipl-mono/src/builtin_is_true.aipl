@@ -1,0 +1,21 @@
+# The AIPL implementation of the `is_true` builtin. The loader names this function by the canonical
+# name `__builtin_is_true` (see `aipl_syntax::aipl_builtins`), so a user's `x.is_true()` resolves
+# through the ordinary machinery — the in-file name is only for this file's own tests, which read
+# exactly like user code.
+#
+# It ends a test taken through an optional: `x$contains(y).is_true()` asks whether `x` holds a
+# value that contains `y`, where `x.is_some_and(|v| v.contains(y))` says the same with a name for
+# the value to introduce and then repeat. A `none` and a `some(false)` are both not true, so the
+# answer is always a plain `bool`.
+
+import { equal, logical_not as !, value_or } from builtins;
+
+# True when `self` is `some(true)`; false for `some(false)` and for `none`.
+pub fn is_true(self: bool?) -> bool { self.value_or(false) }.test({
+    assert(some(true).is_true());
+    assert(!some(false).is_true());
+    assert(!none.is_true());
+    assert(is_true(some(true))); // free-call form
+    assert(some(9)$equal(9).is_true()); // the end of a test taken through an optional
+    assert(!some(9)$equal(8).is_true());
+})

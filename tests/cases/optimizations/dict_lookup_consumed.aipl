@@ -40,7 +40,7 @@ fn name_or(entries: #{str: Entry}, key: str) -> str { entries.get(key)$name.valu
 })
 
 fn has_tags(entries: #{str: Entry}, key: str) -> bool {
-    entries.get(key)$tags.is_some_and(is_nonempty)
+    entries.get(key)$tags.is_some_and(is_nonempty) #[allow]
 }.test({
     assert(has_tags(table(), "a"));
     assert(!has_tags(table(), "b"));

@@ -13,7 +13,7 @@ import {
     get,
     is_nonempty,
     is_some,
-    is_some_and,
+    is_true,
     len,
     logical_and as &&,
     logical_not as !,
@@ -482,11 +482,7 @@ fn qualifier(Expr { kind }, member: str, r: Resolve, locals: #{str}) -> str? {
     let UnresolvedName(name) = kind.as_case::<UnresolvedName>()?;
     if (locals.has(name)) { return none; };
     let owner = r.global(name)?;
-    if (r.ctor_cases.get(owner).is_some_and(|cases| cases.contains(member))) {
-        some(owner)
-    } else {
-        none
-    }
+    if (r.ctor_cases.get(owner)$contains(member).is_true()) { some(owner) } else { none }
 }
 
 # A constructor name in a pattern as the variant-qualified global, as a call's is: a bare `A`
@@ -550,7 +546,7 @@ pub fn qualified_constructor(self: Resolve, name: str) -> str? {
     if (parts.len() == 2) {
         let [owner, member] = parts else { return none; };
         let global = self.global(owner)?;
-        if (self.ctor_cases.get(global).is_some_and(|cases| cases.contains(member))) {
+        if (self.ctor_cases.get(global)$contains(member).is_true()) {
             some(`{member}@{global}`)
         } else {
             none

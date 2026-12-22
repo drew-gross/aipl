@@ -57,12 +57,14 @@ import {
     is_empty,
     is_nonempty,
     is_some,
-    is_some_and,
+    is_true,
     join,
     last,
     len,
     less_than as <,
+    less_than,
     less_than_or_equal as <=,
+    less_than_or_equal,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
@@ -407,7 +409,7 @@ fn attach_trivia<K: variant>(toks: Token<K>[], trivia: Token<K>[]) -> (Cst[][], 
 
 # Whether trivia record `j` exists and starts before `at`.
 fn trivia_starts_before<K: variant>(trivia: Token<K>[], j: u64, at: u64) -> bool {
-    trivia[j].is_some_and(|tr| tr.text.span.start < at)
+    trivia[j]$text$span$start$less_than(at).is_true()
 }
 
 fn trivia_span<K: variant>(trivia: Token<K>[], j: u64) -> Span {
@@ -726,7 +728,7 @@ fn match_reps<K: variant, A: any>(
         // another look; every other stops without touching a token, which is
         // what keeps a bounded repetition from recording an expectation at the
         // position it stopped.
-        let at_max = max.is_some_and(|m| m <= n);
+        let at_max = max$less_than_or_equal(n).is_true();
         let sep_pending = trailing_sep && sep.is_some() && 0 < n;
         if (at_max && !sep_pending) {
             set going = false;
@@ -1083,7 +1085,7 @@ fn rule_nullable<K: variant>(r: LinkedRule<K>, firsts: First<K>[]) -> bool {
         // nothing — whatever its rule would have wanted.
         Maybe(..) | Expect(..) => true,
         Climb(atom, _) => rule_nullable(atom, firsts),
-        NamedIdx(i) => firsts[i].is_some_and(|f| f.nullable),
+        NamedIdx(i) => firsts[i]$nullable.is_true(),
     }
 }
 

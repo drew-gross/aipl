@@ -19,10 +19,11 @@ import {
     equal,
     equal as ==,
     is_empty,
-    is_some_and,
+    is_true,
     logical_not as !,
     logical_or as ||,
     not_equal as !=,
+    not_equal,
     value_or,
 } from builtins;
 import { Builtin, Equal, IsNoneOr, IsSomeAnd, NotEqual } from "../builtin_table.aipl";
@@ -147,7 +148,7 @@ pub fn value_or_same_literal(self: Call(callee, args, _, _)) -> LintHit? {
         let zero = 0;
         x.value_or(zero) != zero
     }
-    fn present_nonzero_short(x: i64?) -> bool { x.is_some_and(|value| value != 0) }
+    fn present_nonzero_short(x: i64?) -> bool { x$not_equal(0).is_true() }
     for (let x : [none, some(0), some(5)]) {
         assert(zero_or_none(x) == zero_or_none_short(x));
         assert(present_nonzero(x) == present_nonzero_short(x));

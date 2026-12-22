@@ -554,11 +554,12 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: str[]) -> Res
             start.resolved(imported, locals),
             end.resolved(imported, locals),
         ),
-        Projection(receiver, name, args, type_args) => Projection(
+        Projection(receiver, name, args, type_args, step) => Projection(
             receiver.resolved(imported, locals),
             name,
             args.map(|arguments| arguments$resolved(imported, locals)),
             type_args=type_args,
+            step=step,
         ),
         ProviderShim(provider, args, body) => ProviderShim(
             provider,

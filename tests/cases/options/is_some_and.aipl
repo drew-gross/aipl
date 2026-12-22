@@ -5,9 +5,11 @@
 import { equal as ==, is_some_and, less_than_or_equal as <=, logical_not as ! } from builtins;
 
 test({
-    assert(some(7).is_some_and(|x| x == 7));
-    assert(!some(7).is_some_and(|x| x == 8));
-    assert(!""[0].is_some_and(|c| c == 'a')); // none -> false
+    assert(some(7).is_some_and(|x| x == 7)); #[allow]
+    assert(!some(7).is_some_and(|x| x == 8)); #[allow]
+    assert(!""[0].is_some_and(|c| c == 'a')); #[allow]
+    // none -> false
     let cap = 5;
-    assert(some(3).is_some_and(|x| x <= cap)); // captured bound
+    assert(some(3).is_some_and(|x| x <= cap)); #[allow]
+    // captured bound
 })

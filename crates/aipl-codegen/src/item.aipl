@@ -657,7 +657,7 @@ pub fn own_names(self: Expr) -> #{str} {
         // A provider shim names the provider function it calls.
         ProviderShim(provider, _, _) => #{provider},
         // A projection's method is a call of it.
-        Projection(_, name, args, type_args) => if (args.is_some()) {
+        Projection(_, name, args, type_args, _) => if (args.is_some()) {
             #{name, ..type_args$ty_names().union_all()}
         } else {
             #{}

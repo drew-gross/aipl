@@ -43,6 +43,7 @@ import { insert_loop_to_dict } from "./insert_loop_to_dict.aipl";
 import { interp_literal } from "./interp_literal.aipl";
 import { interp_to_str } from "./interp_to_str.aipl";
 import { is_empty_longhand } from "./is_empty_longhand.aipl";
+import { is_some_and_projection } from "./is_some_and_projection.aipl";
 import { join_literals } from "./join_literals.aipl";
 import { len_gt_zero } from "./len_gt_zero.aipl";
 import { let_else_as_case } from "./let_else_as_case.aipl";
@@ -153,6 +154,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "return_loop_any_all", run: OfFunction(return_loop_any_all) },
         Lint { name: "identity_lambda", run: OfFunction(identity_lambda) },
         Lint { name: "use_field_projection", run: OfCall(use_field_projection) },
+        Lint { name: "is_some_and_projection", run: OfCall(is_some_and_projection) },
         Lint { name: "collapse_field_projection", run: OfCall(collapse_field_projection) },
         Lint { name: "push_loop_zip_with", run: OfFunction(push_loop_zip_with) },
         Lint { name: "assert_some_equal", run: OfCall(assert_some_equal) },

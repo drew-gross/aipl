@@ -1,0 +1,171 @@
+# The projection a function argument stands for, which the lints that advise `$` share.
+#
+# `xs.map(f)`, `xs.map(|x| x.f(a))` and `x.is_some_and(|c| c.g())` each hand a function to a call
+# whose receiver is what the function is applied to; `receiver$f()`, `receiver$f(a)` and
+# `receiver$g()` say the same with each step written once and no name for the element to introduce
+# and then repeat. A lint that offers that rewrite asks [`projection_of`] for it.
+#
+# Only the shape `$` stands for qualifies. A lambda has to take its parameter as the root of a
+# chain of member reads and method calls and mention it nowhere else (`|x| x.f(x)` needs the name),
+# it has to be unannotated, since `$` has no place to write a type, and every call in the chain
+# has to be one `$` can make: a function of this file whose first parameter is named `self`, which
+# is what method-call syntax is defined by, a builtin, or a call already written as a method. A
+# function from another file is not known here, since its parameters are not in view when a file
+# is linted, so it is never advised.
+#
+# An operator is a step only when the caller asks for it, since the lints that advise a `map` have
+# their own advice for a comparison, and then only as the last step: `|n| n + 1 < m` has an operator
+# under another, which `$wrapping_add(1)$less_than(m)` reads worse than the lambda. Written as a
+# step
+# it is the named form of the builtin (`x$equal(y)`, there being no place after a `$` for `==`), and
+# the call is made up from the builtin rather than from a name, so the file's own spelling of it is
+# what the advice shows. `&&` and `||` are never a step: they leave their right operand unevaluated
+# when the left decides, and a step's arguments are all evaluated. Only a binary operator is one,
+# with the parameter on its left.
+
+import {
+    any,
+    as_case,
+    drop_first,
+    equal as ==,
+    first,
+    is_case,
+    is_empty,
+    is_some,
+    len,
+    logical_not as !,
+    logical_or as ||,
+    not_equal as !=,
+} from builtins;
+import { Builtin, LogicalAnd, LogicalOr, is_method_callable } from "../builtin_table.aipl";
+import {
+    Call,
+    Expr,
+    Field,
+    Ident,
+    Lambda,
+    Projection,
+    TypeArgs,
+    at,
+    is_ident,
+    synthesized_name,
+} from "../expr.aipl";
+import { is_operator_name } from "../is_operator_name.aipl";
+import { SuperType } from "../ty.aipl";
+import { mentions_any } from "./field_uses.aipl";
+import { lint_with_messages } from "./lint.aipl";
+
+# A function argument as a projection: the projection, and the function's own name when the
+# argument was a bare function (`xs.map(shout)`) rather than a lambda.
+pub struct Projected { replacement: Expr, function: str? }
+
+# What applying the function `function` to each thing in `self` is as a `$` projection, or `none`
+# when it is not one. `operators` lets a binary operator be the last step of a lambda's chain.
+pub fn projection_of(self: Expr, function: Expr, operators: bool = false) -> Projected? {
+    if (let Ident(name, callee) = function.kind) {
+        if (!callee.is_method_callable()) { return none; };
+        return some(Projected {
+            replacement: Projection(self, name, some([])).at(0..0),
+            function: some(name),
+        });
+    };
+    // A function written with its type arguments, `is_case::<A>`, is the same step with them kept.
+    if (let TypeArgs(inner, types) = function.kind) {
+        let Ident(name, callee) = inner.kind else { return none; };
+        if (!callee.is_method_callable()) { return none; };
+        return some(Projected {
+            replacement: Projection(self, name, some([]), type_args=types).at(0..0),
+            function: some(name),
+        });
+    };
+    let Lambda([parameter], body, []) = function.kind else { return none; };
+    if (parameter.ty.is_some() || body.kind.is_ident(parameter.synthesized_name())) {
+        return none;
+    };
+    some(Projected {
+        replacement: body.chain(parameter.synthesized_name(), self, operators)?,
+        function: none,
+    })
+}.test({
+    // A method, a function name, a type argument kept, and a step that is an operator.
+    assert(
+        lint_with_messages(
+            "fn f(x: str?, y: str) -> bool { x.is_some_and(|s| s.contains(y)) }",
+            "is_some_and_projection",
+        )?.len() == 1,
+    );
+    assert(
+        lint_with_messages(
+            """fn f(x: str?) -> bool { x.is_some_and(|s| s.trim() == "self") }""",
+            "is_some_and_projection",
+        )?.len() == 1,
+    );
+    // The same operator is no step for a lint that does not ask for operators.
+    assert(
+        lint_with_messages(
+            "fn f(x: i64[]) -> i64[] { x.map(|n| n == 1) }",
+            "use_field_projection",
+        )?.is_empty(),
+    );
+})
+
+# What `self` is as a projection of `receiver`, when it is `parameter` taken through member reads
+# and calls and nothing else; `none` otherwise. A call written with type arguments keeps them.
+fn chain(self: Expr, parameter: str, receiver: Expr, operators: bool) -> Expr? {
+    if (let TypeArgs(call, types) = self.kind) {
+        if (!call.kind.is_case::<Call>()) { return none; };
+        return call.chain_step(parameter, receiver, types, operators);
+    };
+    self.chain_step(parameter, receiver, [], operators)
+}
+
+# [`chain`], with `types` the type arguments written after the step's name, if it is a call.
+fn chain_step(
+    self: Expr,
+    parameter: str,
+    receiver: Expr,
+    types: SuperType[],
+    operators: bool,
+) -> Expr? {
+    if (let Ident(name, _) = self.kind) {
+        return if (name == parameter) { some(receiver) } else { none };
+    };
+    if (let Field(inner, name) = self.kind) {
+        return some(Projection(inner.chain(parameter, receiver, false)?, name, none).at(0..0));
+    };
+    let Call(callee, arguments, spelled, method_style) = self.kind.as_case::<Call>()?;
+    let name = spelled?;
+    let target = arguments.first()?;
+    let rest = arguments.drop_first();
+
+    // An operator use is a call named for its spelling, made up as a step from its builtin.
+    if (name.is_operator_name()) {
+        let Builtin(tag) = callee.as_case::<Builtin>()?;
+        if (!operators || tag == LogicalAnd || tag == LogicalOr || rest.len() != 1 || rest
+            $mentions_any(parameter)
+            .any()) {
+            return none;
+        };
+        return some(Projection(
+            target.chain(parameter, receiver, false)?,
+            "",
+            some(rest),
+            step=some(tag),
+        ).at(0..0));
+    };
+
+    // A call the parser made of a form (`p[i, j]` is `__builtin_grid_get`) is no method, so its
+    // callee is not one a `$` step could name; and a `$` the author wrote inside the lambda is a
+    // projection node, not a call, so it is not a step of this chain either.
+    if (name == parameter || rest
+        $mentions_any(parameter)
+        .any() || !(method_style || callee.is_method_callable())) {
+        return none;
+    };
+    some(Projection(
+        target.chain(parameter, receiver, false)?,
+        name,
+        some(rest),
+        type_args=types,
+    ).at(0..0))
+}

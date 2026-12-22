@@ -31,7 +31,7 @@ import {
     is_nonempty,
     is_not_case,
     is_some,
-    is_some_and,
+    is_true,
     len,
     logical_and as &&,
     logical_not as !,
@@ -318,7 +318,7 @@ fn array_spread(ArrayLit(elements), span: Span, number: u64) -> ExprKind without
     // each later element written into it as a mutating call. A walked operand is then an `extend`
     // of the call as written, which is left to loop fusion, where the block below would build the
     // operand's array and copy it in.
-    if (!elements.first()$kind.is_some_and(is_case::<Spread>) && elements$spreads_walked().any()) {
+    if (!elements.first()$kind$is_case::<Spread>().is_true() && elements$spreads_walked().any()) {
         return in_place_spread(elements, span, number);
     };
     // All of the spreads' operands are needed twice, or none is hoisted (see above).
@@ -352,7 +352,7 @@ fn array_spread(ArrayLit(elements), span: Span, number: u64) -> ExprKind without
     } else {
         ArrayLit(written[..leading]).at(span)
     };
-    let rest = if (written.first()$kind.is_some_and(is_case::<Spread>)) {
+    let rest = if (written.first()$kind$is_case::<Spread>().is_true()) {
         written[1..]
     } else {
         written[leading..]
@@ -508,7 +508,8 @@ fn destructure_annotation(name: str, ty: SuperType?, structs: #{str: StructField
     match (ty) {
         some(Named(text)) | some(Declared(text)) | some(Generic(text, _)) => if (structs
             .get(text)
-            .is_some_and(|fields| fields.generic)) {
+            $generic
+            .is_true()) {
             none
         } else {
             ty

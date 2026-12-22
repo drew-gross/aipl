@@ -20,60 +20,25 @@
 # the `#[allow]` would be written on. The lint runs before checking, so it cannot tell a
 # sequence from an optional; `$` maps either, as `map` does.
 
-import {
-    Span,
-    any,
-    as_case,
-    drop_first,
-    equal as ==,
-    first,
-    is_case,
-    is_empty,
-    is_some,
-    logical_not as !,
-    logical_or as ||,
-} from builtins;
-import { Builtin, Map, is_method_callable } from "../builtin_table.aipl";
-import {
-    Call,
-    Expr,
-    Field,
-    Ident,
-    Lambda,
-    Projection,
-    TypeArgs,
-    at,
-    is_ident,
-    synthesized_name,
-} from "../expr.aipl";
-import { is_operator_name } from "../is_operator_name.aipl";
-import { SuperType } from "../ty.aipl";
-import { mentions_any } from "./field_uses.aipl";
+import { equal as ==, is_empty } from builtins;
+import { Builtin, Map } from "../builtin_table.aipl";
+import { Call } from "../expr.aipl";
 import { lint_with_messages } from "./lint.aipl";
 import { LintHit } from "./lint_hit.aipl";
+import { Projected, projection_of } from "./projection_chain.aipl";
 
 # The advice for the call `self`, when it is a `map` whose function is a `$` projection, at that
 # function. It carries the projection as the replacement, written with the call's own arguments.
 pub fn use_field_projection(self: Call) -> LintHit? {
     let Call(Builtin(Map), [receiver, argument], _, _) = self else { return none; };
-    if (let Ident(function, callee) = argument.kind) {
-        if (!callee.is_method_callable()) { return none; };
-        return some(receiver.over_function(function, [], argument.span));
-    };
-    // A function written with its type arguments, `is_case::<A>`, is the same step with them kept.
-    if (let TypeArgs(function_expr, types) = argument.kind) {
-        let Ident(function, callee) = function_expr.kind else { return none; };
-        if (!callee.is_method_callable()) { return none; };
-        return some(receiver.over_function(function, types, argument.span));
-    };
-    let Lambda([parameter], body, []) = argument.kind else { return none; };
-    if (parameter.ty.is_some() || body.kind.is_ident(parameter.synthesized_name())) {
-        return none;
-    };
-    let replacement = body.chain(parameter.synthesized_name(), receiver)?;
+    let Projected { replacement, function } = receiver.projection_of(argument)?;
     some(LintHit {
         named: [],
-        tail: `"map" with a lambda that only uses a member of its argument`,
+        tail: if (let some(name) = function) {
+            `"map" over the function "{name}"`
+        } else {
+            `"map" with a lambda that only uses a member of its argument`
+        },
         span: argument.span,
         replacement: some(replacement),
     })
@@ -174,49 +139,3 @@ pub fn use_field_projection(self: Call) -> LintHit? {
         )?.is_empty(),
     );
 })
-
-# The hit for `receiver` mapped over the function named `function`, written with `types` as its type
-# arguments.
-fn over_function(self: Expr, function: str, types: SuperType[], span: Span) -> LintHit {
-    named: [],
-    tail: `"map" over the function "{function}"`,
-    span,
-    replacement: some(Projection(self, function, some([]), type_args=types).at(0..0)),
-}
-
-# What `self` is as a projection of `receiver`, when it is `parameter` taken through member reads
-# and calls and nothing else; `none` otherwise. A call has to be one `$` can make — its callee's
-# `is_method_callable` — or already be written as a method call. A call written with type
-# arguments keeps them.
-fn chain(self: Expr, parameter: str, receiver: Expr) -> Expr? {
-    if (let TypeArgs(call, types) = self.kind) {
-        if (!call.kind.is_case::<Call>()) { return none; };
-        return call.chain_step(parameter, receiver, types);
-    };
-    self.chain_step(parameter, receiver, [])
-}
-
-# [`chain`], with `types` the type arguments written after the step's name, if it is a call.
-fn chain_step(self: Expr, parameter: str, receiver: Expr, types: SuperType[]) -> Expr? {
-    if (let Ident(name, _) = self.kind) {
-        return if (name == parameter) { some(receiver) } else { none };
-    };
-    if (let Field(inner, name) = self.kind) {
-        return some(Projection(inner.chain(parameter, receiver)?, name, none).at(0..0));
-    };
-    let Call(callee, arguments, spelled, method_style) = self.kind.as_case::<Call>()?;
-    let name = spelled?;
-    let target = arguments.first()?;
-    let rest = arguments.drop_first();
-
-    // An operator use is a call named for its spelling. A call the parser made of a form
-    // (`p[i, j]` is `__builtin_grid_get`) is no method, so its callee is not one a `$` step could
-    // name; and a `$` the author wrote inside the lambda is a projection node, not a call, so it
-    // is not a step of this chain either.
-    if (name.is_operator_name() || name == parameter || rest
-        $mentions_any(parameter)
-        .any() || !(method_style || callee.is_method_callable())) {
-        return none;
-    };
-    some(Projection(target.chain(parameter, receiver)?, name, some(rest), type_args=types).at(0..0))
-}

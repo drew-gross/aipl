@@ -760,7 +760,7 @@ variant CoreMatchArm = MatchArm without (
 # Only the projection itself is rewritten: the receiver and the arguments are as written, and
 # `lowered_expr` lowers them with every other child.
 fn projected(
-    Projection(receiver, name, args, type_args),
+    Projection(receiver, name, args, type_args, _),
     span: Span,
     name_span: Span,
 ) -> ExprKind without Projection {

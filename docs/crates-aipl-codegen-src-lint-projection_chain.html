@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>crates/aipl-codegen/src/lint/projection_chain.aipl — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1><code>crates/aipl-codegen/src/lint/projection_chain.aipl</code></h1>
+
+      <div class="module-doc"><p>The projection a function argument stands for, which the lints that advise <code>$</code> share.</p><p><code>xs.map(f)</code>, <code>xs.map(|x| x.f(a))</code> and <code>x.is_some_and(|c| c.g())</code> each hand a function to a call whose receiver is what the function is applied to; <code>receiver$f()</code>, <code>receiver$f(a)</code> and <code>receiver$g()</code> say the same with each step written once and no name for the element to introduce and then repeat. A lint that offers that rewrite asks [<code>projection_of</code>] for it.</p><p>Only the shape <code>$</code> stands for qualifies. A lambda has to take its parameter as the root of a chain of member reads and method calls and mention it nowhere else (<code>|x| x.f(x)</code> needs the name), it has to be unannotated, since <code>$</code> has no place to write a type, and every call in the chain has to be one <code>$</code> can make: a function of this file whose first parameter is named <code>self</code>, which is what method-call syntax is defined by, a builtin, or a call already written as a method. A function from another file is not known here, since its parameters are not in view when a file is linted, so it is never advised.</p><p>An operator is a step only when the caller asks for it, since the lints that advise a <code>map</code> have their own advice for a comparison, and then only as the last step: <code>|n| n + 1 &lt; m</code> has an operator under another, which <code>$wrapping_add(1)$less_than(m)</code> reads worse than the lambda. Written as a step it is the named form of the builtin (<code>x$equal(y)</code>, there being no place after a <code>$</code> for <code>==</code>), and the call is made up from the builtin rather than from a name, so the file's own spelling of it is what the advice shows. <code>&amp;&amp;</code> and <code>||</code> are never a step: they leave their right operand unevaluated when the left decides, and a step's arguments are all evaluated. Only a binary operator is one, with the parameter on its left.</p></div>
+
+
+
+      <section class="group">
+        <h2 id="public">Public</h2>
+
+
+        <section class="item" id="item-Projected">
+          <h3>
+            <a class="anchor" href="#item-Projected">Projected</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Projected</code></pre>
+
+          <div class="doc"><p>A function argument as a projection: the projection, and the function's own name when the argument was a bare function (<code>xs.map(shout)</code>) rather than a lambda.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-projection_of">
+          <h3>
+            <a class="anchor" href="#item-projection_of">projection_of</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn projection_of(self: Expr, function: Expr, operators: bool = false) -&#62; Projected?</code></pre>
+
+          <div class="doc"><p>What applying the function <code>function</code> to each thing in <code>self</code> is as a <code>$</code> projection, or <code>none</code> when it is not one. <code>operators</code> lets a binary operator be the last step of a lambda's chain.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-chain">
+          <h3>
+            <a class="anchor" href="#item-chain">chain</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn chain(self: Expr, parameter: str, receiver: Expr, operators: bool) -&#62; Expr?</code></pre>
+
+          <div class="doc"><p>What <code>self</code> is as a projection of <code>receiver</code>, when it is <code>parameter</code> taken through member reads and calls and nothing else; <code>none</code> otherwise. A call written with type arguments keeps them.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-chain_step">
+          <h3>
+            <a class="anchor" href="#item-chain_step">chain_step</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn chain_step(self: Expr, parameter: str, receiver: Expr, types: SuperType[], operators: bool) -&#62; Expr?</code></pre>
+
+          <div class="doc"><p>[<code>chain</code>], with <code>types</code> the type arguments written after the step's name, if it is a call.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

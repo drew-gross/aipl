@@ -19,9 +19,9 @@ import {
     equal as ==,
     filter,
     greater_than as >,
-    is_some_and,
+    is_true,
     len,
-    less_than as <,
+    less_than,
     logical_not as !,
 } from builtins;
 
@@ -67,7 +67,7 @@ pub fn find_index<T: any>(self: T[], pred: (T) -> bool) -> u64? {
 
     // A found position indexes the array it came from, so it is always in range.
     let xs = [4, 5, 6];
-    assert(xs.find_index(|x| x == 6).is_some_and(|i| i < xs.len()));
+    assert(xs.find_index(|x| x == 6)$less_than(xs.len()).is_true());
 
     // ... and a parallel array, which is the shape the builtin exists for.
     fn value_for(keys: str[], vals: i64[], k: str) -> i64? {

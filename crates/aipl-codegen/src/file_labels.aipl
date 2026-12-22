@@ -6,10 +6,11 @@
 
 import {
     equal as ==,
+    equal,
     filter,
     first,
     is_empty,
-    is_some_and,
+    is_true,
     join,
     last,
     logical_and as &&,
@@ -47,9 +48,7 @@ pub fn file_label(self: str) -> str { self.components().last().value_or(self) }.
 })
 
 # Whether the root-relative path `self` climbs out of the project: it starts with `..`.
-pub fn leaves(self: str) -> bool {
-    self.components().first().is_some_and(|part| part == "..")
-}.test({
+pub fn leaves(self: str) -> bool { self.components().first()$equal("..").is_true() }.test({
     assert("./../x.aipl".leaves());
     assert("../x.aipl".leaves());
     assert(!"./sub/../x.aipl".leaves());

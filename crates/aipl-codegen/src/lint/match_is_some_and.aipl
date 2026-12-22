@@ -25,8 +25,9 @@
 import {
     Span,
     equal as ==,
+    equal,
     is_empty,
-    is_some_and,
+    is_true,
     logical_or as ||,
     not_equal as !=,
     to_str,
@@ -204,7 +205,7 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
 
     // The rewrite the lint asks for, so the two spellings are checked side by side
     // and proven to agree.
-    fn has_five_short(o: i64?) -> bool { o.is_some_and(|v| v == 5) }
+    fn has_five_short(o: i64?) -> bool { o$equal(5).is_true() }
     assert(has_five(some(5)).to_str() == "true");
     assert(has_five_short(some(5)).to_str() == "true");
     assert(has_five(some(4)).to_str() == "false");

@@ -33,10 +33,11 @@ import {
     Span,
     case_name,
     equal as ==,
+    equal,
     extend,
     find_index,
     is_empty,
-    is_some_and,
+    is_true,
     join,
     len,
     less_than as <,
@@ -653,7 +654,7 @@ pub fn desugar_rule<K: variant>(r: Rule<K>) -> Rule<K>!ParseError {
                         spaced,
                         sorted,
                         trailing: trailing_sep,
-                        wraps: !max.is_some_and(|m| m == 1),
+                        wraps: !max$equal(1).is_true(),
                     };
                     ok(Many(
                         desugar_rule(sub)?,
