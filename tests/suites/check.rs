@@ -2023,6 +2023,24 @@ hi
 }
 
 #[test]
+fn fix_drops_the_imports_nothing_references() {
+    // `map` is a name of a list that keeps others, and `to_set` is a whole import.
+    let src = "import { map, print } from builtins;\nimport { to_set } from sets;\n\
+               fn main() !prints { print(\"hi\"); }\n--- stdout ---\nhi\n";
+    let (stdout, stderr, code) =
+        check_tree("fix_imports", &[("a.aipl", src)], &["--fix", "a.aipl"]);
+    assert_eq!(
+        stdout,
+        format!("dropped unused imports from ./a.aipl\nformatted ./a.aipl\n{NO_TESTS}")
+    );
+    assert_eq!((stderr.as_str(), code), ("", 0));
+    assert_eq!(
+        tree_file("fix_imports", "a.aipl"),
+        "import { print } from builtins;\n\nfn main() !prints {\n    print(\"hi\");\n}\n--- stdout ---\nhi\n"
+    );
+}
+
+#[test]
 fn fix_refreshes_an_errors_section_after_formatting_has_moved_its_line_numbers() {
     // The diagnostic records a line and column, and formatting moves both — so the
     // formatter has to have run first, or the section would record a position the

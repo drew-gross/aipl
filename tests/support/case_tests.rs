@@ -1060,6 +1060,7 @@ case_tests! {
     crates_aipl_codegen_src_fill_type_defaults = "crates/aipl-codegen/src/fill_type_defaults",
     crates_aipl_codegen_src_find_files = "crates/aipl-codegen/src/find_files",
     crates_aipl_codegen_src_find_trailing_whitespace = "crates/aipl-codegen/src/find_trailing_whitespace",
+    crates_aipl_codegen_src_fix_imports = "crates/aipl-codegen/src/fix_imports",
     crates_aipl_codegen_src_fn_names = "crates/aipl-codegen/src/fn_names",
     crates_aipl_codegen_src_format = "crates/aipl-codegen/src/format",
     crates_aipl_codegen_src_format_source = "crates/aipl-codegen/src/format_source",

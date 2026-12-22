@@ -1,0 +1,155 @@
+# What `aipl check --fix` does about the imports of a file: it drops every name nothing in the file
+# references (the `unused_imports` lint says which), and an import left with no name.
+
+import {
+    Span,
+    collect_arms,
+    contains,
+    equal as ==,
+    filter,
+    greater_than_or_equal as >=,
+    is_empty,
+    join,
+    len,
+    less_than as <,
+    logical_and as &&,
+    logical_not as !,
+    logical_or as ||,
+    map,
+    reverse,
+    value_or,
+    wrapping_add as +,
+    wrapping_decrement as --,
+    wrapping_increment as ++,
+    wrapping_sub as -,
+} from builtins;
+import { AliasableEntry, bound } from "./expr.aipl";
+import { aipl_parse_surface_file } from "./grammar_aipl.aipl";
+import { hoist_test_fns } from "./hoist_test_fns.aipl";
+import { Import, ImportDecl } from "./item.aipl";
+import { line_of } from "./lint/squelch.aipl";
+import { unused_names } from "./lint/unused_imports.aipl";
+import { resolve_callees } from "./resolve_callees.aipl";
+import { split_test_sections } from "./split_test_sections.aipl";
+import { has, to_set } from sets;
+
+# A change to the source text: the bytes from `start` up to `end` become `text`.
+struct Edit { start: u64, end: u64, text: str }
+
+# `src` without the imports nothing in it references: a name left out of an import's list, and an
+# import left with no name left out altogether. A name on a line carrying `#[allow]` is kept, as
+# the lint keeps it, and so is every name of a file that does not parse. The trailing
+# `--- section ---` blocks of a case are not source and are left as they are.
+pub fn without_unused_imports(src: str) -> str {
+    let (code, sections) = split_test_sections(src);
+    match (aipl_parse_surface_file(code)) {
+        err(..) => src,
+        ok(parsed) => {
+            let unused = parsed.program.hoist_test_fns().resolve_callees().unused_names();
+            let kept_lines = parsed.allows.map(|marker| code.line_of(marker.start)).to_set();
+            let edits = parsed.program.items
+                .collect_arms::<Import>()
+                $removal(code, unused, kept_lines)
+                .map(|edit| [..edit])
+                .join();
+            mut text = code;
+            for (let Edit { start, end, text as replacement } : edits.reverse()) {
+                set text = `{text[..start]}{replacement}{text[end..]}`;
+            }
+            `{text}{sections}`
+        },
+    }
+}.test({
+    // A name nothing references goes, and the others stay.
+    assert(
+        without_unused_imports(
+            "import { len, map } from builtins;\nfn f(xs: i64[]) -> u64 { xs.len() }\n",
+        ) == "import { len } from builtins;\nfn f(xs: i64[]) -> u64 { xs.len() }\n",
+    );
+
+    // An import left with no name is dropped, with its line.
+    assert(without_unused_imports("import { map } from builtins;\nfn f() { }\n") == "fn f() { }\n");
+
+    // An alias is part of its entry.
+    assert(
+        without_unused_imports(
+            "import { equal as ==, less_than as <, len } from builtins;\nfn f(a: i64[]) -> bool { a.len() == 1 }\n",
+        ) == "import { equal as ==, len } from builtins;\nfn f(a: i64[]) -> bool { a.len() == 1 }\n",
+    );
+
+    // An `#[allow]` on the import's line keeps the name.
+    let kept = "import { map } from builtins; #[allow]\nfn f() { }\n";
+    assert(without_unused_imports(kept) == kept);
+
+    // Nothing unused, and a source that does not parse, are returned as they came.
+    let clean = "import { len } from builtins;\nfn f(xs: i64[]) -> u64 { xs.len() }\n";
+    assert(without_unused_imports(clean) == clean);
+    assert(without_unused_imports("import { map") == "import { map");
+
+    // A case's sections are not touched.
+    assert(
+        without_unused_imports(
+            "import { map } from builtins;\nfn main() { }\n--- stdout ---\nimport { map } from builtins;\n",
+        ) == "fn main() { }\n--- stdout ---\nimport { map } from builtins;\n",
+    );
+})
+
+# The edit that drops `self`'s names in `unused`, but not those on a line in `allowed`, if there is
+# one.
+fn removal(
+    self: Import(ImportDecl { names, source_span }),
+    src: str,
+    unused: #{str},
+    allowed: #{u64},
+) -> Edit? {
+    let kept = names.filter(
+        |entry| !unused.has(entry.bound().text) || allowed.has(src.line_of(entry.name.span.start)),
+    );
+    let first = names[0]?.name.span.start;
+    let last = names[names.len() - 1]?.extent().end;
+    if (kept.len() == names.len() || src[first..last].has_comment()) { return none; };
+    if (kept.is_empty()) {
+        return some(Edit {
+            start: src.import_start(first),
+            end: src.statement_end(source_span.end),
+            text: "",
+        });
+    };
+    some(Edit {
+        start: first,
+        end: last,
+        text: kept.map(|entry| src[entry.extent()]).join(sep=", "),
+    })
+}
+
+# The bytes that spell `self`: its name, and the alias after it.
+fn extent(self: AliasableEntry) -> Span {
+    self.alias.map(|alias| self.name.span.start..alias.span.end).value_or(self.name.span)
+}
+
+# Whether `self` has a comment in it, which rewriting the list around would lose.
+fn has_comment(self: str) -> bool { self.contains("//") || self.contains("#") }
+
+# Where the `import` that has a name at `name` starts: the last such word before it.
+fn import_start(self: str, name: u64) -> u64 {
+    mut at = name;
+    while (at >= 6) {
+        if (self[at - 6..at] == "import") { return at - 6; };
+        set at--;
+    }
+    0
+}
+
+# Where the statement ends, once its source is at `source_end`: past the `;` and the line break
+# after it.
+fn statement_end(self: str, source_end: u64) -> u64 {
+    mut at = source_end;
+    while (at < self.len()) {
+        if (self[at..at + 1] == ";") {
+            if (at + 1 < self.len() && self[at + 1..at + 2] == "\n") { return at + 2; };
+            return at + 1;
+        };
+        set at++;
+    }
+    self.len()
+}

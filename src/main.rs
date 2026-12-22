@@ -128,6 +128,9 @@ its imports and fixtures resolve. `--ignore-sections` checks the tests alone. `c
 stderr when each file, each phase of it and each test starts and finishes, for finding what a run
 that has stopped was doing; `--no-progress` leaves that out.
 
+`--fix` also drops the imports nothing in a file references (the `unused_imports` lint's hits,
+except one a `#[allow]` keeps), and an import left with no name.
+
 `--from-git-diff` checks the `.aipl` files that differ from `HEAD`, staged or not, and the ones
 git does not track yet (but not those it ignores), under the working directory, in place of
 checking the whole tree; paths given beside it are checked too. A deleted file is left out. With no
@@ -1169,11 +1172,31 @@ fn check_path(
             return CheckResult {
                 label: label.to_string(),
                 formatting: Formatting::Clean,
+                imports_dropped: false,
                 run: TestRun::default(),
                 outcome: Err(format!("error: could not read {label}: {e}")),
             };
         }
     };
+    // `--fix` drops the imports nothing references first: it changes the lines the formatting and
+    // the sections below are read from.
+    let mut imports_dropped = false;
+    if fix {
+        let fixed = aipl::codegen::without_unused_imports(&src);
+        if fixed != src {
+            imports_dropped = true;
+            if let Err(e) = std::fs::write(path, &fixed) {
+                return CheckResult {
+                    label: label.to_string(),
+                    formatting: Formatting::Clean,
+                    imports_dropped: false,
+                    run: TestRun::default(),
+                    outcome: Err(format!("error: could not write {label}: {e}")),
+                };
+            }
+            src = fixed;
+        }
+    }
     let mut spec = parts.loads().then(|| spec_of(&src, label));
     let pinned = match &spec {
         Some(Ok(spec)) if sections => sections::pinned_parts(spec),
@@ -1241,6 +1264,7 @@ fn check_path(
     CheckResult {
         label: label.to_string(),
         formatting,
+        imports_dropped,
         run,
         outcome,
     }
@@ -1481,6 +1505,7 @@ fn check_cmd(args: &[String]) -> ExitCode {
                             CheckResult {
                                 label: label.clone(),
                                 formatting: Formatting::Clean,
+                                imports_dropped: false,
                                 run: TestRun::default(),
                                 outcome: Err(format!("error: checking {label} panicked: {why}")),
                             }

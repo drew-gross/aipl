@@ -390,6 +390,8 @@ pub struct CheckResult {
     /// The file's path as the user typed it or as discovery found it.
     pub label: String,
     pub formatting: Formatting,
+    /// Whether `--fix` dropped imports nothing in the file references.
+    pub imports_dropped: bool,
     /// What the file's tests did, `.benchmark` blocks and leak checks included; all zero when it
     /// has none or never compiled.
     pub run: TestRun,
@@ -471,10 +473,16 @@ impl CheckResult {
     /// The whole of what the file reports, in the order every mode prints it: the formatting
     /// line, then [`CheckResult::render`].
     pub fn render_report(&self) -> String {
-        let mut out = self
-            .formatting
-            .line(&self.label)
-            .map_or_else(String::new, |l| l + "\n");
+        let mut out = String::new();
+        if self.imports_dropped {
+            out.push_str(&format!("dropped unused imports from {}\n", self.label));
+        }
+        out.push_str(
+            &self
+                .formatting
+                .line(&self.label)
+                .map_or_else(String::new, |l| l + "\n"),
+        );
         out.push_str(&self.render());
         out
     }
@@ -787,6 +795,7 @@ mod tests {
         CheckResult {
             label: label.to_string(),
             formatting: Formatting::Clean,
+            imports_dropped: false,
             run: TestRun {
                 total,
                 passed: total - failed,

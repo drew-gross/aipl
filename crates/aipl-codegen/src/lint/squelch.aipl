@@ -94,7 +94,7 @@ fn unmatched_marker(self: Span) -> FilledHit {
 
 # The line, counting from 1, of byte offset `position` in `self`; an offset past the end
 # is on the last line.
-fn line_of(self: str, position: u64) -> u64 { self[..position].lines().len() }.test({
+pub fn line_of(self: str, position: u64) -> u64 { self[..position].lines().len() }.test({
     assert("ab\ncd".line_of(0) == 1);
     assert("ab\ncd".line_of(3) == 2);
     assert("ab\ncd".line_of(99) == 2);

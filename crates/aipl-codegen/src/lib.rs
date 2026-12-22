@@ -2307,6 +2307,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./lint/value_or_same_literal.aipl",
     "./lint/assert_some_equal.aipl",
     "./lint/lint.aipl",
+    "./fix_imports.aipl",
     "./parse_and_partial_load.aipl",
     // The loader's first half: every file of a program, read, parsed and scanned for what it
     // imports.
@@ -2408,6 +2409,7 @@ pub const DOGFOOD_ENTRIES: &[&str] = &[
     "load_program",
     "test_fn_name",
     "format_source",
+    "without_unused_imports",
 ];
 
 /// Where the checked-in dogfood IR for the whole of [`DOGFOOD_SOURCE_FILES`]/
@@ -2901,6 +2903,22 @@ pub fn format_source(src: &str, width: usize) -> Result<String, Error> {
                 },
                 Ok(FfiValue::Res(Err(e))) => Err(fmt_error_of(*e)),
                 other => panic!("dogfooded format_source() call: {other:?}"),
+            }
+        })
+    })
+}
+
+/// `src` without the imports nothing in it references: a name dropped from its import's list, an
+/// import left with no name dropped whole — the dogfooded `without_unused_imports`
+/// (`fix_imports.aipl`) via the FFI, which keeps a name on a line carrying `#[allow]` and returns a
+/// source that does not parse unchanged. No native fallback; panics if the engine can't be built or
+/// called.
+pub fn without_unused_imports(src: &str) -> String {
+    stacker::maybe_grow(PARSE_RED_ZONE, PARSE_SEGMENT, || {
+        DOGFOOD_ENGINE.with(|comp| {
+            match comp.call_values("without_unused_imports", &[FfiValue::Str(src.to_string())]) {
+                Ok(FfiValue::Str(out)) => out,
+                other => panic!("dogfooded without_unused_imports() call: {other:?}"),
             }
         })
     })

@@ -369,7 +369,6 @@ bugs:
   disable caching of const functions that return structs containing mutating closures (though maybe we should also ban those, seems like it violates some principles)
   Allow a result to be a dicts value so variant Attempt can go away
   support continue and early exit inside match statements
-  check --fix could format one file while another is reading. Need to make formatting single-threaded or somehing maybe?
   (A) -> T* and ((A) -> T)* meaning the same thing is crazy, thats not how brackets should work
   improve error message for unshimmed effects in tests
   set tracker = params; from inside a shim closure should work
@@ -591,7 +590,6 @@ sets:
 
 parser:
   error if te grammar becomes left recursive and starts blowing the stack
-  implement fix-it suggestions using Expect
   support putting a different name in error messages e.g. "expected a doc comment..." instead of "expected a DocComment..."
   cleanup/remove nest/nest2/nest3
   a bracketed list's separator must be a literal, so the printer can write it back <--- lift this restriction
@@ -607,13 +605,13 @@ parser:
 grammar:
   as_* in grammar.aipl should use as_case().value_or_err or something like that (maybe make a lint for this?)
   maybe can do some sort of recovery even when not using Expect
-  fixit suggestions from expect
   TokenRule's unterminated should move into only the places where it's actually used
   make an ebnf loader as well as dumper
   can `semicolon` 2nd arm be a plain refuse as long it's only used in last position in a OneOf? Maybe an Expect() can be an implicit Refuse for situations like this?
 
 utilities:
-  is_case method for variants, then (needs syntax) is_case can support multiple cases somehow
+  replace_range method for lists/strs that take a list/str, a start, and a replacement str, and replaces with the replacement starting at the start. If the replacement goes beyond the end of the list/str, it stops replacing i.e. the operation is length preserving
+  (needs syntax) is_case can support multiple cases somehow
   set to_array method. We often want don't care about the order. Maybe it can be to_unsorted_array? along with to_ascending_array and to_descending_array maybe?
   dict keys util
   all_ok_or_errors with signature (T!E)[] -> T[]!E[]
@@ -649,10 +647,20 @@ skills:
   make an "add lint" skill that describes how to lint against a reimplementation
   make a "likely reruns" skill that describes when to preemptively run which tests to refill and avoid extra runs of handoff (note: better caching may make this partly unnecessary)
 
+fix:
+  removing unused imports should just be the applied version of the fixeds returned by the unused imports lint
+  implement fix-it suggestions in the parser using Expect
+  check --fix could format one file while another is reading. Need to make formatting single-threaded or something maybe?
+  need an insert import function probably
+  also need more generic code for changing an expr/tree/ast and writing it back
+  automatic addition of imports (assume from builtins by matching name against table's preferred names)
+  subflags paradigm so you can go e.g. check --fix-unused-imports or check --fix --no-fix-format, etc.
+  return fixits in more lints, give subset options for each in --fix
+
 lint:
+  why isn't the "use projection" lint firing on crates/aipl-codegen/src/spreads.aipl:198? elements$kind.map(is_case::<Spread>)
   filter.len -> count_if lint probably no longer necessary with loop fusion and .count(true)
   rendering lints (in shown() and in messages) should use the operator form when it is preferred
-  return fixits in more lints
   max.is_some_and(|m| m == 1) should lint to max == some(1). Also just get rid of is_some_and maybe? x.is_some_and(foo) -> x$foo() == some(true)
   lint against spreading an array literal #{..[1,2,3], 4} is weird
   do linting before lowering template literals to TemplateConcat calls
@@ -758,8 +766,6 @@ lint:
   lint errors should result in aipl check failing but not terminate compilation - it should still finish compiling run tests, and if there are test failures report them in addition to lint failures
   don't count locals toward unused imports lint - if the import can be removed without causing a compile error, it should trigger
   recognize ad-hoc implementations of min/max an request using the function
-  lint fix mode
-    first need an import-insert probably
   "use value_or" lint should recommend value_or even when the arg is expensive, IF the arg has no effects.
   mut out = a; set out.mutating_method(b); foo(out) should just be foo(out.mutating_method(b))
   push_loop_pipeline:
@@ -1080,7 +1086,6 @@ handoff:
   have some progress report type thingy
   maybe: fewer executables per case (reuse instrumented, or test behaviour in JIT). Need to decide if I actually want this.
   handoff should be able to regenerated staged ir artifacts on it's own without a two-stage approach
-  auto-fix unused imports
   do a better job of showing failures when a non-auto-fixable failure is found
   add what JS verification we can to handoff
   fix cargo doc --workspace
