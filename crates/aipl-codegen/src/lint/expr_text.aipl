@@ -26,6 +26,7 @@ import {
     logical_or as ||,
     map,
     not_equal as !=,
+    push,
     starts_with,
 } from builtins;
 import {
@@ -357,13 +358,17 @@ fn is_tight(self: Expr) -> bool {
 fn texts(self: Expr[]) -> str { self$expr_text().join(sep=", ") }
 
 # The text of an argument list: the positional arguments, then the keyword ones.
-fn arguments_text(self: Expr[], kwargs: KeywordArgument[]) -> str {
-    [..self$expr_text(), ..kwargs$keyword_text()].join(sep=", ")
+fn arguments_text(self: Expr[], kwargs: #{str: KeywordArgument}) -> str {
+    mut keywords: str[] = [];
+    for (let name, keyword : kwargs) {
+        set keywords.push(keyword.keyword_text(name));
+    }
+    [..self$expr_text(), ..keywords].join(sep=", ")
 }
 
 # `k=v`, or `k?=v` for the optional a `k?: T` parameter is given as it is.
-fn keyword_text(self: KeywordArgument) -> str {
-    `{self.name}{if (self.forwarded) { "?=" } else { "=" }}{self.value.expr_text()}`
+fn keyword_text(self: KeywordArgument, name: str) -> str {
+    `{name}{if (self.forwarded) { "?=" } else { "=" }}{self.value.expr_text()}`
 }
 
 # The text of a slice bound, which is nothing where the bound is left out.
@@ -381,7 +386,7 @@ fn call_text(self: Call(callee, args, written, method_style, kwargs), type_args:
 fn spelled_call_text(
     self: str,
     args: Expr[],
-    kwargs: KeywordArgument[],
+    kwargs: #{str: KeywordArgument},
     method_style: bool,
     type_args: str,
 ) -> str {
@@ -405,7 +410,7 @@ fn spelled_call_text(
 fn synthesized_call_text(
     self: Callee,
     args: Expr[],
-    kwargs: KeywordArgument[],
+    kwargs: #{str: KeywordArgument},
     type_args: str,
 ) -> str {
     if (self == Builtin(ErrorOf)) {
@@ -438,7 +443,7 @@ fn internal_name(self: Callee) -> str {
 fn plain_call_text(
     self: str,
     args: Expr[],
-    kwargs: KeywordArgument[],
+    kwargs: #{str: KeywordArgument},
     method_style: bool,
     type_args: str,
 ) -> str {

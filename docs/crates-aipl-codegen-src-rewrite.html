@@ -565,7 +565,7 @@
             <a class="anchor" href="#item-rewrite_call">rewrite_call</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn rewrite_call(name: str, args: Expr[], kwargs: KeywordArgument[], method_style: bool, r: Resolve, locals: #{str}) -&#62; ExprKind</code></pre>
+          <pre class="signature"><code>fn rewrite_call(name: str, args: Expr[], kwargs: #{str: KeywordArgument}, method_style: bool, r: Resolve, locals: #{str}) -&#62; ExprKind</code></pre>
 
           <div class="doc"><p>A call to <code>name</code>, written in the file.</p></div>
 

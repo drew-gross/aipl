@@ -609,14 +609,14 @@
 
 
 
-        <section class="item" id="item-resolved_keyword">
+        <section class="item" id="item-resolved_keywords">
           <h3>
-            <a class="anchor" href="#item-resolved_keyword">resolved_keyword</a>
+            <a class="anchor" href="#item-resolved_keywords">resolved_keywords</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn resolved_keyword(self: KeywordArgument, imported: #{str: Callee}, locals: #{str}) -&#62; ResolvedKeyword</code></pre>
+          <pre class="signature"><code>fn resolved_keywords(self: #{str: KeywordArgument}, imported: #{str: Callee}, locals: #{str}) -&#62; #{str: ResolvedKeyword}</code></pre>
 
-          <div class="doc"><p><code>self</code> with its value resolved.</p></div>
+          <div class="doc"><p><code>self</code> with each keyword's value resolved.</p></div>
 
 
 

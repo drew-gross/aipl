@@ -116,7 +116,6 @@ benchmark:
 
 misc cleanup:
   keywords_expanded should accept the parsed builtin signatures
-  switch kwargs to #{str: arg} and do duplicate detection in lowering
   expand_call_args' "no positional after keyword" check should return inside the "if is case KwArg"
   is builtin_keyword_infos actually used anywhere?
   merge has() and contains()

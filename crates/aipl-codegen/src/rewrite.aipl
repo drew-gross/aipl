@@ -739,7 +739,7 @@ fn rewrite_capture(self: Capture, r: Resolve, locals: #{str}) -> Capture {
 fn rewrite_call(
     name: str,
     args: Expr[],
-    kwargs: KeywordArgument[],
+    kwargs: #{str: KeywordArgument},
     method_style: bool,
     r: Resolve,
     locals: #{str},

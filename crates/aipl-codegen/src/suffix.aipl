@@ -33,8 +33,13 @@ import { SuperType, Unit as UnitTy } from "./ty.aipl";
 # syntax for their fields.
 pub variant Suffix =
     | Field(SpanStr)
-    | Method(name: SpanStr, args: Expr[], kwargs: KeywordArgument[] = [])
-    | MethodTyped(name: SpanStr, tys: SuperType[], args: Expr[], kwargs: KeywordArgument[] = [])
+    | Method(name: SpanStr, args: Expr[], kwargs: #{str: KeywordArgument} = #{})
+    | MethodTyped(
+        name: SpanStr,
+        tys: SuperType[],
+        args: Expr[],
+        kwargs: #{str: KeywordArgument} = #{}
+    )
     | Index(Expr)
     | Index2(Expr, Expr)
     | SliceFrom(Expr)
@@ -42,7 +47,12 @@ pub variant Suffix =
     | Try
     | ErrorOf
     | MapField(SpanStr)
-    | MapMethod(name: SpanStr, tys: SuperType[], args: Expr[], kwargs: KeywordArgument[] = [])
+    | MapMethod(
+        name: SpanStr,
+        tys: SuperType[],
+        args: Expr[],
+        kwargs: #{str: KeywordArgument} = #{}
+    )
 
 # One postfix step, given the receiver it applies to. A method call folds the
 # receiver in as `args[0]` and flags the method form, so `recv.f(a)` is stored

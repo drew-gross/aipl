@@ -77,16 +77,16 @@
 
             </li>
 
-            <li id="item-Keyword"><code>Keyword(KeywordNode)</code>
+            <li id="item-Keyword"><code>Keyword(name: str, argument: KeywordNode)</code>
 
               <div class="doc"><p>One <code>k = v</code> of an argument list, before the list it belongs to is known.</p></div>
 
 
             </li>
 
-            <li id="item-Arguments"><code>Arguments(ExprNode[], KeywordNode[])</code>
+            <li id="item-Arguments"><code>Arguments(ExprNode[], #{str: KeywordNode})</code>
 
-              <div class="doc"><p>An argument list as written: the positional arguments, then the keyword ones. The grammar shares the list between calls, array literals and array patterns, and only a call may carry keywords.</p></div>
+              <div class="doc"><p>An argument list as written: the positional arguments, then the keyword ones by name. The grammar shares the list between calls, array literals and array patterns, and only a call may carry keywords.</p></div>
 
 
             </li>

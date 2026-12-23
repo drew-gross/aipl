@@ -2463,7 +2463,7 @@ impl Pinner<'_> {
     }
 
     /// Whether what `e` is shows it holds no case `c` anywhere: a constructor of another case,
-    /// or a struct literal, whose every part is clean in turn.
+    /// or a struct, set or dictionary literal, whose every part is clean in turn.
     fn shows_throughout(&self, e: &TExpr<It>, c: &str) -> bool {
         match &e.kind {
             TExprKind::Call { callee, args, .. } => match self.constructed_case(e) {
@@ -2473,6 +2473,12 @@ impl Pinner<'_> {
                 None => self.call_keeps_clean(callee, args, c),
             },
             TExprKind::Construct(_, inits) => inits.iter().all(|i| self.clean_of(&i.value, c)),
+            // A set or dictionary written out holds a case only in an element, key or value it
+            // names, so an empty `#{}` (a set until its position says it is a dict) holds none.
+            TExprKind::SetLit(items, _) => items.iter().all(|item| self.clean_of(item, c)),
+            TExprKind::DictLit(pairs) => pairs
+                .iter()
+                .all(|(key, value)| self.clean_of(key, c) && self.clean_of(value, c)),
             // A case with no payload.
             TExprKind::Ident(_) => self
                 .constructed_case(e)

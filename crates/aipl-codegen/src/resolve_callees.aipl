@@ -22,6 +22,7 @@ import {
     filter,
     first,
     get,
+    insert_key,
     is_some,
     join,
     logical_not as !,
@@ -453,14 +454,14 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: #{str}) -> Re
             args$resolved(imported, locals),
             name=name,
             method_style=method_style,
-            kwargs=kwargs$resolved_keyword(imported, locals),
+            kwargs=kwargs.resolved_keywords(imported, locals),
         ),
         UnresolvedCall(name, args, method_style, kwargs) => Call(
             callee_of(name, imported, locals),
             args$resolved(imported, locals),
             name=some(name),
             method_style=method_style,
-            kwargs=kwargs$resolved_keyword(imported, locals),
+            kwargs=kwargs.resolved_keywords(imported, locals),
         ),
         If(cond, then_branch, else_branch) => If(
             cond.resolved(imported, locals),
@@ -565,7 +566,7 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: #{str}) -> Re
             args.map(|arguments| arguments$resolved(imported, locals)),
             type_args=type_args,
             step=step,
-            kwargs=kwargs$resolved_keyword(imported, locals),
+            kwargs=kwargs.resolved_keywords(imported, locals),
         ),
         ProviderShim(provider, args, body) => ProviderShim(
             provider,
@@ -595,12 +596,21 @@ fn resolved_init(self: FieldInit, imported: #{str: Callee}, locals: #{str}) -> R
     FieldInit { ..self, value: self.value.resolved(imported, locals) }
 }
 
-# `self` with its value resolved.
-fn resolved_keyword(
-    self: KeywordArgument,
+# `self` with each keyword's value resolved.
+fn resolved_keywords(
+    self: #{str: KeywordArgument},
     imported: #{str: Callee},
     locals: #{str},
-) -> ResolvedKeyword { KeywordArgument { ..self, value: self.value.resolved(imported, locals) } }
+) -> #{str: ResolvedKeyword} {
+    mut keywords: #{str: ResolvedKeyword} = #{};
+    for (let name, keyword : self) {
+        set keywords.insert_key(
+            name,
+            KeywordArgument { ..keyword, value: keyword.value.resolved(imported, locals) },
+        );
+    }
+    keywords
+}
 
 # `self` with its body resolved where the names its pattern binds are in scope.
 fn resolved_arm(self: MatchArm, imported: #{str: Callee}, locals: #{str}) -> ResolvedMatchArm {

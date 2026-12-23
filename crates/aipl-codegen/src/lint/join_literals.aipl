@@ -14,11 +14,12 @@ import {
     drop_first,
     equal as ==,
     first,
+    get,
     is_empty,
+    len,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
 } from builtins;
 import { Builtin, Join, TemplateConcat } from "../builtin_table.aipl";
@@ -38,10 +39,11 @@ fn is_text_literal(self: Expr) -> bool {
 # Whether `self` and `kwargs`, the arguments of a `join` after its receiver, put a literal or
 # nothing between the elements: any positional argument is a literal, and the only keyword given is
 # a literal `sep`.
-fn is_literal_separator(self: Expr[], kwargs: KeywordArgument[]) -> bool {
-    self$is_text_literal().all() && kwargs
-        .map(|KeywordArgument { name, value }| name == "sep" && value.is_text_literal())
-        .all()
+fn is_literal_separator(self: Expr[], kwargs: #{str: KeywordArgument}) -> bool {
+    self$is_text_literal().all() && match (kwargs.get("sep")) {
+        some(KeywordArgument { value }) => kwargs.len() == 1 && value.is_text_literal(),
+        none => kwargs.is_empty(),
+    }
 }
 
 # The hit for the call `self`, when it joins a list of literals.

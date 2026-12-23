@@ -40,6 +40,7 @@ import {
     reverse,
     split,
     value_or,
+    values,
     wrapping_add as +,
     wrapping_increment as ++,
     wrapping_sub as -,
@@ -574,20 +575,17 @@ fn expanded_call(
             set current = after;
         };
     }
-    mut done_kwargs: KeywordArgument[] = [];
-    for (let i, keyword : kwargs) {
-        let (value, after) = keyword.value.expanded(
-            locals,
-            context,
-            current,
-            Under(args.len() + i, at),
-        )?;
-        set done_kwargs.push(KeywordArgument { ..keyword, value });
+    mut done_kwargs: #{str: KeywordArgument} = #{};
+    mut position = args.len();
+    for (let name, keyword : kwargs) {
+        let (value, after) = keyword.value.expanded(locals, context, current, Under(position, at))?;
+        set done_kwargs.insert_key(name, KeywordArgument { ..keyword, value });
         set current = after;
+        set position++;
     }
     // A call through a function-typed local: a function type has no keyword parameters.
     if (callee.is_case::<Local>()) {
-        if (let some(KeywordArgument { span }) = done_kwargs.first()) {
+        if (let some(KeywordArgument { span }) = done_kwargs.values().first()) {
             return err(Refusal {
                 message: `"{function}" is a function value, and a function value takes no keyword arguments`,
                 span,

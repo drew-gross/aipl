@@ -12,6 +12,7 @@ import {
     filter,
     find_if,
     first,
+    insert_key,
     is_empty,
     is_nonempty,
     is_some,
@@ -27,6 +28,7 @@ import {
     not_equal as !=,
     push,
     value_or,
+    values,
     wrapping_add as +,
     wrapping_increment as ++,
     wrapping_mul as *,
@@ -143,9 +145,10 @@ pub struct LambdaParam {
 pub struct Capture { name: str, init: Expr?, span: Span }
 
 # One keyword argument of a call, `k = v`, or `k?= v` when `forwarded`: the optional the caller
-# already holds, passed to a `k?: T` parameter as it is. `span` is the whole argument and
-# `name_span` the name alone, which is what the language server renames.
-pub struct KeywordArgument { name: str, value: Expr, forwarded: bool, span: Span, name_span: Span }
+# already holds, passed to a `k?: T` parameter as it is. A call holds its keyword arguments by
+# name, so a name is given once. `span` is the whole argument and `name_span` the name alone,
+# which is what the language server renames.
+pub struct KeywordArgument { value: Expr, forwarded: bool, span: Span, name_span: Span }
 
 # The name of the parameter `self` lowers to: see `name_at`.
 pub fn synthesized_name(self: LambdaParam) -> str { self.binding.name_at(self.span) }.test({
@@ -313,14 +316,15 @@ pub variant ExprKind =
     # function needs to be linked under is made from the callee where it is needed, not recorded
     # on the call. `method_style` is `recv.f(a)` rather than `f(recv, a)`, as below.
     #
-    # `kwargs` are the keyword arguments the call was written with, after the positional ones. The
-    # expansion in `expand_keywords.aipl` makes them positional, so no call after it has any.
+    # `kwargs` are the keyword arguments the call was written with, by name, after the positional
+    # ones. The expansion in `expand_keywords.aipl` makes them positional, so no call after it has
+    # any.
     | Call(
         callee: Callee,
         args: Expr[],
         name: str? = none,
         method_style: bool = false,
-        kwargs: KeywordArgument[] = []
+        kwargs: #{str: KeywordArgument} = #{}
     )
     | If(Expr, Expr, Expr)
     | Construct(str, FieldInit[])
@@ -413,7 +417,7 @@ pub variant ExprKind =
         args: Expr[]?,
         type_args: SuperType[] = [],
         step: BuiltinTag? = none,
-        kwargs: KeywordArgument[] = []
+        kwargs: #{str: KeywordArgument} = #{}
     )
     # The `{e}` of a template, as written, so the lints see an interpolation rather than the
     # `__template_interp` call (`to_str` under another name) it means; `desugar.aipl` lowers it
@@ -438,7 +442,12 @@ pub variant ExprKind =
     | UnresolvedName(name: str)
     # A call a file wrote, `f(a)` or `a.f()`, before `resolve_callees.aipl` decides what `name` is
     # to and rewrites it to a `Call` that says so. `method_style` is as `Call`'s is.
-    | UnresolvedCall(name: str, args: Expr[], method_style: bool, kwargs: KeywordArgument[] = [])
+    | UnresolvedCall(
+        name: str,
+        args: Expr[],
+        method_style: bool,
+        kwargs: #{str: KeywordArgument} = #{}
+    )
 
 # What a `let`, a `for` or a parameter binds a value to, as written. A plain name
 # is the simplest binding; the rest take the value apart. A tuple's slots are its
@@ -707,8 +716,7 @@ pub fn show_expr(self: Expr) -> str {
             three,
         )).show_expr() == "|x: i64| 3",
     );
-    fn keyword(name: str, value: Expr, forwarded: bool) -> KeywordArgument {
-        name,
+    fn keyword(value: Expr, forwarded: bool) -> KeywordArgument {
         value,
         forwarded,
         span: 0..0,
@@ -719,7 +727,7 @@ pub fn show_expr(self: Expr) -> str {
             "f",
             [three],
             false,
-            kwargs=[keyword("sep", three, false)],
+            kwargs=#{"sep": keyword(three, false)},
         )).show_expr() == "f(3, sep=3)",
     );
     assert(
@@ -727,7 +735,7 @@ pub fn show_expr(self: Expr) -> str {
             "f",
             [ident("xs")],
             true,
-            kwargs=[keyword("sep", ident("o"), true)],
+            kwargs=#{"sep": keyword(ident("o"), true)},
         )).show_expr() == "xs.f(sep?=o)",
     );
     assert(expr(Projection(ident("xs"), "f", some([three]))).show_expr() == "xs$f(3)");
@@ -921,7 +929,7 @@ fn shown(self: str?, callee: Callee) -> str { self.value_or(`<{callee.arm_name()
 fn show_call(
     name: str,
     args: Expr[],
-    kwargs: KeywordArgument[],
+    kwargs: #{str: KeywordArgument},
     method_style: bool,
     is_template: bool,
     written: str,
@@ -958,16 +966,20 @@ fn show_call(
 }
 
 # The text of an argument list: the positional arguments, then the keyword ones.
-fn show_arguments(args: Expr[], kwargs: KeywordArgument[]) -> str {
-    [..args$show_expr(), ..kwargs$show_keyword()].join(sep=", ")
+fn show_arguments(args: Expr[], kwargs: #{str: KeywordArgument}) -> str {
+    mut keywords: str[] = [];
+    for (let name, keyword : kwargs) {
+        set keywords.push(keyword.show_keyword(name));
+    }
+    [..args$show_expr(), ..keywords].join(sep=", ")
 }
 
 # `k=v`, or `k?=v` for the optional a `k?: T` parameter is given as it is.
-fn show_keyword(self: KeywordArgument) -> str {
+fn show_keyword(self: KeywordArgument, name: str) -> str {
     if (self.forwarded) {
-        `{self.name}?={self.value.show_expr()}`
+        `{name}?={self.value.show_expr()}`
     } else {
-        `{self.name}={self.value.show_expr()}`
+        `{name}={self.value.show_expr()}`
     }
 }
 
@@ -1035,12 +1047,12 @@ fn wrap(e: Expr) -> Expr { expr(Try(e)) }
 
 # The keyword arguments `self` was written with: a call's or a projection's, and none for any other
 # node.
-fn written_keywords(self: ExprKind) -> KeywordArgument[] {
+fn written_keywords(self: ExprKind) -> #{str: KeywordArgument} {
     match (self) {
         Call(_, _, _, _, kwargs)
         | UnresolvedCall(_, _, _, kwargs)
         | Projection(_, _, _, _, _, kwargs) => kwargs,
-        _ => [],
+        _ => #{},
     }
 }
 
@@ -1060,9 +1072,12 @@ pub fn mapped<X: cases>(
     // What a closure builds is typed as written, without the refinement it is held to
     // here, so the arms that rebuild a list fill it with a loop whose elements are declared
     // with it.
-    mut keywords: (KeywordArgument without X throughout)[] = [];
-    for (let KeywordArgument { name, value, forwarded, span, name_span } : kind.written_keywords()) {
-        set keywords.push(KeywordArgument { name, value: f(value), forwarded, span, name_span });
+    mut keywords: #{str: (KeywordArgument without X throughout)} = #{};
+    for (let name, KeywordArgument { value, forwarded, span, name_span } : kind.written_keywords()) {
+        set keywords.insert_key(
+            name,
+            KeywordArgument { value: f(value), forwarded, span, name_span },
+        );
     }
     match (kind) {
         Num(n) => Num(n),
@@ -1289,14 +1304,14 @@ pub fn subexprs(self: Expr) -> Expr[] {
         | Continue => [],
         Call(_, args, _, _, kwargs) | UnresolvedCall(_, args, _, kwargs) => [
             ..args,
-            ..kwargs$value,
+            ..kwargs.values()$value,
         ],
         ArrayLit(args) | SetLit(args, _) | TupleLit(args) => args,
         ProviderShim(_, args, body) => [..args, body],
         Projection(receiver, _, args, _, _, kwargs) => [
             receiver,
             ..args.value_or([]),
-            ..kwargs$value,
+            ..kwargs.values()$value,
         ],
         Range(start, end) => [start, end],
         Field(x, _)
@@ -1348,21 +1363,31 @@ pub fn subexprs(self: Expr) -> Expr[] {
     ]);
 })
 
-# `self` with each arm's body replaced by the child at `first` and after in `children`.
 # `self` with `f` applied to each keyword's value, and nothing else changed.
-pub fn mapped_values(self: KeywordArgument[], f: (Expr) -> Expr) -> KeywordArgument[] {
-    self.map(|keyword| KeywordArgument { ..keyword, value: f(keyword.value) })
-}
-
-# `self` with each keyword's value replaced by the next of `values`, in order.
-fn with_values(self: KeywordArgument[], values: Expr[]) -> KeywordArgument[] {
-    mut keywords: KeywordArgument[] = [];
-    for (let i, keyword : self) {
-        set keywords.push(KeywordArgument { ..keyword, value: values[i].value_or(keyword.value) });
+pub fn mapped_values(self: #{str: KeywordArgument}, f: (Expr) -> Expr) -> #{str: KeywordArgument} {
+    mut keywords: #{str: KeywordArgument} = #{};
+    for (let name, keyword : self) {
+        set keywords.insert_key(name, KeywordArgument { ..keyword, value: f(keyword.value) });
     }
     keywords
 }
 
+# `self` with each keyword's value replaced by the next of `values`, in the order `values()` gives
+# them: the inverse of `kwargs.values()$value`.
+fn with_values(self: #{str: KeywordArgument}, values: Expr[]) -> #{str: KeywordArgument} {
+    mut keywords: #{str: KeywordArgument} = #{};
+    mut position: u64 = 0;
+    for (let name, keyword : self) {
+        set keywords.insert_key(
+            name,
+            KeywordArgument { ..keyword, value: values[position].value_or(keyword.value) },
+        );
+        set position++;
+    }
+    keywords
+}
+
+# `self` with each arm's body replaced by the child at `first` and after in `children`.
 fn with_bodies(self: MatchArm[], children: Expr[], first: u64) -> MatchArm[] {
     mut arms: MatchArm[] = [];
     for (let i, arm : self) {

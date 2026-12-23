@@ -1739,8 +1739,8 @@ impl TypeDef {
 /// an argument (built by [`ffi_arg_abi`]), to any nesting depth — a `Note[]` of
 /// `{ message: str, span: Span }` goes in as readily as it comes out. The
 /// exceptions are a *recursive* (boxed) type, which the host has no way to
-/// allocate; a **dict**, which goes *in* ([`FfiValue::Dict`]) but does not come
-/// back; and a set, which does neither.
+/// allocate; a **dict**, which comes back only inside a larger value; and a set,
+/// which does neither.
 #[derive(Debug, Clone, PartialEq)]
 pub enum FfiValue {
     /// A scalar AIPL value at its `i64` ABI.
@@ -1774,11 +1774,11 @@ pub enum FfiValue {
     /// the dict should hold them. A later entry for a key already given replaces
     /// it, which is the rule a `#{k: v, ..}` literal follows.
     ///
-    /// Arguments only. A dict is an array block of `[key][value]` pairs, so
-    /// building one is [`build_borrowed_array`]'s job with the pair as the
-    /// element — but *reading* one back would have to hand the host a key order
-    /// nothing promises, so the return direction stays refused until there is a
-    /// reason to decide what it means.
+    /// A dict is an array block of `[key][value]` pairs, so building one is
+    /// [`build_borrowed_array`]'s job with the pair as the element. Read back, it
+    /// is its entries in the order the block holds them, which is insertion
+    /// order but not a promise the language makes. It is read only as a part of a
+    /// larger value, never as a return value of its own.
     Dict(Vec<(FfiValue, FfiValue)>),
 }
 
@@ -5884,6 +5884,17 @@ fn check_ffi_return(
     ty: &ConcreteType,
     structs: &HashMap<String, TypeDef>,
 ) -> Result<(), Error> {
+    // A dict marshals out as a part of a larger value (a struct field, a payload, an array
+    // element); returned by itself it has no reader, because it comes back through a hidden
+    // pointer like an array and only the arrays are read that way.
+    if matches!(ty, ConcreteType::Dict(_, _)) {
+        return Err(Error::msg(format!(
+            "fn {name:?} returns {}; the FFI reads a dict only inside a struct, a variant or an \
+             array, not as a return value of its own — return a struct holding it, or its \
+             entries as an array of pairs",
+            type_name(ty)
+        )));
+    }
     check_ffi_return_seen(name, ty, structs, &mut HashSet::new())
 }
 
@@ -5921,19 +5932,14 @@ fn check_ffi_return_seen(
         // whose element is a scalar — is read specially (str-shaped) but validates
         // the same way.
         ConcreteType::Array(elem) => check_ffi_return_seen(name, elem, structs, seen),
-        // A dict is the one type that marshals in only one direction: the host
-        // can build one (`FfiValue::Dict`) because the entries it gives *are* the
-        // order the dict should hold, but reading one back would mean handing the
-        // host a key order nothing promises. Said here rather than left to the
-        // catch-all below, because "not supported" is the wrong story: it is
-        // supported, one way.
-        ConcreteType::Dict(_, _) => Err(Error::msg(format!(
-            "fn {name:?} returns {}; the FFI can pass a dict *in* (its entries are the \
-             order it should hold) but not back out — a dict's key order is not \
-             promised, so there is nothing to hand the host. Return its entries as an \
-             array of pairs instead",
-            type_name(ty)
-        ))),
+        // A dict marshals if its key and value types do. It comes back as its
+        // entries in the order the runtime holds them, which is insertion order; the
+        // language does not promise that order, so a host reads the entries as a
+        // sequence and must not depend on it.
+        ConcreteType::Dict(key, val) => {
+            check_ffi_return_seen(name, key, structs, seen)?;
+            check_ffi_return_seen(name, val, structs, seen)
+        }
         ConcreteType::Named(n) => {
             if !seen.insert(n.clone()) {
                 return Ok(());
@@ -6581,6 +6587,9 @@ unsafe fn read_ffi_borrowed(
             FfiValue::Array(text.chars().map(|c| FfiValue::Int(c as i64)).collect())
         }
         ConcreteType::Array(elem) => unsafe { read_ffi_array_at(abi, at, elem, owned, structs) },
+        ConcreteType::Dict(key, val) => unsafe {
+            read_ffi_dict_at(abi, at, key, val, owned, structs)
+        },
         _ if is_str_repr(ty) => {
             // The value *is* the 24 bytes at `at`.
             let value = unsafe { core::ptr::read(at as *const str24::Str) };
@@ -6700,6 +6709,50 @@ unsafe fn read_ffi_array_at(
         aipl_array_dec(value.block);
     }
     FfiValue::Array(out)
+}
+
+/// Read the dict value stored at `at` (key type `key`, value type `val`) into an
+/// [`FfiValue::Dict`] of its entries in the order the pair block holds them. The
+/// value is the same three words an array is, over `[key][value]` pairs strided as
+/// [`build_borrowed_dict`] writes them, so it is read the way
+/// [`read_ffi_array_at`] reads an array. Keys and values are read by borrowing, as
+/// array elements are.
+///
+/// SAFETY: `at` must hold a valid dict value for `abi`.
+unsafe fn read_ffi_dict_at(
+    abi: Abi,
+    at: *const u8,
+    key: &ConcreteType,
+    val: &ConcreteType,
+    owned: bool,
+    structs: &HashMap<String, TypeDef>,
+) -> FfiValue {
+    let value = unsafe { *(at as *const arr24::ArrValue) };
+    let key_size = dict_key_size(key, structs) as usize;
+    let val_size = elem_size_of(val, structs) as usize;
+    let stride = dict_pair_size(key, val, structs).max(8) as usize;
+    let entry = |pair: *const u8| unsafe {
+        (
+            read_ffi_array_elem(abi, pair, key, key_size, structs),
+            read_ffi_array_elem(abi, pair.add(key_size), val, val_size, structs),
+        )
+    };
+    let entries = if value.is_inline() {
+        (0..value.inline_len())
+            .map(|i| entry(unsafe { at.add(i * stride) }))
+            .collect()
+    } else {
+        let n = value.run_len();
+        let reversed = value.is_reversed();
+        (0..n)
+            .map(|i| if reversed { n - 1 - i } else { i })
+            .map(|i| entry(unsafe { value.data.add(i * stride) }))
+            .collect()
+    };
+    if owned && !value.is_inline() {
+        aipl_array_dec(value.block);
+    }
+    FfiValue::Dict(entries)
 }
 
 /// Read a flattened optional of type `ty` into an [`FfiValue::Opt`]. The layout

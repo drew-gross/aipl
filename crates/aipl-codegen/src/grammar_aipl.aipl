@@ -59,6 +59,7 @@ import {
     all,
     any,
     contains,
+    contains_key,
     count,
     count_while,
     drop_first,
@@ -73,6 +74,7 @@ import {
     first,
     fold,
     greater_than as >,
+    insert_key,
     int_parse,
     is_case,
     is_digit,
@@ -102,6 +104,7 @@ import {
     try_map,
     value_or,
     value_or_err,
+    values,
     wrapping_add as +,
     wrapping_add_assign as +=,
     wrapping_decrement as --,
@@ -1661,7 +1664,7 @@ fn as_expr(self: Ast) -> Expr!ParseError {
 fn as_exprs(self: Ast) -> Expr[]!ParseError {
     if (let AExprs(es) = self) { return ok(es); };
     if (let AArguments(es, keywords) = self) {
-        if (let some(keyword) = keywords.first()) {
+        if (let some(keyword) = keywords.values().first()) {
             return err(ParseError {
                 message: "a keyword argument is only valid in a function call's arguments",
                 span: keyword.span,
@@ -1673,7 +1676,7 @@ fn as_exprs(self: Ast) -> Expr[]!ParseError {
 }
 
 # An argument list with the keyword arguments kept apart: what a call is built from.
-fn as_arguments(self: Ast) -> (Expr[], KeywordArgument[])!ParseError {
+fn as_arguments(self: Ast) -> (Expr[], #{str: KeywordArgument})!ParseError {
     if (let AArguments(es, keywords) = self) { return ok((es, keywords)); };
     err(wrong_kind("an argument list", self))
 }
@@ -1769,7 +1772,7 @@ fn lower_postfix(src: str, Parts { children }, kids: Ast[]) -> Ast!ParseError {
 # What follows a callee's name in `name::<A, B>(args)`: the types between the
 # angles and then the argument list. They arrive as the call's children in that
 # order, the arguments last.
-struct TypedCall { tys: SuperType[], args: Expr[], kwargs: KeywordArgument[] }
+struct TypedCall { tys: SuperType[], args: Expr[], kwargs: #{str: KeywordArgument} }
 
 fn typed_call(kids: Ast[], sp: Span) -> TypedCall!ParseError {
     let last = kids
@@ -2282,16 +2285,23 @@ fn concat_call(a: Expr, b: Expr) -> Expr {
 }
 
 # `args` — the comma-separated list every call, array literal and array pattern
-# is built on: the positional arguments, then the keyword ones. A positional argument
-# after a keyword one is refused here, so a call never holds the two out of order.
+# is built on: the positional arguments, then the keyword ones by name. A positional argument
+# after a keyword one is refused here, so a call never holds the two out of order, and so is a
+# keyword given twice.
 # Only a call takes the keyword ones (`as_arguments`); anything else reads `as_exprs`,
 # which refuses them.
 fn lower_args(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     mut positional: Expr[] = [];
-    mut keywords: KeywordArgument[] = [];
+    mut keywords: #{str: KeywordArgument} = #{};
     for (let kid : kids) {
-        if (let AKeyword(keyword) = kid) {
-            set keywords.push(keyword);
+        if (let AKeyword(name, keyword) = kid) {
+            if (keywords.contains_key(name)) {
+                return err(ParseError {
+                    message: `duplicate keyword argument "{name}"`,
+                    span: keyword.span,
+                });
+            };
+            set keywords.insert_key(name, keyword);
         } else {
             let argument = kid.as_expr()?;
             if (keywords.is_nonempty()) {
@@ -2357,13 +2367,10 @@ fn kw_arg(
         .slot_span()
         .value_or_err(ParseError { message: "a keyword argument has no name", span: sp })?;
     let span = join_spans(name_span, v.span);
-    ok(AKeyword(KeywordArgument {
-        name: name.slot_text(src),
-        value: v,
-        forwarded: implicit_some,
-        span,
-        name_span,
-    }))
+    ok(AKeyword(
+        name.slot_text(src),
+        KeywordArgument { value: v, forwarded: implicit_some, span, name_span },
+    ))
 }
 
 # `op_value` — an operator passed as a value (`apply(2, 3, +)`) is a binary
@@ -5331,6 +5338,7 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
     assert(expr_dump("xs.f(k=2, l?=o)") == "xs.f(k=2, l?=o)");
     assert(expr_dump("f::<A>(k=2)") == "f::<A>(k=2)");
     assert(expr_dump("f(k=2, 1)") == "error: positional argument after a keyword argument");
+    assert(expr_dump("f(k=2, l=3, k=4)") == `error: duplicate keyword argument "k"`);
     assert(
         expr_dump(
             "[k=2]",

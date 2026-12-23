@@ -65,7 +65,7 @@
             <a class="anchor" href="#item-is_literal_separator">is_literal_separator</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn is_literal_separator(self: Expr[], kwargs: KeywordArgument[]) -&#62; bool</code></pre>
+          <pre class="signature"><code>fn is_literal_separator(self: Expr[], kwargs: #{str: KeywordArgument}) -&#62; bool</code></pre>
 
           <div class="doc"><p>Whether <code>self</code> and <code>kwargs</code>, the arguments of a <code>join</code> after its receiver, put a literal or nothing between the elements: any positional argument is a literal, and the only keyword given is a literal <code>sep</code>.</p></div>
 

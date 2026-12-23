@@ -85,11 +85,11 @@ pub variant Ast =
     | Expr(ExprNode)
     | Exprs(ExprNode[])
     # One `k = v` of an argument list, before the list it belongs to is known.
-    | Keyword(KeywordNode)
-    # An argument list as written: the positional arguments, then the keyword ones. The grammar
-    # shares the list between calls, array literals and array patterns, and only a call may carry
-    # keywords.
-    | Arguments(ExprNode[], KeywordNode[])
+    | Keyword(name: str, argument: KeywordNode)
+    # An argument list as written: the positional arguments, then the keyword ones by name. The
+    # grammar shares the list between calls, array literals and array patterns, and only a call may
+    # carry keywords.
+    | Arguments(ExprNode[], #{str: KeywordNode})
     | Suffix(SuffixNode)
     | FieldInit(FieldInitNode)
     | LambdaParam(LambdaParamNode)

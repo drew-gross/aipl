@@ -380,6 +380,58 @@ pub fn toks() -> Tok[] {
 }
 
 #[test]
+fn call_values_marshals_a_dict_inside_a_struct_return() {
+    // A dict comes back as its entries, in the order the runtime holds them, when it is a
+    // field of a struct (as the keyword arguments of a call are in the compiler's own tree).
+    // Insertion order is what the runtime keeps, and the host reads the entries as a sequence.
+    let src = "\
+import { insert_key } from builtins;
+struct Bag { label: str, counts: #{str: i64} }
+pub fn bag() -> Bag {
+    mut counts: #{str: i64} = #{};
+    set counts.insert_key(\"zeta\", 3);
+    set counts.insert_key(\"alpha\", 1);
+    Bag { label: \"letters\", counts }
+}
+pub fn empty_bag() -> Bag { label: \"none\", counts: #{} }";
+    let e = Engine::compile(src, &["bag", "empty_bag"]).unwrap();
+    use aipl::FfiValue::{Dict, Int, Str, Struct};
+
+    assert_eq!(
+        e.call_values("bag", &[]).unwrap(),
+        Struct(vec![
+            ("label".into(), Str("letters".into())),
+            (
+                "counts".into(),
+                Dict(vec![
+                    (Str("zeta".into()), Int(3)),
+                    (Str("alpha".into()), Int(1))
+                ])
+            ),
+        ])
+    );
+    assert_eq!(
+        e.call_values("empty_bag", &[]).unwrap(),
+        Struct(vec![
+            ("label".into(), Str("none".into())),
+            ("counts".into(), Dict(vec![])),
+        ])
+    );
+}
+
+#[test]
+fn call_values_rejects_a_dict_returned_by_itself() {
+    // A dict is read only as a part of a larger value, so a function that returns one is told so.
+    let src = "pub fn counts() -> #{str: i64} { #{\"a\": 1} }";
+    let e = Engine::compile(src, &["counts"]).unwrap();
+    let message = e.call_values("counts", &[]).unwrap_err().to_string();
+    assert!(
+        message.contains("inside a struct, a variant or an array"),
+        "{message}"
+    );
+}
+
+#[test]
 fn call_values_rejects_unmarshalable_return() {
     // A type the FFI still can't marshal (a set) is rejected with a clear error.
     let src = "pub fn make_set() -> #{i64} { #{1, 2, 3} }";
