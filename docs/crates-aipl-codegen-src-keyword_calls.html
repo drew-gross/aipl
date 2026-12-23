@@ -37,29 +37,14 @@
 
 
 
-        <section class="item" id="item-Supply">
+        <section class="item" id="item-made_name">
           <h3>
-            <a class="anchor" href="#item-Supply">Supply</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct Supply</code></pre>
-
-          <div class="doc"><p>The numbers the names this pass invents are made from. Each name is made from the next one, so no two are alike anywhere a supply is passed along.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-fresh">
-          <h3>
-            <a class="anchor" href="#item-fresh">fresh</a>
+            <a class="anchor" href="#item-made_name">made_name</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn fresh(self: Supply, stem: str) -&#62; (str, Supply)</code></pre>
+          <pre class="signature"><code>pub fn made_name(stem: str, at: Position, slot: str) -&#62; str</code></pre>
 
-          <div class="doc"><p>A name made from <code>stem</code> and the supply's next number, and the supply after it. <code>$</code> is no part of a name a file can write, so the name cannot be one a file wrote.</p></div>
+          <div class="doc"><p>A name for a binding this pass makes at the call standing at <code>at</code>, which <code>slot</code> tells from the others made there. <code>$</code> is no part of a name a file can write, so the name cannot be one a file wrote, and two calls are never at the same place.</p></div>
 
 
 
@@ -104,7 +89,7 @@
           </h3>
           <pre class="signature"><code>struct Expanded</code></pre>
 
-          <div class="doc"><p>One call's expansion: its arguments, positional now; the bindings to wrap around the call, outermost first; the keyword names written; and the supply after the names made.</p></div>
+          <div class="doc"><p>One call's expansion: its arguments, positional now; the bindings to wrap around the call, outermost first; and the keyword names written.</p></div>
 
 
 
@@ -132,7 +117,7 @@
             <a class="anchor" href="#item-expand_call_args">expand_call_args</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn expand_call_args(function: str, info: KeywordInfo?, args: Expr[], span: Span, defaults: Expr[], supply: Supply) -&#62; Expanded!Refusal</code></pre>
+          <pre class="signature"><code>pub fn expand_call_args(function: str, info: KeywordInfo?, args: Expr[], span: Span, defaults: Expr[], at: Position) -&#62; Expanded!Refusal</code></pre>
 
           <div class="doc"><p>The arguments of a call to <code>function</code>, as positional arguments: the keyword arguments checked against the function's keyword parameters, and each omitted one filled from its default. <code>args</code> have already been expanded, <code>defaults</code> are the function's keyword defaults expanded, in the order the parameters are declared, and <code>span</code> is the call's, for the errors about its count.</p><p>A function with no keyword parameter takes none, and its call is left as it is.</p></div>
 
@@ -147,9 +132,9 @@
             <a class="anchor" href="#item-fill_defaults">fill_defaults</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn fill_defaults(params: AnnotatedParam[], positional: Expr[], supplied: Expr?[], defaults: Expr[], span: Span, supply: Supply) -&#62; (Expr[], Wrapping[], Supply)</code></pre>
+          <pre class="signature"><code>pub fn fill_defaults(params: AnnotatedParam[], positional: Expr[], supplied: Expr?[], defaults: Expr[], span: Span, at: Position) -&#62; (Expr[], Wrapping[])</code></pre>
 
-          <div class="doc"><p>The arguments of a call to a function with parameters <code>params</code>, in declaration order: <code>positional</code> first, then each keyword parameter's argument (<code>supplied</code>, one per keyword parameter) or, where the call left it out, its default (<code>defaults</code>, one per keyword parameter, already expanded). The spliced expression keeps the default's own span, so an error inside it points at the declaration. Returns the arguments, the bindings to wrap around the call (outermost first), and the supply after the names made.</p><p>A default may read the parameters declared before it. Those names do not exist at the call site, so each parameter read becomes a <code>let</code> of a name made for it around the default: <code>f(x)</code> with <code>fn f(a: T, b: T = a)</code> splices <code>{ let a: T = x; a }</code>. A binder inside the default shadows the parameter and the caller's own <code>a</code>, if it has one, is untouched.</p><p>An argument that gets read is mentioned more than once, so it is evaluated once, into a binding wrapped around the call, as is every argument before it: hoisting only some of them would reorder the effects between them. A name or a literal needs no binding, since mentioning it again is free.</p></div>
+          <div class="doc"><p>The arguments of a call to a function with parameters <code>params</code>, in declaration order: <code>positional</code> first, then each keyword parameter's argument (<code>supplied</code>, one per keyword parameter) or, where the call left it out, its default (<code>defaults</code>, one per keyword parameter, already expanded). The spliced expression keeps the default's own span, so an error inside it points at the declaration. Returns the arguments and the bindings to wrap around the call (outermost first), named for the call at <code>at</code>.</p><p>A default may read the parameters declared before it. Those names do not exist at the call site, so each parameter read becomes a <code>let</code> of a name made for it around the default: <code>f(x)</code> with <code>fn f(a: T, b: T = a)</code> splices <code>{ let a: T = x; a }</code>. A binder inside the default shadows the parameter and the caller's own <code>a</code>, if it has one, is untouched.</p><p>An argument that gets read is mentioned more than once, so it is evaluated once, into a binding wrapped around the call, as is every argument before it: hoisting only some of them would reorder the effects between them. A name or a literal needs no binding, since mentioning it again is free.</p></div>
 
 
 
@@ -258,9 +243,9 @@
             <a class="anchor" href="#item-spliced">spliced</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn spliced(self: Expr, earlier: AnnotatedParam[], argument_of: #{str: Expr}, supply: Supply) -&#62; (Expr, Supply)</code></pre>
+          <pre class="signature"><code>fn spliced(self: Expr, defaulted: str, earlier: AnnotatedParam[], argument_of: #{str: Expr}, at: Position) -&#62; Expr</code></pre>
 
-          <div class="doc"><p>A function of its own because the supply it advances cannot be assigned inside a <code>match</code> arm that gives a value, which is where <code>fill_defaults</code> needs it.</p><p><code>self</code>, a default, ready to stand at a call: each earlier parameter it reads (with the argument the call gave it, in <code>argument_of</code>) is bound to a name made for it around the default. Returns it and the supply after the names made.</p></div>
+          <div class="doc"><p><code>self</code>, the default of the parameter <code>defaulted</code>, ready to stand at the call at <code>at</code>: each earlier parameter it reads (with the argument the call gave it, in <code>argument_of</code>) is bound to a name made for it around the default.</p></div>
 
 
 

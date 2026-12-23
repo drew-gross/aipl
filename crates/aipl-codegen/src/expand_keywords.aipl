@@ -110,10 +110,9 @@ import {
     Expanded,
     KeywordUse,
     Refusal,
-    Supply,
     case_constructor,
     expand_call_args,
-    fresh,
+    made_name,
 } from "./keyword_calls.aipl";
 import {
     KeywordInfo,
@@ -126,6 +125,7 @@ import {
 } from "./keyword_info.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { pat_bindings } from "./pat.aipl";
+import { Position, Root, Under } from "./position.aipl";
 import { canonical_text, global_callee } from "./rewrite.aipl";
 import { Case, SuperType } from "./ty.aipl";
 import { has, to_set } from sets;
@@ -137,7 +137,6 @@ pub struct FunctionUse { function: str, keyword_use: KeywordUse }
 
 # What a walk carries from one expression to the next.
 pub struct Walk {
-    supply: Supply,
     uses: FunctionUse[],
     # Each function's keyword defaults once expanded, in the order of its keyword parameters.
     defaults: #{str: Expr[]},
@@ -159,6 +158,10 @@ struct Context {
     # parameter's own value.
     function: str,
     arms: #{str},
+    # Where each function's declaration, and each case's constructor's, stands: the position its
+    # defaults are numbered from, so the names made for a default are the same wherever it is
+    # spliced.
+    declared_at: #{str: Position},
 }
 
 # `self`, with the function it is walking set to `function`.
@@ -185,8 +188,26 @@ pub fn keywords_expanded(self: DeclaredItem[], signatures: str) -> Expansion!Ref
         span: 0..0,
     })?;
     mut infos = self.keyword_infos();
+    // The builtins written in Rust stand after the program's items.
+    mut declared_at: #{str: Position} = #{};
+    mut beyond = self.len();
     for (let name, info : declared) {
         set infos.insert_key(name, info);
+        set declared_at.insert_key(name, Under(beyond, Root));
+        set beyond++;
+    }
+    for (let index, item : self) {
+        if (let some(LoweredFn(function)) = item.as_case::<LoweredFn>()) {
+            set declared_at.insert_key(function.name.text, Under(index, Root));
+        };
+        if (let some(Variant(declared_variant)) = item.as_case::<Variant>()) {
+            for (let slot, case : declared_variant.cases) {
+                set declared_at.insert_key(
+                    constructor_name(declared_variant.name.text, case.name.text),
+                    Under(slot, Under(index, Root)),
+                );
+            }
+        };
     }
     let context = Context {
         infos,
@@ -198,11 +219,12 @@ pub fn keywords_expanded(self: DeclaredItem[], signatures: str) -> Expansion!Ref
             .map_to_dict(|function| (function.name.text, function.sig.type_vars.arm_names())),
         function: "",
         arms: #{},
+        declared_at,
     };
-    mut walk = Walk { supply: Supply { next: 0 }, uses: [], defaults: #{}, expanding: [] };
+    mut walk = Walk { uses: [], defaults: #{}, expanding: [] };
     mut items: DeclaredItem[] = [];
-    for (let item : self) {
-        let (done, after) = item.expanded_item(context, walk)?;
+    for (let index, item : self) {
+        let (done, after) = item.expanded_item(context, walk, Under(index, Root))?;
         set items.push(done);
         set walk = after;
     }
@@ -238,9 +260,12 @@ fn case_parameter_positions(self: Function[]) -> #{str: u64} {
 # `self`, an item, with every keyword argument in it made positional, and the defaults it declares
 # expanded in place: the declaration keeps a copy the checker reads, and it must not hold an
 # unexpanded call.
-fn expanded_item(self: DeclaredItem, context: Context, walk: Walk) -> (DeclaredItem, Walk)!Refusal {
+fn expanded_item(self: DeclaredItem, context: Context, walk: Walk, at: Position) -> (
+    DeclaredItem,
+    Walk
+)!Refusal {
     match (self) {
-        LoweredFn(function) => function.expanded_function(context, walk),
+        LoweredFn(function) => function.expanded_function(context, walk, at),
         Variant(declared) => declared.expanded_variant(context, walk),
         _ => ok((self, walk)),
     }
@@ -249,14 +274,17 @@ fn expanded_item(self: DeclaredItem, context: Context, walk: Walk) -> (DeclaredI
 # `self` with its keyword parameters' defaults expanded and stored back, and its body expanded. The
 # parameters are the body's locals: a function-typed parameter named like a global function must
 # not have that global's keyword machinery applied to calls through it.
-fn expanded_function(self: Function, context: Context, walk: Walk) -> (DeclaredItem, Walk)!Refusal {
+fn expanded_function(self: Function, context: Context, walk: Walk, at: Position) -> (
+    DeclaredItem,
+    Walk
+)!Refusal {
     let inside = context.in_function(self.name.text);
     let (defaults, after_defaults) = self.name.text.expanded_defaults(inside, walk)?;
     let locals = self.sig.params.ordered()$synthesized_name().to_set();
-    let (body, after) = self.body
-        .expanded(locals, inside, after_defaults)
-        .map_err(|refusal| refusal.owned_by(self.name.text))?;
     let Params { positional, keywords } = self.sig.params;
+    let (body, after) = self.body
+        .expanded(locals, inside, after_defaults, Under(keywords.len(), at))
+        .map_err(|refusal| refusal.owned_by(self.name.text))?;
     ok((
         LoweredFn(Function {
             ..self,
@@ -306,7 +334,10 @@ fn expanded_variant(self: VariantDecl, context: Context, walk: Walk) -> (
 # `self` with the keyword arguments of every call in it made positional. `locals` are the names
 # bound where `self` stands, so a call through a function-typed local, or a mention of one, is never
 # taken for a global function of the same name.
-fn expanded(self: Expr, locals: #{str}, context: Context, walk: Walk) -> (Expr, Walk)!Refusal {
+fn expanded(self: Expr, locals: #{str}, context: Context, walk: Walk, at: Position) -> (
+    Expr,
+    Walk
+)!Refusal {
     match (self.kind) {
         // A bare reference to a function with keyword parameters: there is no call to fill the
         // defaults at, and a function type has no keyword parameters.
@@ -323,14 +354,22 @@ fn expanded(self: Expr, locals: #{str}, context: Context, walk: Walk) -> (Expr, 
             message: "a keyword argument is only valid in a function call's arguments",
             span: self.span,
         }),
-        Call(..) => self.expanded_call(none, locals, context, walk),
-        TypeArgs(written, types) => self.expanded_type_args(written, types, locals, context, walk),
+        Call(..) => self.expanded_call(none, locals, context, walk, at),
+        TypeArgs(written, types) => self.expanded_type_args(
+            written,
+            types,
+            locals,
+            context,
+            walk,
+            at,
+        ),
         Let(name, _, value, body, _) => self.expanded_scoped(
             [value, body],
             locals,
             #{..locals, name},
             context,
             walk,
+            at,
         ),
         For(name, iterable, body, index) => self.expanded_scoped(
             [iterable, body],
@@ -338,6 +377,7 @@ fn expanded(self: Expr, locals: #{str}, context: Context, walk: Walk) -> (Expr, 
             #{..locals, ..[name, ..index]},
             context,
             walk,
+            at,
         ),
         Lambda(params, body, captures) => self.expanded_lambda(
             params,
@@ -346,8 +386,9 @@ fn expanded(self: Expr, locals: #{str}, context: Context, walk: Walk) -> (Expr, 
             locals,
             context,
             walk,
+            at,
         ),
-        Match(scrutinee, arms) => self.expanded_match(scrutinee, arms, locals, context, walk),
+        Match(scrutinee, arms) => self.expanded_match(scrutinee, arms, locals, context, walk, at),
         IfLet(arm, scrutinee, otherwise) => self.expanded_if_let(
             arm,
             scrutinee,
@@ -355,8 +396,9 @@ fn expanded(self: Expr, locals: #{str}, context: Context, walk: Walk) -> (Expr, 
             locals,
             context,
             walk,
+            at,
         ),
-        _ => self.expanded_scoped(self.subexprs(), locals, locals, context, walk),
+        _ => self.expanded_scoped(self.subexprs(), locals, locals, context, walk, at),
     }
 }
 
@@ -374,11 +416,17 @@ fn expanded_scoped(
     rest: #{str},
     context: Context,
     walk: Walk,
+    at: Position,
 ) -> (Expr, Walk)!Refusal {
     mut done: Expr[] = [];
     mut current = walk;
     for (let i, child : children) {
-        let (next, after) = child.expanded(if (i == 0) { first } else { rest }, context, current)?;
+        let (next, after) = child.expanded(
+            if (i == 0) { first } else { rest },
+            context,
+            current,
+            Under(i, at),
+        )?;
         set done.push(next);
         set current = after;
     }
@@ -395,12 +443,13 @@ fn expanded_lambda(
     locals: #{str},
     context: Context,
     walk: Walk,
+    at: Position,
 ) -> (Expr, Walk)!Refusal {
     mut current = walk;
     mut done: Capture[] = [];
-    for (let capture : captures) {
+    for (let slot, capture : captures) {
         if (let some(init) = capture.init) {
-            let (next, after) = init.expanded(locals, context, current)?;
+            let (next, after) = init.expanded(locals, context, current, Under(slot, at))?;
             set done.push(Capture { ..capture, init: some(next) });
             set current = after;
         } else {
@@ -412,7 +461,7 @@ fn expanded_lambda(
         ..params$lambda_name(),
         ..captures.filter(|capture| capture.init.is_some())$name,
     };
-    let (inner_body, after) = body.expanded(inner, context, current)?;
+    let (inner_body, after) = body.expanded(inner, context, current, Under(captures.len(), at))?;
     ok((Expr { ..self, kind: Lambda(params, inner_body, captures=done) }, after))
 }
 
@@ -424,15 +473,22 @@ fn expanded_match(
     locals: #{str},
     context: Context,
     walk: Walk,
+    at: Position,
 ) -> (Expr, Walk)!Refusal {
-    let (done_scrutinee, after_scrutinee) = scrutinee.expanded(locals, context, walk)?;
+    let (done_scrutinee, after_scrutinee) = scrutinee.expanded(
+        locals,
+        context,
+        walk,
+        Under(0, at),
+    )?;
     mut current = after_scrutinee;
     mut done: MatchArm[] = [];
-    for (let arm : arms) {
+    for (let slot, arm : arms) {
         let (body, after) = arm.body.expanded(
             #{..locals, ..arm.pattern.pat_bindings()},
             context,
             current,
+            Under(slot + 1, at),
         )?;
         set done.push(MatchArm { ..arm, body });
         set current = after;
@@ -450,14 +506,26 @@ fn expanded_if_let(
     locals: #{str},
     context: Context,
     walk: Walk,
+    at: Position,
 ) -> (Expr, Walk)!Refusal {
     let (body, after_body) = arm.body.expanded(
         #{..locals, ..arm.pattern.pat_bindings()},
         context,
         walk,
+        Under(0, at),
     )?;
-    let (done_scrutinee, after_scrutinee) = scrutinee.expanded(locals, context, after_body)?;
-    let (done_otherwise, after) = otherwise.expanded(locals, context, after_scrutinee)?;
+    let (done_scrutinee, after_scrutinee) = scrutinee.expanded(
+        locals,
+        context,
+        after_body,
+        Under(1, at),
+    )?;
+    let (done_otherwise, after) = otherwise.expanded(
+        locals,
+        context,
+        after_scrutinee,
+        Under(2, at),
+    )?;
     ok((
         Expr { ..self, kind: IfLet(MatchArm { ..arm, body }, done_scrutinee, done_otherwise) },
         after,
@@ -490,10 +558,14 @@ fn function_key(self: Callee) -> str {
 # `self`, a call, with the keyword arguments of its arguments and its own made positional.
 # `case_position` is the argument that a case written as a type argument stands for: it names a case
 # and is not called, so it is left as written.
-fn expanded_call(self: Expr, case_position: u64?, locals: #{str}, context: Context, walk: Walk) -> (
-    Expr,
-    Walk
-)!Refusal {
+fn expanded_call(
+    self: Expr,
+    case_position: u64?,
+    locals: #{str},
+    context: Context,
+    walk: Walk,
+    at: Position,
+) -> (Expr, Walk)!Refusal {
     let some(Call(callee, args, name, method_style)) = self.kind.as_case::<Call>() else {
         return ok((self, walk));
     };
@@ -502,13 +574,13 @@ fn expanded_call(self: Expr, case_position: u64?, locals: #{str}, context: Conte
     mut done: Expr[] = [];
     for (let i, arg : args) {
         if (let some(keyword) = arg.kind.as_case::<KwArg>()) {
-            let (value, after) = keyword.value.expanded(locals, context, current)?;
+            let (value, after) = keyword.value.expanded(locals, context, current, Under(i, at))?;
             set done.push(Expr { ..arg, kind: KwArg(keyword.name, value, keyword.forwarded) });
             set current = after;
         } else if (case_position == some(i)) {
             set done.push(arg);
         } else {
-            let (next, after) = arg.expanded(locals, context, current)?;
+            let (next, after) = arg.expanded(locals, context, current, Under(i, at))?;
             set done.push(next);
             set current = after;
         };
@@ -527,13 +599,13 @@ fn expanded_call(self: Expr, case_position: u64?, locals: #{str}, context: Conte
         ));
     };
     let (defaults, after_defaults) = function.expanded_defaults(context, current)?;
-    let Expanded { args as positional, wrappings, uses, supply } = expand_call_args(
+    let Expanded { args as positional, wrappings, uses } = expand_call_args(
         function,
         context.infos.get(function),
         done,
         self.span,
         defaults,
-        after_defaults.supply,
+        at,
     )?;
 
     // An argument a spliced default reads is evaluated once, into a binding around the call, the
@@ -546,7 +618,6 @@ fn expanded_call(self: Expr, case_position: u64?, locals: #{str}, context: Conte
         Expr { ..self, kind },
         Walk {
             ..after_defaults,
-            supply,
             uses: [
                 ..after_defaults.uses,
                 ..uses.map(|keyword_use| FunctionUse { function: context.function, keyword_use }),
@@ -569,10 +640,11 @@ fn expanded_type_args(
     locals: #{str},
     context: Context,
     walk: Walk,
+    at: Position,
 ) -> (Expr, Walk)!Refusal {
     if (let some(Call(callee, args, name, method_style)) = written.kind.as_case::<Call>()) {
         let function = callee.function_key();
-        if (let some(at) = context.case_params.get(function)) {
+        if (let some(case_at) = context.case_params.get(function)) {
             let [type] = types else {
                 return err(Refusal {
                     message: `{function.display()} takes the case as its one type argument, as in {BACKTICK}{function.display()}::<Circle>(..){BACKTICK}`,
@@ -585,7 +657,7 @@ fn expanded_type_args(
                 context.variants,
                 written.span,
             )?;
-            let position = if (at < args.len()) { at } else { args.len() };
+            let position = if (case_at < args.len()) { case_at } else { args.len() };
             let with_case = [
                 ..args[..position],
                 UnresolvedName(case).at(written.span),
@@ -594,7 +666,7 @@ fn expanded_type_args(
             return Expr {
                 ..written,
                 kind: Call(callee, with_case, name=name, method_style=method_style),
-            }.expanded_call(some(position), locals, context, walk);
+            }.expanded_call(some(position), locals, context, walk, at);
         };
     };
     if (let some(UnresolvedName(function)) = written.kind.as_case::<UnresolvedName>()) {
@@ -606,12 +678,10 @@ fn expanded_type_args(
                         span: self.span,
                     });
                 };
-                mut supply = walk.supply;
                 mut params: LambdaParam[] = [];
                 mut arguments: Expr[] = [];
-                for (let _ : info.positional) {
-                    let (argument, after) = supply.fresh("argument");
-                    set supply = after;
+                for (let slot, _ : info.positional) {
+                    let argument = made_name("argument", at, `{slot}`);
                     set params.push(LambdaParam {
                         binding: Name(argument),
                         ty: none,
@@ -624,11 +694,11 @@ fn expanded_type_args(
                 );
                 let typed = TypeArgs(call, types).at(written.span);
                 let lambda = Expr { ..self, kind: Lambda(params, typed) };
-                return lambda.expanded(locals, context, Walk { ..walk, supply });
+                return lambda.expanded(locals, context, walk, at);
             };
         };
     };
-    self.expanded_scoped([written], locals, locals, context, walk)
+    self.expanded_scoped([written], locals, locals, context, walk, at)
 }
 
 # The keyword defaults of the function `self`, expanded, in the order of its keyword parameters. A
@@ -653,12 +723,13 @@ fn expanded_defaults(self: str, context: Context, walk: Walk) -> (Expr[], Walk)!
     let owner = self.owner_of();
     let inside = context.in_function(owner);
     let positional = params.len() - keywords.len();
+    let declared = context.declared_at.get(self).value_or(Root);
     mut current = Walk { ..walk, expanding: [..walk.expanding, self] };
     mut results: Expr[] = [];
     for (let i, KeywordParam { default as written } : keywords) {
         let locals = params[..positional + i]$name.to_set();
         let (done, after) = written
-            .expanded(locals, inside, current)
+            .expanded(locals, inside, current, Under(i, declared))
             .map_err(|refusal| refusal.owned_by(owner))?;
         set results.push(done);
         set current = after;

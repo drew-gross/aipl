@@ -1,0 +1,24 @@
+# Where an expression stands in a program, which is what the names the compiler invents are made
+# of: a name made for where its expression is cannot be one made for another expression, and does
+# not depend on what the passes before it made or in what order they visited the program.
+
+import { equal as == } from builtins;
+
+# The index of the item it is in, then the slot of the item that holds it, then the index of each
+# child taken to reach it, outermost first. `Root` is the program.
+pub variant Position = Root | Under(index: u64, parent: Position)
+
+# `self` as the text a binding name is made of: the indices from the outermost, joined by `$`.
+pub fn rendered(self: Position) -> str {
+    match (self) {
+        Root => "",
+        Under(index, parent) => {
+            let outer = parent.rendered();
+            if (outer == "") { `{index}` } else { `{outer}${index}` }
+        },
+    }
+}.test({
+    assert(Root.rendered() == "");
+    assert(Under(3, Root).rendered() == "3");
+    assert(Under(1, Under(12, Under(0, Root))).rendered() == "0$12$1");
+})

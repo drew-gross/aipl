@@ -36,7 +36,6 @@ import {
     reverse,
     to_dict,
     value_or,
-    wrapping_add as +,
     zip,
 } from builtins;
 import { Some } from "./builtin_table.aipl";
@@ -72,6 +71,7 @@ import {
     describe,
 } from "./keyword_info.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
+import { Position, Root, Under, rendered } from "./position.aipl";
 import { I64 } from "./prim.aipl";
 import {
     Declared,
@@ -93,19 +93,14 @@ let BACKTICK = "`";
 # in by whoever walked that code.
 pub struct Refusal { message: str, span: Span, owner: str = "" }
 
-# The numbers the names this pass invents are made from. Each name is made from the next one, so no
-# two are alike anywhere a supply is passed along.
-pub struct Supply { next: u64 }
-
-# A name made from `stem` and the supply's next number, and the supply after it. `$` is no part of
-# a name a file can write, so the name cannot be one a file wrote.
-pub fn fresh(self: Supply, stem: str) -> (str, Supply) {
-    (`__{stem}${self.next}`, Supply { next: self.next + 1 })
+# A name for a binding this pass makes at the call standing at `at`, which `slot` tells from the
+# others made there. `$` is no part of a name a file can write, so the name cannot be one a file
+# wrote, and two calls are never at the same place.
+pub fn made_name(stem: str, at: Position, slot: str) -> str {
+    `__{stem}${at.rendered()}${slot}`
 }.test({
-    let (first, after) = Supply { next: 0 }.fresh("kw");
-    assert(first == "__kw$0");
-    let (second, _) = after.fresh("kwarg");
-    assert(second == "__kwarg$1");
+    assert(made_name("kw", Under(0, Root), "k") == "__kw$0$k");
+    assert(made_name("kwarg", Under(2, Under(1, Root)), "a") == "__kwarg$1$2$a");
 })
 
 # A binding a call is wrapped in: an argument a default reads is evaluated once, into one of
@@ -118,8 +113,8 @@ pub struct Wrapping { name: str, annotation: SuperType?, value: Expr }
 pub struct KeywordUse { written: Span, function: str, parameter: str }
 
 # One call's expansion: its arguments, positional now; the bindings to wrap around the call,
-# outermost first; the keyword names written; and the supply after the names made.
-pub struct Expanded { args: Expr[], wrappings: Wrapping[], uses: KeywordUse[], supply: Supply }
+# outermost first; and the keyword names written.
+pub struct Expanded { args: Expr[], wrappings: Wrapping[], uses: KeywordUse[] }
 
 # A keyword argument as the call wrote it.
 struct Keyword { name: str, value: Expr, forwarded: bool, span: Span, written: Span? }
@@ -161,7 +156,7 @@ pub fn expand_call_args(
     args: Expr[],
     span: Span,
     defaults: Expr[],
-    supply: Supply,
+    at: Position,
 ) -> Expanded!Refusal {
     mut positional: Expr[] = [];
     mut keywords: Keyword[] = [];
@@ -204,7 +199,7 @@ pub fn expand_call_args(
             };
             return err(Refusal { message, span: keyword_span });
         };
-        return ok(Expanded { args: positional, wrappings: [], uses: [], supply });
+        return ok(Expanded { args: positional, wrappings: [], uses: [] });
     };
     if (positional.len() != positional_names.len()) {
         let plural = if (parameters.len() == 1) { "" } else { "s" };
@@ -275,15 +270,15 @@ pub fn expand_call_args(
         };
     }
 
-    let (filled, wrappings, after) = fill_defaults(
+    let (filled, wrappings) = fill_defaults(
         params,
         positional,
         parameter_names.map(|name| supplied.get(name)),
         defaults,
         span,
-        supply,
+        at,
     );
-    ok(Expanded { args: filled, wrappings, uses, supply: after })
+    ok(Expanded { args: filled, wrappings, uses })
 }.test({
     // `fn f(a, k: i64 = 3, l?: i64 = none)`.
     fn info() -> KeywordInfo? {
@@ -308,7 +303,7 @@ pub fn expand_call_args(
             args,
             0..0,
             [num(3), expr(None)],
-            Supply { next: 0 },
+            Under(0, Root),
         )?;
         ok(filled.show_exprs())
     }
@@ -325,7 +320,7 @@ pub fn expand_call_args(
             [num(1), num(2)],
             0..0,
             [],
-            Supply { next: 7 },
+            Under(7, Root),
         )?.args.show_exprs() == "1, 2",
     );
     assert(refused([keyword("k", num(2)), num(1)]) == err(
@@ -357,7 +352,7 @@ pub fn expand_call_args(
     assert(expanded([num(1), expr(KwArg("l", num(2), true))])? == "1, 3, 2");
     // A function without keyword parameters is told so.
     assert(
-        expand_call_args("g", none, [keyword("k", num(1))], 0..0, [], Supply { next: 0 })
+        expand_call_args("g", none, [keyword("k", num(1))], 0..0, [], Under(0, Root))
             .map_ok(|done| done.args.len())
             .map_err(
                 |refusal| refusal.message,
@@ -371,7 +366,7 @@ pub fn expand_call_args(
         [num(1), written],
         0..0,
         [num(3), expr(None)],
-        Supply { next: 0 },
+        Under(0, Root),
     )?;
     assert(uses == [KeywordUse { written: 5..6, function: "f", parameter: "k" }]);
 })
@@ -383,8 +378,8 @@ fn quoted(self: str) -> str { `"{self}"` }
 # first, then each keyword parameter's argument (`supplied`, one per keyword parameter) or, where
 # the call left it out, its default (`defaults`, one per keyword parameter, already expanded). The
 # spliced expression keeps the default's own span, so an error inside it points at the declaration.
-# Returns the arguments, the bindings to wrap around the call (outermost first), and the supply
-# after the names made.
+# Returns the arguments and the bindings to wrap around the call (outermost first), named for the
+# call at `at`.
 #
 # A default may read the parameters declared before it. Those names do not exist at the call site,
 # so each parameter read becomes a `let` of a name made for it around the default: `f(x)` with
@@ -400,8 +395,8 @@ pub fn fill_defaults(
     supplied: Expr?[],
     defaults: Expr[],
     span: Span,
-    supply: Supply,
-) -> (Expr[], Wrapping[], Supply) {
+    at: Position,
+) -> (Expr[], Wrapping[]) {
     // What the defaults spliced here read. An argument given for a keyword parameter replaces its
     // default outright, so what that default reads is never read and costs nothing.
     let reads = supplied
@@ -422,42 +417,36 @@ pub fn fill_defaults(
             }),
     ];
 
-    mut counter = supply;
     mut wrappings: Wrapping[] = [];
     // Each parameter read by a default, by name, as the argument the call gives it.
     mut argument_of: #{str: Expr} = #{};
     mut earlier: AnnotatedParam[] = [];
     mut out: Expr[] = [];
     for (let i, (param, slot) : params.zip(slots)) {
-        let (given, after_default) = match (slot) {
-            Given(argument) => (argument, counter),
-            Defaulted(default) => default.spliced(earlier, argument_of, counter),
+        let given = match (slot) {
+            Given(argument) => argument,
+            Defaulted(default) => default.spliced(param.name, earlier, argument_of, at),
         };
-        let (argument, wrapping, after) = if (reads.is_empty() || i > last_read || given.mentionable()) {
-            // A tuple slot gives a bare `none` no type, so it is bound with the one it has.
-            let unhoisted: Wrapping? = none;
-            (given, unhoisted, after_default)
-        } else {
-            let (name, next) = after_default.fresh("kwarg");
-            (
-                UnresolvedName(name).at(span),
-                some(Wrapping { name, annotation: param.annotation, value: given }),
-                next,
-            )
+
+        // An argument is hoisted only while a later parameter's default may still read one, and
+        // when mentioning it again is not free.
+        let hoisted = !(reads.is_empty() || i > last_read || given.mentionable());
+        let name = made_name("kwarg", at, param.name);
+        let argument = if (hoisted) { UnresolvedName(name).at(span) } else { given };
+        if (hoisted) {
+            set wrappings.push(Wrapping { name, annotation: param.annotation, value: given });
         };
-        set counter = after;
-        if (let some(binding) = wrapping) { set wrappings.push(binding); };
         if (reads.has(param.name)) { set argument_of.insert_key(param.name, argument); };
         set earlier.push(param);
         set out.push(argument);
     }
-    (out, wrappings, counter)
+    (out, wrappings)
 }.test({
     fn typed(name: str) -> AnnotatedParam { name, annotation: some(Primitive(I64)) }
     fn call(name: str) -> Expr { expr(UnresolvedCall(name, [], false)) }
     // The arguments, then the names of the bindings the call is wrapped in.
-    fn shown(filled: (Expr[], Wrapping[], Supply)) -> str {
-        let (args, wrappings, _) = filled;
+    fn shown(filled: (Expr[], Wrapping[])) -> str {
+        let (args, wrappings) = filled;
         `{args.show_exprs()} / {wrappings$name.join(sep=", ")}`
     }
 
@@ -471,8 +460,8 @@ pub fn fill_defaults(
             [none],
             [ident("a")],
             0..0,
-            Supply { next: 0 },
-        )) == "__kwarg$0, let __kw$1_a: i64 = __kwarg$0; __kw$1_a / __kwarg$0",
+            Under(0, Root),
+        )) == "__kwarg$0$a, let __kw$0$b$a: i64 = __kwarg$0$a; __kw$0$b$a / __kwarg$0$a",
     );
     // A name is mentioned again for free, so it is not bound.
     assert(
@@ -482,8 +471,8 @@ pub fn fill_defaults(
             [none],
             [ident("a")],
             0..0,
-            Supply { next: 0 },
-        )) == "x, let __kw$0_a: i64 = x; __kw$0_a / ",
+            Under(0, Root),
+        )) == "x, let __kw$0$b$a: i64 = x; __kw$0$b$a / ",
     );
     // A default that reads nothing makes no binding, whatever the arguments are.
     assert(
@@ -493,7 +482,7 @@ pub fn fill_defaults(
             [none],
             [num(3)],
             0..0,
-            Supply { next: 0 },
+            Under(0, Root),
         )) == "g(), 3 / ",
     );
 
@@ -506,7 +495,7 @@ pub fn fill_defaults(
             [some(num(5))],
             [ident("a")],
             0..0,
-            Supply { next: 0 },
+            Under(0, Root),
         )) == "g(), 5 / ",
     );
 
@@ -519,8 +508,8 @@ pub fn fill_defaults(
             [none],
             [ident("b")],
             0..0,
-            Supply { next: 0 },
-        )) == "__kwarg$0, __kwarg$1, let __kw$2_b: i64 = __kwarg$1; __kw$2_b / __kwarg$0, __kwarg$1",
+            Under(0, Root),
+        )) == "__kwarg$0$a, __kwarg$0$b, let __kw$0$c$b: i64 = __kwarg$0$b; __kw$0$c$b / __kwarg$0$a, __kwarg$0$b",
     );
     // A binder inside the default hides the parameter it is named for.
     assert(
@@ -530,31 +519,33 @@ pub fn fill_defaults(
             [none],
             [expr(Let("a", none, num(1), ident("a")))],
             0..0,
-            Supply { next: 0 },
+            Under(0, Root),
         )) == "x, let a = 1; a / ",
     );
 })
 
-# A function of its own because the supply it advances cannot be assigned inside a `match` arm that
-# gives a value, which is where `fill_defaults` needs it.
-#
-# `self`, a default, ready to stand at a call: each earlier parameter it reads (with the argument
-# the call gave it, in `argument_of`) is bound to a name made for it around the default. Returns
-# it and the supply after the names made.
-fn spliced(self: Expr, earlier: AnnotatedParam[], argument_of: #{str: Expr}, supply: Supply) -> (
-    Expr,
-    Supply
-) {
+# `self`, the default of the parameter `defaulted`, ready to stand at the call at `at`: each earlier
+# parameter it reads (with the argument the call gave it, in `argument_of`) is bound to a name made
+# for it around the default.
+fn spliced(
+    self: Expr,
+    defaulted: str,
+    earlier: AnnotatedParam[],
+    argument_of: #{str: Expr},
+    at: Position,
+) -> Expr {
     let free = self.free_names();
-    mut counter = supply;
     // Each parameter read: its name, its annotation, the argument it is given, and the name made.
     mut reading: (str, SuperType?, Expr, str)[] = [];
     for (let AnnotatedParam { name, annotation } : earlier) {
         if (free.has(name)) {
             if (let some(argument) = argument_of.get(name)) {
-                let (stem, next) = counter.fresh("kw");
-                set counter = next;
-                set reading.push((name, annotation, argument, `{stem}_{name}`));
+                set reading.push((
+                    name,
+                    annotation,
+                    argument,
+                    made_name("kw", at, `{defaulted}${name}`),
+                ));
             };
         };
     }
@@ -563,7 +554,7 @@ fn spliced(self: Expr, earlier: AnnotatedParam[], argument_of: #{str: Expr}, sup
     for (let (_, annotation, argument, made) : reading.reverse()) {
         set body = Let(made, annotation, argument, body).at(body.span);
     }
-    (body, counter)
+    body
 }
 
 # The constructor a case written as a type argument names: `Circle` is the arm type of `Shape` (the

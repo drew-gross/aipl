@@ -375,7 +375,7 @@ pub fn load_expanded_program(
             after(
                 "variant Shape = Circle(r: i64) | Square(s: i64) fn is_of<V: variant, A: arm of V>(self: V) -> bool { true } fn g(xs: Shape[]) -> bool[] { xs.map(is_of::<Circle>) }",
                 "g",
-            ) == "xs.map(|__argument$0| is_of::<Shape without Square>(__argument$0))",
+            ) == "xs.map(|__argument$2$0$1$0| is_of::<Shape without Square>(__argument$2$0$1$0))",
         );
 
         // The declarations keep the defaults expanded, a function's and a case's alike, and the

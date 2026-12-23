@@ -117,6 +117,7 @@ import {
 } from "./item.aipl";
 import { display } from "./keyword_info.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
+import { Position, Root, Under, rendered } from "./position.aipl";
 import { canonical_text } from "./rewrite.aipl";
 import { Declared, Generic, Named, SuperType } from "./ty.aipl";
 
@@ -127,25 +128,6 @@ let SPREAD_BASE_PREFIX = "__spread_base$";
 # The prefix of the binding a `let T { .. } = v;` destructuring gives its scrutinee
 # (`DESTRUCTURE_BASE_PREFIX` in `aipl_syntax`).
 let DESTRUCTURE_BASE_PREFIX = "__spat$";
-
-# Where an expression stands: the index of the item it is in, then the slot of the item that
-# holds it, then the index of each child taken to reach it, outermost first. `Root` is the program.
-variant Position = Root | Under(index: u64, parent: Position)
-
-# `self` as the text a binding name is made of: the indices from the outermost, joined by `$`.
-fn rendered(self: Position) -> str {
-    match (self) {
-        Root => "",
-        Under(index, parent) => {
-            let outer = parent.rendered();
-            if (outer == "") { `{index}` } else { `{outer}${index}` }
-        },
-    }
-}.test({
-    assert(Root.rendered() == "");
-    assert(Under(3, Root).rendered() == "3");
-    assert(Under(1, Under(12, Under(0, Root))).rendered() == "0$12$1");
-})
 
 # A struct's field names in declaration order, which is what a `..base` expands to, and whether it
 # is a generic template. Only names are needed to expand, so a generic struct's template serves
