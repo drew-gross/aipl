@@ -650,6 +650,8 @@ enum Site<'a> {
     Result(&'a str),
     /// A `let` binding's initializer: the binding's name.
     Binding(&'a str),
+    /// The operand of a `..` spread, as written.
+    Spread(&'a str),
     /// A call's argument: the function and the argument's position.
     Argument(&'a str, usize),
     /// A struct's field: the struct and the field.
@@ -689,6 +691,13 @@ impl Site<'_> {
             // the author wrote is the pattern, which names the struct.
             Site::Binding(n) if n.starts_with(aipl_syntax::DESTRUCTURE_BASE_PREFIX) => {
                 format!("the pattern destructures {wanted}, but its value is {given}{hint}")
+            }
+            // The binding a `..base` spread makes of its operand is the compiler's; what the author
+            // wrote is the operand, spread into the struct the binding is annotated with.
+            Site::Spread(operand) => {
+                format!(
+                    "`{operand}` is being spread into `{wanted}`, but its type is `{given}`: a spread takes its fields from a value of the same struct{hint}"
+                )
             }
             Site::Binding(n) => {
                 format!("binding {n:?} is declared {wanted}, but its value is {given}{hint}")
@@ -734,7 +743,9 @@ struct Sig {
 }
 
 /// The declarations the bodies are typed against.
-struct Decls {
+struct Decls<'p> {
+    /// The files the program came from, to read back what a span of one of its bodies says.
+    sources: &'p [aipl_syntax::ast::FileSource],
     /// Filled by every function pinned: see [`Table::instances`].
     instances: std::cell::RefCell<Instances>,
     /// What every written name in the functions pinned so far was taken to refer to.
@@ -756,7 +767,7 @@ struct Decls {
     generic_ctors: HashMap<String, String>,
 }
 
-impl Decls {
+impl Decls<'_> {
     fn tables(&self) -> crate::typing::DeclTables<'_> {
         crate::typing::DeclTables {
             structs: &self.structs,
@@ -854,7 +865,7 @@ struct CaptureScope {
 }
 
 struct Pinner<'a> {
-    decls: &'a Decls,
+    decls: &'a Decls<'a>,
     table: Table,
     ret: It,
     rigid: HashSet<String>,
@@ -1020,6 +1031,7 @@ pub fn drop_declarations(pinned: &mut Pinned) {
 /// against: [`Pinned::declared`] says how many of them are in the result.
 pub fn pin_behind(program: &Program, declarations: usize) -> Pinned {
     let mut decls = Decls {
+        sources: &program.sources,
         instances: Default::default(),
         resolutions: Default::default(),
         sigs: HashMap::new(),
@@ -1364,7 +1376,7 @@ fn peel(t: &Type) -> Type {
 
 /// A pinner for one body: the type variables it may mention, and the effects it may use.
 fn pinner_for<'a>(
-    decls: &'a Decls,
+    decls: &'a Decls<'a>,
     fn_name: &str,
     type_vars: &[aipl_syntax::ast::TypeParam],
     effects: &[String],
@@ -2232,6 +2244,17 @@ impl Pinner<'_> {
 
     /// [`Pinner::coerce`] for the value `e`, which can also be shown not to be an excluded value by
     /// what it is: a non-empty array literal is not `[]`, a constructor of case `C` is not case `D`.
+    /// What `span`, a place in the body being pinned, says in the file the body is from; a few
+    /// words for a diagnostic to name it by when the file is not at hand.
+    fn written_at(&self, span: &Span) -> String {
+        let file = aipl_syntax::source_position(self.decls.sources, &self.fn_name).unwrap_or(0);
+        self.decls
+            .sources
+            .get(file as usize)
+            .and_then(|file| file.source.get(span.clone()))
+            .map_or_else(|| "this value".to_string(), str::to_string)
+    }
+
     fn coerce_expr<'s>(
         &mut self,
         e: &TExpr<It>,
@@ -3162,7 +3185,13 @@ impl Pinner<'_> {
                         self.check_applications(t, &v.span);
                         let t = self.lower(t, &HashMap::new(), &e.span)?;
                         let v = self.value_arg(v, &t)?;
-                        self.coerce_expr(&v, &t, &v.span, Site::Binding(name))?;
+                        let operand = self.written_at(&v.span);
+                        let site = if name.starts_with(aipl_syntax::SPREAD_BASE_PREFIX) {
+                            Site::Spread(&operand)
+                        } else {
+                            Site::Binding(name)
+                        };
+                        self.coerce_expr(&v, &t, &v.span, site)?;
                         // The temporary a destructuring reads its parts off is the value
                         // itself, so it keeps the refinement the value has.
                         let t = if name.starts_with(aipl_syntax::DESTRUCTURE_BASE_PREFIX)
@@ -7729,13 +7758,13 @@ fn refine_throughout(tables: &crate::typing::DeclTables, t: &Type, case: &str) -
 
 /// The declarations seen as the match rules need them (`match_check`).
 struct TypeView<'a> {
-    decls: &'a Decls,
+    decls: &'a Decls<'a>,
     /// The cases the patterns checked against it named, in the order they did.
     noted: std::cell::RefCell<Vec<(Type, String)>>,
 }
 
 impl<'a> TypeView<'a> {
-    fn new(decls: &'a Decls) -> Self {
+    fn new(decls: &'a Decls<'a>) -> Self {
         TypeView {
             decls,
             noted: Default::default(),

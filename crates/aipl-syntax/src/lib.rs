@@ -4883,13 +4883,14 @@ pub fn mentions_typevar(t: &ast::Type) -> bool {
     }
 }
 
-/// Prefix of the binding the loader synthesizes for a `..base` struct spread
-/// (`aipl-loader`'s `desugar_struct_spread`). It is the one thing that ties the
-/// two ends of that desugaring together: the loader emits the binding carrying
+/// Prefix of the binding the desugaring synthesizes for a `..base` struct spread
+/// (`struct_spread_opened` in `spreads.aipl`). It is the one thing that ties the
+/// two ends of that desugaring together: the desugaring emits the binding carrying
 /// the target struct's type, and the checker recognizes it so a failed
-/// annotation is reported as the spread the user actually wrote rather than as
-/// an internal `let`. Shared rather than spelled twice, because a silent
-/// mismatch would turn a good diagnostic back into a confusing one.
+/// annotation is reported as the spread the user actually wrote (`Site::Spread`
+/// in `aipl-mono`'s `pin.rs`) rather than as an internal `let`. Shared rather
+/// than spelled twice, because a silent mismatch would turn a good diagnostic
+/// back into a confusing one.
 pub const SPREAD_BASE_PREFIX: &str = "__spread_base$";
 
 /// Prefix of the binding the loader hoists a call-site argument into when a

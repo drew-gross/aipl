@@ -19,7 +19,7 @@ fn subject() !prints {
     print(f.message);
 }
 --- check --compile ---
-error: binding "__spread_base$2$0$1$0" is declared FmtError, but its value is LexError
+error: `e` is being spread into `FmtError`, but its type is `LexError`: a spread takes its fields from a value of the same struct
   --> ./tests/cases/structs/err_spread_type_mismatch.aipl:18:26
    |
 18 |     let f = FmtError { ..e };
