@@ -1080,6 +1080,7 @@ case_tests! {
     crates_aipl_codegen_src_is_operator_name = "crates/aipl-codegen/src/is_operator_name",
     crates_aipl_codegen_src_is_step_or_compound_operator = "crates/aipl-codegen/src/is_step_or_compound_operator",
     crates_aipl_codegen_src_item = "crates/aipl-codegen/src/item",
+    crates_aipl_codegen_src_keyword_calls = "crates/aipl-codegen/src/keyword_calls",
     crates_aipl_codegen_src_keyword_info = "crates/aipl-codegen/src/keyword_info",
     crates_aipl_codegen_src_lex_aipl = "crates/aipl-codegen/src/lex_aipl",
     crates_aipl_codegen_src_lines = "crates/aipl-codegen/src/lines",

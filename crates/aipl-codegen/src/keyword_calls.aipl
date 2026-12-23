@@ -1,0 +1,646 @@
+# How one call's arguments become positional: the keyword arguments matched to the keyword
+# parameters of the function called, each omitted one filled from its default.
+#
+# The pieces here work on one call at a time and are handed everything they read (the function's
+# `KeywordInfo`, its defaults already expanded), so the walk that finds the calls and expands the
+# defaults is the only thing left to write around them.
+
+import {
+    Span,
+    as_case,
+    collect_arms,
+    contains,
+    contains_key,
+    equal as ==,
+    filter,
+    find_if,
+    first,
+    get,
+    greater_than as >,
+    index,
+    insert_key,
+    is_case,
+    is_empty,
+    is_nonempty,
+    is_some,
+    join,
+    len,
+    logical_and as &&,
+    logical_not as !,
+    logical_or as ||,
+    map,
+    map_err,
+    map_ok,
+    not_equal as !=,
+    push,
+    reverse,
+    to_dict,
+    value_or,
+    wrapping_add as +,
+    zip,
+} from builtins;
+import {
+    Bool,
+    Char,
+    Expr,
+    FloatLit,
+    Ident,
+    KwArg,
+    Lambda,
+    Let,
+    None,
+    Num,
+    Str,
+    Unit,
+    UnresolvedCall,
+    UnresolvedName,
+    at,
+    expr,
+    ident,
+    num,
+    show_exprs,
+} from "./expr.aipl";
+import { free_names, renamed } from "./free_names.aipl";
+import { Variant, VariantDecl } from "./item.aipl";
+import {
+    AnnotatedParam,
+    KeywordInfo,
+    KeywordParam,
+    constructor_name,
+    describe,
+} from "./keyword_info.aipl";
+import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
+import { I64 } from "./prim.aipl";
+import { Generic, Named, NamedCase, Primitive, SuperType, TypeVar, Without } from "./ty.aipl";
+import { has, union_all } from sets;
+
+# A backtick, which a template cannot hold without escaping it.
+let BACKTICK = "`";
+
+# What went wrong with a call, and where.
+pub struct Refusal { message: str, span: Span }
+
+# The numbers the names this pass invents are made from. Each name is made from the next one, so no
+# two are alike anywhere a supply is passed along.
+pub struct Supply { next: u64 }
+
+# A name made from `stem` and the supply's next number, and the supply after it. `$` is no part of
+# a name a file can write, so the name cannot be one a file wrote.
+pub fn fresh(self: Supply, stem: str) -> (str, Supply) {
+    (`__{stem}${self.next}`, Supply { next: self.next + 1 })
+}.test({
+    let (first, after) = Supply { next: 0 }.fresh("kw");
+    assert(first == "__kw$0");
+    let (second, _) = after.fresh("kwarg");
+    assert(second == "__kwarg$1");
+})
+
+# A binding a call is wrapped in: an argument a default reads is evaluated once, into one of
+# these, and read from it as often as the defaults read it. `annotation` is the parameter's declared
+# type, so a bare literal argument is typed as it would be in argument position.
+pub struct Wrapping { name: str, annotation: SuperType?, value: Expr }
+
+# Where a keyword argument's name was written, the function it was written for, and the parameter
+# it names; what the language server reads to rename a keyword parameter at its uses.
+pub struct KeywordUse { written: Span, function: str, parameter: str }
+
+# One call's expansion: its arguments, positional now; the bindings to wrap around the call,
+# outermost first; the keyword names written; and the supply after the names made.
+pub struct Expanded { args: Expr[], wrappings: Wrapping[], uses: KeywordUse[], supply: Supply }
+
+# A keyword argument as the call wrote it.
+struct Keyword { name: str, value: Expr, forwarded: bool, span: Span, written: Span? }
+
+# Whether `self` may be written a second time and still be evaluated once: a name, a literal, or a
+# lambda, none of which has an effect to repeat.
+pub fn mentionable(self: Expr) -> bool {
+    matches (self.kind) {
+        Ident(..)
+        | UnresolvedName(..)
+        | Num(..)
+        | FloatLit(..)
+        | Bool(..)
+        | Str(..)
+        | Char(..)
+        | Unit
+        | None
+        | Lambda(..)
+    }
+}.test({
+    assert(ident("x").mentionable());
+    assert(expr(Num(3)).mentionable());
+    assert(expr(None).mentionable());
+    assert(!expr(UnresolvedCall("f", [], false)).mentionable());
+})
+
+# What fills one parameter's place: the argument the call gave, or the default it leaves out.
+variant Slot = Given(Expr) | Defaulted(Expr)
+
+# The arguments of a call to `function`, as positional arguments: the keyword arguments checked
+# against the function's keyword parameters, and each omitted one filled from its default.
+# `args` have already been expanded, `defaults` are the function's keyword defaults expanded, in
+# the order the parameters are declared, and `span` is the call's, for the errors about its count.
+#
+# A function with no keyword parameter takes none, and its call is left as it is.
+pub fn expand_call_args(
+    function: str,
+    info: KeywordInfo?,
+    args: Expr[],
+    span: Span,
+    defaults: Expr[],
+    supply: Supply,
+) -> Expanded!Refusal {
+    mut positional: Expr[] = [];
+    mut keywords: Keyword[] = [];
+    for (let arg : args) {
+        let is_keyword = arg.kind.is_case::<KwArg>();
+        if (!is_keyword && keywords.is_nonempty()) {
+            return err(Refusal {
+                message: "positional argument after a keyword argument",
+                span: arg.span,
+            });
+        };
+        if (let some(keyword) = arg.kind.as_case::<KwArg>()) {
+            set keywords.push(Keyword {
+                name: keyword.name,
+                value: keyword.value,
+                forwarded: keyword.forwarded,
+                span: arg.span,
+                // An expression with no written name has an empty one.
+                written: if (arg.name_span.start == arg.name_span.end) {
+                    none
+                } else {
+                    some(arg.name_span)
+                },
+            });
+        } else {
+            set positional.push(arg);
+        };
+    }
+    let described = function.describe();
+    let positional_names = info.map(|KeywordInfo { positional }| positional).value_or([]);
+    let parameters = info.map(|KeywordInfo { keywords }| keywords).value_or([]);
+    let params = info.map(|KeywordInfo { params }| params).value_or([]);
+    let parameter_names = parameters$name;
+    if (parameters.is_empty()) {
+        if (let some(Keyword { name, span as keyword_span }) = keywords.first()) {
+            let message = if (positional_names.contains(name)) {
+                `parameter "{name}" of {described} is positional (it has no default) and cannot be passed by keyword`
+            } else {
+                `{described} has no keyword parameter "{name}" (a keyword parameter is one declared with a default, e.g. {BACKTICK}k: i64 = 0{BACKTICK})`
+            };
+            return err(Refusal { message, span: keyword_span });
+        };
+        return ok(Expanded { args: positional, wrappings: [], uses: [], supply });
+    };
+    if (positional.len() != positional_names.len()) {
+        let plural = if (parameters.len() == 1) { "" } else { "s" };
+        return err(
+            Refusal {
+                message: `{described} expects {positional_names.len()} positional arg(s), got {positional.len()} (its keyword parameter{plural} must be passed by keyword: {parameter_names$quoted().join(sep=", ")})`,
+                span,
+            },
+        );
+    };
+
+    mut supplied: #{str: Expr} = #{};
+    mut uses: KeywordUse[] = [];
+    for (let Keyword { name, value, forwarded, span as keyword_span, written } : keywords) {
+        let declared = parameters.find_if(|parameter| parameter.name == name);
+        let some(KeywordParam { implicit_some }) = declared else {
+            if (positional_names.contains(name)) {
+                return err(Refusal {
+                    message: `parameter "{name}" of {described} is positional (it has no default) and cannot be passed by keyword`,
+                    span: keyword_span,
+                });
+            };
+            let are = if (parameters.len() == 1) { " is" } else { "s are" };
+            return err(Refusal {
+                message: `{described} has no keyword parameter "{name}"; its keyword parameter{are} {parameter_names$quoted().join(sep=", ")}`,
+                span: keyword_span,
+            });
+        };
+        if (let some(written_at) = written) {
+            set uses.push(KeywordUse { written: written_at, function, parameter: name });
+        };
+        if (supplied.contains_key(name)) {
+            return err(Refusal {
+                message: `duplicate keyword argument "{name}"`,
+                span: keyword_span,
+            });
+        };
+        if (forwarded && !implicit_some) {
+            return err(Refusal {
+                message: `{described}: keyword parameter "{name}" is not declared "{name}?: T", so "?=" has nothing to forward — pass it as "{name} = .."`,
+                span: keyword_span,
+            });
+        };
+
+        // `k?=v` forwards an optional the caller already holds, so it is passed as it is. A bare
+        // argument for a `k?: T` parameter is wrapped: the optional is what leaving it out yields,
+        // so a call never spells one.
+        if (implicit_some && !forwarded) {
+            if (value.kind.is_case::<None>()) {
+                return err(Refusal {
+                    message: `{described}: keyword argument "{name}" cannot be "none" — leave it out instead, which is what yields none`,
+                    span: value.span,
+                });
+            };
+            let is_optional = match (value.kind) {
+                UnresolvedCall("some", wrapped, _) => wrapped.len() == 1,
+                _ => false,
+            };
+            if (is_optional) {
+                return err(Refusal {
+                    message: `{described}: keyword argument "{name}" takes the value itself, not an optional — drop the "some(..)"`,
+                    span: value.span,
+                });
+            };
+            set supplied.insert_key(name, UnresolvedCall("some", [value], false).at(value.span));
+        } else {
+            set supplied.insert_key(name, value);
+        };
+    }
+
+    let (filled, wrappings, after) = fill_defaults(
+        params,
+        positional,
+        parameter_names.map(|name| supplied.get(name)),
+        defaults,
+        span,
+        supply,
+    );
+    ok(Expanded { args: filled, wrappings, uses, supply: after })
+}.test({
+    // `fn f(a, k: i64 = 3, l?: i64 = none)`.
+    fn info() -> KeywordInfo? {
+        some(KeywordInfo {
+            positional: ["a"],
+            keywords: [
+                KeywordParam { name: "k", default: num(3), implicit_some: false },
+                KeywordParam { name: "l", default: expr(None), implicit_some: true },
+            ],
+            params: [
+                AnnotatedParam { name: "a", annotation: none },
+                AnnotatedParam { name: "k", annotation: none },
+                AnnotatedParam { name: "l", annotation: none },
+            ],
+        })
+    }
+    fn keyword(name: str, value: Expr) -> Expr { expr(KwArg(name, value, false)) }
+    fn expanded(args: Expr[]) -> str!Refusal {
+        let Expanded { args as filled } = expand_call_args(
+            "f",
+            info(),
+            args,
+            0..0,
+            [num(3), expr(None)],
+            Supply { next: 0 },
+        )?;
+        ok(filled.show_exprs())
+    }
+    fn refused(args: Expr[]) -> str!str { expanded(args).map_err(|refusal| refusal.message) }
+    // What is omitted is its default; what is named replaces it, in whatever order it is written.
+    assert(expanded([num(1)])? == "1, 3, none");
+    assert(expanded([num(1), keyword("k", num(2))])? == "1, 2, none");
+    assert(expanded([num(1), keyword("l", num(5)), keyword("k", num(2))])? == "1, 2, some(5)");
+    // A callee with no keyword parameter is left alone.
+    assert(
+        expand_call_args(
+            "g",
+            none,
+            [num(1), num(2)],
+            0..0,
+            [],
+            Supply { next: 7 },
+        )?.args.show_exprs() == "1, 2",
+    );
+    assert(refused([keyword("k", num(2)), num(1)]) == err(
+        "positional argument after a keyword argument",
+    ));
+    assert(refused([]) == err(
+        `fn "f" expects 1 positional arg(s), got 0 (its keyword parameters must be passed by keyword: "k", "l")`,
+    ));
+    assert(refused([num(1), keyword("z", num(2))]) == err(
+        `fn "f" has no keyword parameter "z"; its keyword parameters are "k", "l"`,
+    ));
+    assert(refused([num(1), keyword("a", num(2))]) == err(
+        `parameter "a" of fn "f" is positional (it has no default) and cannot be passed by keyword`,
+    ));
+    assert(refused([num(1), keyword("k", num(2)), keyword("k", num(4))]) == err(
+        `duplicate keyword argument "k"`,
+    ));
+    // `l?: T` takes the value itself, never an optional and never `none`.
+    assert(refused([num(1), keyword("l", expr(None))]) == err(
+        `fn "f": keyword argument "l" cannot be "none" — leave it out instead, which is what yields none`,
+    ));
+    assert(refused([num(1), keyword("l", expr(UnresolvedCall("some", [num(2)], false)))]) == err(
+        `fn "f": keyword argument "l" takes the value itself, not an optional — drop the "some(..)"`,
+    ));
+    // A keyword parameter forwarded with `?=` must be the `k?` kind.
+    assert(refused([num(1), expr(KwArg("k", num(2), true))]) == err(
+        `fn "f": keyword parameter "k" is not declared "k?: T", so "?=" has nothing to forward — pass it as "k = .."`,
+    ));
+    assert(expanded([num(1), expr(KwArg("l", num(2), true))])? == "1, 3, 2");
+    // A function without keyword parameters is told so.
+    assert(
+        expand_call_args("g", none, [keyword("k", num(1))], 0..0, [], Supply { next: 0 })
+            .map_ok(|done| done.args.len())
+            .map_err(
+                |refusal| refusal.message,
+            ) == err(`fn "g" has no keyword parameter "k" (a keyword parameter is one declared with a default, e.g. {BACKTICK}k: i64 = 0{BACKTICK})`),
+    );
+    // Where a keyword's name was written, for the language server.
+    let written = Expr { ..keyword("k", num(2)), name_span: 5..6 };
+    let Expanded { uses } = expand_call_args(
+        "f",
+        info(),
+        [num(1), written],
+        0..0,
+        [num(3), expr(None)],
+        Supply { next: 0 },
+    )?;
+    assert(uses == [KeywordUse { written: 5..6, function: "f", parameter: "k" }]);
+})
+
+# `name` in quotes.
+fn quoted(self: str) -> str { `"{self}"` }
+
+# The arguments of a call to a function with parameters `params`, in declaration order: `positional`
+# first, then each keyword parameter's argument (`supplied`, one per keyword parameter) or, where
+# the call left it out, its default (`defaults`, one per keyword parameter, already expanded). The
+# spliced expression keeps the default's own span, so an error inside it points at the declaration.
+# Returns the arguments, the bindings to wrap around the call (outermost first), and the supply
+# after the names made.
+#
+# A default may read the parameters declared before it. Those names do not exist at the call site,
+# so each parameter read becomes a `let` of a name made for it around the default: `f(x)` with
+# `fn f(a: T, b: T = a)` splices `{ let a: T = x; a }`. A binder inside the default shadows the
+# parameter and the caller's own `a`, if it has one, is untouched.
+#
+# An argument that gets read is mentioned more than once, so it is evaluated once, into a binding
+# wrapped around the call, as is every argument before it: hoisting only some of them would reorder
+# the effects between them. A name or a literal needs no binding, since mentioning it again is free.
+pub fn fill_defaults(
+    params: AnnotatedParam[],
+    positional: Expr[],
+    supplied: Expr?[],
+    defaults: Expr[],
+    span: Span,
+    supply: Supply,
+) -> (Expr[], Wrapping[], Supply) {
+    // What the defaults spliced here read. An argument given for a keyword parameter replaces its
+    // default outright, so what that default reads is never read and costs nothing.
+    let reads = supplied
+        .zip(defaults)
+        .map(|(given, default)| if (given.is_some()) { #{} } else { default.free_names() })
+        .union_all();
+    mut last_read: u64 = 0;
+    for (let i, AnnotatedParam { name } : params) {
+        if (reads.has(name)) { set last_read = i; };
+    }
+    let slots: Slot[] = [
+        ..positional.map(Given),
+        ..supplied
+            .zip(defaults)
+            .map(|(given, default)| match (given) {
+                some(argument) => Given(argument),
+                none => Defaulted(default),
+            }),
+    ];
+
+    mut counter = supply;
+    mut wrappings: Wrapping[] = [];
+    // Each parameter read by a default, by name, as the argument the call gives it.
+    mut argument_of: #{str: Expr} = #{};
+    mut earlier: AnnotatedParam[] = [];
+    mut out: Expr[] = [];
+    for (let i, (param, slot) : params.zip(slots)) {
+        let (given, after_default) = match (slot) {
+            Given(argument) => (argument, counter),
+            Defaulted(default) => default.spliced(earlier, argument_of, counter),
+        };
+        let (argument, wrapping, after) = if (reads.is_empty() || i > last_read || given.mentionable()) {
+            // A tuple slot gives a bare `none` no type, so it is bound with the one it has.
+            let unhoisted: Wrapping? = none;
+            (given, unhoisted, after_default)
+        } else {
+            let (name, next) = after_default.fresh("kwarg");
+            (
+                UnresolvedName(name).at(span),
+                some(Wrapping { name, annotation: param.annotation, value: given }),
+                next,
+            )
+        };
+        set counter = after;
+        if (let some(binding) = wrapping) { set wrappings.push(binding); };
+        if (reads.has(param.name)) { set argument_of.insert_key(param.name, argument); };
+        set earlier.push(param);
+        set out.push(argument);
+    }
+    (out, wrappings, counter)
+}.test({
+    fn typed(name: str) -> AnnotatedParam { name, annotation: some(Primitive(I64)) }
+    fn call(name: str) -> Expr { expr(UnresolvedCall(name, [], false)) }
+    // The arguments, then the names of the bindings the call is wrapped in.
+    fn shown(filled: (Expr[], Wrapping[], Supply)) -> str {
+        let (args, wrappings, _) = filled;
+        `{args.show_exprs()} / {wrappings$name.join(sep=", ")}`
+    }
+
+    // `fn f(a: i64, b: i64 = a)` called `f(g())`: `b`'s default reads `a`, which the call gave as
+    // `g()`, an expression that may not be repeated. It is evaluated once, into a binding, and `b`
+    // reads that.
+    assert(
+        shown(fill_defaults(
+            [typed("a"), typed("b")],
+            [call("g")],
+            [none],
+            [ident("a")],
+            0..0,
+            Supply { next: 0 },
+        )) == "__kwarg$0, let __kw$1_a: i64 = __kwarg$0; __kw$1_a / __kwarg$0",
+    );
+    // A name is mentioned again for free, so it is not bound.
+    assert(
+        shown(fill_defaults(
+            [typed("a"), typed("b")],
+            [ident("x")],
+            [none],
+            [ident("a")],
+            0..0,
+            Supply { next: 0 },
+        )) == "x, let __kw$0_a: i64 = x; __kw$0_a / ",
+    );
+    // A default that reads nothing makes no binding, whatever the arguments are.
+    assert(
+        shown(fill_defaults(
+            [typed("a"), typed("b")],
+            [call("g")],
+            [none],
+            [num(3)],
+            0..0,
+            Supply { next: 0 },
+        )) == "g(), 3 / ",
+    );
+
+    // An argument given for the keyword parameter replaces its default, whose reads then cost
+    // nothing.
+    assert(
+        shown(fill_defaults(
+            [typed("a"), typed("b")],
+            [call("g")],
+            [some(num(5))],
+            [ident("a")],
+            0..0,
+            Supply { next: 0 },
+        )) == "g(), 5 / ",
+    );
+
+    // Only the arguments up to the last one read are bound, and in order, so none is reordered
+    // past another.
+    assert(
+        shown(fill_defaults(
+            [typed("a"), typed("b"), typed("c")],
+            [call("g"), call("h")],
+            [none],
+            [ident("b")],
+            0..0,
+            Supply { next: 0 },
+        )) == "__kwarg$0, __kwarg$1, let __kw$2_b: i64 = __kwarg$1; __kw$2_b / __kwarg$0, __kwarg$1",
+    );
+    // A binder inside the default hides the parameter it is named for.
+    assert(
+        shown(fill_defaults(
+            [typed("a"), typed("b")],
+            [ident("x")],
+            [none],
+            [expr(Let("a", none, num(1), ident("a")))],
+            0..0,
+            Supply { next: 0 },
+        )) == "x, let a = 1; a / ",
+    );
+})
+
+# A function of its own because the supply it advances cannot be assigned inside a `match` arm that
+# gives a value, which is where `fill_defaults` needs it.
+#
+# `self`, a default, ready to stand at a call: each earlier parameter it reads (with the argument
+# the call gave it, in `argument_of`) is bound to a name made for it around the default. Returns
+# it and the supply after the names made.
+fn spliced(self: Expr, earlier: AnnotatedParam[], argument_of: #{str: Expr}, supply: Supply) -> (
+    Expr,
+    Supply
+) {
+    let free = self.free_names();
+    mut counter = supply;
+    // Each parameter read: its name, its annotation, the argument it is given, and the name made.
+    mut reading: (str, SuperType?, Expr, str)[] = [];
+    for (let AnnotatedParam { name, annotation } : earlier) {
+        if (free.has(name)) {
+            if (let some(argument) = argument_of.get(name)) {
+                let (stem, next) = counter.fresh("kw");
+                set counter = next;
+                set reading.push((name, annotation, argument, `{stem}_{name}`));
+            };
+        };
+    }
+    let renames = reading.map(|(name, _, _, made)| (name, made)).to_dict();
+    mut body = self.renamed(renames);
+    for (let (_, annotation, argument, made) : reading.reverse()) {
+        set body = Let(made, annotation, argument, body).at(body.span);
+    }
+    (body, counter)
+}
+
+# The constructor a case written as a type argument names: `Circle` is the arm type of `Shape` (the
+# variant less every other case), so what is left of the variant after the exclusions is the case.
+# `arms` are the names of the arm parameters in scope, each holding the case it was handed, and
+# `variants` the variants declared, by name. `function` is the name the call was written with.
+pub fn case_constructor(
+    self: SuperType,
+    function: str,
+    arms: #{str},
+    variants: #{str: VariantDecl},
+    span: Span,
+) -> str!Refusal {
+    // A case of a generic variant written without its arguments is left as its name, as is the arm
+    // parameter of the function being expanded, whose case is the value it was handed.
+    let written = match (self) {
+        TypeVar(name) | Named(name) | Generic(name, _) => some(name),
+        _ => none,
+    };
+    if (let some(name) = written) {
+        if (arms.has(name) || name.contains("@")) { return ok(name); };
+    };
+    let (base, excluded) = self.without_cases();
+    let found = match (base) {
+        Named(name) | Generic(name, _) => variants.get(name),
+        _ => none,
+    };
+    let left = found
+        .map(|VariantDecl { cases }| cases.filter(|case| !excluded.contains(case.name.text)))
+        .value_or([]);
+    if (let some(declared) = found) {
+        if (let some(only) = left.first()) {
+            if (left.len() == 1) {
+                return ok(constructor_name(declared.name.text, only.name.text));
+            };
+        };
+    };
+    err(Refusal {
+        message: `{function} takes one case of a variant as its type argument, as in {BACKTICK}{function}::<Circle>(..){BACKTICK}`,
+        span,
+    })
+}.test({
+    let PartialLoad { program } = parse_and_bake(
+        "variant Shape = Circle(r: i64) | Square(s: i64) variant Pair = Both(a: i64, b: i64)",
+        "t.aipl",
+    )?;
+    let variants = program.items.collect_arms::<Variant>()$0.index(|declared| declared.name.text);
+    fn constructor(ty: SuperType, arms: #{str}, variants: #{str: VariantDecl}) -> str!str {
+        ty.case_constructor("as_case", arms, variants, 0..0).map_err(|refusal| refusal.message)
+    }
+    // What is left of the variant once every other case is taken away is the case.
+    assert(
+        constructor(Without(Named("Shape"), NamedCase("Circle")), #{}, variants)? == "Square@Shape",
+    );
+    fn refused() -> str!str {
+        err(
+            `as_case takes one case of a variant as its type argument, as in {BACKTICK}as_case::<Circle>(..){BACKTICK}`,
+        )
+    }
+    assert(
+        constructor(
+            Without(Without(Named("Shape"), NamedCase("Circle")), NamedCase("Square")),
+            #{},
+            variants,
+        ) == refused(),
+    );
+    // A variant with several cases left, one that is not declared, and a type that is no variant.
+    assert(constructor(Named("Shape"), #{}, variants) == refused());
+    assert(constructor(Without(Named("Missing"), NamedCase("A")), #{}, variants) == refused());
+    assert(constructor(Primitive(I64), #{}, variants) == refused());
+    // A variant with one case is that case.
+    assert(constructor(Named("Pair"), #{}, variants)? == "Both@Pair");
+
+    // The arm parameter of the function being expanded holds the case it was handed, and a case
+    // already named by its constructor is left as it is.
+    assert(constructor(TypeVar("A"), #{"A"}, variants)? == "A");
+    assert(constructor(Named("Circle@Shape"), #{}, variants)? == "Circle@Shape");
+})
+
+# `self` with the cases it is written `without` taken off, and their names.
+fn without_cases(self: SuperType) -> (SuperType, str[]) {
+    match (self) {
+        Without(inner, NamedCase(name)) => {
+            let (base, excluded) = inner.without_cases();
+            (base, [name, ..excluded])
+        },
+        _ => {
+            // A tuple slot gives a bare `[]` no type, so it is bound with the one it has.
+            let nothing: str[] = [];
+            (self, nothing)
+        },
+    }
+}

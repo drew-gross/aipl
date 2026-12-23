@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>crates/aipl-codegen/src/keyword_calls.aipl — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1><code>crates/aipl-codegen/src/keyword_calls.aipl</code></h1>
+
+      <div class="module-doc"><p>How one call's arguments become positional: the keyword arguments matched to the keyword parameters of the function called, each omitted one filled from its default.</p><p>The pieces here work on one call at a time and are handed everything they read (the function's <code>KeywordInfo</code>, its defaults already expanded), so the walk that finds the calls and expands the defaults is the only thing left to write around them.</p></div>
+
+
+
+      <section class="group">
+        <h2 id="public">Public</h2>
+
+
+        <section class="item" id="item-Refusal">
+          <h3>
+            <a class="anchor" href="#item-Refusal">Refusal</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Refusal</code></pre>
+
+          <div class="doc"><p>What went wrong with a call, and where.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Supply">
+          <h3>
+            <a class="anchor" href="#item-Supply">Supply</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Supply</code></pre>
+
+          <div class="doc"><p>The numbers the names this pass invents are made from. Each name is made from the next one, so no two are alike anywhere a supply is passed along.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-fresh">
+          <h3>
+            <a class="anchor" href="#item-fresh">fresh</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn fresh(self: Supply, stem: str) -&#62; (str, Supply)</code></pre>
+
+          <div class="doc"><p>A name made from <code>stem</code> and the supply's next number, and the supply after it. <code>$</code> is no part of a name a file can write, so the name cannot be one a file wrote.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Wrapping">
+          <h3>
+            <a class="anchor" href="#item-Wrapping">Wrapping</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Wrapping</code></pre>
+
+          <div class="doc"><p>A binding a call is wrapped in: an argument a default reads is evaluated once, into one of these, and read from it as often as the defaults read it. <code>annotation</code> is the parameter's declared type, so a bare literal argument is typed as it would be in argument position.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-KeywordUse">
+          <h3>
+            <a class="anchor" href="#item-KeywordUse">KeywordUse</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct KeywordUse</code></pre>
+
+          <div class="doc"><p>Where a keyword argument's name was written, the function it was written for, and the parameter it names; what the language server reads to rename a keyword parameter at its uses.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Expanded">
+          <h3>
+            <a class="anchor" href="#item-Expanded">Expanded</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Expanded</code></pre>
+
+          <div class="doc"><p>One call's expansion: its arguments, positional now; the bindings to wrap around the call, outermost first; the keyword names written; and the supply after the names made.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-mentionable">
+          <h3>
+            <a class="anchor" href="#item-mentionable">mentionable</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn mentionable(self: Expr) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> may be written a second time and still be evaluated once: a name, a literal, or a lambda, none of which has an effect to repeat.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-expand_call_args">
+          <h3>
+            <a class="anchor" href="#item-expand_call_args">expand_call_args</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn expand_call_args(function: str, info: KeywordInfo?, args: Expr[], span: Span, defaults: Expr[], supply: Supply) -&#62; Expanded!Refusal</code></pre>
+
+          <div class="doc"><p>The arguments of a call to <code>function</code>, as positional arguments: the keyword arguments checked against the function's keyword parameters, and each omitted one filled from its default. <code>args</code> have already been expanded, <code>defaults</code> are the function's keyword defaults expanded, in the order the parameters are declared, and <code>span</code> is the call's, for the errors about its count.</p><p>A function with no keyword parameter takes none, and its call is left as it is.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-fill_defaults">
+          <h3>
+            <a class="anchor" href="#item-fill_defaults">fill_defaults</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn fill_defaults(params: AnnotatedParam[], positional: Expr[], supplied: Expr?[], defaults: Expr[], span: Span, supply: Supply) -&#62; (Expr[], Wrapping[], Supply)</code></pre>
+
+          <div class="doc"><p>The arguments of a call to a function with parameters <code>params</code>, in declaration order: <code>positional</code> first, then each keyword parameter's argument (<code>supplied</code>, one per keyword parameter) or, where the call left it out, its default (<code>defaults</code>, one per keyword parameter, already expanded). The spliced expression keeps the default's own span, so an error inside it points at the declaration. Returns the arguments, the bindings to wrap around the call (outermost first), and the supply after the names made.</p><p>A default may read the parameters declared before it. Those names do not exist at the call site, so each parameter read becomes a <code>let</code> of a name made for it around the default: <code>f(x)</code> with <code>fn f(a: T, b: T = a)</code> splices <code>{ let a: T = x; a }</code>. A binder inside the default shadows the parameter and the caller's own <code>a</code>, if it has one, is untouched.</p><p>An argument that gets read is mentioned more than once, so it is evaluated once, into a binding wrapped around the call, as is every argument before it: hoisting only some of them would reorder the effects between them. A name or a literal needs no binding, since mentioning it again is free.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-case_constructor">
+          <h3>
+            <a class="anchor" href="#item-case_constructor">case_constructor</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn case_constructor(self: SuperType, function: str, arms: #{str}, variants: #{str: VariantDecl}, span: Span) -&#62; str!Refusal</code></pre>
+
+          <div class="doc"><p>The constructor a case written as a type argument names: <code>Circle</code> is the arm type of <code>Shape</code> (the variant less every other case), so what is left of the variant after the exclusions is the case. <code>arms</code> are the names of the arm parameters in scope, each holding the case it was handed, and <code>variants</code> the variants declared, by name. <code>function</code> is the name the call was written with.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-BACKTICK">
+          <h3>
+            <a class="anchor" href="#item-BACKTICK">BACKTICK</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let BACKTICK = &#34;`&#34;</code></pre>
+
+          <div class="doc"><p>A backtick, which a template cannot hold without escaping it.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Keyword">
+          <h3>
+            <a class="anchor" href="#item-Keyword">Keyword</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Keyword</code></pre>
+
+          <div class="doc"><p>A keyword argument as the call wrote it.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Slot">
+          <h3>
+            <a class="anchor" href="#item-Slot">Slot</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant Slot</code></pre>
+
+          <div class="doc"><p>What fills one parameter's place: the argument the call gave, or the default it leaves out.</p></div>
+
+
+
+          <ul class="cases">
+
+            <li id="item-Given"><code>Given(Expr)</code>
+
+
+            </li>
+
+            <li id="item-Defaulted"><code>Defaulted(Expr)</code>
+
+
+            </li>
+
+          </ul>
+
+        </section>
+
+
+
+        <section class="item" id="item-quoted">
+          <h3>
+            <a class="anchor" href="#item-quoted">quoted</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn quoted(self: str) -&#62; str</code></pre>
+
+          <div class="doc"><p><code>name</code> in quotes.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-spliced">
+          <h3>
+            <a class="anchor" href="#item-spliced">spliced</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn spliced(self: Expr, earlier: AnnotatedParam[], argument_of: #{str: Expr}, supply: Supply) -&#62; (Expr, Supply)</code></pre>
+
+          <div class="doc"><p>A function of its own because the supply it advances cannot be assigned inside a <code>match</code> arm that gives a value, which is where <code>fill_defaults</code> needs it.</p><p><code>self</code>, a default, ready to stand at a call: each earlier parameter it reads (with the argument the call gave it, in <code>argument_of</code>) is bound to a name made for it around the default. Returns it and the supply after the names made.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-without_cases">
+          <h3>
+            <a class="anchor" href="#item-without_cases">without_cases</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn without_cases(self: SuperType) -&#62; (SuperType, str[])</code></pre>
+
+          <div class="doc"><p><code>self</code> with the cases it is written <code>without</code> taken off, and their names.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

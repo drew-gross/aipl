@@ -2154,6 +2154,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./free_names.aipl",
     "./params.aipl",
     "./keyword_info.aipl",
+    "./keyword_calls.aipl",
     "./spreads.aipl",
     "./process_raw_string.aipl",
     "./dedent.aipl",

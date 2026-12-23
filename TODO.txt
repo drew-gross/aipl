@@ -120,6 +120,8 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  is builtin_keyword_infos actually used anywhere?
+  merge has() and contains()
   refuse_struct_spread looks like it should probably be a refinement
   convert the rest of the desugarings into refinements
   variant Position = Root | Under(index: u64, parent: Position): this is equivalent to u64[]. Should it be implemented that way? Or maybe optimization should recognize this shape and apply it internally?
@@ -803,6 +805,7 @@ design:
   apis should express intent
 
 optimizations:
+  dict_keys should return a set-like type that has fast "has" operation and can be passed to functions that accept sets, or T*
   investigate memory optimizations. Maybe make a memory flamegraph.
   inline more when consumer would cancel a constructor
   more aggresive const folding for e.g. no-arg-no-effect functions that build tables.
