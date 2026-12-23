@@ -1,0 +1,84 @@
+# What it costs to take AIPL source through the compiler's own pipeline: the parse, the format and
+# the
+# lint run. They are the dogfooded passes every `aipl check` and every editor request runs, so a
+# change
+# to one that makes it dearer, or that makes it scale worse than the size of the source, shows here
+# before it shows in the time `check` takes.
+#
+# The claims are comparisons, not counts: these passes are many files' code and an exact count would
+# move with every change to any of them. The source is the same function written again under a new
+# name, so a program four times as long is four times the same work.
+
+import {
+    equal as ==,
+    join,
+    less_than_or_equal as <=,
+    map,
+    measure,
+    split,
+    wrapping_mul as *,
+} from builtins;
+import { format_source } from "./format_source.aipl";
+import { aipl_parse_file } from "./grammar_aipl.aipl";
+import { lint_str } from "./lint/lint.aipl";
+
+# A program of `functions` functions, each written with the idioms the compiler's own sources lean
+# on: a lambda, a loop, a `match`, a struct literal, an optional and a `.test` block.
+pub fn sample_program(functions: u64) -> str {
+    let header = """
+        import { filter, greater_than as >, map, value_or, wrapping_add as + } from builtins;
+
+        struct Pair@ { low: i64, high: i64 }
+
+    """;
+    let template = """
+        # Adds up the positive entries, and the fallback when there is one.
+        pub fn total@(xs: i64[], fallback: i64?) -> Pair@ {
+            let positive = xs.filter(|x| x > 0);
+            mut sum = 0;
+            for (let x : positive) {
+                set sum = sum + x;
+            }
+            match (fallback) {
+                some(f) => Pair@ { low: sum, high: sum + f },
+                none => Pair@ { low: sum, high: positive.map(|x| x + 1).len().value_or(0) },
+            }
+        }.test({
+            assert(total@([1, 2], none).low == 3);
+        })
+
+    """;
+    `{header.split("@").join(sep="0")}{(0..functions).map(|i| template.split("@").join(sep=`{i}`)).join()}`
+}.test({
+    // The sample is source the pipeline accepts: it formats, and formatting it again changes nothing.
+    let formatted = format_source(sample_program(3), 100)?;
+    assert(format_source(formatted, 100)? == formatted);
+}).benchmark({
+    let small = sample_program(25);
+    let large = sample_program(100);
+    let format = |source: str| { format_source(source, 100) };
+
+    // Each pass is linear: four times the source is no more than four times the work, the
+    // allocations and the memory held at once. A pass that rescanned a prefix, or copied an array
+    // per element, would fail all three.
+    let parse_small = measure("parse 25 functions", small, aipl_parse_file);
+    let parse_large = measure("parse 100 functions", large, aipl_parse_file);
+    assert(parse_large.instructions <= 4 * parse_small.instructions);
+    assert(parse_large.allocations <= 4 * parse_small.allocations);
+    assert(parse_large.bytes_allocated <= 4 * parse_small.bytes_allocated);
+    assert(parse_large.peak_live_bytes <= 4 * parse_small.peak_live_bytes);
+
+    // Formatting makes no claim about the bytes it allocates: they grow faster than the source does.
+    let format_small = measure("format 25 functions", small, format);
+    let format_large = measure("format 100 functions", large, format);
+    assert(format_large.instructions <= 4 * format_small.instructions);
+    assert(format_large.allocations <= 4 * format_small.allocations);
+    assert(format_large.peak_live_bytes <= 4 * format_small.peak_live_bytes);
+
+    let lint_small = measure("lint 25 functions", small, lint_str);
+    let lint_large = measure("lint 100 functions", large, lint_str);
+    assert(lint_large.instructions <= 4 * lint_small.instructions);
+    assert(lint_large.allocations <= 4 * lint_small.allocations);
+    assert(lint_large.bytes_allocated <= 4 * lint_small.bytes_allocated);
+    assert(lint_large.peak_live_bytes <= 4 * lint_small.peak_live_bytes);
+})
