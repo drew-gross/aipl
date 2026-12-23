@@ -13,7 +13,7 @@
     <main>
 
       <h1>Structs and variants</h1>
-      <div class="doc chapter"><p>A <em>struct</em> is several values held together, each under a name. A <em>variant</em> is one of several shapes, each of which may carry values of its own. Between them they cover nearly every way a program models what it is about.</p><h2 id="structs"><a class="anchor" href="#structs">Structs</a></h2><pre><code class="language-aipl">struct Point { x: i64, y: i64 = 0 }
+      <div class="doc chapter"><p>A <em>struct</em> is several values held together, each under a name. A <em>variant</em> is one of several shapes, each of which may carry values of its own.</p><h2 id="structs"><a class="anchor" href="#structs">Structs</a></h2><pre><code class="language-aipl">struct Point { x: i64, y: i64 = 0 }
 
 fn origin() -&gt; Point { x: 0 }
 
@@ -21,14 +21,14 @@ fn distance_squared(Point { x, y }) -&gt; i64 { x * x + y * y }.test({
     assert(origin() == Point { x: 0, y: 0 });
     assert(distance_squared(Point { x: 3, y: 4 }) == 25);
 })
-</code></pre><p>A field can have a default (<code>y: i64 = 0</code>), and a literal that leaves such a field out gets it. A function whose body is a struct literal of its own return type writes just the fields, as <code>origin</code> does, rather than naming the type twice.</p><p>Reading a field is <code>p.x</code>. Structs compare by value: two <code>Point</code>s are equal when every field is. A function that reads only some fields of a struct names them in its parameter list, as <code>distance_squared</code> does with <code>Point { x, y }</code>, and the struct itself never needs a name.</p><h3 id="making-a-changed-copy"><a class="anchor" href="#making-a-changed-copy">Making a changed copy</a></h3><p>A value is never changed behind your back, so &quot;the same point but with a new <code>x</code>&quot; is a new struct. <code>..</code> copies every field you do not name from an existing one, and it comes first:</p><pre><code class="language-aipl">struct Window { title: str, width: i64, height: i64, visible: bool }
+</code></pre><p>A field can have a default (<code>y: i64 = 0</code>), and a literal that leaves such a field out gets it. A function whose body is a struct literal of its own return type writes just the fields, as <code>origin</code> does, rather than naming the type twice.</p><p>Reading a field is <code>p.x</code>. Structs compare by value: two <code>Point</code>s are equal when every field is. A function that reads only some fields of a struct names them in its parameter list, as <code>distance_squared</code> does with <code>Point { x, y }</code>, and the struct itself never needs a name.</p><h3 id="making-a-changed-copy"><a class="anchor" href="#making-a-changed-copy">Making a changed copy</a></h3><p><code>..</code> copies every field you do not name from an existing struct, and it comes first:</p><pre><code class="language-aipl">struct Window { title: str, width: i64, height: i64, visible: bool }
 
 fn resized(w: Window, width: i64) -&gt; Window { ..w, width }.test({
     let before = Window { title: &quot;main&quot;, width: 80, height: 24, visible: true };
     assert(resized(before, 120).height == 24);
     assert(before.width == 80);
 })
-</code></pre><p>Both sides have to be the same struct: a spread cannot copy fields from some other struct that happens to have the same field names. It earns its place on structs with many fields. For two fields out of two, writing them out says more.</p><h3 id="taking-a-struct-apart"><a class="anchor" href="#taking-a-struct-apart">Taking a struct apart</a></h3><p>A <code>let</code> or a parameter can name the fields it reads, and ignore the rest, and a field can be renamed as it is taken:</p><pre><code class="language-aipl">struct Window { title: str, width: i64, height: i64, visible: bool }
+</code></pre><p>Both sides have to be the same struct. A spread earns its place on structs with many fields; for two fields out of two, writing them out says more.</p><h3 id="taking-a-struct-apart"><a class="anchor" href="#taking-a-struct-apart">Taking a struct apart</a></h3><p>A <code>let</code> or a parameter can name the fields it reads, and ignore the rest, and a field can be renamed as it is taken:</p><pre><code class="language-aipl">struct Window { title: str, width: i64, height: i64, visible: bool }
 
 fn total_pixels(Window { width as w, height }) -&gt; i64 { w * height }.test({
     assert(total_pixels(Window { title: &quot;t&quot;, width: 4, height: 3, visible: false }) == 12);
@@ -46,7 +46,7 @@ fn area(shape: Shape) -&gt; i64 {
     assert(area(Rect(3, 4)) == 12);
     assert(area(Dot) == 0);
 })
-</code></pre><p>A case is built by calling its name, and a <code>match</code> takes it apart again: <a href="guide-pattern-matching.html">Pattern matching</a> is the whole story. The compiler checks that a <code>match</code> covers every case, so adding <code>Triangle</code> to <code>Shape</code> makes every <code>match</code> over it a compile error until it says what to do.</p><p>Cases are values of the variant's type, and a case is also a type of its own: a <code>Circle</code> has a field <code>r</code>, so a list of them can be read with <code>$r</code>.</p><pre><code class="language-aipl">variant Shape = Circle(r: i64) | Rect(w: i64, h: i64) | Dot
+</code></pre><p>A case is built by calling its name, and a <code>match</code> takes it apart again. A <code>match</code> has to cover every case, so adding <code>Triangle</code> to <code>Shape</code> makes every <code>match</code> over it an error until it says what to do. See <a href="guide-pattern-matching.html">Pattern matching</a> for more.</p><p>Cases are values of the variant's type, and a case is also a type of its own: a <code>Circle</code> has a field <code>r</code>, so a list of them can be read with <code>$r</code>.</p><pre><code class="language-aipl">variant Shape = Circle(r: i64) | Rect(w: i64, h: i64) | Dot
 
 fn radii(shapes: Shape[]) -&gt; i64[] { shapes.collect_arms::&lt;Circle&gt;()$r }.test({
     assert(radii([Circle(1), Dot, Circle(5), Rect(1, 1)]) == [1, 5]);

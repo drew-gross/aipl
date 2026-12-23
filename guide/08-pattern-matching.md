@@ -4,7 +4,7 @@ A *pattern* describes the shape of a value and names the parts of it you want. P
 
 ## match
 
-`match` takes a value and tries its arms from top to bottom. The first whose pattern fits runs, and its expression is the value of the `match`:
+`match` tries its arms from top to bottom. The first whose pattern fits runs, and its expression is the value of the `match`:
 
 ```aipl
 variant Shape = Circle(r: i64) | Rect(w: i64, h: i64) | Dot
@@ -20,7 +20,7 @@ fn sides(shape: Shape) -> i64 {
 })
 ```
 
-**A match must cover every possibility.** If an arm is missing the compiler says which value is not handled, and if an arm could never match because earlier ones take everything it would, that is an error too. This is what makes adding a case to a variant safe: every `match` over it that needs updating is reported.
+A match must cover every possibility, and an arm that could never be reached is an error too. This is what makes adding a case to a variant safe: every `match` over it that needs updating is reported.
 
 ## What a pattern can be
 
@@ -36,7 +36,7 @@ A name beginning with a capital letter, and `none`, is read as a case, so `Dot` 
 
 ### Ignoring parts of a case
 
-`Rect(..)` means "a `Rect`, whatever it carries". When the first few slots matter and the rest do not, say so with a trailing `..` rather than a run of `_`:
+`Rect(..)` means "a `Rect`, whatever it carries". When only the first few slots matter, a trailing `..` stands for the rest:
 
 ```aipl
 variant Shape = Circle(r: i64) | Rect(w: i64, h: i64) | Dot
@@ -52,7 +52,7 @@ fn width(shape: Shape) -> i64 {
 })
 ```
 
-The `..` always comes last, and it ignores something: writing it where every slot is already named is an error.
+The `..` comes last, and it has to ignore something.
 
 ### Several cases, one arm
 
@@ -130,7 +130,7 @@ fn radius_or_leave(shape: Shape) -> i64 {
 })
 ```
 
-`if (let ..)` runs its block when the pattern fits. `let .. else` binds the names for the rest of the function and has to leave in its `else` block. A name in a pattern is only in scope where the pattern matched.
+`if (let ..)` runs its block when the pattern fits. `let .. else` binds the names for the rest of the function, and its `else` block has to leave. A name in a pattern is only in scope where the pattern matched.
 
 ### Asking whether, without taking apart
 

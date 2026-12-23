@@ -10,11 +10,11 @@ fn area(width: i64, height: i64) -> i64 { width * height }.test({
 
 `return value;` leaves early from anywhere. A function with no `->` returns nothing, and its body is statements.
 
-Both the parameters and the return type are always written. A signature is the documentation of what a function takes and gives, so it is never left for the compiler to guess.
+Parameters and the return type are always written: a signature is the documentation of what a function takes and gives.
 
 ## Effects
 
-A function that touches the world outside the program lists what it touches after its parameters: `!prints`, `!read_files`, `!write_files` and so on. The list goes in front of the `->`.
+A function that touches the world outside the program lists what it touches after its parameters, in front of the `->`:
 
 ```aipl
 fn announce(count: i64) !prints -> i64 {
@@ -23,7 +23,7 @@ fn announce(count: i64) !prints -> i64 {
 }
 ```
 
-Whatever calls `announce` has to list `!prints` as well, all the way up to `main`. The signature therefore tells you everything a call might do, and a function with no effects is one that can be called anywhere and any number of times. Every effect can be replaced in a test with a stand-in, which is how a test checks what a function prints without printing it. The last chapter, [Tests and effects](guide-tests-and-effects.html), shows how.
+Whatever calls `announce` lists `!prints` too, all the way up to `main`. See [Effects](guide-effects.html) for more.
 
 ## Methods
 
@@ -38,6 +38,8 @@ fn evens(xs: i64[]) -> i64[] { xs.filter(is_even) }.test({
     assert(evens([1, 2, 3, 4]) == [2, 4]);
 })
 ```
+
+A method that changes its receiver is declared with `mut self`. See [Values and types](guide-values-and-types.html) for more.
 
 ## Default and keyword arguments
 
@@ -57,7 +59,7 @@ fn pad_with(text: str, width: u64 = 6, fill: str = ".") -> str {
 })
 ```
 
-A keyword argument may appear in any order, and a positional argument after a keyword one is an error. A default is evaluated when the call is made, and it can read the parameters before it.
+Keyword arguments may appear in any order. A default is evaluated when the call is made, and it can read the parameters before it.
 
 ## Generic functions
 
@@ -70,11 +72,11 @@ fn larger<T: ord>(a: T, b: T) -> T { if (a > b) { a } else { b } }.test({
 })
 ```
 
-The type is worked out from the arguments, and a `T[]` parameter takes an array of whatever there is. When nothing could tell the compiler (a call that passes no value of the type), you name it yourself: `f::<i64>()`.
+The type is worked out from the arguments. When nothing could tell the compiler, you name it yourself: `f::<i64>()`.
 
 ## Functions are values
 
-A function's name is a value, with a type written `(A, B) -> C`. A parameter of that type takes a function by name or a lambda, which is a function written where it is used:
+A function's name is a value, with a type written `(A, B) -> C`. A parameter of that type takes a function by name or a lambda:
 
 ```aipl
 fn twice(f: (i64) -> i64, x: i64) -> i64 { f(f(x)) }

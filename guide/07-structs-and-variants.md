@@ -1,6 +1,6 @@
 # Structs and variants
 
-A *struct* is several values held together, each under a name. A *variant* is one of several shapes, each of which may carry values of its own. Between them they cover nearly every way a program models what it is about.
+A *struct* is several values held together, each under a name. A *variant* is one of several shapes, each of which may carry values of its own.
 
 ## Structs
 
@@ -21,7 +21,7 @@ Reading a field is `p.x`. Structs compare by value: two `Point`s are equal when 
 
 ### Making a changed copy
 
-A value is never changed behind your back, so "the same point but with a new `x`" is a new struct. `..` copies every field you do not name from an existing one, and it comes first:
+`..` copies every field you do not name from an existing struct, and it comes first:
 
 ```aipl
 struct Window { title: str, width: i64, height: i64, visible: bool }
@@ -33,7 +33,7 @@ fn resized(w: Window, width: i64) -> Window { ..w, width }.test({
 })
 ```
 
-Both sides have to be the same struct: a spread cannot copy fields from some other struct that happens to have the same field names. It earns its place on structs with many fields. For two fields out of two, writing them out says more.
+Both sides have to be the same struct. A spread earns its place on structs with many fields; for two fields out of two, writing them out says more.
 
 ### Taking a struct apart
 
@@ -67,7 +67,7 @@ fn area(shape: Shape) -> i64 {
 })
 ```
 
-A case is built by calling its name, and a `match` takes it apart again: [Pattern matching](guide-pattern-matching.html) is the whole story. The compiler checks that a `match` covers every case, so adding `Triangle` to `Shape` makes every `match` over it a compile error until it says what to do.
+A case is built by calling its name, and a `match` takes it apart again. A `match` has to cover every case, so adding `Triangle` to `Shape` makes every `match` over it an error until it says what to do. See [Pattern matching](guide-pattern-matching.html) for more.
 
 Cases are values of the variant's type, and a case is also a type of its own: a `Circle` has a field `r`, so a list of them can be read with `$r`.
 

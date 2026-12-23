@@ -1,15 +1,24 @@
 # Values and types
 
-Every expression has a type, and the compiler works every one of them out before the program runs. A mismatch is an error at the line that caused it, not a crash later.
+Every expression has a type, and the compiler works every one of them out before the program runs. A mismatch is an error at the line that caused it.
 
 ## The basic types
 
 - Integers: `i8 i16 i32 i64` and `u8 u16 u32 u64`, signed and unsigned, by width. An integer literal takes the type its context asks for, so `let small: u8 = 200;` is a `u8`, and it is an `i64` when nothing asks.
 - `bool`: `true` and `false`.
 - `char`: one character, written in single quotes, like `'x'`.
-- `str`: text, written in double quotes or backticks (see [Strings](guide-strings.html)).
-- Floating point numbers exist as a separate family and are never mixed with integers.
+- `str`: text, written in double quotes or backticks. See [Strings](guide-strings.html).
+- Floating point numbers, a separate family that never mixes with integers. See [Math](guide-math.html).
 - `()`: the unit type, the type of "nothing to return".
+
+## Optionals and results
+
+Two more types are everywhere, so they have their own spelling:
+
+- `T?`: a `T`, or nothing. A value is `some(x)` or `none`.
+- `T!E`: a `T`, or an error of type `E`. A value is `ok(x)` or `err(e)`.
+
+See [Optionals and results](guide-optionals-and-results.html) for more.
 
 ## Collections
 
@@ -36,37 +45,9 @@ fn sizes() -> u64[] {
 })
 ```
 
-### Reading a position gives an optional
-
-Looking something up can fail, so it says so in the type: `xs[i]` is `T?`, the element if there is one and `none` if the index is out of range. The same goes for `first`, `last`, and dictionary `get`. [Optionals and results](guide-optionals-and-results.html) is the chapter about handling that.
-
-```aipl
-fn third(xs: i64[]) -> i64? { xs[2] }.test({
-    assert(third([5, 6, 7])? == 7);
-    assert(third([5]) == none);
-})
-```
-
-A slice takes a range of positions, and `a..b` stops *before* `b`:
-
-```aipl
-fn middle(xs: i64[]) -> i64[] { xs[1..3] }.test({
-    assert(middle([1, 2, 3, 4]) == [2, 3]);
-})
-```
-
-## Optionals and results
-
-Two more types are everywhere, so they have their own spelling:
-
-- `T?`: a `T`, or nothing. A value is `some(x)` or `none`.
-- `T!E`: a `T`, or an error of type `E`. A value is `ok(x)` or `err(e)`.
-
-There are no null references and no exceptions: absence and failure are values you can see in a signature.
-
 ## Variables
 
-`let` binds a name once. `mut` makes a binding that can be changed, with `set`:
+`let` binds a name once. `mut` makes a binding that can change, and `set` changes it:
 
 ```aipl
 fn total(xs: i64[]) -> i64 {
@@ -80,7 +61,46 @@ fn total(xs: i64[]) -> i64 {
 })
 ```
 
-Only a `mut` binding can be assigned to, and `set` also reaches inside one: `set xs.push(4);` changes the array, `set point.x = 3;` changes a field, and `set count++;` adds one.
+Only a `mut` binding can be assigned to. `set` also reaches inside one: `set point.x = 3;` changes a field, and `set count++;` adds one.
+
+### Methods that change their receiver
+
+Some methods change the value they are called on: `push` adds an element to an array, and `insert` adds one to a set. Such a method is declared with `mut self`, and a call to it is a statement written with `set`, on a `mut` binding:
+
+```aipl
+fn running_totals(xs: i64[]) -> i64[] {
+    mut totals: i64[] = [];
+    mut sum = 0;
+    for (let x : xs) {
+        set sum += x;
+        set totals.push(sum);
+    }
+    totals
+}.test({
+    assert(running_totals([1, 2, 3]) == [1, 3, 6]);
+})
+```
+
+A `mut self` method returns nothing, and what it changes is the variable it was called on. You can write your own:
+
+```aipl
+struct Counter { n: i64 }
+
+fn bump(mut self: Counter, by: i64) {
+    set self.n += by;
+}.test({
+    mut counter = Counter { n: 0 };
+    set counter.bump(5);
+    set counter.bump(10);
+    assert(counter.n == 15);
+
+    let original = Counter { n: 1 };
+    assert(bump(original, 7).n == 8);
+    assert(original.n == 1);
+})
+```
+
+Called as a plain function, as in `bump(original, 7)` at the end of the test, nothing is changed: the argument is copied, the copy is changed, and the copy is the value of the call. That form works on a `let` binding.
 
 ### Values are values
 
@@ -97,7 +117,7 @@ fn copy_and_extend() -> i64[] {
 })
 ```
 
-That holds for every type, arrays and structs included, and it is why a function you call can never change a variable you passed it. The compiler avoids the copying where it can prove nobody could tell.
+That holds for every type, arrays and structs included, and it is why a function you call can never change a variable you passed it. Copies are elided by the compiler when possible.
 
 ## Type annotations
 

@@ -1,6 +1,17 @@
 # Optionals and results
 
-A function that might not have an answer says so in its type, and the caller has to deal with it. There are two types for that, and the difference between them is whether the *reason* matters.
+A function that might not have an answer says so in its type, and the caller has to deal with it. Two types do that: an optional when nothing more needs saying, and a result when the *reason* matters.
+
+## Reading a position
+
+Looking something up can fail, so it says so in the type: `xs[i]` is `T?`, the element if there is one and `none` if the index is out of range. The same goes for `first`, `last`, and a dictionary's `get`.
+
+```aipl
+fn third(xs: i64[]) -> i64? { xs[2] }.test({
+    assert(third([5, 6, 7])? == 7);
+    assert(third([5]) == none);
+})
+```
 
 ## Optionals: there might be nothing
 
@@ -94,24 +105,3 @@ fn sum_of_three(a: str, b: str, c: str) -> i64? {
 ```
 
 The function's own return type has to be able to hold the failure: `?` on an optional goes in a function that returns an optional, and `?` on a result goes in one that returns a result with the same error type. To change the error on the way out, use `map_err` first.
-
-In a test, `?` has a use of its own. `assert(f()? == 3)` unwraps the value to compare it, and fails the test when `f` gave `none` or an error. It is how a test says "this has a value, and it is 3".
-
-## Doing something to a list of things that might fail
-
-When each element of an array is turned into an optional or a result, there are three things you might want, and each has a function:
-
-- `collect_some` and `collect_ok` keep what worked and drop the rest.
-- `try_map` stops at the first failure and gives it back, or gives the whole list of successes.
-
-```aipl
-fn present_numbers(words: str[]) -> i64[] { words$int_parse().collect_some() }
-
-fn all_numbers(words: str[]) -> i64[]!str {
-    words.try_map(|word| word.int_parse().value_or_err(`{word} is not a number`))
-}.test({
-    assert(present_numbers(["1", "x", "3"]) == [1, 3]);
-    assert(all_numbers(["1", "2"])? == [1, 2]);
-    assert(all_numbers(["1", "x", "3"]) == err("x is not a number"));
-})
-```

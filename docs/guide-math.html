@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Math — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1>Math</h1>
+      <div class="doc chapter"><h2 id="integers-have-an-edge"><a class="anchor" href="#integers-have-an-edge">Integers have an edge</a></h2><p>An integer has a largest and a smallest value, and what <code>+</code> does beyond them is a choice. AIPL does not pick one for you: the operator a file imports says which it means.</p><table><thead><tr><th>operator</th><th>import</th><th>what it does at the edge</th></tr></thead><tbody><tr><td><code>+</code></td><td><code>wrapping_add</code> or <code>saturating_add</code></td><td>wraps around, or stops at the largest value</td></tr><tr><td><code>-</code></td><td><code>wrapping_sub</code> or <code>saturating_sub</code></td><td>the same, downward</td></tr><tr><td><code>*</code></td><td><code>wrapping_mul</code></td><td>wraps around</td></tr><tr><td><code>/</code></td><td><code>saturating_divide</code></td><td>truncates toward zero</td></tr><tr><td><code>%</code></td><td><code>saturating_remainder</code></td><td>the remainder of that division</td></tr></tbody></table><p>Every operator is a function with a name, so the other flavour is one call away, and both can be used side by side:</p><pre><code class="language-aipl">fn at_the_edge() -&gt; u8[] {
+    let top: u8 = 250;
+    [wrapping_add(top, 10), saturating_add(top, 10)]
+}.test({
+    assert(at_the_edge() == [4, 255]);
+})
+</code></pre><p>None of these abort the program. Dividing by zero gives the largest value, and the remainder by zero gives the dividend back. See <a href="guide-optionals-and-results.html">Optionals and results</a> for asking about such cases instead of taking the default.</p><pre><code class="language-aipl">fn edge_cases(n: i64) -&gt; i64[] { [7 / n, 7 % n, -7 / 2, -7 % 2] }.test({
+    assert(edge_cases(0) == [9223372036854775807, 7, -3, -1]);
+})
+</code></pre><h2 id="comparison-and-logic"><a class="anchor" href="#comparison-and-logic">Comparison and logic</a></h2><ul><li>Comparison: <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>. Equality compares by value all the way down, so arrays, tuples, structs and variants compare as the things they contain.</li><li>Logic: <code>&amp;&amp;</code>, <code>||</code> and <code>!</code>.</li></ul><h2 id="negation-and-changing-a-variable"><a class="anchor" href="#negation-and-changing-a-variable">Negation and changing a variable</a></h2><ul><li>Unary minus is <code>wrapping_negate</code> or <code>saturating_negate</code>, imported as <code>-</code>. A file has only one <code>-</code>, so a file that subtracts writes <code>0 - x</code> or <code>x.wrapping_negate()</code> for the other. A minus written against a digit is not an operator: <code>-5</code> is one number.</li><li><code>set n += 1;</code> changes a <code>mut</code> variable, and <code>set n++;</code> adds one. Each is a statement, imported under its own spelling.</li></ul><h2 id="min-and-max"><a class="anchor" href="#min-and-max">min and max</a></h2><p><code>a.min(b)</code> and <code>a.max(b)</code> give the smaller and the larger of two values of any ordered type:</p><pre><code class="language-aipl">fn clamp(n: i64, low: i64, high: i64) -&gt; i64 { n.max(low).min(high) }.test({
+    assert(clamp(15, 0, 10) == 10);
+    assert(clamp(-5, 0, 10) == 0);
+    assert(clamp(4, 0, 10) == 4);
+})
+</code></pre><h2 id="precedence"><a class="anchor" href="#precedence">Precedence</a></h2><p><code>*</code>, <code>/</code> and <code>%</code> bind tighter than <code>+</code> and <code>-</code>, which bind tighter than comparison, and comparison binds tighter than <code>&amp;&amp;</code> and <code>||</code>. Parentheses group.</p><pre><code class="language-aipl">fn precedence() -&gt; bool { 1 + 2 * 3 == 7 &amp;&amp; !(4 &lt; 3) }.test({
+    assert(precedence());
+})
+</code></pre><h2 id="floating-point"><a class="anchor" href="#floating-point">Floating point</a></h2><p>Floating point numbers are their own family, and never mix with integers. A file imports the type and the operators for it, which have their own names:</p><pre><code class="language-aipl">import { IEEE754Float64 as Float, float_mul as *, float_equal as ==, to_float } from builtins;
+
+fn area(width: Float, height: Float) -&gt; Float { width * height }.test({
+    assert(area(1.5, 4.0) == 6.0);
+    assert(3.to_float() * 2.0 == 6.0);
+})
+</code></pre><p><code>render</code> turns a float into text with a chosen number of digits: <code>x.render(digits=2)</code>.</p></div>
+      <nav class="chapter-nav">
+
+        <a class="previous" href="guide-expressions.html">&larr; Expressions</a>
+
+
+        <a class="next" href="guide-control-flow.html">Control flow &rarr;</a>
+
+      </nav>
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

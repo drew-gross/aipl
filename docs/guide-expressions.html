@@ -13,41 +13,48 @@
     <main>
 
       <h1>Expressions</h1>
-      <div class="doc chapter"><p>Almost everything in AIPL is an expression: it has a value, and it can sit wherever a value can. This chapter is the small ones: operators, calls, ranges, lambdas. The larger ones, <code>if</code> and <code>match</code>, have a chapter of their own.</p><h2 id="arithmetic-says-what-happens-at-the-edge"><a class="anchor" href="#arithmetic-says-what-happens-at-the-edge">Arithmetic says what happens at the edge</a></h2><p>An integer has a largest and a smallest value, and what <code>+</code> does beyond them is a choice. AIPL does not pick one for you: the operator a file imports says which it means.</p><table><thead><tr><th>operator</th><th>import</th><th>what it does at the edge</th></tr></thead><tbody><tr><td><code>+</code></td><td><code>wrapping_add</code> or <code>saturating_add</code></td><td>wraps around, or stops at the largest value</td></tr><tr><td><code>-</code></td><td><code>wrapping_sub</code> or <code>saturating_sub</code></td><td>the same, downward</td></tr><tr><td><code>*</code></td><td><code>wrapping_mul</code></td><td>wraps around</td></tr><tr><td><code>/</code></td><td><code>saturating_divide</code></td><td>truncates toward zero; dividing by zero gives the largest value</td></tr><tr><td><code>%</code></td><td><code>saturating_remainder</code></td><td>the remainder of that division; by zero it gives the dividend back</td></tr></tbody></table><p>Every operator is a function with a name, so the other flavour is one call away, and the choices can sit side by side:</p><pre><code class="language-aipl">fn at_the_edge() -&gt; u8[] {
-    let top: u8 = 250;
-    [wrapping_add(top, 10), saturating_add(top, 10)]
-}.test({
-    assert(at_the_edge() == [4, 255]);
-})
-</code></pre><p>These operations never abort the program. Division by zero, overflow and an out-of-range index all have an answer of a defined type, so a function called with the worst input still returns. The chapter on <a href="guide-optionals-and-results.html">optionals and results</a> is how a program asks about those cases instead of getting the default.</p><h3 id="the-rest-of-the-operators"><a class="anchor" href="#the-rest-of-the-operators">The rest of the operators</a></h3><ul><li>Comparison: <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>. Equality compares by value all the way down, so arrays, tuples, structs and variants compare as the things they contain.</li><li>Logic: <code>&amp;&amp;</code>, <code>||</code> and <code>!</code>.</li><li>Unary minus is <code>wrapping_negate</code> or <code>saturating_negate</code>, imported as <code>-</code>. A file has only one <code>-</code>, so a file that subtracts writes <code>0 - x</code> or <code>x.wrapping_negate()</code> for the other. A minus written against a digit is not an operator at all: <code>-5</code> is one number.</li><li>Changing a <code>mut</code> variable has shorter forms: <code>set n += 1;</code>, and <code>set n++;</code> for adding one. These are statements, and each is imported under its own spelling.</li></ul><p>Precedence is the usual one: <code>*</code>, <code>/</code> and <code>%</code> bind tighter than <code>+</code> and <code>-</code>, which bind tighter than comparison, and comparison tighter than <code>&amp;&amp;</code> and <code>||</code>. Parentheses group.</p><pre><code class="language-aipl">fn precedence() -&gt; bool { 1 + 2 * 3 == 7 &amp;&amp; !(4 &lt; 3) }.test({
-    assert(precedence());
-})
-</code></pre><h2 id="calls"><a class="anchor" href="#calls">Calls</a></h2><p>A call is <code>f(a, b)</code>. When the first parameter of a function is called <code>self</code>, the same call can be written with the first argument in front: <code>a.f(b)</code>. The two are one program, and the method form reads in the order things happen:</p><pre><code class="language-aipl">fn dashed(text: str) -&gt; str {
+      <div class="doc chapter"><p>Almost everything in AIPL is an expression: it has a value, and it can sit wherever a value can.</p><h2 id="calls"><a class="anchor" href="#calls">Calls</a></h2><p>A call is <code>f(a, b)</code>. When the first parameter of a function is called <code>self</code>, the same call can be written with the first argument in front: <code>a.f(b)</code>. The two are one program, and the method form reads in the order things happen:</p><pre><code class="language-aipl">fn dashed(text: str) -&gt; str {
     text.trim().split(&quot; &quot;).join(sep=&quot;-&quot;)
 }.test({
     assert(dashed(&quot;  four score &quot;) == &quot;four-score&quot;);
 })
-</code></pre><p><code>join</code> takes its separator as a <em>keyword argument</em>, <code>sep=&quot;-&quot;</code>: a parameter that has a default is passed by name. <a href="guide-functions.html">Functions</a> has the rest.</p><h3 id="doing-a-call-to-every-element"><a class="anchor" href="#doing-a-call-to-every-element">Doing a call to every element</a></h3><p>Calling one method on every element of an array is so common that it has a short form. <code>xs$f()</code> means <code>xs.map(|x| x.f())</code>, and <code>xs$field</code> means <code>xs.map(|x| x.field)</code>:</p><pre><code class="language-aipl">fn lengths(words: str[]) -&gt; u64[] { words$len() }.test({
+</code></pre><p><code>join</code> takes its separator as a <em>keyword argument</em>, <code>sep=&quot;-&quot;</code>: a parameter that has a default is passed by name. See <a href="guide-functions.html">Functions</a> for more.</p><h2 id="projection"><a class="anchor" href="#projection">Projection</a></h2><p>Calling one method on every element of an array is so common that it has a short form. <code>xs$f()</code> means <code>xs.map(|x| x.f())</code>, and <code>xs$field</code> means <code>xs.map(|x| x.field)</code>:</p><pre><code class="language-aipl">fn lengths(words: str[]) -&gt; u64[] { words$len() }.test({
     assert(lengths([&quot;a&quot;, &quot;bcd&quot;, &quot;&quot;]) == [1, 3, 0]);
 })
-</code></pre><h2 id="ranges-and-slices"><a class="anchor" href="#ranges-and-slices">Ranges and slices</a></h2><p><code>a..b</code> is the positions from <code>a</code> up to but not including <code>b</code>. It is a value you can loop over, and an array or a string takes it as a slice. Leaving out an end means the start or the finish: <code>xs[..2]</code> is the first two, <code>xs[2..]</code> is the rest.</p><pre><code class="language-aipl">fn rotated(xs: i64[]) -&gt; i64[] { [..xs[2..], ..xs[..2]] }.test({
-    assert(rotated([1, 2, 3, 4]) == [3, 4, 1, 2]);
+</code></pre><h2 id="ranges-and-slices"><a class="anchor" href="#ranges-and-slices">Ranges and slices</a></h2><p><code>a..b</code> is the positions from <code>a</code> up to but not including <code>b</code>. An array or a string takes it as a slice, and leaving out an end means the start or the finish: <code>xs[..2]</code> is the first two elements and <code>xs[2..]</code> is the rest.</p><pre><code class="language-aipl">fn middle(xs: i64[]) -&gt; i64[] { xs[1..3] }.test({
+    assert(middle([1, 2, 3, 4]) == [2, 3]);
 })
-</code></pre><p>The <code>..</code> in front of a value inside <code>[ ]</code> <em>spreads</em> it: its elements are placed there. A spread works for an array, and for an optional, which is zero or one elements:</p><pre><code class="language-aipl">fn with_extra(xs: i64[], extra: i64?) -&gt; i64[] { [0, ..xs, ..extra] }.test({
-    assert(with_extra([1, 2], some(3)) == [0, 1, 2, 3]);
-    assert(with_extra([1, 2], none) == [0, 1, 2]);
+</code></pre><p>A range is also a value you can loop over. See <a href="guide-control-flow.html">Control flow</a> for more.</p><h2 id="spreading-into-an-array"><a class="anchor" href="#spreading-into-an-array">Spreading into an array</a></h2><p><code>..</code> in front of a value inside <code>[ ]</code> places its elements there:</p><pre><code class="language-aipl">fn surround(xs: i64[]) -&gt; i64[] { [0, ..xs, 0] }.test({
+    assert(surround([1, 2]) == [0, 1, 2, 0]);
 })
-</code></pre><h2 id="lambdas"><a class="anchor" href="#lambdas">Lambdas</a></h2><p><code>|x| x + 1</code> is a function with no name. Its parameters go between bars, and its body is one expression or a block in braces. It can read the variables around it, and one that sets a <code>mut</code> variable from outside needs that variable to be <code>mut</code>.</p><pre><code class="language-aipl">fn add_to_all(xs: i64[], n: i64) -&gt; i64[] { xs.map(|x| x + n) }.test({
+</code></pre><h2 id="lambdas"><a class="anchor" href="#lambdas">Lambdas</a></h2><p><code>|x| x + 1</code> is a function with no name. Its parameters go between bars, and its body is one expression or a block in braces. It can read the variables around it.</p><pre><code class="language-aipl">fn add_to_all(xs: i64[], n: i64) -&gt; i64[] { xs.map(|x| x + n) }.test({
     assert(add_to_all([1, 2, 3], 10) == [11, 12, 13]);
 })
-</code></pre><p>A function's own name is also a value, so <code>xs.map(double)</code> passes one without a lambda. The type of a function value is written <code>(A) -&gt; B</code>, with the parameter types in the parentheses.</p><h2 id="blocks-have-a-value"><a class="anchor" href="#blocks-have-a-value">Blocks have a value</a></h2><p>A block is statements followed by an optional last expression, written without a <code>;</code>, and that expression is the block's value. The body of a function is a block, and so are the arms of an <code>if</code> or a <code>match</code>:</p><pre><code class="language-aipl">fn tidy(text: str) -&gt; str {
-    let trimmed = text.trim();
-    if (trimmed.is_empty()) { &quot;(blank)&quot; } else { trimmed }
+</code></pre><p>A function's own name is also a value, so <code>xs.map(double)</code> passes one without a lambda. The type of a function value is written <code>(A) -&gt; B</code>.</p><h2 id="blocks-have-a-value"><a class="anchor" href="#blocks-have-a-value">Blocks have a value</a></h2><p>A block is statements followed by an optional last expression, written without a <code>;</code>, and that expression is the block's value. The body of a function is a block, and so are the branches of an <code>if</code> or a <code>match</code>. A <code>{ .. }</code> standing by itself is not a value.</p><h2 id="if"><a class="anchor" href="#if">if</a></h2><p>The condition is written in parentheses and each branch is a block with braces. The branch that runs gives the value of the <code>if</code>:</p><pre><code class="language-aipl">fn sign(n: i64) -&gt; i64 {
+    if (n &gt; 0) { 1 } else if (n &lt; 0) { -1 } else { 0 }
 }.test({
-    assert(tidy(&quot;  &quot;) == &quot;(blank)&quot;);
-    assert(tidy(&quot; x &quot;) == &quot;x&quot;);
+    assert(sign(9) == 1);
+    assert(sign(-4) == -1);
+    assert(sign(0) == 0);
 })
-</code></pre><p>There is no loose block expression: a <code>{ .. }</code> standing by itself is not a value. A block belongs to the <code>if</code>, <code>match</code>, <code>for</code>, function or lambda that holds it.</p><h2 id="an-expression-that-is-used-and-one-that-is-not"><a class="anchor" href="#an-expression-that-is-used-and-one-that-is-not">An expression that is used, and one that is not</a></h2><p>A construct is either computed for its value or run for its effect, and which is written in the code. The first has its value used; the second ends in a <code>;</code>.</p><pre><code class="language-aipl">fn count_evens(xs: i64[]) -&gt; i64 {
+</code></pre><p>An <code>if</code> with no <code>else</code> has no value, so it is a statement and ends in <code>;</code>.</p><p><code>if (let pattern = value)</code> runs its block only when the value has the shape the pattern describes, and the names the pattern introduces are there inside it. This is how an optional is opened:</p><pre><code class="language-aipl">fn first_or_zero(xs: i64[]) -&gt; i64 {
+    if (let some(x) = xs.first()) { x } else { 0 }
+}.test({
+    assert(first_or_zero([7, 8]) == 7);
+    assert(first_or_zero([]) == 0);
+})
+</code></pre><h2 id="match"><a class="anchor" href="#match">match</a></h2><p><code>match</code> compares a value against patterns from top to bottom and runs the first arm that fits. A match must cover every possibility, and the error for a missing one names it:</p><pre><code class="language-aipl">variant Light = Red | Yellow | Green
+
+fn seconds(light: Light) -&gt; i64 {
+    match (light) {
+        Red =&gt; 30,
+        Yellow =&gt; 3,
+        Green =&gt; 25,
+    }
+}.test({
+    assert(seconds(Yellow) == 3);
+})
+</code></pre><p>See <a href="guide-pattern-matching.html">Pattern matching</a> for more.</p><h2 id="an-expression-that-is-used-and-one-that-is-not"><a class="anchor" href="#an-expression-that-is-used-and-one-that-is-not">An expression that is used, and one that is not</a></h2><p>A construct is either computed for its value or run for its effect, and which one is written in the code: a construct run for its effect ends in a <code>;</code>.</p><pre><code class="language-aipl">fn count_evens(xs: i64[]) -&gt; i64 {
     mut evens = 0;
     for (let x : xs) {
         if (x % 2 == 0) { set evens++; };
@@ -56,13 +63,13 @@
 }.test({
     assert(count_evens([1, 2, 3, 4]) == 2);
 })
-</code></pre><p>The rule underneath: <strong>an expression may not also change a variable</strong>. The <code>if</code> above changes <code>evens</code>, so it is a statement, and it says so with its <code>;</code>. An <code>if</code> whose value is used, as in <code>let v = if (..) { .. } else { .. }</code>, can compute what it likes but can't assign to anything outside itself. When a line says <code>let v = match ..</code>, the whole effect of it is that it computed <code>v</code>.</p></div>
+</code></pre><p>The rule underneath is that <strong>an expression may not also change a variable</strong>. The <code>if</code> above changes <code>evens</code>, so it is a statement, and says so with its <code>;</code>. An <code>if</code> or <code>match</code> whose value is used, as in <code>let v = match ..</code>, can compute what it likes but cannot assign to anything outside itself.</p></div>
       <nav class="chapter-nav">
 
         <a class="previous" href="guide-values-and-types.html">&larr; Values and types</a>
 
 
-        <a class="next" href="guide-control-flow.html">Control flow &rarr;</a>
+        <a class="next" href="guide-math.html">Math &rarr;</a>
 
       </nav>
 

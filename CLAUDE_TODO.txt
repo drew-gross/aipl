@@ -276,6 +276,5 @@ paths: the CLI (`named`, `check`) and the LSP still canonicalize at their edge s
 
 guide (guide/*.md, shown on the docs site):
   the examples in the chapters are unchecked text; a test that runs every ```aipl block through `aipl check` (a prelude of the usual imports, unused ones removed by --fix) would keep them true. I checked them once by hand while writing
-  README's "Strings and escaping", "Pattern matching" and "Debugging: trace" sections overlap guide/09-strings.md and guide/07-pattern-matching.md; shrink them to a pointer, or move their detail into the guide
   `aipl docs` reads the guide from ./guide in the working directory only; a `--guide <dir>` flag, if a project wants its guide elsewhere
   the chapter renderer has no ordered lists, no nested lists and no images; the chapters were written to not need them

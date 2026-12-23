@@ -13,39 +13,36 @@
     <main>
 
       <h1>Programs and files</h1>
-      <div class="doc chapter"><p>AIPL is a small, statically typed language with value semantics: every value is its own, and passing one around never lets two names change the same thing behind each other's back. A program is one or more files, and a file is a list of items: imports, functions, structs, variants and constants.</p><p>This chapter is the shape of a file. The ones after it are what goes inside.</p><h2 id="a-first-program"><a class="anchor" href="#a-first-program">A first program</a></h2><pre><code class="language-aipl">import { print, wrapping_add as + } from builtins;
+      <div class="doc chapter"><p>AIPL is a statically typed language with value semantics and typed effects: a function's signature says what it does to the world outside the program, as well as what it takes and gives.</p><h2 id="your-first-program"><a class="anchor" href="#your-first-program">Your first program</a></h2><pre><code class="language-aipl">import { print } from builtins;
 
 fn main() !prints {
-    print(`{1 + 2}`);
+    print(&quot;Hello, world!&quot;);
 }
-</code></pre><p><code>fn main()</code> is where a program starts, and <code>aipl run</code> builds it and runs it. The <code>!prints</code> after the parameters is an <em>effect</em>: <code>main</code> says up front that it writes to the terminal. A function that prints, reads a file or reads the clock has to say so, and so does everything that calls it (<a href="guide-tests-and-effects.html">Tests and effects</a> says how a test stands in for one). The backticks make a template string, where <code>{1 + 2}</code> is replaced by what it computes.</p><p>Most files have no <code>main</code> at all. A library is functions, and a function carries its tests with it:</p><pre><code class="language-aipl">pub fn succ(n: i64) -&gt; i64 { n + 1 }.test({
-    assert(succ(1) == 2);
-    assert(succ(-1) == 0);
-})
-</code></pre><p><code>aipl check</code> finds every <code>.test</code> block in a file or a directory, runs it, and reports what failed. It is the test runner, the type checker and the formatter's gatekeeper at once: a file that is not in canonical format is a <code>check</code> failure too, and <code>aipl check --fix</code> rewrites it.</p><h2 id="names-come-from-imports"><a class="anchor" href="#names-come-from-imports">Names come from imports</a></h2><p>Nothing is in scope unless the file imported it. That includes the standard library, which is one of three places a name can come from:</p><pre><code class="language-aipl">import { print, map } from builtins;
-import { helper } from &quot;./other.aipl&quot;;
+</code></pre><p><code>main</code> is where a program starts. The <code>!prints</code> after the parameters is an <em>effect</em>: <code>main</code> says up front that it writes to the terminal. A function that prints, reads a file or reads the clock has to list it, and so does everything that calls it. See <a href="guide-effects.html">Effects</a> for more.</p><p>A project carries its own compiler: the <code>aipl</code> binary is checked in next to <code>main.aipl</code>, so everyone builds with the same version. In the project's directory:</p><pre><code>$ ./aipl run
+Hello, world!
+</code></pre><p><code>./aipl run</code> builds <code>main.aipl</code> and runs it. <code>./aipl build main.aipl</code> writes the executable instead.</p><h2 id="your-first-library"><a class="anchor" href="#your-first-library">Your first library</a></h2><p>A file with no <code>main</code> is a library: functions that other files can use. Mark what others may use <code>pub</code>.</p><p><strong>greeting.aipl</strong></p><pre><code>pub fn greeting(name: str) -&gt; str { `Hello, {name}!` }
+</code></pre><p><strong>main.aipl</strong></p><pre><code>import { print } from builtins;
+import { greeting } from &quot;./greeting.aipl&quot;;
+
+fn main() !prints {
+    print(greeting(&quot;world&quot;));
+}
+</code></pre><p>The backticks make a template string: <code>{name}</code> is replaced by the value. See <a href="guide-strings.html">Strings</a> for more.</p><h2 id="names-come-from-imports"><a class="anchor" href="#names-come-from-imports">Names come from imports</a></h2><p>Nothing is in scope unless the file imports it, and a name can come from three places:</p><pre><code>import { print, map } from builtins;
+import { greeting } from &quot;./greeting.aipl&quot;;
 import { parse } from json;
-</code></pre><ul><li><code>from builtins</code> is the compiler's own library of functions on text, arrays, optionals and the rest.</li><li><code>from &quot;./other.aipl&quot;</code> is another file of the project, named by a path relative to this one.</li><li><code>from json</code> (a bare word, not a quoted path) is a library: a group of related names that ship with the compiler.</li></ul><p>An unused import is an error, and <code>aipl check --fix</code> removes it for you.</p><h3 id="operators-are-imported-too"><a class="anchor" href="#operators-are-imported-too">Operators are imported too</a></h3><p>Operators are ordinary functions with a spelling, and a file has to import the spelling it uses, <em>aliased</em>: <code>wrapping_add as +</code>. There is no bare <code>import { + }</code>.</p><pre><code class="language-aipl">import { equal as ==, wrapping_add as + } from builtins;
+</code></pre><ul><li><code>from builtins</code> is the compiler's own library of functions on text, arrays, optionals and the rest.</li><li><code>from &quot;./greeting.aipl&quot;</code> is another file of the project, named by a path relative to this one.</li><li><code>from json</code> (a bare word, not a quoted path) is a library that ships with the compiler.</li></ul><p>Operators are imported too, under the spelling a file uses, as in <code>import { equal as == } from builtins;</code>. See <a href="guide-math.html">Math</a> for more.</p><p>The examples in the rest of this guide leave their <code>import</code> lines out, so that the code is the part you read.</p><h2 id="what-goes-in-a-file"><a class="anchor" href="#what-goes-in-a-file">What goes in a file</a></h2><ul><li><code>fn</code>: a function. See <a href="guide-functions.html">Functions</a>.</li><li><code>struct</code> and <code>variant</code>: new types. See <a href="guide-structs-and-variants.html">Structs and variants</a>.</li><li><code>let NAME = value;</code>: a constant, computed once.</li><li><code>import</code>, as above.</li></ul><p>Items are private to their file unless marked <code>pub</code>, and only a <code>pub</code> item can be imported by another file. That includes types and constants.</p><pre><code class="language-aipl">let LIMIT = 100;
 
-fn is_three(a: i64, b: i64) -&gt; bool { a + b == 3 }.test({
-    assert(is_three(1, 2));
-})
-</code></pre><p>The alias is where a choice lives. Addition can wrap around on overflow (<code>wrapping_add</code>) or stop at the largest value (<code>saturating_add</code>), and the file says which it means by what it imports. A reader never has to know a default. <a href="guide-expressions.html">Expressions</a> lists them all.</p><p>The functions behind the operators can also be called by name once imported, so <code>equal(a, b)</code> and <code>a == b</code> are the same program.</p><p>The example blocks in the rest of this guide leave their <code>import</code> lines out, so that the code is the part you read. Every name in them is one a real file would import.</p><h2 id="items"><a class="anchor" href="#items">Items</a></h2><p>A file's top level holds:</p><ul><li><code>fn</code>: a function (see <a href="guide-functions.html">Functions</a>).</li><li><code>struct</code> and <code>variant</code>: new types (see <a href="guide-structs-and-variants.html">Structs and variants</a>).</li><li><code>let NAME = value;</code>: a constant, computed once.</li><li><code>import</code>: as above.</li></ul><p>Items are private to their file unless marked <code>pub</code>, and only a <code>pub</code> item can be imported by another file. That includes types and constants: <code>pub struct Point { .. }</code> and <code>pub let LIMIT = 100;</code>.</p><pre><code class="language-aipl">let LIMIT = 100;
-
-fn clamped(n: i64) -&gt; i64 {
+pub fn clamped(n: i64) -&gt; i64 {
     if (n &gt; LIMIT) { LIMIT } else { n }
-}.test({
-    assert(clamped(250) == 100);
-    assert(clamped(7) == 7);
-})
-</code></pre><h2 id="comments-and-documentation"><a class="anchor" href="#comments-and-documentation">Comments and documentation</a></h2><p><code>//</code> starts an ordinary comment, which runs to the end of the line.</p><p><code>#</code> starts a <em>documentation</em> comment. A run of <code>#</code> lines directly above an item documents it, and the docs site you are reading is built from them. A blank line under the block detaches it, and a detached block at the very top of a file documents the <em>file</em>:</p><pre><code class="language-aipl"># What this file is for. It is the first thing the docs page for the file shows.
+}
+</code></pre><h2 id="comments-and-documentation"><a class="anchor" href="#comments-and-documentation">Comments and documentation</a></h2><p><code>//</code> starts an ordinary comment, which runs to the end of the line.</p><p><code>#</code> starts a <em>documentation</em> comment. A run of <code>#</code> lines directly above an item documents it, and the docs site is built from them. A blank line under the block detaches it, and a detached block at the very top of a file documents the <em>file</em>:</p><pre><code class="language-aipl"># What this file is for. It is the first thing the docs page for the file shows.
 
 import { print } from builtins;
 
-# Prints a greeting. The blank line above is what keeps this block attached
-# to `greet` rather than to the file.
+# Prints a greeting. There is no blank line under this block, so it
+# documents `greet` and not the file.
 pub fn greet(name: str) !prints { print(`hello {name}`); }
-</code></pre><p>Doc text is prose with a few habits the docs site understands: blank-line paragraphs, <code>`code spans`</code>, <code>- </code> lists and <code>**bold**</code> text.</p><h2 id="formatting"><a class="anchor" href="#formatting">Formatting</a></h2><p>There is one canonical layout. The formatter decides line breaks, so there is nothing to configure and nothing to argue about in review: <code>aipl check --fix</code> rewrites a file into it, and a file in any other layout fails <code>check</code>. Editors can run it on save.</p></div>
+</code></pre><p>Doc text understands blank-line paragraphs, <code>`code spans`</code>, <code>- </code> lists and <code>**bold**</code>.</p><h2 id="formatting"><a class="anchor" href="#formatting">Formatting</a></h2><p>There is one canonical layout, decided by the formatter, so there is nothing to configure. <code>aipl check --fix</code> rewrites a file into it, and a file in any other layout fails <code>check</code>. See <a href="guide-tests.html">Tests</a> for more on <code>check</code>.</p></div>
       <nav class="chapter-nav">
 
 
