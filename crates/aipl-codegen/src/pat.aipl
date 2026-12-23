@@ -187,17 +187,13 @@ pub fn show_pat(self: Pat) -> str {
         },
         ArrayNested(ps) => `[{show_pats(ps)}]`,
         Ctor(name, bindings, ignore_payload) => if (ignore_payload) {
-            if (bindings.is_empty()) {
-                `{name}(..)`
-            } else {
-                `{name}({bindings.join(sep=", ")}, ..)`
-            }
+            `{name}({bindings.join(sep=", ", trailing_sep=true)}..)`
         } else {
             if (bindings.is_empty()) { name } else { `{name}({bindings.join(sep=", ")})` }
         },
         Tuple(ps) => `({show_pats(ps)})`,
         Nested(name, args, ignore_payload) => if (ignore_payload) {
-            `{name}({show_pats(args)}, ..)`
+            `{name}({args$show_pat().join(sep=", ", trailing_sep=true)}..)`
         } else {
             `{name}({show_pats(args)})`
         },
@@ -252,11 +248,7 @@ pub fn pat_text(self: Pat) -> str {
         },
         ArrayNested(ps) => `[{ps$pat_text().join(sep=", ")}]`,
         Ctor(name, bindings, ignore_payload) => if (ignore_payload) {
-            if (bindings.is_empty()) {
-                `{name}(..)`
-            } else {
-                `{name}({bindings.join(sep=", ")}, ..)`
-            }
+            `{name}({bindings.join(sep=", ", trailing_sep=true)}..)`
         } else if (bindings.is_empty()) {
             name
         } else {
@@ -264,7 +256,7 @@ pub fn pat_text(self: Pat) -> str {
         },
         Tuple(ps) => `({ps$pat_text().join(sep=", ")})`,
         Nested(name, args, ignore_payload) => if (ignore_payload) {
-            `{name}({args$pat_text().join(sep=", ")}, ..)`
+            `{name}({args$pat_text().join(sep=", ", trailing_sep=true)}..)`
         } else {
             `{name}({args$pat_text().join(sep=", ")})`
         },

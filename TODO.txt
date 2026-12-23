@@ -120,7 +120,6 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
-  in the places where ctors are rendered, join with trailing separator should be a small cleanup
   switch kwargs to #{str: arg} and do duplicate detection in lowering
   expand_call_args' "no positional after keyword" check should return inside the "if is case KwArg"
   `{described} has no keyword parameter "{name}" (a keyword parameter is one declared with a default, e.g. {BACKTICK}k: i64 = 0{BACKTICK})` <--- this is dumb, can we support escaping backticks?
