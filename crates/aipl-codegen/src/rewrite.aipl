@@ -250,7 +250,7 @@ let CANONICAL_BUILTINS: #{str: BuiltinTag} = TAGGED_ENTRIES
 
 # What a call to the global function `self` is to: the builtin the text names, or else the function
 # of that name.
-fn global_callee(self: str) -> Callee {
+pub fn global_callee(self: str) -> Callee {
     match (CANONICAL_BUILTINS.get(self)) {
         some(tag) => Builtin(tag),
         none => User(self, false),

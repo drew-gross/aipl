@@ -2155,6 +2155,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./params.aipl",
     "./keyword_info.aipl",
     "./keyword_calls.aipl",
+    "./expand_keywords.aipl",
     "./spreads.aipl",
     "./process_raw_string.aipl",
     "./dedent.aipl",
@@ -2409,6 +2410,7 @@ pub const DOGFOOD_ENTRIES: &[&str] = &[
     "parse_spec",
     "parse_and_resolve",
     "load_program",
+    "load_expanded_program",
     "test_fn_name",
     "format_source",
     "without_unused_imports",
@@ -3359,6 +3361,9 @@ fn load_program(
         text(root),
         FfiValue::Opt(project_root.map(|root| Box::new(text(root)))),
         text(builtin_dir),
+        // The declarations of the builtins written in Rust, which the keyword-argument pass reads
+        // their keyword parameters from.
+        FfiValue::Str(aipl_syntax::BUILTIN_SIGNATURES.to_string()),
     ];
     // The entry is the first root; a problem in it is file 0 of the table a failure returns.
     let entry = roots
@@ -3372,11 +3377,13 @@ fn load_program(
     // Loading parses every file with the recursive-descent parser: see the stack note on
     // `parse_entry`.
     stacker::maybe_grow(PARSE_RED_ZONE, PARSE_SEGMENT, || {
-        DOGFOOD_ENGINE.with(|comp| match comp.call_values("load_program", &args) {
-            Ok(value) => ffi_ast::loaded_program_from_ffi(&value, &entry)
-                .unwrap_or_else(|e| panic!("dogfooded load_program() result: {e}")),
-            Err(e) => panic!("dogfooded load_program() call: {e:?}"),
-        })
+        DOGFOOD_ENGINE.with(
+            |comp| match comp.call_values("load_expanded_program", &args) {
+                Ok(value) => ffi_ast::loaded_program_from_ffi(&value, &entry)
+                    .unwrap_or_else(|e| panic!("dogfooded load_program() result: {e}")),
+                Err(e) => panic!("dogfooded load_program() call: {e:?}"),
+            },
+        )
     })
 }
 

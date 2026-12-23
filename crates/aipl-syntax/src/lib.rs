@@ -428,11 +428,9 @@ pub mod callee;
 mod children;
 pub use children::{Children, ChildrenMut};
 pub mod names;
-pub mod rename;
 pub mod resolution;
 pub mod typed;
 pub use names::Names;
-pub use rename::rename_params;
 
 pub mod ast {
     pub use crate::callee::{Callee, SeqShape};
@@ -1158,7 +1156,7 @@ pub mod ast {
         /// (`fn f(a: T, b: T = a)`) — and only those, since the fill happens at
         /// the call site, where the later parameters aren't decided yet. The
         /// loader binds each name the default reads to the argument that call
-        /// passes for it; see `aipl-loader`'s `kwargs` module.
+        /// passes for it; see `expand_keywords.aipl`.
         pub default: Option<Expr>,
         /// `true` for a keyword parameter written `k?: T = none` — the `?` on
         /// the *name* rather than the type. [`ty`](Param::ty) is still the
@@ -1181,7 +1179,7 @@ pub mod ast {
         /// forwarding a `none` are then the same thing, which is what lets a
         /// wrapper pass its parameter through faithfully.
         ///
-        /// The loader's `kwargs` module is the only pass that reads this: it
+        /// `expand_keywords.aipl` is the only pass that reads this: it
         /// wraps each supplied argument in `some(..)` while expanding the call —
         /// all but a forwarded one, which is already an optional — so nothing
         /// downstream can tell the two spellings apart.
@@ -2130,7 +2128,7 @@ pub mod ast {
         /// The `bool` is the `name?= expr` spelling: the argument is an
         /// *optional already*, passed through rather than wrapped. It is only
         /// valid against a [`Param::implicit_some`] parameter, whose call sites
-        /// otherwise pass a bare `T` — see the `kwargs` module in `aipl-loader`.
+        /// otherwise pass a bare `T` — see `expand_keywords.aipl`.
         KwArg(String, Box<Expr>, bool),
         /// `f::<T, U>(args)` and `recv.f::<T, U>()` — a call with its type
         /// arguments written out: the wrapped expression is the call, and the

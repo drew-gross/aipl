@@ -30,6 +30,7 @@ import {
 } from builtins;
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import { User } from "./builtin_table.aipl";
+import { Expansion, FunctionUse, body_text, keywords_expanded } from "./expand_keywords.aipl";
 import { Call, Expr, UnresolvedName, descendants, map_subexprs } from "./expr.aipl";
 import { filled_type_defaults } from "./fill_type_defaults.aipl";
 import {
@@ -51,6 +52,7 @@ import {
     roots,
     show_item,
 } from "./item.aipl";
+import { Refusal } from "./keyword_calls.aipl";
 import {
     Diagnostic,
     LoadedFile,
@@ -60,7 +62,12 @@ import {
     file_source,
     load_files,
 } from "./load_files.aipl";
-import { ConstantUse, ProgramSource, program_sources } from "./program_sources.aipl";
+import {
+    ConstantUse,
+    ProgramSource,
+    mangled_file_id,
+    program_sources,
+} from "./program_sources.aipl";
 import { Expanded, RefinementFault, expand_refinements } from "./refinements.aipl";
 import { separated_alternatives } from "./separate_alternatives.aipl";
 import { SpreadProblem, spread_problems, spreads_desugared, struct_table } from "./spreads.aipl";
@@ -78,6 +85,23 @@ fn diagnosed_in(self: RefinementFault, files: LoadedFile[]) -> Diagnostic {
         message: self.message,
         span: some(self.span),
         file: declaring.map(|LoadedFile { path, source }| file_source(path, source)),
+    }
+}
+
+# `self`, a keyword argument that is wrong, as a problem in the file of the function or variant it
+# is
+# written in; one with no place is no file's.
+fn keyword_diagnosed_in(self: Refusal, files: LoadedFile[]) -> Diagnostic {
+    let root_id = files.find_if(|file| file.is_root)$id.value_or(0);
+    let declaring = files.find_if(|file| file.id == self.owner.mangled_file_id().value_or(root_id));
+    Diagnostic {
+        message: self.message,
+        span: if (self.span == 0..0) { none } else { some(self.span) },
+        file: if (self.span == 0..0) {
+            none
+        } else {
+            declaring.map(|LoadedFile { path, source }| file_source(path, source))
+        },
     }
 }
 
@@ -101,36 +125,7 @@ pub fn load_program(
     project_root: str?,
     builtin_dir: str,
 ) !read_files -> LoadedProgram!Diagnostic[] {
-    let files = load_files(roots, root, project_root, builtin_dir)?;
-    let Substituted { items as substituted, constant_uses } = files
-        .merged_items()
-        .substitute_constants();
-    let Expanded { items } = substituted
-        .expand_refinements()
-        .map_err(|fault| [fault.diagnosed_in(files)])?;
-
-    // A struct literal's `..` spread that `spreads_desugared` cannot write out is a problem in the
-    // file whose literal it is.
-    let structs = items.struct_table();
-    let problems = files
-        .map(
-            |LoadedFile { rewritten, path, source }| rewritten
-                $spread_problems(structs)
-                .join()
-                .map(|SpreadProblem { message, span }| Diagnostic {
-                    message,
-                    span: some(span),
-                    file: some(file_source(path, source)),
-                }),
-        )
-        .join();
-    if (problems.is_nonempty()) { return err(problems); };
-    ok(LoadedProgram {
-        items: items.filled_type_defaults()$separated_alternatives().spreads_desugared(),
-        constant_uses,
-        sources: files.program_sources(constant_uses),
-        root_index: files.find_if(|file| file.is_root)$index.value_or(0),
-    })
+    loaded(roots, root, project_root, builtin_dir, none)
 }.test({
     shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
         // A literal constant is spliced into each use, a computed one becomes a function that
@@ -284,6 +279,190 @@ pub fn load_program(
         ]);
     };
 })
+
+# `load_program`, and then every call's keyword arguments made positional and every omitted keyword
+# parameter filled from its default; `signatures` is the text declaring the builtins that are not
+# written in AIPL. A misuse of one is a problem in the file the call is written in.
+pub fn load_expanded_program(
+    roots: Pending[],
+    root: str,
+    project_root: str?,
+    builtin_dir: str,
+    signatures: str,
+) !read_files -> LoadedProgram!Diagnostic[] {
+    loaded(roots, root, project_root, builtin_dir, some(signatures))
+}.test({
+    // What `name` is once `source` is loaded with its keywords expanded, or the problem that stops
+    // it.
+    fn after(source: str, name: str) !read_files -> str {
+        match (load_expanded_program(
+            [Text("./main.aipl", source)],
+            "./main.aipl",
+            none,
+            "/builtins",
+            "",
+        )) {
+            ok(LoadedProgram { items }) => items.body_text(name).value_or("no such function"),
+            err(found) => `error: {found$message.join(sep="; ")}`,
+        }
+    }
+    shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
+        let plain = "fn f(a: i64, k: i64 = 3) -> i64 { a } ";
+        assert(
+            after(
+                "import { wrapping_add as + } from builtins; fn f(a: i64, k: i64 = 3) -> i64 { a } fn g() -> i64 { f(1, k=5) + f(1) }",
+                "g",
+            ) == "__builtin_wrapping_add(f(1, 5), f(1, 3))",
+        );
+        assert(after(`{plain}fn g() -> i64 \{ f(f(1), k=f(2)) \}`, "g") == "f(f(1, 3), f(2, 3))");
+
+        // A default that calls a function with keyword parameters has that call filled too, and a
+        // default that needs its own function's is a cycle.
+        assert(
+            after(
+                "fn h(a: i64, m: i64 = 7) -> i64 { a } fn f(a: i64, k: i64 = h(0)) -> i64 { a } fn g() -> i64 { f(1) }",
+                "g",
+            ) == "f(1, h(0, 7))",
+        );
+        assert(
+            after(
+                "fn a(x: i64, k: i64 = b(0)) -> i64 { x } fn b(x: i64, k: i64 = a(0)) -> i64 { x } fn g() -> i64 { a(1) }",
+                "g",
+            ) == "error: cycle in keyword-parameter defaults: a -> b -> a",
+        );
+        // The ways a call can be wrong.
+        assert(
+            after(
+                "fn f(a: i64) -> i64 { a } fn g() -> i64 { f(1, z=2) }",
+                "g",
+            ) == """error: fn "f" has no keyword parameter "z" (a keyword parameter is one declared with a default, e.g. `k: i64 = 0`)""",
+        );
+        assert(
+            after(
+                `{plain}fn g() -> i64 \{ f(k=1, 2) \}`,
+                "g",
+            ) == "error: positional argument after a keyword argument",
+        );
+        assert(
+            after(
+                "fn g() -> i64[] { [k=1] }",
+                "g",
+            ) == "error: a keyword argument is only valid in a function call's arguments",
+        );
+        // A function with keyword parameters is not a value, but a parameter named like one is.
+        assert(
+            after(
+                `{plain}fn use_it(c: (i64) -> i64) -> i64 \{ c(1) \} fn g() -> i64 \{ use_it(f) \}`,
+                "g",
+            ) == `error: fn "f" has keyword parameters, so it cannot be passed as a function value`,
+        );
+        assert(after(`{plain}fn g(f: (i64) -> i64) -> i64 \{ f(2) \}`, "g") == "f(2)");
+        assert(
+            after(
+                `{plain}fn g(f: (i64) -> i64) -> i64 \{ f(2, k=3) \}`,
+                "g",
+            ) == `error: "f" is a function value, and a function value takes no keyword arguments`,
+        );
+        // A case written as a type argument is the constructor the function was taking.
+        assert(
+            after(
+                "variant Pair = Both(a: i64, b: i64) fn is_of<V: variant, A: arm of V>(self: V, case: Case<A>) -> bool { true } fn g(p: Pair) -> bool { p.is_of::<Pair>() }",
+                "g",
+            ) == "p.is_of(Both@Pair)",
+        );
+        // A function named with its type arguments and used as a value is a lambda calling it.
+        assert(
+            after(
+                "variant Shape = Circle(r: i64) | Square(s: i64) fn is_of<V: variant, A: arm of V>(self: V) -> bool { true } fn g(xs: Shape[]) -> bool[] { xs.map(is_of::<Circle>) }",
+                "g",
+            ) == "xs.map(|__argument$0| is_of::<Shape without Square>(__argument$0))",
+        );
+
+        // The declarations keep the defaults expanded, a function's and a case's alike, and the
+        // keyword arguments a function wrote are reported with the file that wrote them.
+        let LoadedProgram { items, sources } = load_expanded_program(
+            [
+                Text(
+                    "./main.aipl",
+                    "fn h(a: i64, m: i64 = 7) -> i64 { a } fn f(a: i64, k: i64 = h(0)) -> i64 { a } variant V = A(x: i64 = h(1)) fn g() -> i64 { f(1, k=2) }",
+                ),
+            ],
+            "./main.aipl",
+            none,
+            "/builtins",
+            "",
+        )?;
+        assert(items$show_item() == [
+            "fn h(a: i64, m: i64 = 7) -> i64 = a",
+            "fn f(a: i64, k: i64 = h(0, 7)) -> i64 = a",
+            "variant V(A(x: i64 = h(1, 7)))",
+            "fn g() -> i64 = f(1, 2)",
+        ]);
+        assert(sources$keyword_uses.join()$callee == ["f"]);
+        assert(sources$keyword_uses.join()$param == ["k"]);
+        // A problem in a call is a problem in the file whose call it is.
+        let refused = load_expanded_program(
+            [Text("./main.aipl", "fn f(a: i64) -> i64 { a } fn g() -> i64 { f(1, z=2) }")],
+            "./main.aipl",
+            none,
+            "/builtins",
+            "",
+        );
+        assert(refused.map_err(|found| found$file.collect_some()$label) == err(["./main.aipl"]));
+    };
+})
+
+# The program `roots` start with its files loaded, constants substituted and refinements expanded,
+# its spreads written out and, when `signatures` is given, its keyword arguments made positional.
+fn loaded(
+    roots: Pending[],
+    root: str,
+    project_root: str?,
+    builtin_dir: str,
+    signatures: str?,
+) !read_files -> LoadedProgram!Diagnostic[] {
+    let files = load_files(roots, root, project_root, builtin_dir)?;
+    let Substituted { items as substituted, constant_uses } = files
+        .merged_items()
+        .substitute_constants();
+    let Expanded { items } = substituted
+        .expand_refinements()
+        .map_err(|fault| [fault.diagnosed_in(files)])?;
+
+    // A struct literal's `..` spread that `spreads_desugared` cannot write out is a problem in the
+    // file whose literal it is.
+    let structs = items.struct_table();
+    let problems = files
+        .map(
+            |LoadedFile { rewritten, path, source }| rewritten
+                $spread_problems(structs)
+                .join()
+                .map(|SpreadProblem { message, span }| Diagnostic {
+                    message,
+                    span: some(span),
+                    file: some(file_source(path, source)),
+                }),
+        )
+        .join();
+    if (problems.is_nonempty()) { return err(problems); };
+    let desugared = items.filled_type_defaults()$separated_alternatives().spreads_desugared();
+    // The keyword arguments of every call made positional, when the builtins' signatures are given.
+    mut keyword_uses: FunctionUse[] = [];
+    mut program_items = desugared;
+    if (let some(declared) = signatures) {
+        let Expansion { items as expanded, uses } = desugared
+            .keywords_expanded(declared)
+            .map_err(|refusal| [refusal.keyword_diagnosed_in(files)])?;
+        set program_items = expanded;
+        set keyword_uses = uses;
+    };
+    ok(LoadedProgram {
+        items: program_items,
+        constant_uses,
+        sources: files.program_sources(constant_uses, keyword_uses),
+        root_index: files.find_if(|file| file.is_root)$index.value_or(0),
+    })
+}
 
 # The items of `files` as one list, file by file in the order of the files' paths. A file keeps its
 # test code when it is the root or is not a builtin's.

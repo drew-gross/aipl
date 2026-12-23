@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">278 files, 2897 items.</p>
+      <p class="summary">279 files, 2926 items.</p>
 
       <ul class="files">
 
@@ -454,6 +454,46 @@
 
             <li>
               <a href="crates-aipl-codegen-src-doc.html#item-print"><code>print</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-codegen-src-expand_keywords.html">crates/aipl-codegen/src/expand_keywords.aipl</a>
+
+          <p class="file-summary">Keyword arguments made positional across a whole program: every call's keyword arguments matched to the keyword parameters of the function it calls, each omitted one filled from its default (<code>keyword_calls.aipl</code> does that for one call), and a case written as a type argument (<code>x.as_case::&lt;Circle&gt;()</code>) turned into the constructor it names.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-codegen-src-expand_keywords.html#private">20 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-expand_keywords.html#item-FunctionUse"><code>FunctionUse</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-expand_keywords.html#item-Walk"><code>Walk</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-expand_keywords.html#item-Expansion"><code>Expansion</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-expand_keywords.html#item-keywords_expanded"><code>keywords_expanded</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-expand_keywords.html#item-body_text"><code>body_text</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -4122,13 +4162,18 @@
           <p class="file-summary">A program loaded: every file <code>load_files</code> reads, and their items put together into the one list a program is, with the top-level constants substituted away.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-load_program.html#private">12 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-load_program.html#private">14 private</a></span>
 
 
           <ul class="items">
 
             <li>
               <a href="crates-aipl-codegen-src-load_program.html#item-load_program"><code>load_program</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-load_program.html#item-load_expanded_program"><code>load_expanded_program</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -4505,6 +4550,11 @@
             </li>
 
             <li>
+              <a href="crates-aipl-codegen-src-program_sources.html#item-KeywordSite"><code>KeywordSite</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
               <a href="crates-aipl-codegen-src-program_sources.html#item-ProgramSource"><code>ProgramSource</code></a>
               <span class="kind kind-struct">struct</span>
             </li>
@@ -4682,7 +4732,7 @@
           <p class="file-summary">Items rewritten through their file's view: every name a file wrote becomes the global name it stands for, so the items of all the files can be put together in one program.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-rewrite.html#private">29 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-rewrite.html#private">28 private</a></span>
 
 
           <ul class="items">
@@ -4704,6 +4754,11 @@
 
             <li>
               <a href="crates-aipl-codegen-src-rewrite.html#item-global_text"><code>global_text</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-rewrite.html#item-global_callee"><code>global_callee</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 

@@ -14,7 +14,6 @@
 
 use std::collections::HashSet;
 
-use crate::ast::{Expr, ExprKind};
 use crate::typed::{TExpr, TExprKind, TyRepr};
 
 /// The names a function holds, and a cursor past the numbers handed out so far.
@@ -34,49 +33,10 @@ impl Names {
     }
 
     /// A supply for the function whose body is `body`.
-    pub fn of_expr(body: &Expr) -> Names {
-        let mut names = Names::new();
-        names.reserve_expr(body);
-        names
-    }
-
-    /// A supply for the function whose body is `body`.
     pub fn of_typed<T: TyRepr>(body: &TExpr<T>) -> Names {
         let mut names = Names::new();
         names.reserve_typed(body);
         names
-    }
-
-    /// Count every name `body` holds as taken.
-    pub fn reserve_expr(&mut self, body: &Expr) {
-        crate::each_subexpr(body, &mut |e| match &e.kind {
-            ExprKind::Ident(n) => self.reserve(n),
-            ExprKind::Call(callee, ..) => self.reserve(callee.name()),
-            ExprKind::Let(n, ..) => self.reserve(n),
-            ExprKind::For(n, index, ..) => {
-                self.reserve(n);
-                if let Some(index) = index {
-                    self.reserve(index);
-                }
-            }
-            ExprKind::Lambda(params, _, _) => {
-                for p in params {
-                    self.reserve(&p.name);
-                }
-            }
-            ExprKind::Match(_, arms) => {
-                for arm in arms {
-                    self.reserve_all(arm.pattern.bindings());
-                }
-            }
-            ExprKind::IfLet(arm, ..) => self.reserve_all(arm.pattern.bindings()),
-            ExprKind::Shim(_, bindings, _) => {
-                for (_, f) in bindings {
-                    self.reserve(f);
-                }
-            }
-            _ => {}
-        });
     }
 
     /// Count every name `body` holds as taken.

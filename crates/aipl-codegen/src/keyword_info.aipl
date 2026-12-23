@@ -41,6 +41,7 @@ import {
     LoweredFn,
     One,
     Param,
+    TypeParam,
     Variant,
     ordered,
     synthesized_name,
@@ -65,6 +66,7 @@ import {
     TypeVar,
     Without,
 } from "./ty.aipl";
+import { has, to_set } from sets;
 
 # The name a variant case's constructor is called by once the loader has rewritten it: the
 # variant-qualified `Case@Variant`.
@@ -116,28 +118,33 @@ pub fn describe(self: str) -> str {
 
 # Whether `self` mentions a generic type parameter, a declared `<T>` or the anonymous `any`, and so
 # not a runtime type until monomorphization has said which.
-pub fn mentions_type_variable(self: SuperType) -> bool {
+pub fn mentions_type_variable(self: SuperType, variables: #{str}) -> bool {
     match (self) {
         TypeVar(..) | Any => true,
+        Named(name) => variables.has(name),
         Case(inner)
         | Optional(inner)
         | Array(inner)
         | Set(inner, _)
-        | Without(inner, _) => inner.mentions_type_variable(),
-        Dict(key, value)
-        | Result(key, value) => key.mentions_type_variable() || value.mentions_type_variable(),
+        | Without(inner, _) => inner.mentions_type_variable(variables),
+        Dict(key, value) | Result(key, value) => key.mentions_type_variable(
+            variables,
+        ) || value.mentions_type_variable(variables),
         Fn(parameters, returned, _, _) => parameters
-            $mentions_type_variable()
-            .any() || returned.mentions_type_variable(),
-        Tuple(items) | Generic(_, items) => items$mentions_type_variable().any(),
+            $mentions_type_variable(variables)
+            .any() || returned.mentions_type_variable(variables),
+        Tuple(items) | Generic(_, items) => items$mentions_type_variable(variables).any(),
         _ => false,
     }
 }.test({
-    assert(TypeVar("T").mentions_type_variable());
-    assert(Array(TypeVar("T")).mentions_type_variable());
-    assert(Optional(Array(Any)).mentions_type_variable());
-    assert(!Array(Primitive(I64)).mentions_type_variable());
-    assert(!Named("P").mentions_type_variable());
+    assert(TypeVar("T").mentions_type_variable(#{}));
+    assert(Array(TypeVar("T")).mentions_type_variable(#{}));
+    assert(Optional(Array(Any)).mentions_type_variable(#{}));
+    assert(!Array(Primitive(I64)).mentions_type_variable(#{}));
+    assert(!Named("P").mentions_type_variable(#{}));
+    // A declaration's own type parameters are written as plain names in its signature.
+    assert(Array(Named("T")).mentions_type_variable(#{"T"}));
+    assert(!Array(Named("P")).mentions_type_variable(#{"T"}));
 })
 
 # A keyword parameter: what it is called, what it defaults to, and whether it was declared `k?: T`,
@@ -161,22 +168,29 @@ pub struct KeywordInfo { positional: str[], keywords: KeywordParam[], params: An
 # The info for `self`, parameters in declaration order. A declaration that does not fit was refused
 # as its parameters became a `Params`, so a parameter with a default is a keyword parameter and one
 # without is positional.
-pub fn keyword_info(self: Param[]) -> KeywordInfo {
-    positional: self.filter(|param| !param.default.is_some())$synthesized_name(),
-    keywords: self
-        .map(|param| {
-            let some(default) = param.default else { return none; };
-            some(KeywordParam {
-                name: param.synthesized_name(),
-                default,
-                implicit_some: param.implicit_some,
+pub fn keyword_info(self: Param[], type_vars: TypeParam[]) -> KeywordInfo {
+    let variables = type_vars$name.to_set();
+    KeywordInfo {
+        positional: self.filter(|param| !param.default.is_some())$synthesized_name(),
+        keywords: self
+            .map(|param| {
+                let some(default) = param.default else { return none; };
+                some(KeywordParam {
+                    name: param.synthesized_name(),
+                    default,
+                    implicit_some: param.implicit_some,
+                })
             })
-        })
-        .collect_some(),
-    params: self.map(|param| AnnotatedParam {
-        name: param.synthesized_name(),
-        annotation: if (param.ty.mentions_type_variable()) { none } else { some(param.ty) },
-    }),
+            .collect_some(),
+        params: self.map(|param| AnnotatedParam {
+            name: param.synthesized_name(),
+            annotation: if (param.ty.mentions_type_variable(variables)) {
+                none
+            } else {
+                some(param.ty)
+            },
+        }),
+    }
 }.test({
     fn param(name: str, ty: SuperType, default: Expr?) -> Param {
         binding: Name(name),
@@ -190,7 +204,7 @@ pub fn keyword_info(self: Param[]) -> KeywordInfo {
     let keyword = param("k", Primitive(I64), some(num(3)));
     let generic = param("v", TypeVar("T"), none);
 
-    assert([plain, keyword].keyword_info() == KeywordInfo {
+    assert([plain, keyword].keyword_info([]) == KeywordInfo {
         positional: ["a"],
         keywords: [KeywordParam { name: "k", default: num(3), implicit_some: false }],
         params: [
@@ -199,13 +213,13 @@ pub fn keyword_info(self: Param[]) -> KeywordInfo {
         ],
     });
     // A type that mentions a type variable has no annotation to give the binding.
-    assert([generic].keyword_info().params == [AnnotatedParam { name: "v", annotation: none }]);
+    assert([generic].keyword_info([]).params == [AnnotatedParam { name: "v", annotation: none }]);
     // `k?: T` is told apart from `k: T? = none` by its flag.
-    assert([Param { ..keyword, implicit_some: true }].keyword_info().keywords$implicit_some == [
+    assert([Param { ..keyword, implicit_some: true }].keyword_info([]).keywords$implicit_some == [
         true,
     ]);
     // Nothing declared: nothing to know.
-    assert([].keyword_info().positional.is_empty());
+    assert([].keyword_info([]).positional.is_empty());
 })
 
 # The info of every function and of every variant case's constructor in `self`, by the name a call
@@ -216,13 +230,13 @@ pub fn keyword_infos(self: DeclaredItem[]) -> #{str: KeywordInfo} {
             .collect_arms::<LoweredFn>()
             .map(|LoweredFn(function)| (
                 function.name.text,
-                function.sig.params.ordered().keyword_info(),
+                function.sig.params.ordered().keyword_info(function.sig.type_vars),
             )),
         ..self
             .collect_arms::<Variant>()
             .map(|Variant(declared)| declared.cases.map(|case| (
                 constructor_name(declared.name.text, case.name.text),
-                case.payload.as_params().keyword_info(),
+                case.payload.as_params().keyword_info(declared.type_vars),
             )))
             .join(),
     ].to_dict()
@@ -256,7 +270,7 @@ pub fn builtin_keyword_infos(signatures: str) -> #{str: KeywordInfo}!ParseFailur
             .filter(|LoweredFn(function)| function.sig.params.keywords.is_nonempty())
             .map(|LoweredFn(function)| (
                 function.name.text,
-                function.sig.params.ordered().keyword_info(),
+                function.sig.params.ordered().keyword_info(function.sig.type_vars),
             ))
             .to_dict(),
     )

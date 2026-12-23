@@ -30,6 +30,7 @@ import {
     wrapping_sub as -,
     zip,
 } from builtins;
+import { FunctionUse } from "./expand_keywords.aipl";
 import { Const, LoweredFn, Refinement, Struct, Variant } from "./item.aipl";
 import { LoadedFile, global_name } from "./load_files.aipl";
 import { Target, global_text } from "./rewrite.aipl";
@@ -41,6 +42,10 @@ pub struct ConstantUse { holder: str, span: Span, target: str }
 
 # A name written in a file, and the global name it means.
 pub struct NamedSite { span: Span, target: str }
+
+# A keyword argument's name where it is written: the function it was passed to, by global name, and
+# the parameter it meant.
+pub struct KeywordSite { span: Span, callee: str, param: str }
 
 # One file of a loaded program, as a source map holds it.
 pub struct ProgramSource {
@@ -63,14 +68,21 @@ pub struct ProgramSource {
     constant_uses: NamedSite[],
     # Each named refinement the file declares.
     refinements: NamedSite[],
+    # Each keyword argument written in the file.
+    keyword_uses: KeywordSite[],
 }
 
-# The sources of `self`, in the order of the files, and `uses` says where each constant was used.
-pub fn program_sources(self: LoadedFile[], uses: ConstantUse[]) -> ProgramSource[] {
+# The sources of `self`, in the order of the files, `uses` says where each constant was used and
+# `keyword_uses` where each keyword argument was written.
+pub fn program_sources(
+    self: LoadedFile[],
+    uses: ConstantUse[],
+    keyword_uses: FunctionUse[],
+) -> ProgramSource[] {
     let root_id = self.find_if(|file| file.is_root)$id.value_or(0);
-    self$source_of(root_id, uses)
+    self$source_of(root_id, uses, keyword_uses)
 }.test({
-    assert(program_sources([], []).is_empty());
+    assert(program_sources([], [], []).is_empty());
     assert("__m12__f".mangled_file_id()? == 12);
     assert(mangled_file_id("f") == none);
     // A digit run is needed, and the `__` after it.
@@ -78,7 +90,12 @@ pub fn program_sources(self: LoadedFile[], uses: ConstantUse[]) -> ProgramSource
     assert(mangled_file_id("__m3a__f") == none);
 })
 
-fn source_of(self: LoadedFile, root_id: i64, uses: ConstantUse[]) -> ProgramSource {
+fn source_of(
+    self: LoadedFile,
+    root_id: i64,
+    uses: ConstantUse[],
+    keyword_uses: FunctionUse[],
+) -> ProgramSource {
     let constants = self.items.collect_arms::<Const>()$0;
     let refinements = self.items.collect_arms::<Refinement>()$0;
     ProgramSource {
@@ -107,6 +124,15 @@ fn source_of(self: LoadedFile, root_id: i64, uses: ConstantUse[]) -> ProgramSour
             span: declared.name.span,
             target: global_name(declared.name.text, self.is_root, self.id),
         }),
+        // A keyword argument belongs to the file of the function that wrote it, found the way a
+        // constant use's is.
+        keyword_uses: keyword_uses
+            .filter(|written| written.function.mangled_file_id().value_or(root_id) == self.id)
+            .map(|FunctionUse { keyword_use }| KeywordSite {
+                span: keyword_use.written,
+                callee: keyword_use.function,
+                param: keyword_use.parameter,
+            }),
     }
 }
 

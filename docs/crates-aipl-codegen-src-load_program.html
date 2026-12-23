@@ -36,6 +36,21 @@
         </section>
 
 
+
+        <section class="item" id="item-load_expanded_program">
+          <h3>
+            <a class="anchor" href="#item-load_expanded_program">load_expanded_program</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn load_expanded_program(roots: Pending[], root: str, project_root: str?, builtin_dir: str, signatures: str) !read_files -&#62; LoadedProgram!Diagnostic[]</code></pre>
+
+          <div class="doc"><p><code>load_program</code>, and then every call's keyword arguments made positional and every omitted keyword parameter filled from its default; <code>signatures</code> is the text declaring the builtins that are not written in AIPL. A misuse of one is a problem in the file the call is written in.</p></div>
+
+
+
+        </section>
+
+
       </section>
 
 
@@ -52,6 +67,21 @@
           <pre class="signature"><code>fn diagnosed_in(self: RefinementFault, files: LoadedFile[]) -&#62; Diagnostic</code></pre>
 
           <div class="doc"><p><code>self</code>, a refinement that cannot be expanded, as a problem in the file that declares it, when one does: an arm type's declaration is the program's, and no file's.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-keyword_diagnosed_in">
+          <h3>
+            <a class="anchor" href="#item-keyword_diagnosed_in">keyword_diagnosed_in</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn keyword_diagnosed_in(self: Refusal, files: LoadedFile[]) -&#62; Diagnostic</code></pre>
+
+          <div class="doc"><p><code>self</code>, a keyword argument that is wrong, as a problem in the file of the function or variant it is written in; one with no place is no file's.</p></div>
 
 
 
@@ -92,6 +122,21 @@
             </li>
 
           </ul>
+
+
+        </section>
+
+
+
+        <section class="item" id="item-loaded">
+          <h3>
+            <a class="anchor" href="#item-loaded">loaded</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn loaded(roots: Pending[], root: str, project_root: str?, builtin_dir: str, signatures: str?) !read_files -&#62; LoadedProgram!Diagnostic[]</code></pre>
+
+          <div class="doc"><p>The program <code>roots</code> start with its files loaded, constants substituted and refinements expanded, its spreads written out and, when <code>signatures</code> is given, its keyword arguments made positional.</p></div>
+
 
 
         </section>

@@ -145,7 +145,13 @@ fn program_source(v: &FfiValue) -> R<ast::FileSource> {
         constants: sites("constants")?,
         private_constants: each(field(v, "private_constants")?, span)?,
         constant_uses: sites("constant_uses")?,
-        keyword_uses: Vec::new(),
+        keyword_uses: each(field(v, "keyword_uses")?, |site| {
+            Ok(ast::KeywordUse {
+                span: span(field(site, "span")?)?,
+                callee: text(field(site, "callee")?)?,
+                param: text(field(site, "param")?)?,
+            })
+        })?,
     })
 }
 

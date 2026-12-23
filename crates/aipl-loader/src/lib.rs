@@ -12,8 +12,6 @@
 //! The root file's items keep their original names — codegen still expects
 //! to find an unmangled `main`.
 
-mod kwargs;
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -374,31 +372,23 @@ fn named_under(file: &Path, project_root: &Path) -> Result<PathBuf, Error> {
 ///
 /// `load_program` gives each file its *view*: every name it can use, mapped to the global one it
 /// stands for. It rewrites every item through its file's view into the one merged program and
-/// expands what only the loader may (constants, named refinements). Keyword arguments are expanded
-/// here.
+/// expands what only the loader may (constants, named refinements, keyword arguments).
 fn load_queue(
     queue: Vec<Pending>,
     root: &Path,
     project_root: Option<&Path>,
 ) -> Result<Program, Diagnostics> {
-    let LoadedProgram {
-        items,
-        sources,
-        root_index,
-    } = load_files(root, project_root, queue)?;
-    // Resolve keyword arguments (and fill omitted keyword parameters from
-    // their defaults) now that every reference is a final global name —
-    // after this, calls are fully positional and no `ExprKind::KwArg`
-    // survives into the merged program.
-    let program = Program {
+    // The calls come back positional: every keyword argument is expanded and every omitted
+    // keyword parameter filled from its default, so no `ExprKind::KwArg` survives into the merged
+    // program.
+    let LoadedProgram { items, sources, .. } = load_files(root, project_root, queue)?;
+    Ok(Program {
         items,
         sources,
         // A merged program is several files; no one file's `# ..` header
         // documents it, so it carries none.
         doc: None,
-    };
-    kwargs::expand_keyword_args(&program, root_index)
-        .map_err(|error| Diagnostics::new(vec![error], program.sources.clone()))
+    })
 }
 
 /// Strips a `__m<digits>__` prefix

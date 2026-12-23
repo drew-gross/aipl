@@ -311,8 +311,8 @@ pub(crate) fn distinct_binders<T: TyRepr>(e: &TExpr<T>, names: &mut Names) -> TE
     rename_scoped(e, &HashMap::new(), Some(names))
 }
 
-/// [`aipl_syntax::rename_params`] over the typed tree, and given a supply of `names` also every
-/// binder `e` introduces, as [`aipl_syntax::distinct_binders`] does.
+/// `e` with the names in `map` retargeted, and given a supply of `names` also every binder `e`
+/// introduces, as [`aipl_syntax::distinct_binders`] does.
 pub(crate) fn rename_scoped<T: TyRepr>(
     e: &TExpr<T>,
     map: &HashMap<String, String>,

@@ -72,7 +72,7 @@
             <a class="anchor" href="#item-mentions_type_variable">mentions_type_variable</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn mentions_type_variable(self: SuperType) -&#62; bool</code></pre>
+          <pre class="signature"><code>pub fn mentions_type_variable(self: SuperType, variables: #{str}) -&#62; bool</code></pre>
 
           <div class="doc"><p>Whether <code>self</code> mentions a generic type parameter, a declared <code>&lt;T&gt;</code> or the anonymous <code>any</code>, and so not a runtime type until monomorphization has said which.</p></div>
 
@@ -132,7 +132,7 @@
             <a class="anchor" href="#item-keyword_info">keyword_info</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn keyword_info(self: Param[]) -&#62; KeywordInfo</code></pre>
+          <pre class="signature"><code>pub fn keyword_info(self: Param[], type_vars: TypeParam[]) -&#62; KeywordInfo</code></pre>
 
           <div class="doc"><p>The info for <code>self</code>, parameters in declaration order. A declaration that does not fit was refused as its parameters became a <code>Params</code>, so a parameter with a default is a keyword parameter and one without is positional.</p></div>
 

@@ -1054,6 +1054,7 @@ case_tests! {
     crates_aipl_codegen_src_dedent = "crates/aipl-codegen/src/dedent",
     crates_aipl_codegen_src_desugar = "crates/aipl-codegen/src/desugar",
     crates_aipl_codegen_src_doc = "crates/aipl-codegen/src/doc",
+    crates_aipl_codegen_src_expand_keywords = "crates/aipl-codegen/src/expand_keywords",
     crates_aipl_codegen_src_expr = "crates/aipl-codegen/src/expr",
     crates_aipl_codegen_src_file_labels = "crates/aipl-codegen/src/file_labels",
     crates_aipl_codegen_src_fill_or_add_sections = "crates/aipl-codegen/src/fill_or_add_sections",

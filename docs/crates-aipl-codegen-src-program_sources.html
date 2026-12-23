@@ -52,6 +52,21 @@
 
 
 
+        <section class="item" id="item-KeywordSite">
+          <h3>
+            <a class="anchor" href="#item-KeywordSite">KeywordSite</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct KeywordSite</code></pre>
+
+          <div class="doc"><p>A keyword argument's name where it is written: the function it was passed to, by global name, and the parameter it meant.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-ProgramSource">
           <h3>
             <a class="anchor" href="#item-ProgramSource">ProgramSource</a>
@@ -126,6 +141,12 @@
 
             </li>
 
+            <li><code>keyword_uses: KeywordSite[]</code>
+
+              <div class="doc"><p>Each keyword argument written in the file.</p></div>
+
+            </li>
+
           </ul>
 
 
@@ -138,9 +159,9 @@
             <a class="anchor" href="#item-program_sources">program_sources</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn program_sources(self: LoadedFile[], uses: ConstantUse[]) -&#62; ProgramSource[]</code></pre>
+          <pre class="signature"><code>pub fn program_sources(self: LoadedFile[], uses: ConstantUse[], keyword_uses: FunctionUse[]) -&#62; ProgramSource[]</code></pre>
 
-          <div class="doc"><p>The sources of <code>self</code>, in the order of the files, and <code>uses</code> says where each constant was used.</p></div>
+          <div class="doc"><p>The sources of <code>self</code>, in the order of the files, <code>uses</code> says where each constant was used and <code>keyword_uses</code> where each keyword argument was written.</p></div>
 
 
 
@@ -175,7 +196,7 @@
             <a class="anchor" href="#item-source_of">source_of</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn source_of(self: LoadedFile, root_id: i64, uses: ConstantUse[]) -&#62; ProgramSource</code></pre>
+          <pre class="signature"><code>fn source_of(self: LoadedFile, root_id: i64, uses: ConstantUse[], keyword_uses: FunctionUse[]) -&#62; ProgramSource</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -190,7 +211,7 @@
             <a class="anchor" href="#item-text_at">text_at</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn text_at(self: LoadedFile, __spat$4621: Span) -&#62; str</code></pre>
+          <pre class="signature"><code>fn text_at(self: LoadedFile, __spat$5583: Span) -&#62; str</code></pre>
 
           <div class="doc"><p>The text of the file between the ends of <code>span</code>.</p></div>
 

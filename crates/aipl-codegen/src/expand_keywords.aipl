@@ -1,0 +1,692 @@
+# Keyword arguments made positional across a whole program: every call's keyword arguments matched
+# to the keyword parameters of the function it calls, each omitted one filled from its default
+# (`keyword_calls.aipl` does that for one call), and a case written as a type argument
+# (`x.as_case::<Circle>()`) turned into the constructor it names.
+#
+# The walk carries what a function's calls share: the names it has made, the keyword arguments it
+# has met, and each function's expanded defaults, which a call splices in and which may themselves
+# call functions with keyword parameters.
+
+import {
+    as_case,
+    collect_arms,
+    contains,
+    count,
+    equal as ==,
+    filter,
+    find_if,
+    find_index,
+    first,
+    get,
+    index,
+    insert_key,
+    is_case,
+    is_empty,
+    is_nonempty,
+    is_some,
+    is_some_and,
+    join,
+    last,
+    len,
+    less_than as <,
+    logical_and as &&,
+    logical_not as !,
+    logical_or as ||,
+    map,
+    map_err,
+    map_to_dict,
+    push,
+    reject_arms,
+    reverse,
+    split,
+    value_or,
+    wrapping_add as +,
+    wrapping_increment as ++,
+    wrapping_sub as -,
+    zip,
+} from builtins;
+import { Arm } from "./bound.aipl";
+import {
+    ArrAppend,
+    ArrConcat,
+    ArrReserve,
+    Assert,
+    BUILTINS,
+    Builtin,
+    Callee,
+    Err,
+    Local,
+    Ok,
+    RandomSeed,
+    RandomSeedFromClock,
+    Some,
+    SpreadLen,
+    TemplateConcat,
+    TemplateInterp,
+    Trace,
+    User,
+    WithOrSelf,
+} from "./builtin_table.aipl";
+import {
+    Call,
+    Capture,
+    Expr,
+    ExprKind,
+    For,
+    IfLet,
+    KwArg,
+    Lambda,
+    LambdaParam,
+    Let,
+    Match,
+    MatchArm,
+    Name,
+    TypeArgs,
+    UnresolvedName,
+    at,
+    show_expr,
+    subexprs,
+    synthesized_name as lambda_name,
+    with_subexprs,
+} from "./expr.aipl";
+import {
+    CaseParam,
+    DeclaredItem,
+    Function,
+    Import,
+    LoweredFn,
+    Param,
+    Params,
+    Signature,
+    TypeParam,
+    Variant,
+    VariantCase,
+    VariantDecl,
+    ordered,
+    show_item,
+    synthesized_name,
+} from "./item.aipl";
+import {
+    Expanded,
+    KeywordUse,
+    Refusal,
+    Supply,
+    case_constructor,
+    expand_call_args,
+    fresh,
+} from "./keyword_calls.aipl";
+import {
+    KeywordInfo,
+    KeywordParam,
+    builtin_keyword_infos,
+    constructor_name,
+    describe,
+    display,
+    keyword_infos,
+} from "./keyword_info.aipl";
+import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
+import { pat_bindings } from "./pat.aipl";
+import { canonical_text, global_callee } from "./rewrite.aipl";
+import { Case, SuperType } from "./ty.aipl";
+import { has, to_set } from sets;
+
+let BACKTICK = "`";
+
+# A keyword argument written in a function, and which function.
+pub struct FunctionUse { function: str, keyword_use: KeywordUse }
+
+# What a walk carries from one expression to the next.
+pub struct Walk {
+    supply: Supply,
+    uses: FunctionUse[],
+    # Each function's keyword defaults once expanded, in the order of its keyword parameters.
+    defaults: #{str: Expr[]},
+    # The functions whose defaults are being expanded, innermost last, so a default that reads its
+    # own function can name the cycle.
+    expanding: str[],
+}
+
+# What a walk reads and never changes, but for the function it is in.
+struct Context {
+    infos: #{str: KeywordInfo},
+    # The position of the one `Case<..>` parameter of each function that has one: the parameter a
+    # case written as a type argument stands for.
+    case_params: #{str: u64},
+    variants: #{str: VariantDecl},
+    # The names of each function's arm parameters.
+    arms_of: #{str: str[]},
+    # The function being walked, and its arm parameters: a case written as one of them is the
+    # parameter's own value.
+    function: str,
+    arms: #{str},
+}
+
+# `self`, with the function it is walking set to `function`.
+fn in_function(self: Context, function: str) -> Context {
+    ..self,
+    function,
+    arms: self.arms_of.get(function).value_or([]).to_set(),
+}
+
+# `self`, owned by `owner` unless it already has an owner or no place to be owned for.
+fn owned_by(self: Refusal, owner: str) -> Refusal {
+    if (self.owner.is_nonempty() || self.span == 0..0) { self } else { Refusal { ..self, owner } }
+}
+
+# What a program's keyword expansion made: its items, and the keyword arguments written in them.
+pub struct Expansion { items: DeclaredItem[], uses: FunctionUse[] }
+
+# `self`, the items of a program, with every keyword argument made positional and every omitted
+# keyword parameter filled from its default. `signatures` is the text declaring the builtins that
+# are not written in AIPL, so a builtin with a keyword parameter is known like any function.
+pub fn keywords_expanded(self: DeclaredItem[], signatures: str) -> Expansion!Refusal {
+    let declared = builtin_keyword_infos(signatures).map_err(|_| Refusal {
+        message: "the builtin signatures do not parse",
+        span: 0..0,
+    })?;
+    mut infos = self.keyword_infos();
+    for (let name, info : declared) {
+        set infos.insert_key(name, info);
+    }
+    let context = Context {
+        infos,
+        case_params: self.collect_arms::<LoweredFn>()$0.case_parameter_positions(),
+        variants: self.collect_arms::<Variant>()$0.index(|declared| declared.name.text),
+        arms_of: self
+            .collect_arms::<LoweredFn>()
+            $0
+            .map_to_dict(|function| (function.name.text, function.sig.type_vars.arm_names())),
+        function: "",
+        arms: #{},
+    };
+    mut walk = Walk { supply: Supply { next: 0 }, uses: [], defaults: #{}, expanding: [] };
+    mut items: DeclaredItem[] = [];
+    for (let item : self) {
+        let (done, after) = item.expanded_item(context, walk)?;
+        set items.push(done);
+        set walk = after;
+    }
+    ok(Expansion { items, uses: walk.uses })
+}.test({
+    // A program with no call is as it was; the walk of calls is tested where a program is loaded,
+    // since a call is only the node it is once its names are resolved.
+    let PartialLoad { program } = parse_and_bake("fn g() -> i64 { 1 }", "t.aipl")?;
+    let kept = program.items.reject_arms::<Import>();
+    let Expansion { items, uses } = kept.keywords_expanded("")?;
+    assert(items$show_item() == kept$show_item());
+    assert(uses.is_empty());
+    assert(items.body_text("g")? == "1");
+})
+
+# The names of the arm parameters among `self`, the type parameters of a function.
+fn arm_names(self: TypeParam[]) -> str[] {
+    self.filter(|parameter| parameter.bound.is_case::<Arm>())$name
+}
+
+# The position of each function's one `Case<..>` parameter, for those that have exactly one.
+fn case_parameter_positions(self: Function[]) -> #{str: u64} {
+    mut positions: #{str: u64} = #{};
+    for (let Function { sig, name } : self) {
+        let at_case = sig.params.ordered()$ty$is_case::<Case>();
+        if (let some(position) = at_case.find_index(|is_case| is_case)) {
+            if (at_case.count(true) == 1) { set positions.insert_key(name.text, position); };
+        };
+    }
+    positions
+}
+
+# `self`, an item, with every keyword argument in it made positional, and the defaults it declares
+# expanded in place: the declaration keeps a copy the checker reads, and it must not hold an
+# unexpanded call.
+fn expanded_item(self: DeclaredItem, context: Context, walk: Walk) -> (DeclaredItem, Walk)!Refusal {
+    match (self) {
+        LoweredFn(function) => function.expanded_function(context, walk),
+        Variant(declared) => declared.expanded_variant(context, walk),
+        _ => ok((self, walk)),
+    }
+}
+
+# `self` with its keyword parameters' defaults expanded and stored back, and its body expanded. The
+# parameters are the body's locals: a function-typed parameter named like a global function must
+# not have that global's keyword machinery applied to calls through it.
+fn expanded_function(self: Function, context: Context, walk: Walk) -> (DeclaredItem, Walk)!Refusal {
+    let inside = context.in_function(self.name.text);
+    let (defaults, after_defaults) = self.name.text.expanded_defaults(inside, walk)?;
+    let locals = self.sig.params.ordered()$synthesized_name().to_set();
+    let (body, after) = self.body
+        .expanded(locals, inside, after_defaults)
+        .map_err(|refusal| refusal.owned_by(self.name.text))?;
+    let Params { positional, keywords } = self.sig.params;
+    ok((
+        LoweredFn(Function {
+            ..self,
+            sig: Signature {
+                ..self.sig,
+                params: Params {
+                    positional,
+                    keywords: keywords
+                        .zip(defaults)
+                        .map(|(param, default)| Param { ..param, default: some(default) }),
+                },
+            },
+            body,
+        }),
+        after,
+    ))
+}
+
+# `self` with the defaults of each case's payload slots expanded and stored back.
+fn expanded_variant(self: VariantDecl, context: Context, walk: Walk) -> (
+    DeclaredItem,
+    Walk
+)!Refusal {
+    mut current = walk;
+    mut cases: VariantCase[] = [];
+    for (let case : self.cases) {
+        let (defaults, after) = constructor_name(self.name.text, case.name.text).expanded_defaults(
+            context,
+            current,
+        )?;
+        set current = after;
+        mut next: u64 = 0;
+        mut payload: CaseParam[] = [];
+        for (let slot : case.payload) {
+            if (slot.default.is_some()) {
+                set payload.push(CaseParam { ..slot, default: defaults[next] });
+                set next++;
+            } else {
+                set payload.push(slot);
+            };
+        }
+        set cases.push(VariantCase { ..case, payload });
+    }
+    ok((Variant(VariantDecl { ..self, cases }), current))
+}
+
+# `self` with the keyword arguments of every call in it made positional. `locals` are the names
+# bound where `self` stands, so a call through a function-typed local, or a mention of one, is never
+# taken for a global function of the same name.
+fn expanded(self: Expr, locals: #{str}, context: Context, walk: Walk) -> (Expr, Walk)!Refusal {
+    match (self.kind) {
+        // A bare reference to a function with keyword parameters: there is no call to fill the
+        // defaults at, and a function type has no keyword parameters.
+        UnresolvedName(name) => if (!locals.has(name) && context.takes_keywords(name)) {
+            err(Refusal {
+                message: `{name.describe()} has keyword parameters, so it cannot be passed as a function value`,
+                span: self.span,
+            })
+        } else {
+            ok((self, walk))
+        },
+        // The grammar shares an argument list between a call and an array literal.
+        KwArg(..) => err(Refusal {
+            message: "a keyword argument is only valid in a function call's arguments",
+            span: self.span,
+        }),
+        Call(..) => self.expanded_call(none, locals, context, walk),
+        TypeArgs(written, types) => self.expanded_type_args(written, types, locals, context, walk),
+        Let(name, _, value, body, _) => self.expanded_scoped(
+            [value, body],
+            locals,
+            #{..locals, name},
+            context,
+            walk,
+        ),
+        For(name, iterable, body, index) => self.expanded_scoped(
+            [iterable, body],
+            locals,
+            #{..locals, ..[name, ..index]},
+            context,
+            walk,
+        ),
+        Lambda(params, body, captures) => self.expanded_lambda(
+            params,
+            body,
+            captures,
+            locals,
+            context,
+            walk,
+        ),
+        Match(scrutinee, arms) => self.expanded_match(scrutinee, arms, locals, context, walk),
+        IfLet(arm, scrutinee, otherwise) => self.expanded_if_let(
+            arm,
+            scrutinee,
+            otherwise,
+            locals,
+            context,
+            walk,
+        ),
+        _ => self.expanded_scoped(self.subexprs(), locals, locals, context, walk),
+    }
+}
+
+# Whether `name` is a function with a keyword parameter.
+fn takes_keywords(self: Context, name: str) -> bool {
+    self.infos.get(name).is_some_and(|KeywordInfo { keywords }| keywords.is_nonempty())
+}
+
+# `self` with its sub-expressions `children` (as `subexprs` gives them) replaced by their
+# expansions: the first under the names `first`, the rest under `rest`.
+fn expanded_scoped(
+    self: Expr,
+    children: Expr[],
+    first: #{str},
+    rest: #{str},
+    context: Context,
+    walk: Walk,
+) -> (Expr, Walk)!Refusal {
+    mut done: Expr[] = [];
+    mut current = walk;
+    for (let i, child : children) {
+        let (next, after) = child.expanded(if (i == 0) { first } else { rest }, context, current)?;
+        set done.push(next);
+        set current = after;
+    }
+    ok((self.with_subexprs(done), current))
+}
+
+# `self`, a lambda, expanded: its parameters and the state its captures start with are the body's
+# locals, and what a capture without a state names belongs to the enclosing function.
+fn expanded_lambda(
+    self: Expr,
+    params: LambdaParam[],
+    body: Expr,
+    captures: Capture[],
+    locals: #{str},
+    context: Context,
+    walk: Walk,
+) -> (Expr, Walk)!Refusal {
+    mut current = walk;
+    mut done: Capture[] = [];
+    for (let capture : captures) {
+        if (let some(init) = capture.init) {
+            let (next, after) = init.expanded(locals, context, current)?;
+            set done.push(Capture { ..capture, init: some(next) });
+            set current = after;
+        } else {
+            set done.push(capture);
+        };
+    }
+    let inner = #{
+        ..locals,
+        ..params$lambda_name(),
+        ..captures.filter(|capture| capture.init.is_some())$name,
+    };
+    let (inner_body, after) = body.expanded(inner, context, current)?;
+    ok((Expr { ..self, kind: Lambda(params, inner_body, captures=done) }, after))
+}
+
+# `self`, a match, expanded: an arm's bindings are locals for its body only.
+fn expanded_match(
+    self: Expr,
+    scrutinee: Expr,
+    arms: MatchArm[],
+    locals: #{str},
+    context: Context,
+    walk: Walk,
+) -> (Expr, Walk)!Refusal {
+    let (done_scrutinee, after_scrutinee) = scrutinee.expanded(locals, context, walk)?;
+    mut current = after_scrutinee;
+    mut done: MatchArm[] = [];
+    for (let arm : arms) {
+        let (body, after) = arm.body.expanded(
+            #{..locals, ..arm.pattern.pat_bindings()},
+            context,
+            current,
+        )?;
+        set done.push(MatchArm { ..arm, body });
+        set current = after;
+    }
+    ok((Expr { ..self, kind: Match(done_scrutinee, done) }, current))
+}
+
+# `self`, an `if let`, expanded: the pattern's bindings are locals for the arm's body only, not for
+# the scrutinee or the `else`.
+fn expanded_if_let(
+    self: Expr,
+    arm: MatchArm,
+    scrutinee: Expr,
+    otherwise: Expr,
+    locals: #{str},
+    context: Context,
+    walk: Walk,
+) -> (Expr, Walk)!Refusal {
+    let (body, after_body) = arm.body.expanded(
+        #{..locals, ..arm.pattern.pat_bindings()},
+        context,
+        walk,
+    )?;
+    let (done_scrutinee, after_scrutinee) = scrutinee.expanded(locals, context, after_body)?;
+    let (done_otherwise, after) = otherwise.expanded(locals, context, after_scrutinee)?;
+    ok((
+        Expr { ..self, kind: IfLet(MatchArm { ..arm, body }, done_scrutinee, done_otherwise) },
+        after,
+    ))
+}
+
+# What `self`, the callee of a call, is called in the table of keyword parameters: the function's
+# global name. A callee that is no function of the program has no entry, whatever it is called.
+fn function_key(self: Callee) -> str {
+    match (self) {
+        User(function, _) | Local(function) => function,
+        Builtin(tag) => BUILTINS[tag].canonical_text(),
+        Some
+        | Ok
+        | Err
+        | Assert
+        | Trace
+        | TemplateConcat
+        | TemplateInterp
+        | RandomSeed
+        | RandomSeedFromClock
+        | WithOrSelf
+        | ArrReserve
+        | ArrAppend
+        | ArrConcat
+        | SpreadLen => "",
+    }
+}
+
+# `self`, a call, with the keyword arguments of its arguments and its own made positional.
+# `case_position` is the argument that a case written as a type argument stands for: it names a case
+# and is not called, so it is left as written.
+fn expanded_call(self: Expr, case_position: u64?, locals: #{str}, context: Context, walk: Walk) -> (
+    Expr,
+    Walk
+)!Refusal {
+    let some(Call(callee, args, name, method_style)) = self.kind.as_case::<Call>() else {
+        return ok((self, walk));
+    };
+    let function = callee.function_key();
+    mut current = walk;
+    mut done: Expr[] = [];
+    for (let i, arg : args) {
+        if (let some(keyword) = arg.kind.as_case::<KwArg>()) {
+            let (value, after) = keyword.value.expanded(locals, context, current)?;
+            set done.push(Expr { ..arg, kind: KwArg(keyword.name, value, keyword.forwarded) });
+            set current = after;
+        } else if (case_position == some(i)) {
+            set done.push(arg);
+        } else {
+            let (next, after) = arg.expanded(locals, context, current)?;
+            set done.push(next);
+            set current = after;
+        };
+    }
+    // A call through a function-typed local: a function type has no keyword parameters.
+    if (callee.is_case::<Local>()) {
+        if (let some(keyword) = done.find_if(|arg| arg.kind.is_case::<KwArg>())) {
+            return err(Refusal {
+                message: `"{function}" is a function value, and a function value takes no keyword arguments`,
+                span: keyword.span,
+            });
+        };
+        return ok((
+            Expr { ..self, kind: Call(callee, done, name=name, method_style=method_style) },
+            current,
+        ));
+    };
+    let (defaults, after_defaults) = function.expanded_defaults(context, current)?;
+    let Expanded { args as positional, wrappings, uses, supply } = expand_call_args(
+        function,
+        context.infos.get(function),
+        done,
+        self.span,
+        defaults,
+        after_defaults.supply,
+    )?;
+
+    // An argument a spliced default reads is evaluated once, into a binding around the call, the
+    // first of them outermost.
+    mut kind: ExprKind = Call(callee, positional, name=name, method_style=method_style);
+    for (let wrapping : wrappings.reverse()) {
+        set kind = Let(wrapping.name, wrapping.annotation, wrapping.value, kind.at(self.span));
+    }
+    ok((
+        Expr { ..self, kind },
+        Walk {
+            ..after_defaults,
+            supply,
+            uses: [
+                ..after_defaults.uses,
+                ..uses.map(|keyword_use| FunctionUse { function: context.function, keyword_use }),
+            ],
+        },
+    ))
+}
+
+# `self`, an expression with type arguments written, expanded. Two forms are not an ordinary
+# expansion of `written`:
+# - a call of a function that takes a case (`x.as_case::<Circle>()`) puts the case in as the
+#   constructor the function has been taking as an argument;
+# - a function named with its type arguments and used as a value (`is_case::<Square>`) becomes the
+#   lambda `|a| is_case::<Square>(a)`, since a function value is one address and the type arguments
+#   instantiate a call.
+fn expanded_type_args(
+    self: Expr,
+    written: Expr,
+    types: SuperType[],
+    locals: #{str},
+    context: Context,
+    walk: Walk,
+) -> (Expr, Walk)!Refusal {
+    if (let some(Call(callee, args, name, method_style)) = written.kind.as_case::<Call>()) {
+        let function = callee.function_key();
+        if (let some(at) = context.case_params.get(function)) {
+            let [type] = types else {
+                return err(Refusal {
+                    message: `{function.display()} takes the case as its one type argument, as in {BACKTICK}{function.display()}::<Circle>(..){BACKTICK}`,
+                    span: written.span,
+                });
+            };
+            let case = type.case_constructor(
+                function,
+                context.arms,
+                context.variants,
+                written.span,
+            )?;
+            let position = if (at < args.len()) { at } else { args.len() };
+            let with_case = [
+                ..args[..position],
+                UnresolvedName(case).at(written.span),
+                ..args[position..],
+            ];
+            return Expr {
+                ..written,
+                kind: Call(callee, with_case, name=name, method_style=method_style),
+            }.expanded_call(some(position), locals, context, walk);
+        };
+    };
+    if (let some(UnresolvedName(function)) = written.kind.as_case::<UnresolvedName>()) {
+        if (!locals.has(function)) {
+            if (let some(info) = context.infos.get(function)) {
+                if (info.keywords.is_nonempty()) {
+                    return err(Refusal {
+                        message: `{function.describe()} has keyword parameters, so it cannot be passed as a function value`,
+                        span: self.span,
+                    });
+                };
+                mut supply = walk.supply;
+                mut params: LambdaParam[] = [];
+                mut arguments: Expr[] = [];
+                for (let _ : info.positional) {
+                    let (argument, after) = supply.fresh("argument");
+                    set supply = after;
+                    set params.push(LambdaParam {
+                        binding: Name(argument),
+                        ty: none,
+                        span: written.span,
+                    });
+                    set arguments.push(UnresolvedName(argument).at(written.span));
+                }
+                let call = Call(function.global_callee(), arguments, name=some(function)).at(
+                    written.span,
+                );
+                let typed = TypeArgs(call, types).at(written.span);
+                let lambda = Expr { ..self, kind: Lambda(params, typed) };
+                return lambda.expanded(locals, context, Walk { ..walk, supply });
+            };
+        };
+    };
+    self.expanded_scoped([written], locals, locals, context, walk)
+}
+
+# The keyword defaults of the function `self`, expanded, in the order of its keyword parameters. A
+# default may call a function with keyword parameters, so each function is expanded once, on first
+# need, and a default that needs its own function's is a cycle. The parameters declared before a
+# default are its locals, as the whole list is the body's: a name that is one refers to the
+# parameter, so a call through a function-typed parameter never picks up the keyword machinery of a
+# global of the same name.
+fn expanded_defaults(self: str, context: Context, walk: Walk) -> (Expr[], Walk)!Refusal {
+    if (let some(done) = walk.defaults.get(self)) { return ok((done, walk)); };
+    if (walk.expanding.contains(self)) {
+        return err(Refusal {
+            message: `cycle in keyword-parameter defaults: {[..walk.expanding, self]$display().join(sep=" -> ")}`,
+            span: 0..0,
+        });
+    };
+    // A tuple slot gives an empty array no type, so the function with no defaults names one.
+    let no_defaults: Expr[] = [];
+    let some(KeywordInfo { keywords, params }) = context.infos.get(self) else {
+        return ok((no_defaults, walk));
+    };
+    let owner = self.owner_of();
+    let inside = context.in_function(owner);
+    let positional = params.len() - keywords.len();
+    mut current = Walk { ..walk, expanding: [..walk.expanding, self] };
+    mut results: Expr[] = [];
+    for (let i, KeywordParam { default as written } : keywords) {
+        let locals = params[..positional + i]$name.to_set();
+        let (done, after) = written
+            .expanded(locals, inside, current)
+            .map_err(|refusal| refusal.owned_by(owner))?;
+        set results.push(done);
+        set current = after;
+    }
+    mut defaults = current.defaults;
+    set defaults.insert_key(self, results);
+    ok((results, Walk { ..current, expanding: walk.expanding, defaults }))
+}
+
+# The text of the body of the function called `name` among `self`.
+pub fn body_text(self: DeclaredItem[], name: str) -> str? {
+    self
+        .collect_arms::<LoweredFn>()
+        $0
+        .find_if(|function| function.name.text == name)
+        $body
+        $show_expr()
+}.test({
+    let PartialLoad { program } = parse_and_bake("fn f() -> i64 { g(1) }", "t.aipl")?;
+    assert(program.items.reject_arms::<Import>().body_text("f")? == "g(1)");
+    assert(program.items.reject_arms::<Import>().body_text("h") == none);
+})
+
+# The item the keyword defaults of `self` are written in: the function itself, or the variant of a
+# case's constructor (named `Case@Variant`).
+fn owner_of(self: str) -> str {
+    if (self.contains("@")) { self.split("@").last().value_or(self) } else { self }
+}.test({
+    assert("f".owner_of() == "f");
+    assert("Circle@__m3__Shape".owner_of() == "__m3__Shape");
+})

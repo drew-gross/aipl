@@ -468,7 +468,7 @@ pub fn optimize<P: Optimizable>(
 ///
 /// Span is the only identity that survives a pass. The checker's own `node_id`
 /// is a pointer address, good for one walk and meaningless after a rebuild;
-/// `Expr::rebuilt` and `rename_params` both carry the span across, and a
+/// `Expr::rebuilt` and the renaming passes both carry the span across, and a
 /// duplicated body's copies all keep the span they came from — so "this span
 /// had its type recorded, and now an expression at that span does not" is
 /// exactly the loss, and duplication cannot fake it.
