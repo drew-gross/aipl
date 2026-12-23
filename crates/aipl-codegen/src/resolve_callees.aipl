@@ -70,7 +70,7 @@ import {
     IfLet,
     Index,
     Interpolation,
-    KwArg,
+    KeywordArgument,
     Lambda,
     Let,
     LetElse,
@@ -212,7 +212,7 @@ pub fn callees_called(self: Item[]) -> Callee[] {
         $descendants_of_kind::<Call>()
         .join()
         .map(|call| {
-            let Call(callee, _, _, _) = call.kind;
+            let Call(callee, _, _, _, _) = call.kind;
             callee
         })
 }
@@ -280,9 +280,9 @@ pub fn resolved_with_builtins(self: Expr, names: str[]) -> ResolvedExpr {
     self.resolved(imported, #{})
 }.test({
     let block = lower_aipl_block_surface("{ len(x) }")?;
-    let Call(callee, _, _, _) = block.resolved_with_builtins(["len"]).kind.as_case::<Call>()?;
+    let Call(callee, _, _, _, _) = block.resolved_with_builtins(["len"]).kind.as_case::<Call>()?;
     assert(callee == Builtin(Len));
-    let Call(other, _, _, _) = block.resolved_with_builtins([]).kind.as_case::<Call>()?;
+    let Call(other, _, _, _, _) = block.resolved_with_builtins([]).kind.as_case::<Call>()?;
     assert(other == User("len", false));
 })
 
@@ -448,17 +448,19 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: #{str}) -> Re
         UnresolvedName(name) => Ident(name, callee_of(name, imported, locals)),
         None => None,
         Unit => Unit,
-        Call(callee, args, name, method_style) => Call(
+        Call(callee, args, name, method_style, kwargs) => Call(
             callee,
             args$resolved(imported, locals),
             name=name,
             method_style=method_style,
+            kwargs=kwargs$resolved_keyword(imported, locals),
         ),
-        UnresolvedCall(name, args, method_style) => Call(
+        UnresolvedCall(name, args, method_style, kwargs) => Call(
             callee_of(name, imported, locals),
             args$resolved(imported, locals),
             name=some(name),
             method_style=method_style,
+            kwargs=kwargs$resolved_keyword(imported, locals),
         ),
         If(cond, then_branch, else_branch) => If(
             cond.resolved(imported, locals),
@@ -541,7 +543,6 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: #{str}) -> Re
             )
         },
         TupleLit(elements) => TupleLit(elements$resolved(imported, locals)),
-        KwArg(name, value, forwarded) => KwArg(name, value.resolved(imported, locals), forwarded),
         TypeArgs(x, types) => TypeArgs(x.resolved(imported, locals), types),
         LetPattern(binding, value, body) => LetPattern(
             binding,
@@ -558,12 +559,13 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: #{str}) -> Re
             start.resolved(imported, locals),
             end.resolved(imported, locals),
         ),
-        Projection(receiver, name, args, type_args, step) => Projection(
+        Projection(receiver, name, args, type_args, step, kwargs) => Projection(
             receiver.resolved(imported, locals),
             name,
             args.map(|arguments| arguments$resolved(imported, locals)),
             type_args=type_args,
             step=step,
+            kwargs=kwargs$resolved_keyword(imported, locals),
         ),
         ProviderShim(provider, args, body) => ProviderShim(
             provider,
@@ -584,12 +586,21 @@ fn bound(self: str?) -> str[] { if (let some(name) = self) { [name] } else { [] 
 
 variant ResolvedFieldInit = FieldInit without (UnresolvedName, UnresolvedCall) throughout
 
+variant ResolvedKeyword = KeywordArgument without (UnresolvedName, UnresolvedCall) throughout
+
 variant ResolvedMatchArm = MatchArm without (UnresolvedName, UnresolvedCall) throughout
 
 # `self` with its value resolved.
 fn resolved_init(self: FieldInit, imported: #{str: Callee}, locals: #{str}) -> ResolvedFieldInit {
     FieldInit { ..self, value: self.value.resolved(imported, locals) }
 }
+
+# `self` with its value resolved.
+fn resolved_keyword(
+    self: KeywordArgument,
+    imported: #{str: Callee},
+    locals: #{str},
+) -> ResolvedKeyword { KeywordArgument { ..self, value: self.value.resolved(imported, locals) } }
 
 # `self` with its body resolved where the names its pattern binds are in scope.
 fn resolved_arm(self: MatchArm, imported: #{str: Callee}, locals: #{str}) -> ResolvedMatchArm {

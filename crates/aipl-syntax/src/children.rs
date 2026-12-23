@@ -151,7 +151,6 @@ impl Expr {
             | K::Field(x, _)
             | K::Try(x)
             | K::Return(x)
-            | K::KwArg(_, x, _)
             | K::TypeArgs(x, _)
             | K::Spread(x)
             | K::Lambda(_, x, _) => Children::of([x]),
@@ -191,7 +190,6 @@ impl Expr {
             | K::Field(x, _)
             | K::Try(x)
             | K::Return(x)
-            | K::KwArg(_, x, _)
             | K::TypeArgs(x, _)
             | K::Spread(x)
             | K::Lambda(_, x, _) => ChildrenMut::of([x]),

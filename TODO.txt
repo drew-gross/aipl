@@ -120,9 +120,8 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  switch kwargs to #{str: arg} and do duplicate detection in lowering
   expand_call_args' "no positional after keyword" check should return inside the "if is case KwArg"
-  pub struct Supply should use the same "appending" strategy we replaced Counts with.
-  "positional argument after a keyword argument" error should be handled in lowering/desugaring and the representation should put them in separate fields
   `{described} has no keyword parameter "{name}" (a keyword parameter is one declared with a default, e.g. {BACKTICK}k: i64 = 0{BACKTICK})` <--- this is dumb, can we support escaping backticks?
   is builtin_keyword_infos actually used anywhere?
   merge has() and contains()
@@ -458,6 +457,7 @@ grammer ideas:
   6. The lexer's char classes are where the string-comparison time actually is. ident_cont() is a 63-character string, and char_run_len asks cont.contains(c) per source character — a linear substring scan. In a sample of aipl check grammar_aipl.aipl, _platform_memcmp was the single largest non-idle leaf (~590 samples + 136 more via the dyld stub, out of ~4056), essentially all of it under aipl_str_contains beneath the lexer. A 128-entry bitmap or a #{char} set built once per rule set turns each of those into an index. Relatedly, can_start's texts.has(text) (ebnf.aipl:620) hashes the token's text on every production attempt; a literal id on the token would make it an integer probe.
 
 syntax:
+  lets change matching so that map_constant_repeat(self: Call(callee, arguments, _, _, _)) can be map_constant_repeat(self: Call(callee, arguments, ..)) i.e. trailing unused items can be merged. Also add a lint that requests using .. when there are consecutive trailing unused items.
   maybe in let-else the else block should be an expression? like let [first, ..] = vec else fallback;
   allow destructuring to name the rest of an array, for use in e.g. matches_expr we can use let [scrutinee, ..arms] = kids.
   some form of syntax that lets a function return a set in a caller specified order (for e.g. union_all)
@@ -542,6 +542,7 @@ json:
   at byte error should say at index (for 0/1 based indexing clarity)
 
 types:
+  add insertion-order dict
   Need some sort of let-else syntax where the matched valued is availble in the else block, refined. Maybe something like let ok(x) = x else err(e) { return foo(e) };
   make some way to make functions work on both maps and lists, e.g. filter can filter out non-matching values of dicts or lets (view lists as indexed by their index? Maybe a "bag" type that represents a collection without caring about order? (bag isn't quite right, it means multiset))
   rust-style one writer at a time thing that works through closures i.e. if a function returns a closure that mutates it's argument, the caller can no longer mutate the argument

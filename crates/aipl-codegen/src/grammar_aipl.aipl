@@ -180,6 +180,7 @@ import {
     prepare,
 } from "../../aipl-mono/src/builtin_parse.aipl";
 import {
+    Arguments as AArguments,
     Arms as AArms,
     Ast,
     Attr as AAttr,
@@ -200,6 +201,7 @@ import {
     Import as AImport,
     ImportName as AImportName,
     Item as AItem,
+    Keyword as AKeyword,
     LambdaParam as ALambdaParam,
     Name as AName,
     Param as AParam,
@@ -258,7 +260,7 @@ import {
     IfLet,
     Index,
     Interpolation,
-    KwArg,
+    KeywordArgument,
     Lambda,
     LambdaParam,
     Let,
@@ -1657,7 +1659,22 @@ fn as_expr(self: Ast) -> Expr!ParseError {
 
 fn as_exprs(self: Ast) -> Expr[]!ParseError {
     if (let AExprs(es) = self) { return ok(es); };
+    if (let AArguments(es, keywords) = self) {
+        if (let some(keyword) = keywords.first()) {
+            return err(ParseError {
+                message: "a keyword argument is only valid in a function call's arguments",
+                span: keyword.span,
+            });
+        };
+        return ok(es);
+    };
     err(wrong_kind("a list of expressions", self))
+}
+
+# An argument list with the keyword arguments kept apart: what a call is built from.
+fn as_arguments(self: Ast) -> (Expr[], KeywordArgument[])!ParseError {
+    if (let AArguments(es, keywords) = self) { return ok((es, keywords)); };
+    err(wrong_kind("an argument list", self))
 }
 
 fn as_suffix(self: Ast) -> Suffix!ParseError {
@@ -1751,15 +1768,17 @@ fn lower_postfix(src: str, Parts { children }, kids: Ast[]) -> Ast!ParseError {
 # What follows a callee's name in `name::<A, B>(args)`: the types between the
 # angles and then the argument list. They arrive as the call's children in that
 # order, the arguments last.
-struct TypedCall { tys: SuperType[], args: Expr[] }
+struct TypedCall { tys: SuperType[], args: Expr[], kwargs: KeywordArgument[] }
 
 fn typed_call(kids: Ast[], sp: Span) -> TypedCall!ParseError {
     let last = kids
         .last()
         .value_or_err(ParseError { message: "a typed call has no argument list", span: sp })?;
+    let (args, kwargs) = last.as_arguments()?;
     ok(TypedCall {
         tys: kids[..kids.len() - 1].try_map(as_ty)?,
-        args: no_spread(last.as_exprs()?, "a call argument list")?,
+        args: no_spread(args, "a call argument list")?,
+        kwargs,
     })
 }
 
@@ -1777,14 +1796,19 @@ fn lower_suffix(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     // no slot pattern can name its shape; the `::` after the name does.
     match (node.own_texts(src)) {
         ["$", _, "::", ..] => {
-            let TypedCall { tys, args } = typed_call(kids, sp)?;
-            ok(ASuffix(SufMapMethod(span_str(src, node.second_tok(sp)), tys, args)))
+            let TypedCall { tys, args, kwargs } = typed_call(kids, sp)?;
+            ok(ASuffix(SufMapMethod(span_str(src, node.second_tok(sp)), tys, args, kwargs=kwargs)))
         },
         ["$", ..] => ok(ASuffix(map_step(src, node, kids, sp)?)),
         ["!"] => ok(ASuffix(SufErrorOf)),
         [_, _, "::", ..] => {
-            let TypedCall { tys, args } = typed_call(kids, sp)?;
-            ok(ASuffix(SufMethodTyped(span_str(src, node.second_tok(sp)), tys, args)))
+            let TypedCall { tys, args, kwargs } = typed_call(kids, sp)?;
+            ok(ASuffix(SufMethodTyped(
+                span_str(src, node.second_tok(sp)),
+                tys,
+                args,
+                kwargs=kwargs,
+            )))
         },
         _ => suffix_by_shape(src, node, kids, sp),
     }
@@ -1805,8 +1829,9 @@ fn suffix_by_shape(src: str, node: Parts, kids: Ast[], sp: Span) -> Ast!ParseErr
         ))),
         // `.name(args)`
         [Tok(_), name, Tok(_), Sub(_), Tok(_)] => {
-            let args = no_spread(kids.kid(0)?.as_exprs()?, "a method call")?;
-            ok(ASuffix(SufMethod(slot_name(name, src, sp), args)))
+            let (arguments, kwargs) = kids.kid(0)?.as_arguments()?;
+            let args = no_spread(arguments, "a method call")?;
+            ok(ASuffix(SufMethod(slot_name(name, src, sp), args, kwargs=kwargs)))
         },
         // `[i]`
         [Tok(_), Sub(_), Tok(_)] => ok(ASuffix(SufIndex(kids.kid_expr(0)?))),
@@ -1824,8 +1849,9 @@ fn map_step(src: str, node: Parts, kids: Ast[], sp: Span) -> Suffix!ParseError {
     match (node.slots()) {
         [Tok(_), name] => ok(SufMapField(field_name(slot_name(name, src, sp), sp)?)),
         [Tok(_), name, Tok(_), Sub(_), Tok(_)] => {
-            let args = no_spread(kids.kid(0)?.as_exprs()?, "a mapped call")?;
-            ok(SufMapMethod(slot_name(name, src, sp), [], args))
+            let (arguments, kwargs) = kids.kid(0)?.as_arguments()?;
+            let args = no_spread(arguments, "a mapped call")?;
+            ok(SufMapMethod(slot_name(name, src, sp), [], args, kwargs=kwargs))
         },
         _ => err(ParseError { message: "a mapped step matched no alternative", span: sp }),
     }
@@ -1933,16 +1959,21 @@ fn lower_atom(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                             kids.try_map(as_ty)?,
                         ).at(sp)));
                     };
-                    let TypedCall { tys, args } = typed_call(kids, sp)?;
+                    let TypedCall { tys, args, kwargs } = typed_call(kids, sp)?;
                     ok(AExpr(TypeArgs(
-                        UnresolvedCall(head, args, false).at(tsp).named_at(node.first_tok(tsp)),
+                        UnresolvedCall(head, args, false, kwargs=kwargs)
+                            .at(tsp)
+                            .named_at(node.first_tok(tsp)),
                         tys,
                     ).at(sp)))
                 },
                 [_, "(", ..] => {
-                    let args = no_spread(kids.kid(0)?.as_exprs()?, "a call argument list")?;
+                    let (arguments, kwargs) = kids.kid(0)?.as_arguments()?;
+                    let args = no_spread(arguments, "a call argument list")?;
                     ok(AExpr(
-                        UnresolvedCall(head, args, false).at(tsp).named_at(node.first_tok(tsp)),
+                        UnresolvedCall(head, args, false, kwargs=kwargs)
+                            .at(tsp)
+                            .named_at(node.first_tok(tsp)),
                     ))
                 },
                 [_, "{", ..] => {
@@ -2250,9 +2281,28 @@ fn concat_call(a: Expr, b: Expr) -> Expr {
 }
 
 # `args` — the comma-separated list every call, array literal and array pattern
-# is built on.
+# is built on: the positional arguments, then the keyword ones. A positional argument
+# after a keyword one is refused here, so a call never holds the two out of order.
+# Only a call takes the keyword ones (`as_arguments`); anything else reads `as_exprs`,
+# which refuses them.
 fn lower_args(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    ok(AExprs(kids.try_map(as_expr)?))
+    mut positional: Expr[] = [];
+    mut keywords: KeywordArgument[] = [];
+    for (let kid : kids) {
+        if (let AKeyword(keyword) = kid) {
+            set keywords.push(keyword);
+        } else {
+            let argument = kid.as_expr()?;
+            if (keywords.is_nonempty()) {
+                return err(ParseError {
+                    message: "positional argument after a keyword argument",
+                    span: argument.span,
+                });
+            };
+            set positional.push(argument);
+        };
+    }
+    ok(AArguments(positional, keywords))
 }
 
 # A `..` spread that is not a direct element of an array literal. `args` is
@@ -2306,7 +2356,13 @@ fn kw_arg(
         .slot_span()
         .value_or_err(ParseError { message: "a keyword argument has no name", span: sp })?;
     let span = join_spans(name_span, v.span);
-    ok(AExpr(KwArg(name.slot_text(src), v, implicit_some).at(span).named_at(name_span)))
+    ok(AKeyword(KeywordArgument {
+        name: name.slot_text(src),
+        value: v,
+        forwarded: implicit_some,
+        span,
+        name_span,
+    }))
 }
 
 # `op_value` — an operator passed as a value (`apply(2, 3, +)`) is a binary
@@ -2950,10 +3006,11 @@ fn lower_assign_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     // receiver is everything before it; a bare `set f(x);` has none and is a closure call.
     if (op == "(") {
         if (let Field(recv, method) = target.kind) {
-            let args = no_spread(kids.kid(0)?.as_exprs()?, "a method call")?;
+            let (arguments, kwargs) = kids.kid(0)?.as_arguments()?;
+            let args = no_spread(arguments, "a method call")?;
             let end = args.last()$span.value_or(target.span);
             let span = join_spans(name_span, end);
-            let value = UnresolvedCall(method, [recv, ..args], true)
+            let value = UnresolvedCall(method, [recv, ..args], true, kwargs=kwargs)
                 .at(span)
                 .named_at(target.name_span);
             return ok(AStmt(SAssign(recv, value, span)));
@@ -2961,10 +3018,11 @@ fn lower_assign_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 
         // `set f(x);` calls a closure that mutates what it captured: `set f = f(x)`, the call
         // answering the closure as the call of a mutating method answers its receiver.
-        let args = no_spread(kids.kid(0)?.as_exprs()?, "a closure call")?;
+        let (arguments, kwargs) = kids.kid(0)?.as_arguments()?;
+        let args = no_spread(arguments, "a closure call")?;
         let end = args.last()$span.value_or(target.span);
         let span = join_spans(name_span, end);
-        let value = UnresolvedCall(name, args, false).at(span).named_at(name_span);
+        let value = UnresolvedCall(name, args, false, kwargs=kwargs).at(span).named_at(name_span);
         return ok(AStmt(SAssign(target, value, span)));
     };
     let value = kids.kid_expr(0)?;
@@ -5258,6 +5316,17 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
         expr_dump(
             "f(..xs)",
         ) == "error: `..` spread is only allowed in an array or set literal, not in a call argument list",
+    );
+
+    // Keyword arguments follow the positional ones, and only a call takes them.
+    assert(expr_dump("f(1, k=2)") == "f(1, k=2)");
+    assert(expr_dump("xs.f(k=2, l?=o)") == "xs.f(k=2, l?=o)");
+    assert(expr_dump("f::<A>(k=2)") == "f::<A>(k=2)");
+    assert(expr_dump("f(k=2, 1)") == "error: positional argument after a keyword argument");
+    assert(
+        expr_dump(
+            "[k=2]",
+        ) == "error: a keyword argument is only valid in a function call's arguments",
     );
 
     // `#{ .. }` is a set, a dict, or an empty of either — and never a mix.

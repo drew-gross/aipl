@@ -34,6 +34,7 @@ import {
     expr,
     ident,
     map_subexprs,
+    mapped_values,
     num,
     subexprs,
     synthesized_name,
@@ -84,13 +85,15 @@ pub fn free_names(self: Expr) -> #{str} { self.free_beyond(#{}) }.test({
 fn free_beyond(self: Expr, bound: #{str}) -> #{str} {
     match (self.kind) {
         Ident(name, _) | UnresolvedName(name) => name.read_unless_bound(bound),
-        Call(_, args, name, _) => #{
+        Call(_, args, name, _, kwargs) => #{
             ..name$read_unless_bound(bound).value_or(#{}),
             ..args$free_beyond(bound).union_all(),
+            ..kwargs$value$free_beyond(bound).union_all(),
         },
-        UnresolvedCall(name, args, _) => #{
+        UnresolvedCall(name, args, _, kwargs) => #{
             ..name.read_unless_bound(bound),
             ..args$free_beyond(bound).union_all(),
+            ..kwargs$value$free_beyond(bound).union_all(),
         },
         Let(name, _, value, body, _) => #{
             ..value.free_beyond(bound),
@@ -141,11 +144,16 @@ pub fn renamed(self: Expr, renames: #{str: str}) -> Expr {
             ..self,
             kind: UnresolvedName(renames.get(name).value_or(name)),
         },
-        UnresolvedCall(name, args, method_style) => Expr {
+        UnresolvedCall(name, args, method_style, kwargs) => Expr {
             ..self,
-            kind: UnresolvedCall(name, args$renamed(renames), method_style),
+            kind: UnresolvedCall(
+                name,
+                args$renamed(renames),
+                method_style,
+                kwargs=kwargs.mapped_values(|value| value.renamed(renames)),
+            ),
         },
-        Call(callee, args, name, method_style) => {
+        Call(callee, args, name, method_style, kwargs) => {
             let target = match (callee) {
                 Local(local) => Local(renames.get(local).value_or(local)),
                 _ => callee,
@@ -156,7 +164,13 @@ pub fn renamed(self: Expr, renames: #{str: str}) -> Expr {
             };
             Expr {
                 ..self,
-                kind: Call(target, args$renamed(renames), name=spelled, method_style=method_style),
+                kind: Call(
+                    target,
+                    args$renamed(renames),
+                    name=spelled,
+                    method_style=method_style,
+                    kwargs=kwargs.mapped_values(|value| value.renamed(renames)),
+                ),
             }
         },
         Shim(effect, bindings, body) => Expr {

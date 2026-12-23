@@ -470,7 +470,7 @@ fn unioned(self: SeededLoop) -> LintHit? {
     // The expression unioned into the accumulator by `value`, when `value` is a union of
     // the accumulator with exactly one other thing: `out.union(out)` is `out`, and a
     // union of two other things is not a fold onto this binding at all.
-    let Call(Builtin(Union), [first, second], _, _) = value.kind else { return none; };
+    let Call(Builtin(Union), [first, second], _, _, _) = value.kind else { return none; };
     let operand = if (first.kind.is_ident(self.name) && !second.kind.is_ident(self.name)) {
         second
     } else if (second.kind.is_ident(self.name) && !first.kind.is_ident(self.name)) {

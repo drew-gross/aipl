@@ -19,10 +19,10 @@ import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, Named, shown } from "./lint_hit.aipl";
 
 # The advice for the call `self`, when it is the length of a `filter`.
-pub fn filter_len_count_if(self: Call(callee, arguments, _, _)) -> LintHit? {
+pub fn filter_len_count_if(self: Call(callee, arguments, _, _, _)) -> LintHit? {
     if (callee != Builtin(Len)) { return none; };
     let Expr { kind } = arguments.only()?;
-    let Call(Builtin(Filter), inner_arguments, _, _) = kind else { return none; };
+    let Call(Builtin(Filter), inner_arguments, _, _, _) = kind else { return none; };
     if (inner_arguments.len() != 2) { return none; };
     some(LintHit {
         named: [

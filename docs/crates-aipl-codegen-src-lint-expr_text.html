@@ -134,6 +134,36 @@
 
 
 
+        <section class="item" id="item-arguments_text">
+          <h3>
+            <a class="anchor" href="#item-arguments_text">arguments_text</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn arguments_text(self: Expr[], kwargs: KeywordArgument[]) -&#62; str</code></pre>
+
+          <div class="doc"><p>The text of an argument list: the positional arguments, then the keyword ones.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-keyword_text">
+          <h3>
+            <a class="anchor" href="#item-keyword_text">keyword_text</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn keyword_text(self: KeywordArgument) -&#62; str</code></pre>
+
+          <div class="doc"><p><code>k=v</code>, or <code>k?=v</code> for the optional a <code>k?: T</code> parameter is given as it is.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-bound_text">
           <h3>
             <a class="anchor" href="#item-bound_text">bound_text</a>
@@ -169,7 +199,7 @@
             <a class="anchor" href="#item-spelled_call_text">spelled_call_text</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn spelled_call_text(self: str, args: Expr[], method_style: bool, type_args: str) -&#62; str</code></pre>
+          <pre class="signature"><code>fn spelled_call_text(self: str, args: Expr[], kwargs: KeywordArgument[], method_style: bool, type_args: str) -&#62; str</code></pre>
 
           <div class="doc"><p>A call to the function <code>self</code>, as written: infix or prefix for an operator, <code>recv.f(..)</code> for a method call, <code>f(..)</code> otherwise, with <code>type_args</code> after the name.</p></div>
 
@@ -184,7 +214,7 @@
             <a class="anchor" href="#item-synthesized_call_text">synthesized_call_text</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn synthesized_call_text(self: Callee, args: Expr[], type_args: str) -&#62; str</code></pre>
+          <pre class="signature"><code>fn synthesized_call_text(self: Callee, args: Expr[], kwargs: KeywordArgument[], type_args: str) -&#62; str</code></pre>
 
           <div class="doc"><p>A call the compiler made of another form: the form where the language has one to write (<code>x!</code> for the error of a result), and the function it calls otherwise, under the name it is linked as.</p></div>
 
@@ -214,7 +244,7 @@
             <a class="anchor" href="#item-plain_call_text">plain_call_text</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn plain_call_text(self: str, args: Expr[], method_style: bool, type_args: str) -&#62; str</code></pre>
+          <pre class="signature"><code>fn plain_call_text(self: str, args: Expr[], kwargs: KeywordArgument[], method_style: bool, type_args: str) -&#62; str</code></pre>
 
           <div class="doc"><p><code>name(args)</code>, or <code>receiver.name(args)</code> for a call written in method style.</p></div>
 

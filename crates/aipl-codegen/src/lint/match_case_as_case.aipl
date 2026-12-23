@@ -30,7 +30,7 @@ import { receiver_text } from "./option_match.aipl";
 pub fn match_case_as_case(self: Match(scrutinee, arms)) -> LintHit? {
     let [case_arm, other_arm] = arms else { return none; };
     let CasePattern { case } = case_arm.pattern.case_pattern()?;
-    let Call(Some, wrapped, _, _) = case_arm.body.kind else { return none; };
+    let Call(Some, wrapped, _, _, _) = case_arm.body.kind else { return none; };
     if (!other_arm.is_give_up() || wrapped$show_expr() != [scrutinee.show_expr()]) { return none; };
     some(unfilled(
         AsCase,

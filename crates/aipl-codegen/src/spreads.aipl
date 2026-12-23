@@ -150,8 +150,8 @@ pub fn struct_table(self: DeclaredItem[]) -> #{str: StructFields} {
 # written under the builtin's canonical name.
 fn calls(self: Expr, tag: BuiltinTag) -> bool {
     match (self.kind) {
-        UnresolvedCall(text, _, _) => text == BUILTINS[tag].canonical_text(),
-        Call(Builtin(made), _, _, _) => made == tag,
+        UnresolvedCall(text, _, _, _) => text == BUILTINS[tag].canonical_text(),
+        Call(Builtin(made), _, _, _, _) => made == tag,
         _ => false,
     }
 }
@@ -199,7 +199,7 @@ fn cheap_len(self: Expr) -> Expr? {
         } else {
             some(Num(elements.len().narrow()?).at(self.span))
         },
-        Call(_, args, _, _) | UnresolvedCall(_, args, _) => if (self.calls(Map) || self.calls(
+        Call(_, args, _, _, _) | UnresolvedCall(_, args, _, _) => if (self.calls(Map) || self.calls(
             Sort,
         ) || self.calls(Reverse)) {
             args.first()?.cheap_len()
@@ -222,9 +222,9 @@ fn is_walked(self: Expr) -> bool {
 # bound; appending past it grows the array.
 fn max_len(self: Expr) -> Expr? {
     match (self.kind) {
-        Call(_, args, _, _) | UnresolvedCall(_, args, _) => if (self.calls(Filter) || self.calls(
-            FilterMap,
-        )) {
+        Call(_, args, _, _, _) | UnresolvedCall(_, args, _, _) => if (self.calls(
+            Filter,
+        ) || self.calls(FilterMap)) {
             args.first()?.cheap_len()
         } else {
             self.cheap_len()

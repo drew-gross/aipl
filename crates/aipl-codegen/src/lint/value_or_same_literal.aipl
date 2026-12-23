@@ -34,7 +34,7 @@ import { LintHit, shown, unfilled } from "./lint_hit.aipl";
 import { fill, is_literal } from "./value_or_compare.aipl";
 
 # The hit for the comparison `self`, when it compares a `value_or` of a literal with that literal.
-pub fn value_or_same_literal(self: Call(callee, args, _, _)) -> LintHit? {
+pub fn value_or_same_literal(self: Call(callee, args, _, _, _)) -> LintHit? {
     let (builtin, operator) = if (callee == Builtin(Equal)) {
         (IsNoneOr, "==")
     } else if (callee == Builtin(NotEqual)) {

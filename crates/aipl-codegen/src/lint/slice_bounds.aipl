@@ -10,7 +10,7 @@ import { Call, Expr, Num, expr, local_ident, num, show_expr } from "../expr.aipl
 # be the same expression, not merely equal when run.
 pub fn is_len_of(self: Expr, receiver: Expr) -> bool {
     match (self.kind) {
-        Call(_, arguments, some("len"), _) => arguments$show_expr() == [receiver.show_expr()],
+        Call(_, arguments, some("len"), _, _) => arguments$show_expr() == [receiver.show_expr()],
         _ => false,
     }
 }.test({

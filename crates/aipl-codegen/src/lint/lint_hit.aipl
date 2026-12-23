@@ -170,7 +170,7 @@ pub fn at(self: LintHit, span: Span) -> LintHit {
 # how the file can write it, since an operator has no method spelling. `none` for a call a file
 # wrote
 # itself, which carries the name it was written under.
-fn made_call(self: Call(callee, _, written, method_style)) -> (BuiltinTag, bool)? {
+fn made_call(self: Call(callee, _, written, method_style, _)) -> (BuiltinTag, bool)? {
     let Builtin(tag) = callee.as_case::<Builtin>()?;
     if (written.is_some()) { return none; };
     some((tag, method_style))
@@ -207,18 +207,25 @@ fn made_calls(self: Expr) -> (BuiltinTag, bool)[] {
 fn with_spellings(self: Expr, written: (BuiltinTag, bool) -> str) -> Expr {
     let rebuilt = self.map_subexprs(|child| child.with_spellings(written));
     match (rebuilt.kind) {
-        Call(Builtin(tag), args, none, method_style) => Expr {
+        Call(Builtin(tag), args, none, method_style, kwargs) => Expr {
             ..rebuilt,
             kind: Call(
                 Builtin(tag),
                 args,
                 name=some(written(tag, method_style)),
                 method_style=method_style,
+                kwargs=kwargs,
             ),
         },
-        Projection(receiver, _, args, type_args, some(tag)) => Expr {
+        Projection(receiver, _, args, type_args, some(tag), kwargs) => Expr {
             ..rebuilt,
-            kind: Projection(receiver, written(tag, true), args, type_args=type_args),
+            kind: Projection(
+                receiver,
+                written(tag, true),
+                args,
+                type_args=type_args,
+                kwargs=kwargs,
+            ),
         },
         _ => rebuilt,
     }

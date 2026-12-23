@@ -33,6 +33,7 @@ import {
     Capture as CaptureNode,
     Expr as ExprNode,
     FieldInit as FieldInitNode,
+    KeywordArgument as KeywordNode,
     LambdaParam as LambdaParamNode,
     MatchArm,
     num,
@@ -83,6 +84,12 @@ pub variant Ast =
     | Rest(Span)
     | Expr(ExprNode)
     | Exprs(ExprNode[])
+    # One `k = v` of an argument list, before the list it belongs to is known.
+    | Keyword(KeywordNode)
+    # An argument list as written: the positional arguments, then the keyword ones. The grammar
+    # shares the list between calls, array literals and array patterns, and only a call may carry
+    # keywords.
+    | Arguments(ExprNode[], KeywordNode[])
     | Suffix(SuffixNode)
     | FieldInit(FieldInitNode)
     | LambdaParam(LambdaParamNode)
@@ -133,6 +140,8 @@ pub fn ast_case_name(self: Ast) -> str {
         Rest(..) => "a `..`",
         Expr(..) => "an expression",
         Exprs(..) => "a list of expressions",
+        Keyword(..) => "a keyword argument",
+        Arguments(..) => "an argument list",
         Suffix(..) => "a postfix suffix",
         FieldInit(..) => "a field initializer",
         LambdaParam(..) => "a lambda parameter",

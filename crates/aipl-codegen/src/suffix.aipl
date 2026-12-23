@@ -9,6 +9,7 @@ import {
     Expr,
     Field as FieldExpr,
     Index as IndexExpr,
+    KeywordArgument,
     Projection,
     Range,
     Slice,
@@ -32,8 +33,8 @@ import { SuperType, Unit as UnitTy } from "./ty.aipl";
 # syntax for their fields.
 pub variant Suffix =
     | Field(SpanStr)
-    | Method(name: SpanStr, args: Expr[])
-    | MethodTyped(name: SpanStr, tys: SuperType[], args: Expr[])
+    | Method(name: SpanStr, args: Expr[], kwargs: KeywordArgument[] = [])
+    | MethodTyped(name: SpanStr, tys: SuperType[], args: Expr[], kwargs: KeywordArgument[] = [])
     | Index(Expr)
     | Index2(Expr, Expr)
     | SliceFrom(Expr)
@@ -41,7 +42,7 @@ pub variant Suffix =
     | Try
     | ErrorOf
     | MapField(SpanStr)
-    | MapMethod(name: SpanStr, tys: SuperType[], args: Expr[])
+    | MapMethod(name: SpanStr, tys: SuperType[], args: Expr[], kwargs: KeywordArgument[] = [])
 
 # One postfix step, given the receiver it applies to. A method call folds the
 # receiver in as `args[0]` and flags the method form, so `recv.f(a)` is stored
@@ -49,11 +50,13 @@ pub variant Suffix =
 pub fn apply_suffix(recv: Expr, suf: Suffix, span: Span) -> Expr {
     match (suf) {
         Field(name) => FieldExpr(recv, name.text).at(span).named_at(name.span),
-        Method(name, args) => UnresolvedCall(name.text, [recv, ..args], true)
+        Method(name, args, kwargs) => UnresolvedCall(name.text, [recv, ..args], true, kwargs=kwargs)
             .at(span)
             .named_at(name.span),
-        MethodTyped(name, tys, args) => TypeArgs(
-            UnresolvedCall(name.text, [recv, ..args], true).at(span).named_at(name.span),
+        MethodTyped(name, tys, args, kwargs) => TypeArgs(
+            UnresolvedCall(name.text, [recv, ..args], true, kwargs=kwargs)
+                .at(span)
+                .named_at(name.span),
             tys,
         ).at(span),
         Index(index) => index_or_slice(recv, index, span),
@@ -65,7 +68,13 @@ pub fn apply_suffix(recv: Expr, suf: Suffix, span: Span) -> Expr {
         // `recv!` is the error a result holds, as an optional.
         ErrorOf => Call(Builtin(ErrorOfCallee), [recv]).at(span),
         MapField(name) => Projection(recv, name.text, none).at(span).named_at(name.span),
-        MapMethod(name, tys, args) => Projection(recv, name.text, some(args), type_args=tys)
+        MapMethod(name, tys, args, kwargs) => Projection(
+            recv,
+            name.text,
+            some(args),
+            type_args=tys,
+            kwargs=kwargs,
+        )
             .at(span)
             .named_at(name.span),
     }

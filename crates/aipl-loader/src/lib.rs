@@ -379,7 +379,7 @@ fn load_queue(
     project_root: Option<&Path>,
 ) -> Result<Program, Diagnostics> {
     // The calls come back positional: every keyword argument is expanded and every omitted
-    // keyword parameter filled from its default, so no `ExprKind::KwArg` survives into the merged
+    // keyword parameter filled from its default, so no keyword argument survives into the merged
     // program.
     let LoadedProgram { items, sources, .. } = load_files(root, project_root, queue)?;
     Ok(Program {

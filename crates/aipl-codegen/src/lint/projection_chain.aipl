@@ -133,7 +133,7 @@ fn chain_step(
     if (let Field(inner, name) = self.kind) {
         return some(Projection(inner.chain(parameter, receiver, false)?, name, none).at(0..0));
     };
-    let Call(callee, arguments, spelled, method_style) = self.kind.as_case::<Call>()?;
+    let Call(callee, arguments, spelled, method_style, _) = self.kind.as_case::<Call>()?;
     let name = spelled?;
     let target = arguments.first()?;
     let rest = arguments.drop_first();

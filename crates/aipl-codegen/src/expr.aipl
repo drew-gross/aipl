@@ -142,6 +142,11 @@ pub struct LambdaParam {
 # the closure takes over; with one it is state the closure starts with and owns.
 pub struct Capture { name: str, init: Expr?, span: Span }
 
+# One keyword argument of a call, `k = v`, or `k?= v` when `forwarded`: the optional the caller
+# already holds, passed to a `k?: T` parameter as it is. `span` is the whole argument and
+# `name_span` the name alone, which is what the language server renames.
+pub struct KeywordArgument { name: str, value: Expr, forwarded: bool, span: Span, name_span: Span }
+
 # The name of the parameter `self` lowers to: see `name_at`.
 pub fn synthesized_name(self: LambdaParam) -> str { self.binding.name_at(self.span) }.test({
     let plain = LambdaParam { binding: Name("x"), ty: none, span: 4..5 };
@@ -307,7 +312,16 @@ pub variant ExprKind =
     # `name` is what the file wrote for the call, and `none` for one the compiler made; the name a
     # function needs to be linked under is made from the callee where it is needed, not recorded
     # on the call. `method_style` is `recv.f(a)` rather than `f(recv, a)`, as below.
-    | Call(callee: Callee, args: Expr[], name: str? = none, method_style: bool = false)
+    #
+    # `kwargs` are the keyword arguments the call was written with, after the positional ones. The
+    # expansion in `expand_keywords.aipl` makes them positional, so no call after it has any.
+    | Call(
+        callee: Callee,
+        args: Expr[],
+        name: str? = none,
+        method_style: bool = false,
+        kwargs: KeywordArgument[] = []
+    )
     | If(Expr, Expr, Expr)
     | Construct(str, FieldInit[])
     | Field(Expr, str)
@@ -361,7 +375,6 @@ pub variant ExprKind =
     # `captures` is last so an artifact built before it decodes a lambda as the plain one it was.
     | Lambda(LambdaParam[], Expr, captures: Capture[] = [])
     | TupleLit(Expr[])
-    | KwArg(name: str, value: Expr, forwarded: bool)
     # `f::<T, U>(args)`: the call, and the types written between the angles.
     # Last in the variant so an artifact built before it decodes as it always did.
     | TypeArgs(Expr, SuperType[])
@@ -399,7 +412,8 @@ pub variant ExprKind =
         name: str,
         args: Expr[]?,
         type_args: SuperType[] = [],
-        step: BuiltinTag? = none
+        step: BuiltinTag? = none,
+        kwargs: KeywordArgument[] = []
     )
     # The `{e}` of a template, as written, so the lints see an interpolation rather than the
     # `__template_interp` call (`to_str` under another name) it means; `desugar.aipl` lowers it
@@ -424,7 +438,7 @@ pub variant ExprKind =
     | UnresolvedName(name: str)
     # A call a file wrote, `f(a)` or `a.f()`, before `resolve_callees.aipl` decides what `name` is
     # to and rewrites it to a `Call` that says so. `method_style` is as `Call`'s is.
-    | UnresolvedCall(name: str, args: Expr[], method_style: bool)
+    | UnresolvedCall(name: str, args: Expr[], method_style: bool, kwargs: KeywordArgument[] = [])
 
 # What a `let`, a `for` or a parameter binds a value to, as written. A plain name
 # is the simplest binding; the rest take the value apart. A tuple's slots are its
@@ -477,10 +491,18 @@ pub fn show_expr(self: Expr) -> str {
         Str(s) => s.quoted('"'),
         Char(c) => `{c}`.quoted('\''),
         Ident(n, _) | UnresolvedName(n) => n,
-        UnresolvedCall(name, args, method_style) => show_call(name, args, method_style, false, ""),
-        Call(callee, args, name, method_style) => show_call(
+        UnresolvedCall(name, args, method_style, kwargs) => show_call(
+            name,
+            args,
+            kwargs,
+            method_style,
+            false,
+            "",
+        ),
+        Call(callee, args, name, method_style, kwargs) => show_call(
             name.shown(callee),
             args,
+            kwargs,
             method_style,
             callee == TemplateConcat,
             "",
@@ -524,20 +546,22 @@ pub fn show_expr(self: Expr) -> str {
         Lambda(ps, body, _) => `|{ps$show_lambda_param().join(sep=", ")}| {body.show_branch()}`,
         TupleLit(es) => `({show_exprs(es)})`,
         TypeArgs(call, tys) => match (call.kind) {
-            Call(callee, args, name, method_style) => {
+            Call(callee, args, name, method_style, kwargs) => {
                 let written = `::<{tys$type_text().join(sep=", ")}>`;
-                show_call(name.shown(callee), args, method_style, callee == TemplateConcat, written)
+                show_call(
+                    name.shown(callee),
+                    args,
+                    kwargs,
+                    method_style,
+                    callee == TemplateConcat,
+                    written,
+                )
             },
-            UnresolvedCall(name, args, method_style) => {
+            UnresolvedCall(name, args, method_style, kwargs) => {
                 let written = `::<{tys$type_text().join(sep=", ")}>`;
-                show_call(name, args, method_style, false, written)
+                show_call(name, args, kwargs, method_style, false, written)
             },
             _ => `{call.show_expr()}::<{tys$type_text().join(sep=", ")}>`,
-        },
-        KwArg(name, value, forwarded) => if (forwarded) {
-            `{name}?={value.show_expr()}`
-        } else {
-            `{name}={value.show_expr()}`
         },
         LetPattern(binding, value, body) => `let {binding.show_binding()} = {value.show_expr()};`.then(
             body,
@@ -547,7 +571,7 @@ pub fn show_expr(self: Expr) -> str {
         Range(start, end) => `{start.operand()}..{end.operand()}`,
         Matches(e, arms) => `matches ({e.show_expr()}) {braced(arms$pattern$show_pat().join(sep=", "))}`,
         Continue => "continue",
-        Projection(receiver, name, args, type_args, _) => {
+        Projection(receiver, name, args, type_args, _, kwargs) => {
             let written = if (type_args.is_empty()) {
                 ""
             } else {
@@ -555,7 +579,7 @@ pub fn show_expr(self: Expr) -> str {
             };
             match (args) {
                 none => `{receiver.operand()}${name}`,
-                some(arguments) => `{receiver.operand()}${name}{written}({show_exprs(arguments)})`,
+                some(arguments) => `{receiver.operand()}${name}{written}({show_arguments(arguments, kwargs)})`,
             }
         },
         ForPattern(binding, iterable, body, index) => match (index) {
@@ -683,8 +707,29 @@ pub fn show_expr(self: Expr) -> str {
             three,
         )).show_expr() == "|x: i64| 3",
     );
-    assert(expr(KwArg("sep", three, false)).show_expr() == "sep=3");
-    assert(expr(KwArg("sep", ident("o"), true)).show_expr() == "sep?=o");
+    fn keyword(name: str, value: Expr, forwarded: bool) -> KeywordArgument {
+        name,
+        value,
+        forwarded,
+        span: 0..0,
+        name_span: 0..0,
+    }
+    assert(
+        expr(UnresolvedCall(
+            "f",
+            [three],
+            false,
+            kwargs=[keyword("sep", three, false)],
+        )).show_expr() == "f(3, sep=3)",
+    );
+    assert(
+        expr(UnresolvedCall(
+            "f",
+            [ident("xs")],
+            true,
+            kwargs=[keyword("sep", ident("o"), true)],
+        )).show_expr() == "xs.f(sep?=o)",
+    );
     assert(expr(Projection(ident("xs"), "f", some([three]))).show_expr() == "xs$f(3)");
     assert(expr(Projection(ident("xs"), "name", none)).show_expr() == "xs$name");
     assert(
@@ -745,10 +790,10 @@ fn show_branch(self: Expr) -> str {
 # otherwise take the surrounding expression's text for its own.
 fn operand(self: Expr) -> str {
     let loose = match (self.kind) {
-        Call(callee, args, name, method_style) => !method_style && name
+        Call(callee, args, name, method_style, _) => !method_style && name
             .shown(callee)
             .is_operator_name() && args.len() < 3 && args.is_nonempty(),
-        UnresolvedCall(name, args, method_style) => !method_style && name.is_operator_name() && args.len() < 3 && args.is_nonempty(),
+        UnresolvedCall(name, args, method_style, _) => !method_style && name.is_operator_name() && args.len() < 3 && args.is_nonempty(),
         Range(..)
         | Lambda(..)
         | If(..)
@@ -790,8 +835,10 @@ fn show_template(self: Expr) -> str { `\`{self.template_parts().join()}\`` }
 
 fn template_parts(self: Expr) -> str[] {
     match (self.kind) {
-        Call(TemplateInterp, [value], _, _) | Interpolation(value) => [`\{{value.show_expr()}\}`],
-        Call(TemplateConcat, args, _, _) => args$template_parts().join(),
+        Call(TemplateInterp, [value], _, _, _) | Interpolation(value) => [
+            `\{{value.show_expr()}\}`,
+        ],
+        Call(TemplateConcat, args, _, _, _) => args$template_parts().join(),
         Str(s) => [s.escaped("`{")],
         _ => [`\{{self.show_expr()}\}`],
     }
@@ -873,7 +920,14 @@ fn shown(self: str?, callee: Callee) -> str { self.value_or(`<{callee.arm_name()
 
 # A call, in the spelling its `method_style` flag says was written, with the type arguments
 # `written` after the name (`::<i64>`, or nothing).
-fn show_call(name: str, args: Expr[], method_style: bool, is_template: bool, written: str) -> str {
+fn show_call(
+    name: str,
+    args: Expr[],
+    kwargs: KeywordArgument[],
+    method_style: bool,
+    is_template: bool,
+    written: str,
+) -> str {
     if (is_template) {
         return Expr {
             kind: Call(TemplateConcat, args),
@@ -883,7 +937,7 @@ fn show_call(name: str, args: Expr[], method_style: bool, is_template: bool, wri
             source: "",
         }.show_template();
     };
-    if (!method_style && written.is_empty() && name.is_operator_name()) {
+    if (!method_style && written.is_empty() && kwargs.is_empty() && name.is_operator_name()) {
         match (args) {
             [only] => {
                 return if (name == "++" || name == "--") {
@@ -898,10 +952,24 @@ fn show_call(name: str, args: Expr[], method_style: bool, is_template: bool, wri
             _ => {},
         };
     };
-    if (!method_style) { return `{name}{written}({show_exprs(args)})`; };
+    if (!method_style) { return `{name}{written}({show_arguments(args, kwargs)})`; };
     match (args.first()) {
-        some(recv) => `{recv.operand()}.{name}{written}({show_exprs(args[1..])})`,
-        none => `{name}{written}({show_exprs(args)})`,
+        some(recv) => `{recv.operand()}.{name}{written}({show_arguments(args[1..], kwargs)})`,
+        none => `{name}{written}({show_arguments(args, kwargs)})`,
+    }
+}
+
+# The text of an argument list: the positional arguments, then the keyword ones.
+fn show_arguments(args: Expr[], kwargs: KeywordArgument[]) -> str {
+    [..args$show_expr(), ..kwargs$show_keyword()].join(sep=", ")
+}
+
+# `k=v`, or `k?=v` for the optional a `k?: T` parameter is given as it is.
+fn show_keyword(self: KeywordArgument) -> str {
+    if (self.forwarded) {
+        `{self.name}?={self.value.show_expr()}`
+    } else {
+        `{self.name}={self.value.show_expr()}`
     }
 }
 
@@ -967,6 +1035,17 @@ pub fn show_binding(self: Binding) -> str {
 # `Try(e)`: the node `map_subexprs`'s tests map with, easy to see in a dump.
 fn wrap(e: Expr) -> Expr { expr(Try(e)) }
 
+# The keyword arguments `self` was written with: a call's or a projection's, and none for any other
+# node.
+fn written_keywords(self: ExprKind) -> KeywordArgument[] {
+    match (self) {
+        Call(_, _, _, _, kwargs)
+        | UnresolvedCall(_, _, _, kwargs)
+        | Projection(_, _, _, _, _, kwargs) => kwargs,
+        _ => [],
+    }
+}
+
 # `kind` with `f` applied to each of its direct sub-expressions, and nothing else
 # changed: not the names, types and patterns it carries, and not the sub-expressions' own
 # children — a pass that wants to reach those recurses through `f`. The sub-expressions are
@@ -983,6 +1062,10 @@ pub fn mapped<X: cases>(
     // What a closure builds is typed as written, without the refinement it is held to
     // here, so the arms that rebuild a list fill it with a loop whose elements are declared
     // with it.
+    mut keywords: (KeywordArgument without X throughout)[] = [];
+    for (let KeywordArgument { name, value, forwarded, span, name_span } : kind.written_keywords()) {
+        set keywords.push(KeywordArgument { name, value: f(value), forwarded, span, name_span });
+    }
     match (kind) {
         Num(n) => Num(n),
         FloatLit(text) => FloatLit(text),
@@ -993,13 +1076,19 @@ pub fn mapped<X: cases>(
         UnresolvedName(name) => UnresolvedName(name),
         None => None,
         Unit => Unit,
-        Call(callee, args, name, method_style) => Call(
+        Call(callee, args, name, method_style, _) => Call(
             callee,
             args.map(f),
             name=name,
             method_style=method_style,
+            kwargs=keywords,
         ),
-        UnresolvedCall(name, args, method_style) => UnresolvedCall(name, args.map(f), method_style),
+        UnresolvedCall(name, args, method_style, _) => UnresolvedCall(
+            name,
+            args.map(f),
+            method_style,
+            kwargs=keywords,
+        ),
         If(cond, then_branch, else_branch) => If(f(cond), f(then_branch), f(else_branch)),
         Construct(name, written) => {
             mut inits: (FieldInit without X throughout)[] = []; #[allow]
@@ -1071,7 +1160,6 @@ pub fn mapped<X: cases>(
             Lambda(params, f(body), captures=captures)
         },
         TupleLit(elements) => TupleLit(elements.map(f)),
-        KwArg(name, value, forwarded) => KwArg(name, f(value), forwarded),
         TypeArgs(x, types) => TypeArgs(f(x), types),
         LetPattern(pattern, value, body) => LetPattern(pattern, f(value), f(body)),
         ProviderShim(provider, args, body) => ProviderShim(provider, args.map(f), f(body)),
@@ -1090,12 +1178,13 @@ pub fn mapped<X: cases>(
             }
             Matches(f(scrutinee), arms)
         },
-        Projection(receiver, name, args, type_args, step) => Projection(
+        Projection(receiver, name, args, type_args, step, _) => Projection(
             f(receiver),
             name,
             args$map(f),
             type_args=type_args,
             step=step,
+            kwargs=keywords,
         ),
         ForPattern(pattern, iterable, body, index) => ForPattern(
             pattern,
@@ -1200,19 +1289,22 @@ pub fn subexprs(self: Expr) -> Expr[] {
         | None
         | Unit
         | Continue => [],
-        Call(_, args, _, _)
-        | UnresolvedCall(_, args, _)
-        | ArrayLit(args)
-        | SetLit(args, _)
-        | TupleLit(args) => args,
+        Call(_, args, _, _, kwargs) | UnresolvedCall(_, args, _, kwargs) => [
+            ..args,
+            ..kwargs$value,
+        ],
+        ArrayLit(args) | SetLit(args, _) | TupleLit(args) => args,
         ProviderShim(_, args, body) => [..args, body],
-        Projection(receiver, _, args, _, _) => [receiver, ..args.value_or([])],
+        Projection(receiver, _, args, _, _, kwargs) => [
+            receiver,
+            ..args.value_or([]),
+            ..kwargs$value,
+        ],
         Range(start, end) => [start, end],
         Field(x, _)
         | Interpolation(x)
         | Try(x)
         | Return(x)
-        | KwArg(_, x, _)
         | TypeArgs(x, _)
         | Spread(x)
         | Shim(_, _, x) => [x],
@@ -1259,6 +1351,20 @@ pub fn subexprs(self: Expr) -> Expr[] {
 })
 
 # `self` with each arm's body replaced by the child at `first` and after in `children`.
+# `self` with `f` applied to each keyword's value, and nothing else changed.
+pub fn mapped_values(self: KeywordArgument[], f: (Expr) -> Expr) -> KeywordArgument[] {
+    self.map(|keyword| KeywordArgument { ..keyword, value: f(keyword.value) })
+}
+
+# `self` with each keyword's value replaced by the next of `values`, in order.
+fn with_values(self: KeywordArgument[], values: Expr[]) -> KeywordArgument[] {
+    mut keywords: KeywordArgument[] = [];
+    for (let i, keyword : self) {
+        set keywords.push(KeywordArgument { ..keyword, value: values[i].value_or(keyword.value) });
+    }
+    keywords
+}
+
 fn with_bodies(self: MatchArm[], children: Expr[], first: u64) -> MatchArm[] {
     mut arms: MatchArm[] = [];
     for (let i, arm : self) {
@@ -1286,13 +1392,19 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
             | None
             | Unit
             | Continue => self.kind,
-            Call(callee, _, name, method_style) => Call(
+            Call(callee, args, name, method_style, kwargs) => Call(
                 callee,
-                children,
+                children[..args.len()],
                 name=name,
                 method_style=method_style,
+                kwargs=kwargs.with_values(children[args.len()..]),
             ),
-            UnresolvedCall(name, _, method_style) => UnresolvedCall(name, children, method_style),
+            UnresolvedCall(name, args, method_style, kwargs) => UnresolvedCall(
+                name,
+                children[..args.len()],
+                method_style,
+                kwargs=kwargs.with_values(children[args.len()..]),
+            ),
             ArrayLit(..) => ArrayLit(children),
             SetLit(_, order) => SetLit(children, order),
             TupleLit(..) => TupleLit(children),
@@ -1301,19 +1413,22 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
                 children[..args.len()],
                 kid(args.len()),
             ),
-            Projection(_, name, args, type_args, step) => Projection(
-                kid(0),
-                name,
-                args.map(|_| children[1..]),
-                type_args=type_args,
-                step=step,
-            ),
+            Projection(_, name, args, type_args, step, kwargs) => {
+                let given = args$len().value_or(0);
+                Projection(
+                    kid(0),
+                    name,
+                    args.map(|_| children[1..1 + given]),
+                    type_args=type_args,
+                    step=step,
+                    kwargs=kwargs.with_values(children[1 + given..]),
+                )
+            },
             Range(..) => Range(kid(0), kid(1)),
             Field(_, name) => Field(kid(0), name),
             Interpolation(..) => Interpolation(kid(0)),
             Try(..) => Try(kid(0)),
             Return(..) => Return(kid(0)),
-            KwArg(name, _, forwarded) => KwArg(name, kid(0), forwarded),
             TypeArgs(_, types) => TypeArgs(kid(0), types),
             Spread(..) => Spread(kid(0)),
             Shim(effect, bindings, _) => Shim(effect, bindings, kid(0)),

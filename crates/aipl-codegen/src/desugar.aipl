@@ -400,7 +400,7 @@ fn lowered_expr(self: Expr) -> CoreExpr {
 
     // The element sits where the step's name is written, so an error about it points at the name.
     let named = expr(Projection(ident("p"), "x", none)).named_at(5..6);
-    let Call(_, arguments, _, _) = named.lowered_expr().kind.as_case::<Call>()?;
+    let Call(_, arguments, _, _, _) = named.lowered_expr().kind.as_case::<Call>()?;
     let Lambda(_, step, _) = arguments[1]?.kind.as_case::<Lambda>()?;
     assert(step.name_span == 5..6);
     let Field(element, _) = step.kind.as_case::<Field>()?;
@@ -760,7 +760,7 @@ variant CoreMatchArm = MatchArm without (
 # Only the projection itself is rewritten: the receiver and the arguments are as written, and
 # `lowered_expr` lowers them with every other child.
 fn projected(
-    Projection(receiver, name, args, type_args, _),
+    Projection(receiver, name, args, type_args, _, kwargs),
     span: Span,
     name_span: Span,
 ) -> ExprKind without Projection {
@@ -770,7 +770,9 @@ fn projected(
     let step = match (args) {
         none => Field(used, name).at(span).named_at(name_span),
         some(arguments) => {
-            let call = UnresolvedCall(name, [used, ..arguments], true).at(span).named_at(name_span);
+            let call = UnresolvedCall(name, [used, ..arguments], true, kwargs=kwargs)
+                .at(span)
+                .named_at(name_span);
             if (type_args.is_empty()) { call } else { TypeArgs(call, type_args).at(span) }
         },
     };

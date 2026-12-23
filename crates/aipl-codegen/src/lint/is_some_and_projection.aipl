@@ -30,7 +30,7 @@ import { Projected, projection_of } from "./projection_chain.aipl";
 
 # The advice for the call `self`, when it is an `is_some_and` whose predicate is a projection.
 pub fn is_some_and_projection(self: Call) -> LintHit? {
-    let Call(Builtin(IsSomeAnd), [receiver, argument], _, _) = self else { return none; };
+    let Call(Builtin(IsSomeAnd), [receiver, argument], _, _, _) = self else { return none; };
     let Projected { replacement, function } = receiver.projection_of(argument, operators=true)?;
     some(LintHit {
         named: [],

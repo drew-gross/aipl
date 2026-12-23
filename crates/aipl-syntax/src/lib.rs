@@ -1175,7 +1175,7 @@ pub mod ast {
         /// The one shape a bare `T` cannot express is a wrapper passing on its
         /// *own* optional. `k?= expr` is the escape: it supplies the `T?`
         /// itself, unwrapped, and is accepted only against a parameter declared
-        /// this way (see [`ExprKind::KwArg`]). Omitting the argument and
+        /// this way (see `expand_keywords.aipl`). Omitting the argument and
         /// forwarding a `none` are then the same thing, which is what lets a
         /// wrapper pass its parameter through faithfully.
         ///
@@ -2118,18 +2118,6 @@ pub mod ast {
         /// `Construct(synth_struct_name, ..)` by mono's `infer` after element
         /// types are known; only the parser through the mono pass see this.
         TupleLit(Vec<Expr>),
-        /// `name = expr` inside a call's argument list — a keyword argument.
-        /// Only the parser and the loader ever see this: the loader's
-        /// keyword-argument expansion resolves it against the callee's keyword
-        /// parameters and rewrites the call to plain positional arguments
-        /// (erroring on any misuse), so every later pass can treat it as
-        /// unreachable.
-        ///
-        /// The `bool` is the `name?= expr` spelling: the argument is an
-        /// *optional already*, passed through rather than wrapped. It is only
-        /// valid against a [`Param::implicit_some`] parameter, whose call sites
-        /// otherwise pass a bare `T` — see `expand_keywords.aipl`.
-        KwArg(String, Box<Expr>, bool),
         /// `f::<T, U>(args)` and `recv.f::<T, U>()` — a call with its type
         /// arguments written out: the wrapped expression is the call, and the
         /// types are the callee's declared type parameters, in declaration
@@ -3203,12 +3191,9 @@ pub fn collect_operators(e: &ast::Expr, out: &mut std::collections::HashSet<Stri
                 collect_operators(a, out);
             }
         }
-        K::Field(x, _)
-        | K::Try(x)
-        | K::Return(x)
-        | K::KwArg(_, x, _)
-        | K::TypeArgs(x, _)
-        | K::Spread(x) => collect_operators(x, out),
+        K::Field(x, _) | K::Try(x) | K::Return(x) | K::TypeArgs(x, _) | K::Spread(x) => {
+            collect_operators(x, out)
+        }
         // An `Assign` LHS is a place (idents/fields only), so it can't
         // contain an operator — only the value and body need walking.
         K::Seq(a, b)

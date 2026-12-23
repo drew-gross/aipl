@@ -30,7 +30,7 @@ import { Projected, projection_of } from "./projection_chain.aipl";
 # The advice for the call `self`, when it is a `map` whose function is a `$` projection, at that
 # function. It carries the projection as the replacement, written with the call's own arguments.
 pub fn use_field_projection(self: Call) -> LintHit? {
-    let Call(Builtin(Map), [receiver, argument], _, _) = self else { return none; };
+    let Call(Builtin(Map), [receiver, argument], _, _, _) = self else { return none; };
     let Projected { replacement, function } = receiver.projection_of(argument)?;
     some(LintHit {
         named: [],

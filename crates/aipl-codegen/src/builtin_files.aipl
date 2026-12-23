@@ -105,7 +105,7 @@ fn calls(self: Item[]) -> #{Callee} {
 
 # The callee of a call.
 fn callee(self: Expr<Call>) -> Callee {
-    let Call(callee, _, _, _) = self.kind;
+    let Call(callee, _, _, _, _) = self.kind;
     callee
 }
 

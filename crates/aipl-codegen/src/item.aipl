@@ -45,7 +45,6 @@ import {
     IfLet,
     Index,
     Interpolation,
-    KwArg,
     Lambda,
     Let,
     LetElse,
@@ -405,8 +404,8 @@ pub fn is_const_literal(self: Expr) -> bool {
         // Only a *literal* receiver qualifies: `xs.to_set()` over a binding is a computation like any
         // other. The call is named by the builtin's canonical name once its file's names are
         // resolved, and tagged with the builtin before then.
-        UnresolvedCall("__builtin_to_set", [argument], _)
-        | Call(Builtin(ToSet), [argument], _, _) => (matches (argument.kind) { Str(..) }),
+        UnresolvedCall("__builtin_to_set", [argument], _, _)
+        | Call(Builtin(ToSet), [argument], _, _, _) => (matches (argument.kind) { Str(..) }),
         _ => false,
     }
 }.test({
@@ -650,14 +649,14 @@ pub fn names_in(self: Expr) -> #{str} {
 pub fn own_names(self: Expr) -> #{str} {
     match (self.kind) {
         Ident(name, _) | UnresolvedName(name) | ExprKind.Construct(name, _) => #{name},
-        Call(_, _, name, _) => name.map(|text| #{text}).value_or(#{}),
-        UnresolvedCall(name, _, _) => #{name},
+        Call(_, _, name, _, _) => name.map(|text| #{text}).value_or(#{}),
+        UnresolvedCall(name, _, _, _) => #{name},
         // A shim's name and bindings all name functions.
         Shim(effect, bindings, _) => #{effect, ..bindings$to_set().union_all()},
         // A provider shim names the provider function it calls.
         ProviderShim(provider, _, _) => #{provider},
         // A projection's method is a call of it.
-        Projection(_, name, args, type_args, _) => if (args.is_some()) {
+        Projection(_, name, args, type_args, _, _) => if (args.is_some()) {
             #{name, ..type_args$ty_names().union_all()}
         } else {
             #{}
@@ -701,8 +700,7 @@ pub fn own_names(self: Expr) -> #{str} {
         | Try(..)
         | Seq(..)
         | Return(..)
-        | TupleLit(..)
-        | KwArg(..) => #{},
+        | TupleLit(..) => #{},
         // `f::<Circle>()` names the type it writes.
         TypeArgs(_, types) => types$ty_names().union_all(),
     }

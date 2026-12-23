@@ -38,7 +38,7 @@ import { LintHit, lint_message } from "./lint_hit.aipl";
 
 # The hit for the comparison `self`, when it compares a `value_or` of one literal with a different
 # literal.
-pub fn value_or_compare(self: Call(callee, args, _, _)) -> LintHit? {
+pub fn value_or_compare(self: Call(callee, args, _, _, _)) -> LintHit? {
     let operator = if (callee == Builtin(Equal)) {
         "=="
     } else if (callee == Builtin(NotEqual)) {
@@ -118,7 +118,7 @@ pub fn value_or_compare(self: Call(callee, args, _, _)) -> LintHit? {
 
 # `(optional, default, name)` when `self` is a call to `value_or`, spelled `name`.
 pub fn fill(self: Expr) -> (Expr, Expr, str)? {
-    let Call(callee, args, name, _) = self.kind.as_case::<Call>()?;
+    let Call(callee, args, name, _, _) = self.kind.as_case::<Call>()?;
     if (callee != Builtin(ValueOr)) { return none; };
     let [optional, default] = args else { return none; };
     some((optional, default, name?))

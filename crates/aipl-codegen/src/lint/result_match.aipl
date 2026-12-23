@@ -112,7 +112,7 @@ pub fn rebuilds(self: Expr, constructor: Callee, binder: str) -> bool {
 
 # The one argument of `self`, when it is a call to `constructor`.
 pub fn wraps_with(self: Expr, constructor: Callee) -> Expr? {
-    let Call(callee, [wrapped], _, _) = self.kind else { return none; };
+    let Call(callee, [wrapped], _, _, _) = self.kind else { return none; };
     if (callee == constructor) { some(wrapped) } else { none }
 }
 

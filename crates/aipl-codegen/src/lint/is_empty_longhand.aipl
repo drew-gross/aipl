@@ -45,7 +45,7 @@ import { is_zero } from "./slice_bounds.aipl";
 # The advice for the call `self`, when it is a negated `is_nonempty` or a length compared with zero
 # for
 # equality.
-pub fn is_empty_longhand(self: Call(callee, args, _, _)) -> LintHit? {
+pub fn is_empty_longhand(self: Call(callee, args, _, _, _)) -> LintHit? {
     let receiver = if (args.len() == 1) {
         args.negated_nonempty(callee)?
     } else {
@@ -117,7 +117,7 @@ pub fn is_empty_longhand(self: Call(callee, args, _, _)) -> LintHit? {
 # `!x.is_nonempty()`.
 fn negated_nonempty(self: Expr[], callee: Callee) -> Expr? {
     if (callee != Builtin(LogicalNot)) { return none; };
-    let Call(inner, args, _, _) = self[0]?.kind.as_case::<Call>()?;
+    let Call(inner, args, _, _, _) = self[0]?.kind.as_case::<Call>()?;
     if (args.len() != 1 || inner != Builtin(IsNonempty)) { return none; };
     args[0]
 }
@@ -136,7 +136,7 @@ fn length_equal_zero(self: Expr[], callee: Callee) -> Expr? {
 # the
 # free call `len(x)`.
 fn length_receiver(self: Expr) -> Expr? {
-    let Call(callee, args, _, _) = self.kind.as_case::<Call>()?;
+    let Call(callee, args, _, _, _) = self.kind.as_case::<Call>()?;
     if (callee != Builtin(Len) || args.len() != 1) { return none; };
     args[0]
 }

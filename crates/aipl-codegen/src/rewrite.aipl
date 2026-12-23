@@ -80,7 +80,7 @@ import {
     IfLet,
     Index,
     Interpolation,
-    KwArg,
+    KeywordArgument,
     Lambda,
     LambdaParam,
     Let,
@@ -108,6 +108,7 @@ import {
     UnresolvedCall,
     UnresolvedName,
     While,
+    mapped_values,
     synthesized_name as lambda_param_name,
 } from "./expr.aipl";
 import {
@@ -583,19 +584,22 @@ fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
         } else {
             UnresolvedName(r.resolved_name(name))
         },
-        UnresolvedCall(name, args, method_style) => rewrite_call(
+        UnresolvedCall(name, args, method_style, kwargs) => rewrite_call(
             name,
             args,
+            kwargs,
             method_style,
             r,
             locals,
         ),
-        // A call the compiler made has no name to resolve; only its arguments are rewritten.
-        Call(callee, args, name, method_style) => Call(
+        // A call the compiler made has no name to resolve; only its arguments are rewritten. A
+        // keyword names the callee's parameter, not a global, so only its value is.
+        Call(callee, args, name, method_style, kwargs) => Call(
             callee,
             args$rewrite_expr(r, locals),
             name=name,
             method_style=method_style,
+            kwargs=kwargs.mapped_values(|value| rewrite_expr(value, r, locals)),
         ),
         // A name `resolve_callees` has already decided is rewritten like the one it came from.
         Ident(..) => kind,
@@ -667,8 +671,6 @@ fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
         Try(inner) => Try(rewrite_expr(inner, r, locals)),
         TypeArgs(inner, types) => TypeArgs(rewrite_expr(inner, r, locals), types$rewrite_ty(r, [])),
         Spread(inner) => Spread(rewrite_expr(inner, r, locals)),
-        // The keyword names the callee's parameter, not a global: only the value is rewritten.
-        KwArg(name, value, forwarded) => KwArg(name, rewrite_expr(value, r, locals), forwarded),
         Seq(first_part, rest) => Seq(
             rewrite_expr(first_part, r, locals),
             rewrite_expr(rest, r, locals),
@@ -737,6 +739,7 @@ fn rewrite_capture(self: Capture, r: Resolve, locals: #{str}) -> Capture {
 fn rewrite_call(
     name: str,
     args: Expr[],
+    kwargs: KeywordArgument[],
     method_style: bool,
     r: Resolve,
     locals: #{str},
@@ -751,6 +754,7 @@ fn rewrite_call(
                     User(`{name}@{owner}`, false),
                     args.drop_first()$rewrite_expr(r, locals),
                     name=some(`{name}@{owner}`),
+                    kwargs=kwargs.mapped_values(|value| rewrite_expr(value, r, locals)),
                 );
             };
         };
@@ -766,6 +770,7 @@ fn rewrite_call(
             args$rewrite_expr(r, locals),
             name=some(name),
             method_style=method_style,
+            kwargs=kwargs.mapped_values(|value| rewrite_expr(value, r, locals)),
         );
     };
     Call(
@@ -773,5 +778,6 @@ fn rewrite_call(
         args$rewrite_expr(r, locals),
         name=some(r.resolved_name(name)),
         method_style=method_style,
+        kwargs=kwargs.mapped_values(|value| rewrite_expr(value, r, locals)),
     )
 }

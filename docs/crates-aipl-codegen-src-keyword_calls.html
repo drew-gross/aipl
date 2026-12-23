@@ -117,9 +117,9 @@
             <a class="anchor" href="#item-expand_call_args">expand_call_args</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn expand_call_args(function: str, info: KeywordInfo?, args: Expr[], span: Span, defaults: Expr[], at: Position) -&#62; Expanded!Refusal</code></pre>
+          <pre class="signature"><code>pub fn expand_call_args(function: str, info: KeywordInfo?, args: Expr[], kwargs: KeywordArgument[], span: Span, defaults: Expr[], at: Position) -&#62; Expanded!Refusal</code></pre>
 
-          <div class="doc"><p>The arguments of a call to <code>function</code>, as positional arguments: the keyword arguments checked against the function's keyword parameters, and each omitted one filled from its default. <code>args</code> have already been expanded, <code>defaults</code> are the function's keyword defaults expanded, in the order the parameters are declared, and <code>span</code> is the call's, for the errors about its count.</p><p>A function with no keyword parameter takes none, and its call is left as it is.</p></div>
+          <div class="doc"><p>The arguments of a call to <code>function</code>, as positional arguments: the keyword arguments (<code>kwargs</code>) checked against the function's keyword parameters, and each omitted one filled from its default. <code>args</code> and <code>kwargs</code> have already been expanded, <code>defaults</code> are the function's keyword defaults expanded, in the order the parameters are declared, and <code>span</code> is the call's, for the errors about its count.</p><p>A function with no keyword parameter takes none, and its call is left as it is.</p></div>
 
 
 
@@ -172,21 +172,6 @@
           <pre class="signature"><code>let BACKTICK = &#34;`&#34;</code></pre>
 
           <div class="doc"><p>A backtick, which a template cannot hold without escaping it.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-Keyword">
-          <h3>
-            <a class="anchor" href="#item-Keyword">Keyword</a>
-            <span class="kind kind-struct">struct</span>
-          </h3>
-          <pre class="signature"><code>struct Keyword</code></pre>
-
-          <div class="doc"><p>A keyword argument as the call wrote it.</p></div>
 
 
 

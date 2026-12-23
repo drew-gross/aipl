@@ -46,7 +46,6 @@ import {
     IfLet,
     Index,
     Interpolation,
-    KwArg,
     Lambda,
     LambdaParam,
     Let,
@@ -79,6 +78,7 @@ import {
     WrittenNames,
     bound,
     map_subexprs,
+    mapped_values,
     show_expr,
     synthesized_name as lambda_param_name,
 } from "./expr.aipl";
@@ -194,31 +194,33 @@ fn renamed_kind(kind: ExprKind, prefix: str, bound: #{str}) -> ExprKind {
         Num(..) | FloatLit(..) | Bool(..) | Str(..) | Char(..) | Unit | None | Continue => kind,
         UnresolvedName(name) => UnresolvedName(sub(name, prefix, bound)),
         Ident(name, callee) => Ident(sub(name, prefix, bound), callee),
-        UnresolvedCall(name, args, method_style) => UnresolvedCall(
+        UnresolvedCall(name, args, method_style, kwargs) => UnresolvedCall(
             name,
             args$renamed_expr(prefix, bound),
             method_style,
+            kwargs=kwargs.mapped_values(|value| value.renamed_expr(prefix, bound)),
         ),
         // Only a call through a local that holds a function names one of the binders.
-        Call(callee, args, name, method_style) => match (callee) {
+        Call(callee, args, name, method_style, kwargs) => match (callee) {
             Local(local) => Call(
                 Local(sub(local, prefix, bound)),
                 args$renamed_expr(prefix, bound),
                 name=name.map(|text| sub(text, prefix, bound)),
                 method_style=method_style,
+                kwargs=kwargs.mapped_values(|value| value.renamed_expr(prefix, bound)),
             ),
             _ => Call(
                 callee,
                 args$renamed_expr(prefix, bound),
                 name=name,
                 method_style=method_style,
+                kwargs=kwargs.mapped_values(|value| value.renamed_expr(prefix, bound)),
             ),
         },
         Try(x) => Try(x.renamed_expr(prefix, bound)),
         Return(x) => Return(x.renamed_expr(prefix, bound)),
         Spread(x) => Spread(x.renamed_expr(prefix, bound)),
         Field(x, field) => Field(x.renamed_expr(prefix, bound), field),
-        KwArg(name, x, forwarded) => KwArg(name, x.renamed_expr(prefix, bound), forwarded),
         TypeArgs(x, types) => TypeArgs(x.renamed_expr(prefix, bound), types),
         Seq(first, rest) => Seq(
             first.renamed_expr(prefix, bound),

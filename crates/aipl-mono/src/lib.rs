@@ -501,11 +501,6 @@ fn lcr_expr(e: &Expr, lcr: &Lcr<'_>, scope: &mut Vec<String>) -> Expr {
         K::Field(x, f) => rw(K::Field(Box::new(lcr_expr(x, lcr, scope)), f.clone())),
         K::Try(x) => rw(K::Try(Box::new(lcr_expr(x, lcr, scope)))),
         K::Return(x) => rw(K::Return(Box::new(lcr_expr(x, lcr, scope)))),
-        K::KwArg(name, x, fwd) => rw(K::KwArg(
-            name.clone(),
-            Box::new(lcr_expr(x, lcr, scope)),
-            *fwd,
-        )),
         K::TypeArgs(x, tys) => rw(K::TypeArgs(Box::new(lcr_expr(x, lcr, scope)), tys.clone())),
         K::Spread(..) => unreachable!("array spreads are desugared by the loader"),
         K::Lambda(params, body, captures) => {
@@ -898,7 +893,6 @@ fn lt_ty(
 /// type annotations. All other expression structure is preserved unchanged.
 fn lt_expr(e: &Expr, fm: &mut HashMap<String, Vec<FieldDecl>>, ord: &mut Vec<String>) -> Expr {
     let kind = match &e.kind {
-        ExprKind::KwArg(..) => unreachable!("keyword arguments are expanded by the loader"),
         ExprKind::TypeArgs(x, tys) => {
             ExprKind::TypeArgs(Box::new(lt_expr(x, fm, ord)), tys.clone())
         }
@@ -1287,7 +1281,6 @@ impl GenericLowerer {
             | K::None
             | K::Unit
             | K::Ident(_) => e.kind.clone(),
-            K::KwArg(..) => unreachable!("keyword arguments are expanded by the loader"),
             K::TypeArgs(x, tys) => K::TypeArgs(b(self, x)?, tys.clone()),
             K::Spread(..) => unreachable!("array spreads are desugared by the loader"),
             K::Field(x, f) => K::Field(b(self, x)?, f.clone()),
@@ -4365,7 +4358,6 @@ fn collect_free(
     seen: &mut HashSet<String>,
 ) {
     match &e.kind {
-        ExprKind::KwArg(..) => unreachable!("keyword arguments are expanded by the loader"),
         ExprKind::TypeArgs(x, _) => collect_free(x, bound, env, out, seen),
         ExprKind::Spread(..) => unreachable!("array spreads are desugared by the loader"),
         // A shim binds global functions, which are never free *locals*.
@@ -5092,7 +5084,6 @@ fn collect_binders_mono(program: &MonoProgram) -> HashSet<&str> {
 /// argument or a spread, which the loader expands, is a bug to meet here.
 pub fn children(e: &Expr) -> Children<'_> {
     match &e.kind {
-        ExprKind::KwArg(..) => unreachable!("keyword arguments are expanded by the loader"),
         ExprKind::Spread(..) => unreachable!("array spreads are desugared by the loader"),
         // The target of a `set` is a name by now, not an expression to walk.
         ExprKind::Assign(_, value, body) => Children::of([value, body]),
@@ -5116,9 +5107,6 @@ fn has_placeholder(t: &Type) -> bool {
 
 /// [`children`], mutably.
 pub fn children_mut(e: &mut Expr) -> ChildrenMut<'_> {
-    if matches!(e.kind, ExprKind::KwArg(..)) {
-        unreachable!("keyword arguments are expanded by the loader");
-    }
     if matches!(e.kind, ExprKind::Spread(..)) {
         unreachable!("array spreads are desugared by the loader");
     }
@@ -5399,7 +5387,6 @@ fn owned_eligible<T: aipl_syntax::typed::TyRepr>(
 pub(crate) fn count_ident(name: &str, e: &Expr) -> usize {
     let c = |x: &Expr| count_ident(name, x);
     match &e.kind {
-        ExprKind::KwArg(..) => unreachable!("keyword arguments are expanded by the loader"),
         ExprKind::TypeArgs(x, _) => c(x),
         ExprKind::Spread(..) => unreachable!("array spreads are desugared by the loader"),
         ExprKind::Shim(_, _, body) => c(body),

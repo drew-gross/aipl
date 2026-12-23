@@ -36,7 +36,7 @@ pub struct OperatorProblem { message: str, span: Span }
 # use, each with the operator builtin it stands for when it stands for one.
 pub fn operator_problems(body: Expr, bound: #{str: str?}) -> OperatorProblem[] {
     let here = match (body.kind) {
-        UnresolvedCall(name, args, _) => (if (name.is_operator_name() && !bound.contains_key(
+        UnresolvedCall(name, args, _, _) => (if (name.is_operator_name() && !bound.contains_key(
             name,
         )) {
             unimported(name, args.len(), bound)

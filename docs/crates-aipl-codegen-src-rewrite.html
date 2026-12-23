@@ -370,7 +370,7 @@
             <a class="anchor" href="#item-qualifier">qualifier</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn qualifier(__spat$17092: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
+          <pre class="signature"><code>fn qualifier(__spat$17121: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
 
           <div class="doc"><p>The variant a bare <code>V</code> names, if <code>V.member</code> is one of its cases and <code>V</code> is not a local.</p></div>
 
@@ -565,7 +565,7 @@
             <a class="anchor" href="#item-rewrite_call">rewrite_call</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn rewrite_call(name: str, args: Expr[], method_style: bool, r: Resolve, locals: #{str}) -&#62; ExprKind</code></pre>
+          <pre class="signature"><code>fn rewrite_call(name: str, args: Expr[], kwargs: KeywordArgument[], method_style: bool, r: Resolve, locals: #{str}) -&#62; ExprKind</code></pre>
 
           <div class="doc"><p>A call to <code>name</code>, written in the file.</p></div>
 

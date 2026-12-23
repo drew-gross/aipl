@@ -60,7 +60,7 @@ import { LintHit, Named, shown } from "./lint_hit.aipl";
 import { has, to_set } from sets;
 
 # The hit for the call `self`, when it is a `map` over a function that ignores its argument.
-pub fn map_constant_repeat(self: Call(callee, arguments, _, _)) -> LintHit? {
+pub fn map_constant_repeat(self: Call(callee, arguments, _, _, _)) -> LintHit? {
     if (callee != Builtin(Map)) { return none; };
 
     let [receiver, lambda] = arguments else { return none; };

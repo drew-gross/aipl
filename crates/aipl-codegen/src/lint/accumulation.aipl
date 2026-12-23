@@ -252,7 +252,7 @@ pub struct Pushed { element: Expr, rest: Expr }
 
 pub fn pushed(self: Expr, acc: str, adder: BuiltinTag) -> Pushed? {
     let Assign(target, value, rest) = self.kind.as_case::<Assign>()?;
-    let Call(callee, [receiver, element], _, _) = value.kind else { return none; };
+    let Call(callee, [receiver, element], _, _, _) = value.kind else { return none; };
     if (!target.kind.is_ident(acc) || callee != Builtin(adder) || !receiver.kind.is_ident(acc)) {
         return none;
     };

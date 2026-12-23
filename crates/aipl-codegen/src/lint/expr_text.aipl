@@ -73,7 +73,7 @@ import {
     IfLet,
     Index,
     Interpolation,
-    KwArg,
+    KeywordArgument,
     Lambda,
     LambdaParam,
     Let,
@@ -132,10 +132,15 @@ pub fn expr_text(self: Expr) -> str {
         Continue => "continue",
         Unit => "()",
         Call(..) => k.call_text(""),
-        UnresolvedCall(name, args, method_style) => name.spelled_call_text(args, method_style, ""),
+        UnresolvedCall(name, args, method_style, kwargs) => name.spelled_call_text(
+            args,
+            kwargs,
+            method_style,
+            "",
+        ),
         TypeArgs(inner, types) => inner.type_args_text(types),
         Field(receiver, name) => `{receiver.operand_text()}.{name.slot_shown()}`,
-        Projection(receiver, name, args, type_args, _) => match (args) {
+        Projection(receiver, name, args, type_args, _, kwargs) => match (args) {
             none => `{receiver.operand_text()}${name.slot_shown()}`,
             some(arguments) => {
                 let written = if (type_args.is_empty()) {
@@ -143,7 +148,7 @@ pub fn expr_text(self: Expr) -> str {
                 } else {
                     `::<{type_args$type_text().join(sep=", ")}>`
                 };
-                `{receiver.operand_text()}${name}{written}({arguments.texts()})`
+                `{receiver.operand_text()}${name}{written}({arguments.arguments_text(kwargs)})`
             },
         },
         Index(receiver, index) => `{receiver.operand_text()}[{index.expr_text()}]`,
@@ -153,7 +158,6 @@ pub fn expr_text(self: Expr) -> str {
         Matches(scrutinee, arms) => `matches ({scrutinee.expr_text()}) \{ {arms$pattern$pat_text().join(sep=" | ")} \}`,
         Spread(inner) => `..{inner.expr_text()}`,
         Interpolation(inner) => `\`\{{inner.expr_text()}\}\``,
-        KwArg(name, value, forwarded) => `{name}{if (forwarded) { "?=" } else { "=" }}{value.expr_text()}`,
         ArrayLit(elements) => `[{elements.texts()}]`,
         // A one-element tuple is not written in source; the comma is what it would take.
         TupleLit(elements) => if (elements.len() == 1) {
@@ -193,7 +197,7 @@ pub fn expr_text(self: Expr) -> str {
         lint_function_messages(
             `fn f() \{ g({src}) \}`,
             |function| {
-                let Call(_, [argument], _, _) = function.body.kind else { return []; };
+                let Call(_, [argument], _, _, _) = function.body.kind else { return []; };
                 [lint_message(argument.expr_text(), span=0..0)]
             },
         )
@@ -304,10 +308,10 @@ fn is_tight(self: Expr) -> bool {
     match (self.kind) {
         Num(n) => n >= 0,
         FloatLit(text) => !text.starts_with("-"),
-        Call(_, args, name, _) => !name.is_some_and(
+        Call(_, args, name, _, _) => !name.is_some_and(
             |text| text.is_binary_operator() && args.len() == 2 || text.is_prefix() && args.len() == 1,
         ),
-        UnresolvedCall(name, args, _) => !(name.is_binary_operator() && args.len() == 2 || name.is_prefix() && args.len() == 1),
+        UnresolvedCall(name, args, _, _) => !(name.is_binary_operator() && args.len() == 2 || name.is_prefix() && args.len() == 1),
         Bool(..)
         | Str(..)
         | Char(..)
@@ -329,7 +333,6 @@ fn is_tight(self: Expr) -> bool {
         | Construct(..) => true,
         Range(..)
         | Spread(..)
-        | KwArg(..)
         | Lambda(..)
         | If(..)
         | IfLet(..)
@@ -353,41 +356,62 @@ fn is_tight(self: Expr) -> bool {
 # The text of each of `self`, comma-separated.
 fn texts(self: Expr[]) -> str { self$expr_text().join(sep=", ") }
 
+# The text of an argument list: the positional arguments, then the keyword ones.
+fn arguments_text(self: Expr[], kwargs: KeywordArgument[]) -> str {
+    [..self$expr_text(), ..kwargs$keyword_text()].join(sep=", ")
+}
+
+# `k=v`, or `k?=v` for the optional a `k?: T` parameter is given as it is.
+fn keyword_text(self: KeywordArgument) -> str {
+    `{self.name}{if (self.forwarded) { "?=" } else { "=" }}{self.value.expr_text()}`
+}
+
 # The text of a slice bound, which is nothing where the bound is left out.
 fn bound_text(self: Expr?) -> str { if (let some(bound) = self) { bound.expr_text() } else { "" } }
 
 # A call, written the way it is: infix for an operator, `recv.f(..)` for a method call, `f(..)`
 # otherwise, with `type_args` (`::<T>`, or nothing) after the name.
-fn call_text(self: Call(callee, args, written, method_style), type_args: str) -> str {
-    let some(name) = written else { return callee.synthesized_call_text(args, type_args); };
-    name.spelled_call_text(args, method_style, type_args)
+fn call_text(self: Call(callee, args, written, method_style, kwargs), type_args: str) -> str {
+    let some(name) = written else { return callee.synthesized_call_text(args, kwargs, type_args); };
+    name.spelled_call_text(args, kwargs, method_style, type_args)
 }
 
 # A call to the function `self`, as written: infix or prefix for an operator, `recv.f(..)` for a
 # method call, `f(..)` otherwise, with `type_args` after the name.
-fn spelled_call_text(self: str, args: Expr[], method_style: bool, type_args: str) -> str {
+fn spelled_call_text(
+    self: str,
+    args: Expr[],
+    kwargs: KeywordArgument[],
+    method_style: bool,
+    type_args: str,
+) -> str {
     match (args) {
         [left, right] => if (self.is_binary_operator()) {
             `{left.operand_text()} {self} {right.operand_text()}`
         } else {
-            self.plain_call_text(args, method_style, type_args)
+            self.plain_call_text(args, kwargs, method_style, type_args)
         },
         [operand] => if (self.is_prefix()) {
             `{self}{operand.operand_text()}`
         } else {
-            self.plain_call_text(args, method_style, type_args)
+            self.plain_call_text(args, kwargs, method_style, type_args)
         },
-        _ => self.plain_call_text(args, method_style, type_args),
+        _ => self.plain_call_text(args, kwargs, method_style, type_args),
     }
 }
 
 # A call the compiler made of another form: the form where the language has one to write (`x!` for
 # the error of a result), and the function it calls otherwise, under the name it is linked as.
-fn synthesized_call_text(self: Callee, args: Expr[], type_args: str) -> str {
+fn synthesized_call_text(
+    self: Callee,
+    args: Expr[],
+    kwargs: KeywordArgument[],
+    type_args: str,
+) -> str {
     if (self == Builtin(ErrorOf)) {
         if (let some(operand) = args.first()) { return `{operand.operand_text()}!`; };
     };
-    self.internal_name().plain_call_text(args, false, type_args)
+    self.internal_name().plain_call_text(args, kwargs, false, type_args)
 }
 
 # The name a call the compiler made is linked under: the canonical name of a builtin, and for the
@@ -411,14 +435,20 @@ fn internal_name(self: Callee) -> str {
 }
 
 # `name(args)`, or `receiver.name(args)` for a call written in method style.
-fn plain_call_text(self: str, args: Expr[], method_style: bool, type_args: str) -> str {
+fn plain_call_text(
+    self: str,
+    args: Expr[],
+    kwargs: KeywordArgument[],
+    method_style: bool,
+    type_args: str,
+) -> str {
     match (args) {
         [receiver, ..] => if (method_style) {
-            `{receiver.operand_text()}.{self}{type_args}({args.drop_first().texts()})`
+            `{receiver.operand_text()}.{self}{type_args}({args.drop_first().arguments_text(kwargs)})`
         } else {
-            `{self}{type_args}({args.texts()})`
+            `{self}{type_args}({args.arguments_text(kwargs)})`
         },
-        _ => `{self}{type_args}({args.texts()})`,
+        _ => `{self}{type_args}({args.arguments_text(kwargs)})`,
     }
 }
 
@@ -428,8 +458,9 @@ fn type_args_text(self: Expr, types: SuperType[]) -> str {
     let k = self.kind;
     match (k) {
         Call(..) => k.call_text(written),
-        UnresolvedCall(name, args, method_style) => name.spelled_call_text(
+        UnresolvedCall(name, args, method_style, kwargs) => name.spelled_call_text(
             args,
+            kwargs,
             method_style,
             written,
         ),
@@ -515,7 +546,7 @@ fn statement_text(self: Expr) -> str {
 fn set_text(self: Expr, value: Expr) -> str {
     let target = self.expr_text();
     let longhand = `set {target} = {value.expr_text()};`;
-    let Call(_, args, some(name), method_style) = value.kind else { return longhand; };
+    let Call(_, args, some(name), method_style, _) = value.kind else { return longhand; };
     match (args) {
         [receiver, ..] => if (receiver.expr_text() != target) {
             longhand

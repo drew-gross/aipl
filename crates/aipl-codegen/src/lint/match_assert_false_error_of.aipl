@@ -112,7 +112,7 @@ fn ignores_payload_of(self: Pat, want: str) -> bool {
 
 # Whether `self` is `assert(false)`.
 fn is_assert_false(self: Expr) -> bool {
-    let Call(Assert, [argument], _, _) = self.kind else { return false; };
+    let Call(Assert, [argument], _, _, _) = self.kind else { return false; };
     match (argument.kind) {
         Bool(flag) => !flag,
         _ => false,

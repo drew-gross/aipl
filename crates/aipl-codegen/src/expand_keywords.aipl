@@ -74,7 +74,7 @@ import {
     ExprKind,
     For,
     IfLet,
-    KwArg,
+    KeywordArgument,
     Lambda,
     LambdaParam,
     Let,
@@ -349,11 +349,6 @@ fn expanded(self: Expr, locals: #{str}, context: Context, walk: Walk, at: Positi
         } else {
             ok((self, walk))
         },
-        // The grammar shares an argument list between a call and an array literal.
-        KwArg(..) => err(Refusal {
-            message: "a keyword argument is only valid in a function call's arguments",
-            span: self.span,
-        }),
         Call(..) => self.expanded_call(none, locals, context, walk, at),
         TypeArgs(written, types) => self.expanded_type_args(
             written,
@@ -566,18 +561,14 @@ fn expanded_call(
     walk: Walk,
     at: Position,
 ) -> (Expr, Walk)!Refusal {
-    let some(Call(callee, args, name, method_style)) = self.kind.as_case::<Call>() else {
+    let some(Call(callee, args, name, method_style, kwargs)) = self.kind.as_case::<Call>() else {
         return ok((self, walk));
     };
     let function = callee.function_key();
     mut current = walk;
     mut done: Expr[] = [];
     for (let i, arg : args) {
-        if (let some(keyword) = arg.kind.as_case::<KwArg>()) {
-            let (value, after) = keyword.value.expanded(locals, context, current, Under(i, at))?;
-            set done.push(Expr { ..arg, kind: KwArg(keyword.name, value, keyword.forwarded) });
-            set current = after;
-        } else if (case_position == some(i)) {
+        if (case_position == some(i)) {
             set done.push(arg);
         } else {
             let (next, after) = arg.expanded(locals, context, current, Under(i, at))?;
@@ -585,12 +576,23 @@ fn expanded_call(
             set current = after;
         };
     }
+    mut done_kwargs: KeywordArgument[] = [];
+    for (let i, keyword : kwargs) {
+        let (value, after) = keyword.value.expanded(
+            locals,
+            context,
+            current,
+            Under(args.len() + i, at),
+        )?;
+        set done_kwargs.push(KeywordArgument { ..keyword, value });
+        set current = after;
+    }
     // A call through a function-typed local: a function type has no keyword parameters.
     if (callee.is_case::<Local>()) {
-        if (let some(keyword) = done.find_if(|arg| arg.kind.is_case::<KwArg>())) {
+        if (let some(KeywordArgument { span }) = done_kwargs.first()) {
             return err(Refusal {
                 message: `"{function}" is a function value, and a function value takes no keyword arguments`,
-                span: keyword.span,
+                span,
             });
         };
         return ok((
@@ -603,6 +605,7 @@ fn expanded_call(
         function,
         context.infos.get(function),
         done,
+        done_kwargs,
         self.span,
         defaults,
         at,
@@ -642,7 +645,7 @@ fn expanded_type_args(
     walk: Walk,
     at: Position,
 ) -> (Expr, Walk)!Refusal {
-    if (let some(Call(callee, args, name, method_style)) = written.kind.as_case::<Call>()) {
+    if (let some(Call(callee, args, name, method_style, kwargs)) = written.kind.as_case::<Call>()) {
         let function = callee.function_key();
         if (let some(case_at) = context.case_params.get(function)) {
             let [type] = types else {
@@ -665,7 +668,7 @@ fn expanded_type_args(
             ];
             return Expr {
                 ..written,
-                kind: Call(callee, with_case, name=name, method_style=method_style),
+                kind: Call(callee, with_case, name=name, method_style=method_style, kwargs=kwargs),
             }.expanded_call(some(position), locals, context, walk, at);
         };
     };

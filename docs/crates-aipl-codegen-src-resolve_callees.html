@@ -564,6 +564,21 @@
 
 
 
+        <section class="item" id="item-ResolvedKeyword">
+          <h3>
+            <a class="anchor" href="#item-ResolvedKeyword">ResolvedKeyword</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant ResolvedKeyword = KeywordArgument without UnresolvedName throughout without UnresolvedCall throughout</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-ResolvedMatchArm">
           <h3>
             <a class="anchor" href="#item-ResolvedMatchArm">ResolvedMatchArm</a>
@@ -585,6 +600,21 @@
             <span class="kind kind-fn">fn</span>
           </h3>
           <pre class="signature"><code>fn resolved_init(self: FieldInit, imported: #{str: Callee}, locals: #{str}) -&#62; ResolvedFieldInit</code></pre>
+
+          <div class="doc"><p><code>self</code> with its value resolved.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-resolved_keyword">
+          <h3>
+            <a class="anchor" href="#item-resolved_keyword">resolved_keyword</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn resolved_keyword(self: KeywordArgument, imported: #{str: Callee}, locals: #{str}) -&#62; ResolvedKeyword</code></pre>
 
           <div class="doc"><p><code>self</code> with its value resolved.</p></div>
 
