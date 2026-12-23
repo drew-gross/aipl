@@ -6,8 +6,14 @@ description: Terse AIPL syntax and builtin cheat sheet. Use before writing or ed
 # Writing AIPL
 
 Verify with `aipl check <file>` (runs `.test` blocks; `--fix` formats); `aipl check --from-git-diff` checks every `.aipl` file the tree has changed (staged, unstaged or untracked), so use it after an edit that spans files. Examples: `tests/cases/**`.
-Language guide: `guide/*.md` (shown on the docs site); full docs: `docs/index.html`; builtin sources: `crates/aipl-mono/src/builtin_*.aipl`; native
-signatures: `BUILTIN_SIGNATURES` in `crates/aipl-syntax/src/lib.rs`.
+Builtin sources: `crates/aipl-mono/src/builtin_*.aipl`; native signatures: `BUILTIN_SIGNATURES` in `crates/aipl-syntax/src/lib.rs`; reference: `docs/index.html`.
+
+This sheet is enough for ordinary code. When a feature below is not, Read just that chapter of the language guide (`guide/`, with worked examples); do not load them all:
+- `01-programs-and-files`: imports, `pub`, items, `#` docs, running a project. `02-values-and-types`: types, collections, `let`/`mut`/`set`, `mut self` methods.
+- `03-expressions`: calls, `$` projection, ranges/slices, lambdas, `if`/`match`, value vs statement. `04-math`: wrapping/saturating operators, edge cases, floats.
+- `05-control-flow`: loops, `let .. else`, `?`. `06-functions`: effects, methods, keyword/default args, generics. `07-structs-and-variants`: spread, cases, recursion.
+- `08-pattern-matching`: every pattern form, `Ctor(..)`, `|`, arrays. `09-optionals-and-results`: `?`, `value_or`, `map_err`. `10-strings`: literal forms, escapes.
+- `11-tests`: `.test`, `assert`, `trace`. `12-effects`: effect list, `shim`. `13-benchmarks`: `.benchmark`, `measure`, `aipl report`.
 
 ## Files
 ```
