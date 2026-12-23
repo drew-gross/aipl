@@ -387,7 +387,7 @@ fn tight(ps: Piece[]) -> Doc { Concat(ps$piece_doc()) }.test({
 fn piece_doc(self: Piece) -> Doc {
     match (self) {
         Tok(t) => Text(t),
-        Node(d, _, _) => d,
+        Node(d, ..) => d,
         Note(t, brk) => if (brk) { Concat([Text(t), HardLine]) } else { Text(t) },
     }
 }

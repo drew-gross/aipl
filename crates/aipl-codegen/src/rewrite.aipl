@@ -500,8 +500,8 @@ fn rewrite_pattern(self: Pat, r: Resolve) -> Pat {
         ),
         // A constructor over nothing but binders and `_` is the plain one: the grammar leaves it
         // nested when a slot is `_`.
-        Nested(name, args) => plain_binders(args)
-            .map(|bindings| constructor_pattern(name, bindings, false, r))
+        Nested(name, args, ignore_payload) => plain_binders(args)
+            .map(|bindings| constructor_pattern(name, bindings, ignore_payload, r))
             .value_or(self),
         Str(..)
         | Char(..)

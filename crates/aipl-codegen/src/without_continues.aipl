@@ -292,7 +292,7 @@ pub fn unit_tail(self: Expr) -> Expr {
 # What `self` ends in: the end of the body, or the `()` an arm is worth.
 pub fn tail_marker(self: Expr) -> Expr {
     match (self.kind) {
-        LetElse(arm, _, _) => arm.body.tail_marker(),
+        LetElse(arm, ..) => arm.body.tail_marker(),
         Seq(_, body)
         | Let(_, _, _, body, _)
         | LetPattern(_, _, body)

@@ -1,16 +1,15 @@
-# `..` belongs to array patterns. A constructor pattern already has its own `Ctor(..)`.
+# `..` ends a constructor's slots as it ends an array pattern's: `Three(a, ..)`, not `Three(a, .., c)`.
 
-variant Pair = Both(i64, i64)
+variant Triple = Three(i64, i64, i64)
 
-fn f(p: Pair) -> i64 {
+fn f(p: Triple) -> i64 {
     match (p) {
-        Both(a, ..) => a,
+        Three(a, .., c) => a,
     }
 }
-
 --- check --compile ---
-error: `..` is only allowed as the last element of an array pattern, as in `[a, ..]`
- --> ./tests/cases/match_arms/err_array_rest_elsewhere.aipl:7:16
+error: `..` is only allowed as the last element of an array pattern or a constructor's slots, as in `[a, ..]` or `A(a, ..)`
+ --> ./tests/cases/match_arms/err_array_rest_elsewhere.aipl:7:17
   |
-7 |         Both(a, ..) => a,
-  |                ^^^
+7 |         Three(a, .., c) => a,
+  |                 ^^^

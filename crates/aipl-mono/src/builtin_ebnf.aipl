@@ -253,7 +253,7 @@ fn render_rule<K: variant>(r: Rule<K>, names: str[], ctx: Ctx) -> str {
         // A bracketed repetition renders as the sequence it is — bracket,
         // contents, bracket. EBNF has no way to say "and these two are a pair",
         // and the reader does not need one: the brackets are right there.
-        Many(sub, min, max, sep, trailing_sep, leading_sep, nested_in, _, _, _, _) => {
+        Many(sub, min, max, sep, trailing_sep, leading_sep, nested_in, ..) => {
             let reps = match (sep) {
                 some(s) => render_list(sub, s, min, max, trailing_sep, leading_sep, names),
                 none => {
@@ -367,7 +367,7 @@ fn climb_precs<K: variant>(r: Rule<K>) -> Prec[] {
         // refused as binding different names.
         // A bracketed repetition begins with its opening bracket, so that is
         // where a climb could sit; an unbracketed one begins with its body.
-        Many(sub, _, _, _, _, _, nested_in, _, _, _, _) => match (nested_in) {
+        Many(sub, _, _, _, _, _, nested_in, ..) => match (nested_in) {
             some(brackets) => first_precs([brackets.0, sub]),
             none => climb_precs(sub),
         },
@@ -539,7 +539,7 @@ pub fn rule_first<K: variant>(r: LinkedRule<K>, sets: First<K>[]) -> First<K>!Pa
         // nullable: a bracket pair always matches at least its two brackets.
         // Written as the sequence it is, so a nullable `open` still lets the
         // body contribute.
-        Many(sub, min, _, sep, _, leading_sep, nested_in, _, _, _, _) => match (nested_in) {
+        Many(sub, min, _, sep, _, leading_sep, nested_in, ..) => match (nested_in) {
             some(brackets) => rule_first(Then([brackets.0, sub, brackets.1]), sets),
             none => {
                 let head = sep

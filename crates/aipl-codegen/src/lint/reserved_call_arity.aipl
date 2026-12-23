@@ -35,7 +35,7 @@ pub fn reserved_call_arity(Function { body }) -> LintHit[] {
 
 # The hit for the call `self`, when it is of a reserved name with other than one argument.
 fn arity_hit(self: Expr<Call>) -> LintHit? {
-    let Call(_, args, some(name), _, _) = self.kind else { return none; };
+    let Call(_, args, some(name), ..) = self.kind else { return none; };
     let takes = if (name == "trace") {
         "the expression to print"
     } else if (name == "assert") {

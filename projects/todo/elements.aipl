@@ -234,10 +234,10 @@ pub fn to_text(self: Element) -> str { `{self.lines(0, "0").join(sep="\n")}\n` }
 # Call the handler of the button the event `key` names, if `self` or what it holds has one.
 fn click_at(self: Element, key: str, path: str) {
     match (self) {
-        Column(children, _, _, _, _, _) => {
+        Column(children, ..) => {
             children.click_in(key, path);
         },
-        Row(children, _, _, _, _, _) => {
+        Row(children, ..) => {
             children.click_in(key, path);
         },
         Button(_, on_click, own) => {

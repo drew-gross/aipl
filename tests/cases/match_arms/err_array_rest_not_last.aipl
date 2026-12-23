@@ -8,7 +8,7 @@ fn f(xs: i64[]) -> i64 {
 }
 
 --- check --compile ---
-error: `..` is only allowed as the last element of an array pattern, as in `[a, ..]`
+error: `..` is only allowed as the last element of an array pattern or a constructor's slots, as in `[a, ..]` or `A(a, ..)`
  --> ./tests/cases/match_arms/err_array_rest_not_last.aipl:5:12
   |
 5 |         [a, .., b] => a,

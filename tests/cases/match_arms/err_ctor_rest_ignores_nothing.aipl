@@ -1,0 +1,16 @@
+# A trailing `..` has to leave a slot unread: `Dot` has one slot and the pattern names it.
+
+variant Shape = Dot(i64) | Empty
+
+fn f(self: Shape) -> i64 {
+    match (self) {
+        Dot(x, ..) => x,
+        Empty => 0,
+    }
+}
+--- check --compile ---
+error: constructor "Dot" has 1 slot(s) and the pattern names 1, so ".." ignores nothing — drop it
+ --> ./tests/cases/match_arms/err_ctor_rest_ignores_nothing.aipl:7:9
+  |
+7 |         Dot(x, ..) => x,
+  |         ^^^^^^^^^^

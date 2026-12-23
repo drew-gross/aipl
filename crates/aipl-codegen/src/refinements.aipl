@@ -381,7 +381,7 @@ fn qualified_names(self: SuperType) -> str[] {
             ..first.qualified_names(),
             ..second.qualified_names(),
         ],
-        Fn(params, returned, _, _) => [
+        Fn(params, returned, ..) => [
             ..params$qualified_names().join(),
             ..returned.qualified_names(),
         ],
@@ -535,8 +535,8 @@ fn signature_types(self: DeclaredItem) -> SuperType[] {
 # arguments of a call's type arguments.
 fn own_types(self: Expr) -> SuperType[] {
     match (self.kind) {
-        Let(_, ty, _, _, _) => [..ty],
-        Lambda(params, _, _) => params$ty.collect_some(),
+        Let(_, ty, ..) => [..ty],
+        Lambda(params, ..) => params$ty.collect_some(),
         TypeArgs(_, types) => types,
         _ => [],
     }

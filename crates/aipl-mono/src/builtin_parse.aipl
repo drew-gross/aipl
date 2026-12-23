@@ -1023,7 +1023,7 @@ fn rule_labels<K: variant, A: any>(
         // A bracketed repetition is reached through its opening bracket, so
         // that is what is expected at its first token; an unbracketed one is
         // reached through its body.
-        Many(sub, _, _, _, _, _, nested_in, _, _, _, _) => match (nested_in) {
+        Many(sub, _, _, _, _, _, nested_in, ..) => match (nested_in) {
             some(brackets) => rule_labels(brackets.0, prods, firsts, labels),
             none => rule_labels(sub, prods, firsts, labels),
         },
@@ -1074,7 +1074,7 @@ fn rule_nullable<K: variant>(r: LinkedRule<K>, firsts: First<K>[]) -> bool {
         OneOf(rs) => rs.map(|sub| rule_nullable(sub, firsts)).any(),
         // A bracket pair always matches at least its two brackets, so a
         // bracketed repetition is never nullable however small its minimum.
-        Many(sub, min, _, _, _, _, nested_in, _, _, _, _) => match (nested_in) {
+        Many(sub, min, _, _, _, _, nested_in, ..) => match (nested_in) {
             some(brackets) => rule_nullable(brackets.0, firsts) && min == 0 && rule_nullable(
                 brackets.1,
                 firsts,

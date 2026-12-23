@@ -20,11 +20,9 @@ import { LintHit, lint_message, shown } from "./lint_hit.aipl";
 
 # The hit for the call `self`, when it is an assertion of exactly an `==` with a `some(..)` on one
 # side.
-pub fn assert_some_equal(self: Call(callee, arguments, _, _, _)) -> LintHit? {
+pub fn assert_some_equal(self: Call(callee, arguments, ..)) -> LintHit? {
     if (callee != Assert) { return none; };
-    let Call(Builtin(Equal), [left, right], _, _, _) = arguments.first()?.kind else {
-        return none;
-    };
+    let Call(Builtin(Equal), [left, right], ..) = arguments.first()?.kind else { return none; };
     let on_left = left.some_payload();
     let on_right = right.some_payload();
     if (on_left.is_some() == on_right.is_some()) { return none; };
@@ -101,7 +99,7 @@ pub fn assert_some_equal(self: Call(callee, arguments, _, _, _)) -> LintHit? {
 
 # What `self` holds, when it is `some(..)` of one thing.
 fn some_payload(self: Expr) -> Expr? {
-    let Call(Some, [payload], _, _, _) = self.kind else { return none; };
+    let Call(Some, [payload], ..) = self.kind else { return none; };
     some(payload)
 }
 

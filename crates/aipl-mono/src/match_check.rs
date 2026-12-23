@@ -174,7 +174,7 @@ pub(crate) fn bind_nested_inner(
             // The matrix compares against the type's own case names, which
             // are bare; a pattern's may carry its `@Variant` qualification.
             let name = name.split('@').next().unwrap_or(name).to_string();
-            if *ignore_payload {
+            if *ignore_payload && bindings.is_empty() {
                 if payload.is_empty() {
                     return Err(Error::at(
                         format!(
@@ -189,7 +189,18 @@ pub(crate) fn bind_nested_inner(
                     Vec::new(),
                 ));
             }
-            if bindings.len() != payload.len() {
+            // `Ctor(a, b, ..)` names the leading slots; the rest bind nothing.
+            if *ignore_payload && bindings.len() >= payload.len() {
+                return Err(Error::at(
+                    format!(
+                        "constructor {name:?} has {} slot(s) and the pattern names {}, so \"..\" ignores nothing — drop it",
+                        payload.len(),
+                        bindings.len()
+                    ),
+                    span.clone(),
+                ));
+            }
+            if !*ignore_payload && bindings.len() != payload.len() {
                 return Err(Error::at(
                     format!(
                         "constructor {name:?} binds {} value(s), but {} given",
@@ -210,10 +221,23 @@ pub(crate) fn bind_nested_inner(
                 binders,
             )
         }
-        Pattern::Nested { name, args } => {
+        Pattern::Nested {
+            name,
+            args,
+            ignore_payload,
+        } => {
             let payload = pattern_case_payload(info, ty, name, span)?;
             let name = name.split('@').next().unwrap_or(name).to_string();
-            if args.len() != payload.len() {
+            if *ignore_payload && args.len() == payload.len() {
+                return Err(Error::at(
+                    format!(
+                        "constructor {name:?} has {} slot(s) and the pattern names them all, so \"..\" ignores nothing — drop it",
+                        payload.len()
+                    ),
+                    span.clone(),
+                ));
+            }
+            if args.len() > payload.len() || (!*ignore_payload && args.len() != payload.len()) {
                 return Err(Error::at(
                     format!(
                         "constructor {name:?} carries {} value(s), but the pattern has {}",
@@ -223,9 +247,13 @@ pub(crate) fn bind_nested_inner(
                     span.clone(),
                 ));
             }
-            let mut subs = Vec::with_capacity(args.len());
+            let mut subs = Vec::with_capacity(payload.len());
             let mut binders = Vec::new();
-            for (p, t) in args.iter().zip(&payload) {
+            for (i, t) in payload.iter().enumerate() {
+                let Some(p) = args.get(i) else {
+                    subs.push(Pat::Wild);
+                    continue;
+                };
                 let (sp, b) = bind_nested_inner(info, p, t, span)?;
                 subs.push(sp);
                 binders.extend(b);

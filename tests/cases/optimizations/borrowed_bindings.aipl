@@ -23,7 +23,7 @@ fn total(t: Tree) -> u64 {
 fn leftmost(t: Tree) -> Tree {
     match (t) {
         Leaf(items) => Leaf(items),
-        Node(l, _, _) => leftmost(l),
+        Node(l, ..) => leftmost(l),
     }
 }
 
@@ -42,7 +42,7 @@ fn grown(t: Tree) -> i64[] {
             set copy.push(99);
             copy
         },
-        Node(l, _, _) => grown(l),
+        Node(l, ..) => grown(l),
     }
 }
 

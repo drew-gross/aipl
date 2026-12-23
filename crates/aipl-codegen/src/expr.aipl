@@ -835,10 +835,8 @@ fn show_template(self: Expr) -> str { `\`{self.template_parts().join()}\`` }
 
 fn template_parts(self: Expr) -> str[] {
     match (self.kind) {
-        Call(TemplateInterp, [value], _, _, _) | Interpolation(value) => [
-            `\{{value.show_expr()}\}`,
-        ],
-        Call(TemplateConcat, args, _, _, _) => args$template_parts().join(),
+        Call(TemplateInterp, [value], ..) | Interpolation(value) => [`\{{value.show_expr()}\}`],
+        Call(TemplateConcat, args, ..) => args$template_parts().join(),
         Str(s) => [s.escaped("`{")],
         _ => [`\{{self.show_expr()}\}`],
     }
@@ -1459,13 +1457,13 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
             While(..) => While(kid(0), kid(1)),
             Let(name, ty, _, _, mutable) => Let(name, ty, kid(0), kid(1), mutable=mutable),
             For(name, _, _, index) => For(name, kid(0), kid(1), index=index),
-            LetPattern(binding, _, _) => LetPattern(binding, kid(0), kid(1)),
+            LetPattern(binding, ..) => LetPattern(binding, kid(0), kid(1)),
             ForPattern(binding, _, _, index) => ForPattern(binding, kid(0), kid(1), index=index),
             Assign(..) => Assign(kid(0), kid(1), kid(2)),
             If(..) => If(kid(0), kid(1), kid(2)),
             Match(_, arms) => Match(kid(0), arms.with_bodies(children, 1)),
             Matches(_, arms) => Matches(kid(0), arms.with_bodies(children, 1)),
-            IfLet(arm, _, _) => IfLet(MatchArm { ..arm, body: kid(1) }, kid(0), kid(2)),
+            IfLet(arm, ..) => IfLet(MatchArm { ..arm, body: kid(1) }, kid(0), kid(2)),
             LetElse(arm, _, otherwise) => LetElse(
                 MatchArm { ..arm, body: kid(1) },
                 kid(0),
@@ -1654,7 +1652,7 @@ pub fn field_reads(self: Expr) -> Read[] {
 fn pattern_reads(self: Expr) -> Read[] {
     match (self.kind) {
         LetPattern(binding, value, _) => binding.reads_off(`$pattern{value.span.start}`),
-        ForPattern(binding, iterable, _, _) => binding.reads_off(`$pattern{iterable.span.start}`),
+        ForPattern(binding, iterable, ..) => binding.reads_off(`$pattern{iterable.span.start}`),
         _ => [],
     }
 }

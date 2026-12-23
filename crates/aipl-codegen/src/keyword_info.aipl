@@ -130,7 +130,7 @@ pub fn mentions_type_variable(self: SuperType, variables: #{str}) -> bool {
         Dict(key, value) | Result(key, value) => key.mentions_type_variable(
             variables,
         ) || value.mentions_type_variable(variables),
-        Fn(parameters, returned, _, _) => parameters
+        Fn(parameters, returned, ..) => parameters
             $mentions_type_variable(variables)
             .any() || returned.mentions_type_variable(variables),
         Tuple(items) | Generic(_, items) => items$mentions_type_variable(variables).any(),

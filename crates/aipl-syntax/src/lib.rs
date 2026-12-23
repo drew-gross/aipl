@@ -2162,9 +2162,11 @@ pub mod ast {
         /// written out. It is *not* the same as the nullary `Ctor`, which claims
         /// the case has no payload at all and is still an error when it does —
         /// so a reader can tell "this case is empty" from "I'm ignoring what it
-        /// holds" without knowing the variant. Implies `bindings.is_empty()`;
-        /// monomorphization expands it to one `_` binder per payload slot
-        /// (`expand_ignored_payload`), so codegen never sees the form.
+        /// holds" without knowing the variant. With `bindings`, it is the
+        /// `Ctor(a, b, ..)` form: those name the leading slots and the rest are
+        /// ignored. The checker pads the written slots with `_` up to the
+        /// case's arity (`expand_ignored_payload` does it for the bare `..`),
+        /// so codegen never sees the form.
         Ctor {
             name: String,
             bindings: Vec<String>,
@@ -2223,8 +2225,15 @@ pub mod ast {
         /// `Ctor(p0, p1, ...)` where at least one slot is not a plain binder —
         /// `some(1)`, `Pair(x, none)`, `ok((a, b))`. A constructor whose slots
         /// *are* all plain binders is the simple [`Pattern::Ctor`], which is
-        /// what [`Pattern::normalized`] turns it into.
-        Nested { name: String, args: Vec<Pattern> },
+        /// what [`Pattern::normalized`] turns it into. `ignore_payload` is the
+        /// trailing `..` — `Call(Builtin(X), [a], ..)` — which leaves the
+        /// slots after `args` unread; the checker pads `args` with wildcards
+        /// to the case's arity.
+        Nested {
+            name: String,
+            args: Vec<Pattern>,
+            ignore_payload: bool,
+        },
         /// An integer literal pattern `1 => ..`, matching a scalar by value. The
         /// domain is open, so a match on one needs a binder or `_` to be
         /// exhaustive.
@@ -2343,7 +2352,11 @@ pub mod ast {
         /// bare name is always a nullary constructor.
         pub fn normalized(self, top: bool) -> Pattern {
             match self {
-                Pattern::Nested { name, args } => {
+                Pattern::Nested {
+                    name,
+                    args,
+                    ignore_payload,
+                } => {
                     let args: Vec<Pattern> =
                         args.into_iter().map(|p| p.normalized(false)).collect();
                     if args.is_empty() {
@@ -2353,7 +2366,7 @@ pub mod ast {
                         return Pattern::Ctor {
                             name,
                             bindings: Vec::new(),
-                            ignore_payload: false,
+                            ignore_payload,
                         };
                     }
                     // Plain binders and `_` only: the simple form, with `_` as
@@ -2371,10 +2384,14 @@ pub mod ast {
                                     _ => "_".to_string(),
                                 })
                                 .collect(),
-                            ignore_payload: false,
+                            ignore_payload,
                         };
                     }
-                    Pattern::Nested { name, args }
+                    Pattern::Nested {
+                        name,
+                        args,
+                        ignore_payload,
+                    }
                 }
                 Pattern::Tuple(ps) => {
                     Pattern::Tuple(ps.into_iter().map(|p| p.normalized(false)).collect())

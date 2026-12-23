@@ -15,10 +15,10 @@ import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, Named, shown } from "./lint_hit.aipl";
 
 # The hit for the call `self`, when it is a `to_dict` of a `map` pairing each element with a key.
-pub fn map_pair_to_dict(self: Call(callee, arguments, _, _, _)) -> LintHit? {
+pub fn map_pair_to_dict(self: Call(callee, arguments, ..)) -> LintHit? {
     if (callee != Builtin(ToDict)) { return none; };
     let mapped = arguments.only()?;
-    let Call(inner, [receiver, lambda], _, _, _) = mapped.kind else { return none; };
+    let Call(inner, [receiver, lambda], ..) = mapped.kind else { return none; };
     if (inner != Builtin(Map)) { return none; };
 
     let Lambda([parameter], body, []) = lambda.kind else { return none; };

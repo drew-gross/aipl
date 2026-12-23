@@ -52,7 +52,7 @@ import { has } from sets;
 # The advice for the call `self`, when it is one of the builtins above whose lambda starts by
 # reading a member of its parameter.
 pub fn collapse_field_projection(self: Call) -> LintHit? {
-    let Call(Builtin(collapse), [receiver, argument], _, _, _) = self else { return none; };
+    let Call(Builtin(collapse), [receiver, argument], ..) = self else { return none; };
     if (!#{CountIf, CountWhile, FindIndex, FindMap, IsSomeAnd}.has(collapse)) { return none; };
     let Lambda([parameter], body, []) = argument.kind else { return none; };
     if (parameter.ty.is_some()) { return none; };
@@ -63,7 +63,7 @@ pub fn collapse_field_projection(self: Call) -> LintHit? {
     } else {
         ""
     };
-    let Call(_, arguments, spelled, _, _) = call.kind.as_case::<Call>()?;
+    let Call(_, arguments, spelled, ..) = call.kind.as_case::<Call>()?;
     let name = spelled?;
     let target = arguments.first()?;
     let steps = target.member_steps(parameter.synthesized_name())?;

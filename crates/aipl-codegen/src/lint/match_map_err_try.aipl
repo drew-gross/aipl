@@ -107,7 +107,7 @@ pub fn match_map_err_try(self: Expr) -> LintHit? {
 fn ok_payload(self: Pat) -> str? {
     match (self) {
         Ctor(name, bindings, _) => if (name == "ok") { bindings.only() } else { none },
-        Nested(name, args) => if (name == "ok") { args.only().map(pat_text) } else { none },
+        Nested(name, args, _) => if (name == "ok") { args.only().map(pat_text) } else { none },
         _ => none,
     }
 }

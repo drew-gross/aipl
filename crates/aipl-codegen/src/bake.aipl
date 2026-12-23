@@ -78,11 +78,11 @@ fn baked_function(self: Function, src: str, label: str) -> Function {
 fn baked_expr(self: Expr, baking: Baking) -> Expr {
     let inside = self.map_subexprs(|child| child.baked_expr(baking));
     match (inside.kind) {
-        UnresolvedCall("trace", [argument], _, _) => Expr {
+        UnresolvedCall("trace", [argument], ..) => Expr {
             ..inside,
             kind: argument.trace_block(baking),
         },
-        UnresolvedCall("assert", [argument], _, _) => Expr {
+        UnresolvedCall("assert", [argument], ..) => Expr {
             ..inside,
             kind: argument.assert_call(baking),
         },

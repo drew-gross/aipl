@@ -110,7 +110,7 @@
 
                 <li><code>ignore_payload: bool = false</code>
 
-                  <div class="doc"><p>Whether the arm was written <code>name(..)</code>: the case's payload is matched but nothing is bound. Never true alongside bindings.</p></div>
+                  <div class="doc"><p>Whether the arm was written <code>name(..)</code>: the case's payload is matched but nothing is bound. Alongside bindings it is <code>name(a, b, ..)</code>: they bind the leading slots and the rest are matched but not read.</p></div>
 
                 </li>
 
@@ -167,7 +167,7 @@
 
             </li>
 
-            <li id="item-Nested"><code>Nested(name: str, args: Pat[])</code>
+            <li id="item-Nested"><code>Nested(name: str, args: Pat[], ignore_payload: bool = false)</code>
 
               <div class="doc"><p>A constructor whose slots are patterns rather than plain names — <code>some(1)</code>, <code>Pair(x, none)</code>. A slot that is a bare name is a nullary <code>Ctor</code> here; whether it binds or names a case is decided on the Rust side.</p></div>
 
@@ -182,7 +182,13 @@
 
                 <li><code>args: Pat[]</code>
 
-                  <div class="doc"><p>One sub-pattern per payload slot, in slot order.</p></div>
+                  <div class="doc"><p>One sub-pattern per payload slot, in slot order, or per leading slot when <code>ignore_payload</code>.</p></div>
+
+                </li>
+
+                <li><code>ignore_payload: bool = false</code>
+
+                  <div class="doc"><p>Whether the arm was written <code>name(p, q, ..)</code>: the slots after <code>args</code> are matched but not read.</p></div>
 
                 </li>
 
@@ -230,9 +236,24 @@
             <a class="anchor" href="#item-nested_or_ctor">nested_or_ctor</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn nested_or_ctor(name: str, args: Pat[]) -&#62; Pat</code></pre>
+          <pre class="signature"><code>pub fn nested_or_ctor(name: str, args: Pat[], ignore_payload: bool = false) -&#62; Pat</code></pre>
 
           <div class="doc"><p>A constructor over sub-patterns, as the simplest <code>Pat</code> that spells it: the plain <code>Ctor</code> when every slot is a bare binder name, else <code>Nested</code>. A nullary sub-pattern arrives as a nullary <code>Ctor</code> (the parser cannot tell a binder from a case by shape alone), which is what the binder test reads.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-ignores_payload">
+          <h3>
+            <a class="anchor" href="#item-ignores_payload">ignores_payload</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn ignores_payload(self: Pat) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> is a constructor pattern written with <code>..</code> for the slots it does not read: <code>K(..)</code> and <code>K(a, ..)</code>.</p></div>
 
 
 

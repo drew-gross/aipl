@@ -781,7 +781,7 @@ let ABSOLUTE_PATH_REASON = "a project has to work wherever it is checked out";
 # The file a pending load is of.
 fn path(self: Pending) -> str {
     match (self) {
-        Read(path, _, _) | Text(path, _, _) | Builtin(path, _) | Data(path, _) => path,
+        Read(path, ..) | Text(path, ..) | Builtin(path, _) | Data(path, _) => path,
     }
 }
 

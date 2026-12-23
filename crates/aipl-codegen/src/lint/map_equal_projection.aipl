@@ -39,12 +39,12 @@ import { LintHit, Named, shown } from "./lint_hit.aipl";
 
 # The hit for the call `self`, when it is a `map` whose function compares its argument with
 # something.
-pub fn map_equal_projection(self: Call(callee, arguments, _, _, _)) -> LintHit? {
+pub fn map_equal_projection(self: Call(callee, arguments, ..)) -> LintHit? {
     if (callee != Builtin(Map)) { return none; };
     let [receiver, lambda] = arguments else { return none; };
     let Lambda([parameter], body, []) = lambda.kind else { return none; };
     if (parameter.ty.is_some()) { return none; };
-    let Call(Builtin(Equal), [compared, other], spelled, _, _) = body.kind.as_case::<Call>()? else {
+    let Call(Builtin(Equal), [compared, other], spelled, ..) = body.kind.as_case::<Call>()? else {
         return none;
     };
     if (!spelled?.is_operator_name()) { return none; };

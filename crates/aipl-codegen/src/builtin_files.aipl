@@ -105,7 +105,7 @@ fn calls(self: Item[]) -> #{Callee} {
 
 # The callee of a call.
 fn callee(self: Expr<Call>) -> Callee {
-    let Call(callee, _, _, _, _) = self.kind;
+    let Call(callee, ..) = self.kind;
     callee
 }
 
@@ -183,7 +183,7 @@ fn annotates_type(self: Expr, name: str) -> bool {
     self
         .descendants()
         .map(|node| match (node.kind) {
-            Let(_, some(ty), _, _, _) => ty.names_type(name),
+            Let(_, some(ty), ..) => ty.names_type(name),
             _ => false,
         })
         .any()

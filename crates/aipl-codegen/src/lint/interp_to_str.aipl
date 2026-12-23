@@ -20,7 +20,7 @@ import { LintHit, lint_message } from "./lint_hit.aipl";
 
 # The hit for the interpolation `self`, when its whole value is a `to_str` call.
 pub fn interp_to_str(self: Interpolation(Expr { kind })) -> LintHit? {
-    let Call(Builtin(ToStr), [argument], some(to_str), _, _) = kind else { return none; };
+    let Call(Builtin(ToStr), [argument], some(to_str), ..) = kind else { return none; };
 
     some(lint_message(message(to_str, `write "\{{argument.expr_text()}\}"`)))
 }.test({

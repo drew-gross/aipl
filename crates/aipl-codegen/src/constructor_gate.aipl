@@ -58,7 +58,7 @@ pub fn constructor_problems(body: Expr, r: Resolve) -> ConstructorProblem[] {
             Match(_, found) | Matches(_, found) => {
                 set arms.extend(found);
             },
-            IfLet(arm, _, _) => {
+            IfLet(arm, ..) => {
                 set arms.push(arm);
             },
             _ => {},

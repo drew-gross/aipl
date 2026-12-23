@@ -8,6 +8,7 @@ import {
     as_case,
     equal as ==,
     is_empty,
+    is_nonempty,
     is_some,
     join,
     logical_and as &&,
@@ -45,9 +46,12 @@ pub struct CasePattern { case: str, bindings: str[] }
 # position, as `as_case` and a `let` do; a slot over a real sub-pattern does not.
 pub fn case_pattern(self: Pat) -> CasePattern? {
     if (let Ctor(case, bindings, ignore_payload) = self) {
+        // `K(a, ..)` takes only the leading slots apart, so it is not one pattern over the case.
+        if (ignore_payload && bindings.is_nonempty()) { return none; };
         return case.declared_case(if (ignore_payload) { [] } else { bindings });
     };
-    let Nested(case, slots) = self.as_case::<Nested>()?;
+    let Nested(case, slots, ignore_payload) = self.as_case::<Nested>()?;
+    if (ignore_payload) { return none; };
     let bindings = slots$binder_slot();
     if (!bindings$is_some().all()) { return none; };
     case.declared_case(bindings$value_or("_"))
@@ -75,6 +79,9 @@ pub fn case_pattern(self: Pat) -> CasePattern? {
     assert(Nested("Pair", [Int(1), Ctor("b")]).case_pattern() == none);
     assert(Nested("Pair", [Ctor("Nil"), Ctor("b")]).case_pattern() == none);
     assert(Nested("some", [Wildcard]).case_pattern() == none);
+    // A trailing `..` reads only the leading slots, which is not the whole pattern.
+    assert(Ctor("Pair", bindings=["a"], ignore_payload=true).case_pattern() == none);
+    assert(Nested("Pair", [Wildcard], ignore_payload=true).case_pattern() == none);
 })
 
 # `self` with the names it binds, when it names a case of a declared variant.

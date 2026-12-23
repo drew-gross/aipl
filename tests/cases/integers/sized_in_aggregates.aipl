@@ -31,7 +31,7 @@ variant W = WNil | WC(u64, bool, W)
 fn top(self: W) -> u64 {
     match (self) {
         WNil => 0,
-        WC(sp, _, _) => sp,
+        WC(sp, ..) => sp,
     }
 }
 

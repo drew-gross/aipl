@@ -223,7 +223,7 @@ pub fn expand_call_args(
                 });
             };
             let is_optional = match (value.kind) {
-                Call(Some, wrapped, _, _, _) => wrapped.len() == 1,
+                Call(Some, wrapped, ..) => wrapped.len() == 1,
                 _ => false,
             };
             if (is_optional) {

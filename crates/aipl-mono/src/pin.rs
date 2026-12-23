@@ -5747,11 +5747,34 @@ impl Pinner<'_> {
                         span,
                     );
                 }
+                // `Ctor(a, b, ..)` names the leading slots: the rest are `_`, so everything after
+                // this sees the written-out form.
+                let (bindings, ignore_payload) = if *ignore_payload && !bindings.is_empty() {
+                    if bindings.len() >= payload.len() {
+                        return reject(
+                            format!(
+                                "constructor {bare:?} has {} slot(s) and the pattern names {}, so \"..\" ignores nothing — drop it",
+                                payload.len(),
+                                bindings.len()
+                            ),
+                            span,
+                        );
+                    }
+                    let padded = bindings
+                        .iter()
+                        .cloned()
+                        .chain(std::iter::repeat("_".to_string()))
+                        .take(payload.len())
+                        .collect();
+                    (padded, false)
+                } else {
+                    (bindings.clone(), *ignore_payload)
+                };
                 // The success of a `!E` result carries nothing to bind.
                 let void_ok = bare == "ok"
                     && bindings.is_empty()
                     && matches!(payload.as_slice(), [t] if self.table.shallow(t) == It::Unit);
-                if !*ignore_payload && !void_ok && bindings.len() != payload.len() {
+                if !ignore_payload && !void_ok && bindings.len() != payload.len() {
                     return reject(
                         format!(
                             "constructor {name:?} binds {} value(s), but {} given",
@@ -5761,7 +5784,7 @@ impl Pinner<'_> {
                         span,
                     );
                 }
-                let binds = if *ignore_payload || void_ok {
+                let binds = if ignore_payload || void_ok {
                     Vec::new()
                 } else {
                     bindings.iter().cloned().zip(payload).collect()
@@ -5769,24 +5792,42 @@ impl Pinner<'_> {
                 (
                     TPattern::Ctor {
                         name: name.clone(),
-                        bindings: bindings.clone(),
-                        ignore_payload: *ignore_payload,
+                        bindings,
+                        ignore_payload,
                     },
                     binds,
                 )
             }
-            Pattern::Nested { name, args } => {
+            Pattern::Nested {
+                name,
+                args,
+                ignore_payload,
+            } => {
                 let bare = name.split('@').next().unwrap_or(name);
                 let payload: Vec<It> = self
                     .ctor_payload(st, bare, span)?
                     .iter()
                     .map(|t| self.deepen(t, &deep))
                     .collect();
-                if args.len() != payload.len() {
+                // A trailing `..` leaves the slots after the written ones unread.
+                if args.len() > payload.len() || (!*ignore_payload && args.len() != payload.len()) {
                     return reject(format!("{bare:?} has {} slot(s)", payload.len()), span);
                 }
+                if *ignore_payload && args.len() == payload.len() {
+                    return reject(
+                        format!(
+                            "{bare:?} has {} slot(s) and the pattern names them all, so \"..\" ignores nothing — drop it",
+                            payload.len()
+                        ),
+                        span,
+                    );
+                }
                 let (mut subs, mut binds) = (Vec::new(), Vec::new());
-                for (sub, ty) in args.iter().zip(&payload) {
+                for (i, ty) in payload.iter().enumerate() {
+                    let Some(sub) = args.get(i) else {
+                        subs.push(TPattern::Wildcard);
+                        continue;
+                    };
                     let (p, b) = self.pattern(sub, ty, span)?;
                     subs.push(p);
                     binds.extend(b);

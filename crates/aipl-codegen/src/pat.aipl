@@ -49,7 +49,8 @@ pub variant Pat =
         # One binder per payload slot, in slot order; empty for a bare name.
         bindings: str[] = [],
         # Whether the arm was written `name(..)`: the case's payload is matched
-        # but nothing is bound. Never true alongside bindings.
+        # but nothing is bound. Alongside bindings it is `name(a, b, ..)`: they
+        # bind the leading slots and the rest are matched but not read.
         ignore_payload: bool = false
     )
     # A string literal pattern (`"lit" => ..`), against a `str` scrutinee.
@@ -82,8 +83,12 @@ pub variant Pat =
     | Nested(
         # The case name, as written.
         name: str,
-        # One sub-pattern per payload slot, in slot order.
-        args: Pat[]
+        # One sub-pattern per payload slot, in slot order, or per leading slot when
+        # `ignore_payload`.
+        args: Pat[],
+        # Whether the arm was written `name(p, q, ..)`: the slots after `args` are
+        # matched but not read.
+        ignore_payload: bool = false
     )
     # An integer literal pattern (`1 => ..`).
     | Int(i64)
@@ -110,9 +115,11 @@ pub fn is_binder_name(self: str) -> bool {
 # plain `Ctor` when every slot is a bare binder name, else `Nested`. A nullary
 # sub-pattern arrives as a nullary `Ctor` (the parser cannot tell a binder from
 # a case by shape alone), which is what the binder test reads.
-pub fn nested_or_ctor(name: str, args: Pat[]) -> Pat {
-    if (args$is_plain_binder().all()) { return Ctor(name, bindings=args$binder_name()); };
-    Nested(name, args)
+pub fn nested_or_ctor(name: str, args: Pat[], ignore_payload: bool = false) -> Pat {
+    if (args$is_plain_binder().all()) {
+        return Ctor(name, bindings=args$binder_name(), ignore_payload=ignore_payload);
+    };
+    Nested(name, args, ignore_payload=ignore_payload)
 }.test({
     let plain: Pat[] = [Ctor("a"), Ctor("b")];
     assert(nested_or_ctor("Pair", plain).show_pat() == "Pair(a, b)");
@@ -122,6 +129,9 @@ pub fn nested_or_ctor(name: str, args: Pat[]) -> Pat {
     // `..` and no slots keep the plain shape.
     let no_args: Pat[] = [];
     assert(nested_or_ctor("Empty", no_args).show_pat() == "Empty");
+    // A trailing `..` stays on whichever shape the written slots make.
+    assert(nested_or_ctor("Pair", plain, ignore_payload=true).show_pat() == "Pair(a, b, ..)");
+    assert(nested_or_ctor("some", [Int(1)], ignore_payload=true).show_pat() == "some(1, ..)");
 })
 
 fn is_plain_binder(self: Pat) -> bool {
@@ -132,9 +142,33 @@ fn is_plain_binder(self: Pat) -> bool {
 }
 
 fn binder_name(self: Pat) -> str {
-    if (let Ctor(name, _, _) = self) { return name; };
+    if (let Ctor(name, ..) = self) { return name; };
     ""
 }
+
+# Whether `self` is a constructor pattern written with `..` for the slots it does not read:
+# `K(..)` and `K(a, ..)`.
+pub fn ignores_payload(self: Pat) -> bool {
+    match (self) {
+        Ctor(_, _, ignore_payload) | Nested(_, _, ignore_payload) => ignore_payload,
+        Str(..)
+        | Char(..)
+        | Array(..)
+        | ArrayRest(..)
+        | ArrayNested(..)
+        | Wildcard
+        | Tuple(..)
+        | Int(..)
+        | Struct(..) => false,
+    }
+}.test({
+    assert(Ctor("K", ignore_payload=true).ignores_payload());
+    assert(Ctor("K", bindings=["a"], ignore_payload=true).ignores_payload());
+    assert(Nested("K", [Int(1)], ignore_payload=true).ignores_payload());
+    assert(!Ctor("K", bindings=["a"]).ignores_payload());
+    assert(!Nested("K", [Int(1)]).ignores_payload());
+    assert(!Wildcard.ignores_payload());
+})
 
 # A pattern as a one-line dump, in the spelling that produced it: `Ctor(a, b)`,
 # `Ctor(..)`, a bare name, `_`. The two literal forms are tagged, because their
@@ -153,12 +187,20 @@ pub fn show_pat(self: Pat) -> str {
         },
         ArrayNested(ps) => `[{show_pats(ps)}]`,
         Ctor(name, bindings, ignore_payload) => if (ignore_payload) {
-            `{name}(..)`
+            if (bindings.is_empty()) {
+                `{name}(..)`
+            } else {
+                `{name}({bindings.join(sep=", ")}, ..)`
+            }
         } else {
             if (bindings.is_empty()) { name } else { `{name}({bindings.join(sep=", ")})` }
         },
         Tuple(ps) => `({show_pats(ps)})`,
-        Nested(name, args) => `{name}({show_pats(args)})`,
+        Nested(name, args, ignore_payload) => if (ignore_payload) {
+            `{name}({show_pats(args)}, ..)`
+        } else {
+            `{name}({show_pats(args)})`
+        },
         Int(n) => `{n}`,
         Struct(name, fields, names) => `{name} \{ {zip(fields, names, with=show_field_binder).join(sep=", ")} \}`,
     }
@@ -169,6 +211,8 @@ pub fn show_pat(self: Pat) -> str {
     assert(Ctor("some", bindings=["v"]).show_pat() == "some(v)");
     assert(Ctor("Pair", bindings=["a", "b"]).show_pat() == "Pair(a, b)");
     assert(Ctor("Circle", ignore_payload=true).show_pat() == "Circle(..)");
+    assert(Ctor("Pair", bindings=["a"], ignore_payload=true).show_pat() == "Pair(a, ..)");
+    assert(Nested("Pair", [Int(1)], ignore_payload=true).show_pat() == "Pair(1, ..)");
     assert(Str("hi").show_pat() == `"hi"`);
     assert(Char('x').show_pat() == "'x'");
     assert(
@@ -208,14 +252,22 @@ pub fn pat_text(self: Pat) -> str {
         },
         ArrayNested(ps) => `[{ps$pat_text().join(sep=", ")}]`,
         Ctor(name, bindings, ignore_payload) => if (ignore_payload) {
-            `{name}(..)`
+            if (bindings.is_empty()) {
+                `{name}(..)`
+            } else {
+                `{name}({bindings.join(sep=", ")}, ..)`
+            }
         } else if (bindings.is_empty()) {
             name
         } else {
             `{name}({bindings.join(sep=", ")})`
         },
         Tuple(ps) => `({ps$pat_text().join(sep=", ")})`,
-        Nested(name, args) => `{name}({args$pat_text().join(sep=", ")})`,
+        Nested(name, args, ignore_payload) => if (ignore_payload) {
+            `{name}({args$pat_text().join(sep=", ")}, ..)`
+        } else {
+            `{name}({args$pat_text().join(sep=", ")})`
+        },
         Int(n) => `{n}`,
         Struct(name, fields, names) => `{name} \{ {zip(fields, names, with=show_field_binder).join(sep=", ")} \}`,
     }
@@ -224,6 +276,8 @@ pub fn pat_text(self: Pat) -> str {
     assert(Str(`a"b`).pat_text() == `"a\\"b"`);
     assert(Char('x').pat_text() == "'x'");
     assert(Ctor("Circle", ignore_payload=true).pat_text() == "Circle(..)");
+    assert(Ctor("Pair", bindings=["a"], ignore_payload=true).pat_text() == "Pair(a, ..)");
+    assert(Nested("Pair", [Int(1)], ignore_payload=true).pat_text() == "Pair(1, ..)");
     assert(Ctor("some", bindings=["v"]).pat_text() == "some(v)");
     assert(Struct("P", ["x", "y"], ["x", "b"]).pat_text() == "P { x, y as b }");
     assert(Tuple([Int(1), Nested("some", [Str("s")])]).pat_text() == `(1, some("s"))`);
@@ -284,7 +338,7 @@ pub fn pat_bindings(self: Pat) -> str[] {
         Str(..) | Char(..) | Wildcard | Int(..) => NO_NAMES,
         // A nested slot binds where a bare binder name sits, at any depth.
         Tuple(ps) => ps$nested_bindings().join(),
-        Nested(_, args) => args$nested_bindings().join(),
+        Nested(_, args, _) => args$nested_bindings().join(),
         Struct(_, _, names) => names,
     }
 }.test({
@@ -335,7 +389,11 @@ pub fn renamed_bindings(self: Pat, f: (str) -> str) -> Pat {
         ArrayRest(elems) => ArrayRest(elems$renamed_binder(f)),
         ArrayNested(ps) => ArrayNested(ps$renamed_nested(f)),
         Tuple(ps) => Tuple(ps$renamed_nested(f)),
-        Nested(name, args) => Nested(name, args$renamed_nested(f)),
+        Nested(name, args, ignore_payload) => Nested(
+            name,
+            args$renamed_nested(f),
+            ignore_payload=ignore_payload,
+        ),
         Struct(name, fields, names) => Struct(name, fields, names.map(f)),
         Str(..) | Char(..) | Wildcard | Int(..) => self,
     }
@@ -424,15 +482,15 @@ fn show_elements(self: PatElement[]) -> str { self$show_element().join(sep=", ")
 # binds nothing.
 pub fn pat_label(self: Pat) -> str {
     match (self) {
-        Ctor(name, _, _) => `"{name}"`,
-        Nested(name, _) => `"{name}"`,
+        Ctor(name, ..) => `"{name}"`,
+        Nested(name, ..) => `"{name}"`,
         Str(..) => "a string pattern",
         Char(..) => "a char pattern",
         Array(..) | ArrayRest(..) | ArrayNested(..) => "an array pattern",
         Wildcard => `"_"`,
         Tuple(..) => "a tuple pattern",
         Int(..) => "an integer pattern",
-        Struct(name, _, _) => `"{name}"`,
+        Struct(name, ..) => `"{name}"`,
     }
 }.test({
     assert(Ctor("some", bindings=["v"]).pat_label() == `"some"`);

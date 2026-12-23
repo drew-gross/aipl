@@ -1,0 +1,204 @@
+# The `ctor_trailing_wildcards` lint:
+#
+#     fn f(self: Call(callee, arguments, _, _, _)) -> ..
+#
+# — a constructor pattern that ends in two or more slots it does not read. `..` says "and the
+# rest" for them: `Call(callee, arguments, ..)` is what the pattern means, and it does not have to
+# change when the case gains a slot at the end. A single trailing `_` is left alone, since
+# `K(a, ..)` is no shorter than `K(a, _)`.
+#
+# It reads every place a pattern is written: a parameter, a `match` arm, an `if let`, a
+# `let .. else` and a `let` — and the patterns nested in them. The hit points at the pattern, one
+# short span on the line the `#[allow]` would be written on; for a parameter, which carries no
+# span of its own, at the function's body.
+
+import {
+    Span,
+    count_while,
+    drop_last_n,
+    equal as ==,
+    is_case,
+    is_empty,
+    join,
+    len,
+    less_than as <,
+    logical_or as ||,
+    reverse,
+} from builtins;
+import {
+    Alias,
+    Binding,
+    ByCase,
+    ByPattern,
+    Expr,
+    IfLet,
+    LetElse,
+    LetPattern,
+    Match,
+    MatchArm,
+    descendants_of_kind,
+} from "../expr.aipl";
+import { Function, ordered } from "../item.aipl";
+import {
+    Array,
+    ArrayNested,
+    ArrayRest,
+    Char,
+    Ctor,
+    Int,
+    Nested,
+    Pat,
+    Str,
+    Struct,
+    Tuple,
+    Wildcard,
+    pat_text,
+} from "../pat.aipl";
+import { LintHit, lint_function_messages, lint_message } from "./lint_hit.aipl";
+
+# A hit for each constructor pattern in `self` that ends in unread slots it could write as `..`.
+pub fn ctor_trailing_wildcards(Function { sig, body }) -> LintHit[] {
+    [
+        ..sig.params.ordered()$binding$patterns().join()$pattern_hits(body.span).join(),
+        ..body.descendants_of_kind::<Match>()$match_hits().join(),
+        ..body.descendants_of_kind::<IfLet>()$if_let_hits().join(),
+        ..body.descendants_of_kind::<LetElse>()$let_else_hits().join(),
+        ..body.descendants_of_kind::<LetPattern>()$let_hits().join(),
+    ]
+}.test({
+    // A pattern whose last slots are all `_`.
+    assert(lint_function_messages(
+        "fn f(self: V) -> i64 { match (self) { A(x, _, _) => x, B => 0 } }",
+        ctor_trailing_wildcards,
+    )? == ["`A(x, _, _)` ends in 2 unread slots — write `A(x, ..)`"]);
+    // Every slot unread.
+    assert(lint_function_messages(
+        "fn f(self: V) -> i64 { match (self) { A(_, _) => 1, B => 0 } }",
+        ctor_trailing_wildcards,
+    )? == ["`A(_, _)` ends in 2 unread slots — write `A(..)`"]);
+    // A pattern nested in another, a parameter, and a `let .. else`.
+    assert(lint_function_messages(
+        "fn f(self: V?) -> i64 { match (self) { some(A(x, _, _)) => x, _ => 0 } }",
+        ctor_trailing_wildcards,
+    )? == ["`A(x, _, _)` ends in 2 unread slots — write `A(x, ..)`"]);
+    assert(lint_function_messages(
+        "fn f(self: A(x, _, _)) -> i64 { x }",
+        ctor_trailing_wildcards,
+    )? == ["`A(x, _, _)` ends in 2 unread slots — write `A(x, ..)`"]);
+    assert(lint_function_messages(
+        "fn f(self: V) -> i64 { let A(x, _, _) = self else { return 0; }; x }",
+        ctor_trailing_wildcards,
+    )? == ["`A(x, _, _)` ends in 2 unread slots — write `A(x, ..)`"]);
+
+    // One trailing `_` is as short as `..` is.
+    assert(
+        lint_function_messages(
+            "fn f(self: V) -> i64 { match (self) { A(x, _) => x, B => 0 } }",
+            ctor_trailing_wildcards,
+        )?.is_empty(),
+    );
+    // A `_` followed by a slot that is read is not trailing.
+    assert(
+        lint_function_messages(
+            "fn f(self: V) -> i64 { match (self) { A(_, _, z) => z, B => 0 } }",
+            ctor_trailing_wildcards,
+        )?.is_empty(),
+    );
+    // Already written with `..`.
+    assert(
+        lint_function_messages(
+            "fn f(self: V) -> i64 { match (self) { A(x, ..) => x, B => 0 } }",
+            ctor_trailing_wildcards,
+        )?.is_empty(),
+    );
+})
+
+# The patterns a binding takes apart: a case's slots, or any other pattern, and whatever an alias
+# takes apart.
+fn patterns(self: Binding) -> Pat[] {
+    match (self) {
+        ByCase(case_name, names) => [Ctor(case_name, bindings=names)],
+        ByPattern(pattern) => [pattern],
+        Alias(_, inner) => inner.patterns(),
+        _ => [],
+    }
+}
+
+# The hits for the arms of the `match` `self`.
+fn match_hits(self: Expr<Match>) -> LintHit[] {
+    let Match(_, arms) = self.kind;
+    arms$arm_hits().join()
+}
+
+# The hits for the arm of the `if let` `self`.
+fn if_let_hits(self: Expr<IfLet>) -> LintHit[] {
+    let IfLet(arm, ..) = self.kind;
+    arm.arm_hits()
+}
+
+# The hits for the pattern of the `let .. else` `self`, and for what its `else` takes.
+fn let_else_hits(self: Expr<LetElse>) -> LintHit[] {
+    let LetElse(arm, _, otherwise) = self.kind;
+    [..arm.arm_hits(), ..otherwise.arm_hits()]
+}
+
+# The hits for the pattern of the `let` `self`.
+fn let_hits(self: Expr<LetPattern>) -> LintHit[] {
+    let LetPattern(binding, ..) = self.kind;
+    binding.patterns()$pattern_hits(self.span).join()
+}
+
+# The hits for the pattern of the arm `self`.
+fn arm_hits(self: MatchArm) -> LintHit[] { self.pattern.pattern_hits(self.span) }
+
+# The hits for `self`, and the patterns nested in it, each blamed on `span`.
+fn pattern_hits(self: Pat, span: Span) -> LintHit[] {
+    match (self) {
+        Ctor(name, bindings, ignore_payload) => {
+            let run = bindings.reverse().count_while(|slot| slot == "_");
+            if (ignore_payload || run < 2) {
+                []
+            } else {
+                [
+                    trailing_hit(
+                        self,
+                        Ctor(name, bindings=bindings.drop_last_n(run), ignore_payload=true),
+                        run,
+                        span,
+                    ),
+                ]
+            }
+        },
+        Nested(name, args, ignore_payload) => {
+            let run = args.reverse().count_while(|slot| slot.is_case::<Wildcard>());
+            let inner = args$pattern_hits(span).join();
+            if (ignore_payload || run < 2) {
+                inner
+            } else {
+                [
+                    ..inner,
+                    trailing_hit(
+                        self,
+                        if (run == args.len()) {
+                            Ctor(name, ignore_payload=true)
+                        } else {
+                            Nested(name, args.drop_last_n(run), ignore_payload=true)
+                        },
+                        run,
+                        span,
+                    ),
+                ]
+            }
+        },
+        Tuple(patterns) | ArrayNested(patterns) => patterns$pattern_hits(span).join(),
+        Str(..) | Char(..) | Array(..) | ArrayRest(..) | Wildcard | Int(..) | Struct(..) => [],
+    }
+}
+
+# The hit for the pattern `self`, which ends in `run` unread slots that `shortened` writes as `..`.
+fn trailing_hit(self: Pat, shortened: Pat, run: u64, span: Span) -> LintHit {
+    lint_message(
+        `\`{self.pat_text()}\` ends in {run} unread slots — write \`{shortened.pat_text()}\``,
+        span=span,
+    )
+}

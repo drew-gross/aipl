@@ -50,7 +50,7 @@ pub fn match_only(self: Match(scrutinee, arms)) -> LintHit? {
     let receiver = scrutinee.receiver_text();
 
     // `[x] => some(x), _ => none`: the element or nothing.
-    if (let Call(Some, wrapped, _, _, _) = one.body.kind) {
+    if (let Call(Some, wrapped, ..) = one.body.kind) {
         let Ident(name, _) = wrapped.only()?.kind.as_case::<Ident>()?;
         if (name != binder || !rest.is_give_up()) { return none; };
         return some(unfilled(

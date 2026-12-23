@@ -991,6 +991,7 @@ impl<T: TyRepr> TPattern<T> {
             TPattern::Nested { name, args } => Pattern::Nested {
                 name: name.clone(),
                 args: args.iter().map(Self::erase).collect(),
+                ignore_payload: false,
             },
             TPattern::Int(n) => Pattern::Int(*n),
             TPattern::Bind(name) => Pattern::Bind(name.clone()),

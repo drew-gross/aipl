@@ -89,9 +89,7 @@ pub fn insert_loop_to_dict(self: Let) -> LintHit? {
         set statement = then.lone_statement()?;
     };
     let Assign(target, inserted, _) = statement.kind.as_case::<Assign>()?;
-    let Call(Builtin(InsertKey), [receiver, key, value], _, _, _) = inserted.kind else {
-        return none;
-    };
+    let Call(Builtin(InsertKey), [receiver, key, value], ..) = inserted.kind else { return none; };
     if (!target.kind.is_ident(looped.name) || !receiver.kind.is_ident(looped.name)) {
         return none;
     };

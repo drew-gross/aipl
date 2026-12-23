@@ -114,7 +114,7 @@ pub fn payload_binders(self: Pat) -> str[]? {
 # Whether `self` is a constructor pattern for the case `want`.
 pub fn names_case(self: Pat, want: str) -> bool {
     match (self) {
-        Ctor(name, _, _) => name == want,
+        Ctor(name, ..) => name == want,
         _ => false,
     }
 }
@@ -140,7 +140,7 @@ pub fn default_text(self: Expr) -> str {
 fn takes_a_method(self: Expr) -> bool {
     match (self.kind) {
         Ident(..) | Field(..) | Index(..) | Slice(..) | Try(..) => true,
-        Call(_, _, name, _, _) => !name.is_some_and(is_operator_name),
+        Call(_, _, name, ..) => !name.is_some_and(is_operator_name),
         _ => false,
     }
 }

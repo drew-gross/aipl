@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>crates/aipl-codegen/src/lint/ctor_trailing_wildcards.aipl — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1><code>crates/aipl-codegen/src/lint/ctor_trailing_wildcards.aipl</code></h1>
+
+      <div class="module-doc"><p>The <code>ctor_trailing_wildcards</code> lint:</p><pre><code>fn f(self: Call(callee, arguments, _, _, _)) -&gt; ..
+</code></pre><p>— a constructor pattern that ends in two or more slots it does not read. <code>..</code> says &quot;and the rest&quot; for them: <code>Call(callee, arguments, ..)</code> is what the pattern means, and it does not have to change when the case gains a slot at the end. A single trailing <code>_</code> is left alone, since <code>K(a, ..)</code> is no shorter than <code>K(a, _)</code>.</p><p>It reads every place a pattern is written: a parameter, a <code>match</code> arm, an <code>if let</code>, a <code>let .. else</code> and a <code>let</code> — and the patterns nested in them. The hit points at the pattern, one short span on the line the <code>#[allow]</code> would be written on; for a parameter, which carries no span of its own, at the function's body.</p></div>
+
+
+
+      <section class="group">
+        <h2 id="public">Public</h2>
+
+
+        <section class="item" id="item-ctor_trailing_wildcards">
+          <h3>
+            <a class="anchor" href="#item-ctor_trailing_wildcards">ctor_trailing_wildcards</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn ctor_trailing_wildcards(__spat$1572: Function) -&#62; LintHit[]</code></pre>
+
+          <div class="doc"><p>A hit for each constructor pattern in <code>self</code> that ends in unread slots it could write as <code>..</code>.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-patterns">
+          <h3>
+            <a class="anchor" href="#item-patterns">patterns</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn patterns(self: Binding) -&#62; Pat[]</code></pre>
+
+          <div class="doc"><p>The patterns a binding takes apart: a case's slots, or any other pattern, and whatever an alias takes apart.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-match_hits">
+          <h3>
+            <a class="anchor" href="#item-match_hits">match_hits</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn match_hits(self: Expr&#60;Match&#62;) -&#62; LintHit[]</code></pre>
+
+          <div class="doc"><p>The hits for the arms of the <code>match</code> <code>self</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-if_let_hits">
+          <h3>
+            <a class="anchor" href="#item-if_let_hits">if_let_hits</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn if_let_hits(self: Expr&#60;IfLet&#62;) -&#62; LintHit[]</code></pre>
+
+          <div class="doc"><p>The hits for the arm of the <code>if let</code> <code>self</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-let_else_hits">
+          <h3>
+            <a class="anchor" href="#item-let_else_hits">let_else_hits</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn let_else_hits(self: Expr&#60;LetElse&#62;) -&#62; LintHit[]</code></pre>
+
+          <div class="doc"><p>The hits for the pattern of the <code>let .. else</code> <code>self</code>, and for what its <code>else</code> takes.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-let_hits">
+          <h3>
+            <a class="anchor" href="#item-let_hits">let_hits</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn let_hits(self: Expr&#60;LetPattern&#62;) -&#62; LintHit[]</code></pre>
+
+          <div class="doc"><p>The hits for the pattern of the <code>let</code> <code>self</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-arm_hits">
+          <h3>
+            <a class="anchor" href="#item-arm_hits">arm_hits</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn arm_hits(self: MatchArm) -&#62; LintHit[]</code></pre>
+
+          <div class="doc"><p>The hits for the pattern of the arm <code>self</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-pattern_hits">
+          <h3>
+            <a class="anchor" href="#item-pattern_hits">pattern_hits</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn pattern_hits(self: Pat, span: Span) -&#62; LintHit[]</code></pre>
+
+          <div class="doc"><p>The hits for <code>self</code>, and the patterns nested in it, each blamed on <code>span</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-trailing_hit">
+          <h3>
+            <a class="anchor" href="#item-trailing_hit">trailing_hit</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn trailing_hit(self: Pat, shortened: Pat, run: u64, span: Span) -&#62; LintHit</code></pre>
+
+          <div class="doc"><p>The hit for the pattern <code>self</code>, which ends in <code>run</code> unread slots that <code>shortened</code> writes as <code>..</code>.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

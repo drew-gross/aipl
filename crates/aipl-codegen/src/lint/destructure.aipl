@@ -116,7 +116,16 @@ import {
     field_reads,
 } from "../expr.aipl";
 import { Function, One, Param, Signature, ordered, pattern_reads } from "../item.aipl";
-import { Array, ArrayNested, Ctor, Nested, Pat, is_binder_name, show_pat } from "../pat.aipl";
+import {
+    Array,
+    ArrayNested,
+    Ctor,
+    Nested,
+    Pat,
+    ignores_payload,
+    is_binder_name,
+    show_pat,
+} from "../pat.aipl";
 import { Named, SuperType } from "../ty.aipl";
 import { Uses, is_name, sole_fields, uses_of } from "./field_uses.aipl";
 import { LintHit, lint_function_messages, lint_message } from "./lint_hit.aipl";
@@ -146,7 +155,7 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
         ..body
             .descendants_of_kind::<IfLet>()
             $kind
-            .map(|IfLet(arm, _, _)| { arm.array_slot_hits() })
+            .map(|IfLet(arm, ..)| { arm.array_slot_hits() })
             .join(),
         ..body
             .descendants_of_kind::<LetElse>()
@@ -668,9 +677,7 @@ fn hits(self: Param, body: Expr, reads: Read[], is_receiver: bool) -> LintHit[] 
     let some(taken) = body.taken_apart(name, reads, none, some(struct_name)) else { return []; };
     match (taken) {
         Fields(..) => [lint_message(advice(Parameter(struct_name), name, taken), span=body.span)],
-        Opening(span, _, _) => [
-            lint_message(advice(Parameter(struct_name), name, taken), span=span),
-        ],
+        Opening(span, ..) => [lint_message(advice(Parameter(struct_name), name, taken), span=span)],
     }
 }
 
@@ -706,7 +713,7 @@ fn case_opening_hit(self: Param, name: str, body: Expr, is_receiver: bool) -> Li
 # The case a pattern is of, when it is one.
 fn pattern_case(self: Pat) -> str? {
     match (self) {
-        Ctor(name, _, _) | Nested(name, _) => some(name),
+        Ctor(name, ..) | Nested(name, ..) => some(name),
         _ => none,
     }
 }
@@ -784,10 +791,13 @@ fn slot_hits(
 # one use is the array pattern that opens the arm's body: `let Two(xs) = v else { .. };
 # let [a, b] = xs else { .. };` is `let Two([a, b]) = v else { .. };`.
 fn array_slot_hits(self: MatchArm) -> LintHit[] {
+    // The advice rewrites the slots in place, which a pattern reading only the leading ones
+    // would lose the end of.
+    if (self.pattern.ignores_payload()) { return []; };
     // A slot that is a bare binder name, among the shown slots of the case pattern.
     let (case_name, slots) = match (self.pattern) {
         Ctor(case_name, bindings, _) => (case_name, bindings),
-        Nested(case_name, args) => (case_name, args$show_pat()),
+        Nested(case_name, args, _) => (case_name, args$show_pat()),
         _ => {
             return [];
         },

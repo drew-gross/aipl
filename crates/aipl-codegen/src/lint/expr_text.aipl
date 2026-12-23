@@ -197,7 +197,7 @@ pub fn expr_text(self: Expr) -> str {
         lint_function_messages(
             `fn f() \{ g({src}) \}`,
             |function| {
-                let Call(_, [argument], _, _, _) = function.body.kind else { return []; };
+                let Call(_, [argument], ..) = function.body.kind else { return []; };
                 [lint_message(argument.expr_text(), span=0..0)]
             },
         )
@@ -308,10 +308,10 @@ fn is_tight(self: Expr) -> bool {
     match (self.kind) {
         Num(n) => n >= 0,
         FloatLit(text) => !text.starts_with("-"),
-        Call(_, args, name, _, _) => !name.is_some_and(
+        Call(_, args, name, ..) => !name.is_some_and(
             |text| text.is_binary_operator() && args.len() == 2 || text.is_prefix() && args.len() == 1,
         ),
-        UnresolvedCall(name, args, _, _) => !(name.is_binary_operator() && args.len() == 2 || name.is_prefix() && args.len() == 1),
+        UnresolvedCall(name, args, ..) => !(name.is_binary_operator() && args.len() == 2 || name.is_prefix() && args.len() == 1),
         Bool(..)
         | Str(..)
         | Char(..)

@@ -30,7 +30,7 @@ import { LintHit, lint_message } from "./lint_hit.aipl";
 fn is_text_literal(self: Expr) -> bool {
     match (self.kind) {
         Str(..) => true,
-        Call(callee, _, _, _, _) => callee == TemplateConcat,
+        Call(callee, ..) => callee == TemplateConcat,
         _ => false,
     }
 }

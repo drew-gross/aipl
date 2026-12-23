@@ -790,6 +790,7 @@ fn pattern(v: &FfiValue) -> R<ast::Pattern> {
         "Nested" => ast::Pattern::Nested {
             name: text(at(payload, 0, case)?)?,
             args: each(at(payload, 1, case)?, pattern)?,
+            ignore_payload: flag(at(payload, 2, case)?)?,
         },
         "Int" => ast::Pattern::Int(int(at(payload, 0, case)?)?),
         other => return Err(unknown("Pat", other)),

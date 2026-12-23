@@ -1,0 +1,37 @@
+# `Case(a, b, ..)` names the leading slots of a case and leaves the rest unread.
+
+import { equal as ==, wrapping_add as + } from builtins;
+
+variant Shape = Rect(i64, i64, i64) | Dot(i64) | Empty
+
+fn width(self: Shape) -> i64 {
+    match (self) {
+        Rect(w, ..) => w,
+        Dot(..) => 1,
+        Empty => 0,
+    }
+}.test({
+    assert(Rect(3, 4, 5).width() == 3);
+    assert(Dot(9).width() == 1);
+    assert(Empty.width() == 0);
+})
+
+# A `let .. else` reads the leading slots the same way, and a slot may be a pattern of its own.
+fn first_two(self: Shape) -> i64 {
+    let Rect(w, h, ..) = self else { return 0; };
+    w + h
+}.test({
+    assert(Rect(3, 4, 5).first_two() == 7);
+    assert(Empty.first_two() == 0);
+})
+
+fn only_if_flat(self: Shape?) -> i64 {
+    match (self) {
+        some(Rect(0, ..)) => 0,
+        _ => 1,
+    }
+}.test({
+    assert(some(Rect(0, 1, 2)).only_if_flat() == 0);
+    assert(some(Rect(1, 1, 2)).only_if_flat() == 1);
+    assert(none.only_if_flat() == 1);
+})

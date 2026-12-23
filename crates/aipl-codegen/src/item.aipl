@@ -404,8 +404,8 @@ pub fn is_const_literal(self: Expr) -> bool {
         // Only a *literal* receiver qualifies: `xs.to_set()` over a binding is a computation like any
         // other. The call is named by the builtin's canonical name once its file's names are
         // resolved, and tagged with the builtin before then.
-        UnresolvedCall("__builtin_to_set", [argument], _, _)
-        | Call(Builtin(ToSet), [argument], _, _, _) => (matches (argument.kind) { Str(..) }),
+        UnresolvedCall("__builtin_to_set", [argument], ..)
+        | Call(Builtin(ToSet), [argument], ..) => (matches (argument.kind) { Str(..) }),
         _ => false,
     }
 }.test({
@@ -649,33 +649,33 @@ pub fn names_in(self: Expr) -> #{str} {
 pub fn own_names(self: Expr) -> #{str} {
     match (self.kind) {
         Ident(name, _) | UnresolvedName(name) | ExprKind.Construct(name, _) => #{name},
-        Call(_, _, name, _, _) => name.map(|text| #{text}).value_or(#{}),
-        UnresolvedCall(name, _, _, _) => #{name},
+        Call(_, _, name, ..) => name.map(|text| #{text}).value_or(#{}),
+        UnresolvedCall(name, ..) => #{name},
         // A shim's name and bindings all name functions.
         Shim(effect, bindings, _) => #{effect, ..bindings$to_set().union_all()},
         // A provider shim names the provider function it calls.
-        ProviderShim(provider, _, _) => #{provider},
+        ProviderShim(provider, ..) => #{provider},
         // A projection's method is a call of it.
-        Projection(_, name, args, type_args, _, _) => if (args.is_some()) {
+        Projection(_, name, args, type_args, ..) => if (args.is_some()) {
             #{name, ..type_args$ty_names().union_all()}
         } else {
             #{}
         },
-        Let(_, ty, _, _, _) => ty.optional_ty_names(),
-        Lambda(params, _, _) => #{
+        Let(_, ty, ..) => ty.optional_ty_names(),
+        Lambda(params, ..) => #{
             ..params$ty$optional_ty_names().union_all(),
             ..params$binding$destructure_names().union_all(),
         },
         Match(_, arms) | Matches(_, arms) => arms$pattern$ctor_names().union_all(),
         // `if (let P = e)` is one arm without the `match`; its pattern names a
         // constructor just as an arm's does.
-        IfLet(arm, _, _) => arm.pattern.ctor_names(),
+        IfLet(arm, ..) => arm.pattern.ctor_names(),
         LetElse(arm, _, otherwise) => #{
             ..arm.pattern.ctor_names(),
             ..otherwise.pattern.ctor_names(),
         },
         // A destructuring `let` or `for` names the struct or case it takes apart.
-        LetPattern(binding, _, _) | ForPattern(binding, _, _, _) => binding.destructure_names(),
+        LetPattern(binding, ..) | ForPattern(binding, ..) => binding.destructure_names(),
         Num(..)
         | FloatLit(..)
         | Bool(..)
@@ -711,7 +711,7 @@ pub fn destructure_names(self: Binding) -> #{str} {
     match (self) {
         Name(..) | ByTuple(..) => #{},
         ByCase(case_name, _) => path_names(case_name),
-        ByStruct(struct_name, _, _) => #{struct_name},
+        ByStruct(struct_name, ..) => #{struct_name},
         ByPattern(pattern) => pattern.ctor_names(),
         Alias(_, inner) => inner.destructure_names(),
     }
@@ -728,9 +728,9 @@ pub fn destructure_names(self: Binding) -> #{str} {
 # are also expression cases here.
 pub fn ctor_names(self: Pat) -> #{str} {
     match (self) {
-        Pat.Ctor(name, _, _) => path_names(name),
-        Pat.Nested(name, args) => #{..path_names(name), ..args$ctor_names().union_all()},
-        Pat.Struct(name, _, _) => #{name},
+        Pat.Ctor(name, ..) => path_names(name),
+        Pat.Nested(name, args, _) => #{..path_names(name), ..args$ctor_names().union_all()},
+        Pat.Struct(name, ..) => #{name},
         Pat.ArrayNested(patterns) | Pat.Tuple(patterns) => patterns$ctor_names().union_all(),
         Pat.Str(..)
         | Pat.Char(..)
@@ -781,7 +781,7 @@ pub fn ty_names(self: SuperType) -> #{str} {
         TypeVar(..) | TyUnit | Primitive(..) | Any => #{},
         Generic(base, args) => #{base, ..args$ty_names().union_all()},
         Dict(a, b) | Result(a, b) => #{..a.ty_names(), ..b.ty_names()},
-        TyFn(params, ret, _, _) => #{..params$ty_names().union_all(), ..ret.ty_names()},
+        TyFn(params, ret, ..) => #{..params$ty_names().union_all(), ..ret.ty_names()},
         TyTuple(elements) => elements$ty_names().union_all(),
     }
 }.test({

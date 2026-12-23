@@ -31,6 +31,7 @@ import { constant_alias } from "./constant_alias.aipl";
 import { constant_name } from "./constant_name.aipl";
 import { constant_needs_type } from "./constant_needs_type.aipl";
 import { continue_guard_filter } from "./continue_guard_filter.aipl";
+import { ctor_trailing_wildcards } from "./ctor_trailing_wildcards.aipl";
 import { destructure } from "./destructure.aipl";
 import { duplicate_import_source } from "./duplicate_import_source.aipl";
 import { extend_loop_map_join } from "./extend_loop_map_join.aipl";
@@ -128,6 +129,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "destructure", run: OfFunction(destructure) },
         Lint { name: "unused_binding", run: OfFunction(unused_binding) },
         Lint { name: "constant_alias", run: OfFunction(constant_alias) },
+        Lint { name: "ctor_trailing_wildcards", run: OfFunction(ctor_trailing_wildcards) },
         Lint { name: "fn_body_type_stutter", run: OfFunction(fn_body_type_stutter) },
         Lint { name: "match_is_some_and", run: OfMatch(match_is_some_and) },
         Lint { name: "match_value_or", run: OfMatch(match_value_or) },

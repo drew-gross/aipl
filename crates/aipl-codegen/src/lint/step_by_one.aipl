@@ -81,7 +81,7 @@ pub fn step_by_one(self: Assign(target, value, _)) -> LintHit? {
 
     // An operator use is a call of the builtin, whatever the file calls it: `+` and `+=` want
     // different advice and are told apart by their tags.
-    let Call(callee, [left, right], _, _, _) = value.kind else { return none; };
+    let Call(callee, [left, right], ..) = value.kind else { return none; };
     let Step { builtin, adds, commutative } = callee.builtin_tag()?.step_of()?;
     let stepped = if (left.is_same_place(target)) {
         right.is_one()

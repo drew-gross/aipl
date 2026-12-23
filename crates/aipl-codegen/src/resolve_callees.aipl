@@ -212,7 +212,7 @@ pub fn callees_called(self: Item[]) -> Callee[] {
         $descendants_of_kind::<Call>()
         .join()
         .map(|call| {
-            let Call(callee, _, _, _, _) = call.kind;
+            let Call(callee, ..) = call.kind;
             callee
         })
 }
@@ -280,9 +280,9 @@ pub fn resolved_with_builtins(self: Expr, names: str[]) -> ResolvedExpr {
     self.resolved(imported, #{})
 }.test({
     let block = lower_aipl_block_surface("{ len(x) }")?;
-    let Call(callee, _, _, _, _) = block.resolved_with_builtins(["len"]).kind.as_case::<Call>()?;
+    let Call(callee, ..) = block.resolved_with_builtins(["len"]).kind.as_case::<Call>()?;
     assert(callee == Builtin(Len));
-    let Call(other, _, _, _, _) = block.resolved_with_builtins([]).kind.as_case::<Call>()?;
+    let Call(other, ..) = block.resolved_with_builtins([]).kind.as_case::<Call>()?;
     assert(other == User("len", false));
 })
 

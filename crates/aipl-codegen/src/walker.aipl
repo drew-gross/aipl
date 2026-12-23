@@ -608,7 +608,7 @@ fn fmt_kind(k: AiplTok) -> FmtKind {
         True | False | None => Constant,
         Name(n) => if (is_builtin_type_name(n)) { BuiltinType } else { Ident },
         IntLit(_) | FloatLit(_) => Num,
-        StrLit(_, _) => StrTok,
+        StrLit(..) => StrTok,
         CharTok(_) => CharTok,
         EqEq | Ne | Arrow | FatArrow | AndAnd | OrOr | Pipe | DotDot => Op,
         PlusPlus | MinusMinus | Eq | Lt | Le | Gt | Ge | Bang => Op,
@@ -685,7 +685,7 @@ fn without_trailing_break(self: Doc) -> Doc {
         Prose(..) => self,
         IfBroken(_) => self,
         Indent(_) => self,
-        Group(_, _) => self,
+        Group(..) => self,
         Line | SoftLine | HardLine | BlankLine | BreakParent => self,
     }
 }
@@ -2900,6 +2900,9 @@ fn pattern(self: W) -> WDoc!FmtError {
             .pattern()
             .rendered(100)? == "[P { x, y as b }, n]",
     );
+    // A constructor's trailing `..` is one more element of its flat list.
+    assert(walker_of("A ( x , .. ) =")?.pattern().rendered(100)? == "A(x, ..)");
+    assert(walker_of("A ( some ( x ) , .. ) =")?.pattern().rendered(100)? == "A(some(x), ..)");
 })
 
 # `(a, b, c)` on one line, whatever the width: the parenthesized lists whose

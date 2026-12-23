@@ -62,6 +62,7 @@ import {
     count,
     count_while,
     drop_first,
+    drop_last,
     drop_n,
     equal as ==,
     equal,
@@ -2922,7 +2923,7 @@ fn let_else_error(
 # Whether `self` is a pattern of the case `name` that takes its payload apart.
 fn is_case_of(self: Pat, name: str) -> bool {
     match (self) {
-        PatCtor(case_name, _, _) | PatNested(case_name, _) => case_name == name,
+        PatCtor(case_name, ..) | PatNested(case_name, ..) => case_name == name,
         _ => false,
     }
 }
@@ -3407,7 +3408,7 @@ fn is_plain_elem(self: Pat) -> bool {
 # path.
 fn plain_element(self: Pat, span: Span) -> PatElement {
     let kind = match (self) {
-        Ctor(name, _, _) => ElementKind.Binder(name),
+        Ctor(name, ..) => ElementKind.Binder(name),
         Wildcard => ElementKind.Binder("_"),
         Str(s) => ElementKind.Text(s),
         Char(c) => ElementKind.Letter(c),
@@ -3538,7 +3539,7 @@ fn as_pat(self: Ast) -> Pat!ParseError {
     if (let APat(pat) = self) { return ok(pat); };
     if (let ARest(at) = self) {
         return err(ParseError {
-            message: "`..` is only allowed as the last element of an array pattern, as in `[a, ..]`",
+            message: "`..` is only allowed as the last element of an array pattern or a constructor's slots, as in `[a, ..]` or `A(a, ..)`",
             span: at,
         });
     };
@@ -3557,14 +3558,19 @@ fn qualified_name(toks: str[], head: str) -> str {
 }
 
 # `ctor_payload` — `Ctor(p, q)` matches each slot against a pattern, `Ctor(..)`
-# says the case carries a payload this arm does not read. The `..` alternative
-# has no child and is read off this node's own token; the other's slots are its
-# `pattern` children.
+# says the case carries a payload this arm does not read, and `Ctor(p, ..)` reads the
+# leading slots only. The bare `..` alternative has no child and is read off this
+# node's own token; the other's slots are its `pattern` children, the last of which
+# is a `..` (the pattern list's own trailing rest) for the third form.
 fn lower_ctor_payload(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let no_slots: Pat[] = [];
     match (node.own_texts(src)) {
         ["..", ..] => ok(APayload(no_slots, true)),
-        _ => ok(APayload(kids.try_map(as_pat)?, false)),
+        _ => {
+            let rest = kids.last().is_some_and(is_rest);
+            let slots = if (rest) { kids.drop_last() } else { kids };
+            ok(APayload(slots.try_map(as_pat)?, rest))
+        },
     }
 }
 
@@ -3619,8 +3625,10 @@ fn lower_pattern(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             };
             let payload = kids.kid(0)?;
             if (let APayload(slots, ignore_payload) = payload) {
-                if (ignore_payload) { return ok(APat(PatCtor(name, ignore_payload=true))); };
-                return ok(APat(nested_or_ctor(name, slots)));
+                if (ignore_payload && slots.is_empty()) {
+                    return ok(APat(PatCtor(name, ignore_payload=true)));
+                };
+                return ok(APat(nested_or_ctor(name, slots, ignore_payload=ignore_payload)));
             };
             err(wrong_kind("a constructor payload", payload))
         },
@@ -4151,8 +4159,8 @@ fn case_pattern(
     let APayload(slots, ignore_payload) = payload else {
         return err(wrong_kind("a constructor payload", payload));
     };
-    if (ignore_payload) { return ok(PatCtor(case_name, ignore_payload=true)); };
-    ok(nested_or_ctor(case_name, slots))
+    if (ignore_payload && slots.is_empty()) { return ok(PatCtor(case_name, ignore_payload=true)); };
+    ok(nested_or_ctor(case_name, slots, ignore_payload=ignore_payload))
 }
 
 # A binding written with a type or case name: what it binds, the name of the type or
@@ -5444,18 +5452,28 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
     assert(
         expr_dump(
             "match (xs) { [a, .., b] => a, _ => 0 }",
-        ) == "error: `..` is only allowed as the last element of an array pattern, as in `[a, ..]`",
+        ) == "error: `..` is only allowed as the last element of an array pattern or a constructor's slots, as in `[a, ..]` or `A(a, ..)`",
     );
     assert(
         expr_dump(
             "match (xs) { [some(a), ..] => a, _ => 0 }",
         ) == "error: an array pattern ending in `..` holds only names, `_` and literals",
     );
+    // A constructor reads its leading slots with a trailing `..`, plain or nested.
+    assert(
+        expr_dump("match (v) { A(x, ..) => x, _ => 0 }") == "match (v) { A(x, ..) => x, _ => 0 }",
+    );
     assert(
         expr_dump(
-            "match (v) { A(x, ..) => x, _ => 0 }",
-        ) == "error: `..` is only allowed as the last element of an array pattern, as in `[a, ..]`",
+            "match (v) { A(some(x), ..) => x, _ => 0 }",
+        ) == "match (v) { A(some(x), ..) => x, _ => 0 }",
     );
+    assert(
+        expr_dump(
+            "match (v) { A(x, .., y) => x, _ => 0 }",
+        ) == "error: `..` is only allowed as the last element of an array pattern or a constructor's slots, as in `[a, ..]` or `A(a, ..)`",
+    );
+    assert(expr_dump("match (v) { A(.., x) => x, _ => 0 }") == "error: expected `)`, found `,`");
     assert(expr_dump("""match (s) { "a" => 1, _ => 0 }""") == """match (s) { "a" => 1, _ => 0 }""");
 
     // Alternatives that disagree about what they bind are refused here rather
