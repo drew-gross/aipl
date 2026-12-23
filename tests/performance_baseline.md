@@ -23,7 +23,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | crates/aipl-codegen/src/is_binary_operator | 249 | 229840 | 131544 | 2373625 | 189036 |
 | crates/aipl-codegen/src/is_operator_name | 247 | 226432 | 73480 | 2349642 | 191184 |
 | crates/aipl-codegen/src/is_step_or_compound_operator | 249 | 229480 | 67680 | 2336899 | 185640 |
-| crates/aipl-codegen/src/pipeline_benchmarks | 83087 | 17843753 | 1197865 | 72089425 | 2798900 |
+| crates/aipl-codegen/src/pipeline_benchmarks | 82051 | 11333529 | 1197865 | 72052777 | 2797292 |
 | crates/aipl-mono/src/builtin_measure | 0 | 0 | 0 | 86 | 384 |
 | crates/aipl-mono/src/builtin_parse_json | 2711 | 297634 | 23887 | 1856399 | 270156 |
 | crates/aipl-mono/src/builtin_tabulate | 117 | 8021 | 1578 | 23704 | 19588 |
@@ -77,6 +77,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/inline_inspected | 12 | 842 | 764 | 680 | 5412 |
 | tests/cases/optimizations/inline_loop_shaped | 0 | 0 | 0 | 353 | 816 |
 | tests/cases/optimizations/inline_mutating_method | 11 | 298 | 298 | 1192 | 3976 |
+| tests/cases/optimizations/inlined_accumulator_push | 0 | 0 | 0 | 2 | 28 |
 | tests/cases/optimizations/inspect_only_args | 1 | 21 | 21 | 1487 | 1644 |
 | tests/cases/optimizations/is_empty_keeps_push_in_place | 0 | 0 | 0 | 2 | 28 |
 | tests/cases/optimizations/join_emptiness_fusion | 52 | 3702 | 3414 | 8105 | 27868 |

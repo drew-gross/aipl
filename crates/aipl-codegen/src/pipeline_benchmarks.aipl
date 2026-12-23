@@ -68,11 +68,11 @@ pub fn sample_program(functions: u64) -> str {
     assert(parse_large.bytes_allocated <= 4 * parse_small.bytes_allocated);
     assert(parse_large.peak_live_bytes <= 4 * parse_small.peak_live_bytes);
 
-    // Formatting makes no claim about the bytes it allocates: they grow faster than the source does.
     let format_small = measure("format 25 functions", small, format);
     let format_large = measure("format 100 functions", large, format);
     assert(format_large.instructions <= 4 * format_small.instructions);
     assert(format_large.allocations <= 4 * format_small.allocations);
+    assert(format_large.bytes_allocated <= 4 * format_small.bytes_allocated);
     assert(format_large.peak_live_bytes <= 4 * format_small.peak_live_bytes);
 
     let lint_small = measure("lint 25 functions", small, lint_str);

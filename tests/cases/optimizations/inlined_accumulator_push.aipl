@@ -1,0 +1,31 @@
+import {
+    less_than as <,
+    less_than_or_equal as <=,
+    measure,
+    push,
+    wrapping_increment as ++,
+    wrapping_mul as *,
+} from builtins;
+
+# Collects `0..count` onto `acc`, which a caller starts empty. The function is called from one
+# place, so the optimizer expands it there, and `acc` then starts a `mut` binding as a local
+# rather than as a parameter.
+fn collected(count: u64, acc: u64[]) -> u64[] {
+    mut out = acc;
+    mut next: u64 = 0;
+    while (next < count) {
+        set out.push(next);
+        set next++;
+    }
+    out
+}
+
+fn gathered(count: u64) -> u64[] { collected(count, []) }
+
+benchmark({
+    // Every push goes into the accumulator's own block, so four times the elements allocate no
+    // more than four times the bytes. A push that copied the array would allocate quadratically.
+    let few = measure("100 elements", 100, gathered);
+    let many = measure("400 elements", 400, gathered);
+    assert(many.bytes_allocated <= 4 * few.bytes_allocated);
+})

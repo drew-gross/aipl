@@ -395,6 +395,34 @@ fn replace_call(
     });
 }
 
+/// How many times `e` reads the binding `name`.
+fn count_reads(e: &P, name: &str) -> usize {
+    let mut reads = usize::from(matches!(&e.kind, TExprKind::Ident(n) if n == name));
+    any_child(e, |child| {
+        reads += count_reads(child, name);
+        false
+    });
+    reads
+}
+
+/// Replaces the read of `name` that initializes a `mut` binding in `e` with `value`, and says
+/// whether there was one. `name` is read nowhere else, so nothing is left referring to it.
+fn forward_into_mut_initializer(e: &mut P, name: &str, value: &P) -> bool {
+    if let TExprKind::Let(_, init, _, true) = &mut e.kind {
+        if matches!(&init.kind, TExprKind::Ident(n) if n == name) {
+            **init = value.clone();
+            return true;
+        }
+    }
+    let mut forwarded = false;
+    each_child_mut(e, &mut |child| {
+        if !forwarded {
+            forwarded = forward_into_mut_initializer(child, name, value);
+        }
+    });
+    forwarded
+}
+
 /// The expansion of `at`, a call whose arguments are `args`: each (freshly renamed) parameter bound
 /// to its argument around `fbody`.
 fn build_inlined(fparams: &[Param], fbody: &P, args: &[P], at: &P, names: &mut Names) -> P {
@@ -417,6 +445,16 @@ fn build_inlined(fparams: &[Param], fbody: &P, args: &[P], at: &P, names: &mut N
         expr = made(TExprKind::Seq(Box::new(expr), Box::new(receiver)), ty);
     }
     for ((fp, p), arg) in fresh.iter().zip(fparams).zip(args).rev() {
+        // An empty array handed to a parameter the body reads once, to start a `mut` binding (an
+        // accumulator), is written there instead of through a `let`: codegen takes `mut a = []` as
+        // a fresh, unaliased array it may push into in place, and `mut a = $inl_a` it cannot.
+        if !p.mutable
+            && matches!(&arg.kind, TExprKind::ArrayLit(elements) if elements.is_empty())
+            && count_reads(&expr, fp) == 1
+            && forward_into_mut_initializer(&mut expr, fp, arg)
+        {
+            continue;
+        }
         let ty = expr.ty.clone();
         let (init, body) = (Box::new(arg.clone()), Box::new(expr));
         let kind = if p.mutable {
