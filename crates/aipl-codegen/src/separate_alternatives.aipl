@@ -11,7 +11,6 @@
 # it that an outer arm makes is renamed again as a whole, under the outer arm's own prefix.
 
 import {
-    contains,
     equal as ==,
     filter,
     is_some,
@@ -86,7 +85,7 @@ import {
 import { DeclaredItem, Import, map_roots, show_item } from "./item.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { pat_bindings, renamed_bindings } from "./pat.aipl";
-import { has, to_set, union } from sets;
+import { has, insert, to_set, union } from sets;
 
 # The name a function's shim gives a closure it binds, which a pass finds by this prefix and so
 # every renamed form of it keeps.
@@ -152,16 +151,16 @@ fn separated(self: Expr) -> Expr {
 # `self`, the arms after the first with a body like an earlier one's renamed apart. An arm is
 # compared with the earlier ones as they now are, renamed or not.
 fn separated_arms(self: MatchArm[], at: u64) -> MatchArm[] {
-    mut shown: str[] = [];
+    mut shown: #{str} = #{};
     mut out: MatchArm[] = [];
     for (let place, arm : self) {
         let text = arm.body.show_expr();
-        if (shown.contains(text)) {
+        if (shown.has(text)) {
             let own = arm.renamed_arm(`$alt{at}_{place}_`, #{});
-            set shown.push(own.body.show_expr());
+            set shown.insert(own.body.show_expr());
             set out.push(own);
         } else {
-            set shown.push(text);
+            set shown.insert(text);
             set out.push(arm);
         };
     }

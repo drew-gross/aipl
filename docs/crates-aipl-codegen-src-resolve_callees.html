@@ -454,7 +454,7 @@
             <a class="anchor" href="#item-callee_of">callee_of</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn callee_of(name: str, imported: #{str: Callee}, locals: str[]) -&#62; Callee</code></pre>
+          <pre class="signature"><code>fn callee_of(name: str, imported: #{str: Callee}, locals: #{str}) -&#62; Callee</code></pre>
 
           <div class="doc"><p>What the call to <code>name</code> is to.</p></div>
 
@@ -471,7 +471,7 @@
 
             </li>
 
-            <li><code>locals: str[]</code>
+            <li><code>locals: #{str}</code>
 
               <div class="doc"><p>The names in scope that hold a value.</p></div>
 
@@ -489,7 +489,7 @@
             <a class="anchor" href="#item-resolved">resolved</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn resolved(self: Expr, imported: #{str: Callee}, locals: str[]) -&#62; ResolvedExpr</code></pre>
+          <pre class="signature"><code>fn resolved(self: Expr, imported: #{str: Callee}, locals: #{str}) -&#62; ResolvedExpr</code></pre>
 
           <div class="doc"><p><code>self</code> with every call resolved.</p></div>
 
@@ -506,7 +506,7 @@
 
             </li>
 
-            <li><code>locals: str[]</code>
+            <li><code>locals: #{str}</code>
 
               <div class="doc"><p>The names in scope that hold a value; each hides an import of its name.</p></div>
 
@@ -524,7 +524,7 @@
             <a class="anchor" href="#item-resolved_kind">resolved_kind</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: str[]) -&#62; ResolvedKind</code></pre>
+          <pre class="signature"><code>fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: #{str}) -&#62; ResolvedKind</code></pre>
 
           <div class="doc"><p><code>self</code> with every call under it resolved. A name is hidden by the binders in scope, which a construct that binds adds for the part it binds over.</p></div>
 
@@ -584,7 +584,7 @@
             <a class="anchor" href="#item-resolved_init">resolved_init</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn resolved_init(self: FieldInit, imported: #{str: Callee}, locals: str[]) -&#62; ResolvedFieldInit</code></pre>
+          <pre class="signature"><code>fn resolved_init(self: FieldInit, imported: #{str: Callee}, locals: #{str}) -&#62; ResolvedFieldInit</code></pre>
 
           <div class="doc"><p><code>self</code> with its value resolved.</p></div>
 
@@ -599,7 +599,7 @@
             <a class="anchor" href="#item-resolved_arm">resolved_arm</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn resolved_arm(self: MatchArm, imported: #{str: Callee}, locals: str[]) -&#62; ResolvedMatchArm</code></pre>
+          <pre class="signature"><code>fn resolved_arm(self: MatchArm, imported: #{str: Callee}, locals: #{str}) -&#62; ResolvedMatchArm</code></pre>
 
           <div class="doc"><p><code>self</code> with its body resolved where the names its pattern binds are in scope.</p></div>
 

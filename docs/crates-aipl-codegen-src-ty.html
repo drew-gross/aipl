@@ -243,7 +243,7 @@
             <a class="anchor" href="#item-promoted">promoted</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn promoted(self: SuperType, vars: str[]) -&#62; ResolvedType</code></pre>
+          <pre class="signature"><code>pub fn promoted(self: SuperType, vars: #{str}) -&#62; ResolvedType</code></pre>
 
           <div class="doc"><p><code>self</code> with each <code>Named</code> made a <code>TypeVar</code> when its name is one of <code>vars</code> and a <code>Declared</code> otherwise, at any depth. A declared type parameter shadows a type of the same name, so the decision is by name alone, and a type that is already a <code>TypeVar</code> or a <code>Declared</code> is kept. Whether a <code>Declared</code> names anything is not decided here.</p></div>
 

@@ -137,6 +137,7 @@ import {
 } from "./item.aipl";
 import { operator_named_forms, operator_spellings } from "./operator_named_forms.aipl";
 import { pat_bindings } from "./pat.aipl";
+import { has, to_set } from sets;
 
 # The tree the lints are handed: a program whose every call says what it is to.
 pub variant ResolvedProgram = Program without (UnresolvedName, UnresolvedCall) throughout
@@ -276,7 +277,7 @@ pub fn resolve_with_every_builtin(self: Program) -> ResolvedProgram {
 # has nothing else in scope: what a test of a helper over a bare block needs.
 pub fn resolved_with_builtins(self: Expr, names: str[]) -> ResolvedExpr {
     let imported = names.map(entry)$imported_pair("builtins", false).collect_some().to_dict();
-    self.resolved(imported, [])
+    self.resolved(imported, #{})
 }.test({
     let block = lower_aipl_block_surface("{ len(x) }")?;
     let Call(callee, _, _, _) = block.resolved_with_builtins(["len"]).kind.as_case::<Call>()?;
@@ -344,7 +345,7 @@ fn resolved_item(self: Item, imported: #{str: Callee}) -> ResolvedItem {
         LoweredFn(f) => LoweredFn(f.resolved_function(imported)),
         Struct(s) => Struct(StructDecl { ..s, fields: s.fields$resolved_field(imported) }),
         Variant(v) => Variant(VariantDecl { ..v, cases: v.cases$resolved_case(imported) }),
-        Const(c) => Const(ConstDecl { ..c, value: c.value.resolved(imported, []) }),
+        Const(c) => Const(ConstDecl { ..c, value: c.value.resolved(imported, #{}) }),
         Refinement(r) => Refinement(r),
         Import(i) => Import(i),
     }
@@ -360,16 +361,19 @@ fn resolved_function(self: Function, imported: #{str: Callee}) -> ResolvedFuncti
                 keywords: self.sig.params.keywords$resolved_param(imported),
             },
         },
-        body: self.body.resolved(imported, self.sig.params.ordered()$binding.map(binders).join()),
+        body: self.body.resolved(
+            imported,
+            self.sig.params.ordered()$binding.map(binders).join().to_set(),
+        ),
     }
 }
 
 fn resolved_param(self: Param, imported: #{str: Callee}) -> ResolvedParam {
-    Param { ..self, default: self.default$resolved(imported, []) }
+    Param { ..self, default: self.default$resolved(imported, #{}) }
 }
 
 fn resolved_field(self: FieldDecl, imported: #{str: Callee}) -> ResolvedFieldDecl {
-    FieldDecl { ..self, default: self.default$resolved(imported, []) }
+    FieldDecl { ..self, default: self.default$resolved(imported, #{}) }
 }
 
 fn resolved_case(self: VariantCase, imported: #{str: Callee}) -> ResolvedVariantCase {
@@ -377,7 +381,7 @@ fn resolved_case(self: VariantCase, imported: #{str: Callee}) -> ResolvedVariant
 }
 
 fn resolved_slot(self: CaseParam, imported: #{str: Callee}) -> ResolvedCaseParam {
-    CaseParam { ..self, default: self.default$resolved(imported, []) }
+    CaseParam { ..self, default: self.default$resolved(imported, #{}) }
 }
 
 # The callee a name the language reserves stands for, or none for any other name.
@@ -401,9 +405,9 @@ fn callee_of(
     # The names imported, and what each is.
     imported: #{str: Callee},
     # The names in scope that hold a value.
-    locals: str[],
+    locals: #{str},
 ) -> Callee {
-    if (locals.contains(name)) {
+    if (locals.has(name)) {
         Local(name)
     } else if (let some(found) = imported.get(name)) {
         found
@@ -418,7 +422,7 @@ fn resolved(
     # The names imported, and what each is.
     imported: #{str: Callee},
     # The names in scope that hold a value; each hides an import of its name.
-    locals: str[],
+    locals: #{str},
 ) -> ResolvedExpr {
     let Expr { span, value_span, name_span, source, written } = self;
     Expr {
@@ -433,7 +437,7 @@ fn resolved(
 
 # `self` with every call under it resolved. A name is hidden by the binders in scope, which a
 # construct that binds adds for the part it binds over.
-fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: str[]) -> ResolvedKind {
+fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: #{str}) -> ResolvedKind {
     match (self) {
         Num(n) => Num(n),
         FloatLit(text) => FloatLit(text),
@@ -467,7 +471,7 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: str[]) -> Res
             name,
             ty,
             value.resolved(imported, locals),
-            body.resolved(imported, [..locals, name]),
+            body.resolved(imported, #{..locals, name}),
             mutable=mutable,
         ),
         Assign(lhs, value, body) => Assign(
@@ -478,7 +482,7 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: str[]) -> Res
         For(name, iterable, body, index) => For(
             name,
             iterable.resolved(imported, locals),
-            body.resolved(imported, [..locals, name, ..index.bound()]),
+            body.resolved(imported, #{..locals, name, ..index.bound()}),
             index=index,
         ),
         While(cond, body) => While(
@@ -527,11 +531,11 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: str[]) -> Res
                 params,
                 body.resolved(
                     imported,
-                    [
+                    #{
                         ..locals,
                         ..params$binding.map(binders).join(),
                         ..written.filter(|c| c.init.is_some())$name,
-                    ],
+                    },
                 ),
                 captures=captures,
             )
@@ -542,7 +546,7 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: str[]) -> Res
         LetPattern(binding, value, body) => LetPattern(
             binding,
             value.resolved(imported, locals),
-            body.resolved(imported, [..locals, ..binding.binders()]),
+            body.resolved(imported, #{..locals, ..binding.binders()}),
         ),
         Interpolation(value) => Interpolation(value.resolved(imported, locals)),
         Continue => Continue,
@@ -569,7 +573,7 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: str[]) -> Res
         ForPattern(binding, iterable, body, index) => ForPattern(
             binding,
             iterable.resolved(imported, locals),
-            body.resolved(imported, [..locals, ..binding.binders(), ..index.bound()]),
+            body.resolved(imported, #{..locals, ..binding.binders(), ..index.bound()}),
             index=index,
         ),
     }
@@ -583,14 +587,14 @@ variant ResolvedFieldInit = FieldInit without (UnresolvedName, UnresolvedCall) t
 variant ResolvedMatchArm = MatchArm without (UnresolvedName, UnresolvedCall) throughout
 
 # `self` with its value resolved.
-fn resolved_init(self: FieldInit, imported: #{str: Callee}, locals: str[]) -> ResolvedFieldInit {
+fn resolved_init(self: FieldInit, imported: #{str: Callee}, locals: #{str}) -> ResolvedFieldInit {
     FieldInit { ..self, value: self.value.resolved(imported, locals) }
 }
 
 # `self` with its body resolved where the names its pattern binds are in scope.
-fn resolved_arm(self: MatchArm, imported: #{str: Callee}, locals: str[]) -> ResolvedMatchArm {
+fn resolved_arm(self: MatchArm, imported: #{str: Callee}, locals: #{str}) -> ResolvedMatchArm {
     MatchArm {
         ..self,
-        body: self.body.resolved(imported, [..locals, ..self.pattern.pat_bindings()]),
+        body: self.body.resolved(imported, #{..locals, ..self.pattern.pat_bindings()}),
     }
 }

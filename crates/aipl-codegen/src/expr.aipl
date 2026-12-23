@@ -1405,7 +1405,7 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
 # `self` and every expression under it with each written type name decided, in the annotations a
 # body holds: a `let` or `mut` binding's and a lambda parameter's. The names in `vars` are the
 # declared type parameters; any other is a reference to a declared type.
-pub fn promoted_annotations(self: Expr, vars: str[]) -> Expr {
+pub fn promoted_annotations(self: Expr, vars: #{str}) -> Expr {
     let kind = match (self.kind) {
         Let(name, ty, value, body, mutable) => Let(
             name,
@@ -1423,7 +1423,7 @@ pub fn promoted_annotations(self: Expr, vars: str[]) -> Expr {
     };
     Expr { ..self, kind }.map_subexprs(|child| child.promoted_annotations(vars))
 }.test({
-    let vars = ["T"];
+    let vars = #{"T"};
     let annotated = expr(Let("x", some(Array(Named("T"))), ident("a"), ident("b")));
     assert(
         annotated.promoted_annotations(vars).show_expr() == show_expr(expr(Let(
@@ -1451,7 +1451,7 @@ pub fn promoted_annotations(self: Expr, vars: str[]) -> Expr {
         ))),
     );
     // A name that is not declared is left alone.
-    assert(annotated.promoted_annotations(["U"]).show_expr() == annotated.show_expr());
+    assert(annotated.promoted_annotations(#{"U"}).show_expr() == annotated.show_expr());
 })
 
 # A field read off a plain name: `base.field`.

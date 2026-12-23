@@ -1,8 +1,9 @@
 # `aipl_syntax::ast::Type` as AIPL declares it. One of the files the AST is
 # declared across; see `ast.aipl`.
 
-import { contains, equal as ==, join, map } from builtins;
+import { equal as ==, join, map } from builtins;
 import { I64, Prim, Str, prim_name } from "./prim.aipl";
+import { has } from sets;
 
 # `aipl_syntax::ast::Type`, less the four checker sentinels (see the header).
 #
@@ -127,9 +128,9 @@ pub fn set_spelling(self: SetOrder) -> str {
 # otherwise, at any depth. A declared type parameter shadows a type of the same name, so the
 # decision is by name alone, and a type that is already a `TypeVar` or a `Declared` is kept.
 # Whether a `Declared` names anything is not decided here.
-pub fn promoted(self: SuperType, vars: str[]) -> ResolvedType {
+pub fn promoted(self: SuperType, vars: #{str}) -> ResolvedType {
     match (self) {
-        Named(n) => if (vars.contains(n)) { TypeVar(n) } else { Declared(n) },
+        Named(n) => if (vars.has(n)) { TypeVar(n) } else { Declared(n) },
         Unit | Primitive(..) | Any | TypeVar(..) | Declared(..) => self,
         Case(t) => Case(t.promoted(vars)),
         Optional(t) => Optional(t.promoted(vars)),
@@ -148,7 +149,7 @@ pub fn promoted(self: SuperType, vars: str[]) -> ResolvedType {
         Generic(n, args) => Generic(n, args$promoted(vars)),
     }
 }.test({
-    let vars = ["T"];
+    let vars = #{"T"};
     assert(Named("T").promoted(vars) == TypeVar("T"));
     assert(Named("P").promoted(vars) == Declared("P")); // not a type parameter
     assert(Primitive(I64).promoted(vars) == Primitive(I64));
@@ -169,6 +170,6 @@ pub fn promoted(self: SuperType, vars: str[]) -> ResolvedType {
     ));
     assert(Tuple([Named("T"), Any]).promoted(vars) == Tuple([TypeVar("T"), Any]));
     assert(Generic("Box", [Named("T")]).promoted(vars) == Generic("Box", [TypeVar("T")]));
-    let none_declared: str[] = [];
+    let none_declared: #{str} = #{};
     assert(Named("T").promoted(none_declared) == Declared("T"));
 })

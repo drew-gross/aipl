@@ -117,6 +117,7 @@ import { use_field_projection } from "./use_field_projection.aipl";
 import { value_or_compare } from "./value_or_compare.aipl";
 import { value_or_same_literal } from "./value_or_same_literal.aipl";
 import { with_value_or_self } from "./with_value_or_self.aipl";
+import { has, to_set } from sets;
 
 # Every lint of one function, under the name of its file, in the order its hits are reported. A lint
 # of one kind of node is run over each node of that kind in a function's body.
@@ -200,8 +201,8 @@ pub fn all_program_lints() -> ProgramLint[] {
 # The lints named `names`, or the first name no lint has.
 fn lints_named(names: str[]) -> Lint[]!ParseFailure {
     let registry = all_lints();
-    let known = registry$name;
-    if (let some(missing) = names.find_if(|name| !known.contains(name))) {
+    let known = registry$name.to_set();
+    if (let some(missing) = names.find_if(|name| !known.has(name))) {
         return err(ParseFailure {
             errors: [ParseError { message: `no lint is named "{missing}"`, span: 0..0 }],
         });
@@ -235,8 +236,8 @@ pub fn lint_with_filled_messages(
 
 # `self` less the hits at a place `others` has a hit at.
 fn not_at(self: FilledHit[], others: FilledHit[]) -> FilledHit[] {
-    let places = others$span;
-    self.filter(|hit| !places.contains(hit.span))
+    let places = others$span.to_set();
+    self.filter(|hit| !places.has(hit.span))
 }.test({
     assert([hit("a", 1..2), hit("b", 3..4)].not_at([hit("c", 3..4)]) == [hit("a", 1..2)]);
 })

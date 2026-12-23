@@ -25,6 +25,7 @@ import { Name, None, ident, num } from "./expr.aipl";
 import { free_names } from "./free_names.aipl";
 import { CaseParam, One, Param, Params, ReturnsMany, synthesized_name } from "./item.aipl";
 import { Named } from "./ty.aipl";
+import { has } from sets;
 
 # `declared` as a `Params`, or the rule it breaks. `what` says what is declared, for the message
 # (`fn "f"`, `variant case "Circle"`). The rules, each reported at the default it concerns:
@@ -66,7 +67,7 @@ pub fn params_of(what: str, declared: Param[]) -> Params!ParseError {
         let free = default.free_names();
         let some(later) = declared
             .drop_n(i)
-            .find_if(|other| free.contains(other.synthesized_name())) else {
+            .find_if(|other| free.has(other.synthesized_name())) else {
             continue;
         };
         let relation = if (later.synthesized_name() == param.synthesized_name()) {

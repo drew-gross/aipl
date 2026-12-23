@@ -9,7 +9,6 @@ import {
     any,
     collect_some,
     contains,
-    distinct,
     equal as ==,
     is_empty,
     join,
@@ -72,7 +71,7 @@ import { ParseFailure } from "./grammar_aipl.aipl";
 import { Const, Import, Item, LoweredFn, Refinement, Struct, Variant, ordered } from "./item.aipl";
 import { parse_and_partial_load } from "./parse_and_partial_load.aipl";
 import { SuperType, type_text } from "./ty.aipl";
-import { has, insert } from sets;
+import { has, insert, set_map, to_set } from sets;
 
 # The builtin an import of `name` from `library` brings in: the builtin spelled that way, or the one
 # whose source exports a type or case of that name.
@@ -99,9 +98,9 @@ fn roots(self: Item) -> Expr[] {
 
 fn roots_of(self: Item[]) -> Expr[] { self$roots().join() }
 
-# The callees of every call in `self`, once each, in the order first met.
-fn calls(self: Item[]) -> Callee[] {
-    self.roots_of()$descendants_of_kind::<Call>().join()$callee().distinct()
+# The callees of every call in `self`.
+fn calls(self: Item[]) -> #{Callee} {
+    self.roots_of()$descendants_of_kind::<Call>().join()$callee().to_set()
 }
 
 # The callee of a call.
@@ -113,42 +112,42 @@ fn callee(self: Expr<Call>) -> Callee {
 # The AIPL-implemented builtins `self` may call without importing them: the ones its syntax is
 # written as, such as `v[row, column]`'s `grid_get`, and every grid one when it names a grid type,
 # since which of its indexes and literals are grid operations is only known from the types.
-pub fn syntax_builtins(self: Item[]) -> BuiltinTag[] {
-    let written = self.calls()$builtin_tag().collect_some();
+pub fn syntax_builtins(self: Item[]) -> #{BuiltinTag} {
+    let written = self.calls().set_map(builtin_tag).collect_some().to_set();
 
     // An enum dict literal is an index's receiver as often as not, and an index is only known
     // from the types, so the one builtin the syntax writes brings the other.
-    let enum_dict = if (self.mentions_type("EnumDict") || written.contains(EnumDictOf)) {
-        [EnumDictOf, EnumDictAt]
+    let enum_dict = if (self.mentions_type("EnumDict") || written.has(EnumDictOf)) {
+        #{EnumDictOf, EnumDictAt}
     } else {
-        []
+        #{}
     };
     let grid = if (self.mentions_type("Grid")) {
-        [GridFrom, GridGet, GridTrySet, GridIsInBoundsOf]
+        #{GridFrom, GridGet, GridTrySet, GridIsInBoundsOf}
     } else {
-        []
+        #{}
     };
-    [..written, ..grid, ..enum_dict].distinct()
+    #{..written, ..grid, ..enum_dict}
 }.test({
     fn items(src: str) -> Item[]!ParseFailure { ok(parse_and_partial_load(src)?.program.items) }
 
     // A call the syntax makes of a builtin: `g[0, 0]` is `grid_get`. Once each, and not a call
     // written by name, which is the file's imports to resolve.
-    assert(items("fn f() { g[0, 0].value_or(g[1, 1]?); }")?.syntax_builtins() == [GridGet]);
+    assert(items("fn f() { g[0, 0].value_or(g[1, 1]?); }")?.syntax_builtins() == #{GridGet});
     // Naming a grid type brings every grid builtin.
-    assert(items("fn f(g: i64[,]) -> i64? { g[0, 0] }")?.syntax_builtins() == [
+    assert(items("fn f(g: i64[,]) -> i64? { g[0, 0] }")?.syntax_builtins() == #{
         GridGet,
         GridFrom,
         GridTrySet,
         GridIsInBoundsOf,
-    ]);
+    });
     // Naming an enum dict type, or writing one, brings both of its builtins.
-    assert(items("fn f(d: #@{Tag: i64}) { }")?.syntax_builtins() == [EnumDictOf, EnumDictAt]);
-    assert(items("fn f() { let d = #@{A: 1}; }")?.syntax_builtins() == [EnumDictOf, EnumDictAt]);
+    assert(items("fn f(d: #@{Tag: i64}) { }")?.syntax_builtins() == #{EnumDictOf, EnumDictAt});
+    assert(items("fn f() { let d = #@{A: 1}; }")?.syntax_builtins() == #{EnumDictOf, EnumDictAt});
     assert(items("fn f(n: i64) -> i64 { len([n]) }")?.syntax_builtins().is_empty());
     // In a parameter's default, a field's default and a constant's value as well as a body.
-    assert(items("fn f(g: i64, n: i64? = g[0, 0]) { }")?.syntax_builtins() == [GridGet]);
-    assert(items("let N = g[0, 0];")?.syntax_builtins() == [GridGet]);
+    assert(items("fn f(g: i64, n: i64? = g[0, 0]) { }")?.syntax_builtins() == #{GridGet});
+    assert(items("let N = g[0, 0];")?.syntax_builtins() == #{GridGet});
 })
 
 # Whether `self` names the builtin type `name` anywhere a type is written: a signature, a struct or

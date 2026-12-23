@@ -37,6 +37,7 @@ import {
     show_program,
 } from "./item.aipl";
 import { promoted } from "./ty.aipl";
+import { to_set } from sets;
 
 # `self` with the type parameters each declaration declares made `TypeVar`s
 # throughout it. A `const` declares none, and an import holds no type.
@@ -66,19 +67,19 @@ fn promote_item(self: Item) -> Item {
         Variant(v) => Variant(v.promoted_variant()),
         Refinement(r) => Refinement(RefinementDecl {
             ..r,
-            target: r.target.promoted(r.type_vars$name),
+            target: r.target.promoted(r.type_vars$name.to_set()),
         }),
         Const(c) => Const(ConstDecl {
             ..c,
-            ty: c.ty$promoted([]),
-            value: c.value.promoted_annotations([]),
+            ty: c.ty$promoted(#{}),
+            value: c.value.promoted_annotations(#{}),
         }),
         Import(..) => self,
     }
 }
 
 fn promoted_function(self: Function) -> Function {
-    let vars = self.sig.type_vars$name;
+    let vars = self.sig.type_vars$name.to_set();
     Function {
         ..self,
         sig: Signature {
@@ -91,7 +92,7 @@ fn promoted_function(self: Function) -> Function {
 }
 
 fn promoted_struct(self: StructDecl) -> StructDecl {
-    let vars = self.type_vars$name;
+    let vars = self.type_vars$name.to_set();
     StructDecl {
         ..self,
         fields: self.fields.map(|f| FieldDecl {
@@ -103,11 +104,11 @@ fn promoted_struct(self: StructDecl) -> StructDecl {
 }
 
 fn promoted_variant(self: VariantDecl) -> VariantDecl {
-    let vars = self.type_vars$name;
+    let vars = self.type_vars$name.to_set();
     VariantDecl { ..self, cases: self.cases$promoted_case(vars) }
 }
 
-fn promoted_case(self: VariantCase, vars: str[]) -> VariantCase {
+fn promoted_case(self: VariantCase, vars: #{str}) -> VariantCase {
     ..self,
     payload: self.payload.map(|slot| CaseParam {
         ..slot,

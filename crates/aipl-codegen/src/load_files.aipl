@@ -118,7 +118,7 @@ import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { parse_test_section_header } from "./parse_test_section_header.aipl";
 import { Named, OfBuiltin, OfOperator, Resolve, Target, rewrite_item } from "./rewrite.aipl";
 import { split_test_sections } from "./split_test_sections.aipl";
-import { has, set_map, to_set, union } from sets;
+import { has, insert, set_map, to_set, union } from sets;
 
 # Where a file waiting to be loaded was asked for.
 struct ImportedBy { importer: str, written: str, span: Span }
@@ -209,7 +209,7 @@ pub struct LoadedFile {
     imports: ResolvedImport[],
     # The AIPL-implemented builtins the file may call without importing them (see
     # `syntax_builtins`).
-    syntax_builtins: BuiltinTag[],
+    syntax_builtins: #{BuiltinTag},
     # Every token written inside a type annotation, from the parser.
     type_uses: Span[],
     # Whether the file was loaded as the AIPL-implemented builtin it implements.
@@ -713,7 +713,7 @@ pub fn load_files(
             "./lib.aipl",
             "fn (",
             [FromFile([], "./dependency.aipl", "./dependency.aipl", 0..0)],
-            [],
+            #{},
             [],
         );
         let reused = load_files(
@@ -840,7 +840,7 @@ fn stub(
     path: str,
     source: str,
     imports: ResolvedImport[],
-    syntax_builtins: BuiltinTag[],
+    syntax_builtins: #{BuiltinTag},
     declarations: Declaration[],
 ) -> LoadedFile {
     path,
@@ -1236,11 +1236,11 @@ fn operator_gated(self: LoadedFile) -> LoadedFile!Diagnostic[] {
         )
         .join();
     // The advice for an operator is the same wherever it is used, so it is given once.
-    mut seen: str[] = [];
+    mut seen: #{str} = #{};
     mut reported: Diagnostic[] = [];
     for (let OperatorProblem { message, span } : problems) {
-        if (seen.contains(message)) { continue; };
-        set seen.push(message);
+        if (seen.has(message)) { continue; };
+        set seen.insert(message);
         set reported.push(in_file(file, message, span));
     }
     if (reported.is_nonempty()) { err(reported) } else { ok(self) }
@@ -1280,7 +1280,7 @@ fn with_rewritten(self: LoadedFile, ctor_cases: #{str: str[]}) -> LoadedFile {
         source: "",
         items: [],
         imports: [],
-        syntax_builtins: [],
+        syntax_builtins: #{},
         type_uses: [],
         builtin: false,
         declarations: [],
@@ -1369,7 +1369,7 @@ fn builtin_target(
 # Whether `name` is a type the builtins offer to an import. Mirrors `IMPORTABLE_BUILTIN_TYPES` in
 # `aipl-syntax`.
 fn is_builtin_type(name: str) -> bool {
-    [
+    #{
         "Span",
         "ExecResult",
         "Measurement",
@@ -1380,7 +1380,7 @@ fn is_builtin_type(name: str) -> bool {
         "HttpHeader",
         "IEEE754Float32",
         "IEEE754Float64",
-    ].contains(name)
+    }.has(name)
 }.test({
     assert(is_builtin_type("Grid"));
     assert(!is_builtin_type("len"));
@@ -1492,7 +1492,7 @@ fn scoped(self: LoadedFile) -> ScopedFile!Diagnostic[] {
 }.test({
     fn at(name: str, start: u64) -> SpanStr { text: name, span: start..start + 1 }
     fn file(declarations: Declaration[]) -> LoadedFile {
-        ..stub("./a.aipl", "0123456789", [], [], declarations),
+        ..stub("./a.aipl", "0123456789", [], #{}, declarations),
         index: 2,
         id: 2,
     }

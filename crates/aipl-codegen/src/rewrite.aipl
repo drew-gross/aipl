@@ -515,7 +515,7 @@ fn rewrite_pattern(self: Pat, r: Resolve) -> Pat {
 }
 
 fn constructor_pattern(name: str, bindings: str[], ignore_payload: bool, r: Resolve) -> Pat {
-    if (["some", "ok", "err", "none"].contains(name)) {
+    if (#{"some", "ok", "err", "none"}.has(name)) {
         return Ctor(name, bindings=bindings, ignore_payload=ignore_payload);
     };
     Ctor(

@@ -6,7 +6,6 @@
 import {
     all,
     as_case,
-    contains,
     equal as ==,
     is_empty,
     is_some,
@@ -33,6 +32,7 @@ import {
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { Ctor, Int, Nested, Pat, Wildcard, is_binder_name } from "../pat.aipl";
 import { lint_function_messages, lint_message } from "./lint_hit.aipl";
+import { has } from sets;
 
 # A constructor pattern for a case of a variant the program declares: its name, and
 # the names it binds (none for `K(..)` or a case with no payload).
@@ -79,7 +79,7 @@ pub fn case_pattern(self: Pat) -> CasePattern? {
 
 # `self` with the names it binds, when it names a case of a declared variant.
 fn declared_case(self: str, bindings: str[]) -> CasePattern? {
-    if (self.is_binder_name() || ["some", "none", "ok", "err"].contains(self)) { return none; };
+    if (self.is_binder_name() || #{"some", "none", "ok", "err"}.has(self)) { return none; };
     some(CasePattern { case: self, bindings })
 }
 

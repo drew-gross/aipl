@@ -973,7 +973,7 @@
             <a class="anchor" href="#item-promoted_annotations">promoted_annotations</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn promoted_annotations(self: Expr, vars: str[]) -&#62; Expr</code></pre>
+          <pre class="signature"><code>pub fn promoted_annotations(self: Expr, vars: #{str}) -&#62; Expr</code></pre>
 
           <div class="doc"><p><code>self</code> and every expression under it with each written type name decided, in the annotations a body holds: a <code>let</code> or <code>mut</code> binding's and a lambda parameter's. The names in <code>vars</code> are the declared type parameters; any other is a reference to a declared type.</p></div>
 

@@ -25,7 +25,6 @@
 
 import {
     all,
-    contains,
     equal as ==,
     is_case,
     is_empty,
@@ -58,6 +57,7 @@ import {
 import { expr_text, operand_text } from "./expr_text.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, Named, shown } from "./lint_hit.aipl";
+import { has, to_set } from sets;
 
 # The hit for the call `self`, when it is a `map` over a function that ignores its argument.
 pub fn map_constant_repeat(self: Call(callee, arguments, _, _)) -> LintHit? {
@@ -65,7 +65,9 @@ pub fn map_constant_repeat(self: Call(callee, arguments, _, _)) -> LintHit? {
 
     let [receiver, lambda] = arguments else { return none; };
     let Lambda([parameter], constant, []) = lambda.kind else { return none; };
-    if (receiver.kind.is_case::<Range>() || !constant.is_constant(parameter.binding.binders())) {
+    if (receiver.kind.is_case::<Range>() || !constant.is_constant(
+        parameter.binding.binders().to_set(),
+    )) {
         return none;
     };
     some(LintHit {
@@ -125,10 +127,10 @@ pub fn map_constant_repeat(self: Call(callee, arguments, _, _)) -> LintHit? {
 # Whether evaluating `self` gives the same value every time, with no effect: a literal, a
 # name other than one of `parameters` (read as it is), or a construction or literal of such. A
 # call is not constant.
-fn is_constant(self: Expr, parameters: str[]) -> bool {
+fn is_constant(self: Expr, parameters: #{str}) -> bool {
     match (self.kind) {
         Num(..) | Bool(..) | Str(..) | Char(..) | None | Unit => true,
-        Ident(name, _) => !parameters.contains(name),
+        Ident(name, _) => !parameters.has(name),
         Construct(_, inits) => inits$value$is_constant(parameters).all(),
         ArrayLit(elements) | TupleLit(elements) => elements$is_constant(parameters).all(),
         SetLit(elements, _) => elements$is_constant(parameters).all(),

@@ -31,7 +31,6 @@
 import {
     as_case,
     collect_some,
-    contains,
     equal as ==,
     is_empty,
     is_nonempty,
@@ -54,6 +53,7 @@ import {
 import { mentions_any } from "./field_uses.aipl";
 import { LintHit, lint_function_unfilled, shown } from "./lint_hit.aipl";
 import { lone_statement } from "./loop_shape.aipl";
+import { has } from sets;
 
 # A hit for each array the program seeds empty and fills with a loop pairing two arrays by
 # position.
@@ -172,7 +172,7 @@ fn zip_hit(self: SeededLoop) -> LintHit? {
     // of the loop's own bindings.
     let Index(array, at) = scrutinee.kind.as_case::<Index>()?;
     let Ident(other, _) = array.kind.as_case::<Ident>()?;
-    if (!at.kind.is_ident(position) || [self.name, self.variable, position].contains(other)) {
+    if (!at.kind.is_ident(position) || #{self.name, self.variable, position}.has(other)) {
         return none;
     };
 

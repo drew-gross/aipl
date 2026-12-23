@@ -16,7 +16,6 @@ import {
     any,
     as_case,
     collect_some,
-    contains,
     equal as ==,
     is_empty,
     len,
@@ -39,6 +38,7 @@ import { is_operator_name } from "../is_operator_name.aipl";
 import { Function } from "../item.aipl";
 import { LintHit, lint_function_messages, lint_message } from "./lint_hit.aipl";
 import { use_field_projection } from "./use_field_projection.aipl";
+import { has, to_set } from sets;
 
 # A hit for each lambda in the program that only forwards its arguments.
 pub fn identity_lambda(Function { body }) -> LintHit[] {
@@ -48,7 +48,8 @@ pub fn identity_lambda(Function { body }) -> LintHit[] {
         $kind
         $use_field_projection()
         .collect_some()
-        $span;
+        $span
+        .to_set();
     body
         .descendants_of_kind::<Lambda>()
         .map(|lambda: Expr<Lambda>| { lambda.forwarded(advised) })
@@ -102,9 +103,9 @@ pub fn identity_lambda(Function { body }) -> LintHit[] {
 # accept `+` as a value, but `xs.fold(0, +)` is a different reading from `|acc, x| acc + x`
 # rather than an obviously better one, and this lint's job is the case where the lambda adds
 # *nothing* — `|x| to_str(x)` against `to_str`.
-fn forwarded(self: Expr<Lambda>, advised: Span[]) -> LintHit? {
+fn forwarded(self: Expr<Lambda>, advised: #{Span}) -> LintHit? {
     let Lambda(parameters, body, _) = self.kind;
-    if (advised.contains(self.span)) { return none; };
+    if (advised.has(self.span)) { return none; };
     let Call(_, arguments, spelled, _) = body.kind.as_case::<Call>()?;
     let name = spelled?;
     if (name.is_operator_name() || arguments.len() != parameters.len() || parameters

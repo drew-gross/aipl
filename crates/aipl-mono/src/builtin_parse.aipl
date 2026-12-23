@@ -149,7 +149,7 @@ import {
     lex,
 } from "./builtin_lexer.aipl";
 import { line_at } from "./builtin_line_at.aipl";
-import { to_set, union, union_all } from sets;
+import { has, insert, to_set, union, union_all } from sets;
 
 # The furthest failure seen so far: the token position nothing could be matched
 # at, and the deduped labels of everything that *was* expected there.
@@ -1452,10 +1452,10 @@ fn recovered_errors<K: variant, A: any>(
     last_wins: bool,
 ) -> ParseError[] {
     mut out: ParseError[] = [];
-    mut seen: u64[] = [];
+    mut seen: #{u64} = #{};
     for (let slip : slips.sort_by(|a, b| a.pos < b.pos)) {
-        if (!seen.contains(slip.pos)) {
-            set seen.push(slip.pos);
+        if (!seen.has(slip.pos)) {
+            set seen.insert(slip.pos);
             set out.push(error_at(
                 p,
                 src,

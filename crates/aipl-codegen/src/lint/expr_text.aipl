@@ -12,7 +12,6 @@
 
 import {
     case_name,
-    contains,
     drop_first,
     ends_with,
     equal as ==,
@@ -111,12 +110,13 @@ import { requote } from "../requote.aipl";
 import { SuperType, set_spelling, type_text } from "../ty.aipl";
 import { lint_function_messages, lint_message } from "./lint_hit.aipl";
 import { slot_shown } from "./places.aipl";
+import { has } from sets;
 
 # The operators written before one operand.
-fn is_prefix(self: str) -> bool { ["!", "-"].contains(self) }
+fn is_prefix(self: str) -> bool { #{"!", "-"}.has(self) }
 
 # The operators of `set target op= value;`.
-fn is_compound(self: str) -> bool { ["+=", "-=", "*=", "/="].contains(self) }
+fn is_compound(self: str) -> bool { #{"+=", "-=", "*=", "/="}.has(self) }
 
 # The text that writes `self`.
 pub fn expr_text(self: Expr) -> str {

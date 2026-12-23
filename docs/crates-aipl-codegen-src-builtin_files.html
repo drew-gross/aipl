@@ -42,7 +42,7 @@
             <a class="anchor" href="#item-syntax_builtins">syntax_builtins</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn syntax_builtins(self: Item[]) -&#62; BuiltinTag[]</code></pre>
+          <pre class="signature"><code>pub fn syntax_builtins(self: Item[]) -&#62; #{BuiltinTag}</code></pre>
 
           <div class="doc"><p>The AIPL-implemented builtins <code>self</code> may call without importing them: the ones its syntax is written as, such as <code>v[row, column]</code>'s <code>grid_get</code>, and every grid one when it names a grid type, since which of its indexes and literals are grid operations is only known from the types.</p></div>
 
@@ -109,9 +109,9 @@
             <a class="anchor" href="#item-calls">calls</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn calls(self: Item[]) -&#62; Callee[]</code></pre>
+          <pre class="signature"><code>fn calls(self: Item[]) -&#62; #{Callee}</code></pre>
 
-          <div class="doc"><p>The callees of every call in <code>self</code>, once each, in the order first met.</p></div>
+          <div class="doc"><p>The callees of every call in <code>self</code>.</p></div>
 
 
 

@@ -31,6 +31,7 @@ import { LoweredFn } from "./item.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { is_binder_name } from "./pat.aipl";
 import { Named, Resolve, qualified_constructor } from "./rewrite.aipl";
+import { has } from sets;
 
 # A constructor a pattern names that the file has not imported, where the pattern writes it.
 pub struct ConstructorProblem { name: str, span: Span }
@@ -126,7 +127,7 @@ fn is_imported(self: WrittenName, r: Resolve) -> bool {
     if (let some(qualifier) = owner) {
         return r.qualified_constructor(`{qualifier}.{text}`).is_some();
     };
-    ["some", "ok", "err", "none"].contains(text) || text.is_binder_name() || r
+    #{"some", "ok", "err", "none"}.has(text) || text.is_binder_name() || r
         .qualified_constructor(text)
         .is_some()
 }

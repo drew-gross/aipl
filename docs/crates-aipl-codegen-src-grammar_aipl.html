@@ -3188,14 +3188,14 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-PATTERN_PRODUCTIONS">PATTERN_PRODUCTIONS</a>
             <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>let PATTERN_PRODUCTIONS: str[] = [
+          <pre class="signature"><code>let PATTERN_PRODUCTIONS: #{str} = #{
     &#34;param&#34;,
     &#34;pattern&#34;,
     &#34;let_stmt&#34;,
     &#34;mut_stmt&#34;,
     &#34;for_stmt&#34;,
     &#34;lambda_param&#34;,
-]</code></pre>
+}</code></pre>
 
           <div class="doc"><p>The productions that hold a pattern's own tokens: a parameter, a pattern, a binding statement (<code>let Point { x } = p;</code>) and a lambda parameter.</p></div>
 
@@ -3774,7 +3774,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-lower_base_ty">lower_base_ty</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lower_base_ty(src: str, __spat$312643: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
+          <pre class="signature"><code>fn lower_base_ty(src: str, __spat$312636: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
 
           <div class="doc"><p><code>base_ty</code> — a core and its <code>?</code>/<code>[]</code> suffix run, applied in source order, so <code>i64?[]</code> is an array of optionals and <code>i64[]?</code> an optional array. The suffixes are literals inside a <code>Many</code> and so are this node's own tokens; <code>[</code> contributes nothing and <code>]</code> is what closes an array suffix.</p></div>
 

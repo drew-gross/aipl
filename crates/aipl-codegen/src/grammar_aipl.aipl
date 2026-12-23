@@ -6670,7 +6670,7 @@ fn type_leaves(self: Cst, names: str[], inside: bool) -> Span[] {
             let name = names[production].value_or("");
             let in_type = inside || name == "ty" || name == "refinement_decl";
             [
-                ..if (PATTERN_PRODUCTIONS.contains(name)) { kids.constructor_names() } else { [] },
+                ..if (PATTERN_PRODUCTIONS.has(name)) { kids.constructor_names() } else { [] },
                 ..kids$type_leaves(names, in_type).join(),
             ]
         },
@@ -6685,14 +6685,14 @@ fn type_leaves(self: Cst, names: str[], inside: bool) -> Span[] {
 
 # The productions that hold a pattern's own tokens: a parameter, a pattern, a
 # binding statement (`let Point { x } = p;`) and a lambda parameter.
-let PATTERN_PRODUCTIONS: str[] = [
+let PATTERN_PRODUCTIONS: #{str} = #{
     "param",
     "pattern",
     "let_stmt",
     "mut_stmt",
     "for_stmt",
     "lambda_param",
-];
+};
 
 # The names among `kids` that open a payload: `Fn` in `Fn(Function { body })` and
 # `Function` in `Function { body }`, a name directly followed by a bracketed group.
@@ -7227,7 +7227,7 @@ fn lower_exclusion(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         ["(", ..] => {
             let written = node.own_texts(src);
             let everywhere = written.last() == some("throughout");
-            let names = written.filter(|t| !["(", ")", ",", "throughout"].contains(t));
+            let names = written.filter(|t| !#{"(", ")", ",", "throughout"}.has(t));
             ok(AExclusions(names.map(|n| if (everywhere) { Throughout(n) } else { NamedCase(n) })))
         },
         [name, "throughout"] => ok(AExclusions([Throughout(name)])),

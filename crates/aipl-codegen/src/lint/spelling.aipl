@@ -59,6 +59,7 @@ import {
     Path,
 } from "../item.aipl";
 import { operator_named_forms, operator_spellings } from "../operator_named_forms.aipl";
+import { has } from sets;
 
 # An import that makes a [`Spelling`] available: the item to import from `library`, as the import
 # list writes it (`wrapping_increment as ++`).
@@ -222,7 +223,7 @@ fn importable(
     # The spelling asked for.
     preferred: str,
 ) -> Spelling? {
-    let text = if (!self.bound_names().contains(preferred)) {
+    let text = if (!self.bound_names().has(preferred)) {
         preferred
     } else {
         self.free_name(`builtin_{name}`)
@@ -235,11 +236,7 @@ fn importable(
 
 # `candidate`, or the first name made of it by adding `_` that nothing in the file has.
 fn free_name(self: Item[], candidate: str) -> str {
-    if (self.bound_names().contains(candidate)) {
-        self.free_name(`{candidate}_`)
-    } else {
-        candidate
-    }
+    if (self.bound_names().has(candidate)) { self.free_name(`{candidate}_`) } else { candidate }
 }
 
 # The operator that the builtin `self` provides, when it provides one: `+` for `wrapping_add`.
@@ -253,11 +250,11 @@ fn operator_provided(self: str) -> str? {
 
 # Every name the file binds itself: the locals of its imports, whatever they import, and its own
 # functions.
-fn bound_names(self: Item[]) -> str[] {
-    [
+fn bound_names(self: Item[]) -> #{str} {
+    #{
         ..self.collect_arms::<Import>()$imported_locals_of().join(),
         ..self.collect_arms::<LoweredFn>()$function_name(),
-    ]
+    }
 }
 
 fn imported_locals_of(self: Import(ImportDecl { names })) -> str[] { names$bound()$text }

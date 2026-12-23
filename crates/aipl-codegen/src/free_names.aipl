@@ -5,19 +5,7 @@
 # asking "does this expression mention the parameter `a`?" is not answered by a local that happens
 # to be called `a`.
 
-import {
-    contains,
-    distinct,
-    equal as ==,
-    filter,
-    get,
-    is_empty,
-    is_some,
-    join,
-    map,
-    remove_key,
-    value_or,
-} from builtins;
+import { equal as ==, filter, get, is_empty, is_some, map, remove_key, value_or } from builtins;
 import { Local } from "./builtin_table.aipl";
 import {
     Bool,
@@ -51,30 +39,31 @@ import {
     synthesized_name,
 } from "./expr.aipl";
 import { Ctor, Wildcard, pat_bindings } from "./pat.aipl";
+import { has, union_all } from sets;
 
 # The names `self` reads from outside itself: every identifier, and the name of every function it
 # calls, that no binder inside `self` shadows. A call's callee counts as a read because it may name
 # a function-typed local rather than a global. A struct literal's type name does not: it names a
-# struct, not a value. Each name once, in the order it is first read.
-pub fn free_names(self: Expr) -> str[] { self.free_beyond([]).distinct() }.test({
-    assert(ident("a").free_names() == ["a"]);
+# struct, not a value.
+pub fn free_names(self: Expr) -> #{str} { self.free_beyond(#{}) }.test({
+    assert(ident("a").free_names() == #{"a"});
     assert(num(1).free_names().is_empty());
     let call = expr(UnresolvedCall("f", [ident("x"), ident("y")], false));
-    assert(call.free_names() == ["f", "x", "y"]);
+    assert(call.free_names() == #{"f", "x", "y"});
     // A binder shadows its name in its body only, never in the value it is bound to.
     let bound = expr(Let("a", none, ident("a"), ident("a")));
-    assert(bound.free_names() == ["a"]);
+    assert(bound.free_names() == #{"a"});
     let shadowed = expr(Let("a", none, num(1), ident("a")));
     assert(shadowed.free_names().is_empty());
     let looping = expr(For("x", ident("xs"), ident("x"), index=some("i")));
-    assert(looping.free_names() == ["xs"]);
+    assert(looping.free_names() == #{"xs"});
     let index_read = expr(For("x", ident("xs"), ident("i"), index=some("i")));
-    assert(index_read.free_names() == ["xs"]);
+    assert(index_read.free_names() == #{"xs"});
     let lambda = expr(Lambda(
         [LambdaParam { binding: Name("a"), ty: none, span: 0..0 }],
         expr(UnresolvedCall("f", [ident("a"), ident("b")], false)),
     ));
-    assert(lambda.free_names() == ["f", "b"]);
+    assert(lambda.free_names() == #{"f", "b"});
     let arms = expr(Match(
         ident("s"),
         [
@@ -82,54 +71,57 @@ pub fn free_names(self: Expr) -> str[] { self.free_beyond([]).distinct() }.test(
             MatchArm { pattern: Wildcard, body: ident("w"), span: 0..0 },
         ],
     ));
-    assert(arms.free_names() == ["s", "w"]);
+    assert(arms.free_names() == #{"s", "w"});
     // The pattern's binders reach the arm's body, not the scrutinee or the `else`.
     let if_let = expr(IfLet(
         MatchArm { pattern: Ctor("some", bindings=["v"]), body: ident("v"), span: 0..0 },
         ident("v"),
         ident("v"),
     ));
-    assert(if_let.free_names() == ["v"]);
+    assert(if_let.free_names() == #{"v"});
 })
 
-fn free_beyond(self: Expr, bound: str[]) -> str[] {
+fn free_beyond(self: Expr, bound: #{str}) -> #{str} {
     match (self.kind) {
         Ident(name, _) | UnresolvedName(name) => name.read_unless_bound(bound),
-        Call(_, args, name, _) => [
-            ..name$read_unless_bound(bound).value_or([]),
-            ..args$free_beyond(bound).join(),
-        ],
-        UnresolvedCall(name, args, _) => [
+        Call(_, args, name, _) => #{
+            ..name$read_unless_bound(bound).value_or(#{}),
+            ..args$free_beyond(bound).union_all(),
+        },
+        UnresolvedCall(name, args, _) => #{
             ..name.read_unless_bound(bound),
-            ..args$free_beyond(bound).join(),
-        ],
-        Let(name, _, value, body, _) => [
+            ..args$free_beyond(bound).union_all(),
+        },
+        Let(name, _, value, body, _) => #{
             ..value.free_beyond(bound),
-            ..body.free_beyond([..bound, name]),
-        ],
-        For(name, iterable, body, index) => [
+            ..body.free_beyond(#{..bound, name}),
+        },
+        For(name, iterable, body, index) => #{
             ..iterable.free_beyond(bound),
-            ..body.free_beyond([..bound, ..loop_binders(name, index)]),
-        ],
-        Lambda(params, body, _) => body.free_beyond([..bound, ..params$synthesized_name()]),
-        Match(scrutinee, arms) => [..scrutinee.free_beyond(bound), ..arms$arm_free(bound).join()],
-        IfLet(arm, scrutinee, otherwise) => [
+            ..body.free_beyond(#{..bound, ..loop_binders(name, index)}),
+        },
+        Lambda(params, body, _) => body.free_beyond(#{..bound, ..params$synthesized_name()}),
+        Match(scrutinee, arms) => #{
+            ..scrutinee.free_beyond(bound),
+            ..arms$arm_free(bound).union_all(),
+        },
+        IfLet(arm, scrutinee, otherwise) => #{
             ..scrutinee.free_beyond(bound),
             ..arm.arm_free(bound),
             ..otherwise.free_beyond(bound),
-        ],
-        Num(..) | FloatLit(..) | Bool(..) | Str(..) | Char(..) | None | Unit | Continue => [],
-        _ => self.subexprs()$free_beyond(bound).join(),
+        },
+        Num(..) | FloatLit(..) | Bool(..) | Str(..) | Char(..) | None | Unit | Continue => #{},
+        _ => self.subexprs()$free_beyond(bound).union_all(),
     }
 }
 
 # `self` as a read of the name, unless a binder of that name is in scope.
-fn read_unless_bound(self: str, bound: str[]) -> str[] {
-    if (bound.contains(self)) { [] } else { [self] }
+fn read_unless_bound(self: str, bound: #{str}) -> #{str} {
+    if (bound.has(self)) { #{} } else { #{self} }
 }
 
-fn arm_free(self: MatchArm, bound: str[]) -> str[] {
-    self.body.free_beyond([..bound, ..self.pattern.pat_bindings()])
+fn arm_free(self: MatchArm, bound: #{str}) -> #{str} {
+    self.body.free_beyond(#{..bound, ..self.pattern.pat_bindings()})
 }
 
 # The binders of a loop: its element and, in the two-binder form, its index.
