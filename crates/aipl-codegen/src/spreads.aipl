@@ -6,8 +6,8 @@
 # - `T { ..base, a: 1 }` is the struct literal with every field it does not give read off `base`.
 #
 # `spreads_desugared` writes out every one it can. A struct literal that is not a well-formed
-# spread (two spreads, a spread that is not first, an undeclared struct) is left as it is, and the
-# loader's keyword-argument pass says what is wrong with it.
+# spread (two spreads, a spread that is not first, an undeclared struct) is left as it is, and
+# `spread_problems` says what is wrong with it, for the loader to report.
 #
 # The bindings these make (`__spread$3$0$1`, `__spread_base$2$0`) are named for where their literal
 # stands in the program: the item it is in, then the slot of the item, then the child indices
@@ -20,7 +20,9 @@ import {
     any,
     as_case,
     collect_arms,
+    collect_some,
     contains,
+    contains_key,
     count_if,
     count_while,
     equal as ==,
@@ -29,11 +31,14 @@ import {
     first,
     fold,
     get,
+    greater_than as >,
     is_case,
+    is_empty,
     is_nonempty,
     is_not_case,
     is_some,
     is_true,
+    join,
     len,
     logical_and as &&,
     logical_not as !,
@@ -86,6 +91,7 @@ import {
     UnresolvedCall,
     UnresolvedName,
     at,
+    descendants_of_kind,
     subexprs,
     with_subexprs,
 } from "./expr.aipl";
@@ -106,8 +112,10 @@ import {
     Variant,
     VariantCase,
     VariantDecl,
+    roots,
     show_item,
 } from "./item.aipl";
+import { display } from "./keyword_info.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { canonical_text } from "./rewrite.aipl";
 import { Declared, Generic, Named, SuperType } from "./ty.aipl";
@@ -146,7 +154,7 @@ fn rendered(self: Position) -> str {
 struct StructFields { names: str[], generic: bool }
 
 # The field list of every struct in `self`, by the struct's name.
-fn struct_table(self: DeclaredItem[]) -> #{str: StructFields} {
+pub fn struct_table(self: DeclaredItem[]) -> #{str: StructFields} {
     self
         .collect_arms::<Struct>()
         .map_to_dict(|Struct(StructDecl { name, type_vars, fields })| (
@@ -484,7 +492,7 @@ fn in_place_spread(elements: Expr[], span: Span, label: str) -> ExprKind without
 # does not declare is left in place for the checker to reject, so the diagnostic for a typo'd
 # field name is the usual one.
 #
-# A literal that is not a well-formed spread (see `spread_problems`) is returned as it is.
+# A literal that is not a well-formed spread (see `spread_problem`) is returned as it is.
 fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, at: Position) -> Expr? {
     let Construct(name, inits) = self.kind.as_case::<Construct>()?;
     let some(head) = inits.first() else { return none; };
@@ -508,6 +516,60 @@ fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, at: Position)
     let annotation = if (generic) { none } else { some(Declared(name)) };
     let built = Expr { ..self, kind: Construct(name, fields) };
     some(Expr { ..self, kind: Let(binding, annotation, base, built) })
+}
+
+# What is wrong with a struct literal's `..` spread, and where it is written.
+pub struct SpreadProblem { message: str, span: Span }
+
+# What is wrong with `self`, a struct literal, when `struct_spread_opened` has to leave a `..`
+# spread
+# in it as written: several spreads, a spread that is not first, or a spread into a struct that is
+# not declared. A literal with no spread, or with one of the well-formed kind, has no problem.
+pub fn spread_problem(self: Expr<Construct>, structs: #{str: StructFields}) -> SpreadProblem? {
+    let Expr { kind, span } = self;
+    let Construct(name, inits) = kind;
+    let spreads = inits.filter(|init| init.value.kind.is_case::<Spread>());
+    let first = spreads.first()?;
+    if (spreads.len() > 1) {
+        return some(SpreadProblem {
+            message: `a struct literal takes at most one ".." spread`,
+            span,
+        });
+    };
+    let message = if (!inits.first()$value$kind$is_case::<Spread>().is_true()) {
+        `a ".." spread must come first in a struct literal, before the fields that override it`
+    } else if (!structs.contains_key(name)) {
+        `cannot spread into "{name.display()}": no such struct`
+    } else {
+        return none;
+    };
+    some(SpreadProblem { message, span: first.value.span })
+}.test({
+    fn problems(source: str) -> str[] {
+        let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
+            return ["does not parse"];
+        };
+        let items = program.items.reject_arms::<Import>();
+        let structs = items.struct_table();
+        items$spread_problems(structs).join()$message
+    }
+    // A literal with no spread, and one with a well-formed spread, have no problem.
+    assert(problems("struct P { a: i64, b: i64 } fn f(p: P) -> P { P { a: 1, b: 2 } }").is_empty());
+    assert(problems("struct P { a: i64, b: i64 } fn f(p: P) -> P { P { ..p, a: 1 } }").is_empty());
+    assert(problems("struct P { a: i64, b: i64 } fn f(p: P) -> P { P { ..p, ..p } }") == [
+        `a struct literal takes at most one ".." spread`,
+    ]);
+    assert(problems("struct P { a: i64, b: i64 } fn f(p: P) -> P { P { a: 1, ..p } }") == [
+        `a ".." spread must come first in a struct literal, before the fields that override it`,
+    ]);
+    assert(problems("fn f(p: i64) -> i64 { Q { ..p } }") == [
+        `cannot spread into "Q": no such struct`,
+    ]);
+})
+
+# The problems of every literal under `self`'s roots, in the order they are written.
+pub fn spread_problems(self: DeclaredItem, structs: #{str: StructFields}) -> SpreadProblem[] {
+    self.roots()$descendants_of_kind::<Construct>().join()$spread_problem(structs).collect_some()
 }
 
 # The annotation a `let T { .. } = value;` scrutinee binding keeps. `T` pins the pattern to one

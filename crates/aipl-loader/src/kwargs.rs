@@ -386,35 +386,7 @@ fn mentionable(e: &Expr) -> bool {
     )
 }
 
-/// Whether this init is a `..base` struct spread rather than a named field.
-fn is_spread(fi: &FieldInit) -> bool {
-    matches!(fi.value.kind, ExprKind::Spread(_))
-}
-
 impl Expander {
-    /// Refuse a struct literal whose `..base` spread the loader's spread pass (`spreads.aipl`)
-    /// left as written. That pass expands every literal with exactly one spread, written first,
-    /// into a declared struct, so what is left is the one with several spreads, one that is not
-    /// first, or one into a struct that is not declared.
-    fn refuse_struct_spread(name: &str, inits: &[FieldInit], span: &Span) -> Result<(), Error> {
-        let Some(first_spread) = inits.iter().find(|fi| is_spread(fi)) else {
-            return Ok(());
-        };
-        let message = if inits.iter().filter(|fi| is_spread(fi)).count() > 1 {
-            return Err(Error::at(
-                "a struct literal takes at most one \"..\" spread".to_string(),
-                span.clone(),
-            ));
-        } else if !is_spread(&inits[0]) {
-            "a \"..\" spread must come first in a struct literal, before the fields \
-             that override it"
-                .to_string()
-        } else {
-            format!("cannot spread into {name:?}: no such struct")
-        };
-        Err(Error::at(message, first_spread.value.span.clone()))
-    }
-
     /// The keyword info of callee `name`, or `None` for a callee this pass
     /// knows nothing about (a Rust builtin with no defaults, a local binding).
     fn info(&mut self, callee: &Callee) -> Result<Option<&FnKwInfo>, Error> {
@@ -937,21 +909,18 @@ impl Expander {
                         .kind
                 }
             }
-            ExprKind::Construct(name, inits) => {
-                Self::refuse_struct_spread(name, inits, &e.span)?;
-                ExprKind::Construct(
-                    name.clone(),
-                    inits
-                        .iter()
-                        .map(|fi| {
-                            Ok(FieldInit {
-                                name: fi.name.clone(),
-                                value: self.expand_expr(&fi.value, locals)?,
-                            })
+            ExprKind::Construct(name, inits) => ExprKind::Construct(
+                name.clone(),
+                inits
+                    .iter()
+                    .map(|fi| {
+                        Ok(FieldInit {
+                            name: fi.name.clone(),
+                            value: self.expand_expr(&fi.value, locals)?,
                         })
-                        .collect::<Result<_, Error>>()?,
-                )
-            }
+                    })
+                    .collect::<Result<_, Error>>()?,
+            ),
             ExprKind::Field(obj, field) => {
                 ExprKind::Field(Box::new(self.expand_expr(obj, locals)?), field.clone())
             }

@@ -14,12 +14,72 @@
 
       <h1><code>crates/aipl-codegen/src/spreads.aipl</code></h1>
 
-      <div class="module-doc"><p>The <code>..</code> spreads of array, set and struct literals, written out as the code they stand for, so that nothing after the load ever sees a <code>Spread</code>:</p><ul><li><code>[..a, x, ..b]</code> is a block that builds the array in one pre-sized allocation;</li><li><code>#{..a, x}</code> is the set of its plain elements with each spread unioned in, left to right;</li><li><code>T { ..base, a: 1 }</code> is the struct literal with every field it does not give read off <code>base</code>.</li></ul><p><code>spreads_desugared</code> writes out every one it can. A struct literal that is not a well-formed spread (two spreads, a spread that is not first, an undeclared struct) is left as it is, and the loader's keyword-argument pass says what is wrong with it.</p><p>The bindings these make (<code>__spread$3$0$1</code>, <code>__spread_base$2$0</code>) are named for where their literal stands in the program: the item it is in, then the slot of the item, then the child indices down to it. Every literal stands somewhere else, so no two bindings anywhere share a name, and a name depends on nothing but its own position.</p></div>
+      <div class="module-doc"><p>The <code>..</code> spreads of array, set and struct literals, written out as the code they stand for, so that nothing after the load ever sees a <code>Spread</code>:</p><ul><li><code>[..a, x, ..b]</code> is a block that builds the array in one pre-sized allocation;</li><li><code>#{..a, x}</code> is the set of its plain elements with each spread unioned in, left to right;</li><li><code>T { ..base, a: 1 }</code> is the struct literal with every field it does not give read off <code>base</code>.</li></ul><p><code>spreads_desugared</code> writes out every one it can. A struct literal that is not a well-formed spread (two spreads, a spread that is not first, an undeclared struct) is left as it is, and <code>spread_problems</code> says what is wrong with it, for the loader to report.</p><p>The bindings these make (<code>__spread$3$0$1</code>, <code>__spread_base$2$0</code>) are named for where their literal stands in the program: the item it is in, then the slot of the item, then the child indices down to it. Every literal stands somewhere else, so no two bindings anywhere share a name, and a name depends on nothing but its own position.</p></div>
 
 
 
       <section class="group">
         <h2 id="public">Public</h2>
+
+
+        <section class="item" id="item-struct_table">
+          <h3>
+            <a class="anchor" href="#item-struct_table">struct_table</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn struct_table(self: DeclaredItem[]) -&#62; #{str: StructFields}</code></pre>
+
+          <div class="doc"><p>The field list of every struct in <code>self</code>, by the struct's name.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-SpreadProblem">
+          <h3>
+            <a class="anchor" href="#item-SpreadProblem">SpreadProblem</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct SpreadProblem</code></pre>
+
+          <div class="doc"><p>What is wrong with a struct literal's <code>..</code> spread, and where it is written.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-spread_problem">
+          <h3>
+            <a class="anchor" href="#item-spread_problem">spread_problem</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn spread_problem(self: Expr&#60;Construct&#62;, structs: #{str: StructFields}) -&#62; SpreadProblem?</code></pre>
+
+          <div class="doc"><p>What is wrong with <code>self</code>, a struct literal, when <code>struct_spread_opened</code> has to leave a <code>..</code> spread in it as written: several spreads, a spread that is not first, or a spread into a struct that is not declared. A literal with no spread, or with one of the well-formed kind, has no problem.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-spread_problems">
+          <h3>
+            <a class="anchor" href="#item-spread_problems">spread_problems</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn spread_problems(self: DeclaredItem, structs: #{str: StructFields}) -&#62; SpreadProblem[]</code></pre>
+
+          <div class="doc"><p>The problems of every literal under <code>self</code>'s roots, in the order they are written.</p></div>
+
+
+
+        </section>
+
 
 
         <section class="item" id="item-spreads_desugared">
@@ -133,21 +193,6 @@
 
 
 
-        <section class="item" id="item-struct_table">
-          <h3>
-            <a class="anchor" href="#item-struct_table">struct_table</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn struct_table(self: DeclaredItem[]) -&#62; #{str: StructFields}</code></pre>
-
-          <div class="doc"><p>The field list of every struct in <code>self</code>, by the struct's name.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-calls">
           <h3>
             <a class="anchor" href="#item-calls">calls</a>
@@ -228,7 +273,7 @@
             <a class="anchor" href="#item-set_spread">set_spread</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn set_spread(__cpat$8951: SetLit, span: Span) -&#62; ExprKind without SetLit</code></pre>
+          <pre class="signature"><code>fn set_spread(__cpat$9130: SetLit, span: Span) -&#62; ExprKind without SetLit</code></pre>
 
           <div class="doc"><p><code>#{..a, x, y, ..b}</code> as <code>#{}.union(a).union(b).union(#{x, y})</code>: the spread operands are unioned into an empty set of the literal's order, left to right, and the plain elements, wherever they are written, make the set unioned in last. <code>union</code> takes any set of the element type on its right, so an operand's own order does not matter; the receiver keeps the literal's.</p><p>The node returned is the last <code>union</code>, never a set literal. Each operand appears once, and the operands are evaluated in the order they are written, before the plain elements.</p></div>
 
@@ -303,7 +348,7 @@
             <a class="anchor" href="#item-array_spread">array_spread</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn array_spread(__cpat$12505: ArrayLit, span: Span, label: str) -&#62; ExprKind without ArrayLit</code></pre>
+          <pre class="signature"><code>fn array_spread(__cpat$12684: ArrayLit, span: Span, label: str) -&#62; ExprKind without ArrayLit</code></pre>
 
           <div class="doc"><p>Rewrite an array literal containing one or more <code>..xs</code> elements into a block that builds the array in one pre-sized allocation:</p><p><code>[..a, b, ..c, d] =&gt;  mut $s = __aipl_arr_reserve(a, 2 + len(c)); set $s = __aipl_arr_append($s, b); set $s = __aipl_arr_concat($s, c); set $s = __aipl_arr_append($s, d); $s</code></p><p>The literal's final length is known here, a constant for the plain elements plus each spread operand's length, so <code>reserve</code> sizes the buffer exactly once instead of growing it.</p><p># Each element is evaluated once</p><p>A spread operand is needed twice: the size expression wants its length and the <code>concat</code> wants its elements. Writing the operand into both is only correct when evaluating it twice is free. So the length comes from <code>cheap_len</code> when it can, which is what the shape above shows: <code>len(c)</code> reads a name, and <code>..xs.map(f)</code> likewise sizes itself from <code>len(xs)</code> without running <code>f</code>. When it cannot, the operand is a call, a slice, anything computed, every element is evaluated into a binding first and the block is built from those:</p><p><code>[p(), ..q(), r()] =&gt;  let $s0 = p(); let $s1 = q(); let $s2 = r(); mut $s = __aipl_arr_reserve([$s0], 1 + len($s1)); set $s = __aipl_arr_concat($s, $s1); set $s = __aipl_arr_append($s, $s2); $s</code></p><p>All of them or none, never a mix: binding an element moves its evaluation to the front of the block, so hoisting only the operands would reorder them against the plain elements left in place. Hoisting everything instead gives exactly the order the literal is written in. <code>reserve</code> also hands back a uniquely owned block (reusing the seed's allocation when its refcount is 1, else copying into a right-sized one), which is what lets the appends after it write in place.</p><p>The seed is the literal's leading run: the first spread's operand when the literal opens with <code>..</code>, otherwise an array literal of the plain elements before the first spread. Seeding from <code>[]</code> instead would leave the element type as the untyped-empty <code>__none__</code>, which codegen refuses to grow with a <code>char</code>.</p><p>The intrinsics are emitted under their own names, after import resolution, so spread syntax needs no <code>import { push }</code>. They are emitted unconditionally: this runs before type checking, so it cannot know the element representation. Codegen does, and routes <code>char[]</code> and <code>bool[]</code> back to the ordinary push lowering.</p></div>
 
@@ -335,7 +380,7 @@
           </h3>
           <pre class="signature"><code>fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, at: Position) -&#62; Expr?</code></pre>
 
-          <div class="doc"><p><code>self</code>, a struct literal with a <code>..base</code> spread, with the fields the spread stands for: every field of the struct the literal does not give is read off <code>base</code>. So with <code>struct T { a: i64, b: i64, c: i64 }</code>,</p><p><code>T { ..base, a: 1 }  =&gt;  T { a: 1, b: base.b, c: base.c }</code></p><p><strong>The operand is evaluated once.</strong> It is always bound, because the expansion mentions it once per field: <code>T { ..f() }</code> must not call <code>f</code> three times. The binding also carries the type annotation that makes the spread same-type: a spread copies fields from another value of <em>this</em> struct, so <code>FmtError { ..e }</code> where <code>e</code> is a <code>LexError</code> is rejected even though the fields line up. Two structs that merely coincide in shape are not interchangeable, and a spread that crossed between them would silently change meaning the moment either one gained or renamed a field. A generic target can't be annotated, since <code>Box</code> names a template and not a type, so those are bound without one; their field types are still checked against the instance.</p><p>Fields come in definition order, explicit fields winning over the spread. A field the struct does not declare is left in place for the checker to reject, so the diagnostic for a typo'd field name is the usual one.</p><p>A literal that is not a well-formed spread (see <code>spread_problems</code>) is returned as it is.</p></div>
+          <div class="doc"><p><code>self</code>, a struct literal with a <code>..base</code> spread, with the fields the spread stands for: every field of the struct the literal does not give is read off <code>base</code>. So with <code>struct T { a: i64, b: i64, c: i64 }</code>,</p><p><code>T { ..base, a: 1 }  =&gt;  T { a: 1, b: base.b, c: base.c }</code></p><p><strong>The operand is evaluated once.</strong> It is always bound, because the expansion mentions it once per field: <code>T { ..f() }</code> must not call <code>f</code> three times. The binding also carries the type annotation that makes the spread same-type: a spread copies fields from another value of <em>this</em> struct, so <code>FmtError { ..e }</code> where <code>e</code> is a <code>LexError</code> is rejected even though the fields line up. Two structs that merely coincide in shape are not interchangeable, and a spread that crossed between them would silently change meaning the moment either one gained or renamed a field. A generic target can't be annotated, since <code>Box</code> names a template and not a type, so those are bound without one; their field types are still checked against the instance.</p><p>Fields come in definition order, explicit fields winning over the spread. A field the struct does not declare is left in place for the checker to reject, so the diagnostic for a typo'd field name is the usual one.</p><p>A literal that is not a well-formed spread (see <code>spread_problem</code>) is returned as it is.</p></div>
 
 
 

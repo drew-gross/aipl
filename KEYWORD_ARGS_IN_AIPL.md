@@ -5,8 +5,7 @@
 `load_queue` (`crates/aipl-loader/src/lib.rs`) is the last Rust step of loading: the dogfooded
 `load_program` (`load_program.aipl`) returns the merged `items`, and `kwargs::expand_keyword_args`
 (`crates/aipl-loader/src/kwargs.rs`, ~1850 lines) then rewrites every call so that keyword
-arguments and omitted keyword parameters are plain positional arguments, and also reports a
-malformed struct spread (`refuse_struct_spread`: two spreads, one not first, an undeclared struct),
+arguments and omitted keyword parameters are plain positional arguments, and also
 rewrites a case written as a type argument
 (`x.as_case::<C>()`), and records where each keyword argument was written (`FileSource.keyword_uses`,
 read by the language server). Nothing downstream sees a `KwArg` or a spread.
@@ -47,15 +46,9 @@ What it reads, by function in `kwargs.rs`:
 
 ## Stages
 
-Each ends at a green `cargo handoff`. 3 → 4 in order; 2 and 5 last. The spreads themselves are
+Each ends at a green `cargo handoff`. 3 → 4 in order; 5 last. The spreads themselves are
 already AIPL (`spreads.aipl`, run by `load_program` over the merged items); parameter declaration
 checks are already `params_of` (`params.aipl`).
-
-### 2. Spread diagnostics
-
-- [ ] `refuse_struct_spread` moves into `spreads.aipl` as diagnostics attributed to the file that
-  holds the literal (the pass has no per-file attribution yet; `Diagnostic.file` needs it).
-- [ ] The Rust `refuse_struct_spread` and `is_spread` are deleted.
 
 ### 3. Calls and defaults
 

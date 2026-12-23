@@ -120,6 +120,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  refuse_struct_spread looks like it should probably be a refinement
   convert the rest of the desugarings into refinements
   variant Position = Root | Under(index: u64, parent: Position): this is equivalent to u64[]. Should it be implemented that way? Or maybe optimization should recognize this shape and apply it internally?
   get rid of filter_map now that we have loop fusion

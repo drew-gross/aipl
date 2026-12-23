@@ -13,6 +13,7 @@ import {
     get,
     insert_key,
     is_empty,
+    is_nonempty,
     join,
     len,
     less_than as <,
@@ -62,7 +63,7 @@ import {
 import { ConstantUse, ProgramSource, program_sources } from "./program_sources.aipl";
 import { Expanded, RefinementFault, expand_refinements } from "./refinements.aipl";
 import { separated_alternatives } from "./separate_alternatives.aipl";
-import { spreads_desugared } from "./spreads.aipl";
+import { SpreadProblem, spread_problems, spreads_desugared, struct_table } from "./spreads.aipl";
 
 # `self`, a refinement that cannot be expanded, as a problem in the file that declares it, when one
 # does: an arm type's declaration is the program's, and no file's.
@@ -107,6 +108,23 @@ pub fn load_program(
     let Expanded { items } = substituted
         .expand_refinements()
         .map_err(|fault| [fault.diagnosed_in(files)])?;
+
+    // A struct literal's `..` spread that `spreads_desugared` cannot write out is a problem in the
+    // file whose literal it is.
+    let structs = items.struct_table();
+    let problems = files
+        .map(
+            |LoadedFile { rewritten, path, source }| rewritten
+                $spread_problems(structs)
+                .join()
+                .map(|SpreadProblem { message, span }| Diagnostic {
+                    message,
+                    span: some(span),
+                    file: some(file_source(path, source)),
+                }),
+        )
+        .join();
+    if (problems.is_nonempty()) { return err(problems); };
     ok(LoadedProgram {
         items: items.filled_type_defaults()$separated_alternatives().spreads_desugared(),
         constant_uses,
@@ -182,6 +200,27 @@ pub fn load_program(
             refused
                 .map_ok(|loaded| loaded.items.len())
                 .map_err(|found| found$file.collect_some()$label) == err(["./main.aipl"]),
+        );
+    };
+
+    // A spread that is not first, or several, or into an undeclared struct, is a problem in the
+    // file that wrote the literal.
+    shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
+        let refused = load_program(
+            [
+                Text(
+                    "./main.aipl",
+                    "struct P { a: i64 } fn f(p: P) -> P { let q = P { a: 1, ..p }; q }",
+                ),
+            ],
+            "./main.aipl",
+            none,
+            "/builtins",
+        );
+        assert(
+            refused.map_ok(|loaded| loaded.items.len()).map_err(|found| found$message) == err([
+                `a ".." spread must come first in a struct literal, before the fields that override it`,
+            ]),
         );
     };
 
