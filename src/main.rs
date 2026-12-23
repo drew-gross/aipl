@@ -1806,6 +1806,10 @@ fn print_doc(name: &str, doc: &str) {
 /// Files that do not parse are reported and skipped rather than failing the
 /// run — a project usually has a few deliberate error fixtures, and documenting
 /// the rest of it is still worth doing.
+///
+/// A `guide/` directory in the working directory is the project's guide: its
+/// `.md` files, in file-name order, are the chapters the index lists above the
+/// files (see `aipl_docs::Chapter`).
 fn docs_cmd(args: &[String]) -> Result<(), String> {
     let (args, _dbg) = take_debug_flag(args);
     let mut paths: Vec<&str> = Vec::new();
@@ -1876,7 +1880,8 @@ fn docs_cmd(args: &[String]) -> Result<(), String> {
             .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
             .unwrap_or_else(|| "AIPL".to_string())
     });
-    aipl::docs::write_site(&index, here, &project, &out).map_err(|e| e.to_string())?;
+    let guide = read_guide(Path::new("guide"))?;
+    aipl::docs::write_site(&index, &guide, here, &project, &out).map_err(|e| e.to_string())?;
 
     let documented = files.len() - skipped;
     println!(
@@ -1888,6 +1893,33 @@ fn docs_cmd(args: &[String]) -> Result<(), String> {
         println!("skipped {} that did not parse", plural(skipped, "file"));
     }
     Ok(())
+}
+
+/// The chapters of the guide in `dir`: every `.md` file in it, in file-name
+/// order, which is what the numbers in `01-programs.md` are for. A project with
+/// no such directory has no guide, which is not an error.
+fn read_guide(dir: &Path) -> Result<Vec<aipl::docs::Chapter>, String> {
+    if !dir.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)
+        .map_err(|e| format!("{}: {e}", dir.display()))?
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| path.extension().is_some_and(|ext| ext == "md"))
+        .collect();
+    paths.sort();
+    paths
+        .into_iter()
+        .map(|path| {
+            let text =
+                std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let name = path
+                .file_stem()
+                .map(|stem| stem.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            Ok(aipl::docs::Chapter { name, text })
+        })
+        .collect()
 }
 
 fn plural(n: usize, what: &str) -> String {

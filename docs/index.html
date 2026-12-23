@@ -13,7 +13,86 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">281 files, 2946 items.</p>
+      <p class="summary">281 files, 2944 items.</p>
+
+      <section class="guide">
+        <h2>Guide</h2>
+        <ol class="chapters">
+
+          <li>
+            <a class="file" href="guide-programs-and-files.html">Programs and files</a>
+
+            <p class="file-summary">AIPL is a small, statically typed language with value semantics: every value is its own, and passing one around never lets two names change the same thing behind each other's back. A program is one or more files, and a file is a list of items: imports, functions, structs, variants and constants.</p>
+
+          </li>
+
+          <li>
+            <a class="file" href="guide-values-and-types.html">Values and types</a>
+
+            <p class="file-summary">Every expression has a type, and the compiler works every one of them out before the program runs. A mismatch is an error at the line that caused it, not a crash later.</p>
+
+          </li>
+
+          <li>
+            <a class="file" href="guide-expressions.html">Expressions</a>
+
+            <p class="file-summary">Almost everything in AIPL is an expression: it has a value, and it can sit wherever a value can. This chapter is the small ones: operators, calls, ranges, lambdas. The larger ones, <code>if</code> and <code>match</code>, have a chapter of their own.</p>
+
+          </li>
+
+          <li>
+            <a class="file" href="guide-control-flow.html">Control flow</a>
+
+            <p class="file-summary">The condition of an <code>if</code> and the subject of a <code>match</code> are written in parentheses, and the blocks they choose between always have braces. There is no way to write a one-line branch without them.</p>
+
+          </li>
+
+          <li>
+            <a class="file" href="guide-functions.html">Functions</a>
+
+            <p class="file-summary">A function has a name, typed parameters, a return type and a body. The body is a block, and the value of its last expression is what the function returns.</p>
+
+          </li>
+
+          <li>
+            <a class="file" href="guide-structs-and-variants.html">Structs and variants</a>
+
+            <p class="file-summary">A <em>struct</em> is several values held together, each under a name. A <em>variant</em> is one of several shapes, each of which may carry values of its own. Between them they cover nearly every way a program models what it is about.</p>
+
+          </li>
+
+          <li>
+            <a class="file" href="guide-pattern-matching.html">Pattern matching</a>
+
+            <p class="file-summary">A <em>pattern</em> describes the shape of a value and names the parts of it you want. Patterns are how a variant is taken apart, how an optional is opened and how a tuple is split, and they appear in <code>match</code>, in <code>if (let ..)</code>, in <code>let .. else</code>, in <code>while (let ..)</code> and in function parameters.</p>
+
+          </li>
+
+          <li>
+            <a class="file" href="guide-optionals-and-results.html">Optionals and results</a>
+
+            <p class="file-summary">A function that might not have an answer says so in its type, and the caller has to deal with it. There are two types for that, and the difference between them is whether the <em>reason</em> matters.</p>
+
+          </li>
+
+          <li>
+            <a class="file" href="guide-strings.html">Strings and characters</a>
+
+            <p class="file-summary">A <code>str</code> is text, and a <code>char</code> is one character of it. A string is a value like any other: you never change one in place, you make another.</p>
+
+          </li>
+
+          <li>
+            <a class="file" href="guide-tests-and-effects.html">Tests and effects</a>
+
+            <p class="file-summary">Tests are written next to the code they test. Effects are how a function says what it does to the world outside it. This chapter is both, because they meet in one place: a test replaces an effect with a stand-in.</p>
+
+          </li>
+
+        </ol>
+        <h2 class="reference">Reference</h2>
+      </section>
+
 
       <ul class="files">
 
@@ -467,7 +546,7 @@
           <p class="file-summary">Keyword arguments made positional across a whole program: every call's keyword arguments matched to the keyword parameters of the function it calls, each omitted one filled from its default (<code>keyword_calls.aipl</code> does that for one call), and a case written as a type argument (<code>x.as_case::&lt;Circle&gt;()</code>) turned into the constructor it names.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-expand_keywords.html#private">20 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-expand_keywords.html#private">19 private</a></span>
 
 
           <ul class="items">
@@ -1788,7 +1867,7 @@
           <p class="file-summary">How one call's arguments become positional: the keyword arguments matched to the keyword parameters of the function called, each omitted one filled from its default.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-keyword_calls.html#private">5 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-keyword_calls.html#private">4 private</a></span>
 
 
           <ul class="items">

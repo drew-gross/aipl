@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pattern matching — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1>Pattern matching</h1>
+      <div class="doc chapter"><p>A <em>pattern</em> describes the shape of a value and names the parts of it you want. Patterns are how a variant is taken apart, how an optional is opened and how a tuple is split, and they appear in <code>match</code>, in <code>if (let ..)</code>, in <code>let .. else</code>, in <code>while (let ..)</code> and in function parameters.</p><h2 id="match"><a class="anchor" href="#match">match</a></h2><p><code>match</code> takes a value and tries its arms from top to bottom. The first whose pattern fits runs, and its expression is the value of the <code>match</code>:</p><pre><code class="language-aipl">variant Shape = Circle(r: i64) | Rect(w: i64, h: i64) | Dot
+
+fn sides(shape: Shape) -&gt; i64 {
+    match (shape) {
+        Circle(..) =&gt; 0,
+        Rect(..) =&gt; 4,
+        Dot =&gt; 0,
+    }
+}.test({
+    assert(sides(Rect(2, 3)) == 4);
+})
+</code></pre><p><strong>A match must cover every possibility.</strong> If an arm is missing the compiler says which value is not handled, and if an arm could never match because earlier ones take everything it would, that is an error too. This is what makes adding a case to a variant safe: every <code>match</code> over it that needs updating is reported.</p><h2 id="what-a-pattern-can-be"><a class="anchor" href="#what-a-pattern-can-be">What a pattern can be</a></h2><ul><li>A name binds the whole value: <code>n =&gt; n + 1</code>.</li><li><code>_</code> matches anything and binds nothing.</li><li>A literal (a number, string or character) matches that value, and needs a final <code>_</code> or name arm to cover the rest.</li><li>A case name matches that case: <code>Dot</code>, <code>none</code>. With a payload, the slots are patterns themselves: <code>Rect(w, h)</code>, <code>some(x)</code>, <code>ok(value)</code>.</li><li><code>(p, q)</code> splits a tuple into patterns.</li><li><code>[a, b]</code> matches an array of exactly two elements, and <code>[first, ..]</code> one with at least one.</li><li><code>Point { x, y }</code> takes a struct's fields.</li></ul><p>A name beginning with a capital letter, and <code>none</code>, is read as a case, so <code>Dot</code> is the case and <code>dot</code> is a binder.</p><h3 id="ignoring-parts-of-a-case"><a class="anchor" href="#ignoring-parts-of-a-case">Ignoring parts of a case</a></h3><p><code>Rect(..)</code> means &quot;a <code>Rect</code>, whatever it carries&quot;. When the first few slots matter and the rest do not, say so with a trailing <code>..</code> rather than a run of <code>_</code>:</p><pre><code class="language-aipl">variant Shape = Circle(r: i64) | Rect(w: i64, h: i64) | Dot
+
+fn width(shape: Shape) -&gt; i64 {
+    match (shape) {
+        Circle(r) =&gt; r * 2,
+        Rect(w, ..) =&gt; w,
+        Dot =&gt; 0,
+    }
+}.test({
+    assert(width(Rect(5, 9)) == 5);
+})
+</code></pre><p>The <code>..</code> always comes last, and it ignores something: writing it where every slot is already named is an error.</p><h3 id="several-cases-one-arm"><a class="anchor" href="#several-cases-one-arm">Several cases, one arm</a></h3><p><code>|</code> joins patterns that share an arm. If they bind names, each alternative has to bind the same ones:</p><pre><code class="language-aipl">variant Shape = Circle(r: i64) | Ring(r: i64) | Dot
+
+fn round_radius(shape: Shape) -&gt; i64 {
+    match (shape) {
+        Circle(r) | Ring(r) =&gt; r,
+        Dot =&gt; 0,
+    }
+}.test({
+    assert(round_radius(Ring(7)) == 7);
+})
+</code></pre><p>Two arms with the same body are a <code>match</code> with a <code>|</code> missing.</p><h3 id="matching-on-more-than-one-value"><a class="anchor" href="#matching-on-more-than-one-value">Matching on more than one value</a></h3><p><code>match</code> can take several values at once, and an arm is then a tuple of patterns, one for each. The arms still have to cover every combination:</p><pre><code class="language-aipl">fn describe(count: i64, name: str?) -&gt; str {
+    match (count, name) {
+        (0, none) =&gt; &quot;nothing&quot;,
+        (n, some(label)) =&gt; `{n} {label}`,
+        (n, none) =&gt; `{n}`,
+    }
+}.test({
+    assert(describe(0, none) == &quot;nothing&quot;);
+    assert(describe(3, some(&quot;cats&quot;)) == &quot;3 cats&quot;);
+    assert(describe(3, none) == &quot;3&quot;);
+})
+</code></pre><h3 id="arrays"><a class="anchor" href="#arrays">Arrays</a></h3><pre><code class="language-aipl">fn describe_list(xs: i64[]) -&gt; str {
+    match (xs) {
+        [] =&gt; &quot;empty&quot;,
+        [only] =&gt; `just {only}`,
+        [first, ..] =&gt; `starts with {first}`,
+        _ =&gt; &quot;unreachable&quot;,
+    }
+}.test({
+    assert(describe_list([]) == &quot;empty&quot;);
+    assert(describe_list([4]) == &quot;just 4&quot;);
+    assert(describe_list([4, 5]) == &quot;starts with 4&quot;);
+})
+</code></pre><p>An array has no fixed number of shapes for the compiler to count, so a match on one always ends with a <code>_</code> arm.</p><h2 id="patterns-outside-match"><a class="anchor" href="#patterns-outside-match">Patterns outside match</a></h2><p>The same patterns work wherever a value is bound.</p><pre><code class="language-aipl">variant Shape = Circle(r: i64) | Dot
+
+fn radius_or_zero(shape: Shape) -&gt; i64 {
+    if (let Circle(r) = shape) { r } else { 0 }
+}
+
+fn radius_or_leave(shape: Shape) -&gt; i64 {
+    let Circle(r) = shape else { return -1; };
+    r
+}.test({
+    assert(radius_or_zero(Circle(3)) == 3);
+    assert(radius_or_leave(Dot) == -1);
+})
+</code></pre><p><code>if (let ..)</code> runs its block when the pattern fits. <code>let .. else</code> binds the names for the rest of the function and has to leave in its <code>else</code> block. A name in a pattern is only in scope where the pattern matched.</p><h3 id="asking-whether-without-taking-apart"><a class="anchor" href="#asking-whether-without-taking-apart">Asking whether, without taking apart</a></h3><p>When all that matters is <em>which</em> case something is, <code>matches</code> gives a <code>bool</code>:</p><pre><code class="language-aipl">variant Shape = Circle(r: i64) | Dot
+
+fn is_circle(shape: Shape) -&gt; bool { matches (shape) { Circle(..) } }.test({
+    assert(is_circle(Circle(1)));
+    assert(!is_circle(Dot));
+})
+</code></pre></div>
+      <nav class="chapter-nav">
+
+        <a class="previous" href="guide-structs-and-variants.html">&larr; Structs and variants</a>
+
+
+        <a class="next" href="guide-optionals-and-results.html">Optionals and results &rarr;</a>
+
+      </nav>
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

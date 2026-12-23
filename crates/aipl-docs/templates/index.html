@@ -2,6 +2,22 @@
 {% block content %}
       <h1>{{ project }}</h1>
       <p class="summary">{{ file_count }} file{{ file_count|pluralize }}, {{ symbol_count }} item{{ symbol_count|pluralize }}.</p>
+{% if !chapters.is_empty() %}
+      <section class="guide">
+        <h2>Guide</h2>
+        <ol class="chapters">
+{% for chapter in chapters %}
+          <li>
+            <a class="file" href="{{ chapter.href }}">{{ chapter.title|safe }}</a>
+{% if chapter.has_summary %}
+            <p class="file-summary">{{ chapter.summary|safe }}</p>
+{% endif %}
+          </li>
+{% endfor %}
+        </ol>
+        <h2 class="reference">Reference</h2>
+      </section>
+{% endif %}
 {% if files.is_empty() %}
       <p class="empty">No <code>.aipl</code> files found.</p>
 {% else %}

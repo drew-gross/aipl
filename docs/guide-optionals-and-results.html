@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Optionals and results — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1>Optionals and results</h1>
+      <div class="doc chapter"><p>A function that might not have an answer says so in its type, and the caller has to deal with it. There are two types for that, and the difference between them is whether the <em>reason</em> matters.</p><h2 id="optionals-there-might-be-nothing"><a class="anchor" href="#optionals-there-might-be-nothing">Optionals: there might be nothing</a></h2><p><code>T?</code> is either <code>some(x)</code>, holding a <code>T</code>, or <code>none</code>. Lookups that can come up empty return one:</p><pre><code class="language-aipl">fn longest_word(text: str) -&gt; str? {
+    text.words().find_if(|word| word.len() &gt; 5)
+}.test({
+    assert(longest_word(&quot;a remarkable day&quot;)? == &quot;remarkable&quot;);
+    assert(longest_word(&quot;a day&quot;) == none);
+})
+</code></pre><p>The ways to deal with one, from the most to the least common:</p><ul><li>Give it a default: <code>maybe.value_or(0)</code>.</li><li>Test it: <code>maybe.is_some_and(|x| x &gt; 3)</code>.</li><li>Open it: <code>if (let some(x) = maybe) { .. } else { .. }</code>, or <code>match</code>.</li><li>Pass the absence along: <code>maybe?</code>, below.</li><li>Change what is inside it, if anything is: <code>maybe.map(|x| x + 1)</code>.</li></ul><pre><code class="language-aipl">fn describe(age: i64?) -&gt; str {
+    let next = age.map(|years| years + 1).value_or(0);
+    `next year: {next}`
+}.test({
+    assert(describe(some(41)) == &quot;next year: 42&quot;);
+    assert(describe(none) == &quot;next year: 0&quot;);
+})
+</code></pre><h3 id="spreading-an-optional"><a class="anchor" href="#spreading-an-optional">Spreading an optional</a></h3><p>In an array literal, an optional spreads as zero or one elements, which is how a list is built from parts that may be missing:</p><pre><code class="language-aipl">fn tags(primary: str, secondary: str?) -&gt; str[] { [primary, ..secondary] }.test({
+    assert(tags(&quot;a&quot;, some(&quot;b&quot;)) == [&quot;a&quot;, &quot;b&quot;]);
+    assert(tags(&quot;a&quot;, none) == [&quot;a&quot;]);
+})
+</code></pre><h2 id="results-there-might-be-a-reason"><a class="anchor" href="#results-there-might-be-a-reason">Results: there might be a reason</a></h2><p><code>T!E</code> is either <code>ok(x)</code>, holding a <code>T</code>, or <code>err(e)</code>, holding an <code>E</code> that says what went wrong. Use one when the caller can act on the reason, or at least show it:</p><pre><code class="language-aipl">fn parse_port(text: str) -&gt; i64!str {
+    let some(port) = text.int_parse() else {
+        return err(`{text} is not a number`);
+    };
+    if (port &gt; 65535) { err(`{port} is out of range`) } else { ok(port) }
+}.test({
+    assert(parse_port(&quot;8080&quot;)? == 8080);
+    assert(parse_port(&quot;80x&quot;) == err(&quot;80x is not a number&quot;));
+    assert(parse_port(&quot;99999&quot;) == err(&quot;99999 is out of range&quot;));
+})
+</code></pre><p><code>value_or_err</code> turns an optional into a result by saying what the missing value means, which is how the <code>else</code> branch above is often better written. A result is opened with <code>match</code>, with <code>if (let ok(x) = ..)</code>, or with the helpers <code>map_ok</code> and <code>map_err</code>, which change one side and leave the other alone:</p><pre><code class="language-aipl">fn doubled(text: str) -&gt; i64!str {
+    let number = text.int_parse().value_or_err(`{text} is not a number`);
+    number.map_ok(|n| n * 2)
+}
+
+fn doubled_for_users(text: str) -&gt; i64!str {
+    doubled(text).map_err(|reason| `cannot double: {reason}`)
+}.test({
+    assert(doubled_for_users(&quot;21&quot;)? == 42);
+    assert(doubled_for_users(&quot;x&quot;) == err(&quot;cannot double: x is not a number&quot;));
+})
+</code></pre><h2 id="the-operator"><a class="anchor" href="#the-operator">The <code>?</code> operator</a></h2><p><code>?</code> after an expression whose type is <code>T?</code> or <code>T!E</code> <em>unwraps</em> it. If the value was <code>some(x)</code> or <code>ok(x)</code>, the expression is <code>x</code>. If it was <code>none</code> or <code>err(e)</code>, the function returns that straight away.</p><pre><code class="language-aipl">fn sum_of_three(a: str, b: str, c: str) -&gt; i64? {
+    let x = a.int_parse()?;
+    let y = b.int_parse()?;
+    let z = c.int_parse()?;
+    some(x + y + z)
+}.test({
+    assert(sum_of_three(&quot;1&quot;, &quot;2&quot;, &quot;3&quot;)? == 6);
+    assert(sum_of_three(&quot;1&quot;, &quot;two&quot;, &quot;3&quot;) == none);
+})
+</code></pre><p>The function's own return type has to be able to hold the failure: <code>?</code> on an optional goes in a function that returns an optional, and <code>?</code> on a result goes in one that returns a result with the same error type. To change the error on the way out, use <code>map_err</code> first.</p><p>In a test, <code>?</code> has a use of its own. <code>assert(f()? == 3)</code> unwraps the value to compare it, and fails the test when <code>f</code> gave <code>none</code> or an error. It is how a test says &quot;this has a value, and it is 3&quot;.</p><h2 id="doing-something-to-a-list-of-things-that-might-fail"><a class="anchor" href="#doing-something-to-a-list-of-things-that-might-fail">Doing something to a list of things that might fail</a></h2><p>When each element of an array is turned into an optional or a result, there are three things you might want, and each has a function:</p><ul><li><code>collect_some</code> and <code>collect_ok</code> keep what worked and drop the rest.</li><li><code>try_map</code> stops at the first failure and gives it back, or gives the whole list of successes.</li></ul><pre><code class="language-aipl">fn present_numbers(words: str[]) -&gt; i64[] { words$int_parse().collect_some() }
+
+fn all_numbers(words: str[]) -&gt; i64[]!str {
+    words.try_map(|word| word.int_parse().value_or_err(`{word} is not a number`))
+}.test({
+    assert(present_numbers([&quot;1&quot;, &quot;x&quot;, &quot;3&quot;]) == [1, 3]);
+    assert(all_numbers([&quot;1&quot;, &quot;2&quot;])? == [1, 2]);
+    assert(all_numbers([&quot;1&quot;, &quot;x&quot;, &quot;3&quot;]) == err(&quot;x is not a number&quot;));
+})
+</code></pre></div>
+      <nav class="chapter-nav">
+
+        <a class="previous" href="guide-pattern-matching.html">&larr; Pattern matching</a>
+
+
+        <a class="next" href="guide-strings.html">Strings and characters &rarr;</a>
+
+      </nav>
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

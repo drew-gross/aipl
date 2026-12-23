@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+      <h1>{{ heading|safe }}</h1>
+      <div class="doc chapter">{{ body|safe }}</div>
+      <nav class="chapter-nav">
+{% if let Some(link) = previous %}
+        <a class="previous" href="{{ link.href }}">&larr; {{ link.title|safe }}</a>
+{% endif %}
+{% if let Some(link) = next %}
+        <a class="next" href="{{ link.href }}">{{ link.title|safe }} &rarr;</a>
+{% endif %}
+      </nav>
+{% endblock %}

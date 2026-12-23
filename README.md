@@ -5,11 +5,12 @@ The compiler is written in Rust and dogfoods the language: its own parser,
 lexer, formatter and a growing share of its builtins are AIPL programs under
 `crates/`, compiled into the compiler and called through the FFI.
 
-This README is a stub. The language has no reference yet; the closest thing is
-the generated documentation site under `docs/` (open `docs/index.html`), which
-renders every `# ..` doc comment in the compiler's own AIPL sources, and the
-`tests/cases/**/*.aipl` corpus, where each case is a real program alongside the
-output it produces.
+This README is a stub. The language guide is under `guide/`, ten short chapters
+from "Programs and files" to "Tests and effects", and the generated documentation
+site under `docs/` (open `docs/index.html`) shows it above the reference to
+every `# ..` doc comment in the compiler's own AIPL sources. The
+`tests/cases/**/*.aipl` corpus is the other place to look: each case is a real
+program alongside the output it produces.
 
 ## Getting started
 

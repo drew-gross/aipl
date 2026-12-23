@@ -38,6 +38,7 @@ without (refinements; goal: `desugared` returns an Expr that cannot hold LetPatt
   desugar.aipl's span-named bindings (`__map`, `__tpat`, `__cpat`, `__spat`, `__fpat`, `__npat`, and a pattern parameter's `synthesized_name`) could be named for a `Position` as `spreads.aipl`'s now are, and a duplicated node would then get two names; it needs an indexed `mapped` (its `f` is given only the child, so siblings cannot be told apart) and a position passed through `lowered_expr` and about a dozen helpers; the names made while parsing (`$shimfn`, `__iset`, `$pattern`, `__trace_value_`, `separated_arms`) have no tree to stand in
 
 builtins:
+  write-aipl skill lists `int_parse_unsigned` among the builtins, but a file imports it `from internal` ("call to undefined fn" otherwise); say so, or make it a builtin
   hand-written alphabets that could use `UPPERCASE_LETTERS` / `LOWERCASE_LETTERS` (builtin sets now): program_sources.aipl:147, lex_aipl.aipl IDENT_START / IDENT_CONT, builtin_lexer.aipl alpha/alnum, builtin_parse_json.aipl json_rules, builtin_parse.aipl tests
   `filter` and `filter_map` over a `str` type-check but fail with "internal error: the typed route declined fn ..": `map` now takes a string (typed_higher_order.rs `lower_map`, `is_typed_expansion`), the other two still want an array receiver (`lower_filter` has an `unreachable!` for anything else); a string filtered gives a `char[]`, not a `str`
 
@@ -272,3 +273,9 @@ paths: with symlinks assumed absent, one file reached by two spellings loads twi
 paths: loader reads are `project_root` joined to a root-relative path; add a real root-relative read (an effect that takes the root) so shims and the loader share it
 paths: the CLI (`named`, `check`) and the LSP still canonicalize at their edge so a file and the project root share a spelling before the loader strips one from the other; with no symlinks that is only for macOS `/tmp` and `/var`
   handoff: the dogfood fingerprint ignores `embed`ded builtin sources, so editing a builtin_*.aipl does not make `cargo handoff --regen-ir` (or checked_in_ir_is_current) see the artifact as stale; the artifact kept the old text until a dogfooded source changed. Include the embedded files in the fingerprint
+
+guide (guide/*.md, shown on the docs site):
+  the examples in the chapters are unchecked text; a test that runs every ```aipl block through `aipl check` (a prelude of the usual imports, unused ones removed by --fix) would keep them true. I checked them once by hand while writing
+  README's "Strings and escaping", "Pattern matching" and "Debugging: trace" sections overlap guide/09-strings.md and guide/07-pattern-matching.md; shrink them to a pointer, or move their detail into the guide
+  `aipl docs` reads the guide from ./guide in the working directory only; a `--guide <dir>` flag, if a project wants its guide elsewhere
+  the chapter renderer has no ordered lists, no nested lists and no images; the chapters were written to not need them

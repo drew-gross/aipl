@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Functions — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1>Functions</h1>
+      <div class="doc chapter"><p>A function has a name, typed parameters, a return type and a body. The body is a block, and the value of its last expression is what the function returns.</p><pre><code class="language-aipl">fn area(width: i64, height: i64) -&gt; i64 { width * height }.test({
+    assert(area(3, 4) == 12);
+})
+</code></pre><p><code>return value;</code> leaves early from anywhere. A function with no <code>-&gt;</code> returns nothing, and its body is statements.</p><p>Both the parameters and the return type are always written. A signature is the documentation of what a function takes and gives, so it is never left for the compiler to guess.</p><h2 id="effects"><a class="anchor" href="#effects">Effects</a></h2><p>A function that touches the world outside the program lists what it touches after its parameters: <code>!prints</code>, <code>!read_files</code>, <code>!write_files</code> and so on. The list goes in front of the <code>-&gt;</code>.</p><pre><code class="language-aipl">fn announce(count: i64) !prints -&gt; i64 {
+    print(`{count} items`);
+    count
+}
+</code></pre><p>Whatever calls <code>announce</code> has to list <code>!prints</code> as well, all the way up to <code>main</code>. The signature therefore tells you everything a call might do, and a function with no effects is one that can be called anywhere and any number of times. Every effect can be replaced in a test with a stand-in, which is how a test checks what a function prints without printing it. The last chapter, <a href="guide-tests-and-effects.html">Tests and effects</a>, shows how.</p><h2 id="methods"><a class="anchor" href="#methods">Methods</a></h2><p>A function whose first parameter is called <code>self</code> can be called with that argument in front, <code>value.f(args)</code>, as well as <code>f(value, args)</code>. There is no separate idea of a method: the two spellings are one call. A function that answers yes or no about its subject is named <code>is_something</code>, which reads well as a method:</p><pre><code class="language-aipl">fn is_even(self: i64) -&gt; bool { self % 2 == 0 }
+
+fn evens(xs: i64[]) -&gt; i64[] { xs.filter(is_even) }.test({
+    assert(is_even(4));
+    assert(!7.is_even());
+    assert(evens([1, 2, 3, 4]) == [2, 4]);
+})
+</code></pre><h2 id="default-and-keyword-arguments"><a class="anchor" href="#default-and-keyword-arguments">Default and keyword arguments</a></h2><p>A parameter can have a default. It then becomes a <em>keyword</em> parameter: the caller can leave it out, and when it is passed it is passed by name, after the positional arguments.</p><pre><code class="language-aipl">fn pad_with(text: str, width: u64 = 6, fill: str = &quot;.&quot;) -&gt; str {
+    mut out = text;
+    while (out.len() &lt; width) {
+        set out = `{out}{fill}`;
+    }
+    out
+}.test({
+    assert(pad_with(&quot;ab&quot;) == &quot;ab....&quot;);
+    assert(pad_with(&quot;ab&quot;, width=3) == &quot;ab.&quot;);
+    assert(pad_with(&quot;ab&quot;, fill=&quot;-&quot;, width=4) == &quot;ab--&quot;);
+})
+</code></pre><p>A keyword argument may appear in any order, and a positional argument after a keyword one is an error. A default is evaluated when the call is made, and it can read the parameters before it.</p><h2 id="generic-functions"><a class="anchor" href="#generic-functions">Generic functions</a></h2><p>A function over many types names a <em>type parameter</em> in angle brackets and says what it needs from it. <code>T: any</code> needs nothing, <code>T: ord</code> needs ordering (<code>&lt;</code>, <code>&gt;</code>), and <code>T: variant</code> needs a variant.</p><pre><code class="language-aipl">fn larger&lt;T: ord&gt;(a: T, b: T) -&gt; T { if (a &gt; b) { a } else { b } }.test({
+    assert(larger(3, 9) == 9);
+    assert(larger(&quot;pear&quot;, &quot;apple&quot;) == &quot;pear&quot;);
+})
+</code></pre><p>The type is worked out from the arguments, and a <code>T[]</code> parameter takes an array of whatever there is. When nothing could tell the compiler (a call that passes no value of the type), you name it yourself: <code>f::&lt;i64&gt;()</code>.</p><h2 id="functions-are-values"><a class="anchor" href="#functions-are-values">Functions are values</a></h2><p>A function's name is a value, with a type written <code>(A, B) -&gt; C</code>. A parameter of that type takes a function by name or a lambda, which is a function written where it is used:</p><pre><code class="language-aipl">fn twice(f: (i64) -&gt; i64, x: i64) -&gt; i64 { f(f(x)) }
+
+fn add_three(n: i64) -&gt; i64 { n + 3 }.test({
+    assert(twice(add_three, 1) == 7);
+    assert(twice(|n| n * n, 3) == 81);
+})
+</code></pre><p>A lambda sees the variables around it, and can change a <code>mut</code> one of them.</p><h2 id="taking-a-value-apart-in-the-parameter-list"><a class="anchor" href="#taking-a-value-apart-in-the-parameter-list">Taking a value apart in the parameter list</a></h2><p>A parameter can be a pattern in place of a name, for a struct or a variant case. It saves a line, and it says which fields the function reads:</p><pre><code class="language-aipl">struct Size { width: i64, height: i64 }
+
+fn perimeter(Size { width, height }) -&gt; i64 { 2 * (width + height) }.test({
+    assert(perimeter(Size { width: 3, height: 4 }) == 14);
+})
+</code></pre><h2 id="recursion"><a class="anchor" href="#recursion">Recursion</a></h2><p>A function may call itself, and so may two that call each other. A call in tail position is run as a loop, so a function that counts down a million times does not run out of stack:</p><pre><code class="language-aipl">fn sum_to(n: i64, acc: i64) -&gt; i64 {
+    if (n == 0) { acc } else { sum_to(n - 1, acc + n) }
+}.test({
+    assert(sum_to(10, 0) == 55);
+})
+</code></pre></div>
+      <nav class="chapter-nav">
+
+        <a class="previous" href="guide-control-flow.html">&larr; Control flow</a>
+
+
+        <a class="next" href="guide-structs-and-variants.html">Structs and variants &rarr;</a>
+
+      </nav>
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

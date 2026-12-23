@@ -27,10 +27,18 @@
 //!
 //! ```text
 //! out/
-//!   index.html      every file, and every item in it
-//!   style.css       one stylesheet, shared
-//!   <slug>.html     one page per source file
+//!   index.html            the guide's chapters, then every file and every item in it
+//!   style.css             one stylesheet, shared
+//!   <slug>.html           one page per source file
+//!   guide-<name>.html     one page per chapter of the guide, when there is one
 //! ```
+//!
+//! **The guide is prose that is not about any one file** — how the language
+//! reads, written for someone who has not seen it. Its chapters are handed to
+//! [`write_site`] as [`Chapter`]s, listed on the index above the files, and linked
+//! to one another in order. A chapter's text is rendered by `chapter_html`: the
+//! doc-text habits below, plus headings and fenced code blocks, which a doc
+//! comment never needs and a chapter does.
 //!
 //! **Everything lands in one flat directory**, and pages are named after a
 //! slug of the source path (`crates-aipl-mono-src-builtin_grammar.html`) rather than
@@ -46,6 +54,8 @@
 //! in a `<pre>`, since reflowing one would destroy the thing it is showing.
 //! Anything else — headings, links, tables — renders as the characters it is
 //! written with, which is the honest answer for text nobody wrote as Markdown.
+//! A guide chapter is the exception for headings and `[text](page.html)` links:
+//! it is written to be read as a document, and says so by being a `.md` file.
 //!
 //! **No JavaScript, and no web fonts.** A docs tree should open from a
 //! `file://` URL, over a slow link, and out of an archive; each of those rules
@@ -92,15 +102,26 @@ impl std::error::Error for Error {}
 /// Existing files in `out` are overwritten; nothing else is removed, so
 /// generating into a directory that holds an older site leaves that site's
 /// stale pages behind. Point it at a directory of its own.
-pub fn write_site(index: &Index, root: &Path, project: &str, out: &Path) -> Result<(), Error> {
+pub fn write_site(
+    index: &Index,
+    guide: &[Chapter],
+    root: &Path,
+    project: &str,
+    out: &Path,
+) -> Result<(), Error> {
     std::fs::create_dir_all(out).map_err(|err| Error::Io {
         path: out.to_path_buf(),
         err,
     })?;
 
+    // Chapters are named first, and a file's slug steers around them: a source
+    // file `guide/types.aipl` must not overwrite the chapter page `guide-types`.
+    let chapters = ChapterPages::build(guide);
+    let reserved: HashSet<String> = chapters.pages.iter().map(|c| c.slug.clone()).collect();
+
     // Slugs are assigned once, up front: a page's own links and the index's
     // links to it have to agree, and both are derived from this map.
-    let slugs = slugs(index, root);
+    let slugs = slugs(index, root, reserved);
 
     let mut listings = Vec::new();
     let mut symbol_count = 0usize;
@@ -120,11 +141,24 @@ pub fn write_site(index: &Index, root: &Path, project: &str, out: &Path) -> Resu
         write(out.join(format!("{slug}.html")), &render(&page)?)?;
     }
 
+    for (at, chapter) in chapters.pages.iter().enumerate() {
+        let page = ChapterPage {
+            title: format!("{} — {project}", chapter.title),
+            project: project.to_string(),
+            heading: chapter.heading.clone(),
+            body: chapter.body.clone(),
+            previous: at.checked_sub(1).map(|i| chapters.link(i)),
+            next: (at + 1 < chapters.pages.len()).then(|| chapters.link(at + 1)),
+        };
+        write(out.join(format!("{}.html", chapter.slug)), &render(&page)?)?;
+    }
+
     let index_page = IndexPage {
         title: project.to_string(),
         project: project.to_string(),
         file_count: listings.len(),
         symbol_count,
+        chapters: chapters.listings(),
         files: listings,
     };
     write(out.join("index.html"), &render(&index_page)?)?;
@@ -146,8 +180,8 @@ fn write(path: PathBuf, contents: &str) -> Result<(), Error> {
 /// Two different paths can slug the same (`a/b.aipl` and `a-b.aipl`), so a
 /// repeat gets a numeric suffix. That is rare enough not to be worth a prettier
 /// scheme and common enough to be worth not silently overwriting a page.
-fn slugs(index: &Index, root: &Path) -> BTreeMap<PathBuf, String> {
-    let mut used: HashSet<String> = HashSet::new();
+fn slugs(index: &Index, root: &Path, reserved: HashSet<String>) -> BTreeMap<PathBuf, String> {
+    let mut used: HashSet<String> = reserved;
     let mut out = BTreeMap::new();
     for file in index.files() {
         let rel = display_path(&file.path, root);
@@ -198,7 +232,19 @@ struct IndexPage {
     project: String,
     file_count: usize,
     symbol_count: usize,
+    /// The guide, in reading order; empty for a project that has none.
+    chapters: Vec<ChapterListing>,
     files: Vec<FileListing>,
+}
+
+struct ChapterListing {
+    href: String,
+    /// The chapter's title as inline HTML — see [`inline`].
+    title: String,
+    /// The first paragraph under the title, as inline HTML; empty when the
+    /// chapter opens with something else.
+    summary: String,
+    has_summary: bool,
 }
 
 struct FileListing {
@@ -221,6 +267,24 @@ struct Entry {
     anchor: String,
     kind: &'static str,
     kind_class: &'static str,
+}
+
+#[derive(Template)]
+#[template(path = "chapter.html")]
+struct ChapterPage {
+    title: String,
+    project: String,
+    /// The chapter's title as inline HTML.
+    heading: String,
+    /// Pre-rendered HTML — see [`chapter_html`].
+    body: String,
+    previous: Option<ChapterLink>,
+    next: Option<ChapterLink>,
+}
+
+struct ChapterLink {
+    href: String,
+    title: String,
 }
 
 #[derive(Template)]
@@ -412,6 +476,13 @@ fn anchor(name: &str) -> String {
 /// Everything is escaped first, so this is the only place doc text becomes
 /// markup and the templates can mark the result `|safe`.
 fn doc_html(doc: &str) -> String {
+    prose_html(doc, false)
+}
+
+/// [`doc_html`], and `[text](target)` links too when `links` is set. Doc
+/// comments leave them as the characters they are written with; a chapter
+/// refers to its neighbours and has to be able to point at them.
+fn prose_html(doc: &str, links: bool) -> String {
     let mut out = String::new();
     for block in blocks(doc) {
         match block {
@@ -433,12 +504,12 @@ fn doc_html(doc: &str) -> String {
             }
             Block::Para(lines) => {
                 let joined = lines.join(" ");
-                let _ = write!(out, "<p>{}</p>", inline(&joined));
+                let _ = write!(out, "<p>{}</p>", inline_with(&joined, links));
             }
             Block::List(items) => {
                 out.push_str("<ul>");
                 for item in items {
-                    let _ = write!(out, "<li>{}</li>", inline(&item.join(" ")));
+                    let _ = write!(out, "<li>{}</li>", inline_with(&item.join(" "), links));
                 }
                 out.push_str("</ul>");
             }
@@ -455,10 +526,319 @@ fn doc_html(doc: &str) -> String {
 /// Empty when the block opens with a code block, which is not a summary of
 /// anything either.
 fn summary_html(doc: &str) -> String {
+    summary_html_with(doc, false)
+}
+
+fn summary_html_with(doc: &str, links: bool) -> String {
     match blocks(doc).into_iter().next() {
-        Some(Block::Para(lines)) => inline(&lines.join(" ")),
+        Some(Block::Para(lines)) => inline_with(&lines.join(" "), links),
         Some(Block::Code(_)) | Some(Block::List(_)) | None => String::new(),
     }
+}
+
+/// One chapter of a guide: prose about the language that belongs to no one file.
+pub struct Chapter {
+    /// The chapter's file name without its extension (`02-types`). The names
+    /// order the chapters, and what follows a leading number names the page —
+    /// `02-types` is `guide-types.html`.
+    pub name: String,
+    /// The chapter's text: a `# ` title, prose in the doc-text habits (see
+    /// [`doc_html`]), `##`..`####` headings and fenced code blocks.
+    pub text: String,
+}
+
+/// A chapter rendered, and what the site needs to know to link to it.
+struct RenderedChapter {
+    slug: String,
+    /// The title as plain text, for the page's `<title>`.
+    title: String,
+    /// The title as inline HTML, for headings and links.
+    heading: String,
+    body: String,
+    summary: String,
+}
+
+struct ChapterPages {
+    pages: Vec<RenderedChapter>,
+}
+
+impl ChapterPages {
+    fn build(guide: &[Chapter]) -> ChapterPages {
+        let mut used: HashSet<String> = HashSet::new();
+        let mut pages = Vec::new();
+        for chapter in guide {
+            let stem = chapter_stem(&chapter.name);
+            let base = format!("guide-{stem}");
+            let mut slug = base.clone();
+            let mut n = 2;
+            while !used.insert(slug.clone()) {
+                slug = format!("{base}-{n}");
+                n += 1;
+            }
+            let body = chapter_html(&chapter.text, &stem);
+            pages.push(RenderedChapter {
+                slug,
+                title: body.title,
+                heading: body.heading,
+                body: body.html,
+                summary: body.summary,
+            });
+        }
+        ChapterPages { pages }
+    }
+
+    fn link(&self, at: usize) -> ChapterLink {
+        let chapter = &self.pages[at];
+        ChapterLink {
+            href: format!("{}.html", chapter.slug),
+            title: chapter.heading.clone(),
+        }
+    }
+
+    fn listings(&self) -> Vec<ChapterListing> {
+        self.pages
+            .iter()
+            .map(|chapter| ChapterListing {
+                href: format!("{}.html", chapter.slug),
+                title: chapter.heading.clone(),
+                summary: chapter.summary.clone(),
+                has_summary: !chapter.summary.is_empty(),
+            })
+            .collect()
+    }
+}
+
+/// A chapter's file name with its ordering number and separator taken off, and
+/// anything a file name could not hold turned into `-`.
+fn chapter_stem(name: &str) -> String {
+    let digits = name.trim_start_matches(|c: char| c.is_ascii_digit());
+    let rest = if digits.len() < name.len() {
+        digits.trim_start_matches(['-', '_'])
+    } else {
+        digits
+    };
+    let cleaned: String = rest
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let cleaned = cleaned.trim_matches('-');
+    if cleaned.is_empty() {
+        "chapter".to_string()
+    } else {
+        cleaned.to_string()
+    }
+}
+
+struct ChapterBody {
+    title: String,
+    heading: String,
+    html: String,
+    summary: String,
+}
+
+/// A chapter's text as HTML.
+///
+/// What a doc comment writes — paragraphs, `- ` lists, indented blocks, `code
+/// spans`, bold and emphasis — goes through [`doc_html`] unchanged, so a chapter
+/// reads the way the rest of the site's prose does. Three things are added that a
+/// doc comment has no use for: headings (`# ` is the chapter's title, `##` to
+/// `####` its sections, each a link to itself), fenced code blocks, whose
+/// lines are kept exactly as written however they are indented, and pipe tables.
+///
+/// The title is the first `# ` heading; a chapter with none is titled by its
+/// file name. Everything is escaped on the way, so the page template can mark
+/// the result `|safe` for the same reason it does a declaration's docs.
+fn chapter_html(text: &str, fallback_title: &str) -> ChapterBody {
+    let mut title: Option<&str> = None;
+    let mut html = String::new();
+    let mut summary = String::new();
+    let mut prose: Vec<&str> = Vec::new();
+    let mut ids: HashSet<String> = HashSet::new();
+    // The info string and lines of the fence being read.
+    let mut fence: Option<(String, Vec<&str>)> = None;
+
+    let mut lines = text.lines().peekable();
+    while let Some(line) = lines.next() {
+        if let Some((info, lines)) = fence.as_mut() {
+            if line.trim_end() == "```" {
+                push_fence(&mut html, info, lines);
+                fence = None;
+            } else {
+                lines.push(line);
+            }
+            continue;
+        }
+        if let Some(info) = line.strip_prefix("```") {
+            flush_prose(&mut prose, &mut html, &mut summary);
+            let info: String = info
+                .trim()
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+                .collect();
+            fence = Some((info, Vec::new()));
+            continue;
+        }
+        // A table is a header row, a separator row of dashes, then more rows.
+        if line.trim_start().starts_with('|')
+            && lines.peek().is_some_and(|next| is_table_separator(next))
+        {
+            flush_prose(&mut prose, &mut html, &mut summary);
+            lines.next();
+            let mut rows = Vec::new();
+            while let Some(row) = lines.next_if(|row| row.trim_start().starts_with('|')) {
+                rows.push(row);
+            }
+            push_table(&mut html, line, &rows);
+            continue;
+        }
+        if let Some((level, heading)) = heading_line(line) {
+            flush_prose(&mut prose, &mut html, &mut summary);
+            if level == 1 && title.is_none() {
+                title = Some(heading);
+                continue;
+            }
+            let tag = level.clamp(2, 4);
+            let id = heading_id(heading, &mut ids);
+            let _ = write!(
+                html,
+                "<h{tag} id=\"{id}\"><a class=\"anchor\" href=\"#{id}\">{}</a></h{tag}>",
+                inline_with(heading, true)
+            );
+            continue;
+        }
+        prose.push(line);
+    }
+    // A fence nobody closed still shows what was written in it.
+    if let Some((info, lines)) = fence {
+        push_fence(&mut html, &info, &lines);
+    }
+    flush_prose(&mut prose, &mut html, &mut summary);
+
+    let title = title.unwrap_or(fallback_title);
+    ChapterBody {
+        title: title.replace('`', ""),
+        heading: inline_with(title, true),
+        html,
+        summary,
+    }
+}
+
+/// The row under a table's header: pipes, dashes and the colons of an alignment.
+fn is_table_separator(line: &str) -> bool {
+    let line = line.trim();
+    line.starts_with('|') && line.contains('-') && line.chars().all(|c| "|-: ".contains(c))
+}
+
+/// A row's cells: what is between its pipes, with `\|` standing for a pipe that
+/// is text, as it must in a code span such as `\|n\| n + 1`.
+fn table_cells(row: &str) -> Vec<String> {
+    let row = row.trim();
+    let row = row.strip_prefix('|').unwrap_or(row);
+    let row = match row.strip_suffix('|') {
+        Some(rest) if !rest.ends_with('\\') => rest,
+        _ => row,
+    };
+    let mut cells = vec![String::new()];
+    let mut chars = row.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' if chars.peek() == Some(&'|') => {
+                chars.next();
+                cells.last_mut().expect("a cell").push('|');
+            }
+            '|' => cells.push(String::new()),
+            _ => cells.last_mut().expect("a cell").push(c),
+        }
+    }
+    cells.iter().map(|cell| cell.trim().to_string()).collect()
+}
+
+fn push_table(html: &mut String, header: &str, rows: &[&str]) {
+    html.push_str("<table><thead><tr>");
+    for cell in table_cells(header) {
+        let _ = write!(html, "<th>{}</th>", inline_with(&cell, true));
+    }
+    html.push_str("</tr></thead><tbody>");
+    for row in rows {
+        html.push_str("<tr>");
+        for cell in table_cells(row) {
+            let _ = write!(html, "<td>{}</td>", inline_with(&cell, true));
+        }
+        html.push_str("</tr>");
+    }
+    html.push_str("</tbody></table>");
+}
+
+/// `# Title` through `#### Section`: how deep it is and what it says. The space
+/// after the hashes is required, so a line of prose that happens to start with
+/// one `#` is not a heading, and so is a heading with nothing in it.
+fn heading_line(line: &str) -> Option<(usize, &str)> {
+    let hashes = line.chars().take_while(|c| *c == '#').count();
+    if !(1..=4).contains(&hashes) {
+        return None;
+    }
+    let text = line[hashes..].strip_prefix(' ')?.trim();
+    (!text.is_empty()).then_some((hashes, text))
+}
+
+/// A heading's anchor: its words, lowercased and joined by `-`, made different
+/// from every earlier one on the page.
+fn heading_id(text: &str, used: &mut HashSet<String>) -> String {
+    let words: String = text
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let words: Vec<&str> = words.split('-').filter(|w| !w.is_empty()).collect();
+    let base = if words.is_empty() {
+        "section".to_string()
+    } else {
+        words.join("-")
+    };
+    let mut id = base.clone();
+    let mut n = 2;
+    while !used.insert(id.clone()) {
+        id = format!("{base}-{n}");
+        n += 1;
+    }
+    id
+}
+
+/// The prose collected so far, rendered and cleared. The first paragraph of the
+/// first prose in a chapter is its summary on the index.
+fn flush_prose(prose: &mut Vec<&str>, html: &mut String, summary: &mut String) {
+    if prose.is_empty() {
+        return;
+    }
+    let text = prose.join("\n");
+    prose.clear();
+    if summary.is_empty() {
+        *summary = summary_html_with(&text, true);
+    }
+    html.push_str(&prose_html(&text, true));
+}
+
+fn push_fence(html: &mut String, info: &str, lines: &[&str]) {
+    if info.is_empty() {
+        html.push_str("<pre><code>");
+    } else {
+        let _ = write!(html, "<pre><code class=\"language-{info}\">");
+    }
+    for line in lines {
+        let _ = writeln!(html, "{}", escape(line));
+    }
+    html.push_str("</code></pre>");
 }
 
 enum Block<'a> {
@@ -548,8 +928,21 @@ fn blocks(doc: &str) -> Vec<Block<'_>> {
 /// delimiters — which this repo's prose does whenever it names one. Counting
 /// single ticks instead would take the inner one for a delimiter and shift
 /// every span after it in the paragraph.
-fn inline(text: &str) -> String {
-    let escaped = escape(text);
+///
+/// With `links` set, `[text](target)` becomes a link; doc comments leave it as
+/// the characters it is written with.
+fn inline_with(text: &str, links: bool) -> String {
+    inline_escaped(&escape(text), links)
+}
+
+/// [`inline_with`] over text that is already escaped.
+///
+/// A link's target is one of a short list of shapes — a page or anchor of this
+/// site (`guide-types.html#arms`) or an `http(s)` address — and anything else is
+/// left as the characters it is written with, so a chapter cannot write a link
+/// that runs script. Its text is read like any other, so it may hold code spans
+/// and emphasis, but not a `]`.
+fn inline_escaped(escaped: &str, links: bool) -> String {
     let chars: Vec<char> = escaped.chars().collect();
     let mut pieces: Vec<Piece> = Vec::new();
     let mut i = 0;
@@ -558,8 +951,18 @@ fn inline(text: &str) -> String {
             let open = tick_run(&chars, i);
             if let Some(close) = next_tick_run(&chars, i + open, open) {
                 let body: String = chars[i + open..close].iter().collect();
-                pieces.push(Piece::Code(format!("<code>{}</code>", code_body(&body))));
+                pieces.push(Piece::Html(format!("<code>{}</code>", code_body(&body))));
                 i = close + open;
+                continue;
+            }
+        }
+        if links && chars[i] == '[' {
+            if let Some((label, target, end)) = link_at(&chars, i) {
+                pieces.push(Piece::Html(format!(
+                    "<a href=\"{target}\">{}</a>",
+                    inline_escaped(&label, links)
+                )));
+                i = end;
                 continue;
             }
         }
@@ -569,6 +972,33 @@ fn inline(text: &str) -> String {
         i += 1;
     }
     emphasize(&pieces)
+}
+
+/// The link written at `at` (a `[`): its text, its target, and where it ends.
+/// `None` when what follows is not `[text](target)` with a target
+/// [`link_target_ok`] allows.
+fn link_at(chars: &[char], at: usize) -> Option<(String, String, usize)> {
+    let close = at + 1 + chars[at + 1..].iter().position(|c| *c == ']')?;
+    if chars.get(close + 1) != Some(&'(') {
+        return None;
+    }
+    let end = close + 2 + chars[close + 2..].iter().position(|c| *c == ')')?;
+    let label: String = chars[at + 1..close].iter().collect();
+    let target: String = chars[close + 2..end].iter().collect();
+    (!label.is_empty() && link_target_ok(&target)).then_some((label, target, end + 1))
+}
+
+/// A page or anchor of this site, or an `http(s)` address: letters, digits and
+/// `. _ / # - ~ : ?  = &` only (the `&` arrives escaped as `&amp;`, so `;` is
+/// allowed after it).
+fn link_target_ok(target: &str) -> bool {
+    let plain = |c: char| c.is_ascii_alphanumeric() || "._/#-~".contains(c);
+    let absolute = target.starts_with("https://") || target.starts_with("http://");
+    !target.is_empty()
+        && (absolute || !target.contains(':'))
+        && target
+            .chars()
+            .all(|c| plain(c) || (absolute && ":?=&;%".contains(c)))
 }
 
 /// How many backticks in a row start at `at`.
@@ -604,10 +1034,10 @@ fn code_body(body: &str) -> &str {
     }
 }
 
-/// One atom of an inline run: a rendered code span, which nothing looks inside,
-/// or one character of ordinary text.
+/// One atom of an inline run: a rendered code span or link, which nothing looks
+/// inside, or one character of ordinary text.
 enum Piece {
-    Code(String),
+    Html(String),
     Ch(char),
 }
 
@@ -651,7 +1081,7 @@ fn emphasize(pieces: &[Piece]) -> String {
             }
         }
         match &pieces[i] {
-            Piece::Code(html) => out.push_str(html),
+            Piece::Html(html) => out.push_str(html),
             Piece::Ch(c) => out.push(*c),
         }
         i += 1;
@@ -757,7 +1187,7 @@ fn private_helper() -> i64 { 1 }
             .add(src_dir.join("shapes.aipl"), SRC)
             .expect("indexes");
         let out = dir.path().join("out");
-        write_site(&index, dir.path(), "demo", &out).expect("writes");
+        write_site(&index, &[], dir.path(), "demo", &out).expect("writes");
         (dir, out)
     }
 
@@ -907,7 +1337,7 @@ fn private_helper() -> i64 { 1 }
             .add(dir.path().join("p.aipl"), "pub fn f() -> i64 { 1 }\n")
             .expect("indexes");
         let out = dir.path().join("out");
-        write_site(&index, dir.path(), "demo", &out).expect("writes");
+        write_site(&index, &[], dir.path(), "demo", &out).expect("writes");
         let page = read(&out, "p.html");
         assert!(page.contains(">Public<"), "{page}");
         assert!(!page.contains(">Private<"), "{page}");
@@ -956,7 +1386,7 @@ fn private_helper() -> i64 { 1 }
         let mut index = Index::new();
         index.add(dir.path().join("p.aipl"), src).expect("indexes");
         let out = dir.path().join("out");
-        write_site(&index, dir.path(), "demo", &out).expect("writes");
+        write_site(&index, &[], dir.path(), "demo", &out).expect("writes");
         // The block is adjacent to the declaration, so it documents it.
         let page = read(&out, "p.html");
         assert!(page.contains("<p>Just this one.</p>"), "{page}");
@@ -1113,7 +1543,7 @@ fn private_helper() -> i64 { 1 }
         // `a/b.aipl` and `a-b.aipl` both slug to `a-b`.
         index.add(PathBuf::from("root/a/b.aipl"), src).expect("a/b");
         index.add(PathBuf::from("root/a-b.aipl"), src).expect("a-b");
-        let slugs = slugs(&index, Path::new("root"));
+        let slugs = slugs(&index, Path::new("root"), HashSet::new());
         let mut values: Vec<_> = slugs.values().cloned().collect();
         values.sort();
         assert_eq!(values, ["a-b", "a-b-2"]);
@@ -1123,7 +1553,7 @@ fn private_helper() -> i64 { 1 }
     fn an_empty_index_still_writes_a_site() {
         let dir = tempdir::Dir::new("aipl-docs-empty");
         let out = dir.path().join("out");
-        write_site(&Index::new(), dir.path(), "nothing", &out).expect("writes");
+        write_site(&Index::new(), &[], dir.path(), "nothing", &out).expect("writes");
         assert!(read(&out, "index.html").contains("No <code>.aipl</code> files found."));
         assert!(out.join("style.css").is_file());
     }
@@ -1148,6 +1578,268 @@ fn private_helper() -> i64 { 1 }
 
     /// A temp directory that removes itself. Small enough to keep here rather
     /// than take a dependency for.
+    /// A chapter's title is its first `# ` heading and is not repeated in its
+    /// body; the sections under it are headings that link to themselves.
+    #[test]
+    fn a_chapter_has_a_title_and_linked_sections() {
+        let body = chapter_html(
+            "# The `match` form\n\nIntro.\n\n## Arms\n\nText.\n\n### Arms\n\nMore.\n",
+            "fallback",
+        );
+        assert_eq!(body.title, "The match form");
+        assert_eq!(body.heading, "The <code>match</code> form");
+        assert!(
+            !body.html.contains("The <code>match</code> form"),
+            "{}",
+            body.html
+        );
+        // Two headings that read the same still get different anchors.
+        assert!(
+            body.html
+                .contains("<h2 id=\"arms\"><a class=\"anchor\" href=\"#arms\">Arms</a></h2>"),
+            "{}",
+            body.html
+        );
+        assert!(
+            body.html
+                .contains("<h3 id=\"arms-2\"><a class=\"anchor\" href=\"#arms-2\">Arms</a></h3>"),
+            "{}",
+            body.html
+        );
+        assert_eq!(body.summary, "Intro.");
+    }
+
+    /// A chapter's `[text](page.html)` is a link to a page or anchor of the site
+    /// or an `http(s)` address, and a doc comment's is left as written.
+    #[test]
+    fn a_chapter_may_link_and_a_doc_comment_may_not() {
+        let text = "See [the *arms*](guide-patterns.html#arms) and [`match`](#top).";
+        assert_eq!(
+            prose_html(text, true),
+            "<p>See <a href=\"guide-patterns.html#arms\">the <em>arms</em></a> and <a href=\"#top\"><code>match</code></a>.</p>"
+        );
+        assert_eq!(
+            doc_html(text),
+            "<p>See [the <em>arms</em>](guide-patterns.html#arms) and [<code>match</code>](#top).</p>"
+        );
+        assert_eq!(
+            prose_html("[docs](https://example.com/a?b=1&c=2)", true),
+            "<p><a href=\"https://example.com/a?b=1&amp;c=2\">docs</a></p>"
+        );
+    }
+
+    /// A target that is neither a page of the site nor an `http(s)` address is
+    /// not made into a link, and neither is brackets that are only brackets.
+    #[test]
+    fn a_link_cannot_run_script() {
+        for text in [
+            "[x](javascript:alert(1))",
+            "[x](data:text/html,hi)",
+            "[x]()",
+            "[](a.html)",
+            "an array [1, 2] (here)",
+            "[x](a b.html)",
+        ] {
+            assert!(!prose_html(text, true).contains("<a "), "{text}");
+        }
+    }
+
+    /// A chapter with no title is called by its file name; a `#` that is not
+    /// followed by a space is prose, not a heading.
+    #[test]
+    fn a_chapter_without_a_title_takes_its_name() {
+        let body = chapter_html("#tag is not a heading\n", "types");
+        assert_eq!(body.title, "types");
+        assert!(
+            body.html.contains("<p>#tag is not a heading</p>"),
+            "{}",
+            body.html
+        );
+    }
+
+    /// A fenced block is kept as written — indentation, blank lines, and every
+    /// character a heading, list or code span would have claimed — and escaped.
+    #[test]
+    fn a_fenced_block_is_verbatim_and_escaped() {
+        let body = chapter_html(
+            "# T\n\n```aipl\nfn f(a: i64) -> bool {\n    # not a heading\n\n    - not a list\n    a < 1 && `x`\n}\n```\n\nAfter.\n",
+            "t",
+        );
+        assert!(
+            body.html.contains(
+                "<pre><code class=\"language-aipl\">fn f(a: i64) -&gt; bool {\n    # not a heading\n\n    - not a list\n    a &lt; 1 &amp;&amp; `x`\n}\n</code></pre><p>After.</p>"
+            ),
+            "{}",
+            body.html
+        );
+        // A block with no language is a plain `<pre>`.
+        assert!(chapter_html("```\nx\n```\n", "t")
+            .html
+            .starts_with("<pre><code>x\n</code></pre>"));
+    }
+
+    /// The info string becomes a class name, so nothing in it can break out of
+    /// the attribute.
+    #[test]
+    fn a_fence_language_cannot_leave_its_attribute() {
+        let body = chapter_html("```aipl\" onclick=\"x\nbody\n```\n", "t");
+        assert!(
+            body.html.contains("class=\"language-aiplonclickx\""),
+            "{}",
+            body.html
+        );
+    }
+
+    /// A table is its header, a row of dashes, and the rows under it; a pipe that
+    /// is text is written `\|`, and a cell is read like any other prose.
+    #[test]
+    fn a_chapter_may_hold_a_table() {
+        let body = chapter_html(
+            "# T\n\n| form | example |\n|---|:--:|\n| a `lambda` | `\\|n\\| n + 1` |\n| **two** | 2 < 3 |\n\nAfter.\n",
+            "t",
+        );
+        assert!(
+            body.html.contains(
+                "<table><thead><tr><th>form</th><th>example</th></tr></thead><tbody><tr><td>a <code>lambda</code></td><td><code>|n| n + 1</code></td></tr><tr><td><strong>two</strong></td><td>2 &lt; 3</td></tr></tbody></table><p>After.</p>"
+            ),
+            "{}",
+            body.html
+        );
+    }
+
+    /// A line that starts with a pipe is only a table when a separator row
+    /// follows it.
+    #[test]
+    fn a_pipe_is_not_always_a_table() {
+        let body = chapter_html("# T\n\n| just a line\n| and another\n", "t");
+        assert!(!body.html.contains("<table"), "{}", body.html);
+        assert!(body.html.contains("| just a line"), "{}", body.html);
+    }
+
+    /// A fence nobody closes still shows what it held.
+    #[test]
+    fn an_unclosed_fence_runs_to_the_end() {
+        let body = chapter_html("# T\n\n```aipl\nlet x = 1;\n", "t");
+        assert!(
+            body.html.contains("let x = 1;\n</code></pre>"),
+            "{}",
+            body.html
+        );
+    }
+
+    /// The number that orders a chapter's file is not part of its page's name.
+    #[test]
+    fn a_chapters_page_is_named_without_its_number() {
+        assert_eq!(chapter_stem("02-types"), "types");
+        assert_eq!(chapter_stem("10_pattern matching"), "pattern-matching");
+        assert_eq!(chapter_stem("intro"), "intro");
+        assert_eq!(chapter_stem("2024"), "chapter");
+        assert_eq!(chapter_stem("3-"), "chapter");
+    }
+
+    fn guide_site() -> (tempdir::Dir, PathBuf) {
+        aipl_codegen::install_parser_hooks();
+        let dir = tempdir::Dir::new("aipl-docs-guide");
+        let src_dir = dir.path().join("src");
+        std::fs::create_dir_all(&src_dir).expect("mkdir");
+        // A source file whose slug is the one the first chapter's page takes.
+        std::fs::create_dir_all(dir.path().join("guide")).expect("mkdir");
+        let clash = "pub fn f() -> i64 { 1 }\n";
+        std::fs::write(dir.path().join("guide/types.aipl"), clash).expect("write");
+        let mut index = Index::new();
+        index
+            .add(dir.path().join("guide/types.aipl"), clash)
+            .expect("indexes");
+        let guide = vec![
+            Chapter {
+                name: "01-types".into(),
+                text: "# Types\n\nWhat a value is.\n\n```aipl\nlet x = 1;\n```\n".into(),
+            },
+            Chapter {
+                name: "02-control".into(),
+                text: "# Control flow\n\nWhat runs next.\n".into(),
+            },
+            Chapter {
+                name: "03-last".into(),
+                text: "# The last one\n\nDone.\n".into(),
+            },
+        ];
+        let out = dir.path().join("out");
+        write_site(&index, &guide, dir.path(), "demo", &out).expect("writes");
+        (dir, out)
+    }
+
+    /// The index lists the guide, in order, above the reference to the files,
+    /// each with the first paragraph under its title.
+    #[test]
+    fn the_index_lists_the_guide_above_the_files() {
+        let (_d, out) = guide_site();
+        let page = read(&out, "index.html");
+        let guide = page.find(">Guide<").expect("a guide section");
+        let first = page
+            .find("<a class=\"file\" href=\"guide-types.html\">Types</a>")
+            .expect("the first chapter");
+        let second = page
+            .find("href=\"guide-control.html\"")
+            .expect("the second");
+        let reference = page.find(">Reference<").expect("a reference heading");
+        let files = page.find("class=\"files\"").expect("the files");
+        assert!(
+            guide < first && first < second && second < reference && reference < files,
+            "{page}"
+        );
+        assert!(
+            page.contains("<p class=\"file-summary\">What a value is.</p>"),
+            "{page}"
+        );
+    }
+
+    /// A project with no guide gets an index with no guide section at all.
+    #[test]
+    fn no_guide_means_no_guide_section() {
+        let (_d, out) = site();
+        let page = read(&out, "index.html");
+        assert!(!page.contains(">Guide<"), "{page}");
+        assert!(!page.contains(">Reference<"), "{page}");
+    }
+
+    /// Each chapter is its own page, linked to the one before and the one after
+    /// and to no other end.
+    #[test]
+    fn chapters_link_to_their_neighbours() {
+        let (_d, out) = guide_site();
+        let first = read(&out, "guide-types.html");
+        assert!(first.contains("<h1>Types</h1>"), "{first}");
+        assert!(first.contains("<title>Types — demo</title>"), "{first}");
+        assert!(
+            first.contains("class=\"language-aipl\">let x = 1;"),
+            "{first}"
+        );
+        assert!(!first.contains("class=\"previous\""), "{first}");
+        assert!(
+            first.contains("<a class=\"next\" href=\"guide-control.html\">Control flow &rarr;</a>"),
+            "{first}"
+        );
+        let middle = read(&out, "guide-control.html");
+        assert!(
+            middle.contains("<a class=\"previous\" href=\"guide-types.html\">&larr; Types</a>"),
+            "{middle}"
+        );
+        assert!(middle.contains("href=\"guide-last.html\""), "{middle}");
+        let last = read(&out, "guide-last.html");
+        assert!(!last.contains("class=\"next\""), "{last}");
+    }
+
+    /// A source file that slugs to a chapter's page name goes elsewhere rather
+    /// than overwriting the chapter.
+    #[test]
+    fn a_file_never_takes_a_chapters_page() {
+        let (_d, out) = guide_site();
+        assert!(read(&out, "guide-types.html").contains("<h1>Types</h1>"));
+        let page = read(&out, "guide-types-2.html");
+        assert!(page.contains("guide/types.aipl"), "{page}");
+    }
+
     mod tempdir {
         use std::path::{Path, PathBuf};
 

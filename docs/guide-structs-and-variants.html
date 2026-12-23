@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Structs and variants — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1>Structs and variants</h1>
+      <div class="doc chapter"><p>A <em>struct</em> is several values held together, each under a name. A <em>variant</em> is one of several shapes, each of which may carry values of its own. Between them they cover nearly every way a program models what it is about.</p><h2 id="structs"><a class="anchor" href="#structs">Structs</a></h2><pre><code class="language-aipl">struct Point { x: i64, y: i64 = 0 }
+
+fn origin() -&gt; Point { x: 0 }
+
+fn distance_squared(Point { x, y }) -&gt; i64 { x * x + y * y }.test({
+    assert(origin() == Point { x: 0, y: 0 });
+    assert(distance_squared(Point { x: 3, y: 4 }) == 25);
+})
+</code></pre><p>A field can have a default (<code>y: i64 = 0</code>), and a literal that leaves such a field out gets it. A function whose body is a struct literal of its own return type writes just the fields, as <code>origin</code> does, rather than naming the type twice.</p><p>Reading a field is <code>p.x</code>. Structs compare by value: two <code>Point</code>s are equal when every field is. A function that reads only some fields of a struct names them in its parameter list, as <code>distance_squared</code> does with <code>Point { x, y }</code>, and the struct itself never needs a name.</p><h3 id="making-a-changed-copy"><a class="anchor" href="#making-a-changed-copy">Making a changed copy</a></h3><p>A value is never changed behind your back, so &quot;the same point but with a new <code>x</code>&quot; is a new struct. <code>..</code> copies every field you do not name from an existing one, and it comes first:</p><pre><code class="language-aipl">struct Window { title: str, width: i64, height: i64, visible: bool }
+
+fn resized(w: Window, width: i64) -&gt; Window { ..w, width }.test({
+    let before = Window { title: &quot;main&quot;, width: 80, height: 24, visible: true };
+    assert(resized(before, 120).height == 24);
+    assert(before.width == 80);
+})
+</code></pre><p>Both sides have to be the same struct: a spread cannot copy fields from some other struct that happens to have the same field names. It earns its place on structs with many fields. For two fields out of two, writing them out says more.</p><h3 id="taking-a-struct-apart"><a class="anchor" href="#taking-a-struct-apart">Taking a struct apart</a></h3><p>A <code>let</code> or a parameter can name the fields it reads, and ignore the rest, and a field can be renamed as it is taken:</p><pre><code class="language-aipl">struct Window { title: str, width: i64, height: i64, visible: bool }
+
+fn total_pixels(Window { width as w, height }) -&gt; i64 { w * height }.test({
+    assert(total_pixels(Window { title: &quot;t&quot;, width: 4, height: 3, visible: false }) == 12);
+})
+</code></pre><h2 id="variants"><a class="anchor" href="#variants">Variants</a></h2><p>A variant lists its cases. A case can carry nothing, a position-ordered payload, or a payload whose slots have names:</p><pre><code class="language-aipl">variant Shape = Circle(r: i64) | Rect(w: i64, h: i64) | Dot
+
+fn area(shape: Shape) -&gt; i64 {
+    match (shape) {
+        Circle(r) =&gt; 3 * r * r,
+        Rect(w, h) =&gt; w * h,
+        Dot =&gt; 0,
+    }
+}.test({
+    assert(area(Circle(2)) == 12);
+    assert(area(Rect(3, 4)) == 12);
+    assert(area(Dot) == 0);
+})
+</code></pre><p>A case is built by calling its name, and a <code>match</code> takes it apart again: <a href="guide-pattern-matching.html">Pattern matching</a> is the whole story. The compiler checks that a <code>match</code> covers every case, so adding <code>Triangle</code> to <code>Shape</code> makes every <code>match</code> over it a compile error until it says what to do.</p><p>Cases are values of the variant's type, and a case is also a type of its own: a <code>Circle</code> has a field <code>r</code>, so a list of them can be read with <code>$r</code>.</p><pre><code class="language-aipl">variant Shape = Circle(r: i64) | Rect(w: i64, h: i64) | Dot
+
+fn radii(shapes: Shape[]) -&gt; i64[] { shapes.collect_arms::&lt;Circle&gt;()$r }.test({
+    assert(radii([Circle(1), Dot, Circle(5), Rect(1, 1)]) == [1, 5]);
+})
+</code></pre><p>A case written as a type argument picks a case without constructing it: <code>shape.is_case::&lt;Circle&gt;()</code> asks whether it is one, <code>shape.as_case::&lt;Circle&gt;()</code> gives a <code>Circle?</code>, and <code>shapes.collect_arms::&lt;Circle&gt;()</code> keeps the circles and discards the rest.</p><h3 id="variants-can-contain-themselves"><a class="anchor" href="#variants-can-contain-themselves">Variants can contain themselves</a></h3><p>A variant (or a struct) may mention its own type, which is how lists and trees are written. The compiler handles the memory:</p><pre><code class="language-aipl">variant Tree = Leaf | Node(left: Tree, value: i64, right: Tree)
+
+fn total(tree: Tree) -&gt; i64 {
+    match (tree) {
+        Leaf =&gt; 0,
+        Node(left, value, right) =&gt; total(left) + value + total(right),
+    }
+}.test({
+    assert(total(Node(Node(Leaf, 1, Leaf), 2, Node(Leaf, 3, Leaf))) == 6);
+})
+</code></pre><h2 id="generic-structs-and-variants"><a class="anchor" href="#generic-structs-and-variants">Generic structs and variants</a></h2><p>A type can take type parameters, written after its name, and each use says what they are:</p><pre><code class="language-aipl">struct Pair&lt;A, B&gt; { first: A, second: B }
+
+fn swapped&lt;A: any, B: any&gt;(p: Pair&lt;A, B&gt;) -&gt; Pair&lt;B, A&gt; { first: p.second, second: p.first }.test({
+    assert(swapped(Pair { first: 1, second: &quot;one&quot; }).first == &quot;one&quot;);
+})
+</code></pre><h2 id="sharing-a-type-with-other-files"><a class="anchor" href="#sharing-a-type-with-other-files">Sharing a type with other files</a></h2><p>A struct, variant or function is private to its file unless declared <code>pub</code>. A <code>pub variant</code> exports every one of its cases, and a file that uses a case by its bare name imports it, like any other name. The alternative is to write it with its variant, <code>Shape.Circle</code>:</p><pre><code>import { Shape, Circle } from &quot;./shapes.aipl&quot;;
+</code></pre></div>
+      <nav class="chapter-nav">
+
+        <a class="previous" href="guide-functions.html">&larr; Functions</a>
+
+
+        <a class="next" href="guide-pattern-matching.html">Pattern matching &rarr;</a>
+
+      </nav>
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

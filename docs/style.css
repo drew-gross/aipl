@@ -181,3 +181,37 @@ ul.slots li { padding: 0.1rem 0; }
 .private-count { font-size: 0.8rem; }
 .private-count a { color: var(--muted); text-decoration: none; }
 .private-count a:hover { text-decoration: underline; }
+
+/* --- the guide --- */
+
+ol.chapters { list-style: none; margin: 0.75rem 0 1.5rem; padding: 0; }
+ol.chapters > li { border-top: 1px solid var(--rule); padding: 0.7rem 0; }
+ol.chapters .file-summary { margin-bottom: 0; }
+h2.reference { border-top: 2px solid var(--rule); margin-top: 2rem; padding-top: 1rem; }
+
+/* A chapter is prose from top to bottom, so it reads at the width the module
+   docs do. Its section headings link to themselves, like a declaration's. */
+.chapter { max-width: 46rem; }
+.chapter h2 { font-size: 1.25rem; margin: 2rem 0 0.6rem; scroll-margin-top: 1rem; }
+.chapter h3 { font-size: 1.05rem; margin: 1.5rem 0 0.5rem; scroll-margin-top: 1rem; }
+.chapter h4 { font-size: 0.95rem; margin: 1.25rem 0 0.4rem; scroll-margin-top: 1rem; }
+.chapter a.anchor { color: var(--fg); }
+
+nav.chapter-nav {
+  border-top: 1px solid var(--rule);
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  margin: 2.5rem 0 0;
+  padding-top: 1rem;
+}
+nav.chapter-nav a.next { margin-left: auto; }
+
+.chapter table { border-collapse: collapse; margin: 0 0 1rem; }
+.chapter th, .chapter td {
+  border-bottom: 1px solid var(--rule);
+  padding: 0.35rem 0.8rem 0.35rem 0;
+  text-align: left;
+  vertical-align: top;
+}
+.chapter th { border-bottom-width: 2px; }

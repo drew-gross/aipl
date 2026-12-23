@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Values and types — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1>Values and types</h1>
+      <div class="doc chapter"><p>Every expression has a type, and the compiler works every one of them out before the program runs. A mismatch is an error at the line that caused it, not a crash later.</p><h2 id="the-basic-types"><a class="anchor" href="#the-basic-types">The basic types</a></h2><ul><li>Integers: <code>i8 i16 i32 i64</code> and <code>u8 u16 u32 u64</code>, signed and unsigned, by width. An integer literal takes the type its context asks for, so <code>let small: u8 = 200;</code> is a <code>u8</code>, and it is an <code>i64</code> when nothing asks.</li><li><code>bool</code>: <code>true</code> and <code>false</code>.</li><li><code>char</code>: one character, written in single quotes, like <code>'x'</code>.</li><li><code>str</code>: text, written in double quotes or backticks (see <a href="guide-strings.html">Strings</a>).</li><li>Floating point numbers exist as a separate family and are never mixed with integers.</li><li><code>()</code>: the unit type, the type of &quot;nothing to return&quot;.</li></ul><h2 id="collections"><a class="anchor" href="#collections">Collections</a></h2><table><thead><tr><th>type</th><th>what it holds</th><th>written</th></tr></thead><tbody><tr><td><code>T[]</code></td><td>an array of <code>T</code></td><td><code>[1, 2, 3]</code></td></tr><tr><td><code>(A, B)</code></td><td>a tuple, a fixed group of mixed types</td><td><code>(1, &quot;one&quot;)</code></td></tr><tr><td><code>#{T}</code></td><td>a set</td><td><code>#{1, 2, 3}</code></td></tr><tr><td><code>#{K: V}</code></td><td>a dictionary</td><td><code>#{&quot;a&quot;: 1, &quot;b&quot;: 2}</code></td></tr><tr><td><code>T[,]</code></td><td>a two-dimensional grid</td><td>built with <code>grid_of</code></td></tr><tr><td><code>(A) -&gt; B</code></td><td>a function</td><td><code>|n| n + 1</code></td></tr></tbody></table><p>An array's length is part of the value, not the type, and <code>xs.len()</code> is a <code>u64</code>. Arrays keep the order they were built in.</p><pre><code class="language-aipl">fn sizes() -&gt; u64[] {
+    let numbers = [10, 20, 30];
+    let (count, label) = (3, &quot;three&quot;);
+    let seen = #{3, 1, 2};
+    let ages = #{&quot;ann&quot;: 31, &quot;bo&quot;: 28};
+    [numbers.len(), count, label.len(), seen.to_array().len(), ages.len()]
+}.test({
+    assert(sizes() == [3, 3, 5, 3, 2]);
+})
+</code></pre><h3 id="reading-a-position-gives-an-optional"><a class="anchor" href="#reading-a-position-gives-an-optional">Reading a position gives an optional</a></h3><p>Looking something up can fail, so it says so in the type: <code>xs[i]</code> is <code>T?</code>, the element if there is one and <code>none</code> if the index is out of range. The same goes for <code>first</code>, <code>last</code>, and dictionary <code>get</code>. <a href="guide-optionals-and-results.html">Optionals and results</a> is the chapter about handling that.</p><pre><code class="language-aipl">fn third(xs: i64[]) -&gt; i64? { xs[2] }.test({
+    assert(third([5, 6, 7])? == 7);
+    assert(third([5]) == none);
+})
+</code></pre><p>A slice takes a range of positions, and <code>a..b</code> stops <em>before</em> <code>b</code>:</p><pre><code class="language-aipl">fn middle(xs: i64[]) -&gt; i64[] { xs[1..3] }.test({
+    assert(middle([1, 2, 3, 4]) == [2, 3]);
+})
+</code></pre><h2 id="optionals-and-results"><a class="anchor" href="#optionals-and-results">Optionals and results</a></h2><p>Two more types are everywhere, so they have their own spelling:</p><ul><li><code>T?</code>: a <code>T</code>, or nothing. A value is <code>some(x)</code> or <code>none</code>.</li><li><code>T!E</code>: a <code>T</code>, or an error of type <code>E</code>. A value is <code>ok(x)</code> or <code>err(e)</code>.</li></ul><p>There are no null references and no exceptions: absence and failure are values you can see in a signature.</p><h2 id="variables"><a class="anchor" href="#variables">Variables</a></h2><p><code>let</code> binds a name once. <code>mut</code> makes a binding that can be changed, with <code>set</code>:</p><pre><code class="language-aipl">fn total(xs: i64[]) -&gt; i64 {
+    mut sum = 0;
+    for (let x : xs) {
+        set sum += x;
+    }
+    sum
+}.test({
+    assert(total([1, 2, 3]) == 6);
+})
+</code></pre><p>Only a <code>mut</code> binding can be assigned to, and <code>set</code> also reaches inside one: <code>set xs.push(4);</code> changes the array, <code>set point.x = 3;</code> changes a field, and <code>set count++;</code> adds one.</p><h3 id="values-are-values"><a class="anchor" href="#values-are-values">Values are values</a></h3><p>Assigning a value to another name never makes the two share anything. Changing one afterwards leaves the other as it was:</p><pre><code class="language-aipl">fn copy_and_extend() -&gt; i64[] {
+    let original = [1, 2];
+    mut copy = original;
+    set copy.push(3);
+    original
+}.test({
+    assert(copy_and_extend() == [1, 2]);
+})
+</code></pre><p>That holds for every type, arrays and structs included, and it is why a function you call can never change a variable you passed it. The compiler avoids the copying where it can prove nobody could tell.</p><h2 id="type-annotations"><a class="anchor" href="#type-annotations">Type annotations</a></h2><p>Types are written where information would otherwise be missing: on function parameters and return values, and wherever a literal could be one of several types. Everything inside a function body is inferred.</p><pre><code class="language-aipl">fn plausible_age(text: str) -&gt; bool {
+    let age: i64? = text.int_parse();
+    age.is_some_and(|n| n &gt;= 0 &amp;&amp; n &lt;= 150)
+}.test({
+    assert(plausible_age(&quot;42&quot;));
+    assert(!plausible_age(&quot;-3&quot;));
+    assert(!plausible_age(&quot;forty&quot;));
+})
+</code></pre></div>
+      <nav class="chapter-nav">
+
+        <a class="previous" href="guide-programs-and-files.html">&larr; Programs and files</a>
+
+
+        <a class="next" href="guide-expressions.html">Expressions &rarr;</a>
+
+      </nav>
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>
