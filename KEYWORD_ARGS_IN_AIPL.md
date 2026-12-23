@@ -35,6 +35,11 @@ What it reads, by function in `kwargs.rs`:
 - State the Rust `Expander` mutates (memoized defaults, the `expanding` stack, counters, the name
   supply, `keyword_uses`) is a struct threaded through the walk and returned beside the result;
   nothing is global.
+- Registration lives in `keyword_info.aipl`: `KeywordInfo` (positional names, keyword parameters,
+  every parameter with its call-site annotation), `keyword_info(params)`, `keyword_infos(items)`
+  (functions by name, a case's constructor as `Case@Variant`) and `builtin_keyword_infos(signatures)`.
+  The builtins' text is `BUILTIN_SIGNATURES`, which only Rust holds, so `load_program` takes it as an
+  argument.
 - `Names` gets an AIPL implementation beside the pass (the Rust one stays while typed passes use it).
 - `keyword_uses` travel back to Rust as a `LoadedProgram` field the FFI conversion files under each
   `FileSource`.
@@ -42,15 +47,9 @@ What it reads, by function in `kwargs.rs`:
 
 ## Stages
 
-Each ends at a green `cargo handoff`. 1 → 3 → 4 in order; 2 and 5 last. The spreads themselves are
+Each ends at a green `cargo handoff`. 3 → 4 in order; 2 and 5 last. The spreads themselves are
 already AIPL (`spreads.aipl`, run by `load_program` over the merged items); parameter declaration
 checks are already `params_of` (`params.aipl`).
-
-### 1. Registration
-
-- [ ] `kw_info.aipl`: `KwInfo`, the info for a function and for a variant case's constructor, and
-  `builtin` infos from `BUILTIN_SIGNATURES`; `.test` blocks pin them.
-- [ ] Listed in `DOGFOOD_SOURCE_FILES`.
 
 ### 2. Spread diagnostics
 
@@ -66,7 +65,8 @@ checks are already `params_of` (`params.aipl`).
 
 - [ ] `expand_expr` over every `ExprKind`; the driver over the items; defaults stored back into
   signatures and variant payloads.
-- [ ] `load_program` calls it; `LoadedProgram` carries `keyword_uses`; `ffi_ast.rs` files them.
+- [ ] `load_program` takes `BUILTIN_SIGNATURES` and calls the pass; `LoadedProgram` carries
+  `keyword_uses`; `ffi_ast.rs` files them.
 - [ ] `kwargs.rs` is deleted, `load_queue` only converts.
 - Watch: a bootstrap round (`cargo handoff --regen-ir`) once the AIPL pass exists but before Rust
   stops calling its own.

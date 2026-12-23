@@ -1,14 +1,23 @@
-# How a function or a variant case's constructor is named in the diagnostics about its keyword
-# arguments and mentions of its type variables. A declaration's own keyword rules are checked as
-# its parameters become a `Params`, see `params.aipl`.
+# What the keyword-argument expansion needs to know about each function and variant case's
+# constructor, and how either is named in the diagnostics about its keyword arguments and mentions
+# of its type variables. A declaration's own keyword rules are checked as its parameters become a
+# `Params`, see `params.aipl`.
 
 import {
     all,
     any,
+    collect_arms,
+    collect_some,
+    contains_key,
     drop_n,
     equal as ==,
+    filter,
+    get,
     greater_than_or_equal as >=,
     is_digit,
+    is_empty,
+    is_nonempty,
+    is_some,
     is_true,
     join,
     len,
@@ -16,11 +25,28 @@ import {
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
+    map,
     not_equal as !=,
+    reject_arms,
     split,
     starts_with,
+    to_dict,
     value_or,
 } from builtins;
+import { Expr, Name, num } from "./expr.aipl";
+import { ParseFailure, aipl_parse_file } from "./grammar_aipl.aipl";
+import {
+    DeclaredItem,
+    Import,
+    LoweredFn,
+    One,
+    Param,
+    Variant,
+    ordered,
+    synthesized_name,
+} from "./item.aipl";
+import { as_params } from "./params.aipl";
+import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { I64 } from "./prim.aipl";
 import {
     Any,
@@ -112,4 +138,136 @@ pub fn mentions_type_variable(self: SuperType) -> bool {
     assert(Optional(Array(Any)).mentions_type_variable());
     assert(!Array(Primitive(I64)).mentions_type_variable());
     assert(!Named("P").mentions_type_variable());
+})
+
+# A keyword parameter: what it is called, what it defaults to, and whether it was declared `k?: T`,
+# whose call site passes a bare `T`. A supplied argument for such a parameter is wrapped in
+# `some(..)` and an explicit `none` refused, so that by the time a call leaves the expansion the two
+# spellings are the same call.
+pub struct KeywordParam { name: str, default: Expr, implicit_some: bool }
+
+# A parameter's name and the annotation of the call-site binding that stands in for it when a later
+# default reads it: the declared type, so that a bare literal argument flexes to a narrow width as
+# it would in argument position (`fn f(a: u8, b: u8 = a)`, called `f(5)`). `none` where the type
+# mentions a type variable, since which type that is is not known until monomorphization and the
+# binding is left to infer.
+pub struct AnnotatedParam { name: str, annotation: SuperType? }
+
+# What the expansion needs of one function or constructor: its positional parameters' names (their
+# number is how many arguments a call must pass, and they are what a keyword argument cannot name),
+# its keyword parameters, and every parameter in declaration order with its annotation.
+pub struct KeywordInfo { positional: str[], keywords: KeywordParam[], params: AnnotatedParam[] }
+
+# The info for `self`, parameters in declaration order. A declaration that does not fit was refused
+# as its parameters became a `Params`, so a parameter with a default is a keyword parameter and one
+# without is positional.
+pub fn keyword_info(self: Param[]) -> KeywordInfo {
+    positional: self.filter(|param| !param.default.is_some())$synthesized_name(),
+    keywords: self
+        .map(|param| {
+            let some(default) = param.default else { return none; };
+            some(KeywordParam {
+                name: param.synthesized_name(),
+                default,
+                implicit_some: param.implicit_some,
+            })
+        })
+        .collect_some(),
+    params: self.map(|param| AnnotatedParam {
+        name: param.synthesized_name(),
+        annotation: if (param.ty.mentions_type_variable()) { none } else { some(param.ty) },
+    }),
+}.test({
+    fn param(name: str, ty: SuperType, default: Expr?) -> Param {
+        binding: Name(name),
+        ty,
+        mutable: false,
+        arity: One,
+        default,
+        implicit_some: false,
+    }
+    let plain = param("a", Primitive(I64), none);
+    let keyword = param("k", Primitive(I64), some(num(3)));
+    let generic = param("v", TypeVar("T"), none);
+
+    assert([plain, keyword].keyword_info() == KeywordInfo {
+        positional: ["a"],
+        keywords: [KeywordParam { name: "k", default: num(3), implicit_some: false }],
+        params: [
+            AnnotatedParam { name: "a", annotation: some(Primitive(I64)) },
+            AnnotatedParam { name: "k", annotation: some(Primitive(I64)) },
+        ],
+    });
+    // A type that mentions a type variable has no annotation to give the binding.
+    assert([generic].keyword_info().params == [AnnotatedParam { name: "v", annotation: none }]);
+    // `k?: T` is told apart from `k: T? = none` by its flag.
+    assert([Param { ..keyword, implicit_some: true }].keyword_info().keywords$implicit_some == [
+        true,
+    ]);
+    // Nothing declared: nothing to know.
+    assert([].keyword_info().positional.is_empty());
+})
+
+# The info of every function and of every variant case's constructor in `self`, by the name a call
+# of it carries by then: the function's own name, and the variant-qualified `Case@Variant`.
+pub fn keyword_infos(self: DeclaredItem[]) -> #{str: KeywordInfo} {
+    [
+        ..self
+            .collect_arms::<LoweredFn>()
+            .map(|LoweredFn(function)| (
+                function.name.text,
+                function.sig.params.ordered().keyword_info(),
+            )),
+        ..self
+            .collect_arms::<Variant>()
+            .map(|Variant(declared)| declared.cases.map(|case| (
+                constructor_name(declared.name.text, case.name.text),
+                case.payload.as_params().keyword_info(),
+            )))
+            .join(),
+    ].to_dict()
+}.test({
+    let PartialLoad { program } = parse_and_bake(
+        """
+            fn f(a: i64, k: i64 = 3) -> i64 { a }
+            variant Shape = Circle(r: i64, color: str = "red") | Dot
+        """,
+        "t.aipl",
+    )?;
+    let infos = program.items.reject_arms::<Import>().keyword_infos();
+    // A function is filed under its name, a case's constructor under `Case@Variant`.
+    assert(infos.len() == 3);
+    assert(infos.contains_key("f") && infos.contains_key("Dot@Shape"));
+    let KeywordInfo { positional, keywords } = infos.get("Circle@Shape")?;
+    assert(positional == ["r"]);
+    assert(keywords$name == ["color"]);
+    // A case with no payload has nothing to supply.
+    assert(infos.get("Dot@Shape")?.params.is_empty());
+})
+
+# The info of every builtin `signatures` declares with a keyword parameter, by the canonical
+# `__builtin_*` name its calls carry after loading. The builtins whose body is AIPL are not here:
+# their files are files of the program, and are registered with the rest. Only a builtin that
+# declares a default has anything to look up, so an all-positional one is left out.
+pub fn builtin_keyword_infos(signatures: str) -> #{str: KeywordInfo}!ParseFailure {
+    ok(
+        aipl_parse_file(signatures)?.program.items
+            .collect_arms::<LoweredFn>()
+            .filter(|LoweredFn(function)| function.sig.params.keywords.is_nonempty())
+            .map(|LoweredFn(function)| (
+                function.name.text,
+                function.sig.params.ordered().keyword_info(),
+            ))
+            .to_dict(),
+    )
+}.test({
+    let infos = builtin_keyword_infos("""
+        fn __builtin_len(self: str) -> u64 { 0 }
+        fn __builtin_http_get(self: str, timeout_seconds: u64 = 30) -> u64 { 0 }
+    """)?;
+    // Only the builtin with a default is registered.
+    assert(infos.len() == 1);
+    let KeywordInfo { positional, keywords } = infos.get("__builtin_http_get")?;
+    assert(positional == ["self"]);
+    assert(keywords$name == ["timeout_seconds"]);
 })

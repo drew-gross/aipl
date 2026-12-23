@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-codegen/src/keyword_info.aipl</code></h1>
 
-      <div class="module-doc"><p>How a function or a variant case's constructor is named in the diagnostics about its keyword arguments and mentions of its type variables. A declaration's own keyword rules are checked as its parameters become a <code>Params</code>, see <code>params.aipl</code>.</p></div>
+      <div class="module-doc"><p>What the keyword-argument expansion needs to know about each function and variant case's constructor, and how either is named in the diagnostics about its keyword arguments and mentions of its type variables. A declaration's own keyword rules are checked as its parameters become a <code>Params</code>, see <code>params.aipl</code>.</p></div>
 
 
 
@@ -75,6 +75,96 @@
           <pre class="signature"><code>pub fn mentions_type_variable(self: SuperType) -&#62; bool</code></pre>
 
           <div class="doc"><p>Whether <code>self</code> mentions a generic type parameter, a declared <code>&lt;T&gt;</code> or the anonymous <code>any</code>, and so not a runtime type until monomorphization has said which.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-KeywordParam">
+          <h3>
+            <a class="anchor" href="#item-KeywordParam">KeywordParam</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct KeywordParam</code></pre>
+
+          <div class="doc"><p>A keyword parameter: what it is called, what it defaults to, and whether it was declared <code>k?: T</code>, whose call site passes a bare <code>T</code>. A supplied argument for such a parameter is wrapped in <code>some(..)</code> and an explicit <code>none</code> refused, so that by the time a call leaves the expansion the two spellings are the same call.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-AnnotatedParam">
+          <h3>
+            <a class="anchor" href="#item-AnnotatedParam">AnnotatedParam</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct AnnotatedParam</code></pre>
+
+          <div class="doc"><p>A parameter's name and the annotation of the call-site binding that stands in for it when a later default reads it: the declared type, so that a bare literal argument flexes to a narrow width as it would in argument position (<code>fn f(a: u8, b: u8 = a)</code>, called <code>f(5)</code>). <code>none</code> where the type mentions a type variable, since which type that is is not known until monomorphization and the binding is left to infer.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-KeywordInfo">
+          <h3>
+            <a class="anchor" href="#item-KeywordInfo">KeywordInfo</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct KeywordInfo</code></pre>
+
+          <div class="doc"><p>What the expansion needs of one function or constructor: its positional parameters' names (their number is how many arguments a call must pass, and they are what a keyword argument cannot name), its keyword parameters, and every parameter in declaration order with its annotation.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-keyword_info">
+          <h3>
+            <a class="anchor" href="#item-keyword_info">keyword_info</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn keyword_info(self: Param[]) -&#62; KeywordInfo</code></pre>
+
+          <div class="doc"><p>The info for <code>self</code>, parameters in declaration order. A declaration that does not fit was refused as its parameters became a <code>Params</code>, so a parameter with a default is a keyword parameter and one without is positional.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-keyword_infos">
+          <h3>
+            <a class="anchor" href="#item-keyword_infos">keyword_infos</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn keyword_infos(self: DeclaredItem[]) -&#62; #{str: KeywordInfo}</code></pre>
+
+          <div class="doc"><p>The info of every function and of every variant case's constructor in <code>self</code>, by the name a call of it carries by then: the function's own name, and the variant-qualified <code>Case@Variant</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-builtin_keyword_infos">
+          <h3>
+            <a class="anchor" href="#item-builtin_keyword_infos">builtin_keyword_infos</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn builtin_keyword_infos(signatures: str) -&#62; #{str: KeywordInfo}!ParseFailure</code></pre>
+
+          <div class="doc"><p>The info of every builtin <code>signatures</code> declares with a keyword parameter, by the canonical <code>__builtin_*</code> name its calls carry after loading. The builtins whose body is AIPL are not here: their files are files of the program, and are registered with the rest. Only a builtin that declares a default has anything to look up, so an all-positional one is left out.</p></div>
 
 
 

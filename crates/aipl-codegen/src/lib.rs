@@ -2153,6 +2153,7 @@ pub fn read_dogfood_embedded() -> Vec<(String, String)> {
 pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./free_names.aipl",
     "./params.aipl",
+    "./keyword_info.aipl",
     "./spreads.aipl",
     "./process_raw_string.aipl",
     "./dedent.aipl",
