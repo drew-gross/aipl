@@ -105,12 +105,7 @@ inlining:
     every body shape, bigger lift; check what cranelift's own inlining infra
     offers now).
 
-value_or for structs:
-  1. Literal flexing against a pinned type variable (the hard blocker; independently valuable, and adjacent to your existing TODO about repeated type variables in builtin signatures).
-  3. Widen match_value_or to constant-built defaults — and fix its message, which splices a Construct span that stops before the closing brace and rendered as value_or(FmtTok { kind: Punct, span: 0..0.
-
 highlighter:
-  throughout isn't hightlighting as a keyword
   range collapsing in character classes
   fold regions and bracket pair coloring
 
@@ -122,7 +117,6 @@ benchmark:
 misc cleanup:
   switch kwargs to #{str: arg} and do duplicate detection in lowering
   expand_call_args' "no positional after keyword" check should return inside the "if is case KwArg"
-  `{described} has no keyword parameter "{name}" (a keyword parameter is one declared with a default, e.g. {BACKTICK}k: i64 = 0{BACKTICK})` <--- this is dumb, can we support escaping backticks?
   is builtin_keyword_infos actually used anywhere?
   merge has() and contains()
   refuse_struct_spread looks like it should probably be a refinement

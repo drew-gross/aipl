@@ -83,9 +83,6 @@ import {
 } from "./ty.aipl";
 import { has, union_all } from sets;
 
-# A backtick, which a template cannot hold without escaping it.
-let BACKTICK = "`";
-
 # What went wrong with a call, and where. `owner` is the function or variant whose code the span is
 # in, so the file it is in can be found; it is empty for a refusal that is no place's, and is filled
 # in by whoever walked that code.
@@ -165,7 +162,7 @@ pub fn expand_call_args(
             let message = if (positional_names.contains(name)) {
                 `parameter "{name}" of {described} is positional (it has no default) and cannot be passed by keyword`
             } else {
-                `{described} has no keyword parameter "{name}" (a keyword parameter is one declared with a default, e.g. {BACKTICK}k: i64 = 0{BACKTICK})`
+                `{described} has no keyword parameter "{name}" (a keyword parameter is one declared with a default, e.g. \`k: i64 = 0\`)`
             };
             return err(Refusal { message, span: keyword_span });
         };
@@ -336,9 +333,9 @@ pub fn expand_call_args(
     assert(
         expand_call_args("g", none, [], [keyword("k", num(1))], 0..0, [], Under(0, Root))
             .map_ok(|done| done.args.len())
-            .map_err(
-                |refusal| refusal.message,
-            ) == err(`fn "g" has no keyword parameter "k" (a keyword parameter is one declared with a default, e.g. {BACKTICK}k: i64 = 0{BACKTICK})`),
+            .map_err(|refusal| refusal.message) == err(
+            """fn "g" has no keyword parameter "k" (a keyword parameter is one declared with a default, e.g. `k: i64 = 0`)""",
+        ),
     );
     // Where a keyword's name was written, for the language server.
     let written = KeywordArgument { ..keyword("k", num(2)), name_span: 5..6 };
@@ -576,7 +573,7 @@ pub fn case_constructor(
         };
     };
     err(Refusal {
-        message: `{function} takes one case of a variant as its type argument, as in {BACKTICK}{function}::<Circle>(..){BACKTICK}`,
+        message: `{function} takes one case of a variant as its type argument, as in \`{function}::<Circle>(..)\``,
         span,
     })
 }.test({
@@ -594,7 +591,7 @@ pub fn case_constructor(
     );
     fn refused() -> str!str {
         err(
-            `as_case takes one case of a variant as its type argument, as in {BACKTICK}as_case::<Circle>(..){BACKTICK}`,
+            "as_case takes one case of a variant as its type argument, as in `as_case::<Circle>(..)`",
         )
     }
     assert(

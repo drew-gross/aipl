@@ -130,8 +130,6 @@ import { canonical_text, global_callee } from "./rewrite.aipl";
 import { Case, SuperType } from "./ty.aipl";
 import { has, to_set } from sets;
 
-let BACKTICK = "`";
-
 # A keyword argument written in a function, and which function.
 pub struct FunctionUse { function: str, keyword_use: KeywordUse }
 
@@ -650,7 +648,7 @@ fn expanded_type_args(
         if (let some(case_at) = context.case_params.get(function)) {
             let [type] = types else {
                 return err(Refusal {
-                    message: `{function.display()} takes the case as its one type argument, as in {BACKTICK}{function.display()}::<Circle>(..){BACKTICK}`,
+                    message: `{function.display()} takes the case as its one type argument, as in \`{function.display()}::<Circle>(..)\``,
                     span: written.span,
                 });
             };
