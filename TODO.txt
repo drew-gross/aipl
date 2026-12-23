@@ -120,6 +120,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  get rid of filter_map now that we have loop fusion
   the report section table should use builtin tabulate
   builtin_files' calls fn should return a set
   instead of kids.kid(0) everywhere, use let [kid] = kids else { return invalid_production(...); };
@@ -369,6 +370,7 @@ lsp:
   go-to-def should work on files that don't typecheck
 
 bugs:
+  tests/cases/structs/err_spread_type_mismatch.aipl
   disable caching of const functions that return structs containing mutating closures (though maybe we should also ban those, seems like it violates some principles)
   Allow a result to be a dicts value so variant Attempt can go away
   support continue and early exit inside match statements
@@ -614,13 +616,11 @@ grammar:
   can `semicolon` 2nd arm be a plain refuse as long it's only used in last position in a OneOf? Maybe an Expect() can be an implicit Refuse for situations like this?
 
 utilities:
-  get rid of extend_map, it was for extend.map fusion but we have generic loop fusion now.
   replace_range method for lists/strs that take a list/str, a start, and a replacement str, and replaces with the replacement starting at the start. If the replacement goes beyond the end of the list/str, it stops replacing i.e. the operation is length preserving
   (needs syntax) is_case can support multiple cases somehow
   dict keys util
   all_ok_or_errors with signature (T!E)[] -> T[]!E[]
   is_uppsercase (with fast single-bit check)
-  fields.filter(|field| field != name) should have a builtin
   set_a.any(|name| set_b.contains(name)) should have a builtin (intersects?)
   better function for making an "index" (list of T to dict of T's ID to T)
   make try_left_fold and try_right_fold for use when the lambda returns an error

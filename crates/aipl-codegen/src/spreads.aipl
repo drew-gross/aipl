@@ -9,8 +9,10 @@
 # spread (two spreads, a spread that is not first, an undeclared struct) is left as it is, and the
 # loader's keyword-argument pass says what is wrong with it.
 #
-# The numbers in the bindings these make (`__spread$3`, `__spread_base$0`) run through the whole
-# program in the order the desugaring meets its literals, so no two bindings anywhere share a name.
+# The bindings these make (`__spread$3$0$1`, `__spread_base$2$0`) are named for where their literal
+# stands in the program: the item it is in, then the slot of the item, then the child indices
+# down to it. Every literal stands somewhere else, so no two bindings anywhere share a name, and a
+# name depends on nothing but its own position.
 
 import {
     Span,
@@ -46,8 +48,6 @@ import {
     reverse,
     starts_with,
     value_or,
-    wrapping_add as +,
-    wrapping_increment as ++,
 } from builtins;
 import {
     ArrAppend,
@@ -120,11 +120,24 @@ let SPREAD_BASE_PREFIX = "__spread_base$";
 # (`DESTRUCTURE_BASE_PREFIX` in `aipl_syntax`).
 let DESTRUCTURE_BASE_PREFIX = "__spat$";
 
-# What the desugaring has numbered so far: array literals' blocks, and struct spreads' bindings.
-struct Counts { arrays: u64 = 0, structs: u64 = 0 }
+# Where an expression stands: the index of the item it is in, then the slot of the item that
+# holds it, then the index of each child taken to reach it, outermost first. `Root` is the program.
+variant Position = Root | Under(index: u64, parent: Position)
 
-# `expr` desugared, and the numbers the next literal is given.
-struct Desugared { expr: Expr, next: Counts }
+# `self` as the text a binding name is made of: the indices from the outermost, joined by `$`.
+fn rendered(self: Position) -> str {
+    match (self) {
+        Root => "",
+        Under(index, parent) => {
+            let outer = parent.rendered();
+            if (outer == "") { `{index}` } else { `{outer}${index}` }
+        },
+    }
+}.test({
+    assert(Root.rendered() == "");
+    assert(Under(3, Root).rendered() == "3");
+    assert(Under(1, Under(12, Under(0, Root))).rendered() == "0$12$1");
+})
 
 # A struct's field names in declaration order, which is what a `..base` expands to, and whether it
 # is a generic template. Only names are needed to expand, so a generic struct's template serves
@@ -312,14 +325,14 @@ struct Hoisted { name: str, value: Expr, read: Expr }
 # needs no `import { push }`. They are emitted unconditionally: this runs before type checking, so
 # it cannot know the element representation. Codegen does, and routes `char[]` and `bool[]` back
 # to the ordinary push lowering.
-fn array_spread(ArrayLit(elements), span: Span, number: u64) -> ExprKind without ArrayLit {
+fn array_spread(ArrayLit(elements), span: Span, label: str) -> ExprKind without ArrayLit {
     // A literal that opens with a plain element and spreads a `map`, `filter`, `filter_map` or
     // `join` is built in place instead: an array of the leading elements, room for the rest, and
     // each later element written into it as a mutating call. A walked operand is then an `extend`
     // of the call as written, which is left to loop fusion, where the block below would build the
     // operand's array and copy it in.
     if (!elements.first()$kind$is_case::<Spread>().is_true() && elements$spreads_walked().any()) {
-        return in_place_spread(elements, span, number);
+        return in_place_spread(elements, span, label);
     };
     // All of the spreads' operands are needed twice, or none is hoisted (see above).
     let hoist = !elements$is_measurable().all();
@@ -328,7 +341,7 @@ fn array_spread(ArrayLit(elements), span: Span, number: u64) -> ExprKind without
     if (hoist) {
         set written = [];
         for (let i, element : elements) {
-            let name = `__spread${number}_{i}`;
+            let name = `__spread${label}_{i}`;
             let read = UnresolvedName(name).at(element.span);
 
             // The operand of a `Spread` is what gets bound, not the `Spread` node, which is not an
@@ -342,7 +355,7 @@ fn array_spread(ArrayLit(elements), span: Span, number: u64) -> ExprKind without
             };
         }
     };
-    let acc = `__spread${number}`;
+    let acc = `__spread${label}`;
     let acc_ref = UnresolvedName(acc).at(span);
 
     // The seed, and the elements still to be appended after it.
@@ -417,8 +430,8 @@ fn array_spread(ArrayLit(elements), span: Span, number: u64) -> ExprKind without
 # nothing is hoisted, since no length is needed before the first append. The room is what can be
 # read off cheaply (`max_len`); an operand with no cheap bound adds nothing to it and the array
 # grows when its elements arrive.
-fn in_place_spread(elements: Expr[], span: Span, number: u64) -> ExprKind without ArrayLit {
-    let acc = `__spread${number}`;
+fn in_place_spread(elements: Expr[], span: Span, label: str) -> ExprKind without ArrayLit {
+    let acc = `__spread${label}`;
     let acc_ref = UnresolvedName(acc).at(span);
     let leading = elements$kind.count_while(is_not_case::<Spread>);
     let rest = elements[leading..];
@@ -472,13 +485,13 @@ fn in_place_spread(elements: Expr[], span: Span, number: u64) -> ExprKind withou
 # field name is the usual one.
 #
 # A literal that is not a well-formed spread (see `spread_problems`) is returned as it is.
-fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, number: u64) -> Expr? {
+fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, at: Position) -> Expr? {
     let Construct(name, inits) = self.kind.as_case::<Construct>()?;
     let some(head) = inits.first() else { return none; };
     let Spread(base) = head.value.kind.as_case::<Spread>()?;
     let some(StructFields { names, generic }) = structs.get(name) else { return none; };
     if (inits$value$kind.count_if(is_case::<Spread>) != 1) { return none; };
-    let binding = `{SPREAD_BASE_PREFIX}{number}`;
+    let binding = `{SPREAD_BASE_PREFIX}{at.rendered()}`;
     let base_ref = UnresolvedName(binding).at(head.value.span);
     let given = inits[1..];
     let fields = [
@@ -518,83 +531,68 @@ fn destructure_annotation(name: str, ty: SuperType?, structs: #{str: StructField
     }
 }
 
-# `self` with its spreads written out, given the numbers already used, and the numbers after it.
+# `self`, the expression standing at `at`, with its spreads written out.
 #
-# The numbering is the order the literals are met in: a struct spread before the literal's own
-# parts, since the reads it makes are visited like any other field value, and an array literal
-# after its parts, since its elements are what its block is built from.
-fn desugared(self: Expr, structs: #{str: StructFields}, used: Counts) -> Desugared {
-    mut counts = used;
-    mut opened = self;
-    if (let some(expanded) = self.struct_spread_opened(structs, used.structs)) {
-        set opened = expanded;
-        set counts.structs++;
-    };
+# A binding a spread makes is named for where it stands, so what the children of one node are given
+# does not depend on what the others made. The order the children are visited in does not matter.
+fn desugared(self: Expr, structs: #{str: StructFields}, at: Position) -> Expr {
+    let opened = self.struct_spread_opened(structs, at).value_or(self);
     mut children: Expr[] = [];
-    for (let child : opened.subexprs()) {
-        let Desugared { expr, next } = child.desugared(structs, counts);
-        set children.push(expr);
-        set counts = next;
+    for (let index, child : opened.subexprs()) {
+        set children.push(child.desugared(structs, Under(index, at)));
     }
     let rebuilt = opened.with_subexprs(children);
 
     // The whole kind, for `refine`: in the arms below `rebuilt.kind` is narrowed to the case the
     // arm matched, and the call needs the cases it is narrowed away from.
     let whole: ExprKind = rebuilt.kind;
+    let unchanged: Expr = rebuilt;
     match (rebuilt.kind) {
         ArrayLit(elements) => if (elements$kind$is_case::<Spread>().any()) {
-            Desugared {
-                expr: Expr {
-                    ..rebuilt,
-                    kind: whole.refine::<ArrayLit>(|literal| array_spread(
-                        literal,
-                        rebuilt.span,
-                        counts.arrays,
-                    )),
-                },
-                next: Counts { ..counts, arrays: counts.arrays + 1 },
-            }
+            // Typed as a plain `Expr`, so that the arms agree whichever case each was cut from.
+            let spread: Expr = Expr {
+                ..rebuilt,
+                kind: whole.refine::<ArrayLit>(|literal| array_spread(
+                    literal,
+                    rebuilt.span,
+                    at.rendered(),
+                )),
+            };
+            spread
         } else {
-            Desugared { expr: rebuilt, next: counts }
+            unchanged
         },
         SetLit(elements, _) => if (elements$kind$is_case::<Spread>().any()) {
-            Desugared {
-                expr: Expr {
-                    ..rebuilt,
-                    kind: whole.refine::<SetLit>(|literal| set_spread(literal, rebuilt.span)),
-                },
-                next: counts,
-            }
-        } else {
-            Desugared { expr: rebuilt, next: counts }
-        },
-        Let(name, ty, value, body, mutable) => Desugared {
-            expr: Expr {
+            let spread: Expr = Expr {
                 ..rebuilt,
-                kind: Let(
-                    name,
-                    destructure_annotation(name, ty, structs),
-                    value,
-                    body,
-                    mutable=mutable,
-                ),
-            },
-            next: counts,
+                kind: whole.refine::<SetLit>(|literal| set_spread(literal, rebuilt.span)),
+            };
+            spread
+        } else {
+            unchanged
         },
-        _ => Desugared { expr: rebuilt, next: counts },
+        Let(name, ty, value, body, mutable) => Expr {
+            ..rebuilt,
+            kind: Let(
+                name,
+                destructure_annotation(name, ty, structs),
+                value,
+                body,
+                mutable=mutable,
+            ),
+        },
+        _ => unchanged,
     }
 }
 
-# `items` with every spread in them written out. The numbers run on through the items in order,
-# and through each function's defaults and then its body.
+# `items` with every spread in them written out. An item stands at its index among them, and what
+# it holds at a slot of it: a function's defaults in order and then its body, a struct's fields, a
+# variant's cases and then their payload slots.
 pub fn spreads_desugared(self: DeclaredItem[]) -> DeclaredItem[] {
     let structs = self.struct_table();
-    mut counts = Counts {};
     mut done: DeclaredItem[] = [];
-    for (let item : self) {
-        let ItemDesugared { item as desugared_item, next } = item.item_desugared(structs, counts);
-        set done.push(desugared_item);
-        set counts = next;
+    for (let index, item : self) {
+        set done.push(item.item_desugared(structs, Under(index, Root)));
     }
     done
 }.test({
@@ -606,29 +604,29 @@ pub fn spreads_desugared(self: DeclaredItem[]) -> DeclaredItem[] {
     }
     // a literal opening with a spread seeds from its operand, sized by the plain elements.
     assert(written("fn f(a: i64[], b: i64) -> i64[] { [..a, b] }") == [
-        "fn f(a: i64[], b: i64) -> i64[] = mut __spread$0 = <ArrReserve>(a, 1); set __spread$0 = <ArrAppend>(__spread$0, b); __spread$0",
+        "fn f(a: i64[], b: i64) -> i64[] = mut __spread$0$0 = <ArrReserve>(a, 1); set __spread$0$0 = <ArrAppend>(__spread$0$0, b); __spread$0$0",
     ]);
     // a name's length is read, so the operand is not hoisted.
     assert(written("fn f(a: i64[], b: i64) -> i64[] { [b, ..a, b] }") == [
-        "fn f(a: i64[], b: i64) -> i64[] = mut __spread$0 = <ArrReserve>([b], <WrappingAdd>(1, a.<SpreadLen>())); set __spread$0 = <ArrConcat>(__spread$0, a); set __spread$0 = <ArrAppend>(__spread$0, b); __spread$0",
+        "fn f(a: i64[], b: i64) -> i64[] = mut __spread$0$0 = <ArrReserve>([b], <WrappingAdd>(1, a.<SpreadLen>())); set __spread$0$0 = <ArrConcat>(__spread$0$0, a); set __spread$0$0 = <ArrAppend>(__spread$0$0, b); __spread$0$0",
     ]);
     // a call has no length without running it, so every element is bound first, in order.
     assert(written("fn f(a: i64[]) -> i64[] { [..g(a), 1] }") == [
-        "fn f(a: i64[]) -> i64[] = let __spread$0_0 = g(a); let __spread$0_1 = 1; mut __spread$0 = <ArrReserve>(__spread$0_0, 1); set __spread$0 = <ArrAppend>(__spread$0, __spread$0_1); __spread$0",
+        "fn f(a: i64[]) -> i64[] = let __spread$0$0_0 = g(a); let __spread$0$0_1 = 1; mut __spread$0$0 = <ArrReserve>(__spread$0$0_0, 1); set __spread$0$0 = <ArrAppend>(__spread$0$0, __spread$0$0_1); __spread$0$0",
     ]);
     // a map is as long as its receiver, so it is sized without running it.
     assert(written("fn f(a: i64[], b: i64) -> i64[] { [..a, ..a.__builtin_map(h)] }") == [
-        "fn f(a: i64[], b: i64) -> i64[] = mut __spread$0 = <ArrReserve>(a, <WrappingAdd>(0, a.<SpreadLen>())); set __spread$0 = <ArrConcat>(__spread$0, a.__builtin_map(h)); __spread$0",
+        "fn f(a: i64[], b: i64) -> i64[] = mut __spread$0$0 = <ArrReserve>(a, <WrappingAdd>(0, a.<SpreadLen>())); set __spread$0$0 = <ArrConcat>(__spread$0$0, a.__builtin_map(h)); __spread$0$0",
     ]);
     // a leading element and a walked operand build in place.
     assert(written("fn f(a: i64[], b: i64) -> i64[] { [b, ..a.__builtin_map(h), b, ..a] }") == [
-        "fn f(a: i64[], b: i64) -> i64[] = mut __spread$0 = [b]; set __spread$0 = __spread$0.<Reserve>(<WrappingAdd>(<WrappingAdd>(1, a.<SpreadLen>()), a.<SpreadLen>())); set __spread$0 = __spread$0.<Extend>(a.__builtin_map(h)); set __spread$0 = __spread$0.<Push>(b); set __spread$0 = __spread$0.<Extend>(a); __spread$0",
+        "fn f(a: i64[], b: i64) -> i64[] = mut __spread$0$0 = [b]; set __spread$0$0 = __spread$0$0.<Reserve>(<WrappingAdd>(<WrappingAdd>(1, a.<SpreadLen>()), a.<SpreadLen>())); set __spread$0$0 = __spread$0$0.<Extend>(a.__builtin_map(h)); set __spread$0$0 = __spread$0$0.<Push>(b); set __spread$0$0 = __spread$0$0.<Extend>(a); __spread$0$0",
     ]);
     // a filter can only shorten its receiver, which bounds the room.
     assert(written(
         "fn f(a: i64[], b: i64) -> i64[] { [b, ..a.__builtin_filter(h), ..a.__builtin_filter_map(h, h)] }",
     ) == [
-        "fn f(a: i64[], b: i64) -> i64[] = mut __spread$0 = [b]; set __spread$0 = __spread$0.<Reserve>(<WrappingAdd>(<WrappingAdd>(0, a.<SpreadLen>()), a.<SpreadLen>())); set __spread$0 = __spread$0.<Extend>(a.__builtin_filter(h)); set __spread$0 = __spread$0.<Extend>(a.__builtin_filter_map(h, h)); __spread$0",
+        "fn f(a: i64[], b: i64) -> i64[] = mut __spread$0$0 = [b]; set __spread$0$0 = __spread$0$0.<Reserve>(<WrappingAdd>(<WrappingAdd>(0, a.<SpreadLen>()), a.<SpreadLen>())); set __spread$0$0 = __spread$0$0.<Extend>(a.__builtin_filter(h)); set __spread$0$0 = __spread$0$0.<Extend>(a.__builtin_filter_map(h, h)); __spread$0$0",
     ]);
     // a set spread unions each operand into the set of the plain elements.
     assert(written("fn f(a: #{i64}) -> #{i64} { #{..a, 1} }") == [
@@ -641,7 +639,7 @@ pub fn spreads_desugared(self: DeclaredItem[]) -> DeclaredItem[] {
     // a struct spread binds its operand, annotated, and reads the fields it was not given.
     assert(written("struct T { a: i64, b: i64 } fn f(t: T) -> T { T { ..t, a: 1 } }") == [
         "struct T(a: i64, b: i64)",
-        "fn f(t: T) -> T = let __spread_base$0: T = t; T { a: 1, b: __spread_base$0.b }",
+        "fn f(t: T) -> T = let __spread_base$1$0: T = t; T { a: 1, b: __spread_base$1$0.b }",
     ]);
     // a generic struct's destructuring binding loses its annotation.
     assert(written(
@@ -657,79 +655,61 @@ pub fn spreads_desugared(self: DeclaredItem[]) -> DeclaredItem[] {
     ]);
     // a literal that is only a spread.
     assert(written("fn f(a: i64[]) -> i64[] { [..a] }") == [
-        "fn f(a: i64[]) -> i64[] = mut __spread$0 = <ArrReserve>(a, 0); __spread$0",
+        "fn f(a: i64[]) -> i64[] = mut __spread$0$0 = <ArrReserve>(a, 0); __spread$0$0",
     ]);
-    // spreads in sibling literals are numbered in the order met.
+    // spreads in sibling literals are named for where each stands.
     assert(written("fn f(a: i64[], b: i64[]) -> i64[] { [[..a], [..b]]$len() }") == [
-        "fn f(a: i64[], b: i64[]) -> i64[] = [mut __spread$0 = <ArrReserve>(a, 0); __spread$0, mut __spread$1 = <ArrReserve>(b, 0); __spread$1].<Map>(|__map$36_56| __map$36_56.len())",
+        "fn f(a: i64[], b: i64[]) -> i64[] = [mut __spread$0$0$0$0 = <ArrReserve>(a, 0); __spread$0$0$0$0, mut __spread$0$0$0$1 = <ArrReserve>(b, 0); __spread$0$0$0$1].<Map>(|__map$36_56| __map$36_56.len())",
     ]);
 })
 
-# An item with its spreads written out, and the numbers after it.
-struct ItemDesugared { item: DeclaredItem, next: Counts }
-
-# `self`, a declaration, with the expressions under it desugared: a function's defaults and
-# then its body, the defaults of a struct's fields, and of the payload slots of a variant's cases.
-fn item_desugared(self: DeclaredItem, structs: #{str: StructFields}, used: Counts) -> ItemDesugared {
+# `self`, a declaration standing at `at`, with the expressions under it desugared: a function's
+# defaults and then its body, the defaults of a struct's fields, and of the payload slots of a
+# variant's cases.
+fn item_desugared(self: DeclaredItem, structs: #{str: StructFields}, at: Position) -> DeclaredItem {
     match (self) {
         LoweredFn(function) => {
-            mut counts = used;
             let Params { positional, keywords } = function.sig.params;
             mut defaulted: Param[] = [];
-            for (let param : keywords) {
-                let some(default) = param.default else {
-                    set defaulted.push(param);
-                    continue;
-                };
-                let Desugared { expr, next } = default.desugared(structs, counts);
-                set defaulted.push(Param { ..param, default: some(expr) });
-                set counts = next;
+            for (let slot, param : keywords) {
+                set defaulted.push(Param {
+                    ..param,
+                    default: param.default$desugared(structs, Under(slot, at)),
+                });
             }
-            let Desugared { expr as body, next } = function.body.desugared(structs, counts);
-            ItemDesugared {
-                item: LoweredFn(Function {
-                    ..function,
-                    sig: Signature {
-                        ..function.sig,
-                        params: Params { positional, keywords: defaulted },
-                    },
-                    body,
-                }),
-                next,
-            }
+            LoweredFn(Function {
+                ..function,
+                sig: Signature {
+                    ..function.sig,
+                    params: Params { positional, keywords: defaulted },
+                },
+                body: function.body.desugared(structs, Under(keywords.len(), at)),
+            })
         },
         Struct(declared) => {
-            mut counts = used;
             mut fields: FieldDecl[] = [];
-            for (let field : declared.fields) {
-                let some(default) = field.default else {
-                    set fields.push(field);
-                    continue;
-                };
-                let Desugared { expr, next } = default.desugared(structs, counts);
-                set fields.push(FieldDecl { ..field, default: some(expr) });
-                set counts = next;
+            for (let slot, field : declared.fields) {
+                set fields.push(FieldDecl {
+                    ..field,
+                    default: field.default$desugared(structs, Under(slot, at)),
+                });
             }
-            ItemDesugared { item: Struct(StructDecl { ..declared, fields }), next: counts }
+            Struct(StructDecl { ..declared, fields })
         },
         Variant(declared) => {
-            mut counts = used;
             mut cases: VariantCase[] = [];
-            for (let case : declared.cases) {
+            for (let index, case : declared.cases) {
                 mut payload: CaseParam[] = [];
-                for (let slot : case.payload) {
-                    let some(default) = slot.default else {
-                        set payload.push(slot);
-                        continue;
-                    };
-                    let Desugared { expr, next } = default.desugared(structs, counts);
-                    set payload.push(CaseParam { ..slot, default: some(expr) });
-                    set counts = next;
+                for (let number, slot : case.payload) {
+                    set payload.push(CaseParam {
+                        ..slot,
+                        default: slot.default$desugared(structs, Under(number, Under(index, at))),
+                    });
                 }
                 set cases.push(VariantCase { ..case, payload });
             }
-            ItemDesugared { item: Variant(VariantDecl { ..declared, cases }), next: counts }
+            Variant(VariantDecl { ..declared, cases })
         },
-        Refinement(..) | Const(..) => ItemDesugared { item: self, next: used },
+        Refinement(..) | Const(..) => self,
     }
 }
