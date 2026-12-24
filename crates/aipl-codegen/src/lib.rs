@@ -2154,6 +2154,7 @@ pub fn read_dogfood_embedded() -> Vec<(String, String)> {
 /// list and [`DOGFOOD_ENTRIES`].
 pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./free_names.aipl",
+    "./grid_literals.aipl",
     "./params.aipl",
     "./position.aipl",
     "./keyword_info.aipl",
@@ -3418,9 +3419,6 @@ pub struct Frontend {
 /// builtin declarations followed by the lowered program). Exposed so the pinner can be run on
 /// programs the checker rejects.
 pub fn lowered_for_check(program: &Program) -> Result<(Program, Program), Vec<Error>> {
-    // A nested literal where a grid is expected becomes a call to `grid_from`.
-    // First, so the demand scan below sees the builtin it introduces.
-    let program = &aipl_mono::lower_grid_literals(program).map_err(|e| vec![e])?;
     // Builtin *types* (e.g. `__builtin_Span`) are real struct declarations,
     // unlike builtin functions: a call to a builtin function is intercepted by
     // reserved name in codegen and never needs to reach monomorphization as a

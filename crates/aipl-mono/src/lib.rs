@@ -63,9 +63,7 @@ mod lower_reductions;
 pub use lower_reductions::lower_reductions_pinned;
 
 mod fuse_try_with;
-mod grid_literals;
 pub use fuse_try_with::{fuse_try_with_pinned, fuse_try_with_post_mono, lower_try_set_pinned};
-pub use grid_literals::lower_grid_literals;
 
 mod counting_variants_pinned;
 
@@ -119,6 +117,7 @@ pub mod hygiene;
 pub mod passes;
 
 use aipl_syntax::subst_type_params;
+use aipl_syntax::Children;
 use aipl_syntax::{
     ast::{
         is_unit, Arity, Bound, Callee, CaseParam, ConcreteFieldDecl, ConcreteStructDecl,
@@ -128,7 +127,6 @@ use aipl_syntax::{
     },
     is_concat_str, is_error, is_str_repr, type_name, DebugOptions, Error, Span, BUILTIN_SIGNATURES,
 };
-use aipl_syntax::{Children, ChildrenMut};
 
 /// Hard cap on the number of generic instances monomorphization will emit.
 /// For well-behaved generics the reachable instance set is finite (type
@@ -5104,20 +5102,6 @@ fn has_placeholder(t: &Type) -> bool {
         Type::Tuple(es) | Type::Generic(_, es) => es.iter().any(has_placeholder),
         _ => false,
     }
-}
-
-/// [`children`], mutably.
-pub fn children_mut(e: &mut Expr) -> ChildrenMut<'_> {
-    if matches!(e.kind, ExprKind::Spread(..)) {
-        unreachable!("array spreads are desugared by the loader");
-    }
-    if matches!(e.kind, ExprKind::Assign(..)) {
-        let ExprKind::Assign(_, value, body) = &mut e.kind else {
-            unreachable!()
-        };
-        return ChildrenMut::of([value, body]);
-    }
-    e.children_mut()
 }
 
 /// Whether `e` references `name` as a `Call` callee or an `Ident` value. Only

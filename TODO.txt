@@ -666,6 +666,15 @@ fix:
   return fixits in more lints, give subset options for each in --fix
 
 lint:
+  this shape should lint to map with a predicate that matches
+    mut x = [];
+    for (let ...) {
+      if (foo) {
+          set x.push(bar);
+      } else {
+          set x.push(baz);
+      }
+    }
   let positional_names = info.map(|KeywordInfo { positional }| positional).value_or([]); isn't hitting the "use projection" lint, why?
   filter.len -> count_if lint probably no longer necessary with loop fusion and .count(true)
   rendering lints (in shown() and in messages) should use the operator form when it is preferred

@@ -33,6 +33,7 @@ import { User } from "./builtin_table.aipl";
 import { Expansion, FunctionUse, body_text, keywords_expanded } from "./expand_keywords.aipl";
 import { Call, Expr, UnresolvedName, descendants, map_subexprs } from "./expr.aipl";
 import { filled_type_defaults } from "./fill_type_defaults.aipl";
+import { grid_literals_lowered } from "./grid_literals.aipl";
 import {
     Const,
     ConstDecl,
@@ -401,6 +402,37 @@ pub fn load_expanded_program(
         ]);
         assert(sources$keyword_uses.join()$callee == ["f"]);
         assert(sources$keyword_uses.join()$param == ["k"]);
+
+        // A nested literal where a grid is expected is the grid, and stays an array of arrays
+        // anywhere else.
+        assert(
+            after("fn f() -> i64[,] { [[1, 2], [3, 4]] }", "f") == "<GridFrom>(2, [1, 2, 3, 4])",
+        );
+        assert(after("fn f() -> i64[][] { [[1, 2], [3, 4]] }", "f") == "[[1, 2], [3, 4]]");
+        assert(
+            after(
+                "fn k(g: i64[,]) -> i64 { 0 } fn f() -> i64 { k([[1, 2], [3, 4]]) }",
+                "f",
+            ) == "k(<GridFrom>(2, [1, 2, 3, 4]))",
+        );
+        assert(
+            after(
+                "struct S { g: i64[,] } fn f() -> S { g: [[1], [2]] }",
+                "f",
+            ) == "S { g: <GridFrom>(1, [1, 2]) }",
+        );
+        assert(
+            after(
+                "fn f() -> i64 { mut g: i64[,] = [[1]]; set g = [[2, 3]]; 0 }",
+                "f",
+            ) == "mut g: __builtin_Grid<i64> = <GridFrom>(1, [1]); set g = <GridFrom>(2, [2, 3]); 0",
+        );
+        assert(
+            after(
+                "fn f() -> i64[,] { [[1, 2], [3]] }",
+                "f",
+            ) == "error: every row of a grid must have the same length: this row has 1, the first has 2",
+        );
         // A problem in a call is a problem in the file whose call it is.
         let refused = load_expanded_program(
             [Text("./main.aipl", "fn f(a: i64) -> i64 { a } fn g() -> i64 { f(1, z=2) }")],
@@ -457,7 +489,12 @@ fn loaded(
         let Expansion { items as expanded, uses } = desugared
             .keywords_expanded(declared)
             .map_err(|refusal| [refusal.keyword_diagnosed_in(files)])?;
-        set program_items = expanded;
+
+        // A nested literal where a grid is expected becomes a call to `grid_from`; its arguments are
+        // matched to the function's parameters by position, so it follows the expansion.
+        set program_items = expanded
+            .grid_literals_lowered()
+            .map_err(|refusal| [refusal.keyword_diagnosed_in(files)])?;
         set keyword_uses = uses;
     };
     ok(LoadedProgram {

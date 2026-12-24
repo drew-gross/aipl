@@ -1075,6 +1075,7 @@ case_tests! {
     crates_aipl_codegen_src_grammar_calc = "crates/aipl-codegen/src/grammar_calc",
     crates_aipl_codegen_src_grammar_json = "crates/aipl-codegen/src/grammar_json",
     crates_aipl_codegen_src_grammar_sexp = "crates/aipl-codegen/src/grammar_sexp",
+    crates_aipl_codegen_src_grid_literals = "crates/aipl-codegen/src/grid_literals",
     crates_aipl_codegen_src_highlight = "crates/aipl-codegen/src/highlight",
     crates_aipl_codegen_src_highlight_aipl = "crates/aipl-codegen/src/highlight_aipl",
     crates_aipl_codegen_src_hoist_test_fns = "crates/aipl-codegen/src/hoist_test_fns",

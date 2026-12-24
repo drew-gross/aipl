@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>crates/aipl-codegen/src/grid_literals.aipl — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1><code>crates/aipl-codegen/src/grid_literals.aipl</code></h1>
+
+      <div class="module-doc"><p><code>[[1, 2], [3, 4]]</code> where a grid is expected, as the grid it is.</p><p>The literal is already a valid <code>i64[][]</code>, so nothing in its own syntax says which it is: the type it is written <em>for</em> does. This pass reads that off the places a type is declared — a <code>let</code> or <code>mut</code> annotation, a function's parameters and return type, a struct's fields, the declared type of a name being assigned — and rewrites a nested literal found where a <code>T[,]</code> is expected into the grid it stands for:</p><p><code>let g: i64[,] = [[1, 2], [3, 4]];   =&gt;   let g: i64[,] = grid_from(2, [1, 2, 3, 4]);</code></p><p>Anywhere else the literal stays an array of arrays, so code that never mentions a grid reads exactly as it did. A literal whose rows differ in length is refused here, where the rows are still written out and the offender can be pointed at.</p><p>It runs on a program whose calls are positional, since an argument is matched to its parameter by position, and before generics are lowered, while a grid type is still the <code>__builtin_Grid</code> application the parser wrote <code>T[,]</code> as.</p></div>
+
+
+
+      <section class="group">
+        <h2 id="public">Public</h2>
+
+
+        <section class="item" id="item-grid_literals_lowered">
+          <h3>
+            <a class="anchor" href="#item-grid_literals_lowered">grid_literals_lowered</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn grid_literals_lowered(self: DeclaredItem[]) -&#62; DeclaredItem[]!Refusal</code></pre>
+
+          <div class="doc"><p><code>self</code>, the items of a program, with each nested literal in a grid position written as a grid.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-Declarations">
+          <h3>
+            <a class="anchor" href="#item-Declarations">Declarations</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Declarations</code></pre>
+
+          <div class="doc"><p>What the program declares that an expected type can be read from: each function's parameter types in order, and each struct that is not generic's fields.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-with_grids">
+          <h3>
+            <a class="anchor" href="#item-with_grids">with_grids</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn with_grids(self: Function, declarations: Declarations) -&#62; Function!Refusal</code></pre>
+
+          <div class="doc"><p><code>self</code> with the grids written in its body written as grids; one that cannot be is a problem in the file <code>self</code> is declared in.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-gridded">
+          <h3>
+            <a class="anchor" href="#item-gridded">gridded</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn gridded(self: Expr, expected: SuperType?, ret: SuperType?, env: #{str: SuperType}, declarations: Declarations) -&#62; Expr!Refusal</code></pre>
+
+          <div class="doc"><p><code>self</code> with every nested literal that stands where a grid is expected written as a grid. <code>expected</code> is the type its value is declared to have, when anything declares one; <code>ret</code> is the enclosing function's return type, which a <code>return</code> is held to; <code>env</code> holds the declared type of each local that has one.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-grid_element">
+          <h3>
+            <a class="anchor" href="#item-grid_element">grid_element</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn grid_element(self: SuperType?) -&#62; SuperType?</code></pre>
+
+          <div class="doc"><p>The element type of <code>self</code>, when it is a grid.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-nested_rows">
+          <h3>
+            <a class="anchor" href="#item-nested_rows">nested_rows</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn nested_rows(self: Expr[]) -&#62; Expr[][]?</code></pre>
+
+          <div class="doc"><p>The cells of each row of <code>self</code>, when every row is a non-empty array literal, which is what a grid literal is written as.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-row_cells">
+          <h3>
+            <a class="anchor" href="#item-row_cells">row_cells</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn row_cells(self: Expr) -&#62; Expr[]?</code></pre>
+
+          <div class="doc"><p>The cells of <code>self</code>, when it is an array literal with any.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-as_grid">
+          <h3>
+            <a class="anchor" href="#item-as_grid">as_grid</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn as_grid(self: Expr, rows: Expr[], tables: Expr[][], element: SuperType, ret: SuperType?, env: #{str: SuperType}, declarations: Declarations) -&#62; Expr!Refusal</code></pre>
+
+          <div class="doc"><p><code>self</code>, a literal of <code>rows</code> whose cells are <code>tables</code>, as <code>grid_from(width, [every cell, row by row])</code>, with each cell written for the grid's element type.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

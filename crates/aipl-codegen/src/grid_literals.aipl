@@ -1,0 +1,308 @@
+# `[[1, 2], [3, 4]]` where a grid is expected, as the grid it is.
+#
+# The literal is already a valid `i64[][]`, so nothing in its own syntax says which it is: the type
+# it is written *for* does. This pass reads that off the places a type is declared — a `let` or
+# `mut` annotation, a function's parameters and return type, a struct's fields, the declared type of
+# a name being assigned — and rewrites a nested literal found where a `T[,]` is expected into the
+# grid it stands for:
+#
+# ```
+# let g: i64[,] = [[1, 2], [3, 4]];   =>   let g: i64[,] = grid_from(2, [1, 2, 3, 4]);
+# ```
+#
+# Anywhere else the literal stays an array of arrays, so code that never mentions a grid reads
+# exactly as it did. A literal whose rows differ in length is refused here, where the rows are still
+# written out and the offender can be pointed at.
+#
+# It runs on a program whose calls are positional, since an argument is matched to its parameter by
+# position, and before generics are lowered, while a grid type is still the `__builtin_Grid`
+# application the parser wrote `T[,]` as.
+
+import {
+    as_case,
+    collect_arms,
+    collect_some,
+    equal as ==,
+    filter,
+    find_if,
+    first,
+    get,
+    insert_key,
+    is_empty,
+    join,
+    len,
+    logical_or as ||,
+    map_err,
+    map_to_dict,
+    narrow,
+    not_equal as !=,
+    push,
+    remove_key,
+    value_or,
+} from builtins;
+import { Builtin, GridFrom, User } from "./builtin_table.aipl";
+import {
+    ArrayLit,
+    Assign,
+    Construct,
+    Expr,
+    FieldInit,
+    If,
+    IfLet,
+    Let,
+    Match,
+    MatchArm,
+    Name,
+    Num,
+    PositionalCall,
+    Return,
+    Seq,
+    UnresolvedName,
+    at,
+    subexprs,
+    with_subexprs,
+} from "./expr.aipl";
+import {
+    DeclaredItem,
+    FieldDecl,
+    Function,
+    LoweredFn,
+    Param,
+    Struct,
+    StructDecl,
+    ordered,
+} from "./item.aipl";
+import { Refusal } from "./keyword_calls.aipl";
+import { I64 } from "./prim.aipl";
+import { Generic, Primitive, SuperType } from "./ty.aipl";
+
+# What the program declares that an expected type can be read from: each function's parameter types
+# in order, and each struct that is not generic's fields.
+struct Declarations { fns: #{str: SuperType[]}, structs: #{str: FieldDecl[]} }
+
+# `self`, the items of a program, with each nested literal in a grid position written as a grid.
+pub fn grid_literals_lowered(self: DeclaredItem[]) -> DeclaredItem[]!Refusal {
+    let declarations = Declarations {
+        fns: self
+            .collect_arms::<LoweredFn>()
+            .map_to_dict(|LoweredFn(Function { name, sig })| (name.text, sig.params.ordered()$ty)),
+        structs: self
+            .collect_arms::<Struct>()
+            .filter(|Struct(StructDecl { type_vars })| type_vars.is_empty())
+            .map_to_dict(|Struct(StructDecl { name, fields })| (name.text, fields)),
+    };
+    mut lowered: DeclaredItem[] = [];
+    for (let item : self) {
+        if (let LoweredFn(function) = item) {
+            set lowered.push(LoweredFn(function.with_grids(declarations)?));
+        } else {
+            set lowered.push(item);
+        };
+    }
+    ok(lowered)
+}
+
+# `self` with the grids written in its body written as grids; one that cannot be is a problem in
+# the file `self` is declared in.
+fn with_grids(self: Function, declarations: Declarations) -> Function!Refusal {
+    let Function { name, sig, body } = self;
+    mut env: #{str: SuperType} = #{};
+    for (let Param { binding, ty } : sig.params.ordered()) {
+        if (let Name(text) = binding) { set env.insert_key(text, ty); };
+    }
+    let written = body
+        .gridded(sig.return_ty, sig.return_ty, env, declarations)
+        .map_err(|refusal| Refusal { ..refusal, owner: name.text })?;
+    ok(Function { ..self, body: written })
+}
+
+# `self` with every nested literal that stands where a grid is expected written as a grid.
+# `expected`
+# is the type its value is declared to have, when anything declares one; `ret` is the enclosing
+# function's return type, which a `return` is held to; `env` holds the declared type of each local
+# that has one.
+fn gridded(
+    self: Expr,
+    expected: SuperType?,
+    ret: SuperType?,
+    env: #{str: SuperType},
+    declarations: Declarations,
+) -> Expr!Refusal {
+    if (let some(element) = expected.grid_element()) {
+        if (let ArrayLit(rows) = self.kind) {
+            if (let some(tables) = rows.nested_rows()) {
+                return self.as_grid(rows, tables, element, ret, env, declarations);
+            };
+        };
+    };
+    if (let Let(name, ty, value, body, mutable) = self.kind) {
+        let scoped = if (let some(written) = ty) {
+            env.insert_key(name, written)
+        } else {
+            env.remove_key(name)
+        };
+        return ok(Expr {
+            ..self,
+            kind: Let(
+                name,
+                ty,
+                value.gridded(ty, ret, env, declarations)?,
+                body.gridded(expected, ret, scoped, declarations)?,
+                mutable=mutable,
+            ),
+        });
+    };
+    if (let Assign(target, value, body) = self.kind) {
+        let declared = if (let UnresolvedName(name) = target.kind) { env.get(name) } else { none };
+        return ok(Expr {
+            ..self,
+            kind: Assign(
+                target,
+                value.gridded(declared, ret, env, declarations)?,
+                body.gridded(expected, ret, env, declarations)?,
+            ),
+        });
+    };
+    if (let Seq(first, rest) = self.kind) {
+        return ok(Expr {
+            ..self,
+            kind: Seq(
+                first.gridded(none, ret, env, declarations)?,
+                rest.gridded(expected, ret, env, declarations)?,
+            ),
+        });
+    };
+    if (let If(condition, then, otherwise) = self.kind) {
+        return ok(Expr {
+            ..self,
+            kind: If(
+                condition.gridded(none, ret, env, declarations)?,
+                then.gridded(expected, ret, env, declarations)?,
+                otherwise.gridded(expected, ret, env, declarations)?,
+            ),
+        });
+    };
+    if (let Match(scrutinee, arms) = self.kind) {
+        mut lowered: MatchArm[] = [];
+        for (let arm : arms) {
+            set lowered.push(MatchArm {
+                ..arm,
+                body: arm.body.gridded(expected, ret, env, declarations)?,
+            });
+        }
+        return ok(Expr {
+            ..self,
+            kind: Match(scrutinee.gridded(none, ret, env, declarations)?, lowered),
+        });
+    };
+    if (let IfLet(arm, scrutinee, otherwise) = self.kind) {
+        return ok(Expr {
+            ..self,
+            kind: IfLet(
+                MatchArm { ..arm, body: arm.body.gridded(expected, ret, env, declarations)? },
+                scrutinee.gridded(none, ret, env, declarations)?,
+                otherwise.gridded(expected, ret, env, declarations)?,
+            ),
+        });
+    };
+    if (let Return(value) = self.kind) {
+        return ok(Expr { ..self, kind: Return(value.gridded(ret, ret, env, declarations)?) });
+    };
+    if (let PositionalCall(User(name, _), arguments, ..) = self.kind) {
+        let parameters = declarations.fns.get(name).value_or([]);
+        mut lowered: Expr[] = [];
+        for (let i, argument : arguments) {
+            set lowered.push(argument.gridded(parameters[i], ret, env, declarations)?);
+        }
+        return ok(self.with_subexprs(lowered));
+    };
+    if (let Construct(name, inits) = self.kind) {
+        let fields = declarations.structs.get(name).value_or([]);
+        mut lowered: FieldInit[] = [];
+        for (let init : inits) {
+            set lowered.push(FieldInit {
+                ..init,
+                value: init.value.gridded(
+                    fields.find_if(|FieldDecl { name as field }| field.text == init.name)$ty,
+                    ret,
+                    env,
+                    declarations,
+                )?,
+            });
+        }
+        return ok(Expr { ..self, kind: Construct(name, lowered) });
+    };
+    mut lowered: Expr[] = [];
+    for (let child : self.subexprs()) {
+        set lowered.push(child.gridded(none, ret, env, declarations)?);
+    }
+    ok(self.with_subexprs(lowered))
+}
+
+# The element type of `self`, when it is a grid.
+fn grid_element(self: SuperType?) -> SuperType? {
+    let some(Generic("__builtin_Grid", [element])) = self else { return none; };
+    some(element)
+}.test({
+    assert(some(Generic("__builtin_Grid", [Primitive(I64)])).grid_element()? == Primitive(I64));
+    // Only a grid, and only a one-argument one.
+    assert(some(Primitive(I64)).grid_element() == none);
+    assert(some(Generic("Box", [Primitive(I64)])).grid_element() == none);
+    assert(
+        some(Generic("__builtin_Grid", [Primitive(I64), Primitive(I64)])).grid_element() == none,
+    );
+    assert(none.grid_element() == none);
+})
+
+# The cells of each row of `self`, when every row is a non-empty array literal, which is what a
+# grid literal is written as.
+fn nested_rows(self: Expr[]) -> Expr[][]? {
+    let tables = self$row_cells().collect_some();
+    if (self.is_empty() || tables.len() != self.len()) { none } else { some(tables) }
+}.test({
+    let row = ArrayLit([Num(1).at(0..0), Num(2).at(0..0)]).at(0..0);
+    assert([row, row].nested_rows()?$len() == [2, 2]);
+    // One that is not a literal, one that is empty, and no rows at all.
+    assert([row, Num(3).at(0..0)].nested_rows() == none);
+    assert([row, ArrayLit([]).at(0..0)].nested_rows() == none);
+    assert([].nested_rows() == none);
+})
+
+# The cells of `self`, when it is an array literal with any.
+fn row_cells(self: Expr) -> Expr[]? {
+    let ArrayLit(cells) = self.kind.as_case::<ArrayLit>()?;
+    if (cells.is_empty()) { none } else { some(cells) }
+}
+
+# `self`, a literal of `rows` whose cells are `tables`, as `grid_from(width, [every cell, row by
+# row])`, with each cell written for the grid's element type.
+fn as_grid(
+    self: Expr,
+    rows: Expr[],
+    tables: Expr[][],
+    element: SuperType,
+    ret: SuperType?,
+    env: #{str: SuperType},
+    declarations: Declarations,
+) -> Expr!Refusal {
+    let width = tables.first()$len().value_or(0);
+    for (let i, cells : tables) {
+        if (cells.len() != width) {
+            return err(Refusal {
+                message: `every row of a grid must have the same length: this row has {cells.len()}, the first has {width}`,
+                span: rows[i]$span.value_or(self.span),
+            });
+        };
+    }
+    mut written: Expr[] = [];
+    for (let cell : tables.join()) {
+        set written.push(cell.gridded(some(element), ret, env, declarations)?);
+    }
+    ok(Expr {
+        ..self,
+        kind: PositionalCall(
+            Builtin(GridFrom),
+            [Num(width.narrow().value_or(0)).at(self.span), ArrayLit(written).at(self.span)],
+        ),
+    })
+}
