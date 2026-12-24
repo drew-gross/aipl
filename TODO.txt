@@ -623,6 +623,7 @@ grammar:
   can `semicolon` 2nd arm be a plain refuse as long it's only used in last position in a OneOf? Maybe an Expect() can be an implicit Refuse for situations like this?
 
 utilities:
+  split_at that turns a list into two, splitting at a provided index. I think this could simplify array_spread.
   fn curried_equal<T>(x) -> (T) -> bool { |y| x == y }, plus lint. Should recommend importing as equal
   dict insert_new so you can return error on a duplicate
   some function for pushing a T? into a T[] if present

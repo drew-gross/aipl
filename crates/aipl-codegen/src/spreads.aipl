@@ -322,7 +322,7 @@ fn array_spread(ArrayLit(elements), span: Span, label: str) -> ExprKind without 
     // each later element written into it as a mutating call. A walked operand is then an `extend`
     // of the call as written, which is left to loop fusion, where the block below would build the
     // operand's array and copy it in.
-    if (elements.first().is_none_or(|first| first.kind.is_not_case::<Spread>()) && elements
+    if (elements.first()$kind.is_none_or(is_not_case::<Spread>) && elements
         $spreads_walked()
         .any()) {
         return in_place_spread(elements, span, label);
@@ -521,7 +521,7 @@ pub fn spread_problem(self: Expr<Construct>, structs: #{str: StructFields}) -> S
             span,
         });
     };
-    let message = if (inits.first().is_none_or(|init| init.value.kind.is_not_case::<Spread>())) {
+    let message = if (inits.first()$value$kind.is_none_or(is_not_case::<Spread>)) {
         `a ".." spread must come first in a struct literal, before the fields that override it`
     } else if (!structs.contains_key(name)) {
         `cannot spread into "{name.display()}": no such struct`

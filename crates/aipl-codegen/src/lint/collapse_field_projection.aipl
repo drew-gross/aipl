@@ -3,7 +3,7 @@
 #
 #     assigns.count_if(|assign| assign.kind.lhs.mentions_any(names))
 #
-# `count_if`, `count_while`, `find_index`, `find_map` and `is_some_and` answer with
+# `count_if`, `count_while`, `find_index`, `find_map`, `is_some_and` and `is_none_or` answer with
 # a bool, a count, an index or what the lambda made, so what each element is *called* is nothing
 # the result keeps. When the lambda starts by taking a member off its parameter
 # (`assign.kind.lhs`) and then does something with it, the member can be projected out first
@@ -38,7 +38,15 @@ import {
     logical_not as !,
     logical_or as ||,
 } from builtins;
-import { Builtin, CountIf, CountWhile, FindIndex, FindMap, IsSomeAnd } from "../builtin_table.aipl";
+import {
+    Builtin,
+    CountIf,
+    CountWhile,
+    FindIndex,
+    FindMap,
+    IsNoneOr,
+    IsSomeAnd,
+} from "../builtin_table.aipl";
 import {
     Call,
     Expr,
@@ -60,7 +68,9 @@ import { has } from sets;
 # reading a member of its parameter.
 pub fn collapse_field_projection(self: Call) -> LintHit? {
     let Call(Builtin(collapse), [receiver, argument], ..) = self else { return none; };
-    if (!#{CountIf, CountWhile, FindIndex, FindMap, IsSomeAnd}.has(collapse)) { return none; };
+    if (!#{CountIf, CountWhile, FindIndex, FindMap, IsNoneOr, IsSomeAnd}.has(collapse)) {
+        return none;
+    };
     let Lambda([parameter], body, []) = argument.kind else { return none; };
     if (parameter.ty.is_some()) { return none; };
     // The call may carry the type arguments it was written with: `a.kind.is_case::<Spread>()`.
@@ -139,6 +149,12 @@ pub fn collapse_field_projection(self: Call) -> LintHit? {
         "collapse_field_projection",
     )?.shown() == [
         `the lambda reads a member of each element before using it — project it first, write "o$kind.is_some_and(g)"`,
+    ]);
+    assert(lint_with_unfilled(
+        "struct A { kind: i64 } fn f(o: A?) -> bool { o.is_none_or(|a| a.kind.g()) }",
+        "collapse_field_projection",
+    )?.shown() == [
+        `the lambda reads a member of each element before using it — project it first, write "o$kind.is_none_or(g)"`,
     ]);
 
     // Not the shape: no member read (the call is on the element itself), only member reads and no
