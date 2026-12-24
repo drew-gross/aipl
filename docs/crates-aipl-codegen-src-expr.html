@@ -441,9 +441,16 @@
 
             </li>
 
-            <li id="item-Call"><code>Call(callee: Callee, args: Expr[], name: str? = none, method_style: bool = false, kwargs: #{str: KeywordArgument} = #{})</code>
+            <li id="item-Call"><code>Call(callee: Callee, args: Expr[], name: str? = none, method_style: bool = false, kwargs: #{str: KeywordArgument} = #{}, type_args: SuperType[] = [])</code>
 
-              <div class="doc"><p>A call once <code>resolve_callees.aipl</code> has decided what it is to (<code>callee</code>), or one the compiler made of another form (a template's concatenation, an assertion's rewrite, a grid read), which is to its callee from the start. A call a file wrote is an <code>UnresolvedCall</code> until the first.</p><p><code>name</code> is what the file wrote for the call, and <code>none</code> for one the compiler made; the name a function needs to be linked under is made from the callee where it is needed, not recorded on the call. <code>method_style</code> is <code>recv.f(a)</code> rather than <code>f(recv, a)</code>, as below.</p><p><code>kwargs</code> are the keyword arguments the call was written with, by name, after the positional ones. The expansion in <code>expand_keywords.aipl</code> makes them positional, so no call after it has any.</p></div>
+              <div class="doc"><p>A call once <code>resolve_callees.aipl</code> has decided what it is to (<code>callee</code>), or one the compiler made of another form (a template's concatenation, an assertion's rewrite, a grid read), which is to its callee from the start. A call a file wrote is an <code>UnresolvedCall</code> until the first.</p><p><code>name</code> is what the file wrote for the call, and <code>none</code> for one the compiler made; the name a function needs to be linked under is made from the callee where it is needed, not recorded on the call. <code>method_style</code> is <code>recv.f(a)</code> rather than <code>f(recv, a)</code>, as below.</p><p><code>kwargs</code> are the keyword arguments the call was written with, by name, after the positional ones. The expansion in <code>expand_keywords.aipl</code> makes them positional, so no call after it has any. <code>type_args</code> are the type arguments written after the name (<code>f::&lt;T&gt;(a)</code>), none when there are none.</p></div>
+
+
+            </li>
+
+            <li id="item-PositionalCall"><code>PositionalCall(callee: Callee, args: Expr[], name: str? = none, method_style: bool = false, type_args: SuperType[] = [])</code>
+
+              <div class="doc"><p>A <code>Call</code> once its keyword arguments are made positional, which is what the expansion in <code>expand_keywords.aipl</code> turns every <code>Call</code> into: it carries no keywords, and every call after that expansion is one. The rest is as <code>Call</code>'s.</p></div>
 
 
             </li>
@@ -657,7 +664,7 @@
 
             </li>
 
-            <li id="item-UnresolvedCall"><code>UnresolvedCall(name: str, args: Expr[], method_style: bool, kwargs: #{str: KeywordArgument} = #{})</code>
+            <li id="item-UnresolvedCall"><code>UnresolvedCall(name: str, args: Expr[], method_style: bool, kwargs: #{str: KeywordArgument} = #{}, type_args: SuperType[] = [])</code>
 
               <div class="doc"><p>A call a file wrote, <code>f(a)</code> or <code>a.f()</code>, before <code>resolve_callees.aipl</code> decides what <code>name</code> is to and rewrites it to a <code>Call</code> that says so. <code>method_style</code> is as <code>Call</code>'s is.</p></div>
 
@@ -881,6 +888,21 @@
           <pre class="signature"><code>pub fn show_arm(self: MatchArm) -&#62; str</code></pre>
 
           <div class="doc"><p>One match arm as <code>pattern =&gt; body</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-written_type_args">
+          <h3>
+            <a class="anchor" href="#item-written_type_args">written_type_args</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn written_type_args(self: SuperType[]) -&#62; str</code></pre>
+
+          <div class="doc"><p><code>self</code>, type arguments, as written after a name: <code>::&lt;i64, str&gt;</code>, or nothing when there are none.</p></div>
 
 
 

@@ -866,8 +866,26 @@ fn field_init(v: &FfiValue) -> R<ast::FieldInit> {
     })
 }
 
+/// The type arguments a call was written with, the last slot of a `Call` or a `PositionalCall`.
+/// An artifact built before the slot existed marshals none, and wrapped such a call in a
+/// `TypeArgs` node of its own, which `expr_kind` decodes as it always did.
+fn call_type_args(kind: &FfiValue) -> R<Vec<ast::Type>> {
+    let (case, payload) = variant(kind)?;
+    let slot = match case {
+        "Call" => 5,
+        "PositionalCall" => 4,
+        _ => return Ok(Vec::new()),
+    };
+    match payload.get(slot) {
+        Some(types) => each(types, ty),
+        None => Ok(Vec::new()),
+    }
+}
+
 fn expr(v: &FfiValue) -> R<ast::Expr> {
-    let built = ast::Expr::new(expr_kind(field(v, "kind")?)?, span(field(v, "span")?)?);
+    let kind = field(v, "kind")?;
+    let node_span = span(field(v, "span")?)?;
+    let built = ast::Expr::new(expr_kind(kind)?, node_span.clone());
     // The AIPL side spells `Option<Span>` as a plain `Span` whose *empty* value
     // means "none" — the convention `join_spans` already uses for a location
     // that does not exist, and the only one a struct field can hold. A recorded
@@ -880,7 +898,7 @@ fn expr(v: &FfiValue) -> R<ast::Expr> {
     };
     // `name_span` is the AIPL struct's last slot, so an artifact built before it
     // existed marshals an `Expr` without one and decodes as a node with no name.
-    Ok(match v_field(v, "name_span") {
+    let built = match v_field(v, "name_span") {
         Some(name_span) => {
             let name_span = span(name_span)?;
             if name_span.is_empty() {
@@ -890,6 +908,13 @@ fn expr(v: &FfiValue) -> R<ast::Expr> {
             }
         }
         None => built,
+    };
+    // The Rust tree writes a call's type arguments as a node around the call.
+    let types = call_type_args(kind)?;
+    Ok(if types.is_empty() {
+        built
+    } else {
+        ast::Expr::new(ast::ExprKind::TypeArgs(Box::new(built), types), node_span)
     })
 }
 
@@ -972,7 +997,7 @@ fn expr_kind(v: &FfiValue) -> R<ast::ExprKind> {
         "Str" => K::Str(name(0)?),
         "Char" => K::Char(byte(at(payload, 0, case)?)?),
         "Ident" | "UnresolvedName" => K::Ident(name(0)?),
-        "Call" => {
+        "Call" | "PositionalCall" => {
             let (args, method_style, callee) = call_slots(payload)?;
             K::Call(call_callee(callee)?, each(args, expr)?, flag(method_style)?)
         }

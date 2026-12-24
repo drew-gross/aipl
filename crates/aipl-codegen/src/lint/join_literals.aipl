@@ -47,7 +47,7 @@ fn is_literal_separator(self: Expr[], kwargs: #{str: KeywordArgument}) -> bool {
 }
 
 # The hit for the call `self`, when it joins a list of literals.
-pub fn join_literals(self: Call(callee, arguments, _, _, kwargs)) -> LintHit? {
+pub fn join_literals(self: Call(callee, arguments, _, _, kwargs, ..)) -> LintHit? {
     if (callee != Builtin(Join)) { return none; };
     let ArrayLit(elements) = arguments.first()?.kind.as_case::<ArrayLit>()?;
     let [first, ..] = elements else { return none; };

@@ -14,7 +14,6 @@ import {
     Range,
     Slice,
     Try as TryExpr,
-    TypeArgs,
     UnresolvedCall,
     at,
     ident,
@@ -63,12 +62,15 @@ pub fn apply_suffix(recv: Expr, suf: Suffix, span: Span) -> Expr {
         Method(name, args, kwargs) => UnresolvedCall(name.text, [recv, ..args], true, kwargs=kwargs)
             .at(span)
             .named_at(name.span),
-        MethodTyped(name, tys, args, kwargs) => TypeArgs(
-            UnresolvedCall(name.text, [recv, ..args], true, kwargs=kwargs)
-                .at(span)
-                .named_at(name.span),
-            tys,
-        ).at(span),
+        MethodTyped(name, tys, args, kwargs) => UnresolvedCall(
+            name.text,
+            [recv, ..args],
+            true,
+            kwargs=kwargs,
+            type_args=tys,
+        )
+            .at(span)
+            .named_at(name.span),
         Index(index) => index_or_slice(recv, index, span),
         // `recv[row, column]` reads one cell of a grid; the builtin answers `none` off the grid.
         Index2(row, column) => Call(Builtin(GridGet), [recv, row, column]).at(span),

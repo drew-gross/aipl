@@ -43,7 +43,19 @@ import {
     zip,
 } from builtins;
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
-import { Expr, Lambda, LambdaParam, Let, TypeArgs, descendants, map_subexprs } from "./expr.aipl";
+import {
+    Call,
+    Expr,
+    Lambda,
+    LambdaParam,
+    Let,
+    PositionalCall,
+    Projection,
+    TypeArgs,
+    UnresolvedCall,
+    descendants,
+    map_subexprs,
+} from "./expr.aipl";
 import {
     CaseParam,
     Const,
@@ -531,13 +543,16 @@ fn signature_types(self: DeclaredItem) -> SuperType[] {
 }
 
 # The types `self`, one expression, writes of its own: an annotation, a lambda's parameters', and
-# the
-# arguments of a call's type arguments.
+# the type arguments of a call, a projection step or a function value.
 fn own_types(self: Expr) -> SuperType[] {
     match (self.kind) {
         Let(_, ty, ..) => [..ty],
         Lambda(params, ..) => params$ty.collect_some(),
-        TypeArgs(_, types) => types,
+        Call(_, _, _, _, _, types)
+        | UnresolvedCall(_, _, _, _, types)
+        | PositionalCall(_, _, _, _, types)
+        | Projection(_, _, _, types, ..)
+        | TypeArgs(_, types) => types,
         _ => [],
     }
 }
@@ -593,6 +608,36 @@ fn map_expr_types(self: Expr, f: (SuperType) -> SuperType) -> Expr {
                 params.map(|param| LambdaParam { ..param, ty: param.ty.map(f) }),
                 body,
                 captures=captures,
+            ),
+            Call(callee, args, name, method_style, kwargs, types) => Call(
+                callee,
+                args,
+                name=name,
+                method_style=method_style,
+                kwargs=kwargs,
+                type_args=types.map(f),
+            ),
+            UnresolvedCall(name, args, method_style, kwargs, types) => UnresolvedCall(
+                name,
+                args,
+                method_style,
+                kwargs=kwargs,
+                type_args=types.map(f),
+            ),
+            PositionalCall(callee, args, name, method_style, types) => PositionalCall(
+                callee,
+                args,
+                name=name,
+                method_style=method_style,
+                type_args=types.map(f),
+            ),
+            Projection(receiver, name, args, types, step, kwargs) => Projection(
+                receiver,
+                name,
+                args,
+                type_args=types.map(f),
+                step=step,
+                kwargs=kwargs,
             ),
             TypeArgs(call, types) => TypeArgs(call, types.map(f)),
             _ => mapped.kind,

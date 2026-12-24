@@ -318,13 +318,25 @@ pub variant ExprKind =
     #
     # `kwargs` are the keyword arguments the call was written with, by name, after the positional
     # ones. The expansion in `expand_keywords.aipl` makes them positional, so no call after it has
-    # any.
+    # any. `type_args` are the type arguments written after the name (`f::<T>(a)`), none when there
+    # are none.
     | Call(
         callee: Callee,
         args: Expr[],
         name: str? = none,
         method_style: bool = false,
-        kwargs: #{str: KeywordArgument} = #{}
+        kwargs: #{str: KeywordArgument} = #{},
+        type_args: SuperType[] = []
+    )
+    # A `Call` once its keyword arguments are made positional, which is what the expansion in
+    # `expand_keywords.aipl` turns every `Call` into: it carries no keywords, and every call after
+    # that expansion is one. The rest is as `Call`'s.
+    | PositionalCall(
+        callee: Callee,
+        args: Expr[],
+        name: str? = none,
+        method_style: bool = false,
+        type_args: SuperType[] = []
     )
     | If(Expr, Expr, Expr)
     | Construct(str, FieldInit[])
@@ -446,7 +458,8 @@ pub variant ExprKind =
         name: str,
         args: Expr[],
         method_style: bool,
-        kwargs: #{str: KeywordArgument} = #{}
+        kwargs: #{str: KeywordArgument} = #{},
+        type_args: SuperType[] = []
     )
 
 # What a `let`, a `for` or a parameter binds a value to, as written. A plain name
@@ -500,21 +513,29 @@ pub fn show_expr(self: Expr) -> str {
         Str(s) => s.quoted('"'),
         Char(c) => `{c}`.quoted('\''),
         Ident(n, _) | UnresolvedName(n) => n,
-        UnresolvedCall(name, args, method_style, kwargs) => show_call(
+        UnresolvedCall(name, args, method_style, kwargs, type_args) => show_call(
             name,
             args,
             kwargs,
             method_style,
             false,
-            "",
+            type_args.written_type_args(),
         ),
-        Call(callee, args, name, method_style, kwargs) => show_call(
+        Call(callee, args, name, method_style, kwargs, type_args) => show_call(
             name.shown(callee),
             args,
             kwargs,
             method_style,
             callee == TemplateConcat,
-            "",
+            type_args.written_type_args(),
+        ),
+        PositionalCall(callee, args, name, method_style, type_args) => show_call(
+            name.shown(callee),
+            args,
+            #{},
+            method_style,
+            callee == TemplateConcat,
+            type_args.written_type_args(),
         ),
         If(c, t, f) => if (f.kind.is_unit()) {
             `if ({c.show_expr()}) {t.show_block()}`
@@ -554,24 +575,7 @@ pub fn show_expr(self: Expr) -> str {
         Return(e) => if (e.kind.is_unit()) { "return" } else { `return {e.show_expr()}` },
         Lambda(ps, body, _) => `|{ps$show_lambda_param().join(sep=", ")}| {body.show_branch()}`,
         TupleLit(es) => `({show_exprs(es)})`,
-        TypeArgs(call, tys) => match (call.kind) {
-            Call(callee, args, name, method_style, kwargs) => {
-                let written = `::<{tys$type_text().join(sep=", ")}>`;
-                show_call(
-                    name.shown(callee),
-                    args,
-                    kwargs,
-                    method_style,
-                    callee == TemplateConcat,
-                    written,
-                )
-            },
-            UnresolvedCall(name, args, method_style, kwargs) => {
-                let written = `::<{tys$type_text().join(sep=", ")}>`;
-                show_call(name, args, kwargs, method_style, false, written)
-            },
-            _ => `{call.show_expr()}::<{tys$type_text().join(sep=", ")}>`,
-        },
+        TypeArgs(function, tys) => `{function.show_expr()}{tys.written_type_args()}`,
         LetPattern(binding, value, body) => `let {binding.show_binding()} = {value.show_expr()};`.then(
             body,
         ),
@@ -672,17 +676,18 @@ pub fn show_expr(self: Expr) -> str {
     // there is none.
     let i64_ty: SuperType = Primitive(I64);
     assert(
-        expr(TypeArgs(
-            expr(UnresolvedCall("f", [three], false)),
-            [i64_ty],
-        )).show_expr() == "f::<i64>(3)",
+        expr(UnresolvedCall("f", [three], false, type_args=[i64_ty])).show_expr() == "f::<i64>(3)",
     );
     assert(
-        expr(TypeArgs(
-            expr(UnresolvedCall("f", [ident("xs"), three], true)),
-            [i64_ty],
+        expr(UnresolvedCall(
+            "f",
+            [ident("xs"), three],
+            true,
+            type_args=[i64_ty],
         )).show_expr() == "xs.f::<i64>(3)",
     );
+    // A function named with its type arguments, used as a value, is still a `TypeArgs`.
+    assert(expr(TypeArgs(ident("is_case"), [i64_ty])).show_expr() == "is_case::<i64>");
     assert(expr(Let("x", none, three, ident("x"))).show_expr() == "let x = 3; x");
     assert(
         expr(Let(
@@ -798,10 +803,11 @@ fn show_branch(self: Expr) -> str {
 # otherwise take the surrounding expression's text for its own.
 fn operand(self: Expr) -> str {
     let loose = match (self.kind) {
-        Call(callee, args, name, method_style, _) => !method_style && name
+        Call(callee, args, name, method_style, ..)
+        | PositionalCall(callee, args, name, method_style, ..) => !method_style && name
             .shown(callee)
             .is_operator_name() && args.len() < 3 && args.is_nonempty(),
-        UnresolvedCall(name, args, method_style, _) => !method_style && name.is_operator_name() && args.len() < 3 && args.is_nonempty(),
+        UnresolvedCall(name, args, method_style, ..) => !method_style && name.is_operator_name() && args.len() < 3 && args.is_nonempty(),
         Range(..)
         | Lambda(..)
         | If(..)
@@ -923,6 +929,11 @@ fn shown(self: str?, callee: Callee) -> str { self.value_or(`<{callee.arm_name()
     assert(none.shown(TemplateConcat) == "<TemplateConcat>");
     assert(none.shown(Builtin(Len)) == "<Len>");
 })
+
+# `self`, type arguments, as written after a name: `::<i64, str>`, or nothing when there are none.
+pub fn written_type_args(self: SuperType[]) -> str {
+    if (self.is_empty()) { "" } else { `::<{self$type_text().join(sep=", ")}>` }
+}
 
 # A call, in the spelling its `method_style` flag says was written, with the type arguments
 # `written` after the name (`::<i64>`, or nothing).
@@ -1049,8 +1060,8 @@ fn wrap(e: Expr) -> Expr { expr(Try(e)) }
 # node.
 fn written_keywords(self: ExprKind) -> #{str: KeywordArgument} {
     match (self) {
-        Call(_, _, _, _, kwargs)
-        | UnresolvedCall(_, _, _, kwargs)
+        Call(_, _, _, _, kwargs, ..)
+        | UnresolvedCall(_, _, _, kwargs, ..)
         | Projection(_, _, _, _, _, kwargs) => kwargs,
         _ => #{},
     }
@@ -1089,18 +1100,27 @@ pub fn mapped<X: cases>(
         UnresolvedName(name) => UnresolvedName(name),
         None => None,
         Unit => Unit,
-        Call(callee, args, name, method_style, _) => Call(
+        Call(callee, args, name, method_style, _, type_args) => Call(
             callee,
             args.map(f),
             name=name,
             method_style=method_style,
             kwargs=keywords,
+            type_args=type_args,
         ),
-        UnresolvedCall(name, args, method_style, _) => UnresolvedCall(
+        PositionalCall(callee, args, name, method_style, type_args) => PositionalCall(
+            callee,
+            args.map(f),
+            name=name,
+            method_style=method_style,
+            type_args=type_args,
+        ),
+        UnresolvedCall(name, args, method_style, _, type_args) => UnresolvedCall(
             name,
             args.map(f),
             method_style,
             kwargs=keywords,
+            type_args=type_args,
         ),
         If(cond, then_branch, else_branch) => If(f(cond), f(then_branch), f(else_branch)),
         Construct(name, written) => {
@@ -1302,11 +1322,11 @@ pub fn subexprs(self: Expr) -> Expr[] {
         | None
         | Unit
         | Continue => [],
-        Call(_, args, _, _, kwargs) | UnresolvedCall(_, args, _, kwargs) => [
+        Call(_, args, _, _, kwargs, ..) | UnresolvedCall(_, args, _, kwargs, ..) => [
             ..args,
             ..kwargs.values()$value,
         ],
-        ArrayLit(args) | SetLit(args, _) | TupleLit(args) => args,
+        ArrayLit(args) | SetLit(args, _) | TupleLit(args) | PositionalCall(_, args, ..) => args,
         ProviderShim(_, args, body) => [..args, body],
         Projection(receiver, _, args, _, _, kwargs) => [
             receiver,
@@ -1415,18 +1435,27 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
             | None
             | Unit
             | Continue => self.kind,
-            Call(callee, args, name, method_style, kwargs) => Call(
+            Call(callee, args, name, method_style, kwargs, type_args) => Call(
                 callee,
                 children[..args.len()],
                 name=name,
                 method_style=method_style,
                 kwargs=kwargs.with_values(children[args.len()..]),
+                type_args=type_args,
             ),
-            UnresolvedCall(name, args, method_style, kwargs) => UnresolvedCall(
+            UnresolvedCall(name, args, method_style, kwargs, type_args) => UnresolvedCall(
                 name,
                 children[..args.len()],
                 method_style,
                 kwargs=kwargs.with_values(children[args.len()..]),
+                type_args=type_args,
+            ),
+            PositionalCall(callee, _, name, method_style, type_args) => PositionalCall(
+                callee,
+                children,
+                name=name,
+                method_style=method_style,
+                type_args=type_args,
             ),
             ArrayLit(..) => ArrayLit(children),
             SetLit(_, order) => SetLit(children, order),

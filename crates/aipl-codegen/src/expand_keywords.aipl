@@ -82,9 +82,11 @@ import {
     Match,
     MatchArm,
     Name,
+    PositionalCall,
     TypeArgs,
     UnresolvedName,
     at,
+    mapped,
     show_expr,
     subexprs,
     synthesized_name as lambda_name,
@@ -293,10 +295,13 @@ fn expanded_function(self: Function, context: Context, walk: Walk, at: Position)
                     positional,
                     keywords: keywords
                         .zip(defaults)
-                        .map(|(param, default)| Param { ..param, default: some(default) }),
+                        .map(|(param, default)| Param {
+                            ..param,
+                            default: some(default.made_positional()),
+                        }),
                 },
             },
-            body,
+            body: body.made_positional(),
         }),
         after,
     ))
@@ -319,7 +324,7 @@ fn expanded_variant(self: VariantDecl, context: Context, walk: Walk) -> (
         mut payload: CaseParam[] = [];
         for (let slot : case.payload) {
             if (slot.default.is_some()) {
-                set payload.push(CaseParam { ..slot, default: defaults[next] });
+                set payload.push(CaseParam { ..slot, default: defaults[next]$made_positional() });
                 set next++;
             } else {
                 set payload.push(slot);
@@ -328,6 +333,26 @@ fn expanded_variant(self: VariantDecl, context: Context, walk: Walk) -> (
         set cases.push(VariantCase { ..case, payload });
     }
     ok((Variant(VariantDecl { ..self, cases }), current))
+}
+
+# `self` with every `Call` in it a `PositionalCall`, which has no keyword arguments to hold. It is
+# what a body that `expanded` has walked is carried into, and the type says what the walk has done:
+# a call that was written with keywords has been matched to its function's parameters, so what is
+# left is a call of positional arguments only.
+fn made_positional(self: Expr) -> Expr without Call throughout {
+    match (self.kind) {
+        Call(callee, args, name, method_style, _, type_args) => Expr {
+            ..self,
+            kind: PositionalCall(
+                callee,
+                args$made_positional(),
+                name=name,
+                method_style=method_style,
+                type_args=type_args,
+            ),
+        },
+        _ => Expr { ..self, kind: mapped(self.kind, made_positional) },
+    }
 }
 
 # `self` with the keyword arguments of every call in it made positional. `locals` are the names
@@ -560,10 +585,36 @@ fn expanded_call(
     walk: Walk,
     at: Position,
 ) -> (Expr, Walk)!Refusal {
-    let some(Call(callee, args, name, method_style, kwargs)) = self.kind.as_case::<Call>() else {
+    let some(Call(callee, args, name, method_style, kwargs, type_args)) = self.kind.as_case::<
+        Call
+    >() else {
         return ok((self, walk));
     };
     let function = callee.function_key();
+
+    // A call of a function that takes a case (`x.as_case::<Circle>()`) puts the case in as the
+    // constructor the function has been taking as an argument.
+    if (type_args.is_nonempty()) {
+        if (let some(case_at) = context.case_params.get(function)) {
+            let [type] = type_args else {
+                return err(Refusal {
+                    message: `{function.display()} takes the case as its one type argument, as in \`{function.display()}::<Circle>(..)\``,
+                    span: self.span,
+                });
+            };
+            let case = type.case_constructor(function, context.arms, context.variants, self.span)?;
+            let position = if (case_at < args.len()) { case_at } else { args.len() };
+            let with_case = [
+                ..args[..position],
+                UnresolvedName(case).at(self.span),
+                ..args[position..],
+            ];
+            return Expr {
+                ..self,
+                kind: Call(callee, with_case, name=name, method_style=method_style, kwargs=kwargs),
+            }.expanded_call(some(position), locals, context, walk, at);
+        };
+    };
     mut current = walk;
     mut done: Expr[] = [];
     for (let i, arg : args) {
@@ -592,7 +643,10 @@ fn expanded_call(
             });
         };
         return ok((
-            Expr { ..self, kind: Call(callee, done, name=name, method_style=method_style) },
+            Expr {
+                ..self,
+                kind: Call(callee, done, name=name, method_style=method_style, type_args=type_args),
+            },
             current,
         ));
     };
@@ -609,7 +663,13 @@ fn expanded_call(
 
     // An argument a spliced default reads is evaluated once, into a binding around the call, the
     // first of them outermost.
-    mut kind: ExprKind = Call(callee, positional, name=name, method_style=method_style);
+    mut kind: ExprKind = Call(
+        callee,
+        positional,
+        name=name,
+        method_style=method_style,
+        type_args=type_args,
+    );
     for (let wrapping : wrappings.reverse()) {
         set kind = Let(wrapping.name, wrapping.annotation, wrapping.value, kind.at(self.span));
     }
@@ -625,13 +685,10 @@ fn expanded_call(
     ))
 }
 
-# `self`, an expression with type arguments written, expanded. Two forms are not an ordinary
-# expansion of `written`:
-# - a call of a function that takes a case (`x.as_case::<Circle>()`) puts the case in as the
-#   constructor the function has been taking as an argument;
-# - a function named with its type arguments and used as a value (`is_case::<Square>`) becomes the
-#   lambda `|a| is_case::<Square>(a)`, since a function value is one address and the type arguments
-#   instantiate a call.
+# `self`, a function named with type arguments, expanded. One form is not an ordinary expansion of
+# `written`: a function named with its type arguments and used as a value (`is_case::<Square>`)
+# becomes the lambda `|a| is_case::<Square>(a)`, since a function value is one address and the type
+# arguments instantiate a call.
 fn expanded_type_args(
     self: Expr,
     written: Expr,
@@ -641,33 +698,6 @@ fn expanded_type_args(
     walk: Walk,
     at: Position,
 ) -> (Expr, Walk)!Refusal {
-    if (let some(Call(callee, args, name, method_style, kwargs)) = written.kind.as_case::<Call>()) {
-        let function = callee.function_key();
-        if (let some(case_at) = context.case_params.get(function)) {
-            let [type] = types else {
-                return err(Refusal {
-                    message: `{function.display()} takes the case as its one type argument, as in \`{function.display()}::<Circle>(..)\``,
-                    span: written.span,
-                });
-            };
-            let case = type.case_constructor(
-                function,
-                context.arms,
-                context.variants,
-                written.span,
-            )?;
-            let position = if (case_at < args.len()) { case_at } else { args.len() };
-            let with_case = [
-                ..args[..position],
-                UnresolvedName(case).at(written.span),
-                ..args[position..],
-            ];
-            return Expr {
-                ..written,
-                kind: Call(callee, with_case, name=name, method_style=method_style, kwargs=kwargs),
-            }.expanded_call(some(position), locals, context, walk, at);
-        };
-    };
     if (let some(UnresolvedName(function)) = written.kind.as_case::<UnresolvedName>()) {
         if (!locals.has(function)) {
             if (let some(info) = context.infos.get(function)) {
@@ -688,11 +718,13 @@ fn expanded_type_args(
                     });
                     set arguments.push(UnresolvedName(argument).at(written.span));
                 }
-                let call = Call(function.global_callee(), arguments, name=some(function)).at(
-                    written.span,
-                );
-                let typed = TypeArgs(call, types).at(written.span);
-                let lambda = Expr { ..self, kind: Lambda(params, typed) };
+                let call = Call(
+                    function.global_callee(),
+                    arguments,
+                    name=some(function),
+                    type_args=types,
+                ).at(written.span);
+                let lambda = Expr { ..self, kind: Lambda(params, call) };
                 return lambda.expanded(locals, context, walk, at);
             };
         };

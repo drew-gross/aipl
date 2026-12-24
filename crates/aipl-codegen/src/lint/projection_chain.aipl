@@ -29,7 +29,6 @@ import {
     drop_first,
     equal as ==,
     first,
-    is_case,
     is_empty,
     is_some,
     len,
@@ -51,7 +50,6 @@ import {
     synthesized_name,
 } from "../expr.aipl";
 import { is_operator_name } from "../is_operator_name.aipl";
-import { SuperType } from "../ty.aipl";
 import { mentions_any } from "./field_uses.aipl";
 import { lint_with_messages } from "./lint.aipl";
 
@@ -112,28 +110,13 @@ pub fn projection_of(self: Expr, function: Expr, operators: bool = false) -> Pro
 # What `self` is as a projection of `receiver`, when it is `parameter` taken through member reads
 # and calls and nothing else; `none` otherwise. A call written with type arguments keeps them.
 fn chain(self: Expr, parameter: str, receiver: Expr, operators: bool) -> Expr? {
-    if (let TypeArgs(call, types) = self.kind) {
-        if (!call.kind.is_case::<Call>()) { return none; };
-        return call.chain_step(parameter, receiver, types, operators);
-    };
-    self.chain_step(parameter, receiver, [], operators)
-}
-
-# [`chain`], with `types` the type arguments written after the step's name, if it is a call.
-fn chain_step(
-    self: Expr,
-    parameter: str,
-    receiver: Expr,
-    types: SuperType[],
-    operators: bool,
-) -> Expr? {
     if (let Ident(name, _) = self.kind) {
         return if (name == parameter) { some(receiver) } else { none };
     };
     if (let Field(inner, name) = self.kind) {
         return some(Projection(inner.chain(parameter, receiver, false)?, name, none).at(0..0));
     };
-    let Call(callee, arguments, spelled, method_style, _) = self.kind.as_case::<Call>()?;
+    let Call(callee, arguments, spelled, method_style, _, types) = self.kind.as_case::<Call>()?;
     let name = spelled?;
     let target = arguments.first()?;
     let rest = arguments.drop_first();

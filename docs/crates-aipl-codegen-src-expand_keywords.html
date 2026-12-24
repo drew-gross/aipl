@@ -284,6 +284,21 @@
 
 
 
+        <section class="item" id="item-made_positional">
+          <h3>
+            <a class="anchor" href="#item-made_positional">made_positional</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn made_positional(self: Expr) -&#62; Expr without Call throughout</code></pre>
+
+          <div class="doc"><p><code>self</code> with every <code>Call</code> in it a <code>PositionalCall</code>, which has no keyword arguments to hold. It is what a body that <code>expanded</code> has walked is carried into, and the type says what the walk has done: a call that was written with keywords has been matched to its function's parameters, so what is left is a call of positional arguments only.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-expanded">
           <h3>
             <a class="anchor" href="#item-expanded">expanded</a>
@@ -411,7 +426,7 @@
           </h3>
           <pre class="signature"><code>fn expanded_type_args(self: Expr, written: Expr, types: SuperType[], locals: #{str}, context: Context, walk: Walk, at: Position) -&#62; (Expr, Walk)!Refusal</code></pre>
 
-          <div class="doc"><p><code>self</code>, an expression with type arguments written, expanded. Two forms are not an ordinary expansion of <code>written</code>:</p><ul><li>a call of a function that takes a case (<code>x.as_case::&lt;Circle&gt;()</code>) puts the case in as the</li></ul><p>constructor the function has been taking as an argument;</p><ul><li>a function named with its type arguments and used as a value (<code>is_case::&lt;Square&gt;</code>) becomes the</li></ul><p>lambda <code>|a| is_case::&lt;Square&gt;(a)</code>, since a function value is one address and the type arguments instantiate a call.</p></div>
+          <div class="doc"><p><code>self</code>, a function named with type arguments, expanded. One form is not an ordinary expansion of <code>written</code>: a function named with its type arguments and used as a value (<code>is_case::&lt;Square&gt;</code>) becomes the lambda <code>|a| is_case::&lt;Square&gt;(a)</code>, since a function value is one address and the type arguments instantiate a call.</p></div>
 
 
 

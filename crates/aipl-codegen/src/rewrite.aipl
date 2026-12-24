@@ -91,6 +91,7 @@ import {
     Matches,
     None,
     Num,
+    PositionalCall,
     Projection,
     ProviderShim,
     Range,
@@ -584,22 +585,31 @@ fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
         } else {
             UnresolvedName(r.resolved_name(name))
         },
-        UnresolvedCall(name, args, method_style, kwargs) => rewrite_call(
+        UnresolvedCall(name, args, method_style, kwargs, type_args) => rewrite_call(
             name,
             args,
             kwargs,
+            type_args$rewrite_ty(r, []),
             method_style,
             r,
             locals,
         ),
         // A call the compiler made has no name to resolve; only its arguments are rewritten. A
         // keyword names the callee's parameter, not a global, so only its value is.
-        Call(callee, args, name, method_style, kwargs) => Call(
+        Call(callee, args, name, method_style, kwargs, type_args) => Call(
             callee,
             args$rewrite_expr(r, locals),
             name=name,
             method_style=method_style,
             kwargs=kwargs.mapped_values(|value| rewrite_expr(value, r, locals)),
+            type_args=type_args$rewrite_ty(r, []),
+        ),
+        PositionalCall(callee, args, name, method_style, type_args) => PositionalCall(
+            callee,
+            args$rewrite_expr(r, locals),
+            name=name,
+            method_style=method_style,
+            type_args=type_args$rewrite_ty(r, []),
         ),
         // A name `resolve_callees` has already decided is rewritten like the one it came from.
         Ident(..) => kind,
@@ -740,6 +750,7 @@ fn rewrite_call(
     name: str,
     args: Expr[],
     kwargs: #{str: KeywordArgument},
+    type_args: SuperType[],
     method_style: bool,
     r: Resolve,
     locals: #{str},
@@ -755,6 +766,7 @@ fn rewrite_call(
                     args.drop_first()$rewrite_expr(r, locals),
                     name=some(`{name}@{owner}`),
                     kwargs=kwargs.mapped_values(|value| rewrite_expr(value, r, locals)),
+                    type_args=type_args,
                 );
             };
         };
@@ -771,6 +783,7 @@ fn rewrite_call(
             name=some(name),
             method_style=method_style,
             kwargs=kwargs.mapped_values(|value| rewrite_expr(value, r, locals)),
+            type_args=type_args,
         );
     };
     Call(
@@ -779,5 +792,6 @@ fn rewrite_call(
         name=some(r.resolved_name(name)),
         method_style=method_style,
         kwargs=kwargs.mapped_values(|value| rewrite_expr(value, r, locals)),
+        type_args=type_args,
     )
 }

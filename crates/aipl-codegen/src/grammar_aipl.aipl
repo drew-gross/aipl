@@ -1964,12 +1964,11 @@ fn lower_atom(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                         ).at(sp)));
                     };
                     let TypedCall { tys, args, kwargs } = typed_call(kids, sp)?;
-                    ok(AExpr(TypeArgs(
-                        UnresolvedCall(head, args, false, kwargs=kwargs)
+                    ok(AExpr(
+                        UnresolvedCall(head, args, false, kwargs=kwargs, type_args=tys)
                             .at(tsp)
                             .named_at(node.first_tok(tsp)),
-                        tys,
-                    ).at(sp)))
+                    ))
                 },
                 [_, "(", ..] => {
                     let (arguments, kwargs) = kids.kid(0)?.as_arguments()?;

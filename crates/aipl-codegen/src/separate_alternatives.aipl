@@ -57,6 +57,7 @@ import {
     Name,
     None,
     Num,
+    PositionalCall,
     Projection,
     ProviderShim,
     Range,
@@ -194,20 +195,22 @@ fn renamed_kind(kind: ExprKind, prefix: str, bound: #{str}) -> ExprKind {
         Num(..) | FloatLit(..) | Bool(..) | Str(..) | Char(..) | Unit | None | Continue => kind,
         UnresolvedName(name) => UnresolvedName(sub(name, prefix, bound)),
         Ident(name, callee) => Ident(sub(name, prefix, bound), callee),
-        UnresolvedCall(name, args, method_style, kwargs) => UnresolvedCall(
+        UnresolvedCall(name, args, method_style, kwargs, type_args) => UnresolvedCall(
             name,
             args$renamed_expr(prefix, bound),
             method_style,
             kwargs=kwargs.mapped_values(|value| value.renamed_expr(prefix, bound)),
+            type_args=type_args,
         ),
         // Only a call through a local that holds a function names one of the binders.
-        Call(callee, args, name, method_style, kwargs) => match (callee) {
+        Call(callee, args, name, method_style, kwargs, type_args) => match (callee) {
             Local(local) => Call(
                 Local(sub(local, prefix, bound)),
                 args$renamed_expr(prefix, bound),
                 name=name.map(|text| sub(text, prefix, bound)),
                 method_style=method_style,
                 kwargs=kwargs.mapped_values(|value| value.renamed_expr(prefix, bound)),
+                type_args=type_args,
             ),
             _ => Call(
                 callee,
@@ -215,8 +218,16 @@ fn renamed_kind(kind: ExprKind, prefix: str, bound: #{str}) -> ExprKind {
                 name=name,
                 method_style=method_style,
                 kwargs=kwargs.mapped_values(|value| value.renamed_expr(prefix, bound)),
+                type_args=type_args,
             ),
         },
+        PositionalCall(callee, args, name, method_style, type_args) => PositionalCall(
+            callee,
+            args$renamed_expr(prefix, bound),
+            name=name,
+            method_style=method_style,
+            type_args=type_args,
+        ),
         Try(x) => Try(x.renamed_expr(prefix, bound)),
         Return(x) => Return(x.renamed_expr(prefix, bound)),
         Spread(x) => Spread(x.renamed_expr(prefix, bound)),

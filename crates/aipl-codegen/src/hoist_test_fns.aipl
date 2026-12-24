@@ -224,11 +224,12 @@ fn renamed(
 fn rename_uses(self: Expr, renames: #{str: str}) -> Expr {
     let kind = match (self.kind) {
         UnresolvedName(name) => UnresolvedName(name.renamed(renames)),
-        UnresolvedCall(text, args, method_style, kwargs) => UnresolvedCall(
+        UnresolvedCall(text, args, method_style, kwargs, type_args) => UnresolvedCall(
             text.renamed(renames),
             args,
             method_style,
             kwargs=kwargs,
+            type_args=type_args,
         ),
         // A method is a call of the helper; a field is not.
         Projection(receiver, name, some(args), type_args, step, kwargs) => Projection(

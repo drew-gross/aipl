@@ -620,6 +620,7 @@ grammar:
   can `semicolon` 2nd arm be a plain refuse as long it's only used in last position in a OneOf? Maybe an Expect() can be an implicit Refuse for situations like this?
 
 utilities:
+  dict insert_new so you can return error on a duplicate
   some function for pushing a T? into a T[] if present
   replace_range method for lists/strs that take a list/str, a start, and a replacement str, and replaces with the replacement starting at the start. If the replacement goes beyond the end of the list/str, it stops replacing i.e. the operation is length preserving
   (needs syntax) is_case can support multiple cases somehow

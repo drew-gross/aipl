@@ -81,6 +81,7 @@ import {
     Matches,
     None,
     Num,
+    PositionalCall,
     Projection,
     ProviderShim,
     Range,
@@ -449,19 +450,28 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: #{str}) -> Re
         UnresolvedName(name) => Ident(name, callee_of(name, imported, locals)),
         None => None,
         Unit => Unit,
-        Call(callee, args, name, method_style, kwargs) => Call(
+        Call(callee, args, name, method_style, kwargs, type_args) => Call(
             callee,
             args$resolved(imported, locals),
             name=name,
             method_style=method_style,
             kwargs=kwargs.resolved_keywords(imported, locals),
+            type_args=type_args,
         ),
-        UnresolvedCall(name, args, method_style, kwargs) => Call(
+        PositionalCall(callee, args, name, method_style, type_args) => PositionalCall(
+            callee,
+            args$resolved(imported, locals),
+            name=name,
+            method_style=method_style,
+            type_args=type_args,
+        ),
+        UnresolvedCall(name, args, method_style, kwargs, type_args) => Call(
             callee_of(name, imported, locals),
             args$resolved(imported, locals),
             name=some(name),
             method_style=method_style,
             kwargs=kwargs.resolved_keywords(imported, locals),
+            type_args=type_args,
         ),
         If(cond, then_branch, else_branch) => If(
             cond.resolved(imported, locals),

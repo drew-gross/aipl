@@ -39,9 +39,16 @@ import {
     logical_or as ||,
 } from builtins;
 import { Builtin, CountIf, CountWhile, FindIndex, FindMap, IsSomeAnd } from "../builtin_table.aipl";
-import { Call, Expr, Field, Ident, Lambda, TypeArgs, synthesized_name } from "../expr.aipl";
+import {
+    Call,
+    Expr,
+    Field,
+    Ident,
+    Lambda,
+    synthesized_name,
+    written_type_args,
+} from "../expr.aipl";
 import { is_operator_name } from "../is_operator_name.aipl";
-import { type_text } from "../ty.aipl";
 import { operand_text } from "./expr_text.aipl";
 import { mentions_any } from "./field_uses.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
@@ -57,13 +64,8 @@ pub fn collapse_field_projection(self: Call) -> LintHit? {
     let Lambda([parameter], body, []) = argument.kind else { return none; };
     if (parameter.ty.is_some()) { return none; };
     // The call may carry the type arguments it was written with: `a.kind.is_case::<Spread>()`.
-    let call = if (let TypeArgs(typed, _) = body.kind) { typed } else { body };
-    let type_arguments = if (let TypeArgs(_, types) = body.kind) {
-        `::<{types$type_text().join(sep=", ")}>`
-    } else {
-        ""
-    };
-    let Call(_, arguments, spelled, ..) = call.kind.as_case::<Call>()?;
+    let Call(_, arguments, spelled, _, _, type_args) = body.kind.as_case::<Call>()?;
+    let type_arguments = type_args.written_type_args();
     let name = spelled?;
     let target = arguments.first()?;
     let steps = target.member_steps(parameter.synthesized_name())?;

@@ -87,7 +87,6 @@ import {
     Range,
     Seq,
     Shim,
-    TypeArgs,
     Unit,
     UnresolvedCall,
     UnresolvedName,
@@ -772,12 +771,15 @@ fn projected(
     let used = UnresolvedName(element_name).at(name_span);
     let step = match (args) {
         none => Field(used, name).at(span).named_at(name_span),
-        some(arguments) => {
-            let call = UnresolvedCall(name, [used, ..arguments], true, kwargs=kwargs)
-                .at(span)
-                .named_at(name_span);
-            if (type_args.is_empty()) { call } else { TypeArgs(call, type_args).at(span) }
-        },
+        some(arguments) => UnresolvedCall(
+            name,
+            [used, ..arguments],
+            true,
+            kwargs=kwargs,
+            type_args=type_args,
+        )
+            .at(span)
+            .named_at(name_span),
     };
     Call(Builtin(Map), [receiver, Lambda([element], step).at(span)], method_style=true)
 }

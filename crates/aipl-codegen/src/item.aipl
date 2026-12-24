@@ -54,6 +54,7 @@ import {
     Name,
     None,
     Num,
+    PositionalCall,
     Projection,
     ProviderShim,
     Range,
@@ -649,8 +650,11 @@ pub fn names_in(self: Expr) -> #{str} {
 pub fn own_names(self: Expr) -> #{str} {
     match (self.kind) {
         Ident(name, _) | UnresolvedName(name) | ExprKind.Construct(name, _) => #{name},
-        Call(_, _, name, ..) => name.map(|text| #{text}).value_or(#{}),
-        UnresolvedCall(name, ..) => #{name},
+        Call(_, _, name, _, _, type_args) | PositionalCall(_, _, name, _, type_args) => #{
+            ..name.map(|text| #{text}).value_or(#{}),
+            ..type_args$ty_names().union_all(),
+        },
+        UnresolvedCall(name, _, _, _, type_args) => #{name, ..type_args$ty_names().union_all()},
         // A shim's name and bindings all name functions.
         Shim(effect, bindings, _) => #{effect, ..bindings$to_set().union_all()},
         // A provider shim names the provider function it calls.

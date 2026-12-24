@@ -85,6 +85,7 @@ import {
     Matches,
     None,
     Num,
+    PositionalCall,
     Projection,
     ProviderShim,
     Range,
@@ -103,6 +104,7 @@ import {
     UnresolvedName,
     While,
     show_binding,
+    written_type_args,
 } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { is_binary_operator } from "../is_binary_operator.aipl";
@@ -132,14 +134,21 @@ pub fn expr_text(self: Expr) -> str {
         None => "none",
         Continue => "continue",
         Unit => "()",
-        Call(..) => k.call_text(""),
-        UnresolvedCall(name, args, method_style, kwargs) => name.spelled_call_text(
+        Call(..) => k.call_text(),
+        PositionalCall(callee, args, name, method_style, type_args) => Call(
+            callee,
+            args,
+            name=name,
+            method_style=method_style,
+            type_args=type_args,
+        ).call_text(),
+        UnresolvedCall(name, args, method_style, kwargs, type_args) => name.spelled_call_text(
             args,
             kwargs,
             method_style,
-            "",
+            type_args.written_type_args(),
         ),
-        TypeArgs(inner, types) => inner.type_args_text(types),
+        TypeArgs(inner, types) => `{inner.operand_text()}{types.written_type_args()}`,
         Field(receiver, name) => `{receiver.operand_text()}.{name.slot_shown()}`,
         Projection(receiver, name, args, type_args, _, kwargs) => match (args) {
             none => `{receiver.operand_text()}${name.slot_shown()}`,
@@ -309,7 +318,7 @@ fn is_tight(self: Expr) -> bool {
     match (self.kind) {
         Num(n) => n >= 0,
         FloatLit(text) => !text.starts_with("-"),
-        Call(_, args, name, ..) => !name.is_some_and(
+        Call(_, args, name, ..) | PositionalCall(_, args, name, ..) => !name.is_some_and(
             |text| text.is_binary_operator() && args.len() == 2 || text.is_prefix() && args.len() == 1,
         ),
         UnresolvedCall(name, args, ..) => !(name.is_binary_operator() && args.len() == 2 || name.is_prefix() && args.len() == 1),
@@ -375,10 +384,11 @@ fn keyword_text(self: KeywordArgument, name: str) -> str {
 fn bound_text(self: Expr?) -> str { if (let some(bound) = self) { bound.expr_text() } else { "" } }
 
 # A call, written the way it is: infix for an operator, `recv.f(..)` for a method call, `f(..)`
-# otherwise, with `type_args` (`::<T>`, or nothing) after the name.
-fn call_text(self: Call(callee, args, written, method_style, kwargs), type_args: str) -> str {
-    let some(name) = written else { return callee.synthesized_call_text(args, kwargs, type_args); };
-    name.spelled_call_text(args, kwargs, method_style, type_args)
+# otherwise, with its type arguments (`::<T>`, or nothing) after the name.
+fn call_text(self: Call(callee, args, written, method_style, kwargs, type_args)) -> str {
+    let types = type_args.written_type_args();
+    let some(name) = written else { return callee.synthesized_call_text(args, kwargs, types); };
+    name.spelled_call_text(args, kwargs, method_style, types)
 }
 
 # A call to the function `self`, as written: infix or prefix for an operator, `recv.f(..)` for a
@@ -454,22 +464,6 @@ fn plain_call_text(
             `{self}{type_args}({args.arguments_text(kwargs)})`
         },
         _ => `{self}{type_args}({args.arguments_text(kwargs)})`,
-    }
-}
-
-# The call `self` with the types written between angle brackets after its name.
-fn type_args_text(self: Expr, types: SuperType[]) -> str {
-    let written = `::<{types$type_text().join(sep=", ")}>`;
-    let k = self.kind;
-    match (k) {
-        Call(..) => k.call_text(written),
-        UnresolvedCall(name, args, method_style, kwargs) => name.spelled_call_text(
-            args,
-            kwargs,
-            method_style,
-            written,
-        ),
-        _ => `{self.operand_text()}{written}`,
     }
 }
 
@@ -551,7 +545,7 @@ fn statement_text(self: Expr) -> str {
 fn set_text(self: Expr, value: Expr) -> str {
     let target = self.expr_text();
     let longhand = `set {target} = {value.expr_text()};`;
-    let Call(_, args, some(name), method_style, _) = value.kind else { return longhand; };
+    let Call(_, args, some(name), method_style, ..) = value.kind else { return longhand; };
     match (args) {
         [receiver, ..] => if (receiver.expr_text() != target) {
             longhand
