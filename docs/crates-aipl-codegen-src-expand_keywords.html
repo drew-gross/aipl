@@ -92,9 +92,9 @@
             <a class="anchor" href="#item-keywords_expanded">keywords_expanded</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn keywords_expanded(self: DeclaredItem[], signatures: str) -&#62; Expansion!Refusal</code></pre>
+          <pre class="signature"><code>pub fn keywords_expanded(self: DeclaredItem[], declared: #{str: KeywordInfo}) -&#62; Expansion!Refusal</code></pre>
 
-          <div class="doc"><p><code>self</code>, the items of a program, with every keyword argument made positional and every omitted keyword parameter filled from its default. <code>signatures</code> is the text declaring the builtins that are not written in AIPL, so a builtin with a keyword parameter is known like any function.</p></div>
+          <div class="doc"><p><code>self</code>, the items of a program, with every keyword argument made positional and every omitted keyword parameter filled from its default. <code>declared</code> is what the builtins that are not written in AIPL take (<code>builtin_keyword_infos</code>), so a builtin with a keyword parameter is known like any function.</p></div>
 
 
 

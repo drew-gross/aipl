@@ -1501,6 +1501,14 @@ impl Mono<'_> {
             e.kind = TExprKind::Construct(name, inits);
         }
         if let TExprKind::Call { callee, args, .. } = &mut e.kind {
+            // A `str` has no in-place `push` of its own: one character is a one-element source,
+            // which `extend` appends.
+            if matches!(callee, Callee::Push)
+                && args.len() == 2
+                && crate::is_str_repr(&args[0].ty.to_type())
+            {
+                *callee = Callee::Extend;
+            }
             if matches!(callee, Callee::Extend) && args.len() == 2 {
                 let receiver = args[0].ty.to_type();
                 let shape = self.extend_shape(&receiver, &args[1].ty.to_type());

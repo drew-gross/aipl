@@ -1,0 +1,9 @@
+import { push } from builtins;
+
+fn f(s: str) -> str { s.push("ab") }
+--- check --compile ---
+error: fn "push" arg 1: expected char, got str
+ --> ./tests/cases/strings/err_push_str.aipl:3:30
+  |
+3 | fn f(s: str) -> str { s.push("ab") }
+  |                              ^^^^

@@ -1,0 +1,34 @@
+# `push` appends one character to a `str`, as it appends one element to an array: as a statement on
+# a `mut` string, in a loop, and (as for an array) as an expression that gives the grown string.
+
+import { equal as ==, push } from builtins;
+
+fn spelled(text: str) -> str {
+    mut out = "";
+    for (let c : text) {
+        set out.push(c);
+        set out.push('.');
+    }
+    out
+}.test({
+    assert(spelled("abc") == "a.b.c.");
+    assert(spelled("") == "");
+})
+
+fn extended(c: char) -> str {
+    mut s = "ab";
+    set s.push(c);
+    set s.push('d');
+    s
+}.test({
+    assert(extended('c') == "abcd");
+})
+
+fn grown(s: str) -> str { s.push('!') }.test({
+    assert(grown("hi") == "hi!");
+    assert(push("hi", '?') == "hi?");
+    // The receiver is not changed by the expression form.
+    let original = "hi";
+    assert(grown(original) == "hi!");
+    assert(original == "hi");
+})

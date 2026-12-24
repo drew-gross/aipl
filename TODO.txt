@@ -631,7 +631,6 @@ utilities:
   better function for making an "index" (list of T to dict of T's ID to T)
   make try_left_fold and try_right_fold for use when the lambda returns an error
   add some helpers for shimming in tests maybe
-  turn map into a real function that can be inlined, rather than a synthetic one, so that map/join fusion can be both normal and after mono
   make a "static_ok" method that evaluates a top-level function at compile time and fails the compile if err, then users don't have to check for err
   is_case_and: variant matches case and predicate
   set add operation
@@ -641,10 +640,8 @@ utilities:
   generic sum function with int bound
   numeric < vs. lexicographic <. Also maybe a < for map/dict purposes that uses compiler-decided ordering?
   span.start - span.end should have a builtin
-  add is_whitespace
   exponentiation operator
   take_while that is the counterpart of trim_while
-  push into a string should work
   split with predicate, use in companion_files.aipl
   interaclate
   do we need intersperse now that we've souped up join?

@@ -20,9 +20,8 @@
 # is a running index) — the literal has no binding for it to refer to. And this file's
 # `push` must be the builtin, so a *user* function of that name is not mistaken for it.
 #
-# Unlike `push_loop_pipeline` there is no blind spot about the receiver's type: `push` is
-# declared `fn __builtin_push<T: any>(mut self: T[], x: T)`, so an `out` that is pushed
-# to is an array, and `[..out]` always type-checks.
+# The receiver's type is not known here, and `push` also appends a character to a `str`: a seed
+# that is a string literal is left alone, and any other seed is taken for an array.
 #
 # The hit points at the seed, where the shape starts: `#[allow]` is line-scoped, and the
 # seed is the same anchor, for the same reason, as `push_loop_pipeline`'s.
@@ -31,6 +30,7 @@ import {
     any,
     collect_some,
     equal as ==,
+    is_case,
     is_empty,
     join,
     logical_not as !,
@@ -39,7 +39,7 @@ import {
     to_str,
 } from builtins;
 import { BuiltinTag, Push } from "../builtin_table.aipl";
-import { ArrayLit, Expr, Let, Spread, is_ident, mutable_bindings } from "../expr.aipl";
+import { ArrayLit, Expr, Let, Spread, Str, is_ident, mutable_bindings } from "../expr.aipl";
 import { Function } from "../item.aipl";
 import { Pushed, pushed } from "./accumulation.aipl";
 import { expr_text } from "./expr_text.aipl";
@@ -83,6 +83,14 @@ pub fn push_array_literal(Function { body }) -> LintHit[] {
     )? == [
         `"out" is seeded and then only appended to before being returned — write "[..g(), h(x)]" and drop the mut`,
     ]);
+
+    // A string is pushed onto too, and the literal that spells it is not an array.
+    assert(
+        lint_function_messages(
+            """fn f(c: char) -> str { mut out = "ab"; set out.push(c); out }""",
+            push_array_literal,
+        )?.is_empty(),
+    );
 
     // Not the shape: no push, a statement after the pushes, a push that reads the array, and
     // a `push` the file never imported or one that is another function's.
@@ -221,6 +229,8 @@ fn literal(self: Let(name, annotation, seed, body, _)) -> LintHit? {
     // could read or rebind `out`, and the literal would have nowhere to put it.
     if (elements.is_empty() || !rest.kind.is_ident(name)) { return none; };
     if (elements$mentions_any(name).any()) { return none; };
+    // A string seed grows by characters, and the literal that spelled it would be a `char[]`.
+    if (seed.kind.is_case::<Str>()) { return none; };
 
     // What the seed contributes to the front of the literal. A seed that is *already* a
     // literal is spliced open rather than spread into itself — `mut xs = [5]; set
