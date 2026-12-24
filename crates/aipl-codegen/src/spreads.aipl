@@ -46,12 +46,14 @@ import {
     logical_or as ||,
     map,
     map_to_dict,
+    max,
     narrow,
     not_equal as !=,
     push,
     refine,
     reject_arms,
     reverse,
+    split_at,
     starts_with,
     value_or,
 } from builtins;
@@ -351,17 +353,16 @@ fn array_spread(ArrayLit(elements), span: Span, label: str) -> ExprKind without 
     let acc = `__spread${label}`;
     let acc_ref = UnresolvedName(acc).at(span);
 
-    // The seed, and the elements still to be appended after it.
+    // The seed, and the elements still to be appended after it. A literal that opens with a spread
+    // is seeded by that spread's operand, which is then grown in place; any other opens with the
+    // plain elements before its first spread. Either way the seed is the first `max(leading, 1)`
+    // elements, the one spread or the run of plain ones.
     let leading = written$kind.count_while(is_not_case::<Spread>);
-    let seed = if (let Spread(operand) = written[0].value_or(acc_ref).kind) {
+    let (head, rest) = written.split_at(max(leading, 1));
+    let seed = if (let some(Spread(operand)) = head.first()$kind) {
         operand
     } else {
-        ArrayLit(written[..leading]).at(span)
-    };
-    let rest = if (written.first()$kind$is_case::<Spread>().is_true()) {
-        written[1..]
-    } else {
-        written[leading..]
+        ArrayLit(head).at(span)
     };
 
     // How much `rest` adds: one per plain element, the operand's length per spread, summed left to
@@ -426,8 +427,7 @@ fn array_spread(ArrayLit(elements), span: Span, label: str) -> ExprKind without 
 fn in_place_spread(elements: Expr[], span: Span, label: str) -> ExprKind without ArrayLit {
     let acc = `__spread${label}`;
     let acc_ref = UnresolvedName(acc).at(span);
-    let leading = elements$kind.count_while(is_not_case::<Spread>);
-    let rest = elements[leading..];
+    let (head, rest) = elements.split_at(elements$kind.count_while(is_not_case::<Spread>));
 
     // `set $s.<callee>(args..); rest`, the mutating-call form every writeback takes.
     let step = |callee: Callee, args: Expr[], next: Expr, place: Span| {
@@ -453,7 +453,7 @@ fn in_place_spread(elements: Expr[], span: Span, label: str) -> ExprKind without
         set body = step(Builtin(callee), [argument], body, element.span);
     }
     let reserved = step(Builtin(Reserve), [room], body, span);
-    Let(acc, none, ArrayLit(elements[..leading]).at(span), reserved, mutable=true)
+    Let(acc, none, ArrayLit(head).at(span), reserved, mutable=true)
 }
 
 # `self`, a struct literal with a `..base` spread, with the fields the spread stands for: every

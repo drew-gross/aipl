@@ -100,6 +100,7 @@ import {
     range,
     same_case,
     split,
+    split_at,
     starts_with,
     try_map,
     value_or,
@@ -3851,7 +3852,8 @@ fn split_doc_lines(src: str, lines: Span[], decl_at: u64) -> DocSplit {
     while (0 < cut) {
         let after = lines[cut - 1]$end.value_or(decl_at);
         if (blank_line_follows(src, after)) {
-            return DocSplit { detached: lines[..cut], attached: lines[cut..] };
+            let (detached, attached) = lines.split_at(cut);
+            return DocSplit { detached, attached };
         };
         set cut--;
     }

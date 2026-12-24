@@ -2087,6 +2087,7 @@ pub const DOGFOOD_EMBEDDED_FILES: &[&str] = &[
     "aipl-mono/src/builtin_range.aipl",
     "aipl-mono/src/builtin_read_key.aipl",
     "aipl-mono/src/builtin_reduce.aipl",
+    "aipl-mono/src/builtin_split_at.aipl",
     "aipl-mono/src/builtin_split_map.aipl",
     "aipl-mono/src/builtin_remove_index.aipl",
     "aipl-mono/src/builtin_render.aipl",

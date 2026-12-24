@@ -1,7 +1,3 @@
-variant:
-  add an "is" keyword that matches cases and maybe replaces same_case (or maybe just a .is(CaseName) method?)
-  Decide if I want bare variant assignment. Similar: Can a function that returns T be passed as an argument to a function that returns T!str?
-
 projects:
   mtg scorekeeper app
   change readmes to main.aipl top level docs.
@@ -43,7 +39,6 @@ argparser:
   make it
 
 vscode extension:
-  better features for builtins (go to docs? go to impl?)
   split go-to-references by category (in tests vs. actual uses vs. import locations)
   one language server per workspace folder, so a multi-root workspace uses each
     project's own compiler (today: one server, from the first folder carrying an
@@ -623,7 +618,8 @@ grammar:
   can `semicolon` 2nd arm be a plain refuse as long it's only used in last position in a OneOf? Maybe an Expect() can be an implicit Refuse for situations like this?
 
 utilities:
-  split_at that turns a list into two, splitting at a provided index. I think this could simplify array_spread.
+  split_when that iterates and splits when a predicate becomes false
+  split_at for strings
   fn curried_equal<T>(x) -> (T) -> bool { |y| x == y }, plus lint. Should recommend importing as equal
   dict insert_new so you can return error on a duplicate
   some function for pushing a T? into a T[] if present
@@ -809,6 +805,7 @@ design:
   apis should express intent
 
 optimizations:
+  lex: first-char can_start gate so a rule declines without building a StepResult │ 0.23s │
   dict_keys should return a set-like type that has fast "has" operation and can be passed to functions that accept sets, or T*
   investigate memory optimizations. Maybe make a memory flamegraph.
   inline more when consumer would cancel a constructor
@@ -1252,20 +1249,6 @@ make a strip_trailing_whitespace if I can figure out a good name for it (that is
 narrower ints should take up less space
 
 the lexer still wants a real dispatch structure — a first-char jump table over rules rather than a linear scan — since it's the thing every parse in the corpus pays for.
-
-I built and measured three fixes, cumulatively:
-
-┌──────────────────────────────────────────────────────────────────────────────┬───────┐
-│                                    change                                    │ time  │
-├──────────────────────────────────────────────────────────────────────────────┼───────┤
-│ HEAD                                                                         │ 0.59s │
-├──────────────────────────────────────────────────────────────────────────────┼───────┤
-│ + memoize aipl_builtin_sig_decls and builtin_decls in OnceLocks              │ 0.34s │
-├──────────────────────────────────────────────────────────────────────────────┼───────┤
-│ + hoist src[at..] out of the rule loop in lex_step                           │ 0.29s │
-├──────────────────────────────────────────────────────────────────────────────┼───────┤
-│ + first-char can_start gate so a rule declines without building a StepResult │ 0.23s │
-└──────────────────────────────────────────────────────────────────────────────┴───────┘
 
 walker.aipl:
   we should be able to have the formatter operator on the ast directly and not need spans into the source. Or more generally, don't lose information in parsing that is used in formatting (primarily by deciding we don't acutally need that info in formatting)

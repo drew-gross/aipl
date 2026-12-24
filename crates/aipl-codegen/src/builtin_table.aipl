@@ -71,6 +71,7 @@ pub variant BuiltinTag =
     | DropFirst
     | DropLast
     | DropN
+    | SplitAt
     | DropLastN
     | RemoveIndex
     | ToStr
@@ -737,6 +738,8 @@ embed FIRST_SOURCE: str from "../../aipl-mono/src/builtin_first.aipl";
 
 embed DROP_N_SOURCE: str from "../../aipl-mono/src/builtin_drop_n.aipl";
 
+embed SPLIT_AT_SOURCE: str from "../../aipl-mono/src/builtin_split_at.aipl";
+
 embed HEIGHT_SOURCE: str from "../../aipl-mono/src/builtin_height.aipl";
 
 embed GRID_IS_IN_BOUNDS_OF_SOURCE: str from "../../aipl-mono/src/builtin_grid_is_in_bounds_of.aipl";
@@ -876,6 +879,11 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         import_name: "drop_n",
         definition: Written("builtin_drop_n.aipl"),
         source: some(DROP_N_SOURCE),
+    },
+    SplitAt: BuiltinEntry {
+        import_name: "split_at",
+        definition: Written("builtin_split_at.aipl"),
+        source: some(SPLIT_AT_SOURCE),
     },
     DropLastN: BuiltinEntry {
         import_name: "drop_last_n",

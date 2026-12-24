@@ -1,0 +1,30 @@
+# The AIPL implementation of the `split_at` builtin (see
+# `aipl_syntax::aipl_builtins`).
+#
+# An index past the end slices to empty, so splitting past it needs no guard.
+
+import { equal as ==, first, is_empty, len } from builtins;
+
+# The elements before `index` and the elements from it on, so `a.split_at(i)` is `(a[..i], a[i..])`.
+pub fn split_at<T: any>(
+    self: T[],
+    # Where to cut; at or past the length the first part is everything and the second is empty, the
+    # same clamping an out-of-range slice does.
+    index: u64,
+) -> (T[], T[]) { (self[..index], self[index..]) }.test({
+    assert([1, 2, 3].split_at(1) == ([1], [2, 3]));
+    let (before, after) = [1, 2, 3].split_at(0);
+    assert(before.is_empty());
+    assert(after == [1, 2, 3]);
+    // At and past the end: the whole array, then nothing, not an error.
+    let (whole, nothing) = [1, 2, 3].split_at(3);
+    assert(whole == [1, 2, 3]);
+    assert(nothing.is_empty());
+    let (everything, none_left) = [1, 2, 3].split_at(99);
+    assert(everything == [1, 2, 3]);
+    assert(none_left.is_empty());
+    let (head, tail) = ["a", "b", "c"].split_at(2);
+    assert(head.len() == 2);
+    assert(tail.first()? == "c");
+    assert(split_at([true, false], 1) == ([true], [false])); // free-call form
+})

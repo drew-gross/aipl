@@ -104,6 +104,7 @@ pub enum Callee {
     DropFirst,
     DropLast,
     DropN,
+    SplitAt,
     DropLastN,
     /// `remove_index(self: T[], index: u64) -> T[]` — the array without the element at `index`.
     RemoveIndex,
@@ -550,6 +551,7 @@ impl Callee {
         Callee::DropFirst,
         Callee::DropLast,
         Callee::DropN,
+        Callee::SplitAt,
         Callee::DropLastN,
         Callee::RemoveIndex,
         Callee::ToStr,
@@ -818,6 +820,7 @@ impl Callee {
             Callee::DropFirst => "__builtin_drop_first",
             Callee::DropLast => "__builtin_drop_last",
             Callee::DropN => "__builtin_drop_n",
+            Callee::SplitAt => "__builtin_split_at",
             Callee::DropLastN => "__builtin_drop_last_n",
             Callee::RemoveIndex => "__builtin_remove_index",
             Callee::ToStr => "__builtin_to_str",
