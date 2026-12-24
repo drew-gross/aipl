@@ -2280,6 +2280,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./lint/use_field_projection.aipl",
     "./lint/projection_chain.aipl",
     "./lint/is_some_and_projection.aipl",
+    "./lint/negated_is_true_is_none_or.aipl",
     "./lint/collapse_field_projection.aipl",
     "./lint/map_find_if_some.aipl",
     "./lint/map_constant_repeat.aipl",

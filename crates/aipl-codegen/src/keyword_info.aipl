@@ -16,9 +16,9 @@ import {
     greater_than_or_equal as >=,
     is_digit,
     is_empty,
+    is_none_or,
     is_nonempty,
     is_some,
-    is_true,
     join,
     len,
     less_than as <,
@@ -90,7 +90,9 @@ fn unmangled(self: str) -> str {
     if (!self.starts_with("__m")) { return self; };
     let parts = self.split("__");
     // `__m<digits>__rest` splits as ["", "m<digits>", "rest", ..].
-    if (parts.len() < 3 || parts[0] != some("") || !parts[1]$is_mangled_id().is_true()) {
+    if (parts.len() < 3 || parts[0] != some("") || parts[1].is_none_or(
+        |part| !part.is_mangled_id(),
+    )) {
         return self;
     };
     parts.drop_n(2).join(sep="__")

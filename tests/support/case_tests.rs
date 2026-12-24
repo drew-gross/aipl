@@ -1145,6 +1145,7 @@ case_tests! {
     crates_aipl_codegen_src_lint_match_only = "crates/aipl-codegen/src/lint/match_only",
     crates_aipl_codegen_src_lint_match_value_or = "crates/aipl-codegen/src/lint/match_value_or",
     crates_aipl_codegen_src_lint_match_value_or_err = "crates/aipl-codegen/src/lint/match_value_or_err",
+    crates_aipl_codegen_src_lint_negated_is_true_is_none_or = "crates/aipl-codegen/src/lint/negated_is_true_is_none_or",
     crates_aipl_codegen_src_lint_option_match = "crates/aipl-codegen/src/lint/option_match",
     crates_aipl_codegen_src_lint_places = "crates/aipl-codegen/src/lint/places",
     crates_aipl_codegen_src_lint_projection_chain = "crates/aipl-codegen/src/lint/projection_chain",

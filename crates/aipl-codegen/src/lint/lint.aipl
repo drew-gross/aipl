@@ -95,6 +95,7 @@ import { match_map_value_or } from "./match_map_value_or.aipl";
 import { match_only } from "./match_only.aipl";
 import { match_value_or } from "./match_value_or.aipl";
 import { match_value_or_err } from "./match_value_or_err.aipl";
+import { negated_is_true_is_none_or } from "./negated_is_true_is_none_or.aipl";
 import { push_array_literal } from "./push_array_literal.aipl";
 import { push_loop_collect_some } from "./push_loop_collect_some.aipl";
 import { push_loop_pipeline } from "./push_loop_pipeline.aipl";
@@ -158,6 +159,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "identity_lambda", run: OfFunction(identity_lambda) },
         Lint { name: "use_field_projection", run: OfCall(use_field_projection) },
         Lint { name: "is_some_and_projection", run: OfCall(is_some_and_projection) },
+        Lint { name: "negated_is_true_is_none_or", run: OfCall(negated_is_true_is_none_or) },
         Lint { name: "collapse_field_projection", run: OfCall(collapse_field_projection) },
         Lint { name: "push_loop_zip_with", run: OfFunction(push_loop_zip_with) },
         Lint { name: "assert_some_equal", run: OfCall(assert_some_equal) },

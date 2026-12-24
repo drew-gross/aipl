@@ -77,9 +77,9 @@ import {
     equal as ==,
     extend,
     is_empty,
+    is_none_or,
     is_nonempty,
     is_some,
-    is_true,
     join,
     len,
     less_than as <,
@@ -88,7 +88,6 @@ import {
     logical_or as ||,
     map,
     not_equal as !=,
-    not_equal,
     push,
     value_or,
 } from builtins;
@@ -1013,9 +1012,14 @@ fn opening_destructure(self: Expr, name: str, struct_name: str?) -> (Span, str, 
     let LetPattern(pattern, value, _) = self.kind.as_case::<LetPattern>()?;
     let ByStruct(named, entries, mutable) = pattern.as_case::<ByStruct>()?;
     let fields = entries$name$text;
-    if (!struct_name$not_equal(named).is_true() && !mutable && fields == entries
-        $bound()
-        $text && fields.is_nonempty() && value.is_name(name)) {
+
+    // Each field is bound under its own name, and the pattern names the struct the source already
+    // names for the value, when it names one.
+    let binds_own_names = fields == entries$bound()$text;
+    let names_that_struct = struct_name.is_none_or(|written| written == named);
+    if (names_that_struct && binds_own_names && !mutable && fields.is_nonempty() && value.is_name(
+        name,
+    )) {
         return some((value.span, named, fields));
     };
     none

@@ -1,0 +1,143 @@
+# The `negated_is_true_is_none_or` lint:
+#
+#     !parts[1]$is_mangled_id().is_true()
+#
+# — an `is_true` that is negated, over a `$` projection. `is_true` says "there is a value and it
+# passed", so its negation says "there is none, or it did not": a sentence with two negatives in it,
+# and one the optional's own `is_none_or` says directly, with the lambda showing what the value has
+# to be:
+#
+#     parts[1].is_none_or(|value| !value.is_mangled_id())
+#
+# A comparison at the end of the chain cancels the `!` rather than adding to it, so the negations
+# do not pile up: `!x$not_equal(y).is_true()` is `x.is_none_or(|value| value == y)`.
+#
+# Only a projection is advised. `!found.is_true()` over an optional that already holds a `bool` has
+# no chain to put behind a name, and `found.is_none_or(|value| !value)` reads no better.
+#
+# The hit points at the negation, where the `!` is, which is on the line the `#[allow]` would be
+# written on.
+
+import { as_case, equal as ==, is_case, is_empty } from builtins;
+import { Builtin, Equal, IsNoneOr, IsTrue, LogicalNot, NotEqual } from "../builtin_table.aipl";
+import {
+    Call,
+    Expr,
+    Field,
+    Lambda,
+    LambdaParam,
+    Name,
+    Projection,
+    UnresolvedCall,
+    UnresolvedName,
+    at,
+} from "../expr.aipl";
+import { lint_with_messages } from "./lint.aipl";
+import { LintHit } from "./lint_hit.aipl";
+
+# The advice for the call `self`, when it is a `!` of an `is_true` of a `$` chain.
+pub fn negated_is_true_is_none_or(self: Call) -> LintHit? {
+    let Call(Builtin(LogicalNot), [negated], ..) = self else { return none; };
+    let some(inner) = negated.kind.as_case::<Call>() else { return none; };
+    let Call(Builtin(IsTrue), [tested], ..) = inner else { return none; };
+    let value = UnresolvedName("value").at(0..0);
+    let (steps, root) = tested.unprojected(value)?;
+
+    // A comparison cancels the negation. It is written under the name the author gave it: a step
+    // of `$` is a call by name, and the spelling is all there is to read it by.
+    let test = match (steps.kind) {
+        UnresolvedCall("not_equal", arguments, ..) => Call(Builtin(Equal), arguments).at(0..0),
+        UnresolvedCall("equal", arguments, ..) => Call(Builtin(NotEqual), arguments).at(0..0),
+        _ => Call(Builtin(LogicalNot), [steps]).at(0..0),
+    };
+    let parameter = LambdaParam { binding: Name("value"), ty: none, span: 0..0 };
+    some(LintHit {
+        named: [],
+        tail: `"!" of an "is_true" over a projection is true for a "none" too`,
+        replacement: some(Call(
+            Builtin(IsNoneOr),
+            [root, Lambda([parameter], test).at(0..0)],
+            method_style=true,
+        ).at(0..0)),
+    })
+}.test({
+    // A method with an argument, as it was found.
+    assert(lint_with_messages(
+        "fn f(parts: str[]) -> bool { !parts[1]$is_mangled_id().is_true() }",
+        "negated_is_true_is_none_or",
+    )? == [
+        `"!" of an "is_true" over a projection is true for a "none" too — write "parts[1].is_none_or(|value| logical_not(value.is_mangled_id()))"`,
+    ]);
+
+    // A comparison at the end of the chain cancels the negation.
+    assert(lint_with_messages(
+        "fn f(known: str?, named: str) -> bool { !known$not_equal(named).is_true() }",
+        "negated_is_true_is_none_or",
+    )? == [
+        `"!" of an "is_true" over a projection is true for a "none" too — write "known.is_none_or(|value| equal(value, named))"`,
+    ]);
+    assert(lint_with_messages(
+        "fn f(known: str?, named: str) -> bool { !known$equal(named).is_true() }",
+        "negated_is_true_is_none_or",
+    )? == [
+        `"!" of an "is_true" over a projection is true for a "none" too — write "known.is_none_or(|value| not_equal(value, named))"`,
+    ]);
+
+    // A longer chain, with a field read and a type argument kept.
+    assert(lint_with_messages(
+        "variant V = A(i64) | B(i64) struct W { kind: V } fn f(inits: W[]) -> bool { !inits.first()$kind$is_case::<A>().is_true() }",
+        "negated_is_true_is_none_or",
+    )? == [
+        `"!" of an "is_true" over a projection is true for a "none" too — write "inits.first().is_none_or(|value| logical_not(value.kind.is_case::<A>()))"`,
+    ]);
+
+    // Not the shape: no negation, no projection under the `is_true`, or a negation of something
+    // else.
+    assert(
+        lint_with_messages(
+            "fn f(x: str?) -> bool { x$is_empty().is_true() }",
+            "negated_is_true_is_none_or",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_messages(
+            "fn f(x: bool?) -> bool { !x.is_true() }",
+            "negated_is_true_is_none_or",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_messages(
+            "fn f(x: str?) -> bool { !x$is_empty().is_some() }",
+            "negated_is_true_is_none_or",
+        )?.is_empty(),
+    );
+})
+
+# `self`, a `$` chain, as its last step written as a member read or a method call on `parameter`,
+# and the expression the chain was projected from: `x$kind$is_case::<A>()` is `parameter.kind
+# .is_case::<A>()` and `x`. `none` for anything that is not a `$` step. A step that is a call by
+# name keeps its type arguments and keywords.
+fn unprojected(self: Expr, parameter: Expr) -> (Expr, Expr)? {
+    let Projection(inner, name, args, type_args, step, kwargs) = self.kind.as_case::<Projection>()?;
+    mut earlier = parameter;
+    mut root = inner;
+    if (inner.kind.is_case::<Projection>()) {
+        let (steps, origin) = inner.unprojected(parameter)?;
+        set earlier = steps;
+        set root = origin;
+    };
+    let written = match (args) {
+        none => Field(earlier, name).at(0..0),
+        some(arguments) => match (step) {
+            some(tag) => Call(Builtin(tag), [earlier, ..arguments]).at(0..0),
+            none => UnresolvedCall(
+                name,
+                [earlier, ..arguments],
+                true,
+                kwargs=kwargs,
+                type_args=type_args,
+            ).at(0..0),
+        },
+    };
+    some((written, root))
+}

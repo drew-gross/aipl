@@ -115,6 +115,9 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  Why isn't RandomSeedFromClock a regular Builtin instead of it's own arm? (answer: no reason, lets fix it, RandomSeed and WithOrSelf too)
+  turn recommended import names into an ordered list, where it recommends importing the first in the list, or 2nd if it's already used, or 3rd, etc. Also unify import name and operator name, so the "get recommended import name" operations is just checking the list in order
+  route operator_provided through the entry's operator field.
   keywords_expanded should accept the parsed builtin signatures
   expand_call_args' "no positional after keyword" check should return inside the "if is case KwArg"
   is builtin_keyword_infos actually used anywhere?
@@ -620,6 +623,7 @@ grammar:
   can `semicolon` 2nd arm be a plain refuse as long it's only used in last position in a OneOf? Maybe an Expect() can be an implicit Refuse for situations like this?
 
 utilities:
+  fn curried_equal<T>(x) -> (T) -> bool { |y| x == y }, plus lint. Should recommend importing as equal
   dict insert_new so you can return error on a duplicate
   some function for pushing a T? into a T[] if present
   replace_range method for lists/strs that take a list/str, a start, and a replacement str, and replaces with the replacement starting at the start. If the replacement goes beyond the end of the list/str, it stops replacing i.e. the operation is length preserving
