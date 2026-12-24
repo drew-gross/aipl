@@ -46,9 +46,10 @@
 #
 # **What is left alone**:
 #
-# - **`self`.** Method-call syntax is defined by the receiver being named `self`, so
-#   its pattern is the named form `self: Span { start, end }`, not the
-#   `Span { start, end }` this lint's advice spells.
+# - **A receiver read through its fields.** Method-call syntax is defined by the receiver being
+#   named `self`, so its pattern is the named form `self: Span { start, end }`, not the
+#   `Span { start, end }` this lint's advice spells. A receiver whose one use is the `let` that
+#   opens the body is advised in that form; one whose fields are read as `self.start` is left alone.
 # - **A parameter already destructured**, whose pattern the author wrote.
 #
 # **A parameter of a case's type** (`self: Call`) has fields to take apart only through the
@@ -356,9 +357,25 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
     // A tuple cannot be taken apart by a struct pattern.
     assert(lint_function_messages("fn f(p: Point) -> i64 { p._0 }", destructure)?.is_empty());
 
-    // `self` is what makes a function method-callable, so a pattern there would
-    // change how it is called.
+    // A receiver read through its fields is left as it is: the pattern would be written after the
+    // name, and the fields are not yet advised for it.
     assert(lint_function_messages("fn f(self: Point) -> i64 { self.x }", destructure)?.is_empty());
+
+    // A receiver whose one use is the `let` that opens the body, though, moves the pattern up,
+    // the name kept in front of it.
+    assert(lint_function_messages(
+        "fn f(self: Point, n: i64) -> i64 { let Point { x, y } = self; x + y + n }",
+        destructure,
+    )? == [
+        ```parameter "self" is only taken apart by a destructuring `let` — destructure it in the signature instead: "self: Point \{ x, y \}" in place of "self: Point"```,
+    ]);
+    // Not the shape: the receiver is used again, or the fields are bound under other names.
+    assert(
+        lint_function_messages(
+            "fn f(self: Point) -> i64 { let Point { x, y } = self; g(self) + x + y }",
+            destructure,
+        )?.is_empty(),
+    );
 
     // A keyword parameter's name *is* the call-site spelling, so destructuring it
     // would break every caller.
@@ -628,7 +645,13 @@ variant Taken = Fields(str[]) | Opening(Span, str, str[])
 # Where a name is bound, and what the advice says about it: a parameter of a
 # struct type, a `let` with the struct its annotation names, or a slot of a case
 # pattern (a tuple's has no case) over these names, or the element of a `for`.
-variant Place = Parameter(str) | Bound(str?) | Slot(str?, str[]) | Element | LambdaParameter(str?)
+variant Place =
+    | Parameter(str)
+    | Receiver(str)
+    | Bound(str?)
+    | Slot(str?, str[])
+    | Element
+    | LambdaParameter(str?)
 
 # How `name` is taken apart in `scope`, when it is.
 fn taken_apart(
@@ -668,13 +691,23 @@ fn hits(self: Param, body: Expr, reads: Read[], is_receiver: bool) -> LintHit[] 
     // parameter can be blamed on, `Param` carrying no span of its own.
     let Name(name) = self.binding else { return self.binding.slot_hits(body, reads, body.span); };
     if (let some(hit) = self.case_opening_hit(name, body, is_receiver)) { return [hit]; };
-    if (is_receiver || self.mutable || self.arity != One || self.default.is_some()) { return []; };
+    if (self.mutable || self.arity != One || self.default.is_some()) { return []; };
     let some(Named(struct_name)) = self.ty.as_case::<Named>() else { return []; };
 
     // There is no right-hand side to discount here the way a `let` has one: a
     // parameter is bound before the body runs, so every read in the function is one
     // the pattern's names would have to live alongside.
     let some(taken) = body.taken_apart(name, reads, none, some(struct_name)) else { return []; };
+    if (is_receiver) {
+        // The receiver keeps its name, so the pattern is written after it. Only the pattern the
+        // author already wrote is moved up: a receiver read through `self.field` stays as it is.
+        return match (taken) {
+            Fields(..) => [],
+            Opening(span, ..) => [
+                lint_message(advice(Receiver(struct_name), name, taken), span=span),
+            ],
+        };
+    };
     match (taken) {
         Fields(..) => [lint_message(advice(Parameter(struct_name), name, taken), span=body.span)],
         Opening(span, ..) => [lint_message(advice(Parameter(struct_name), name, taken), span=span)],
@@ -863,6 +896,10 @@ fn advice(
             Fields(fields) => param_message(name, struct_name, fields),
             Opening(_, _, fields) => param_opening_message(name, struct_name, fields),
         },
+        Receiver(struct_name) => match (taken) {
+            Fields(fields) => receiver_message(name, struct_name, fields),
+            Opening(_, _, fields) => receiver_opening_message(name, struct_name, fields),
+        },
         Bound(annotation) => match (taken) {
             Fields(fields) => binding_message(name, fields, annotation.value_or("<Type>")),
             Opening(_, named, fields) => binding_opening_message(name, named, fields),
@@ -915,6 +952,17 @@ fn param_message(name: str, struct_name: str, fields: str[]) -> str {
 # apart.
 fn param_opening_message(name: str, struct_name: str, fields: str[]) -> str {
     `parameter "{name}" is only taken apart by a destructuring \`let\` — destructure it in the signature instead: "{struct_name} \{ {fields.join(sep=", ")} \}" in place of "{name}: {struct_name}"`
+}
+
+# What is said of a receiver `name` whose `fields` are the ones read.
+fn receiver_message(name: str, struct_name: str, fields: str[]) -> str {
+    `only the fields of the receiver "{name}" are read — destructure it instead: "{name}: {struct_name} \{ {fields.join(sep=", ")} \}" in place of "{name}: {struct_name}"`
+}
+
+# What is said of a receiver `name` that a `let` right under the signature takes apart: the pattern
+# follows the name, which is what keeps the function callable as `receiver.f(..)`.
+fn receiver_opening_message(name: str, struct_name: str, fields: str[]) -> str {
+    `parameter "{name}" is only taken apart by a destructuring \`let\` — destructure it in the signature instead: "{name}: {struct_name} \{ {fields.join(sep=", ")} \}" in place of "{name}: {struct_name}"`
 }
 
 # What is said of the binding `name`, whose `fields` are the ones read.

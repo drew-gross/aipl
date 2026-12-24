@@ -1544,8 +1544,7 @@ fn scoped(self: LoadedFile) -> ScopedFile!Diagnostic[] {
 })
 
 # `self`, an import of the file at `path`, with its source resolved: a path against `path`.
-fn resolved(self: ImportDecl, path: str) -> ResolvedImport {
-    let ImportDecl { names, source, source_span } = self;
+fn resolved(self: ImportDecl { names, source, source_span }, path: str) -> ResolvedImport {
     match (source) {
         Path(written) => FromFile(names, import_path(path, written), written, source_span),
         Builtins => FromLibrary(names, "builtins", source_span),

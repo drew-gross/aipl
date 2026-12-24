@@ -108,10 +108,7 @@ fn colour(self: Record) -> str {
 })
 
 # `self` as wins, losses and draws: `3-0-1`.
-fn record_text(self: Record) -> str {
-    let Record { win, loss, draw } = self;
-    `{win}-{loss}-{draw}`
-}.test({
+fn record_text(self: Record { win, loss, draw }) -> str { `{win}-{loss}-{draw}` }.test({
     assert(Record { win: 3, draw: 1 }.record_text() == "3-0-1");
 })
 

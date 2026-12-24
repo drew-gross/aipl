@@ -121,8 +121,7 @@ pub fn constructor_problems(body: Expr, r: Resolve) -> ConstructorProblem[] {
 # Whether a case a pattern writes is in scope: a builtin case, a binder, a constructor the file
 # imports, or one qualified by a variant it imports. A name that is no variant's case at all is
 # the checker's to refuse, which it does by saying that the variant has no such case.
-fn is_imported(self: WrittenName, r: Resolve) -> bool {
-    let WrittenName { text, owner } = self;
+fn is_imported(self: WrittenName { text, owner }, r: Resolve) -> bool {
     if (!r.ctor_cases.values().join().contains(text)) { return true; };
     if (let some(qualifier) = owner) {
         return r.qualified_constructor(`{qualifier}.{text}`).is_some();
