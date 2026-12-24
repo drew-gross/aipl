@@ -29,6 +29,7 @@ import {
     Span,
     any,
     collect_arms,
+    collect_some,
     equal,
     equal as ==,
     get,
@@ -105,6 +106,21 @@ pub fn hoist_test_fns(self: WrittenProgram) -> Program {
     assert(functions$visibility$equal(BenchmarkStandIn("f")).any());
     assert(functions$visibility$equal(BenchmarkBody("f")).any());
     assert(functions$visibility$equal(BlockCarrier).any());
+
+    // The function a block is says where its attribute is written, from the `.` (the `test` of a
+    // top-level block) through the closing `)`; no other function does.
+    let source = "fn f() { }.test({ assert(true); }).benchmark({ f(); })\ntest({ assert(true); })\n";
+    let written = aipl_parse_surface_file(source)?.program
+        .hoist_test_fns().items
+        .collect_arms::<LoweredFn>()
+        $0;
+    assert(
+        written$attribute.collect_some().map(|Span { start, end }| source[start..end]) == [
+            ".test({ assert(true); })",
+            ".benchmark({ f(); })",
+            "test({ assert(true); })",
+        ],
+    );
 })
 
 fn hoisted_items(self: WrittenItem) -> Item[] {
@@ -118,12 +134,15 @@ fn lowered(self: Function) -> Item { LoweredFn(self) }
 
 # `f`, then its helpers, then the function standing for its `.benchmark` block and that
 # block's helpers, each followed by the function its own `.test` block is.
-fn function_items(self: Function, Attributes { test_body, test_fns, benchmark }) -> Function[] {
+fn function_items(
+    self: Function,
+    Attributes { test_body, test_fns, test_extent, benchmark },
+) -> Function[] {
     let stand_in = benchmark
         .map(
-            |BenchmarkBlock { span, body, fns }| self
+            |BenchmarkBlock { span, body, fns, extent }| self
                 .benchmark_function(span)
-                .hoisted(some(body), fns),
+                .hoisted(some(body), fns, some(extent)),
         )
         .value_or([]);
     // A top-level `benchmark({ .. })`'s carrier is the benchmark's own function.
@@ -132,7 +151,7 @@ fn function_items(self: Function, Attributes { test_body, test_fns, benchmark })
     } else {
         self
     };
-    [..carrier.hoisted(test_body, test_fns), ..stand_in]
+    [..carrier.hoisted(test_body, test_fns, test_extent), ..stand_in]
 }
 
 # The function standing for a `.benchmark` block on `self`, with an empty body: the block
@@ -154,8 +173,14 @@ fn benchmark_function(self: Function, span: Span) -> Function {
 
 # `self` followed by the functions declared in its `.test` block, renamed, each with the
 # function its own block is. A function with no helpers is itself.
-fn hoisted(self: Function, test_body: Expr?, test_fns: Function[]) -> Function[] {
-    if (test_fns.is_empty()) { return self.with_test_function(test_body); };
+fn hoisted(
+    self: Function,
+    test_body: Expr?,
+    test_fns: Function[],
+    # Where the attribute the block is written in sits.
+    extent: Span?,
+) -> Function[] {
+    if (test_fns.is_empty()) { return self.with_test_function(test_body, extent); };
     let renames = test_fns
         .map(|h| (h.name.text, test_helper_name(self.name.text, h.name.text)))
         .to_dict();
@@ -175,14 +200,14 @@ fn hoisted(self: Function, test_body: Expr?, test_fns: Function[]) -> Function[]
         name: SpanStr { ..h.name, text: h.name.text.renamed(renames) },
         body: h.body.rename_uses(renames),
     });
-    [..self.with_test_function(test_body$rename_uses(renames)), ..helpers]
+    [..self.with_test_function(test_body$rename_uses(renames), extent), ..helpers]
 }
 
 # `self`, and the function its `.test` block is: `__test$<self>`, with no
 # parameters and the block as its body, which declares `measure` when it is a `.benchmark`
 # block and no effect otherwise. For a top-level `test({ .. })`, whose carrier has nothing
 # else to say, it is only that function.
-fn with_test_function(self: Function, test_body: Expr?) -> Function[] {
+fn with_test_function(self: Function, test_body: Expr?, extent: Span?) -> Function[] {
     let some(block) = test_body else { return [self]; };
     let effects = match (self.visibility) {
         BenchmarkStandIn(..) => ["measure"],
@@ -203,6 +228,7 @@ fn with_test_function(self: Function, test_body: Expr?) -> Function[] {
         },
         body: block,
         doc: none,
+        attribute: extent,
     };
     if (self.name.text.is_unattached_test()) { [test] } else { [self, test] }
 }

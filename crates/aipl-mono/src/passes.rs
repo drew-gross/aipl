@@ -680,6 +680,7 @@ mod tests {
             },
             body,
             doc: None,
+            attribute: None,
         })
     }
 

@@ -18,6 +18,7 @@ resolution, formatting or type checking here to drift out of step.
 | outline / breadcrumbs / symbol search | the file's declarations, with a `variant`'s cases nested under it |
 | format document | the formatter (`aipl check --fix`), which is canonical — it decides the layout, not your settings |
 | diagnostics | the loader and the type checker, re-run shortly after you stop typing |
+| code background | a slightly lighter shade of your theme's background on every line except those that hold only a `.test` or `.benchmark` block (a line with the function on it is code), and a mark in the scrollbar's overview ruler beside the test blocks; the server says where the blocks are (`aipl/testBlocks`). `aipl.codeBackground` sets the colour or turns it off. The minimap is not painted: VS Code lets an extension decorate the editor and the overview ruler, but not the minimap |
 
 Format-on-save is enabled for `.aipl` files by default (the formatter is
 canonical, so there is nothing to disagree with); override it in your settings

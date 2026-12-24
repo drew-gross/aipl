@@ -357,6 +357,7 @@ fn ctor_wrapper_fn(w: &CtorWrapper, ctor: &str) -> Function {
             0..0,
         ),
         doc: None,
+        attribute: None,
     }
 }
 

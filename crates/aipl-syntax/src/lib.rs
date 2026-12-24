@@ -885,6 +885,10 @@ pub mod ast {
         /// ignored by `run`/`build`/`check`. A `"""..."""` raw string is
         /// de-dented like any other (the parser's raw-string hook runs first).
         pub doc: Option<String>,
+        /// For the function a `.test` or `.benchmark` block is: where the attribute is written,
+        /// from its `.` (the `test` or `benchmark` of a top-level block) through the `)` that
+        /// closes it. `None` for every other function.
+        pub attribute: Option<Span>,
     }
 
     /// How a function is reached — `Visibility` in `item.aipl`, which says what each case is. The
@@ -3913,6 +3917,7 @@ pub fn with_reduction_signatures(mut items: Vec<ast::Item>) -> Vec<ast::Item> {
             // never run. `none` is a well-typed body for an optional result.
             body: ast::Expr::new(ast::ExprKind::None, 0..0),
             doc: None,
+            attribute: None,
         }));
     }
     items.extend(synthesized);

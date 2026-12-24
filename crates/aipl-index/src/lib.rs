@@ -141,6 +141,11 @@ pub struct FileIndex {
     pub module_doc: Option<String>,
     pub symbols: Vec<Symbol>,
     pub imports: Vec<Import>,
+    /// Where each `.test`, `.benchmark` and top-level `test({ .. })` or `benchmark({ .. })` block
+    /// is written, in source order: from the `.` of `.test(` (the `test` of a top-level block)
+    /// through the `)` that closes it, and nothing outside that. A helper declared inside a block
+    /// is inside its range.
+    pub test_blocks: Vec<Span>,
 }
 
 impl FileIndex {
@@ -166,6 +171,7 @@ impl FileIndex {
             module_doc: program.doc.clone(),
             symbols: symbols(&program, stripped),
             imports: imports(&program),
+            test_blocks: test_blocks(&program),
         })
     }
 
@@ -358,6 +364,21 @@ fn declarations() -> Option<&'static FileIndex> {
             FileIndex::parse("<builtin signatures>", aipl_syntax::BUILTIN_SIGNATURES).ok()
         })
         .as_ref()
+}
+
+/// Where each test block of `program` is written, as the parser recorded it on the function the
+/// block becomes.
+fn test_blocks(program: &Program) -> Vec<Span> {
+    let mut blocks: Vec<Span> = program
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Fn(f) => f.attribute.clone(),
+            _ => None,
+        })
+        .collect();
+    blocks.sort_by_key(|block| block.start);
+    blocks
 }
 
 /// Every declaration in `program`, in source order.
@@ -723,6 +744,32 @@ fn helper(n: i64) !prints -> i64 {
             .nth(n)
             .expect("occurrence")
             .0
+    }
+
+    /// A test block is the attribute from its `.` through the `)` that closes it, in whatever form
+    /// it is written, and the code before it on the same line is not part of it.
+    #[test]
+    fn a_test_block_runs_from_its_attribute_to_its_closing_paren() {
+        hosted();
+        let src = "fn f() -> i64 { 1 }.test({\n    assert(f() == 1);\n})\n\nfn g() -> i64 { 2 }.benchmark({\n    measure(\"g\", 0, |n| g());\n})\n\ntest({ assert(true); })\n";
+        let written = FileIndex::parse("t.aipl", src).expect("indexes");
+        let blocks: Vec<&str> = written
+            .test_blocks
+            .iter()
+            .map(|b| &src[b.clone()])
+            .collect();
+        assert_eq!(
+            blocks,
+            vec![
+                ".test({\n    assert(f() == 1);\n})",
+                ".benchmark({\n    measure(\"g\", 0, |n| g());\n})",
+                "test({ assert(true); })",
+            ]
+        );
+        assert!(
+            index().test_blocks.is_empty(),
+            "a file with no test has no block"
+        );
     }
 
     /// A file's own `# ..` block — the one a blank line detaches from what

@@ -1962,6 +1962,7 @@ fn synthesize_driver(program: &Program, kind: TestKind) -> Program {
         },
         body,
         doc: None,
+        attribute: None,
     }));
     Program {
         items,

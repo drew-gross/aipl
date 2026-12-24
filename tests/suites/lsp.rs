@@ -1244,6 +1244,44 @@ fn symbol_names(server: &mut Server, uri: &str) -> Vec<String> {
     .collect()
 }
 
+/// Where each test block is written, as the ranges an editor sets apart: from the `.` of
+/// `.test(` through the closing `)`, so the function before it on the same line is outside.
+#[test]
+fn the_test_blocks_are_ranges_of_each_attribute() {
+    let source =
+        "fn f() -> i64 { 1 }.test({\n    assert(f() == 1);\n})\n\ntest({ assert(true); })\n";
+    let workspace = Workspace::new("test-blocks", &[("main.aipl", source)]);
+    let mut server = opened(&workspace, "main.aipl");
+    let uri = workspace.uri("main.aipl");
+    let blocks = request(
+        &mut server,
+        "aipl/testBlocks",
+        json!({ "textDocument": { "uri": uri } }),
+    );
+    let range = |start: (u64, u64), end: (u64, u64)| {
+        json!({
+            "start": { "line": start.0, "character": start.1 },
+            "end": { "line": end.0, "character": end.1 },
+        })
+    };
+    assert_eq!(
+        blocks,
+        json!([range((0, 19), (2, 2)), range((4, 0), (4, 23))]),
+        "`.test(` through `)`, starting after the function, and the top-level block"
+    );
+
+    // While a keystroke breaks the parse the blocks stay where they were.
+    change(&mut server, &uri, 2, &format!("{source}fn broken("));
+    assert_eq!(
+        request(
+            &mut server,
+            "aipl/testBlocks",
+            json!({ "textDocument": { "uri": uri } })
+        ),
+        blocks
+    );
+}
+
 /// While a buffer is being typed in it does not parse, and the outline would
 /// otherwise empty and refill with every keystroke. It keeps showing the last
 /// text that did parse.

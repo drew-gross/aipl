@@ -487,6 +487,12 @@
 
             </li>
 
+            <li><code>attribute: Span? = none</code>
+
+              <div class="doc"><p>For the function a <code>.test</code> or <code>.benchmark</code> block is: where the attribute is written, from its <code>.</code> (the <code>test</code> or <code>benchmark</code> of a top-level block) through the <code>)</code> that closes it. <code>none</code> for every other function.</p></div>
+
+            </li>
+
           </ul>
 
 
@@ -518,6 +524,12 @@
 
             </li>
 
+            <li><code>test_extent: Span? = none</code>
+
+              <div class="doc"><p>Where the <code>.test</code> attribute is written, from its <code>.</code> through its closing <code>)</code>.</p></div>
+
+            </li>
+
             <li><code>benchmark: BenchmarkBlock? = none</code>
 
               <div class="doc"><p>The <code>.benchmark({ .. })</code> attribute.</p></div>
@@ -538,7 +550,7 @@
           </h3>
           <pre class="signature"><code>struct BenchmarkBlock</code></pre>
 
-          <div class="doc"><p>One <code>.benchmark({ .. })</code> attribute: its block, the functions declared inside the block (helpers private to it, as in a <code>.test</code> block), and the span of the attribute name, which is where a diagnostic about the attribute points.</p></div>
+          <div class="doc"><p>One <code>.benchmark({ .. })</code> attribute: its block, the functions declared inside the block (helpers private to it, as in a <code>.test</code> block), the span of the attribute name, which is where a diagnostic about the attribute points, and the extent of the attribute: from its <code>.</code> through its closing <code>)</code>.</p></div>
 
 
 

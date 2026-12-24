@@ -1154,6 +1154,7 @@ impl TProgram {
                         sig: f.sig.erase(),
                         body: Expr::new(ExprKind::Unit, f.body.span.clone()),
                         doc: f.doc.clone(),
+                        attribute: None,
                     }),
                     TItem::Struct(s) => Item::Struct(StructDecl {
                         is_pub: false,

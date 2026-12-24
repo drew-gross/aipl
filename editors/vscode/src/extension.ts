@@ -1,7 +1,9 @@
 // The AIPL extension's whole job is to start the language server and get out
 // of the way: every feature it provides — go-to-definition, find references,
 // hover, the outline, formatting, diagnostics — is answered by `aipl lsp`, so that what
-// the editor says about a program is what the compiler says about it.
+// the editor says about a program is what the compiler says about it. The one thing painted
+// here is the background of test blocks (`testBlocks.ts`), because an editor cannot be told
+// to do that by a grammar; the server still says where they are.
 //
 // The one decision made here is *which* `aipl` to run. See `discoverServer`.
 
@@ -16,6 +18,7 @@ import {
 	ServerOptions,
 	TransportKind,
 } from 'vscode-languageclient/node';
+import { showTestBlocks } from './testBlocks';
 
 let client: LanguageClient | undefined;
 
@@ -39,6 +42,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
 	try {
 		await client.start();
+		showTestBlocks(context, client);
 	} catch (error) {
 		// The overwhelmingly likely cause is that there is no compiler at
 		// `command`. Listing everywhere it looked is what makes that

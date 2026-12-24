@@ -361,6 +361,7 @@ fn function(v: &FfiValue) -> R<ast::Function> {
         },
         body,
         doc: maybe(field(v, "doc")?, text)?,
+        attribute: maybe(field(v, "attribute")?, span)?,
     })
 }
 

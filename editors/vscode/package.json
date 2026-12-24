@@ -44,6 +44,11 @@
           "default": "",
           "markdownDescription": "Path to the `aipl` compiler to run the language server from. `${workspaceFolder}` and `${userHome}` are expanded. Leave empty to search the workspace folder — `./aipl` (the compiler a project carries), then `./target/debug/aipl` and `./target/release/aipl` (a checkout of the compiler itself) — taking the first that has an `lsp` subcommand, and falling back to `aipl` on `PATH`."
         },
+        "aipl.codeBackground": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "The background of real code: every line except those that hold nothing but a `.test` or `.benchmark` block, which keep the theme's own. Leave empty for a slightly lighter version of the active theme's background; `none` turns it off, along with the overview-ruler mark beside test blocks; any other value is a colour written out (`#rrggbb`, `rgba(..)`) and is used as it is."
+        },
         "aipl.trace.server": {
           "type": "string",
           "enum": [

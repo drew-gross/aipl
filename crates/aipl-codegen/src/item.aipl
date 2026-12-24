@@ -305,6 +305,10 @@ pub struct Function {
     # naming its type; the two parse to the same `Construct`.
     shorthand_body: bool = false,
     doc: str?,
+    # For the function a `.test` or `.benchmark` block is: where the attribute is written, from
+    # its `.` (the `test` or `benchmark` of a top-level block) through the `)` that closes it.
+    # `none` for every other function.
+    attribute: Span? = none,
 }
 
 # What a function carries as written. The parser hands them over here and `hoist_test_fns` moves
@@ -315,14 +319,17 @@ pub struct Attributes {
     # The functions declared inside the block — helpers private to the test, never `pub`. They are
     # plain `Function`s, so a block cannot hold another.
     test_fns: Function[] = [],
+    # Where the `.test` attribute is written, from its `.` through its closing `)`.
+    test_extent: Span? = none,
     # The `.benchmark({ .. })` attribute.
     benchmark: BenchmarkBlock? = none,
 }
 
 # One `.benchmark({ .. })` attribute: its block, the functions declared inside
-# the block (helpers private to it, as in a `.test` block), and the span of the
-# attribute name, which is where a diagnostic about the attribute points.
-pub struct BenchmarkBlock { body: Expr, fns: Function[], span: Span }
+# the block (helpers private to it, as in a `.test` block), the span of the
+# attribute name, which is where a diagnostic about the attribute points, and the extent of
+# the attribute: from its `.` through its closing `)`.
+pub struct BenchmarkBlock { body: Expr, fns: Function[], span: Span, extent: Span }
 
 pub struct FieldDecl { name: SpanStr, ty: SuperType, default: Expr?, doc: str? = none }
 

@@ -39,8 +39,8 @@
 ; struct __m148669712580__Check 48 projection@0:str body@24:str
 ; struct __m183705785343__PartialLoad 104 program@0:__m5604414580__SuperProgram lints@56:__m863789294014__FilledHit[] type_uses@80:__builtin_Span[]
 ; struct __m5604414580__SuperProgram 56 items@0:__m5604414580__SuperItem[] doc@24:str?
-; variant __m5604414580__SuperItem 368 WrittenFn(8:__m5604414580__Function,272:__m5604414580__Attributes) LoweredFn(8:__m5604414580__Function) Struct(8:__m5604414580__StructDecl) Variant(8:__m5604414580__VariantDecl) Refinement(8:__m5604414580__RefinementDecl) Import(8:__m5604414580__ImportDecl) Const(8:__m5604414580__ConstDecl)
-; struct __m5604414580__Function 264 name@0:__m687115633681__SpanStr visibility@40:__m5604414580__Visibility sig@96:__m5604414580__Signature body@216:__m574336166408__Expr$__m574336166408__ExprKind shorthand_body@224:bool doc@232:str?
+; variant __m5604414580__SuperItem 432 WrittenFn(8:__m5604414580__Function,296:__m5604414580__Attributes) LoweredFn(8:__m5604414580__Function) Struct(8:__m5604414580__StructDecl) Variant(8:__m5604414580__VariantDecl) Refinement(8:__m5604414580__RefinementDecl) Import(8:__m5604414580__ImportDecl) Const(8:__m5604414580__ConstDecl)
+; struct __m5604414580__Function 288 name@0:__m687115633681__SpanStr visibility@40:__m5604414580__Visibility sig@96:__m5604414580__Signature body@216:__m574336166408__Expr$__m574336166408__ExprKind shorthand_body@224:bool doc@232:str? attribute@264:__builtin_Span?
 ; struct __m687115633681__SpanStr 40 text@0:str span@24:__builtin_Span
 ; variant __m5604414580__Visibility 56 Public Private EntryPoint Test(8:str) BenchmarkBody(8:str) Helper(8:str,32:str) BenchmarkStandIn(8:str) BlockCarrier
 ; struct __m5604414580__Signature 120 type_vars@0:__m5604414580__TypeParam[] params@24:__m5604414580__Params effects@72:str[] return_ty@96:__m284621209372__SuperType? is_method@112:bool
@@ -69,8 +69,8 @@
 ; struct __tuple$__m574336166408__Expr___m574336166408__ExprKind$__m574336166408__Expr___m574336166408__ExprKind 16 boxed _0@0:__m574336166408__Expr$__m574336166408__ExprKind _1@8:__m574336166408__Expr$__m574336166408__ExprKind
 ; struct __m574336166408__LambdaParam 120 binding@0:__m574336166408__Binding ty@8:__m284621209372__SuperType? span@24:__builtin_Span written@40:__m574336166408__WrittenNames?
 ; struct __m574336166408__Capture 56 boxed name@0:str init@24:__m574336166408__Expr$__m574336166408__ExprKind? span@40:__builtin_Span
-; struct __m5604414580__Attributes 96 test_body@0:__m574336166408__Expr$__m574336166408__ExprKind? test_fns@16:__m5604414580__Function[] benchmark@40:__m5604414580__BenchmarkBlock?
-; struct __m5604414580__BenchmarkBlock 48 body@0:__m574336166408__Expr$__m574336166408__ExprKind fns@8:__m5604414580__Function[] span@32:__builtin_Span
+; struct __m5604414580__Attributes 136 test_body@0:__m574336166408__Expr$__m574336166408__ExprKind? test_fns@16:__m5604414580__Function[] test_extent@40:__builtin_Span? benchmark@64:__m5604414580__BenchmarkBlock?
+; struct __m5604414580__BenchmarkBlock 64 body@0:__m574336166408__Expr$__m574336166408__ExprKind fns@8:__m5604414580__Function[] span@32:__builtin_Span extent@48:__builtin_Span
 ; struct __m5604414580__StructDecl 128 name@0:__m687115633681__SpanStr doc@40:str? type_vars@72:__m5604414580__TypeParam[] fields@96:__m5604414580__FieldDecl[] is_pub@120:bool
 ; struct __m5604414580__FieldDecl 96 name@0:__m687115633681__SpanStr ty@40:__m284621209372__SuperType default@48:__m574336166408__Expr$__m574336166408__ExprKind? doc@64:str?
 ; struct __m5604414580__VariantDecl 128 name@0:__m687115633681__SpanStr doc@40:str? type_vars@72:__m5604414580__TypeParam[] cases@96:__m5604414580__VariantCase[] is_pub@120:bool
@@ -843,4 +843,4 @@
 ; data 664 __tostr_lit_108 66616c7365
 
 ; __m961660320319__operator_entries
-; source-fingerprint 11980164572637923810
+; source-fingerprint 2562326916508894148

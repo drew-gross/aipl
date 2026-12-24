@@ -3485,6 +3485,14 @@ fn first_tok(self: Parts, fallback: Span) -> Span {
     }
 }
 
+# The span from a node's first own token through its last, or `fallback` for a node that matched
+# none: what the node itself writes, which unlike `span()` does not reach back over what lies
+# between it and the token before it.
+fn tokens_extent(self: Parts, fallback: Span) -> Span {
+    let some(start) = self.tokens.first() else { return fallback; };
+    join_spans(start, self.tokens.last().value_or(start))
+}
+
 # The span of a node's second own token — the name after a declaration's keyword.
 fn second_tok(self: Parts, fallback: Span) -> Span {
     match (self.tokens) {
@@ -4409,7 +4417,13 @@ fn lower_fn_attr(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                     });
                 };
             }
-            ok(AAttr(FnAttr { name, body: body.value_or(Unit.at(0..0)), fns, span: name_span }))
+            ok(AAttr(FnAttr {
+                name,
+                body: body.value_or(Unit.at(0..0)),
+                fns,
+                span: name_span,
+                extent: node.tokens_extent(sp),
+            }))
         },
         _ => err(ParseError { message: "a function attribute matched no token", span: sp }),
     }
@@ -4511,6 +4525,7 @@ fn lower_test_item(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         Attributes {
             test_body: some(body.value_or(Unit.at(0..0))),
             test_fns: fns,
+            test_extent: some(node.tokens_extent(sp)),
             benchmark: none,
         },
     ))
@@ -4541,7 +4556,12 @@ fn lower_benchmark_item(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         Attributes {
             test_body: none,
             test_fns: [],
-            benchmark: some(BenchmarkBlock { body: body.value_or(Unit.at(0..0)), fns, span: at }),
+            benchmark: some(BenchmarkBlock {
+                body: body.value_or(Unit.at(0..0)),
+                fns,
+                span: at,
+                extent: node.tokens_extent(sp),
+            }),
         },
     ))
 }
@@ -4757,6 +4777,7 @@ fn lower_function(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     mut body: ParsedBody = PBlock(Unit.at(sp));
     mut test_body: Expr? = none;
     mut test_fns: Function[] = [];
+    mut test_extent: Span? = none;
     mut benchmark: BenchmarkBlock? = none;
     for (let k : kids) {
         if (let ATypeParams(tps) = k) { set type_vars = tps; };
@@ -4775,13 +4796,19 @@ fn lower_function(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                         span: a.span,
                     });
                 };
-                set benchmark = some(BenchmarkBlock { body: a.body, fns: a.fns, span: a.span });
+                set benchmark = some(BenchmarkBlock {
+                    body: a.body,
+                    fns: a.fns,
+                    span: a.span,
+                    extent: a.extent,
+                });
             } else {
                 if (test_body.is_some()) {
                     return err(ParseError { message: "duplicate `.test` attribute", span: a.span });
                 };
                 set test_body = some(a.body);
                 set test_fns = a.fns;
+                set test_extent = some(a.extent);
             };
         };
     }
@@ -4810,7 +4837,7 @@ fn lower_function(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             // declaration, which `item` holds; this never sees them.
             doc: none,
         },
-        Attributes { test_body, test_fns, benchmark },
+        Attributes { test_body, test_fns, test_extent, benchmark },
     ))
 }
 

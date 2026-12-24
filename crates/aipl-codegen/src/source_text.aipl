@@ -102,6 +102,7 @@ fn sourced_function(self: Function, text: str) -> Function {
 
 # A function's `.test` block and `.benchmark` block and the helpers declared in either.
 fn sourced_attributes(self: Attributes, text: str) -> Attributes {
+    ..self,
     test_body: self.test_body$sourced(text),
     test_fns: self.test_fns$sourced_function(text),
     benchmark: self.benchmark.map(|block| BenchmarkBlock {

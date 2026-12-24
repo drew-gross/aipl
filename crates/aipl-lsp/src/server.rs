@@ -226,6 +226,7 @@ impl Server {
             "textDocument/references" => answer(id, self.references(params)),
             "textDocument/hover" => reply(id, self.hover(params)),
             "textDocument/documentSymbol" => reply(id, self.document_symbols(params)),
+            "aipl/testBlocks" => reply(id, self.test_blocks(params)),
             "textDocument/formatting" => reply(id, self.formatting(params)),
             _ => match id {
                 Some(id) => Reaction {
@@ -943,6 +944,29 @@ impl Server {
             "contents": { "kind": "markdown", "value": markdown },
             "range": LineIndex::new(text).range(&span),
         })
+    }
+
+    /// Where each `.test`, `.benchmark` and top-level `test({ .. })` block of the document is
+    /// written, as ranges, for an editor that sets test code apart. Each runs from the `.` of
+    /// `.test(` (the `test` of a top-level block) through the `)` that closes it.
+    ///
+    /// As the outline is, this is laid out against the last text that parsed: the editor keeps
+    /// the blocks it showed while a keystroke breaks the parse, and a document that has never
+    /// parsed has none.
+    fn test_blocks(&mut self, params: &Value) -> Value {
+        let Some((path, text, _)) = locate_document(&self.documents, params) else {
+            return Value::Null;
+        };
+        let Some((file, indexed)) = self.analyses.file(path, text) else {
+            return json!([]);
+        };
+        let lines = LineIndex::new(indexed);
+        Value::Array(
+            file.test_blocks
+                .iter()
+                .map(|block| lines.range(block))
+                .collect(),
+        )
     }
 
     /// The document outline: every top-level declaration in source order, with

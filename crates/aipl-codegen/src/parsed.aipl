@@ -79,6 +79,8 @@ pub struct FnAttr {
     fns: Function[],
     # The span of the attribute name, which is where a duplicate is reported.
     span: Span,
+    # Where the attribute is written, from its `.` through its closing `)`.
+    extent: Span,
 }
 
 # A `.test` block's contents as its production hands them up: the functions
