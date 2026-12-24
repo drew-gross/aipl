@@ -2306,10 +2306,16 @@ impl Pinner<'_> {
         // is compared without the refinements inside it.
         if let TExprKind::Call { callee, args, .. } = &e.kind {
             if self.mentions_refinement(expected) {
-                if let Some(slots) = self.argument_slots(callee, args.len(), expected) {
+                if let Some(slots) = self.argument_slots(callee, args, expected) {
                     for (arg, slot) in args.iter().zip(&slots) {
-                        if let Some(slot) = slot {
-                            self.coerce_expr(arg, slot, &arg.span, site)?;
+                        match (slot, &arg.kind) {
+                            (Some(ArgumentSlot::Value(wanted)), _) => {
+                                self.coerce_expr(arg, wanted, &arg.span, site)?;
+                            }
+                            (Some(ArgumentSlot::Returned(wanted)), TExprKind::Lambda(_, body)) => {
+                                self.coerce_expr(body, wanted, &body.span, site)?;
+                            }
+                            _ => {}
                         }
                     }
                     let plain = self.unrefined(expected);
@@ -2497,33 +2503,74 @@ impl Pinner<'_> {
         }
     }
 
-    /// For a call to `callee` with `arguments` arguments whose result is wanted as `expected`:
-    /// the type each argument is wanted as, when the declared result is made of the type
-    /// parameters and nothing in `expected` asks for a refinement of anything else. An argument
-    /// not simply a type parameter's value has no slot (`None`), and a signature that does not
-    /// fit that shape gives nothing.
+    /// For a call to `callee` with `arguments` whose result is wanted as `expected`: the type
+    /// each argument is wanted as, when the declared result is made of the type parameters and
+    /// nothing in `expected` asks for a refinement of anything else. An argument that is
+    /// a type parameter's value is wanted as it is; one that is a lambda returning a type
+    /// parameter has its body wanted so. An argument that supplies nothing the result is made of
+    /// (a function returning no type parameter of it, or a parameter it does not mention) has no
+    /// slot (`None`), and a signature or an argument that does not fit that shape gives nothing.
     fn argument_slots(
         &self,
         callee: &Callee,
-        arguments: usize,
+        arguments: &[TExpr<It>],
         expected: &It,
-    ) -> Option<Vec<Option<It>>> {
+    ) -> Option<Vec<Option<ArgumentSlot>>> {
         let sig = self.declared_signature(callee)?;
         let ret = sig.return_ty.as_ref()?;
-        if sig.params.len() != arguments || sig.is_mutating() {
+        if sig.params.len() != arguments.len() || sig.is_mutating() {
             return None;
         }
         let mut found = Vec::new();
         if !self.type_parameter_slots(ret, expected, &mut found) {
             return None;
         }
+        let mut in_result = Vec::new();
+        declared_type_parameters(ret, &mut in_result);
+        let reaches_result = |t: &Type| {
+            let mut mentioned = Vec::new();
+            declared_type_parameters(t, &mut mentioned);
+            mentioned.iter().any(|name| in_result.contains(name))
+        };
+        let wanted = |name: &String| {
+            found
+                .iter()
+                .find(|(v, _)| v == name)
+                .map(|(_, t)| t.clone())
+        };
         sig.params
             .iter()
-            .map(|param| match &param.ty {
+            .zip(arguments)
+            .map(|(param, arg)| match &param.ty {
                 Type::TypeVar(n) if !param.arity.is_variadic() => {
-                    Some(found.iter().find(|(v, _)| v == n).map(|(_, t)| t.clone()))
+                    Some(wanted(n).map(ArgumentSlot::Value))
                 }
-                other => (!crate::typing::mentions_typevar(other)).then_some(None),
+                Type::Fn(_, returned, _, _) if !param.arity.is_variadic() => {
+                    if !reaches_result(returned) {
+                        return Some(None);
+                    }
+                    // What the function hands back is the lambda's body, wherever it ends. A
+                    // `return` in a lambda is the lambda's value, which `shows` takes to leave
+                    // the function instead, so a lambda with one cannot be judged by its body.
+                    let (Type::TypeVar(n), TExprKind::Lambda(_, body)) = (&**returned, &arg.kind)
+                    else {
+                        return None;
+                    };
+                    let mut returns = false;
+                    body.walk(&mut |node| returns |= matches!(node.kind, TExprKind::Return(_)));
+                    if returns {
+                        return None;
+                    }
+                    Some(wanted(n).map(ArgumentSlot::Returned))
+                }
+                other => {
+                    let supplies = if param.arity.is_variadic() {
+                        crate::typing::mentions_typevar(other)
+                    } else {
+                        reaches_result(other)
+                    };
+                    (!supplies).then_some(None)
+                }
             })
             .collect()
     }
@@ -7942,6 +7989,43 @@ fn function_target(name: &str) -> Target {
 }
 
 /// Whether the declared type `t` has a function type anywhere in it.
+/// What a call's argument is held to when the call's result is wanted refined.
+enum ArgumentSlot {
+    /// The argument is a value of a type parameter, wanted as this.
+    Value(It),
+    /// The argument is a lambda returning a type parameter: its body is wanted as this.
+    Returned(It),
+}
+
+/// The names of the type parameters `t` mentions, appended to `out`.
+fn declared_type_parameters(t: &Type, out: &mut Vec<String>) {
+    match t {
+        Type::TypeVar(name) => out.push(name.clone()),
+        Type::Case(i)
+        | Type::Optional(i)
+        | Type::Array(i)
+        | Type::Set(i, _)
+        | Type::Without(i, _) => declared_type_parameters(i, out),
+        Type::Dict(a, b) | Type::Result(a, b) => {
+            declared_type_parameters(a, out);
+            declared_type_parameters(b, out);
+        }
+        Type::Fn(params, result, _, _) => {
+            params.iter().for_each(|p| declared_type_parameters(p, out));
+            declared_type_parameters(result, out);
+        }
+        Type::Tuple(es) | Type::Generic(_, es) => {
+            es.iter().for_each(|e| declared_type_parameters(e, out))
+        }
+        Type::Unit
+        | Type::Primitive(_)
+        | Type::Named(_)
+        | Type::Any
+        | Type::Unknown
+        | Type::ConcatStr => {}
+    }
+}
+
 fn declared_has_function(t: &Type) -> bool {
     match t {
         Type::Fn(..) => true,

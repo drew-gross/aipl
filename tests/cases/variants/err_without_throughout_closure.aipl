@@ -1,0 +1,49 @@
+# A lambda that hands back a case the array is refined to lack is refused, wherever it does: the
+# element it was given, a branch, a `return`, and a function whose result can hold one.
+
+import { map } from lists;
+
+variant Shape = Dot | Circle(i64) | Group(Shape[])
+
+variant Solid = Shape without Dot throughout
+
+pub fn passes_it_on(shapes: Shape[]) -> Solid[] { shapes.map(|shape| shape) }
+
+pub fn in_a_branch(shapes: Shape[], dotted: bool) -> Solid[] {
+    shapes.map(|shape| if (dotted) { Dot } else { Circle(1) })
+}
+
+pub fn returns_early(shapes: Shape[]) -> Solid[] {
+    shapes.map(|shape| {
+        return Dot;
+        Circle(1)
+    })
+}
+
+fn flattened(self: Shape) -> Shape { Dot }
+
+pub fn through_a_function(shapes: Shape[]) -> Solid[] { shapes$flattened() }
+--- check --compile ---
+error: fn "passes_it_on": body returns Shape, but the declared return type is Shape without Dot throughout: nothing shows it is not Dot throughout
+  --> ./tests/cases/variants/err_without_throughout_closure.aipl:10:70
+   |
+10 | pub fn passes_it_on(shapes: Shape[]) -> Solid[] { shapes.map(|shape| shape) }
+   |                                                                      ^^^^^
+
+error: fn "in_a_branch": body returns Shape, but the declared return type is Shape without Dot throughout: nothing shows it is not Dot throughout
+  --> ./tests/cases/variants/err_without_throughout_closure.aipl:13:38
+   |
+13 |     shapes.map(|shape| if (dotted) { Dot } else { Circle(1) })
+   |                                      ^^^
+
+error: fn "returns_early": body returns Shape[], but the declared return type is (Shape without Dot throughout)[]
+  --> ./tests/cases/variants/err_without_throughout_closure.aipl:17:5
+   |
+17 |     shapes.map(|shape| {
+   |     ^^^^^^^^^^^^^^^^^^^^
+
+error: fn "through_a_function": body returns Shape, but the declared return type is Shape without Dot throughout: nothing shows it is not Dot throughout
+  --> ./tests/cases/variants/err_without_throughout_closure.aipl:25:57
+   |
+25 | pub fn through_a_function(shapes: Shape[]) -> Solid[] { shapes$flattened() }
+   |                                                         ^^^^^^^^^^^^^^^^^^

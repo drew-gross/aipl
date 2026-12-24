@@ -1,0 +1,20 @@
+# A lambda's body is where the values `map` returns come from, so `xs.map(|x| ..)` is clean when
+# the body is, whichever branch it ends in. The array is wanted refined, and each element is held
+# to it through the closure rather than through anything about `xs`.
+
+import { equal as ==, greater_than as > } from builtins;
+import { map } from lists;
+
+variant Shape = Dot | Circle(i64) | Group(Shape[])
+
+variant Solid = Shape without Dot throughout
+
+fn rounded(shapes: Shape[]) -> Solid[] { shapes.map(|shape| Circle(1)) }.test({
+    assert(rounded([Dot, Group([])]) == [Circle(1), Circle(1)]);
+})
+
+fn by_size(sizes: i64[]) -> Solid[] {
+    sizes.map(|size| if (size > 0) { Circle(size) } else { Group([]) })
+}.test({
+    assert(by_size([2, 0]) == [Circle(2), Group([])]);
+})

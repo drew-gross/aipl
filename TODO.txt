@@ -1042,8 +1042,7 @@ gui:
 todo app:
 
 check:
-  add a --from-git-diff option that replaces the file list and uses git diff to find the .aipl files that have changed. This is a common workflow, makes sense to support it directly.
-  split time into time spend compiling the code and time spend running the compiled code
+  don't print timing for parts of check that didn't run (e.g. sections for code with no sections)
   make a flag to not print runtime (for sections and machines) then put runtime back into stdout (not stderr)
   make a flag for machine readable output that handoff can use
   check on a folder so we can e.g. check all the lints at oncez

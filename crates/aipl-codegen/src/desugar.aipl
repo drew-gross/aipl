@@ -331,16 +331,12 @@ fn lowered_expr(self: Expr) -> CoreExpr {
             let span = self.span;
 
             // Each alternative's arm says `true`; whatever else the value is, it is not any of them.
-            // A loop, because a closure that builds an arm is not held to the clean arm type.
-            mut lowered: CoreMatchArm[] = []; #[allow]
-            for (let arm : arms) {
-                set lowered.push(MatchArm {
-                    pattern: arm.pattern,
-                    body: Bool(true).core_at(arm.span),
-                    span: arm.span,
-                    written: arm.written,
-                });
-            }
+            mut lowered: CoreMatchArm[] = arms.map(|arm| MatchArm {
+                pattern: arm.pattern,
+                body: Bool(true).core_at(arm.span),
+                span: arm.span,
+                written: arm.written,
+            });
             set lowered.push(MatchArm { pattern: Wildcard, body: Bool(false).core_at(span), span });
             Match(scrutinee.lowered_expr(), lowered).core_at(span)
         },

@@ -23,7 +23,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | crates/aipl-codegen/src/is_binary_operator | 250 | 231752 | 132064 | 2393297 | 189832 |
 | crates/aipl-codegen/src/is_operator_name | 248 | 228328 | 73744 | 2369193 | 191980 |
 | crates/aipl-codegen/src/is_step_or_compound_operator | 250 | 231392 | 67960 | 2356402 | 186436 |
-| crates/aipl-codegen/src/pipeline_benchmarks | 82130 | 11456721 | 1230625 | 72604766 | 2896488 |
+| crates/aipl-codegen/src/pipeline_benchmarks | 82130 | 11456721 | 1230625 | 72604766 | 2896856 |
 | crates/aipl-mono/src/builtin_measure | 0 | 0 | 0 | 86 | 384 |
 | crates/aipl-mono/src/builtin_parse_json | 2711 | 297634 | 23887 | 1856295 | 270156 |
 | crates/aipl-mono/src/builtin_tabulate | 117 | 8021 | 1578 | 23704 | 19588 |
