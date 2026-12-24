@@ -76,6 +76,7 @@ import {
     len,
     map_to_dict,
     push,
+    try_map,
 } from lists;
 
 # What the program declares that an expected type can be read from: each function's parameter types
@@ -234,11 +235,9 @@ fn gridded(
         }
         return ok(Expr { ..self, kind: Construct(name, lowered) });
     };
-    mut lowered: Expr[] = [];
-    for (let child : self.subexprs()) {
-        set lowered.push(child.gridded(none, ret, env, declarations)?);
-    }
-    ok(self.with_subexprs(lowered))
+    ok(self.with_subexprs(
+        self.subexprs().try_map(|child| child.gridded(none, ret, env, declarations))?,
+    ))
 }
 
 # The element type of `self`, when it is a grid.
@@ -296,10 +295,9 @@ fn as_grid(
             });
         };
     }
-    mut written: Expr[] = [];
-    for (let cell : tables.join()) {
-        set written.push(cell.gridded(some(element), ret, env, declarations)?);
-    }
+    let written = tables
+        .join()
+        .try_map(|cell| cell.gridded(some(element), ret, env, declarations))?;
     ok(Expr {
         ..self,
         kind: PositionalCall(

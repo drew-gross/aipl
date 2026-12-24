@@ -1,0 +1,171 @@
+# The `push_loop_try_map` lint:
+#
+#     mut out = [];
+#     for (let x : xs) {
+#         if (keep(x)) {
+#             set out.push(f(x)?);
+#         };
+#     }
+#
+# — an array seeded empty and filled by a loop that pushes a value that can fail, propagating the
+# failure with `?`. That is `xs.filter(|x| keep(x)).try_map(|x| f(x))?`: one expression that says
+# the
+# array *is* the answers, with the `?` that carried the failure out of the loop written once after
+# the pipeline. `push_loop_pipeline` cannot advise it, because a `?` moved into the lambda of a
+# `map`
+# would return from the lambda instead of the function; `try_map` takes a function that returns a
+# result, and the `?` after it is the one the loop had.
+#
+# The shape is held to the discipline `push_loop_pipeline` keeps: the loop body is the one push, or
+# an else-less `if` around it, and neither the guard nor the pushed value may mention `out` or use
+# a `?` of its own beyond the one that ends the pushed value (see `is_liftable`). An indexed loop
+# is left alone, since `try_map` has no index to pass, and so is a range, which is no array and
+# which `try_map` does not take. A loop that pushes a result unchanged (`set out.push(x?)`) is not
+# this shape: it is a `collect_ok`, not a `try_map`.
+#
+# What this cannot check is that `?` propagates a *result*: `try_map` takes a function returning
+# `U!E`, and a loop whose pushed value ends in `?` on an optional (in a function that returns an
+# optional) is not one. Which it is only becomes known two passes later, so `#[allow]` is the answer
+# there, as it is for the `str` and set receivers `push_loop_pipeline` documents.
+#
+# The hit points at the seed, like `push_loop_pipeline`.
+
+import {
+    as_case,
+    equal as ==,
+    is_case,
+    is_some,
+    logical_not as !,
+    logical_or as ||,
+    not_equal as !=,
+    value_or,
+} from builtins;
+import { BuiltinTag, Filter, Push, TryMap } from "../builtin_table.aipl";
+import { ArrayLit, Expr, If, Let, Range, Try, Unit, is_ident } from "../expr.aipl";
+import { is_liftable, pipeline_hit, plain_seeded_loop, pushed } from "./accumulation.aipl";
+import { lint_with_unfilled } from "./lint.aipl";
+import { LintHit, shown } from "./lint_hit.aipl";
+import { lone_statement } from "./loop_shape.aipl";
+import { collect_some, is_empty, is_nonempty } from lists;
+
+# The hit for the array the binding `self` seeds, when it seeds it empty and a loop pushes a value
+# that ends in `?` onto it.
+pub fn push_loop_try_map(self: Let) -> LintHit? {
+    let looped = self.plain_seeded_loop()?;
+    let ArrayLit(elements) = looped.seed.kind.as_case::<ArrayLit>()?;
+    if (elements.is_nonempty() || looped.iterable.kind.is_case::<Range>()) { return none; };
+
+    // An else-less `if` around the push is the filter; anything else in the body is work the
+    // pipeline has nowhere to put.
+    mut statement = looped.body.lone_statement()?;
+    mut guard: Expr? = none;
+    if (let If(condition, then, otherwise) = statement.kind) {
+        if (otherwise.kind != Unit) { return none; };
+        set guard = some(condition);
+        set statement = then.lone_statement()?;
+    };
+    let Try(derived) = statement.pushed(looped.name, Push)?.element.kind.as_case::<Try>()?;
+    if (derived.kind.is_ident(looped.variable) || !derived.is_liftable(looped.name) || !guard
+        $is_liftable(looped.name)
+        .value_or(true)) {
+        return none;
+    };
+    let lambda = `(|{looped.variable}| ..)`;
+    let filter: (BuiltinTag, str)? = if (guard.is_some()) { some((Filter, lambda)) } else { none };
+    some(looped.pipeline_hit(
+        "filled by this loop and nothing else",
+        "",
+        [filter, some((TryMap, `{lambda}?`))].collect_some(),
+    ))
+}.test({
+    // The push, and the push behind a guard.
+    assert(lint_with_unfilled(
+        "fn f(xs: i64[]) -> i64[]!str { mut out = []; for (let x : xs) { set out.push(g(x)?); } ok(out) }",
+        "push_loop_try_map",
+    )?.shown() == [
+        `"out" is seeded empty and filled by this loop and nothing else — write "mut out = xs.try_map(|x| ..)?;" and drop the loop`,
+    ]);
+    assert(lint_with_unfilled(
+        "fn f(xs: i64[]) -> i64[]!str { mut out = []; for (let x : xs) { if (x > 0) { set out.push(g(x)?); }; } ok(out) }",
+        "push_loop_try_map",
+    )?.shown() == [
+        `"out" is seeded empty and filled by this loop and nothing else — write "mut out = xs.filter(|x| ..).try_map(|x| ..)?;" and drop the loop`,
+    ]);
+
+    // An iterable that cannot be quoted is a placeholder.
+    assert(lint_with_unfilled(
+        "fn f(xs: i64[]) -> i64[]!str { mut out = []; for (let x : g(xs)) { set out.push(h(x)?); } ok(out) }",
+        "push_loop_try_map",
+    )?.shown() == [
+        `"out" is seeded empty and filled by this loop and nothing else — write "mut out = <iterable>.try_map(|x| ..)?;" and drop the loop`,
+    ]);
+
+    // A push with no `?` is a `map` (`push_loop_pipeline`), and one that pushes a result as it is
+    // is a `collect_ok`.
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { set out.push(g(x)); } out }",
+            "push_loop_try_map",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: i64[]) -> i64[]!str { mut out = []; for (let x : xs) { set out.push(x?); } ok(out) }",
+            "push_loop_try_map",
+        )?.is_empty(),
+    );
+
+    // A `?` that is not the one ending the pushed value, in it or in the guard, would return from
+    // the lambda it moved into.
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: i64[]) -> i64[]!str { mut out = []; for (let x : xs) { set out.push(g(h(x)?)?); } ok(out) }",
+            "push_loop_try_map",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: i64[]) -> i64[]!str { mut out = []; for (let x : xs) { if (c(x)?) { set out.push(g(x)?); }; } ok(out) }",
+            "push_loop_try_map",
+        )?.is_empty(),
+    );
+
+    // The array is read by the pushed value, the loop does something else as well, it is indexed,
+    // it walks a range, there is an `else`, or the seed is not empty.
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: i64[]) -> i64[]!str { mut out = []; for (let x : xs) { set out.push(g(out.len())?); } ok(out) }",
+            "push_loop_try_map",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: i64[]) -> i64[]!str { mut out = []; for (let x : xs) { log(x); set out.push(g(x)?); } ok(out) }",
+            "push_loop_try_map",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: i64[]) -> i64[]!str { mut out = []; for (let i, x : xs) { set out.push(g(x)?); } ok(out) }",
+            "push_loop_try_map",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: i64[]) -> i64[]!str { mut out = []; for (let x : 0..3) { set out.push(g(x)?); } ok(out) }",
+            "push_loop_try_map",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: i64[]) -> i64[]!str { mut out = []; for (let x : xs) { if (x > 0) { set out.push(g(x)?); } else { log(x); }; } ok(out) }",
+            "push_loop_try_map",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: i64[]) -> i64[]!str { mut out = [1]; for (let x : xs) { set out.push(g(x)?); } ok(out) }",
+            "push_loop_try_map",
+        )?.is_empty(),
+    );
+})

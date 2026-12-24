@@ -2292,6 +2292,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./lint/with_value_or_self.aipl",
     "./lint/push_loop_zip_with.aipl",
     "./lint/push_loop_pipeline.aipl",
+    "./lint/push_loop_try_map.aipl",
     "./lint/expr_text.aipl",
     "./lint/extend_loop_map_join.aipl",
     "./lint/interp_literal.aipl",
