@@ -53,6 +53,7 @@ import {
     show_item,
 } from "./item.aipl";
 import { Refusal } from "./keyword_calls.aipl";
+import { builtin_keyword_infos } from "./keyword_info.aipl";
 import {
     Diagnostic,
     LoadedFile,
@@ -449,7 +450,10 @@ fn loaded(
     // The keyword arguments of every call made positional, when the builtins' signatures are given.
     mut keyword_uses: FunctionUse[] = [];
     mut program_items = desugared;
-    if (let some(declared) = signatures) {
+    if (let some(text) = signatures) {
+        let declared = builtin_keyword_infos(text).map_err(|_| [
+            Diagnostic { message: "the builtin signatures do not parse", span: none, file: none },
+        ])?;
         let Expansion { items as expanded, uses } = desugared
             .keywords_expanded(declared)
             .map_err(|refusal| [refusal.keyword_diagnosed_in(files)])?;

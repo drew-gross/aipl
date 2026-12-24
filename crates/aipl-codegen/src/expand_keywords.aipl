@@ -120,7 +120,6 @@ import {
 import {
     KeywordInfo,
     KeywordParam,
-    builtin_keyword_infos,
     constructor_name,
     describe,
     display,
@@ -181,13 +180,10 @@ fn owned_by(self: Refusal, owner: str) -> Refusal {
 pub struct Expansion { items: DeclaredItem[], uses: FunctionUse[] }
 
 # `self`, the items of a program, with every keyword argument made positional and every omitted
-# keyword parameter filled from its default. `signatures` is the text declaring the builtins that
-# are not written in AIPL, so a builtin with a keyword parameter is known like any function.
-pub fn keywords_expanded(self: DeclaredItem[], signatures: str) -> Expansion!Refusal {
-    let declared = builtin_keyword_infos(signatures).map_err(|_| Refusal {
-        message: "the builtin signatures do not parse",
-        span: 0..0,
-    })?;
+# keyword parameter filled from its default. `declared` is what the builtins that are not written in
+# AIPL take (`builtin_keyword_infos`), so a builtin with a keyword parameter is known like any
+# function.
+pub fn keywords_expanded(self: DeclaredItem[], declared: #{str: KeywordInfo}) -> Expansion!Refusal {
     mut infos = self.keyword_infos();
     // The builtins written in Rust stand after the program's items.
     mut declared_at: #{str: Position} = #{};
@@ -235,7 +231,7 @@ pub fn keywords_expanded(self: DeclaredItem[], signatures: str) -> Expansion!Ref
     // since a call is only the node it is once its names are resolved.
     let PartialLoad { program } = parse_and_bake("fn g() -> i64 { 1 }", "t.aipl")?;
     let kept = program.items.reject_arms::<Import>();
-    let Expansion { items, uses } = kept.keywords_expanded("")?;
+    let Expansion { items, uses } = kept.keywords_expanded(#{})?;
     assert(items$show_item() == kept$show_item());
     assert(uses.is_empty());
     assert(items.body_text("g")? == "1");
