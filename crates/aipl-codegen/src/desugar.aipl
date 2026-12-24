@@ -18,7 +18,6 @@ import {
     as_case,
     equal as ==,
     greater_than as >,
-    is_case,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
@@ -278,11 +277,14 @@ fn lowered_expr(self: Expr) -> CoreExpr {
     // that is left. The node a stage made is not the one that was written, so it holds none of the
     // written node's spans of a name or a value, nor its source: a name resolves at the span of the
     // name written there, and the rewritten node does not name what the written one did.
-    let staged = kind.refine::<Projection>(|projection| projected(
+    let without_projections = kind.refine::<Projection>(|projection| projected(
         projection,
         self.span,
         self.name_span,
     ));
+    let staged: ExprKind without (Projection, Matches) = without_projections.refine::<
+        Matches
+    >(|test| matched(test, self.span));
     match (staged) {
         LetPattern(binding, value, body) => let_pattern(
             binding,
@@ -327,25 +329,16 @@ fn lowered_expr(self: Expr) -> CoreExpr {
         },
         // Refused by `desugared` and `desugar` before anything is lowered.
         Continue => Unit.core_at(self.span),
-        Matches(scrutinee, arms) => {
-            let span = self.span;
-
-            // Each alternative's arm says `true`; whatever else the value is, it is not any of them.
-            mut lowered: CoreMatchArm[] = arms.map(|arm| MatchArm {
-                pattern: arm.pattern,
-                body: Bool(true).core_at(arm.span),
-                span: arm.span,
-                written: arm.written,
-            });
-            set lowered.push(MatchArm { pattern: Wildcard, body: Bool(false).core_at(span), span });
-            Match(scrutinee.lowered_expr(), lowered).core_at(span)
-        },
         Interpolation(value) => {
             let rendered = value.lowered_expr();
             Call(TemplateInterp, [rendered]).core_at(rendered.span)
         },
         _ => core_with_kind(
-            if (kind.is_case::<Projection>()) { Unit.at(self.span) } else { self },
+            if (matches (kind) { Projection(..) | Matches(..) }) {
+                Unit.at(self.span)
+            } else {
+                self
+            },
             mapped(staged, lowered_expr),
         ).with_binders_lowered(),
     }
@@ -780,6 +773,20 @@ fn projected(
             .named_at(name_span),
     };
     Call(Builtin(Map), [receiver, Lambda([element], step).at(span)], method_style=true)
+}
+
+# What `scrutinee matches (alternatives)` means: the `match` of its alternatives, each saying
+# `true`, and a `_ => false` after them, so whatever else the value is, it is not any of them.
+# Only the `matches` itself is rewritten: the scrutinee and the patterns are as written, and
+# `lowered_expr` lowers them with every other child.
+fn matched(Matches(scrutinee, arms), span: Span) -> ExprKind without (Projection, Matches) {
+    Match(
+        scrutinee,
+        [
+            ..arms.map(|arm| MatchArm { ..arm, body: Bool(true).at(arm.span) }),
+            MatchArm { pattern: Wildcard, body: Bool(false).at(span), span },
+        ],
+    )
 }
 
 # `at`, for a kind that holds no surface form, so what it builds holds none either.

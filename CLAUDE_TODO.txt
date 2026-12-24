@@ -62,6 +62,8 @@ function values:
   a lambda whose body starts with `[` does not parse: `|xs| [..xs, x]` gives "expected `{`"; `|xs| { [..xs, x] }` does
 
 type checker:
+  a chain of `refine` calls written under an expected type (`let k: V without (A, B) = v.refine::<A>(..).refine::<B>(..);`) loses the first exclusion: the result is `V without B`, and only a named intermediate (`let w = v.refine::<A>(..); w.refine::<B>(..)`) keeps both. Seen staging `Projection` then `Matches` in desugar.aipl's `lowered_expr`.
+  `mapped<X: cases>` binds X from the outermost `without` clause of a stacked `V without A without B`, so its result lacks `A throughout`; an annotation `V without (A, B)` is the workaround (desugar.aipl's `staged`).
   top-level constants are erased by the loader (substitute_constants in load_program.aipl): a literal is spliced into each use, anything else becomes `__const$<name>`; so the declared type of a literal constant is dropped (hence the constant_needs_type lint), the literal rule is stated once in item.aipl but read by Rust's is_constant_initializer prefix, diagnostics point at uses, and a constant_uses side table exists for the language server; once the checker is AIPL make constants real items there (declared type checked at the declaration, one rule, no side table)
   Expr::ty is still Option: the passes run on ast::Expr with optional stamps, not on typed::TExpr (typed.rs, erase/concretize are only exercised by tests). Porting every pre-/post-mono pass to TExpr would make a lost type unrepresentable
   fold_extends' receiver rule is still syntactic (annotated, or seeded by []/a reservation); a receiver that merely holds another function's array measured worse when pushed into (optimizations/fold_extends_value_or) — retry on exact types
