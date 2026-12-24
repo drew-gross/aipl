@@ -20,7 +20,8 @@
 # Empty is all-whitespace, by vacuous truth — the same answer the native
 # version gave, and consistent with `"".trim() == ""`.
 
-import { all, is_whitespace, logical_not as ! } from builtins;
+import { is_whitespace, logical_not as ! } from builtins;
+import { all } from lists;
 
 # True when every char of `self` is ASCII whitespace — space, tab, newline,
 # carriage return, vertical tab or form feed — and true for the empty string.

@@ -26,18 +26,7 @@
 #
 # The hit points at the receiver, a short span that begins on the line an `#[allow]` goes on.
 
-import {
-    any,
-    as_case,
-    drop_first,
-    equal as ==,
-    first,
-    is_empty,
-    is_some,
-    join,
-    logical_not as !,
-    logical_or as ||,
-} from builtins;
+import { as_case, equal as ==, is_some, logical_not as !, logical_or as || } from builtins;
 import {
     Builtin,
     CountIf,
@@ -62,6 +51,7 @@ import { mentions_any } from "./field_uses.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown, unfilled } from "./lint_hit.aipl";
 import { slot_shown } from "./places.aipl";
+import { any, drop_first, first, is_empty, join } from lists;
 import { has } from sets;
 
 # The advice for the call `self`, when it is one of the builtins above whose lambda starts by

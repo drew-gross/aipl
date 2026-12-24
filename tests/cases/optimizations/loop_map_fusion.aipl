@@ -18,19 +18,16 @@
 import {
     Measurement,
     equal as ==,
-    filter,
-    len,
     less_than as <,
-    map,
     measure,
     print,
-    push,
     to_str,
     wrapping_add as +,
     wrapping_add_assign as +=,
     wrapping_increment as ++,
     wrapping_mul as *,
 } from builtins;
+import { filter, len, map, push } from lists;
 
 fn many() -> i64[] {
     mut xs = [0];

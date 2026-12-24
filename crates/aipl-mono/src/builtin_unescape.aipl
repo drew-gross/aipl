@@ -2,13 +2,12 @@
 
 import {
     equal as ==,
-    extend,
     less_than_or_equal as <=,
     logical_and as &&,
     logical_or as ||,
-    tuple_windows,
     wrapping_add as +,
 } from builtins;
+import { extend, tuple_windows } from lists;
 
 # Map a `\X` escape's X to its meaning: `n`/`t`/`r` to the control chars, and
 # any other escaped char (`"`, `\`, `` ` ``, `{`) to itself. Validity was

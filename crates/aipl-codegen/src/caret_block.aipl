@@ -1,16 +1,15 @@
 import {
     Span,
     equal as ==,
-    len,
     less_than as <,
     max,
     min,
-    repeat,
     saturating_sub as -,
     to_str,
     wrapping_add as +,
 } from builtins;
 import { LineAt, line_at } from "../../aipl-mono/src/builtin_line_at.aipl";
+import { len, repeat } from lists;
 
 # The error renderer's caret-block formatter: the compiler calls this through the
 # FFI (see `install_parser_hooks`) when rendering an error with a span. Given

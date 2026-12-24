@@ -13,7 +13,7 @@
 # The file's name is a parameter because a location names a file and the source text alone does
 # not: the loader is what holds the path.
 
-import { contains, logical_not as !, map } from builtins;
+import { logical_not as ! } from builtins;
 import { Assert, TemplateConcat, TemplateInterp, Trace } from "./builtin_table.aipl";
 import {
     Call,
@@ -31,6 +31,7 @@ import { ParseFailure, aipl_parse_surface_file } from "./grammar_aipl.aipl";
 import { hoist_test_fns } from "./hoist_test_fns.aipl";
 import { Function, LoweredFn, Program, SuperProgram, show_program } from "./item.aipl";
 import { source_loc } from "./source_loc.aipl";
+import { contains, map } from lists;
 
 # What baking one function body needs: the text its spans index, and the name the file goes by.
 struct Baking { src: str, label: str }

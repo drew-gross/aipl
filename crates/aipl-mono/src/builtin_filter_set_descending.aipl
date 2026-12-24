@@ -1,4 +1,5 @@
-import { equal as ==, not_equal as !=, push } from builtins;
+import { equal as ==, not_equal as != } from builtins;
+import { push } from lists;
 import { to_set } from sets;
 
 # The form of `filter` for a descending set receiver. The checker types a call of `filter` and emits

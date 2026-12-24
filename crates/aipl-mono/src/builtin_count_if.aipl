@@ -10,13 +10,8 @@
 # *every* element matching a predicate, anywhere. Unsigned, like `len`: a count
 # is never negative.
 
-import {
-    equal as ==,
-    filter,
-    greater_than as >,
-    logical_not as !,
-    wrapping_increment as ++,
-} from builtins;
+import { equal as ==, greater_than as >, logical_not as !, wrapping_increment as ++ } from builtins;
+import { filter } from lists;
 
 # Counts how many elements of `self` satisfy `pred`, examining every element.
 # A `str` receiver iterates its chars, since `str` and `char[]` share a

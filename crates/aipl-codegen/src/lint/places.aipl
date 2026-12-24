@@ -3,18 +3,15 @@
 # here.
 
 import {
-    all,
     as_case,
-    drop_first,
     equal as ==,
     greater_than as >,
     is_digit,
-    len,
     logical_and as &&,
     logical_not as !,
-    starts_with,
 } from builtins;
 import { Expr, Field, Ident, Try, expr, local_ident } from "../expr.aipl";
+import { all, drop_first, len, starts_with } from lists;
 
 # The name a place is rooted in: `p` for `p` and for `p.a.b`, and `none` for anything that is not a
 # place.

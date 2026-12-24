@@ -9,10 +9,11 @@
 # is a hard error here, so a missed dead import costs one stale line, while a
 # false hit costs a build that cannot be made to pass except by `#[allow]`.
 
-import { collect_arms, equal as ==, filter, join, map } from builtins;
+import { equal as == } from builtins;
 import { bound } from "../expr.aipl";
 import { Import, ImportDecl, Program, item_names } from "../item.aipl";
 import { LintHit, lint_hits, lint_message, lint_messages } from "./lint_hit.aipl";
+import { collect_arms, filter, join, map } from lists;
 import { difference, has, to_set, union_all } from sets;
 
 # A hit for each name `program` imports and nothing in it references.

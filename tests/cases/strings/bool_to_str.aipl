@@ -1,7 +1,8 @@
 # `to_str` renders a scalar bool; `to_str` renders a bool[] as
 # `[true, false]` (and `[]` when empty). Both return fresh refcounted strings.
 
-import { equal as ==, print, push, to_str, wrapping_add as + } from builtins;
+import { equal as ==, print, to_str, wrapping_add as + } from builtins;
+import { push } from lists;
 
 test({
     mut out = "";

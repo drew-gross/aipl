@@ -27,7 +27,7 @@
 #
 # The hit points at the seed.
 
-import { equal as ==, is_empty, logical_not as ! } from builtins;
+import { equal as ==, logical_not as ! } from builtins;
 import { Push } from "../builtin_table.aipl";
 import { Let } from "../expr.aipl";
 import {
@@ -39,6 +39,7 @@ import {
 } from "./accumulation.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown } from "./lint_hit.aipl";
+import { is_empty } from lists;
 
 # The hit for the array the binding `self` seeds, when it seeds it empty and a loop of `push`es
 # fills it.

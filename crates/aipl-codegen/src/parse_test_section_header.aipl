@@ -1,14 +1,12 @@
 import {
-    ends_with,
     equal as ==,
     greater_than_or_equal as >=,
-    len,
     logical_and as &&,
     logical_not as !,
-    starts_with,
     trim,
     wrapping_sub as -,
 } from builtins;
+import { ends_with, len, starts_with } from lists;
 
 # If `line` is a `--- name ---` test-section marker, returns `some(name)` with the
 # trimmed inner name; otherwise — or when the inner name is empty — returns `none`.

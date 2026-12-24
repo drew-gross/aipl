@@ -12,7 +12,8 @@
 # three-element pattern that doesn't fit in the two-element slice, but does fit
 # in the array behind it.
 
-import { equal as ==, print, repeat, starts_with, to_str } from builtins;
+import { equal as ==, print, to_str } from builtins;
+import { repeat, starts_with } from lists;
 
 fn many() -> i64[] { [7].repeat(201) }
 

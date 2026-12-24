@@ -13,7 +13,8 @@
 # exactly `old + source.len()`, so a one-element source would reallocate on
 # every append where `push` grows geometrically.
 
-import { equal as ==, extend, len, print, to_str } from builtins;
+import { equal as ==, print, to_str } from builtins;
+import { extend, len } from lists;
 
 test({
     mut out = "";

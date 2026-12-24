@@ -1,6 +1,6 @@
 # A type the checker never settled is shown as `_`, not as the default it would have taken.
 
-import { collect_ok } from builtins;
+import { collect_ok } from lists;
 import { set_map } from sets;
 
 fn f(xs: #{str}) -> u64 {

@@ -5,13 +5,8 @@
 # is
 # an ordinary call, `f(x);`, and what a `mut` type accepts includes a function that mutates nothing.
 
-import {
-    equal as ==,
-    print,
-    push,
-    wrapping_add_assign as +=,
-    wrapping_increment as ++,
-} from builtins;
+import { equal as ==, print, wrapping_add_assign as +=, wrapping_increment as ++ } from builtins;
+import { push } from lists;
 
 # The variable read after the calls.
 pub fn counted() -> i64 {

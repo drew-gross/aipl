@@ -26,7 +26,8 @@
 # one with a separator and one without — so `c(0) = 0` and
 # `c(n) = 2 + 3 * c(n - 1)`, giving 0, 2, 8, 26, 80.
 
-import { equal as ==, join, len, map, value_or, wrapping_sub as - } from builtins;
+import { equal as ==, value_or, wrapping_sub as - } from builtins;
+import { join, len, map } from lists;
 
 variant Rule = Then(Rule[]) | Many(Rule, Rule?) | Leaf
 

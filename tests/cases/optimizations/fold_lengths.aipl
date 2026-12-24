@@ -38,19 +38,8 @@
 # arrays being built, and the `aipl_arr_reserve`/`aipl_arr_extend` pair is the
 # spread that holds one. Nothing above those lines allocates an array at all.
 
-import {
-    equal as ==,
-    filter,
-    filter_map,
-    greater_than as >,
-    join,
-    len,
-    map,
-    reverse,
-    sort,
-    wrapping_add as +,
-    wrapping_mul as *,
-} from builtins;
+import { equal as ==, greater_than as >, wrapping_add as +, wrapping_mul as * } from builtins;
+import { filter, filter_map, join, len, map, reverse, sort } from lists;
 
 fn double(n: i64) -> i64 { n * 2 }
 

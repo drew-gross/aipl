@@ -5,17 +5,7 @@
 # asking "does this expression mention the parameter `a`?" is not answered by a local that happens
 # to be called `a`.
 
-import {
-    equal as ==,
-    filter,
-    get,
-    is_empty,
-    is_some,
-    map,
-    remove_key,
-    value_or,
-    values,
-} from builtins;
+import { equal as ==, get, is_some, remove_key, value_or, values } from builtins;
 import { Local } from "./builtin_table.aipl";
 import {
     Bool,
@@ -50,6 +40,7 @@ import {
     synthesized_name,
 } from "./expr.aipl";
 import { Ctor, Wildcard, pat_bindings } from "./pat.aipl";
+import { filter, is_empty, map } from lists;
 import { has, union_all } from sets;
 
 # The names `self` reads from outside itself: every identifier, and the name of every function it

@@ -1,7 +1,8 @@
 # Used by the raw-string processor to drop the newline (and CR) that end a blank
 # closing line.
 
-import { drop_last, equal as ==, last } from builtins;
+import { equal as == } from builtins;
+import { drop_last, last } from lists;
 
 # Drops a single trailing `c` if present, else returns `self` unchanged.
 pub fn trim_suffix(self: str, c: char) -> str {

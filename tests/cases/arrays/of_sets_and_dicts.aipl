@@ -6,16 +6,8 @@
 # allocations are what says the element blocks are retained and released exactly
 # once each.
 
-import {
-    equal as ==,
-    get,
-    is_empty,
-    len,
-    print,
-    push,
-    to_str,
-    wrapping_add_assign as +=,
-} from builtins;
+import { equal as ==, get, print, to_str, wrapping_add_assign as += } from builtins;
+import { is_empty, len, push } from lists;
 import { has } from sets;
 
 fn tag_sets() -> #{str}[] { [#{"a", "b"}, #{}, #{"c"}] }

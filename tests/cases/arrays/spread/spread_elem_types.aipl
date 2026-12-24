@@ -2,7 +2,8 @@
 # the interesting one: it is str-shaped, so the build has to start from a
 # typed array rather than an untyped empty literal.
 
-import { equal as ==, join } from builtins;
+import { equal as == } from builtins;
+import { join } from lists;
 
 struct P { x: i64 }
 

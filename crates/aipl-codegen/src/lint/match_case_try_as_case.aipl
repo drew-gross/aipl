@@ -19,13 +19,14 @@
 # The hit points at the `_ => none` arm, a short line the formatter keeps in place, so
 # `#[allow]` squelches it.
 
-import { as_case, equal as ==, is_empty, logical_not as ! } from builtins;
+import { as_case, equal as ==, logical_not as ! } from builtins;
 import { AsCase, Some } from "../builtin_table.aipl";
 import { Call, Expr, Match, show_expr } from "../expr.aipl";
 import { case_pattern, is_give_up, statement_head } from "./case_match.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown, unfilled } from "./lint_hit.aipl";
 import { receiver_text } from "./option_match.aipl";
+import { is_empty } from lists;
 
 # The hit for the `match` `self`, a tail match of the function, when it gives up with `none`
 # unless a value is one case.

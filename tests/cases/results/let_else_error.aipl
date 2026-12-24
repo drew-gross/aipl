@@ -1,6 +1,7 @@
 # `let ok(x) = y else (err(e)) { .. };`: the `else` takes the error apart.
 
-import { equal as ==, push, to_str, wrapping_add as +, wrapping_add_assign as += } from builtins;
+import { equal as ==, to_str, wrapping_add as +, wrapping_add_assign as += } from builtins;
+import { push } from lists;
 
 struct Pair { a: i64, b: i64 }
 

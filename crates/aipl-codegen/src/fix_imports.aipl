@@ -1,36 +1,46 @@
 # What `aipl check --fix` does about the imports of a file: it drops every name nothing in the file
-# references (the `unused_imports` lint says which), and an import left with no name.
+# references (the `unused_imports` lint says which), and an import left with no name, and it moves a
+# name imported from a library that does not hold it to the one that does.
 
 import {
     Span,
-    collect_arms,
-    contains,
     equal as ==,
-    filter,
     greater_than_or_equal as >=,
-    is_empty,
-    join,
-    len,
     less_than as <,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
-    reverse,
+    not_equal as !=,
     value_or,
     wrapping_add as +,
     wrapping_decrement as --,
     wrapping_increment as ++,
     wrapping_sub as -,
 } from builtins;
+import { builtin_exporting, builtin_imported, library_holding } from "./builtin_table.aipl";
 import { AliasableEntry, bound } from "./expr.aipl";
 import { aipl_parse_surface_file } from "./grammar_aipl.aipl";
 import { hoist_test_fns } from "./hoist_test_fns.aipl";
-import { Import, ImportDecl } from "./item.aipl";
+import { Builtins, Import, ImportDecl, ImportSource, Library, Path } from "./item.aipl";
 import { line_of } from "./lint/squelch.aipl";
 import { unused_names } from "./lint/unused_imports.aipl";
 import { resolve_callees } from "./resolve_callees.aipl";
 import { split_test_sections } from "./split_test_sections.aipl";
+import {
+    collect_arms,
+    collect_some,
+    contains,
+    distinct,
+    filter,
+    find_map,
+    is_empty,
+    join,
+    last,
+    len,
+    map,
+    reverse,
+    sort_by,
+} from lists;
 import { has, to_set } from sets;
 
 # A change to the source text: the bytes from `start` up to `end` become `text`.
@@ -91,6 +101,164 @@ pub fn without_unused_imports(src: str) -> str {
         without_unused_imports(
             "import { map } from builtins;\nfn main() { }\n--- stdout ---\nimport { map } from builtins;\n",
         ) == "fn main() { }\n--- stdout ---\nimport { map } from builtins;\n",
+    );
+})
+
+# One imported name that belongs to another library: how its entry is written, and the library that
+# holds it.
+struct Moved { local: str, entry_text: str, to: str }
+
+# What the removal of the moved names of one import takes out, and the names it moves.
+struct Plan { edit: Edit, moved: Moved[], at: u64 }
+
+# The library `self` is written from, when it is one of the builtin libraries.
+fn builtin_library(self: ImportSource) -> str? {
+    match (self) {
+        Path(..) => none,
+        Builtins => some("builtins"),
+        Library(named) => some(named),
+    }
+}
+
+# The library that holds the builtin an import of `name` from `library` is meant for, when `library`
+# does not hold it: a name its library spells, or a type or case its source exports, stays where it
+# is.
+fn holder(library: str, name: str) -> str? {
+    if (builtin_imported(library, name) != none || builtin_exporting(library, name) != none) {
+        return none;
+    };
+    library_holding(name).filter(|holding| holding != library)
+}
+
+# The names of `self` imported from a library that does not hold them.
+fn moving(self: Import(ImportDecl { names, source }), src: str) -> Moved[] {
+    source
+        .builtin_library()
+        .map(
+            |library| names
+                .map(|entry| holder(library, entry.name.text).map(|to| Moved {
+                    local: entry.bound().text,
+                    entry_text: src[entry.extent()],
+                    to,
+                }))
+                .collect_some(),
+        )
+        .value_or([])
+}
+
+# The removal of the names `self` imports from the wrong library, with those names; none when there
+# are none, or when the import cannot be rewritten.
+fn planned(self: Import, src: str) -> Plan? {
+    let Import(ImportDecl { source_span }) = self;
+    let moved = self.moving(src);
+    let edit = self.removal(src, moved$local.to_set(), #{})?;
+    some(Plan { edit, moved, at: src.statement_end(source_span.end) })
+}
+
+# The entries of `self` that move to `to`, as an import's list spells them.
+fn entries_for(self: Moved[], to: str) -> str {
+    self.filter(|each| each.to == to)$entry_text.join(sep=", ")
+}
+
+# Where a name can be added to the import from `library` that `self` holds, the first one there is:
+# the end of its last name.
+fn append_point(self: Import[], library: str) -> u64? {
+    self.find_map(|statement| statement.append_point_in(library))
+}
+
+fn append_point_in(self: Import(ImportDecl { names, source }), library: str) -> u64? {
+    if (source.builtin_library() != some(library)) { return none; };
+    names.last()$extent()$end
+}
+
+# `src` with each imported name that a library other than the one it is imported from holds moved
+# to an import from that library: added to the one the file has, else written as a new import after
+# the last import that gave a name up. A source that does not parse, and an import with a comment in
+# its list, are left as they are.
+pub fn with_imports_moved(src: str) -> str {
+    let (code, sections) = split_test_sections(src);
+    match (aipl_parse_surface_file(code)) {
+        err(..) => src,
+        ok(parsed) => {
+            let imports = parsed.program.items.collect_arms::<Import>();
+            let plans = imports$planned(code).collect_some();
+            let moved = plans$moved.join();
+            if (moved.is_empty()) { return src; };
+            let destinations = moved$to.distinct();
+            let appended = destinations
+                .map(
+                    |to| imports
+                        .append_point(to)
+                        .map(|at| Edit { start: at, end: at, text: `, {moved.entries_for(to)}` }),
+                )
+                .collect_some();
+            let written = destinations
+                .filter(|to| imports.append_point(to) == none)
+                .map(|to| `import \{ {moved.entries_for(to)} \} from {to};\n`)
+                .join(sep="");
+            let at = plans.last()$at.value_or(code.len());
+            let edits = [
+                ..plans$edit,
+                ..appended,
+                Edit { start: at, end: at, text: written },
+            ].sort_by(|left, right| left.start < right.start);
+            mut text = code;
+            for (let Edit { start, end, text as replacement } : edits.reverse()) {
+                set text = `{text[..start]}{replacement}{text[end..]}`;
+            }
+            `{text}{sections}`
+        },
+    }
+}.test({
+    // A name its library does not hold moves, and the others stay.
+    assert(
+        with_imports_moved(
+            "import { equal as ==, len } from builtins;\nfn f() { }\n",
+        ) == "import { equal as == } from builtins;\nimport { len } from lists;\nfn f() { }\n",
+    );
+
+    // An import left with no name is replaced by the one that holds them.
+    assert(
+        with_imports_moved(
+            "import { len, map } from builtins;\nfn f() { }\n",
+        ) == "import { len, map } from lists;\nfn f() { }\n",
+    );
+
+    // Names from several imports are written together, after the last of them.
+    assert(
+        with_imports_moved(
+            "import { len } from builtins;\nimport { map } from builtins;\nfn f() { }\n",
+        ) == "import { len, map } from lists;\nfn f() { }\n",
+    );
+
+    // An import from that library the file has takes the names.
+    assert(
+        with_imports_moved(
+            "import { len } from builtins;\nimport { first } from lists;\nfn f() { }\n",
+        ) == "import { first, len } from lists;\nfn f() { }\n",
+    );
+
+    // A name that a library other than `lists` holds moves there too, and a name nobody holds stays.
+    assert(
+        with_imports_moved(
+            "import { has, nothing } from builtins;\nfn f() { }\n",
+        ) == "import { nothing } from builtins;\nimport { has } from sets;\nfn f() { }\n",
+    );
+
+    // Names where they belong, files, and a source that does not parse, are returned as they came.
+    let placed = "import { len } from lists;\nimport { f } from \"./a.aipl\";\nfn g() { }\n";
+    assert(with_imports_moved(placed) == placed);
+    assert(with_imports_moved("import { len") == "import { len");
+
+    // A comment in the list keeps the import as it is.
+    let commented = "import {\n    len, // kept\n    map,\n} from builtins;\nfn f() { }\n";
+    assert(with_imports_moved(commented) == commented);
+
+    // A case's sections are not touched.
+    assert(
+        with_imports_moved(
+            "import { len } from builtins;\nfn main() { }\n--- stdout ---\nimport { len } from builtins;\n",
+        ) == "import { len } from lists;\nfn main() { }\n--- stdout ---\nimport { len } from builtins;\n",
     );
 })
 

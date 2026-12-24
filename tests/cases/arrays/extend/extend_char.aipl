@@ -3,7 +3,8 @@
 # value semantics hold for the aliases. `extend_char_in_place.aipl` covers the
 # unaliased receiver, which appends into its own storage instead.
 
-import { equal as ==, extend, print } from builtins;
+import { equal as ==, print } from builtins;
+import { extend } from lists;
 
 test({
     mut out = "";

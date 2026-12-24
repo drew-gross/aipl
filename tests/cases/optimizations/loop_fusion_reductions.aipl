@@ -2,22 +2,17 @@
 # reduction's loop, so no array is built between them.
 
 import {
-    count_if,
     equal as ==,
-    filter,
-    fold,
     greater_than as >,
     less_than as <,
-    map,
     maximum,
     measure,
-    push,
-    reduce,
     saturating_remainder as %,
     wrapping_add as +,
     wrapping_increment as ++,
     wrapping_mul as *,
 } from builtins;
+import { count_if, filter, fold, map, push, reduce } from lists;
 
 fn double(x: i64) -> i64 { x * 2 }
 

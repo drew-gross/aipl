@@ -3,15 +3,10 @@
 # so each function here answers, and prints, exactly what it would with no merging at all.
 
 import {
-    count_if,
     equal as ==,
-    find_if,
-    len,
     less_than as <,
-    map,
     measure,
     print,
-    push,
     saturating_divide_assign as /=,
     saturating_remainder as %,
     wrapping_add as +,
@@ -19,6 +14,7 @@ import {
     wrapping_increment as ++,
     wrapping_mul as *,
 } from builtins;
+import { count_if, find_if, len, map, push } from lists;
 
 fn double(x: i64) -> i64 { x * 2 }
 

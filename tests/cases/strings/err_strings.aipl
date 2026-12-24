@@ -10,7 +10,8 @@
 #   - `err_char_at_removed` — a *loader* error (an unknown builtin name is
 #     rejected while resolving the import list).
 
-import { Span, equal as ==, len, print, wrapping_add as + } from builtins;
+import { Span, equal as ==, print, wrapping_add as + } from builtins;
+import { len } from lists;
 
 // Comparing a str to an integer.
 fn str_eq_with_i64() -> i64 { if ("hi" == 5) { 1 } else { 2 } }
@@ -75,61 +76,61 @@ fn slice_span_unsliceable() -> i64 {
 }
 --- check --compile ---
 error: "==" between str and i64: both sides must be the same type
-  --> ./tests/cases/strings/err_strings.aipl:16:35
+  --> ./tests/cases/strings/err_strings.aipl:17:35
    |
-16 | fn str_eq_with_i64() -> i64 { if ("hi" == 5) { 1 } else { 2 } }
+17 | fn str_eq_with_i64() -> i64 { if ("hi" == 5) { 1 } else { 2 } }
    |                                   ^^^^^^^^^
 
 error: arithmetic operand: expected str, got i64
-  --> ./tests/cases/strings/err_strings.aipl:19:28
+  --> ./tests/cases/strings/err_strings.aipl:20:28
    |
-19 | fn str_plus_i64() -> i64 { "hi" + 5 }
+20 | fn str_plus_i64() -> i64 { "hi" + 5 }
    |                            ^^^^^^^^
 
 error: "match" on a str expects string literals, `[..]` patterns, or `_`
-  --> ./tests/cases/strings/err_strings.aipl:25:9
+  --> ./tests/cases/strings/err_strings.aipl:26:9
    |
-25 |         some(v) => v,
+26 |         some(v) => v,
    |         ^^^^^^^
 
 error: duplicate "a" arm
-  --> ./tests/cases/strings/err_strings.aipl:33:9
+  --> ./tests/cases/strings/err_strings.aipl:34:9
    |
-33 |         "a" => "y",
+34 |         "a" => "y",
    |         ^^^
 
 error: non-exhaustive match on a str: add a `_` arm
-  --> ./tests/cases/strings/err_strings.aipl:39:5
+  --> ./tests/cases/strings/err_strings.aipl:40:5
    |
-39 |     match (s) {
+40 |     match (s) {
    |     ^^^^^^^^^^^
 
 error: the `_` arm must be last (arms after it are unreachable)
-  --> ./tests/cases/strings/err_strings.aipl:47:9
+  --> ./tests/cases/strings/err_strings.aipl:48:9
    |
-47 |         _ => "default",
+48 |         _ => "default",
    |         ^
 
 error: fn "print" arg 0: expected str, got i64
-  --> ./tests/cases/strings/err_strings.aipl:54:11
+  --> ./tests/cases/strings/err_strings.aipl:55:11
    |
-54 |     print(42);
+55 |     print(42);
    |           ^^
 
 error: cannot slice a value of type i64
-  --> ./tests/cases/strings/err_strings.aipl:61:13
+  --> ./tests/cases/strings/err_strings.aipl:62:13
    |
-61 |     let s = n[..2]; #[allow]
+62 |     let s = n[..2]; #[allow]
    |             ^
 
 error: an index must be an integer, got char
-  --> ./tests/cases/strings/err_strings.aipl:67:17
+  --> ./tests/cases/strings/err_strings.aipl:68:17
    |
-67 |     let x = s[..'z']; #[allow]
+68 |     let x = s[..'z']; #[allow]
    |                 ^^^
 
 error: fn "len" arg 0: expected _[], got i64
-  --> ./tests/cases/strings/err_strings.aipl:74:5
+  --> ./tests/cases/strings/err_strings.aipl:75:5
    |
-74 |     n[sp].len()
+75 |     n[sp].len()
    |     ^^^^^

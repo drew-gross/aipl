@@ -1,4 +1,4 @@
-import { len, map } from builtins;
+import { len, map } from lists;
 
 variant Shape = Circle(r: i64, color: str = "red")
 

@@ -4,7 +4,8 @@
 # regression in the refcount protocol that adds one (an extra copy, a retained
 # temporary) shows up as a changed count.
 
-import { Measurement, equal as ==, len, measure, print, push, to_str } from builtins;
+import { Measurement, equal as ==, measure, print, to_str } from builtins;
+import { len, push } from lists;
 
 test({
     mut out = "";

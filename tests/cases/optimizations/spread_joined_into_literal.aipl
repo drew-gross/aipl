@@ -6,15 +6,8 @@
 # Each literal is measured against the loop that pushes the same elements into one array. The
 # instruction claim is a comparison, so it holds as the code around it changes.
 
-import {
-    equal as ==,
-    join,
-    less_than_or_equal as <=,
-    map,
-    measure,
-    push,
-    wrapping_add as +,
-} from builtins;
+import { equal as ==, less_than_or_equal as <=, measure, wrapping_add as + } from builtins;
+import { join, map, push } from lists;
 
 fn pair(n: i64) -> i64[] { [n, n + 1] }
 

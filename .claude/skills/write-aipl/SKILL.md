@@ -18,7 +18,8 @@ This sheet is enough for ordinary code. When a feature below is not, Read just t
 ## Files
 ```
 # Module docs: detached `#` block at the very top (blank line under it).
-import { map, wrapping_add as +, equal as == } from builtins;   // operators: always `name as op`
+import { wrapping_add as +, equal as == } from builtins;   // operators: always `name as op`
+import { map, len } from lists;                            // what takes an array: a library of its own
 import { helper, Struct } from "./other.aipl";
 import { parse, Json } from json;                          // a builtin *library*: a bare word, where a path is quoted
 import { tabulate } from tabulate;
@@ -78,6 +79,7 @@ xs$f()  ≡ xs.map(|e| e.f())      xs$field  ≡ xs.map(|e| e.field)
 less_than_or_equal greater_than_or_equal`; `&& ||` `logical_and logical_or`; `!` `logical_not`. Strings and arrays are joined with templates, spread literals (`[..a, ..b]`), `push` and `extend`; there is no concat operator.
 
 ## Builtins (import by name from `builtins`)
+- **`from lists`, not `builtins`**: everything that takes an array, whatever else it takes (`len`, `map`, `contains`, `join` work on `str` too): all any cartesian_product collect_arms collect_ok collect_some contains count count_if count_while distinct drop_first drop_last drop_last_n drop_n duplicates ends_with ensure_nonempty extend filter filter_map find_if find_index find_map first fold gather_duplicates has_duplicates index intersperse is_empty is_nonempty join last len map map_join map_to_dict nonempty_first nonempty_last only opt_fold partition_arms push range reduce reject_arms remove_index repeat reverse reverse_find_map sort sort_by split_at starts_with starts_with_at to_dict try_map try_set tuple_windows with zip. `aipl check --fix` moves an import written from the wrong library.
 - **text/chars**: print put to_str split words trim pad trim_while starts_with ends_with contains is_digit to_digit is_space is_whitespace is_all_whitespace to_uppercase (char to its capital; `UPPERCASE_LETTERS` / `LOWERCASE_LETTERS` are `#{char}` constants imported beside it) int_parse int_parse_unsigned inline_str heap_str rope_str
 - **arrays**: distinct (first-appearance order; `==`, so not floats) has_duplicates duplicates gather_duplicates len is_empty is_nonempty first last only push (a `char` onto a `mut str` too) extend reserve reverse sort sort_by drop_first drop_last drop_n drop_last_n split_at remove_index zip (`xs.zip(ys, with=|x, y| { .. })` combines each pair; without `with` it makes the pair) intersperse repeat range tuple_windows cartesian_product
 - `filter` and `collect_arms` also take a set, a dict (by value, keys kept) or an optional, and return the same kind.

@@ -2,7 +2,8 @@
 # substring, a `char` as a single character, and a `char?` as its character
 # when `some` — a `none` needle is nothing to find, so it's `false`.
 
-import { contains, logical_not as !, rope_str } from builtins;
+import { logical_not as !, rope_str } from builtins;
+import { contains } from lists;
 
 fn first_char(s: str) -> char? { s[0] }.test({
     // Char needle.

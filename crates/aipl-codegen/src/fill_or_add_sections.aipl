@@ -1,19 +1,16 @@
 import {
     equal as ==,
-    extend,
     get,
-    is_empty,
-    len,
     less_than as <,
     logical_and as &&,
     logical_or as ||,
-    map,
     remove_key,
     value_or,
     wrapping_add as +,
 } from builtins;
 import { parse_test_section_header } from "./parse_test_section_header.aipl";
 import { trim_end_while } from "./trim_end_while.aipl";
+import { extend, is_empty, len, map } from lists;
 
 # The state threaded through the line walk: the rewritten file so far, whether
 # the current line is inside an old body being dropped, and the fills that

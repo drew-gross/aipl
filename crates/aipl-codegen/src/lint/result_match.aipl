@@ -3,18 +3,12 @@
 # straight back from one that rebuilds it.
 
 import {
-    collect_some,
     equal as ==,
-    first,
-    is_empty,
     is_some_and,
     is_true,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
-    only,
-    sort_by,
     value_or,
 } from builtins;
 import { Callee, Ok } from "../builtin_table.aipl";
@@ -23,6 +17,7 @@ import { ParseFailure } from "../grammar_aipl.aipl";
 import { Ctor } from "../pat.aipl";
 import { lint_function_messages, lint_message } from "./lint_hit.aipl";
 import { names_case, payload_binders } from "./option_match.aipl";
+import { collect_some, first, is_empty, map, only, sort_by } from lists;
 
 # A `match` of exactly an `ok(ok_binder)` arm and an `err(err_binder)` arm, in either
 # order: the value matched, and each arm's binder and body.

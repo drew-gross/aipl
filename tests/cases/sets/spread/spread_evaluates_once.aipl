@@ -2,7 +2,8 @@
 # once: the operands in the order they are written, then the plain elements. The `print`s
 # pin it down, not a repeat of any of them.
 
-import { equal as ==, len, print } from builtins;
+import { equal as ==, print } from builtins;
+import { len } from lists;
 
 fn a() !prints -> #{i64} {
     print("a");

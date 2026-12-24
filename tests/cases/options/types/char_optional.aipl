@@ -1,4 +1,5 @@
-import { equal as ==, map, value_or } from builtins;
+import { equal as ==, value_or } from builtins;
+import { map } from lists;
 
 fn code(c: char?) -> i64 { c.map(|v| if (v == 'A') { 65 } else { 0 }).value_or(0) }.test({
     assert(code(some('A')) == 65);

@@ -3,7 +3,8 @@
 # `o.value_or_eval(|| ..)` resolves through the ordinary generic machinery — the
 # in-file name `value_or_eval` is only for this file's own tests.
 
-import { equal as ==, print, push, wrapping_add as + } from builtins;
+import { equal as ==, print, wrapping_add as + } from builtins;
+import { push } from lists;
 
 # The optional's payload when it has one, otherwise what `fallback` returns. Unlike `value_or`'s
 # default, `fallback` runs only when the optional is empty.

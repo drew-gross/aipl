@@ -2,21 +2,17 @@
 # to the whole field.
 
 import {
-    count_if,
-    distinct,
     equal as ==,
-    filter,
     float_div as /,
     float_mul as *,
     less_than as <,
-    map,
     render,
     to_float,
-    try_map,
 } from builtins;
 import { Identifier, Meta, Other, archetype_of, label } from "./archetypes.aipl";
 import { Counted, ranked } from "./counted.aipl";
 import { Card, Deck } from "./metagame.aipl";
+import { count_if, distinct, filter, map, try_map } from lists;
 
 # The decks of each archetype, most decks first, then the decks that are none of `identifiers`
 # as one `Other` row at the end, whatever its count (and not at all when there are none).

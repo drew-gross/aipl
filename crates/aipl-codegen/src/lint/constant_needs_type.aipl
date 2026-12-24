@@ -13,10 +13,11 @@
 #
 # The hit cannot be squelched: a constant that is computed and has no type has nothing to return.
 
-import { equal as ==, is_empty, len, logical_or as ||, not_equal as != } from builtins;
+import { equal as ==, logical_or as ||, not_equal as != } from builtins;
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { ConstDecl, is_const_literal } from "../item.aipl";
 import { LintHit, OfConstant, lint_message, lint_program_hits, shown } from "./lint_hit.aipl";
+import { is_empty, len } from lists;
 
 # The hit for the constant `self` when its value is computed and it has no declared type, at the
 # value.

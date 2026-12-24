@@ -3,7 +3,8 @@
 # not code points, for multibyte UTF-8. Callable free (`len(s)`) or as a method
 # (`s.len()`); a `str` has no stored length field, so it's computed.
 
-import { equal as ==, is_empty, len } from builtins;
+import { equal as == } from builtins;
+import { is_empty, len } from lists;
 
 fn byte_count(s: str) -> u64 { s.len() }.test({
     assert("".is_empty());

@@ -12,7 +12,8 @@
 # arrays it is given; its parameters need no types of their own. The body is a loop, so a
 # call with a lambda `with` is specialized for it like any function that takes one.
 
-import { equal as ==, is_empty, push, wrapping_add as +, wrapping_mul as * } from builtins;
+import { equal as ==, wrapping_add as +, wrapping_mul as * } from builtins;
+import { is_empty, push } from lists;
 
 # The elements of both arrays combined pairwise by `with`, stopping at the shorter one:
 # `[1, 2, 3].zip(["a", "b"])` is `[(1, "a"), (2, "b")]`, and

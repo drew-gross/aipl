@@ -3,7 +3,8 @@
 # like any other value — so what a payload may be is just "a type that is valid
 # on its own". The cases below are the ones that used to be rejected.
 
-import { equal as ==, get, len, print, to_str, wrapping_add as + } from builtins;
+import { equal as ==, get, print, to_str, wrapping_add as + } from builtins;
+import { len } from lists;
 
 struct Point { x: i64, y: i64 }
 

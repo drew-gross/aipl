@@ -17,7 +17,8 @@
 # `range().map` cannot express on its own. One site does not pay for a lint that
 # would have to tell those apart.
 
-import { Span, equal as ==, len, map } from builtins;
+import { Span, equal as == } from builtins;
+import { len, map } from lists;
 
 # Every index of `self`, as the `Span` `0..self.len()` — the half-open range its
 # elements sit in, empty for an empty receiver.

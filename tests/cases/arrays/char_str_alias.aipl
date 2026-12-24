@@ -2,7 +2,8 @@
 # byte, exactly like a `str`'s content), so they're mutually usable wherever
 # the other is expected, and compare/hash equal when their bytes match.
 
-import { equal as ==, hash, len, print, reverse, to_str } from builtins;
+import { equal as ==, hash, print, to_str } from builtins;
+import { len, reverse } from lists;
 
 fn takes_str(s: str) -> u64 { s.len() }
 

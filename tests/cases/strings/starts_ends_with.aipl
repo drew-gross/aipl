@@ -12,13 +12,8 @@
 # slice — the answer the fusion pass rewrites that shape into (see
 # `cases/optimizations/slice_starts_with_fusion`), and callable directly.
 
-import {
-    ends_with,
-    logical_and as &&,
-    logical_not as !,
-    starts_with,
-    starts_with_at,
-} from builtins;
+import { logical_and as &&, logical_not as ! } from builtins;
+import { ends_with, starts_with, starts_with_at } from lists;
 
 fn is_dotfile(name: str) -> bool { name.starts_with('.') && !name.ends_with('/') }.test({
     assert("hello".starts_with("he")); // common prefix

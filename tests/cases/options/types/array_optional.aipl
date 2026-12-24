@@ -2,7 +2,8 @@
 # 8-byte heap pointer that fits the optional slot. The `some` arm owns the
 # array; the `none` arm falls back to an empty one.
 
-import { equal as ==, len, value_or, wrapping_add as + } from builtins;
+import { equal as ==, value_or, wrapping_add as + } from builtins;
+import { len } from lists;
 
 fn pick(b: bool) -> str[]? { if (b) { some(["x", "y", "z"]) } else { none } }.test({
     let present = pick(true).value_or([]);

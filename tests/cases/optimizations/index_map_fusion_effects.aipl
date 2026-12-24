@@ -22,7 +22,8 @@
 # pins is the answer, not the path — the guard stays because soundness should
 # not depend on an earlier pass happening to run first.
 
-import { equal as ==, len, map, print, value_or, wrapping_mul as * } from builtins;
+import { equal as ==, print, value_or, wrapping_mul as * } from builtins;
+import { len, map } from lists;
 
 fn noisy_source() !prints -> i64[] {
     print("source");

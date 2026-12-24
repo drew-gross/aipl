@@ -4,17 +4,12 @@
 
 import {
     Span,
-    any,
-    collect_some,
     equal as ==,
     is_case,
     is_err_and,
-    is_nonempty,
     logical_and as &&,
     logical_not as !,
-    push,
     same_case,
-    try_map,
     value_or_err,
 } from builtins;
 import { ParseError } from "../../aipl-mono/src/builtin_grammar.aipl";
@@ -42,6 +37,7 @@ import {
 } from "./expr.aipl";
 import { Ctor } from "./pat.aipl";
 import { Asc, Desc, SetOrder, Unordered } from "./ty.aipl";
+import { any, collect_some, is_nonempty, push, try_map } from lists;
 
 # One entry of a `#{ .. }` literal, before it is known whether the literal is a
 # set or a dict. Every entry has to be one or the other consistently, and the

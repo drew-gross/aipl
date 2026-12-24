@@ -24,45 +24,22 @@
 
 import {
     Span,
-    any,
-    collect_arms,
-    collect_some,
-    contains,
     contains_key,
-    count_if,
-    drop_last,
-    ends_with,
     equal as ==,
-    extend,
-    filter,
-    find_if,
-    first,
-    gather_duplicates,
     get,
     greater_than_or_equal as >=,
     hash,
     insert_key,
-    is_empty,
-    is_nonempty,
     is_some,
-    join,
-    last,
-    len,
     less_than_or_equal as <=,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     map_err,
     not_equal as !=,
-    partition_arms,
-    push,
     read_file_to_string,
-    reverse,
     saturating_remainder as %,
     split,
-    starts_with,
-    to_dict,
     value_or,
     value_or_err,
     value_or_eval,
@@ -118,6 +95,31 @@ import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { parse_test_section_header } from "./parse_test_section_header.aipl";
 import { Named, OfBuiltin, OfOperator, Resolve, Target, rewrite_item } from "./rewrite.aipl";
 import { split_test_sections } from "./split_test_sections.aipl";
+import {
+    any,
+    collect_arms,
+    collect_some,
+    contains,
+    count_if,
+    drop_last,
+    ends_with,
+    extend,
+    filter,
+    find_if,
+    first,
+    gather_duplicates,
+    is_empty,
+    is_nonempty,
+    join,
+    last,
+    len,
+    map,
+    partition_arms,
+    push,
+    reverse,
+    starts_with,
+    to_dict,
+} from lists;
 import { has, insert, set_map, to_set, union } from sets;
 
 # Where a file waiting to be loaded was asked for.
@@ -544,7 +546,7 @@ pub fn load_files(
         // The builtins a file reaches are loaded after it, as builtins, from the table: this shim
         // refuses every read.
         let reached = load_files(
-            [Text("./main.aipl", "import { first } from builtins; fn g() { [1].first(); }")],
+            [Text("./main.aipl", "import { first } from lists; fn g() { [1].first(); }")],
             "./main.aipl",
             none,
             "./builtins",
@@ -1353,12 +1355,12 @@ fn builtin_target(
     fn target(library: str, name: str, local: str) -> Target!str {
         builtin_target(library, name, local, false, #{}, "/b")
     }
-    assert(target("builtins", "len", "len")? == OfBuiltin(Len));
+    assert(target("lists", "len", "len")? == OfBuiltin(Len));
     assert(target("builtins", "equal", "==")? == OfOperator("equal"));
     assert(target("builtins", "Span", "Span")? == Named("__builtin_Span"));
     assert(target("network", "HttpHeader", "HttpHeader")? == Named("__builtin_HttpHeader"));
     assert(target("sets", "len", "len") == err(
-        "\"len\" is not in the sets library; import it from builtins: `import { len } from builtins;`",
+        "\"len\" is not in the sets library; import it from lists: `import { len } from lists;`",
     ));
     assert(target("builtins", "nothing", "nothing") == err(`"nothing" is not a builtin`));
     assert(target("builtins", "wrapping_add", "-") == err(

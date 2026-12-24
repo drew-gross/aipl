@@ -8,7 +8,8 @@
 # order, and the result is no longer than the receiver. A loop that pushes only
 # when `if (let some(v) = f(x))` matches is this, written the long way.
 
-import { equal as ==, int_parse, is_empty, push } from builtins;
+import { equal as ==, int_parse } from builtins;
+import { is_empty, push } from lists;
 
 # The values inside the `some` elements of `self`, in order; the `none`s are dropped.
 pub fn collect_some<T: any>(self: T?[]) -> T[] {

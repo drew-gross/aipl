@@ -20,23 +20,13 @@
 
 import {
     as_case,
-    collect_arms,
-    collect_some,
     equal as ==,
-    filter,
-    find_if,
-    first,
     get,
     insert_key,
-    is_empty,
-    join,
-    len,
     logical_or as ||,
     map_err,
-    map_to_dict,
     narrow,
     not_equal as !=,
-    push,
     remove_key,
     value_or,
 } from builtins;
@@ -75,6 +65,18 @@ import {
 import { Refusal } from "./keyword_calls.aipl";
 import { I64 } from "./prim.aipl";
 import { Generic, Primitive, SuperType } from "./ty.aipl";
+import {
+    collect_arms,
+    collect_some,
+    filter,
+    find_if,
+    first,
+    is_empty,
+    join,
+    len,
+    map_to_dict,
+    push,
+} from lists;
 
 # What the program declares that an expected type can be read from: each function's parameter types
 # in order, and each struct that is not generic's fields.

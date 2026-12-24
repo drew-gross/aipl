@@ -4,12 +4,11 @@
 import {
     equal as ==,
     greater_than as >,
-    is_empty,
     less_than as <,
     logical_and as &&,
     logical_or as ||,
-    sort_by,
 } from builtins;
+import { is_empty, sort_by } from lists;
 
 # `name` and its `count`.
 pub struct Counted { name: str, count: u64 }

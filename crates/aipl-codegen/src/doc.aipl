@@ -15,20 +15,12 @@
 
 import {
     Right,
-    any,
-    contains,
     equal as ==,
-    fold,
     greater_than as >,
-    is_nonempty,
     is_space,
-    join,
-    len,
     less_than as <,
     logical_and as &&,
     logical_not as !,
-    push,
-    repeat,
     saturating_sub as -,
     split,
     value_or,
@@ -38,6 +30,7 @@ import {
 } from builtins;
 import { reindent_block } from "./reindent_block.aipl";
 import { trim_end_while } from "./trim_end_while.aipl";
+import { any, contains, fold, is_nonempty, join, len, push, repeat } from lists;
 
 // Number of spaces per indentation level.
 // (`INDENT` in the Rust `doc.rs`; inlined as the literal 4 below since AIPL has

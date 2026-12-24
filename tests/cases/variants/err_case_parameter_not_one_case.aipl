@@ -1,6 +1,7 @@
 # The case written for a `Case<T>` parameter has to be one case of a variant.
 
-import { case_of, equal as ==, filter } from builtins;
+import { case_of, equal as == } from builtins;
+import { filter } from lists;
 
 variant Shape = Circle(r: i64) | Square(side: i64) | Dot
 
@@ -11,7 +12,7 @@ pub fn of_kind(self: Shape[], arm: Case<Shape>) -> Shape[] {
 pub fn all_of(shapes: Shape[]) -> Shape[] { shapes.of_kind::<Shape>() }
 --- check --compile ---
 error: of_kind takes one case of a variant as its type argument, as in `of_kind::<Circle>(..)`
-  --> ./tests/cases/variants/err_case_parameter_not_one_case.aipl:11:45
+  --> ./tests/cases/variants/err_case_parameter_not_one_case.aipl:12:45
    |
-11 | pub fn all_of(shapes: Shape[]) -> Shape[] { shapes.of_kind::<Shape>() }
+12 | pub fn all_of(shapes: Shape[]) -> Shape[] { shapes.of_kind::<Shape>() }
    |                                             ^^^^^^^^^^^^^^^^^^^^^^^^^

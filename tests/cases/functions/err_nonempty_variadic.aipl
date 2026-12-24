@@ -2,7 +2,8 @@
 # array (whatever its value), the empty literal — on a concrete and on a
 # generic signature.
 
-import { filter, greater_than as >, len, wrapping_add as + } from builtins;
+import { greater_than as >, wrapping_add as + } from builtins;
+import { filter, len } from lists;
 
 fn count(self: i64+) -> u64 { self.len() }
 
@@ -21,37 +22,37 @@ fn generic_optional() -> u64 { total([1], none) }
 fn generic_plain_array(xs: i64[]) -> u64 { total([1], xs) }
 --- check --compile ---
 error: fn "count" arg 0: variadic parameter expects i64[] without [] or i64 — at least one element, so no optional and no array that may be empty, got i64?
-  --> ./tests/cases/functions/err_nonempty_variadic.aipl:11:30
+  --> ./tests/cases/functions/err_nonempty_variadic.aipl:12:30
    |
-11 | fn optional() -> u64 { count(some(1)) }
+12 | fn optional() -> u64 { count(some(1)) }
    |                              ^^^^^^^
 
 error: fn "count" arg 0: variadic parameter expects i64[] without [] or i64 — at least one element, so no optional and no array that may be empty, got i64[]
-  --> ./tests/cases/functions/err_nonempty_variadic.aipl:13:42
+  --> ./tests/cases/functions/err_nonempty_variadic.aipl:14:42
    |
-13 | fn plain_array(xs: i64[]) -> u64 { count(xs) }
+14 | fn plain_array(xs: i64[]) -> u64 { count(xs) }
    |                                          ^^
 
 error: fn "count" arg 0: variadic parameter expects i64[] without [] or i64 — at least one element, so no optional and no array that may be empty, got i64[]
-  --> ./tests/cases/functions/err_nonempty_variadic.aipl:15:34
+  --> ./tests/cases/functions/err_nonempty_variadic.aipl:16:34
    |
-15 | fn plain_result() -> u64 { count([1, 2].filter(|x| x > 5)) }
+16 | fn plain_result() -> u64 { count([1, 2].filter(|x| x > 5)) }
    |                                  ^^^^^^^^^^^^^^^^^^^^^^^^
 
 error: fn "count" arg 0: variadic parameter expects i64[] without [] or i64 — at least one element, so no optional and no array that may be empty, got i64[]
-  --> ./tests/cases/functions/err_nonempty_variadic.aipl:17:35
+  --> ./tests/cases/functions/err_nonempty_variadic.aipl:18:35
    |
-17 | fn empty_literal() -> u64 { count([]) }
+18 | fn empty_literal() -> u64 { count([]) }
    |                                   ^^
 
 error: fn "total" arg 1: variadic parameter expects i64[] without [] or i64 — at least one element, so no optional and no array that may be empty, got i64?
-  --> ./tests/cases/functions/err_nonempty_variadic.aipl:19:43
+  --> ./tests/cases/functions/err_nonempty_variadic.aipl:20:43
    |
-19 | fn generic_optional() -> u64 { total([1], none) }
+20 | fn generic_optional() -> u64 { total([1], none) }
    |                                           ^^^^
 
 error: fn "total" arg 1: variadic parameter expects i64[] without [] or i64 — at least one element, so no optional and no array that may be empty, got i64[]
-  --> ./tests/cases/functions/err_nonempty_variadic.aipl:21:55
+  --> ./tests/cases/functions/err_nonempty_variadic.aipl:22:55
    |
-21 | fn generic_plain_array(xs: i64[]) -> u64 { total([1], xs) }
+22 | fn generic_plain_array(xs: i64[]) -> u64 { total([1], xs) }
    |                                                       ^^

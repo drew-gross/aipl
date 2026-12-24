@@ -1,16 +1,8 @@
 # `filter` over a set, a dict and an optional: the result is the receiver's type, with the values
 # the predicate holds for.
 
-import {
-    equal as ==,
-    extend,
-    filter,
-    greater_than as >,
-    heap_str,
-    len,
-    logical_not as !,
-    push,
-} from builtins;
+import { equal as ==, greater_than as >, heap_str, logical_not as ! } from builtins;
+import { extend, filter, len, push } from lists;
 import { to_array } from sets;
 
 fn long(self: str) -> bool { self.len() > 3 }.test({

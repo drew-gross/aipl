@@ -4,7 +4,8 @@
 # through the ordinary generic machinery — the in-file name `union_all` is only
 # for this file's own tests, which read exactly like user code.
 
-import { equal as ==, filter, greater_than as >, len } from builtins;
+import { equal as ==, greater_than as > } from builtins;
+import { filter, len } from lists;
 import { union } from sets;
 
 # Every element of every set in `self`, collected into one set — `union` folded

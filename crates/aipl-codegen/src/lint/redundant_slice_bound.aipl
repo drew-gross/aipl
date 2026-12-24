@@ -21,11 +21,12 @@
 # receiver and the `len` argument must be the same expression, so aliases or computed receivers
 # that merely happen to be equal at runtime are not "redundant_slice_bound".
 
-import { equal as ==, is_empty, logical_and as &&, value_or } from builtins;
+import { equal as ==, logical_and as &&, value_or } from builtins;
 import { Slice } from "../expr.aipl";
 import { lint_with_messages, lint_with_unfilled } from "./lint.aipl";
 import { LintHit, lint_message } from "./lint_hit.aipl";
 import { is_len_of, is_zero } from "./slice_bounds.aipl";
+import { is_empty } from lists;
 
 # The hit for the slice `self`, when one of its bounds says what leaving it out would.
 pub fn redundant_slice_bound(self: Slice(receiver, start, end)) -> LintHit? {

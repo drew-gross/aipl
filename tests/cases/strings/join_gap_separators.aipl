@@ -4,7 +4,8 @@
 # `sep` to appear in, so `"a, b, or c"` and `"a or b"` have to name their gaps
 # apart. Both default to `sep`, so an ordinary join is unaffected.
 
-import { equal as ==, join, print, to_str } from builtins;
+import { equal as ==, print, to_str } from builtins;
+import { join } from lists;
 
 fn oxford(items: str[]) -> str { items.join(sep=", ", final_sep=", or ", only_sep=" or ") }.test({
     assert(oxford([]) == "");

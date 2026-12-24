@@ -1016,7 +1016,7 @@ fn helper(n: i64) !prints -> i64 {
     #[test]
     fn an_aipl_implemented_builtin_is_read_from_its_own_file() {
         hosted();
-        let first = builtin("builtins", "first").expect("`first` is a builtin");
+        let first = builtin("lists", "first").expect("`first` is a builtin");
         let (path, source) = first.file.expect("`first` is written in AIPL");
         assert!(path.ends_with("builtin_first.aipl"), "{path:?}");
         assert_eq!(first.symbol.detail, "pub fn first<T: any>(self: T[]) -> T?");
@@ -1058,7 +1058,7 @@ fn helper(n: i64) !prints -> i64 {
     #[test]
     fn a_builtin_the_compiler_expands_has_a_signature_and_no_place() {
         hosted();
-        let len = builtin("builtins", "len").expect("`len` is a builtin");
+        let len = builtin("lists", "len").expect("`len` is a builtin");
         assert_eq!(len.file, None);
         assert_eq!(len.symbol.detail, "fn len<T: any>(self: T[]) -> u64");
         assert!(len.symbol.doc.is_some());

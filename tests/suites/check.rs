@@ -279,7 +279,7 @@ fn one_files_cached_constants_do_not_reach_the_next() {
         &[
             (
                 "a.aipl",
-                "import { equal as ==, push, write_string_to_file } from builtins;\n\n\
+                "import { equal as ==, write_string_to_file } from builtins;\nimport { push } from lists;\n\n\
                  fn save() !write_files -> !Error { write_string_to_file(\"x\", \"y\") }.test({\n    \
                  mut written: str[] = [];\n    \
                  shim write_files {\n        write_string_to_file = |path, contents| {\n            \
@@ -1018,7 +1018,7 @@ handoff-fill: section\tsections_exit_wrong.aipl\texit code
 
 #[test]
 fn a_cli_section_is_what_main_receives() {
-    let src = "import { len, print, to_str } from builtins;\n\n\
+    let src = "import { print, to_str } from builtins;\nimport { len } from lists;\n\n\
                fn main(args: str[]) !prints {\n    print(to_str(len(args)));\n}\n\
                --- cli ---\none\ntwo\n--- stdout ---\n2\n";
     let (stdout, stderr, code) = check_here("sections_cli", src);
@@ -1487,7 +1487,7 @@ fn a_report_is_of_the_run_the_cli_section_asks_for() {
     // The arguments come from `--- cli ---`, so this is a report of a run with two:
     // the array of them is what the program allocates, and the whole of what `check`
     // says about the mismatched section is the report that would have matched.
-    let src = "import { len, print, to_str } from builtins;\n\n\
+    let src = "import { print, to_str } from builtins;\nimport { len } from lists;\n\n\
                fn main(args: str[]) !prints {\n    print(to_str(len(args)));\n}\n\
                --- cli ---\none\ntwo\n--- stdout ---\n2\n--- report ---\n?\n";
     let (stdout, stderr, code) = check_here("sections_report_cli", src);
@@ -1648,7 +1648,7 @@ test memory leak in tests ... FAIL
 /// to freeing what it allocates.
 #[test]
 fn the_leak_gate_holds_a_main_that_check_runs_and_leaves_a_plain_one_alone() {
-    let recorded = "import { len, print, to_str } from builtins;\n\n\
+    let recorded = "import { print, to_str } from builtins;\nimport { len } from lists;\n\n\
                     fn main() !prints {\n    print(to_str([1, 2, 3].len()));\n}\n--- stdout ---\n3\n";
     assert_eq!(
         check_leaking("leak_gate_main", recorded, true),
@@ -1665,7 +1665,7 @@ test memory leak in main ... FAIL
         )
     );
     // The same program with nothing recorded is never run, so there is nothing to hold.
-    let plain = "import { len, print, to_str } from builtins;\n\n\
+    let plain = "import { print, to_str } from builtins;\nimport { len } from lists;\n\n\
                  fn main() !prints {\n    print(to_str([1, 2, 3].len()));\n}\n";
     assert_eq!(
         check_leaking("leak_gate_plain", plain, true),
@@ -2024,8 +2024,8 @@ hi
 
 #[test]
 fn fix_drops_the_imports_nothing_references() {
-    // `map` is a name of a list that keeps others, and `to_set` is a whole import.
-    let src = "import { map, print } from builtins;\nimport { to_set } from sets;\n\
+    // `trim` is a name of a list that keeps others, and `to_set` is a whole import.
+    let src = "import { trim, print } from builtins;\nimport { to_set } from sets;\n\
                fn main() !prints { print(\"hi\"); }\n--- stdout ---\nhi\n";
     let (stdout, stderr, code) =
         check_tree("fix_imports", &[("a.aipl", src)], &["--fix", "a.aipl"]);
@@ -2037,6 +2037,27 @@ fn fix_drops_the_imports_nothing_references() {
     assert_eq!(
         tree_file("fix_imports", "a.aipl"),
         "import { print } from builtins;\n\nfn main() !prints {\n    print(\"hi\");\n}\n--- stdout ---\nhi\n"
+    );
+}
+
+#[test]
+fn fix_moves_an_imported_name_to_the_library_that_holds_it() {
+    // `len` is imported from a library that does not hold it, `print` is where it belongs.
+    let src = "import { len, print } from builtins;\n\
+               fn main() !prints { print(`{[1].len()}`); }\n--- stdout ---\n1\n";
+    let (stdout, stderr, code) = check_tree(
+        "fix_moved_imports",
+        &[("a.aipl", src)],
+        &["--fix", "a.aipl"],
+    );
+    assert_eq!(
+        stdout,
+        format!("moved imports in ./a.aipl\nformatted ./a.aipl\n{NO_TESTS}")
+    );
+    assert_eq!((stderr.as_str(), code), ("", 0));
+    assert_eq!(
+        tree_file("fix_moved_imports", "a.aipl"),
+        "import { print } from builtins;\nimport { len } from lists;\n\nfn main() !prints {\n    print(`{[1].len()}`);\n}\n--- stdout ---\n1\n"
     );
 }
 

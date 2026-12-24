@@ -1,5 +1,6 @@
-import { collect_some, equal as ==, less_than as <, logical_not as !, measure } from builtins;
+import { equal as ==, less_than as <, logical_not as !, measure } from builtins;
 import { BUILTINS } from "./builtin_table.aipl";
+import { collect_some } from lists;
 import { has, to_set } from sets;
 
 # Whether `self` spells a built-in operator that must be imported to be used.

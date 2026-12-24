@@ -3,7 +3,8 @@
 # (A closure's result keeps the refinement of what it returns, which is how the `map` is clean.)
 # A `mut` array declared with the refined element type starts empty and takes clean parts.
 
-import { equal as ==, push, wrapping_add_assign as += } from builtins;
+import { equal as ==, wrapping_add_assign as += } from builtins;
+import { push } from lists;
 
 variant Shape = Dot | Blank | Circle(i64) | Group(Shape[])
 

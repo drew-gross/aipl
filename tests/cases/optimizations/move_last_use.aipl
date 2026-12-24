@@ -10,15 +10,13 @@
 
 import {
     equal as ==,
-    extend,
     greater_than as >,
-    len,
     measure,
     print,
-    push,
     wrapping_add as +,
     wrapping_add_assign as +=,
 } from builtins;
+import { extend, len, push } from lists;
 import { union } from sets;
 
 fn consume(xs: i64[]) -> u64 { xs.len() }

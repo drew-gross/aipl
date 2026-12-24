@@ -3,7 +3,8 @@
 # methods (which themselves use the `set` form internally), including inside a
 # loop, where the receiver grows in place rather than being copied per iteration.
 
-import { equal as ==, push } from builtins;
+import { equal as == } from builtins;
+import { push } from lists;
 
 fn extend2(mut self: i64[], a: i64, b: i64) {
     set self.push(a);

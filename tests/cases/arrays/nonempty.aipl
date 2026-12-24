@@ -6,17 +6,8 @@
 # with an element in it takes the refined type on sight, and
 # `ensure_nonempty` tests any other array at runtime.
 
-import {
-    ensure_nonempty,
-    equal as ==,
-    first,
-    len,
-    nonempty_first,
-    nonempty_last,
-    print,
-    to_str,
-    value_or,
-} from builtins;
+import { equal as ==, print, to_str, value_or } from builtins;
+import { ensure_nonempty, first, len, nonempty_first, nonempty_last } from lists;
 
 test({
     mut out = "";

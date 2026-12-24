@@ -1,7 +1,8 @@
 # `to_array` on a plain `#{..}` is its elements as an array, in no promised order: a test compares
 # after sorting, or by what is held. An ordered set still gives its order (`ordered.aipl`).
 
-import { equal as ==, len, sort } from builtins;
+import { equal as == } from builtins;
+import { len, sort } from lists;
 import { has, to_array, to_set } from sets;
 
 fn bytes(held: #{u8}) -> u8[] { held.to_array() }

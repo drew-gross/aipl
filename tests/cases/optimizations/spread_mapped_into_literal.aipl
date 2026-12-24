@@ -11,15 +11,12 @@
 
 import {
     equal as ==,
-    extend,
-    filter,
-    len,
     less_than as <,
     less_than_or_equal as <=,
     measure,
-    push,
     wrapping_add as +,
 } from builtins;
+import { extend, filter, len, push } from lists;
 
 fn wrap(self: str) -> str { `<{self}>` }
 

@@ -25,20 +25,7 @@
 # helper's name is not tracked, the same way a call's name resolves in the
 # loader.
 
-import {
-    Span,
-    any,
-    collect_arms,
-    collect_some,
-    equal,
-    equal as ==,
-    get,
-    is_empty,
-    join,
-    map,
-    to_dict,
-    value_or,
-} from builtins;
+import { Span, equal, equal as ==, get, value_or } from builtins;
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import {
     Expr,
@@ -79,6 +66,7 @@ import {
     WrittenItem,
     WrittenProgram,
 } from "./item.aipl";
+import { any, collect_arms, collect_some, is_empty, join, map, to_dict } from lists;
 
 # `program` with every `.test` block and its helpers, and every `.benchmark` block, moved out
 # to top-level functions of their own.

@@ -36,7 +36,8 @@
 # accumulator in a `mut` binding outside the state struct — that is now a
 # stylistic choice rather than a necessity.
 
-import { equal as ==, len, logical_not as !, print } from builtins;
+import { equal as ==, logical_not as !, print } from builtins;
+import { len } from lists;
 
 struct St { acc: str[], done: bool }
 

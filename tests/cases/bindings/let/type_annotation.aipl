@@ -21,13 +21,13 @@
 import {
     equal as ==,
     get,
-    len,
     print,
     to_str,
     value_or,
     wrapping_add as +,
     wrapping_add_assign as +=,
 } from builtins;
+import { len } from lists;
 
 struct P { x: i64, y: i64 }
 

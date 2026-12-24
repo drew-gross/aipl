@@ -15,16 +15,8 @@
 # loop never reallocates. Every pair of functions below is written to agree
 # across that split.
 
-import {
-    equal as ==,
-    filter_map,
-    is_empty,
-    len,
-    less_than_or_equal as <=,
-    to_str,
-    trim,
-    wrapping_mul as *,
-} from builtins;
+import { equal as ==, less_than_or_equal as <=, to_str, trim, wrapping_mul as * } from builtins;
+import { filter_map, is_empty, len } from lists;
 
 fn fresh(n: i64) -> i64[] { [n, n * 2, n * 3, n * 4] }
 

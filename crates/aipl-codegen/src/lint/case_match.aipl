@@ -4,17 +4,12 @@
 # advice spells.
 
 import {
-    all,
     as_case,
     equal as ==,
-    is_empty,
-    is_nonempty,
     is_some,
-    join,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     value_or,
 } from builtins;
 import {
@@ -33,6 +28,7 @@ import {
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { Ctor, Int, Nested, Pat, Wildcard, is_binder_name } from "../pat.aipl";
 import { lint_function_messages, lint_message } from "./lint_hit.aipl";
+import { all, is_empty, is_nonempty, join, map } from lists;
 import { has } from sets;
 
 # A constructor pattern for a case of a variant the program declares: its name, and

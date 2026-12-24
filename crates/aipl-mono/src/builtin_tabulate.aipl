@@ -12,20 +12,15 @@ import {
     Left,
     Right,
     equal as ==,
-    fold,
-    join,
-    len,
     less_than as <,
-    map,
     max,
     measure,
     pad,
-    repeat,
     saturating_sub as -,
     wrapping_add as +,
     wrapping_mul as *,
-    zip,
 } from builtins;
+import { fold, join, len, map, repeat, zip } from lists;
 
 # The line of `fill` over each column, joined by `+`.
 fn rule(

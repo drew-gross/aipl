@@ -13,17 +13,8 @@
 # type of their argument — `minimum` and `maximum` among them, since a reduction
 # is the one generic `reduce`.
 
-import {
-    count_if,
-    equal as ==,
-    find_if,
-    first,
-    greater_than as >,
-    last,
-    maximum,
-    minimum,
-    print,
-} from builtins;
+import { equal as ==, greater_than as >, maximum, minimum, print } from builtins;
+import { count_if, find_if, first, last } from lists;
 
 fn i8s() -> i8[] { [3, -128, 127] }
 

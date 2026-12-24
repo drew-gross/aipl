@@ -2,7 +2,8 @@
 # strings the dict must free. Keys may be any scalar/str. Exercises the
 # per-pair drop/retain over composite values.
 
-import { equal as ==, get, heap_str, len, value_or } from builtins;
+import { equal as ==, get, heap_str, value_or } from builtins;
+import { len } from lists;
 
 struct Point { x: i64, y: i64 }
 

@@ -5,7 +5,8 @@
 # reused array's surplus elements are dropped and its length truncated, so the
 # balanced allocation counters below double as a leak check.
 
-import { equal as ==, map, print, to_str, wrapping_add as +, zip } from builtins;
+import { equal as ==, print, to_str, wrapping_add as + } from builtins;
+import { map, zip } from lists;
 
 fn show(label: str, xs: i64[]) !prints {
     print(label);

@@ -4,7 +4,8 @@
 # expression-only arm could never make, and the reason the printer in
 # `doc.aipl` used to thread its loop state through a returned struct.
 
-import { equal as ==, print, push, to_str, wrapping_increment as ++ } from builtins;
+import { equal as ==, print, to_str, wrapping_increment as ++ } from builtins;
+import { push } from lists;
 
 variant Ev = Tick | Tock | Reset(u64)
 

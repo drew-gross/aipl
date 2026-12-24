@@ -19,11 +19,12 @@
 #
 # The hit points at the seed.
 
-import { equal as ==, extend, filter, is_empty, join, map, to_str } from builtins;
+import { equal as ==, to_str } from builtins;
 import { Extend, Join } from "../builtin_table.aipl";
 import { Function } from "../item.aipl";
 import { accumulations, element_stages, filled_hit, is_advisable } from "./accumulation.aipl";
 import { LintHit, lint_function_unfilled, shown } from "./lint_hit.aipl";
+import { extend, filter, is_empty, join, map } from lists;
 
 # A hit for each array the program seeds empty and fills with a loop of `extend`s.
 pub fn extend_loop_map_join(Function { body }) -> LintHit[] {

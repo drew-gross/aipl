@@ -6,16 +6,14 @@
 import {
     Measurement,
     equal as ==,
-    first,
     get,
     insert_key,
-    is_nonempty,
     is_some_and,
-    len,
     logical_not as !,
     measure,
     value_or,
 } from builtins;
+import { first, is_nonempty, len } from lists;
 
 struct Entry { name: str, tags: str[] }
 

@@ -12,17 +12,14 @@
 
 import {
     equal as ==,
-    filter,
     greater_than as >,
-    is_empty,
-    len,
     logical_not as !,
-    map,
     measure,
     print,
     to_str,
     wrapping_add as +,
 } from builtins;
+import { filter, is_empty, len, map } from lists;
 
 test({
     mut out = "";

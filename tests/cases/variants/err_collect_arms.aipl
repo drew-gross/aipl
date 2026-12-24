@@ -2,7 +2,8 @@
 # so the result admits only that arm, and the argument has to be a constructor
 # name rather than a `Case<..>` held in a variable.
 
-import { collect_arms, print } from builtins;
+import { print } from builtins;
+import { collect_arms } from lists;
 
 variant Shape = Circle(i64) | Square(i64) | Dot
 
@@ -23,13 +24,13 @@ fn held_case(shapes: Shape[]) {
 }
 --- check --compile ---
 error: Shape has no constructor "Square"
-  --> ./tests/cases/variants/err_collect_arms.aipl:14:13
+  --> ./tests/cases/variants/err_collect_arms.aipl:15:13
    |
-14 |             Square(w) => w,
+15 |             Square(w) => w,
    |             ^^^^^^^^^
 
 error: fn "print" has effect "!prints" but the calling function does not declare it
-  --> ./tests/cases/variants/err_collect_arms.aipl:22:5
+  --> ./tests/cases/variants/err_collect_arms.aipl:23:5
    |
-22 |     print(`{shapes.collect_arms(held)}`);
+23 |     print(`{shapes.collect_arms(held)}`);
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

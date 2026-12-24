@@ -12,12 +12,12 @@ import {
     Measurement,
     equal,
     equal as ==,
-    map,
     measure,
     to_str,
     wrapping_add as +,
     wrapping_mul as *,
 } from builtins;
+import { map } from lists;
 
 fn doubled(xs: i64[]) -> i64[] { xs.map(|x| x * 2) }.test({
     // T == U (i64): mapped in place.

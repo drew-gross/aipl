@@ -20,15 +20,11 @@
 # and is every path's value; a path that was a `continue` is that `0` too.
 
 import {
-    any,
-    collect_some,
     equal as ==,
     greater_than as >,
-    len,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
     value_or,
     wrapping_add as +,
@@ -63,6 +59,7 @@ import {
 } from "./expr.aipl";
 import { names_in } from "./item.aipl";
 import { pat_bindings } from "./pat.aipl";
+import { any, collect_some, len, map } from lists;
 import { has } from sets;
 
 # `self`, a loop body, with its `continue`s moved out, or as it is when they cannot be.

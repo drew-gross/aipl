@@ -1,6 +1,6 @@
 # A set is not an array: a declared function's array parameter does not take one.
 
-import { len } from builtins;
+import { len } from lists;
 
 fn size(xs: i64[]) -> u64 { xs.len() }
 

@@ -5,8 +5,9 @@
 # fully dedented (its common indent is 0): it *adds* `target` spaces, it does not
 # rebase an existing indent — `reindent_block` dedents first (via `dedent`).
 
-import { equal as ==, is_all_whitespace, join, map, repeat } from builtins;
+import { equal as ==, is_all_whitespace } from builtins;
 import { lines } from "./lines.aipl";
+import { join, map, repeat } from lists;
 
 # Indents every non-blank line of `self` by `target` spaces, keeping each line's
 # own relative indentation; blank (empty or all-whitespace) lines are emitted

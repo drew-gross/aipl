@@ -1,6 +1,7 @@
 # A dict field's `#{}` default fills in when a construction omits the field.
 
-import { equal as ==, get, insert_key, is_empty } from builtins;
+import { equal as ==, get, insert_key } from builtins;
+import { is_empty } from lists;
 
 struct Table { rows: #{str: i64} = #{}, name: str }
 

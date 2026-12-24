@@ -2420,6 +2420,7 @@ pub const DOGFOOD_ENTRIES: &[&str] = &[
     "test_fn_name",
     "format_source",
     "without_unused_imports",
+    "with_imports_moved",
 ];
 
 /// Where the checked-in dogfood IR for the whole of [`DOGFOOD_SOURCE_FILES`]/
@@ -2929,6 +2930,21 @@ pub fn without_unused_imports(src: &str) -> String {
             match comp.call_values("without_unused_imports", &[FfiValue::Str(src.to_string())]) {
                 Ok(FfiValue::Str(out)) => out,
                 other => panic!("dogfooded without_unused_imports() call: {other:?}"),
+            }
+        })
+    })
+}
+
+/// `src` with each imported name that a library other than the one it is imported from holds moved
+/// to an import from that library — the dogfooded `with_imports_moved` (`fix_imports.aipl`) via
+/// the FFI. A source that does not parse is returned unchanged. No native fallback; panics if the
+/// engine can't be built or called.
+pub fn with_imports_moved(src: &str) -> String {
+    stacker::maybe_grow(PARSE_RED_ZONE, PARSE_SEGMENT, || {
+        DOGFOOD_ENGINE.with(|comp| {
+            match comp.call_values("with_imports_moved", &[FfiValue::Str(src.to_string())]) {
+                Ok(FfiValue::Str(out)) => out,
+                other => panic!("dogfooded with_imports_moved() call: {other:?}"),
             }
         })
     })

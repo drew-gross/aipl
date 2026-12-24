@@ -2,7 +2,8 @@
 # plain array (which may be empty, whatever its value), a function's plain
 # result, and a `without []` on something that is not an array at all.
 
-import { filter, greater_than as >, nonempty_first, nonempty_last } from builtins;
+import { greater_than as > } from builtins;
+import { filter, nonempty_first, nonempty_last } from lists;
 
 fn empty_literal() -> i64 {
     let xs: i64[] without [] = [];
@@ -22,25 +23,25 @@ fn not_an_array() -> i64 {
 }
 --- check --compile ---
 error: binding "xs" is declared i64[] without [], but its value is i64[]: nothing shows it is not []
- --> ./tests/cases/arrays/err_nonempty.aipl:8:32
+ --> ./tests/cases/arrays/err_nonempty.aipl:9:32
   |
-8 |     let xs: i64[] without [] = [];
+9 |     let xs: i64[] without [] = [];
   |                                ^^
 
 error: fn "nonempty_first" arg 0: expected i64[] without [], got i64[]: nothing shows it is not []
-  --> ./tests/cases/arrays/err_nonempty.aipl:12:36
+  --> ./tests/cases/arrays/err_nonempty.aipl:13:36
    |
-12 | fn plain_array(xs: i64[]) -> i64 { xs.nonempty_first() }
+13 | fn plain_array(xs: i64[]) -> i64 { xs.nonempty_first() }
    |                                    ^^
 
 error: binding "xs" is declared i64[] without [], but its value is i64[]: nothing shows it is not []
-  --> ./tests/cases/arrays/err_nonempty.aipl:15:32
+  --> ./tests/cases/arrays/err_nonempty.aipl:16:32
    |
-15 |     let xs: i64[] without [] = [1, 2].filter(|x| x > 5);
+16 |     let xs: i64[] without [] = [1, 2].filter(|x| x > 5);
    |                                ^^^^^^^^^^^^^^^^^^^^^^^^
 
 error: fn "not_an_array": `without []` excludes the empty array, and i64 is not an array type
-  --> ./tests/cases/arrays/err_nonempty.aipl:20:29
+  --> ./tests/cases/arrays/err_nonempty.aipl:21:29
    |
-20 |     let n: i64 without [] = 5;
+21 |     let n: i64 without [] = 5;
    |                             ^

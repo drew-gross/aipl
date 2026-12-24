@@ -11,7 +11,8 @@
 # constructor and nothing under it, so the specific messages the later passes
 # give for nested shapes — `join`'s "an array of arrays" — still get their say.
 
-import { len, map, print, to_str, wrapping_add as +, zip } from builtins;
+import { print, to_str, wrapping_add as + } from builtins;
+import { len, map, zip } from lists;
 
 struct P { x: i64 }
 
@@ -43,31 +44,31 @@ fn subject() !prints {
 }
 --- check --compile ---
 error: fn "map" arg 0: expected _[], got i64
-  --> ./tests/cases/generics/err_container_shape.aipl:23:5
+  --> ./tests/cases/generics/err_container_shape.aipl:24:5
    |
-23 |     n.map(|x| x + 1)
+24 |     n.map(|x| x + 1)
    |     ^
 
 error: fn "map" arg 0: expected _[], got P
-  --> ./tests/cases/generics/err_container_shape.aipl:28:30
+  --> ./tests/cases/generics/err_container_shape.aipl:29:30
    |
-28 | fn a_struct(p: P) -> i64[] { p.map(|x| x + 1) }
+29 | fn a_struct(p: P) -> i64[] { p.map(|x| x + 1) }
    |                              ^
 
 error: fn "map" arg 0: expected _[], got V
-  --> ./tests/cases/generics/err_container_shape.aipl:30:31
+  --> ./tests/cases/generics/err_container_shape.aipl:31:31
    |
-30 | fn a_variant(v: V) -> i64[] { v.map(|x| x + 1) }
+31 | fn a_variant(v: V) -> i64[] { v.map(|x| x + 1) }
    |                               ^
 
 error: fn "an_optional": body returns i64?, but the declared return type is i64[]
-  --> ./tests/cases/generics/err_container_shape.aipl:34:36
+  --> ./tests/cases/generics/err_container_shape.aipl:35:36
    |
-34 | fn an_optional(o: i64?) -> i64[] { o.map(|x| x + 1) }
+35 | fn an_optional(o: i64?) -> i64[] { o.map(|x| x + 1) }
    |                                    ^^^^^^^^^^^^^^^^
 
 error: fn "zip" arg 1: expected _[], got i64
-  --> ./tests/cases/generics/err_container_shape.aipl:39:41
+  --> ./tests/cases/generics/err_container_shape.aipl:40:41
    |
-39 | fn bad_arg(xs: i64[]) -> i64[] { xs.zip(5, with=|a, b| { a + b }) }
+40 | fn bad_arg(xs: i64[]) -> i64[] { xs.zip(5, with=|a, b| { a + b }) }
    |                                         ^

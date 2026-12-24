@@ -3,7 +3,8 @@
 # the element strings so nothing leaks or double-frees. `ys` snapshots `xs`
 # before pushing, so `xs` stays length 2 (value semantics).
 
-import { equal as ==, len, push, wrapping_increment as ++ } from builtins;
+import { equal as ==, wrapping_increment as ++ } from builtins;
+import { len, push } from lists;
 
 fn appended(xs: str[], s: str) -> str[] {
     mut ys = xs; #[allow]

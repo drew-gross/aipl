@@ -14,7 +14,8 @@
 # instantiates `T` at the empty literal's `__none__`, which `push` stores like any
 # other 8-byte element (see `is_storable_elem` in aipl-codegen).
 
-import { equal as ==, is_empty, less_than as <, print, push, to_str, value_or } from builtins;
+import { equal as ==, less_than as <, print, to_str, value_or } from builtins;
+import { is_empty, push } from lists;
 
 fn collect<T: any>(xs: T[]) -> T[] {
     mut out: T[] = []; #[allow]

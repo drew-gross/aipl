@@ -344,7 +344,7 @@ fn concat_arg_emits_concat_specialized_instance() {
     // `rope_str` names the representation: the argument here *is* "a concat-str",
     // so the fixture says that instead of arranging for some operation to build one.
     let comp = compile(
-        "import { len, wrapping_add as +, rope_str } from builtins;
+        "import { wrapping_add as +, rope_str } from builtins;\nimport { len } from lists;
          fn label(s: str) -> u64 { s.len() + s.len() + s.len() + s.len() + s.len() }
          fn main() -> u64 {
              label(rope_str(\"abcdefgh\", \"ijklmnop\"))

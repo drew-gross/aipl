@@ -3,7 +3,8 @@
 # call each other and themselves, and are named only inside the block: the
 # function under test, and every other function in the file, cannot see them.
 
-import { equal as ==, map, wrapping_add as + } from builtins;
+import { equal as ==, wrapping_add as + } from builtins;
+import { map } from lists;
 
 fn double(n: i64) -> i64 { n + n }.test({
     fn four() -> i64 { 4 }

@@ -9,14 +9,9 @@
 # The hit points at the first element.
 
 import {
-    all,
     as_case,
-    drop_first,
     equal as ==,
-    first,
     get,
-    is_empty,
-    len,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
@@ -26,6 +21,7 @@ import { Builtin, Join, TemplateConcat } from "../builtin_table.aipl";
 import { ArrayLit, Call, Expr, KeywordArgument, Str } from "../expr.aipl";
 import { lint_with_messages } from "./lint.aipl";
 import { LintHit, lint_message } from "./lint_hit.aipl";
+import { all, drop_first, first, is_empty, len } from lists;
 
 # Whether `self` is a string literal or a template.
 fn is_text_literal(self: Expr) -> bool {

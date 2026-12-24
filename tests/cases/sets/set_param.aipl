@@ -1,7 +1,8 @@
 # The `#{T}` set type as a parameter and return type, plus passing a set across
 # calls (exercises set ownership/refcounting).
 
-import { equal as ==, len, logical_not as ! } from builtins;
+import { equal as ==, logical_not as ! } from builtins;
+import { len } from lists;
 import { has } from sets;
 
 fn count(xs: #{i64}) -> u64 { len(xs) }.test({

@@ -8,7 +8,8 @@
 # (`Round` leaves out a second case), and a generic variant is refined per
 # argument (`Grown<T>`).
 
-import { equal as ==, map, print, to_str, wrapping_add as +, wrapping_mul as * } from builtins;
+import { equal as ==, print, to_str, wrapping_add as +, wrapping_mul as * } from builtins;
+import { map } from lists;
 
 variant Shape = Circle(i64) | Square(i64) | Dot
 

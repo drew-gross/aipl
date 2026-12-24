@@ -15,7 +15,8 @@
 # measured on `builtin_lexer.aipl`, 10 reallocations became 112 — while `push` grows
 # geometrically and needs no temporary sequence to hold the one element.
 
-import { equal as ==, is_empty, push } from builtins;
+import { equal as == } from builtins;
+import { is_empty, push } from lists;
 
 # Append what `other` holds, if it holds anything; leave `self` alone when it
 # holds nothing.

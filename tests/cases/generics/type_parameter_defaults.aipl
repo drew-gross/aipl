@@ -4,7 +4,8 @@
 # type arguments written out — wins over it. The width here is `u8`, which no literal
 # or inference would pick, so a function that takes `u8`s proves the default was used.
 
-import { equal as ==, first, len, print } from builtins;
+import { equal as ==, print } from builtins;
+import { first, len } from lists;
 
 fn make<T: any = u8>() -> T[] { [] }
 

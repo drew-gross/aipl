@@ -21,14 +21,13 @@
 
 import {
     equal as ==,
-    is_nonempty,
-    len,
     measure,
     print,
     saturating_remainder as %,
     to_str,
     wrapping_add as +,
 } from builtins;
+import { is_nonempty, len } from lists;
 
 fn ratio(n: u64, d: u64) -> u64 { n % d }
 

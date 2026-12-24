@@ -44,25 +44,13 @@
 # left-recursive grammar too.
 
 import {
-    any,
     case_name,
     equal as ==,
-    filter,
-    find_if,
-    fold,
-    is_empty,
-    is_nonempty,
-    join,
-    len,
     logical_not as !,
     logical_or as ||,
-    map,
-    repeat,
     saturating_sub as -,
-    try_map,
     value_or,
     value_or_err,
-    zip,
 } from builtins;
 import {
     Climb,
@@ -91,6 +79,20 @@ import {
     link,
     prod_names,
 } from "./builtin_grammar.aipl";
+import {
+    any,
+    filter,
+    find_if,
+    fold,
+    is_empty,
+    is_nonempty,
+    join,
+    len,
+    map,
+    repeat,
+    try_map,
+    zip,
+} from lists;
 import { has, set_map, to_array, to_set, union, union_all } from sets;
 
 // ---------- EBNF ----------

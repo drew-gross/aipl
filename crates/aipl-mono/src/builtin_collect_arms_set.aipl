@@ -1,5 +1,6 @@
-import { case_of, equal as ==, filter } from builtins;
+import { case_of, equal as == } from builtins;
 import { assume_case } from internal;
+import { filter } from lists;
 import { set_map } from sets;
 
 # What the tests collect from.

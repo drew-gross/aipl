@@ -3,7 +3,8 @@
 # a lambda or a named function. The
 # result runs to the shorter input (Python `zip` semantics).
 
-import { equal as ==, print, to_str, wrapping_add as +, wrapping_mul as *, zip } from builtins;
+import { equal as ==, print, to_str, wrapping_add as +, wrapping_mul as * } from builtins;
+import { zip } from lists;
 
 fn tagged(x: i64, y: i64) -> i64 { x + y + 1000 }
 

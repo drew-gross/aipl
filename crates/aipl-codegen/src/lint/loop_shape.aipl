@@ -9,15 +9,7 @@
 #     }
 #     none
 
-import {
-    as_case,
-    collect_some,
-    equal as ==,
-    is_empty,
-    is_some,
-    logical_not as !,
-    not_equal as !=,
-} from builtins;
+import { as_case, equal as ==, is_some, logical_not as !, not_equal as != } from builtins;
 import { ParseError } from "../../../aipl-mono/src/builtin_grammar.aipl";
 import {
     Assign,
@@ -35,6 +27,7 @@ import {
 } from "../expr.aipl";
 import { lower_aipl_block_surface } from "../grammar_aipl.aipl";
 import { spans_its_text } from "./lint_hit.aipl";
+import { collect_some, is_empty } from lists;
 
 # The one statement a block consists of, or `none` when it holds anything else — no
 # statements, or more than one. A block is a right-nested chain, and which node

@@ -20,12 +20,12 @@
 
 import {
     equal as ==,
-    len,
     less_than as <,
     logical_and as &&,
     logical_not as !,
     wrapping_increment as ++,
 } from builtins;
+import { len } from lists;
 
 # Test fixture: a record sorted by one of its fields.
 struct E { key: str, tag: str }

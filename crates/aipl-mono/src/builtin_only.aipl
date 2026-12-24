@@ -6,7 +6,8 @@
 # the element of an array that is *only* that — none when there is no element, and none when
 # there is more than one, since nothing says which was meant.
 
-import { equal as ==, len } from builtins;
+import { equal as == } from builtins;
+import { len } from lists;
 
 # The one element of an array of exactly one, or `none` when it holds none or several.
 pub fn only<T: any>(self: T[]) -> T? { if (self.len() == 1) { self[0] } else { none } }.test({

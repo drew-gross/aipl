@@ -30,11 +30,7 @@
 
 import {
     equal as ==,
-    first,
     int_parse,
-    is_nonempty,
-    last,
-    len,
     less_than as <,
     logical_or as ||,
     map_err,
@@ -81,6 +77,7 @@ import {
 } from "../../aipl-mono/src/builtin_lexer.aipl";
 import { parse, parse_cst } from "../../aipl-mono/src/builtin_parse.aipl";
 import { render_cst } from "./format.aipl";
+import { first, is_nonempty, last, len } from lists;
 import { to_set } from sets;
 
 # Two token kinds: digit runs, and every one-character operator or bracket. The

@@ -10,7 +10,8 @@
 # per level. The indexed loop is the whole reason the builtin exists rather
 # than being spelled as the two calls.
 
-import { equal as ==, greater_than as >, reverse, to_digit, wrapping_mul as * } from builtins;
+import { equal as ==, greater_than as >, to_digit, wrapping_mul as * } from builtins;
+import { reverse } from lists;
 
 # The first `some` that `f` returns over the elements of `self` taken from the
 # *end* — `some(y)` for the last `x` with `f(x) == some(y)`, `none` when every

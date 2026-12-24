@@ -24,7 +24,6 @@ import {
     Span,
     as_case,
     equal as ==,
-    is_empty,
     logical_not as !,
     logical_or as ||,
     not_equal as !=,
@@ -37,6 +36,7 @@ import { is_constant_default } from "./constant_default.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown, unfilled } from "./lint_hit.aipl";
 import { OptionMatch, default_text, option_match, receiver_text } from "./option_match.aipl";
+import { is_empty } from lists;
 
 # The hit for the `match` `self`, when it only unwraps an optional or defaults.
 pub fn match_value_or(self: Match) -> LintHit? {

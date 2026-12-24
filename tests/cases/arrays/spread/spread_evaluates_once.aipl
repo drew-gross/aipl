@@ -20,7 +20,8 @@
 # twice. `ordered` interleaves plain elements with spreads and shows the
 # evaluation following the source left to right.
 
-import { equal as ==, len, print, push, wrapping_add as + } from builtins;
+import { equal as ==, print, wrapping_add as + } from builtins;
+import { len, push } from lists;
 
 fn a() !prints -> i64[] {
     print("a");

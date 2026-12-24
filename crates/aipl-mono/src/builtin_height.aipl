@@ -3,7 +3,8 @@
 # `aipl_syntax::aipl_builtins`), so `grid.height()` resolves through the
 # ordinary generic machinery.
 
-import { Grid, equal as ==, len, saturating_divide as / } from builtins;
+import { Grid, equal as ==, saturating_divide as / } from builtins;
+import { len } from lists;
 
 # How many rows the grid has: its cells, a row at a time. A grid with no width
 # has no rows. See `width` for the other side.

@@ -19,7 +19,7 @@ test({
     assert(out == "shared\n");
 })
 --- file: scopes.aipl ---
-import { len } from builtins;
+import { len } from lists;
 
 pub let SHARED = "shared";
 

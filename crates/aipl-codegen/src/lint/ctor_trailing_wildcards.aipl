@@ -12,19 +12,7 @@
 # short span on the line the `#[allow]` would be written on; for a parameter, which carries no
 # span of its own, at the function's body.
 
-import {
-    Span,
-    count_while,
-    drop_last_n,
-    equal as ==,
-    is_case,
-    is_empty,
-    join,
-    len,
-    less_than as <,
-    logical_or as ||,
-    reverse,
-} from builtins;
+import { Span, equal as ==, is_case, less_than as <, logical_or as || } from builtins;
 import {
     Alias,
     Binding,
@@ -55,6 +43,7 @@ import {
     pat_text,
 } from "../pat.aipl";
 import { LintHit, lint_function_messages, lint_message } from "./lint_hit.aipl";
+import { count_while, drop_last_n, is_empty, join, len, reverse } from lists;
 
 # A hit for each constructor pattern in `self` that ends in unread slots it could write as `..`.
 pub fn ctor_trailing_wildcards(Function { sig, body }) -> LintHit[] {

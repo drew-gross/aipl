@@ -1,8 +1,9 @@
 # Reading a `Json` tree: looking a field up and taking it as text, a whole number
 # or a list. The tree comes from `parse` in the `json` library.
 
-import { equal as ==, find_map, int_parse, is_empty, narrow, value_or_err } from builtins;
+import { equal as ==, int_parse, narrow, value_or_err } from builtins;
 import { Array, Bool, Json, Member, Null, Number, Object, String } from json;
+import { find_map, is_empty } from lists;
 
 # The value stored under `key`, if `self` is an object that has one. With a key
 # repeated, the first.

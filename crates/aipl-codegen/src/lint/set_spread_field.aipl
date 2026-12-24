@@ -13,18 +13,12 @@
 # The hit points at the spread, which is a single line however the literal is broken.
 
 import {
-    any,
     as_case,
-    drop_first,
     equal as ==,
-    first,
     greater_than as >,
-    is_empty,
-    len,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map_join,
     value_or,
 } from builtins;
 import { Assign, Construct, Spread } from "../expr.aipl";
@@ -33,6 +27,7 @@ import { mentions_any } from "./field_uses.aipl";
 import { lint_str } from "./lint.aipl";
 import { LintHit, lint_message } from "./lint_hit.aipl";
 import { is_same_place, root_name } from "./places.aipl";
+import { any, drop_first, first, is_empty, len, map_join } from lists;
 
 # The hit for the `set` `self`, when it sets a place to a literal that starts from the same place
 # and replaces fields.

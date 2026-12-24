@@ -5,7 +5,8 @@
 # a `str` parameter. Passing a concat value to a `str` parameter also selects a
 # distinct, concat-specialized monomorphization of the callee (here `label`).
 
-import { equal as ==, len, print, rope_str, to_str, wrapping_increment as ++ } from builtins;
+import { equal as ==, print, rope_str, to_str, wrapping_increment as ++ } from builtins;
+import { len } from lists;
 
 fn label(s: str) -> str { `[{s}]` }
 

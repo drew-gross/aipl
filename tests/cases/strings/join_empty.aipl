@@ -5,7 +5,8 @@
 # is (`__none__[]`): it renders as `[]` and coerces to any `T[]`, the way the
 # literal does. It used to be an error, "cannot tell what it is joining".
 
-import { equal as ==, join, len, print } from builtins;
+import { equal as ==, print } from builtins;
+import { join, len } from lists;
 
 test({
     mut out = "";

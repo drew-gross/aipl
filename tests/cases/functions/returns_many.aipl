@@ -2,7 +2,8 @@
 # a `T*` parameter takes a sequence, an optional or one element. The body sees one that returns
 # `T[]`.
 
-import { equal as ==, join, map, wrapping_mul as * } from builtins;
+import { equal as ==, wrapping_mul as * } from builtins;
+import { join, map } from lists;
 
 fn gather(items: i64[], f: (i64) -> i64*) -> i64[] { items.map(f).join() }.test({
     // A lambda returning the sequence, an optional, and one element.

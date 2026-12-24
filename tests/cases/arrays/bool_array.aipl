@@ -1,7 +1,8 @@
 # bool[] as a first-class array: literals, `len`, indexing (an optional
 # element), and for-each iteration.
 
-import { equal as ==, len, wrapping_add as + } from builtins;
+import { equal as ==, wrapping_add as + } from builtins;
+import { len } from lists;
 
 fn count_true(bs: bool[]) -> i64 {
     mut n = 0;

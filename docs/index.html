@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">284 files, 2962 items.</p>
+      <p class="summary">284 files, 2973 items.</p>
 
       <section class="guide">
         <h2>Guide</h2>
@@ -999,16 +999,21 @@
         <li>
           <a class="file" href="crates-aipl-codegen-src-fix_imports.html">crates/aipl-codegen/src/fix_imports.aipl</a>
 
-          <p class="file-summary">What <code>aipl check --fix</code> does about the imports of a file: it drops every name nothing in the file references (the <code>unused_imports</code> lint says which), and an import left with no name.</p>
+          <p class="file-summary">What <code>aipl check --fix</code> does about the imports of a file: it drops every name nothing in the file references (the <code>unused_imports</code> lint says which), and an import left with no name, and it moves a name imported from a library that does not hold it to the one that does.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-fix_imports.html#private">6 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-fix_imports.html#private">15 private</a></span>
 
 
           <ul class="items">
 
             <li>
               <a href="crates-aipl-codegen-src-fix_imports.html#item-without_unused_imports"><code>without_unused_imports</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-fix_imports.html#item-with_imports_moved"><code>with_imports_moved</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 

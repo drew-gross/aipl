@@ -3,19 +3,9 @@
 # `Sideboard`), and for each card how many of the decks played each number of copies of it, and how
 # those did.
 
-import {
-    distinct,
-    equal as ==,
-    filter,
-    find_if,
-    join,
-    map,
-    push,
-    sort,
-    value_or,
-    wrapping_add as +,
-} from builtins;
+import { equal as ==, value_or, wrapping_add as + } from builtins;
 import { Card, Deck, Record, add_records } from "./metagame.aipl";
+import { distinct, filter, find_if, join, map, push, sort } from lists;
 
 # The decks that played one number of copies of a card.
 pub struct Tally {

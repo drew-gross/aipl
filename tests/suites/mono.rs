@@ -94,7 +94,7 @@ fn use_counts_ignores_shadowing_locals() {
 fn use_counts_counts_function_value_references() {
     // A bare function name passed as a value (`xs.map(dbl)`) is a use.
     let c = counts(
-        "import { map } from builtins;
+        "import { map } from lists;
          fn dbl(x: i64) -> i64 { x }
          fn doubler(xs: i64[]) -> i64[] { xs.map(dbl) }",
     );
@@ -133,8 +133,9 @@ fn inlined_names_with(src: &str, entries: &[&str]) -> Vec<String> {
 #[test]
 fn a_calls_type_arguments_follow_from_its_parts() {
     aipl::install_parser_hooks();
-    let src = "import { equal as ==, logical_and as &&, extend, filter, is_some, len, map, push, starts_with, wrapping_add as + } \
+    let src = "import { equal as ==, logical_and as &&, is_some, wrapping_add as + } \
          from builtins;
+         import { extend, filter, len, map, push, starts_with } from lists;
          fn twice<T: any>(x: T) -> T[] { [x, x] }
          fn main() -> i64 {
              mut xs = twice(1);
@@ -223,7 +224,7 @@ fn inline_keeps_recursive() {
 fn inline_keeps_function_value_use() {
     // Used once but only as a value (passed to `map`) — no call site to inline.
     let names = inlined_names(
-        "import { map } from builtins;
+        "import { map } from lists;
          fn dbl(x: i64) -> i64 { x }
          fn main() -> i64[] { [1].map(dbl) }",
     );
@@ -564,7 +565,7 @@ fn loading_a_program_twice_names_everything_alike() {
     // with their own seeds, so an order left to one would show up within a few.
     aipl::install_parser_hooks();
     let src =
-        "import { is_err_and, map_err, map_ok, sort_by, value_or, value_or_err } from builtins;
+        "import { is_err_and, map_err, map_ok, value_or, value_or_err } from builtins;\nimport { sort_by } from lists;
                fn main() -> i64 {
                    let r = ok(1);
                    r.map_err(|e| e).map_ok(|v| v);

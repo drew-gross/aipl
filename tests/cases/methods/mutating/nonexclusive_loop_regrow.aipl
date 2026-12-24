@@ -8,7 +8,8 @@
 #   2. a genuinely-aliased array (`let alias = a`) grown in a loop
 #      (the non-exclusive `push` copy path).
 
-import { equal as ==, logical_and as &&, push } from builtins;
+import { equal as ==, logical_and as && } from builtins;
+import { push } from lists;
 
 fn addtwo(mut self: i64[], v: i64) {
     set self.push(v);

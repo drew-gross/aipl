@@ -10,16 +10,8 @@
 # `split_map` is the same loop written as a call. The `.benchmark` block on `widths` states the
 # result as a comparison: the chain costs no more than the hand-written call does.
 
-import {
-    equal as ==,
-    join,
-    len,
-    less_than_or_equal as <=,
-    measure,
-    split,
-    split_map,
-    to_str,
-} from builtins;
+import { equal as ==, less_than_or_equal as <=, measure, split, split_map, to_str } from builtins;
+import { join, len } from lists;
 
 fn lines(self: str) -> str[] { self.split("\n") }
 

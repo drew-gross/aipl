@@ -3,13 +3,8 @@
 # so a struct-style pattern naming the case takes the payload apart wherever a tuple-style one
 # does: a parameter, a `let`, a `for`, a lambda parameter.
 
-import {
-    collect_arms,
-    equal as ==,
-    map,
-    wrapping_add as +,
-    wrapping_add_assign as +=,
-} from builtins;
+import { equal as ==, wrapping_add as +, wrapping_add_assign as += } from builtins;
+import { collect_arms, map } from lists;
 
 variant Shape = Circle(r: i64) | Square(side: i64) | Rect(width: i64, height: i64) | Dot
 

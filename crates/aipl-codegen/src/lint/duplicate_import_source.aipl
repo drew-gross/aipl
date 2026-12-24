@@ -3,9 +3,10 @@
 # one path, in a single `import { .. }`; the better spelling merges the names
 # into the first.
 
-import { collect_arms, equal as ==, is_empty, push } from builtins;
+import { equal as == } from builtins;
 import { Builtins, Import, ImportDecl, ImportSource, Library, Path, Program } from "../item.aipl";
 import { LintHit, lint_hits, lint_message, shown } from "./lint_hit.aipl";
+import { collect_arms, is_empty, push } from lists;
 import { has, insert } from sets;
 
 # A hit for each import of a source an earlier import already took names from,

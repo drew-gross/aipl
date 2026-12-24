@@ -3,28 +3,16 @@
 
 import {
     as_case,
-    collect_arms,
-    collect_some,
-    contains,
     contains_key,
     equal as ==,
-    filter,
-    find_if,
     get,
     insert_key,
-    is_empty,
-    is_nonempty,
-    join,
-    len,
     less_than as <,
     logical_not as !,
     logical_or as ||,
-    map,
     map_err,
     map_ok,
     not_equal as !=,
-    push,
-    sort_by,
     split,
     value_or,
 } from builtins;
@@ -73,6 +61,20 @@ import {
 import { Expanded, RefinementFault, expand_refinements } from "./refinements.aipl";
 import { separated_alternatives } from "./separate_alternatives.aipl";
 import { SpreadProblem, spread_problems, spreads_desugared, struct_table } from "./spreads.aipl";
+import {
+    collect_arms,
+    collect_some,
+    contains,
+    filter,
+    find_if,
+    is_empty,
+    is_nonempty,
+    join,
+    len,
+    map,
+    push,
+    sort_by,
+} from lists;
 
 # `self`, a refinement that cannot be expanded, as a problem in the file that declares it, when one
 # does: an arm type's declaration is the program's, and no file's.

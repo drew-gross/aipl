@@ -4,33 +4,19 @@
 # `Params`, see `params.aipl`.
 
 import {
-    all,
-    any,
-    collect_arms,
-    collect_some,
     contains_key,
-    drop_n,
     equal as ==,
-    filter,
     get,
     greater_than_or_equal as >=,
     is_digit,
-    is_empty,
     is_none_or,
-    is_nonempty,
     is_some,
-    join,
-    len,
     less_than as <,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
-    reject_arms,
     split,
-    starts_with,
-    to_dict,
     value_or,
 } from builtins;
 import { Expr, Name, num } from "./expr.aipl";
@@ -66,6 +52,22 @@ import {
     TypeVar,
     Without,
 } from "./ty.aipl";
+import {
+    all,
+    any,
+    collect_arms,
+    collect_some,
+    drop_n,
+    filter,
+    is_empty,
+    is_nonempty,
+    join,
+    len,
+    map,
+    reject_arms,
+    starts_with,
+    to_dict,
+} from lists;
 import { has, to_set } from sets;
 
 # The name a variant case's constructor is called by once the loader has rewritten it: the

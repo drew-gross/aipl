@@ -18,13 +18,12 @@
 
 import {
     equal as ==,
-    extend,
-    len,
     print,
     to_str,
     wrapping_add_assign as +=,
     wrapping_increment as ++,
 } from builtins;
+import { extend, len } from lists;
 
 fn counts() -> #{str: i64} { #{"a": 1, "b": 2, "c": 3} }
 

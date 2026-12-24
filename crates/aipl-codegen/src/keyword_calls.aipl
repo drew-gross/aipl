@@ -7,33 +7,19 @@
 
 import {
     Span,
-    collect_arms,
-    contains,
     equal as ==,
-    filter,
-    find_if,
-    first,
     get,
     greater_than as >,
-    index,
     insert_key,
     is_case,
-    is_empty,
     is_some,
-    join,
-    len,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     map_err,
     map_ok,
     not_equal as !=,
-    push,
-    reverse,
-    to_dict,
     value_or,
-    zip,
 } from builtins;
 import { Some } from "./builtin_table.aipl";
 import {
@@ -80,6 +66,22 @@ import {
     TypeVar,
     Without,
 } from "./ty.aipl";
+import {
+    collect_arms,
+    contains,
+    filter,
+    find_if,
+    first,
+    index,
+    is_empty,
+    join,
+    len,
+    map,
+    push,
+    reverse,
+    to_dict,
+    zip,
+} from lists;
 import { has, union_all } from sets;
 
 # What went wrong with a call, and where. `owner` is the function or variant whose code the span is

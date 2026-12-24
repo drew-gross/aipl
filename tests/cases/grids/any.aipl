@@ -1,6 +1,7 @@
 # `any` walks a grid's cells, row by row, and stops at the first that satisfies it.
 
-import { any, equal, equal as ==, greater_than as >, map, print, to_str } from builtins;
+import { equal, equal as ==, greater_than as >, print, to_str } from builtins;
+import { any, map } from lists;
 
 struct Board { cells: str[,] }
 

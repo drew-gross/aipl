@@ -37,20 +37,9 @@
 # word-character set, which is the only case any rule set here has.
 
 import {
-    count_while,
-    drop_last,
     equal as ==,
-    extend,
-    filter,
-    first,
-    is_empty,
-    is_nonempty,
-    join,
-    len,
     less_than as <,
     logical_and as &&,
-    map,
-    push,
     split,
     to_str,
     value_or,
@@ -75,6 +64,19 @@ import {
     UpToAny,
 } from "../../aipl-mono/src/builtin_lexer.aipl";
 import { indent } from "./indent.aipl";
+import {
+    count_while,
+    drop_last,
+    extend,
+    filter,
+    first,
+    is_empty,
+    is_nonempty,
+    join,
+    len,
+    map,
+    push,
+} from lists;
 import { has, set_map, to_set, union } from sets;
 
 // ---------- the TextMate model ----------

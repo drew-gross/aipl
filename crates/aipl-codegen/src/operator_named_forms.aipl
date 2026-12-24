@@ -1,16 +1,6 @@
-import {
-    all,
-    collect_some,
-    distinct,
-    equal as ==,
-    filter,
-    find_if,
-    is_empty,
-    is_nonempty,
-    len,
-    logical_and as &&,
-} from builtins;
+import { equal as ==, logical_and as && } from builtins;
 import { operator_entries } from "./builtin_table.aipl";
+import { all, collect_some, distinct, filter, find_if, is_empty, is_nonempty, len } from lists;
 
 # The named builtins that provide the operator `self` — the names it is
 # imported under (`wrapping_add as +`) — in the order the compiler declares

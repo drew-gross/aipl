@@ -10,11 +10,12 @@
 # The hit points at the `(err(..))` pattern, one short span on the `let`'s line, so `#[allow]`
 # squelches it.
 
-import { as_case, equal as ==, is_empty, logical_not as ! } from builtins;
+import { as_case, equal as ==, logical_not as ! } from builtins;
 import { LetElse, MatchArm } from "../expr.aipl";
 import { Ctor } from "../pat.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, lint_message, shown } from "./lint_hit.aipl";
+import { is_empty } from lists;
 
 # The hit for the `let .. else (err(..))` `self`, when its `else` takes the error and ignores it.
 pub fn let_else_ignored_error(self: LetElse(_, _, MatchArm { pattern, span })) -> LintHit? {

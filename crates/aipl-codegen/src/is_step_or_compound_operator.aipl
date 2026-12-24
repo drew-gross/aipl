@@ -1,13 +1,6 @@
-import {
-    collect_some,
-    equal as ==,
-    filter,
-    is_some,
-    less_than as <,
-    logical_not as !,
-    measure,
-} from builtins;
+import { equal as ==, is_some, less_than as <, logical_not as !, measure } from builtins;
 import { BUILTINS } from "./builtin_table.aipl";
+import { collect_some, filter } from lists;
 import { has, to_set } from sets;
 
 # Whether `self` spells a step or compound form of an operator: `++`, `--`, `+=` and the rest, which

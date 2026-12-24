@@ -21,13 +21,14 @@
 # The hit points at the `return none;` line, a short statement the formatter keeps in
 # place, so `#[allow]` squelches it.
 
-import { as_case, equal as ==, is_empty, logical_or as ||, not_equal as != } from builtins;
+import { as_case, equal as ==, logical_or as ||, not_equal as != } from builtins;
 import { AsCase } from "../builtin_table.aipl";
 import { Expr, IfLet, MatchArm, None, Return, Seq, Unit } from "../expr.aipl";
 import { case_pattern, statement_head } from "./case_match.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown, unfilled } from "./lint_hit.aipl";
 import { receiver_text } from "./option_match.aipl";
+import { is_empty } from lists;
 
 # The hit for the `let .. else { return none; }` `self`, a tail match of the function, when it
 # takes a variant value apart.

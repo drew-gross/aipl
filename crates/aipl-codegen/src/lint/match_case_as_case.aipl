@@ -18,13 +18,14 @@
 # The hit points at the `_ => none` arm, a short line the formatter keeps in place, so
 # `#[allow]` squelches it.
 
-import { equal as ==, is_empty, logical_not as !, logical_or as ||, not_equal as != } from builtins;
+import { equal as ==, logical_not as !, logical_or as ||, not_equal as != } from builtins;
 import { AsCase, Some } from "../builtin_table.aipl";
 import { Call, Match, show_expr } from "../expr.aipl";
 import { CasePattern, case_pattern, is_give_up } from "./case_match.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown, unfilled } from "./lint_hit.aipl";
 import { receiver_text } from "./option_match.aipl";
+import { is_empty } from lists;
 
 # A hit for each `match` in the function that only asks whether a value is one case.
 pub fn match_case_as_case(self: Match(scrutinee, arms)) -> LintHit? {

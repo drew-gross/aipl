@@ -5,11 +5,12 @@
 #
 # The hit cannot be squelched: a marker would leave a call the rewrite does not understand.
 
-import { collect_some, equal as ==, is_empty, len } from builtins;
+import { equal as == } from builtins;
 import { Call, Expr, descendants_of_kind } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { Function } from "../item.aipl";
 import { LintHit, lint_function_unfilled, lint_message, shown } from "./lint_hit.aipl";
+import { collect_some, is_empty, len } from lists;
 
 # A hit for each call in `self` of a reserved name that has other than one argument.
 pub fn reserved_call_arity(Function { body }) -> LintHit[] {

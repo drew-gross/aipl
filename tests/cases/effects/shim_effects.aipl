@@ -12,12 +12,10 @@ import {
     enter_alternate_screen,
     equal as ==,
     execute_program,
-    join,
     leave_alternate_screen,
     list_files,
     move_to,
     print,
-    push,
     put,
     read_byte,
     read_file_to_string,
@@ -26,6 +24,7 @@ import {
     write_string_to_file,
 } from builtins;
 import { show_view, show_window } from gui;
+import { join, push } from lists;
 import { HttpResponse, http_get } from network;
 
 // ---- prints: the shim swallows the output. (A shim that printed would reach

@@ -6,7 +6,8 @@
 #
 # No lint steers `i < xs.len()` to it: the two read about the same.
 
-import { equal as ==, len, less_than as <, logical_not as ! } from builtins;
+import { equal as ==, less_than as <, logical_not as ! } from builtins;
+import { len } from lists;
 
 # Whether `self` is the position of an element of `other`, so that `other[self]` is `some`.
 pub fn is_in_bounds_of<T: any>(

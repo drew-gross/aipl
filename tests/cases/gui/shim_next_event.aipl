@@ -3,8 +3,9 @@
 # `closed` (the window is gone). The window stays open until the program calls `close_window`.
 # A test shims the operations, so no window opens and the events are the ones it scripts.
 
-import { drop_first, equal as ==, first, is_empty, push, value_or } from builtins;
+import { equal as ==, value_or } from builtins;
 import { close_window, next_event, show_view, show_window } from gui;
+import { drop_first, first, is_empty, push } from lists;
 
 # Whether the window was asked to close before it was gone, listening until it is.
 fn asked_to_close() !gui -> bool {

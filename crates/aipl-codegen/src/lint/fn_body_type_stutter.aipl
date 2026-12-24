@@ -11,19 +11,12 @@
 # either, which the surface tree this runs on makes true without looking through
 # anything.
 
-import {
-    as_case,
-    equal as ==,
-    is_empty,
-    logical_or as ||,
-    map,
-    not_equal as !=,
-    value_or,
-} from builtins;
+import { as_case, equal as ==, logical_or as ||, not_equal as !=, value_or } from builtins;
 import { Construct, Expr, FieldInit, is_ident } from "../expr.aipl";
 import { Function } from "../item.aipl";
 import { Generic, Named, SuperType } from "../ty.aipl";
 import { LintHit, lint_function_unfilled, lint_message, shown } from "./lint_hit.aipl";
+import { is_empty, map } from lists;
 
 # The hit for a function whose body is a literal of its return type, or none.
 pub fn fn_body_type_stutter(Function { name as function, shorthand_body, sig, body }) -> LintHit? {

@@ -4,7 +4,8 @@
 # read a type off — so every answer has to come from where the constructor
 # sits.
 
-import { equal as ==, first, len, print, to_str } from builtins;
+import { equal as ==, print, to_str } from builtins;
+import { first, len } from lists;
 
 variant Tok = Space | Word(str)
 

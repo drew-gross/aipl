@@ -12,17 +12,8 @@
 # into the source, so the first mutation (`push`, `extend`, an in-place `map`)
 # materializes the window into a block of its own. The source never changes.
 
-import {
-    Measurement,
-    equal as ==,
-    len,
-    measure,
-    print,
-    push,
-    reverse,
-    to_str,
-    value_or,
-} from builtins;
+import { Measurement, equal as ==, measure, print, to_str, value_or } from builtins;
+import { len, push, reverse } from lists;
 
 fn numbers(n: u64) -> u64[] {
     mut out: u64[] = [];

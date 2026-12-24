@@ -4,7 +4,8 @@
 # A start past the end already slices to empty, so dropping more than there is
 # needs no guard.
 
-import { equal as ==, first, is_empty, len } from builtins;
+import { equal as == } from builtins;
+import { first, is_empty, len } from lists;
 
 # Every element except the first `n`.
 pub fn drop_n<T: any>(

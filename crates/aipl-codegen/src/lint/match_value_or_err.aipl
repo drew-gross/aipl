@@ -35,17 +35,7 @@
 # call always starts on the arm's own line. For the block form that line is the
 # `return`'s: a marker after the arm's `{` would not survive formatting.
 
-import {
-    any,
-    equal as ==,
-    is_empty,
-    is_nonempty,
-    is_some,
-    logical_not as !,
-    logical_or as ||,
-    map,
-    value_or,
-} from builtins;
+import { equal as ==, is_some, logical_not as !, logical_or as ||, value_or } from builtins;
 import { Assert, Err, Ok, ValueOrErr } from "../builtin_table.aipl";
 import {
     Assign,
@@ -69,6 +59,7 @@ import { LintHit, shown, unfilled } from "./lint_hit.aipl";
 import { lone_statement } from "./loop_shape.aipl";
 import { OptionMatch, option_match, receiver_text } from "./option_match.aipl";
 import { passes_through, wraps_with } from "./result_match.aipl";
+import { any, is_empty, is_nonempty, map } from lists;
 
 # The hit for the `match` `self`, when it turns an optional into a result, in the function
 # `function`.

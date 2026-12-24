@@ -2,7 +2,8 @@
 # parameter, not the function, and a documented parameter changes nothing about how the function is
 # called: by position, by keyword, with its default.
 
-import { equal as ==, extend, wrapping_add as +, wrapping_mul as * } from builtins;
+import { equal as ==, wrapping_add as +, wrapping_mul as * } from builtins;
+import { extend } from lists;
 
 # `n` scaled and shifted.
 fn scaled(

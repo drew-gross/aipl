@@ -1,13 +1,8 @@
 # A `?` in a lambda leaves the lambda. Where nothing else says what the lambda returns, the `?`
 # does: an optional's `?` makes it an optional, a result's a result with the same error.
 
-import {
-    equal as ==,
-    greater_than as >,
-    map,
-    saturating_divide as /,
-    wrapping_add as +,
-} from builtins;
+import { equal as ==, greater_than as >, saturating_divide as /, wrapping_add as + } from builtins;
+import { map } from lists;
 
 fn half(n: i64) -> i64? { if (n > 1) { some(n / 2) } else { none } }
 

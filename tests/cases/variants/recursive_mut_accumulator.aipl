@@ -12,7 +12,8 @@
 # Any leak or double-free here would unbalance the allocation counts asserted
 # below.
 
-import { equal as ==, map, print, to_str, value_or, wrapping_add as + } from builtins;
+import { equal as ==, print, to_str, value_or, wrapping_add as + } from builtins;
+import { map } from lists;
 
 variant List = Cons(i64, List) | Nil
 

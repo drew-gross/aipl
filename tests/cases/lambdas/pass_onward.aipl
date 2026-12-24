@@ -3,7 +3,8 @@
 # then — seeing `g` forwarded to `map` — specializes `map` for the same
 # synthesized function, threading any captures through both.
 
-import { equal as ==, push, wrapping_add as +, wrapping_mul as * } from builtins;
+import { equal as ==, wrapping_add as +, wrapping_mul as * } from builtins;
+import { push } from lists;
 
 fn map(xs: i64[], f: (i64) -> i64) -> i64[] {
     // A user-defined `map`, which is the point — so the lint asking for the

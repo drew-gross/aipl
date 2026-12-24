@@ -26,7 +26,6 @@ import {
     Span,
     equal as ==,
     equal,
-    is_empty,
     is_true,
     logical_or as ||,
     not_equal as !=,
@@ -37,6 +36,7 @@ import { Bool, Match } from "../expr.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown, unfilled } from "./lint_hit.aipl";
 import { OptionMatch, option_match, receiver_text } from "./option_match.aipl";
+import { is_empty } from lists;
 
 # The hit for the `match` `self`, when it only asks whether an optional holds a value its arm
 # accepts.

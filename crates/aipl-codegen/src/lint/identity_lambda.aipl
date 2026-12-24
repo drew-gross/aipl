@@ -12,19 +12,11 @@
 
 import {
     Span,
-    all,
-    any,
     as_case,
-    collect_some,
     equal as ==,
-    is_empty,
-    is_nonempty,
-    len,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
-    zip,
 } from builtins;
 import {
     Call,
@@ -39,6 +31,7 @@ import { is_operator_name } from "../is_operator_name.aipl";
 import { Function } from "../item.aipl";
 import { LintHit, lint_function_messages, lint_message } from "./lint_hit.aipl";
 import { use_field_projection } from "./use_field_projection.aipl";
+import { all, any, collect_some, is_empty, is_nonempty, len, map, zip } from lists;
 import { has, to_set } from sets;
 
 # A hit for each lambda in the program that only forwards its arguments.

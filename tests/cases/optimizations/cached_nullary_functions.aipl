@@ -5,15 +5,12 @@
 import {
     equal as ==,
     greater_than as >,
-    len,
     less_than as <,
-    map,
     measure,
     print,
-    push,
-    repeat,
     wrapping_add as +,
 } from builtins;
+import { len, map, push, repeat } from lists;
 
 fn table() -> i64[] { [1].repeat(100).map(|i| i + 1) }.test({
     assert(table().len() == 100);

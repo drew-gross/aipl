@@ -7,7 +7,8 @@
 # The case is written as a constructor name because that is the one place it is
 # known; the result's type depends on it.
 
-import { collect_arms, equal as ==, len, print, to_str, wrapping_add_assign as += } from builtins;
+import { equal as ==, print, to_str, wrapping_add_assign as += } from builtins;
+import { collect_arms, len } from lists;
 
 variant Shape = Circle(i64) | Square(i64) | Dot
 

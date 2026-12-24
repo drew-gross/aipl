@@ -3,7 +3,8 @@
 # `if`, from a closure, and handed on to `map`. What they hold is released with them, which the leak
 # gate checks.
 
-import { equal as ==, map, print, wrapping_add as + } from builtins;
+import { equal as ==, print, wrapping_add as + } from builtins;
+import { map } from lists;
 
 fn appender(extra: i64[]) -> (i64[]) -> i64[] {
     let doubled = [..extra, ..extra];

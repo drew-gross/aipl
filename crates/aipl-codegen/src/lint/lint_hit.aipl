@@ -5,27 +5,15 @@ import {
     LOWERCASE_LETTERS,
     Span,
     UPPERCASE_LETTERS,
-    any,
     as_case,
-    collect_arms,
-    collect_some,
-    distinct,
     equal as ==,
-    extend,
-    filter,
-    is_empty,
     is_err_and,
-    is_nonempty,
     is_some,
-    join,
-    len,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
     value_or,
-    zip,
 } from builtins;
 import {
     Any,
@@ -76,6 +64,20 @@ import {
 import { tail_matches } from "./case_match.aipl";
 import { expr_text } from "./expr_text.aipl";
 import { Request, Spelling, is_builtin_named, spelled } from "./spelling.aipl";
+import {
+    any,
+    collect_arms,
+    collect_some,
+    distinct,
+    extend,
+    filter,
+    is_empty,
+    is_nonempty,
+    join,
+    len,
+    map,
+    zip,
+} from lists;
 import { has } from sets;
 
 # A hit a lint finds, written for the file it was found in.
@@ -374,7 +376,7 @@ pub fn filled_assuming(self: LintHit, spelled: str?) -> str {
     assert(
         unfilled(Len, "use ", "()", 0..1).filled_assuming(
             none,
-        ) == "use len(), importing `len` from builtins",
+        ) == "use len(), importing `len` from lists",
     );
 })
 
@@ -388,7 +390,7 @@ pub fn filled(self: LintHit[], items: Item[]) -> FilledHit[] {
     )?.program.hoist_test_fns().items;
     assert([unfilled(AsCase, "write ", "(x)", 0..1), unfilled(Len, "use ", "", 1..2)]
         .filled(items)
-        $message == ["write isa(x)", "use len, importing `len` from builtins"]);
+        $message == ["write isa(x)", "use len, importing `len` from lists"]);
 
     // An operator builtin asked for by name is written as the name, whatever operator the file has,
     // and as the file's own name for it when it has one.
@@ -415,7 +417,7 @@ pub fn filled(self: LintHit[], items: Item[]) -> FilledHit[] {
     // A name the file has for something else is not the builtin's: it is imported under another.
     assert([unfilled(Len, "use ", "", 1..2)]
         .filled(aipl_parse_surface_file("fn len() { }")?.program.hoist_test_fns().items)
-        $message == ["use builtin_len, importing `len as builtin_len` from builtins"]);
+        $message == ["use builtin_len, importing `len as builtin_len` from lists"]);
 })
 
 # What the program lint `lint` says of the program `src` parses to, as it says it. The one way the
@@ -729,7 +731,7 @@ pub fn unfilled_hits(self: Function[], lint: (Function) -> LintHit*) -> LintHit[
     assert(lint_function_unfilled_messages(
         "fn any() { } fn f() { }",
         |function| { [unfilled(Any, `in {function.name.text}: use `, "", 0..1)] },
-    )? == ["in f: use builtin_any, importing `any as builtin_any` from builtins"]);
+    )? == ["in f: use builtin_any, importing `any as builtin_any` from lists"]);
 })
 
 # What `lints` report for each of `self`: each function's hits, those of a function that point

@@ -3,7 +3,8 @@
 # set and dict receivers don't unify with the declared `(self: T[])` signature,
 # so each is dispatched by the checker and codegen alongside `len`'s.
 
-import { is_nonempty, logical_not as ! } from builtins;
+import { logical_not as ! } from builtins;
+import { is_nonempty } from lists;
 
 fn arrays(xs: i64[]) -> bool { xs.is_nonempty() }.test({
     assert(arrays([1, 2, 3]));

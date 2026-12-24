@@ -3,7 +3,8 @@
 # the ordinary generic machinery — the in-file name is only for this file's own tests, which read
 # exactly like user code.
 
-import { equal as ==, is_empty, push } from builtins;
+import { equal as == } from builtins;
+import { is_empty, push } from lists;
 
 # The values of `self`, one for each key, in the order iterating the dict gives them.
 #

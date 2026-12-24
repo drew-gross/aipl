@@ -1,4 +1,5 @@
-import { count_if, equal as ==, is_case, is_not_case } from builtins;
+import { equal as ==, is_case, is_not_case } from builtins;
+import { count_if } from lists;
 
 variant Shape = Circle(r: i64) | Square(side: i64) | Dot
 

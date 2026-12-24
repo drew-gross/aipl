@@ -15,7 +15,8 @@
 # on `many` holds the cost: nothing allocated, and the same instructions however
 # much of the array is left after the offset.
 
-import { Measurement, equal as ==, measure, repeat, starts_with, to_str } from builtins;
+import { Measurement, equal as ==, measure, to_str } from builtins;
+import { repeat, starts_with } from lists;
 
 fn many() -> i64[] { [7].repeat(201) }.benchmark({
     let long = many();

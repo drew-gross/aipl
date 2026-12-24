@@ -9,7 +9,6 @@
 import {
     equal as ==,
     less_than as <,
-    map,
     narrow,
     not_equal as !=,
     print,
@@ -19,6 +18,7 @@ import {
     wrapping_add_assign as +=,
     wrapping_increment as ++,
 } from builtins;
+import { map } from lists;
 
 variant List = Cons(i64, List) | Nil
 

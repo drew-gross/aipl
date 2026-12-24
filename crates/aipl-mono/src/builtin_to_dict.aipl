@@ -8,7 +8,8 @@
 # that shape, and goes unflagged because advice that names the function it is written in is
 # dropped.
 
-import { equal as ==, get, insert_key, is_empty } from builtins;
+import { equal as ==, get, insert_key } from builtins;
+import { is_empty } from lists;
 
 # The `(key, value)` pairs of `self` as a dict. A key that occurs more than once
 # takes the value of its last pair, and keeps the place of its first — the way a

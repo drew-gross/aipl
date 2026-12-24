@@ -9,18 +9,10 @@
 # where the list is and handed down to the components as a callback.
 
 import {
-    count_if,
-    drop_first,
     equal as ==,
-    first,
-    is_empty,
-    len,
     logical_not as !,
     not_equal as !=,
     print,
-    push,
-    remove_index,
-    starts_with,
     value_or,
     wrapping_add as +,
     wrapping_increment as ++,
@@ -46,6 +38,7 @@ import {
     wait_until_closed,
 } from "./events.aipl";
 import { close_window, next_event, show_view } from gui;
+import { count_if, drop_first, first, is_empty, len, push, remove_index, starts_with } from lists;
 
 # One thing to do.
 struct Todo { text: str, done: bool }

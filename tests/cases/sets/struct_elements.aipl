@@ -2,7 +2,8 @@
 # so two equal values are one element however they were built, and a payload that
 # differs makes a different one.
 
-import { equal as ==, heap_str, is_empty, len, logical_not as !, print } from builtins;
+import { equal as ==, heap_str, logical_not as !, print } from builtins;
+import { is_empty, len } from lists;
 import { has, to_set, union } from sets;
 
 struct Point { x: i64, y: i64 }

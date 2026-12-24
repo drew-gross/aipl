@@ -7,7 +7,8 @@
 # of. A program imports them beside `to_uppercase`:
 # `import { UPPERCASE_LETTERS, LOWERCASE_LETTERS } from builtins;`.
 
-import { equal as ==, get, logical_not as !, to_dict, value_or, zip } from builtins;
+import { equal as ==, get, logical_not as !, value_or } from builtins;
+import { to_dict, zip } from lists;
 import { has, set_map, to_set } from sets;
 
 # The capital letters, `A` to `Z`.

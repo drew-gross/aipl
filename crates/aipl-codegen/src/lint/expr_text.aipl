@@ -12,22 +12,13 @@
 
 import {
     case_name,
-    drop_first,
-    ends_with,
     equal as ==,
-    first,
     greater_than_or_equal as >=,
-    is_empty,
     is_some_and,
-    join,
-    len,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
-    push,
-    starts_with,
 } from builtins;
 import {
     ArrAppend,
@@ -113,6 +104,7 @@ import { requote } from "../requote.aipl";
 import { SuperType, set_spelling, type_text } from "../ty.aipl";
 import { lint_function_messages, lint_message } from "./lint_hit.aipl";
 import { slot_shown } from "./places.aipl";
+import { drop_first, ends_with, first, is_empty, join, len, map, push, starts_with } from lists;
 import { has } from sets;
 
 # The operators written before one operand.

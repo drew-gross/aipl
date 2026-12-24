@@ -2,10 +2,10 @@ import {
     Span,
     equal as ==,
     greater_than_or_equal as >=,
-    len,
     wrapping_add as +,
     wrapping_increment as ++,
 } from builtins;
+import { len } from lists;
 
 pub struct LineAt { line: u64, span: Span }
 

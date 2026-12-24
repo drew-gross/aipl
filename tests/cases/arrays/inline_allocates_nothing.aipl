@@ -14,16 +14,13 @@
 
 import {
     equal as ==,
-    filter,
-    len,
     less_than as <,
     logical_and as &&,
-    map,
     measure,
-    push,
     wrapping_add as +,
     wrapping_add_assign as +=,
 } from builtins;
+import { filter, len, map, push } from lists;
 
 fn ones(n: u64) -> i64[] {
     // The loop is the subject: its pushes are what grow the array.

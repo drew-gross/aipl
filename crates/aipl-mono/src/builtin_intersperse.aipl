@@ -8,7 +8,8 @@
 # where the generic version stops. `Doc[]` is the motivating case, where the
 # result is handed to a `Concat`.
 
-import { equal as ==, len, less_than as <, push } from builtins;
+import { equal as ==, less_than as < } from builtins;
+import { len, push } from lists;
 
 # Insert `sep` between consecutive elements, returning a new array:
 # `[a, b, c].intersperse(s)` is `[a, s, b, s, c]`. An empty or single-element

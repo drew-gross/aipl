@@ -1,4 +1,5 @@
-import { equal as ==, len, value_or } from builtins;
+import { equal as ==, value_or } from builtins;
+import { len } from lists;
 
 fn first(grid: str[][]) -> str[]? { grid[0] }.test({
     // Explicitly-written nested type annotations: `str[][]` as a parameter and

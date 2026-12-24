@@ -6,26 +6,17 @@
 import {
     ExecResult,
     IEEE754Float64 as Float,
-    collect_some,
     equal as ==,
     execute_program,
-    extend,
-    filter,
-    first,
     float_div as /,
     get,
     greater_than as >,
-    is_empty,
     less_than as <,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
-    push,
-    to_dict,
     to_float,
     to_str,
-    try_map,
     value_or,
     value_or_err,
     wrapping_add as +,
@@ -42,6 +33,7 @@ import {
     unsigned_field,
 } from "./json.aipl";
 import { Json, parse } from json;
+import { collect_some, extend, filter, first, is_empty, map, push, to_dict, try_map } from lists;
 import { has, to_set } from sets;
 
 # How one match ended, from the point of view of the first deck in it.

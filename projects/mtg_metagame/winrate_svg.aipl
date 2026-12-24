@@ -5,17 +5,10 @@
 # back from the end of the tournament.
 
 import {
-    any,
-    contains,
     equal as ==,
-    first,
-    join,
-    len,
     less_than as <,
     logical_not as !,
-    map,
     max,
-    push,
     saturating_divide as /,
     split,
     value_or,
@@ -28,6 +21,7 @@ import { percent } from "./meta_share.aipl";
 import { Record, played } from "./metagame.aipl";
 import { Bracket, bracket_text } from "./rounds.aipl";
 import { Cell, DeckLink, Matrix, SubArchetype, rate_text, share_text } from "./winrate_matrix.aipl";
+import { any, contains, first, join, len, map, push } from lists;
 
 # The size of a cell, and the space around the matrix, in pixels.
 let CELL: u64 = 64;

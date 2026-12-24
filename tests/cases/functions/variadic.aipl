@@ -3,7 +3,8 @@
 # site it also accepts a single element (wrapped to a one-item sequence) or an
 # optional element (`none` → empty, `some(v)` → one item).
 
-import { equal as ==, extend, wrapping_add_assign as += } from builtins;
+import { equal as ==, wrapping_add_assign as += } from builtins;
+import { extend } from lists;
 
 fn sum(self: i64, others: i64*) -> i64 {
     mut total = self;

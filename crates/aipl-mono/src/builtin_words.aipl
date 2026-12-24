@@ -7,16 +7,8 @@
 # far, and it splits on spaces only, so the rewrite would also change what a tab
 # does.
 
-import {
-    count_while,
-    equal as ==,
-    is_empty,
-    is_nonempty,
-    is_whitespace,
-    logical_not as !,
-    push,
-    trim_while,
-} from builtins;
+import { equal as ==, is_whitespace, logical_not as !, trim_while } from builtins;
+import { count_while, is_empty, is_nonempty, push } from lists;
 
 # The words of `self`: the runs of characters between ASCII whitespace (space, tab,
 # newline, carriage return, vertical tab and form feed), in order. Leading,

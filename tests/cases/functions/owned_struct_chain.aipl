@@ -15,7 +15,8 @@
 # - a `mut` struct binding that the body moves out of is taken from, not copied;
 # - a test that only looks into an array field (`board.cells[i]`) holds nothing.
 
-import { equal as ==, repeat, saturating_remainder as %, try_set } from builtins;
+import { equal as ==, saturating_remainder as % } from builtins;
+import { repeat, try_set } from lists;
 
 variant Cell = Empty | Flag
 

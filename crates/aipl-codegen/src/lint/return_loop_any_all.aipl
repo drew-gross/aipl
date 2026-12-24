@@ -36,17 +36,11 @@
 # always occupies one line, and it is the line that makes this a fold to a single answer.
 
 import {
-    all,
-    any,
-    collect_some,
     equal as ==,
     greater_than as >,
-    is_empty,
     is_some,
-    len,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
     to_str,
 } from builtins;
@@ -55,6 +49,7 @@ import { Bool, Call, Return, Seq } from "../expr.aipl";
 import { Function } from "../item.aipl";
 import { LintHit, Named, lint_function_unfilled, shown } from "./lint_hit.aipl";
 import { SearchLoop, is_lambda_safe, iterable_text, search_loops } from "./loop_shape.aipl";
+import { all, any, collect_some, is_empty, len, map } from lists;
 
 # A hit for each loop in the program that reports whether some or every element passes a
 # test.

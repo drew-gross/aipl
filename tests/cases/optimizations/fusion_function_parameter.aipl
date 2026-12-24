@@ -1,15 +1,5 @@
-import {
-    equal as ==,
-    find_if,
-    join,
-    len,
-    map,
-    print,
-    reduce,
-    split,
-    to_dict,
-    wrapping_add as +,
-} from builtins;
+import { equal as ==, print, split, wrapping_add as + } from builtins;
+import { find_if, join, len, map, reduce, to_dict } from lists;
 
 fn flatten_with(xs: i64[], f: (i64) -> i64[]) -> i64[] { xs.map(f).join() }
 

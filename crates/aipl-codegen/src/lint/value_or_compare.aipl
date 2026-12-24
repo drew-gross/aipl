@@ -23,7 +23,6 @@
 import {
     as_case,
     equal as ==,
-    is_empty,
     logical_not as !,
     logical_or as ||,
     not_equal as !=,
@@ -35,6 +34,7 @@ import { Bool, Call, Char, Expr, Num, Str } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { lint_str, lint_with_unfilled } from "./lint.aipl";
 import { LintHit, lint_message } from "./lint_hit.aipl";
+import { is_empty } from lists;
 
 # The hit for the comparison `self`, when it compares a `value_or` of one literal with a different
 # literal.

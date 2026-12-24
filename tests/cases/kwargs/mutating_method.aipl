@@ -1,6 +1,7 @@
 # A mutating method can carry a keyword parameter after its `mut self`.
 
-import { equal as ==, len, print, push, to_str } from builtins;
+import { equal as ==, print, to_str } from builtins;
+import { len, push } from lists;
 
 fn extend(mut self: i64[], v: i64 = 5) {
     set self.push(v);

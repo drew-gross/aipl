@@ -2,15 +2,8 @@
 # `filter` and `any` are specialized and fused for the function they are given, and the effects of a
 # call through them would be lost in that. A parameter that says it performs the effect takes it.
 
-import {
-    any,
-    filter,
-    greater_than as >,
-    map,
-    print,
-    wrapping_add as +,
-    wrapping_add_assign as +=,
-} from builtins;
+import { greater_than as >, print, wrapping_add as +, wrapping_add_assign as += } from builtins;
+import { any, filter, map } from lists;
 
 fn loud(x: i64) !prints -> i64 {
     print(`f{x}`);
@@ -47,25 +40,25 @@ fn each(xs: i64[], f: (i64) !prints -> i64) !prints -> i64 {
 fn accepted() !prints -> i64 { each([1, 2], loud) + each([3], |x| { x }) }
 --- check --compile ---
 error: fn "loud" has effect "!prints" but the function type it is given does not allow it
-  --> ./tests/cases/effects/err_effectful_function_to_higher_order.aipl:25:48
+  --> ./tests/cases/effects/err_effectful_function_to_higher_order.aipl:18:48
    |
-25 | fn map_by_name() !prints -> i64[] { [1, 2].map(loud) }
+18 | fn map_by_name() !prints -> i64[] { [1, 2].map(loud) }
    |                                                ^^^^
 
 error: fn "print" has effect "!prints" but the function type it is given does not allow it
-  --> ./tests/cases/effects/err_effectful_function_to_higher_order.aipl:29:9
+  --> ./tests/cases/effects/err_effectful_function_to_higher_order.aipl:22:9
    |
-29 |         print("h");
+22 |         print("h");
    |         ^^^^^^^^^^
 
 error: fn "loud_big" has effect "!prints" but the function type it is given does not allow it
-  --> ./tests/cases/effects/err_effectful_function_to_higher_order.aipl:34:54
+  --> ./tests/cases/effects/err_effectful_function_to_higher_order.aipl:27:54
    |
-34 | fn filter_by_name() !prints -> i64[] { [1, 2].filter(loud_big) }
+27 | fn filter_by_name() !prints -> i64[] { [1, 2].filter(loud_big) }
    |                                                      ^^^^^^^^
 
 error: fn "loud_big" has effect "!prints" but the function type it is given does not allow it
-  --> ./tests/cases/effects/err_effectful_function_to_higher_order.aipl:36:47
+  --> ./tests/cases/effects/err_effectful_function_to_higher_order.aipl:29:47
    |
-36 | fn any_by_name() !prints -> bool { [1, 2].map(loud_big).any() }
+29 | fn any_by_name() !prints -> bool { [1, 2].map(loud_big).any() }
    |                                               ^^^^^^^^

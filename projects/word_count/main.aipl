@@ -1,21 +1,16 @@
 import {
-    count_if,
     equal as ==,
     greater_than as >,
-    is_empty,
     is_whitespace,
-    join,
-    len,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
     print,
-    push,
     read_file_to_string,
-    starts_with,
     wrapping_add as +,
     wrapping_increment as ++,
 } from builtins;
+import { count_if, is_empty, join, len, push, starts_with } from lists;
 
 # What `wc` counts in one input.
 struct Counts { lines: u64, words: u64, bytes: u64 }

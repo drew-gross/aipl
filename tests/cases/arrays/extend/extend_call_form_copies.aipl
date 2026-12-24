@@ -3,7 +3,8 @@
 # it is copy-and-modify: a fresh array with the elements appended, receiver
 # untouched.
 
-import { equal as ==, extend, logical_and as && } from builtins;
+import { equal as ==, logical_and as && } from builtins;
+import { extend } from lists;
 
 fn probe() -> bool {
     mut xs = [1];

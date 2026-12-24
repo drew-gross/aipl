@@ -3,22 +3,11 @@
 # read). `aipl check` stages these into the scratch directory it runs a file's
 # tests in, and the corpus harness stages the same set for a case's build.
 
-import {
-    contains,
-    equal as ==,
-    extend,
-    is_empty,
-    is_err_and,
-    len,
-    not_equal as !=,
-    push,
-    starts_with,
-    trim,
-    value_or,
-} from builtins;
+import { equal as ==, is_err_and, not_equal as !=, trim, value_or } from builtins;
 import { lines } from "./lines.aipl";
 import { parse_test_section_header } from "./parse_test_section_header.aipl";
 import { trim_end_while } from "./trim_end_while.aipl";
+import { contains, extend, is_empty, len, push, starts_with } from lists;
 
 struct Companion { path: str, contents: str }
 

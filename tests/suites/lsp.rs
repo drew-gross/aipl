@@ -698,7 +698,8 @@ fn a_change_the_client_reports_replaces_what_was_loaded() {
 #[test]
 fn the_references_look_into_a_builtins_own_source_that_a_check_loaded() {
     let height = include_str!("../../crates/aipl-mono/src/builtin_height.aipl");
-    let main = "import { height, len, wrapping_add as + } from builtins;\n\
+    let main = "import { height, wrapping_add as + } from builtins;\n\
+                import { len } from lists;\n\
                 \n\
                 fn count(grid: i64[,]) -> u64 { grid.height() + [1].len() }\n";
     let workspace = Workspace::new(
@@ -764,10 +765,10 @@ fn the_references_include_the_test_blocks_of_an_imported_file() {
 /// A builtin is named by the files that import it, and no others.
 #[test]
 fn the_references_of_a_builtin_look_at_the_files_that_import_it() {
-    let main = "import { len } from builtins;\n\
+    let main = "import { len } from lists;\n\
                 \n\
                 fn count(values: i64[]) -> u64 { values.len() }\n";
-    let user = "import { len } from builtins;\n\
+    let user = "import { len } from lists;\n\
                 \n\
                 fn size(text: str) -> u64 { text.len() }\n";
     let apart = "fn bad() -> i64 { len + missing }\n";
@@ -838,7 +839,7 @@ fn a_field_read_in_a_test_block_goes_to_the_field() {
 /// and a shadowing one goes to the shadow.
 #[test]
 fn a_local_goes_to_its_binding() {
-    let source = "import { map, wrapping_add as + } from builtins;\n\
+    let source = "import { wrapping_add as + } from builtins;\nimport { map } from lists;\n\
                   \n\
                   fn sum(first: i64, xs: i64[]) -> i64[] {\n\
                   \u{20}   mut total = first;\n\
@@ -1161,7 +1162,8 @@ fn hover_lists_the_documented_parameters() {
 
 /// A file using one builtin written in AIPL, one the compiler expands, and an
 /// operator imported under its alias.
-const USES_BUILTINS: &str = "import { equal as ==, first, len } from builtins;\n\
+const USES_BUILTINS: &str = "import { equal as == } from builtins;\n\
+                             import { first, len } from lists;\n\
                              \n\
                              fn main() {\n\
                              \u{20}   let xs = [1, 2];\n\
@@ -1777,7 +1779,7 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 /// field to the field it reads.
 #[test]
 fn the_names_in_a_pattern_go_where_the_compiler_sends_them() {
-    let source = "import { wrapping_add as +, map } from builtins;\n\
+    let source = "import { wrapping_add as + } from builtins;\nimport { map } from lists;\n\
                   \n\
                   struct Point { east: i64, north: i64 }\n\
                   \n\
@@ -1877,7 +1879,7 @@ fn a_type_parameter_goes_to_its_declaration() {
 /// parameter apart, or is imported.
 #[test]
 fn a_function_passed_as_a_value_goes_to_its_declaration() {
-    let main = "import { map } from builtins;\n\
+    let main = "import { map } from lists;\n\
                 import { double } from \"./util.aipl\";\n\
                 struct P { x: i64 }\n\
                 fn inc(n: i64) -> i64 { n }\n\
@@ -1923,7 +1925,7 @@ fn a_function_passed_as_a_value_goes_to_its_declaration() {
 }
 
 /// A case written in every position the language has for naming one.
-const CASE_SHAPES: &str = "import { collect_arms } from builtins;\n\
+const CASE_SHAPES: &str = "import { collect_arms } from lists;\n\
                            \n\
                            struct Fun { name: i64 }\n\
                            \n\
@@ -2173,7 +2175,7 @@ fn a_binder_shared_by_alternatives_goes_to_each_and_a_destructured_field_to_its_
 }
 
 const ASSIGNMENTS: &str =
-    "import { push, wrapping_add as +, wrapping_increment as ++ } from builtins;\n\
+    "import { wrapping_add as +, wrapping_increment as ++ } from builtins;\nimport { push } from lists;\n\
                            \n\
                            struct Counter { total: i64 }\n\
                            \n\
@@ -2212,7 +2214,7 @@ fn what_a_set_assigns_goes_to_its_binding_and_field() {
     }
 }
 
-const NATIVE_BUILTIN: &str = "import { len } from builtins;\n\
+const NATIVE_BUILTIN: &str = "import { len } from lists;\n\
                               \n\
                               fn width(s: str) -> u64 { s.len() }\n";
 

@@ -12,7 +12,8 @@
 # such restriction: the `match` it expands to is the one those callers were
 # writing themselves.
 
-import { equal as ==, len } from builtins;
+import { equal as == } from builtins;
+import { len } from lists;
 
 # The optional's payload when it has one, otherwise `default`. Generic over the
 # payload type — including inline structs and variants.

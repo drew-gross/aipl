@@ -8,7 +8,8 @@
 # No lint steers callers here: a loop that sorts elements into two arrays by case may do other work
 # in either branch.
 
-import { equal as ==, is_empty, len, push } from builtins;
+import { equal as == } from builtins;
+import { is_empty, len, push } from lists;
 
 # What the tests partition.
 variant Shape = Circle(i64) | Square(i64) | Dot

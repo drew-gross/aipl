@@ -21,12 +21,13 @@
 # The hit points at the predicate, a short span that begins on the line the `#[allow]` would be
 # written on.
 
-import { equal as ==, is_empty } from builtins;
+import { equal as == } from builtins;
 import { Builtin, IsSomeAnd, IsTrue } from "../builtin_table.aipl";
 import { Call, at } from "../expr.aipl";
 import { lint_with_messages } from "./lint.aipl";
 import { LintHit } from "./lint_hit.aipl";
 import { Projected, projection_of } from "./projection_chain.aipl";
+import { is_empty } from lists;
 
 # The advice for the call `self`, when it is an `is_some_and` whose predicate is a projection.
 pub fn is_some_and_projection(self: Call) -> LintHit? {

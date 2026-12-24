@@ -19,8 +19,6 @@
 
 import {
     equal as ==,
-    extend,
-    len,
     measure,
     print,
     rope_str,
@@ -28,6 +26,7 @@ import {
     to_str,
     wrapping_increment as ++,
 } from builtins;
+import { extend, len } from lists;
 
 fn lines(self: str) -> str[] { self.split("\n") }
 

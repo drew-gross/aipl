@@ -7,13 +7,12 @@
 
 import {
     equal as ==,
-    len,
-    push,
     wrapping_add_assign as +=,
     wrapping_decrement as --,
     wrapping_increment as ++,
     wrapping_mul_assign as *=,
 } from builtins;
+import { len, push } from lists;
 
 struct Counter { n: i64, hits: i64[] = [] }
 

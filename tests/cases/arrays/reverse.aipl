@@ -3,7 +3,8 @@
 # `crates/aipl-codegen/src/arr24.rs`). Iterating or comparing it produces the
 # same result as a fully-copied reversed array.
 
-import { equal as ==, len, reverse, wrapping_add_assign as += } from builtins;
+import { equal as ==, wrapping_add_assign as += } from builtins;
+import { len, reverse } from lists;
 
 fn sum_reversed(xs: i64[]) -> i64 {
     mut total = 0;

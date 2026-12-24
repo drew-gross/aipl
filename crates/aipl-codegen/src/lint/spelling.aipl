@@ -19,14 +19,7 @@
 # `WrappingIncrement`), and the file either has that operator or can take it.
 
 import {
-    collect_arms,
-    contains,
     equal as ==,
-    filter,
-    find_if,
-    first,
-    is_empty,
-    join,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
@@ -59,6 +52,7 @@ import {
     Path,
 } from "../item.aipl";
 import { operator_named_forms, operator_spellings } from "../operator_named_forms.aipl";
+import { collect_arms, contains, filter, find_if, first, is_empty, join } from lists;
 import { has } from sets;
 
 # An import that makes a [`Spelling`] available: the item to import from `library`, as the import
@@ -103,7 +97,7 @@ pub fn spelled(
     // Not imported: its own name, and the import that supplies it, from the library it is in.
     assert(spelling("fn f() { }", Len)?? == Spelling {
         text: "len",
-        request: missing("builtins", "len"),
+        request: missing("lists", "len"),
     });
     assert(spelling("fn f() { }", Insert)?? == Spelling {
         text: "insert",
@@ -113,17 +107,17 @@ pub fn spelled(
     // The same name from another library is not the builtin.
     assert(spelling("import { insert } from sets;", Len)?? == Spelling {
         text: "len",
-        request: missing("builtins", "len"),
+        request: missing("lists", "len"),
     });
 
     // The name is the file's own, for something else: the builtin is imported under another one.
     assert(spelling("""import { len } from "./a.aipl";""", Len)?? == Spelling {
         text: "builtin_len",
-        request: missing("builtins", "len as builtin_len"),
+        request: missing("lists", "len as builtin_len"),
     });
     assert(spelling("fn len() { } fn builtin_len() { }", Len)?? == Spelling {
         text: "builtin_len_",
-        request: missing("builtins", "len as builtin_len_"),
+        request: missing("lists", "len as builtin_len_"),
     });
 
     // An operator builtin is written as its operator, imported under that alias.

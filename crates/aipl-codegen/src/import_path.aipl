@@ -1,16 +1,8 @@
 # The file an import names. Lexical: nothing is asked of a disk to say which file an import means.
 
-import {
-    drop_last,
-    equal as ==,
-    is_empty,
-    join,
-    last,
-    logical_or as ||,
-    not_equal as !=,
-    push,
-} from builtins;
+import { equal as ==, logical_or as ||, not_equal as != } from builtins;
 import { components } from "./file_labels.aipl";
+import { drop_last, is_empty, join, last, push } from lists;
 
 # The file an import `written`, written in the file at `importer`, names: `written` resolved against
 # the importer's directory, with `.` and `..` folded out. Both are paths from the project root, and

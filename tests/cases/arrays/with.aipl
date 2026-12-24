@@ -6,7 +6,8 @@
 # When nobody else holds the array it is written in place and handed back (see
 # `with_in_place` for the allocation counts); otherwise the original is untouched.
 
-import { equal as ==, print, reverse, to_str, try_set, with } from builtins;
+import { equal as ==, print, to_str } from builtins;
+import { reverse, try_set, with } from lists;
 
 variant Cell = Mark(i64) | Blank
 

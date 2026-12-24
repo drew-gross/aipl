@@ -1,7 +1,8 @@
 # `partition_arms` types each side by what it can hold: the first is the case, so its payload is
 # taken without a `match`, and a `match` on the second needs no arm for it.
 
-import { equal as ==, partition_arms, push } from builtins;
+import { equal as == } from builtins;
+import { partition_arms, push } from lists;
 
 variant Shape = Circle(i64) | Square(i64) | Dot
 

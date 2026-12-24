@@ -5,7 +5,8 @@
 # staged next to the program (see the `file:` sections) and the harness runs in
 # that dir.
 
-import { len, list_files, map_ok, print, sort, to_str } from builtins;
+import { list_files, map_ok, print, to_str } from builtins;
+import { len, sort } from lists;
 
 // The filesystem yields entries in an unspecified order, so sorting is what makes
 // a listing printable. Directories are descended into, never listed themselves.

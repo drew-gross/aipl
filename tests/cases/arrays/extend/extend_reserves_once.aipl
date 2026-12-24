@@ -11,7 +11,8 @@
 # elements as a single block copy. A loop of `push` has to rediscover the
 # length one element at a time, doubling the block whenever it runs out.
 
-import { equal as ==, extend, len, to_str } from builtins;
+import { equal as ==, to_str } from builtins;
+import { extend, len } from lists;
 
 fn source() -> i64[] { [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] }
 

@@ -19,19 +19,17 @@ import {
     Left,
     Right,
     equal as ==,
-    filter,
     greater_than as >,
     is_some,
-    len,
     logical_and as &&,
     logical_not as !,
-    push,
     saturating_decrement as --,
     to_digit,
     value_or,
     wrapping_add as +,
     wrapping_mul as *,
 } from builtins;
+import { filter, len, push } from lists;
 
 # Combine the elements one at a time with a *fallible* combiner, into an accumulator that starts
 # as `init`: `f` returns `A?`, and the first `none` ends the fold with `none` — the remaining

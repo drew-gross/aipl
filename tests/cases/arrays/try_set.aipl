@@ -8,15 +8,12 @@
 
 import {
     equal as ==,
-    is_empty,
     print,
-    repeat,
-    reverse,
     saturating_remainder as %,
     to_str,
-    try_set,
     wrapping_add_assign as +=,
 } from builtins;
+import { is_empty, repeat, reverse, try_set } from lists;
 
 variant Cell = Mark(i64) | Blank
 

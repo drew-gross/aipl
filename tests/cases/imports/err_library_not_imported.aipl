@@ -1,6 +1,6 @@
 # Calling a library's function without importing it says which library to import it from.
 
-import { len } from builtins;
+import { len } from lists;
 
 fn main() -> u64 { [["1"]].tabulate([]).len() }
 --- check --compile ---

@@ -11,7 +11,7 @@
 # So only the *first* bad `let` below is reported. The second one, and the bad
 # statement after it, are not: fix the first and the next run finds them.
 
-import { len } from builtins;
+import { len } from lists;
 
 fn first_bad_let_only(v: str[]) -> u64 {
     let a = len(1);

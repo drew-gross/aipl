@@ -22,7 +22,8 @@ are the best models for a predicate-taking utility, `builtin_first.aipl` for a
 one-liner.
 
 ```aipl
-import { equal as ==, filter, greater_than as > } from builtins;
+import { equal as ==, greater_than as > } from builtins;
+import { filter } from lists;
 
 # The AIPL implementation of the `find_if` builtin. The loader names this
 # function by the canonical name `__builtin_find_if` (see
@@ -87,6 +88,8 @@ Run it in a second: `cargo run -q -- check crates/aipl-mono/src/builtin_<name>.a
 | `crates/aipl-syntax/src/callee.rs` | a `Callee::<Name>` arm and its `"__builtin_<name>"` in `Callee::name` |
 | `crates/aipl-syntax/src/builtin.rs` | `Builtin::aipl(Callee::<Name>, "builtin_<name>.aipl")` in `BUILTINS` — the one table of everything about a builtin: which callee, and where its signature and docs are |
 | `crates/aipl-syntax/src/lib.rs` | `<name>` in the `// NOTE:` list of AIPL-implemented builtins in `BUILTIN_SIGNATURES` |
+
+**A builtin that takes an array is in `lists`**: give its `BUILTINS` entry `library: ListsLibrary`, and import it from `lists` in the corpus (`aipl check --fix` moves an import written from `builtins`).
 
 **A builtin may live in a library of its own** (`import { parse } from json;`, a bare word
 where a path is quoted): construct it with `Builtin::aipl_in_library(callee, file, library,

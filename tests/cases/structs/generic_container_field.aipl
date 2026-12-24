@@ -1,7 +1,8 @@
 # A type parameter can appear inside a container field type: `items: T[]`.
 # The element type is pinned by the array's elements, giving `Stack$i64`.
 
-import { equal as ==, len } from builtins;
+import { equal as == } from builtins;
+import { len } from lists;
 
 struct Stack<T> { items: T[] }
 

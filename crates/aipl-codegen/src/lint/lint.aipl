@@ -4,16 +4,7 @@
 # covers and says how to keep the rest. A lint is added by giving it its own file and
 # an entry in `all_lints`; the hits come back in the order the lints are listed.
 
-import {
-    contains,
-    equal as ==,
-    filter,
-    find_if,
-    is_empty,
-    logical_and as &&,
-    logical_not as !,
-    not_equal as !=,
-} from builtins;
+import { equal as ==, logical_and as &&, logical_not as !, not_equal as != } from builtins;
 import { ParseError } from "../../../aipl-mono/src/builtin_grammar.aipl";
 import { ParseFailure, aipl_parse_surface_file } from "../grammar_aipl.aipl";
 import { hoist_test_fns } from "../hoist_test_fns.aipl";
@@ -119,6 +110,7 @@ import { use_field_projection } from "./use_field_projection.aipl";
 import { value_or_compare } from "./value_or_compare.aipl";
 import { value_or_same_literal } from "./value_or_same_literal.aipl";
 import { with_value_or_self } from "./with_value_or_self.aipl";
+import { contains, filter, find_if, is_empty } from lists;
 import { has, to_set } from sets;
 
 # Every lint of one function, under the name of its file, in the order its hits are reported. A lint

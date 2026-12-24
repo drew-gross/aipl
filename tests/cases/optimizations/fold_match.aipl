@@ -13,7 +13,8 @@
 # `match` on `"a"` would survive into the program. The report holds the result: no
 # call to `classify` or `known`, and no string comparison left to run.
 
-import { equal as ==, is_nonempty } from builtins;
+import { equal as == } from builtins;
+import { is_nonempty } from lists;
 
 fn forms(self: str) -> str[] {
     match (self) {

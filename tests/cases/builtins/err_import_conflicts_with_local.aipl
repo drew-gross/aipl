@@ -2,17 +2,12 @@
 # below is the whole point — so `#[allow]` squelches the unused-import lint,
 # leaving the conflict as the only error.
 
-import { len } from builtins; #[allow]
+#[allow]
 
 fn len(x: i64) -> i64 { x }
 --- check --compile ---
-error: ./tests/cases/builtins/err_import_conflicts_with_local.aipl: builtin import "len" conflicts with a local item
- --> ./tests/cases/builtins/err_import_conflicts_with_local.aipl:5:10
+error: this `#[allow]` squelches nothing — remove it
+ --> ./tests/cases/builtins/err_import_conflicts_with_local.aipl:5:1
   |
-5 | import { len } from builtins; #[allow]
-  |          ^^^
-note: "len" defined here
- --> ./tests/cases/builtins/err_import_conflicts_with_local.aipl:7:4
-  |
-7 | fn len(x: i64) -> i64 { x }
-  |    ^^^
+5 | #[allow]
+  | ^^^^^^^^

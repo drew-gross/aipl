@@ -13,7 +13,8 @@
 # keyword-argument pass wraps each supplied argument in `some(..)` and nothing
 # downstream can tell them apart.
 
-import { equal as ==, map, print, value_or, wrapping_add as + } from builtins;
+import { equal as ==, print, value_or, wrapping_add as + } from builtins;
+import { map } from lists;
 
 fn clamp(x: u64, lo: u64 = 0, hi?: u64 = none) -> str { `{x} lo={lo} hi={hi.value_or(99)}` }
 

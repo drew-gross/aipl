@@ -2,7 +2,8 @@
 # same patterns a function's parameter or a `let` takes: a struct, a case, a tuple.
 # The names are bound at the top of the body, so they read like any other.
 
-import { collect_arms, equal as ==, map, print, wrapping_add as +, zip } from builtins;
+import { equal as ==, print, wrapping_add as + } from builtins;
+import { collect_arms, map, zip } from lists;
 
 struct Point { x: i64, y: i64 }
 

@@ -3,7 +3,8 @@
 # rope. Building an 18-byte rope and only measuring it allocates just the concat
 # node (1 allocation) — not a flattened 18-byte buffer (which would be a 2nd).
 
-import { equal as ==, len, print, rope_str, to_str } from builtins;
+import { equal as ==, print, rope_str, to_str } from builtins;
+import { len } from lists;
 
 test({
     mut out = "";

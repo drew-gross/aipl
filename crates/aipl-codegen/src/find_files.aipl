@@ -1,7 +1,8 @@
 # The compiler's own directory walk: `tests/fmt.rs` uses it to discover every
 # `.aipl` file whose formatting is enforced.
 
-import { ends_with, equal as ==, filter, is_empty, list_files, sort } from builtins;
+import { equal as ==, list_files } from builtins;
+import { ends_with, filter, is_empty, sort } from lists;
 
 # Every file at or below `dir` whose path ends with `ext`, sorted. `err(..)` if
 # the tree can't be walked at all — see the `list_files` builtin.

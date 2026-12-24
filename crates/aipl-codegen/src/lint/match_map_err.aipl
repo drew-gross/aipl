@@ -19,13 +19,14 @@
 # That pass-through is always one line — the `err` arm's replacement need not be — and
 # it is the arm that identifies the shape.
 
-import { equal as ==, is_empty, logical_not as !, logical_or as || } from builtins;
+import { equal as ==, logical_not as !, logical_or as || } from builtins;
 import { Err, MapErr, Ok } from "../builtin_table.aipl";
 import { Match } from "../expr.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown, unfilled } from "./lint_hit.aipl";
 import { receiver_text } from "./option_match.aipl";
 import { ResultMatch, passes_through, rebuilds, result_match } from "./result_match.aipl";
+import { is_empty } from lists;
 
 # A hit for each `match` in the function that rebuilds a result's error side and passes
 # its value through.

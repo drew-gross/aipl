@@ -11,7 +11,8 @@
 # (Symbol lists are not evidence either way here: post-mono inlining folds a
 # single-use `count` into its caller, so the name disappears regardless.)
 
-import { count, equal as ==, less_than as <, print, repeat, to_str } from builtins;
+import { equal as ==, less_than as <, print, to_str } from builtins;
+import { count, repeat } from lists;
 
 fn many() -> i64[] { [2].repeat(201) }
 

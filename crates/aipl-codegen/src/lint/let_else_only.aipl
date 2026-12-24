@@ -19,13 +19,14 @@
 # The hit points at the `none` after `return`, on a line the formatter keeps in place, so
 # `#[allow]` squelches it.
 
-import { as_case, equal as ==, is_empty, logical_or as ||, not_equal as !=, only } from builtins;
+import { as_case, equal as ==, logical_or as ||, not_equal as != } from builtins;
 import { Only } from "../builtin_table.aipl";
 import { Expr, IfLet, MatchArm, None, Return, Seq, Unit } from "../expr.aipl";
 import { Array, Binder, Pat } from "../pat.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown, unfilled } from "./lint_hit.aipl";
 import { receiver_text } from "./option_match.aipl";
+import { is_empty, only } from lists;
 
 # The name `self` binds when it is an array pattern of exactly one plain name (`_` included).
 pub fn single_binder(self: Pat) -> str? {

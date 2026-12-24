@@ -5,7 +5,8 @@
 # array `split` still builds (`aipl_array_new`), and the output shows the print
 # landing where the source put it.
 
-import { equal as ==, len, print, split } from builtins;
+import { equal as ==, print, split } from builtins;
+import { len } from lists;
 
 fn noisy_sep() !prints -> str {
     print("sep");

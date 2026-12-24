@@ -2,7 +2,8 @@
 # empty literal from where the array ends up, so the first push is an ordinary push even inside a
 # loop.
 
-import { equal as ==, len, less_than as <, push, wrapping_increment as ++ } from builtins;
+import { equal as ==, less_than as <, wrapping_increment as ++ } from builtins;
+import { len, push } from lists;
 
 fn build(n: i64) -> char[] {
     mut cs = [];

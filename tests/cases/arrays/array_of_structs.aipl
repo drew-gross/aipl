@@ -2,7 +2,8 @@
 # with heap fields needs per-element retain/drop, which codegen generates once
 # per element type.
 
-import { equal as ==, print, push, to_str, wrapping_add_assign as += } from builtins;
+import { equal as ==, print, to_str, wrapping_add_assign as += } from builtins;
+import { push } from lists;
 
 struct Point { x: i64, y: i64 }
 

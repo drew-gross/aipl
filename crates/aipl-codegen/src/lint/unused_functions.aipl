@@ -16,14 +16,10 @@
 # fixtures with nowhere to start from, and is left alone.
 
 import {
-    any,
     equal as ==,
-    filter,
-    is_empty,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
 } from builtins;
 import {
@@ -44,6 +40,7 @@ import {
     tested,
 } from "../item.aipl";
 import { LintHit, functions, lint_hits, lint_message, lint_messages } from "./lint_hit.aipl";
+import { any, filter, is_empty, map } from lists;
 import { has, union_all } from sets;
 
 # A function's name and every name its signature and body mention.

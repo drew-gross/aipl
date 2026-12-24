@@ -7,11 +7,8 @@
 
 import {
     UPPERCASE_LETTERS,
-    ends_with,
     equal as ==,
     greater_than as >,
-    is_empty,
-    len,
     logical_and as &&,
     logical_not as !,
     to_uppercase,
@@ -26,6 +23,7 @@ import {
     lint_program_hits,
     shown,
 } from "./lint_hit.aipl";
+import { ends_with, is_empty, len } from lists;
 import { has } from sets;
 
 # The hit for the constant `self` when its name is not ALL_CAPS, at the name.

@@ -8,7 +8,8 @@
 # alive by a second use (`slow`), which keeps the `sort` unfused. The empty array
 # has no ends, in both spellings.
 
-import { equal as ==, first, last, len, measure, not_equal as !=, print, sort } from builtins;
+import { equal as ==, measure, not_equal as !=, print } from builtins;
+import { first, last, len, sort } from lists;
 
 fn smallest(xs: i64[]) -> i64? { xs.sort().first() }.benchmark({
     let xs = [5, 3, 9, 1, 7, 1, 8];

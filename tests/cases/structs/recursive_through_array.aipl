@@ -7,14 +7,13 @@
 
 import {
     equal as ==,
-    is_empty,
-    len,
     less_than as <,
     print,
     to_str,
     wrapping_add_assign as +=,
     wrapping_increment as ++,
 } from builtins;
+import { is_empty, len } from lists;
 
 struct Tree { label: i64, kids: Tree[] }
 

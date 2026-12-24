@@ -2,7 +2,8 @@
 # it none: the tuple lowers to a struct named after its element types, so an
 # element with no type yet has nowhere to go. This used to panic the compiler.
 
-import { print, push } from builtins;
+import { print } from builtins;
+import { push } from lists;
 
 fn subject() !prints {
     let t = (none, 1);
@@ -20,7 +21,7 @@ fn subject() !prints {
 }
 --- check --compile ---
 error: tuple element 0 has no type of its own here — a bare `none` or `[]` takes its type from context, and a tuple slot gives it none; annotate the binding it comes from (e.g. `mut p: i64? = none;`)
- --> ./tests/cases/tuples/err_none_element.aipl:8:14
+ --> ./tests/cases/tuples/err_none_element.aipl:9:14
   |
-8 |     let t = (none, 1);
+9 |     let t = (none, 1);
   |              ^^^^

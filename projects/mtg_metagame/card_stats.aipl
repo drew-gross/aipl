@@ -1,19 +1,9 @@
 # How many copies of each card were played across a metagame's decks.
 
-import {
-    equal as ==,
-    get,
-    is_empty,
-    join,
-    push,
-    to_dict,
-    try_set,
-    value_or,
-    wrapping_add as +,
-    zip,
-} from builtins;
+import { equal as ==, get, value_or, wrapping_add as + } from builtins;
 import { Counted, ranked } from "./counted.aipl";
 import { Card, Deck, all_cards } from "./metagame.aipl";
+import { is_empty, join, push, to_dict, try_set, zip } from lists;
 import { to_array, to_set } from sets;
 
 # The copies of each card played in `decks`, most played first.

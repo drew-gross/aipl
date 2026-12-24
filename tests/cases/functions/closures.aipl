@@ -1,7 +1,8 @@
 # A lambda stored in data keeps the locals it reads: a parameter, a destructured field, a local
 # binding. Each is a copy taken when the lambda is made.
 
-import { equal as ==, map, value_or, wrapping_add as + } from builtins;
+import { equal as ==, value_or, wrapping_add as + } from builtins;
+import { map } from lists;
 
 struct Point { x: i64, y: i64 }
 

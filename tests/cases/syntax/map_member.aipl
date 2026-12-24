@@ -2,7 +2,8 @@
 # tuple slot (`v$0`) or calls a method (`v$f(args)`), and each `$` is one step,
 # so a chain of them is a chain of maps.
 
-import { equal as ==, join, len, print, reverse, wrapping_mul as * } from builtins;
+import { equal as ==, print, wrapping_mul as * } from builtins;
+import { join, len, reverse } from lists;
 
 struct Point { x: i64, y: i64 }
 

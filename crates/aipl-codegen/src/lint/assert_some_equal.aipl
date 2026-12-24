@@ -11,12 +11,13 @@
 #
 # The hit points at the assertion, which is the line the `#[allow]` goes on.
 
-import { equal as ==, first, is_empty, is_some, not_equal as != } from builtins;
+import { equal as ==, is_some, not_equal as != } from builtins;
 import { Assert, Builtin, Equal, Some } from "../builtin_table.aipl";
 import { Call, Expr } from "../expr.aipl";
 import { expr_text, operand_text } from "./expr_text.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, lint_message, shown } from "./lint_hit.aipl";
+import { first, is_empty } from lists;
 
 # The hit for the call `self`, when it is an assertion of exactly an `==` with a `some(..)` on one
 # side.

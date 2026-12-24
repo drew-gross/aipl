@@ -7,18 +7,14 @@
 # like any user file.
 
 import {
-    drop_first,
     equal as ==,
     greater_than as >,
-    is_empty,
-    len,
-    opt_fold,
-    starts_with,
     to_digit,
     trim_while,
     wrapping_mul as *,
     wrapping_sub as -,
 } from builtins;
+import { drop_first, is_empty, len, opt_fold, starts_with } from lists;
 
 # Parse `self` as a decimal integer: an optional leading `-`, then one or
 # more ASCII digits, nothing else. `none` when the input is empty, a bare

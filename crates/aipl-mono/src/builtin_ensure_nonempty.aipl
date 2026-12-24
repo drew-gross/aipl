@@ -7,7 +7,8 @@
 # so the checker types `self` there as `T[] without []`. The refinement is erased once the
 # program is verified, so the whole thing costs one length check and no copy.
 
-import { equal as ==, is_some, nonempty_first } from builtins;
+import { equal as ==, is_some } from builtins;
+import { nonempty_first } from lists;
 
 # `some(self)` as a `T[] without []` when the array has an element, `none` when
 # it is empty. How an array of unknown length becomes one `nonempty_first` /

@@ -1,7 +1,8 @@
 # Used by the raw-string processor to drop the newline that ends a blank
 # opening line.
 
-import { drop_first, equal as ==, first } from builtins;
+import { equal as == } from builtins;
+import { drop_first, first } from lists;
 
 # Drops a single leading `c` if present, else returns `self` unchanged.
 pub fn trim_prefix(self: str, c: char) -> str {

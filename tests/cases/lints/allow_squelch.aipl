@@ -2,7 +2,8 @@
 # program compiles and runs as written. Only lints are squelchable; regular
 # errors (type mismatches etc.) take no notice of the marker.
 
-import { equal as ==, len, print } from builtins;
+import { equal as ==, print } from builtins;
+import { len } from lists;
 
 test({
     mut out = "";

@@ -1,7 +1,8 @@
 # `collect_ok` keeps what succeeded, from an array of results or a dict of them, and
 # `collect_some` keeps what an array of optionals holds.
 
-import { collect_ok, collect_some, equal as ==, heap_str, len } from builtins;
+import { equal as ==, heap_str } from builtins;
+import { collect_ok, collect_some, len } from lists;
 
 test({
     let found: (str!str)[] = [ok(heap_str("one")), err(heap_str("lost")), ok(heap_str("two"))];

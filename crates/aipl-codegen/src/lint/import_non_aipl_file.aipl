@@ -5,18 +5,11 @@
 # the same for a file that exists and for one that does not. An `#[allow]` on the import's line
 # keeps it, and the file is then loaded as source like any other.
 
-import {
-    collect_arms,
-    ends_with,
-    equal as ==,
-    is_empty,
-    len,
-    logical_not as !,
-    push,
-} from builtins;
+import { equal as ==, logical_not as ! } from builtins;
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { Import, ImportDecl, Path, Program } from "../item.aipl";
 import { LintHit, lint_hits, lint_message, shown } from "./lint_hit.aipl";
+import { collect_arms, ends_with, is_empty, len, push } from lists;
 
 # A hit for each import of a path that does not end in `.aipl`, at the path as written.
 pub fn import_non_aipl_file(Program { items }) -> LintHit[] {

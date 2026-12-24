@@ -1,6 +1,6 @@
 fn subject() -> i64 { len([1, 2, 3]) }
 --- check --compile ---
-error: call to undefined fn "len" — "len" is a builtin; import it with `import { len } from builtins;`
+error: call to undefined fn "len" — "len" is a builtin; import it with `import { len } from lists;`
  --> ./tests/cases/builtins/err_use_without_import.aipl:1:23
   |
 1 | fn subject() -> i64 { len([1, 2, 3]) }

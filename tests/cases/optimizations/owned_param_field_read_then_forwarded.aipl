@@ -3,7 +3,8 @@
 # receives the struct reads the same field again, and a read that took the field left it empty
 # (null) for that second read. It crashed only with a second heap field (`source`) and two calls.
 
-import { equal as ==, join } from builtins;
+import { equal as == } from builtins;
+import { join } from lists;
 
 struct Node { kind: Kind, source: str }
 

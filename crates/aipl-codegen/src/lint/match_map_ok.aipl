@@ -22,7 +22,6 @@
 
 import {
     equal as ==,
-    is_empty,
     logical_not as !,
     logical_or as ||,
     map_ok,
@@ -35,6 +34,7 @@ import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown, unfilled } from "./lint_hit.aipl";
 import { receiver_text } from "./option_match.aipl";
 import { ResultMatch, passes_through, rebuilds, result_match } from "./result_match.aipl";
+import { is_empty } from lists;
 
 # A hit for each `match` in the function that rebuilds a result's value side and passes
 # its error through.

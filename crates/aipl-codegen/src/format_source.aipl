@@ -25,25 +25,14 @@
 # the source.
 
 import {
-    drop_last,
     equal as ==,
-    filter,
-    first,
-    is_nonempty,
     is_space,
-    join,
-    last,
-    len,
     less_than as <,
     logical_and as &&,
     logical_not as !,
-    map,
     map_err,
     not_equal as !=,
-    push,
-    sort,
     split,
-    starts_with,
     to_str,
     trim_while,
     value_or,
@@ -75,6 +64,19 @@ import {
 import { split_test_sections } from "./split_test_sections.aipl";
 import { trim_end_while } from "./trim_end_while.aipl";
 import { FmtError, format_program } from "./walker.aipl";
+import {
+    drop_last,
+    filter,
+    first,
+    is_nonempty,
+    join,
+    last,
+    len,
+    map,
+    push,
+    sort,
+    starts_with,
+} from lists;
 
 # Format AIPL source to the canonical style, at `width`. The output always ends
 # in exactly one newline (an empty program formats to just that). The input's

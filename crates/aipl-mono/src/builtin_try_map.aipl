@@ -9,7 +9,8 @@
 # `?` — the one array-building shape `map` could not absorb. This is that loop,
 # written once.
 
-import { equal as ==, is_empty, len, less_than as <, push } from builtins;
+import { equal as ==, less_than as < } from builtins;
+import { is_empty, len, push } from lists;
 
 # `self` with `f` applied to each element, short-circuiting on failure: the
 # result is `ok` of every mapped value, in order, or the *first* `err` that

@@ -18,18 +18,7 @@
 # The hit points at the catch-all arm's body, one short expression on one line, so `#[allow]`
 # squelches it.
 
-import {
-    as_case,
-    equal as ==,
-    first,
-    is_empty,
-    last,
-    len,
-    logical_not as !,
-    logical_or as ||,
-    not_equal as !=,
-    only,
-} from builtins;
+import { as_case, equal as ==, logical_not as !, logical_or as ||, not_equal as != } from builtins;
 import { Only, Some, ValueOr } from "../builtin_table.aipl";
 import { Call, Ident, Match, None } from "../expr.aipl";
 import { Wildcard } from "../pat.aipl";
@@ -39,6 +28,7 @@ import { single_binder } from "./let_else_only.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, Named, shown, unfilled } from "./lint_hit.aipl";
 import { default_text, receiver_text } from "./option_match.aipl";
+import { first, is_empty, last, len, only } from lists;
 
 # The hit for the `match` `self`, when it hands back an array's one element or gives up.
 pub fn match_only(self: Match(scrutinee, arms)) -> LintHit? {

@@ -5,7 +5,8 @@
 # the frees). Balanced allocation counts prove the external-reference paths
 # don't leak or double-free.
 
-import { equal as ==, len, print, to_str, wrapping_add as + } from builtins;
+import { equal as ==, print, to_str, wrapping_add as + } from builtins;
+import { len } from lists;
 
 variant List = Cons(i64, List) | Nil
 

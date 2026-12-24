@@ -9,12 +9,11 @@
 import {
     equal as ==,
     print,
-    push,
-    sort,
     to_str,
     wrapping_add_assign as +=,
     wrapping_increment as ++,
 } from builtins;
+import { push, sort } from lists;
 
 fn elems(s: #{str}) -> str[] {
     mut out: str[] = []; #[allow]

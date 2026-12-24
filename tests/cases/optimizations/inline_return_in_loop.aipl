@@ -5,14 +5,13 @@
 
 import {
     equal as ==,
-    len,
     less_than as <,
-    push,
     saturating_remainder as %,
     value_or,
     wrapping_add as +,
     wrapping_increment as ++,
 } from builtins;
+import { len, push } from lists;
 
 struct Entry { name: str, size: i64 }
 

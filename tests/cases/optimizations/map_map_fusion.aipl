@@ -10,18 +10,16 @@
 import {
     equal as ==,
     greater_than as >,
-    len,
-    map,
     measure,
     not_equal as !=,
     print,
-    push,
     to_str,
     value_or,
     wrapping_add as +,
     wrapping_increment as ++,
     wrapping_mul as *,
 } from builtins;
+import { len, map, push } from lists;
 
 fn filled(n: i64) -> i64[] {
     mut xs: i64[] = [];

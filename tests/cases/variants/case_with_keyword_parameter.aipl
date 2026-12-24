@@ -4,16 +4,8 @@
 # function's own `Case<T>` parameter. The case there only picks which case is meant, and is never
 # called, so it is no function value that would need the keyword argument filled in.
 
-import {
-    as_case,
-    case_of,
-    collect_arms,
-    count_if,
-    equal as ==,
-    len,
-    logical_not as !,
-    wrapping_mul as *,
-} from builtins;
+import { as_case, case_of, equal as ==, logical_not as !, wrapping_mul as * } from builtins;
+import { collect_arms, count_if, len } from lists;
 
 variant Shape = Circle(r: i64) | Rect(w: i64, h: i64 = 1) | Dot
 

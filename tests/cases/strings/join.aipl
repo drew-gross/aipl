@@ -2,7 +2,8 @@
 # elements — none before the first or after the last. `[]` -> `""`, `[x]` -> `x`.
 # Callable free (`join(xs, sep=sep)`) or as a method (`xs.join(sep=sep)`).
 
-import { equal as ==, join, split } from builtins;
+import { equal as ==, split } from builtins;
+import { join } from lists;
 
 fn rejoin(s: str, sep: str) -> str { s.split(sep).join(sep=sep) }.test({
     assert(["a", "b", "c"].join(sep="hi") == "ahibhic"); #[allow]

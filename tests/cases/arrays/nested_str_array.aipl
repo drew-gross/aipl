@@ -2,7 +2,8 @@
 # are refcounted heap pointers (8-byte elements), so the outer array's
 # drop releases each inner array, which in turn releases its strings.
 
-import { equal as ==, len, push, value_or, wrapping_increment as ++ } from builtins;
+import { equal as ==, value_or, wrapping_increment as ++ } from builtins;
+import { len, push } from lists;
 
 fn grid3() -> str[][] {
     let grid = [["a", "b"], ["c"]];

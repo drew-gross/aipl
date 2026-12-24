@@ -3,7 +3,8 @@
 # parameter has always spelled (`self: Span { start, end }`), and a lambda parameter, a
 # `let` and a `for` take it too.
 
-import { equal as ==, map, push, wrapping_add as + } from builtins;
+import { equal as ==, wrapping_add as + } from builtins;
+import { map, push } from lists;
 
 struct Point { x: i64, y: i64 }
 

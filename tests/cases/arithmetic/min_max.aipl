@@ -8,7 +8,8 @@
 # bound: a `u64` above `i64::MAX` compares as the large number it is, where a
 # signed compare would read it as negative and pick the wrong side.
 
-import { equal as ==, heap_str, len, max, min, wrapping_add as + } from builtins;
+import { equal as ==, heap_str, max, min, wrapping_add as + } from builtins;
+import { len } from lists;
 
 fn clamp_low(x: i64, lo: i64) -> i64 { x.max(lo) }.test({
     assert(min(3, 7) == 3);

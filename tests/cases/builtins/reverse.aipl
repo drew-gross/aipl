@@ -1,4 +1,5 @@
-import { equal as ==, len, reverse } from builtins;
+import { equal as == } from builtins;
+import { len, reverse } from lists;
 
 fn str_rev(s: str) -> str { s.reverse() }.test({
     assert(str_rev("abc") == "cba");

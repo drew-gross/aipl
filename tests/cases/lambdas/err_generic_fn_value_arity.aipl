@@ -1,4 +1,4 @@
-import { map } from builtins;
+import { map } from lists;
 
 fn pair<A: any, B: any>(a: A, b: B) -> (A, B) { (a, b) }
 

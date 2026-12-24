@@ -4,8 +4,9 @@
 # exercises it via the `.test` block below. Collapsing CRLF to LF matters on
 # Windows, where libc text-mode stdout rewrites the runtime's `\n` to `\r\n`.
 
-import { equal as ==, join, logical_or as ||, split } from builtins;
+import { equal as ==, logical_or as ||, split } from builtins;
 import { trim_end_while } from "./trim_end_while.aipl";
+import { join } from lists;
 
 # Normalizes captured program output for the cases harness: collapses CRLF line endings to LF, then
 # strips the trailing run of `\n`/`\r`. A lone interior CR is left untouched.

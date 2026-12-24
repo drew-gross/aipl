@@ -1,4 +1,5 @@
-import { equal as ==, print, repeat } from builtins;
+import { equal as ==, print } from builtins;
+import { repeat } from lists;
 
 test({
     mut out = "";

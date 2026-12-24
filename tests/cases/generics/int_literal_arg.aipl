@@ -10,7 +10,8 @@
 # folds single-call-site instances away — so this asserts behavior. The naming
 # is pinned in `tests/suites/mono.rs`.
 
-import { equal as ==, len, print, to_str, wrapping_add as + } from builtins;
+import { equal as ==, print, to_str, wrapping_add as + } from builtins;
+import { len } from lists;
 
 fn identity<T: any>(x: T) -> T { x }
 

@@ -2,15 +2,8 @@
 # `[1, 2, 3]` gives `(1, 2)` and `(2, 3)`. Fewer than two elements give no
 # pairs. A `str` receiver pairs its chars.
 
-import {
-    equal as ==,
-    is_empty,
-    len,
-    print,
-    to_str,
-    tuple_windows,
-    wrapping_increment as ++,
-} from builtins;
+import { equal as ==, print, to_str, wrapping_increment as ++ } from builtins;
+import { is_empty, len, tuple_windows } from lists;
 
 test({
     mut out = "";

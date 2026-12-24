@@ -5,7 +5,8 @@
 # This is what `range` was added for: `xs.range().map(|i| ..)` replaces a `mut acc`
 # plus a counted `for`. A bare `a..b` works the same way, with no array in sight.
 
-import { equal as ==, map, print, to_str, wrapping_add as +, wrapping_mul as * } from builtins;
+import { equal as ==, print, to_str, wrapping_add as +, wrapping_mul as * } from builtins;
+import { map } from lists;
 
 fn label(i: u64) -> str { `_{i}` }
 

@@ -5,7 +5,8 @@
 # value))`, and a program that writes it is saying the same thing at greater length;
 # nothing in the corpus but the program this was written for does.
 
-import { Grid, equal as ==, grid_from, grid_get, map, wrapping_mul as * } from builtins;
+import { Grid, equal as ==, grid_from, grid_get, wrapping_mul as * } from builtins;
+import { map } from lists;
 
 # A grid `width` cells wide and `height` high with a copy of `value` in every cell.
 pub fn grid_of<T: any>(

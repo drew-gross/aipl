@@ -10,17 +10,7 @@
 # two arms of a `match` differ in `<arm>`. A `match` inside an arm is separated first, so a copy of
 # it that an outer arm makes is renamed again as a whole, under the outer arm's own prefix.
 
-import {
-    equal as ==,
-    filter,
-    is_some,
-    len,
-    map,
-    push,
-    reject_arms,
-    starts_with,
-    value_or,
-} from builtins;
+import { equal as ==, is_some, value_or } from builtins;
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import { Local } from "./builtin_table.aipl";
 import {
@@ -86,6 +76,7 @@ import {
 import { DeclaredItem, Import, map_roots, show_item } from "./item.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { pat_bindings, renamed_bindings } from "./pat.aipl";
+import { filter, len, map, push, reject_arms, starts_with } from lists;
 import { has, insert, to_set, union } from sets;
 
 # The name a function's shim gives a closure it binds, which a pass finds by this prefix and so

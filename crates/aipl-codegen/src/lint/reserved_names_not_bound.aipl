@@ -10,11 +10,12 @@
 # The hit cannot be squelched: the declaration is not wrong for the lint's reasons but for the
 # language's, and a marker would leave a file whose declaration is never reached.
 
-import { Span, equal as ==, extend, is_empty } from builtins;
+import { Span, equal as == } from builtins;
 import { bound } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { Const, Import, ImportDecl, LoweredFn, Program } from "../item.aipl";
 import { LintHit, lint_hits, lint_message, shown } from "./lint_hit.aipl";
+import { extend, is_empty } from lists;
 
 # A hit for each function, constant and imported name of `program` that is called `assert` or
 # `trace`, in the order the items are written.

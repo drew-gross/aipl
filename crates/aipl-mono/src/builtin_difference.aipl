@@ -4,7 +4,8 @@
 # the ordinary generic machinery — the in-file name `difference` is only for this
 # file's own tests, which read exactly like user code.
 
-import { equal as ==, logical_not as !, push } from builtins;
+import { equal as ==, logical_not as ! } from builtins;
+import { push } from lists;
 import { has, to_array, to_set } from sets;
 
 # The elements of `self` that `other` does not hold, as a set. An empty `other`

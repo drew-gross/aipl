@@ -1,22 +1,7 @@
 # Every name a file uses is imported: what is wrong with each constructor a pattern names that the
 # file has not brought in, either by importing it or by qualifying it with a variant it imports.
 
-import {
-    Span,
-    collect_arms,
-    contains,
-    equal as ==,
-    extend,
-    filter,
-    is_empty,
-    is_some,
-    join,
-    logical_not as !,
-    logical_or as ||,
-    map,
-    push,
-    values,
-} from builtins;
+import { Span, equal as ==, is_some, logical_not as !, logical_or as ||, values } from builtins;
 import {
     Expr,
     IfLet,
@@ -31,6 +16,7 @@ import { LoweredFn } from "./item.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { is_binder_name } from "./pat.aipl";
 import { Named, Resolve, qualified_constructor } from "./rewrite.aipl";
+import { collect_arms, contains, extend, filter, is_empty, join, map, push } from lists;
 import { has } from sets;
 
 # A constructor a pattern names that the file has not imported, where the pattern writes it.

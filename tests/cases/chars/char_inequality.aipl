@@ -1,4 +1,5 @@
-import { equal as ==, map, not_equal as !=, value_or } from builtins;
+import { equal as ==, not_equal as !=, value_or } from builtins;
+import { map } from lists;
 
 fn first_not_z() -> i64 { "abc"[0].map(|c| if (c != 'z') { 1 } else { 0 }).value_or(0) }.test({
     assert(first_not_z() == 1);

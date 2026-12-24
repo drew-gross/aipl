@@ -25,15 +25,8 @@
 # inside `aipl_str_len`. Both now go through `store_binding`, and the `str`
 # shapes below are the regression for it.
 
-import {
-    equal as ==,
-    extend,
-    greater_than as >,
-    len,
-    logical_and as &&,
-    push,
-    wrapping_sub as -,
-} from builtins;
+import { equal as ==, greater_than as >, logical_and as &&, wrapping_sub as - } from builtins;
+import { extend, len, push } from lists;
 
 # Appends on the way *down* — one element per level, before recursing.
 fn count_down(mut self: i64[], n: i64) {

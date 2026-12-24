@@ -13,7 +13,8 @@
 #     patterns, so an expression among them is a *parse* error, which aborts
 #     the file before any of these are reached.
 
-import { push, value_or } from builtins;
+import { value_or } from builtins;
+import { push } from lists;
 
 // Indexing something that isn't an array.
 fn index_non_array() -> i64 {
@@ -61,37 +62,37 @@ fn push_immutable() -> i64 {
 }
 --- check --compile ---
 error: cannot index a value of type i64
-  --> ./tests/cases/arrays/err_arrays.aipl:21:5
+  --> ./tests/cases/arrays/err_arrays.aipl:22:5
    |
-21 |     x[0].value_or(0)
+22 |     x[0].value_or(0)
    |     ^
 
 error: duplicate match arm
-  --> ./tests/cases/arrays/err_arrays.aipl:29:9
+  --> ./tests/cases/arrays/err_arrays.aipl:30:9
    |
-29 |         [1, 2] => 2,
+30 |         [1, 2] => 2,
    |         ^^^^^^^^^^^
 
 error: a pattern literal does not fit (str is not i64)
-  --> ./tests/cases/arrays/err_arrays.aipl:36:10
+  --> ./tests/cases/arrays/err_arrays.aipl:37:10
    |
-36 |         ["a", "b"] => 1,
+37 |         ["a", "b"] => 1,
    |          ^^^
 
 error: non-exhaustive match on an array: add a `_` arm
-  --> ./tests/cases/arrays/err_arrays.aipl:42:5
+  --> ./tests/cases/arrays/err_arrays.aipl:43:5
    |
-42 |     match (xs) {
+43 |     match (xs) {
    |     ^^^^^^^^^^^^
 
 error: the `_` arm must be last (arms after it are unreachable)
-  --> ./tests/cases/arrays/err_arrays.aipl:51:9
+  --> ./tests/cases/arrays/err_arrays.aipl:52:9
    |
-51 |         _ => 0,
+52 |         _ => 0,
    |         ^
 
 error: set: cannot assign to immutable binding "xs" (use "let mut")
-  --> ./tests/cases/arrays/err_arrays.aipl:59:9
+  --> ./tests/cases/arrays/err_arrays.aipl:60:9
    |
-59 |     set xs.push(2);
+60 |     set xs.push(2);
    |         ^^

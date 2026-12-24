@@ -8,7 +8,7 @@
 # rather than against the callee the shape resolves onto, which is why the
 # checker makes this check itself rather than leaving it to the signature.
 
-import { extend } from builtins;
+import { extend } from lists;
 
 fn subject() {
     mut xs = [1];

@@ -7,18 +7,14 @@
 
 import {
     Span,
-    contains,
     equal as ==,
     greater_than as >,
     greater_than_or_equal as >=,
     is_some_and,
-    len,
     less_than as <,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
-    push,
     split,
     value_or,
     wrapping_add as +,
@@ -30,6 +26,7 @@ import {
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import { AliasableEntry, WrittenName, WrittenNames, bound } from "./expr.aipl";
 import { is_binder_name } from "./pat.aipl";
+import { contains, len, map, push } from lists;
 
 # The names `tokens` spell. A name followed by `(` or written after a `.` is a case, and
 # one followed by `{` opens a struct pattern, whose own name is a type. Any other name is a

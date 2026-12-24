@@ -14,11 +14,12 @@
 #
 # The hit points at the whole chain.
 
-import { equal as ==, is_empty, len, not_equal as != } from builtins;
+import { equal as ==, not_equal as != } from builtins;
 import { Builtin, FindIf, FindMap, IsSome, Map } from "../builtin_table.aipl";
 import { Call, Ident } from "../expr.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, Named, shown } from "./lint_hit.aipl";
+import { is_empty, len } from lists;
 
 # The advice for the call `self`, when it is a `map(..).find_if(is_some)` chain.
 pub fn map_find_if_some(self: Call(callee, arguments, ..)) -> LintHit? {

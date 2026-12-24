@@ -4,7 +4,8 @@
 # say what it is, and an argument is held to the type written for it — a bare
 # literal flexes to it. A method call puts them after the method's name.
 
-import { equal as ==, len, print, value_or } from builtins;
+import { equal as ==, print, value_or } from builtins;
+import { len } from lists;
 
 fn nothing<T: int>(s: str) -> T? { none }
 

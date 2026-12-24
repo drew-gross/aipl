@@ -13,17 +13,14 @@
 
 import {
     equal as ==,
-    extend,
     greater_than as >,
-    is_empty,
-    join,
-    repeat,
     split,
     wrapping_add as +,
     wrapping_increment as ++,
     wrapping_mul as *,
     wrapping_mul_assign as *=,
 } from builtins;
+import { extend, is_empty, join, repeat } from lists;
 
 pub variant Element =
     | Column(

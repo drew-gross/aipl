@@ -4,15 +4,8 @@
 # `T[] without []`: the two shapes that cannot be empty. An optional and a
 # plain array are refused, however they were built — see `err_nonempty_variadic`.
 
-import {
-    ensure_nonempty,
-    equal as ==,
-    nonempty_first,
-    nonempty_last,
-    print,
-    to_str,
-    wrapping_increment as ++,
-} from builtins;
+import { equal as ==, print, to_str, wrapping_increment as ++ } from builtins;
+import { ensure_nonempty, nonempty_first, nonempty_last } from lists;
 
 fn first_and_last(self: i64+) -> str { `{self.nonempty_first()}..{self.nonempty_last()}` }.test({
     assert(first_and_last(7) == "7..7"); // a single element -> [7]

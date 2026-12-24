@@ -24,14 +24,11 @@
 # be written on.
 
 import {
-    all,
     equal as ==,
     is_case,
-    is_empty,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
 } from builtins;
 import { Builtin, Len, Map, Repeat } from "../builtin_table.aipl";
@@ -57,6 +54,7 @@ import {
 import { expr_text, operand_text } from "./expr_text.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, Named, shown } from "./lint_hit.aipl";
+import { all, is_empty, map } from lists;
 import { has, to_set } from sets;
 
 # The hit for the call `self`, when it is a `map` over a function that ignores its argument.

@@ -10,7 +10,7 @@
 # a declaration's own parameter list, and it is done for every path alike, so no
 # later pass has to ask whether a `Named` is really a variable.
 
-import { equal as ==, map } from builtins;
+import { equal as == } from builtins;
 import { promoted_annotations } from "./expr.aipl";
 import { aipl_parse_file } from "./grammar_aipl.aipl";
 import {
@@ -37,6 +37,7 @@ import {
     show_program,
 } from "./item.aipl";
 import { promoted } from "./ty.aipl";
+import { map } from lists;
 import { to_set } from sets;
 
 # `self` with the type parameters each declaration declares made `TypeVar`s

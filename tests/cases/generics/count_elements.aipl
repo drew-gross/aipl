@@ -2,7 +2,8 @@
 # element type per instance) and counts them. Exercises element-level body
 # operations across i64[], char[], and bool[] instances.
 
-import { equal as ==, push, wrapping_increment as ++ } from builtins;
+import { equal as ==, wrapping_increment as ++ } from builtins;
+import { push } from lists;
 
 fn count(v: any[]) -> i64 {
     mut n = 0;

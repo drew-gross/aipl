@@ -1099,7 +1099,7 @@ impl Callee {
     }
 
     /// The importable builtin spelled `name` — the bare `len`, as an import
-    /// list writes it — or `None`. What `import { len } from builtins;`
+    /// list writes it — or `None`. What `import { wrapping_add } from builtins;`
     /// resolves through.
     pub fn importable(name: &str) -> Option<Callee> {
         Builtin::named(name).map(|b| b.callee.clone())

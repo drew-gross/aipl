@@ -31,15 +31,13 @@ import {
     Span,
     equal as ==,
     greater_than as >,
-    len,
-    map,
     measure,
-    push,
     value_or,
     wrapping_add_assign as +=,
     wrapping_mul as *,
     wrapping_sub as -,
 } from builtins;
+import { len, map, push } from lists;
 
 struct Node { tokens: Span[] }
 

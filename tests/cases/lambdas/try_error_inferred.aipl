@@ -11,7 +11,8 @@
 # The `?` is what names it: propagating an `i64!str` out of the lambda makes
 # the lambda's own type `W!str`.
 
-import { equal as ==, is_err_and, print, to_str, try_map } from builtins;
+import { equal as ==, is_err_and, print, to_str } from builtins;
+import { try_map } from lists;
 
 struct Wrapped { n: i64, tag: str }
 

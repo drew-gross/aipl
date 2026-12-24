@@ -10,7 +10,8 @@
 # checked against the type that just failed), so `err_one_per_binding` holds
 # that side.
 
-import { len, wrapping_add as + } from builtins;
+import { wrapping_add as + } from builtins;
+import { len } from lists;
 
 struct Rule { pat: str }
 
@@ -34,43 +35,43 @@ fn drive(v: str[]) {
 fn tally(v: str[]) -> bool { len(v) + 1 }
 --- check --compile ---
 error: struct "Rule" field "pat": expected str, got i64
-  --> ./tests/cases/errors/err_several_per_function.aipl:19:37
+  --> ./tests/cases/errors/err_several_per_function.aipl:20:37
    |
-19 | fn rules() -> Rule[] { [Rule { pat: 1 }, Rule { pat: "ok" }, Rule { pat: 2 }] }
+20 | fn rules() -> Rule[] { [Rule { pat: 1 }, Rule { pat: "ok" }, Rule { pat: 2 }] }
    |                                     ^
 
 error: struct "Rule" field "pat": expected str, got i64
-  --> ./tests/cases/errors/err_several_per_function.aipl:19:74
+  --> ./tests/cases/errors/err_several_per_function.aipl:20:74
    |
-19 | fn rules() -> Rule[] { [Rule { pat: 1 }, Rule { pat: "ok" }, Rule { pat: 2 }] }
+20 | fn rules() -> Rule[] { [Rule { pat: 1 }, Rule { pat: "ok" }, Rule { pat: 2 }] }
    |                                                                          ^
 
 error: set element: expected str, got i64
-  --> ./tests/cases/errors/err_several_per_function.aipl:22:30
+  --> ./tests/cases/errors/err_several_per_function.aipl:23:30
    |
-22 | fn tags() -> #{str} { #{"a", 1, 2} }
+23 | fn tags() -> #{str} { #{"a", 1, 2} }
    |                              ^
 
 error: set element: expected str, got i64
-  --> ./tests/cases/errors/err_several_per_function.aipl:22:33
+  --> ./tests/cases/errors/err_several_per_function.aipl:23:33
    |
-22 | fn tags() -> #{str} { #{"a", 1, 2} }
+23 | fn tags() -> #{str} { #{"a", 1, 2} }
    |                                 ^
 
 error: fn "len" arg 0: expected _[], got i64
-  --> ./tests/cases/errors/err_several_per_function.aipl:27:9
+  --> ./tests/cases/errors/err_several_per_function.aipl:28:9
    |
-27 |     len(1);
+28 |     len(1);
    |         ^
 
 error: fn "len" arg 0: expected _[], got bool
-  --> ./tests/cases/errors/err_several_per_function.aipl:28:9
+  --> ./tests/cases/errors/err_several_per_function.aipl:29:9
    |
-28 |     len(true);
+29 |     len(true);
    |         ^^^^
 
 error: fn "tally": body returns u64, but the declared return type is bool
-  --> ./tests/cases/errors/err_several_per_function.aipl:34:30
+  --> ./tests/cases/errors/err_several_per_function.aipl:35:30
    |
-34 | fn tally(v: str[]) -> bool { len(v) + 1 }
+35 | fn tally(v: str[]) -> bool { len(v) + 1 }
    |                              ^^^^^^^^^^

@@ -1,7 +1,8 @@
 # A total enum dict, `#@{K: V}`: one value for each case of a variant, found by the case, with
 # no failure to handle.
 
-import { equal as ==, is_empty } from builtins;
+import { equal as == } from builtins;
+import { is_empty } from lists;
 
 variant Color = Red | Green | Blue
 

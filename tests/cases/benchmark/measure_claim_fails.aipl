@@ -3,7 +3,8 @@
 # assertion — the same shape a failing `.test` has. The claim here is false: the
 # closure builds an array, so it allocates.
 
-import { equal as ==, measure, not_equal as !=, push, wrapping_increment as ++ } from builtins;
+import { equal as ==, measure, not_equal as !=, wrapping_increment as ++ } from builtins;
+import { push } from lists;
 
 fn filled(n: i64) -> i64[] {
     mut xs: i64[] = [];
@@ -21,5 +22,5 @@ fn building() {}.benchmark({
 --- check --tests --benchmarks ---
 test failures:
 test building.benchmark ... FAIL
-  assert failed at ./tests/cases/benchmark/measure_claim_fails.aipl:19 measure("build", 10, filled).allocations == 0
+  assert failed at ./tests/cases/benchmark/measure_claim_fails.aipl:20 measure("build", 10, filled).allocations == 0
 1 tests: 0 passed, 1 failed

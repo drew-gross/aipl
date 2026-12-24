@@ -21,7 +21,7 @@
 # The hit points at the `err(..)` arm's body, a short line the formatter keeps in place, so
 # `#[allow]` squelches it.
 
-import { as_case, equal as ==, is_empty, logical_not as !, map, only, sort_by } from builtins;
+import { as_case, equal as ==, logical_not as ! } from builtins;
 import { Err, MapErr } from "../builtin_table.aipl";
 import { Expr, Match } from "../expr.aipl";
 import { Ctor, Nested, Pat, pat_text } from "../pat.aipl";
@@ -29,6 +29,7 @@ import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown, unfilled } from "./lint_hit.aipl";
 import { names_case, payload_binders, receiver_text } from "./option_match.aipl";
 import { ok_first, rebuilds } from "./result_match.aipl";
+import { is_empty, map, only, sort_by } from lists;
 
 # The hit for the `match` `self`, a tail match of the function, when it rebuilds a result's
 # error side and carries on with its value.

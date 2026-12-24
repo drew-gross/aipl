@@ -3,7 +3,8 @@
 # one for a half-open range — which is what makes `xs[xs.range()]` the identity
 # slice, and `xs.range().map(..)` the index-wise counterpart of `xs.map(..)`.
 
-import { equal as ==, map, print, range, to_str } from builtins;
+import { equal as ==, print, to_str } from builtins;
+import { map, range } from lists;
 
 test({
     mut out = "";

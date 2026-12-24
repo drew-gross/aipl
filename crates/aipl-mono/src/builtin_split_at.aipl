@@ -3,7 +3,8 @@
 #
 # An index past the end slices to empty, so splitting past it needs no guard.
 
-import { equal as ==, first, is_empty, len } from builtins;
+import { equal as == } from builtins;
+import { first, is_empty, len } from lists;
 
 # The elements before `index` and the elements from it on, so `a.split_at(i)` is `(a[..i], a[i..])`.
 pub fn split_at<T: any>(

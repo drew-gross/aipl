@@ -3,7 +3,8 @@
 # `aipl_syntax::aipl_builtins`). The file also defines `Key` and its cases, which
 # a program imports from builtins beside `read_key`.
 
-import { drop_first, equal as ==, first, not_equal as !=, push, read_byte } from builtins;
+import { equal as ==, not_equal as !=, read_byte } from builtins;
+import { drop_first, first, push } from lists;
 
 # One key press: an arrow key, or the byte of any other key.
 pub variant Key = UpArrow | DownArrow | LeftArrow | RightArrow | Other(u8)

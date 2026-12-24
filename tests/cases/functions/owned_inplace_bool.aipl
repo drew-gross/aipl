@@ -3,7 +3,8 @@
 # owned instance and reuses the buffer in place (the push is a realloc); a call
 # on a *named* (shared) array borrows and copies, leaving the original intact.
 
-import { equal as ==, push } from builtins;
+import { equal as == } from builtins;
+import { push } from lists;
 
 fn extended(xs: bool[]) -> bool[] {
     mut ys = xs; #[allow]

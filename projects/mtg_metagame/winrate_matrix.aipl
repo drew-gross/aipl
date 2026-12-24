@@ -4,26 +4,15 @@
 
 import {
     IEEE754Float64 as Float,
-    collect_some,
-    count_if,
-    distinct,
     equal as ==,
-    filter,
     float_div as /,
     float_mul as *,
     get,
     is_some,
-    join,
-    len,
     logical_and as &&,
     logical_not as !,
-    map,
-    push,
     render,
-    sort_by,
-    to_dict,
     to_float,
-    try_map,
 } from builtins;
 import {
     Identifier,
@@ -62,6 +51,19 @@ import {
     slot_label,
     slot_of,
 } from "./rounds.aipl";
+import {
+    collect_some,
+    count_if,
+    distinct,
+    filter,
+    join,
+    len,
+    map,
+    push,
+    sort_by,
+    to_dict,
+    try_map,
+} from lists;
 
 # One match, from the point of view of an archetype the player's deck is, against an archetype the
 # opponent's deck is.

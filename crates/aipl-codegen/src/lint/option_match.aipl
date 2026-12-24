@@ -3,19 +3,12 @@
 
 import {
     as_case,
-    collect_some,
-    contains,
     equal as ==,
-    is_empty,
-    is_nonempty,
     is_some_and,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
-    only,
-    sort_by,
 } from builtins;
 import {
     Call,
@@ -34,6 +27,7 @@ import { ParseFailure } from "../grammar_aipl.aipl";
 import { is_operator_name } from "../is_operator_name.aipl";
 import { Ctor, Pat } from "../pat.aipl";
 import { lint_function_messages, lint_message } from "./lint_hit.aipl";
+import { collect_some, contains, is_empty, is_nonempty, map, only, sort_by } from lists;
 
 # A `match` of exactly a `some(binder)` arm and a `none` arm, in either order: the
 # value matched, the name the payload is bound to, and the two arms' bodies.

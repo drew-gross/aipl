@@ -7,7 +7,8 @@
 # `[..xs[..i], ..xs[(i + 1)..]]`: it is one shape among the many ways to build an array from
 # slices, and the rewrite would not read better in each of them.
 
-import { equal as ==, is_empty, wrapping_add as + } from builtins;
+import { equal as ==, wrapping_add as + } from builtins;
+import { is_empty } from lists;
 
 # `self` without the element at `index`. An `index` at or past the end leaves `self` as it is, the
 # way an out-of-range slice clamps.

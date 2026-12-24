@@ -9,7 +9,8 @@
 # is what `is_storable_elem` in aipl-codegen says and what the array-literal
 # spread has always done. The two spellings of an append agree.
 
-import { equal as ==, is_empty, print, push, to_str } from builtins;
+import { equal as ==, print, to_str } from builtins;
+import { is_empty, push } from lists;
 
 fn collect<T: any>(xs: T[]) -> T[] {
     mut out: T[] = []; #[allow]

@@ -13,7 +13,8 @@
 # that string genuinely has to exist; it is also the unfused answer the fused
 # ones are checked against.
 
-import { equal as ==, len, to_str, to_str_len } from builtins;
+import { equal as ==, to_str, to_str_len } from builtins;
+import { len } from lists;
 
 struct Point { x: i64, y: str }
 

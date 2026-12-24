@@ -5,15 +5,8 @@
 # new array from them has to retain. This is the parser library's node list —
 # a rule's children arrive as exactly this shape.
 
-import {
-    equal as ==,
-    len,
-    print,
-    push,
-    to_str,
-    wrapping_add as +,
-    wrapping_add_assign as +=,
-} from builtins;
+import { equal as ==, print, to_str, wrapping_add as +, wrapping_add_assign as += } from builtins;
+import { len, push } from lists;
 
 variant Tree = Leaf(i64) | Node(Tree, Tree)
 

@@ -7,21 +7,12 @@
 # among them. The benchmark states the pipelines that do cost what their loop does.
 
 import {
-    any,
-    collect_some,
-    count_if,
     equal as ==,
-    filter,
-    find_if,
-    is_empty,
-    len,
     less_than as <,
     less_than_or_equal as <=,
     logical_and as &&,
     logical_not as !,
-    map,
     measure,
-    push,
     saturating_divide as /,
     saturating_remainder as %,
     wrapping_add as +,
@@ -29,6 +20,7 @@ import {
     wrapping_increment as ++,
     wrapping_mul as *,
 } from builtins;
+import { any, collect_some, count_if, filter, find_if, is_empty, len, map, push } from lists;
 
 fn double(x: i64) -> i64 { x * 2 }
 

@@ -21,7 +21,8 @@
 # unrelated reason — they are one-liners, so the inliner folded them into their
 # callers, which is what would have happened without either pass.
 
-import { equal as ==, extend, len, value_or, wrapping_add as + } from builtins;
+import { equal as ==, value_or, wrapping_add as + } from builtins;
+import { extend, len } from lists;
 
 fn parts(n: i64) -> i64[] { [n, n + 1, n + 2] }
 

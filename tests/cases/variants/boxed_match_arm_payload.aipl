@@ -9,7 +9,8 @@
 # parameter and was always correct. `render` differs from it by one identity
 # copy, and printed `[ ]` instead of `[a b]`.
 
-import { equal as ==, join, map, print } from builtins;
+import { equal as ==, print } from builtins;
+import { join, map } from lists;
 
 variant R = Nm(str) | Seq(R[])
 

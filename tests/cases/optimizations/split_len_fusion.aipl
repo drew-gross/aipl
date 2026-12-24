@@ -12,7 +12,8 @@
 # `aipl_array_new` — the array `first_and_count` binds and reads twice, which
 # therefore has to exist — and no array for the other five.
 
-import { equal as ==, join, len, split, split_len } from builtins;
+import { equal as ==, split, split_len } from builtins;
+import { join, len } from lists;
 
 fn lines(self: str) -> str[] { self.split("\n") }
 

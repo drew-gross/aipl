@@ -2,18 +2,8 @@
 # gives a `char`-per-element array of whatever the function returns. A string reads as a `char[]`
 # in every other place a sequence is taken, so `map` is no different.
 
-import {
-    all,
-    any,
-    equal,
-    equal as ==,
-    is_digit,
-    is_empty,
-    logical_not as !,
-    logical_or as ||,
-    map,
-    to_str,
-} from builtins;
+import { equal, equal as ==, is_digit, logical_not as !, logical_or as ||, to_str } from builtins;
+import { all, any, is_empty, map } from lists;
 
 fn shout(self: char) -> bool { self == '!' }
 

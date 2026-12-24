@@ -46,22 +46,13 @@
 
 import {
     as_case,
-    collect_some,
     equal as ==,
-    first,
-    is_empty,
-    is_nonempty,
     is_some,
     is_some_and,
-    join,
-    len,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
-    push,
-    sort,
     to_str,
     value_or,
     wrapping_add as +,
@@ -73,6 +64,7 @@ import { Set, Unordered, type_text } from "../ty.aipl";
 import { SeededLoop, is_liftable, pipeline_hit, seeded_loops } from "./accumulation.aipl";
 import { LintHit, lint_function_unfilled, shown } from "./lint_hit.aipl";
 import { lone_statement } from "./loop_shape.aipl";
+import { collect_some, first, is_empty, is_nonempty, join, len, map, push, sort } from lists;
 import { to_set, union, union_all } from sets;
 
 # A hit for each set the program seeds empty and grows with a loop of `union`s.

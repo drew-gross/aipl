@@ -14,15 +14,7 @@
 #
 # The hit points at the `assert(false)`, which is the line the `#[allow]` goes on.
 
-import {
-    equal as ==,
-    is_empty,
-    logical_and as &&,
-    logical_not as !,
-    logical_or as ||,
-    only,
-    sort_by,
-} from builtins;
+import { equal as ==, logical_and as &&, logical_not as !, logical_or as || } from builtins;
 import { Assert } from "../builtin_table.aipl";
 import { Bool, Call, Expr, Match, MatchArm } from "../expr.aipl";
 import { Ctor, Pat } from "../pat.aipl";
@@ -30,6 +22,7 @@ import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, lint_message, shown } from "./lint_hit.aipl";
 import { names_case, payload_binders, receiver_text } from "./option_match.aipl";
 import { ok_first } from "./result_match.aipl";
+import { is_empty, only, sort_by } from lists;
 
 # The hit for the `match` `self`, when it is an `ok` arm that is `assert(false)` and an `err` arm
 # that binds the error.

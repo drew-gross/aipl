@@ -12,7 +12,8 @@
 # the same program passes under the JIT. `MallocScribble=1` makes a regression crash
 # deterministically.
 
-import { any, as_case, equal as ==, join, map, print } from builtins;
+import { as_case, equal as ==, print } from builtins;
+import { any, join, map } from lists;
 
 struct Expr { kind: ExprKind, source: str }
 

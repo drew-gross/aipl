@@ -18,7 +18,8 @@
 # like, and telling the two apart would mean guessing at what the carried value
 # is for; a mis-advised lint is worse than none.
 
-import { equal as ==, is_empty, push } from builtins;
+import { equal as == } from builtins;
+import { is_empty, push } from lists;
 
 # Every adjacent pair of elements, overlapping: `[1, 2, 3].tuple_windows()` is
 # `[(1, 2), (2, 3)]`. Fewer than two elements give no pairs at all. A `str`

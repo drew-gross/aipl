@@ -25,14 +25,9 @@
 # members of its children, so `Json` has no case that only means "a member".
 
 import {
-    collect_arms,
     equal as ==,
-    first,
-    join,
-    len,
     less_than as <,
     less_than_or_equal as <=,
-    map,
     map_err,
     measure,
     value_or_err,
@@ -78,6 +73,7 @@ import {
     span,
     unescape,
 } from internal;
+import { collect_arms, first, join, len, map } from lists;
 import { to_set } from sets;
 
 # The token kinds: three terminal classes that carry meaning, and one bare kind

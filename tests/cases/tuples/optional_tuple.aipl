@@ -2,7 +2,8 @@
 # inherit `base_ty`'s chained `?`/`[]` suffixes; each `(`-led form is its own
 # production, and this is the `?` one alongside `(A, B)[]` and `(A, B)!E`.
 
-import { equal as ==, map, print, to_str, value_or } from builtins;
+import { equal as ==, print, to_str, value_or } from builtins;
+import { map } from lists;
 
 fn lookup(want: bool) -> (i64, str)? { if (want) { some((7, "seven")) } else { none } }
 

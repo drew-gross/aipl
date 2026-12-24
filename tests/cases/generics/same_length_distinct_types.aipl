@@ -2,7 +2,8 @@
 # have different element types. `same_length` is specialized on the pair
 # of element types at each call site.
 
-import { equal as ==, len } from builtins;
+import { equal as == } from builtins;
+import { len } from lists;
 
 fn same_length(v1: any[], v2: any[]) -> bool { len(v1) == len(v2) }.test({
     // i64[] vs char[], both length 3

@@ -13,15 +13,13 @@
 
 import {
     equal as ==,
-    filter,
     greater_than as >,
-    join,
-    map,
     print,
     to_str,
     wrapping_add as +,
     wrapping_mul as *,
 } from builtins;
+import { filter, join, map } from lists;
 
 fn big_doubled(xs: i64[]) -> i64[] {
     let kept = xs.filter(|x| x > 2);

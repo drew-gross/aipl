@@ -2,7 +2,8 @@
 # the callee. Nothing in the literal says what `T` is, so it is taken from another argument
 # when there is one and is otherwise left open, which the call does not need.
 
-import { equal as ==, is_empty, len, wrapping_add as + } from builtins;
+import { equal as ==, wrapping_add as + } from builtins;
+import { is_empty, len } from lists;
 
 fn count<T: any>(s: #{T}) -> u64 { s.len() }.test({
     assert(count(#{}) == 0);

@@ -33,20 +33,11 @@
 import {
     Span,
     equal as ==,
-    first,
-    intersperse,
     is_all_whitespace,
-    is_empty,
-    is_nonempty,
-    last,
-    len,
     less_than as <,
     logical_and as &&,
     logical_not as !,
-    map,
     not_equal as !=,
-    push,
-    sort_by,
     value_or,
     value_or_err,
     wrapping_add as +,
@@ -89,6 +80,7 @@ import {
     group,
     print,
 } from "./doc.aipl";
+import { first, intersperse, is_empty, is_nonempty, last, len, map, push, sort_by } from lists;
 
 # One child of a node, reduced to what layout needs from it.
 #

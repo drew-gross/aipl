@@ -5,35 +5,37 @@
 
 import {
     Span,
-    collect_arms,
-    collect_some,
-    contains,
-    count_while,
     equal as ==,
-    filter,
-    find_if,
     get,
     int_parse,
     is_digit,
-    is_empty,
-    join,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
-    push,
-    starts_with,
-    to_dict,
     value_or,
     wrapping_add as +,
     wrapping_sub as -,
-    zip,
 } from builtins;
 import { FunctionUse } from "./expand_keywords.aipl";
 import { Const, LoweredFn, Refinement, Struct, Variant } from "./item.aipl";
 import { LoadedFile, global_name } from "./load_files.aipl";
 import { Target, global_text } from "./rewrite.aipl";
+import {
+    collect_arms,
+    collect_some,
+    contains,
+    count_while,
+    filter,
+    find_if,
+    is_empty,
+    join,
+    map,
+    push,
+    starts_with,
+    to_dict,
+    zip,
+} from lists;
 import { has, to_set } from sets;
 
 # Where a constant is used, for the language server and the unused-constant check: the global name

@@ -3,7 +3,8 @@
 # the binding and the array share it, and emptying its `label` would empty the
 # array's copy too.
 
-import { equal as ==, find_if, print, value_or } from builtins;
+import { equal as ==, print, value_or } from builtins;
+import { find_if } from lists;
 
 variant Kind = Leaf(str) | Pair(Node, Node)
 

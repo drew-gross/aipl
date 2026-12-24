@@ -7,7 +7,8 @@
 # `u64` is interpreted, not a stated rule. Spelling the empty case out keeps the
 # contract independent of that.
 
-import { equal as ==, first, is_empty, last, len, less_than as <, wrapping_sub as - } from builtins;
+import { equal as ==, less_than as <, wrapping_sub as - } from builtins;
+import { first, is_empty, last, len } from lists;
 
 # Every element except the last `n`. Dropping `n >= len` gives an empty array,
 # mirroring `drop_n`.

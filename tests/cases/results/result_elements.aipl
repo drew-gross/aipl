@@ -5,31 +5,33 @@
 # with the container, which the leak gate checks for the `main` at the bottom.
 
 import {
-    any,
-    count_if,
-    drop_last,
     equal as ==,
-    extend,
-    filter,
-    find_if,
-    first,
     get,
     insert_key,
-    last,
-    len,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
     print,
-    push,
-    reverse,
     saturating_remainder as %,
     wrapping_add as +,
     wrapping_add_assign as +=,
     wrapping_increment as ++,
-    zip,
 } from builtins;
+import {
+    any,
+    count_if,
+    drop_last,
+    extend,
+    filter,
+    find_if,
+    first,
+    last,
+    len,
+    map,
+    push,
+    reverse,
+    zip,
+} from lists;
 
 struct Box { r: i64!str, tag: str }
 

@@ -1,7 +1,8 @@
 # A variant payload slot written `(A) -> T*` takes a function returning `T[]`, `T?` or one `T`, as a
 # parameter does; a match arm sees one returning `T[]`.
 
-import { equal as ==, is_empty, wrapping_mul as * } from builtins;
+import { equal as ==, wrapping_mul as * } from builtins;
+import { is_empty } from lists;
 
 variant Step = Each((i64) -> i64*) | Named(label: str, run: (i64) -> i64*)
 

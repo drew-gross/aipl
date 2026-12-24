@@ -5,7 +5,8 @@
 # what
 # it had.
 
-import { contains_key, equal as ==, get, insert_key, len, logical_not as ! } from builtins;
+import { contains_key, equal as ==, get, insert_key, logical_not as ! } from builtins;
+import { len } from lists;
 
 test({
     mut d: #{str: i64} = #{};

@@ -8,7 +8,8 @@
 # `err_any_in_return` (all raised while monomorphizing a *call* — a generic
 # body is only checked once something instantiates it).
 
-import { len, wrapping_add as + } from builtins;
+import { wrapping_add as + } from builtins;
+import { len } from lists;
 
 // Arithmetic on an unconstrained type parameter.
 fn arith_on_type_param<T: any>(a: T, b: T) -> T { a + b }
@@ -17,13 +18,13 @@ fn arith_on_type_param<T: any>(a: T, b: T) -> T { a + b }
 fn generic_body_unreachable(v: any[]) -> bool { len(v) }
 --- check --compile ---
 error: arithmetic operand: expected i64, got T
-  --> ./tests/cases/generics/err_generics.aipl:14:51
+  --> ./tests/cases/generics/err_generics.aipl:15:51
    |
-14 | fn arith_on_type_param<T: any>(a: T, b: T) -> T { a + b }
+15 | fn arith_on_type_param<T: any>(a: T, b: T) -> T { a + b }
    |                                                   ^^^^^
 
 error: fn "generic_body_unreachable": body returns u64, but the declared return type is bool
-  --> ./tests/cases/generics/err_generics.aipl:17:49
+  --> ./tests/cases/generics/err_generics.aipl:18:49
    |
-17 | fn generic_body_unreachable(v: any[]) -> bool { len(v) }
+18 | fn generic_body_unreachable(v: any[]) -> bool { len(v) }
    |                                                 ^^^^^^

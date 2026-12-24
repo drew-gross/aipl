@@ -24,17 +24,7 @@
 #
 # The hit points at the seed, like `push_loop_pipeline`.
 
-import {
-    as_case,
-    collect_some,
-    equal as ==,
-    is_empty,
-    is_nonempty,
-    logical_not as !,
-    logical_or as ||,
-    not_equal as !=,
-    only,
-} from builtins;
+import { as_case, equal as ==, logical_not as !, logical_or as ||, not_equal as != } from builtins;
 import { BuiltinTag, CollectSome, Map, Push } from "../builtin_table.aipl";
 import { ArrayLit, IfLet, Let, Unit, is_ident } from "../expr.aipl";
 import { is_liftable, pipeline_hit, plain_seeded_loop, pushed } from "./accumulation.aipl";
@@ -42,6 +32,7 @@ import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown } from "./lint_hit.aipl";
 import { lone_statement } from "./loop_shape.aipl";
 import { names_case, payload_binders } from "./option_match.aipl";
+import { collect_some, is_empty, is_nonempty, only } from lists;
 
 # The hit for the array the binding `self` seeds, when it seeds it empty and a loop pushes the
 # answers that exist onto it.

@@ -12,21 +12,17 @@
 
 import {
     equal as ==,
-    filter,
-    is_nonempty,
-    len,
     less_than as <,
-    map,
     maximum,
     measure,
     minimum,
     print,
-    push,
     split,
     to_str,
     wrapping_increment as ++,
     wrapping_mul as *,
 } from builtins;
+import { filter, is_nonempty, len, map, push } from lists;
 
 fn filled(n: i64) -> i64[] {
     mut xs: i64[] = [];

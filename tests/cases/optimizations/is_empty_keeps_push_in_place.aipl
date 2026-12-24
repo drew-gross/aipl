@@ -8,7 +8,8 @@
 # call, and the next `push` copied the block first — a second allocation for no
 # reason a reader could see. Both phrasings are held to the same cost here.
 
-import { equal as ==, is_empty, is_nonempty, measure, push } from builtins;
+import { equal as ==, measure } from builtins;
+import { is_empty, is_nonempty, push } from lists;
 
 fn after_nonempty(n: i64) -> bool {
     mut xs: i64[] = [];

@@ -16,37 +16,21 @@
 
 import {
     Span,
-    any,
-    count_while,
-    drop_first,
-    drop_last,
     equal as ==,
     equal,
-    extend,
-    filter,
-    first,
     get,
     int_parse,
     is_digit,
-    is_empty,
     is_err_and,
-    is_nonempty,
     is_some_and,
     is_true,
-    last,
-    len,
     less_than as <,
     less_than_or_equal as <=,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     map_err,
     not_equal as !=,
-    push,
-    starts_with,
-    starts_with_at,
-    to_dict,
     value_or,
     value_or_err,
     wrapping_add as +,
@@ -60,6 +44,24 @@ import {
 // test borrows AIPL's own — the same `unescape` the real lexer uses — rather
 // than keeping a second copy in sync.
 import { unescape } from "./builtin_unescape.aipl";
+import {
+    any,
+    count_while,
+    drop_first,
+    drop_last,
+    extend,
+    filter,
+    first,
+    is_empty,
+    is_nonempty,
+    last,
+    len,
+    map,
+    push,
+    starts_with,
+    starts_with_at,
+    to_dict,
+} from lists;
 import { has, to_set } from sets;
 
 # Matched text together with where it was matched: the two halves every

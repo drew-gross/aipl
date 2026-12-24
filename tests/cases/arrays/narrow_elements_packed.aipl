@@ -13,20 +13,13 @@
 import {
     Measurement,
     equal as ==,
-    extend,
-    filter,
-    join,
-    len,
-    map,
     measure,
     print,
-    push,
-    reverse,
-    sort,
     to_str,
     value_or,
     wrapping_add as +,
 } from builtins;
+import { extend, filter, join, len, map, push, reverse, sort } from lists;
 import { to_array } from sets;
 
 fn bytes(n: u64) -> u8[] {

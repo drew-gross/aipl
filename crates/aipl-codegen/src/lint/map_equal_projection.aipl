@@ -23,7 +23,6 @@
 import {
     as_case,
     equal as ==,
-    is_empty,
     is_some,
     logical_not as !,
     logical_or as ||,
@@ -36,6 +35,7 @@ import { operand_text } from "./expr_text.aipl";
 import { mentions_any } from "./field_uses.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, Named, shown } from "./lint_hit.aipl";
+import { is_empty } from lists;
 
 # The hit for the call `self`, when it is a `map` whose function compares its argument with
 # something.

@@ -25,7 +25,8 @@
 #
 # Introduced by `25f946d` (sets and dicts as array elements).
 
-import { equal as ==, len, print, to_str } from builtins;
+import { equal as ==, print, to_str } from builtins;
+import { len } from lists;
 import { union } from sets;
 
 test({

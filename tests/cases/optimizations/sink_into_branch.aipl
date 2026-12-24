@@ -8,7 +8,8 @@
 # assertion: the call that does not take the arm allocates nothing, where without
 # sinking it would pay for the string it throws away.
 
-import { equal as ==, is_nonempty, len, measure, print, to_str } from builtins;
+import { equal as ==, measure, print, to_str } from builtins;
+import { is_nonempty, len } from lists;
 
 fn label(n: i64) -> str { `value {n} padded out well past the inline-string limit` }
 

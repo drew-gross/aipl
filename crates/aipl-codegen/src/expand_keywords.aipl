@@ -9,42 +9,23 @@
 
 import {
     as_case,
-    collect_arms,
-    contains,
-    count,
     equal as ==,
-    filter,
-    find_if,
-    find_index,
-    first,
     get,
-    index,
     insert_key,
     is_case,
-    is_empty,
-    is_nonempty,
     is_some,
     is_some_and,
-    join,
-    last,
-    len,
     less_than as <,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     map_err,
-    map_to_dict,
-    push,
-    reject_arms,
-    reverse,
     split,
     value_or,
     values,
     wrapping_add as +,
     wrapping_increment as ++,
     wrapping_sub as -,
-    zip,
 } from builtins;
 import { Arm } from "./bound.aipl";
 import {
@@ -130,6 +111,27 @@ import { pat_bindings } from "./pat.aipl";
 import { Position, Root, Under } from "./position.aipl";
 import { canonical_text, global_callee } from "./rewrite.aipl";
 import { Case, SuperType } from "./ty.aipl";
+import {
+    collect_arms,
+    contains,
+    count,
+    filter,
+    find_if,
+    find_index,
+    first,
+    index,
+    is_empty,
+    is_nonempty,
+    join,
+    last,
+    len,
+    map,
+    map_to_dict,
+    push,
+    reject_arms,
+    reverse,
+    zip,
+} from lists;
 import { has, to_set } from sets;
 
 # A keyword argument written in a function, and which function.

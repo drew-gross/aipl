@@ -8,15 +8,13 @@
 import {
     Measurement,
     equal as ==,
-    filter,
     greater_than as >,
-    is_empty,
-    map,
     measure,
     not_equal as !=,
     wrapping_add as +,
     wrapping_mul as *,
 } from builtins;
+import { filter, is_empty, map } from lists;
 
 fn keep_gt3(xs: i64[]) -> i64[] { xs.filter(|x| x > 3) }.test({
     // Array literal → owned → filtered in place.

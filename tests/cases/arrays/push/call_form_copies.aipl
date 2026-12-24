@@ -4,7 +4,8 @@
 # expression position. To mutate in place, use the `set` writeback form
 # (`set xs.push(x)`).
 
-import { equal as ==, logical_and as &&, push } from builtins;
+import { equal as ==, logical_and as && } from builtins;
+import { push } from lists;
 
 fn probe() -> bool {
     mut xs = [1];

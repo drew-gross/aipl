@@ -2,27 +2,15 @@
 # stands for, so the items of all the files can be put together in one program.
 
 import {
-    any,
     as_case,
-    contains,
-    drop_first,
     equal as ==,
-    filter,
-    find_if,
-    first,
     get,
-    is_nonempty,
     is_some,
     is_true,
-    len,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
-    push,
-    reject_arms,
     split,
-    to_dict,
     value_or,
     wrapping_sub as -,
 } from builtins;
@@ -170,6 +158,20 @@ import {
     Unit as TyUnit,
     Without,
 } from "./ty.aipl";
+import {
+    any,
+    contains,
+    drop_first,
+    filter,
+    find_if,
+    first,
+    is_nonempty,
+    len,
+    map,
+    push,
+    reject_arms,
+    to_dict,
+} from lists;
 import { has, to_set, union } from sets;
 
 # What a name stands for in a file: a global name, the builtin an import brings in, or the

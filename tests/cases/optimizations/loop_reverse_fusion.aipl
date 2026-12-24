@@ -20,16 +20,8 @@
 # nothing either way, and the instruction count moves the wrong way, so the saving
 # is in calls, which only the report shows.)
 
-import {
-    equal as ==,
-    extend,
-    less_than as <,
-    print,
-    push,
-    reverse,
-    to_str,
-    wrapping_increment as ++,
-} from builtins;
+import { equal as ==, less_than as <, print, to_str, wrapping_increment as ++ } from builtins;
+import { extend, push, reverse } from lists;
 
 fn many() -> i64[] {
     mut xs = [0];

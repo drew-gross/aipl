@@ -2,7 +2,8 @@
 # the array variable in place. Snapshotting it first (`let b = a`) keeps `b`
 # independent — pushing to `a` afterward doesn't change `b` (value semantics).
 
-import { equal as ==, push } from builtins;
+import { equal as == } from builtins;
+import { push } from lists;
 
 fn appended(xs: i64[], x: i64) -> i64[] {
     mut ys = xs; #[allow]

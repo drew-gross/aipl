@@ -10,7 +10,8 @@
 # back or stored rather than unwrapped — where a hand-written `match` would
 # otherwise rebuild both sides in order to change one.
 
-import { equal as ==, is_err_and, len, logical_not as !, map_err } from builtins;
+import { equal as ==, is_err_and, logical_not as !, map_err } from builtins;
+import { len } from lists;
 
 # `self` with its value side rewritten by `f`: `ok(v)` becomes `ok(f(v))`, and
 # `err(e)` passes through untouched (`f` is not called).

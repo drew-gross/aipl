@@ -10,7 +10,6 @@
 # bound the count never reaches walks them all.
 
 import {
-    count_if,
     equal as ==,
     greater_than as >,
     greater_than_or_equal as >=,
@@ -19,9 +18,9 @@ import {
     measure,
     not_equal as !=,
     print,
-    repeat,
     to_str,
 } from builtins;
+import { count_if, repeat } from lists;
 
 fn is_two(x: i64) -> bool { x == 2 }
 

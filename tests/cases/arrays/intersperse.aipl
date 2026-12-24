@@ -5,7 +5,8 @@
 # element type can be interleaved, so that is where the generic version stops.
 # Callable free (`intersperse(xs, sep)`) or as a method (`xs.intersperse(sep)`).
 
-import { equal as ==, intersperse, join, len, print, to_str } from builtins;
+import { equal as ==, print, to_str } from builtins;
+import { intersperse, join, len } from lists;
 
 test({
     mut out = "";

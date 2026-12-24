@@ -7,20 +7,14 @@
 import {
     equal as ==,
     equal,
-    filter,
-    first,
-    is_empty,
     is_true,
-    join,
-    last,
     logical_and as &&,
     logical_not as !,
-    map,
     not_equal as !=,
     split,
-    starts_with,
     value_or,
 } from builtins;
+import { filter, first, is_empty, join, last, map, starts_with } from lists;
 
 # Whether `self` is an absolute path.
 pub fn is_absolute(self: str) -> bool { self.starts_with("/") }.test({

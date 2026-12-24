@@ -1,6 +1,7 @@
 # Two `?`s in one lambda leave it with one error type.
 
-import { equal as ==, len, map } from builtins;
+import { equal as == } from builtins;
+import { len, map } from lists;
 
 fn text(n: i64) -> i64!str { ok(n) }
 
@@ -19,7 +20,7 @@ test({
 })
 --- check --compile ---
 error: `?` propagates a different error (i64 is not str)
-  --> ./tests/cases/lambdas/err_try_two_error_types.aipl:14:17
+  --> ./tests/cases/lambdas/err_try_two_error_types.aipl:15:17
    |
-14 |                 number(a)?;
+15 |                 number(a)?;
    |                 ^^^^^^^^^^

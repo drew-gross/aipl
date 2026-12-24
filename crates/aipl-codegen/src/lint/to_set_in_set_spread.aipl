@@ -6,11 +6,12 @@
 #
 # The hit points at the call, a single line however the literal is broken.
 
-import { as_case, collect_some, equal as ==, is_empty, len } from builtins;
+import { as_case, equal as == } from builtins;
 import { Builtin, ToSet } from "../builtin_table.aipl";
 import { Call, Expr, SetLit, Spread } from "../expr.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown, unfilled } from "./lint_hit.aipl";
+import { collect_some, is_empty, len } from lists;
 
 # A hit for each spread in the set literal `self` whose operand is a call of `to_set`.
 pub fn to_set_in_set_spread(self: Expr) -> LintHit[] {

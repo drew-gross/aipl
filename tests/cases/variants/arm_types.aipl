@@ -8,13 +8,13 @@
 # payload apart by that case's own pattern, with nothing to say about the others.
 
 import {
-    collect_arms,
     equal as ==,
     print,
     wrapping_add as +,
     wrapping_add_assign as +=,
     wrapping_mul as *,
 } from builtins;
+import { collect_arms } from lists;
 
 variant Shape = Circle(i64) | Square(i64) | Dot | Rect(i64, i64)
 

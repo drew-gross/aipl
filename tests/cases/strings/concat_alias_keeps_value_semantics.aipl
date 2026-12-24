@@ -2,7 +2,8 @@
 # static analysis marks `s` non-exclusive, so further `set s.extend(..)` build
 # fresh strings (copy) and the snapshot `t` is never mutated underneath us.
 
-import { equal as ==, extend } from builtins;
+import { equal as == } from builtins;
+import { extend } from lists;
 
 fn grown() -> str {
     mut s = "ab";

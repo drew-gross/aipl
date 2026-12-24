@@ -9,7 +9,8 @@
 # array bare was fast. The three shapes below are held to the same cost as each
 # other and to the cost of the bare return.
 
-import { equal as ==, less_than as <, measure, push, wrapping_increment as ++ } from builtins;
+import { equal as ==, less_than as <, measure, wrapping_increment as ++ } from builtins;
+import { push } from lists;
 
 struct Batch { items: i64[], count: i64 }
 

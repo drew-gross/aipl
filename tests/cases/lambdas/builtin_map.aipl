@@ -1,7 +1,8 @@
 # `map` is a builtin: no user definition needed. It desugars to an inline loop
 # in the enclosing scope, so lambdas (including capturing ones) just work.
 
-import { equal as ==, map, to_str, wrapping_add as +, wrapping_mul as * } from builtins;
+import { equal as ==, to_str, wrapping_add as +, wrapping_mul as * } from builtins;
+import { map } from lists;
 
 fn doubled(xs: i64[]) -> i64[] { xs.map(|x| x * 2) }.test({
     let xs = [1, 2, 3];

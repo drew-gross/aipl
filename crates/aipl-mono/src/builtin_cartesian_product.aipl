@@ -11,7 +11,8 @@
 # No lint: the shape it replaces is a pair of nested loops pushing `(a, b)`, and
 # there is no such site in the corpus to measure the advice against.
 
-import { equal as ==, is_empty, len, push } from builtins;
+import { equal as == } from builtins;
+import { is_empty, len, push } from lists;
 
 # Every pairing of an element of `self` with an element of `other`, as
 # `(from_self, from_other)`: all of `other` for the first element of `self`, then

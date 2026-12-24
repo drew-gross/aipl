@@ -3,18 +3,7 @@
 # dump the item lowering's tests assert against. One of the files the AST is
 # declared across; see `ast.aipl`.
 
-import {
-    Span,
-    collect_some,
-    equal as ==,
-    is_empty,
-    is_some,
-    join,
-    logical_not as !,
-    map,
-    split,
-    value_or,
-} from builtins;
+import { Span, equal as ==, is_some, logical_not as !, split, value_or } from builtins;
 import { SpanStr, span_str } from "../../aipl-mono/src/builtin_lexer.aipl";
 import { Bound, show_bound } from "./bound.aipl";
 import { Builtin, ToSet } from "./builtin_table.aipl";
@@ -108,6 +97,7 @@ import {
     Without,
     type_text,
 } from "./ty.aipl";
+import { collect_some, is_empty, join, map } from lists;
 import { to_set, union_all } from sets;
 
 pub struct TypeParam {

@@ -2,7 +2,8 @@
 # form. Monomorphization desugars the call to `.append(..)` on a copy and
 # mangles the instance, so value semantics and specialization both hold.
 
-import { equal as ==, push } from builtins;
+import { equal as == } from builtins;
+import { push } from lists;
 
 fn append<T: any>(mut self: T[], x: T) {
     set self.push(x);

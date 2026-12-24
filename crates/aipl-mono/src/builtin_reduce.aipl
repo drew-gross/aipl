@@ -12,7 +12,6 @@
 
 import {
     equal as ==,
-    filter,
     logical_not as !,
     max,
     maximum,
@@ -20,6 +19,7 @@ import {
     minimum,
     wrapping_add as +,
 } from builtins;
+import { filter } from lists;
 
 # The elements combined left to right with `step`, seeded by the first: for
 # `[a, b, c]`, `some(step(step(a, b), c))`. `step` is never called on fewer than

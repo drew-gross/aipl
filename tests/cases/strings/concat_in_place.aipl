@@ -5,7 +5,8 @@
 # loop past the 22-byte inline capacity, where the buffer is grown under itself
 # instead. Without the optimization each of the four appends builds a fresh string.
 
-import { equal as ==, extend, measure } from builtins;
+import { equal as ==, measure } from builtins;
+import { extend } from lists;
 
 fn build() -> str {
     mut s = "";

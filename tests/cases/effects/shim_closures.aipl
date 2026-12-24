@@ -6,13 +6,9 @@
 
 import {
     equal as ==,
-    first,
-    join,
-    len,
     monotonic_now,
     now_nanos,
     print,
-    push,
     put,
     read_line,
     to_str,
@@ -20,6 +16,7 @@ import {
     wrapping_add as +,
     wrapping_increment as ++,
 } from builtins;
+import { first, join, len, push } from lists;
 
 fn greet() !prints {
     print("a");

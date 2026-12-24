@@ -16,14 +16,8 @@
 # `functions:` block records the point: neither method survives as a function —
 # both bodies ended up in `main`.
 
-import {
-    equal as ==,
-    len,
-    push,
-    to_str,
-    wrapping_add_assign as +=,
-    wrapping_increment as ++,
-} from builtins;
+import { equal as ==, to_str, wrapping_add_assign as +=, wrapping_increment as ++ } from builtins;
+import { len, push } from lists;
 
 struct Counter { n: i64 }
 

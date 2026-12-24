@@ -1,18 +1,14 @@
 import {
     equal as ==,
-    first,
     greater_than as >,
     int_parse,
-    join,
-    len,
     logical_and as &&,
     logical_not as !,
     print,
-    push,
     put,
-    starts_with,
     value_or_err,
 } from builtins;
+import { first, join, len, push, starts_with } from lists;
 import { HttpHeader, HttpResponse, http_get } from network;
 
 # A parsed command line: the page to fetch, whether to print the status and headers before the

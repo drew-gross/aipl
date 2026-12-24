@@ -8,12 +8,11 @@
 import {
     equal as ==,
     logical_and as &&,
-    repeat,
     saturating_remainder as %,
     to_str,
     value_or,
-    with,
 } from builtins;
+import { repeat, with } from lists;
 
 struct Board { cells: i64[] }
 

@@ -22,7 +22,8 @@
 # literal's element type, which the literal's own recorded type supplies.
 # `second_form` asks for exactly that.
 
-import { equal as ==, is_empty, is_nonempty, measure, print, value_or } from builtins;
+import { equal as ==, measure, print, value_or } from builtins;
+import { is_empty, is_nonempty } from lists;
 
 fn forms(self: str) -> str[] {
     match (self) {

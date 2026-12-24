@@ -7,7 +7,8 @@
 # new block a reference too many, which leaked it. The leak gate is what fails if
 # that comes back; the output only shows the program still computes the answer.
 
-import { equal as ==, len, print, push, repeat, to_str } from builtins;
+import { equal as ==, print, to_str } from builtins;
+import { len, push, repeat } from lists;
 
 fn grown(self: i64[], x: i64) -> i64[] {
     mut next = self; #[allow]

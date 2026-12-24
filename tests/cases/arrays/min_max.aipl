@@ -3,7 +3,8 @@
 # `min(a, b)` / `max(a, b)`, which have a different signature.) Works for any
 # comparable element type (integers, chars).
 
-import { equal as ==, filter, greater_than as >, maximum, minimum, value_or } from builtins;
+import { equal as ==, greater_than as >, maximum, minimum, value_or } from builtins;
+import { filter } from lists;
 
 fn smallest(xs: i64[]) -> i64 { xs.minimum().value_or(0) }.test({
     assert([3, 1, 2].minimum()? == 1);

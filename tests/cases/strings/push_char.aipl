@@ -1,7 +1,8 @@
 # `push` appends one character to a `str`, as it appends one element to an array: as a statement on
 # a `mut` string, in a loop, and (as for an array) as an expression that gives the grown string.
 
-import { equal as ==, push } from builtins;
+import { equal as == } from builtins;
+import { push } from lists;
 
 fn spelled(text: str) -> str {
     mut out = "";

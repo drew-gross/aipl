@@ -5,7 +5,8 @@
 # validates what was actually written, directly (no read-back needed). The test
 # block runs against a stand-in, since a test may not write for real.
 
-import { equal as ==, print, push, starts_with, to_str, write_string_to_file } from builtins;
+import { equal as ==, print, to_str, write_string_to_file } from builtins;
+import { push, starts_with } from lists;
 
 fn write_to(path: str, contents: str) !write_files -> !str {
     write_string_to_file(path, contents)

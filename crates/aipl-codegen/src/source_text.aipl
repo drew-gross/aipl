@@ -7,7 +7,7 @@
 # A slice of a large source shares its buffer rather than copying it, so every node
 # carrying its text costs a pointer and a length, however long the text is.
 
-import { collect_arms, equal as ==, map } from builtins;
+import { equal as == } from builtins;
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import { Expr, UnresolvedCall, UnresolvedName, at, map_subexprs, subexprs } from "./expr.aipl";
 import {
@@ -35,6 +35,7 @@ import {
     WrittenProgram,
     each_mapped,
 } from "./item.aipl";
+import { collect_arms, map } from lists;
 
 # `self` with `source` set, in every expression it holds, to the text of `text`
 # that the expression's span covers.

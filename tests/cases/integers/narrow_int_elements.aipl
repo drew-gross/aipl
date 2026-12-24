@@ -13,20 +13,8 @@
 # (`i8::MIN`, `u32::MAX`, …) has bits set outside every narrower width, and a
 # negative signed value shares its low bits with a large unsigned one.
 
-import {
-    contains,
-    equal as ==,
-    len,
-    maximum,
-    minimum,
-    print,
-    push,
-    reverse,
-    sort,
-    to_str,
-    value_or,
-    wrapping_add as +,
-} from builtins;
+import { equal as ==, maximum, minimum, print, to_str, value_or, wrapping_add as + } from builtins;
+import { contains, len, push, reverse, sort } from lists;
 
 fn i8s() -> i8[] { [3, -128, 127] }.test({
     assert(i8s().to_str() == "[3, -128, 127]");

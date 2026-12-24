@@ -3,7 +3,8 @@
 # generic struct holding `A` as its argument (`Tagged<A>[]`) is the struct of that one case, so
 # its kind is taken apart without the others.
 
-import { as_case, collect_some, equal as ==, is_empty, len, map } from builtins;
+import { as_case, equal as == } from builtins;
+import { collect_some, is_empty, len, map } from lists;
 
 variant Shape = Circle(r: i64) | Square(side: i64) | Dot
 

@@ -5,7 +5,8 @@
 # the same answer the empty case wants, by the ordinary index rule rather than
 # a special case.
 
-import { equal as ==, len, wrapping_sub as - } from builtins;
+import { equal as ==, wrapping_sub as - } from builtins;
+import { len } from lists;
 
 # The last element, or `none` if the array is empty.
 pub fn last<T: any>(self: T[]) -> T? { self[self.len() - 1] }.test({

@@ -5,12 +5,12 @@
 
 import {
     equal as ==,
-    extend,
     print,
     to_str,
     wrapping_add_assign as +=,
     wrapping_increment as ++,
 } from builtins;
+import { extend } from lists;
 
 struct Point { x: i64, y: i64 }
 

@@ -33,24 +33,17 @@ import {
     Span,
     case_name,
     equal as ==,
-    extend,
-    find_index,
-    is_empty,
     is_none_or,
-    join,
-    len,
     less_than as <,
     logical_not as !,
-    map,
     not_equal as !=,
-    push,
-    try_map,
     value_or,
     value_or_err,
     wrapping_add as +,
     wrapping_add_assign as +=,
 } from builtins;
 import { Parts } from "./builtin_cst.aipl";
+import { extend, find_index, is_empty, join, len, map, push, try_map } from lists;
 
 # Why a parse failed: a message, and the span of the offending source (absolute
 # into the parsed string — slice it to show the offender, or hand it to

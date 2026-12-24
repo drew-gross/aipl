@@ -15,11 +15,11 @@ import {
     equal as ==,
     logical_and as &&,
     measure,
-    reverse,
     value_or,
     wrapping_add as +,
     wrapping_add_assign as +=,
 } from builtins;
+import { reverse } from lists;
 
 fn total(xs: i64[]) -> i64 {
     mut n = 0;

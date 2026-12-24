@@ -18,7 +18,7 @@
 # The hit points at the negation, where the `!` is, which is on the line the `#[allow]` would be
 # written on.
 
-import { as_case, equal as ==, is_case, is_empty } from builtins;
+import { as_case, equal as ==, is_case } from builtins;
 import { Builtin, Equal, IsNoneOr, IsTrue, LogicalNot, NotEqual } from "../builtin_table.aipl";
 import {
     Call,
@@ -34,6 +34,7 @@ import {
 } from "../expr.aipl";
 import { lint_with_messages } from "./lint.aipl";
 import { LintHit } from "./lint_hit.aipl";
+import { is_empty } from lists;
 
 # The advice for the call `self`, when it is a `!` of an `is_true` of a `$` chain.
 pub fn negated_is_true_is_none_or(self: Call) -> LintHit? {

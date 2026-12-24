@@ -2,7 +2,8 @@
 # so its kind is taken apart as that one case. A value of that type is what a function with a
 # `Case<T>` parameter returns (`of_kind::<Circle>()`), and it goes wherever a `Tagged<Shape>` does.
 
-import { case_of, equal as ==, filter } from builtins;
+import { case_of, equal as == } from builtins;
+import { filter } from lists;
 
 variant Shape = Circle(r: i64) | Square(side: i64) | Dot
 

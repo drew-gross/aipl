@@ -1,5 +1,6 @@
-import { equal as ==, push, read_file_to_string, write_string_to_file } from builtins;
+import { equal as ==, read_file_to_string, write_string_to_file } from builtins;
 import { fill_or_add_sections } from "./fill_or_add_sections.aipl";
+import { push } from lists;
 
 # Reads the file at `path`, splices every fill in `fills` into (or appends it
 # to) its `--- section ---` blocks via `fill_or_add_sections`, and writes the

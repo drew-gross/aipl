@@ -75,7 +75,7 @@ fn call_values_marshals_str_args_with_int_return() {
     // str args + i64 return — the shape the compiler will use for
     // `common_space_prefix`: a char-walk counting the shared leading spaces.
     let src = "\
-import { wrapping_add as +, equal as ==, logical_and as &&, map, value_or } from builtins;
+import { wrapping_add as +, equal as ==, logical_and as &&, value_or } from builtins;\nimport { map } from lists;
 fn both_spaces(a: str, b: str, i: i64) -> bool {
     a[i].map(|x| b[i].map(|y| x == ' ' && y == ' ').value_or(false)).value_or(false)
 }
@@ -821,7 +821,7 @@ fn call_values_marshals_optional_array_return() {
 /// that reads every element, so a mis-sized stride or a wrong tag shows up as a
 /// wrong answer rather than passing unnoticed.
 const ARRAY_PARAM_SRC: &str = "\
-import { extend, len, push, value_or, wrapping_add_assign as +=, wrapping_sub as -, wrapping_increment as ++ } from builtins;
+import { value_or, wrapping_add_assign as +=, wrapping_sub as -, wrapping_increment as ++ } from builtins;\nimport { extend, len, push } from lists;
 struct Span { start: i64, end: i64 }
 variant Token = Eof | Ident(str) | Count(i64)
 
@@ -1098,7 +1098,7 @@ fn call_values_marshals_composite_params() {
     // result is passed by pointer as its flattened `{ tag, core }`, the same
     // buffer shape the sret path reads a return value out of.
     let src = "\
-import { len, wrapping_add as +, wrapping_sub as - } from builtins;
+import { wrapping_add as +, wrapping_sub as - } from builtins;\nimport { len } from lists;
 struct Span { start: i64, end: i64 }
 struct Note { message: str, span: Span, tags: i64[] }
 pub fn note_size(n: Note) -> u64 { len(n.message) + len(n.tags) } #[allow]
@@ -1302,7 +1302,7 @@ fn doc_example_compile_sources() {
 /// [`Engine::call_values`]'s example: `str` arguments marshaled in, an `i64` out.
 #[test]
 fn doc_example_call_values() {
-    let src = "import { wrapping_add as +, equal as ==, logical_and as &&, map, value_or } from builtins;\n\
+    let src = "import { wrapping_add as +, equal as ==, logical_and as &&, value_or } from builtins;\nimport { map } from lists;\n\
                fn both_spaces(a: str, b: str, i: i64) -> bool {\n\
                  a[i].map(|x| b[i].map(|y| x == ' ' && y == ' ').value_or(false)).value_or(false) }\n\
                fn go(a: str, b: str, i: i64) -> i64 {\n\
@@ -1498,17 +1498,19 @@ fn a_builtin_is_found_by_callee_and_by_name() {
     use aipl_syntax::ast::Callee;
     use aipl_syntax::ast::SeqShape;
     use aipl_syntax::builtin::Builtin;
-    let len = Builtin::named("len").expect("`len` is a builtin");
+    let len = Builtin::named_in("lists", "len").expect("`len` is a builtin of lists");
     assert_eq!(len.callee, Callee::Len);
     assert_eq!(Builtin::of(&Callee::Len), Some(len));
-    assert_eq!(Builtin::named("__builtin_len"), None);
+    assert_eq!(Builtin::named_in("lists", "__builtin_len"), None);
+    // `len` is imported from `lists`, not from `builtins`.
+    assert_eq!(Builtin::named("len"), None);
     assert_eq!(Builtin::of(&Callee::User("len".into())), None);
     assert_eq!(Builtin::of(&Callee::Some), None);
     // A shape-variadic builtin is found whatever shape was decided.
     let decided = Callee::StartsWith(SeqShape::Elem);
     assert_eq!(Builtin::of(&decided).map(|b| b.name()), Some("starts_with"));
     // An import spelling, not a canonical name.
-    assert_eq!(Callee::importable("len"), Some(Callee::Len));
+    assert_eq!(Callee::importable("len"), None);
     assert_eq!(Callee::importable("__builtin_len"), None);
     assert_eq!(
         Callee::importable("wrapping_add"),

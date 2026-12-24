@@ -12,7 +12,8 @@
 # is the second half of the assertion — every allocation is still freed
 # exactly once, so the extra retain/release pairs balance.
 
-import { equal as ==, len, print, saturating_sub as -, to_str, wrapping_add as + } from builtins;
+import { equal as ==, print, saturating_sub as -, to_str, wrapping_add as + } from builtins;
+import { len } from lists;
 
 variant List = Nil | Cons(str, List)
 

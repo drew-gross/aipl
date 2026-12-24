@@ -10,7 +10,7 @@
 # across six alternatives, and a heterogeneous AST. Still no precedence; that
 # arrives with the calculator in `grammar_calc.aipl`.
 
-import { equal as ==, join, map } from builtins;
+import { equal as == } from builtins;
 import { show, text } from "../../aipl-mono/src/builtin_cst.aipl";
 import { ebnf, show_first_sets } from "../../aipl-mono/src/builtin_ebnf.aipl";
 import { ParseError, prod_names } from "../../aipl-mono/src/builtin_grammar.aipl";
@@ -28,6 +28,7 @@ import {
     parse,
 } from "../../aipl-mono/src/builtin_parse_json.aipl";
 import { render_cst } from "./format.aipl";
+import { join, map } from lists;
 
 // ---------- the grammar as data ----------
 

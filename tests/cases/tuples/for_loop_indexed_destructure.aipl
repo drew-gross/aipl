@@ -2,7 +2,8 @@
 # composed: `i` counts iterations from 0, and each element is destructured
 # as `for (let (a, b) : xs)` would. The pattern needs at least two names.
 
-import { equal as ==, print, tuple_windows, wrapping_add as + } from builtins;
+import { equal as ==, print, wrapping_add as + } from builtins;
+import { tuple_windows } from lists;
 
 test({
     mut out = "";

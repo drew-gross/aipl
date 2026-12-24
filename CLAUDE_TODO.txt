@@ -103,6 +103,7 @@ effects / shims:
   shim bindings cannot name a helper fn declared in a `.test` block (hoisted name is not resolved); cases use closures instead
 
 check:
+  `aipl check --fix` moves a misplaced import only in a file's own import statements: the sources of a `--- file: ---` companion section and Rust string literals (tests/suites/*.rs) are not rewritten, so a library move needs them fixed by hand (the `lists` move found two companions and about 25 Rust strings through failures).
   `aipl check a.aipl b.aipl ..` over many files that include `load_files.aipl` fails 27 of 33 with `read ./x.aipl: unexpected read of /abs/x.aipl` (the message is the read shim in `load_files.aipl`'s own test), with `--jobs 3` and `--batch` too; one file or a pair passes. Probably the process-global shim slot racing other threads' loads; unconfirmed
   `aipl check --fix` should apply the import fixes its own diagnostics name: add a builtin that is used but not imported ("import it with ..."), drop an unused import. A rewrite that changes which builtins a file uses (count_if to map + count) otherwise needs a hand-written script
   `companions` only sees operators used outside test blocks: `fn g(xs: i64?[]) -> .. { xs.filter(is_some) }.test({ assert(g(..).len() == 1); })` fails with `call to undefined fn "__builtin_count_if_is_equal"` (the `==` is only in the test, so the CountIf + Equal rule does not fire)

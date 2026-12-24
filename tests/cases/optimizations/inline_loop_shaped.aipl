@@ -2,7 +2,8 @@
 # array that `sum_all` walks, so both bodies end up in `total_positive` and neither is a call. A
 # loop that stands alone (`largest`, called on its own) is not in a pipeline and stays a call.
 
-import { equal as ==, greater_than as >, push, wrapping_add_assign as += } from builtins;
+import { equal as ==, greater_than as >, wrapping_add_assign as += } from builtins;
+import { push } from lists;
 
 fn positives(xs: i64[]) -> i64[] {
     mut kept: i64[] = []; #[allow]

@@ -13,15 +13,13 @@
 
 import {
     equal as ==,
-    join,
-    len,
-    map,
     print,
     saturating_remainder as %,
     to_str,
     wrapping_mul as *,
     wrapping_sub as -,
 } from builtins;
+import { join, len, map } from lists;
 import { set_map, to_array, to_set } from sets;
 
 test({

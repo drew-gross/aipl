@@ -10,7 +10,8 @@
 # signed or unsigned comparison from the element type — see
 # `integers/narrow_int_elements` for the width-by-width coverage.
 
-import { equal as ==, is_empty, logical_and as &&, print, sort, to_str } from builtins;
+import { equal as ==, logical_and as &&, print, to_str } from builtins;
+import { is_empty, sort } from lists;
 
 fn sorted_ints() -> i64[] { [3, 1, 2].sort() }.test({
     assert(sorted_ints() == [1, 2, 3]);

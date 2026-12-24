@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-codegen/src/fix_imports.aipl</code></h1>
 
-      <div class="module-doc"><p>What <code>aipl check --fix</code> does about the imports of a file: it drops every name nothing in the file references (the <code>unused_imports</code> lint says which), and an import left with no name.</p></div>
+      <div class="module-doc"><p>What <code>aipl check --fix</code> does about the imports of a file: it drops every name nothing in the file references (the <code>unused_imports</code> lint says which), and an import left with no name, and it moves a name imported from a library that does not hold it to the one that does.</p></div>
 
 
 
@@ -30,6 +30,21 @@
           <pre class="signature"><code>pub fn without_unused_imports(src: str) -&#62; str</code></pre>
 
           <div class="doc"><p><code>src</code> without the imports nothing in it references: a name left out of an import's list, and an import left with no name left out altogether. A name on a line carrying <code>#[allow]</code> is kept, as the lint keeps it, and so is every name of a file that does not parse. The trailing <code>--- section ---</code> blocks of a case are not source and are left as they are.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-with_imports_moved">
+          <h3>
+            <a class="anchor" href="#item-with_imports_moved">with_imports_moved</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn with_imports_moved(src: str) -&#62; str</code></pre>
+
+          <div class="doc"><p><code>src</code> with each imported name that a library other than the one it is imported from holds moved to an import from that library: added to the one the file has, else written as a new import after the last import that gave a name up. A source that does not parse, and an import with a comment in its list, are left as they are.</p></div>
 
 
 
@@ -52,6 +67,141 @@
           <pre class="signature"><code>struct Edit</code></pre>
 
           <div class="doc"><p>A change to the source text: the bytes from <code>start</code> up to <code>end</code> become <code>text</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Moved">
+          <h3>
+            <a class="anchor" href="#item-Moved">Moved</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Moved</code></pre>
+
+          <div class="doc"><p>One imported name that belongs to another library: how its entry is written, and the library that holds it.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Plan">
+          <h3>
+            <a class="anchor" href="#item-Plan">Plan</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Plan</code></pre>
+
+          <div class="doc"><p>What the removal of the moved names of one import takes out, and the names it moves.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-builtin_library">
+          <h3>
+            <a class="anchor" href="#item-builtin_library">builtin_library</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn builtin_library(self: ImportSource) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The library <code>self</code> is written from, when it is one of the builtin libraries.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-holder">
+          <h3>
+            <a class="anchor" href="#item-holder">holder</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn holder(library: str, name: str) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The library that holds the builtin an import of <code>name</code> from <code>library</code> is meant for, when <code>library</code> does not hold it: a name its library spells, or a type or case its source exports, stays where it is.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-moving">
+          <h3>
+            <a class="anchor" href="#item-moving">moving</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn moving(self: Import, src: str) -&#62; Moved[]</code></pre>
+
+          <div class="doc"><p>The names of <code>self</code> imported from a library that does not hold them.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-planned">
+          <h3>
+            <a class="anchor" href="#item-planned">planned</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn planned(self: Import, src: str) -&#62; Plan?</code></pre>
+
+          <div class="doc"><p>The removal of the names <code>self</code> imports from the wrong library, with those names; none when there are none, or when the import cannot be rewritten.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-entries_for">
+          <h3>
+            <a class="anchor" href="#item-entries_for">entries_for</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn entries_for(self: Moved[], to: str) -&#62; str</code></pre>
+
+          <div class="doc"><p>The entries of <code>self</code> that move to <code>to</code>, as an import's list spells them.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-append_point">
+          <h3>
+            <a class="anchor" href="#item-append_point">append_point</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn append_point(self: Import[], library: str) -&#62; u64?</code></pre>
+
+          <div class="doc"><p>Where a name can be added to the import from <code>library</code> that <code>self</code> holds, the first one there is: the end of its last name.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-append_point_in">
+          <h3>
+            <a class="anchor" href="#item-append_point_in">append_point_in</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn append_point_in(self: Import, library: str) -&#62; u64?</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
 
 
 

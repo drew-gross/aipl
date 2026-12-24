@@ -1,7 +1,8 @@
 # What a closure bound to a shim operation is held to: the operation's own
 # parameters and result, and a shim body that leaves alone what the closure sets.
 
-import { print, push, put, read_line, to_str } from builtins;
+import { print, put, read_line, to_str } from builtins;
+import { push } from lists;
 
 fn noisy() !prints {
     print("hi");
@@ -84,49 +85,49 @@ fn not_an_operation() {
 }
 --- check --compile ---
 error: the closure bound to "print" takes 2 parameter(s), but "print" takes 1
-  --> ./tests/cases/effects/err_shim_closures.aipl:12:27
+  --> ./tests/cases/effects/err_shim_closures.aipl:13:27
    |
-12 |     shim prints { print = |a, b| {}, put = |text| {} } {
+13 |     shim prints { print = |a, b| {}, put = |text| {} } {
    |                           ^^^^^^^^^
 
 error: closure parameter "text" is i64, but "print" passes a str
-  --> ./tests/cases/effects/err_shim_closures.aipl:19:27
+  --> ./tests/cases/effects/err_shim_closures.aipl:20:27
    |
-19 |     shim prints { print = |text: i64| {}, put = |text| {} } {
+20 |     shim prints { print = |text: i64| {}, put = |text| {} } {
    |                           ^^^^^^^^^^^^^^
 
 error: lambda body returns str, but () was expected
-  --> ./tests/cases/effects/err_shim_closures.aipl:26:34
+  --> ./tests/cases/effects/err_shim_closures.aipl:27:34
    |
-26 |     shim prints { print = |text| text, put = |text| {} } {
+27 |     shim prints { print = |text| text, put = |text| {} } {
    |                                  ^^^^
 
 error: lambda body returns i64, but str? was expected
-  --> ./tests/cases/effects/err_shim_closures.aipl:33:38
+  --> ./tests/cases/effects/err_shim_closures.aipl:34:38
    |
-33 |     shim read_stdin { read_line = || 5 } {
+34 |     shim read_stdin { read_line = || 5 } {
    |                                      ^
 
 error: a closure bound to a shim cannot `return` or use `?`; its value is its last expression
-  --> ./tests/cases/effects/err_shim_closures.aipl:42:20
+  --> ./tests/cases/effects/err_shim_closures.aipl:43:20
    |
-42 |             return 1;
+43 |             return 1;
    |                    ^
 
 error: "seen" is set by the closure bound to "print", which holds it until the shim ends; the shim's body cannot use it
-  --> ./tests/cases/effects/err_shim_closures.aipl:60:22
+  --> ./tests/cases/effects/err_shim_closures.aipl:61:22
    |
-60 |         print(to_str(seen.len()));
+61 |         print(to_str(seen.len()));
    |                      ^^^^
 
 error: the closure bound to "print" sets "seen", so this shim changes the scope around it: end it with `;`
-  --> ./tests/cases/effects/err_shim_closures.aipl:68:17
+  --> ./tests/cases/effects/err_shim_closures.aipl:69:17
    |
-68 |         print = |text| {
+69 |         print = |text| {
    |                 ^^^^^^^^
 
 error: "flush" is not an operation of effect "!prints"; its operations are: print, put
-  --> ./tests/cases/effects/err_shim_closures.aipl:81:5
+  --> ./tests/cases/effects/err_shim_closures.aipl:82:5
    |
-81 |     shim prints { print = |text| {}, put = |text| {}, flush = || {} } {
+82 |     shim prints { print = |text| {}, put = |text| {}, flush = || {} } {
    |     ^^^^^^^^^^^

@@ -2,8 +2,9 @@
 # (with the `Json` type and its cases), `tabulate` from `tabulate`. A library is a bare word,
 # where a path is quoted, and the same library may be imported on more than one line.
 
-import { equal as ==, len } from builtins;
+import { equal as == } from builtins;
 import { Number, Object, parse } from json;
+import { len } from lists;
 import { Column, tabulate } from tabulate;
 
 fn count_of(self: str) -> str {

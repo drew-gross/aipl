@@ -10,15 +10,13 @@
 
 import {
     equal as ==,
-    extend,
-    is_empty,
-    len,
     less_than as <,
     logical_and as &&,
     wrapping_increment as ++,
     wrapping_mul as *,
 } from builtins;
 import { reserve } from internal;
+import { extend, is_empty, len } from lists;
 
 # `self` concatenated with itself `n` times: `[1, 2].repeat(3)` is
 # `[1, 2, 1, 2, 1, 2]`, and `"ab".repeat(2)` is `"abab"`. Empty for `n == 0` or an

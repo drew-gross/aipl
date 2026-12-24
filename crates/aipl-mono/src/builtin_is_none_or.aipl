@@ -8,7 +8,8 @@
 # is meant to accept (`x.is_none_or(|n| n == 0)`), and it answers the question that is asked
 # when an absent value should pass a check as well as one that satisfies it.
 
-import { equal as ==, greater_than as >, logical_not as !, map, value_or } from builtins;
+import { equal as ==, greater_than as >, logical_not as !, value_or } from builtins;
+import { map } from lists;
 
 # True when `self` is `none` (the predicate is not called), or `some(x)` and `pred(x)` holds.
 pub fn is_none_or<T: any>(

@@ -2,7 +2,8 @@
 # is every other case. The case is written at a call as a type argument, and a function that
 # passes it on (`reject_arms::<A>()`) is typed by it inside the generic body.
 
-import { equal as ==, is_empty, reject_arms } from builtins;
+import { equal as == } from builtins;
+import { is_empty, reject_arms } from lists;
 
 variant Shape = Circle(r: i64) | Square(side: i64) | Dot
 

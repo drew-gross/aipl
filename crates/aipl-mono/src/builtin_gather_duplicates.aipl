@@ -7,7 +7,8 @@
 # No lint steers the longhand: grouping by a key has too many spellings for a shape that could be
 # advised precisely.
 
-import { any, equal, equal as ==, filter, greater_than as >, is_empty, len, push } from builtins;
+import { equal, equal as ==, greater_than as > } from builtins;
+import { any, filter, is_empty, len, push } from lists;
 
 # The elements of `self` that share their `key` with another, gathered by key: one array for each
 # key that more than one element has, holding all of them in the order they appear, and the arrays

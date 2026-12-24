@@ -7,24 +7,13 @@
 # shape, which the grammar accepts, so they are checked here, once, as the parameters become a
 # `Params`. Everything after the parse reads the sorted form and checks nothing.
 
-import {
-    contains,
-    drop_n,
-    equal as ==,
-    filter,
-    find_if,
-    is_err_and,
-    is_some,
-    last,
-    logical_not as !,
-    push,
-    value_or,
-} from builtins;
+import { equal as ==, is_err_and, is_some, logical_not as !, value_or } from builtins;
 import { ParseError } from "../../aipl-mono/src/builtin_grammar.aipl";
 import { Name, None, ident, num } from "./expr.aipl";
 import { free_names } from "./free_names.aipl";
 import { CaseParam, One, Param, Params, ReturnsMany, synthesized_name } from "./item.aipl";
 import { Named } from "./ty.aipl";
+import { contains, drop_n, filter, find_if, last, push } from lists;
 import { has } from sets;
 
 # `declared` as a `Params`, or the rule it breaks. `what` says what is declared, for the message

@@ -26,7 +26,7 @@
 # default is the one part of the shape that is reliably a single line — the `some`
 # arm's body is whatever the mapping is, and may run to several.
 
-import { Span, equal as ==, is_empty, len, logical_not as !, logical_or as || } from builtins;
+import { Span, equal as ==, logical_not as !, logical_or as || } from builtins;
 import { Map, Some, ValueOr } from "../builtin_table.aipl";
 import { Bool, Call, Ident, Match, None, Unit } from "../expr.aipl";
 import { is_constant_default } from "./constant_default.aipl";
@@ -34,6 +34,7 @@ import { mentions_any } from "./field_uses.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, Named, shown, unfilled } from "./lint_hit.aipl";
 import { OptionMatch, default_text, option_match, receiver_text } from "./option_match.aipl";
+import { is_empty, len } from lists;
 
 # The hit for the `match` `self`, when it maps an optional's payload and falls back to a default.
 pub fn match_map_value_or(self: Match) -> LintHit? {

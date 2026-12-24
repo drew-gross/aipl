@@ -26,7 +26,7 @@
 # The receiver is quoted only where the rewrite is a literal splice: a call's span stops before its
 # closing paren, so splicing `len(f(x))`'s receiver would produce advice that does not parse.
 
-import { as_case, equal as ==, is_empty, len, logical_or as ||, not_equal as != } from builtins;
+import { as_case, equal as ==, logical_or as ||, not_equal as != } from builtins;
 import {
     Builtin,
     Callee,
@@ -41,6 +41,7 @@ import { operand_text } from "./expr_text.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, advice, shown } from "./lint_hit.aipl";
 import { is_zero } from "./slice_bounds.aipl";
+import { is_empty, len } from lists;
 
 # The advice for the call `self`, when it is a negated `is_nonempty` or a length compared with zero
 # for

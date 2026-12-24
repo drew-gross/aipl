@@ -17,7 +17,8 @@
 # `xs.filter(|x| x.case_of() == Circle)`, is a different program (its elements are
 # still any case of `T`), not a worse spelling of this one.
 
-import { as_case, collect_some, equal as ==, is_empty, len } from builtins;
+import { as_case, equal as == } from builtins;
+import { collect_some, is_empty, len } from lists;
 
 # What the tests collect from.
 variant Shape = Circle(i64) | Square(i64) | Dot

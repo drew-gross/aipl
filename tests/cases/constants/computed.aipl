@@ -9,17 +9,14 @@
 
 import {
     equal as ==,
-    first,
     greater_than as >,
-    len,
-    map,
     measure,
     print,
-    push,
     wrapping_add as +,
     wrapping_mul as *,
     wrapping_sub as -,
 } from builtins;
+import { first, len, map, push } from lists;
 import { has, to_set } from sets;
 
 struct Table { squares: i64[], label: str }

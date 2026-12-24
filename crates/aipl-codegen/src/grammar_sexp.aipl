@@ -27,7 +27,7 @@
 # production, and a `Grammar` tying them together. Nothing else — the parse
 # itself is `builtin_parse.aipl`'s, unmodified.
 
-import { equal as ==, first, map_err, map_ok } from builtins;
+import { equal as ==, map_err, map_ok } from builtins;
 import { Cst, Parts, show, text, token_text } from "../../aipl-mono/src/builtin_cst.aipl";
 import { ebnf, show_first_sets } from "../../aipl-mono/src/builtin_ebnf.aipl";
 import {
@@ -60,6 +60,7 @@ import {
 import { parse, parse_cst } from "../../aipl-mono/src/builtin_parse.aipl";
 import { render_cst } from "./format.aipl";
 import { Atom as AtomNode, List, Sexp, render_sexp } from "./sexp.aipl";
+import { first } from lists;
 import { to_set } from sets;
 
 # The token kinds. One terminal class carrying its text, and one bare kind for

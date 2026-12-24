@@ -392,6 +392,8 @@ pub struct CheckResult {
     pub formatting: Formatting,
     /// Whether `--fix` dropped imports nothing in the file references.
     pub imports_dropped: bool,
+    /// Whether `--fix` moved imported names to the library that holds them.
+    pub imports_moved: bool,
     /// What the file's tests did, `.benchmark` blocks and leak checks included; all zero when it
     /// has none or never compiled.
     pub run: TestRun,
@@ -474,6 +476,9 @@ impl CheckResult {
     /// line, then [`CheckResult::render`].
     pub fn render_report(&self) -> String {
         let mut out = String::new();
+        if self.imports_moved {
+            out.push_str(&format!("moved imports in {}\n", self.label));
+        }
         if self.imports_dropped {
             out.push_str(&format!("dropped unused imports from {}\n", self.label));
         }
@@ -796,6 +801,7 @@ mod tests {
             label: label.to_string(),
             formatting: Formatting::Clean,
             imports_dropped: false,
+            imports_moved: false,
             run: TestRun {
                 total,
                 passed: total - failed,

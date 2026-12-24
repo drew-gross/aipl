@@ -32,18 +32,16 @@
 
 import {
     equal as ==,
-    extend,
-    len,
     less_than as <,
     logical_and as &&,
     saturating_divide as /,
     saturating_sub as -,
-    starts_with,
     to_str,
     wrapping_add as +,
     wrapping_mul as *,
 } from builtins;
 import { reserve } from internal;
+import { extend, len, starts_with } from lists;
 
 # `self.map(f).join(..)` — every `f(x)` flattened into one sequence with the separators between
 # —

@@ -7,7 +7,8 @@
 # start with `effects: Vec::new()`, letting the type checker determine
 # which effects are actually needed from their body.
 
-import { equal as ==, push, saturating_remainder as % } from builtins;
+import { equal as ==, saturating_remainder as % } from builtins;
+import { push } from lists;
 
 fn filter_evens(arr: i64[], pred: (i64) -> bool) -> i64[] {
     // The hand-written filter loop is the shape under test — the lint that

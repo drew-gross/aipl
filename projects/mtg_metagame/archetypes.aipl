@@ -4,27 +4,19 @@
 # A deck matches the identifiers of at most one name, and is that archetype.
 
 import {
-    all,
-    any,
     equal as ==,
-    filter,
-    is_empty,
-    is_nonempty,
     is_some,
-    join,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
-    push,
     read_file_to_string,
-    try_map,
     value_or,
     value_or_err,
 } from builtins;
 import { field, keys, list_field, optional_text_field, scalar_text, text_field } from "./json.aipl";
 import { Card, Deck } from "./metagame.aipl";
 import { Json, parse } from json;
+import { all, any, filter, is_empty, is_nonempty, join, map, push, try_map } from lists;
 import { has, to_array, to_set, union } from sets;
 
 # What it takes for a deck to be an archetype, as its identifier in the original wrote it. An

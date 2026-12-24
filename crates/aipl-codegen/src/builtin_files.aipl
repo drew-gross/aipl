@@ -6,16 +6,10 @@
 # `builtin_table.aipl`.
 
 import {
-    any,
-    collect_some,
-    contains,
     equal as ==,
-    is_empty,
-    join,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     value_or,
 } from builtins;
 import {
@@ -71,6 +65,7 @@ import { ParseFailure } from "./grammar_aipl.aipl";
 import { Const, Import, Item, LoweredFn, Refinement, Struct, Variant, ordered } from "./item.aipl";
 import { parse_and_partial_load } from "./parse_and_partial_load.aipl";
 import { SuperType, type_text } from "./ty.aipl";
+import { any, collect_some, contains, is_empty, join, map } from lists;
 import { has, insert, set_map, to_set } from sets;
 
 # The builtin an import of `name` from `library` brings in: the builtin spelled that way, or the one
@@ -79,7 +74,7 @@ pub fn imported_tag(library: str, name: str) -> BuiltinTag? {
     let spelled = builtin_imported(library, name);
     if (spelled == none) { builtin_exporting(library, name) } else { spelled }
 }.test({
-    assert(imported_tag("builtins", "len")? == Len);
+    assert(imported_tag("lists", "len")? == Len);
     assert(imported_tag("builtins", "Key")? == ReadKey);
     assert(imported_tag("sets", "len") == none);
 })

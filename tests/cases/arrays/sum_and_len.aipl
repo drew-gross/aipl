@@ -3,12 +3,12 @@
 
 import {
     equal as ==,
-    len,
     narrow,
     value_or,
     wrapping_add as +,
     wrapping_add_assign as +=,
 } from builtins;
+import { len } from lists;
 
 fn sum(xs: i64[]) -> i64 {
     mut total = 0;

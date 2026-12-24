@@ -1,7 +1,7 @@
 # An optional has two cases and a name for each, so a `_` hides which one was
 # meant and saves nothing. Same for a result's `ok`/`err`.
 
-import { first } from builtins;
+import { first } from lists;
 
 fn head_or_zero(xs: i64[]) -> i64 {
     match (xs.first()) {

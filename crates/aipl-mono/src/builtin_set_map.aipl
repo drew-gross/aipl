@@ -15,12 +15,11 @@
 
 import {
     equal as ==,
-    len,
-    push,
     saturating_remainder as %,
     wrapping_add as +,
     wrapping_mul as *,
 } from builtins;
+import { len, push } from lists;
 import { to_set } from sets;
 
 # Every element of `self` through `f`, as a set.

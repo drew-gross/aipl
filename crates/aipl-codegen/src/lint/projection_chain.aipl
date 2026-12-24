@@ -24,14 +24,9 @@
 # with the parameter on its left.
 
 import {
-    any,
     as_case,
-    drop_first,
     equal as ==,
-    first,
-    is_empty,
     is_some,
-    len,
     logical_not as !,
     logical_or as ||,
     not_equal as !=,
@@ -52,6 +47,7 @@ import {
 import { is_operator_name } from "../is_operator_name.aipl";
 import { mentions_any } from "./field_uses.aipl";
 import { lint_with_messages } from "./lint.aipl";
+import { any, drop_first, first, is_empty, len } from lists;
 
 # A function argument as a projection: the projection, and the function's own name when the
 # argument was a bare function (`xs.map(shout)`) rather than a lambda.

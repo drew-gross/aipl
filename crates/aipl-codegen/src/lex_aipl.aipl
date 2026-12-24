@@ -4,17 +4,10 @@
 
 import {
     Span,
-    contains,
     equal as ==,
     int_parse,
     is_err_and,
-    is_nonempty,
-    join,
-    len,
-    map,
-    only,
     split,
-    starts_with,
     value_or,
     value_or_err,
     wrapping_sub as -,
@@ -48,6 +41,7 @@ import { unescape, unescape_braces } from "../../aipl-mono/src/builtin_unescape.
 import { process_raw_string } from "./process_raw_string.aipl";
 import { strip_test_sections } from "./strip_test_sections.aipl";
 import { trim_prefix } from "./trim_prefix.aipl";
+import { contains, is_nonempty, join, len, map, only, starts_with } from lists;
 import { to_set } from sets;
 
 // AIPL's token kinds — each arm is a kind, carrying that kind's content

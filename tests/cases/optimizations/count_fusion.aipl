@@ -10,7 +10,6 @@
 
 import {
     Measurement,
-    count,
     equal as ==,
     greater_than as >,
     greater_than_or_equal as >=,
@@ -19,9 +18,9 @@ import {
     measure,
     not_equal as !=,
     print,
-    repeat,
     to_str,
 } from builtins;
+import { count, repeat } from lists;
 
 fn many() -> i64[] { [2].repeat(201) }.benchmark({
     let xs = many();

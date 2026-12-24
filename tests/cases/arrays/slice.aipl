@@ -5,7 +5,8 @@
 # result is a window onto the source's elements (see `slice_shares` for what
 # that costs and what it means for mutation); the source is unchanged.
 
-import { equal as ==, print, reverse, to_str } from builtins;
+import { equal as ==, print, to_str } from builtins;
+import { reverse } from lists;
 
 test({
     mut out = "";

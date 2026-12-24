@@ -20,12 +20,13 @@
 # the `#[allow]` would be written on. The lint runs before checking, so it cannot tell a
 # sequence from an optional; `$` maps either, as `map` does.
 
-import { equal as ==, is_empty } from builtins;
+import { equal as == } from builtins;
 import { Builtin, Map } from "../builtin_table.aipl";
 import { Call } from "../expr.aipl";
 import { lint_with_messages } from "./lint.aipl";
 import { LintHit } from "./lint_hit.aipl";
 import { Projected, projection_of } from "./projection_chain.aipl";
+import { is_empty } from lists;
 
 # The advice for the call `self`, when it is a `map` whose function is a `$` projection, at that
 # function. It carries the projection as the replacement, written with the call's own arguments.

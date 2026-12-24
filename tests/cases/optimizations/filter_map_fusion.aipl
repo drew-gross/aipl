@@ -24,19 +24,15 @@
 import {
     Measurement,
     equal as ==,
-    filter,
-    filter_map,
-    len,
     less_than as <,
     less_than_or_equal as <=,
-    map,
     measure,
-    push,
     to_str,
     wrapping_add as +,
     wrapping_increment as ++,
     wrapping_mul as *,
 } from builtins;
+import { filter, filter_map, len, map, push } from lists;
 
 fn many(count: i64) -> i64[] {
     mut xs = [0];

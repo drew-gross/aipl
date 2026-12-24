@@ -7,18 +7,12 @@
 # names may be in another file.
 
 import {
-    collect_some,
-    drop_n,
     equal as ==,
     get,
     greater_than_or_equal as >=,
     insert_key,
-    is_empty,
-    is_nonempty,
-    len,
     logical_or as ||,
     not_equal as !=,
-    reject_arms,
 } from builtins;
 import { DeclaredItem, Import, Struct, TypeParam, Variant, show_item } from "./item.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
@@ -38,6 +32,7 @@ import {
     Tuple,
     Without,
 } from "./ty.aipl";
+import { collect_some, drop_n, is_empty, is_nonempty, len, reject_arms } from lists;
 
 # `self` with each type that leaves out parameters that have defaults written with them.
 pub fn filled_type_defaults(self: DeclaredItem[]) -> DeclaredItem[] {

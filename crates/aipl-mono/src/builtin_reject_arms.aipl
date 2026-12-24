@@ -12,7 +12,8 @@
 # costs nothing at run time — but a `match` on one needs no arm for the case that was
 # rejected, and the elements go wherever the variant less that case is taken.
 
-import { collect_some, equal as ==, is_empty, len, map } from builtins;
+import { equal as == } from builtins;
+import { collect_some, is_empty, len, map } from lists;
 
 # What the tests reject from.
 variant Shape = Circle(i64) | Square(i64) | Dot

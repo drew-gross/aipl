@@ -16,17 +16,12 @@
 import {
     Measurement,
     equal as ==,
-    extend,
-    filter,
-    len,
-    map,
     measure,
     print,
-    push,
-    reverse,
     wrapping_add as +,
     wrapping_mul as *,
 } from builtins;
+import { extend, filter, len, map, push, reverse } from lists;
 
 fn digits() -> i64[] { [0, 3, 5] }.benchmark({
     // Reading the literal costs nothing but the call.

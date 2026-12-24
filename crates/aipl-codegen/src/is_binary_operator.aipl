@@ -1,7 +1,5 @@
 import {
-    collect_some,
     equal as ==,
-    filter,
     is_some,
     less_than as <,
     logical_and as &&,
@@ -9,6 +7,7 @@ import {
     measure,
 } from builtins;
 import { BUILTINS } from "./builtin_table.aipl";
+import { collect_some, filter } from lists;
 import { has, to_set } from sets;
 
 # Whether `self` spells an operator written between two operands, as `a + b` and `a && b` are:

@@ -26,7 +26,8 @@
 # this pass runs before the types are known — so it asks the *declaration*, and
 # `into_str` below keeps its `extend` rather than becoming a push.
 
-import { equal as ==, extend, join, len, map, print, value_or, wrapping_add as + } from builtins;
+import { equal as ==, print, value_or, wrapping_add as + } from builtins;
+import { extend, join, len, map } from lists;
 
 fn loud(n: i64) !prints -> i64 {
     print(`e{n}`);

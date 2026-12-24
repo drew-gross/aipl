@@ -13,34 +13,16 @@
 
 import {
     Span,
-    all,
-    collect_arms,
-    collect_some,
-    contains,
     contains_key,
     equal as ==,
-    filter,
-    find_map,
-    fold,
     get,
-    index,
-    is_empty,
-    is_nonempty,
-    join,
-    len,
     less_than as <,
     logical_and as &&,
     logical_not as !,
-    map,
     map_err,
     map_ok,
     not_equal as !=,
-    partition_arms,
-    sort_by,
-    to_dict,
-    try_map,
     value_or,
-    zip,
 } from builtins;
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import {
@@ -105,6 +87,26 @@ import {
     Without,
     type_text,
 } from "./ty.aipl";
+import {
+    all,
+    collect_arms,
+    collect_some,
+    contains,
+    filter,
+    find_map,
+    fold,
+    index,
+    is_empty,
+    is_nonempty,
+    join,
+    len,
+    map,
+    partition_arms,
+    sort_by,
+    to_dict,
+    try_map,
+    zip,
+} from lists;
 
 # A refinement that cannot be expanded, or whose target breaks the rules of one: the name of its
 # declaration, what is wrong, and where the declaration is written.

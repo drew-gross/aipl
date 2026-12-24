@@ -6,7 +6,8 @@
 # at the end of every iteration and leaving `self` dangling, which corrupted
 # memory / aborted on the caller's next read.
 
-import { equal as ==, push } from builtins;
+import { equal as == } from builtins;
+import { push } from lists;
 
 fn double_each(mut self: i64[]) {
     mut out = [];

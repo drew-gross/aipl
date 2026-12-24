@@ -4,7 +4,8 @@
 # (taking `x` plus the captured `hi`), specializes `map` for it, and forwards
 # `hi` at the call.
 
-import { equal as ==, push, wrapping_add as +, wrapping_mul as * } from builtins;
+import { equal as ==, wrapping_add as +, wrapping_mul as * } from builtins;
+import { push } from lists;
 
 fn map(xs: i64[], f: (i64) -> i64) -> i64[] {
     // A user-defined `map` — the builtin the push-loop lint recommends is what

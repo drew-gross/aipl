@@ -10,17 +10,8 @@
 # four-expression budget, so the cycle survives to codegen as three functions
 # rather than being folded into one self-recursive body.
 
-import {
-    contains,
-    ends_with,
-    equal as ==,
-    greater_than as >,
-    is_empty,
-    len,
-    print,
-    saturating_sub as -,
-    to_str,
-} from builtins;
+import { equal as ==, greater_than as >, print, saturating_sub as -, to_str } from builtins;
+import { contains, ends_with, is_empty, len } from lists;
 
 variant Work = WNil | WCons(str, Work)
 

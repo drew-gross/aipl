@@ -184,7 +184,7 @@ functions:
 /// before the next begins.
 fn builds_arrays(rounds: u32) -> String {
     format!(
-        "import {{ not_equal as !=, push, wrapping_increment as ++ }} from builtins;\n\n\
+        "import {{ not_equal as !=, wrapping_increment as ++ }} from builtins;\nimport {{ push }} from lists;\n\n\
          fn built(n: i64) -> i64[] {{\n    mut xs: i64[] = [];\n    mut i: i64 = 0;\n    \
          while (i != n) {{\n        set xs.push(i);\n        set i++;\n    }}\n    xs\n}}\n\n\
          fn main() {{\n    mut round: i64 = 0;\n    while (round != {rounds}) {{\n        \
@@ -215,7 +215,7 @@ fn the_peak_is_the_most_live_at_once_not_the_total() {
     assert_eq!(five.deallocations, five.allocations);
 }
 
-const ECHO: &str = "import { len, print, to_str } from builtins;\n\nfn main(args: str[]) !prints {\n    print(to_str(len(args)));\n}\n";
+const ECHO: &str = "import { print, to_str } from builtins;\nimport { len } from lists;\n\nfn main(args: str[]) !prints {\n    print(to_str(len(args)));\n}\n";
 
 /// `bytes allocated` by `ECHO` run with `args` — which is what the arguments
 /// cost, since the program's output is not shown and this is how their arrival

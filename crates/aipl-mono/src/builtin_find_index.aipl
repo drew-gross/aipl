@@ -15,15 +15,8 @@
 # `return_loop_find_index` asks to be written as `find_index`. Here it *is* `find_index`, and
 # the lint says nothing, since the file defines that name itself.
 
-import {
-    equal as ==,
-    filter,
-    greater_than as >,
-    is_true,
-    len,
-    less_than,
-    logical_not as !,
-} from builtins;
+import { equal as ==, greater_than as >, is_true, less_than, logical_not as ! } from builtins;
+import { filter, len } from lists;
 
 # The position of the first element of `self` satisfying `pred`, or `none` when
 # none does, stopping at the first match. A `str` receiver iterates its chars,

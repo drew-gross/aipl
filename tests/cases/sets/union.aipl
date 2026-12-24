@@ -3,7 +3,8 @@
 # other uses build a fresh set. (Split across small functions to keep each
 # one's codegen modest.)
 
-import { equal as ==, is_empty, len } from builtins;
+import { equal as == } from builtins;
+import { is_empty, len } from lists;
 import { has, union } from sets;
 
 fn basic() -> #{i64} {

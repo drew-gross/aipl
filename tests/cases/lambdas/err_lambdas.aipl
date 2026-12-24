@@ -6,7 +6,8 @@
 # *loader* check, so it aborts the file before the checker runs and would mask
 # everything below.
 
-import { filter, map, print, to_str, wrapping_add as +, wrapping_mul as * } from builtins;
+import { print, to_str, wrapping_add as +, wrapping_mul as * } from builtins;
+import { filter, map } from lists;
 
 fn apply_i64(f: (i64) -> i64, x: i64) -> i64 { f(x) }
 
@@ -71,61 +72,61 @@ fn map_not_array() !prints {
 }
 --- check --compile ---
 error: "x" is not a function
-  --> ./tests/cases/lambdas/err_lambdas.aipl:31:5
+  --> ./tests/cases/lambdas/err_lambdas.aipl:32:5
    |
-31 |     x(3)
+32 |     x(3)
    |     ^^^^
 
 error: fn "filter" arg 1: expected (i64) -> bool, got (i64) -> i64
-  --> ./tests/cases/lambdas/err_lambdas.aipl:36:35
+  --> ./tests/cases/lambdas/err_lambdas.aipl:37:35
    |
-36 |     print(to_str([1, 2, 3].filter(twice)));
+37 |     print(to_str([1, 2, 3].filter(twice)));
    |                                   ^^^^^
 
 error: lambda body returns i64, but bool was expected
-  --> ./tests/cases/lambdas/err_lambdas.aipl:40:39
+  --> ./tests/cases/lambdas/err_lambdas.aipl:41:39
    |
-40 |     print(to_str([1, 2, 3].filter(|x| x + 1)));
+41 |     print(to_str([1, 2, 3].filter(|x| x + 1)));
    |                                       ^^^^^
 
 error: fn "shout" has effect "!prints" but the function type it is given does not allow it
-  --> ./tests/cases/lambdas/err_lambdas.aipl:45:28
+  --> ./tests/cases/lambdas/err_lambdas.aipl:46:28
    |
-45 |     let ys = [1, 2, 3].map(shout); #[allow]
+46 |     let ys = [1, 2, 3].map(shout); #[allow]
    |                            ^^^^^
 
 error: fn "map" arg 1: expected (i64) -> _, got (str) -> str
-  --> ./tests/cases/lambdas/err_lambdas.aipl:52:32
+  --> ./tests/cases/lambdas/err_lambdas.aipl:53:32
    |
-52 |     print(to_str([1, 2, 3].map(takes_str)));
+53 |     print(to_str([1, 2, 3].map(takes_str)));
    |                                ^^^^^^^^^
 
 error: fn "apply_str" arg 0: expected (str) -> str, got (i64) -> i64
-  --> ./tests/cases/lambdas/err_lambdas.aipl:55:36
+  --> ./tests/cases/lambdas/err_lambdas.aipl:56:36
    |
-55 | fn fn_ref_sig() -> str { apply_str(inc, "hi") }
+56 | fn fn_ref_sig() -> str { apply_str(inc, "hi") }
    |                                    ^^^
 
 error: lambda has 2 parameter(s), but (i64) -> i64 was expected
-  --> ./tests/cases/lambdas/err_lambdas.aipl:59:38
+  --> ./tests/cases/lambdas/err_lambdas.aipl:60:38
    |
-59 | fn lambda_arity() -> i64 { apply_i64(|x, y| x + y, 3) }
+60 | fn lambda_arity() -> i64 { apply_i64(|x, y| x + y, 3) }
    |                                      ^^^^^^^^^^^^
 
 error: lambda has 2 parameter(s), but (i64) -> i64 was expected
-  --> ./tests/cases/lambdas/err_lambdas.aipl:62:32
+  --> ./tests/cases/lambdas/err_lambdas.aipl:63:32
    |
-62 |     print(to_str([1, 2, 3].map(|x, y| x + y)));
+63 |     print(to_str([1, 2, 3].map(|x, y| x + y)));
    |                                ^^^^^^^^^^^^
 
 error: lambda body returns bool, but i64 was expected
-  --> ./tests/cases/lambdas/err_lambdas.aipl:66:46
+  --> ./tests/cases/lambdas/err_lambdas.aipl:67:46
    |
-66 | fn lambda_body_type() -> i64 { apply_i64(|x| true, 3) }
+67 | fn lambda_body_type() -> i64 { apply_i64(|x| true, 3) }
    |                                              ^^^^
 
 error: fn "map" arg 0: expected _[], got i64
-  --> ./tests/cases/lambdas/err_lambdas.aipl:70:22
+  --> ./tests/cases/lambdas/err_lambdas.aipl:71:22
    |
-70 |     print(to_str(map(5, |x| x + 1)));
+71 |     print(to_str(map(5, |x| x + 1)));
    |                      ^

@@ -8,7 +8,8 @@
 # joined to the text in one of two orders, and which of the many ways of writing it a caller
 # used (a loop, a `map`, an `if` on the length) is not a shape that can be advised precisely.
 
-import { equal as ==, len, repeat, saturating_sub as -, to_str } from builtins;
+import { equal as ==, saturating_sub as -, to_str } from builtins;
+import { len, repeat } from lists;
 
 # The side of the text that `pad` adds its padding to.
 pub variant Direction = Left | Right

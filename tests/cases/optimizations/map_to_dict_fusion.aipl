@@ -6,7 +6,8 @@
 # pairs array of `by_square_twice`, which binds the pairs and reads them twice, so
 # it has to exist. `by_square` never builds one.
 
-import { equal as ==, get, len, map, to_dict, wrapping_add as +, wrapping_mul as * } from builtins;
+import { equal as ==, get, wrapping_add as +, wrapping_mul as * } from builtins;
+import { len, map, to_dict } from lists;
 
 fn by_square(xs: i64[]) -> #{i64: i64} { xs.map(|x| (x * x, x)).to_dict() } #[allow]
 

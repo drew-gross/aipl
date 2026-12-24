@@ -6,7 +6,8 @@
 # is those, each checked by value, so a missing retain shows up as a corrupt
 # print or as the leak gate refusing the run.
 
-import { equal as ==, len, print, push, wrapping_add as + } from builtins;
+import { equal as ==, print, wrapping_add as + } from builtins;
+import { len, push } from lists;
 
 variant Tree = Leaf(items: i64[]) | Node(left: Tree, right: Tree, tag: str)
 

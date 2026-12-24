@@ -1,4 +1,5 @@
-import { equal as ==, is_empty, push } from builtins;
+import { equal as == } from builtins;
+import { is_empty, push } from lists;
 
 # The values inside the `ok` elements of `self`, in order; the `err`s are dropped.
 #

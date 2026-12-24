@@ -5,14 +5,13 @@
 
 import {
     equal as ==,
-    len,
     print,
-    push,
     to_str,
     value_or,
     wrapping_add as +,
     wrapping_add_assign as +=,
 } from builtins;
+import { len, push } from lists;
 
 test({
     mut out = "";

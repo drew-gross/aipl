@@ -6,14 +6,8 @@
 # the body's updates. The second loop's output is the unfused answer: every
 # element offset by the *initial* `n`.
 
-import {
-    equal as ==,
-    map,
-    print,
-    to_str,
-    wrapping_add as +,
-    wrapping_add_assign as +=,
-} from builtins;
+import { equal as ==, print, to_str, wrapping_add as +, wrapping_add_assign as += } from builtins;
+import { map } from lists;
 
 test({
     mut out = "";

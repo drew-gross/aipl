@@ -23,15 +23,11 @@
 
 import {
     as_case,
-    collect_some,
     equal as ==,
-    first,
-    is_empty,
     is_some,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
     value_or,
 } from builtins;
@@ -64,6 +60,7 @@ import { binding_text } from "./expr_text.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown } from "./lint_hit.aipl";
 import { lone_statement } from "./loop_shape.aipl";
+import { collect_some, first, is_empty, map } from lists;
 
 # The hit for the dict the binding `self` seeds, when it seeds it empty and a loop inserts one
 # entry per element.

@@ -1,4 +1,5 @@
-import { equal as ==, print, zip } from builtins;
+import { equal as ==, print } from builtins;
+import { zip } from lists;
 
 fn show_strs(label: str, xs: str[]) !prints {
     print(label);

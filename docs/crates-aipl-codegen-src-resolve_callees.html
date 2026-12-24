@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-codegen/src/resolve_callees.aipl</code></h1>
 
-      <div class="module-doc"><p>What each call is to, for the lints.</p><p>A call names a function as the file spells it, and a file may import a builtin under any name (<code>import { len as length } from builtins;</code>), so what a call is to is a fact about the file's imports and not about the text. This decides the <code>callee</code> of every call: a builtin the file imports, under whatever name; a local that holds a function, which hides an import of its name; one of the names the language reserves; and otherwise the function of that name (<code>User</code>), whether the file declares it, imports it from another file, or neither, which is for the checker to refuse.</p><p>Only the lints read the result. The program the rest of the compiler gets is the one before it.</p><p>The result is typed as what it is: a <code>ResolvedProgram</code> has no <code>UnresolvedName</code> or <code>UnresolvedCall</code> anywhere in it, so the lints, which take one, cannot be handed a program that skipped this pass.</p></div>
+      <div class="module-doc"><p>What each call is to, for the lints.</p><p>A call names a function as the file spells it, and a file may import a builtin under any name (<code>import { len as length } from lists;</code>), so what a call is to is a fact about the file's imports and not about the text. This decides the <code>callee</code> of every call: a builtin the file imports, under whatever name; a local that holds a function, which hides an import of its name; one of the names the language reserves; and otherwise the function of that name (<code>User</code>), whether the file declares it, imports it from another file, or neither, which is for the checker to refuse.</p><p>Only the lints read the result. The program the rest of the compiler gets is the one before it.</p><p>The result is typed as what it is: a <code>ResolvedProgram</code> has no <code>UnresolvedName</code> or <code>UnresolvedCall</code> anywhere in it, so the lints, which take one, cannot be handed a program that skipped this pass.</p></div>
 
 
 
@@ -89,7 +89,7 @@
           </h3>
           <pre class="signature"><code>pub fn resolved_with_builtins(self: Expr, names: str[]) -&#62; ResolvedExpr</code></pre>
 
-          <div class="doc"><p><code>self</code> resolved as in a file that imports each of <code>names</code> from builtins under its own name and has nothing else in scope: what a test of a helper over a bare block needs.</p></div>
+          <div class="doc"><p><code>self</code> resolved as in a file that imports each of <code>names</code> from the library that holds it, under its own name, and has nothing else in scope: what a test of a helper over a bare block needs.</p></div>
 
 
 

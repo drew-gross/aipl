@@ -2,7 +2,8 @@
 # case) across a few value kinds: i64, str, array, and dict. The `main` run is
 # what the harness checks for stdout/perf; the `.test` blocks run under `check`.
 
-import { contains_key, equal as ==, get, len, print, wrapping_add as + } from builtins;
+import { contains_key, equal as ==, get, print, wrapping_add as + } from builtins;
+import { len } from lists;
 
 fn add(a: i64, b: i64) -> i64 { a + b }.test({
     assert(add(2, 3) == 5);

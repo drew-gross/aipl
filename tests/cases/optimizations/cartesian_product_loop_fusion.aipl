@@ -6,12 +6,12 @@
 # index binder numbers the pairs and so keeps the loop as written.
 
 import {
-    cartesian_product,
     equal as ==,
     wrapping_add as +,
     wrapping_add_assign as +=,
     wrapping_mul as *,
 } from builtins;
+import { cartesian_product } from lists;
 
 fn weighted_sum(n: u64) -> u64 {
     mut total: u64 = 0;

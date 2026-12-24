@@ -3,9 +3,10 @@
 # The language rejects trailing whitespace, so removing it can't change the
 # meaning of a program the parser would accept.
 
-import { equal as ==, join, logical_or as || } from builtins;
+import { equal as ==, logical_or as || } from builtins;
 import { lines } from "./lines.aipl";
 import { trim_end_while } from "./trim_end_while.aipl";
+import { join } from lists;
 
 # `src` with the trailing space/tab run removed from every line. Line endings
 # are preserved exactly — splitting and rejoining on `\\n` puts back what was

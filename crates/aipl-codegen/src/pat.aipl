@@ -4,19 +4,14 @@
 import {
     Span,
     UPPERCASE_LETTERS,
-    all,
     equal as ==,
-    filter_map,
-    is_empty,
     is_some_and,
-    join,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
-    zip,
 } from builtins;
+import { all, filter_map, is_empty, join, map, zip } from lists;
 import { has } from sets;
 
 # One element of a simple array pattern, and where it was written: a binder name (`_`

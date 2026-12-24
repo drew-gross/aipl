@@ -8,28 +8,30 @@
 # token.
 
 import {
-    all,
-    any,
-    contains,
-    count_if,
-    ends_with,
     equal as ==,
-    extend,
-    first,
-    join,
-    len,
     less_than as <,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
-    starts_with,
     value_or,
     wrapping_increment as ++,
     wrapping_sub as -,
 } from builtins;
 import { str_lit_value } from "./lex_aipl.aipl";
+import {
+    all,
+    any,
+    contains,
+    count_if,
+    ends_with,
+    extend,
+    first,
+    join,
+    len,
+    map,
+    starts_with,
+} from lists;
 
 # Whether `self` must be written escaped inside a single-line literal delimited
 # by `delim`: the delimiter itself, plus `{`/`}` under a backtick, where a bare

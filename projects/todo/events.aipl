@@ -6,16 +6,9 @@
 # program, so a program that has something to ask first (unsaved changes) asks it, and closes the
 # window only when it is time.
 
-import {
-    drop_first,
-    equal as ==,
-    first,
-    is_empty,
-    starts_with,
-    value_or,
-    wrapping_increment as ++,
-} from builtins;
+import { equal as ==, value_or, wrapping_increment as ++ } from builtins;
 import { close_window, next_event, show_view, show_window } from gui;
+import { drop_first, first, is_empty, starts_with } from lists;
 
 # What the window can tell the program: a request to close it or to quit, that it is gone, or that
 # the button with a key was clicked.

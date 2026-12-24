@@ -6,7 +6,8 @@
 # The lambda is still a value — non-capturing, effect-free — so the rules of
 # `functions/fn_value_lambda` all hold; only the annotations are optional.
 
-import { equal as ==, map, wrapping_add as + } from builtins;
+import { equal as ==, wrapping_add as + } from builtins;
+import { map } from lists;
 
 variant Build<A: any> = Kids((A[]) -> A) | Text((str) -> A) | Const(A)
 

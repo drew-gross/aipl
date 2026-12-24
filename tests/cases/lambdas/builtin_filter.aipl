@@ -2,16 +2,14 @@
 
 import {
     equal as ==,
-    filter,
     greater_than as >,
-    is_empty,
     less_than as <,
-    map,
     not_equal as !=,
     saturating_divide as /,
     wrapping_mul as *,
     wrapping_sub as -,
 } from builtins;
+import { filter, is_empty, map } from lists;
 
 fn is_even(x: i64) -> bool { x - (x / 2) * 2 == 0 }.test({
     let xs = [1, 2, 3, 4, 5, 6];

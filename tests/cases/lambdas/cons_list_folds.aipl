@@ -5,7 +5,8 @@
 # `opt_fold` is the same fold with a combiner that can refuse, and stops at
 # the first element it does.
 
-import { Right, equal as ==, fold, not_equal as !=, opt_fold } from builtins;
+import { Right, equal as ==, not_equal as != } from builtins;
+import { fold, opt_fold } from lists;
 
 variant List = Cons(i64, List) | Nil
 

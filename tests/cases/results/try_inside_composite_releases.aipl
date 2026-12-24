@@ -15,7 +15,8 @@
 # equal deallocations. Each function is called on the *failing* path, with a
 # heap-allocated value already in place ahead of the `?`.
 
-import { equal as ==, first, int_parse, print, value_or, value_or_err } from builtins;
+import { equal as ==, int_parse, print, value_or, value_or_err } from builtins;
+import { first } from lists;
 
 struct S { a: str, n: i64 }
 

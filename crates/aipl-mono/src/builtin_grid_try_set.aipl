@@ -9,10 +9,10 @@ import {
     equal as ==,
     grid_get,
     less_than as <,
-    try_set,
     wrapping_add as +,
     wrapping_mul as *,
 } from builtins;
+import { try_set } from lists;
 
 # `self` with the cell at `row`, `column` replaced by `value`, or `self` unchanged
 # when either is off the grid.

@@ -14,17 +14,8 @@
 #
 # The arrays are built outside the measured call, so what is counted is the join.
 
-import {
-    equal as ==,
-    filter,
-    is_empty,
-    is_nonempty,
-    join,
-    logical_not as !,
-    measure,
-    print,
-    split,
-} from builtins;
+import { equal as ==, logical_not as !, measure, print, split } from builtins;
+import { filter, is_empty, is_nonempty, join } from lists;
 
 fn has_text(xs: str[]) -> bool { xs.join().is_nonempty() }
 

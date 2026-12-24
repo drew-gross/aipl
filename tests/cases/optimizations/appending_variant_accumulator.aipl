@@ -9,14 +9,13 @@
 
 import {
     equal as ==,
-    extend,
     less_than as <,
     less_than_or_equal as <=,
     measure,
-    push,
     saturating_remainder as %,
     wrapping_add as +,
 } from builtins;
+import { extend, push } from lists;
 
 fn is_even(self: i64) -> bool { self % 2 == 0 }
 

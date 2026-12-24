@@ -9,18 +9,11 @@
 # move with every change to any of them. The source is the same function written again under a new
 # name, so a program four times as long is four times the same work.
 
-import {
-    equal as ==,
-    join,
-    less_than_or_equal as <=,
-    map,
-    measure,
-    split,
-    wrapping_mul as *,
-} from builtins;
+import { equal as ==, less_than_or_equal as <=, measure, split, wrapping_mul as * } from builtins;
 import { format_source } from "./format_source.aipl";
 import { aipl_parse_file } from "./grammar_aipl.aipl";
 import { lint_str } from "./lint/lint.aipl";
+import { join, map } from lists;
 
 # A program of `functions` functions, each written with the idioms the compiler's own sources lean
 # on: a lambda, a loop, a `match`, a struct literal, an optional and a `.test` block.

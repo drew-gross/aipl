@@ -12,14 +12,12 @@
 
 import {
     equal as ==,
-    find_if,
     less_than as <,
-    map,
     measure,
-    push,
     wrapping_increment as ++,
     wrapping_mul as *,
 } from builtins;
+import { find_if, map, push } from lists;
 
 fn many() -> i64[] {
     mut xs = [0];

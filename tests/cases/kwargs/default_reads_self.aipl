@@ -2,7 +2,8 @@
 # other — which is what lets a width, a limit, or a separator default to
 # something derived from the value the method was called on.
 
-import { equal as ==, heap_str, len, print } from builtins;
+import { equal as ==, heap_str, print } from builtins;
+import { len } from lists;
 
 fn head(self: str, n: u64 = self.len()) -> str { self[..n] }.test({
     assert("hello".head() == "hello");

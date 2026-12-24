@@ -12,7 +12,6 @@ import {
     contains_key,
     equal as ==,
     get,
-    len,
     less_than as <,
     logical_not as !,
     not_equal as !=,
@@ -22,6 +21,7 @@ import {
     wrapping_add as +,
     wrapping_sub as -,
 } from builtins;
+import { len } from lists;
 import { has } from sets;
 
 struct P { w: u32, b: u8, big: u64 }

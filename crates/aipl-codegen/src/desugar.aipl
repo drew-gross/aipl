@@ -16,28 +16,14 @@ import {
     Right,
     Span,
     as_case,
-    collect_some,
-    contains,
     equal as ==,
-    extend,
-    filter,
-    find_map,
-    first,
-    fold,
     greater_than as >,
     is_case,
-    is_empty,
-    join,
-    len,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
-    push,
-    range,
     refine,
-    reverse,
     value_or,
     wrapping_add as +,
     wrapping_decrement as --,
@@ -150,6 +136,22 @@ import {
 } from "./pat.aipl";
 import { Declared } from "./ty.aipl";
 import { tail_marker, unit_tail, without_continues } from "./without_continues.aipl";
+import {
+    collect_some,
+    contains,
+    extend,
+    filter,
+    find_map,
+    first,
+    fold,
+    is_empty,
+    join,
+    len,
+    map,
+    push,
+    range,
+    reverse,
+} from lists;
 
 # `self` with every destructuring form lowered, in every expression it holds, or the first
 # `continue` that cannot be.

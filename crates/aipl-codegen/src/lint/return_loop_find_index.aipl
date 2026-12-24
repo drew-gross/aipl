@@ -28,17 +28,7 @@
 # formatter relocates a marker off. `return some(i);` is one line, and it is the line
 # that makes this a search for the first match.
 
-import {
-    collect_some,
-    equal as ==,
-    find_index,
-    is_empty,
-    less_than as <,
-    logical_not as !,
-    logical_or as ||,
-    map,
-    to_str,
-} from builtins;
+import { equal as ==, less_than as <, logical_not as !, logical_or as ||, to_str } from builtins;
 import { FindIndex, Some } from "../builtin_table.aipl";
 import { Function } from "../item.aipl";
 import { mentions_any } from "./field_uses.aipl";
@@ -51,6 +41,7 @@ import {
     search_loops,
 } from "./loop_shape.aipl";
 import { passes_through } from "./result_match.aipl";
+import { collect_some, find_index, is_empty, map } from lists;
 
 # A hit for each indexed loop in the function that returns the position of the first
 # element passing a test.

@@ -2,14 +2,8 @@
 # the second map's step is applied to what the first writes into each slot, so the chain costs the
 # array alone, and a step that captures a value still sees it.
 
-import {
-    Measurement,
-    equal as ==,
-    map,
-    measure,
-    wrapping_add as +,
-    wrapping_mul as *,
-} from builtins;
+import { Measurement, equal as ==, measure, wrapping_add as +, wrapping_mul as * } from builtins;
+import { map } from lists;
 
 fn scaled(n: i64, by: i64) -> i64[] {
     [n, n + 1, n + 2, n + 3].map(|x| x + by).map(|x| x * by).map(|x| x + n)

@@ -30,15 +30,12 @@
 import {
     Measurement,
     equal as ==,
-    extend,
-    len,
     less_than as <,
     measure,
-    push,
     to_str,
-    tuple_windows,
     wrapping_increment as ++,
 } from builtins;
+import { extend, len, push, tuple_windows } from lists;
 
 fn many() -> i64[] {
     mut xs = [0];

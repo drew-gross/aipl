@@ -17,27 +17,14 @@
 #
 # The hit points at the `_` arm's literal, a short line the formatter keeps in place.
 
-import {
-    all,
-    any,
-    as_case,
-    drop_last,
-    equal as ==,
-    is_empty,
-    is_nonempty,
-    join,
-    last,
-    logical_not as !,
-    logical_or as ||,
-    map,
-    not_equal as !=,
-} from builtins;
+import { as_case, equal as ==, logical_not as !, logical_or as ||, not_equal as != } from builtins;
 import { Bool, Expr, Match, TupleLit } from "../expr.aipl";
 import { matches_binders } from "../grammar_aipl.aipl";
 import { ArrayRest, Pat, Wildcard, pat_text } from "../pat.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, lint_message, shown } from "./lint_hit.aipl";
 import { default_text } from "./option_match.aipl";
+import { all, any, drop_last, is_empty, is_nonempty, join, last, map } from lists;
 
 # The hit for the `match` `self`, when it only answers whether its value is one of the cases it
 # lists.

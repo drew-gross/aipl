@@ -22,15 +22,7 @@
 # shows it the way the file would write it: under the name the file imports `is_nonempty` by, or
 # its own name with the import it lacks.
 
-import {
-    as_case,
-    equal as ==,
-    is_empty,
-    len,
-    logical_and as &&,
-    logical_or as ||,
-    not_equal as !=,
-} from builtins;
+import { as_case, equal as ==, logical_and as &&, logical_or as ||, not_equal as != } from builtins;
 import {
     Builtin,
     Callee,
@@ -45,6 +37,7 @@ import { Call, Expr, at } from "../expr.aipl";
 import { lint_with_filled_messages, lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown } from "./lint_hit.aipl";
 import { is_zero } from "./slice_bounds.aipl";
+import { is_empty, len } from lists;
 
 # The advice for the call `self`, when it is a comparison of a length with zero, or a negated
 # `is_empty`.
@@ -124,19 +117,19 @@ pub fn len_gt_zero(self: Call(callee, args, ..)) -> LintHit? {
     // Written as the file would write it: the import it lacks is named, the name it has is used, and
     // a name it uses for something else is not the builtin's.
     let body = "fn f(x: i64[]) -> bool { x.len() > 0 }";
-    let operands = "import { greater_than as >, len } from builtins;";
+    let operands = "import { greater_than as > } from builtins; import { len } from lists;";
     assert(lint_with_filled_messages(`{operands} {body}`, "len_gt_zero")? == [
-        """a length compared against 0 — write "x.is_nonempty()", importing `is_nonempty` from builtins""",
+        """a length compared against 0 — write "x.is_nonempty()", importing `is_nonempty` from lists""",
     ]);
     assert(lint_with_filled_messages(
-        `{operands} import \{ is_nonempty as nonempty \} from builtins; {body}`,
+        `{operands} import \{ is_nonempty as nonempty \} from lists; {body}`,
         "len_gt_zero",
     )? == [`a length compared against 0 — write "x.nonempty()"`]);
     assert(lint_with_filled_messages(
         `{operands} fn is_nonempty() \{ \} {body}`,
         "len_gt_zero",
     )? == [
-        """a length compared against 0 — write "x.builtin_is_nonempty()", importing `is_nonempty as builtin_is_nonempty` from builtins""",
+        """a length compared against 0 — write "x.builtin_is_nonempty()", importing `is_nonempty as builtin_is_nonempty` from lists""",
     ]);
 })
 

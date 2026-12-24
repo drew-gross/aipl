@@ -16,11 +16,11 @@
 import {
     equal as ==,
     insert_key,
-    is_empty,
     saturating_remainder as %,
     wrapping_add as +,
     wrapping_mul as *,
 } from builtins;
+import { is_empty } from lists;
 
 # `self.map(f).to_dict()`: every element through `f` to a `(key, value)` pair,
 # bound in a dict as it is produced. As with `to_dict`, the last pair for a key

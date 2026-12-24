@@ -1,7 +1,8 @@
 # An arm that matches the empty array leaves the arms below it with an array that is not empty:
 # a `_` there holds a `T[] without []`, which `nonempty_first` takes.
 
-import { equal as ==, nonempty_first } from builtins;
+import { equal as == } from builtins;
+import { nonempty_first } from lists;
 
 fn first_or(xs: i64[], fallback: i64) -> i64 {
     match (xs) {

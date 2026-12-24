@@ -1173,6 +1173,7 @@ fn check_path(
                 label: label.to_string(),
                 formatting: Formatting::Clean,
                 imports_dropped: false,
+                imports_moved: false,
                 run: TestRun::default(),
                 outcome: Err(format!("error: could not read {label}: {e}")),
             };
@@ -1181,15 +1182,19 @@ fn check_path(
     // `--fix` drops the imports nothing references first: it changes the lines the formatting and
     // the sections below are read from.
     let mut imports_dropped = false;
+    let mut imports_moved = false;
     if fix {
-        let fixed = aipl::codegen::without_unused_imports(&src);
+        let moved = aipl::codegen::with_imports_moved(&src);
+        imports_moved = moved != src;
+        let fixed = aipl::codegen::without_unused_imports(&moved);
+        imports_dropped = fixed != moved;
         if fixed != src {
-            imports_dropped = true;
             if let Err(e) = std::fs::write(path, &fixed) {
                 return CheckResult {
                     label: label.to_string(),
                     formatting: Formatting::Clean,
                     imports_dropped: false,
+                    imports_moved: false,
                     run: TestRun::default(),
                     outcome: Err(format!("error: could not write {label}: {e}")),
                 };
@@ -1265,6 +1270,7 @@ fn check_path(
         label: label.to_string(),
         formatting,
         imports_dropped,
+        imports_moved,
         run,
         outcome,
     }
@@ -1506,6 +1512,7 @@ fn check_cmd(args: &[String]) -> ExitCode {
                                 label: label.clone(),
                                 formatting: Formatting::Clean,
                                 imports_dropped: false,
+                                imports_moved: false,
                                 run: TestRun::default(),
                                 outcome: Err(format!("error: checking {label} panicked: {why}")),
                             }

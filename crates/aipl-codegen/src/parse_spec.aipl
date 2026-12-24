@@ -4,25 +4,14 @@
 # opens a section whose body runs to the next marker or EOF.
 
 import {
-    any,
-    contains,
-    drop_n,
     equal,
     equal as ==,
-    extend,
-    filter,
     int_parse,
-    is_empty,
     is_err_and,
-    join,
-    len,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
-    push,
-    starts_with,
     trim,
     value_or,
     value_or_err,
@@ -31,6 +20,19 @@ import {
 import { lines as split_lines } from "./lines.aipl";
 import { parse_test_section_header } from "./parse_test_section_header.aipl";
 import { trim_end_while } from "./trim_end_while.aipl";
+import {
+    any,
+    contains,
+    drop_n,
+    extend,
+    filter,
+    is_empty,
+    join,
+    len,
+    map,
+    push,
+    starts_with,
+} from lists;
 
 # One `--- file: p ---` / `--- expect file: p ---` companion: a path and the
 # body that follows it.

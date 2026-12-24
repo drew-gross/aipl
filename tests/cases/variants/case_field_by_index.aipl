@@ -3,7 +3,8 @@
 # off every element of an array of them, as `$r` reads a named slot. A named slot is read by its
 # name and only by it (see `err_case_field_index_of_named`).
 
-import { collect_arms, equal as ==, join, wrapping_add as + } from builtins;
+import { equal as ==, wrapping_add as + } from builtins;
+import { collect_arms, join } from lists;
 
 variant Shape = Circle(i64) | Pair(i64, i64) | Group(i64[]) | Dot
 

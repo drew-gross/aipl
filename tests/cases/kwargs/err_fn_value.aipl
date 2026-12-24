@@ -2,7 +2,7 @@
 # there is no call site to fill its defaults at, and a function type has no
 # keyword parameters.
 
-import { len, map } from builtins;
+import { len, map } from lists;
 
 fn double(x: i64, k: i64 = 0) -> i64 { x }
 

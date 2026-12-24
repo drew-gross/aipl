@@ -4,7 +4,8 @@
 # to find, so it's `false` (unlike `starts_with`/`ends_with`, whose `none`
 # pattern is the always-matching empty pattern).
 
-import { contains, logical_not as ! } from builtins;
+import { logical_not as ! } from builtins;
+import { contains } from lists;
 
 fn single(xs: i64[], x: i64) -> bool { xs.contains(x) }.test({
     // Single-element needle.

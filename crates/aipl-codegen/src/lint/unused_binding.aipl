@@ -16,15 +16,10 @@
 
 import {
     Span,
-    any,
-    collect_some,
-    contains,
     equal as ==,
-    is_empty,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
 } from builtins;
 import { ParseError } from "../../../aipl-mono/src/builtin_grammar.aipl";
@@ -34,6 +29,7 @@ import { Function } from "../item.aipl";
 import { resolved_with_builtins } from "../resolve_callees.aipl";
 import { uses_of } from "./field_uses.aipl";
 import { LintHit, lint_function_messages, lint_message } from "./lint_hit.aipl";
+import { any, collect_some, contains, is_empty, map } from lists;
 
 # What the lint says of the binding `name`.
 fn message(name: str) -> str {

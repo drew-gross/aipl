@@ -1,7 +1,8 @@
 # A loop over a dict reads its values where they are held: reading a field of one leaves the dict's
 # as it was, and nothing is leaked.
 
-import { equal as ==, insert_key, len, wrapping_add as +, wrapping_add_assign as += } from builtins;
+import { equal as ==, insert_key, wrapping_add as +, wrapping_add_assign as += } from builtins;
+import { len } from lists;
 
 struct R { errors: str[] }
 

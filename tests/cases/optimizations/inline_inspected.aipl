@@ -17,7 +17,8 @@
 # `calls` column of `forms` below is those two. The arguments come from the
 # command line so no call is folded away before the pass sees it.
 
-import { is_nonempty, join, print, value_or } from builtins;
+import { print, value_or } from builtins;
+import { is_nonempty, join } from lists;
 
 fn forms(self: str) -> str[] {
     match (self) {

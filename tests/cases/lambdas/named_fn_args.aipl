@@ -1,6 +1,7 @@
 # A user-defined higher-order function taking a function-typed parameter.
 
-import { equal as ==, map, push, to_str, wrapping_add as +, wrapping_mul as * } from builtins;
+import { equal as ==, to_str, wrapping_add as +, wrapping_mul as * } from builtins;
+import { map, push } from lists;
 
 fn inc(x: i64) -> i64 { x + 1 }.test({
     let xs = [1, 2, 3];

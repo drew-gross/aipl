@@ -1,7 +1,8 @@
 # An optional spreads like an array of zero or one elements: `[..a, ..b]` holds what `a` has, if it
 # has anything, then `b`'s elements.
 
-import { equal as ==, is_empty, map, wrapping_add as + } from builtins;
+import { equal as ==, wrapping_add as + } from builtins;
+import { is_empty, map } from lists;
 
 fn around(before: i64?, middle: i64[], after: i64?) -> i64[] { [..before, ..middle, ..after] }.test({
     assert(around(some(1), [2, 3], some(4)) == [1, 2, 3, 4]);

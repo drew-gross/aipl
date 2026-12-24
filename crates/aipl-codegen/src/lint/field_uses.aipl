@@ -6,26 +6,15 @@
 # a pattern would bind free?
 
 import {
-    all,
-    any,
-    contains,
-    count_if,
-    distinct,
     equal as ==,
     equal,
-    filter,
     greater_than as >,
     is_digit,
-    is_empty,
     is_true,
-    len,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
-    push,
-    starts_with,
     value_or,
 } from builtins;
 import { ParseError } from "../../../aipl-mono/src/builtin_grammar.aipl";
@@ -50,6 +39,19 @@ import {
 import { lower_aipl_block_surface } from "../grammar_aipl.aipl";
 import { pat_bindings } from "../pat.aipl";
 import { resolved_with_builtins } from "../resolve_callees.aipl";
+import {
+    all,
+    any,
+    contains,
+    count_if,
+    distinct,
+    filter,
+    is_empty,
+    len,
+    map,
+    push,
+    starts_with,
+} from lists;
 
 # How a name is used inside an expression. `mentions == field_reads` is the whole
 # question: it says the value itself is never used, only its parts, which is

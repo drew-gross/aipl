@@ -1,7 +1,7 @@
 # What each call is to, for the lints.
 #
 # A call names a function as the file spells it, and a file may import a builtin under any name
-# (`import { len as length } from builtins;`), so what a call is to is a fact about the file's
+# (`import { len as length } from lists;`), so what a call is to is a fact about the file's
 # imports and not about the text. This decides the `callee` of every call: a builtin the file
 # imports, under whatever name; a local that holds a function, which hides an import of its name;
 # one
@@ -13,24 +13,7 @@
 # The result is typed as what it is: a `ResolvedProgram` has no `UnresolvedName` or `UnresolvedCall`
 # anywhere in it, so the lints, which take one, cannot be handed a program that skipped this pass.
 
-import {
-    as_case,
-    collect_arms,
-    collect_some,
-    contains,
-    equal as ==,
-    filter,
-    first,
-    get,
-    insert_key,
-    is_some,
-    join,
-    logical_not as !,
-    map,
-    push,
-    to_dict,
-    value_or,
-} from builtins;
+import { as_case, equal as ==, get, insert_key, is_some, logical_not as !, value_or } from builtins;
 import {
     Assert,
     Builtin,
@@ -47,6 +30,7 @@ import {
     User,
     builtin_imported,
     implemented_by,
+    library_holding,
 } from "./builtin_table.aipl";
 import {
     AliasableEntry,
@@ -139,6 +123,7 @@ import {
 } from "./item.aipl";
 import { operator_named_forms, operator_spellings } from "./operator_named_forms.aipl";
 import { pat_bindings } from "./pat.aipl";
+import { collect_arms, collect_some, contains, filter, first, join, map, push, to_dict } from lists;
 import { has, to_set } from sets;
 
 # The tree the lints are handed: a program whose every call says what it is to.
@@ -166,9 +151,9 @@ pub fn resolve_callees(self: Program, implemented: bool = false) -> ResolvedProg
 
     // A builtin imported under another name is still that builtin; the name it is called by does
     // not matter.
-    assert(called(
-        "import { len as length } from builtins; fn f(x: i64[]) -> u64 { x.length() }",
-    )? == [Builtin(Len)]);
+    assert(called("import { len as length } from lists; fn f(x: i64[]) -> u64 { x.length() }")? == [
+        Builtin(Len),
+    ]);
     // A library's builtin, by the name that library gives it.
     assert(called("import { union } from sets; fn f(a: #{i64}) -> #{i64} { union(a, a) }")? == [
         Builtin(Union),
@@ -177,7 +162,7 @@ pub fn resolve_callees(self: Program, implemented: bool = false) -> ResolvedProg
     // A local that holds a function hides the import; the file's own function, or an import from
     // another file, of the same name is no builtin.
     assert(called(
-        "import { len } from builtins; fn f(len: (i64[]) -> u64, x: i64[]) -> u64 { len(x) }",
+        "import { len } from lists; fn f(len: (i64[]) -> u64, x: i64[]) -> u64 { len(x) }",
     )? == [Local("len")]);
     assert(called("fn len(x: i64[]) -> u64 { 0 } fn f(x: i64[]) -> u64 { len(x) }")? == [
         User("len", false),
@@ -270,15 +255,19 @@ pub fn resolve_with_every_builtin(self: Program) -> ResolvedProgram {
     assert(called("fn len(x: i64[]) -> u64 { 0 } fn f(x: i64[]) -> u64 { len(x) }")? == [
         User("len", false),
     ]);
-    assert(called("import { len as length } from builtins; fn f(x: i64[]) { length(x) }")? == [
+    assert(called("import { len as length } from lists; fn f(x: i64[]) { length(x) }")? == [
         Builtin(Len),
     ]);
 })
 
-# `self` resolved as in a file that imports each of `names` from builtins under its own name and
-# has nothing else in scope: what a test of a helper over a bare block needs.
+# `self` resolved as in a file that imports each of `names` from the library that holds it, under
+# its
+# own name, and has nothing else in scope: what a test of a helper over a bare block needs.
 pub fn resolved_with_builtins(self: Expr, names: str[]) -> ResolvedExpr {
-    let imported = names.map(entry)$imported_pair("builtins", false).collect_some().to_dict();
+    let imported = names
+        .map(|name| entry(name).imported_pair(library_holding(name).value_or("builtins"), false))
+        .collect_some()
+        .to_dict();
     self.resolved(imported, #{})
 }.test({
     let block = lower_aipl_block_surface("{ len(x) }")?;

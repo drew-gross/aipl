@@ -4,15 +4,8 @@
 # It is a builtin rather than an AIPL loop over `push` so it can size the
 # destination once — see `extend_reserves_once`, where that is the assertion.
 
-import {
-    equal as ==,
-    extend,
-    join,
-    print,
-    to_str,
-    wrapping_add as +,
-    wrapping_add_assign as +=,
-} from builtins;
+import { equal as ==, print, to_str, wrapping_add as +, wrapping_add_assign as += } from builtins;
+import { extend, join } from lists;
 
 variant Tree = Leaf(i64) | Node(Tree, Tree)
 

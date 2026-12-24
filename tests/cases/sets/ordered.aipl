@@ -5,7 +5,8 @@
 # so iteration is the array walk and `to_array` is the same block seen as an
 # array. The element must be `ord`: an integer, char, or str (bytewise).
 
-import { equal as ==, is_empty, len, print, to_str, wrapping_add as + } from builtins;
+import { equal as ==, print, to_str, wrapping_add as + } from builtins;
+import { is_empty, len } from lists;
 import { has, to_array, union } from sets;
 
 test({

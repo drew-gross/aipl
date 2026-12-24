@@ -173,7 +173,7 @@ impl Engine {
     /// Verified by `doc_example_call_values` in `tests/ffi.rs`.
     ///
     /// ```ignore
-    /// let src = "import { wrapping_add as +, equal as ==, logical_and as &&, map, value_or } from builtins;\n\
+    /// let src = "import { wrapping_add as +, equal as ==, logical_and as &&, value_or } from builtins;\nimport { map } from lists;\n\
     ///            fn both_spaces(a: str, b: str, i: i64) -> bool {\n\
     ///              a[i].map(|x| b[i].map(|y| x == ' ' && y == ' ').value_or(false)).value_or(false) }\n\
     ///            fn go(a: str, b: str, i: i64) -> i64 {\n\

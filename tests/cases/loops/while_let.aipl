@@ -1,4 +1,5 @@
-import { drop_last, equal as ==, last, wrapping_add as +, wrapping_add_assign as += } from builtins;
+import { equal as ==, wrapping_add as +, wrapping_add_assign as += } from builtins;
+import { drop_last, last } from lists;
 
 fn drain(xs: i64[]) -> i64 {
     mut rest = xs;

@@ -13,7 +13,8 @@
 # without the rewrite, building `some("a string long past the inline limit")` to
 # throw it away would be an allocation, and the comparison makes none.
 
-import { equal as ==, is_nonempty, measure, not_equal as !=, print, to_str } from builtins;
+import { equal as ==, measure, not_equal as !=, print, to_str } from builtins;
+import { is_nonempty } from lists;
 
 fn matched(x: i64?, y: i64) -> bool { x == some(y) }
 

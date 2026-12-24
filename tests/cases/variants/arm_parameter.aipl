@@ -2,7 +2,8 @@
 # `V` less every other case. The case is inferred from an argument, or written as a type
 # argument; written, it determines `V`, so the list may leave `V` out.
 
-import { equal as ==, is_empty } from builtins;
+import { equal as == } from builtins;
+import { is_empty } from lists;
 
 variant Shape = Circle(r: i64) | Square(side: i64) | Dot
 

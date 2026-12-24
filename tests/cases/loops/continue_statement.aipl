@@ -3,19 +3,15 @@
 # from an arm of a `match` or an `if let`, and with more than one guard in a row.
 
 import {
-    drop_last,
     equal as ==,
-    first,
     get,
-    is_empty,
-    last,
     less_than as <,
-    push,
     saturating_remainder as %,
     wrapping_add as +,
     wrapping_add_assign as +=,
     wrapping_increment as ++,
 } from builtins;
+import { drop_last, first, is_empty, last, push } from lists;
 
 fn sum_odd(xs: i64[]) -> i64 {
     mut total = 0;

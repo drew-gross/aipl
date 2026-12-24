@@ -9,16 +9,15 @@
 import {
     equal as ==,
     greater_than as >,
-    is_empty,
     logical_and as &&,
     logical_or as ||,
     narrow,
-    opt_fold,
     to_digit,
     wrapping_add as +,
     wrapping_mul as *,
     wrapping_sub as -,
 } from builtins;
+import { is_empty, opt_fold } from lists;
 
 # Parse `self` as an unsigned decimal integer: one or more ASCII digits and
 # nothing else — no sign, not even `-0`. `none` when the input is empty, holds

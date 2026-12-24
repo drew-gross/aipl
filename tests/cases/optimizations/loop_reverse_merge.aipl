@@ -9,19 +9,13 @@
 
 import {
     equal as ==,
-    filter,
-    first,
     greater_than as >,
-    is_empty,
-    join,
-    map,
     measure,
-    push,
-    reverse,
     to_str,
     wrapping_add as +,
     wrapping_add_assign as +=,
 } from builtins;
+import { filter, first, is_empty, join, map, push, reverse } from lists;
 
 fn doubled_backwards(xs: i64[]) -> i64[] { xs.map(|x| x + x).reverse() }.test({
     assert(doubled_backwards([1, 2, 3]) == [6, 4, 2]);

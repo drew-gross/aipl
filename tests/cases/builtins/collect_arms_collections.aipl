@@ -1,7 +1,8 @@
 # `collect_arms` over a set, a dict and an optional: the result is the receiver's type, holding
 # only the case collected, which its type says.
 
-import { collect_arms, equal as ==, get, heap_str, len } from builtins;
+import { equal as ==, get, heap_str } from builtins;
+import { collect_arms, len } from lists;
 
 variant Shape = Circle(r: str) | Square(i64) | Dot
 

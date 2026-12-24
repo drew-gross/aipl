@@ -3,7 +3,8 @@
 # resolved there to what it was bound to at the call — including the locals that
 # function captured.
 
-import { equal as ==, filter, greater_than as >, map, print, wrapping_add as + } from builtins;
+import { equal as ==, greater_than as >, print, wrapping_add as + } from builtins;
+import { filter, map } from lists;
 
 fn inc(x: i64) -> i64 { x + 1 }
 

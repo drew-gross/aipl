@@ -6,7 +6,8 @@
 # is what `tests/cases/structs/boxed_field_with_array.aipl` locks in for a
 # single struct; this is the same shape one level up, held in an array.
 
-import { equal as ==, len, print, to_str, value_or, wrapping_add as + } from builtins;
+import { equal as ==, print, to_str, value_or, wrapping_add as + } from builtins;
+import { len } from lists;
 
 variant Tree = Leaf(i64) | Node(Tree, Tree)
 

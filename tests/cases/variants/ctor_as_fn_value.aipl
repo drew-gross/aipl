@@ -2,7 +2,8 @@
 # anywhere a named function can: `xs.map(Circle)` means `xs.map(|x| Circle(x))`.
 # (Nullary constructors are unaffected — a bare `Dot` is already a value.)
 
-import { equal as ==, map, push, wrapping_add as + } from builtins;
+import { equal as ==, wrapping_add as + } from builtins;
+import { map, push } from lists;
 
 variant Shape = Circle(i64) | Rect(i64, i64) | Label(str) | Dot
 

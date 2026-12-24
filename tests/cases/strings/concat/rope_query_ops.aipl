@@ -3,7 +3,8 @@
 # building this 18-byte rope and querying it every which way allocates only the
 # concat node (1) — never a flattened 18-byte buffer (which would be a 2nd).
 
-import { ends_with, equal as ==, len, print, rope_str, starts_with, to_str } from builtins;
+import { equal as ==, print, rope_str, to_str } from builtins;
+import { ends_with, len, starts_with } from lists;
 
 test({
     mut out = "";

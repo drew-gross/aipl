@@ -1,7 +1,8 @@
 # `to_dict` turns an array of `(key, value)` pairs into a dict. A key that occurs
 # more than once takes the value of its last pair: the later write wins.
 
-import { contains_key, equal as ==, get, len, print, to_dict } from builtins;
+import { contains_key, equal as ==, get, print } from builtins;
+import { len, to_dict } from lists;
 
 test({
     mut out = "";

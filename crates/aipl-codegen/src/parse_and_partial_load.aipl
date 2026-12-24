@@ -21,7 +21,7 @@
 # The formatter lays a file out from its tokens, and parses it only to refuse one that does
 # not parse.
 
-import { Span, contains, equal as ==, is_empty, len, logical_not as !, map_err } from builtins;
+import { Span, equal as ==, logical_not as !, map_err } from builtins;
 import { baked } from "./bake.aipl";
 import { Builtin, Len, Local, User, WrappingAdd } from "./builtin_table.aipl";
 import { desugar } from "./desugar.aipl";
@@ -48,6 +48,7 @@ import { FilledHit } from "./lint/lint_hit.aipl";
 import { squelch } from "./lint/squelch.aipl";
 import { promote_type_vars } from "./promote_type_vars.aipl";
 import { callees_called, resolve_callees } from "./resolve_callees.aipl";
+import { contains, is_empty, len } from lists;
 
 # A file as far as the loader has been ported: the program, and the lint errors it
 # has: the hits no `#[allow]` squelches, and the markers that squelch nothing.
@@ -150,7 +151,7 @@ pub fn parse_and_resolve(src: str) -> PartialLoad!ParseFailure {
     // A call to a builtin imported under another name is to that builtin, one to the file's own
     // function is to it, and a call through a local that holds a function says so.
     let PartialLoad { program } = parse_and_resolve("""
-        import { len as size } from builtins;
+        import { len as size } from lists;
         fn f() -> u64 { size([1]) }
         fn g(h: (i64) -> i64) -> i64 { h(f()) }
     """)?;

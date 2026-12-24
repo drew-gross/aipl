@@ -18,7 +18,6 @@
 import {
     equal,
     equal as ==,
-    is_empty,
     is_true,
     logical_not as !,
     logical_or as ||,
@@ -32,6 +31,7 @@ import { expr_text, operand_text } from "./expr_text.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown, unfilled } from "./lint_hit.aipl";
 import { fill, is_literal } from "./value_or_compare.aipl";
+import { is_empty } from lists;
 
 # The hit for the comparison `self`, when it compares a `value_or` of a literal with that literal.
 pub fn value_or_same_literal(self: Call(callee, args, ..)) -> LintHit? {

@@ -1,7 +1,8 @@
 # A set holds optionals, told apart by their structural `==`: one `none`, and one `some` of each
 # value.
 
-import { collect_some, equal as ==, len, print, to_str } from builtins;
+import { equal as ==, print, to_str } from builtins;
+import { collect_some, len } from lists;
 import { difference, has, set_map, to_set, union } from sets;
 
 struct Point { x: i64 }

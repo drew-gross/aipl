@@ -17,20 +17,8 @@
 # block and the array holds strong references to its element nodes — see
 # `tests/cases/variants/recursive_through_array.aipl`.
 
-import {
-    Span,
-    equal as ==,
-    find_map,
-    is_empty,
-    join,
-    len,
-    map,
-    push,
-    reverse_find_map,
-    sort,
-    value_or,
-    wrapping_increment as ++,
-} from builtins;
+import { Span, equal as ==, value_or, wrapping_increment as ++ } from builtins;
+import { find_map, is_empty, join, len, map, push, reverse_find_map, sort } from lists;
 
 # An interior node is `Tree(prod, kids)`; a `Group` is the bracket pair a
 # bracketed repetition matched, holding its opening kids, the kids between the

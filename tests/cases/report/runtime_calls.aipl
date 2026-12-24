@@ -7,7 +7,8 @@
 # many there were. The arguments come from the `--- cli ---` section, as they do for
 # `aipl report` on the file.
 
-import { len, print, to_str } from builtins;
+import { print, to_str } from builtins;
+import { len } from lists;
 
 fn main(args: str[]) !prints {
     for (let a : args) {

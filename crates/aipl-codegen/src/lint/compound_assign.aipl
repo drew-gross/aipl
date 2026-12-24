@@ -22,7 +22,7 @@
 #
 # The hit points at the `set` statement.
 
-import { equal as ==, is_empty, logical_and as &&, logical_not as ! } from builtins;
+import { equal as ==, logical_and as &&, logical_not as ! } from builtins;
 import {
     BuiltinTag,
     SaturatingAdd,
@@ -44,6 +44,7 @@ import { ParseFailure } from "../grammar_aipl.aipl";
 import { lint_with_filled_messages, lint_with_unfilled } from "./lint.aipl";
 import { LintHit, Named, shown } from "./lint_hit.aipl";
 import { is_same_place, place_text } from "./places.aipl";
+import { is_empty } from lists;
 
 # The compound builtin the operator builtin `self` is advised to become, and whether it reads in
 # either operand order.

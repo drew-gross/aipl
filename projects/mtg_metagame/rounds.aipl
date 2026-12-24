@@ -6,7 +6,6 @@
 # from 0 for the finals.
 
 import {
-    distinct,
     equal as ==,
     get,
     greater_than as >,
@@ -15,15 +14,14 @@ import {
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     max,
     saturating_remainder as %,
     split,
-    to_dict,
     wrapping_add as +,
     wrapping_sub as -,
 } from builtins;
 import { Match, Record, Win } from "./metagame.aipl";
+import { distinct, map, to_dict } from lists;
 
 # The slots of the playoff rounds, finals first.
 let FINALS: u64 = 0;

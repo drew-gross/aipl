@@ -1,6 +1,7 @@
 # Every *check-phase* set error, in one file, reported in one run.
 
-import { contains, print, to_str } from builtins;
+import { print, to_str } from builtins;
+import { contains } from lists;
 
 // `contains` is for arrays and strs; a set uses `has`.
 fn contains_on_set(s: #{i64}) -> bool { s.contains(1) }
@@ -17,19 +18,19 @@ fn index_set() !prints {
 }
 --- check --compile ---
 error: "contains" takes an array or str receiver; for set membership use "has"
- --> ./tests/cases/sets/err_sets.aipl:6:41
+ --> ./tests/cases/sets/err_sets.aipl:7:41
   |
-6 | fn contains_on_set(s: #{i64}) -> bool { s.contains(1) }
+7 | fn contains_on_set(s: #{i64}) -> bool { s.contains(1) }
   |                                         ^
 
 error: set element: expected i64, got bool
-  --> ./tests/cases/sets/err_sets.aipl:10:18
+  --> ./tests/cases/sets/err_sets.aipl:11:18
    |
-10 |     let s = #{1, true}; #[allow]
+11 |     let s = #{1, true}; #[allow]
    |                  ^^^^
 
 error: cannot index a value of type #{i64}
-  --> ./tests/cases/sets/err_sets.aipl:16:18
+  --> ./tests/cases/sets/err_sets.aipl:17:18
    |
-16 |     print(to_str(s[0]));
+17 |     print(to_str(s[0]));
    |                  ^

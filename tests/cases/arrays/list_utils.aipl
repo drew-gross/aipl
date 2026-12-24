@@ -5,18 +5,8 @@
 # all of them saturate: dropping more than there is gives an empty array rather
 # than an error, matching how an out-of-range slice clamps.
 
-import {
-    drop_first,
-    drop_last,
-    drop_last_n,
-    drop_n,
-    equal as ==,
-    first,
-    last,
-    len,
-    print,
-    to_str,
-} from builtins;
+import { equal as ==, print, to_str } from builtins;
+import { drop_first, drop_last, drop_last_n, drop_n, first, last, len } from lists;
 
 test({
     mut out = "";

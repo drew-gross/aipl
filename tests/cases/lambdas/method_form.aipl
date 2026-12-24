@@ -2,7 +2,8 @@
 # `xs.tag(..)`. Method-call form is specialized for the lambda just like the
 # function-call form (the receiver becomes the leading `self` argument).
 
-import { equal as ==, push, to_str, wrapping_add as + } from builtins;
+import { equal as ==, to_str, wrapping_add as + } from builtins;
+import { push } from lists;
 
 fn tag(self: i64[], f: (i64) -> str) -> str[] {
     // The hand-written loop is what makes this a higher-order *method*.

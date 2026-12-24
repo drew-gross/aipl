@@ -1,7 +1,8 @@
 # A set literal's `..` takes an array, a tuple or a `str` as it is: the set of its elements, with
 # no `to_set` to write. A set is spread as before.
 
-import { equal as ==, len } from builtins;
+import { equal as == } from builtins;
+import { len } from lists;
 import { has, to_set } from sets;
 
 test({

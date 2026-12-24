@@ -11,10 +11,11 @@
 #
 # The hit points at the literal.
 
-import { equal as ==, is_empty, logical_and as &&, logical_not as !, starts_with } from builtins;
+import { equal as ==, logical_and as &&, logical_not as ! } from builtins;
 import { Char, Expr, Interpolation, Str } from "../expr.aipl";
 import { lint_with_messages } from "./lint.aipl";
 import { LintHit, lint_message } from "./lint_hit.aipl";
+import { is_empty, starts_with } from lists;
 
 # The hit for the interpolation `self`, when its whole value is a string or char literal.
 pub fn interp_literal(self: Interpolation(Expr { source, kind })) -> LintHit? {

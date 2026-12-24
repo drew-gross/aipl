@@ -10,12 +10,11 @@
 import {
     clear_terminal,
     enter_alternate_screen,
-    join,
     leave_alternate_screen,
     move_to,
     print,
-    push,
 } from builtins;
+import { join, push } from lists;
 
 fn redraw(row: u64, column: u64) !terminal {
     enter_alternate_screen();

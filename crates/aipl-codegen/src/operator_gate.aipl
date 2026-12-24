@@ -3,18 +3,11 @@
 
 import {
     Span,
-    collect_arms,
-    contains,
     contains_key,
     equal as ==,
-    find_if,
-    first,
     get,
-    join,
-    len,
     logical_and as &&,
     logical_not as !,
-    map,
     value_or,
 } from builtins;
 import { Expr, UnresolvedCall, subexprs } from "./expr.aipl";
@@ -28,6 +21,7 @@ import {
     operator_spellings,
 } from "./operator_named_forms.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
+import { collect_arms, contains, find_if, first, join, len, map } from lists;
 
 # A use of an operator that the file's imports do not allow, at the expression using it.
 pub struct OperatorProblem { message: str, span: Span }

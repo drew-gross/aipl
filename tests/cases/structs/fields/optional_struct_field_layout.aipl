@@ -5,14 +5,8 @@
 # falls back to one word and the next field is then placed on top of the
 # payload rather than after it.
 
-import {
-    equal as ==,
-    greater_than as >,
-    heap_str,
-    len,
-    push,
-    wrapping_add_assign as +=,
-} from builtins;
+import { equal as ==, greater_than as >, heap_str, wrapping_add_assign as += } from builtins;
+import { len, push } from lists;
 
 struct Zzz { p: i64, q: i64, r: str }
 

@@ -7,20 +7,10 @@
 # else. A marker on a line where no lint fires is itself an error, so a marker never
 # outlives the code it excused.
 
-import {
-    Span,
-    any,
-    equal,
-    equal as ==,
-    filter,
-    is_empty,
-    len,
-    logical_not as !,
-    logical_or as ||,
-    map,
-} from builtins;
+import { Span, equal, equal as ==, logical_not as !, logical_or as || } from builtins;
 import { lines } from "../lines.aipl";
 import { FilledHit, hit } from "./lint_hit.aipl";
+import { any, filter, is_empty, len, map } from lists;
 
 # The hits of `hits` that no marker in `allows` squelches, each saying how to keep it,
 # followed by an error for every marker that squelched nothing. `src` is the text the

@@ -14,7 +14,8 @@
 # `grow(let p = a; p)`, whose value is a binding rather than a call, and no
 # owned instance is chosen at all.
 
-import { equal as ==, print, push, wrapping_add_assign as += } from builtins;
+import { equal as ==, print, wrapping_add_assign as += } from builtins;
+import { push } from lists;
 
 fn same(xs: i64[]) -> i64[] {
     mut n = 0;

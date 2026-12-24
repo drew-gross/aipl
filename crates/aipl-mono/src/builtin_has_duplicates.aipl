@@ -7,7 +7,8 @@
 # the `to_set` spelling is the cheaper one for a type with an order, so advising against it would
 # be wrong for some callers.
 
-import { any, equal, logical_not as !, push } from builtins;
+import { equal, logical_not as ! } from builtins;
+import { any, push } from lists;
 
 # Whether some element appears more than once. Elements are compared with `==`, so a type that has
 # none (a float) is refused. It stops at the first repeat. Callable as a method.

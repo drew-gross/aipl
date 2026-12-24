@@ -2,13 +2,8 @@
 # that takes one, a lambda written in the argument is made once and handed as the value it is, the
 # function stores it in a variant, and calling it from there changes the variable it was made over.
 
-import {
-    equal as ==,
-    len,
-    push,
-    wrapping_add_assign as +=,
-    wrapping_increment as ++,
-} from builtins;
+import { equal as ==, wrapping_add_assign as +=, wrapping_increment as ++ } from builtins;
+import { len, push } from lists;
 
 variant Handler = Run(on: () mut -> ()) | Idle
 

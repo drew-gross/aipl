@@ -3,16 +3,8 @@
 # type from context. An empty brace pair says nothing about which it is, so
 # there is nothing to tell apart at the parse and everything to decide later.
 
-import {
-    equal as ==,
-    get,
-    is_empty,
-    len,
-    print,
-    to_str,
-    value_or,
-    wrapping_add as +,
-} from builtins;
+import { equal as ==, get, print, to_str, value_or, wrapping_add as + } from builtins;
+import { is_empty, len } from lists;
 
 fn empty_dict() -> #{str: i64} { #{} }
 

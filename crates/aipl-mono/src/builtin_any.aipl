@@ -5,7 +5,8 @@
 # in-file name `any` is only for this file's own tests, which read exactly like
 # user code.
 
-import { equal, equal as ==, filter, greater_than as >, logical_not as !, map } from builtins;
+import { equal, equal as ==, greater_than as >, logical_not as ! } from builtins;
+import { filter, map } from lists;
 
 # True when at least one of `self` is true, stopping at the first that is; an empty array is false.
 #

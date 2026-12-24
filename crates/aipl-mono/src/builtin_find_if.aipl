@@ -13,7 +13,8 @@
 # written as `find_if`. Here it *is* `find_if`, and the lint says nothing, since the file
 # defines that name itself.
 
-import { equal as ==, filter, greater_than as >, logical_not as ! } from builtins;
+import { equal as ==, greater_than as >, logical_not as ! } from builtins;
+import { filter } from lists;
 
 # The first element of `self` satisfying `pred`, or `none` when none does,
 # stopping at the first match. A `str` receiver iterates its chars, since `str`

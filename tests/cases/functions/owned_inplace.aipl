@@ -4,7 +4,8 @@
 # reuses its buffer (the push becomes a realloc), while a call on a named
 # (shared) array borrows and copies, leaving the original intact.
 
-import { equal as ==, push } from builtins;
+import { equal as == } from builtins;
+import { push } from lists;
 
 fn extended(xs: i64[]) -> i64[] {
     mut ys = xs; #[allow]

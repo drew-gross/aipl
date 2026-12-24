@@ -2,7 +2,8 @@
 # expected: its type variables are pinned from the parameter types the
 # position calls it with, exactly as a call with such arguments would pin them.
 
-import { equal as ==, filter, len, map, print, try_map, wrapping_add as +, zip } from builtins;
+import { equal as ==, print, wrapping_add as + } from builtins;
+import { filter, len, map, try_map, zip } from lists;
 
 fn boxed<T: any>(x: T) -> T[] { [x] }
 

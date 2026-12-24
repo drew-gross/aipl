@@ -12,12 +12,13 @@
 #
 # The hit points at the comparison, which begins on the line the `#[allow]` would be written on.
 
-import { equal as ==, is_empty, logical_and as &&, logical_not as ! } from builtins;
+import { equal as ==, logical_and as &&, logical_not as ! } from builtins;
 import { Builtin, Equal, IsEmpty, IsNonempty, NotEqual } from "../builtin_table.aipl";
 import { ArrayLit, Call, Expr } from "../expr.aipl";
 import { operand_text } from "./expr_text.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, advice, shown } from "./lint_hit.aipl";
+import { is_empty } from lists;
 
 # The advice for the call `self`, when it is a comparison of something with an empty array literal
 # for equality or inequality.

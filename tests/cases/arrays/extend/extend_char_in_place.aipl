@@ -6,7 +6,8 @@
 # reading through a pointer `realloc` may already have moved. The runtime spots
 # that the two overlap and copies instead.
 
-import { equal as ==, extend, len } from builtins;
+import { equal as == } from builtins;
+import { extend, len } from lists;
 
 fn doubled(n: str) -> char[] {
     mut cs = ['a', 'b', 'c'];

@@ -3,8 +3,9 @@
 # no
 # window opens and the program under test hands over the text it would have drawn.
 
-import { equal as ==, push } from builtins;
+import { equal as == } from builtins;
 import { show_view, show_window } from gui;
+import { push } from lists;
 
 # Shows `name` as a title over a line of text.
 fn greet(name: str) !gui {

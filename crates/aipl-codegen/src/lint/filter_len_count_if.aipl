@@ -12,11 +12,12 @@
 #
 # The hit points at the whole chain, the `len` call that ends it.
 
-import { equal as ==, is_empty, len, not_equal as !=, only } from builtins;
+import { equal as ==, not_equal as != } from builtins;
 import { Builtin, CountIf, Filter, Len } from "../builtin_table.aipl";
 import { Call, Expr } from "../expr.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, Named, shown } from "./lint_hit.aipl";
+import { is_empty, len, only } from lists;
 
 # The advice for the call `self`, when it is the length of a `filter`.
 pub fn filter_len_count_if(self: Call(callee, arguments, ..)) -> LintHit? {

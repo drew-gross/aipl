@@ -11,20 +11,9 @@
 # allocated, and the work does not grow with the part of the array past the hit.
 
 import {
-    all,
-    any,
-    count_if,
     equal as ==,
-    filter,
-    find_if,
-    find_index,
-    find_map,
-    first,
     greater_than as >,
-    last,
-    len,
     less_than as <,
-    map,
     measure,
     not_equal as !=,
     print,
@@ -32,6 +21,19 @@ import {
     wrapping_add as +,
     wrapping_mul as *,
 } from builtins;
+import {
+    all,
+    any,
+    count_if,
+    filter,
+    find_if,
+    find_index,
+    find_map,
+    first,
+    last,
+    len,
+    map,
+} from lists;
 
 fn dbl(x: i64) -> i64 { x * 2 }
 

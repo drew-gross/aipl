@@ -4,7 +4,8 @@
 # allocation accounting confirms the payload is retained and dropped in
 # balance.
 
-import { equal as ==, filter, is_empty, less_than as < } from builtins;
+import { equal as ==, less_than as < } from builtins;
+import { filter, is_empty } from lists;
 
 // Ok side: the values below a threshold, or an error when none are.
 fn below(xs: i64[], cap: i64) -> i64[]!str {

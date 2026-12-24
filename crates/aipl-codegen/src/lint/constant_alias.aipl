@@ -10,17 +10,7 @@
 # constant and changes; a `let` with a type, which may be what decides the type of a literal
 # constant; and a local of the function's own that happens to be named in capitals.
 
-import {
-    as_case,
-    collect_some,
-    contains,
-    equal as ==,
-    is_empty,
-    len,
-    logical_not as !,
-    logical_or as ||,
-    not_equal as !=,
-} from builtins;
+import { as_case, equal as ==, logical_not as !, logical_or as ||, not_equal as != } from builtins;
 import { Local } from "../builtin_table.aipl";
 import { Expr, Ident, Let, descendants_of_kind } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
@@ -32,6 +22,7 @@ import {
     lint_message,
     shown,
 } from "./lint_hit.aipl";
+import { collect_some, contains, is_empty, len } from lists;
 
 # A hit for each `let` under `self` whose value is just a constant, at the value.
 pub fn constant_alias(Function { body }) -> LintHit[] {

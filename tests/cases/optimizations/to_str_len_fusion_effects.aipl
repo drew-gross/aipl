@@ -5,7 +5,8 @@
 # shows the `__to_str_i64` helper still generated and called, and the output
 # shows the print landing where the source put it.
 
-import { equal as ==, len, print, to_str } from builtins;
+import { equal as ==, print, to_str } from builtins;
+import { len } from lists;
 
 fn noisy_value() !prints -> i64 {
     print("value");

@@ -24,14 +24,13 @@
 
 import {
     Measurement,
-    count,
     equal as ==,
     less_than as <,
     measure,
     not_equal as !=,
-    push,
     wrapping_increment as ++,
 } from builtins;
+import { count, push } from lists;
 
 // Building a hundred-element array is one allocation of 64 bytes that then grows in
 // place. `bytes allocated` counts only that first request; the peak is what the

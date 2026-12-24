@@ -4,8 +4,9 @@
 # begins,
 # so the files here have no final newline.)
 
-import { equal as ==, len, split } from builtins;
+import { equal as ==, split } from builtins;
 import { SHARED } from "./sharing.aipl";
+import { len } from lists;
 
 embed GREETING: str from "./greeting.txt";
 

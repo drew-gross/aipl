@@ -2,7 +2,8 @@
 # place; a snapshot taken first (`let snap = bs`) keeps its own value, so a
 # later push to `bs` doesn't disturb it (value semantics).
 
-import { equal as ==, len, push } from builtins;
+import { equal as == } from builtins;
+import { len, push } from lists;
 
 fn appended(xs: bool[], x: bool) -> bool[] {
     mut ys = xs; #[allow]

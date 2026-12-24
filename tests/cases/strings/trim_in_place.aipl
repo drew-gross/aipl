@@ -1,4 +1,5 @@
-import { equal as ==, extend, len, measure, trim } from builtins;
+import { equal as ==, measure, trim } from builtins;
+import { extend, len } from lists;
 
 fn trimmed() -> u64 {
     mut u = "  z  ";

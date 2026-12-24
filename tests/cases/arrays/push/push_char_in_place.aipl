@@ -3,7 +3,8 @@
 # `strings/concat_in_place_grows.aipl`, and the reason `push_char.aipl` (which
 # takes a snapshot, and so is *not* exclusive) still copies.
 
-import { equal as ==, len, push } from builtins;
+import { equal as == } from builtins;
+import { len, push } from lists;
 
 fn build(src: str) -> char[] {
     mut cs = ['a'];

@@ -9,7 +9,8 @@
 # (the `.benchmark` block on `text`) are the assertion: the call whose optional
 # is present builds no default at all.
 
-import { equal as ==, len, measure, print, to_str, value_or } from builtins;
+import { equal as ==, measure, print, to_str, value_or } from builtins;
+import { len } from lists;
 
 fn fallback(n: u64) -> str { `fallback {n} padded out well past the inline limit` }
 

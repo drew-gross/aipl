@@ -2,7 +2,8 @@
 # function itself name as `!E`: each call settles it to what the function handed over performs, so
 # the call performs exactly that. A pure function makes a pure call.
 
-import { equal as ==, print, push, wrapping_add as + } from builtins;
+import { equal as ==, print, wrapping_add as + } from builtins;
+import { push } from lists;
 
 fn apply<E: effects>(x: i64, f: (i64) !E -> i64) !E -> i64 { f(x) }
 

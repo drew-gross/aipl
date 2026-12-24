@@ -4,7 +4,8 @@
 # value is one line as the single-line literal, which is the value each of
 # them has: "", "", and "kept  " with its spaces verbatim.
 
-import { equal as ==, join, print } from builtins;
+import { equal as ==, print } from builtins;
+import { join } from lists;
 
 test({
     mut out = "";

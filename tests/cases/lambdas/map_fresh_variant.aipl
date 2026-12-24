@@ -6,7 +6,8 @@
 # eta-reduced to `Num`) so this case exercises the in-place path in
 # isolation from constructor-as-function-value lowering.
 
-import { equal as ==, map } from builtins;
+import { equal as == } from builtins;
+import { map } from lists;
 
 variant V = Num(i64) | Empty
 

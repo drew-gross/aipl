@@ -19,22 +19,14 @@
 
 import {
     as_case,
-    collect_some,
-    drop_last,
     equal as ==,
-    filter,
-    is_empty,
-    is_nonempty,
     is_not_case,
     is_some,
-    last,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    map,
     not_equal as !=,
     value_or,
-    zip,
 } from builtins;
 import { ParseError } from "../../../aipl-mono/src/builtin_grammar.aipl";
 import { Builtin, BuiltinTag, Extend, Filter, Map, Push } from "../builtin_table.aipl";
@@ -59,6 +51,7 @@ import { SuperType } from "../ty.aipl";
 import { mentions_any } from "./field_uses.aipl";
 import { LintHit, Named } from "./lint_hit.aipl";
 import { is_lambda_safe, iterable_text, lone_statement } from "./loop_shape.aipl";
+import { collect_some, drop_last, filter, is_empty, is_nonempty, last, map, zip } from lists;
 
 # A binding `name` seeded at `seed` (annotated as `annotation`, when it is) and filled
 # by the loop right after it, which binds each element as `variable` (and its position

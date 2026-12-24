@@ -14,16 +14,12 @@
 # formatter to where it squelches nothing.
 
 import {
-    collect_some,
     equal as ==,
-    is_empty,
     is_whitespace,
-    len,
     less_than as <,
     logical_not as !,
     not_equal as !=,
     saturating_sub as -,
-    starts_with,
     to_str,
     trim_while,
     wrapping_add as +,
@@ -31,6 +27,7 @@ import {
 import { Assign, Expr, For, Let, Match, MatchArm, Return, Seq, While } from "../expr.aipl";
 import { lint_with_messages, lint_with_unfilled } from "./lint.aipl";
 import { LintHit, lint_message } from "./lint_hit.aipl";
+import { collect_some, is_empty, len, starts_with } from lists;
 
 # The hits for the arms of the match `self` whose block holds nothing but its value.
 pub fn arm_block_value(self: Expr) -> LintHit[] {

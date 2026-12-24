@@ -18,10 +18,10 @@ import {
     min,
     minimum,
     print,
-    reduce,
     wrapping_add as +,
     wrapping_sub as -,
 } from builtins;
+import { reduce } from lists;
 
 test({
     mut out = "";

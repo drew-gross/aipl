@@ -4,17 +4,12 @@
 
 import {
     ExecResult,
-    drop_first,
     equal as ==,
     execute_program,
-    first,
-    join,
-    len,
     less_than as <,
     not_equal as !=,
     print,
     read_file_to_string,
-    starts_with,
     value_or,
     value_or_err,
     wrapping_increment as ++,
@@ -28,6 +23,7 @@ import { Metagame, load_metagame } from "./metagame.aipl";
 import { winrate_matrix } from "./winrate_matrix.aipl";
 import { winrate_svg } from "./winrate_svg.aipl";
 import { Json, parse } from json;
+import { drop_first, first, join, len, starts_with } from lists;
 
 let USAGE = """
     usage: mtg_metagame cards <metagame>

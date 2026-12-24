@@ -36,12 +36,7 @@
 
 import {
     as_case,
-    collect_some,
-    contains,
     equal as ==,
-    is_empty,
-    join,
-    len,
     less_than as <,
     logical_not as !,
     logical_or as ||,
@@ -52,6 +47,7 @@ import { Char, Expr, SetLit } from "../expr.aipl";
 import { Unordered } from "../ty.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown, unfilled } from "./lint_hit.aipl";
+import { collect_some, contains, is_empty, join, len } from lists;
 import { has, to_set } from sets;
 
 # The hit for `self`, when it is a one-line unordered set of at least three character literals

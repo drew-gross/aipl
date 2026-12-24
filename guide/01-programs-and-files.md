@@ -51,12 +51,13 @@ The backticks make a template string: `{name}` is replaced by the value. See [St
 Nothing is in scope unless the file imports it, and a name can come from three places:
 
 ```
-import { print, map } from builtins;
+import { print } from builtins;
+import { map } from lists;
 import { greeting } from "./greeting.aipl";
 import { parse } from json;
 ```
 
-- `from builtins` is the compiler's own library of functions on text, arrays, optionals and the rest.
+- `from builtins` is the compiler's own library of functions on text, optionals and the rest, and `from lists` its functions that take an array (`map`, `filter`, `len`, `join`, `sort`, and more).
 - `from "./greeting.aipl"` is another file of the project, named by a path relative to this one.
 - `from json` (a bare word, not a quoted path) is a library that ships with the compiler.
 

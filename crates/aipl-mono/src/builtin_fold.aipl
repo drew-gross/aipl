@@ -11,14 +11,12 @@ import {
     Left,
     Right,
     equal as ==,
-    filter,
     greater_than as >,
-    len,
     logical_not as !,
-    push,
     saturating_decrement as --,
     wrapping_add as +,
 } from builtins;
+import { filter, len, push } from lists;
 
 # The walk from the first element: the loop alone, so a caller that fixes the direction is left
 # with a function that is nothing but a loop over its array.

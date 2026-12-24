@@ -8,7 +8,8 @@
 # `lambdas/value_lambda_inferred`); a bare `let` declares none, so there they
 # are written.
 
-import { equal as ==, map, wrapping_add as + } from builtins;
+import { equal as ==, wrapping_add as + } from builtins;
+import { map } from lists;
 
 struct Rule { build: (i64) -> Tok, step: (i64) -> i64 }
 

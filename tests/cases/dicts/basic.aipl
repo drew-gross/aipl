@@ -3,7 +3,8 @@
 # `get` (→ `V?`), tested with `contains_key`, sized with `len`. (Split across
 # small functions to keep each one's codegen modest, like the set tests.)
 
-import { contains_key, equal as ==, get, is_empty, len, logical_not as ! } from builtins;
+import { contains_key, equal as ==, get, logical_not as ! } from builtins;
+import { is_empty, len } from lists;
 
 fn ints() -> #{i64: str} { #{1: "one", 2: "two", 3: "three"} }.test({
     let d = ints();

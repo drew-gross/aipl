@@ -1,19 +1,15 @@
 import {
     Measurement,
-    count_while,
     equal as ==,
-    filter,
     is_all_whitespace,
-    join,
     less_than_or_equal as <=,
     logical_not as !,
-    map,
     measure,
     minimum,
-    repeat,
     value_or,
 } from builtins;
 import { lines } from "./lines.aipl";
+import { count_while, filter, join, map, repeat } from lists;
 
 # Strips the common leading-space indentation shared by every non-blank line — the
 # de-denting the parser applies to raw-string contents. Blank lines (empty or

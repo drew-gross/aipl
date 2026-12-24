@@ -32,15 +32,7 @@
 # own, where it squelches nothing). `return some(x);` is a short statement that always
 # occupies one line, and it is the line that makes this a search for the first match.
 
-import {
-    collect_some,
-    equal as ==,
-    is_empty,
-    is_some,
-    logical_not as !,
-    logical_or as ||,
-    map,
-} from builtins;
+import { equal as ==, is_some, logical_not as !, logical_or as || } from builtins;
 import { FindIf, Some } from "../builtin_table.aipl";
 import { Function } from "../item.aipl";
 import {
@@ -58,6 +50,7 @@ import {
     search_loops,
 } from "./loop_shape.aipl";
 import { passes_through } from "./result_match.aipl";
+import { collect_some, is_empty, map } from lists;
 
 # A hit for each loop in the function that returns the first element passing a test.
 pub fn return_loop_find_if(Function { body }) -> LintHit[] {

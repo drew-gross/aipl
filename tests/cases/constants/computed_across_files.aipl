@@ -3,8 +3,9 @@
 # Types the cache holds by pointer (a recursive variant) are shared the same
 # way as those it holds inline.
 
-import { equal as ==, len, print } from builtins;
+import { equal as ==, print } from builtins;
 import { ITEMS, TREE, depth, tree } from "./tree_constants.aipl";
+import { len } from lists;
 
 test({
     mut out = "";
@@ -21,7 +22,8 @@ test({
     assert(out == "3 3 3\n");
 })
 --- file: tree_constants.aipl ---
-import { equal as ==, greater_than as >, map, wrapping_add as +, wrapping_sub as - } from builtins;
+import { equal as ==, greater_than as >, wrapping_add as +, wrapping_sub as - } from builtins;
+import { map } from lists;
 
 variant Tree = Leaf | Node(left: Tree, right: Tree)
 

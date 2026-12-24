@@ -2,7 +2,8 @@
 # cells is a row: `|a|b|`. They write nothing when there are no parts, and they do not change which
 # gap is the final or the only one.
 
-import { equal as ==, is_empty, join } from builtins;
+import { equal as == } from builtins;
+import { is_empty, join } from lists;
 
 fn row(cells: str[]) -> str { cells.join(sep="|", leading_sep=true, trailing_sep=true) }.test({
     assert(row(["a", "b"]) == "|a|b|");

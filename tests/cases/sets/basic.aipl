@@ -1,6 +1,7 @@
 # Set literals dedup at construction; `has`/`len` query them.
 
-import { equal as ==, is_empty, len, logical_not as ! } from builtins;
+import { equal as ==, logical_not as ! } from builtins;
+import { is_empty, len } from lists;
 import { has } from sets;
 
 fn build() -> #{i64} {

@@ -2,7 +2,8 @@
 # made it, past a change to the binding it was copied from, and through every copy of it. The leak
 # gate checks that it is all released.
 
-import { print, push } from builtins;
+import { print } from builtins;
+import { push } from lists;
 
 struct Handler { name: str, run: (i64[]) -> i64[] }
 

@@ -3,8 +3,9 @@
 # shims them, so the window is never opened and the program under test learns what it would have
 # shown.
 
-import { equal as ==, push } from builtins;
+import { equal as == } from builtins;
 import { show_view, show_window } from gui;
+import { push } from lists;
 
 # Greets the person in a window.
 fn greet(name: str) !gui { show_window("Greeting", `Hello, {name}!`) }.test({

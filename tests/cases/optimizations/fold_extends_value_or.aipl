@@ -36,17 +36,14 @@
 
 import {
     equal as ==,
-    extend,
-    join,
-    map,
     measure,
     not_equal as !=,
     print,
-    push,
     value_or,
     wrapping_add as +,
     wrapping_increment as ++,
 } from builtins;
+import { extend, join, map, push } from lists;
 
 variant Rule<K: variant> = Then(Rule<K>[]) | Many(Rule<K>, Rule<K>?) | Leaf(Case<K>)
 

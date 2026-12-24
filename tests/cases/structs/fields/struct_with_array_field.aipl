@@ -2,15 +2,8 @@
 # layout, the block pointer in its first word. The field is retained on
 # construction and released when the struct drops.
 
-import {
-    equal as ==,
-    len,
-    narrow,
-    push,
-    value_or,
-    wrapping_add as +,
-    wrapping_mul as *,
-} from builtins;
+import { equal as ==, narrow, value_or, wrapping_add as +, wrapping_mul as * } from builtins;
+import { len, push } from lists;
 
 struct Tags { id: i64, names: str[] }
 

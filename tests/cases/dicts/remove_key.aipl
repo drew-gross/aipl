@@ -14,15 +14,14 @@
 import {
     contains_key,
     equal as ==,
-    extend,
     get,
-    len,
     logical_not as !,
     print,
     remove_key,
     to_str,
     value_or,
 } from builtins;
+import { extend, len } from lists;
 
 test({
     mut out = "";

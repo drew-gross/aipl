@@ -11,14 +11,12 @@
 
 import {
     equal as ==,
-    len,
-    repeat,
     saturating_remainder as %,
     to_str,
     value_or,
-    with,
     wrapping_add as +,
 } from builtins;
+import { len, repeat, with } from lists;
 
 test({
     mut cells: i64[] = [0].repeat(64);

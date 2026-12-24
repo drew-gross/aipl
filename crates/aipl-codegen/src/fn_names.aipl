@@ -15,7 +15,8 @@
 # ones no source can spell, and distinct. Rust asks `test_fn_name` through the FFI, for the
 # prefix a diagnostic strips.
 
-import { equal as ==, logical_not as !, starts_with } from builtins;
+import { equal as ==, logical_not as ! } from builtins;
+import { starts_with } from lists;
 
 let TEST_PREFIX = "__test$";
 

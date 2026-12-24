@@ -12,13 +12,14 @@
 #
 # The hit points at the `==`, a short line the formatter keeps in place.
 
-import { as_case, equal as ==, is_empty, not_equal as != } from builtins;
+import { as_case, equal as ==, not_equal as != } from builtins;
 import { Builtin, CaseOf, Equal } from "../builtin_table.aipl";
 import { Call, Expr, Ident } from "../expr.aipl";
 import { is_binder_name } from "../pat.aipl";
 import { lint_with_messages } from "./lint.aipl";
 import { LintHit, lint_message } from "./lint_hit.aipl";
 import { receiver_text } from "./option_match.aipl";
+import { is_empty } from lists;
 
 # The advice for the call `self`, when it is `==` between a `case_of()` and a case written by name.
 pub fn case_of_equal_matches(self: Call(callee, operands, ..)) -> LintHit? {

@@ -2,10 +2,10 @@ import {
     less_than as <,
     less_than_or_equal as <=,
     measure,
-    push,
     wrapping_increment as ++,
     wrapping_mul as *,
 } from builtins;
+import { push } from lists;
 
 # Collects `0..count` onto `acc`, which a caller starts empty. The function is called from one
 # place, so the optimizer expands it there, and `acc` then starts a `mut` binding as a local
