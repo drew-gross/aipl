@@ -225,7 +225,11 @@
             <a class="anchor" href="#item-template_inner">template_inner</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn template_inner(escapes: #{char}, esc_scope: str, punct_scope: str) -&#62; Pat[]</code></pre>
+          <pre class="signature"><code>pub fn template_inner(
+    escapes: #{char},
+    esc_scope: str,
+    punct_scope: str,
+) -&#62; Pat[]</code></pre>
 
           <div class="doc"><p>What lies inside a template literal: its escapes and the <code>{ .. }</code> interpolation, which includes the whole language back into itself so an interpolated expression keeps its ordinary scopes. The escapes always include the template's own <code>\{</code>/<code>\}</code>, listed ahead of the interpolation so an escaped brace is painted as one rather than opening it. The brace group comes first inside so a <code>{ .. }</code> <em>inside</em> the expression — a set literal, a struct — closes itself rather than the interpolation; see <code>brace_group_entry</code>.</p><p>The interpolation region is scoped as punctuation for the sake of its two braces — which are ordinary <code>{</code>/<code>}</code> tokens, and have to be painted as such — and every token between them is painted over by <code>main</code>'s own patterns. Same arrangement, and the same reason, as <code>brace_group_entry</code>.</p></div>
 
@@ -299,7 +303,12 @@
             <a class="anchor" href="#item-decl_pat">decl_pat</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn decl_pat(keyword: str, name_re: str, kw_scope: str, name_scope: str) -&#62; Pat</code></pre>
+          <pre class="signature"><code>pub fn decl_pat(
+    keyword: str,
+    name_re: str,
+    kw_scope: str,
+    name_scope: str,
+) -&#62; Pat</code></pre>
 
           <div class="doc"><p>A declaration: a keyword then a name, with the two halves painted differently. This is the one genuinely <em>syntactic</em> thing a highlighter does — a name means something different for standing after <code>fn</code> — and the only one a regex- and line-based target can express.</p></div>
 

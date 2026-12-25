@@ -109,7 +109,12 @@
             <a class="anchor" href="#item-hoisted">hoisted</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn hoisted(self: Function, test_body: Expr?, test_fns: Function[], extent: Span?) -&#62; Function[]</code></pre>
+          <pre class="signature"><code>fn hoisted(
+    self: Function,
+    test_body: Expr?,
+    test_fns: Function[],
+    extent: Span?,
+) -&#62; Function[]</code></pre>
 
           <div class="doc"><p><code>self</code> followed by the functions declared in its <code>.test</code> block, renamed, each with the function its own block is. A function with no helpers is itself.</p></div>
 
@@ -146,7 +151,11 @@
             <a class="anchor" href="#item-with_test_function">with_test_function</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn with_test_function(self: Function, test_body: Expr?, extent: Span?) -&#62; Function[]</code></pre>
+          <pre class="signature"><code>fn with_test_function(
+    self: Function,
+    test_body: Expr?,
+    extent: Span?,
+) -&#62; Function[]</code></pre>
 
           <div class="doc"><p><code>self</code>, and the function its <code>.test</code> block is: <code>__test$&lt;self&gt;</code>, with no parameters and the block as its body, which declares <code>measure</code> when it is a <code>.benchmark</code> block and no effect otherwise. For a top-level <code>test({ .. })</code>, whose carrier has nothing else to say, it is only that function.</p></div>
 

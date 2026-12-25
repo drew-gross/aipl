@@ -56,7 +56,11 @@
             <a class="anchor" href="#item-brace_literal">brace_literal</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn brace_literal(entries: BraceEntry[], order: SetOrder, span: Span) -&#62; Expr!ParseError</code></pre>
+          <pre class="signature"><code>pub fn brace_literal(
+    entries: BraceEntry[],
+    order: SetOrder,
+    span: Span,
+) -&#62; Expr!ParseError</code></pre>
 
           <div class="doc"><p><code>#{ .. }</code> — a set, a dict, or an empty of either, which is both until its use site says. Mixing the two spellings is refused here, where the whole body is in scope for the first time. An ordered <code>#&gt;{ .. }</code> / <code>#&lt;{ .. }</code> is a set and nothing else: a pair in one is refused too.</p></div>
 
@@ -71,7 +75,10 @@
             <a class="anchor" href="#item-enum_dict_literal">enum_dict_literal</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn enum_dict_literal(entries: BraceEntry[], span: Span) -&#62; Expr!ParseError</code></pre>
+          <pre class="signature"><code>pub fn enum_dict_literal(
+    entries: BraceEntry[],
+    span: Span,
+) -&#62; Expr!ParseError</code></pre>
 
           <div class="doc"><p><code>#@{ A: x, B: y }</code> — a total enum dict, written as the function over the key it is: <code>enum_dict([A, B], |key| match (key) { A =&gt; x, B =&gt; y })</code>. The <code>match</code> is what says every case is there, and its own checks refuse a case left out or given twice.</p></div>
 

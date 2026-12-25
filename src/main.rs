@@ -1902,7 +1902,10 @@ fn docs_cmd(args: &[String]) -> Result<(), String> {
             .unwrap_or_else(|| "AIPL".to_string())
     });
     let guide = read_guide(Path::new("guide"))?;
-    aipl::docs::write_site(&index, &guide, here, &project, &out).map_err(|e| e.to_string())?;
+    aipl::docs::write_site(&index, &guide, here, &project, &out, &|src, width| {
+        aipl::codegen::format_source(src, width).ok()
+    })
+    .map_err(|e| e.to_string())?;
 
     let documented = files.len() - skipped;
     println!(

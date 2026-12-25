@@ -64,7 +64,10 @@
             <a class="anchor" href="#item-with_grids">with_grids</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn with_grids(self: Function, declarations: Declarations) -&#62; Function!Refusal</code></pre>
+          <pre class="signature"><code>fn with_grids(
+    self: Function,
+    declarations: Declarations,
+) -&#62; Function!Refusal</code></pre>
 
           <div class="doc"><p><code>self</code> with the grids written in its body written as grids; one that cannot be is a problem in the file <code>self</code> is declared in.</p></div>
 
@@ -79,7 +82,13 @@
             <a class="anchor" href="#item-gridded">gridded</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn gridded(self: Expr, expected: SuperType?, ret: SuperType?, env: #{str: SuperType}, declarations: Declarations) -&#62; Expr!Refusal</code></pre>
+          <pre class="signature"><code>fn gridded(
+    self: Expr,
+    expected: SuperType?,
+    ret: SuperType?,
+    env: #{str: SuperType},
+    declarations: Declarations,
+) -&#62; Expr!Refusal</code></pre>
 
           <div class="doc"><p><code>self</code> with every nested literal that stands where a grid is expected written as a grid. <code>expected</code> is the type its value is declared to have, when anything declares one; <code>ret</code> is the enclosing function's return type, which a <code>return</code> is held to; <code>env</code> holds the declared type of each local that has one.</p></div>
 
@@ -139,7 +148,15 @@
             <a class="anchor" href="#item-as_grid">as_grid</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn as_grid(self: Expr, rows: Expr[], tables: Expr[][], element: SuperType, ret: SuperType?, env: #{str: SuperType}, declarations: Declarations) -&#62; Expr!Refusal</code></pre>
+          <pre class="signature"><code>fn as_grid(
+    self: Expr,
+    rows: Expr[],
+    tables: Expr[][],
+    element: SuperType,
+    ret: SuperType?,
+    env: #{str: SuperType},
+    declarations: Declarations,
+) -&#62; Expr!Refusal</code></pre>
 
           <div class="doc"><p><code>self</code>, a literal of <code>rows</code> whose cells are <code>tables</code>, as <code>grid_from(width, [every cell, row by row])</code>, with each cell written for the grid's element type.</p></div>
 

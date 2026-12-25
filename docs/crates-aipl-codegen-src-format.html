@@ -27,7 +27,12 @@
             <a class="anchor" href="#item-format_cst">format_cst</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn format_cst&#60;K: variant, A: any&#62;(g: Grammar&#60;K, A&#62;, src: str, node: Cst, space: (str, str) -&#62; bool) -&#62; Doc!ParseError</code></pre>
+          <pre class="signature"><code>pub fn format_cst&#60;K: variant, A: any&#62;(
+    g: Grammar&#60;K, A&#62;,
+    src: str,
+    node: Cst,
+    space: (str, str) -&#62; bool,
+) -&#62; Doc!ParseError</code></pre>
 
           <div class="doc"><p>The <code>Doc</code> that lays <code>node</code> out, given the grammar it was parsed with.</p></div>
 
@@ -64,7 +69,13 @@
             <a class="anchor" href="#item-render_cst">render_cst</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn render_cst&#60;K: variant, A: any&#62;(g: Grammar&#60;K, A&#62;, src: str, node: Cst, space: (str, str) -&#62; bool, width: u64) -&#62; str!ParseError</code></pre>
+          <pre class="signature"><code>pub fn render_cst&#60;K: variant, A: any&#62;(
+    g: Grammar&#60;K, A&#62;,
+    src: str,
+    node: Cst,
+    space: (str, str) -&#62; bool,
+    width: u64,
+) -&#62; str!ParseError</code></pre>
 
           <div class="doc"><p><code>src</code> laid out at <code>width</code> — <code>format_cst</code> and <code>print</code>, which is what every caller wants and neither half should assume.</p></div>
 
@@ -146,7 +157,12 @@
             <a class="anchor" href="#item-fmt_node">fmt_node</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn fmt_node&#60;K: variant, A: any&#62;(g: Grammar&#60;K, A&#62;, src: str, node: Cst, space: (str, str) -&#62; bool) -&#62; Doc!ParseError</code></pre>
+          <pre class="signature"><code>fn fmt_node&#60;K: variant, A: any&#62;(
+    g: Grammar&#60;K, A&#62;,
+    src: str,
+    node: Cst,
+    space: (str, str) -&#62; bool,
+) -&#62; Doc!ParseError</code></pre>
 
           <div class="doc"><p><code>format_cst</code> once the grammar is linked — the recursive half, so a call links once rather than once per node.</p></div>
 
@@ -176,7 +192,12 @@
             <a class="anchor" href="#item-pieces">pieces</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn pieces&#60;K: variant, A: any&#62;(g: Grammar&#60;K, A&#62;, src: str, kids: Cst[], space: (str, str) -&#62; bool) -&#62; Piece[]!ParseError</code></pre>
+          <pre class="signature"><code>fn pieces&#60;K: variant, A: any&#62;(
+    g: Grammar&#60;K, A&#62;,
+    src: str,
+    kids: Cst[],
+    space: (str, str) -&#62; bool,
+) -&#62; Piece[]!ParseError</code></pre>
 
           <div class="doc"><p>A node's children, each reduced to a <code>Piece</code>. Interior children are laid out first, so every layout below works on finished <code>Doc</code>s and never recurses.</p></div>
 
@@ -341,7 +362,15 @@
             <a class="anchor" href="#item-group_doc">group_doc</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn group_doc&#60;K: variant, A: any&#62;(g: Grammar&#60;K, A&#62;, src: str, gi: u64, open: Cst[], body: Cst[], close: Cst[], space: (str, str) -&#62; bool) -&#62; Doc!ParseError</code></pre>
+          <pre class="signature"><code>fn group_doc&#60;K: variant, A: any&#62;(
+    g: Grammar&#60;K, A&#62;,
+    src: str,
+    gi: u64,
+    open: Cst[],
+    body: Cst[],
+    close: Cst[],
+    space: (str, str) -&#62; bool,
+) -&#62; Doc!ParseError</code></pre>
 
           <div class="doc"><p>A <code>Group</code> laid out: its brackets around its contents, on one line while they fit and otherwise one item per indented line.</p><p>The brackets are read off the node, not inferred from it. That is the whole difference a group makes here: it says which of its kids opened it and which closed it, so <code>#{a}</code> (a two-token bracket), <code>|a, b|</code> (the same token both ends) and <code>match (e) { .. }</code> (two pairs in one production) are all just groups, with nothing to guess and nothing to be wrong about.</p></div>
 
@@ -356,7 +385,13 @@
             <a class="anchor" href="#item-wrapped">wrapped</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn wrapped(open: Piece[], mid: Piece[], close: Piece[], st: ListStyle, space: (str, str) -&#62; bool) -&#62; Doc</code></pre>
+          <pre class="signature"><code>fn wrapped(
+    open: Piece[],
+    mid: Piece[],
+    close: Piece[],
+    st: ListStyle,
+    space: (str, str) -&#62; bool,
+) -&#62; Doc</code></pre>
 
           <div class="doc"><p>A bracketed list: <code>open</code>, the items, <code>close</code> — flat while it fits, otherwise one item per indented line with the brackets on their own.</p><p>The bracket runs are laid out <code>Inline</code> rather than concatenated raw, so a comment written against a bracket survives and the language's spacing rule still gets asked about a bracket spelled as several tokens.</p></div>
 

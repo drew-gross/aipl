@@ -41,6 +41,7 @@ without (refinements; goal: `desugared` returns an Expr that cannot hold LetPatt
   Rust's tree still wraps a call written with type arguments in `TypeArgs` (`ffi_ast.rs` `expr` rebuilds it from the call's `type_args` slot); fold it into the Rust Call too and the decode gets simpler
 
 builtins:
+  aipl-index's `fn_detail` (shown in the docs site) spells a unit result `()!Error`, which is not valid source, and a destructured parameter by its synthesized name (`__spat$68539: Parts`), so the docs formatter leaves those signatures on one line (13 functions + 1 in crates/); spell them as written
   `checked_increment as ++` and `checked_decrement as --` do not work as operators: a step statement lowers to a two-operand call (`set n++;` says "fn checked_increment expects 1 arg(s), got 2") and an optional result could not be stored back into `n`; they are named functions only. The other six (`+ - * / %` and unary `-`) work as imported operators, pinned by tests/cases/arithmetic/checked_operators.aipl and checked_negation.aipl
   write-aipl skill lists `int_parse_unsigned` among the builtins, but a file imports it `from internal` ("call to undefined fn" otherwise); say so, or make it a builtin
   hand-written alphabets that could use `UPPERCASE_LETTERS` / `LOWERCASE_LETTERS` (builtin sets now): program_sources.aipl:147, lex_aipl.aipl IDENT_START / IDENT_CONT, builtin_lexer.aipl alpha/alnum, builtin_parse_json.aipl json_rules, builtin_parse.aipl tests

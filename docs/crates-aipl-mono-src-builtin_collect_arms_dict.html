@@ -25,7 +25,9 @@
             <a class="anchor" href="#item-collect_arms_dict">collect_arms_dict</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn collect_arms_dict&#60;K: any, V: variant&#62;(self: #{K: V}) -&#62; #{K: V without A}</code></pre>
+          <pre class="signature"><code>pub fn collect_arms_dict&#60;K: any, V: variant&#62;(
+    self: #{K: V},
+) -&#62; #{K: V without A}</code></pre>
 
           <div class="doc"><p>The entries of <code>self</code> whose value is the case <code>arm</code>, each under its key.</p><p>The form of <code>collect_arms</code> for a dict receiver. The checker types a call of <code>collect_arms</code> and emits this builtin for it, so no file names it but this one's own tests.</p></div>
 

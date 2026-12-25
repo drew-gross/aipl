@@ -380,7 +380,10 @@
             <a class="anchor" href="#item-lex_scoped">lex_scoped</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn lex_scoped&#60;K: any&#62;(self: str, rules: TokenRule&#60;K&#62;[]) -&#62; ScopeSpan[]!LexError</code></pre>
+          <pre class="signature"><code>pub fn lex_scoped&#60;K: any&#62;(
+    self: str,
+    rules: TokenRule&#60;K&#62;[],
+) -&#62; ScopeSpan[]!LexError</code></pre>
 
           <div class="doc"><p><code>lex</code>, plus the scope each token's rule declares — see <code>ScopeSpan</code>. The highlighter's oracle reads this: the grammar it generates has to paint every token with the scope the rule set already names for it, and asking the rule set beats restating the mapping somewhere else.</p></div>
 
@@ -410,7 +413,9 @@
             <a class="anchor" href="#item-lex">lex</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn lex&#60;K: any&#62;(self: str, rules: TokenRule&#60;K&#62;[]) -&#62; LexResult&#60;K&#62;!LexError</code></pre>
+          <pre class="signature"><code>pub fn lex&#60;K: any&#62;(self: str, rules: TokenRule&#60;K&#62;[]) -&#62; LexResult&#60;
+    K
+&#62;!LexError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -612,7 +617,13 @@
             <a class="anchor" href="#item-delimited_len">delimited_len</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn delimited_len(self: str, at: u64, delims: #{char}, escapes: #{char}, msg: str) -&#62; u64!LexError</code></pre>
+          <pre class="signature"><code>fn delimited_len(
+    self: str,
+    at: u64,
+    delims: #{char},
+    escapes: #{char},
+    msg: str,
+) -&#62; u64!LexError</code></pre>
 
           <div class="doc"><p><code>Delimited</code>: a <code>delims</code> char opens the token, which spans to just past the next occurrence of the same char. ok(0) when the first char isn't a delimiter. With a non-empty <code>escapes</code> set, a backslash escapes its next char: an allowed char is content (an escaped delimiter doesn't close), a disallowed one is a hard error, and so is a backslash with nothing after it — the end of the source cut the escape off. A token still open at the end of the source is a hard error (<code>at</code> is the token's absolute start, so error spans land in the real source).</p></div>
 
@@ -689,7 +700,13 @@
             <a class="anchor" href="#item-between_len">between_len</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn between_len(self: str, at: u64, open: str, close: str, msg: str) -&#62; u64!LexError</code></pre>
+          <pre class="signature"><code>fn between_len(
+    self: str,
+    at: u64,
+    open: str,
+    close: str,
+    msg: str,
+) -&#62; u64!LexError</code></pre>
 
           <div class="doc"><p><code>Between</code>: the <code>open</code> spelling opens the token, which runs to just past the next full occurrence of <code>close</code>. ok(0) when <code>self</code> doesn't start with <code>open</code>. The close scan starts past the open and matches the whole <code>close</code> spelling, so a partial close inside (a lone <code>&quot;</code>/<code>&quot;&quot;</code> under a <code>&quot;&quot;&quot;</code> close) is content, not a terminator, and open/close may be multi-char and differ. No escapes — contents are verbatim. A token still open at the end of the source is a hard error (<code>at</code> places the span in the real source).</p></div>
 
@@ -736,7 +753,13 @@
             <a class="anchor" href="#item-up_to_any_len">up_to_any_len</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn up_to_any_len(self: str, at: u64, stops: str[], escapes: #{char}, refuse_unknown_escape: bool) -&#62; u64!LexError</code></pre>
+          <pre class="signature"><code>fn up_to_any_len(
+    self: str,
+    at: u64,
+    stops: str[],
+    escapes: #{char},
+    refuse_unknown_escape: bool,
+) -&#62; u64!LexError</code></pre>
 
           <div class="doc"><p><code>UpToAny</code>: the length of the run before the first of <code>stops</code>, or the whole of <code>self</code> when none of them appears. <code>\X</code> escapes are consumed as a unit and validated as in <code>delimited_len</code>, so an escaped terminator does not end the run and an unknown or cut-off escape is the same hard error there.</p><p>0 when a stop spelling sits at the cursor — a decline, like every other matcher, which hands the position to the rule that matches the terminator.</p></div>
 
@@ -751,7 +774,13 @@
             <a class="anchor" href="#item-nested_len">nested_len</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn nested_len(self: str, at: u64, open: str, close: str, msg: str) -&#62; u64!LexError</code></pre>
+          <pre class="signature"><code>fn nested_len(
+    self: str,
+    at: u64,
+    open: str,
+    close: str,
+    msg: str,
+) -&#62; u64!LexError</code></pre>
 
           <div class="doc"><p><code>Nested</code>: the depth-tracked <code>Between</code>. The <code>open</code> spelling opens the token at depth 1; each further <code>open</code> raises the depth and each <code>close</code> lowers it, so the token ends just past the <code>close</code> that returns the depth to 0. ok(0) when <code>self</code> doesn't start with <code>open</code>. <code>open</code> is tested before <code>close</code> so an overlap can't misclassify, but the two must be distinct for nesting to mean anything. No escapes — contents are verbatim. Still open (depth &gt; 0) at the end of the source is a hard error (<code>at</code> places the span in the real source).</p></div>
 
@@ -994,7 +1023,12 @@
             <a class="anchor" href="#item-step_result">step_result</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn step_result&#60;K: any&#62;(r: TokenRule&#60;K&#62;, src: str, at: u64, n: u64) -&#62; StepResult&#60;K&#62;!LexError</code></pre>
+          <pre class="signature"><code>fn step_result&#60;K: any&#62;(
+    r: TokenRule&#60;K&#62;,
+    src: str,
+    at: u64,
+    n: u64,
+) -&#62; StepResult&#60;K&#62;!LexError</code></pre>
 
           <div class="doc"><p>A simple (single-token) matcher's outcome: a decline when the matched length <code>n</code> is 0, otherwise <code>n</code> chars consumed producing the rule's one token — flagged as trivia for a <code>trivia</code> rule, or absent for a <code>skip</code> rule. The token's kind comes from the rule's <code>emit</code> applied to the matcher's content string, which can fail on an emit/matcher mismatch.</p></div>
 
@@ -1009,7 +1043,11 @@
             <a class="anchor" href="#item-stepped">stepped</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn stepped&#60;K: any&#62;(self: ModeFrame[], step: StepResult&#60;K&#62;, at: u64) -&#62; ModeFrame[]</code></pre>
+          <pre class="signature"><code>fn stepped&#60;K: any&#62;(
+    self: ModeFrame[],
+    step: StepResult&#60;K&#62;,
+    at: u64,
+) -&#62; ModeFrame[]</code></pre>
 
           <div class="doc"><p>The mode stack after a step that consumed <code>at..step.end</code>: unchanged, one frame deeper, or one shallower. A <code>Pop</code> at the base stays at the base — see <code>Transition</code>.</p></div>
 
@@ -1024,7 +1062,12 @@
             <a class="anchor" href="#item-step_len">step_len</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn step_len(self: Matcher, src: str, at: u64, unterminated: str) -&#62; u64!LexError</code></pre>
+          <pre class="signature"><code>fn step_len(
+    self: Matcher,
+    src: str,
+    at: u64,
+    unterminated: str,
+) -&#62; u64!LexError</code></pre>
 
           <div class="doc"><p>How far this matcher reaches at <code>at</code> in <code>src</code> — the number of chars it consumes, or 0 for a decline. No matcher matches empty input, so a nonzero length always means progress.</p><p>This is the whole of what the matchers differ by, which is the point: one arm per matcher naming its own <code>*_len</code> helper and nothing else, so adding a matcher is one line here beside one <code>*_len</code> function. <code>unterminated</code> is the rule's message for a construct still open at the end of the source, which only the bracketing matchers can report; <code>at</code> is passed alongside <code>rest</code> for the same reason, since a <code>LexError</code> is spanned in the whole source rather than in the slice being scanned.</p><p>The <code>ok(..)</code> on the infallible arms is the seam between the two kinds of helper — a length that cannot fail and a <code>u64!LexError</code> — in the one place that has to know the difference, exactly as <code>apply_emit</code> wraps its <code>Of</code> arm.</p></div>
 
@@ -1141,7 +1184,13 @@
             <a class="anchor" href="#item-lex_step">lex_step</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lex_step&#60;K: any&#62;(src: str, at: u64, rules: TokenRule&#60;K&#62;[], chosen: u64[], mode: i64) -&#62; StepResult&#60;K&#62;!LexError</code></pre>
+          <pre class="signature"><code>fn lex_step&#60;K: any&#62;(
+    src: str,
+    at: u64,
+    rules: TokenRule&#60;K&#62;[],
+    chosen: u64[],
+    mode: i64,
+) -&#62; StepResult&#60;K&#62;!LexError</code></pre>
 
           <div class="doc"><p>One lexing step at absolute position <code>at</code> in <code>mode</code>: tries each of the rules in <code>chosen</code> that belong to it, in order (first match wins), and returns the winning rule's outcome — see <code>StepResult</code>. <code>chosen</code> is the rules the byte at <code>at</code> can start (see <code>candidates</code>), so a rule that cannot start with it is not measured against the text at all: a <code>{</code> or a <code>,</code> is tried against the rules that start with one rather than against every rule there is.</p><p>Every rule is tried the same way, which is what <code>step_len</code> and <code>step_result</code> are for: the first says how far this rule's matcher reaches, the second turns that length into the step. Neither the loop nor the first-match-wins rule has anything to say about <em>which</em> matcher it is. A rule of another mode is passed over rather than filtered out up front: the check is one comparison inside the loop that already runs.</p></div>
 
@@ -1359,7 +1408,11 @@
             <a class="anchor" href="#item-lex_all">lex_all</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lex_all&#60;K: any&#62;(self: str, rules: TokenRule&#60;K&#62;[], want: Collect) -&#62; LexAll&#60;K&#62;!LexError</code></pre>
+          <pre class="signature"><code>fn lex_all&#60;K: any&#62;(
+    self: str,
+    rules: TokenRule&#60;K&#62;[],
+    want: Collect,
+) -&#62; LexAll&#60;K&#62;!LexError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 

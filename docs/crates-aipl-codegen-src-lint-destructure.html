@@ -130,7 +130,13 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
             <a class="anchor" href="#item-destructured">destructured</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn destructured(self: Expr, name: str, reads: Read[], value: Expr?, struct_name: str?) -&#62; Taken?</code></pre>
+          <pre class="signature"><code>fn destructured(
+    self: Expr,
+    name: str,
+    reads: Read[],
+    value: Expr?,
+    struct_name: str?,
+) -&#62; Taken?</code></pre>
 
           <div class="doc"><p>How <code>name</code> is destructured in <code>scope</code>, when it is.</p></div>
 
@@ -192,7 +198,12 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
             <a class="anchor" href="#item-hits">hits</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn hits(self: Param, body: Expr, reads: Read[], is_receiver: bool) -&#62; LintHit[]</code></pre>
+          <pre class="signature"><code>fn hits(
+    self: Param,
+    body: Expr,
+    reads: Read[],
+    is_receiver: bool,
+) -&#62; LintHit[]</code></pre>
 
           <div class="doc"><p>The hit for one parameter, or its pattern's slots. The receiver of a method keeps its name, which is what makes the function callable as <code>recv.f(..)</code>.</p></div>
 
@@ -207,7 +218,12 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
             <a class="anchor" href="#item-case_opening_hit">case_opening_hit</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn case_opening_hit(self: Param, name: str, body: Expr, is_receiver: bool) -&#62; LintHit?</code></pre>
+          <pre class="signature"><code>fn case_opening_hit(
+    self: Param,
+    name: str,
+    body: Expr,
+    is_receiver: bool,
+) -&#62; LintHit?</code></pre>
 
           <div class="doc"><p>The hit for the parameter <code>self</code>, named <code>name</code>, whose type is a case and whose one use is the <code>let Case(..) = name;</code> that opens the body: the pattern moves into the signature, as it was written. A receiver keeps the name in front of it.</p></div>
 
@@ -237,7 +253,13 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
             <a class="anchor" href="#item-binding_hit">binding_hit</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn binding_hit(name: str, annotation: SuperType?, value: Expr, inner: Expr, reads: Read[]) -&#62; LintHit?</code></pre>
+          <pre class="signature"><code>fn binding_hit(
+    name: str,
+    annotation: SuperType?,
+    value: Expr,
+    inner: Expr,
+    reads: Read[],
+) -&#62; LintHit?</code></pre>
 
           <div class="doc"><p>The hit for <code>let name = value; inner</code>, at its value.</p></div>
 
@@ -282,7 +304,12 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
             <a class="anchor" href="#item-slot_hits">slot_hits</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn slot_hits(self: Binding, scope: Expr, reads: Read[], at: Span) -&#62; LintHit[]</code></pre>
+          <pre class="signature"><code>fn slot_hits(
+    self: Binding,
+    scope: Expr,
+    reads: Read[],
+    at: Span,
+) -&#62; LintHit[]</code></pre>
 
           <div class="doc"><p>The hits for the slots of <code>pattern</code>, the names it binds over <code>scope</code>, at <code>at</code>.</p></div>
 
@@ -351,7 +378,13 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
             <a class="anchor" href="#item-slots_destructured">slots_destructured</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn slots_destructured(self: str[], case_name: str?, scope: Expr, reads: Read[], at: Span) -&#62; LintHit[]</code></pre>
+          <pre class="signature"><code>fn slots_destructured(
+    self: str[],
+    case_name: str?,
+    scope: Expr,
+    reads: Read[],
+    at: Span,
+) -&#62; LintHit[]</code></pre>
 
           <div class="doc"><p>The hits for the <code>names</code> a case pattern (or a tuple's, with no <code>case_name</code>) binds.</p></div>
 
@@ -491,7 +524,11 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
             <a class="anchor" href="#item-receiver_opening_message">receiver_opening_message</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn receiver_opening_message(name: str, struct_name: str, fields: str[]) -&#62; str</code></pre>
+          <pre class="signature"><code>fn receiver_opening_message(
+    name: str,
+    struct_name: str,
+    fields: str[],
+) -&#62; str</code></pre>
 
           <div class="doc"><p>What is said of a receiver <code>name</code> that a <code>let</code> right under the signature destructures: the pattern follows the name, which is what keeps the function callable as <code>receiver.f(..)</code>.</p></div>
 
@@ -626,7 +663,11 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
             <a class="anchor" href="#item-opening_destructure">opening_destructure</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn opening_destructure(self: Expr, name: str, struct_name: str?) -&#62; (Span, str, str[])?</code></pre>
+          <pre class="signature"><code>fn opening_destructure(self: Expr, name: str, struct_name: str?) -&#62; (
+    Span,
+    str,
+    str[]
+)?</code></pre>
 
           <div class="doc"><p>The span, struct and field names of a <code>let T { a, b } = &lt;name&gt;;</code> that opens <code>self</code>, when it binds each field to a name of its own spelling and names <code>struct_name</code> (any struct, when none is given). A field bound under another name (<code>T { a as x }</code>) is not recognised: the earlier pattern would have to spell the rename too.</p></div>
 

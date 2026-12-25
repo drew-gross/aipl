@@ -42,7 +42,11 @@
             <a class="anchor" href="#item-projection_of">projection_of</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn projection_of(self: Expr, function: Expr, operators: bool = false) -&#62; Projected?</code></pre>
+          <pre class="signature"><code>pub fn projection_of(
+    self: Expr,
+    function: Expr,
+    operators: bool = false,
+) -&#62; Projected?</code></pre>
 
           <div class="doc"><p>What applying the function <code>function</code> to each thing in <code>self</code> is as a <code>$</code> projection, or <code>none</code> when it is not one. <code>operators</code> lets a binary operator be the last step of a lambda's chain.</p></div>
 
@@ -64,7 +68,12 @@
             <a class="anchor" href="#item-chain">chain</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn chain(self: Expr, parameter: str, receiver: Expr, operators: bool) -&#62; Expr?</code></pre>
+          <pre class="signature"><code>fn chain(
+    self: Expr,
+    parameter: str,
+    receiver: Expr,
+    operators: bool,
+) -&#62; Expr?</code></pre>
 
           <div class="doc"><p>What <code>self</code> is as a projection of <code>receiver</code>, when it is <code>parameter</code> taken through member reads and calls and nothing else; <code>none</code> otherwise. A call written with type arguments keeps them.</p></div>
 

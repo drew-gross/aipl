@@ -27,7 +27,15 @@
             <a class="anchor" href="#item-map_join">map_join</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn map_join&#60;T: any, U: any&#62;(self: T[], f: (T) -&#62; U[], sep: U[] = [], final_sep: U[] = sep, only_sep: U[] = sep, leading_sep: bool = false, trailing_sep: bool = false) -&#62; U[]</code></pre>
+          <pre class="signature"><code>pub fn map_join&#60;T: any, U: any&#62;(
+    self: T[],
+    f: (T) -&#62; U[],
+    sep: U[] = [],
+    final_sep: U[] = sep,
+    only_sep: U[] = sep,
+    leading_sep: bool = false,
+    trailing_sep: bool = false,
+) -&#62; U[]</code></pre>
 
           <div class="doc"><p><code>self.map(f).join(..)</code> — every <code>f(x)</code> flattened into one sequence with the separators between — computed in a single pass into a single buffer. For a <code>str</code>-valued <code>f</code> the result is the string join; a <code>str</code> receiver iterates its chars.</p></div>
 

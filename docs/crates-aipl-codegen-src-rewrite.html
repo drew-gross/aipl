@@ -265,7 +265,11 @@
             <a class="anchor" href="#item-rewrite_type_param">rewrite_type_param</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn rewrite_type_param(self: TypeParam, r: Resolve, all_params: TypeParam[]) -&#62; TypeParam</code></pre>
+          <pre class="signature"><code>fn rewrite_type_param(
+    self: TypeParam,
+    r: Resolve,
+    all_params: TypeParam[],
+) -&#62; TypeParam</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -310,7 +314,11 @@
             <a class="anchor" href="#item-rewrite_field">rewrite_field</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn rewrite_field(self: FieldDecl, r: Resolve, type_vars: TypeParam[]) -&#62; FieldDecl</code></pre>
+          <pre class="signature"><code>fn rewrite_field(
+    self: FieldDecl,
+    r: Resolve,
+    type_vars: TypeParam[],
+) -&#62; FieldDecl</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -340,7 +348,11 @@
             <a class="anchor" href="#item-rewrite_case">rewrite_case</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn rewrite_case(self: VariantCase, r: Resolve, type_vars: TypeParam[]) -&#62; VariantCase</code></pre>
+          <pre class="signature"><code>fn rewrite_case(
+    self: VariantCase,
+    r: Resolve,
+    type_vars: TypeParam[],
+) -&#62; VariantCase</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -355,7 +367,11 @@
             <a class="anchor" href="#item-rewrite_ty">rewrite_ty</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn rewrite_ty(self: SuperType, r: Resolve, type_vars: TypeParam[]) -&#62; SuperType</code></pre>
+          <pre class="signature"><code>fn rewrite_ty(
+    self: SuperType,
+    r: Resolve,
+    type_vars: TypeParam[],
+) -&#62; SuperType</code></pre>
 
           <div class="doc"><p><code>self</code> with every name it writes resolved through the view. <code>type_vars</code> are the type parameters in scope, which are local names, not global ones.</p></div>
 
@@ -400,7 +416,12 @@
             <a class="anchor" href="#item-constructor_pattern">constructor_pattern</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn constructor_pattern(name: str, bindings: str[], ignore_payload: bool, r: Resolve) -&#62; Pat</code></pre>
+          <pre class="signature"><code>fn constructor_pattern(
+    name: str,
+    bindings: str[],
+    ignore_payload: bool,
+    r: Resolve,
+) -&#62; Pat</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -520,7 +541,10 @@
             <a class="anchor" href="#item-rewrite_pair">rewrite_pair</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn rewrite_pair(self: (Expr, Expr), r: Resolve, locals: #{str}) -&#62; (Expr, Expr)</code></pre>
+          <pre class="signature"><code>fn rewrite_pair(self: (Expr, Expr), r: Resolve, locals: #{str}) -&#62; (
+    Expr,
+    Expr
+)</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -565,7 +589,15 @@
             <a class="anchor" href="#item-rewrite_call">rewrite_call</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn rewrite_call(name: str, args: Expr[], kwargs: #{str: KeywordArgument}, type_args: SuperType[], method_style: bool, r: Resolve, locals: #{str}) -&#62; ExprKind</code></pre>
+          <pre class="signature"><code>fn rewrite_call(
+    name: str,
+    args: Expr[],
+    kwargs: #{str: KeywordArgument},
+    type_args: SuperType[],
+    method_style: bool,
+    r: Resolve,
+    locals: #{str},
+) -&#62; ExprKind</code></pre>
 
           <div class="doc"><p>A call to <code>name</code>, written in the file.</p></div>
 

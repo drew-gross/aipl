@@ -27,7 +27,11 @@
             <a class="anchor" href="#item-zip">zip</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn zip&#60;T: any, U: any, V: any&#62;(self: T[], other: U[], with: (T, U) -&#62; V = |first, second| { (first, second) }) -&#62; V[]</code></pre>
+          <pre class="signature"><code>pub fn zip&#60;T: any, U: any, V: any&#62;(
+    self: T[],
+    other: U[],
+    with: (T, U) -&#62; V = |first, second| { (first, second) },
+) -&#62; V[]</code></pre>
 
           <div class="doc"><p>The elements of both arrays combined pairwise by <code>with</code>, stopping at the shorter one: <code>[1, 2, 3].zip([&quot;a&quot;, &quot;b&quot;])</code> is <code>[(1, &quot;a&quot;), (2, &quot;b&quot;)]</code>, and <code>[1, 2].zip([10, 20], with=|x, y| { x + y })</code> is <code>[11, 22]</code>. Callable as a method.</p></div>
 

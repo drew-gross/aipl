@@ -27,7 +27,12 @@
             <a class="anchor" href="#item-opt_fold">opt_fold</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn opt_fold&#60;T: any, A: any&#62;(self: T[], init: A, f: (A, T) -&#62; A?, direction: Direction = Left) -&#62; A?</code></pre>
+          <pre class="signature"><code>pub fn opt_fold&#60;T: any, A: any&#62;(
+    self: T[],
+    init: A,
+    f: (A, T) -&#62; A?,
+    direction: Direction = Left,
+) -&#62; A?</code></pre>
 
           <div class="doc"><p>Combine the elements one at a time with a <em>fallible</em> combiner, into an accumulator that starts as <code>init</code>: <code>f</code> returns <code>A?</code>, and the first <code>none</code> ends the fold with <code>none</code> — the remaining elements are never visited. All-<code>some</code> folds to <code>some(result)</code>, exactly as <code>fold</code> would; an empty array folds to <code>some(init)</code>.</p><p>Since the combiner's body may use <code>?</code>, a fold that can fail reads as one expression: <code>s.opt_fold(0, |acc, c| some(acc * 10 + c.to_digit()?))</code>.</p></div>
 

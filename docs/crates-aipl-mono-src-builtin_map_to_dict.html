@@ -27,7 +27,10 @@
             <a class="anchor" href="#item-map_to_dict">map_to_dict</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn map_to_dict&#60;T: any, K: any, V: any&#62;(self: T[], f: (T) -&#62; (K, V)) -&#62; #{K: V}</code></pre>
+          <pre class="signature"><code>pub fn map_to_dict&#60;T: any, K: any, V: any&#62;(
+    self: T[],
+    f: (T) -&#62; (K, V),
+) -&#62; #{K: V}</code></pre>
 
           <div class="doc"><p><code>self.map(f).to_dict()</code>: every element through <code>f</code> to a <code>(key, value)</code> pair, bound in a dict as it is produced. As with <code>to_dict</code>, the last pair for a key wins and the key keeps the place of its first.</p></div>
 

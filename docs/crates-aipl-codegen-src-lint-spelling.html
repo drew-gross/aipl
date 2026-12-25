@@ -86,7 +86,11 @@
             <a class="anchor" href="#item-spelled">spelled</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn spelled(self: BuiltinTag, items: Item[], by_name: bool = false) -&#62; Spelling?</code></pre>
+          <pre class="signature"><code>pub fn spelled(
+    self: BuiltinTag,
+    items: Item[],
+    by_name: bool = false,
+) -&#62; Spelling?</code></pre>
 
           <div class="doc"><p>The spelling of <code>self</code> in a file with these <code>items</code>, or <code>none</code> when the file cannot take any.</p></div>
 
@@ -143,7 +147,12 @@
             <a class="anchor" href="#item-importable">importable</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn importable(self: Item[], library: str, name: str, preferred: str) -&#62; Spelling?</code></pre>
+          <pre class="signature"><code>fn importable(
+    self: Item[],
+    library: str,
+    name: str,
+    preferred: str,
+) -&#62; Spelling?</code></pre>
 
           <div class="doc"><p>The spelling of the builtin <code>name</code> of <code>library</code> that the file can import: <code>preferred</code>, or when something else in the file has that name, the builtin under a name that is free (<code>builtin_any</code>). An operator has no other name to take, so there is nothing.</p></div>
 

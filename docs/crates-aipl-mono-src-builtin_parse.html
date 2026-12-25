@@ -27,7 +27,12 @@
             <a class="anchor" href="#item-parse_cst">parse_cst</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn parse_cst&#60;K: variant, A: any&#62;(src: str, lexed: LexResult&#60;K&#62;, g: Grammar&#60;K, A&#62;, start: str) -&#62; Cst!ParseError</code></pre>
+          <pre class="signature"><code>pub fn parse_cst&#60;K: variant, A: any&#62;(
+    src: str,
+    lexed: LexResult&#60;K&#62;,
+    g: Grammar&#60;K, A&#62;,
+    start: str,
+) -&#62; Cst!ParseError</code></pre>
 
           <div class="doc"><p>Parses <code>src</code> — already lexed into <code>lexed</code> — against grammar <code>g</code>, beginning at the production named <code>start</code>, and returns the lossless concrete syntax tree.</p><p><code>g</code> is linked here, so it may be handed over unlinked; linking is idempotent, so a caller parsing repeatedly can <code>link</code> once and pay nothing again. Every token must be consumed: input left over after the start rule succeeds is an error, not a partial parse.</p><p>Fails with a <code>ParseError</code> carrying the span of the offending token — the <em>furthest</em> position anything was expected at, not the last one tried — or the empty span at the end of the source when the input simply ran out.</p></div>
 
@@ -73,7 +78,12 @@
             <a class="anchor" href="#item-parse_cst_recovering">parse_cst_recovering</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn parse_cst_recovering&#60;K: variant, A: any&#62;(src: str, lexed: LexResult&#60;K&#62;, g: Grammar&#60;K, A&#62;, start: str) -&#62; Recovered!ParseError</code></pre>
+          <pre class="signature"><code>pub fn parse_cst_recovering&#60;K: variant, A: any&#62;(
+    src: str,
+    lexed: LexResult&#60;K&#62;,
+    g: Grammar&#60;K, A&#62;,
+    start: str,
+) -&#62; Recovered!ParseError</code></pre>
 
           <div class="doc"><p><code>parse_cst</code> that goes on past a missing <code>Expect</code>: the tree it recovered to, and every error found on the way — see <code>Recovered</code>. Links <code>g</code> as <code>parse_cst</code> does.</p></div>
 
@@ -103,7 +113,10 @@
             <a class="anchor" href="#item-prepare">prepare</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn prepare&#60;K: variant, A: any&#62;(g: Grammar&#60;K, A&#62;) -&#62; Prepared&#60;K, A&#62;!ParseError</code></pre>
+          <pre class="signature"><code>pub fn prepare&#60;K: variant, A: any&#62;(g: Grammar&#60;K, A&#62;) -&#62; Prepared&#60;
+    K,
+    A
+&#62;!ParseError</code></pre>
 
           <div class="doc"><p><code>g</code> linked and analysed — build it once, parse with it many times. Fails the way <code>link</code> does: an unresolved reference, or a duplicate rule name.</p></div>
 
@@ -118,7 +131,12 @@
             <a class="anchor" href="#item-parse_prepared">parse_prepared</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn parse_prepared&#60;K: variant, A: any&#62;(src: str, lexed: LexResult&#60;K&#62;, prep: Prepared&#60;K, A&#62;, start: str) -&#62; Cst!ParseError</code></pre>
+          <pre class="signature"><code>pub fn parse_prepared&#60;K: variant, A: any&#62;(
+    src: str,
+    lexed: LexResult&#60;K&#62;,
+    prep: Prepared&#60;K, A&#62;,
+    start: str,
+) -&#62; Cst!ParseError</code></pre>
 
           <div class="doc"><p><code>parse_cst</code> against an already-prepared grammar — the same parse, without re-linking and re-analysing the grammar for every source.</p></div>
 
@@ -133,7 +151,12 @@
             <a class="anchor" href="#item-parse_prepared_recovering">parse_prepared_recovering</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn parse_prepared_recovering&#60;K: variant, A: any&#62;(src: str, lexed: LexResult&#60;K&#62;, prep: Prepared&#60;K, A&#62;, start: str) -&#62; Recovered!ParseError</code></pre>
+          <pre class="signature"><code>pub fn parse_prepared_recovering&#60;K: variant, A: any&#62;(
+    src: str,
+    lexed: LexResult&#60;K&#62;,
+    prep: Prepared&#60;K, A&#62;,
+    start: str,
+) -&#62; Recovered!ParseError</code></pre>
 
           <div class="doc"><p><code>parse_prepared</code> that goes on past a missing <code>Expect</code>; see <code>Recovered</code>. The one parse the others are written over.</p></div>
 
@@ -148,7 +171,11 @@
             <a class="anchor" href="#item-lower">lower</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn lower&#60;K: variant, A: any&#62;(src: str, node: Cst, g: Grammar&#60;K, A&#62;) -&#62; A!ParseError</code></pre>
+          <pre class="signature"><code>pub fn lower&#60;K: variant, A: any&#62;(
+    src: str,
+    node: Cst,
+    g: Grammar&#60;K, A&#62;,
+) -&#62; A!ParseError</code></pre>
 
           <div class="doc"><p>Lowers a parsed tree to the caller's AST by calling each node's production <code>build</code>, depth first: a node's children are lowered before it, and only its <em>interior</em> children are passed (<code>Parts.children</code>) — a leaf has no lowered value, and its text is reachable from the node's own span.</p><p>Fails with whatever a <code>build</code> refused with, unchanged.</p></div>
 
@@ -163,7 +190,12 @@
             <a class="anchor" href="#item-parse">parse</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn parse&#60;K: variant, A: any&#62;(src: str, lexed: LexResult&#60;K&#62;, g: Grammar&#60;K, A&#62;, start: str) -&#62; A!ParseError</code></pre>
+          <pre class="signature"><code>pub fn parse&#60;K: variant, A: any&#62;(
+    src: str,
+    lexed: LexResult&#60;K&#62;,
+    g: Grammar&#60;K, A&#62;,
+    start: str,
+) -&#62; A!ParseError</code></pre>
 
           <div class="doc"><p><code>parse_cst</code> followed by <code>lower</code>: the source's AST, with the concrete tree built and discarded in between. Use <code>parse_cst</code> when the tree itself is the point (a formatter, a highlighter), and this when only the AST is.</p></div>
 
@@ -595,7 +627,10 @@
             <a class="anchor" href="#item-attach_trivia">attach_trivia</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn attach_trivia&#60;K: variant&#62;(toks: Token&#60;K&#62;[], trivia: Token&#60;K&#62;[]) -&#62; (Cst[][], Cst[])</code></pre>
+          <pre class="signature"><code>fn attach_trivia&#60;K: variant&#62;(toks: Token&#60;K&#62;[], trivia: Token&#60;K&#62;[]) -&#62; (
+    Cst[][],
+    Cst[]
+)</code></pre>
 
           <div class="doc"><p>Every token's <code>leaf_at</code> children, in token order, and the trivia left after the last token. Both lists arrive sorted by position and never overlap, so one pass that advances through the trivia as it walks the tokens pairs them off exactly as the per-token filter did — each trivia record lands in front of the first token that starts after it.</p></div>
 
@@ -610,7 +645,11 @@
             <a class="anchor" href="#item-trivia_starts_before">trivia_starts_before</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn trivia_starts_before&#60;K: variant&#62;(trivia: Token&#60;K&#62;[], j: u64, at: u64) -&#62; bool</code></pre>
+          <pre class="signature"><code>fn trivia_starts_before&#60;K: variant&#62;(
+    trivia: Token&#60;K&#62;[],
+    j: u64,
+    at: u64,
+) -&#62; bool</code></pre>
 
           <div class="doc"><p>Whether trivia record <code>j</code> exists and starts before <code>at</code>.</p></div>
 
@@ -655,7 +694,13 @@
             <a class="anchor" href="#item-match_rule">match_rule</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn match_rule&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, r: LinkedRule&#60;K&#62;, pos: u64, cur: u64, far: Far) -&#62; Step!Abort</code></pre>
+          <pre class="signature"><code>fn match_rule&#60;K: variant, A: any&#62;(
+    p: Parser&#60;K, A&#62;,
+    r: LinkedRule&#60;K&#62;,
+    pos: u64,
+    cur: u64,
+    far: Far,
+) -&#62; Step!Abort</code></pre>
 
           <div class="doc"><p>Match <code>r</code> at <code>pos</code>. <code>cur</code> is the index of the production being matched, which only <code>Climb</code> needs (each operator application nests under it).</p></div>
 
@@ -700,7 +745,12 @@
             <a class="anchor" href="#item-refusal">refusal</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn refusal&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, what: Refusal, start: u64, end: u64) -&#62; ParseError</code></pre>
+          <pre class="signature"><code>fn refusal&#60;K: variant, A: any&#62;(
+    p: Parser&#60;K, A&#62;,
+    what: Refusal,
+    start: u64,
+    end: u64,
+) -&#62; ParseError</code></pre>
 
           <div class="doc"><p>The error a <code>Refuse</code> raises, over the tokens <code>start..end</code> — what the enclosing sequence accepted before refusing it. An empty range is a refusal reached with nothing in front of it, which points at the token at <code>end</code> (the empty span at end of input past the last one).</p><p>A <code>Fn</code> refusal is handed those tokens' text, run together with a single space wherever the source had a gap: the parser holds no source, only the tokens, and their spans say where the gaps were.</p></div>
 
@@ -754,7 +804,12 @@
             <a class="anchor" href="#item-match_term">match_term</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn match_term&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, k: Case&#60;K&#62;, pos: u64, far: Far) -&#62; Step</code></pre>
+          <pre class="signature"><code>fn match_term&#60;K: variant, A: any&#62;(
+    p: Parser&#60;K, A&#62;,
+    k: Case&#60;K&#62;,
+    pos: u64,
+    far: Far,
+) -&#62; Step</code></pre>
 
           <div class="doc"><p>Any one token whose kind is the case <code>k</code> — <code>Term(Name)</code> matches every identifier, whatever text it carries. <code>k</code> is a <code>Case&lt;K&gt;</code>: a case with no payload, so naming a kind needs no value of that kind.</p></div>
 
@@ -769,7 +824,12 @@
             <a class="anchor" href="#item-match_spelling">match_spelling</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn match_spelling&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, s: str, pos: u64, far: Far) -&#62; Step</code></pre>
+          <pre class="signature"><code>fn match_spelling&#60;K: variant, A: any&#62;(
+    p: Parser&#60;K, A&#62;,
+    s: str,
+    pos: u64,
+    far: Far,
+) -&#62; Step</code></pre>
 
           <div class="doc"><p>One token spelled exactly <code>s</code>.</p></div>
 
@@ -784,7 +844,13 @@
             <a class="anchor" href="#item-match_then">match_then</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn match_then&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, rs: LinkedRule&#60;K&#62;[], pos: u64, cur: u64, far: Far) -&#62; Step!Abort</code></pre>
+          <pre class="signature"><code>fn match_then&#60;K: variant, A: any&#62;(
+    p: Parser&#60;K, A&#62;,
+    rs: LinkedRule&#60;K&#62;[],
+    pos: u64,
+    cur: u64,
+    far: Far,
+) -&#62; Step!Abort</code></pre>
 
           <div class="doc"><p>Every rule in order; children concatenate. A failure anywhere rewinds the whole sequence to where it started — the caller decides what to try next.</p></div>
 
@@ -799,7 +865,13 @@
             <a class="anchor" href="#item-match_one_of">match_one_of</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn match_one_of&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, rs: LinkedRule&#60;K&#62;[], pos: u64, cur: u64, far: Far) -&#62; Step!Abort</code></pre>
+          <pre class="signature"><code>fn match_one_of&#60;K: variant, A: any&#62;(
+    p: Parser&#60;K, A&#62;,
+    rs: LinkedRule&#60;K&#62;[],
+    pos: u64,
+    cur: u64,
+    far: Far,
+) -&#62; Step!Abort</code></pre>
 
           <div class="doc"><p>The first alternative that matches. Every alternative's expectations are kept in <code>far</code> whether it matched or not, which is what makes &quot;expected <code>(</code>, an identifier, or a number&quot; possible from a choice that failed on all three.</p></div>
 
@@ -814,7 +886,20 @@
             <a class="anchor" href="#item-match_many">match_many</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn match_many&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, sub: LinkedRule&#60;K&#62;, min: u64, max: u64?, sep: LinkedRule&#60;K&#62;?, trailing_sep: bool, leading_sep: bool, nested_in: (LinkedRule&#60;K&#62;, LinkedRule&#60;K&#62;)?, group: u64?, pos: u64, cur: u64, far: Far) -&#62; Step!Abort</code></pre>
+          <pre class="signature"><code>fn match_many&#60;K: variant, A: any&#62;(
+    p: Parser&#60;K, A&#62;,
+    sub: LinkedRule&#60;K&#62;,
+    min: u64,
+    max: u64?,
+    sep: LinkedRule&#60;K&#62;?,
+    trailing_sep: bool,
+    leading_sep: bool,
+    nested_in: (LinkedRule&#60;K&#62;, LinkedRule&#60;K&#62;)?,
+    group: u64?,
+    pos: u64,
+    cur: u64,
+    far: Far,
+) -&#62; Step!Abort</code></pre>
 
           <div class="doc"><p><code>sub</code> until it stops matching, at least <code>min</code> times — and, with a <code>sep</code>, with that separator between consecutive items.</p><p>A rule that can match empty input would repeat forever here, and AIPL has no <code>break</code> to escape with — so a zero-width iteration is refused outright, the same invariant <code>builtin_lexer.aipl</code> keeps by having no matcher accept empty input. It is a grammar bug, reported as one rather than hung on.</p><p>The separated case is the same loop with one step in front of each item after the first. What the separator matched is held back until an item follows it, because a separator with nothing after it is only part of the list when <code>trailing_sep</code> says so; otherwise the position rewinds to before it and the enclosing rule is the one that complains — which is how <code>[1, 2,]</code> can be either the list or a list followed by a stray comma.</p></div>
 
@@ -897,7 +982,20 @@
             <a class="anchor" href="#item-match_group">match_group</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn match_group&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, gi: u64, brackets: (LinkedRule&#60;K&#62;, LinkedRule&#60;K&#62;), sub: LinkedRule&#60;K&#62;, min: u64, max: u64?, sep: LinkedRule&#60;K&#62;?, trailing_sep: bool, leading_sep: bool, pos: u64, cur: u64, far: Far) -&#62; Step!Abort</code></pre>
+          <pre class="signature"><code>fn match_group&#60;K: variant, A: any&#62;(
+    p: Parser&#60;K, A&#62;,
+    gi: u64,
+    brackets: (LinkedRule&#60;K&#62;, LinkedRule&#60;K&#62;),
+    sub: LinkedRule&#60;K&#62;,
+    min: u64,
+    max: u64?,
+    sep: LinkedRule&#60;K&#62;?,
+    trailing_sep: bool,
+    leading_sep: bool,
+    pos: u64,
+    cur: u64,
+    far: Far,
+) -&#62; Step!Abort</code></pre>
 
           <div class="doc"><p>A bracketed repetition: <code>open</code>, then the items, then <code>close</code>, kept as one <code>Group</code> naming style <code>gi</code>. It parses exactly as <code>Then</code> of the three would; what it adds is on either side of that.</p><p>On the way in, the three runs stay separate in the tree, so the formatter knows which tokens are brackets without inferring it from where they sit. On the way out, a <code>close</code> that fails after <code>open</code> matched records the opening bracket's span on the furthest failure — the parse still backtracks like any non-match, but if nothing else works the message can say which bracket was left open.</p></div>
 
@@ -912,7 +1010,18 @@
             <a class="anchor" href="#item-match_reps">match_reps</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn match_reps&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, sub: LinkedRule&#60;K&#62;, min: u64, max: u64?, sep: LinkedRule&#60;K&#62;?, trailing_sep: bool, leading_sep: bool, pos: u64, cur: u64, far: Far) -&#62; Step!Abort</code></pre>
+          <pre class="signature"><code>fn match_reps&#60;K: variant, A: any&#62;(
+    p: Parser&#60;K, A&#62;,
+    sub: LinkedRule&#60;K&#62;,
+    min: u64,
+    max: u64?,
+    sep: LinkedRule&#60;K&#62;?,
+    trailing_sep: bool,
+    leading_sep: bool,
+    pos: u64,
+    cur: u64,
+    far: Far,
+) -&#62; Step!Abort</code></pre>
 
           <div class="doc"><p>The repetition itself, without brackets.</p></div>
 
@@ -927,7 +1036,13 @@
             <a class="anchor" href="#item-match_sep">match_sep</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn match_sep&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, sep: LinkedRule&#60;K&#62;?, pos: u64, cur: u64, far: Far) -&#62; Step!Abort</code></pre>
+          <pre class="signature"><code>fn match_sep&#60;K: variant, A: any&#62;(
+    p: Parser&#60;K, A&#62;,
+    sep: LinkedRule&#60;K&#62;?,
+    pos: u64,
+    cur: u64,
+    far: Far,
+) -&#62; Step!Abort</code></pre>
 
           <div class="doc"><p>The separator step: what <code>sep</code> matched, or an empty match when there is none.</p></div>
 
@@ -942,7 +1057,13 @@
             <a class="anchor" href="#item-match_leading_sep">match_leading_sep</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn match_leading_sep&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, sep: LinkedRule&#60;K&#62;?, pos: u64, cur: u64, far: Far) -&#62; Step!Abort</code></pre>
+          <pre class="signature"><code>fn match_leading_sep&#60;K: variant, A: any&#62;(
+    p: Parser&#60;K, A&#62;,
+    sep: LinkedRule&#60;K&#62;?,
+    pos: u64,
+    cur: u64,
+    far: Far,
+) -&#62; Step!Abort</code></pre>
 
           <div class="doc"><p>The optional separator in front of a list's first item: what <code>sep</code> matched, or the empty step when it is absent. Its expectations still reach <code>far</code>, as <code>match_maybe</code>'s do, so a leading separator that was started and went wrong still reports.</p></div>
 
@@ -998,7 +1119,13 @@
             <a class="anchor" href="#item-match_maybe">match_maybe</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn match_maybe&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, sub: LinkedRule&#60;K&#62;, pos: u64, cur: u64, far: Far) -&#62; Step!Abort</code></pre>
+          <pre class="signature"><code>fn match_maybe&#60;K: variant, A: any&#62;(
+    p: Parser&#60;K, A&#62;,
+    sub: LinkedRule&#60;K&#62;,
+    pos: u64,
+    cur: u64,
+    far: Far,
+) -&#62; Step!Abort</code></pre>
 
           <div class="doc"><p><code>sub</code>, or nothing. Always matches — but its expectations still reach <code>far</code>, so an optional part that was <em>started</em> and then went wrong still reports.</p></div>
 
@@ -1039,7 +1166,13 @@
             <a class="anchor" href="#item-match_expect">match_expect</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn match_expect&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, sub: LinkedRule&#60;K&#62;, pos: u64, cur: u64, far: Far) -&#62; Step!Abort</code></pre>
+          <pre class="signature"><code>fn match_expect&#60;K: variant, A: any&#62;(
+    p: Parser&#60;K, A&#62;,
+    sub: LinkedRule&#60;K&#62;,
+    pos: u64,
+    cur: u64,
+    far: Far,
+) -&#62; Step!Abort</code></pre>
 
           <div class="doc"><p><code>sub</code>, which the grammar is committed to: when it does not match, the miss is recorded as an error in the input and the rule matches nothing instead, as though the missing text had been written. The sequence around it carries on, and no enclosing choice goes on to its next alternative — see <code>Expect</code>.</p><p>The miss is recorded twice, for two readers. A <code>Missing</code> marker goes in the tree, which is how the errors of a parse that <em>succeeds</em> are found: a marker belongs to the path that was taken and goes with it if that path is abandoned. And the slip goes on <code>far</code>, which is how a parse that does not succeed finds them: a miss or a refusal has no tree to look in, only the failure record every rule hands on.</p><p><code>sub</code> is matched against a failure record of its own, so the error says what <em>this</em> rule wanted where it stood. Passing <code>far</code> through would let a deeper failure left by an abandoned alternative speak for it, and the message would blame a place the reader has no reason to look. The two are joined afterwards, so what <code>far</code> goes on to report is what it would have been without the <code>Expect</code>.</p><p>The error is the rule's alone, and does <em>not</em> take on what <code>far</code> had already expected at the same token. The operators that could have continued the expression before a missing <code>;</code> are true of the token, but the grammar has said what it needs here: &quot;expected <code>;</code>&quot; is the answer, and a list that buries it among the things that were merely possible is the generic message <code>Expect</code> exists to improve on.</p></div>
 
@@ -1080,7 +1213,12 @@
             <a class="anchor" href="#item-match_prod">match_prod</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn match_prod&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, i: u64, pos: u64, far: Far) -&#62; Step!Abort</code></pre>
+          <pre class="signature"><code>fn match_prod&#60;K: variant, A: any&#62;(
+    p: Parser&#60;K, A&#62;,
+    i: u64,
+    pos: u64,
+    far: Far,
+) -&#62; Step!Abort</code></pre>
 
           <div class="doc"><p>A reference to production <code>i</code> — and the only rule that builds a node. The production's own rule matches, and its children go into one <code>Tree(i, ..)</code>.</p><p>A labelled production that fails <em>without getting anywhere</em> reports as its label instead of as the expectations from inside it — the collapse <code>SYMBOL_DISPLAY_NAMES</code> performs for the LR parser, where <code>expr</code>/<code>term</code>/<code>atom</code> all render as &quot;expression&quot;. It matters more here than there: under ordered choice every alternative of a failed <code>OneOf</code> leaves its own expectation behind, so an uncollapsed message lists the grammar's internals.</p><p>&quot;Without getting anywhere&quot; is the operative test. When the production failed <em>deeper</em> than it started, that deeper expectation is the useful one and the label is not applied; when it failed at its own first token, the label replaces what it expected there — but only what <em>this</em> production contributed, since the incoming <code>far</code> (a sibling alternative's expectations at the same position) is what the label is merged into. A transparent production (empty <code>expect_as</code>) never collapses anything: its insides are the message.</p></div>
 
@@ -1152,7 +1290,13 @@
             <a class="anchor" href="#item-pruned">pruned</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn pruned&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, i: u64, pos: u64, expect_as: str, far: Far) -&#62; Step</code></pre>
+          <pre class="signature"><code>fn pruned&#60;K: variant, A: any&#62;(
+    p: Parser&#60;K, A&#62;,
+    i: u64,
+    pos: u64,
+    expect_as: str,
+    far: Far,
+) -&#62; Step</code></pre>
 
           <div class="doc"><p>The <code>Step</code> a pruned production yields — the one its rule would have produced, without running it.</p><p>A pruned production cannot consume the token at <code>pos</code>, so it cannot fail any deeper than <code>pos</code>; that is exactly the branch of <code>match_prod</code> where a label replaces what the production's insides expected. So for a <em>labelled</em> production this is observationally identical to attempting it.</p><p>A transparent one has no label to record, and what it would have recorded is its insides' expectations at <code>pos</code> — which pruning skips over. That is a real difference and it is confined to the expected-set of an error reported at this exact position; see <code>label_sets</code> in <code>builtin_ebnf.aipl</code> for the exact version.</p></div>
 
@@ -1167,7 +1311,10 @@
             <a class="anchor" href="#item-label_sets">label_sets</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn label_sets&#60;K: variant, A: any&#62;(prods: LinkedProduction&#60;K, A&#62;[], firsts: First&#60;K&#62;[]) -&#62; #{str}[]</code></pre>
+          <pre class="signature"><code>fn label_sets&#60;K: variant, A: any&#62;(
+    prods: LinkedProduction&#60;K, A&#62;[],
+    firsts: First&#60;K&#62;[],
+) -&#62; #{str}[]</code></pre>
 
           <div class="doc"><p>The expectation labels each production would record on failing at its own first token, in grammar order — the FIRST set computed over <em>labels</em> rather than terminals, so a labelled sub-production contributes its label and a transparent one contributes its insides.</p><p>This exists so pruning is invisible. <code>match_prod</code>'s label branch already makes a pruned <em>labelled</em> production observationally identical to an attempted one; a transparent production has no label, and what it would have recorded is exactly this. Without it, skipping a production silently drops entries from the &quot;expected a, b, or c&quot; set of any error reported at that position — which the driver's own tests catch, seven of them.</p><p>A fixed point for the same reason <code>first_sets</code> is one: a transparent production referencing another is not answerable until that one is.</p><p>These really are sets, and are spelled as sets. That also makes the fixed point's own test exact: <code>#{str}</code> equality is membership, so a round that reaches the same labels by a different route ends the loop instead of spinning — where deduped arrays would have compared unequal on order alone.</p></div>
 
@@ -1182,7 +1329,12 @@
             <a class="anchor" href="#item-rule_labels">rule_labels</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn rule_labels&#60;K: variant, A: any&#62;(r: LinkedRule&#60;K&#62;, prods: LinkedProduction&#60;K, A&#62;[], firsts: First&#60;K&#62;[], labels: #{str}[]) -&#62; #{str}</code></pre>
+          <pre class="signature"><code>fn rule_labels&#60;K: variant, A: any&#62;(
+    r: LinkedRule&#60;K&#62;,
+    prods: LinkedProduction&#60;K, A&#62;[],
+    firsts: First&#60;K&#62;[],
+    labels: #{str}[],
+) -&#62; #{str}</code></pre>
 
           <div class="doc"><p>The labels <code>r</code> would record at its own first token, given the round's <code>labels</code>.</p></div>
 
@@ -1197,7 +1349,12 @@
             <a class="anchor" href="#item-seq_labels">seq_labels</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn seq_labels&#60;K: variant, A: any&#62;(rs: LinkedRule&#60;K&#62;[], prods: LinkedProduction&#60;K, A&#62;[], firsts: First&#60;K&#62;[], labels: #{str}[]) -&#62; #{str}</code></pre>
+          <pre class="signature"><code>fn seq_labels&#60;K: variant, A: any&#62;(
+    rs: LinkedRule&#60;K&#62;[],
+    prods: LinkedProduction&#60;K, A&#62;[],
+    firsts: First&#60;K&#62;[],
+    labels: #{str}[],
+) -&#62; #{str}</code></pre>
 
           <div class="doc"><p><code>rule_labels</code> across a sequence: each element in turn, stopping after the first that cannot match nothing.</p></div>
 
@@ -1262,7 +1419,14 @@
             <a class="anchor" href="#item-match_climb">match_climb</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn match_climb&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, atom: LinkedRule&#60;K&#62;, precs: Prec[], pos: u64, cur: u64, far: Far) -&#62; Step!Abort</code></pre>
+          <pre class="signature"><code>fn match_climb&#60;K: variant, A: any&#62;(
+    p: Parser&#60;K, A&#62;,
+    atom: LinkedRule&#60;K&#62;,
+    precs: Prec[],
+    pos: u64,
+    cur: u64,
+    far: Far,
+) -&#62; Step!Abort</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -1277,7 +1441,15 @@
             <a class="anchor" href="#item-climb">climb</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn climb&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, atom: LinkedRule&#60;K&#62;, precs: Prec[], pos: u64, min_power: u64, cur: u64, far: Far) -&#62; Step!Abort</code></pre>
+          <pre class="signature"><code>fn climb&#60;K: variant, A: any&#62;(
+    p: Parser&#60;K, A&#62;,
+    atom: LinkedRule&#60;K&#62;,
+    precs: Prec[],
+    pos: u64,
+    min_power: u64,
+    cur: u64,
+    far: Far,
+) -&#62; Step!Abort</code></pre>
 
           <div class="doc"><p>Precedence climbing: an atom, then any operator binding at least as tightly as <code>min_power</code>, whose right-hand side is climbed at one power higher (or the same power, for a right-associative level).</p><p>Each application nests <em>both</em> operands under the enclosing production's index while leaving the outermost one flat, so <code>match_prod</code>'s own wrap completes the tree: <code>1 + 2 * 3</code> becomes <code>(expr (expr 1) + (expr (expr 2) * (expr 3)))</code> — one node per operand, shaped by precedence rather than a flat run the lowering would have to re-parse.</p></div>
 
@@ -1367,7 +1539,13 @@
             <a class="anchor" href="#item-recovered_errors">recovered_errors</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn recovered_errors&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, src: str, slips: Slip[], last: ParseError?, last_wins: bool) -&#62; ParseError[]</code></pre>
+          <pre class="signature"><code>fn recovered_errors&#60;K: variant, A: any&#62;(
+    p: Parser&#60;K, A&#62;,
+    src: str,
+    slips: Slip[],
+    last: ParseError?,
+    last_wins: bool,
+) -&#62; ParseError[]</code></pre>
 
           <div class="doc"><p><code>slips</code> worded, in the order of the source, then <code>last</code> — the failure that ended the parse, when one did.</p><p>One error to a token. Two slips at the same token are the same mistake seen twice (<code>Then([Expect(a), Expect(b)])</code> on a token that is neither), and so is the failure that ended the parse when it is at a token a slip is already reported at. Reporting each would make one slip read as several. Which of the two stays is <code>last_wins</code>: a refusal's message was written for the case, and replaces the generic &quot;expected&quot; a slip at the same token would have said; an ordinary miss says nothing more than the slip did, and the slip, being first, stays.</p></div>
 
@@ -1412,7 +1590,11 @@
             <a class="anchor" href="#item-lower_node">lower_node</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lower_node&#60;K: variant, A: any&#62;(src: str, node: Cst, prods: Production&#60;K, A&#62;[]) -&#62; A!ParseError</code></pre>
+          <pre class="signature"><code>fn lower_node&#60;K: variant, A: any&#62;(
+    src: str,
+    node: Cst,
+    prods: Production&#60;K, A&#62;[],
+) -&#62; A!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 

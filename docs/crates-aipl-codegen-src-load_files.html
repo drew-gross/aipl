@@ -193,7 +193,13 @@
             <a class="anchor" href="#item-load_files">load_files</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn load_files(roots: Pending[], root: str, project_root: str?, builtin_dir: str, cached: #{str: LoadedFile} = #{}) !read_files -&#62; LoadedFile[]!Diagnostic[]</code></pre>
+          <pre class="signature"><code>pub fn load_files(
+    roots: Pending[],
+    root: str,
+    project_root: str?,
+    builtin_dir: str,
+    cached: #{str: LoadedFile} = #{},
+) !read_files -&#62; LoadedFile[]!Diagnostic[]</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -495,7 +501,11 @@
             <a class="anchor" href="#item-tried">tried</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn tried(next: Pending, project_root: str?, results: #{str: FileResult}) !read_files -&#62; Tried!Diagnostic[]</code></pre>
+          <pre class="signature"><code>fn tried(
+    next: Pending,
+    project_root: str?,
+    results: #{str: FileResult},
+) !read_files -&#62; Tried!Diagnostic[]</code></pre>
 
           <div class="doc"><p>What came of reading and parsing <code>next</code>: the file with every problem the parse found, or the problems of a file that could not be had at all, one that was not read or did not parse. <code>results</code> is what the load has found so far, which a file that cannot be read is blamed on the importer from.</p></div>
 
@@ -510,7 +520,12 @@
             <a class="anchor" href="#item-embedded_and_checked">embedded_and_checked</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn embedded_and_checked(unembedded: LoadedFile, found: Diagnostic[], project_root: str?, data: #{str: str}) !read_files -&#62; Tried</code></pre>
+          <pre class="signature"><code>fn embedded_and_checked(
+    unembedded: LoadedFile,
+    found: Diagnostic[],
+    project_root: str?,
+    data: #{str: str},
+) !read_files -&#62; Tried</code></pre>
 
           <div class="doc"><p><code>unembedded</code> with what it embeds read in, the one place a file's text comes from another file, and every problem in it: <code>found</code> so far, an embed that could not be read, and an import that leaves the project root. A file with a problem is still followed, so that the problems of what it imports are reported with it.</p></div>
 
@@ -585,7 +600,10 @@
             <a class="anchor" href="#item-sectioned_imports">sectioned_imports</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn sectioned_imports(self: LoadedFile, results: #{str: FileResult}) -&#62; Diagnostic[]</code></pre>
+          <pre class="signature"><code>fn sectioned_imports(
+    self: LoadedFile,
+    results: #{str: FileResult},
+) -&#62; Diagnostic[]</code></pre>
 
           <div class="doc"><p>The imports <code>self</code> makes of a file in <code>results</code> that has <code>--- section ---</code> blocks, each as the problem it is. A file with sections is a case of its own, checked against them with its own companions: a load that took it in would run its code and silently drop the sections, its <code>.test</code> blocks and its <code>file:</code> companions.</p></div>
 
@@ -615,7 +633,13 @@
             <a class="anchor" href="#item-stub">stub</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn stub(path: str, source: str, imports: ResolvedImport[], syntax_builtins: #{BuiltinTag}, declarations: Declaration[]) -&#62; LoadedFile</code></pre>
+          <pre class="signature"><code>fn stub(
+    path: str,
+    source: str,
+    imports: ResolvedImport[],
+    syntax_builtins: #{BuiltinTag},
+    declarations: Declaration[],
+) -&#62; LoadedFile</code></pre>
 
           <div class="doc"><p>A file known without its <code>items</code> and <code>type_uses</code>.</p></div>
 
@@ -645,7 +669,12 @@
             <a class="anchor" href="#item-unreadable">unreadable</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn unreadable(path: str, imported_by: ImportedBy?, message: str, results: #{str: FileResult}) -&#62; Diagnostic</code></pre>
+          <pre class="signature"><code>fn unreadable(
+    path: str,
+    imported_by: ImportedBy?,
+    message: str,
+    results: #{str: FileResult},
+) -&#62; Diagnostic</code></pre>
 
           <div class="doc"><p>The problem of a file that could not be read: at the import that asked for it, in the importing file, or on its own when it was a root.</p></div>
 
@@ -660,7 +689,11 @@
             <a class="anchor" href="#item-with_embeds">with_embeds</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn with_embeds(self: LoadedFile, project_root: str?, data: #{str: str}) !read_files -&#62; LoadedFile!Diagnostic[]</code></pre>
+          <pre class="signature"><code>fn with_embeds(
+    self: LoadedFile,
+    project_root: str?,
+    data: #{str: str},
+) !read_files -&#62; LoadedFile!Diagnostic[]</code></pre>
 
           <div class="doc"><p><code>self</code>, a loaded file, with the text of each file it embeds in place of the empty literal the parser left, or every problem with them. A file is read like an import is followed: relative to the file that names it, and not from outside the project root.</p></div>
 
@@ -675,7 +708,12 @@
             <a class="anchor" href="#item-unprovided_imports">unprovided_imports</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn unprovided_imports(self: LoadedFile, tried: #{str: FileResult}, supplied: #{str}, project_root: str?) -&#62; Diagnostic[]</code></pre>
+          <pre class="signature"><code>fn unprovided_imports(
+    self: LoadedFile,
+    tried: #{str: FileResult},
+    supplied: #{str},
+    project_root: str?,
+) -&#62; Diagnostic[]</code></pre>
 
           <div class="doc"><p>The imports <code>self</code> makes of a source the caller was to supply and did not, each as the problem it is. <code>tried</code> is by the path of every file there was an attempt to load, and <code>supplied</code> the paths of the sources there are.</p></div>
 
@@ -735,7 +773,12 @@
             <a class="anchor" href="#item-viewed">viewed</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn viewed(self: LoadedFile, own: #{str: Local}, locals: #{str: FileLocals}, builtin_dir: str) -&#62; LoadedFile!Diagnostic[]</code></pre>
+          <pre class="signature"><code>fn viewed(
+    self: LoadedFile,
+    own: #{str: Local},
+    locals: #{str: FileLocals},
+    builtin_dir: str,
+) -&#62; LoadedFile!Diagnostic[]</code></pre>
 
           <div class="doc"><p><code>self</code> with its <code>view</code> and <code>import_sites</code>, or the first problem with what it imports. <code>locals</code> holds every file's, by path and then name.</p><p>An import by path takes a name the other file declares <code>pub</code>. One from a builtin library takes a builtin of that library, an operator's named form, a type or case that the builtin's own file declares, or a builtin type. No name may be bound twice.</p></div>
 
@@ -765,7 +808,10 @@
             <a class="anchor" href="#item-constructors_gated">constructors_gated</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn constructors_gated(self: LoadedFile, ctor_cases: #{str: str[]}) -&#62; Diagnostic[]</code></pre>
+          <pre class="signature"><code>fn constructors_gated(
+    self: LoadedFile,
+    ctor_cases: #{str: str[]},
+) -&#62; Diagnostic[]</code></pre>
 
           <div class="doc"><p>What is wrong with each constructor the patterns of <code>self</code> name that its view does not reach.</p></div>
 
@@ -795,7 +841,14 @@
             <a class="anchor" href="#item-builtin_target">builtin_target</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn builtin_target(library: str, name: str, local: str, in_builtin: bool, locals: #{str: FileLocals}, builtin_dir: str) -&#62; Target!str</code></pre>
+          <pre class="signature"><code>fn builtin_target(
+    library: str,
+    name: str,
+    local: str,
+    in_builtin: bool,
+    locals: #{str: FileLocals},
+    builtin_dir: str,
+) -&#62; Target!str</code></pre>
 
           <div class="doc"><p>What <code>import { name as local } from library;</code> binds <code>local</code> to, in a file that is a builtin's own or not, or what is wrong with it. <code>library</code> is one there is.</p></div>
 
@@ -840,7 +893,15 @@
             <a class="anchor" href="#item-import_conflict">import_conflict</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn import_conflict(file: FileSource, label: str, kind: str, local: str, span: Span, prior: Span?, local_item: Span?) -&#62; Diagnostic</code></pre>
+          <pre class="signature"><code>fn import_conflict(
+    file: FileSource,
+    label: str,
+    kind: str,
+    local: str,
+    span: Span,
+    prior: Span?,
+    local_item: Span?,
+) -&#62; Diagnostic</code></pre>
 
           <div class="doc"><p>The problem of binding <code>local</code>, imported at <code>span</code>, when it is bound already: by the import at <code>prior</code>, or by the file's own declaration at <code>local_item</code>. <code>kind</code> is the sort of import it is, and <code>label</code> names the file.</p></div>
 

@@ -57,7 +57,10 @@
             <a class="anchor" href="#item-spread_problem">spread_problem</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn spread_problem(self: Expr&#60;Construct&#62;, structs: #{str: StructFields}) -&#62; SpreadProblem?</code></pre>
+          <pre class="signature"><code>pub fn spread_problem(
+    self: Expr&#60;Construct&#62;,
+    structs: #{str: StructFields},
+) -&#62; SpreadProblem?</code></pre>
 
           <div class="doc"><p>What is wrong with <code>self</code>, a struct literal, when <code>struct_spread_opened</code> has to leave a <code>..</code> spread in it as written: several spreads, a spread that is not first, or a spread into a struct that is not declared. A literal with no spread, or with one of the well-formed kind, has no problem.</p></div>
 
@@ -72,7 +75,10 @@
             <a class="anchor" href="#item-spread_problems">spread_problems</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn spread_problems(self: DeclaredItem, structs: #{str: StructFields}) -&#62; SpreadProblem[]</code></pre>
+          <pre class="signature"><code>pub fn spread_problems(
+    self: DeclaredItem,
+    structs: #{str: StructFields},
+) -&#62; SpreadProblem[]</code></pre>
 
           <div class="doc"><p>The problems of every literal under <code>self</code>'s roots, in the order they are written.</p></div>
 
@@ -319,7 +325,11 @@
             <a class="anchor" href="#item-in_place_spread">in_place_spread</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn in_place_spread(elements: Expr[], span: Span, label: str) -&#62; ExprKind without ArrayLit</code></pre>
+          <pre class="signature"><code>fn in_place_spread(
+    elements: Expr[],
+    span: Span,
+    label: str,
+) -&#62; ExprKind without ArrayLit</code></pre>
 
           <div class="doc"><p>The in-place form of an array literal that spreads a walked operand (see <code>array_spread</code>):</p><p><code>[&quot;a&quot;, ..xs.map(f), &quot;c&quot;, ..ys] =&gt;  mut $s = [&quot;a&quot;]; set $s.reserve(1 + len(xs) + len(ys)); set $s.extend(xs.map(f)); set $s.push(&quot;c&quot;); set $s.extend(ys); $s</code></p><p><code>$s</code> starts as an array literal, which is what makes it a binding that grows in place. Every operand stays where it is written, in order, because each call runs in turn on the one array; nothing is hoisted, since no length is needed before the first append. The room is what can be read off cheaply (<code>max_len</code>); an operand with no cheap bound adds nothing to it and the array grows when its elements arrive.</p></div>
 
@@ -334,7 +344,11 @@
             <a class="anchor" href="#item-struct_spread_opened">struct_spread_opened</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, at: Position) -&#62; Expr?</code></pre>
+          <pre class="signature"><code>fn struct_spread_opened(
+    self: Expr,
+    structs: #{str: StructFields},
+    at: Position,
+) -&#62; Expr?</code></pre>
 
           <div class="doc"><p><code>self</code>, a struct literal with a <code>..base</code> spread, with the fields the spread stands for: every field of the struct the literal does not give is read off <code>base</code>. So with <code>struct T { a: i64, b: i64, c: i64 }</code>,</p><p><code>T { ..base, a: 1 }  =&gt;  T { a: 1, b: base.b, c: base.c }</code></p><p><strong>The operand is evaluated once.</strong> It is always bound, because the expansion mentions it once per field: <code>T { ..f() }</code> must not call <code>f</code> three times. The binding also carries the type annotation that makes the spread same-type: a spread copies fields from another value of <em>this</em> struct, so <code>FmtError { ..e }</code> where <code>e</code> is a <code>LexError</code> is rejected even though the fields line up. Two structs that merely coincide in shape are not interchangeable, and a spread that crossed between them would silently change meaning the moment either one gained or renamed a field. A generic target can't be annotated, since <code>Box</code> names a template and not a type, so those are bound without one; their field types are still checked against the instance.</p><p>Fields come in definition order, explicit fields winning over the spread. A field the struct does not declare is left in place for the checker to reject, so the diagnostic for a typo'd field name is the usual one.</p><p>A literal that is not a well-formed spread (see <code>spread_problem</code>) is returned as it is.</p></div>
 
@@ -349,7 +363,11 @@
             <a class="anchor" href="#item-destructure_annotation">destructure_annotation</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn destructure_annotation(name: str, ty: SuperType?, structs: #{str: StructFields}) -&#62; SuperType?</code></pre>
+          <pre class="signature"><code>fn destructure_annotation(
+    name: str,
+    ty: SuperType?,
+    structs: #{str: StructFields},
+) -&#62; SuperType?</code></pre>
 
           <div class="doc"><p>The annotation a <code>let T { .. } = value;</code> scrutinee binding keeps. <code>T</code> pins the pattern to one struct, which is the whole point of writing it, but a generic struct names a template rather than a type, and there is nothing to pin it to until monomorphization, so the annotation is dropped for those. The parser cannot make this call: it has no struct table, and only knows the name the user wrote. Every other binding keeps its annotation untouched, so a hand-written <code>let b: Box = ..</code> is still an error.</p></div>
 
@@ -364,7 +382,11 @@
             <a class="anchor" href="#item-desugared">desugared</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn desugared(self: Expr, structs: #{str: StructFields}, at: Position) -&#62; Expr</code></pre>
+          <pre class="signature"><code>fn desugared(
+    self: Expr,
+    structs: #{str: StructFields},
+    at: Position,
+) -&#62; Expr</code></pre>
 
           <div class="doc"><p><code>self</code>, the expression standing at <code>at</code>, with its spreads written out.</p><p>A binding a spread makes is named for where it stands, so what the children of one node are given does not depend on what the others made. The order the children are visited in does not matter.</p></div>
 
@@ -379,7 +401,11 @@
             <a class="anchor" href="#item-item_desugared">item_desugared</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn item_desugared(self: DeclaredItem, structs: #{str: StructFields}, at: Position) -&#62; DeclaredItem</code></pre>
+          <pre class="signature"><code>fn item_desugared(
+    self: DeclaredItem,
+    structs: #{str: StructFields},
+    at: Position,
+) -&#62; DeclaredItem</code></pre>
 
           <div class="doc"><p><code>self</code>, a declaration standing at <code>at</code>, with the expressions under it desugared: a function's defaults and then its body, the defaults of a struct's fields, and of the payload slots of a variant's cases.</p></div>
 

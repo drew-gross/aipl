@@ -236,7 +236,11 @@
             <a class="anchor" href="#item-nested_or_ctor">nested_or_ctor</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn nested_or_ctor(name: str, args: Pat[], ignore_payload: bool = false) -&#62; Pat</code></pre>
+          <pre class="signature"><code>pub fn nested_or_ctor(
+    name: str,
+    args: Pat[],
+    ignore_payload: bool = false,
+) -&#62; Pat</code></pre>
 
           <div class="doc"><p>A constructor over sub-patterns, as the simplest <code>Pat</code> that spells it: the plain <code>Ctor</code> when every slot is a bare binder name, else <code>Nested</code>. A nullary sub-pattern arrives as a nullary <code>Ctor</code> (the parser cannot tell a binder from a case by shape alone), which is what the binder test reads.</p></div>
 

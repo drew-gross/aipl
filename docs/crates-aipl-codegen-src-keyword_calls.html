@@ -117,7 +117,15 @@
             <a class="anchor" href="#item-expand_call_args">expand_call_args</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn expand_call_args(function: str, info: KeywordInfo?, args: Expr[], kwargs: #{str: KeywordArgument}, span: Span, defaults: Expr[], at: Position) -&#62; Expanded!Refusal</code></pre>
+          <pre class="signature"><code>pub fn expand_call_args(
+    function: str,
+    info: KeywordInfo?,
+    args: Expr[],
+    kwargs: #{str: KeywordArgument},
+    span: Span,
+    defaults: Expr[],
+    at: Position,
+) -&#62; Expanded!Refusal</code></pre>
 
           <div class="doc"><p>The arguments of a call to <code>function</code>, as positional arguments: the keyword arguments (<code>kwargs</code>) checked against the function's keyword parameters, and each omitted one filled from its default. <code>args</code> and <code>kwargs</code> have already been expanded, <code>defaults</code> are the function's keyword defaults expanded, in the order the parameters are declared, and <code>span</code> is the call's, for the errors about its count.</p><p>A function with no keyword parameter takes none, and its call is left as it is.</p></div>
 
@@ -132,7 +140,14 @@
             <a class="anchor" href="#item-fill_defaults">fill_defaults</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn fill_defaults(params: AnnotatedParam[], positional: Expr[], supplied: Expr?[], defaults: Expr[], span: Span, at: Position) -&#62; (Expr[], Wrapping[])</code></pre>
+          <pre class="signature"><code>pub fn fill_defaults(
+    params: AnnotatedParam[],
+    positional: Expr[],
+    supplied: Expr?[],
+    defaults: Expr[],
+    span: Span,
+    at: Position,
+) -&#62; (Expr[], Wrapping[])</code></pre>
 
           <div class="doc"><p>The arguments of a call to a function with parameters <code>params</code>, in declaration order: <code>positional</code> first, then each keyword parameter's argument (<code>supplied</code>, one per keyword parameter) or, where the call left it out, its default (<code>defaults</code>, one per keyword parameter, already expanded). The spliced expression keeps the default's own span, so an error inside it points at the declaration. Returns the arguments and the bindings to wrap around the call (outermost first), named for the call at <code>at</code>.</p><p>A default may read the parameters declared before it. Those names do not exist at the call site, so each parameter read becomes a <code>let</code> of a name made for it around the default: <code>f(x)</code> with <code>fn f(a: T, b: T = a)</code> splices <code>{ let a: T = x; a }</code>. A binder inside the default shadows the parameter and the caller's own <code>a</code>, if it has one, is untouched.</p><p>An argument that gets read is mentioned more than once, so it is evaluated once, into a binding wrapped around the call, as is every argument before it: hoisting only some of them would reorder the effects between them. A name or a literal needs no binding, since mentioning it again is free.</p></div>
 
@@ -147,7 +162,13 @@
             <a class="anchor" href="#item-case_constructor">case_constructor</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn case_constructor(self: SuperType, function: str, arms: #{str}, variants: #{str: VariantDecl}, span: Span) -&#62; str!Refusal</code></pre>
+          <pre class="signature"><code>pub fn case_constructor(
+    self: SuperType,
+    function: str,
+    arms: #{str},
+    variants: #{str: VariantDecl},
+    span: Span,
+) -&#62; str!Refusal</code></pre>
 
           <div class="doc"><p>The constructor a case written as a type argument names: <code>Circle</code> is the arm type of <code>Shape</code> (the variant less every other case), so what is left of the variant after the exclusions is the case. <code>arms</code> are the names of the arm parameters in scope, each holding the case it was handed, and <code>variants</code> the variants declared, by name. <code>function</code> is the name the call was written with.</p></div>
 
@@ -213,7 +234,13 @@
             <a class="anchor" href="#item-spliced">spliced</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn spliced(self: Expr, defaulted: str, earlier: AnnotatedParam[], argument_of: #{str: Expr}, at: Position) -&#62; Expr</code></pre>
+          <pre class="signature"><code>fn spliced(
+    self: Expr,
+    defaulted: str,
+    earlier: AnnotatedParam[],
+    argument_of: #{str: Expr},
+    at: Position,
+) -&#62; Expr</code></pre>
 
           <div class="doc"><p><code>self</code>, the default of the parameter <code>defaulted</code>, ready to stand at the call at <code>at</code>: each earlier parameter it reads (with the argument the call gave it, in <code>argument_of</code>) is bound to a name made for it around the default.</p></div>
 

@@ -1460,7 +1460,11 @@
             <a class="anchor" href="#item-program_items">program_items</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn program_items(self: W, imports0: ImportEntry[], items0: Doc[]) -&#62; WProgram!FmtError</code></pre>
+          <pre class="signature"><code>fn program_items(
+    self: W,
+    imports0: ImportEntry[],
+    items0: Doc[],
+) -&#62; WProgram!FmtError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -1790,7 +1794,11 @@
             <a class="anchor" href="#item-block_entries">block_entries</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn block_entries(self: W, entries0: Doc[], prev_end0: u64) -&#62; WEntries!FmtError</code></pre>
+          <pre class="signature"><code>fn block_entries(
+    self: W,
+    entries0: Doc[],
+    prev_end0: u64,
+) -&#62; WEntries!FmtError</code></pre>
 
           <div class="doc"><p>A loop rather than recursion: the depth would otherwise be one frame per statement, and AIPL frames are large enough (structs by value, plus a stack slot per composite temporary) that a big function body exhausts the native stack. The same reasoning applies to <code>program_items</code>.</p></div>
 

@@ -159,7 +159,11 @@
             <a class="anchor" href="#item-program_sources">program_sources</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn program_sources(self: LoadedFile[], uses: ConstantUse[], keyword_uses: FunctionUse[]) -&#62; ProgramSource[]</code></pre>
+          <pre class="signature"><code>pub fn program_sources(
+    self: LoadedFile[],
+    uses: ConstantUse[],
+    keyword_uses: FunctionUse[],
+) -&#62; ProgramSource[]</code></pre>
 
           <div class="doc"><p>The sources of <code>self</code>, in the order of the files, <code>uses</code> says where each constant was used and <code>keyword_uses</code> where each keyword argument was written.</p></div>
 
@@ -196,7 +200,12 @@
             <a class="anchor" href="#item-source_of">source_of</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn source_of(self: LoadedFile, root_id: i64, uses: ConstantUse[], keyword_uses: FunctionUse[]) -&#62; ProgramSource</code></pre>
+          <pre class="signature"><code>fn source_of(
+    self: LoadedFile,
+    root_id: i64,
+    uses: ConstantUse[],
+    keyword_uses: FunctionUse[],
+) -&#62; ProgramSource</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 

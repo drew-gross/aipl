@@ -102,12 +102,18 @@ impl std::error::Error for Error {}
 /// Existing files in `out` are overwritten; nothing else is removed, so
 /// generating into a directory that holds an older site leaves that site's
 /// stale pages behind. Point it at a directory of its own.
+///
+/// `layout` is the formatter, handed a piece of AIPL source and a line width and
+/// answering the source laid out to that width, or `None` when it cannot. It is
+/// how a long function signature is broken over lines (see [`signature_text`]);
+/// this crate has no formatter of its own.
 pub fn write_site(
     index: &Index,
     guide: &[Chapter],
     root: &Path,
     project: &str,
     out: &Path,
+    layout: Layout<'_>,
 ) -> Result<(), Error> {
     std::fs::create_dir_all(out).map_err(|err| Error::Io {
         path: out.to_path_buf(),
@@ -127,7 +133,7 @@ pub fn write_site(
     let mut symbol_count = 0usize;
     for file in index.files() {
         let slug = &slugs[&file.path];
-        let page = FilePage::build(file, root, project, slug);
+        let page = FilePage::build(file, root, project, slug, layout);
         symbol_count += file.symbols.len();
         let summary = summary_html(file.module_doc.as_deref().unwrap_or_default());
         listings.push(FileListing {
@@ -360,7 +366,13 @@ fn slot_rows(slots: &[aipl_index::Slot]) -> Vec<SlotRow> {
 }
 
 impl FilePage {
-    fn build(file: &FileIndex, root: &Path, project: &str, slug: &str) -> FilePage {
+    fn build(
+        file: &FileIndex,
+        root: &Path,
+        project: &str,
+        slug: &str,
+        layout: Layout<'_>,
+    ) -> FilePage {
         let display = display_path(&file.path, root);
         let module_doc = file.module_doc.as_deref().unwrap_or_default();
         let mut symbols: Vec<SymbolSection> = Vec::new();
@@ -388,7 +400,7 @@ impl FilePage {
                 kind: kind_label(sym.kind),
                 kind_class: kind_class(sym.kind),
                 is_pub: sym.is_pub,
-                detail: sym.detail.clone(),
+                detail: signature_text(&sym.detail, sym.kind, layout),
                 doc: doc_html(doc),
                 has_doc: !doc.trim().is_empty(),
                 cases: Vec::new(),
@@ -423,6 +435,26 @@ impl FilePage {
             })
             .collect()
     }
+}
+
+/// A formatter: AIPL source and a line width in, the source laid out to that width out.
+pub type Layout<'a> = &'a dyn Fn(&str, usize) -> Option<String>;
+
+/// How many characters of a signature one line of a page holds before the box
+/// around it scrolls sideways.
+const SIGNATURE_WIDTH: usize = 76;
+
+/// A declaration's signature as a page shows it. A function's that is wider than
+/// a line is laid out by the formatter, one parameter to a line; everything else,
+/// and a signature the formatter cannot lay out, is shown as the index has it.
+fn signature_text(detail: &str, kind: SymbolKind, layout: Layout<'_>) -> String {
+    if kind != SymbolKind::Function || detail.chars().count() <= SIGNATURE_WIDTH {
+        return detail.to_string();
+    }
+    // The formatter lays out a declaration, and a function is one only with a body.
+    layout(&format!("{detail} {{}}"), SIGNATURE_WIDTH)
+        .and_then(|laid| laid.trim_end().strip_suffix(" {}").map(str::to_string))
+        .unwrap_or_else(|| detail.to_string())
 }
 
 fn kind_label(kind: SymbolKind) -> &'static str {
@@ -1137,6 +1169,11 @@ fn escape(text: &str) -> String {
 mod tests {
     use super::*;
 
+    /// The real formatter, as `aipl docs` hands it in.
+    fn layout(src: &str, width: usize) -> Option<String> {
+        aipl_codegen::format_source(src, width).ok()
+    }
+
     const SRC: &str = r#"# Shapes, and the areas of them.
 #
 # A second paragraph, which is on the file's page but not in the one-line
@@ -1187,7 +1224,7 @@ fn private_helper() -> i64 { 1 }
             .add(src_dir.join("shapes.aipl"), SRC)
             .expect("indexes");
         let out = dir.path().join("out");
-        write_site(&index, &[], dir.path(), "demo", &out).expect("writes");
+        write_site(&index, &[], dir.path(), "demo", &out, &layout).expect("writes");
         (dir, out)
     }
 
@@ -1246,6 +1283,50 @@ fn private_helper() -> i64 { 1 }
         assert!(page.contains("variant Shape"));
         // A case is listed under its variant rather than as a section of its own.
         assert!(page.contains("Circle(r: i64)"));
+    }
+
+    /// A function signature wider than a line is laid out over lines, one parameter
+    /// each, so the page does not scroll sideways; a short one stays on one line.
+    #[test]
+    fn a_long_signature_is_broken_over_lines() {
+        aipl_codegen::install_parser_hooks();
+        let dir = tempdir::Dir::new("aipl-docs-long");
+        let src = "pub fn joined<T: any, U: any>(self: T[], f: (T) -> U, sep: str = \", \", final_sep: str = \" and \") !prints -> str { \"\" }\n\npub fn short(a: i64) -> i64 { a }\n";
+        std::fs::write(dir.path().join("p.aipl"), src).expect("write");
+        let mut index = Index::new();
+        index.add(dir.path().join("p.aipl"), src).expect("indexes");
+        let out = dir.path().join("out");
+        write_site(&index, &[], dir.path(), "demo", &out, &layout).expect("writes");
+        let page = read(&out, "p.html");
+        assert!(
+            page.contains(concat!(
+                "pub fn joined&#60;T: any, U: any&#62;(\n",
+                "    self: T[],\n",
+                "    f: (T) -&#62; U,\n",
+                "    sep: str = &#34;, &#34;,\n",
+                "    final_sep: str = &#34; and &#34;,\n",
+                ") !prints -&#62; str</code>",
+            )),
+            "{page}"
+        );
+        assert!(
+            page.contains("pub fn short(a: i64) -&#62; i64</code>"),
+            "{page}"
+        );
+    }
+
+    /// A signature the formatter cannot lay out is shown as the index has it,
+    /// rather than losing the page or its signature.
+    #[test]
+    fn a_signature_the_formatter_declines_is_shown_unbroken() {
+        let wide =
+            "pub fn wide(a_long_parameter_name: i64, another_long_parameter_name: i64) -> i64";
+        assert_eq!(
+            signature_text(wide, SymbolKind::Function, &|_, _| None),
+            wide
+        );
+        // Only a function is laid out: a constant's value is its own text.
+        assert_eq!(signature_text(wide, SymbolKind::Constant, &layout), wide);
     }
 
     /// A case's own `# ..` lines are rendered under it, the same way a
@@ -1337,7 +1418,7 @@ fn private_helper() -> i64 { 1 }
             .add(dir.path().join("p.aipl"), "pub fn f() -> i64 { 1 }\n")
             .expect("indexes");
         let out = dir.path().join("out");
-        write_site(&index, &[], dir.path(), "demo", &out).expect("writes");
+        write_site(&index, &[], dir.path(), "demo", &out, &layout).expect("writes");
         let page = read(&out, "p.html");
         assert!(page.contains(">Public<"), "{page}");
         assert!(!page.contains(">Private<"), "{page}");
@@ -1386,7 +1467,7 @@ fn private_helper() -> i64 { 1 }
         let mut index = Index::new();
         index.add(dir.path().join("p.aipl"), src).expect("indexes");
         let out = dir.path().join("out");
-        write_site(&index, &[], dir.path(), "demo", &out).expect("writes");
+        write_site(&index, &[], dir.path(), "demo", &out, &layout).expect("writes");
         // The block is adjacent to the declaration, so it documents it.
         let page = read(&out, "p.html");
         assert!(page.contains("<p>Just this one.</p>"), "{page}");
@@ -1553,7 +1634,7 @@ fn private_helper() -> i64 { 1 }
     fn an_empty_index_still_writes_a_site() {
         let dir = tempdir::Dir::new("aipl-docs-empty");
         let out = dir.path().join("out");
-        write_site(&Index::new(), &[], dir.path(), "nothing", &out).expect("writes");
+        write_site(&Index::new(), &[], dir.path(), "nothing", &out, &layout).expect("writes");
         assert!(read(&out, "index.html").contains("No <code>.aipl</code> files found."));
         assert!(out.join("style.css").is_file());
     }
@@ -1765,7 +1846,7 @@ fn private_helper() -> i64 { 1 }
             },
         ];
         let out = dir.path().join("out");
-        write_site(&index, &guide, dir.path(), "demo", &out).expect("writes");
+        write_site(&index, &guide, dir.path(), "demo", &out, &layout).expect("writes");
         (dir, out)
     }
 

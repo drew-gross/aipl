@@ -194,7 +194,11 @@
             <a class="anchor" href="#item-resolve_body">resolve_body</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn resolve_body(name: str, body: ParsedBody, return_ty: SuperType?) -&#62; Expr!ParseError</code></pre>
+          <pre class="signature"><code>pub fn resolve_body(
+    name: str,
+    body: ParsedBody,
+    return_ty: SuperType?,
+) -&#62; Expr!ParseError</code></pre>
 
           <div class="doc"><p>The body, with the struct-literal shorthand resolved. What it builds is exactly the <code>EConstruct</code> the long form parses to, so nothing downstream of the parser sees the sugar at all.</p></div>
 
@@ -216,7 +220,11 @@
             <a class="anchor" href="#item-construct_ty_name">construct_ty_name</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn construct_ty_name(name: str, return_ty: SuperType?, span: Span) -&#62; str!ParseError</code></pre>
+          <pre class="signature"><code>fn construct_ty_name(
+    name: str,
+    return_ty: SuperType?,
+    span: Span,
+) -&#62; str!ParseError</code></pre>
 
           <div class="doc"><p>The shorthand names no type, so the return type has to. A generic return (<code>-&gt; Pair&lt;i64&gt;</code>) contributes its base name and infers its arguments, exactly as writing <code>Pair { .. }</code> would.</p></div>
 

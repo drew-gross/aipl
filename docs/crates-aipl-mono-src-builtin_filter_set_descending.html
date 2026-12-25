@@ -25,7 +25,10 @@
             <a class="anchor" href="#item-filter_set_descending">filter_set_descending</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn filter_set_descending&#60;T: any&#62;(self: #&#62;{T}, pred: (T) -&#62; bool) -&#62; #&#62;{T}</code></pre>
+          <pre class="signature"><code>pub fn filter_set_descending&#60;T: any&#62;(
+    self: #&#62;{T},
+    pred: (T) -&#62; bool,
+) -&#62; #&#62;{T}</code></pre>
 
           <div class="doc"><p>The form of <code>filter</code> for a descending set receiver. The checker types a call of <code>filter</code> and emits this builtin for it, so no file names it but this one's own tests.</p></div>
 

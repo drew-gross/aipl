@@ -42,7 +42,10 @@
             <a class="anchor" href="#item-operator_problems">operator_problems</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn operator_problems(body: Expr, bound: #{str: str?}) -&#62; OperatorProblem[]</code></pre>
+          <pre class="signature"><code>pub fn operator_problems(
+    body: Expr,
+    bound: #{str: str?},
+) -&#62; OperatorProblem[]</code></pre>
 
           <div class="doc"><p>Every problem in <code>body</code>, outermost and leftmost first. <code>bound</code> has every name the file can use, each with the operator builtin it stands for when it stands for one.</p></div>
 

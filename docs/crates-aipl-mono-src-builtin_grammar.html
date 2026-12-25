@@ -627,7 +627,10 @@
             <a class="anchor" href="#item-link">link</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn link&#60;K: variant, A: any&#62;(g: Grammar&#60;K, A&#62;) -&#62; LinkedGrammar&#60;K, A&#62;!ParseError</code></pre>
+          <pre class="signature"><code>pub fn link&#60;K: variant, A: any&#62;(g: Grammar&#60;K, A&#62;) -&#62; LinkedGrammar&#60;
+    K,
+    A
+&#62;!ParseError</code></pre>
 
           <div class="doc"><p><code>g</code> with every rule reference resolved: each <code>Named(name)</code> rewritten to the <code>NamedIdx(index)</code> of the production it names, so the driver resolves a reference by indexing rather than by comparing strings. Fails when a reference names no production, or when two productions share a name.</p><p>Idempotent — a <code>NamedIdx</code> passes through — so a grammar may be linked once and reused, or handed to <code>parse</code> unlinked and linked per call.</p></div>
 
@@ -739,7 +742,9 @@
             <a class="anchor" href="#item-link_rule">link_rule</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn link_rule&#60;K: variant&#62;(r: Rule&#60;K&#62;, names: str[], base: u64) -&#62; LinkedRule&#60;K&#62;!ParseError</code></pre>
+          <pre class="signature"><code>fn link_rule&#60;K: variant&#62;(r: Rule&#60;K&#62;, names: str[], base: u64) -&#62; LinkedRule&#60;
+    K
+&#62;!ParseError</code></pre>
 
           <div class="doc"><p>One rule with every <code>Named(n)</code> in it rewritten to <code>NamedIdx(i)</code> and every bracketed repetition given its entry in the grammar's <code>groups</code> table. Fails when a reference names no production — the error a grammar author most wants caught before a parse rather than during one.</p></div>
 
@@ -787,7 +792,9 @@
             <a class="anchor" href="#item-link_opt">link_opt</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn link_opt&#60;K: variant&#62;(r: Rule&#60;K&#62;?, names: str[], base: u64) -&#62; LinkedRule&#60;K&#62;?!ParseError</code></pre>
+          <pre class="signature"><code>fn link_opt&#60;K: variant&#62;(r: Rule&#60;K&#62;?, names: str[], base: u64) -&#62; LinkedRule&#60;
+    K
+&#62;?!ParseError</code></pre>
 
           <div class="doc"><p>A <code>Many</code>'s separator, linked — <code>none</code> stays <code>none</code>. Its own function because <code>?</code> cannot reach inside an optional.</p></div>
 
@@ -802,7 +809,11 @@
             <a class="anchor" href="#item-link_rules">link_rules</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn link_rules&#60;K: variant&#62;(rs: Rule&#60;K&#62;[], names: str[], base: u64) -&#62; LinkedRule&#60;K&#62;[]!ParseError</code></pre>
+          <pre class="signature"><code>fn link_rules&#60;K: variant&#62;(
+    rs: Rule&#60;K&#62;[],
+    names: str[],
+    base: u64,
+) -&#62; LinkedRule&#60;K&#62;[]!ParseError</code></pre>
 
           <div class="doc"><p>Each rule in <code>rs</code>, linked.</p></div>
 

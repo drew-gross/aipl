@@ -27,7 +27,11 @@
             <a class="anchor" href="#item-render">render</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn render&#60;T: any&#62;(self: T, digits?: u64 = none, significant?: u64 = none) -&#62; str</code></pre>
+          <pre class="signature"><code>pub fn render&#60;T: any&#62;(
+    self: T,
+    digits?: u64 = none,
+    significant?: u64 = none,
+) -&#62; str</code></pre>
 
           <div class="doc"><p>The float <code>self</code> as text. With no options that is <code>to_str(self)</code>: the shortest decimal that reads back as the same value.</p></div>
 

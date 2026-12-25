@@ -27,7 +27,11 @@
             <a class="anchor" href="#item-written_names">written_names</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn written_names(tokens: Span[], src: str, bare_is_case: bool) -&#62; WrittenNames</code></pre>
+          <pre class="signature"><code>pub fn written_names(
+    tokens: Span[],
+    src: str,
+    bare_is_case: bool,
+) -&#62; WrittenNames</code></pre>
 
           <div class="doc"><p>The names <code>tokens</code> spell. A name followed by <code>(</code> or written after a <code>.</code> is a case, and one followed by <code>{</code> opens a struct pattern, whose own name is a type. Any other name is a binder unless it spells a case (<code>none</code>, or capitalised).</p></div>
 

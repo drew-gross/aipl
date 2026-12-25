@@ -27,7 +27,12 @@
             <a class="anchor" href="#item-load_program">load_program</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn load_program(roots: Pending[], root: str, project_root: str?, builtin_dir: str) !read_files -&#62; LoadedProgram!Diagnostic[]</code></pre>
+          <pre class="signature"><code>pub fn load_program(
+    roots: Pending[],
+    root: str,
+    project_root: str?,
+    builtin_dir: str,
+) !read_files -&#62; LoadedProgram!Diagnostic[]</code></pre>
 
           <div class="doc"><p>The program <code>roots</code> start, <code>root</code> being the file whose items keep their names. Every file keeps its test code, a builtin's apart: a program is checked whole, tests included, and what is not reached from where it runs is left out after that.</p></div>
 
@@ -42,7 +47,13 @@
             <a class="anchor" href="#item-load_expanded_program">load_expanded_program</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn load_expanded_program(roots: Pending[], root: str, project_root: str?, builtin_dir: str, signatures: str) !read_files -&#62; LoadedProgram!Diagnostic[]</code></pre>
+          <pre class="signature"><code>pub fn load_expanded_program(
+    roots: Pending[],
+    root: str,
+    project_root: str?,
+    builtin_dir: str,
+    signatures: str,
+) !read_files -&#62; LoadedProgram!Diagnostic[]</code></pre>
 
           <div class="doc"><p><code>load_program</code>, and then every call's keyword arguments made positional and every omitted keyword parameter filled from its default; <code>signatures</code> is the text declaring the builtins that are not written in AIPL. A misuse of one is a problem in the file the call is written in.</p></div>
 
@@ -133,7 +144,13 @@
             <a class="anchor" href="#item-loaded">loaded</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn loaded(roots: Pending[], root: str, project_root: str?, builtin_dir: str, signatures: str?) !read_files -&#62; LoadedProgram!Diagnostic[]</code></pre>
+          <pre class="signature"><code>fn loaded(
+    roots: Pending[],
+    root: str,
+    project_root: str?,
+    builtin_dir: str,
+    signatures: str?,
+) !read_files -&#62; LoadedProgram!Diagnostic[]</code></pre>
 
           <div class="doc"><p>The program <code>roots</code> start with its files loaded, constants substituted and refinements expanded, its spreads written out and, when <code>signatures</code> is given, its keyword arguments made positional.</p></div>
 
@@ -238,7 +255,10 @@
             <a class="anchor" href="#item-spliced_items">spliced_items</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn spliced_items(self: DeclaredItem[], values: #{str: Expr}) -&#62; DeclaredItem[]</code></pre>
+          <pre class="signature"><code>fn spliced_items(
+    self: DeclaredItem[],
+    values: #{str: Expr},
+) -&#62; DeclaredItem[]</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -283,7 +303,11 @@
             <a class="anchor" href="#item-constant_use">constant_use</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn constant_use(self: Expr, holder: str, values: #{str: Expr}) -&#62; ConstantUse?</code></pre>
+          <pre class="signature"><code>fn constant_use(
+    self: Expr,
+    holder: str,
+    values: #{str: Expr},
+) -&#62; ConstantUse?</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 

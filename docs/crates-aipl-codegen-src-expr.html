@@ -945,7 +945,10 @@
             <a class="anchor" href="#item-mapped">mapped</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn mapped(kind: ExprKind without X, f: (Expr) -&#62; Expr without X throughout) -&#62; ExprKind without X throughout</code></pre>
+          <pre class="signature"><code>pub fn mapped(
+    kind: ExprKind without X,
+    f: (Expr) -&#62; Expr without X throughout,
+) -&#62; ExprKind without X throughout</code></pre>
 
           <div class="doc"><p><code>kind</code> with <code>f</code> applied to each of its direct sub-expressions, and nothing else changed: not the names, types and patterns it carries, and not the sub-expressions' own children — a pass that wants to reach those recurses through <code>f</code>. The sub-expressions are the same ones Rust's <code>each_subexpr</code> walks: a <code>Shim</code>'s bindings name functions and a pattern binds names, so only a shim's body and an arm's body nest expressions.</p><p>What <code>f</code> leaves out of every expression it returns, the result leaves out: a case <code>kind</code> is not, <code>f</code> keeps out of the parts, and the parts are all there is to a node. So a pass that has dealt with some cases at the node itself gets a node with none of them in it.</p></div>
 
@@ -990,7 +993,10 @@
             <a class="anchor" href="#item-mapped_values">mapped_values</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn mapped_values(self: #{str: KeywordArgument}, f: (Expr) -&#62; Expr) -&#62; #{str: KeywordArgument}</code></pre>
+          <pre class="signature"><code>pub fn mapped_values(
+    self: #{str: KeywordArgument},
+    f: (Expr) -&#62; Expr,
+) -&#62; #{str: KeywordArgument}</code></pre>
 
           <div class="doc"><p><code>self</code> with <code>f</code> applied to each keyword's value, and nothing else changed.</p></div>
 
@@ -1342,7 +1348,14 @@
             <a class="anchor" href="#item-show_call">show_call</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn show_call(name: str, args: Expr[], kwargs: #{str: KeywordArgument}, method_style: bool, is_template: bool, written: str) -&#62; str</code></pre>
+          <pre class="signature"><code>fn show_call(
+    name: str,
+    args: Expr[],
+    kwargs: #{str: KeywordArgument},
+    method_style: bool,
+    is_template: bool,
+    written: str,
+) -&#62; str</code></pre>
 
           <div class="doc"><p>A call, in the spelling its <code>method_style</code> flag says was written, with the type arguments <code>written</code> after the name (<code>::&lt;i64&gt;</code>, or nothing).</p></div>
 
@@ -1537,7 +1550,10 @@
             <a class="anchor" href="#item-with_values">with_values</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn with_values(self: #{str: KeywordArgument}, values: Expr[]) -&#62; #{str: KeywordArgument}</code></pre>
+          <pre class="signature"><code>fn with_values(
+    self: #{str: KeywordArgument},
+    values: Expr[],
+) -&#62; #{str: KeywordArgument}</code></pre>
 
           <div class="doc"><p><code>self</code> with each keyword's value replaced by the next of <code>values</code>, in the order <code>values()</code> gives them: the inverse of <code>kwargs.values()$value</code>.</p></div>
 

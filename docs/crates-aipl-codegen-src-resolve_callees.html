@@ -42,7 +42,10 @@
             <a class="anchor" href="#item-resolve_callees">resolve_callees</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn resolve_callees(self: Program, implemented: bool = false) -&#62; ResolvedProgram</code></pre>
+          <pre class="signature"><code>pub fn resolve_callees(
+    self: Program,
+    implemented: bool = false,
+) -&#62; ResolvedProgram</code></pre>
 
           <div class="doc"><p><code>self</code> with the <code>callee</code> of each call in it decided. With <code>implemented</code>, an imported builtin is the builtin that runs it: an operator's step or compound form is the plain operator, which is what a reader with no row for the flavor (the Rust side) needs.</p></div>
 
@@ -102,7 +105,10 @@
             <a class="anchor" href="#item-imported_callees">imported_callees</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn imported_callees(self: Item[], implemented: bool = false) -&#62; #{str: Callee}</code></pre>
+          <pre class="signature"><code>pub fn imported_callees(
+    self: Item[],
+    implemented: bool = false,
+) -&#62; #{str: Callee}</code></pre>
 
           <div class="doc"><p>What each import from a builtins library brings, by the name the file calls it.</p></div>
 
@@ -274,7 +280,10 @@
             <a class="anchor" href="#item-imported_pair">imported_pair</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn imported_pair(self: AliasableEntry, library: str, implemented: bool) -&#62; (str, Callee)?</code></pre>
+          <pre class="signature"><code>fn imported_pair(self: AliasableEntry, library: str, implemented: bool) -&#62; (
+    str,
+    Callee
+)?</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -379,7 +388,10 @@
             <a class="anchor" href="#item-resolved_function">resolved_function</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn resolved_function(self: Function, imported: #{str: Callee}) -&#62; ResolvedFunction</code></pre>
+          <pre class="signature"><code>fn resolved_function(
+    self: Function,
+    imported: #{str: Callee},
+) -&#62; ResolvedFunction</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -409,7 +421,10 @@
             <a class="anchor" href="#item-resolved_field">resolved_field</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn resolved_field(self: FieldDecl, imported: #{str: Callee}) -&#62; ResolvedFieldDecl</code></pre>
+          <pre class="signature"><code>fn resolved_field(
+    self: FieldDecl,
+    imported: #{str: Callee},
+) -&#62; ResolvedFieldDecl</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -424,7 +439,10 @@
             <a class="anchor" href="#item-resolved_case">resolved_case</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn resolved_case(self: VariantCase, imported: #{str: Callee}) -&#62; ResolvedVariantCase</code></pre>
+          <pre class="signature"><code>fn resolved_case(
+    self: VariantCase,
+    imported: #{str: Callee},
+) -&#62; ResolvedVariantCase</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -439,7 +457,10 @@
             <a class="anchor" href="#item-resolved_slot">resolved_slot</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn resolved_slot(self: CaseParam, imported: #{str: Callee}) -&#62; ResolvedCaseParam</code></pre>
+          <pre class="signature"><code>fn resolved_slot(
+    self: CaseParam,
+    imported: #{str: Callee},
+) -&#62; ResolvedCaseParam</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -489,7 +510,11 @@
             <a class="anchor" href="#item-resolved">resolved</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn resolved(self: Expr, imported: #{str: Callee}, locals: #{str}) -&#62; ResolvedExpr</code></pre>
+          <pre class="signature"><code>fn resolved(
+    self: Expr,
+    imported: #{str: Callee},
+    locals: #{str},
+) -&#62; ResolvedExpr</code></pre>
 
           <div class="doc"><p><code>self</code> with every call resolved.</p></div>
 
@@ -524,7 +549,11 @@
             <a class="anchor" href="#item-resolved_kind">resolved_kind</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: #{str}) -&#62; ResolvedKind</code></pre>
+          <pre class="signature"><code>fn resolved_kind(
+    self: ExprKind,
+    imported: #{str: Callee},
+    locals: #{str},
+) -&#62; ResolvedKind</code></pre>
 
           <div class="doc"><p><code>self</code> with every call under it resolved. A name is hidden by the binders in scope, which a construct that binds adds for the part it binds over.</p></div>
 
@@ -599,7 +628,11 @@
             <a class="anchor" href="#item-resolved_init">resolved_init</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn resolved_init(self: FieldInit, imported: #{str: Callee}, locals: #{str}) -&#62; ResolvedFieldInit</code></pre>
+          <pre class="signature"><code>fn resolved_init(
+    self: FieldInit,
+    imported: #{str: Callee},
+    locals: #{str},
+) -&#62; ResolvedFieldInit</code></pre>
 
           <div class="doc"><p><code>self</code> with its value resolved.</p></div>
 
@@ -614,7 +647,11 @@
             <a class="anchor" href="#item-resolved_keywords">resolved_keywords</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn resolved_keywords(self: #{str: KeywordArgument}, imported: #{str: Callee}, locals: #{str}) -&#62; #{str: ResolvedKeyword}</code></pre>
+          <pre class="signature"><code>fn resolved_keywords(
+    self: #{str: KeywordArgument},
+    imported: #{str: Callee},
+    locals: #{str},
+) -&#62; #{str: ResolvedKeyword}</code></pre>
 
           <div class="doc"><p><code>self</code> with each keyword's value resolved.</p></div>
 
@@ -629,7 +666,11 @@
             <a class="anchor" href="#item-resolved_arm">resolved_arm</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn resolved_arm(self: MatchArm, imported: #{str: Callee}, locals: #{str}) -&#62; ResolvedMatchArm</code></pre>
+          <pre class="signature"><code>fn resolved_arm(
+    self: MatchArm,
+    imported: #{str: Callee},
+    locals: #{str},
+) -&#62; ResolvedMatchArm</code></pre>
 
           <div class="doc"><p><code>self</code> with its body resolved where the names its pattern binds are in scope.</p></div>
 

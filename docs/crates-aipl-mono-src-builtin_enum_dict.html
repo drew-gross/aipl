@@ -27,7 +27,10 @@
             <a class="anchor" href="#item-enum_dict">enum_dict</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn enum_dict&#60;K: variant, V: any&#62;(cases: K[], f: (K) -&#62; V) -&#62; EnumDict&#60;K, V&#62;</code></pre>
+          <pre class="signature"><code>pub fn enum_dict&#60;K: variant, V: any&#62;(cases: K[], f: (K) -&#62; V) -&#62; EnumDict&#60;
+    K,
+    V
+&#62;</code></pre>
 
           <div class="doc"><p>The dict of <code>f</code> over <code>cases</code>, kept in the order the variant declares them, so a key's place is its ordinal.</p></div>
 

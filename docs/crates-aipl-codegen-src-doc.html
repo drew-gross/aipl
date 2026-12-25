@@ -226,7 +226,14 @@
             <a class="anchor" href="#item-group_flat">group_flat</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn group_flat(forced: bool, width: u64, col: u64, sp: u64, inner: Doc, rest: Work) -&#62; bool</code></pre>
+          <pre class="signature"><code>fn group_flat(
+    forced: bool,
+    width: u64,
+    col: u64,
+    sp: u64,
+    inner: Doc,
+    rest: Work,
+) -&#62; bool</code></pre>
 
           <div class="doc"><p>Decide a group's mode: forced groups always break; otherwise the group is flat exactly when its content — laid out flat, followed by the rest of the line — fits in the remaining width. The remaining width is an <em>unsigned</em> subtraction, so a line already past the limit floors at 0 rather than going negative — the same thing the Rust printer gets from <code>usize::saturating_sub</code>.</p></div>
 

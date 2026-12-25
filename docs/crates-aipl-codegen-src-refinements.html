@@ -87,7 +87,10 @@
             <a class="anchor" href="#item-map_types">map_types</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn map_types(self: DeclaredItem, f: (SuperType) -&#62; SuperType) -&#62; DeclaredItem</code></pre>
+          <pre class="signature"><code>pub fn map_types(
+    self: DeclaredItem,
+    f: (SuperType) -&#62; SuperType,
+) -&#62; DeclaredItem</code></pre>
 
           <div class="doc"><p><code>self</code> with <code>f</code> applied to every type it writes, in the order <code>types</code> reads them.</p></div>
 
@@ -124,7 +127,11 @@
             <a class="anchor" href="#item-expanded">expanded</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn expanded(self: SuperType, decls: #{str: RefinementDecl}, stack: str[]) -&#62; SuperType!RefinementFault</code></pre>
+          <pre class="signature"><code>fn expanded(
+    self: SuperType,
+    decls: #{str: RefinementDecl},
+    stack: str[],
+) -&#62; SuperType!RefinementFault</code></pre>
 
           <div class="doc"><p><code>self</code> with every refinement in it replaced, recursively. <code>stack</code> holds the refinements being expanded, which is how a cycle is told from a chain.</p></div>
 
@@ -139,7 +146,12 @@
             <a class="anchor" href="#item-pair_expanded">pair_expanded</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn pair_expanded(first: SuperType, second: SuperType, decls: #{str: RefinementDecl}, stack: str[]) -&#62; (SuperType, SuperType)!RefinementFault</code></pre>
+          <pre class="signature"><code>fn pair_expanded(
+    first: SuperType,
+    second: SuperType,
+    decls: #{str: RefinementDecl},
+    stack: str[],
+) -&#62; (SuperType, SuperType)!RefinementFault</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -154,7 +166,14 @@
             <a class="anchor" href="#item-fn_expanded">fn_expanded</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn fn_expanded(params: SuperType[], returned: SuperType, effects: str[], mutating: bool, decls: #{str: RefinementDecl}, stack: str[]) -&#62; SuperType!RefinementFault</code></pre>
+          <pre class="signature"><code>fn fn_expanded(
+    params: SuperType[],
+    returned: SuperType,
+    effects: str[],
+    mutating: bool,
+    decls: #{str: RefinementDecl},
+    stack: str[],
+) -&#62; SuperType!RefinementFault</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -169,7 +188,13 @@
             <a class="anchor" href="#item-generic_use">generic_use</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn generic_use(self: SuperType, name: str, args: SuperType[], decls: #{str: RefinementDecl}, stack: str[]) -&#62; SuperType!RefinementFault</code></pre>
+          <pre class="signature"><code>fn generic_use(
+    self: SuperType,
+    name: str,
+    args: SuperType[],
+    decls: #{str: RefinementDecl},
+    stack: str[],
+) -&#62; SuperType!RefinementFault</code></pre>
 
           <div class="doc"><p><code>self</code>, the type <code>Generic(name, args)</code>, expanded: its arguments first, then itself when <code>name</code> is a refinement.</p></div>
 
@@ -184,7 +209,13 @@
             <a class="anchor" href="#item-refinement_use">refinement_use</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn refinement_use(self: SuperType, name: str, args: SuperType[], decls: #{str: RefinementDecl}, stack: str[]) -&#62; SuperType!RefinementFault</code></pre>
+          <pre class="signature"><code>fn refinement_use(
+    self: SuperType,
+    name: str,
+    args: SuperType[],
+    decls: #{str: RefinementDecl},
+    stack: str[],
+) -&#62; SuperType!RefinementFault</code></pre>
 
           <div class="doc"><p><code>self</code>, a mention of <code>name</code> given <code>args</code>, replaced by the target of the refinement of that name, if it is one.</p></div>
 
@@ -259,7 +290,10 @@
             <a class="anchor" href="#item-target_fault">target_fault</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn target_fault(self: ExpandedRefinement, cases: #{str: str[]}) -&#62; RefinementFault?</code></pre>
+          <pre class="signature"><code>fn target_fault(
+    self: ExpandedRefinement,
+    cases: #{str: str[]},
+) -&#62; RefinementFault?</code></pre>
 
           <div class="doc"><p>What is wrong with the target of <code>self</code>, a refinement that has been expanded, when anything is. <code>cases</code> has the case names of each variant, by name. A target is its base less some exclusions, the outermost first.</p></div>
 
@@ -349,7 +383,10 @@
             <a class="anchor" href="#item-with_signature_types">with_signature_types</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn with_signature_types(self: DeclaredItem, f: (SuperType) -&#62; SuperType) -&#62; DeclaredItem</code></pre>
+          <pre class="signature"><code>fn with_signature_types(
+    self: DeclaredItem,
+    f: (SuperType) -&#62; SuperType,
+) -&#62; DeclaredItem</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 

@@ -739,7 +739,12 @@
             <a class="anchor" href="#item-suffix_by_shape">suffix_by_shape</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn suffix_by_shape(src: str, node: Parts, kids: Ast[], sp: Span) -&#62; Ast!ParseError</code></pre>
+          <pre class="signature"><code>fn suffix_by_shape(
+    src: str,
+    node: Parts,
+    kids: Ast[],
+    sp: Span,
+) -&#62; Ast!ParseError</code></pre>
 
           <div class="doc"><p>The suffix forms that carry no token of their own to tell them apart: <code>?</code>, a field, <code>.name(args)</code> and the bracket forms, by the shape of the positions.</p></div>
 
@@ -754,7 +759,12 @@
             <a class="anchor" href="#item-map_step">map_step</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn map_step(src: str, node: Parts, kids: Ast[], sp: Span) -&#62; Suffix!ParseError</code></pre>
+          <pre class="signature"><code>fn map_step(
+    src: str,
+    node: Parts,
+    kids: Ast[],
+    sp: Span,
+) -&#62; Suffix!ParseError</code></pre>
 
           <div class="doc"><p><code>$name</code>, <code>$0</code> and <code>$name(args)</code> — the three member forms, each mapped over the receiver. The shapes are the <code>.</code> forms', so the slots say which one matched.</p></div>
 
@@ -874,7 +884,12 @@
             <a class="anchor" href="#item-shim_expr">shim_expr</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn shim_expr(src: str, node: Parts, kids: Ast[], sp: Span) -&#62; Expr!ParseError</code></pre>
+          <pre class="signature"><code>fn shim_expr(
+    src: str,
+    node: Parts,
+    kids: Ast[],
+    sp: Span,
+) -&#62; Expr!ParseError</code></pre>
 
           <div class="doc"><p><code>shim &lt;effect&gt; { op = f, .. } { body }</code>. Spanned over <code>shim &lt;effect&gt;</code> rather than over the whole form: the body's span is empty when it ends in a <code>;</code>.</p></div>
 
@@ -934,7 +949,12 @@
             <a class="anchor" href="#item-provider_shim_expr">provider_shim_expr</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn provider_shim_expr(src: str, node: Parts, kids: Ast[], sp: Span) -&#62; Expr!ParseError</code></pre>
+          <pre class="signature"><code>fn provider_shim_expr(
+    src: str,
+    node: Parts,
+    kids: Ast[],
+    sp: Span,
+) -&#62; Expr!ParseError</code></pre>
 
           <div class="doc"><p><code>shim &lt;effect&gt; &lt;provider&gt;(args) { body }</code>, lowered to the shim it stands for.</p><p>A provider is a named way to fill in every operation of an effect, for effects whose operations need state that a function cannot hold. <code>random</code> is the one: it is the block form below over the provider the name calls —</p><p>The parse keeps it as written (<code>ProviderShim</code>), so the lints see the provider the author named; <code>desugar.aipl</code> lowers it —</p><pre><code>shim random seeded_with_int(n) { body }
   =&gt; shim random { random_u64 = __random_next } { &lt;RandomSeed&gt;(n); body }
@@ -953,7 +973,12 @@ shim random seeded_with_clock() { body }
             <a class="anchor" href="#item-provider_block_shim_expr">provider_block_shim_expr</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn provider_block_shim_expr(src: str, node: Parts, kids: Ast[], sp: Span) -&#62; Expr!ParseError</code></pre>
+          <pre class="signature"><code>fn provider_block_shim_expr(
+    src: str,
+    node: Parts,
+    kids: Ast[],
+    sp: Span,
+) -&#62; Expr!ParseError</code></pre>
 
           <div class="doc"><p><code>shim random { provider } { body }</code>: the first block is any expression of type <code>RandomProvider</code>, so which provider to use can be decided at run time. It is the provider <code>seeded_with_provider</code>, applied to that expression: <code>desugar.aipl</code> lowers it like the other providers.</p></div>
 
@@ -1148,7 +1173,14 @@ shim random seeded_with_clock() { body }
             <a class="anchor" href="#item-kw_arg">kw_arg</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn kw_arg(src: str, kids: Ast[], name: Slot, value: Slot, implicit_some: bool, sp: Span) -&#62; Ast!ParseError</code></pre>
+          <pre class="signature"><code>fn kw_arg(
+    src: str,
+    kids: Ast[],
+    name: Slot,
+    value: Slot,
+    implicit_some: bool,
+    sp: Span,
+) -&#62; Ast!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -1418,7 +1450,11 @@ shim random seeded_with_clock() { body }
             <a class="anchor" href="#item-field_binders_of">field_binders_of</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn field_binders_of(toks: str[], spans: Span[], first: u64) -&#62; AliasableEntry[]</code></pre>
+          <pre class="signature"><code>fn field_binders_of(
+    toks: str[],
+    spans: Span[],
+    first: u64,
+) -&#62; AliasableEntry[]</code></pre>
 
           <div class="doc"><p>The entries a struct pattern's braces write, in order — read off the tokens of its braces, which start at <code>first</code>, with the span of each token in <code>spans</code> (a name past the end of <code>spans</code> has no place). <code>x</code> is the entry <code>x</code> and <code>x as px</code> is the entry <code>x</code> renamed <code>px</code>; either way the field is the one written first.</p><p>Told apart by the <code>as</code> after a field rather than by counting: a field may itself be called <code>as</code> (<code>{ as }</code> and <code>{ as as a }</code> both read as written), because what decides is the token that <em>follows</em> it.</p></div>
 
@@ -1478,7 +1514,12 @@ shim random seeded_with_clock() { body }
             <a class="anchor" href="#item-lower_binding">lower_binding</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lower_binding(src: str, node: Parts, kids: Ast[], mutable: bool) -&#62; Ast!ParseError</code></pre>
+          <pre class="signature"><code>fn lower_binding(
+    src: str,
+    node: Parts,
+    kids: Ast[],
+    mutable: bool,
+) -&#62; Ast!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -1493,7 +1534,13 @@ shim random seeded_with_clock() { body }
             <a class="anchor" href="#item-let_else">let_else</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn let_else(pattern: Pat, value: Expr, otherwise: Expr, sp: Span, written: WrittenNames) -&#62; Ast!ParseError</code></pre>
+          <pre class="signature"><code>fn let_else(
+    pattern: Pat,
+    value: Expr,
+    otherwise: Expr,
+    sp: Span,
+    written: WrittenNames,
+) -&#62; Ast!ParseError</code></pre>
 
           <div class="doc"><p><code>let PATTERN = value else { .. };</code>. The block is what runs when the pattern does not match, and the rest of the block cannot be reached from it, so it has to leave the function or go on to the next iteration of its loop: otherwise the binding the pattern makes would be missing below it.</p></div>
 
@@ -1508,7 +1555,13 @@ shim random seeded_with_clock() { body }
             <a class="anchor" href="#item-let_else_error">let_else_error</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn let_else_error(pattern: Pat, value: Expr, on_error: MatchArm, sp: Span, written: WrittenNames) -&#62; Ast!ParseError</code></pre>
+          <pre class="signature"><code>fn let_else_error(
+    pattern: Pat,
+    value: Expr,
+    on_error: MatchArm,
+    sp: Span,
+    written: WrittenNames,
+) -&#62; Ast!ParseError</code></pre>
 
           <div class="doc"><p><code>let ok(..) = value else (err(..)) { .. };</code>: a <code>let .. else</code> whose block takes the error.</p></div>
 
@@ -1583,7 +1636,13 @@ shim random seeded_with_clock() { body }
             <a class="anchor" href="#item-indexed_write">indexed_write</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn indexed_write(target: Expr, indexes: Expr[], value: Expr, handler: Expr, name_span: Span) -&#62; Stmt</code></pre>
+          <pre class="signature"><code>fn indexed_write(
+    target: Expr,
+    indexes: Expr[],
+    value: Expr,
+    handler: Expr,
+    name_span: Span,
+) -&#62; Stmt</code></pre>
 
           <div class="doc"><p><code>set target[i] = value else { handler };</code> writes the element when there is one and runs the handler when there is not:</p><pre><code>let __iset$N = i;
 if (let some(..) = target[__iset$N]) {
@@ -1632,7 +1691,14 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-for_tuple">for_tuple</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn for_tuple(names: str[], index: str?, iterable: Expr, body: Expr, sp: Span, written: WrittenNames) -&#62; Stmt!ParseError</code></pre>
+          <pre class="signature"><code>fn for_tuple(
+    names: str[],
+    index: str?,
+    iterable: Expr,
+    body: Expr,
+    sp: Span,
+    written: WrittenNames,
+) -&#62; Stmt!ParseError</code></pre>
 
           <div class="doc"><p><code>for (let (a, b) : xs) { body }</code>, and its struct and case twins, with an optional index in front: the pattern as written, for <code>desugar.aipl</code> to lower. A tuple pattern needs two names or more, which is checked here, where the span of the written pattern is at hand.</p></div>
 
@@ -1647,7 +1713,13 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-for_destructure">for_destructure</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn for_destructure(binding: Binding, index: str?, iterable: Expr, body: Expr, written: WrittenNames) -&#62; Stmt</code></pre>
+          <pre class="signature"><code>fn for_destructure(
+    binding: Binding,
+    index: str?,
+    iterable: Expr,
+    body: Expr,
+    written: WrittenNames,
+) -&#62; Stmt</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -1692,7 +1764,15 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-for_chain">for_chain</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn for_chain(name: str, name_span: Span, index: str?, iterable: Expr, body: Expr, for_span: Span, acc: Expr) -&#62; Expr</code></pre>
+          <pre class="signature"><code>fn for_chain(
+    name: str,
+    name_span: Span,
+    index: str?,
+    iterable: Expr,
+    body: Expr,
+    for_span: Span,
+    acc: Expr,
+) -&#62; Expr</code></pre>
 
           <div class="doc"><p>The <code>for</code> loop and the rest of the block. Both binders are carried on the node — the element one and, for <code>for (let i, x : xs)</code>, the index one — and nothing is desugared here: what an index <em>is</em> depends on what is being iterated (a position over an array or a <code>str</code>, the key over a dict, which is indexed by its key exactly as an array is by its position), and the parser has no types. Mono is the first pass that knows, and <code>lower_for</code> there is where the index becomes whatever it is.</p></div>
 
@@ -1797,7 +1877,12 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-array_pattern">array_pattern</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn array_pattern(elems: Pat[], subs: Cst[], rest: bool, span: Span) -&#62; Pat!ParseError</code></pre>
+          <pre class="signature"><code>fn array_pattern(
+    elems: Pat[],
+    subs: Cst[],
+    rest: bool,
+    span: Span,
+) -&#62; Pat!ParseError</code></pre>
 
           <div class="doc"><p>An array-destructuring arm's pattern: the simple <code>Array</code> when every element is a plain binder or a literal — the form codegen compiles directly, and the one that carries a span per element — and the nested <code>ArrayNested</code> otherwise. The same split <code>nested_or_ctor</code> makes between <code>Ctor</code> and <code>Nested</code>, for the same reason: an arm written the old way lowers exactly as it always did.</p><p>With a trailing <code>..</code> the elements must be plain: the length test of &quot;at least&quot; is the simple form's, and the decision tree that compiles the nested form dispatches on exact lengths.</p></div>
 
@@ -2007,7 +2092,12 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-sub_written">sub_written</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn sub_written(subs: Cst[], i: u64, src: str, bare_is_case: bool) -&#62; WrittenNames</code></pre>
+          <pre class="signature"><code>fn sub_written(
+    subs: Cst[],
+    i: u64,
+    src: str,
+    bare_is_case: bool,
+) -&#62; WrittenNames</code></pre>
 
           <div class="doc"><p>The names written in the pattern child <code>i</code> of <code>subs</code>.</p></div>
 
@@ -2325,7 +2415,12 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-lower_decl">lower_decl</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lower_decl(src: str, decl: Ast, lines: Span[], sp: Span) -&#62; WrittenItem!ParseError</code></pre>
+          <pre class="signature"><code>fn lower_decl(
+    src: str,
+    decl: Ast,
+    lines: Span[],
+    sp: Span,
+) -&#62; WrittenItem!ParseError</code></pre>
 
           <div class="doc"><p>The declaration under an <code>item</code>, carrying the <code># ..</code> lines written directly above it. Every kind but an <code>import</code> has somewhere to put them; an <code>import</code> declares nothing, so a block adjacent to one documents nothing — and the fix is the blank line that would make it the file's own documentation, which is what the message says.</p></div>
 
@@ -2550,7 +2645,11 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-lower_documented_param">lower_documented_param</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lower_documented_param(src: str, node: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
+          <pre class="signature"><code>fn lower_documented_param(
+    src: str,
+    node: Parts,
+    kids: Ast[],
+) -&#62; Ast!ParseError</code></pre>
 
           <div class="doc"><p><code>param</code> — the eight shapes. The two destructuring ones carry a field list for the body to bind off the argument, and the unnamed one also introduces a scrutinee the caller never named. <code>documented_param</code> — a parameter under the <code># ..</code> lines written above it.</p></div>
 
@@ -2580,7 +2679,12 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-pattern_param">pattern_param</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn pattern_param(src: str, node: Parts, kids: Ast[], sp: Span) -&#62; Param?!ParseError</code></pre>
+          <pre class="signature"><code>fn pattern_param(
+    src: str,
+    node: Parts,
+    kids: Ast[],
+    sp: Span,
+) -&#62; Param?!ParseError</code></pre>
 
           <div class="doc"><p>The parameter a pattern makes when it is written in place of a name — <code>Point { x, y }</code>, <code>Wrap(inner)</code>, or <code>p: Point { x, y }</code> with the name — typed as the struct or case it names. <code>none</code> for any other parameter. These are the alternatives holding a repetition, so their positions do not line up one per sub-rule and they are recognised by the <code>{</code> or <code>(</code> after a type name rather than by their shape.</p></div>
 
@@ -2595,7 +2699,12 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-generic_pattern_param">generic_pattern_param</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn generic_pattern_param(src: str, node: Parts, kids: Ast[], type_at: u64) -&#62; Param!ParseError</code></pre>
+          <pre class="signature"><code>fn generic_pattern_param(
+    src: str,
+    node: Parts,
+    kids: Ast[],
+    type_at: u64,
+) -&#62; Param!ParseError</code></pre>
 
           <div class="doc"><p>The parameter <code>T&lt;A, B&gt; { x, y }</code> makes: a struct pattern over a type that takes arguments, which are the node's children. Without them the pattern's type would be the bare name, and the arguments a bare name defaults to would be what the fields are read off.</p></div>
 
@@ -2654,7 +2763,13 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-written_binding">written_binding</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn written_binding(toks: str[], spans: Span[], at: u64, kids: Ast[], sp: Span) -&#62; WrittenBinding?!ParseError</code></pre>
+          <pre class="signature"><code>fn written_binding(
+    toks: str[],
+    spans: Span[],
+    at: u64,
+    kids: Ast[],
+    sp: Span,
+) -&#62; WrittenBinding?!ParseError</code></pre>
 
           <div class="doc"><p>The binding written from token <code>at</code>: <code>T { x, y }</code> or <code>Case(x, y)</code>, or a name bound to one of them, <code>p: T { x, y }</code>. <code>none</code> when the tokens there are neither, as for a plain name, a tuple or an annotation. A case's payload is the first child.</p></div>
 
@@ -2684,7 +2799,12 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-named_param_by_shape">named_param_by_shape</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn named_param_by_shape(src: str, node: Parts, kids: Ast[], sp: Span) -&#62; Ast!ParseError</code></pre>
+          <pre class="signature"><code>fn named_param_by_shape(
+    src: str,
+    node: Parts,
+    kids: Ast[],
+    sp: Span,
+) -&#62; Ast!ParseError</code></pre>
 
           <div class="doc"><p>The six named shapes. Every sub-rule is one position, and <em>which</em> positions hold a lowered child is what tells them apart — <code>name: T*</code> puts its type third and <code>mut name: T</code> fourth, <code>name?: T = d</code> puts its type fourth where <code>name: T* = d</code> puts it third. So no arm counts tokens, hunts for a <code>*</code> or an <code>=</code>, or shifts an index past an optional <code>mut</code>.</p></div>
 
@@ -2699,7 +2819,16 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-named_param">named_param</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn named_param(src: str, kids: Ast[], name: Slot, sp: Span, mutable: bool = false, implicit_some: bool = false, has_default: bool = false, marker: str = &#34;&#34;) -&#62; Ast!ParseError</code></pre>
+          <pre class="signature"><code>fn named_param(
+    src: str,
+    kids: Ast[],
+    name: Slot,
+    sp: Span,
+    mutable: bool = false,
+    implicit_some: bool = false,
+    has_default: bool = false,
+    marker: str = &#34;&#34;,
+) -&#62; Ast!ParseError</code></pre>
 
           <div class="doc"><p>A named parameter, from the pieces its shape supplied: the name token, whether a <code>mut</code> or a <code>?</code> preceded it, the variadic marker if one was written, and whether a default followed. The type is always the first interior child and a default the second, in every one of the six shapes.</p><p>The stored type is what the <em>body</em> sees: a variadic stores the sequence its elements arrive in, and a <code>k?: T</code> stores the <code>T?</code> a caller's bare <code>T</code> is wrapped into.</p></div>
 
@@ -2759,7 +2888,11 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-lower_construct_fields">lower_construct_fields</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lower_construct_fields(src: str, node: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
+          <pre class="signature"><code>fn lower_construct_fields(
+    src: str,
+    node: Parts,
+    kids: Ast[],
+) -&#62; Ast!ParseError</code></pre>
 
           <div class="doc"><p><code>construct_fields</code> — the shorthand body's field list. Its first field is spelled by the alternative that matched; the rest are ordinary <code>field_init</code>s.</p></div>
 
@@ -2864,7 +2997,11 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-lower_benchmark_item">lower_benchmark_item</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lower_benchmark_item(src: str, node: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
+          <pre class="signature"><code>fn lower_benchmark_item(
+    src: str,
+    node: Parts,
+    kids: Ast[],
+) -&#62; Ast!ParseError</code></pre>
 
           <div class="doc"><p><code>benchmark_item</code> — a top-level <code>benchmark({ .. })</code>. Lowered to a function with a name made for it and an empty body, carrying the block as its <code>.benchmark</code>, exactly as if the block were written on that function.</p></div>
 
@@ -2969,7 +3106,11 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-lower_refinement_decl">lower_refinement_decl</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lower_refinement_decl(src: str, node: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
+          <pre class="signature"><code>fn lower_refinement_decl(
+    src: str,
+    node: Parts,
+    kids: Ast[],
+) -&#62; Ast!ParseError</code></pre>
 
           <div class="doc"><p><code>refinement_decl</code> — the name, the type parameters, the refined head and what each clause leaves out. The name is the second token, as in <code>variant_decl</code>; the type is rebuilt as the <code>Without</code> the clauses spell, which is the whole of what the declaration stands for.</p></div>
 
@@ -3255,7 +3396,10 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-p">p</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn p(name: str, rule: Rule&#60;AiplTok&#62;, build: Build&#60;Ast&#62;) -&#62; Production&#60;AiplTok, Ast&#62;</code></pre>
+          <pre class="signature"><code>fn p(name: str, rule: Rule&#60;AiplTok&#62;, build: Build&#60;Ast&#62;) -&#62; Production&#60;
+    AiplTok,
+    Ast
+&#62;</code></pre>
 
           <div class="doc"><p>One production, laid out <code>Inline</code>. <code>build</code> takes the wrapped <code>Build</code>, not the function — a function value may be <em>called</em> through a parameter but not stored into a field or a constructor from one, so <code>Mk</code> has to be written at the call site where the name is still a name.</p><p><code>Inline</code> is the default in the same sense <code>expect_as: &quot;&quot;</code> is: it is what a production says when it has nothing particular to say. A production whose layout matters names it through <code>pt</code> below.</p></div>
 
@@ -3270,7 +3414,12 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-pl">pl</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn pl(name: str, rule: Rule&#60;AiplTok&#62;, expect_as: str, build: Build&#60;Ast&#62;) -&#62; Production&#60;AiplTok, Ast&#62;</code></pre>
+          <pre class="signature"><code>fn pl(
+    name: str,
+    rule: Rule&#60;AiplTok&#62;,
+    expect_as: str,
+    build: Build&#60;Ast&#62;,
+) -&#62; Production&#60;AiplTok, Ast&#62;</code></pre>
 
           <div class="doc"><p>The same, labelled: what an error blames when this production fails having matched nothing. The reified form of the LR parser's <code>SYMBOL_DISPLAY_NAMES</code>, which is why only the handful of rules a reader would name are labelled and every plumbing rule stays transparent.</p></div>
 
@@ -3360,7 +3509,12 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-nest">nest</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn nest(open: str, body: Rule&#60;AiplTok&#62;, close: str, style: ListStyle) -&#62; Rule&#60;AiplTok&#62;</code></pre>
+          <pre class="signature"><code>fn nest(
+    open: str,
+    body: Rule&#60;AiplTok&#62;,
+    close: str,
+    style: ListStyle,
+) -&#62; Rule&#60;AiplTok&#62;</code></pre>
 
           <div class="doc"><p>A bracketed group: <code>open</code>, whatever it holds, <code>close</code>, and how that lays out. Shorter than the <code>Many</code> it builds, because a grammar this size writes a lot of them and the four arguments matter more than the spelling.</p></div>
 
@@ -3401,7 +3555,13 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-nest2">nest2</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn nest2(open1: str, open2: str, body: Rule&#60;AiplTok&#62;, close: str, style: ListStyle) -&#62; Rule&#60;AiplTok&#62;</code></pre>
+          <pre class="signature"><code>fn nest2(
+    open1: str,
+    open2: str,
+    body: Rule&#60;AiplTok&#62;,
+    close: str,
+    style: ListStyle,
+) -&#62; Rule&#60;AiplTok&#62;</code></pre>
 
           <div class="doc"><p>The same for a bracket written as two tokens (<code>#{</code>), which is a bracket like any other — the group says where it ends, so nothing downstream counts tokens to find out.</p></div>
 
@@ -3416,7 +3576,14 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-nest3">nest3</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn nest3(open1: str, open2: str, open3: str, body: Rule&#60;AiplTok&#62;, close: str, style: ListStyle) -&#62; Rule&#60;AiplTok&#62;</code></pre>
+          <pre class="signature"><code>fn nest3(
+    open1: str,
+    open2: str,
+    open3: str,
+    body: Rule&#60;AiplTok&#62;,
+    close: str,
+    style: ListStyle,
+) -&#62; Rule&#60;AiplTok&#62;</code></pre>
 
           <div class="doc"><p>And for one written as three (<code>#&gt;{</code>, <code>#&lt;{</code> — the ordered-set brackets).</p></div>
 
@@ -3565,7 +3732,10 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-one">one</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn one(body: Rule&#60;AiplTok&#62;, nested_in?: (Rule&#60;AiplTok&#62;, Rule&#60;AiplTok&#62;) = none) -&#62; Rule&#60;AiplTok&#62;</code></pre>
+          <pre class="signature"><code>fn one(
+    body: Rule&#60;AiplTok&#62;,
+    nested_in?: (Rule&#60;AiplTok&#62;, Rule&#60;AiplTok&#62;) = none,
+) -&#62; Rule&#60;AiplTok&#62;</code></pre>
 
           <div class="doc"><p>Exactly one thing, in a bracket pair — a condition's parentheses, a block's braces, an index's brackets. <code>Many</code> bounded at one, and spelled like one: <code>one(body, nested_in=PARENS)</code>, <code>nested_in</code> declared exactly as <code>Many</code> declares its own. <code>min=1, max=1</code> is what says it is not a list, and <code>desugar</code> reads that back as a group laid out inline rather than broken at a width. It is still a group, so an unclosed one is reported against the token that opened it.</p></div>
 
@@ -3639,7 +3809,10 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-pt">pt</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn pt(name: str, rule: Rule&#60;AiplTok&#62;, build: Build&#60;Ast&#62;) -&#62; Production&#60;AiplTok, Ast&#62;</code></pre>
+          <pre class="signature"><code>fn pt(name: str, rule: Rule&#60;AiplTok&#62;, build: Build&#60;Ast&#62;) -&#62; Production&#60;
+    AiplTok,
+    Ast
+&#62;</code></pre>
 
           <div class="doc"><p>A production whose parts are written against each other with no space between them, whatever the spacing rule would otherwise say: <code>i64?[]</code>, <code>#{</code>.</p></div>
 
@@ -3714,7 +3887,11 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-tuple_ty">tuple_ty</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn tuple_ty(ts: SuperType[], example: str, span: Span) -&#62; SuperType!ParseError</code></pre>
+          <pre class="signature"><code>fn tuple_ty(
+    ts: SuperType[],
+    example: str,
+    span: Span,
+) -&#62; SuperType!ParseError</code></pre>
 
           <div class="doc"><p>A parenthesized list used as a tuple — or, with one element, as a grouping: <code>(T[] without [])?</code> is how a refined type takes a suffix, since <code>without</code> binds looser than any. The arity is validated in the lowering rather than in the grammar: <code>(A)</code> and <code>()</code> are parenthesized lists that parse, and only what follows them says whether they were meant as a tuple or as a function type's parameters. <code>example</code> completes the advice with the suffix that was actually written.</p></div>
 

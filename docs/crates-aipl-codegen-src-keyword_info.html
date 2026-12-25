@@ -162,7 +162,9 @@
             <a class="anchor" href="#item-builtin_keyword_infos">builtin_keyword_infos</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn builtin_keyword_infos(signatures: str) -&#62; #{str: KeywordInfo}!ParseFailure</code></pre>
+          <pre class="signature"><code>pub fn builtin_keyword_infos(
+    signatures: str,
+) -&#62; #{str: KeywordInfo}!ParseFailure</code></pre>
 
           <div class="doc"><p>The info of every builtin <code>signatures</code> declares with a keyword parameter, by the canonical <code>__builtin_*</code> name its calls carry after loading. The builtins whose body is AIPL are not here: their files are files of the program, and are registered with the rest. Only a builtin that declares a default has anything to look up, so an all-positional one is left out.</p></div>
 

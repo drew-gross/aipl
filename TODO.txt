@@ -1163,7 +1163,6 @@ docs:
   better reference docs for effects
   syntax highlighting in docs
   hierarchicalize the built docs sections based on where they come from (sets, json, etc)
-  docs should not horizontal scroll for long signatures. Use the formatter instead.
   render the arg docs inside the signature
   types should be links in signatures
   make sure per-arg docs work and improve use of per arg docs
@@ -1172,7 +1171,7 @@ docs:
   need better docs for builtins so we don't reimplement stuff
   make go to def and doc-on-hover work for operators
   aipl doc command should have nicer formatting, and top-level formatting.
-  delete BUILTIN_SIGNATURES, turn it into properties of Callee, integrate into doc
+  integrate BUILTIN_TABLE into docs
   docs on struct fields
   docs for top-level lets
   don't need to say callable as a method for self: it's inferrable from the signature
@@ -1180,8 +1179,6 @@ docs:
   make an expression renderer (q: is this just the formatter? a: the formatter works on token streams not asts because the ast desugars) and use it for defaults
   docs should do highlighting! And allow you to change color scheme. We have this cool highlighter tech lets use it.
   add concept of examples
-  integrate the readme into the docs
-  make docs renderer part of check
   make the types and etc. into links
   the docs are showing a mangled name for tm_json, please fix
 

@@ -92,7 +92,10 @@
             <a class="anchor" href="#item-keywords_expanded">keywords_expanded</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn keywords_expanded(self: DeclaredItem[], declared: #{str: KeywordInfo}) -&#62; Expansion!Refusal</code></pre>
+          <pre class="signature"><code>pub fn keywords_expanded(
+    self: DeclaredItem[],
+    declared: #{str: KeywordInfo},
+) -&#62; Expansion!Refusal</code></pre>
 
           <div class="doc"><p><code>self</code>, the items of a program, with every keyword argument made positional and every omitted keyword parameter filled from its default. <code>declared</code> is what the builtins that are not written in AIPL take (<code>builtin_keyword_infos</code>), so a builtin with a keyword parameter is known like any function.</p></div>
 
@@ -244,7 +247,12 @@
             <a class="anchor" href="#item-expanded_item">expanded_item</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn expanded_item(self: DeclaredItem, context: Context, walk: Walk, at: Position) -&#62; (DeclaredItem, Walk)!Refusal</code></pre>
+          <pre class="signature"><code>fn expanded_item(
+    self: DeclaredItem,
+    context: Context,
+    walk: Walk,
+    at: Position,
+) -&#62; (DeclaredItem, Walk)!Refusal</code></pre>
 
           <div class="doc"><p><code>self</code>, an item, with every keyword argument in it made positional, and the defaults it declares expanded in place: the declaration keeps a copy the checker reads, and it must not hold an unexpanded call.</p></div>
 
@@ -259,7 +267,12 @@
             <a class="anchor" href="#item-expanded_function">expanded_function</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn expanded_function(self: Function, context: Context, walk: Walk, at: Position) -&#62; (DeclaredItem, Walk)!Refusal</code></pre>
+          <pre class="signature"><code>fn expanded_function(
+    self: Function,
+    context: Context,
+    walk: Walk,
+    at: Position,
+) -&#62; (DeclaredItem, Walk)!Refusal</code></pre>
 
           <div class="doc"><p><code>self</code> with its keyword parameters' defaults expanded and stored back, and its body expanded. The parameters are the body's locals: a function-typed parameter named like a global function must not have that global's keyword machinery applied to calls through it.</p></div>
 
@@ -274,7 +287,10 @@
             <a class="anchor" href="#item-expanded_variant">expanded_variant</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn expanded_variant(self: VariantDecl, context: Context, walk: Walk) -&#62; (DeclaredItem, Walk)!Refusal</code></pre>
+          <pre class="signature"><code>fn expanded_variant(self: VariantDecl, context: Context, walk: Walk) -&#62; (
+    DeclaredItem,
+    Walk
+)!Refusal</code></pre>
 
           <div class="doc"><p><code>self</code> with the defaults of each case's payload slots expanded and stored back.</p></div>
 
@@ -304,7 +320,13 @@
             <a class="anchor" href="#item-expanded">expanded</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn expanded(self: Expr, locals: #{str}, context: Context, walk: Walk, at: Position) -&#62; (Expr, Walk)!Refusal</code></pre>
+          <pre class="signature"><code>fn expanded(
+    self: Expr,
+    locals: #{str},
+    context: Context,
+    walk: Walk,
+    at: Position,
+) -&#62; (Expr, Walk)!Refusal</code></pre>
 
           <div class="doc"><p><code>self</code> with the keyword arguments of every call in it made positional. <code>locals</code> are the names bound where <code>self</code> stands, so a call through a function-typed local, or a mention of one, is never taken for a global function of the same name.</p></div>
 
@@ -334,7 +356,15 @@
             <a class="anchor" href="#item-expanded_scoped">expanded_scoped</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn expanded_scoped(self: Expr, children: Expr[], first: #{str}, rest: #{str}, context: Context, walk: Walk, at: Position) -&#62; (Expr, Walk)!Refusal</code></pre>
+          <pre class="signature"><code>fn expanded_scoped(
+    self: Expr,
+    children: Expr[],
+    first: #{str},
+    rest: #{str},
+    context: Context,
+    walk: Walk,
+    at: Position,
+) -&#62; (Expr, Walk)!Refusal</code></pre>
 
           <div class="doc"><p><code>self</code> with its sub-expressions <code>children</code> (as <code>subexprs</code> gives them) replaced by their expansions: the first under the names <code>first</code>, the rest under <code>rest</code>.</p></div>
 
@@ -349,7 +379,16 @@
             <a class="anchor" href="#item-expanded_lambda">expanded_lambda</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn expanded_lambda(self: Expr, params: LambdaParam[], body: Expr, captures: Capture[], locals: #{str}, context: Context, walk: Walk, at: Position) -&#62; (Expr, Walk)!Refusal</code></pre>
+          <pre class="signature"><code>fn expanded_lambda(
+    self: Expr,
+    params: LambdaParam[],
+    body: Expr,
+    captures: Capture[],
+    locals: #{str},
+    context: Context,
+    walk: Walk,
+    at: Position,
+) -&#62; (Expr, Walk)!Refusal</code></pre>
 
           <div class="doc"><p><code>self</code>, a lambda, expanded: its parameters and the state its captures start with are the body's locals, and what a capture without a state names belongs to the enclosing function.</p></div>
 
@@ -364,7 +403,15 @@
             <a class="anchor" href="#item-expanded_match">expanded_match</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn expanded_match(self: Expr, scrutinee: Expr, arms: MatchArm[], locals: #{str}, context: Context, walk: Walk, at: Position) -&#62; (Expr, Walk)!Refusal</code></pre>
+          <pre class="signature"><code>fn expanded_match(
+    self: Expr,
+    scrutinee: Expr,
+    arms: MatchArm[],
+    locals: #{str},
+    context: Context,
+    walk: Walk,
+    at: Position,
+) -&#62; (Expr, Walk)!Refusal</code></pre>
 
           <div class="doc"><p><code>self</code>, a match, expanded: an arm's bindings are locals for its body only.</p></div>
 
@@ -379,7 +426,16 @@
             <a class="anchor" href="#item-expanded_if_let">expanded_if_let</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn expanded_if_let(self: Expr, arm: MatchArm, scrutinee: Expr, otherwise: Expr, locals: #{str}, context: Context, walk: Walk, at: Position) -&#62; (Expr, Walk)!Refusal</code></pre>
+          <pre class="signature"><code>fn expanded_if_let(
+    self: Expr,
+    arm: MatchArm,
+    scrutinee: Expr,
+    otherwise: Expr,
+    locals: #{str},
+    context: Context,
+    walk: Walk,
+    at: Position,
+) -&#62; (Expr, Walk)!Refusal</code></pre>
 
           <div class="doc"><p><code>self</code>, an <code>if let</code>, expanded: the pattern's bindings are locals for the arm's body only, not for the scrutinee or the <code>else</code>.</p></div>
 
@@ -409,7 +465,14 @@
             <a class="anchor" href="#item-expanded_call">expanded_call</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn expanded_call(self: Expr, case_position: u64?, locals: #{str}, context: Context, walk: Walk, at: Position) -&#62; (Expr, Walk)!Refusal</code></pre>
+          <pre class="signature"><code>fn expanded_call(
+    self: Expr,
+    case_position: u64?,
+    locals: #{str},
+    context: Context,
+    walk: Walk,
+    at: Position,
+) -&#62; (Expr, Walk)!Refusal</code></pre>
 
           <div class="doc"><p><code>self</code>, a call, with the keyword arguments of its arguments and its own made positional. <code>case_position</code> is the argument that a case written as a type argument stands for: it names a case and is not called, so it is left as written.</p></div>
 
@@ -424,7 +487,15 @@
             <a class="anchor" href="#item-expanded_type_args">expanded_type_args</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn expanded_type_args(self: Expr, written: Expr, types: SuperType[], locals: #{str}, context: Context, walk: Walk, at: Position) -&#62; (Expr, Walk)!Refusal</code></pre>
+          <pre class="signature"><code>fn expanded_type_args(
+    self: Expr,
+    written: Expr,
+    types: SuperType[],
+    locals: #{str},
+    context: Context,
+    walk: Walk,
+    at: Position,
+) -&#62; (Expr, Walk)!Refusal</code></pre>
 
           <div class="doc"><p><code>self</code>, a function named with type arguments, expanded. One form is not an ordinary expansion of <code>written</code>: a function named with its type arguments and used as a value (<code>is_case::&lt;Square&gt;</code>) becomes the lambda <code>|a| is_case::&lt;Square&gt;(a)</code>, since a function value is one address and the type arguments instantiate a call.</p></div>
 
@@ -439,7 +510,10 @@
             <a class="anchor" href="#item-expanded_defaults">expanded_defaults</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn expanded_defaults(self: str, context: Context, walk: Walk) -&#62; (Expr[], Walk)!Refusal</code></pre>
+          <pre class="signature"><code>fn expanded_defaults(self: str, context: Context, walk: Walk) -&#62; (
+    Expr[],
+    Walk
+)!Refusal</code></pre>
 
           <div class="doc"><p>The keyword defaults of the function <code>self</code>, expanded, in the order of its keyword parameters. A default may call a function with keyword parameters, so each function is expanded once, on first need, and a default that needs its own function's is a cycle. The parameters declared before a default are its locals, as the whole list is the body's: a name that is one refers to the parameter, so a call through a function-typed parameter never picks up the keyword machinery of a global of the same name.</p></div>
 
