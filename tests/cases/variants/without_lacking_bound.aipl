@@ -1,0 +1,39 @@
+# A stage that builds a case says so: `X: cases without Match` is a set of cases that is not
+# allowed to hold `Match`, so what the stage builds is not one of `X`'s. A stage takes any kind
+# that still has `Match` to give, whatever else was already taken away, so stages chain in either
+# order.
+
+import { equal as ==, refine } from builtins;
+
+variant Tree = Leaf(i64) | Pair(Tree, Tree) | Swap(Tree, Tree) | Twice(Tree)
+
+fn swapped<X: cases without Pair>(self: Tree without X) -> Tree without X without Swap {
+    self.refine::<Swap>(|swap| {
+        let Swap(left, right) = swap;
+        Pair(right, left)
+    })
+}
+
+fn doubled<X: cases without Pair>(self: Tree without X) -> Tree without X without Twice {
+    self.refine::<Twice>(|twice| {
+        let Twice(inner) = twice;
+        Pair(inner, inner)
+    })
+}
+
+fn both(tree: Tree) -> Tree without (Swap, Twice) {
+    let without_swap = tree.swapped();
+    without_swap.doubled()
+}.test({
+    assert(both(Swap(Leaf(1), Leaf(2))) == Pair(Leaf(2), Leaf(1)));
+    assert(both(Twice(Leaf(3))) == Pair(Leaf(3), Leaf(3)));
+    assert(both(Leaf(4)) == Leaf(4));
+})
+
+fn both_reversed(tree: Tree) -> Tree without (Swap, Twice) {
+    let without_twice = tree.doubled();
+    without_twice.swapped()
+}.test({
+    assert(both_reversed(Swap(Leaf(1), Leaf(2))) == Pair(Leaf(2), Leaf(1)));
+    assert(both_reversed(Twice(Leaf(3))) == Pair(Leaf(3), Leaf(3)));
+})

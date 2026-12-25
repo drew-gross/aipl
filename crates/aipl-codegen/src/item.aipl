@@ -97,7 +97,7 @@ import {
     Without,
     type_text,
 } from "./ty.aipl";
-import { collect_some, is_empty, join, map } from lists;
+import { collect_some, is_empty, join, len, map } from lists;
 import { to_set, union_all } from sets;
 
 pub struct TypeParam {
@@ -106,6 +106,9 @@ pub struct TypeParam {
     default: SuperType?,
     # Where the parameter's name is written in the `<..>` list.
     name_span: Span = 0..0,
+    # The cases a `cases` parameter may not stand for, written `<X: cases without Match>`: what the
+    # function builds, which the value it takes must not have been refined to lack.
+    lacking: str[] = [],
 }
 
 # Where an import takes its names from: another file, the main builtin library (`from
@@ -580,7 +583,13 @@ fn show_type_params(self: TypeParam[]) -> str {
 }
 
 fn show_type_param(self: TypeParam) -> str {
-    `{self.name}: {self.bound.show_bound()}{self.default.map(|d| ` = {d.type_text()}`).value_or("")}`
+    let names = self.lacking.join(sep=", ");
+    let lacking = match (self.lacking.len()) {
+        0 => "",
+        1 => ` without {names}`,
+        _ => ` without ({names})`,
+    };
+    `{self.name}: {self.bound.show_bound()}{lacking}{self.default.map(|d| ` = {d.type_text()}`).value_or("")}`
 }
 
 fn show_param(self: Param) -> str {

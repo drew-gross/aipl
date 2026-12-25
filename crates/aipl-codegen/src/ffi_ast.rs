@@ -307,6 +307,17 @@ fn function(v: &FfiValue) -> R<ast::Function> {
         .partition(|p| p.bound == ast::Bound::Cases);
     let mut case_params: Vec<String> = case_vars.into_iter().map(|p| p.name).collect();
     case_params.extend(arms.iter().map(|(arm, _)| arm.clone()));
+    // The cases a refinement parameter may not stand for (`<X: cases without Match>`). The AIPL
+    // struct's slot after the name span; an older artifact has none.
+    let mut case_lacking: Vec<(String, String)> = Vec::new();
+    for tp in written {
+        if let Some(lacking) = v_field(tp, "lacking") {
+            let name = text(field(tp, "name")?)?;
+            for case in each(lacking, text)? {
+                case_lacking.push((name.clone(), case));
+            }
+        }
+    }
     // The AIPL `Params` holds the positional parameters and then the keyword ones; the Rust
     // signature keeps them in one list, declaration order, which is that order.
     let declared = field(sig, "params")?;
@@ -353,6 +364,7 @@ fn function(v: &FfiValue) -> R<ast::Function> {
         sig: ast::Signature {
             type_vars,
             case_params,
+            case_lacking,
             effect_params,
             arm_params: arms,
             params,

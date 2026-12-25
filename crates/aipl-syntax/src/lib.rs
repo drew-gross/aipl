@@ -783,6 +783,10 @@ pub mod ast {
         /// The refinement parameters (`<X: cases>`): sets of case names a `without X` clause
         /// in the signature leaves out. Not types, so they are not in `type_vars`.
         pub case_params: Vec<String>,
+        /// The cases a refinement parameter may not stand for (`<X: cases without Match>`), each as
+        /// `(X, Match)`: what the function builds that the parameter must not have been refined to
+        /// lack. Every `X` is also in `case_params`.
+        pub case_lacking: Vec<(String, String)>,
         /// The effect parameters (`<E: effects>`): sets of effects that function types in the
         /// signature, and the function's own `!E`, stand for. Not types, so not in `type_vars`.
         pub effect_params: Vec<String>,
@@ -3898,6 +3902,7 @@ pub fn with_reduction_signatures(mut items: Vec<ast::Item>) -> Vec<ast::Item> {
             sig: ast::Signature {
                 type_vars: decl.sig.type_vars.clone(),
                 case_params: decl.sig.case_params.clone(),
+                case_lacking: decl.sig.case_lacking.clone(),
                 effect_params: decl.sig.effect_params.clone(),
                 arm_params: decl.sig.arm_params.clone(),
                 params: vec![ast::Param {

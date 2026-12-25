@@ -277,14 +277,8 @@ fn lowered_expr(self: Expr) -> CoreExpr {
     // that is left. The node a stage made is not the one that was written, so it holds none of the
     // written node's spans of a name or a value, nor its source: a name resolves at the span of the
     // name written there, and the rewritten node does not name what the written one did.
-    let without_projections = kind.refine::<Projection>(|projection| projected(
-        projection,
-        self.span,
-        self.name_span,
-    ));
-    let staged: ExprKind without (Projection, Matches) = without_projections.refine::<
-        Matches
-    >(|test| matched(test, self.span));
+    let without_projections = kind.projected(self.span, self.name_span);
+    let staged: ExprKind without (Projection, Matches) = without_projections.matched(self.span);
     match (staged) {
         LetPattern(binding, value, body) => let_pattern(
             binding,
@@ -752,41 +746,50 @@ variant CoreMatchArm = MatchArm without (
 #
 # Only the projection itself is rewritten: the receiver and the arguments are as written, and
 # `lowered_expr` lowers them with every other child.
-fn projected(
-    Projection(receiver, name, args, type_args, _, kwargs),
+fn projected<X: cases without Call>(
+    self: ExprKind without X,
     span: Span,
     name_span: Span,
-) -> ExprKind without Projection {
-    let element_name = `__map${span.start}_{span.end}`;
-    let element = LambdaParam { binding: Name(element_name), ty: none, span };
-    let used = UnresolvedName(element_name).at(name_span);
-    let step = match (args) {
-        none => Field(used, name).at(span).named_at(name_span),
-        some(arguments) => UnresolvedCall(
-            name,
-            [used, ..arguments],
-            true,
-            kwargs=kwargs,
-            type_args=type_args,
-        )
-            .at(span)
-            .named_at(name_span),
-    };
-    Call(Builtin(Map), [receiver, Lambda([element], step).at(span)], method_style=true)
+) -> ExprKind without X without Projection {
+    self.refine::<Projection>(|projection| {
+        let Projection(receiver, name, args, type_args, _, kwargs) = projection;
+        let element_name = `__map${span.start}_{span.end}`;
+        let element = LambdaParam { binding: Name(element_name), ty: none, span };
+        let used = UnresolvedName(element_name).at(name_span);
+        let step = match (args) {
+            none => Field(used, name).at(span).named_at(name_span),
+            some(arguments) => UnresolvedCall(
+                name,
+                [used, ..arguments],
+                true,
+                kwargs=kwargs,
+                type_args=type_args,
+            )
+                .at(span)
+                .named_at(name_span),
+        };
+        Call(Builtin(Map), [receiver, Lambda([element], step).at(span)], method_style=true)
+    })
 }
 
 # What `scrutinee matches (alternatives)` means: the `match` of its alternatives, each saying
 # `true`, and a `_ => false` after them, so whatever else the value is, it is not any of them.
 # Only the `matches` itself is rewritten: the scrutinee and the patterns are as written, and
 # `lowered_expr` lowers them with every other child.
-fn matched(Matches(scrutinee, arms), span: Span) -> ExprKind without (Projection, Matches) {
-    Match(
-        scrutinee,
-        [
-            ..arms.map(|arm| MatchArm { ..arm, body: Bool(true).at(arm.span) }),
-            MatchArm { pattern: Wildcard, body: Bool(false).at(span), span },
-        ],
-    )
+fn matched<X: cases without Match>(
+    self: ExprKind without X,
+    span: Span,
+) -> ExprKind without X without Matches {
+    self.refine::<Matches>(|test| {
+        let Matches(scrutinee, arms) = test;
+        Match(
+            scrutinee,
+            [
+                ..arms.map(|arm| MatchArm { ..arm, body: Bool(true).at(arm.span) }),
+                MatchArm { pattern: Wildcard, body: Bool(false).at(span), span },
+            ],
+        )
+    })
 }
 
 # `at`, for a kind that holds no surface form, so what it builds holds none either.

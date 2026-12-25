@@ -206,6 +206,7 @@ import {
 import {
     Any as BoundAny,
     Arm as BoundArm,
+    Cases as BoundCases,
     Variant as BoundVariant,
     bound_from_name,
 } from "./bound.aipl";
@@ -628,6 +629,14 @@ fn items() -> Production<AiplTok, Ast>[] {
     // `T: ord = u8`. Longest first.
     let type_param: Rule<AiplTok> = OneOf([
         Then([Term(Name), Lit(":"), Lit("arm"), Lit("of"), Term(Name)]),
+        // `X: cases without Match`, or `without (A, B)`: the cases the parameter may not stand for.
+        Then([
+            Term(Name),
+            Lit(":"),
+            Lit("cases"),
+            Lit("without"),
+            OneOf([Many(Term(Name), min=1, sep=Lit(","), nested_in=PARENS), Term(Name)]),
+        ]),
         Then([Term(Name), Lit(":"), OneOf([Term(Name), Lit("variant")]), Lit("="), Named("ty")]),
         Then([Term(Name), Lit(":"), OneOf([Term(Name), Lit("variant")])]),
         Then([Term(Name), Lit("="), Named("ty")]),
@@ -4066,9 +4075,9 @@ fn lower_type_params(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     ok(ATypeParams(params))
 }
 
-# `type_param` — `name`, `name: bound`, or `name: variant`, with a default type after
-# `=` for any of them. A bare name takes the `any` bound, which almost every
-# generic uses.
+# `type_param` — `name`, `name: bound`, `name: variant`, `name: arm of V` or
+# `name: cases without A`, with a default type after `=` for the first three. A bare name
+# takes the `any` bound, which almost every generic uses.
 fn lower_type_param(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
     let name_span = node.first_tok(node.tok_span());
@@ -4083,6 +4092,10 @@ fn lower_type_param(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         },
         [name, ":", "arm", "of", variant_name] => {
             ok(ATypeParam(TypeParam { name, bound: BoundArm(variant_name), default, name_span }))
+        },
+        [name, ":", "cases", "without", ..] => {
+            let lacking = node.own_texts(src).drop_n(4).filter(|t| !#{"(", ")", ","}.has(t));
+            ok(ATypeParam(TypeParam { name, bound: BoundCases, default, name_span, lacking }))
         },
         [name, ":", bound_name, ..] => {
             let bound = bound_from_name(bound_name).value_or_err(ParseError {
@@ -6166,6 +6179,18 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
         program_dump(
             "fn f<T: ord = u8, U>(a: T, b: U) { }",
         ) == "fn f<T: ord = u8, U: any>(a: T, b: U) = ()",
+    );
+
+    // A `cases` parameter may say which cases it may not stand for: one, or several.
+    assert(
+        program_dump(
+            "fn f<X: cases without Match>(a: Shape without X) { }",
+        ) == "fn f<X: cases without Match>(a: Shape without X) = ()",
+    );
+    assert(
+        program_dump(
+            "fn f<X: cases without (Call, Match), T>(a: Shape without X) { }",
+        ) == "fn f<X: cases without (Call, Match), T: any>(a: Shape without X) = ()",
     );
     assert(
         program_dump(

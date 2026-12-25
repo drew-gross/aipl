@@ -1015,6 +1015,33 @@ fn param_bound(self: W, name: str) -> WDoc {
         let WStr { w as after, text as of } = w.bump().w.bump();
         return WDoc { w: after, doc: Text(`{name}: arm of {of}`) };
     };
+
+    // `X: cases without Match`, or `without (A, B)`: the cases the parameter may not stand for,
+    // written bare when there is one.
+    if (text == "cases" && w.peek_text() == "without") {
+        let after_without = w.bump().w;
+        mut names: str[] = [];
+        mut cursor = after_without;
+        if (after_without.peek_text() == "(") {
+            set cursor = after_without.bump().w;
+            while (cursor.more_before(")")) {
+                let WStr { w as next, text as case } = cursor.bump();
+                if (case != ",") { set names.push(case); };
+                set cursor = next;
+            }
+            set cursor = cursor.bump().w;
+        } else {
+            let WStr { w as next, text as case } = after_without.bump();
+            set names.push(case);
+            set cursor = next;
+        };
+        let written = if (names.len() == 1) {
+            names.join(sep=", ")
+        } else {
+            `({names.join(sep=", ")})`
+        };
+        return WDoc { w: cursor, doc: Text(`{name}: cases without {written}`) };
+    };
     WDoc { w, doc: Text(`{name}: {text}`) }
 }
 
@@ -3535,6 +3562,21 @@ fn walker_of(src: str) -> W!FmtError {
     assert(walker_of("< T : any >")?.type_params().rendered(100)? == "<T: any>");
     assert(walker_of("< T , U : ord >")?.type_params().rendered(100)? == "<T, U: ord>");
     assert(walker_of("< T : any = i64 >")?.type_params().rendered(100)? == "<T: any = i64>");
+    assert(
+        walker_of("< X : cases without Match >")?
+            .type_params()
+            .rendered(100)? == "<X: cases without Match>",
+    );
+    assert(
+        walker_of("< X : cases without ( Call , Match ) , T >")?
+            .type_params()
+            .rendered(100)? == "<X: cases without (Call, Match), T>",
+    );
+    assert(
+        walker_of("< X : cases without ( Match ) >")?
+            .type_params()
+            .rendered(100)? == "<X: cases without Match>",
+    );
     assert(
         walker_of("< T=str , U : ord= u8 >")?
             .type_params()

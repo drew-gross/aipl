@@ -372,6 +372,7 @@ mod tests {
             sig: Signature {
                 type_vars: Vec::new(),
                 case_params: Vec::new(),
+                case_lacking: Vec::new(),
                 effect_params: Vec::new(),
                 arm_params: Vec::new(),
                 params: Vec::new(),

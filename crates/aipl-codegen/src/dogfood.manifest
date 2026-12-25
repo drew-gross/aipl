@@ -45,7 +45,7 @@
 ; struct __m687115633681__SpanStr 40 text@0:str span@24:__builtin_Span
 ; variant __m5604414580__Visibility 56 Public Private EntryPoint Test(8:str) BenchmarkBody(8:str) Helper(8:str,32:str) BenchmarkStandIn(8:str) BlockCarrier
 ; struct __m5604414580__Signature 120 type_vars@0:__m5604414580__TypeParam[] params@24:__m5604414580__Params effects@72:str[] return_ty@96:__m284621209372__SuperType? is_method@112:bool
-; struct __m5604414580__TypeParam 88 name@0:str bound@24:__m10634944543__Bound default@56:__m284621209372__SuperType? name_span@72:__builtin_Span
+; struct __m5604414580__TypeParam 112 name@0:str bound@24:__m10634944543__Bound default@56:__m284621209372__SuperType? name_span@72:__builtin_Span lacking@88:str[]
 ; variant __m10634944543__Bound 32 Any Ord Int Variant Cases Effects Arm(8:str)
 ; variant __m284621209372__SuperType 72 boxed Unit Primitive(8:__m934265622059__Prim) Named(8:str) Case(8:__m284621209372__SuperType) TypeVar(8:str) Optional(8:__m284621209372__SuperType) Array(8:__m284621209372__SuperType) Set(8:__m284621209372__SuperType,16:__m284621209372__SetOrder) Dict(8:__m284621209372__SuperType,16:__m284621209372__SuperType) Result(8:__m284621209372__SuperType,16:__m284621209372__SuperType) Fn(8:__m284621209372__SuperType[],32:__m284621209372__SuperType,40:str[],64:bool) Tuple(8:__m284621209372__SuperType[]) Generic(8:str,32:__m284621209372__SuperType[]) Any Without(8:__m284621209372__SuperType,16:__m284621209372__Exclusion) Declared(8:str)
 ; variant __m934265622059__Prim 8 I8 I16 I32 I64 U8 U16 U32 U64 Bool Char Str
@@ -849,4 +849,4 @@
 ; data 669 __tostr_lit_108 66616c7365
 
 ; __m961660320319__operator_entries
-; source-fingerprint 5925864214748282284
+; source-fingerprint 5944024447440216054

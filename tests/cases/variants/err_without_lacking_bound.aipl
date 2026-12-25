@@ -1,0 +1,42 @@
+import { refine } from builtins;
+
+variant Tree = Leaf(i64) | Pair(Tree, Tree) | Swap(Tree, Tree)
+
+fn swapped<X: cases without Pair>(self: Tree without X) -> Tree without X without Swap {
+    self.refine::<Swap>(|swap| {
+        let Swap(left, right) = swap;
+        Pair(right, left)
+    })
+}
+
+// A stage that builds `Pair` cannot take a value already refined to have no `Pair`.
+fn no_pairs(tree: Tree without Pair) -> Tree { tree.swapped() }
+
+// Without the bound, nothing shows the case it builds is not one of `X`'s.
+fn unbounded<X: cases>(self: Tree without X) -> Tree without X without Swap {
+    self.refine::<Swap>(|swap| {
+        let Swap(left, right) = swap;
+        Pair(right, left)
+    })
+}
+
+// A bound names a case of the variant.
+fn misnamed<X: cases without Triple>(self: Tree without X) -> Tree without X { self }
+--- check --compile ---
+error: "swapped" builds Pair, so what it takes for "X" may not be refined to lack it
+  --> ./tests/cases/variants/err_without_lacking_bound.aipl:13:48
+   |
+13 | fn no_pairs(tree: Tree without Pair) -> Tree { tree.swapped() }
+   |                                                ^^^^^^^^^^^^^^
+
+error: lambda body returns Tree, but Tree without X without Swap was expected: nothing shows it is not X
+  --> ./tests/cases/variants/err_without_lacking_bound.aipl:19:9
+   |
+19 |         Pair(right, left)
+   |         ^^^^^^^^^^^^^^^^^
+
+error: "Triple" is not a case of Tree, so the refinement parameter "X" cannot lack it
+  --> ./tests/cases/variants/err_without_lacking_bound.aipl:24:4
+   |
+24 | fn misnamed<X: cases without Triple>(self: Tree without X) -> Tree without X { self }
+   |    ^^^^^^^^

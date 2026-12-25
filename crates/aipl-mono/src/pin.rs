@@ -885,6 +885,9 @@ struct Pinner<'a> {
     /// The arm parameters of the calls made so far, which must have been settled by the end:
     /// the function called, the parameter, its slot and the call.
     arm_slots: Vec<(String, String, String, Span)>,
+    /// A call's refinement parameter that may not stand for a case (`<X: cases without Match>`),
+    /// checked once the arguments have settled what the parameter stands for.
+    lacking_slots: Vec<LackingSlot>,
     /// What a case written as a type argument says its variant is, to be checked once the
     /// arguments have said what the variant is refined to: fixing it earlier would take the
     /// refinement from the arguments.
@@ -1401,6 +1404,7 @@ fn pinner_for<'a>(
         calls: Vec::new(),
         constructions: Vec::new(),
         arm_slots: Vec::new(),
+        lacking_slots: Vec::new(),
         written_variants: Vec::new(),
         arm_names: HashMap::new(),
         explicit_arms_only: false,
@@ -1543,6 +1547,28 @@ fn pin_function_in(p: &mut Pinner<'_>, decls: &Decls, f: &Function) -> Res<TFunc
     for (name, variant) in domains {
         p.case_names.insert(name.clone(), format!("${name}"));
         p.domains.insert(format!("${name}"), variant);
+    }
+    // A refinement parameter that may not stand for some cases (`<X: cases without Match>`): a
+    // call refuses a value refined to lack them, so what the body builds of them is not one of
+    // the parameter's, which is what building a case other than the one matched has to show.
+    for (param, case) in &f.sig.case_lacking {
+        let slot = format!("${param}");
+        let named_variant = p
+            .domains
+            .get(&slot)
+            .and_then(|v| p.decls.variants.get(v.as_str()));
+        if let Some(cases) = named_variant {
+            if !cases.iter().any(|(c, _)| c == case) {
+                return reject(
+                    format!(
+                        "{case:?} is not a case of {}, so the refinement parameter {param:?} cannot lack it",
+                        p.domains[&slot],
+                    ),
+                    &f.name.span,
+                );
+            }
+        }
+        p.assumed.borrow_mut().push((case.clone(), slot));
     }
     p.arm_names = f.sig.arm_params.iter().cloned().collect();
     // An arm parameter is a type argument, and a body that names it as a value reads the case it
@@ -1932,6 +1958,37 @@ impl Pinner<'_> {
                     "\"narrow\" takes the integer type it converts to from where its value \
                      goes, and nothing here says which — bind it with one, as in \
                      `let b: u8? = n.narrow();`",
+                    span,
+                ));
+            }
+        }
+        for LackingSlot {
+            callee,
+            param,
+            slot,
+            lacked,
+            assumed,
+            span,
+        } in std::mem::take(&mut self.lacking_slots)
+        {
+            let Some(Some(members)) = self.table.case_slots.get(&slot) else {
+                continue;
+            };
+            // A member is a case, or a refinement parameter of the function being checked, which
+            // is not the case only where the code has matched it as another.
+            let holds = members.iter().any(|m| {
+                if self.domains.contains_key(m) {
+                    !assumed.iter().any(|(k, p)| k == &lacked && p == m)
+                } else {
+                    *m == lacked
+                }
+            });
+            if holds && self.errors.is_empty() {
+                self.errors.push(Error::at(
+                    format!(
+                        "{callee:?} builds {lacked}, so what it takes for {param:?} may not be \
+                         refined to lack it"
+                    ),
                     span,
                 ));
             }
@@ -4757,6 +4814,20 @@ impl Pinner<'_> {
                 let slot = format!("${param}#{}", self.table.case_slots.len());
                 self.table.case_slots.insert(slot.clone(), None);
                 self.domains.insert(slot.clone(), variant);
+                for (_, lacked) in sig
+                    .case_lacking
+                    .iter()
+                    .filter(|(lacking, _)| *lacking == param)
+                {
+                    self.lacking_slots.push(LackingSlot {
+                        callee: display(name).to_string(),
+                        param: param.clone(),
+                        slot: slot.clone(),
+                        lacked: lacked.clone(),
+                        assumed: self.assumed.borrow().clone(),
+                        span: span.clone(),
+                    });
+                }
                 if sig.arm_params.iter().any(|(arm, _)| *arm == param) {
                     self.arm_slots.push((
                         display(name).to_string(),
@@ -7989,6 +8060,17 @@ fn function_target(name: &str) -> Target {
 }
 
 /// Whether the declared type `t` has a function type anywhere in it.
+/// A call's use of a refinement parameter that may not stand for `lacked`.
+struct LackingSlot {
+    callee: String,
+    param: String,
+    slot: String,
+    lacked: String,
+    /// What the code had matched where the call is, for a member that is a parameter of its own.
+    assumed: Vec<(String, String)>,
+    span: Span,
+}
+
 /// What a call's argument is held to when the call's result is wanted refined.
 enum ArgumentSlot {
     /// The argument is a value of a type parameter, wanted as this.

@@ -344,6 +344,7 @@ fn ctor_wrapper_fn(w: &CtorWrapper, ctor: &str) -> Function {
         sig: Signature {
             type_vars: Vec::new(),
             case_params: Vec::new(),
+            case_lacking: Vec::new(),
             effect_params: Vec::new(),
             arm_params: Vec::new(),
             params,
@@ -4091,6 +4092,7 @@ fn normalize(f: &Function) -> Result<Generic, Error> {
         sig: Signature {
             type_vars,
             case_params: f.sig.case_params.clone(),
+            case_lacking: f.sig.case_lacking.clone(),
             effect_params: f.sig.effect_params.clone(),
             arm_params: f.sig.arm_params.clone(),
             params,
