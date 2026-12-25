@@ -261,7 +261,20 @@ fn with_continues_lifted(self: ExprKind) -> ExprKind {
         ),
         _ => self,
     }
-}
+}.test({
+    // A `continue` ends its iteration: what follows it moves into the arm that falls through.
+    assert(
+        expr(
+            While(
+                ident("b"),
+                expr(Seq(
+                    expr(If(ident("c"), expr(Seq(expr(Continue), expr(Unit))), expr(Unit))),
+                    expr(Seq(ident("rest"), num(0))),
+                )),
+            ).with_continues_lifted(),
+        ).show_expr() == "while (b) { if (c) {} else { rest; }; 0 }",
+    );
+})
 
 # `self` and every expression under it, the destructuring forms lowered. It cannot fail: what
 # there is to refuse is `desugared`'s to find first.
@@ -296,28 +309,6 @@ fn lowered_expr(self: Expr) -> CoreExpr {
         kind: mapped(staged, lowered_expr),
     }
 }.test({
-    // A range is the `Span` construct.
-    assert(
-        expr(Range(ident("a"), ident("b")))
-            .lowered_expr()
-            .show_expr() == "__builtin_Span { start: a, end: b }",
-    );
-
-    // An interpolation is the `__template_interp` call.
-    assert(expr(Interpolation(ident("x"))).lowered_expr().show_expr() == "<TemplateInterp>(x)");
-
-    // A projection is a `map` over a lambda whose element is named for where the projection is.
-    assert(
-        expr(Projection(ident("p"), "x", none))
-            .lowered_expr()
-            .show_expr() == "p.<Map>(|__map$0_0| __map$0_0.x)",
-    );
-    assert(
-        expr(Projection(ident("p"), "f", some([ident("a")])))
-            .lowered_expr()
-            .show_expr() == "p.<Map>(|__map$0_0| __map$0_0.f(a))",
-    );
-
     // A projection in an argument, in the receiver, and in a lambda that is an argument is each
     // lowered, with an element of its own.
     let inner = Projection(ident("q"), "g", none).at(3..4);
@@ -341,113 +332,11 @@ fn lowered_expr(self: Expr) -> CoreExpr {
             .show_expr() == "p.<Map>(|__map$1_2| __map$1_2.f(|y| q.<Map>(|__map$3_4| __map$3_4.g)))",
     );
 
-    // The element sits where the step's name is written, so an error about it points at the name.
-    let named = expr(Projection(ident("p"), "x", none)).named_at(5..6);
-    let Call(_, arguments, ..) = named.lowered_expr().kind.as_case::<Call>()?;
-    let Lambda(_, step, _) = arguments[1]?.kind.as_case::<Lambda>()?;
-    assert(step.name_span == 5..6);
-    let Field(element, _) = step.kind.as_case::<Field>()?;
-    assert(element.span == 5..6);
-
-    // A tuple pattern binds a slot at a time, off a temporary named for the value.
-    let tuple = expr(LetPattern(ByTuple(["a", "b"]), ident("v"), ident("a")));
-    assert(
-        tuple
-            .lowered_expr()
-            .show_expr() == "let __tpat$0 = v; let a = __tpat$0._0; let b = __tpat$0._1; a",
-    );
-
-    // A struct pattern annotates the temporary with the struct, which is what
-    // checks the pattern names the right one; `as` reads one field into another name.
-    let record = expr(LetPattern(
-        ByStruct("P", [entry("x"), renamed("y", "b")], false),
-        ident("v"),
-        ident("b"),
-    ));
-    assert(
-        record
-            .lowered_expr()
-            .show_expr() == "let __spat$0: P = v; let x = __spat$0.x; let b = __spat$0.y; b",
-    );
-    let mutable = expr(LetPattern(ByStruct("P", [entry("x")], true), ident("v"), ident("x")));
-    assert(mutable.lowered_expr().show_expr() == "let __spat$0: P = v; mut x = __spat$0.x; x");
-
-    // A case pattern reads each name with a `match` of its own.
-    let arm = expr(LetPattern(ByCase("Pair", ["a", "b"]), ident("v"), ident("a")));
-    assert(
-        arm
-            .lowered_expr()
-            .show_expr() == "let __cpat$0 = v; let a = match (__cpat$0) { Pair(a, _) => a }; let b = match (__cpat$0) { Pair(_, b) => b }; a",
-    );
-
-    // A `continue` ends its iteration: what follows it moves into the arm that falls through.
-    let skipping = expr(While(
-        ident("b"),
-        expr(Seq(
-            expr(If(ident("c"), expr(Seq(expr(Continue), expr(Unit))), expr(Unit))),
-            expr(Seq(ident("rest"), num(0))),
-        )),
-    ));
-    assert(skipping.lowered_expr().show_expr() == "while (b) { if (c) {} else { rest; }; 0 }");
-
-    // `matches` is the `match` of its alternatives, each `true`, and a `_ => false` after them.
-    let test = expr(Matches(
-        ident("v"),
-        [
-            MatchArm { pattern: Ctor("A"), body: ident("true"), span: 0..0 },
-            MatchArm { pattern: Ctor("B", ignore_payload=true), body: ident("true"), span: 0..0 },
-        ],
-    ));
-    assert(test.lowered_expr().show_expr() == "match (v) { A => true, B(..) => true, _ => false }");
-
-    // A loop over a pattern is a loop over a temporary with the reads in front of
-    // the body; an index rides along.
-    let looped = expr(ForPattern(ByTuple(["a", "b"]), ident("xs"), ident("a"), index=some("i")));
-    assert(
-        looped
-            .lowered_expr()
-            .show_expr() == "for (let i, __fpat$0 : xs) { let a = __fpat$0._0; let b = __fpat$0._1; a }",
-    );
-
-    // A plain name is a binding that destructures nothing: the `let` or loop itself.
-    assert(
-        expr(LetPattern(Name("a"), ident("v"), ident("a")))
-            .lowered_expr()
-            .show_expr() == "let a = v; a",
-    );
-    assert(
-        expr(ForPattern(Name("a"), ident("xs"), ident("a"), index=some("i")))
-            .lowered_expr()
-            .show_expr() == "for (let i, a : xs) { a }",
-    );
-
-    // An alias is the value bound to its name, with the inner binding read off that name.
-    assert(
-        expr(LetPattern(Alias("p", ByStruct("P", [entry("x")], false)), ident("v"), ident("x")))
-            .lowered_expr()
-            .show_expr() == "let p: P = v; let x = p.x; x",
-    );
-    assert(
-        expr(ForPattern(Alias("p", ByCase("W", ["c"])), ident("xs"), ident("c")))
-            .lowered_expr()
-            .show_expr() == "for (let p : xs) { let c = match (p) { W(c) => c }; c }",
-    );
-
-    // A struct pattern inside another pattern becomes a binder, and the arm's body
-    // reads the fields off it.
-    let inside = MatchArm {
-        pattern: ArrayNested([Pat.Struct("P", ["x"], ["x"])]),
-        body: ident("x"),
-        span: 4..9,
-    };
-    assert(
-        expr(IfLet(inside, ident("v"), ident("z")))
-            .lowered_expr()
-            .show_expr() == "if (let [__npat$4_0] = v) { let __spat$4_0: P = __npat$4_0; let x = __spat$4_0.x; x } else { z }",
-    );
-
     // The forms are lowered wherever they sit.
-    let nested = expr(Seq(tuple, ident("z")));
+    let nested = expr(Seq(
+        expr(LetPattern(ByTuple(["a", "b"]), ident("v"), ident("a"))),
+        ident("z"),
+    ));
     assert(nested.lowered_expr().show_expr().contains("__tpat$0"));
     assert(!nested.lowered_expr().show_expr().contains("LetPattern"));
     assert(ident("x").lowered_expr() == ident("x"));
@@ -486,7 +375,20 @@ fn binders_lifted<X: cases without (Lambda, Match, IfLet)>(
         ),
         _ => self,
     }
-}
+}.test({
+    // A struct pattern inside another pattern becomes a binder, and the arm's body
+    // reads the fields off it.
+    let inside = MatchArm {
+        pattern: ArrayNested([Pat.Struct("P", ["x"], ["x"])]),
+        body: ident("x"),
+        span: 4..9,
+    };
+    assert(
+        expr(
+            IfLet(inside, ident("v"), ident("z")).binders_lifted(),
+        ).show_expr() == "if (let [__npat$4_0] = v) { let __spat$4_0: P = __npat$4_0; let x = __spat$4_0.x; x } else { z }",
+    );
+})
 
 # What a `random` provider's shim runs before its body: `random_u64` is the runtime's generator,
 # and the seeding runs first. `seeded_with_int(n)` seeds with `n`, `seeded_with_clock()` from the
@@ -711,7 +613,33 @@ fn projected<X: cases without Call>(
         };
         Call(Builtin(Map), [receiver, Lambda([element], step).at(span)], method_style=true)
     })
-}
+}.test({
+    // A field read is a `map` over a lambda whose element is named for where the projection is.
+    assert(
+        expr(Projection(ident("p"), "x", none).projected(
+            0..0,
+            0..0,
+        )).show_expr() == "p.<Map>(|__map$0_0| __map$0_0.x)",
+    );
+    assert(
+        expr(Projection(ident("p"), "f", some([ident("a")])).projected(
+            0..0,
+            0..0,
+        )).show_expr() == "p.<Map>(|__map$0_0| __map$0_0.f(a))",
+    );
+
+    // The element sits where the step's name is written, so an error about it points at the name.
+    let Call(_, arguments, ..) = Projection(ident("p"), "x", none)
+        .projected(0..0, 5..6)
+        .as_case::<Call>()?;
+    let Lambda(_, step, _) = arguments[1]?.kind.as_case::<Lambda>()?;
+    assert(step.name_span == 5..6);
+    let Field(element, _) = step.kind.as_case::<Field>()?;
+    assert(element.span == 5..6);
+
+    // Any other kind is passed on as it was.
+    assert(Unit.projected(0..0, 0..0) == Unit);
+})
 
 # What `scrutinee matches (alternatives)` means: the `match` of its alternatives, each saying
 # `true`, and a `_ => false` after them, so whatever else the value is, it is not any of them.
@@ -731,7 +659,23 @@ fn matched<X: cases without Match>(
             ],
         )
     })
-}
+}.test({
+    // `matches` is the `match` of its alternatives, each `true`, and a `_ => false` after them.
+    assert(
+        expr(Matches(
+            ident("v"),
+            [
+                MatchArm { pattern: Ctor("A"), body: ident("true"), span: 0..0 },
+                MatchArm {
+                    pattern: Ctor("B", ignore_payload=true),
+                    body: ident("true"),
+                    span: 0..0,
+                },
+            ],
+        ).matched(0..0)).show_expr() == "match (v) { A => true, B(..) => true, _ => false }",
+    );
+    assert(Unit.matched(0..0) == Unit);
+})
 
 # `let <pattern> = value; body` as the `let`s that read what the pattern binds off a temporary
 # named for where the value starts, which holds the value so it is evaluated once. Only the `let`
@@ -789,7 +733,55 @@ fn let_patterned<X: cases without Let>(
             },
         }
     })
-}
+}.test({
+    // A tuple pattern binds a slot at a time, off a temporary named for the value.
+    assert(
+        expr(LetPattern(ByTuple(["a", "b"]), ident("v"), ident("a")).let_patterned(
+            WrittenNames {},
+        )).show_expr() == "let __tpat$0 = v; let a = __tpat$0._0; let b = __tpat$0._1; a",
+    );
+
+    // A struct pattern annotates the temporary with the struct, which is what
+    // checks the pattern names the right one; `as` reads one field into another name.
+    assert(
+        expr(LetPattern(
+            ByStruct("P", [entry("x"), renamed("y", "b")], false),
+            ident("v"),
+            ident("b"),
+        ).let_patterned(
+            WrittenNames {},
+        )).show_expr() == "let __spat$0: P = v; let x = __spat$0.x; let b = __spat$0.y; b",
+    );
+    assert(
+        expr(LetPattern(ByStruct("P", [entry("x")], true), ident("v"), ident("x")).let_patterned(
+            WrittenNames {},
+        )).show_expr() == "let __spat$0: P = v; mut x = __spat$0.x; x",
+    );
+
+    // A case pattern reads each name with a `match` of its own.
+    assert(
+        expr(LetPattern(ByCase("Pair", ["a", "b"]), ident("v"), ident("a")).let_patterned(
+            WrittenNames {},
+        )).show_expr() == "let __cpat$0 = v; let a = match (__cpat$0) { Pair(a, _) => a }; let b = match (__cpat$0) { Pair(_, b) => b }; a",
+    );
+
+    // A plain name is a binding that destructures nothing: the `let` itself.
+    assert(
+        expr(LetPattern(Name("a"), ident("v"), ident("a")).let_patterned(
+            WrittenNames {},
+        )).show_expr() == "let a = v; a",
+    );
+
+    // An alias is the value bound to its name, with the inner binding read off that name.
+    assert(
+        expr(LetPattern(
+            Alias("p", ByStruct("P", [entry("x")], false)),
+            ident("v"),
+            ident("x"),
+        ).let_patterned(WrittenNames {})).show_expr() == "let p: P = v; let x = p.x; x",
+    );
+    assert(Unit.let_patterned(WrittenNames {}) == Unit);
+})
 
 # `for (let <pattern> : iterable) { body }` is a plain loop over a temporary whose fields (or slots,
 # or payload) are read in front of the body, as the same pattern in a `let` reads them: through the
@@ -818,7 +810,35 @@ fn for_patterned<X: cases without For>(
             },
         }
     })
-}
+}.test({
+    // A loop over a pattern is a loop over a temporary with the reads in front of
+    // the body; an index rides along.
+    assert(
+        expr(ForPattern(
+            ByTuple(["a", "b"]),
+            ident("xs"),
+            ident("a"),
+            index=some("i"),
+        ).for_patterned(
+            WrittenNames {},
+        )).show_expr() == "for (let i, __fpat$0 : xs) { let a = __fpat$0._0; let b = __fpat$0._1; a }",
+    );
+
+    // A plain name is the loop variable itself.
+    assert(
+        expr(ForPattern(Name("a"), ident("xs"), ident("a"), index=some("i")).for_patterned(
+            WrittenNames {},
+        )).show_expr() == "for (let i, a : xs) { a }",
+    );
+
+    // An alias is the loop variable, with the inner binding read off it.
+    assert(
+        expr(ForPattern(Alias("p", ByCase("W", ["c"])), ident("xs"), ident("c")).for_patterned(
+            WrittenNames {},
+        )).show_expr() == "for (let p : xs) { let c = match (p) { W(c) => c }; c }",
+    );
+    assert(Unit.for_patterned(WrittenNames {}) == Unit);
+})
 
 # `let <pattern> = value else { .. }; rest` is the `match` of the arm that holds `rest` and the
 # arm that does not match. Where the rest of the block is worth nothing (a statement-ending block,
@@ -838,7 +858,27 @@ fn let_else_matched<X: cases without (Match, Seq)>(
             Match(value, [arm, otherwise])
         }
     })
-}
+}.test({
+    // A `let .. else` is the `match` of the arm that holds the rest of the block and the arm that
+    // does not match.
+    assert(
+        expr(LetElse(
+            MatchArm { pattern: Ctor("A"), body: ident("x"), span: 0..0 },
+            ident("v"),
+            MatchArm { pattern: Wildcard, body: ident("z"), span: 0..0 },
+        ).let_else_matched(0..0)).show_expr() == "match (v) { A => x, _ => z }",
+    );
+
+    // Where the rest is worth nothing, the `match` is a statement and the end follows it.
+    assert(
+        expr(LetElse(
+            MatchArm { pattern: Ctor("A"), body: expr(Seq(ident("f"), num(0))), span: 0..0 },
+            ident("v"),
+            MatchArm { pattern: Wildcard, body: ident("z"), span: 0..0 },
+        ).let_else_matched(0..0)).show_expr() == "match (v) { A => { f; }, _ => z }; 0",
+    );
+    assert(Unit.let_else_matched(0..0) == Unit);
+})
 
 # `shim random` of a provider: the shim of the runtime's generator, seeded as the provider says
 # before the body runs (see `random_seeding`). Only the provider shim itself is rewritten: the
@@ -855,7 +895,26 @@ fn provider_shimmed<X: cases without Shim>(
             Seq(random_seeding(provider, args, head), body).at(body.span),
         )
     })
-}
+}.test({
+    // The shim of the runtime's generator, seeded before the body runs: from the integer given,
+    // from the clock, or from what a provider holds.
+    assert(
+        expr(ProviderShim("seeded_with_int", [num(7)], ident("body")).provider_shimmed(
+            0..0,
+        )).show_expr() == "shim random { random_u64 = __random_next } { <RandomSeed>(7); body }",
+    );
+    assert(
+        expr(ProviderShim("seeded_with_clock", [], ident("body")).provider_shimmed(
+            0..0,
+        )).show_expr() == "shim random { random_u64 = __random_next } { <RandomSeedFromClock>(); body }",
+    );
+    assert(
+        expr(ProviderShim("seeded_with_provider", [ident("p")], ident("body")).provider_shimmed(
+            0..0,
+        )).show_expr() == "shim random { random_u64 = __random_next } { if (let some(seed$provider) = p.seed) { <RandomSeed>(seed$provider) } else { <RandomSeedFromClock>() }; body }",
+    );
+    assert(Unit.provider_shimmed(0..0) == Unit);
+})
 
 # `start..end` is the `Span` of the two bounds, which are as written.
 fn range_spanned<X: cases without Construct>(
@@ -868,7 +927,15 @@ fn range_spanned<X: cases without Construct>(
             [FieldInit { name: "start", value: start }, FieldInit { name: "end", value: end }],
         )
     })
-}
+}.test({
+    // A range is the `Span` construct of its bounds.
+    assert(
+        expr(
+            Range(ident("a"), ident("b")).range_spanned(),
+        ).show_expr() == "__builtin_Span { start: a, end: b }",
+    );
+    assert(Unit.range_spanned() == Unit);
+})
 
 # `{value}` in a template is the call that renders the value, which is as written.
 fn interpolation_rendered<X: cases without Call>(
@@ -878,13 +945,26 @@ fn interpolation_rendered<X: cases without Call>(
         let Interpolation(value) = written;
         Call(TemplateInterp, [value])
     })
-}
+}.test({
+    // An interpolation is the `__template_interp` call.
+    assert(
+        expr(
+            Interpolation(ident("x")).interpolation_rendered(),
+        ).show_expr() == "<TemplateInterp>(x)",
+    );
+    assert(Unit.interpolation_rendered() == Unit);
+})
 
 # A `continue` that reaches here is worth nothing: `desugared` and `desugar` refuse a stray one
 # before anything is lowered, and the loops' own are moved out of their bodies first.
 fn continue_dropped<X: cases without Unit>(
     self: ExprKind without X,
-) -> ExprKind without X without Continue { self.refine::<Continue>(|_| Unit) }
+) -> ExprKind without X without Continue { self.refine::<Continue>(|_| Unit) }.test({
+    // A `continue` that reaches here is replaced by the unit it stands for; any other kind is
+    // passed on as it was.
+    assert(Continue.continue_dropped() == Unit);
+    assert(Num(1).continue_dropped() == Num(1));
+})
 
 # The names `binding` binds, read off the variable `tmp` in front of `body`. A
 # struct is read through a binding annotated with its type, which is what checks the
