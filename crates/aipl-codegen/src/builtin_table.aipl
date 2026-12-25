@@ -204,6 +204,7 @@ pub variant BuiltinTag =
     | CollectArmsDict
     | CollectArmsOptional
     | Difference
+    | DifferenceArray
     | IsSubsetOf
     | Intersection
     | Insert
@@ -619,6 +620,8 @@ embed COUNT_SOURCE: str from "../../aipl-mono/src/builtin_count.aipl";
 embed COUNT_WHILE_SOURCE: str from "../../aipl-mono/src/builtin_count_while.aipl";
 
 embed DIFFERENCE_SOURCE: str from "../../aipl-mono/src/builtin_difference.aipl";
+
+embed DIFFERENCE_ARRAY_SOURCE: str from "../../aipl-mono/src/builtin_difference_array.aipl";
 
 embed IS_SUBSET_OF_SOURCE: str from "../../aipl-mono/src/builtin_is_subset_of.aipl";
 
@@ -1554,6 +1557,12 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         definition: Written("builtin_difference.aipl"),
         source: some(DIFFERENCE_SOURCE),
         library: SetsLibrary,
+    },
+    DifferenceArray: BuiltinEntry {
+        import_name: "difference_array",
+        definition: Written("builtin_difference_array.aipl"),
+        source: some(DIFFERENCE_ARRAY_SOURCE),
+        library: InternalLibrary,
     },
     IsSubsetOf: BuiltinEntry {
         import_name: "is_subset_of",

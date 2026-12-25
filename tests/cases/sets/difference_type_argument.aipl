@@ -1,0 +1,29 @@
+# `difference` builds the set its call asks for, as `to_set` does: the type argument names it, or
+# the context does, and with neither it is a plain `#{T}`.
+
+import { equal as == } from builtins;
+import { difference, to_array } from sets;
+
+fn descending(xs: i64[]) -> i64[] { xs.difference::<#>{i64}>(#{2}).to_array() }.test({
+    assert(descending([1, 2, 3, 4]) == [4, 3, 1]);
+})
+
+fn ascending(xs: i64[]) -> i64[] { xs.difference::<#<{i64}>(#{2}).to_array() }.test({
+    assert(ascending([4, 3, 2, 1]) == [1, 3, 4]);
+})
+
+// The receiver may be a set; the result's order is the one asked for, not the receiver's.
+fn from_set() -> i64[] {
+    let ordered: #>{i64} = #>{5, 1, 3};
+    ordered.difference::<#<{i64}>(#{3}).to_array()
+}.test({
+    assert(from_set() == [1, 5]);
+})
+
+fn by_context(xs: i64[]) -> #>{i64} { xs.difference(#{1}) }.test({
+    assert(by_context([1, 2, 3]).to_array() == [3, 2]);
+})
+
+fn unordered(xs: i64[]) -> #{i64} { xs.difference(#{1}) }.test({
+    assert(unordered([1, 2, 2]) == #{2});
+})

@@ -27,9 +27,9 @@
             <a class="anchor" href="#item-difference">difference</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn difference&#60;T: any&#62;(self: #{T}, other: #{T}) -&#62; #{T}</code></pre>
+          <pre class="signature"><code>pub fn difference&#60;T: any&#62;(self: T[], other: #{T}) -&#62; #{T}</code></pre>
 
-          <div class="doc"><p>The elements of <code>self</code> that <code>other</code> does not hold, as a set. An empty <code>other</code> gives <code>self</code> back, and a <code>self</code> that <code>other</code> holds entirely gives the empty set.</p><p>Callable as a method (<code>imported.difference(used)</code>). Both operands are sets of any order; the result is always unordered, because it is built by dropping elements from a sequence. Ask for an order when you want one — <code>a.to_array().filter(|x| !b.has(x)).to_set()</code> with the binding annotated <code>#&lt;{T}</code> — so the ordering is written down rather than inferred.</p><p>See <code>intersection</code> for the elements both sets hold, and <code>union</code> for those of either.</p></div>
+          <div class="doc"><p>The elements of <code>self</code> that <code>other</code> does not hold, as a set. An empty <code>other</code> gives <code>self</code> back, and a <code>self</code> that <code>other</code> holds entirely gives the empty set.</p><p>Callable as a method (<code>imported.difference(used)</code>). <code>self</code> is read as a sequence, so it may be an array or a set of any order (a set keeps its own type and is walked in its own order, as for every builtin that takes a <code>T[]</code> it only reads); <code>other</code> is a set of any order. An element <code>self</code> holds twice is held once.</p><p>The set built is the one the call asks for, as for <code>to_set</code>: the type its context wants, or the one written as the call's type argument, <code>a.difference::&lt;#&lt;{T}&gt;(b)</code>. With neither it is a plain <code>#{T}</code>. (The checker types a call of <code>difference</code> as a <code>to_set</code> of <code>difference_array</code>, so the body here is what the in-file name runs.)</p><p>See <code>intersection</code> for the elements both sets hold, and <code>union</code> for those of either.</p></div>
 
 
 

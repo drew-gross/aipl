@@ -1,0 +1,11 @@
+# `difference`'s type argument is the set it builds, not the element type.
+
+import { difference } from sets;
+
+fn rest(xs: i64[]) -> #{i64} { xs.difference::<i64>(#{1}) }
+--- check --compile ---
+error: "difference" takes the set it builds as its type argument, such as `#<{i64}`, but this is i64
+ --> ./tests/cases/sets/err_difference_type_argument_not_a_set.aipl:5:32
+  |
+5 | fn rest(xs: i64[]) -> #{i64} { xs.difference::<i64>(#{1}) }
+  |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^

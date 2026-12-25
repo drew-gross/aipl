@@ -330,6 +330,9 @@ pub enum Callee {
     /// `difference(self: #{T}, other: #{T}) -> #{T}` — the elements of `self` that `other`
     /// does not hold.
     Difference,
+    /// `difference_array(self: T[], other: #{T}) -> T[]` — the elements of `self` that `other` does
+    /// not hold, in order: what `difference` builds its set from.
+    DifferenceArray,
     /// `is_subset_of(self: #{T}, other: #{T}) -> bool` — whether `other` holds every element of
     /// `self`.
     IsSubsetOf,
@@ -704,6 +707,7 @@ impl Callee {
         Callee::CollectArmsDict,
         Callee::CollectArmsOptional,
         Callee::Difference,
+        Callee::DifferenceArray,
         Callee::IsSubsetOf,
         Callee::Intersection,
         Callee::Insert,
@@ -986,6 +990,7 @@ impl Callee {
             Callee::CollectArmsOptional => "__builtin_collect_arms_optional",
             Callee::CollectOkDict => "__builtin_collect_ok_dict",
             Callee::Difference => "__builtin_difference",
+            Callee::DifferenceArray => "__builtin_difference_array",
             Callee::IsSubsetOf => "__builtin_is_subset_of",
             Callee::Intersection => "__builtin_intersection",
             Callee::Insert => "__builtin_insert",

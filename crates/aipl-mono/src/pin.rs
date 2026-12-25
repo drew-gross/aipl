@@ -6420,53 +6420,18 @@ impl Pinner<'_> {
                 // otherwise be read as belonging to.
                 let written = self.explicit_args.take();
                 let x = self.expr(&args[0])?;
-                let xt = self.known(&x.ty, &x.span)?;
-                let elem = match (&xt, self.tuple_elems(&xt, &x.span)?) {
-                    (_, Some(elems)) => {
-                        let first = elems[0].clone();
-                        for other in &elems[1..] {
-                            self.agree(other, &first).or_else(|m| {
-                                reject(
-                                    format!("a tuple's elements must share a type ({m})"),
-                                    &x.span,
-                                )
-                            })?;
-                        }
-                        first
-                    }
-                    (It::Prim(Primitive::Str), _) => It::Prim(Primitive::Char),
-                    (It::Arr(t), _) => (**t).clone(),
-                    _ => return gap("to_set on this receiver", &e.span),
-                };
-                let order = self.table.fresh_order();
-                let ty = It::Set(Box::new(elem.clone()), order);
-                if let Some(written) = written {
-                    let [wanted] = written.as_slice() else {
-                        return reject(
-                            format!(
-                                "\"to_set\" takes one type argument, the set it builds, got {}",
-                                written.len()
-                            ),
-                            &e.span,
-                        );
-                    };
-                    let wanted = self.lower(wanted, &HashMap::new(), &e.span)?;
-                    if !matches!(self.table.shallow(&wanted), It::Set(..)) {
-                        return reject(
-                            format!(
-                                "\"to_set\" takes the set it builds as its type argument, such as \
-                                 `#<{{i64}}`, but this is {}",
-                                self.table.show(&wanted)
-                            ),
-                            &e.span,
-                        );
-                    }
-                    self.agree(&ty, &wanted).or_else(|m| {
-                        reject(format!("the type argument does not fit ({m})"), &e.span)
-                    })?;
-                }
-                self.validations.push((ty.clone(), e.span.clone()));
-                return Ok(call_with(vec![elem], vec![x], ty, self));
+                return self.set_built_from(x, written, "to_set", e, method_style);
+            }
+            Callee::Difference if args.len() == 2 => {
+                // The elements of the receiver that `other` lacks, as the set the call asks for:
+                // `a.difference::<#<{i64}>(b)`, or the one its context wants, like `to_set`.
+                let written = self.explicit_args.take();
+                let kept = Expr::new(
+                    ExprKind::Call(Callee::DifferenceArray, args.to_vec(), method_style),
+                    e.span.clone(),
+                );
+                let x = self.expr(&kept)?;
+                return self.set_built_from(x, written, "difference", e, method_style);
             }
             Callee::ToArray if args.len() == 1 => {
                 let x = self.expr(&args[0])?;
@@ -7238,6 +7203,74 @@ impl Pinner<'_> {
                 method_style,
             },
             ret,
+            e,
+        ))
+    }
+
+    /// The set built from the elements of `x`, an array, a `str` or a tuple of one type: the set
+    /// type its context asks for, or the one `written` names (the call's type arguments), which
+    /// a context that wants another set contradicts.
+    fn set_built_from(
+        &mut self,
+        x: TExpr<It>,
+        written: Option<Vec<Type>>,
+        name: &str,
+        e: &Expr,
+        method_style: bool,
+    ) -> Res<TExpr<It>> {
+        let xt = self.known(&x.ty, &x.span)?;
+        let elem = match (&xt, self.tuple_elems(&xt, &x.span)?) {
+            (_, Some(elems)) => {
+                let first = elems[0].clone();
+                for other in &elems[1..] {
+                    self.agree(other, &first).or_else(|m| {
+                        reject(
+                            format!("a tuple's elements must share a type ({m})"),
+                            &x.span,
+                        )
+                    })?;
+                }
+                first
+            }
+            (It::Prim(Primitive::Str), _) => It::Prim(Primitive::Char),
+            (It::Arr(t), _) => (**t).clone(),
+            _ => return gap(&format!("{name} on this receiver"), &e.span),
+        };
+        let order = self.table.fresh_order();
+        let ty = It::Set(Box::new(elem.clone()), order);
+        if let Some(written) = written {
+            let [wanted] = written.as_slice() else {
+                return reject(
+                    format!(
+                        "\"{name}\" takes one type argument, the set it builds, got {}",
+                        written.len()
+                    ),
+                    &e.span,
+                );
+            };
+            let wanted = self.lower(wanted, &HashMap::new(), &e.span)?;
+            if !matches!(self.table.shallow(&wanted), It::Set(..)) {
+                return reject(
+                    format!(
+                        "\"{name}\" takes the set it builds as its type argument, such as \
+                         `#<{{i64}}`, but this is {}",
+                        self.table.show(&wanted)
+                    ),
+                    &e.span,
+                );
+            }
+            self.agree(&ty, &wanted)
+                .or_else(|m| reject(format!("the type argument does not fit ({m})"), &e.span))?;
+        }
+        self.validations.push((ty.clone(), e.span.clone()));
+        Ok(self.node(
+            TExprKind::Call {
+                callee: Callee::ToSet,
+                type_args: vec![elem],
+                args: vec![x],
+                method_style,
+            },
+            ty,
             e,
         ))
     }
