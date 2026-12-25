@@ -1,0 +1,28 @@
+import { checked_sub, equal as ==, saturating_divide, wrapping_sub } from builtins;
+
+# The AIPL implementation of the `checked_decrement` builtin. The loader names this function by the
+# canonical name `__builtin_checked_decrement` (see `aipl_syntax::builtin`), so a user's
+# `x.checked_decrement()` resolves through the ordinary generic machinery.
+#
+# `some(x - 1)` when that fits in the type, and `none` at the type's smallest value, which is zero
+# for an unsigned type: `checked_sub` of one, for a caller counting down that must not wrap.
+# Callable as a method (`x.checked_decrement()`).
+pub fn checked_decrement<T: int>(self: T) -> T? {
+    // A generic body has no way to write a literal of `T`, so one is derived: a zero divisor
+    // answers the largest value, and that divided by itself is one.
+    let largest = saturating_divide(self, wrapping_sub(self, self));
+    let one = saturating_divide(largest, largest);
+    checked_sub(self, one)
+}.test({
+    assert(checked_decrement(5)? == 4);
+    assert(5.checked_decrement()? == 4);
+    assert(checked_decrement(0)? == -1);
+    assert(checked_decrement(-9223372036854775807)? == -9223372036854775808);
+    assert(checked_decrement(-9223372036854775808) == none);
+    let zero: u8 = 0;
+    let one: u8 = 1;
+    assert(checked_decrement(zero) == none);
+    assert(checked_decrement(one)? == 0);
+    let low: i8 = -128;
+    assert(checked_decrement(low) == none);
+})

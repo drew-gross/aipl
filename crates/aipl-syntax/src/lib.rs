@@ -3760,7 +3760,7 @@ fn __builtin_try_set<T: any>(
 ) {}
 // NOTE: `all`, `grid_of`, `words`, `cartesian_product`, `count_while`, `count_if`, `find_if`, `only`, `remove_index`, `collect_arms`, `partition_arms`, `reject_arms`, `as_case`, `is_case`, `is_not_case`, `refine`, `collect_ok`, `collect_some`, `find_index`, `find_map`, `map_join`,
 // `reduce`, `repeat`, `split_map`, `reverse_find_map`, `nonempty_first`, `nonempty_last`, `ensure_nonempty`,
-// `is_all_whitespace`, `to_uppercase`, `is_some_and`, `is_none_or`, `split_at`, `int_parse`, `trim_while`, `try_map`,
+// `is_all_whitespace`, `to_uppercase`, `is_some_and`, `is_none_or`, `split_at`, `checked_add`, `checked_sub`, `checked_mul`, `checked_negate`, `checked_increment`, `checked_decrement`, `checked_divide`, `checked_remainder`, `int_parse`, `trim_while`, `try_map`,
 // `extend_optional`, `inline_str`, `measure`, `range`, `set_map`, `difference`, `intersection`, `insert`, `parse_json`, `to_dict`, `map_to_dict`, `index`, `values`, `tuple_windows`, `union_all`, `zip`, `render`, `distinct`, `tabulate`, `pad`,
 // `value_or`, and `value_or_err` are
 // *not* declared here — they're implemented in AIPL (`aipl-mono/src/builtin_*.aipl`),

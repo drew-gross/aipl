@@ -41,6 +41,7 @@ without (refinements; goal: `desugared` returns an Expr that cannot hold LetPatt
   Rust's tree still wraps a call written with type arguments in `TypeArgs` (`ffi_ast.rs` `expr` rebuilds it from the call's `type_args` slot); fold it into the Rust Call too and the decode gets simpler
 
 builtins:
+  `checked_increment as ++` and `checked_decrement as --` do not work as operators: a step statement lowers to a two-operand call (`set n++;` says "fn checked_increment expects 1 arg(s), got 2") and an optional result could not be stored back into `n`; they are named functions only. The other six (`+ - * / %` and unary `-`) work as imported operators, pinned by tests/cases/arithmetic/checked_operators.aipl and checked_negation.aipl
   write-aipl skill lists `int_parse_unsigned` among the builtins, but a file imports it `from internal` ("call to undefined fn" otherwise); say so, or make it a builtin
   hand-written alphabets that could use `UPPERCASE_LETTERS` / `LOWERCASE_LETTERS` (builtin sets now): program_sources.aipl:147, lex_aipl.aipl IDENT_START / IDENT_CONT, builtin_lexer.aipl alpha/alnum, builtin_parse_json.aipl json_rules, builtin_parse.aipl tests
   `filter` and `filter_map` over a `str` type-check but fail with "internal error: the typed route declined fn ..": `map` now takes a string (typed_higher_order.rs `lower_map`, `is_typed_expansion`), the other two still want an array receiver (`lower_filter` has an `unreachable!` for anything else); a string filtered gives a `char[]`, not a `str`
@@ -118,6 +119,7 @@ check:
   a file that runs tests and also measures `main` is built more than once (Phase 4 note)
 
 handoff / check speed (corpus now runs as one `aipl check --baseline --batch` process with a thread per core; the 12-shard form took 224-242s of handoff's check step, the queue ~310-330s on a busy machine, so not measurably faster):
+  handoff's `ir_is_behind_sources` (handoff/src/main.rs) only looks at `.aipl` mtimes under crates/aipl-codegen/src, so editing an embedded builtin source in crates/aipl-mono/src (DOGFOOD_EMBEDDED_FILES) leaves `--regen-ir` saying "already current" with the old text in the artifact; touch a codegen source to force it, or have the check cover the embedded files too
   profile of `aipl check` on a compiler-source file (lint/insert_loop_to_dict.aipl, 20s `--compile`, 2.2 GB peak): Cranelift `Context::compile` 28% + `run_ir_passes` 14% (`slot_coalesce` 6%), mono passes ~25% (`move_last_uses_post_mono` 8%, `sink_bindings_post_mono` 4%, `eliminate_known_constructors_post_mono` 3%, `inline_single_use_pinned` 3%), `pin_behind`/`resolution::settled` 6%; optimizing the Rust crates (opt-level 2) changes nothing, so the cost is the algorithms, not the build profile
   every file that imports the compiler's own sources lowers that whole closure again (~5s of a warm file's ~24s on a quiet machine; Cranelift is already shared by object_cache; loading is ~4s; a memo of body-local passes hit 83% but saved only ~0.5s, the cost is cloning/walking whole programs per pass: inline_single_use recounts uses each run, edit_shared clones and compares every covered body, count_uses/references_name re-walk every body); 12 check threads then want ~30 GB on a 19 GB machine and swap (6 GB used during the slow handoff): cap the threads by free memory
   the leak gate still builds and runs an instrumented binary for every case, though only monitors (`.benchmark`/`--- report ---`) have baseline rows now; restricting it to them would remove most of that cost, at the price of leaks in other cases being found only by the unit-level checks
@@ -212,6 +214,7 @@ render (floats):
   an error raised inside an AIPL builtin's body when an instance is compiled (not at the call) carries a span from the builtin's source, drawn against the user's file (a caret past the end of the line): render now checks its float requirement at the call; the others are unaudited
 
 generics:
+  an integer literal in a `<T: int>` body does not take T (`let one: T = 1;`, `1.narrow()?` and `set x++` all say "expected T, got i64"), so a generic integer builtin cannot write one; builtin_checked_increment.aipl and builtin_checked_decrement.aipl derive it (`x / 0` answers MAX, and MAX / MAX is 1)
   `a.count > b.count` on a `<N: ord>` type parameter is refused in the generic body ("comparison operand: expected i64, got type parameter N"), so a generic ordering cannot be written; ord bounds only reach `sort`/`maximum`-style builtins
   an integer literal in a generic struct literal does not flex to the declared field type: `let xs: Counted<u64>[] = [Counted { name: "x", count: 1 }]` says "declared Counted<u64>[], but its value is Counted<i64>[]"
 

@@ -1,0 +1,40 @@
+import { equal as ==, saturating_add, wrapping_add } from builtins;
+
+# The AIPL implementation of the `checked_add` builtin. The loader names this function by the
+# canonical name `__builtin_checked_add` (see `aipl_syntax::builtin`), so a user's
+# `a.checked_add(b)`
+# resolves through the ordinary generic machinery.
+#
+# `some(a + b)` when the sum fits in the type, and `none` when it does not. It is the third answer
+# to overflow beside `wrapping_add` (wraps) and `saturating_add` (stops at the end of the range),
+# for a caller that wants to branch on it. Callable as a method (`a.checked_add(b)`).
+#
+# Overflow is detected by the two total answers disagreeing: the sum fits exactly when wrapping
+# and saturating give the same number, since an overflowing sum wraps to a value inside the range
+# and saturates to the end of it, and those are never the same value.
+pub fn checked_add<T: int>(self: T, b: T) -> T? {
+    let wrapped = wrapping_add(self, b);
+    if (wrapped == saturating_add(self, b)) { some(wrapped) } else { none }
+}.test({
+    assert(checked_add(1, 2)? == 3);
+    assert(checked_add(-5, 3)? == -2);
+    assert(1.checked_add(2)? == 3);
+
+    // The ends of `i64`.
+    assert(checked_add(9223372036854775806, 1)? == 9223372036854775807);
+    assert(checked_add(9223372036854775807, 1) == none);
+    assert(checked_add(-9223372036854775808, -1) == none);
+    assert(checked_add(-9223372036854775808, 9223372036854775807)? == -1);
+
+    // Another width, signed and unsigned.
+    let high: u8 = 200;
+    let more: u8 = 55;
+    let one: u8 = 56;
+    assert(checked_add(high, more)? == 255);
+    assert(checked_add(high, one) == none);
+    let low: i8 = -100;
+    let lower: i8 = -29;
+    assert(checked_add(low, lower) == none);
+    let still: i8 = -28;
+    assert(checked_add(low, still)? == -128);
+})

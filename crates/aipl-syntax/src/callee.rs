@@ -373,6 +373,22 @@ pub enum Callee {
     WrappingMul,
     SaturatingDivide,
     SaturatingRemainder,
+    /// `checked_add`, implemented in AIPL (`builtin_checked_add.aipl`).
+    CheckedAdd,
+    /// `checked_sub`, implemented in AIPL (`builtin_checked_sub.aipl`).
+    CheckedSub,
+    /// `checked_mul`, implemented in AIPL (`builtin_checked_mul.aipl`).
+    CheckedMul,
+    /// `checked_negate`, implemented in AIPL (`builtin_checked_negate.aipl`).
+    CheckedNegate,
+    /// `checked_increment`, implemented in AIPL (`builtin_checked_increment.aipl`).
+    CheckedIncrement,
+    /// `checked_decrement`, implemented in AIPL (`builtin_checked_decrement.aipl`).
+    CheckedDecrement,
+    /// `checked_divide`, implemented in AIPL (`builtin_checked_divide.aipl`).
+    CheckedDivide,
+    /// `checked_remainder`, implemented in AIPL (`builtin_checked_remainder.aipl`).
+    CheckedRemainder,
     ToFloat,
     ToFixed,
     Render,
@@ -711,6 +727,14 @@ impl Callee {
         Callee::WrappingMul,
         Callee::SaturatingDivide,
         Callee::SaturatingRemainder,
+        Callee::CheckedAdd,
+        Callee::CheckedSub,
+        Callee::CheckedMul,
+        Callee::CheckedNegate,
+        Callee::CheckedIncrement,
+        Callee::CheckedDecrement,
+        Callee::CheckedDivide,
+        Callee::CheckedRemainder,
         Callee::ToFloat,
         Callee::Render,
         Callee::Distinct,
@@ -985,6 +1009,14 @@ impl Callee {
             Callee::WrappingMul => "__builtin_wrapping_mul",
             Callee::SaturatingDivide => "__builtin_saturating_divide",
             Callee::SaturatingRemainder => "__builtin_saturating_remainder",
+            Callee::CheckedAdd => "__builtin_checked_add",
+            Callee::CheckedSub => "__builtin_checked_sub",
+            Callee::CheckedMul => "__builtin_checked_mul",
+            Callee::CheckedNegate => "__builtin_checked_negate",
+            Callee::CheckedIncrement => "__builtin_checked_increment",
+            Callee::CheckedDecrement => "__builtin_checked_decrement",
+            Callee::CheckedDivide => "__builtin_checked_divide",
+            Callee::CheckedRemainder => "__builtin_checked_remainder",
             Callee::ToFloat => "__builtin_to_float",
             Callee::ToFixed => "__builtin_to_fixed",
             Callee::Render => "__builtin_render",

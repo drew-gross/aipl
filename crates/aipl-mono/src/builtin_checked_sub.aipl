@@ -1,0 +1,40 @@
+import { equal as ==, saturating_sub, wrapping_sub } from builtins;
+
+# The AIPL implementation of the `checked_sub` builtin. The loader names this function by the
+# canonical name `__builtin_checked_sub` (see `aipl_syntax::builtin`), so a user's
+# `a.checked_sub(b)`
+# resolves through the ordinary generic machinery.
+#
+# `some(a - b)` when the difference fits in the type, and `none` when it does not: below zero for
+# an unsigned type, or past either end of a signed one. It is the third answer to overflow beside
+# `wrapping_sub` (wraps) and `saturating_sub` (stops at the end of the range). Callable as a
+# method (`a.checked_sub(b)`).
+#
+# Overflow is detected by the two total answers disagreeing: the difference fits exactly when
+# wrapping and saturating give the same number, since an overflowing difference wraps to a value
+# inside the range and saturates to the end of it, and those are never the same value.
+pub fn checked_sub<T: int>(self: T, b: T) -> T? {
+    let wrapped = wrapping_sub(self, b);
+    if (wrapped == saturating_sub(self, b)) { some(wrapped) } else { none }
+}.test({
+    assert(checked_sub(5, 3)? == 2);
+    assert(checked_sub(3, 5)? == -2);
+    assert(5.checked_sub(3)? == 2);
+
+    // The ends of `i64`.
+    assert(checked_sub(-9223372036854775807, 1)? == -9223372036854775808);
+    assert(checked_sub(-9223372036854775808, 1) == none);
+    assert(checked_sub(9223372036854775807, -1) == none);
+    assert(checked_sub(0, -9223372036854775808) == none);
+
+    // An unsigned type has no negative answer.
+    let three: u8 = 3;
+    let five: u8 = 5;
+    assert(checked_sub(five, three)? == 2);
+    assert(checked_sub(three, five) == none);
+    assert(checked_sub(three, three)? == 0);
+    let low: i8 = -100;
+    let high: i8 = 100;
+    assert(checked_sub(low, high) == none);
+    assert(checked_sub(high, low) == none);
+})

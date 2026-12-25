@@ -1,0 +1,28 @@
+import { checked_add, equal as ==, saturating_divide, wrapping_sub } from builtins;
+
+# The AIPL implementation of the `checked_increment` builtin. The loader names this function by the
+# canonical name `__builtin_checked_increment` (see `aipl_syntax::builtin`), so a user's
+# `x.checked_increment()` resolves through the ordinary generic machinery.
+#
+# `some(x + 1)` when that fits in the type, and `none` at the type's largest value: `checked_add`
+# of one, for a caller stepping a counter that must not wrap. Callable as a method
+# (`x.checked_increment()`).
+pub fn checked_increment<T: int>(self: T) -> T? {
+    // A generic body has no way to write a literal of `T`, so one is derived: a zero divisor
+    // answers the largest value, and that divided by itself is one.
+    let largest = saturating_divide(self, wrapping_sub(self, self));
+    let one = saturating_divide(largest, largest);
+    checked_add(self, one)
+}.test({
+    assert(checked_increment(5)? == 6);
+    assert(5.checked_increment()? == 6);
+    assert(checked_increment(-1)? == 0);
+    assert(checked_increment(9223372036854775806)? == 9223372036854775807);
+    assert(checked_increment(9223372036854775807) == none);
+    let top: u8 = 255;
+    let below: u8 = 254;
+    assert(checked_increment(top) == none);
+    assert(checked_increment(below)? == 255);
+    let high: i8 = 127;
+    assert(checked_increment(high) == none);
+})

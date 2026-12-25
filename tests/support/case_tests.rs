@@ -3,6 +3,8 @@
 // add or remove a `.aipl` case and regenerate. `every_case_has_a_test`
 // fails when this list and the tree disagree.
 case_tests! {
+    cases_arithmetic_checked_negation = "cases/arithmetic/checked_negation",
+    cases_arithmetic_checked_operators = "cases/arithmetic/checked_operators",
     cases_arithmetic_division = "cases/arithmetic/division",
     cases_arithmetic_err_arith_on_bool = "cases/arithmetic/err_arith_on_bool",
     cases_arithmetic_err_bare_star = "cases/arithmetic/err_bare_star",
@@ -1223,6 +1225,14 @@ case_tests! {
     crates_aipl_mono_src_builtin_any = "crates/aipl-mono/src/builtin_any",
     crates_aipl_mono_src_builtin_as_case = "crates/aipl-mono/src/builtin_as_case",
     crates_aipl_mono_src_builtin_cartesian_product = "crates/aipl-mono/src/builtin_cartesian_product",
+    crates_aipl_mono_src_builtin_checked_add = "crates/aipl-mono/src/builtin_checked_add",
+    crates_aipl_mono_src_builtin_checked_decrement = "crates/aipl-mono/src/builtin_checked_decrement",
+    crates_aipl_mono_src_builtin_checked_divide = "crates/aipl-mono/src/builtin_checked_divide",
+    crates_aipl_mono_src_builtin_checked_increment = "crates/aipl-mono/src/builtin_checked_increment",
+    crates_aipl_mono_src_builtin_checked_mul = "crates/aipl-mono/src/builtin_checked_mul",
+    crates_aipl_mono_src_builtin_checked_negate = "crates/aipl-mono/src/builtin_checked_negate",
+    crates_aipl_mono_src_builtin_checked_remainder = "crates/aipl-mono/src/builtin_checked_remainder",
+    crates_aipl_mono_src_builtin_checked_sub = "crates/aipl-mono/src/builtin_checked_sub",
     crates_aipl_mono_src_builtin_collect_arms = "crates/aipl-mono/src/builtin_collect_arms",
     crates_aipl_mono_src_builtin_collect_arms_dict = "crates/aipl-mono/src/builtin_collect_arms_dict",
     crates_aipl_mono_src_builtin_collect_arms_optional = "crates/aipl-mono/src/builtin_collect_arms_optional",

@@ -1,0 +1,18 @@
+# A file has one `-`: importing `checked_negate as -` makes `-x` the unary operator, and it answers
+# `none` for the one value of a signed type whose negation does not fit.
+
+import { checked_negate as -, equal as == } from builtins;
+
+fn negated(a: i64) -> i64? { -a }.test({
+    assert(negated(5)? == -5);
+    assert(negated(-5)? == 5);
+    assert(negated(0)? == 0);
+    assert(negated(-9223372036854775808) == none);
+})
+
+fn negated_byte(a: u8) -> u8? { -a }.test({
+    let zero: u8 = 0;
+    let one: u8 = 1;
+    assert(negated_byte(zero)? == 0);
+    assert(negated_byte(one) == none);
+})

@@ -990,6 +990,46 @@
 
             </li>
 
+            <li id="item-CheckedAdd"><code>CheckedAdd</code>
+
+
+            </li>
+
+            <li id="item-CheckedSub"><code>CheckedSub</code>
+
+
+            </li>
+
+            <li id="item-CheckedMul"><code>CheckedMul</code>
+
+
+            </li>
+
+            <li id="item-CheckedNegate"><code>CheckedNegate</code>
+
+
+            </li>
+
+            <li id="item-CheckedIncrement"><code>CheckedIncrement</code>
+
+
+            </li>
+
+            <li id="item-CheckedDecrement"><code>CheckedDecrement</code>
+
+
+            </li>
+
+            <li id="item-CheckedDivide"><code>CheckedDivide</code>
+
+
+            </li>
+
+            <li id="item-CheckedRemainder"><code>CheckedRemainder</code>
+
+
+            </li>
+
             <li id="item-ToFloat"><code>ToFloat</code>
 
 
@@ -2616,6 +2656,46 @@
             &#34;fn saturating_remainder&#60;T: int&#62;(a: T, b: T) -&#62; T&#34;,
             &#34;The remainder of division, never trapping. Import it as the operator: `saturating_remainder as %`.&#34;,
         ),
+    },
+    CheckedAdd: BuiltinEntry {
+        import_name: &#34;checked_add&#34;,
+        definition: Written(&#34;builtin_checked_add.aipl&#34;),
+        source: some(CHECKED_ADD_SOURCE),
+    },
+    CheckedSub: BuiltinEntry {
+        import_name: &#34;checked_sub&#34;,
+        definition: Written(&#34;builtin_checked_sub.aipl&#34;),
+        source: some(CHECKED_SUB_SOURCE),
+    },
+    CheckedMul: BuiltinEntry {
+        import_name: &#34;checked_mul&#34;,
+        definition: Written(&#34;builtin_checked_mul.aipl&#34;),
+        source: some(CHECKED_MUL_SOURCE),
+    },
+    CheckedNegate: BuiltinEntry {
+        import_name: &#34;checked_negate&#34;,
+        definition: Written(&#34;builtin_checked_negate.aipl&#34;),
+        source: some(CHECKED_NEGATE_SOURCE),
+    },
+    CheckedIncrement: BuiltinEntry {
+        import_name: &#34;checked_increment&#34;,
+        definition: Written(&#34;builtin_checked_increment.aipl&#34;),
+        source: some(CHECKED_INCREMENT_SOURCE),
+    },
+    CheckedDecrement: BuiltinEntry {
+        import_name: &#34;checked_decrement&#34;,
+        definition: Written(&#34;builtin_checked_decrement.aipl&#34;),
+        source: some(CHECKED_DECREMENT_SOURCE),
+    },
+    CheckedDivide: BuiltinEntry {
+        import_name: &#34;checked_divide&#34;,
+        definition: Written(&#34;builtin_checked_divide.aipl&#34;),
+        source: some(CHECKED_DIVIDE_SOURCE),
+    },
+    CheckedRemainder: BuiltinEntry {
+        import_name: &#34;checked_remainder&#34;,
+        definition: Written(&#34;builtin_checked_remainder.aipl&#34;),
+        source: some(CHECKED_REMAINDER_SOURCE),
     },
     ToFloat: BuiltinEntry {
         import_name: &#34;to_float&#34;,
@@ -4494,6 +4574,126 @@
             <span class="kind kind-const">let</span>
           </h3>
           <pre class="signature"><code>let SPLIT_AT_SOURCE: str = &#34;../../aipl-mono/src/builtin_split_at.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-CHECKED_ADD_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-CHECKED_ADD_SOURCE">CHECKED_ADD_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let CHECKED_ADD_SOURCE: str = &#34;../../aipl-mono/src/builtin_checked_add.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-CHECKED_SUB_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-CHECKED_SUB_SOURCE">CHECKED_SUB_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let CHECKED_SUB_SOURCE: str = &#34;../../aipl-mono/src/builtin_checked_sub.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-CHECKED_MUL_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-CHECKED_MUL_SOURCE">CHECKED_MUL_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let CHECKED_MUL_SOURCE: str = &#34;../../aipl-mono/src/builtin_checked_mul.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-CHECKED_NEGATE_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-CHECKED_NEGATE_SOURCE">CHECKED_NEGATE_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let CHECKED_NEGATE_SOURCE: str = &#34;../../aipl-mono/src/builtin_checked_negate.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-CHECKED_INCREMENT_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-CHECKED_INCREMENT_SOURCE">CHECKED_INCREMENT_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let CHECKED_INCREMENT_SOURCE: str = &#34;../../aipl-mono/src/builtin_checked_increment.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-CHECKED_DECREMENT_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-CHECKED_DECREMENT_SOURCE">CHECKED_DECREMENT_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let CHECKED_DECREMENT_SOURCE: str = &#34;../../aipl-mono/src/builtin_checked_decrement.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-CHECKED_DIVIDE_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-CHECKED_DIVIDE_SOURCE">CHECKED_DIVIDE_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let CHECKED_DIVIDE_SOURCE: str = &#34;../../aipl-mono/src/builtin_checked_divide.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-CHECKED_REMAINDER_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-CHECKED_REMAINDER_SOURCE">CHECKED_REMAINDER_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let CHECKED_REMAINDER_SOURCE: str = &#34;../../aipl-mono/src/builtin_checked_remainder.aipl&#34;</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 

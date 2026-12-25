@@ -1,0 +1,54 @@
+import {
+    equal as ==,
+    logical_or as ||,
+    saturating_divide,
+    wrapping_mul,
+    wrapping_sub,
+} from builtins;
+
+# The AIPL implementation of the `checked_mul` builtin. The loader names this function by the
+# canonical name `__builtin_checked_mul` (see `aipl_syntax::builtin`), so a user's
+# `a.checked_mul(b)`
+# resolves through the ordinary generic machinery.
+#
+# `some(a * b)` when the product fits in the type, and `none` when it does not. The other answer to
+# overflow is `wrapping_mul`, which wraps. Callable as a method (`a.checked_mul(b)`).
+#
+# The product fits exactly when dividing the wrapped product by `a` gives `b` back, for a nonzero
+# `a`. The division is `saturating_divide`, which is total, so `MIN * -1` is caught too: its wrapped
+# product is `MIN`, and `MIN / -1` answers `MAX`, which is not `b`.
+pub fn checked_mul<T: int>(self: T, b: T) -> T? {
+    // A generic body has no way to write a literal of `T`, so zero is a number minus itself.
+    let zero = wrapping_sub(self, self);
+    let product = wrapping_mul(self, b);
+    if (self == zero || saturating_divide(product, self) == b) { some(product) } else { none }
+}.test({
+    assert(checked_mul(6, 7)? == 42);
+    assert(checked_mul(-6, 7)? == -42);
+    assert(6.checked_mul(7)? == 42);
+    assert(checked_mul(0, 9223372036854775807)? == 0);
+    assert(checked_mul(9223372036854775807, 0)? == 0);
+
+    // The ends of `i64`.
+    assert(checked_mul(9223372036854775807, 1)? == 9223372036854775807);
+    assert(checked_mul(4611686018427387904, 2) == none);
+    assert(checked_mul(4611686018427387903, 2)? == 9223372036854775806);
+    assert(checked_mul(-9223372036854775808, -1) == none);
+    assert(checked_mul(-1, -9223372036854775808) == none);
+    assert(checked_mul(-9223372036854775808, 1)? == -9223372036854775808);
+    assert(checked_mul(-4611686018427387904, 2)? == -9223372036854775808);
+    assert(checked_mul(-4611686018427387905, 2) == none);
+
+    // Another width, signed and unsigned.
+    let sixteen: u8 = 16;
+    let fifteen: u8 = 15;
+    assert(checked_mul(sixteen, fifteen)? == 240);
+    assert(checked_mul(sixteen, sixteen) == none);
+    let low: i8 = -64;
+    let two: i8 = 2;
+    let minus_one: i8 = -1;
+    let min: i8 = -128;
+    assert(checked_mul(low, two)? == -128);
+    assert(checked_mul(min, minus_one) == none);
+    assert(checked_mul(minus_one, min) == none);
+})

@@ -1,0 +1,60 @@
+import {
+    equal as ==,
+    logical_and as &&,
+    not_equal as !=,
+    saturating_divide,
+    saturating_remainder,
+    wrapping_add,
+    wrapping_mul,
+    wrapping_sub,
+} from builtins;
+
+# The AIPL implementation of the `checked_divide` builtin. The loader names this function by the
+# canonical name `__builtin_checked_divide` (see `aipl_syntax::builtin`), so a user's
+# `a.checked_divide(b)` resolves through the ordinary generic machinery.
+#
+# `some(a / b)` when there is a quotient in the type, and `none` when there is not: a zero divisor,
+# or the smallest value of a signed type divided by `-1`, whose quotient is one past the largest.
+# `saturating_divide` answers `MAX` for both, so a caller that must tell them from a true `MAX`
+# asks this. Callable as a method (`a.checked_divide(b)`).
+#
+# `saturating_divide` and `saturating_remainder` keep `quotient * b + remainder == a` wherever the
+# quotient exists, and it fails for `MIN / -1` (`MAX * -1 + 0` is `MIN + 1`), which is how the
+# one case that has no quotient is told apart.
+pub fn checked_divide<T: int>(self: T, b: T) -> T? {
+    let quotient = saturating_divide(self, b);
+    // A generic body has no way to write a literal of `T`, so zero is a number minus itself.
+    let zero = wrapping_sub(b, b);
+    if (b != zero && wrapping_add(
+        wrapping_mul(quotient, b),
+        saturating_remainder(self, b),
+    ) == self) {
+        some(quotient)
+    } else {
+        none
+    }
+}.test({
+    assert(checked_divide(7, 2)? == 3);
+    assert(checked_divide(-7, 2)? == -3);
+    assert(checked_divide(7, -2)? == -3);
+    assert(7.checked_divide(2)? == 3);
+    assert(checked_divide(0, 5)? == 0);
+
+    // No quotient: a zero divisor, even for a zero dividend, and `MIN / -1`.
+    assert(checked_divide(7, 0) == none);
+    assert(checked_divide(0, 0) == none);
+    assert(checked_divide(-9223372036854775808, -1) == none);
+    assert(checked_divide(-9223372036854775808, 1)? == -9223372036854775808);
+    assert(checked_divide(9223372036854775807, -1)? == -9223372036854775807);
+    assert(checked_divide(-9223372036854775808, 2)? == -4611686018427387904);
+
+    // Another width, signed and unsigned.
+    let big: u8 = 255;
+    let two: u8 = 2;
+    let zero: u8 = 0;
+    assert(checked_divide(big, two)? == 127);
+    assert(checked_divide(big, zero) == none);
+    let min: i8 = -128;
+    let minus_one: i8 = -1;
+    assert(checked_divide(min, minus_one) == none);
+})

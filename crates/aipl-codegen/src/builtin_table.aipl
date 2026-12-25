@@ -233,6 +233,14 @@ pub variant BuiltinTag =
     | WrappingMul
     | SaturatingDivide
     | SaturatingRemainder
+    | CheckedAdd
+    | CheckedSub
+    | CheckedMul
+    | CheckedNegate
+    | CheckedIncrement
+    | CheckedDecrement
+    | CheckedDivide
+    | CheckedRemainder
     | ToFloat
     | Render
     | Distinct
@@ -746,6 +754,22 @@ embed FIRST_SOURCE: str from "../../aipl-mono/src/builtin_first.aipl";
 embed DROP_N_SOURCE: str from "../../aipl-mono/src/builtin_drop_n.aipl";
 
 embed SPLIT_AT_SOURCE: str from "../../aipl-mono/src/builtin_split_at.aipl";
+
+embed CHECKED_ADD_SOURCE: str from "../../aipl-mono/src/builtin_checked_add.aipl";
+
+embed CHECKED_SUB_SOURCE: str from "../../aipl-mono/src/builtin_checked_sub.aipl";
+
+embed CHECKED_MUL_SOURCE: str from "../../aipl-mono/src/builtin_checked_mul.aipl";
+
+embed CHECKED_NEGATE_SOURCE: str from "../../aipl-mono/src/builtin_checked_negate.aipl";
+
+embed CHECKED_INCREMENT_SOURCE: str from "../../aipl-mono/src/builtin_checked_increment.aipl";
+
+embed CHECKED_DECREMENT_SOURCE: str from "../../aipl-mono/src/builtin_checked_decrement.aipl";
+
+embed CHECKED_DIVIDE_SOURCE: str from "../../aipl-mono/src/builtin_checked_divide.aipl";
+
+embed CHECKED_REMAINDER_SOURCE: str from "../../aipl-mono/src/builtin_checked_remainder.aipl";
 
 embed HEIGHT_SOURCE: str from "../../aipl-mono/src/builtin_height.aipl";
 
@@ -1636,6 +1660,46 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
             "fn saturating_remainder<T: int>(a: T, b: T) -> T",
             "The remainder of division, never trapping. Import it as the operator: `saturating_remainder as %`.",
         ),
+    },
+    CheckedAdd: BuiltinEntry {
+        import_name: "checked_add",
+        definition: Written("builtin_checked_add.aipl"),
+        source: some(CHECKED_ADD_SOURCE),
+    },
+    CheckedSub: BuiltinEntry {
+        import_name: "checked_sub",
+        definition: Written("builtin_checked_sub.aipl"),
+        source: some(CHECKED_SUB_SOURCE),
+    },
+    CheckedMul: BuiltinEntry {
+        import_name: "checked_mul",
+        definition: Written("builtin_checked_mul.aipl"),
+        source: some(CHECKED_MUL_SOURCE),
+    },
+    CheckedNegate: BuiltinEntry {
+        import_name: "checked_negate",
+        definition: Written("builtin_checked_negate.aipl"),
+        source: some(CHECKED_NEGATE_SOURCE),
+    },
+    CheckedIncrement: BuiltinEntry {
+        import_name: "checked_increment",
+        definition: Written("builtin_checked_increment.aipl"),
+        source: some(CHECKED_INCREMENT_SOURCE),
+    },
+    CheckedDecrement: BuiltinEntry {
+        import_name: "checked_decrement",
+        definition: Written("builtin_checked_decrement.aipl"),
+        source: some(CHECKED_DECREMENT_SOURCE),
+    },
+    CheckedDivide: BuiltinEntry {
+        import_name: "checked_divide",
+        definition: Written("builtin_checked_divide.aipl"),
+        source: some(CHECKED_DIVIDE_SOURCE),
+    },
+    CheckedRemainder: BuiltinEntry {
+        import_name: "checked_remainder",
+        definition: Written("builtin_checked_remainder.aipl"),
+        source: some(CHECKED_REMAINDER_SOURCE),
     },
     ToFloat: BuiltinEntry {
         import_name: "to_float",

@@ -1,0 +1,43 @@
+# The checked arithmetic builtins import as the binary operators, `checked_add as +` and so on, and
+# an operator use is then a call that answers `none` where the other flavours wrap or saturate.
+# The result is an optional, so the operators do not chain: `a + b + c` adds an optional to `c`.
+
+import {
+    checked_add as +,
+    checked_divide as /,
+    checked_mul as *,
+    checked_remainder as %,
+    checked_sub as -,
+    equal as ==,
+} from builtins;
+
+fn sum(a: i64, b: i64) -> i64? { a + b }.test({
+    assert(sum(1, 2)? == 3);
+    assert(sum(9223372036854775806, 1)? == 9223372036854775807);
+    assert(sum(9223372036854775807, 1) == none);
+})
+
+fn difference(a: u8, b: u8) -> u8? { a - b }.test({
+    let three: u8 = 3;
+    let five: u8 = 5;
+    assert(difference(five, three)? == 2);
+    assert(difference(three, five) == none);
+})
+
+fn product(a: i8, b: i8) -> i8? { a * b }.test({
+    let sixty: i8 = 60;
+    assert(product(sixty, 2)? == 120);
+    assert(product(sixty, 3) == none);
+})
+
+fn quotient(a: i64, b: i64) -> i64? { a / b }.test({
+    assert(quotient(7, 2)? == 3);
+    assert(quotient(7, 0) == none);
+    assert(quotient(-9223372036854775808, -1) == none);
+})
+
+fn remainder(a: i64, b: i64) -> i64? { a % b }.test({
+    assert(remainder(7, 2)? == 1);
+    assert(remainder(7, 0) == none);
+    assert(remainder(-9223372036854775808, -1)? == 0);
+})

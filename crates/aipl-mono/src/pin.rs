@@ -6656,6 +6656,12 @@ impl Pinner<'_> {
                 match self.table.shallow(&operand) {
                     It::Prim(p) if p.is_int() => operand,
                     It::Var(_) => operand,
+                    // A type parameter bounded `int` is an integer wherever it is instantiated.
+                    It::Rigid(ref name)
+                        if self.own_bounds.get(name) == Some(&aipl_syntax::ast::Bound::Int) =>
+                    {
+                        operand
+                    }
                     other => {
                         return reject(
                             format!(
