@@ -278,12 +278,15 @@ pub fn take_spent(busy: std::time::Duration) -> Spent {
     spent
 }
 
-/// A duration to read at a glance: seconds from one second up, milliseconds below it.
+/// A duration to read at a glance: seconds from one second up, milliseconds from one millisecond
+/// up, microseconds below it, so a short time is never shown as zero.
 fn render_duration(duration: std::time::Duration) -> String {
     if duration >= std::time::Duration::from_secs(1) {
         format!("{:.1}s", duration.as_secs_f64())
-    } else {
+    } else if duration >= std::time::Duration::from_millis(1) {
         format!("{:.0}ms", duration.as_secs_f64() * 1000.0)
+    } else {
+        format!("{}\u{b5}s", duration.as_micros())
     }
 }
 
@@ -717,11 +720,11 @@ mod tests {
         spent.other = Duration::from_millis(1_000);
         assert_eq!(
             render_runtime(1179, Duration::from_millis(306_240), 12, spent),
-            "check: 1179 files in 306.2s (12 threads; worker time: loading 4.1s, jit compile 2600.4s, testing 610.3s, formatting 41ms, benchmarks 0ms, leak gate build 0ms, leak gate run 0ms, fixing 0ms, other 1.0s)\n"
+            "check: 1179 files in 306.2s (12 threads; worker time: loading 4.1s, jit compile 2600.4s, testing 610.3s, formatting 41ms, benchmarks 0\u{b5}s, leak gate build 0\u{b5}s, leak gate run 0\u{b5}s, fixing 0\u{b5}s, other 1.0s)\n"
         );
         assert_eq!(
             render_runtime(1, Duration::from_millis(40), 1, Spent::default()),
-            "check: 1 file in 0.0s (1 thread; worker time: loading 0ms, jit compile 0ms, testing 0ms, formatting 0ms, benchmarks 0ms, leak gate build 0ms, leak gate run 0ms, fixing 0ms, other 0ms)\n"
+            "check: 1 file in 0.0s (1 thread; worker time: loading 0\u{b5}s, jit compile 0\u{b5}s, testing 0\u{b5}s, formatting 0\u{b5}s, benchmarks 0\u{b5}s, leak gate build 0\u{b5}s, leak gate run 0\u{b5}s, fixing 0\u{b5}s, other 0\u{b5}s)\n"
         );
     }
 
@@ -748,11 +751,13 @@ mod tests {
     }
 
     #[test]
-    fn a_duration_is_in_seconds_from_one_second_and_in_milliseconds_below() {
+    fn a_duration_is_in_seconds_milliseconds_or_microseconds_by_size() {
         use std::time::Duration;
         assert_eq!(render_duration(Duration::from_millis(1_049)), "1.0s");
         assert_eq!(render_duration(Duration::from_millis(999)), "999ms");
-        assert_eq!(render_duration(Duration::from_micros(400)), "0ms");
+        assert_eq!(render_duration(Duration::from_micros(400)), "400\u{b5}s");
+        assert_eq!(render_duration(Duration::from_micros(1_000)), "1ms");
+        assert_eq!(render_duration(Duration::ZERO), "0\u{b5}s");
         assert_eq!(render_duration(Duration::from_micros(41_400)), "41ms");
     }
 

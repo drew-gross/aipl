@@ -153,8 +153,8 @@ for the JIT), testing (running its `.test` blocks), formatting, benchmarks, the 
 (compiling and linking the instrumented program) and run, behavior sections (what `main` does, a
 pinned `report`, the baseline row) and check sections (the `check` sections), each left out of the
 line when no file has any, fixing, and `other` for what none of those account for. A time under
-a second is in milliseconds. A file with no sections to validate says `no sections to check` in
-the progress.
+a second is in milliseconds, and one under a millisecond in microseconds. A file with no sections
+to validate says `no sections to check` in the progress.
 `--batch` reports one file as a batch does, with its file named in its failures and the totals line a
 caller can read, instead of the single-file report.
 `--jobs n` sets how many files are checked at once: one per core by default. The files are

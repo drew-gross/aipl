@@ -595,9 +595,10 @@ fn a_run_says_on_stderr_what_it_took() {
         let time = phase
             .strip_prefix(&format!("{name} "))
             .unwrap_or_else(|| panic!("{name} in {stderr}"));
-        // Seconds from one second up, milliseconds below it.
+        // Seconds from one second up, milliseconds from one millisecond, microseconds below.
         let number = time
-            .strip_suffix("ms")
+            .strip_suffix("\u{b5}s")
+            .or_else(|| time.strip_suffix("ms"))
             .or_else(|| time.strip_suffix('s'))
             .unwrap_or_else(|| panic!("a time in {stderr}"));
         number.parse::<f64>().expect("a number");
