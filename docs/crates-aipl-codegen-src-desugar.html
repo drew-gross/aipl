@@ -179,14 +179,14 @@
 
 
 
-        <section class="item" id="item-with_binders_lowered">
+        <section class="item" id="item-binders_lifted">
           <h3>
-            <a class="anchor" href="#item-with_binders_lowered">with_binders_lowered</a>
+            <a class="anchor" href="#item-binders_lifted">binders_lifted</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn with_binders_lowered(self: CoreExpr) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn binders_lifted(self: ExprKind without X) -&#62; ExprKind without X</code></pre>
 
-          <div class="doc"><p><code>self</code>, a node whose children are already lowered, with the binders its patterns write lowered too: the struct patterns inside an arm's pattern become binders the arm's body reads the fields off, and a lambda's destructured parameters are bound off the parameter itself, in front of its body, as a function's are.</p></div>
+          <div class="doc"><p><code>self</code> with the binders its patterns write lifted: the struct patterns inside an arm's pattern become binders the arm's body reads the fields off, and a lambda's destructured parameters are bound off the parameter itself, in front of its body, as a function's are. Only the node's own patterns are rewritten: the bodies are as written, and <code>lowered_expr</code> lowers them with every other child.</p></div>
 
 
 
@@ -199,7 +199,7 @@
             <a class="anchor" href="#item-core_with_kind">core_with_kind</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn core_with_kind(__spat$18340: Expr, kind: CoreKind) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn core_with_kind(__spat$18020: Expr, kind: CoreKind) -&#62; CoreExpr</code></pre>
 
           <div class="doc"><p><code>base</code> with another kind: its spans and source stay.</p></div>
 
@@ -229,7 +229,7 @@
             <a class="anchor" href="#item-lifted_arm">lifted_arm</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lifted_arm(self: CoreMatchArm) -&#62; CoreMatchArm</code></pre>
+          <pre class="signature"><code>fn lifted_arm(self: MatchArm) -&#62; MatchArm</code></pre>
 
           <div class="doc"><p>A struct pattern nested in another pattern — <code>[Point { x, y }]</code> — always matches, so it takes no more than a name does. The arm binds a temporary where the struct pattern stood, and its body starts by reading the fields off it, the way <code>let Point { x, y } = temporary;</code> would. Temporaries are named for where the arm's pattern starts and the struct pattern's place in it.</p></div>
 
@@ -473,14 +473,14 @@
 
 
 
-        <section class="item" id="item-core_named_at">
+        <section class="item" id="item-let_patterned">
           <h3>
-            <a class="anchor" href="#item-core_named_at">core_named_at</a>
+            <a class="anchor" href="#item-let_patterned">let_patterned</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn core_named_at(self: CoreExpr, name_span: Span) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn let_patterned(self: ExprKind without X, written: WrittenNames) -&#62; ExprKind without X without LetPattern</code></pre>
 
-          <div class="doc"><p><code>named_at</code>, for an expression that holds no surface form.</p></div>
+          <div class="doc"><p><code>let &lt;pattern&gt; = value; body</code> as the <code>let</code>s that read what the pattern binds off a temporary named for where the value starts, which holds the value so it is evaluated once. Only the <code>let</code> itself is rewritten: the value and the body are as written, and <code>lowered_expr</code> lowers them with every other child.</p></div>
 
 
 
@@ -488,29 +488,14 @@
 
 
 
-        <section class="item" id="item-let_pattern">
+        <section class="item" id="item-for_patterned">
           <h3>
-            <a class="anchor" href="#item-let_pattern">let_pattern</a>
+            <a class="anchor" href="#item-for_patterned">for_patterned</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn let_pattern(binding: Binding, value: CoreExpr, body: CoreExpr, written: WrittenNames) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn for_patterned(self: ExprKind without X, written: WrittenNames) -&#62; ExprKind without X without ForPattern</code></pre>
 
-          <div class="doc"><p><code>let &lt;pattern&gt; = value; body</code>. The temporary is named for where the value starts, and holds the value so it is evaluated once.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-for_pattern">
-          <h3>
-            <a class="anchor" href="#item-for_pattern">for_pattern</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn for_pattern(binding: Binding, iterable: CoreExpr, body: CoreExpr, index: str?, written: WrittenNames) -&#62; CoreExpr</code></pre>
-
-          <div class="doc"><p><code>for (let &lt;pattern&gt; : iterable) { body }</code> is a plain loop over a temporary whose fields (or slots, or payload) are read in front of the body, as the same pattern in a <code>let</code> reads them — through the same helpers, so the pattern's type is checked the same way. With an <code>index</code> it is the indexed loop over that temporary: the counter and the pattern compose as each does alone.</p></div>
+          <div class="doc"><p><code>for (let &lt;pattern&gt; : iterable) { body }</code> is a plain loop over a temporary whose fields (or slots, or payload) are read in front of the body, as the same pattern in a <code>let</code> reads them: through the same helpers, so the pattern's type is checked the same way. With an <code>index</code> it is the indexed loop over that temporary: the counter and the pattern compose as each does alone. Only the <code>for</code> itself is rewritten: the iterable and the body are as written.</p></div>
 
 
 
@@ -523,7 +508,7 @@
             <a class="anchor" href="#item-bind_off">bind_off</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn bind_off(binding: Binding, tmp: str, span: Span, body: CoreExpr, written: WrittenNames) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn bind_off(binding: Binding, tmp: str, span: Span, body: Expr, written: WrittenNames) -&#62; Expr</code></pre>
 
           <div class="doc"><p>The names <code>binding</code> binds, read off the variable <code>tmp</code> in front of <code>body</code>. A struct is read through a binding annotated with its type, which is what checks the pattern names the right one.</p></div>
 
@@ -544,7 +529,7 @@
 
             </li>
 
-            <li><code>body: CoreExpr</code>
+            <li><code>body: Expr</code>
 
               <div class="doc"><p>What the bindings are in front of.</p></div>
 
@@ -581,7 +566,7 @@
             <a class="anchor" href="#item-bind_fields">bind_fields</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn bind_fields(names: str[], tmp: str, span: Span, rest: CoreExpr, fields: str[], written: WrittenNames) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn bind_fields(names: str[], tmp: str, span: Span, rest: Expr, fields: str[], written: WrittenNames) -&#62; Expr</code></pre>
 
           <div class="doc"><p><code>let a = &lt;tmp&gt;.&lt;field0&gt;; let b = &lt;tmp&gt;.&lt;field1&gt;; rest</code>, innermost last — the body of both destructuring forms, which differ only in the field names they read and in whether the bindings are mutable.</p></div>
 
@@ -596,7 +581,7 @@
             <a class="anchor" href="#item-bind_fields_mut">bind_fields_mut</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn bind_fields_mut(tmp: str, span: Span, rest: CoreExpr, entries: AliasableEntry[], mutable: bool) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn bind_fields_mut(tmp: str, span: Span, rest: Expr, entries: AliasableEntry[], mutable: bool) -&#62; Expr</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -611,7 +596,7 @@
             <a class="anchor" href="#item-bind_arm">bind_arm</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn bind_arm(case_name: str, names: str[], tmp: str, span: Span, rest: CoreExpr, written: WrittenNames) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn bind_arm(case_name: str, names: str[], tmp: str, span: Span, rest: Expr, written: WrittenNames) -&#62; Expr</code></pre>
 
           <div class="doc"><p><code>let a = match (&lt;tmp&gt;) { Case(a, _) =&gt; a }; let b = match (&lt;tmp&gt;) { Case(_, b) =&gt; b }; rest</code>, innermost last — what <code>let Case(a, b) = value; rest</code> binds, one <code>match</code> per name. The scrutinee is a value that can only be <code>Case</code>, which is what makes each <code>match</code> exhaustive with the one arm; any other value is refused by that check. A <code>match</code> for each name, rather than one around the rest of the block, keeps <code>rest</code> out of an arm: a block that is an expression may not assign to a binding from outside it.</p></div>
 
@@ -634,7 +619,7 @@
 
             </li>
 
-            <li><code>rest: CoreExpr</code>
+            <li><code>rest: Expr</code>
 
               <div class="doc"><p>What follows the bindings. Each name gets its own <code>match</code> rather than one wrapping <code>rest</code>, which keeps <code>rest</code> out of an arm: a block that is an expression may not assign to a binding from outside it.</p></div>
 
@@ -656,7 +641,7 @@
             <a class="anchor" href="#item-bind_pattern">bind_pattern</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn bind_pattern(pattern: Pat, tmp: str, span: Span, rest: CoreExpr, written: WrittenNames) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn bind_pattern(pattern: Pat, tmp: str, span: Span, rest: Expr, written: WrittenNames) -&#62; Expr</code></pre>
 
           <div class="doc"><p>The same for any pattern: a <code>match</code> of <code>pattern</code> per name it binds, with the other names left unbound. Struct patterns inside it become binders and reads in front of the arm's body, as in any other arm.</p></div>
 
@@ -701,7 +686,7 @@
             <a class="anchor" href="#item-destructure_struct">destructure_struct</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn destructure_struct(struct_name: str, entries: AliasableEntry[], value: CoreExpr, span: Span, acc: CoreExpr, mutable: bool, tmp: str) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn destructure_struct(struct_name: str, entries: AliasableEntry[], value: Expr, span: Span, acc: Expr, mutable: bool, tmp: str) -&#62; Expr</code></pre>
 
           <div class="doc"><p><code>let T { a, b } = value; rest</code> and its <code>mut</code> twin, as nested bindings. The scrutinee stays an immutable <code>let</code> either way — it is read once per field and never written through — and carries the pattern's type as its annotation, which is what makes the type name mean something rather than decorate the line. The <code>__spat$</code> prefix is <code>aipl_syntax::DESTRUCTURE_BASE_PREFIX</code>, which is how the checker knows to report a mismatch as the destructuring it was.</p></div>
 
@@ -716,7 +701,7 @@
             <a class="anchor" href="#item-bind_one_param">bind_one_param</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn bind_one_param(__spat$39121: Param, body: CoreExpr) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn bind_one_param(__spat$39018: Param, body: Expr) -&#62; Expr</code></pre>
 
           <div class="doc"><p>A destructured parameter's bindings in front of <code>body</code>: the case's payload, or the struct's fields, read off the parameter itself. Folded from the right by the caller so they come out in source order.</p></div>
 
@@ -731,7 +716,7 @@
             <a class="anchor" href="#item-bind_param_pattern">bind_param_pattern</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn bind_param_pattern(parameter: str, pattern: Binding, span: Span, body: CoreExpr, written: WrittenNames) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn bind_param_pattern(parameter: str, pattern: Binding, span: Span, body: Expr, written: WrittenNames) -&#62; Expr</code></pre>
 
           <div class="doc"><p>The bindings <code>pattern</code> makes, read off <code>parameter</code>, in front of <code>body</code>.</p></div>
 
@@ -754,7 +739,7 @@
 
             </li>
 
-            <li><code>body: CoreExpr</code>
+            <li><code>body: Expr</code>
 
               <div class="doc"><p>What the bindings are in front of.</p></div>
 
