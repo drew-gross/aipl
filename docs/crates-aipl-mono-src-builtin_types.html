@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>crates/aipl-mono/src/builtin_types.aipl — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1><code>crates/aipl-mono/src/builtin_types.aipl</code></h1>
+
+      <div class="module-doc"><p>The structs the builtins are written in terms of: <code>Span</code>, a range's type; <code>ExecResult</code>, what <code>execute_program</code> yields; <code>HttpResponse</code> and <code>HttpHeader</code>, what <code>http_get</code> yields; <code>Measurement</code>, what <code>measure</code> yields; <code>RandomProvider</code>, where a <code>shim random</code> block's numbers come from; and <code>Grid</code> and <code>EnumDict</code>, the structs behind <code>T[,]</code> and <code>#@{K: V}</code>.</p><p>A struct here is an ordinary one, and the loader loads this file with every program, since the language itself writes them: <code>0..n</code> is a <code>Span</code>, and the runtime builds an <code>ExecResult</code> or an <code>HttpResponse</code> itself. Each is named <code>__builtin_&lt;name&gt;</code> in the program, which is what an <code>import { Span } from builtins;</code> resolves to, so a program's own type of the same name can never collide with one, and the passes that dispatch on one (<code>SPAN_TYPE</code>) can name it.</p></div>
+
+
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-Span">
+          <h3>
+            <a class="anchor" href="#item-Span">Span</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Span</code></pre>
+
+          <div class="doc"><p>A half-open byte range <code>[start, end)</code>, e.g. a source-text location.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-ExecResult">
+          <h3>
+            <a class="anchor" href="#item-ExecResult">ExecResult</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct ExecResult</code></pre>
+
+          <div class="doc"><p>A finished child process's captured output and exit status.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-HttpHeader">
+          <h3>
+            <a class="anchor" href="#item-HttpHeader">HttpHeader</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct HttpHeader</code></pre>
+
+          <div class="doc"><p>One header line of an HTTP response: its name as the server wrote it, and its value.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-HttpResponse">
+          <h3>
+            <a class="anchor" href="#item-HttpResponse">HttpResponse</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct HttpResponse</code></pre>
+
+          <div class="doc"><p>A response to an HTTP request: the final status code, the headers in the order they arrived, and the body as text.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Measurement">
+          <h3>
+            <a class="anchor" href="#item-Measurement">Measurement</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Measurement</code></pre>
+
+          <div class="doc"><p>What one <code>measure(..)</code> call cost: heap allocations made, bytes those requested, the most heap that was live at once (counted from what was live when the window opened), and CLIF instructions executed. All deterministic for a given program and compiler.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-RandomProvider">
+          <h3>
+            <a class="anchor" href="#item-RandomProvider">RandomProvider</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct RandomProvider</code></pre>
+
+          <div class="doc"><p>Where a <code>shim random { .. }</code> block's numbers come from: the seed to start the sequence at, or <code>none</code> to seed from the clock. <code>seeded_with_int</code> and <code>seeded_with_clock</code> make one.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Grid">
+          <h3>
+            <a class="anchor" href="#item-Grid">Grid</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Grid&#60;T: any&#62;</code></pre>
+
+          <div class="doc"><p>A rectangular grid of <code>T</code>, written <code>T[,]</code>: <code>width</code> cells to a row, the rows stored one after another in <code>cells</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-EnumDict">
+          <h3>
+            <a class="anchor" href="#item-EnumDict">EnumDict</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct EnumDict&#60;K: any, V: any&#62;</code></pre>
+
+          <div class="doc"><p>A total enum dict, written <code>#@{K: V}</code>: one <code>V</code> for each case of the payload-free variant <code>K</code>, <code>keys</code> in the order the cases are declared and <code>values</code> beside them.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

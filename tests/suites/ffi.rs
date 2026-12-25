@@ -1419,8 +1419,10 @@ fn compiler_aipl_files_are_tested() {
     );
     for f in &files {
         let src = std::fs::read_to_string(f).unwrap();
+        // A test hangs from the function it covers (`.test(`); a file with no function to cover,
+        // such as one of declarations alone, has a top-level `test({ .. })`.
         assert!(
-            src.contains(".test("),
+            src.contains(".test(") || src.contains("\ntest({"),
             "{} has no `.test` block — aipl functions used in the compiler must be tested",
             f.display()
         );

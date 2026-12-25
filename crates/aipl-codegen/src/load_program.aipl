@@ -65,6 +65,7 @@ import {
     collect_arms,
     collect_some,
     contains,
+    drop_n,
     filter,
     find_if,
     is_empty,
@@ -145,7 +146,8 @@ pub fn load_program(
             none,
             "/builtins",
         )?;
-        assert(items$show_item() == [
+        // The builtin types come first in every program, ahead of the program's own items.
+        assert(items.drop_n(8)$show_item() == [
             `fn name() -> str = "a"`,
             "fn g() -> i64 = 5",
             "fn h() -> str = __const$TEXT()",
@@ -170,7 +172,7 @@ pub fn load_program(
             none,
             "/builtins",
         )?;
-        assert(items.len() == 1);
+        assert(items.drop_n(8).len() == 1);
         assert(constant_uses$target == ["VOWELS"]);
     };
 
@@ -183,7 +185,7 @@ pub fn load_program(
             none,
             "/builtins",
         )?;
-        assert(items$show_item() == ["variant V(A | B)", "fn f(x: V without B) = ()"]);
+        assert(items.drop_n(8)$show_item() == ["variant V(A | B)", "fn f(x: V without B) = ()"]);
         let refused = load_program(
             [Text("./main.aipl", "variant V = A | B variant W = V without Z")],
             "./main.aipl",
@@ -239,8 +241,12 @@ pub fn load_program(
         )?;
         let main = sources[root_index]?;
         let imported = file_id("./b.aipl", false);
-        assert(sources$label == ["./main.aipl", "./b.aipl"]);
-        assert(sources$id == [file_id("./main.aipl", false), imported]);
+        assert(sources$label == ["./main.aipl", "./b.aipl", "/builtins/builtin_types.aipl"]);
+        assert(sources$id == [
+            file_id("./main.aipl", false),
+            imported,
+            file_id("/builtins/builtin_types.aipl", true),
+        ]);
         assert(main.imports$target == [`__m{imported}__b`, `__m{imported}__K`]);
 
         // Every name a type annotation writes that means a declaration, a refinement's and the
@@ -274,7 +280,7 @@ pub fn load_program(
         // What a file defines is named after its id, so each name is the same whatever else loaded.
         let a = file_id("./a/inner.aipl", false);
         let b = file_id("./b.aipl", false);
-        assert(items$show_item() == [
+        assert(items.drop_n(8)$show_item() == [
             `pub fn __m{a}__a() = ()`,
             `pub fn __m{b}__b() = ()`,
             `fn __m{b}____test$b() = ()`,
@@ -379,7 +385,7 @@ pub fn load_expanded_program(
             after(
                 "variant Shape = Circle(r: i64) | Square(s: i64) fn is_of<V: variant, A: arm of V>(self: V) -> bool { true } fn g(xs: Shape[]) -> bool[] { xs.map(is_of::<Circle>) }",
                 "g",
-            ) == "xs.map(|__argument$2$0$1$0| is_of::<Shape without Square>(__argument$2$0$1$0))",
+            ) == "xs.map(|__argument$10$0$1$0| is_of::<Shape without Square>(__argument$10$0$1$0))",
         );
 
         // The declarations keep the defaults expanded, a function's and a case's alike, and the
@@ -396,7 +402,7 @@ pub fn load_expanded_program(
             "/builtins",
             "",
         )?;
-        assert(items$show_item() == [
+        assert(items.drop_n(8)$show_item() == [
             "fn h(a: i64, m: i64 = 7) -> i64 = a",
             "fn f(a: i64, k: i64 = h(0, 7)) -> i64 = a",
             "variant V(A(x: i64 = h(1, 7)))",

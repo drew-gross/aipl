@@ -1688,6 +1688,36 @@
 
 
 
+        <section class="item" id="item-BUILTIN_TYPES_FILE">
+          <h3>
+            <a class="anchor" href="#item-BUILTIN_TYPES_FILE">BUILTIN_TYPES_FILE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>pub let BUILTIN_TYPES_FILE: str = &#34;builtin_types.aipl&#34;</code></pre>
+
+          <div class="doc"><p>The file that declares the builtin types, which every program loads: the language itself writes them (<code>0..n</code> is a <code>Span</code>), and the runtime builds some of them.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-type_canonical_name">
+          <h3>
+            <a class="anchor" href="#item-type_canonical_name">type_canonical_name</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn type_canonical_name(file: str, name: str) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The name a struct declared in the file named <code>file</code> has in a program: <code>__builtin_&lt;name&gt;</code> for the builtin types' file, whose structs are named as the builtins write them, and none for any other.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-callee_implemented_in">
           <h3>
             <a class="anchor" href="#item-callee_implemented_in">callee_implemented_in</a>
@@ -3143,6 +3173,21 @@
             <span class="kind kind-const">let</span>
           </h3>
           <pre class="signature"><code>let UNESCAPE_SOURCE: str = &#34;../../aipl-mono/src/builtin_unescape.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-BUILTIN_TYPES_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-BUILTIN_TYPES_SOURCE">BUILTIN_TYPES_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let BUILTIN_TYPES_SOURCE: str = &#34;../../aipl-mono/src/builtin_types.aipl&#34;</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 

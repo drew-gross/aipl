@@ -3311,11 +3311,9 @@ pub fn is_error(t: &Type) -> bool {
 /// type so it type-checks like any function — it is never compiled
 /// (monomorphization and codegen lower the real implementations).
 ///
-/// It also carries builtin *type* declarations (e.g. `Span`, `ExecResult`) for the
-/// same reason: the checker recognizes them as ordinary structs with no notion
-/// that they're builtin, while `aipl-codegen` separately seeds its own struct
-/// layout table with them (see `builtin_struct_decls`/`build_struct_layouts`),
-/// since a user program's own compiled AST never contains these items.
+/// The builtin *types* the signatures mention (`__builtin_Span`, `__builtin_ExecResult`, ..) are
+/// not declared here: they are structs of `aipl-mono/src/builtin_types.aipl`, which the loader
+/// loads with every program.
 ///
 /// Authoring notes: `<T: any>` (unconstrained) and `<T: ord>` (comparable
 /// scalars — integers and `char`, see [`ast::Bound`]) are the only valid
@@ -3324,31 +3322,6 @@ pub fn is_error(t: &Type) -> bool {
 /// marks a mutating method. First parameters are named `self` so the
 /// receiver-style builtins are method-callable (`xs.map(..)`, `opt.value_or(..)`).
 pub const BUILTIN_SIGNATURES: &str = r#"
-// A half-open byte range `[start, end)`, e.g. a source-text location.
-struct __builtin_Span { start: u64, end: u64 }
-// A finished child process's captured output and exit status.
-struct __builtin_ExecResult { stdout: str, stderr: str, exit_code: i64 }
-// One header line of an HTTP response: its name as the server wrote it, and its value.
-struct __builtin_HttpHeader { name: str, value: str }
-// A response to an HTTP request: the final status code, the headers in the order they arrived,
-// and the body as text.
-struct __builtin_HttpResponse { status: u16, headers: __builtin_HttpHeader[], body: str }
-// What one `measure(..)` call cost: heap allocations made, bytes those requested,
-// the most heap that was live at once (counted from what was live when the
-// window opened), and CLIF instructions executed. All deterministic for a given
-// program and compiler.
-struct __builtin_Measurement { allocations: u64, bytes_allocated: u64, peak_live_bytes: u64, instructions: u64 }
-// Where a `shim random { .. }` block's numbers come from: the seed to start the
-// sequence at, or `none` to seed from the clock. `seeded_with_int` and
-// `seeded_with_clock` make one.
-struct __builtin_RandomProvider { seed: u64? }
-// A rectangular grid of `T`, written `T[,]`: `width` cells to a row, the rows
-// stored one after another in `cells`.
-struct __builtin_Grid<T: any> { width: u64, cells: T[] }
-// A total enum dict, written `#@{K: V}`: one `V` for each case of the payload-free variant `K`,
-// `keys` in the order the cases are declared and `values` beside them.
-struct __builtin_EnumDict<K: any, V: any> { keys: K[], values: V[] }
-
 # Write `self` to standard output, followed by a newline.
 fn __builtin_print(self: str) !prints {}
 # Write `self` to standard output with nothing after it, and have it appear at

@@ -6,11 +6,12 @@
 use aipl::codegen::{Compilation, ObjectCompilation};
 use aipl::{DebugOptions, Error};
 
-/// Parse, first installing the (idempotent) parser hooks the dogfooded
-/// section-header / raw-string helpers require — there's no native fallback.
-fn parse(src: &str) -> Result<aipl::ast::Program, Error> {
+/// The program `src` loads as, through the loader: it is the loader that adds the builtin types
+/// (`__builtin_Span`, ..) the checker's builtin signatures mention, so a program that skipped it
+/// would not check.
+fn loaded(src: &str) -> aipl::ast::Program {
     aipl::install_parser_hooks();
-    aipl::parse(src)
+    aipl::loader::load_program_sources(&[("./main.aipl", src)]).expect("load")
 }
 
 /// Compile one source the way a real program is compiled: **through the
@@ -244,7 +245,7 @@ fn ir_contains_function_body() {
 #[test]
 fn render_points_at_offending_expression() {
     let src = "fn f(c: i64) -> i64 { if (c) { 1 } else { 2 } }";
-    let program = parse(src).unwrap();
+    let program = loaded(src);
     let Err(errs): Result<_, Vec<Error>> = Compilation::new(
         &program,
         DebugOptions::OFF,
@@ -264,7 +265,7 @@ fn render_points_at_offending_expression() {
 #[test]
 fn render_multiline_source_picks_correct_line() {
     let src = "fn f() -> i64 {\n    bogus\n}";
-    let program = parse(src).unwrap();
+    let program = loaded(src);
     let Err(errs): Result<_, Vec<Error>> = Compilation::new(
         &program,
         DebugOptions::OFF,
@@ -365,7 +366,7 @@ fn concat_arg_emits_concat_specialized_instance() {
 
 #[test]
 fn object_compilation_emits_object_file_with_renamed_main() {
-    let program = parse("fn main() -> i64 { 42 }").unwrap();
+    let program = loaded("fn main() -> i64 { 42 }");
     let comp = ObjectCompilation::new(&program, "test", DebugOptions::OFF, false).unwrap();
     let bytes = comp.emit().unwrap();
     assert!(!bytes.is_empty(), "object emit produced no bytes");
@@ -384,7 +385,7 @@ fn object_compilation_emits_object_file_with_renamed_main() {
 
 #[test]
 fn object_compilation_requires_main() {
-    let program = parse("fn other() -> i64 { 1 }").unwrap();
+    let program = loaded("fn other() -> i64 { 1 }");
     let Err(errs) = ObjectCompilation::new(&program, "test", DebugOptions::OFF, false) else {
         panic!("expected error");
     };

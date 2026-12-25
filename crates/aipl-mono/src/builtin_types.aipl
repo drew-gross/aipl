@@ -1,0 +1,60 @@
+# The structs the builtins are written in terms of: `Span`, a range's type; `ExecResult`, what
+# `execute_program` yields; `HttpResponse` and `HttpHeader`, what `http_get` yields; `Measurement`,
+# what `measure` yields; `RandomProvider`, where a `shim random` block's numbers come from; and
+# `Grid` and `EnumDict`, the structs behind `T[,]` and `#@{K: V}`.
+#
+# A struct here is an ordinary one, and the loader loads this file with every program, since the
+# language itself writes them: `0..n` is a `Span`, and the runtime builds an `ExecResult` or an
+# `HttpResponse` itself. Each is named `__builtin_<name>` in the program, which is what an
+# `import { Span } from builtins;` resolves to, so a program's own type of the same name can never
+# collide with one, and the passes that dispatch on one (`SPAN_TYPE`) can name it.
+
+import { equal as == } from builtins;
+
+# A half-open byte range `[start, end)`, e.g. a source-text location.
+struct Span { start: u64, end: u64 }
+
+# A finished child process's captured output and exit status.
+struct ExecResult { stdout: str, stderr: str, exit_code: i64 }
+
+# One header line of an HTTP response: its name as the server wrote it, and its value.
+struct HttpHeader { name: str, value: str }
+
+# A response to an HTTP request: the final status code, the headers in the order they arrived,
+# and the body as text.
+struct HttpResponse { status: u16, headers: HttpHeader[], body: str }
+
+# What one `measure(..)` call cost: heap allocations made, bytes those requested, the most heap
+# that was live at once (counted from what was live when the window opened), and CLIF
+# instructions executed. All deterministic for a given program and compiler.
+struct Measurement {
+    allocations: u64,
+    bytes_allocated: u64,
+    peak_live_bytes: u64,
+    instructions: u64,
+}
+
+# Where a `shim random { .. }` block's numbers come from: the seed to start the sequence at, or
+# `none` to seed from the clock. `seeded_with_int` and `seeded_with_clock` make one.
+struct RandomProvider { seed: u64? }
+
+# A rectangular grid of `T`, written `T[,]`: `width` cells to a row, the rows stored one after
+# another in `cells`.
+struct Grid<T: any> { width: u64, cells: T[] }
+
+# A total enum dict, written `#@{K: V}`: one `V` for each case of the payload-free variant `K`,
+# `keys` in the order the cases are declared and `values` beside them.
+struct EnumDict<K: any, V: any> { keys: K[], values: V[] }
+
+test({
+    assert(Span { start: 1, end: 3 }.end == 3);
+    assert(
+        HttpResponse {
+            status: 200,
+            headers: [HttpHeader { name: "a", value: "b" }],
+            body: "",
+        }.headers[0]?.value == "b",
+    );
+    assert(RandomProvider { seed: none }.seed == none);
+    assert(Grid { width: 2, cells: [1, 2, 3, 4] }.width == 2);
+})

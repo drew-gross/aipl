@@ -486,6 +486,19 @@ pub fn canonical_name(file: str, name: str) -> str? {
     assert(canonical_name("nothing.aipl", "measure") == none);
 })
 
+# The file that declares the builtin types, which every program loads: the language itself writes
+# them (`0..n` is a `Span`), and the runtime builds some of them.
+pub let BUILTIN_TYPES_FILE: str = "builtin_types.aipl";
+
+# The name a struct declared in the file named `file` has in a program: `__builtin_<name>` for the
+# builtin types' file, whose structs are named as the builtins write them, and none for any other.
+pub fn type_canonical_name(file: str, name: str) -> str? {
+    if (file == BUILTIN_TYPES_FILE) { some(`__builtin_{name}`) } else { none }
+}.test({
+    assert(type_canonical_name("builtin_types.aipl", "Span")? == "__builtin_Span");
+    assert(type_canonical_name("builtin_measure.aipl", "Span") == none);
+})
+
 # The builtin whose AIPL source is the file named `file`.
 pub fn callee_implemented_in(file: str) -> BuiltinTag? { WRITTEN_IN.get(file) }.test({
     assert(callee_implemented_in("builtin_measure.aipl")? == Measure);
@@ -506,11 +519,18 @@ embed PARSE_SOURCE: str from "../../aipl-mono/src/builtin_parse.aipl";
 
 embed UNESCAPE_SOURCE: str from "../../aipl-mono/src/builtin_unescape.aipl";
 
+embed BUILTIN_TYPES_SOURCE: str from "../../aipl-mono/src/builtin_types.aipl";
+
 # The text of the file named `file` that the compiler carries: a builtin's own source. None for a
 # file the compiler does not carry.
 pub fn compiler_source_of(file: str) -> str? {
-    callee_implemented_in(file)?.embedded_source()
+    if (file == BUILTIN_TYPES_FILE) {
+        some(BUILTIN_TYPES_SOURCE)
+    } else {
+        callee_implemented_in(file)?.embedded_source()
+    }
 }.test({
+    assert(compiler_source_of("builtin_types.aipl")?.contains("struct Span"));
     assert(compiler_source_of("builtin_find_if.aipl")?.contains("`find_if`"));
     assert(compiler_source_of("builtin_parse.aipl")?.contains("parse_cst"));
     assert(compiler_source_of("nothing.aipl") == none);

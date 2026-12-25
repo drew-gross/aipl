@@ -123,7 +123,6 @@ use aipl_syntax::{
         Program,
         SeqShape,
         Signature as AstSignature,
-        StructDecl,
         // The abstract representation, for the pre-monomorphization plumbing
         // codegen still owns: the checker's inputs, and `main`'s CLI-args
         // rewrite — both of which edit source signatures.
@@ -1828,19 +1827,6 @@ fn native_builtin_decls() -> &'static [Item] {
     })
 }
 
-/// The `struct` declarations among [`BUILTIN_SIGNATURES`] (e.g. `__builtin_Span`,
-/// `__builtin_ExecResult`) — the builtin *types*, as opposed to the builtin
-/// function signatures that make up the rest of that constant.
-fn builtin_struct_decls() -> Vec<StructDecl> {
-    native_builtin_decls()
-        .iter()
-        .filter_map(|item| match item {
-            Item::Struct(s) => Some(s.clone()),
-            _ => None,
-        })
-        .collect()
-}
-
 /// Which of a program's tests a synthesized driver runs. A `.benchmark` block is
 /// test code, but it is run apart from the `.test` blocks: it needs an
 /// instrumented build (its counts are the point), and it is the only code allowed
@@ -2023,6 +2009,7 @@ pub const DOGFOOD_EMBEDDED_FILES: &[&str] = &[
     "aipl-mono/src/builtin_line_at.aipl",
     "aipl-mono/src/builtin_parse.aipl",
     "aipl-mono/src/builtin_unescape.aipl",
+    "aipl-mono/src/builtin_types.aipl",
     "aipl-mono/src/builtin_all.aipl",
     "aipl-mono/src/builtin_any.aipl",
     "aipl-mono/src/builtin_as_case.aipl",
@@ -3449,26 +3436,6 @@ pub struct Frontend {
 /// builtin declarations followed by the lowered program). Exposed so the pinner can be run on
 /// programs the checker rejects.
 pub fn lowered_for_check(program: &Program) -> Result<(Program, Program), Vec<Error>> {
-    // Builtin *types* (e.g. `__builtin_Span`) are real struct declarations,
-    // unlike builtin functions: a call to a builtin function is intercepted by
-    // reserved name in codegen and never needs to reach monomorphization as a
-    // real item, but a builtin-typed value is constructed/laid out/passed
-    // around exactly like a user struct, so it must flow through mono and
-    // codegen as one. Prepend them to the actual compiled program (not just
-    // the checker-only view below) so `build_struct_layouts` and mono's own
-    // struct table see them regardless of which file (if any) imports them.
-    let program = &Program {
-        items: builtin_struct_decls()
-            .into_iter()
-            .map(Item::Struct)
-            .chain(program.items.iter().cloned())
-            .collect(),
-        // Splicing declarations in front of the user's items does not change
-        // which file any of them came from, nor what the file documents.
-        sources: program.sources.clone(),
-        doc: program.doc.clone(),
-    };
-
     // Standalone type-check over the (non-monomorphized) source: validates
     // every function in isolation, so errors are reported independent of which
     // instances get emitted. Runs before monomorphization.

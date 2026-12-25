@@ -50,6 +50,7 @@ import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import { companions, imported_tag, syntax_builtins } from "./builtin_files.aipl";
 import {
     BUILTINS,
+    BUILTIN_TYPES_FILE,
     BuiltinTag,
     Declared as DefinitionDeclared,
     Described,
@@ -65,6 +66,7 @@ import {
     library_holding,
     source_file,
     spelling,
+    type_canonical_name,
 } from "./builtin_table.aipl";
 import { advice, constructor_problems } from "./constructor_gate.aipl";
 import { AliasableEntry, Expr, Str, bound } from "./expr.aipl";
@@ -328,8 +330,12 @@ pub fn load_files(
     // builtin's own file, given as a root, is the builtin it implements.
     let loadable = roots.filter(|root| !matches (root) { Data(..) });
     let internals = loadable.filter(uses_compiler_internals);
-    mut builtin_paths = internals$path().to_set();
-    mut queue = loadable.reverse();
+
+    // The builtin types are loaded with every program, after all the others so that the entry
+    // stays file 0.
+    let types_path = `{builtin_dir}/{BUILTIN_TYPES_FILE}`;
+    mut builtin_paths = #{..internals$path(), types_path};
+    mut queue = [Builtin(types_path, none), ..loadable.reverse()];
 
     // The files the host supplied for an `embed` to read, by path.
     let data: #{str: str} = roots
@@ -507,9 +513,10 @@ pub fn load_files(
             none,
             "./builtins",
         )?;
-        assert(supplied$path == ["./main.aipl", "./lib.aipl"]);
-        assert(supplied$index == [0, 1]);
-        assert(supplied$builtin == [false, false]);
+        // The builtin types are loaded with every program, after its own files.
+        assert(supplied$path == ["./main.aipl", "./lib.aipl", "./builtins/builtin_types.aipl"]);
+        assert(supplied$index == [0, 1, 2]);
+        assert(supplied$builtin == [false, false, true]);
         assert(supplied[0]?.imports.collect_arms::<FromFile>()$target == ["./lib.aipl"]);
         assert(supplied[0]?.imports.collect_arms::<FromFile>()$written == ["./lib.aipl"]);
 
@@ -518,7 +525,11 @@ pub fn load_files(
         assert(supplied[0]?.rewritten$show_item() == [
             `fn g() = __m{file_id("./lib.aipl", false)}__f()`,
         ]);
-        assert(supplied$id == [file_id("./main.aipl", false), file_id("./lib.aipl", false)]);
+        assert(supplied$id == [
+            file_id("./main.aipl", false),
+            file_id("./lib.aipl", false),
+            file_id("./builtins/builtin_types.aipl", true),
+        ]);
 
         // A file is read when it is imported by path, depth-first.
         mut read: str[] = [];
@@ -539,7 +550,12 @@ pub fn load_files(
                 some("/p"),
                 "/builtins",
             )?;
-            assert(files$path == ["./main.aipl", "./a.aipl", "./b.aipl"]);
+            assert(files$path == [
+                "./main.aipl",
+                "./a.aipl",
+                "./b.aipl",
+                "/builtins/builtin_types.aipl",
+            ]);
         };
         assert(read == ["/p/a.aipl", "/p/b.aipl"]);
 
@@ -682,7 +698,7 @@ pub fn load_files(
                 "./main.aipl",
                 some("/p"),
                 "/b",
-            )?$path == ["./sub/main.aipl", "./lib.aipl"]);
+            )?$path == ["./sub/main.aipl", "./lib.aipl", "/b/builtin_types.aipl"]);
         };
 
         // A file that cannot be read is reported where it is imported, in the importing file.
@@ -725,7 +741,7 @@ pub fn load_files(
             "/b",
             cached=#{"./lib.aipl": known},
         )?;
-        assert(reused$path == ["./lib.aipl", "./dependency.aipl"]);
+        assert(reused$path == ["./lib.aipl", "./dependency.aipl", "/b/builtin_types.aipl"]);
         assert(reused[0]?.source == "fn (");
         assert(reused[0]?.items.is_empty());
 
@@ -953,7 +969,7 @@ fn with_embeds(
             none,
             "/b",
         )?;
-        assert(supplied_data$path == ["./main.aipl"]);
+        assert(supplied_data$path == ["./main.aipl", "/b/builtin_types.aipl"]);
         assert(supplied_data[0]?.items.collect_arms::<Const>()$0$value$kind == [
             Str("supplied text"),
         ]);
@@ -1455,10 +1471,12 @@ fn scoped(self: LoadedFile) -> ScopedFile!Diagnostic[] {
             });
             continue;
         };
-        let canonical = if (self.builtin && function && public) {
+        let canonical = if (!self.builtin) {
+            none
+        } else if (function && public) {
             canonical_name(self.path.file_label(), name)
         } else {
-            none
+            type_canonical_name(self.path.file_label(), name)
         };
         let local = Local {
             name,

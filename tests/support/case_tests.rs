@@ -1327,6 +1327,7 @@ case_tests! {
     crates_aipl_mono_src_builtin_trim_while = "crates/aipl-mono/src/builtin_trim_while",
     crates_aipl_mono_src_builtin_try_map = "crates/aipl-mono/src/builtin_try_map",
     crates_aipl_mono_src_builtin_tuple_windows = "crates/aipl-mono/src/builtin_tuple_windows",
+    crates_aipl_mono_src_builtin_types = "crates/aipl-mono/src/builtin_types",
     crates_aipl_mono_src_builtin_unescape = "crates/aipl-mono/src/builtin_unescape",
     crates_aipl_mono_src_builtin_union_all = "crates/aipl-mono/src/builtin_union_all",
     crates_aipl_mono_src_builtin_value_or = "crates/aipl-mono/src/builtin_value_or",
