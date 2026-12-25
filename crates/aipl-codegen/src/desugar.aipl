@@ -274,15 +274,11 @@ fn lowered_expr(self: Expr) -> CoreExpr {
     // that is left. The node a stage made is not the one that was written, so it holds none of the
     // written node's spans of a name or a value, nor its source: a name resolves at the span of the
     // name written there, and the rewritten node does not name what the written one did.
-    let without_projections = kind.projected(self.span, self.name_span);
-    let without_matches = without_projections.matched(self.span);
-    let without_lets = without_matches.let_patterned(written);
-    let staged: ExprKind without (
-        Projection,
-        Matches,
-        LetPattern,
-        ForPattern,
-    ) = without_lets.for_patterned(written);
+    let staged = kind
+        .projected(self.span, self.name_span)
+        .matched(self.span)
+        .let_patterned(written)
+        .for_patterned(written);
     match (staged) {
         // A `match` of the two arms. Where the rest of the block is worth nothing (a
         // statement-ending block, or the end of a loop's body, which has no span) the `match`
