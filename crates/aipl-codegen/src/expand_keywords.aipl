@@ -49,6 +49,7 @@ import {
     User,
     WithOrSelf,
 } from "./builtin_table.aipl";
+import { display } from "./display_name.aipl";
 import {
     Call,
     Capture,
@@ -103,7 +104,6 @@ import {
     KeywordParam,
     constructor_name,
     describe,
-    display,
     keyword_infos,
 } from "./keyword_info.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";

@@ -56,6 +56,7 @@ import {
     Union,
     WrappingAdd,
 } from "./builtin_table.aipl";
+import { display } from "./display_name.aipl";
 import {
     ArrayLit,
     Assign,
@@ -96,7 +97,6 @@ import {
     roots,
     show_item,
 } from "./item.aipl";
-import { display } from "./keyword_info.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { Position, Root, Under, rendered } from "./position.aipl";
 import { canonical_text } from "./rewrite.aipl";

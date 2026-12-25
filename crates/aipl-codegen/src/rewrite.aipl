@@ -329,10 +329,10 @@ pub fn rewrite_item(self: DeclaredItem, r: Resolve) -> DeclaredItem {
     ]);
     // A case in a pattern is qualified by its variant, bare or written `V.A`.
     assert(rewritten("fn h(s: Shape) -> i64 { match (s) { Circle => 1, Shape.Circle => 2 } }") == [
-        "fn h(s: __m1__Shape) -> i64 = match (s) { Circle@__m1__Shape => 1, Circle@__m1__Shape => 2 }",
+        "fn h(s: Shape) -> i64 = match (s) { Circle@__m1__Shape => 1, Circle@__m1__Shape => 2 }",
     ]);
     assert(rewritten("fn h() -> Shape { Shape.Circle }") == [
-        "fn h() -> __m1__Shape = Circle@__m1__Shape",
+        "fn h() -> Shape = Circle@__m1__Shape",
     ]);
     // A `let` shadows a global of its name.
     assert(rewritten("fn h(g: (i64) -> i64) -> i64 { let f = 1; f }") == [

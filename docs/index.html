@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">297 files, 3060 items.</p>
+      <p class="summary">298 files, 3059 items.</p>
 
       <section class="guide">
         <h2>Guide</h2>
@@ -534,6 +534,26 @@
 
             <li>
               <a href="crates-aipl-codegen-src-desugar.html#item-desugared"><code>desugared</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-codegen-src-display_name.html">crates/aipl-codegen/src/display_name.aipl</a>
+
+          <p class="file-summary">How a name is shown to the user. The loader names a declaration of a file other than the root <code>__m&lt;file&gt;__&lt;name&gt;</code> so that two files can declare the same name, and the builtins carry a reserved <code>__builtin_</code> prefix; neither is a name anyone wrote, so a message that mentions a declaration says it through <code>display</code>.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-codegen-src-display_name.html#private">2 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-display_name.html#item-display"><code>display</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -1157,7 +1177,7 @@
           <p class="file-summary">A generic struct or variant, written as an annotation (<code>fn f(b: Box&lt;i64&gt;)</code>, <code>struct S { b: Box&lt;i64&gt; }</code>, a lambda's <code>|b: Box&lt;i64&gt;|</code>), made an ordinary named type: one struct or variant per distinct instance, named by <code>generic_instance_name</code> (<code>Box$i64</code>) and declared ahead of the program's own items. A construction (<code>Box { value: 5 }</code>) carries no annotation and is resolved by the checker's inference, so this is only about what is written.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-generic_instances.html#private">26 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-generic_instances.html#private">25 private</a></span>
 
 
           <ul class="items">
@@ -2063,18 +2083,11 @@
           <p class="file-summary">What the keyword-argument expansion needs to know about each function and variant case's constructor, and how either is named in the diagnostics about its keyword arguments and mentions of its type variables. A declaration's own keyword rules are checked as its parameters become a <code>Params</code>, see <code>params.aipl</code>.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-keyword_info.html#private">2 private</a></span>
-
 
           <ul class="items">
 
             <li>
               <a href="crates-aipl-codegen-src-keyword_info.html#item-constructor_name"><code>constructor_name</code></a>
-              <span class="kind kind-fn">fn</span>
-            </li>
-
-            <li>
-              <a href="crates-aipl-codegen-src-keyword_info.html#item-display"><code>display</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 

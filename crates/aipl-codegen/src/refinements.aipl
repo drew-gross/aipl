@@ -23,8 +23,10 @@ import {
     map_ok,
     not_equal as !=,
     value_or,
+    value_or_err,
 } from builtins;
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
+import { display } from "./display_name.aipl";
 import {
     Call,
     Expr,
@@ -333,13 +335,16 @@ fn refinement_use(
     ) && decl.type_vars.is_nonempty()) {
         return ok(self);
     };
-    let some(bindings) = decl.type_vars$name.zip_exact(args) else {
-        return err(fault(
-            `"{name}" takes {decl.type_vars.len()} type argument(s), but {args.len()} given`,
-        ));
-    };
+    let bindings = decl.type_vars
+        $name
+        .zip_exact(args)
+        .value_or_err(fault(
+            `"{name.display()}" takes {decl.type_vars.len()} type argument(s), but {args.len()} given`,
+        ))?;
     if (stack.contains(name)) {
-        return err(fault(`"{name}" refines itself: {stack.join(sep=" -> ")} -> {name}`));
+        return err(fault(
+            `"{name.display()}" refines itself: {[..stack, name]$display().join(sep=" -> ")}`,
+        ));
     };
     decl.target.substituted(bindings.to_dict()).expanded(decls, [..stack, name])
 }
@@ -459,17 +464,21 @@ fn target_fault(self: ExpandedRefinement, cases: #{str: str[]}) -> RefinementFau
     let some(known_cases) = held else {
         let reaching = excluded.map(|x| matches (x) { Throughout(..) }).all();
         if (excluded.is_nonempty() && reaching) { return none; };
-        return fault(`"{self.name.text}" refines {base.type_text()}, which is not a variant`);
+        return fault(
+            `"{self.name.text.display()}" refines {base.type_text()}, which is not a variant`,
+        );
     };
     excluded.find_map(|exclusion| match (exclusion) {
         NamedCase(case) => if (known_cases.contains(case)) {
             none
         } else {
-            fault(`"{self.name.text}" leaves out "{case}", but {base.type_text()} has no such case`)
+            fault(
+                `"{self.name.text.display()}" leaves out "{case}", but {base.type_text()} has no such case`,
+            )
         },
         Throughout(..) => none,
         EmptyArray => fault(
-            `"{self.name.text}" refines {base.type_text()}, a variant, and \`without []\` excludes the empty array`,
+            `"{self.name.text.display()}" refines {base.type_text()}, a variant, and \`without []\` excludes the empty array`,
         ),
     })
 }.test({

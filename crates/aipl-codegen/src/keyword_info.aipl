@@ -7,18 +7,14 @@ import {
     contains_key,
     equal as ==,
     get,
-    greater_than_or_equal as >=,
-    is_digit,
-    is_none_or,
     is_some,
-    less_than as <,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
-    not_equal as !=,
     split,
     value_or,
 } from builtins;
+import { display } from "./display_name.aipl";
 import { Expr, Name, num } from "./expr.aipl";
 import { ParseFailure, aipl_parse_file } from "./grammar_aipl.aipl";
 import {
@@ -53,11 +49,9 @@ import {
     Without,
 } from "./ty.aipl";
 import {
-    all,
     any,
     collect_arms,
     collect_some,
-    drop_n,
     filter,
     is_empty,
     is_nonempty,
@@ -65,7 +59,6 @@ import {
     len,
     map,
     reject_arms,
-    starts_with,
     to_dict,
 } from lists;
 import { has, to_set } from sets;
@@ -73,36 +66,6 @@ import { has, to_set } from sets;
 # The name a variant case's constructor is called by once the loader has rewritten it: the
 # variant-qualified `Case@Variant`.
 pub fn constructor_name(variant_name: str, case_name: str) -> str { `{case_name}@{variant_name}` }
-
-# `name` as the user wrote it: the loader's mangling (`__m3__foo` is `foo`) and the builtins'
-# reserved prefix (`__builtin_len` is `len`) both removed.
-pub fn display(self: str) -> str {
-    let unmangled = self.unmangled();
-    if (unmangled.starts_with("__builtin_")) { unmangled[10..] } else { unmangled }
-}.test({
-    assert("foo".display() == "foo");
-    assert("__m3__foo".display() == "foo");
-    assert("__builtin_len".display() == "len");
-    assert("__m12__a__b".display() == "a__b");
-    assert("__model".display() == "__model");
-    assert("__m3_x".display() == "__m3_x");
-})
-
-fn unmangled(self: str) -> str {
-    if (!self.starts_with("__m")) { return self; };
-    let parts = self.split("__");
-    // `__m<digits>__rest` splits as ["", "m<digits>", "rest", ..].
-    if (parts.len() < 3 || parts[0] != some("") || parts[1].is_none_or(
-        |part| !part.is_mangled_id(),
-    )) {
-        return self;
-    };
-    parts.drop_n(2).join(sep="__")
-}
-
-fn is_mangled_id(self: str) -> bool {
-    self.starts_with("m") && self.len() >= 2 && self[1..]$is_digit().all()
-}
 
 # How `self` is named in a diagnostic. A variant case's constructor carries the loader's
 # `Case@Variant` form (only constructors have an `@`), and is described as the case it is rather

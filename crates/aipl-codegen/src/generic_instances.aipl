@@ -18,14 +18,12 @@ import {
     contains_key,
     equal as ==,
     get,
-    is_digit,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
     not_equal as !=,
     split,
     value_or,
-    wrapping_add as +,
 } from builtins;
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import {
@@ -39,6 +37,7 @@ import {
     Variant as VariantBound,
     show_bound,
 } from "./bound.aipl";
+import { display } from "./display_name.aipl";
 import { Expr, Lambda, LambdaParam, descendants, map_subexprs } from "./expr.aipl";
 import { generic_instance_name } from "./instance_names.aipl";
 import {
@@ -61,7 +60,6 @@ import {
     ordered,
 } from "./item.aipl";
 import { Bool, Char, I16, I32, I64, I8, Prim, Str, U16, U32, U64, U8 } from "./prim.aipl";
-import { mangled_file_id } from "./program_sources.aipl";
 import {
     Any,
     Array,
@@ -86,7 +84,6 @@ import {
     any,
     collect_arms,
     collect_some,
-    count_while,
     drop_last,
     extend,
     filter,
@@ -99,7 +96,6 @@ import {
     map,
     push,
     reverse,
-    starts_with,
     to_dict,
     zip,
     zip_exact,
@@ -214,7 +210,19 @@ fn applications(self: SuperType, vars: #{str}) -> Application[] {
         },
         _ => self.children()$applications(vars).join(),
     }
-}
+}.test({
+    // An application over concrete types is its instance; over a type variable of the function it
+    // stays an application, since the variable has no layout yet.
+    assert(Generic("Box", [Named("i64")]).lowered(#{}) == Declared("Box$i64"));
+    assert(Generic("Box", [TypeVar("T")]).lowered(#{"T"}) == Generic("Box", [TypeVar("T")]));
+    // Nested applications are instances, the inner one first.
+    assert(Generic("Box", [Generic("Box", [Named("i64")])]).applications(#{}) == [
+        Application { base: "Box", arguments: [Named("i64")] },
+        Application { base: "Box", arguments: [Declared("Box$i64")] },
+    ]);
+    assert(Array(TypeVar("T")).mentions(#{"T"}));
+    assert(!Array(Named("i64")).mentions(#{"T"}));
+})
 
 fn is_integer(self: Prim) -> bool {
     match (self) {
@@ -249,19 +257,6 @@ fn accepts(self: Bound, ty: SuperType, known: Declarations) -> bool {
         },
     }
 }
-
-# `name` as a diagnostic spells it: less the loader's `__m<id>__` or the reserved `__builtin_`.
-fn displayed(self: str) -> str {
-    if (self.starts_with("__builtin_")) { return self["__builtin_".len()..]; };
-    if (self.mangled_file_id() == none) { return self; };
-    let digits = self["__m".len()..].count_while(is_digit);
-    self["__m".len() + digits + "__".len()..]
-}.test({
-    assert("Box".displayed() == "Box");
-    assert("__m12__Box".displayed() == "Box");
-    assert("__builtin_Grid".displayed() == "Grid");
-    assert("__mx".displayed() == "__mx");
-})
 
 # What a declaration holds that is written as a type, with the type variables in scope there.
 struct Site { types: SuperType[], vars: #{str} }
@@ -438,11 +433,11 @@ fn refusal(self: Declarations, base: str, arguments: SuperType[]) -> str? {
     } else if (let some(declared) = self.variants.get(base)) {
         ("variant", declared.type_vars)
     } else {
-        return some(`unknown generic type "{base}" (no such generic struct or variant)`);
+        return some(`unknown generic type "{base.display()}" (no such generic struct or variant)`);
     };
     let some(pairs) = type_vars.zip_exact(arguments) else {
         return some(
-            `generic type "{base}" expects {type_vars.len()} type argument(s), got {arguments.len()}`,
+            `generic type "{base.display()}" expects {type_vars.len()} type argument(s), got {arguments.len()}`,
         );
     };
     for (let pair : pairs) {
@@ -451,7 +446,7 @@ fn refusal(self: Declarations, base: str, arguments: SuperType[]) -> str? {
         // A refinement parameter takes cases, which are not a type to hold to it.
         if (bound != Cases && !bound.accepts(held, self)) {
             return some(
-                `{kind} "{base.displayed()}": type parameter "{name}" requires bound "{bound.show_bound()}", but it was given type "{held.type_text()}"`,
+                `{kind} "{base.display()}": type parameter "{name}" requires bound "{bound.show_bound()}", but it was given type "{held.type_text()}"`,
             );
         };
     }

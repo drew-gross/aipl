@@ -619,6 +619,7 @@ grammar:
   can `semicolon` 2nd arm be a plain refuse as long it's only used in last position in a OneOf? Maybe an Expect() can be an implicit Refuse for situations like this?
 
 utilities:
+  drop_prefix (and suffix) (with lint) that takes off the prefix/suffix if present, and returns self if not
   split_when that iterates and splits when a predicate becomes false
   split_at for strings
   fn curried_equal<T>(x) -> (T) -> bool { |y| x == y }, plus lint. Should recommend importing as equal
@@ -667,6 +668,7 @@ fix:
   return fixits in more lints, give subset options for each in --fix
 
 lint:
+  use value_or_err instead of let some(..) = vale else {return err(...)};
   this shape should lint to map with a predicate that matches
     mut x = [];
     for (let ...) {
@@ -1093,6 +1095,7 @@ vscode:
   discoverServer is a terrible idea. The vscode extension should operator on the principle of aipl projects are expected to check in the compiler (this is awkward for this project, for now just have it get the one from the wc project I guess?)
 
 handoff:
+  You said: "Handoff reports one aipl check test failure but doesn't say which. I'm finding the failing file with a bounded check on the files I touched." Lets make handoff say which file failed, to speed up the dev loop.
   regenerate until stable
   I have some new guidance for handoff: when making a change that require the "bootstrap" flow, rather than running handoff twice, regenerate the ir manually and only run handoff on the new IR. This is a modification of the previous guidance to not hand-drive handoff, not a revocation of it, this exception applies because the run-handoff-twice approach ends up running some slow stages twice and I'd like to shortcut that specifically.
   maybe make handoff regenerated staged IR first, to avoid having to run many of the tests twice?
