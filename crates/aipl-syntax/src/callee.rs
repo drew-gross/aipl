@@ -330,6 +330,9 @@ pub enum Callee {
     /// `difference(self: #{T}, other: #{T}) -> #{T}` — the elements of `self` that `other`
     /// does not hold.
     Difference,
+    /// `is_subset_of(self: #{T}, other: #{T}) -> bool` — whether `other` holds every element of
+    /// `self`.
+    IsSubsetOf,
     /// `intersection(self: #{T}, other: #{T}) -> #{T}` — the elements both sets hold.
     Intersection,
     /// `insert(mut self: #{T}, element: T)` — add `element` to the set `self` names.
@@ -701,6 +704,7 @@ impl Callee {
         Callee::CollectArmsDict,
         Callee::CollectArmsOptional,
         Callee::Difference,
+        Callee::IsSubsetOf,
         Callee::Intersection,
         Callee::Insert,
         Callee::Get,
@@ -982,6 +986,7 @@ impl Callee {
             Callee::CollectArmsOptional => "__builtin_collect_arms_optional",
             Callee::CollectOkDict => "__builtin_collect_ok_dict",
             Callee::Difference => "__builtin_difference",
+            Callee::IsSubsetOf => "__builtin_is_subset_of",
             Callee::Intersection => "__builtin_intersection",
             Callee::Insert => "__builtin_insert",
             Callee::Get => "__builtin_get",

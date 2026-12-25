@@ -4,12 +4,10 @@
 # opens a section whose body runs to the next marker or EOF.
 
 import {
-    equal,
     equal as ==,
     int_parse,
     is_err_and,
     logical_and as &&,
-    logical_not as !,
     logical_or as ||,
     not_equal as !=,
     trim,
@@ -26,13 +24,16 @@ import {
     drop_n,
     extend,
     filter,
+    first,
     is_empty,
     join,
     len,
     map,
     push,
+    sort,
     starts_with,
 } from lists;
+import { difference, has, to_array, to_set } from sets;
 
 # One `--- file: p ---` / `--- expect file: p ---` companion: a path and the
 # body that follows it.
@@ -150,6 +151,10 @@ pub fn parse_spec(src: str) -> Spec!str {
 
     // A header is the one spelling of its projection, and a mistake in it is the file's error.
     assert(parse_spec("x\n--- check --run ---\n").is_err_and(|m| m.contains(
+        `unknown flag "--run"`,
+    )));
+    // With several unknown flags the alphabetically first is named, whatever order they are written in.
+    assert(parse_spec("x\n--- check --zoom --run ---\n").is_err_and(|m| m.contains(
         `unknown flag "--run"`,
     )));
     assert(parse_spec("x\n--- check --tests --tests ---\n").is_err_and(|m| m.contains(
@@ -270,14 +275,14 @@ let CHECK_PARTS: str[] = ["--format", "--compile", "--tests", "--benchmarks"];
 # a section is found by its header and no two spell the same projection differently.
 fn check_projection(name: str) -> str!str {
     let flags = name.words().drop_n(1);
-    for (let flag : flags) {
-        if (!CHECK_PARTS$equal(flag).any()) {
-            return err(
-                `unknown flag "{flag}" in "--- {name} ---": a check section names the parts of \`aipl check\` it pins, {CHECK_PARTS.join(sep=", ")}`,
-            );
-        };
-    }
-    let canonical = CHECK_PARTS.filter(|part| flags$equal(part).any());
+    let given = flags.to_set();
+    // Several unknown flags are named one at a time, in alphabetical order.
+    if (let some(flag) = given.difference(CHECK_PARTS.to_set()).to_array().sort().first()) {
+        return err(
+            `unknown flag "{flag}" in "--- {name} ---": a check section names the parts of \`aipl check\` it pins, {CHECK_PARTS.join(sep=", ")}`,
+        );
+    };
+    let canonical = CHECK_PARTS.filter(|part| given.has(part));
     if (canonical.len() != flags.len()) {
         return err(`a flag is given twice in "--- {name} ---"`);
     };

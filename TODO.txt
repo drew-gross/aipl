@@ -535,6 +535,7 @@ json:
   at byte error should say at index (for 0/1 based indexing clarity)
 
 types:
+  to_set should have a signature that allows you to specify what kind of set you want
   add insertion-order dict
   Need some sort of let-else syntax where the matched valued is availble in the else block, refined. Maybe something like let ok(x) = x else err(e) { return foo(e) };
   make some way to make functions work on both maps and lists, e.g. filter can filter out non-matching values of dicts or lets (view lists as indexed by their index? Maybe a "bag" type that represents a collection without caring about order? (bag isn't quite right, it means multiset))
@@ -922,13 +923,8 @@ optimizations:
       }; -> should be a match (src[i..step.end]) { "{" -> set depth++, "}" -> set depth--', _ -> {} }
 
   operation fusion:
-    extend_map, extend_filter, and extend_filter_map should all get fusions
-    foo.to_array().map() and other .to_array().* fusions sound useful
-    s.to_array().to_set() can be just s.
     <any array generator> -> to_dict is probably good fusion to have to avoid materializing that array
-    collect_ok fusions
     make consecutive set operations fuse when all adding to the same set (e.g. union chains)
-    extend(xs.map(f))
     make a way for the same code to work as a lint when written directly and as a fusion when it shows up after inlining
     equality operator fusion for many operations, match fusion, etc.
     add some dict building fusions ie.g. foo()['key'] should fuse and throw out most of the dict inside foo()
@@ -946,15 +942,7 @@ optimizations:
         The two hand-written changes are in .claude/worktrees/fusion-probe (branch worktree-fusion-probe), in crates/aipl-codegen/src/grammar.aipl. They're uncommitted, since your CLAUDE.md says you handle commits. They're there to reproduce the numbers, not to merge, and you can delete the worktree whenever you like.
 
     apparently, to_str_len still uses to_str() on boxed types to compute the len. We should stop that and use to_str_len.
-    foo.reverse()[x] and foo.reverse()[x..y] should fuse
-    .map().to_set() should fuse
-    .to_set().has() should fuse
-    map().join().len() should fuse
-    .join().first() should fuse. also map_join().first()?
-    .reverse().find_map() should fuse
-    .map(f).find(p) should fuse to map_find and not keep mapping after found
     fuse sequential extends
-    map(f).to_set() should fuse
     filter/find.
     depth in grammar_sexp can be xs.map(depth).maximum() + 1 and fuse to map_max
     fusions should work if there are unrelated operations in between (use a dep graph?)
