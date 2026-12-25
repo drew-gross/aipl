@@ -151,8 +151,8 @@ over the workers, so it exceeds the run's own time when several work at once. It
 loading (reading and checking a file's program), jit compile (lowering it and generating its code
 for the JIT), testing (running its `.test` blocks), formatting, benchmarks, the leak gate's build
 (compiling and linking the instrumented program) and run, behavior sections (what `main` does, a
-pinned `report`, the baseline row) and check sections (the `check` sections), each left out of the
-line when no file has any, fixing, and `other` for what none of those account for. A time under
+pinned `report`, the baseline row) and check sections (the `check` sections), fixing, and `other`
+for what none of those account for. A phase no file entered is left out of the line. A time under
 a second is in milliseconds, and one under a millisecond in microseconds. A file with no sections
 to validate says `no sections to check` in the progress.
 `--batch` reports one file as a batch does, with its file named in its failures and the totals line a
@@ -625,7 +625,8 @@ fn check_file(
     // instrumented build, which the JIT is not. Their failures print as the tests'
     // do and their tallies join the same aggregate, so a failing block fails the
     // file exactly as a failing test does — and, like one, stops nothing else.
-    let benchmarking = check::Timer::start(check::Phase::Benchmarks);
+    let benchmarking = (parts.benchmarks && aipl::codegen::has_benchmark_blocks(&program))
+        .then(|| check::Timer::start(check::Phase::Benchmarks));
     let benchmarks = if parts.benchmarks {
         aipl::codegen::build_benchmark_program(&program)
     } else {
@@ -1270,7 +1271,11 @@ fn check_path(
     run.absorb(aipl::codegen::take_test_run());
     let outcome = outcome.map(|mut checked| {
         if fix {
-            let _fixing = check::Timer::start(check::Phase::Fixing);
+            let _fixing = checked
+                .sections
+                .iter()
+                .any(|found| found.fix.is_some())
+                .then(|| check::Timer::start(check::Phase::Fixing));
             apply_fixes(path, &mut checked);
         }
         checked

@@ -1873,10 +1873,14 @@ pub fn build_test_program(program: &Program) -> Program {
 /// The caller builds it instrumented — see `aipl check` — because the counts a
 /// block asserts on exist only there.
 pub fn build_benchmark_program(program: &Program) -> Option<Program> {
-    let has_benchmark = program.items.iter().any(|item| {
+    has_benchmark_blocks(program).then(|| synthesize_driver(program, TestKind::Benchmark))
+}
+
+/// Whether `program` has a `.benchmark` block.
+pub fn has_benchmark_blocks(program: &Program) -> bool {
+    program.items.iter().any(|item| {
         matches!(item, Item::Fn(f) if matches!(f.visibility, aipl_syntax::ast::Visibility::BenchmarkBody { .. }))
-    });
-    has_benchmark.then(|| synthesize_driver(program, TestKind::Benchmark))
+    })
 }
 
 fn synthesize_driver(program: &Program, kind: TestKind) -> Program {

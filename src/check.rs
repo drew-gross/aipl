@@ -139,15 +139,6 @@ impl Phase {
     }
 }
 
-impl Phase {
-    /// Whether the run's summary leaves this phase out when no worker ever entered it: a section
-    /// phase starts only for a file that has such a section, so a run without any has nothing to
-    /// say about it.
-    fn is_left_out_when_idle(self) -> bool {
-        matches!(self, Phase::BehaviorSections | Phase::CheckSections)
-    }
-}
-
 /// What the workers of a run spent their time on, added up across every worker: a sum of work, not
 /// a span of the clock, so with several workers it exceeds the run's own time.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -337,6 +328,7 @@ fn render_duration(duration: std::time::Duration) -> String {
 
 /// The line `check` ends with on stderr, saying what the run took: `check: 1179 files in 306.2s
 /// (12 threads; worker time: loading 4.1s, jit compile 2600.4s, testing 610.3s, formatting 41ms, ..., other 12ms)`.
+/// A phase no file entered is not in it: a phase starts only for a file that has work for it.
 /// Stderr, not stdout: the time differs on every run, and what `check` prints on stdout is
 /// recorded byte for byte by the `check` sections and read by the gate.
 pub fn render_runtime(
@@ -350,7 +342,7 @@ pub fn render_runtime(
     let worker_time: Vec<String> = Phase::ALL
         .iter()
         .map(|&phase| (phase, spent.phases[phase as usize]))
-        .filter(|(phase, duration)| !(phase.is_left_out_when_idle() && duration.is_zero()))
+        .filter(|(_, duration)| !duration.is_zero())
         .map(|(phase, duration)| (phase.name(), duration))
         .chain([("other", spent.other)])
         .map(|(name, duration)| format!("{name} {}", render_duration(duration)))
@@ -765,11 +757,11 @@ mod tests {
         spent.other = Duration::from_millis(1_000);
         assert_eq!(
             render_runtime(1179, Duration::from_millis(306_240), 12, spent),
-            "check: 1179 files in 306.2s (12 threads; worker time: loading 4.1s, jit compile 2600.4s, testing 610.3s, formatting 41ms, benchmarks 0\u{b5}s, leak gate build 0\u{b5}s, leak gate run 0\u{b5}s, fixing 0\u{b5}s, other 1.0s)\n"
+            "check: 1179 files in 306.2s (12 threads; worker time: loading 4.1s, jit compile 2600.4s, testing 610.3s, formatting 41ms, other 1.0s)\n"
         );
         assert_eq!(
             render_runtime(1, Duration::from_millis(40), 1, Spent::default()),
-            "check: 1 file in 0.0s (1 thread; worker time: loading 0\u{b5}s, jit compile 0\u{b5}s, testing 0\u{b5}s, formatting 0\u{b5}s, benchmarks 0\u{b5}s, leak gate build 0\u{b5}s, leak gate run 0\u{b5}s, fixing 0\u{b5}s, other 0\u{b5}s)\n"
+            "check: 1 file in 0.0s (1 thread; worker time: other 0\u{b5}s)\n"
         );
     }
 

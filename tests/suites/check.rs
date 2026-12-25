@@ -584,10 +584,8 @@ fn a_run_says_on_stderr_what_it_took() {
         "jit compile",
         "testing",
         "formatting",
-        "benchmarks",
         "leak gate build",
         "leak gate run",
-        "fixing",
         "other",
     ];
     assert_eq!(phases.len(), names.len(), "{stderr}");
@@ -1418,8 +1416,6 @@ fn progress_says_when_each_file_phase_and_test_starts_and_finishes() {
             "test double ...",
             "test double ok",
             "testing done",
-            "benchmarks ...",
-            "benchmarks done",
             "leak gate run ...",
             "leak gate run done",
             "no sections to check",
