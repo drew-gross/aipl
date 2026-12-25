@@ -6415,6 +6415,10 @@ impl Pinner<'_> {
                 return Ok(call(vec![x, digits], It::Prim(Primitive::Str), self));
             }
             Callee::ToSet if args.len() == 1 => {
+                // `xs.to_set::<#>{i64}>()`: the one type argument is the set built. It is taken
+                // before the receiver, which could be a call that the written arguments would
+                // otherwise be read as belonging to.
+                let written = self.explicit_args.take();
                 let x = self.expr(&args[0])?;
                 let xt = self.known(&x.ty, &x.span)?;
                 let elem = match (&xt, self.tuple_elems(&xt, &x.span)?) {
@@ -6436,6 +6440,31 @@ impl Pinner<'_> {
                 };
                 let order = self.table.fresh_order();
                 let ty = It::Set(Box::new(elem.clone()), order);
+                if let Some(written) = written {
+                    let [wanted] = written.as_slice() else {
+                        return reject(
+                            format!(
+                                "\"to_set\" takes one type argument, the set it builds, got {}",
+                                written.len()
+                            ),
+                            &e.span,
+                        );
+                    };
+                    let wanted = self.lower(wanted, &HashMap::new(), &e.span)?;
+                    if !matches!(self.table.shallow(&wanted), It::Set(..)) {
+                        return reject(
+                            format!(
+                                "\"to_set\" takes the set it builds as its type argument, such as \
+                                 `#<{{i64}}`, but this is {}",
+                                self.table.show(&wanted)
+                            ),
+                            &e.span,
+                        );
+                    }
+                    self.agree(&ty, &wanted).or_else(|m| {
+                        reject(format!("the type argument does not fit ({m})"), &e.span)
+                    })?;
+                }
                 self.validations.push((ty.clone(), e.span.clone()));
                 return Ok(call_with(vec![elem], vec![x], ty, self));
             }

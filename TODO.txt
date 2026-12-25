@@ -535,7 +535,7 @@ json:
   at byte error should say at index (for 0/1 based indexing clarity)
 
 types:
-  to_set should have a signature that allows you to specify what kind of set you want
+  higher-order types i.e. to_set's "kind of set" type arg should accept [], #{}, #>{}, etc and not let you specify the type of T.
   add insertion-order dict
   Need some sort of let-else syntax where the matched valued is availble in the else block, refined. Maybe something like let ok(x) = x else err(e) { return foo(e) };
   make some way to make functions work on both maps and lists, e.g. filter can filter out non-matching values of dicts or lets (view lists as indexed by their index? Maybe a "bag" type that represents a collection without caring about order? (bag isn't quite right, it means multiset))

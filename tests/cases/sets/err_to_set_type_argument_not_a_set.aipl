@@ -1,0 +1,11 @@
+# `to_set`'s type argument is the set it builds, not the element type.
+
+import { to_set } from sets;
+
+fn distinct(xs: i64[]) -> #{i64} { xs.to_set::<i64>() }
+--- check --compile ---
+error: "to_set" takes the set it builds as its type argument, such as `#<{i64}`, but this is i64
+ --> ./tests/cases/sets/err_to_set_type_argument_not_a_set.aipl:5:36
+  |
+5 | fn distinct(xs: i64[]) -> #{i64} { xs.to_set::<i64>() }
+  |                                    ^^^^^^^^^^^^^^^^^^

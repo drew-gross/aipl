@@ -3652,7 +3652,9 @@ fn __builtin_to_array<T: any>(self: #{T}) -> T[] { [] }
 # An array's distinct elements as a set. Which set — `#{T}`, `#>{T}` or
 # `#<{T}` — comes from the use site, like the type of a bare `#{}`: the
 # checker types the call `SetOrder::Context` and locks the expected type onto
-# it, and codegen builds the set in that order (unordered with no context).
+# it, and codegen builds the set in that order (unordered with no context). A written type
+# argument names the whole set instead of the element, `xs.to_set::<#>{i64}>()`, and settles the
+# order without a context (`T` here is the element, which the receiver already gives).
 fn __builtin_to_set<T: any>(self: T[]) -> #{T} { #{} }
 
 # Dict ops: lookup (none if absent), membership, and removal.

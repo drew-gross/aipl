@@ -1,0 +1,27 @@
+# `to_set`'s type argument names the set it builds, so the order is written at the call rather than
+# taken from a context: `xs.to_set::<#>{i64}>()` is a descending set, with nothing around it to say
+# so.
+
+import { equal as == } from builtins;
+import { to_array, to_set } from sets;
+
+fn descending(xs: i64[]) -> i64[] { xs.to_set::<#>{i64}>().to_array() }.test({
+    assert(descending([3, 1, 2, 3]) == [3, 2, 1]);
+})
+
+fn ascending(xs: i64[]) -> i64[] { xs.to_set::<#<{i64}>().to_array() }.test({
+    assert(ascending([3, 1, 2, 3]) == [1, 2, 3]);
+})
+
+fn letters(word: str) -> char[] { word.to_set::<#<{char}>().to_array() }.test({
+    assert(letters("hello") == ['e', 'h', 'l', 'o']);
+})
+
+// The type argument agrees with the context that is there.
+fn agreeing(xs: i64[]) -> #>{i64} { xs.to_set::<#>{i64}>() }.test({
+    assert(agreeing([1, 2]).to_array() == [2, 1]);
+})
+
+fn unordered(xs: i64[]) -> #{i64} { xs.to_set::<#{i64}>() }.test({
+    assert(unordered([1, 2, 1]) == #{1, 2});
+})

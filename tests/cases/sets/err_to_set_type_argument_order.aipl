@@ -1,0 +1,12 @@
+# `to_set`'s type argument is the set it builds, so a context that wants another order is a
+# mismatch.
+
+import { to_set } from sets;
+
+fn ascending(xs: i64[]) -> #<{i64} { xs.to_set::<#>{i64}>() }
+--- check --compile ---
+error: fn "ascending": body returns #>{i64}, but the declared return type is #<{i64}
+ --> ./tests/cases/sets/err_to_set_type_argument_order.aipl:6:38
+  |
+6 | fn ascending(xs: i64[]) -> #<{i64} { xs.to_set::<#>{i64}>() }
+  |                                      ^^^^^^^^^^^^^^^^^^^^^^
