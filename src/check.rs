@@ -154,7 +154,9 @@ impl Phase {
 pub struct Spent {
     /// In the order of [`Phase::ALL`].
     phases: [std::time::Duration; PHASES],
-    /// The workers' busy time that no phase accounts for.
+    /// The workers' busy time that no phase accounts for. A phase a helper thread runs beside its
+    /// worker is shown in its phase but is not taken from the worker's time: the worker was doing
+    /// something else, or waiting for the helper, which is counted.
     other: std::time::Duration,
 }
 
@@ -162,6 +164,16 @@ pub struct Spent {
 /// process-wide tally is the whole run's; [`take_spent`] reads it and starts again.
 static TALLIES: [std::sync::atomic::AtomicU64; PHASES] =
     [const { std::sync::atomic::AtomicU64::new(0) }; PHASES];
+
+/// The time the workers themselves spent in a phase, or waiting for a helper thread's: what the
+/// workers' busy time is held against to find what no phase accounts for.
+static WORKER_NANOS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+thread_local! {
+    /// Whether this thread runs beside a worker of its own (the leak gate's build), so its time is
+    /// in its phase's tally but not in the worker's.
+    static HELPER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
 
 /// Adds the time from its creation to its drop to a phase's tally, so a phase that leaves its
 /// scope early (a diagnostic returned with `?`) is still counted.
@@ -185,11 +197,35 @@ impl Drop for Timer {
         let elapsed = self.started.elapsed();
         let nanos = u64::try_from(elapsed.as_nanos()).unwrap_or(u64::MAX);
         TALLIES[self.phase as usize].fetch_add(nanos, std::sync::atomic::Ordering::Relaxed);
+        if !HELPER.with(std::cell::Cell::get) {
+            WORKER_NANOS.fetch_add(nanos, std::sync::atomic::Ordering::Relaxed);
+        }
         say(&format!(
             "{} done ({})",
             self.phase.name(),
             render_duration(elapsed)
         ));
+    }
+}
+
+/// A worker's wait for a helper thread's work, which is the worker's time but no phase of its own:
+/// the helper's time is in its phase.
+pub struct Waiting {
+    started: std::time::Instant,
+}
+
+impl Waiting {
+    pub fn start() -> Waiting {
+        Waiting {
+            started: std::time::Instant::now(),
+        }
+    }
+}
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        let nanos = u64::try_from(self.started.elapsed().as_nanos()).unwrap_or(u64::MAX);
+        WORKER_NANOS.fetch_add(nanos, std::sync::atomic::Ordering::Relaxed);
     }
 }
 
@@ -217,6 +253,13 @@ pub fn enable_progress() {
 /// its worker's do.
 pub fn work_on(label: &str) {
     FILE.with(|file| *file.borrow_mut() = label.to_string());
+}
+
+/// [`work_on`], for a thread that runs beside its worker: the time it spends in a phase is counted
+/// in that phase and not against the worker's.
+pub fn work_on_as_helper(label: &str) {
+    work_on(label);
+    HELPER.with(|helper| helper.set(true));
 }
 
 /// One progress line, whole: workers write at the same time, and a line is one `eprintln!`.
@@ -274,7 +317,9 @@ pub fn take_spent(busy: std::time::Duration) -> Spent {
             TALLIES[phase as usize].swap(0, std::sync::atomic::Ordering::Relaxed),
         );
     }
-    spent.other = busy.saturating_sub(spent.phases.iter().sum());
+    let worked =
+        std::time::Duration::from_nanos(WORKER_NANOS.swap(0, std::sync::atomic::Ordering::Relaxed));
+    spent.other = busy.saturating_sub(worked);
     spent
 }
 

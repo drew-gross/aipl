@@ -859,7 +859,7 @@ impl TestsBuild {
             // As `main`'s worker has: debug codegen recurses per AST node.
             .stack_size(256 * 1024 * 1024)
             .spawn(move || {
-                check::work_on(&label);
+                check::work_on_as_helper(&label);
                 let dir = binary::scratch_dir("check-leaks").map_err(|e| e.to_string())?;
                 let built = aipl::stage_companions(&dir, &companions)
                     .map_err(|e| format!("stage companions in {}: {e}", dir.display()))
@@ -886,6 +886,7 @@ impl TestsBuild {
     /// Wait for the build, and take the directory and executable it made.
     fn finish(mut self) -> Result<(PathBuf, PathBuf), String> {
         let handle = self.handle.take().expect("a build not yet finished");
+        let _waiting = check::Waiting::start();
         handle
             .join()
             .unwrap_or_else(|_| Err("the leak gate's build thread panicked".to_string()))
@@ -897,6 +898,7 @@ impl Drop for TestsBuild {
     /// to finish, and then its directory is removed.
     fn drop(&mut self) {
         if let Some(handle) = self.handle.take() {
+            let _waiting = check::Waiting::start();
             if let Ok(Ok((dir, _))) = handle.join() {
                 let _ = std::fs::remove_dir_all(dir);
             }
