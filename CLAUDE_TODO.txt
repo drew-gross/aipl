@@ -64,6 +64,7 @@ function values:
   a lambda whose body starts with `[` does not parse: `|xs| [..xs, x]` gives "expected `{`"; `|xs| { [..xs, x] }` does
 
 type checker:
+  `repair_block_value` (grammar_aipl.aipl) follows only Seq, Let and Assign, so a block that starts with a destructuring `let` (LetPattern) or a `let .. else` records the whole node as its tail: `fn f(t: (i64, i64)) -> str { let (a, b) = t; a }` underlines `t; a` where the plain `let a = t.0; a` underlines `a`
   a chain of `refine` calls written under an expected type (`let k: V without (A, B) = v.refine::<A>(..).refine::<B>(..);`) loses the first exclusion: the result is `V without B`, and only a named intermediate (`let w = v.refine::<A>(..); w.refine::<B>(..)`) keeps both. Seen staging `Projection` then `Matches` in desugar.aipl's `lowered_expr`.
   `mapped<X: cases>` binds X from the outermost `without` clause of a stacked `V without A without B`, so its result lacks `A throughout`; an annotation `V without (A, B)` is the workaround (desugar.aipl's `staged`).
   a `cases` parameter cannot be written as a type argument (`f::<X>`), so a generic helper whose X appears only in its return type cannot be called from another generic function; desugar.aipl's stages do the refine inside for that reason

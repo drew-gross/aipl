@@ -283,24 +283,18 @@ fn lowered_expr(self: Expr) -> CoreExpr {
         .provider_shimmed(self.span)
         .range_spanned()
         .interpolation_rendered()
-        .continue_dropped();
-    core_with_kind(
-        if (matches (kind) {
-            Projection(..)
-            | Matches(..)
-            | LetPattern(..)
-            | ForPattern(..)
-            | ProviderShim(..)
-            | Range(..)
-            | Interpolation(..)
-            | Continue
-        }) {
-            Unit.at(self.span)
-        } else {
-            self
-        },
-        mapped(staged.binders_lifted(), lowered_expr),
-    )
+        .continue_dropped()
+        .binders_lifted();
+
+    // The rewritten node sits where the written one did, so it keeps its spans, its source and what
+    // it wrote. A projection's name is the exception: `projected` writes it on the call of the
+    // function it names, and the checker records what a name refers to by the span it is written
+    // at, so the `map` around that call names nothing.
+    Expr {
+        ..self,
+        name_span: if (matches (kind) { Projection(..) }) { 0..0 } else { self.name_span },
+        kind: mapped(staged, lowered_expr),
+    }
 }.test({
     // A range is the `Span` construct.
     assert(
@@ -493,12 +487,6 @@ fn binders_lifted<X: cases without (Lambda, Match, IfLet)>(
         _ => self,
     }
 }
-
-# `base` with another kind: its spans and source stay.
-fn core_with_kind(
-    Expr { span, value_span, name_span, source, written },
-    kind: CoreKind,
-) -> CoreExpr { Expr { kind, span, value_span, name_span, source, written } }
 
 # What a `random` provider's shim runs before its body: `random_u64` is the runtime's generator,
 # and the seeding runs first. `seeded_with_int(n)` seeds with `n`, `seeded_with_clock()` from the
