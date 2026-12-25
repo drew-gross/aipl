@@ -270,59 +270,37 @@ fn lowered_expr(self: Expr) -> CoreExpr {
     let written = self.written.value_or(WrittenNames {});
 
     // The stages, each taking one surface case away from the kind the next sees. A stage rewrites
-    // its case and leaves the lowering of the children to the match below, which reaches every kind
-    // that is left. The node a stage made is not the one that was written, so it holds none of the
-    // written node's spans of a name or a value, nor its source: a name resolves at the span of the
-    // name written there, and the rewritten node does not name what the written one did.
+    // its case and leaves the lowering of the children to the end, which reaches every kind that is
+    // left. The node a stage made is not the one that was written, so it holds none of the written
+    // node's spans of a name or a value, nor its source: a name resolves at the span of the name
+    // written there, and the rewritten node does not name what the written one did.
     let staged = kind
         .projected(self.span, self.name_span)
         .matched(self.span)
         .let_patterned(written)
-        .for_patterned(written);
-    match (staged) {
-        // A `match` of the two arms. Where the rest of the block is worth nothing (a
-        // statement-ending block, or the end of a loop's body, which has no span) the `match`
-        // is a statement and that end follows it.
-        LetElse(arm, value, otherwise) => {
-            let end = arm.body.tail_marker();
-            let statement = end.kind == Unit || (end.kind == Num(0) && end.span == 0..0);
-            let rest = if (statement) {
-                MatchArm { ..arm, body: arm.body.unit_tail() }
-            } else {
-                arm
-            };
-            let matched = Expr { ..self, kind: Match(value, [rest, otherwise]) }.lowered_expr();
-            if (statement) { Seq(matched, end.lowered_expr()).core_at(self.span) } else { matched }
+        .for_patterned(written)
+        .let_else_matched(self.span)
+        .provider_shimmed(self.span)
+        .range_spanned()
+        .interpolation_rendered()
+        .continue_dropped();
+    core_with_kind(
+        if (matches (kind) {
+            Projection(..)
+            | Matches(..)
+            | LetPattern(..)
+            | ForPattern(..)
+            | ProviderShim(..)
+            | Range(..)
+            | Interpolation(..)
+            | Continue
+        }) {
+            Unit.at(self.span)
+        } else {
+            self
         },
-        ProviderShim(provider, args, body) => random_shim(
-            provider,
-            args$lowered_expr(),
-            body.lowered_expr(),
-            self.span,
-        ),
-        Range(start, end) => {
-            let span = self.span;
-            let bounds: CoreFieldInit[] = [
-                FieldInit { name: "start", value: start.lowered_expr() },
-                FieldInit { name: "end", value: end.lowered_expr() },
-            ];
-            Construct("__builtin_Span", bounds).core_at(span)
-        },
-        // Refused by `desugared` and `desugar` before anything is lowered.
-        Continue => Unit.core_at(self.span),
-        Interpolation(value) => {
-            let rendered = value.lowered_expr();
-            Call(TemplateInterp, [rendered]).core_at(rendered.span)
-        },
-        _ => core_with_kind(
-            if (matches (kind) { Projection(..) | Matches(..) | LetPattern(..) | ForPattern(..) }) {
-                Unit.at(self.span)
-            } else {
-                self
-            },
-            mapped(staged.binders_lifted(), lowered_expr),
-        ),
-    }
+        mapped(staged.binders_lifted(), lowered_expr),
+    )
 }.test({
     // A range is the `Span` construct.
     assert(
@@ -522,37 +500,29 @@ fn core_with_kind(
     kind: CoreKind,
 ) -> CoreExpr { Expr { kind, span, value_span, name_span, source, written } }
 
-# The shim a `random` provider stands for: `random_u64` is the runtime's generator, and
-# the seeding runs before the body. `seeded_with_int(n)` seeds with `n`,
-# `seeded_with_clock()` from the clock, and `seeded_with_provider(p)` from a value that
-# holds the seed to start from, `none` for the clock.
-fn random_shim(provider: str, args: CoreExpr[], body: CoreExpr, head: Span) -> CoreExpr {
-    let clock = Call(RandomSeedFromClock, []).core_at(head);
-    let seeding = match (provider) {
-        "seeded_with_int" => Call(RandomSeed, args).core_at(head),
-        "seeded_with_provider" => match (args.first()) {
-            some(value) => IfLet(
+# What a `random` provider's shim runs before its body: `random_u64` is the runtime's generator,
+# and the seeding runs first. `seeded_with_int(n)` seeds with `n`, `seeded_with_clock()` from the
+# clock, and `seeded_with_provider(p)` from a value that holds the seed to start from, `none` for
+# the clock.
+fn random_seeding(provider: str, args: Expr[], head: Span) -> Expr {
+    let clock = Call(RandomSeedFromClock, []).at(head);
+    match (provider) {
+        "seeded_with_int" => Call(RandomSeed, args).at(head),
+        "seeded_with_provider" => args
+            .first()
+            .map(|value| IfLet(
                 MatchArm {
                     pattern: PatCtor("some", bindings=["seed$provider"]),
-                    body: Call(RandomSeed, [UnresolvedName("seed$provider").core_at(head)]).core_at(
-                        head,
-                    ),
+                    body: Call(RandomSeed, [UnresolvedName("seed$provider").at(head)]).at(head),
                     span: head,
                     written: none,
                 },
-                Field(value, "seed").core_at(head),
+                Field(value, "seed").at(head),
                 clock,
-            ).core_at(head),
-            // Not `map`: what a closure builds is not held to the clean type here.
-            none => clock, #[allow]
-        },
+            ).at(head))
+            .value_or(clock),
         _ => clock,
-    };
-    Shim(
-        "random",
-        [("random_u64", "__random_next")],
-        Seq(seeding, body).core_at(body.span),
-    ).core_at(head)
+    }
 }
 
 # A struct pattern nested in another pattern — `[Point { x, y }]` — always
@@ -775,11 +745,6 @@ fn matched<X: cases without Match>(
     })
 }
 
-# `at`, for a kind that holds no surface form, so what it builds holds none either.
-fn core_at(self: CoreKind, span: Span) -> CoreExpr {
-    Expr { kind: self, span, value_span: 0..0, name_span: 0..0, source: "" }
-}
-
 # `let <pattern> = value; body` as the `let`s that read what the pattern binds off a temporary
 # named for where the value starts, which holds the value so it is evaluated once. Only the `let`
 # itself is rewritten: the value and the body are as written, and `lowered_expr` lowers them with
@@ -866,6 +831,72 @@ fn for_patterned<X: cases without For>(
         }
     })
 }
+
+# `let <pattern> = value else { .. }; rest` is the `match` of the arm that holds `rest` and the
+# arm that does not match. Where the rest of the block is worth nothing (a statement-ending block,
+# or the end of a loop's body, which has no span) the `match` is a statement and that end follows
+# it. Only the `let .. else` itself is rewritten: the value and the arms are as written.
+fn let_else_matched<X: cases without (Match, Seq)>(
+    self: ExprKind without X,
+    span: Span,
+) -> ExprKind without X without LetElse {
+    self.refine::<LetElse>(|written_let| {
+        let LetElse(arm, value, otherwise) = written_let;
+        let end = arm.body.tail_marker();
+        if (end.kind == Unit || (end.kind == Num(0) && end.span == 0..0)) {
+            let rest = MatchArm { ..arm, body: arm.body.unit_tail() };
+            Seq(Match(value, [rest, otherwise]).at(span), end)
+        } else {
+            Match(value, [arm, otherwise])
+        }
+    })
+}
+
+# `shim random` of a provider: the shim of the runtime's generator, seeded as the provider says
+# before the body runs (see `random_seeding`). Only the provider shim itself is rewritten: the
+# arguments and the body are as written.
+fn provider_shimmed<X: cases without Shim>(
+    self: ExprKind without X,
+    head: Span,
+) -> ExprKind without X without ProviderShim {
+    self.refine::<ProviderShim>(|written_shim| {
+        let ProviderShim(provider, args, body) = written_shim;
+        Shim(
+            "random",
+            [("random_u64", "__random_next")],
+            Seq(random_seeding(provider, args, head), body).at(body.span),
+        )
+    })
+}
+
+# `start..end` is the `Span` of the two bounds, which are as written.
+fn range_spanned<X: cases without Construct>(
+    self: ExprKind without X,
+) -> ExprKind without X without Range {
+    self.refine::<Range>(|bounds| {
+        let Range(start, end) = bounds;
+        Construct(
+            "__builtin_Span",
+            [FieldInit { name: "start", value: start }, FieldInit { name: "end", value: end }],
+        )
+    })
+}
+
+# `{value}` in a template is the call that renders the value, which is as written.
+fn interpolation_rendered<X: cases without Call>(
+    self: ExprKind without X,
+) -> ExprKind without X without Interpolation {
+    self.refine::<Interpolation>(|written| {
+        let Interpolation(value) = written;
+        Call(TemplateInterp, [value])
+    })
+}
+
+# A `continue` that reaches here is worth nothing: `desugared` and `desugar` refuse a stray one
+# before anything is lowered, and the loops' own are moved out of their bodies first.
+fn continue_dropped<X: cases without Unit>(
+    self: ExprKind without X,
+) -> ExprKind without X without Continue { self.refine::<Continue>(|_| Unit) }
 
 # The names `binding` binds, read off the variable `tmp` in front of `body`. A
 # struct is read through a binding annotated with its type, which is what checks the

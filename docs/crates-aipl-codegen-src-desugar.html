@@ -199,7 +199,7 @@
             <a class="anchor" href="#item-core_with_kind">core_with_kind</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn core_with_kind(__spat$17824: Expr, kind: CoreKind) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn core_with_kind(__spat$16494: Expr, kind: CoreKind) -&#62; CoreExpr</code></pre>
 
           <div class="doc"><p><code>base</code> with another kind: its spans and source stay.</p></div>
 
@@ -209,19 +209,14 @@
 
 
 
-        <section class="item" id="item-random_shim">
+        <section class="item" id="item-random_seeding">
           <h3>
-            <a class="anchor" href="#item-random_shim">random_shim</a>
+            <a class="anchor" href="#item-random_seeding">random_seeding</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn random_shim(
-    provider: str,
-    args: CoreExpr[],
-    body: CoreExpr,
-    head: Span,
-) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn random_seeding(provider: str, args: Expr[], head: Span) -&#62; Expr</code></pre>
 
-          <div class="doc"><p>The shim a <code>random</code> provider stands for: <code>random_u64</code> is the runtime's generator, and the seeding runs before the body. <code>seeded_with_int(n)</code> seeds with <code>n</code>, <code>seeded_with_clock()</code> from the clock, and <code>seeded_with_provider(p)</code> from a value that holds the seed to start from, <code>none</code> for the clock.</p></div>
+          <div class="doc"><p>What a <code>random</code> provider's shim runs before its body: <code>random_u64</code> is the runtime's generator, and the seeding runs first. <code>seeded_with_int(n)</code> seeds with <code>n</code>, <code>seeded_with_clock()</code> from the clock, and <code>seeded_with_provider(p)</code> from a value that holds the seed to start from, <code>none</code> for the clock.</p></div>
 
 
 
@@ -479,21 +474,6 @@
 
 
 
-        <section class="item" id="item-core_at">
-          <h3>
-            <a class="anchor" href="#item-core_at">core_at</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn core_at(self: CoreKind, span: Span) -&#62; CoreExpr</code></pre>
-
-          <div class="doc"><p><code>at</code>, for a kind that holds no surface form, so what it builds holds none either.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-let_patterned">
           <h3>
             <a class="anchor" href="#item-let_patterned">let_patterned</a>
@@ -523,6 +503,93 @@
 ) -&#62; ExprKind without X without ForPattern</code></pre>
 
           <div class="doc"><p><code>for (let &lt;pattern&gt; : iterable) { body }</code> is a plain loop over a temporary whose fields (or slots, or payload) are read in front of the body, as the same pattern in a <code>let</code> reads them: through the same helpers, so the pattern's type is checked the same way. With an <code>index</code> it is the indexed loop over that temporary: the counter and the pattern compose as each does alone. Only the <code>for</code> itself is rewritten: the iterable and the body are as written.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-let_else_matched">
+          <h3>
+            <a class="anchor" href="#item-let_else_matched">let_else_matched</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn let_else_matched(
+    self: ExprKind without X,
+    span: Span,
+) -&#62; ExprKind without X without LetElse</code></pre>
+
+          <div class="doc"><p><code>let &lt;pattern&gt; = value else { .. }; rest</code> is the <code>match</code> of the arm that holds <code>rest</code> and the arm that does not match. Where the rest of the block is worth nothing (a statement-ending block, or the end of a loop's body, which has no span) the <code>match</code> is a statement and that end follows it. Only the <code>let .. else</code> itself is rewritten: the value and the arms are as written.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-provider_shimmed">
+          <h3>
+            <a class="anchor" href="#item-provider_shimmed">provider_shimmed</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn provider_shimmed(
+    self: ExprKind without X,
+    head: Span,
+) -&#62; ExprKind without X without ProviderShim</code></pre>
+
+          <div class="doc"><p><code>shim random</code> of a provider: the shim of the runtime's generator, seeded as the provider says before the body runs (see <code>random_seeding</code>). Only the provider shim itself is rewritten: the arguments and the body are as written.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-range_spanned">
+          <h3>
+            <a class="anchor" href="#item-range_spanned">range_spanned</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn range_spanned(
+    self: ExprKind without X,
+) -&#62; ExprKind without X without Range</code></pre>
+
+          <div class="doc"><p><code>start..end</code> is the <code>Span</code> of the two bounds, which are as written.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-interpolation_rendered">
+          <h3>
+            <a class="anchor" href="#item-interpolation_rendered">interpolation_rendered</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn interpolation_rendered(
+    self: ExprKind without X,
+) -&#62; ExprKind without X without Interpolation</code></pre>
+
+          <div class="doc"><p><code>{value}</code> in a template is the call that renders the value, which is as written.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-continue_dropped">
+          <h3>
+            <a class="anchor" href="#item-continue_dropped">continue_dropped</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn continue_dropped(
+    self: ExprKind without X,
+) -&#62; ExprKind without X without Continue</code></pre>
+
+          <div class="doc"><p>A <code>continue</code> that reaches here is worth nothing: <code>desugared</code> and <code>desugar</code> refuse a stray one before anything is lowered, and the loops' own are moved out of their bodies first.</p></div>
 
 
 
@@ -768,7 +835,7 @@
             <a class="anchor" href="#item-bind_one_param">bind_one_param</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn bind_one_param(__spat$38822: Param, body: Expr) -&#62; Expr</code></pre>
+          <pre class="signature"><code>fn bind_one_param(__spat$39652: Param, body: Expr) -&#62; Expr</code></pre>
 
           <div class="doc"><p>A destructured parameter's bindings in front of <code>body</code>: the case's payload, or the struct's fields, read off the parameter itself. Folded from the right by the caller so they come out in source order.</p></div>
 
