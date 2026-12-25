@@ -10,14 +10,7 @@
 # The hit points at the lambda — a short span that begins on the line the `#[allow]` would be
 # written on.
 
-import {
-    Span,
-    as_case,
-    equal as ==,
-    logical_not as !,
-    logical_or as ||,
-    not_equal as !=,
-} from builtins;
+import { Span, as_case, equal as ==, logical_not as !, logical_or as || } from builtins;
 import {
     Call,
     Expr,
@@ -31,7 +24,7 @@ import { is_operator_name } from "../is_operator_name.aipl";
 import { Function } from "../item.aipl";
 import { LintHit, lint_function_messages, lint_message } from "./lint_hit.aipl";
 import { use_field_projection } from "./use_field_projection.aipl";
-import { all, any, collect_some, is_empty, is_nonempty, len, map, zip } from lists;
+import { all, any, collect_some, is_empty, is_nonempty, map, zip_exact } from lists;
 import { has, to_set } from sets;
 
 # A hit for each lambda in the program that only forwards its arguments.
@@ -113,19 +106,21 @@ fn forwarded(self: Expr<Lambda>, advised: #{Span}) -> LintHit? {
 
     // A keyword argument or a type argument is something the lambda adds, so the lambda is more
     // than a forward.
-    if (kwargs.is_nonempty() || type_args.is_nonempty() || name.is_operator_name() || arguments.len() != parameters.len() || parameters
+    if (kwargs.is_nonempty() || type_args.is_nonempty() || name.is_operator_name() || parameters
         .map(|parameter| parameter.synthesized_name() == name)
         .any()) {
         return none;
     };
-    let forwards = zip(
-        arguments,
+    // A call with more or fewer arguments than the lambda has parameters is not a forward.
+    let some(forwards) = arguments.zip_exact(
         parameters,
         with=|argument: Expr, parameter: LambdaParam| {
             argument.kind.is_ident(parameter.synthesized_name())
         },
-    );
-    if (!forwards.map(|same| same).all()) { return none; };
+    ) else {
+        return none;
+    };
+    if (!forwards.all()) { return none; };
     some(lint_message(
         `lambda only forwards its argument(s) to "{name}" — pass "{name}" directly`,
         span=self.span,

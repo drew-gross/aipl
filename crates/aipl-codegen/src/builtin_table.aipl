@@ -87,6 +87,7 @@ pub variant BuiltinTag =
     | Fold
     | OptFold
     | Zip
+    | ZipExact
     | Trim
     | HeapStr
     | RopeStr
@@ -755,6 +756,8 @@ embed WORDS_SOURCE: str from "../../aipl-mono/src/builtin_words.aipl";
 
 embed ZIP_SOURCE: str from "../../aipl-mono/src/builtin_zip.aipl";
 
+embed ZIP_EXACT_SOURCE: str from "../../aipl-mono/src/builtin_zip_exact.aipl";
+
 embed DROP_FIRST_SOURCE: str from "../../aipl-mono/src/builtin_drop_first.aipl";
 
 embed DROP_LAST_SOURCE: str from "../../aipl-mono/src/builtin_drop_last.aipl";
@@ -1004,6 +1007,12 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         library: ListsLibrary,
         definition: Written("builtin_zip.aipl"),
         source: some(ZIP_SOURCE),
+    },
+    ZipExact: BuiltinEntry {
+        import_name: "zip_exact",
+        library: ListsLibrary,
+        definition: Written("builtin_zip_exact.aipl"),
+        source: some(ZIP_EXACT_SOURCE),
     },
     Trim: BuiltinEntry { import_name: "trim", definition: Declared },
     HeapStr: BuiltinEntry { import_name: "heap_str", definition: Declared },

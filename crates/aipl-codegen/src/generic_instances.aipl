@@ -102,6 +102,7 @@ import {
     starts_with,
     to_dict,
     zip,
+    zip_exact,
 } from lists;
 import { has, to_set, union } from sets;
 
@@ -439,7 +440,12 @@ fn refusal(self: Declarations, base: str, arguments: SuperType[]) -> str? {
     } else {
         return some(`unknown generic type "{base}" (no such generic struct or variant)`);
     };
-    for (let pair : type_vars.zip(arguments)) {
+    let some(pairs) = type_vars.zip_exact(arguments) else {
+        return some(
+            `generic type "{base}" expects {type_vars.len()} type argument(s), got {arguments.len()}`,
+        );
+    };
+    for (let pair : pairs) {
         let (TypeParam { bound, name }, argument) = pair;
         let held = argument.unrefined();
         // A refinement parameter takes cases, which are not a type to hold to it.
@@ -449,11 +455,6 @@ fn refusal(self: Declarations, base: str, arguments: SuperType[]) -> str? {
             );
         };
     }
-    if (type_vars.len() != arguments.len()) {
-        return some(
-            `generic type "{base}" expects {type_vars.len()} type argument(s), got {arguments.len()}`,
-        );
-    };
     none
 }
 

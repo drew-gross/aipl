@@ -105,7 +105,7 @@ import {
     sort_by,
     to_dict,
     try_map,
-    zip,
+    zip_exact,
 } from lists;
 
 # A refinement that cannot be expanded, or whose target breaks the rules of one: the name of its
@@ -333,7 +333,7 @@ fn refinement_use(
     ) && decl.type_vars.is_nonempty()) {
         return ok(self);
     };
-    if (args.len() != decl.type_vars.len()) {
+    let some(bindings) = decl.type_vars$name.zip_exact(args) else {
         return err(fault(
             `"{name}" takes {decl.type_vars.len()} type argument(s), but {args.len()} given`,
         ));
@@ -341,9 +341,7 @@ fn refinement_use(
     if (stack.contains(name)) {
         return err(fault(`"{name}" refines itself: {stack.join(sep=" -> ")} -> {name}`));
     };
-    decl.target
-        .substituted(decl.type_vars$name.zip(args).to_dict())
-        .expanded(decls, [..stack, name])
+    decl.target.substituted(bindings.to_dict()).expanded(decls, [..stack, name])
 }
 
 # `self` with each type variable of `types` replaced by its type.

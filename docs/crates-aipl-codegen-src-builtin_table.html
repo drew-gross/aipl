@@ -260,6 +260,11 @@
 
             </li>
 
+            <li id="item-ZipExact"><code>ZipExact</code>
+
+
+            </li>
+
             <li id="item-Trim"><code>Trim</code>
 
 
@@ -2010,6 +2015,12 @@
         library: ListsLibrary,
         definition: Written(&#34;builtin_zip.aipl&#34;),
         source: some(ZIP_SOURCE),
+    },
+    ZipExact: BuiltinEntry {
+        import_name: &#34;zip_exact&#34;,
+        library: ListsLibrary,
+        definition: Written(&#34;builtin_zip_exact.aipl&#34;),
+        source: some(ZIP_EXACT_SOURCE),
     },
     Trim: BuiltinEntry { import_name: &#34;trim&#34;, definition: Declared },
     HeapStr: BuiltinEntry { import_name: &#34;heap_str&#34;, definition: Declared },
@@ -4469,6 +4480,21 @@
             <span class="kind kind-const">let</span>
           </h3>
           <pre class="signature"><code>let ZIP_SOURCE: str = &#34;../../aipl-mono/src/builtin_zip.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-ZIP_EXACT_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-ZIP_EXACT_SOURCE">ZIP_EXACT_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let ZIP_EXACT_SOURCE: str = &#34;../../aipl-mono/src/builtin_zip_exact.aipl&#34;</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 

@@ -1,0 +1,48 @@
+# The AIPL implementation of the `zip_exact` builtin. The loader names this function by the
+# canonical name `__builtin_zip_exact` (see `aipl_syntax::builtin`), so a user's
+# `xs.zip_exact(ys)` specializes through the ordinary generic machinery — the in-file name is only
+# for this file's own tests, which read exactly like user code.
+#
+# `zip` stops at the shorter array, which is the right answer when the lengths are the caller's to
+# choose and the wrong one when a mismatch is a mistake it should hear about. This is the second
+# case: the length check and the pairing are one call, and a mismatch is a `none` to answer
+# rather than a silently shortened result. No lint steers a hand-written
+# `if (xs.len() != ys.len()) { .. }` before a `zip` here: what the branch does is the caller's, so
+# there is no shape to match precisely.
+
+import { equal as ==, not_equal as !=, wrapping_add as + } from builtins;
+import { len, zip } from lists;
+
+# The elements of both arrays combined pairwise by `with`, or `none` when the arrays are not the
+# same length: `[1, 2].zip_exact(["a", "b"])` is `some([(1, "a"), (2, "b")])`, and
+# `[1, 2].zip_exact(["a"])` is `none`. Like `zip` otherwise, and callable as a method.
+pub fn zip_exact<T: any, U: any, V: any>(
+    self: T[],
+    # The second array; it has to be as long as `self`.
+    other: U[],
+    # Called with the elements of both, pairwise. Defaults to making the pair.
+    with: (T, U) -> V = |first, second| { (first, second) },
+) -> V[]? {
+    if (self.len() != other.len()) { return none; };
+    some(self.zip(other, with=with))
+}.test({
+    assert([1, 2, 3].zip_exact(["a", "b", "c"])? == [(1, "a"), (2, "b"), (3, "c")]);
+    // Either side longer is a mismatch, and so is one side empty.
+    assert([1, 2, 3].zip_exact(["a"]) == none);
+    assert([1].zip_exact(["a", "b"]) == none);
+    assert([1, 2].zip_exact([""][..0]) == none);
+    assert([1][..0].zip_exact(["a"]) == none);
+    // Two empty arrays are the same length: nothing to pair is a pairing of nothing.
+    assert([1][..0].zip_exact(["a"][..0])? == [(1, "a")][..0]);
+    // Free-call form.
+    assert(zip_exact([1, 2], [true, false])? == [(1, true), (2, false)]);
+
+    // `with` combines each pair, as in `zip`: a lambda or a named function.
+    assert([1, 2, 3].zip_exact([10, 20, 30], with=add)? == [11, 22, 33]);
+    assert([1, 2].zip_exact(["x", "y"], with=|n, text| { `{n}{text}` })? == ["1x", "2y"]);
+    assert([1, 2, 3].zip_exact([10, 20], with=add) == none);
+    // The pairs come back whole, to destructure like any array.
+    assert([1, 2].zip_exact([3, 4])?.len() == 2);
+})
+
+fn add(x: i64, y: i64) -> i64 { x + y }

@@ -2118,6 +2118,7 @@ pub const DOGFOOD_EMBEDDED_FILES: &[&str] = &[
     "aipl-mono/src/builtin_width.aipl",
     "aipl-mono/src/builtin_words.aipl",
     "aipl-mono/src/builtin_zip.aipl",
+    "aipl-mono/src/builtin_zip_exact.aipl",
 ];
 
 /// [`DOGFOOD_EMBEDDED_FILES`], read, as the `(name, text)` pairs the loader takes. A missing file is

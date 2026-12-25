@@ -1339,6 +1339,7 @@ case_tests! {
     crates_aipl_mono_src_builtin_width = "crates/aipl-mono/src/builtin_width",
     crates_aipl_mono_src_builtin_words = "crates/aipl-mono/src/builtin_words",
     crates_aipl_mono_src_builtin_zip = "crates/aipl-mono/src/builtin_zip",
+    crates_aipl_mono_src_builtin_zip_exact = "crates/aipl-mono/src/builtin_zip_exact",
     examples_arrays = "examples/arrays",
     examples_hello = "examples/hello",
     examples_imports = "examples/imports",

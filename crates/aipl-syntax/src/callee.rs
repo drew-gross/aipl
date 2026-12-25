@@ -122,6 +122,9 @@ pub enum Callee {
     Fold,
     OptFold,
     Zip,
+    /// `zip_exact(self: T[], other: U[], with: (T, U) -> V = ..) -> V[]?` — `zip` of two arrays of
+    /// the same length, `none` when they differ.
+    ZipExact,
     Trim,
     /// The `*_str` family: the content of the argument in one **named** runtime
     /// representation (`crates/aipl-codegen/src/str24.rs`'s `buffer` / `inline` /
@@ -581,6 +584,7 @@ impl Callee {
         Callee::Fold,
         Callee::OptFold,
         Callee::Zip,
+        Callee::ZipExact,
         Callee::Trim,
         Callee::HeapStr,
         Callee::RopeStr,
@@ -858,6 +862,7 @@ impl Callee {
             Callee::Fold => "__builtin_fold",
             Callee::OptFold => "__builtin_opt_fold",
             Callee::Zip => "__builtin_zip",
+            Callee::ZipExact => "__builtin_zip_exact",
             Callee::Trim => "__builtin_trim",
             Callee::HeapStr => "__builtin_heap_str",
             Callee::RopeStr => "__builtin_rope_str",
