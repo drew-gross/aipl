@@ -1,0 +1,524 @@
+# A generic struct or variant, written as an annotation (`fn f(b: Box<i64>)`, `struct S { b:
+# Box<i64> }`,
+# a lambda's `|b: Box<i64>|`), made an ordinary named type: one struct or variant per distinct
+# instance, named by `generic_instance_name` (`Box$i64`) and declared ahead of the program's own
+# items. A construction (`Box { value: 5 }`) carries no annotation and is resolved by the checker's
+# inference, so this is only about what is written.
+#
+# A generic declaration itself is left as it is: its fields still mention its type parameters, and
+# it is instantiated where it is used. A use inside a generic function whose arguments mention one
+# of the function's own type parameters (`Box<T>` in `fn f<T>(..)`) is not instantiated, since `T`
+# has no layout yet: it stays an application, for the checker to hold abstractly and for
+# monomorphization to instantiate once `T` is known. An application over a refined type
+# (`Box<Shape without Square>`) is instantiated too, and stays written as an application, since a
+# refinement is not a type of its own.
+
+import {
+    Span,
+    contains_key,
+    equal as ==,
+    get,
+    is_digit,
+    logical_and as &&,
+    logical_not as !,
+    logical_or as ||,
+    not_equal as !=,
+    split,
+    value_or,
+    wrapping_add as +,
+} from builtins;
+import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
+import {
+    Any as AnyBound,
+    Arm as ArmBound,
+    Bound,
+    Cases,
+    Effects,
+    Int,
+    Ord,
+    Variant as VariantBound,
+    show_bound,
+} from "./bound.aipl";
+import { Expr, Lambda, LambdaParam, descendants, map_subexprs } from "./expr.aipl";
+import { generic_instance_name } from "./instance_names.aipl";
+import {
+    CaseParam,
+    Const,
+    DeclaredItem,
+    FieldDecl,
+    Function,
+    LoweredFn,
+    Param,
+    Refinement,
+    Signature,
+    Struct,
+    StructDecl,
+    TypeParam,
+    Variant,
+    VariantCase,
+    VariantDecl,
+    each_mapped,
+    ordered,
+} from "./item.aipl";
+import { Bool, Char, I16, I32, I64, I8, Prim, Str, U16, U32, U64, U8 } from "./prim.aipl";
+import { mangled_file_id } from "./program_sources.aipl";
+import {
+    Any,
+    Array,
+    Case,
+    Declared,
+    Dict,
+    Fn,
+    Generic,
+    Named,
+    Optional,
+    Primitive,
+    Result,
+    Set,
+    SuperType,
+    Tuple,
+    TypeVar,
+    Unit,
+    Without,
+    type_text,
+} from "./ty.aipl";
+import {
+    any,
+    collect_arms,
+    collect_some,
+    count_while,
+    drop_last,
+    extend,
+    filter,
+    first,
+    index,
+    is_nonempty,
+    join,
+    last,
+    len,
+    map,
+    push,
+    reverse,
+    starts_with,
+    to_dict,
+    zip,
+} from lists;
+import { has, to_set, union } from sets;
+
+# A problem with an instantiation: the declaration that asked for it, which is the one the problem
+# is reported in, and where its name is written.
+pub struct GenericFault { message: str, owner: str, span: Span }
+
+# The application of the generic `base` to concrete `arguments`.
+struct Application { base: str, arguments: SuperType[] }
+
+# An application some declaration needs an instance of.
+struct Request { application: Application, owner: str, span: Span }
+
+# What each of a type's direct parts is, in order.
+fn children(self: SuperType) -> SuperType[] {
+    match (self) {
+        Unit | Primitive(..) | Named(..) | TypeVar(..) | Any | Declared(..) => [],
+        Case(inner) | Optional(inner) | Array(inner) | Set(inner, _) | Without(inner, _) => [inner],
+        Dict(first, second) | Result(first, second) => [first, second],
+        Fn(parameters, returned, ..) => [..parameters, returned],
+        Tuple(elements) | Generic(_, elements) => elements,
+    }
+}
+
+# `self` with `f` applied to each of its direct parts.
+fn mapped_children(self: SuperType, f: (SuperType) -> SuperType) -> SuperType {
+    match (self) {
+        Unit | Primitive(..) | Named(..) | TypeVar(..) | Any | Declared(..) => self,
+        Case(inner) => Case(f(inner)),
+        Optional(inner) => Optional(f(inner)),
+        Array(inner) => Array(f(inner)),
+        Set(inner, order) => Set(f(inner), order),
+        Without(inner, excluded) => Without(f(inner), excluded),
+        Dict(key, value) => Dict(f(key), f(value)),
+        Result(ok, error) => Result(f(ok), f(error)),
+        Fn(parameters, returned, effects, mutating) => Fn(
+            parameters.map(f),
+            f(returned),
+            effects,
+            mutating=mutating,
+        ),
+        Tuple(elements) => Tuple(elements.map(f)),
+        Generic(base, arguments) => Generic(base, arguments.map(f)),
+    }
+}
+
+# Whether `self` mentions any of the type variables `vars`.
+fn mentions(self: SuperType, vars: #{str}) -> bool {
+    match (self) {
+        TypeVar(name) => vars.has(name),
+        _ => self.children()$mentions(vars).any(),
+    }
+}
+
+# Whether `self` is refined anywhere inside (`Shape without Square`).
+fn is_refined(self: SuperType) -> bool {
+    match (self) {
+        Without(..) => true,
+        _ => self.children()$is_refined().any(),
+    }
+}
+
+# `self` less its outer refinements.
+fn unrefined(self: SuperType) -> SuperType {
+    match (self) {
+        Without(base, _) => base.unrefined(),
+        _ => self,
+    }
+}
+
+# `self` with each type variable of `bound_to` replaced by what it is bound to.
+fn substituted(self: SuperType, bound_to: #{str: SuperType}) -> SuperType {
+    match (self) {
+        TypeVar(name) => bound_to.get(name).value_or(self),
+        _ => self.mapped_children(|part| part.substituted(bound_to)),
+    }
+}
+
+# `self` with every generic application in it that can be instantiated made the named type its
+# instance is. A `Case<..>` is left as written.
+fn lowered(self: SuperType, vars: #{str}) -> SuperType {
+    match (self) {
+        Case(..) => self,
+        Generic(base, written) => {
+            let arguments = written$lowered(vars);
+            if (arguments$mentions(vars).any() || arguments$is_refined().any()) {
+                Generic(base, arguments)
+            } else {
+                Declared(generic_instance_name(base, arguments))
+            }
+        },
+        _ => self.mapped_children(|part| part.lowered(vars)),
+    }
+}
+
+# The applications of `self` that `lowered` makes instances of, the ones nested in an argument
+# before the one that holds them.
+fn applications(self: SuperType, vars: #{str}) -> Application[] {
+    match (self) {
+        Case(..) => [],
+        Generic(base, written) => {
+            let arguments = written$lowered(vars);
+            let nested = written$applications(vars).join();
+            if (arguments$mentions(vars).any()) {
+                nested
+            } else {
+                [..nested, Application { base, arguments }]
+            }
+        },
+        _ => self.children()$applications(vars).join(),
+    }
+}
+
+fn is_integer(self: Prim) -> bool {
+    match (self) {
+        I8 | I16 | I32 | I64 | U8 | U16 | U32 | U64 => true,
+        Bool | Char | Str => false,
+    }
+}
+
+# Whether `ty` satisfies the bound `self`. Whether a named type is a variant the type alone cannot
+# tell, so `known` is asked.
+fn accepts(self: Bound, ty: SuperType, known: Declarations) -> bool {
+    match (self) {
+        AnyBound | ArmBound(..) => true,
+        Cases | Effects => false,
+        Ord => match (ty) {
+            Primitive(primitive) => primitive.is_integer() || primitive == Char || primitive == Str,
+            _ => false,
+        },
+        Int => match (ty) {
+            Primitive(primitive) => primitive.is_integer(),
+            _ => false,
+        },
+        // A `Case<V>` satisfies it too, since a case answers `case_name` the way a variant does.
+        VariantBound => match (ty) {
+            Named(name) | Declared(name) => known.is_variant(name),
+            Case(held) => match (held) {
+                Named(name) | Declared(name) => known.is_variant(name),
+                TypeVar(..) => true,
+                _ => false,
+            },
+            _ => false,
+        },
+    }
+}
+
+# `name` as a diagnostic spells it: less the loader's `__m<id>__` or the reserved `__builtin_`.
+fn displayed(self: str) -> str {
+    if (self.starts_with("__builtin_")) { return self["__builtin_".len()..]; };
+    if (self.mangled_file_id() == none) { return self; };
+    let digits = self["__m".len()..].count_while(is_digit);
+    self["__m".len() + digits + "__".len()..]
+}.test({
+    assert("Box".displayed() == "Box");
+    assert("__m12__Box".displayed() == "Box");
+    assert("__builtin_Grid".displayed() == "Grid");
+    assert("__mx".displayed() == "__mx");
+})
+
+# What a declaration holds that is written as a type, with the type variables in scope there.
+struct Site { types: SuperType[], vars: #{str} }
+
+# Where each of a declaration's types are, and the expressions it holds the lambdas of.
+fn site(self: DeclaredItem) -> Site {
+    match (self) {
+        LoweredFn(function) => Site {
+            types: [
+                ..function.sig.params.ordered()$ty,
+                ..function.sig.return_ty.map(|returned| [returned]).value_or([]),
+                ..function.sig.params.ordered()$default.collect_some()$lambda_types().join(),
+                ..function.body.lambda_types(),
+            ],
+            vars: function.sig.type_vars$name.to_set(),
+        },
+        Struct(declared) => Site {
+            types: if (declared.type_vars.is_nonempty()) {
+                []
+            } else {
+                [
+                    ..declared.fields$ty,
+                    ..declared.fields$default.collect_some()$lambda_types().join(),
+                ]
+            },
+            vars: #{},
+        },
+        Variant(declared) => Site {
+            types: if (declared.type_vars.is_nonempty()) {
+                []
+            } else {
+                let slots = declared.cases$payload.join();
+                [..slots$ty, ..slots$default.collect_some()$lambda_types().join()]
+            },
+            vars: #{},
+        },
+        Refinement(..) | Const(..) => Site { types: [], vars: #{} },
+    }
+}
+
+# The annotations of the lambda parameters in `self`.
+fn lambda_types(self: Expr) -> SuperType[] {
+    self
+        .descendants()
+        .map(|node| match (node.kind) {
+            Lambda(parameters, ..) => parameters$ty.collect_some(),
+            _ => [],
+        })
+        .join()
+}
+
+# `self` with each lambda parameter's annotation lowered.
+fn lowered_expr(self: Expr, vars: #{str}) -> Expr {
+    let inner = self.map_subexprs(|child| child.lowered_expr(vars));
+    match (inner.kind) {
+        Lambda(parameters, body, captures) => Expr {
+            ..inner,
+            kind: Lambda(
+                parameters.map(|parameter| LambdaParam {
+                    ..parameter,
+                    ty: parameter.ty$lowered(vars),
+                }),
+                body,
+                captures=captures,
+            ),
+        },
+        _ => inner,
+    }
+}
+
+# The name a declaration is reported by, and where it is written.
+fn owner_of(self: DeclaredItem) -> (str, Span) {
+    match (self) {
+        LoweredFn(function) => (function.name.text, function.name.span),
+        Struct(declared) => (declared.name.text, declared.name.span),
+        Variant(declared) => (declared.name.text, declared.name.span),
+        Refinement(..) | Const(..) => ("", 0..0),
+    }
+}
+
+# `self` with its types lowered, and a generic declaration as it was.
+fn lowered_item(self: DeclaredItem) -> DeclaredItem {
+    let vars = self.site().vars;
+    match (self) {
+        LoweredFn(function) => LoweredFn(Function {
+            ..function,
+            sig: Signature {
+                ..function.sig,
+                params: function.sig.params.each_mapped(|param| Param {
+                    ..param,
+                    ty: param.ty.lowered(vars),
+                    default: param.default$lowered_expr(vars),
+                }),
+                return_ty: function.sig.return_ty$lowered(vars),
+            },
+            body: function.body.lowered_expr(vars),
+        }),
+        Struct(declared) => if (declared.type_vars.is_nonempty()) {
+            self
+        } else {
+            Struct(StructDecl {
+                ..declared,
+                fields: declared.fields.map(|field| FieldDecl {
+                    ..field,
+                    ty: field.ty.lowered(vars),
+                    default: field.default$lowered_expr(vars),
+                }),
+            })
+        },
+        Variant(declared) => if (declared.type_vars.is_nonempty()) {
+            self
+        } else {
+            Variant(VariantDecl {
+                ..declared,
+                cases: declared.cases.map(|variant_case| VariantCase {
+                    ..variant_case,
+                    payload: variant_case.payload.map(|slot| CaseParam {
+                        ..slot,
+                        ty: slot.ty.lowered(vars),
+                        default: slot.default$lowered_expr(vars),
+                    }),
+                }),
+            })
+        },
+        Refinement(..) | Const(..) => self,
+    }
+}
+
+# The instances `self` needs, which each of its own types needs made.
+fn requests(self: DeclaredItem) -> Request[] {
+    let Site { types, vars } = self.site();
+    let (owner, span) = self.owner_of();
+    types$applications(vars).join().map(|application| Request { application, owner, span })
+}
+
+# `self`, an item of the program, made from the program's generic declarations: one struct or
+# variant for the instance `request` asks for, and what its fields need in turn.
+struct Instance { item: DeclaredItem, needs: Application[] }
+
+# The generic declarations of a program, by name, and the names of all its variants.
+struct Declarations {
+    structs: #{str: StructDecl},
+    variants: #{str: VariantDecl},
+    variant_names: #{str},
+}
+
+fn declarations(self: DeclaredItem[]) -> Declarations {
+    structs: self
+        .collect_arms::<Struct>()
+        $0
+        .filter(|declared| declared.type_vars.is_nonempty())
+        .index(|declared| declared.name.text),
+    variants: self
+        .collect_arms::<Variant>()
+        $0
+        .filter(|declared| declared.type_vars.is_nonempty())
+        .index(|declared| declared.name.text),
+    variant_names: self.collect_arms::<Variant>()$0$name$text.to_set(),
+}
+
+# Whether `name` is a variant of the program, or an instance of a generic one, which is named for
+# its template ahead of a `$`.
+fn is_variant(self: Declarations, name: str) -> bool {
+    self.variant_names.has(name) || self.variants.contains_key(
+        split(name, "$").first().value_or(name),
+    )
+}
+
+# The problem with giving `arguments` to the generic `base`, when one is not accepted: a type that
+# misses its parameter's bound, a wrong number of them, or no such generic.
+fn refusal(self: Declarations, base: str, arguments: SuperType[]) -> str? {
+    let (kind, type_vars) = if (let some(declared) = self.structs.get(base)) {
+        ("struct", declared.type_vars)
+    } else if (let some(declared) = self.variants.get(base)) {
+        ("variant", declared.type_vars)
+    } else {
+        return some(`unknown generic type "{base}" (no such generic struct or variant)`);
+    };
+    for (let pair : type_vars.zip(arguments)) {
+        let (TypeParam { bound, name }, argument) = pair;
+        let held = argument.unrefined();
+        // A refinement parameter takes cases, which are not a type to hold to it.
+        if (bound != Cases && !bound.accepts(held, self)) {
+            return some(
+                `{kind} "{base.displayed()}": type parameter "{name}" requires bound "{bound.show_bound()}", but it was given type "{held.type_text()}"`,
+            );
+        };
+    }
+    if (type_vars.len() != arguments.len()) {
+        return some(
+            `generic type "{base}" expects {type_vars.len()} type argument(s), got {arguments.len()}`,
+        );
+    };
+    none
+}
+
+# The struct or variant `application` is, its fields' types made concrete.
+fn instance_of(self: Declarations, Application { base, arguments }) -> Instance {
+    let name = SpanStr { text: generic_instance_name(base, arguments), span: 0..0 };
+    if (let some(StructDecl { type_vars, fields }) = self.structs.get(base)) {
+        let bound_to = type_vars$name.zip(arguments).to_dict();
+        let written = fields$ty$substituted(bound_to);
+        Instance {
+            item: Struct(StructDecl {
+                name,
+                doc: none,
+                type_vars: [],
+                fields: fields
+                    .zip(written)
+                    .map(|(field, ty)| FieldDecl { ..field, ty: ty.lowered(#{}) }),
+                is_pub: false,
+            }),
+            needs: written$applications(#{}).join(),
+        }
+    } else {
+        let VariantDecl { type_vars, cases } = self.variants
+            .get(base)
+            .value_or(VariantDecl { name, doc: none, type_vars: [], cases: [] });
+        let bound_to = type_vars$name.zip(arguments).to_dict();
+        Instance {
+            item: Variant(VariantDecl {
+                name,
+                doc: none,
+                type_vars: [],
+                cases: cases.map(|variant_case| VariantCase {
+                    ..variant_case,
+                    payload: variant_case.payload.map(|slot| CaseParam {
+                        ..slot,
+                        ty: slot.ty.substituted(bound_to).lowered(#{}),
+                    }),
+                }),
+            }),
+            needs: cases$payload.join()$ty$substituted(bound_to)$applications(#{}).join(),
+        }
+    }
+}
+
+# `self` with every generic annotation made the named type of its instance, and the instances
+# declared ahead of the rest.
+pub fn generics_lowered(self: DeclaredItem[]) -> DeclaredItem[]!GenericFault {
+    let known = self.declarations();
+
+    // The requests still to answer, the next one last, so that what an instance needs is answered
+    // before the rest.
+    mut queue = self$requests().join().reverse();
+    mut made: DeclaredItem[] = [];
+    mut seen: #{str} = #{};
+    while (let some(Request { application, owner, span }) = queue.last()) {
+        set queue = queue.drop_last();
+        let name = generic_instance_name(application.base, application.arguments);
+        if (seen.has(name)) { continue; };
+        if (let some(message) = known.refusal(application.base, application.arguments)) {
+            return err(GenericFault { message, owner, span });
+        };
+        set seen.union(#{name});
+        let Instance { item, needs } = known.instance_of(application);
+        set made.push(item);
+        set queue.extend(needs.reverse().map(|need| Request { application: need, owner, span }));
+    }
+    ok([..made, ..self$lowered_item()])
+}

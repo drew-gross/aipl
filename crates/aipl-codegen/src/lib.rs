@@ -2155,6 +2155,8 @@ pub fn read_dogfood_embedded() -> Vec<(String, String)> {
 pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./free_names.aipl",
     "./grid_literals.aipl",
+    "./instance_names.aipl",
+    "./generic_instances.aipl",
     "./params.aipl",
     "./position.aipl",
     "./keyword_info.aipl",
@@ -2418,6 +2420,8 @@ pub const DOGFOOD_ENTRIES: &[&str] = &[
     "parse_and_resolve",
     "load_program",
     "load_expanded_program",
+    "generic_instance_name_of_nodes",
+    "tuple_struct_name_of_nodes",
     "test_fn_name",
     "format_source",
     "without_unused_imports",
@@ -3091,6 +3095,35 @@ fn is_operator_name(s: &str) -> bool {
     })
 }
 
+/// The name of the instance of the generic `base` applied to `arguments` (see
+/// [`aipl_syntax::generic_instance_name`]): the dogfooded AIPL `generic_instance_name`, called
+/// through the FFI. No native fallback; panics if it can't be called.
+fn generic_instance_name(base: &str, arguments: &[aipl_syntax::ast::Type]) -> String {
+    DOGFOOD_ENGINE.with(|comp| {
+        let arguments = ffi_ast::encode_type_nodes(arguments);
+        match comp.call_values(
+            "generic_instance_name_of_nodes",
+            &[FfiValue::Str(base.to_string()), arguments],
+        ) {
+            Ok(FfiValue::Str(name)) => name,
+            other => panic!("dogfooded generic_instance_name() call: {other:?}"),
+        }
+    })
+}
+
+/// The name of the struct a tuple of `elements` lowers to (see
+/// [`aipl_syntax::tuple_struct_name`]): the dogfooded AIPL `tuple_struct_name`, called through
+/// the FFI. No native fallback; panics if it can't be called.
+fn tuple_struct_name(elements: &[aipl_syntax::ast::Type]) -> String {
+    DOGFOOD_ENGINE.with(|comp| {
+        let elements = ffi_ast::encode_type_nodes(elements);
+        match comp.call_values("tuple_struct_name_of_nodes", &[elements]) {
+            Ok(FfiValue::Str(name)) => name,
+            other => panic!("dogfooded tuple_struct_name() call: {other:?}"),
+        }
+    })
+}
+
 /// The table of importable builtins, from the dogfooded AIPL `builtin_table`. No native fallback;
 /// panics if it can't be built or called.
 pub fn builtin_table() -> Vec<aipl_syntax::builtin::TableRow> {
@@ -3330,6 +3363,8 @@ pub fn install_parser_hooks() {
     aipl_syntax::set_caret_block_hook(caret_block);
     aipl_syntax::set_int_fits_hook(int_fits);
     aipl_syntax::set_is_operator_name_hook(is_operator_name);
+    aipl_syntax::set_generic_instance_name_hook(generic_instance_name);
+    aipl_syntax::set_tuple_struct_name_hook(tuple_struct_name);
     aipl_syntax::set_fn_names_hook(test_fn_name);
     aipl_syntax::builtin::set_table_hook(builtin_table);
     aipl_syntax::set_operator_table_hook(operator_table);
@@ -3448,11 +3483,6 @@ pub fn lowered_for_check(program: &Program) -> Result<(Program, Program), Vec<Er
     // monomorphization and codegen lower the real implementations. An
     // AIPL-implemented builtin needs none: the loader loaded its file as one of
     // the program's, so it is checked and compiled with the rest.
-    // Resolve generic struct/variant type annotations (`Foo<i64>`) to synthetic
-    // monomorphic named structs/variants before anything else, so tuple lowering
-    // and the rest of the pipeline only see ordinary named types.
-    let program = &aipl_mono::lower_generics(program)?;
-
     // Lower tuple type annotations to named synthetic structs before checking
     // and monomorphization so the rest of the pipeline only sees named types.
     let program = &aipl_mono::lower_tuples(program);
@@ -10502,7 +10532,7 @@ fn needs_drop(ty: &ConcreteType, structs: &HashMap<String, TypeDef>) -> bool {
         // Function types are erased by monomorphization; never a runtime value.
         ConcreteType::Fn(_, _, _, _) => false,
         // Tuple type annotations are lowered to Named by lower_tuples before codegen.
-        // Generic applications are lowered to Named by lower_generics before codegen.
+        // Generic applications are lowered to Named by generics_lowered before codegen.
     }
 }
 

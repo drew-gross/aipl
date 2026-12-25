@@ -1454,7 +1454,7 @@ pub mod ast {
         Tuple(Vec<Type>),
         /// `Foo<A, B>` — a use of a generic struct/variant with concrete type
         /// arguments. Lowered to a synthetic monomorphic named type
-        /// (`Foo$A$B`) by mono's `lower_generics` pre-pass — substituting the
+        /// (`Foo$A$B`) by the loader's `generics_lowered` pass (`generic_instances.aipl`) — substituting the
         /// template's declared type variables with these arguments — before
         /// type-checking, so only the parser and that pre-pass ever see this
         /// variant. The `String` is the template's base name; the `Vec` its
@@ -2597,6 +2597,43 @@ static INT_FITS_HOOK: std::sync::OnceLock<fn(i64, &str) -> bool> = std::sync::On
 /// returns).
 pub fn set_int_fits_hook(f: fn(i64, &str) -> bool) {
     let _ = INT_FITS_HOOK.set(f);
+}
+
+/// The name of the monomorphic instance of the generic struct or variant `base` applied to
+/// `args` (`Box<i64>` is `Box$i64`), or, for a tuple template (`__tuple2`), of the tuple's own
+/// struct (see [`tuple_struct_name`]). Computed by the dogfooded AIPL `generic_instance_name`
+/// through the embedding FFI (see [`set_generic_instance_name_hook`]) — no native fallback.
+pub fn generic_instance_name(base: &str, args: &[ast::Type]) -> String {
+    GENERIC_INSTANCE_NAME_HOOK.get().expect(
+        "generic_instance_name hook not installed before naming an instance \
+         (call install_parser_hooks first)",
+    )(base, args)
+}
+
+static GENERIC_INSTANCE_NAME_HOOK: std::sync::OnceLock<fn(&str, &[ast::Type]) -> String> =
+    std::sync::OnceLock::new();
+
+/// Install the hook behind [`generic_instance_name`]. Idempotent — first install wins.
+pub fn set_generic_instance_name_hook(f: fn(&str, &[ast::Type]) -> String) {
+    let _ = GENERIC_INSTANCE_NAME_HOOK.set(f);
+}
+
+/// The name of the struct a tuple of `elems` lowers to (`__tuple$i64$str`). Computed by the
+/// dogfooded AIPL `tuple_struct_name` through the embedding FFI (see
+/// [`set_tuple_struct_name_hook`]) — no native fallback.
+pub fn tuple_struct_name(elems: &[ast::Type]) -> String {
+    TUPLE_STRUCT_NAME_HOOK.get().expect(
+        "tuple_struct_name hook not installed before naming a tuple \
+         (call install_parser_hooks first)",
+    )(elems)
+}
+
+static TUPLE_STRUCT_NAME_HOOK: std::sync::OnceLock<fn(&[ast::Type]) -> String> =
+    std::sync::OnceLock::new();
+
+/// Install the hook behind [`tuple_struct_name`]. Idempotent — first install wins.
+pub fn set_tuple_struct_name_hook(f: fn(&[ast::Type]) -> String) {
+    let _ = TUPLE_STRUCT_NAME_HOOK.set(f);
 }
 
 /// Can literal expression `e` (inferred as `ety`) flex to `target`, and to what?

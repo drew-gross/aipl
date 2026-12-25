@@ -618,6 +618,7 @@ grammar:
   can `semicolon` 2nd arm be a plain refuse as long it's only used in last position in a OneOf? Maybe an Expect() can be an implicit Refuse for situations like this?
 
 utilities:
+  zip_exact for use in refusal in generic_instance.aipl
   split_when that iterates and splits when a predicate becomes false
   split_at for strings
   fn curried_equal<T>(x) -> (T) -> bool { |y| x == y }, plus lint. Should recommend importing as equal

@@ -756,6 +756,86 @@ fn ty(v: &FfiValue) -> R<ast::Type> {
     })
 }
 
+/// `types` as the nodes of one tuple holding them, the form the dogfooded naming functions take
+/// (`TypeNode` in `instance_names.aipl`): the FFI cannot build the recursive `SuperType`, so a type
+/// crosses as its nodes in prefix order, each carrying how many of the nodes after it are its
+/// parts. A primitive goes as the name it is spelled by; the compiler's pseudo-types `ConcatStr`
+/// and `Any` are both `Any`, and `Unknown` is the name the old sentinel spelled. What a name does
+/// not read (a function's effects, what a refinement excludes) is not sent.
+pub(crate) fn encode_type_nodes(types: &[ast::Type]) -> FfiValue {
+    fn node(nodes: &mut Vec<FfiValue>, shape: &str, text: &str, parts: usize) {
+        nodes.push(FfiValue::Struct(vec![
+            ("shape".to_string(), FfiValue::Str(shape.to_string())),
+            ("text".to_string(), FfiValue::Str(text.to_string())),
+            ("parts".to_string(), FfiValue::Int(parts as i64)),
+        ]));
+    }
+    fn push(nodes: &mut Vec<FfiValue>, t: &ast::Type) {
+        use ast::Type as T;
+        match t {
+            T::Unit => node(nodes, "Unit", "", 0),
+            T::Primitive(p) => node(nodes, "Named", p.name(), 0),
+            T::Named(name) => node(nodes, "Named", name, 0),
+            T::TypeVar(name) => node(nodes, "TypeVar", name, 0),
+            T::Any | T::ConcatStr => node(nodes, "Any", "", 0),
+            T::Unknown => node(nodes, "Named", "__unknown__", 0),
+            T::Case(inner) => {
+                node(nodes, "Case", "", 1);
+                push(nodes, inner);
+            }
+            T::Optional(inner) => {
+                node(nodes, "Optional", "", 1);
+                push(nodes, inner);
+            }
+            T::Array(inner) => {
+                node(nodes, "Array", "", 1);
+                push(nodes, inner);
+            }
+            T::Without(inner, _) => {
+                node(nodes, "Without", "", 1);
+                push(nodes, inner);
+            }
+            T::Set(inner, order) => {
+                let order = match order {
+                    ast::SetOrder::Desc => "Desc",
+                    ast::SetOrder::Asc => "Asc",
+                    // A placeholder order names the unordered set when nothing decides it.
+                    ast::SetOrder::Unordered | ast::SetOrder::Context => "Unordered",
+                };
+                node(nodes, "Set", order, 1);
+                push(nodes, inner);
+            }
+            T::Dict(key, value) => {
+                node(nodes, "Dict", "", 2);
+                push(nodes, key);
+                push(nodes, value);
+            }
+            T::Result(ok, error) => {
+                node(nodes, "Result", "", 2);
+                push(nodes, ok);
+                push(nodes, error);
+            }
+            T::Fn(params, returned, _, _) => {
+                node(nodes, "Fn", "", params.len() + 1);
+                params.iter().for_each(|param| push(nodes, param));
+                push(nodes, returned);
+            }
+            T::Tuple(elements) => {
+                node(nodes, "Tuple", "", elements.len());
+                elements.iter().for_each(|element| push(nodes, element));
+            }
+            T::Generic(base, arguments) => {
+                node(nodes, "Generic", base, arguments.len());
+                arguments.iter().for_each(|argument| push(nodes, argument));
+            }
+        }
+    }
+    let mut nodes = Vec::new();
+    node(&mut nodes, "Tuple", "", types.len());
+    types.iter().for_each(|t| push(&mut nodes, t));
+    FfiValue::Array(nodes)
+}
+
 fn exclusion(v: &FfiValue) -> R<ast::Exclusion> {
     let (case, payload) = variant(v)?;
     Ok(match case {

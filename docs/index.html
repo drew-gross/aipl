@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">294 files, 3012 items.</p>
+      <p class="summary">296 files, 3056 items.</p>
 
       <section class="guide">
         <h2>Guide</h2>
@@ -1152,6 +1152,31 @@
         </li>
 
         <li>
+          <a class="file" href="crates-aipl-codegen-src-generic_instances.html">crates/aipl-codegen/src/generic_instances.aipl</a>
+
+          <p class="file-summary">A generic struct or variant, written as an annotation (<code>fn f(b: Box&lt;i64&gt;)</code>, <code>struct S { b: Box&lt;i64&gt; }</code>, a lambda's <code>|b: Box&lt;i64&gt;|</code>), made an ordinary named type: one struct or variant per distinct instance, named by <code>generic_instance_name</code> (<code>Box$i64</code>) and declared ahead of the program's own items. A construction (<code>Box { value: 5 }</code>) carries no annotation and is resolved by the checker's inference, so this is only about what is written.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-codegen-src-generic_instances.html#private">26 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-generic_instances.html#item-GenericFault"><code>GenericFault</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-generic_instances.html#item-generics_lowered"><code>generics_lowered</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
           <a class="file" href="crates-aipl-codegen-src-grammar_aipl.html">crates/aipl-codegen/src/grammar_aipl.aipl</a>
 
           <p class="file-summary">AIPL's own syntax, as a <code>Grammar</code> value — the third and largest consumer of the parser library, and the one the whole thing was built for. It is the only description of the language there is: every compile runs this grammar over <code>lex_aipl.aipl</code>'s token stream, the compiler's own sources included.</p>
@@ -1565,6 +1590,56 @@
 
             <li>
               <a href="crates-aipl-codegen-src-indent.html#item-indent"><code>indent</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-codegen-src-instance_names.html">crates/aipl-codegen/src/instance_names.aipl</a>
+
+          <p class="file-summary">The names of the synthetic types the compiler makes from written ones: the struct a tuple lowers to (<code>__tuple$i64$str</code>) and the instance of a generic struct or variant (<code>Box$i64</code>). The type checker, monomorphization and the pass that lowers generic annotations all ask for the same name for the same type, so there is one implementation: this one, which the Rust side reaches through the <code>generic_instance_name_of_nodes</code> and <code>tuple_struct_name_of_nodes</code> entries.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-codegen-src-instance_names.html#private">8 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-instance_names.html#item-tuple_template"><code>tuple_template</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-instance_names.html#item-mangled"><code>mangled</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-instance_names.html#item-tuple_struct_name"><code>tuple_struct_name</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-instance_names.html#item-generic_instance_name"><code>generic_instance_name</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-instance_names.html#item-TypeNode"><code>TypeNode</code></a>
+              <span class="kind kind-struct">struct</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-instance_names.html#item-generic_instance_name_of_nodes"><code>generic_instance_name_of_nodes</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-instance_names.html#item-tuple_struct_name_of_nodes"><code>tuple_struct_name_of_nodes</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -4365,7 +4440,7 @@
           <p class="file-summary">A program loaded: every file <code>load_files</code> reads, and their items put together into the one list a program is, with the top-level constants substituted away.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-load_program.html#private">14 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-load_program.html#private">15 private</a></span>
 
 
           <ul class="items">

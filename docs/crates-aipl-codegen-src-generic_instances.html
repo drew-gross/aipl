@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>crates/aipl-codegen/src/generic_instances.aipl — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1><code>crates/aipl-codegen/src/generic_instances.aipl</code></h1>
+
+      <div class="module-doc"><p>A generic struct or variant, written as an annotation (<code>fn f(b: Box&lt;i64&gt;)</code>, <code>struct S { b: Box&lt;i64&gt; }</code>, a lambda's <code>|b: Box&lt;i64&gt;|</code>), made an ordinary named type: one struct or variant per distinct instance, named by <code>generic_instance_name</code> (<code>Box$i64</code>) and declared ahead of the program's own items. A construction (<code>Box { value: 5 }</code>) carries no annotation and is resolved by the checker's inference, so this is only about what is written.</p><p>A generic declaration itself is left as it is: its fields still mention its type parameters, and it is instantiated where it is used. A use inside a generic function whose arguments mention one of the function's own type parameters (<code>Box&lt;T&gt;</code> in <code>fn f&lt;T&gt;(..)</code>) is not instantiated, since <code>T</code> has no layout yet: it stays an application, for the checker to hold abstractly and for monomorphization to instantiate once <code>T</code> is known. An application over a refined type (<code>Box&lt;Shape without Square&gt;</code>) is instantiated too, and stays written as an application, since a refinement is not a type of its own.</p></div>
+
+
+
+      <section class="group">
+        <h2 id="public">Public</h2>
+
+
+        <section class="item" id="item-GenericFault">
+          <h3>
+            <a class="anchor" href="#item-GenericFault">GenericFault</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct GenericFault</code></pre>
+
+          <div class="doc"><p>A problem with an instantiation: the declaration that asked for it, which is the one the problem is reported in, and where its name is written.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-generics_lowered">
+          <h3>
+            <a class="anchor" href="#item-generics_lowered">generics_lowered</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn generics_lowered(self: DeclaredItem[]) -&#62; DeclaredItem[]!GenericFault</code></pre>
+
+          <div class="doc"><p><code>self</code> with every generic annotation made the named type of its instance, and the instances declared ahead of the rest.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-Application">
+          <h3>
+            <a class="anchor" href="#item-Application">Application</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Application</code></pre>
+
+          <div class="doc"><p>The application of the generic <code>base</code> to concrete <code>arguments</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Request">
+          <h3>
+            <a class="anchor" href="#item-Request">Request</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Request</code></pre>
+
+          <div class="doc"><p>An application some declaration needs an instance of.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-children">
+          <h3>
+            <a class="anchor" href="#item-children">children</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn children(self: SuperType) -&#62; SuperType[]</code></pre>
+
+          <div class="doc"><p>What each of a type's direct parts is, in order.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-mapped_children">
+          <h3>
+            <a class="anchor" href="#item-mapped_children">mapped_children</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn mapped_children(
+    self: SuperType,
+    f: (SuperType) -&#62; SuperType,
+) -&#62; SuperType</code></pre>
+
+          <div class="doc"><p><code>self</code> with <code>f</code> applied to each of its direct parts.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-mentions">
+          <h3>
+            <a class="anchor" href="#item-mentions">mentions</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn mentions(self: SuperType, vars: #{str}) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> mentions any of the type variables <code>vars</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-is_refined">
+          <h3>
+            <a class="anchor" href="#item-is_refined">is_refined</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn is_refined(self: SuperType) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> is refined anywhere inside (<code>Shape without Square</code>).</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-unrefined">
+          <h3>
+            <a class="anchor" href="#item-unrefined">unrefined</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn unrefined(self: SuperType) -&#62; SuperType</code></pre>
+
+          <div class="doc"><p><code>self</code> less its outer refinements.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-substituted">
+          <h3>
+            <a class="anchor" href="#item-substituted">substituted</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn substituted(self: SuperType, bound_to: #{str: SuperType}) -&#62; SuperType</code></pre>
+
+          <div class="doc"><p><code>self</code> with each type variable of <code>bound_to</code> replaced by what it is bound to.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-lowered">
+          <h3>
+            <a class="anchor" href="#item-lowered">lowered</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn lowered(self: SuperType, vars: #{str}) -&#62; SuperType</code></pre>
+
+          <div class="doc"><p><code>self</code> with every generic application in it that can be instantiated made the named type its instance is. A <code>Case&lt;..&gt;</code> is left as written.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-applications">
+          <h3>
+            <a class="anchor" href="#item-applications">applications</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn applications(self: SuperType, vars: #{str}) -&#62; Application[]</code></pre>
+
+          <div class="doc"><p>The applications of <code>self</code> that <code>lowered</code> makes instances of, the ones nested in an argument before the one that holds them.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-is_integer">
+          <h3>
+            <a class="anchor" href="#item-is_integer">is_integer</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn is_integer(self: Prim) -&#62; bool</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-accepts">
+          <h3>
+            <a class="anchor" href="#item-accepts">accepts</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn accepts(self: Bound, ty: SuperType, known: Declarations) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>ty</code> satisfies the bound <code>self</code>. Whether a named type is a variant the type alone cannot tell, so <code>known</code> is asked.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-displayed">
+          <h3>
+            <a class="anchor" href="#item-displayed">displayed</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn displayed(self: str) -&#62; str</code></pre>
+
+          <div class="doc"><p><code>name</code> as a diagnostic spells it: less the loader's <code>__m&lt;id&gt;__</code> or the reserved <code>__builtin_</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Site">
+          <h3>
+            <a class="anchor" href="#item-Site">Site</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Site</code></pre>
+
+          <div class="doc"><p>What a declaration holds that is written as a type, with the type variables in scope there.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-site">
+          <h3>
+            <a class="anchor" href="#item-site">site</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn site(self: DeclaredItem) -&#62; Site</code></pre>
+
+          <div class="doc"><p>Where each of a declaration's types are, and the expressions it holds the lambdas of.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-lambda_types">
+          <h3>
+            <a class="anchor" href="#item-lambda_types">lambda_types</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn lambda_types(self: Expr) -&#62; SuperType[]</code></pre>
+
+          <div class="doc"><p>The annotations of the lambda parameters in <code>self</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-lowered_expr">
+          <h3>
+            <a class="anchor" href="#item-lowered_expr">lowered_expr</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn lowered_expr(self: Expr, vars: #{str}) -&#62; Expr</code></pre>
+
+          <div class="doc"><p><code>self</code> with each lambda parameter's annotation lowered.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-owner_of">
+          <h3>
+            <a class="anchor" href="#item-owner_of">owner_of</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn owner_of(self: DeclaredItem) -&#62; (str, Span)</code></pre>
+
+          <div class="doc"><p>The name a declaration is reported by, and where it is written.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-lowered_item">
+          <h3>
+            <a class="anchor" href="#item-lowered_item">lowered_item</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn lowered_item(self: DeclaredItem) -&#62; DeclaredItem</code></pre>
+
+          <div class="doc"><p><code>self</code> with its types lowered, and a generic declaration as it was.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-requests">
+          <h3>
+            <a class="anchor" href="#item-requests">requests</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn requests(self: DeclaredItem) -&#62; Request[]</code></pre>
+
+          <div class="doc"><p>The instances <code>self</code> needs, which each of its own types needs made.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Instance">
+          <h3>
+            <a class="anchor" href="#item-Instance">Instance</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Instance</code></pre>
+
+          <div class="doc"><p><code>self</code>, an item of the program, made from the program's generic declarations: one struct or variant for the instance <code>request</code> asks for, and what its fields need in turn.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Declarations">
+          <h3>
+            <a class="anchor" href="#item-Declarations">Declarations</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Declarations</code></pre>
+
+          <div class="doc"><p>The generic declarations of a program, by name, and the names of all its variants.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-declarations">
+          <h3>
+            <a class="anchor" href="#item-declarations">declarations</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn declarations(self: DeclaredItem[]) -&#62; Declarations</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-is_variant">
+          <h3>
+            <a class="anchor" href="#item-is_variant">is_variant</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn is_variant(self: Declarations, name: str) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>name</code> is a variant of the program, or an instance of a generic one, which is named for its template ahead of a <code>$</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-refusal">
+          <h3>
+            <a class="anchor" href="#item-refusal">refusal</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn refusal(self: Declarations, base: str, arguments: SuperType[]) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The problem with giving <code>arguments</code> to the generic <code>base</code>, when one is not accepted: a type that misses its parameter's bound, a wrong number of them, or no such generic.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-instance_of">
+          <h3>
+            <a class="anchor" href="#item-instance_of">instance_of</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn instance_of(self: Declarations, __spat$15835: Application) -&#62; Instance</code></pre>
+
+          <div class="doc"><p>The struct or variant <code>application</code> is, its fields' types made concrete.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

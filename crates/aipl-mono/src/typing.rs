@@ -13,89 +13,20 @@ use aipl_syntax::{
     binop_spelling, is_dict_key, is_error, is_set_elem, type_name, Error, Span, SPAN_TYPE,
 };
 
-/// Mangle a type into a fragment usable inside a synthetic struct/variant name
-/// (all `$`/`!`/nesting flattened to `_`). Shared by [`tuple_struct_name`] and
-/// [`generic_instance_name`] so the two naming schemes agree on how a type is
-/// spelled.
-pub(crate) fn mangle_type(ty: &Type) -> String {
-    match ty {
-        Type::Case(v) => format!("case_{}", mangle_type(v)),
-        Type::Unit => panic!("Synthetic-type members cannot be unit"),
-        // Tuple/generic members are parsed straight from source syntax; these
-        // are compiler-internal pseudo-types that never appear there.
-        Type::Any | Type::ConcatStr => {
-            panic!("Synthetic-type members cannot be a compiler pseudo-type")
-        }
-        // Reachable, unlike the pseudo-types above: a generic tuple instantiated
-        // with a variable nothing pinned mangles its synthetic struct name
-        // through here (`tests/cases/tuples/generic_tuple.aipl` — measured with
-        // a `panic!` in this arm). So it keeps the spelling the old
-        // `Named("__unknown__")` sentinel mangled to, for the same reason
-        // `TypeVar` below keeps its own: an instance name generated before and
-        // after this split has to be the same name.
-        Type::Unknown => "__unknown__".into(),
-        Type::Primitive(p) => p.name().into(),
-        Type::Named(n) => n.replace(['$', '!'], "_"),
-        // Spelled exactly as the old `Named("__typevar__$T")` sentinel mangled,
-        // so instance names generated before and after this split agree.
-        Type::TypeVar(v) => format!("{}{v}", TYPEVAR.replace('$', "_")),
-        Type::Array(e) => format!("arr_{}", mangle_type(e)),
-        // A refinement shares its base's layout, so a synthetic type holding
-        // one is the synthetic type holding the base.
-        Type::Without(base, _) => mangle_type(base),
-        Type::Optional(e) => format!("opt_{}", mangle_type(e)),
-        Type::Set(e, o) => format!("{}_{}", set_mangle(*o), mangle_type(e)),
-        Type::Dict(k, v) => format!("dict_{}_{}", mangle_type(k), mangle_type(v)),
-        Type::Result(ok, err) => format!("res_{}_{}", mangle_type(ok), mangle_type(err)),
-        Type::Fn(ps, ret, _, _) => {
-            let args = ps.iter().map(mangle_type).collect::<Vec<_>>().join("_");
-            format!("fn_{}_{}", args, mangle_type(ret))
-        }
-        Type::Tuple(es) => {
-            format!(
-                "tuple_{}",
-                es.iter().map(mangle_type).collect::<Vec<_>>().join("_")
-            )
-        }
-        Type::Generic(name, args) => {
-            format!(
-                "{name}_{}",
-                args.iter().map(mangle_type).collect::<Vec<_>>().join("_")
-            )
-        }
-    }
-}
-
-/// Generate the canonical synthetic-struct name for a tuple with the given
-/// element types. Matches the name produced by mono's `lower_tuples`.
+/// The name of the struct a tuple of `elems` lowers to, which also names the instance of a
+/// tuple template. Spelled by the dogfooded `tuple_struct_name`.
 pub(crate) fn tuple_struct_name(elems: &[Type]) -> String {
-    format!(
-        "__tuple${}",
-        elems.iter().map(mangle_type).collect::<Vec<_>>().join("$")
-    )
+    aipl_syntax::tuple_struct_name(elems)
 }
 
-/// Canonical synthetic name for a monomorphic instance of the generic
-/// struct/variant `base` applied to concrete `args` — e.g. `Box<i64>` →
-/// `Box$i64`, `Pair<i64, str>` → `Pair$i64$str`. `$` can't appear in a
-/// user-written identifier, so these never collide with source names. Shared
-/// by `lower_generics` (annotation lowering) and the checker/mono construction
-/// inference so both agree on the instance name.
+/// The name of the monomorphic instance of the generic struct/variant `base` applied to
+/// concrete `args` — `Box<i64>` is `Box$i64`, `Pair<i64, str>` is `Pair$i64$str`. `$` can't
+/// appear in a user-written identifier, so these never collide with source names. The loader's
+/// lowering of written annotations and the checker's and mono's construction inference all spell
+/// an instance through this one function, so they agree. Spelled by the dogfooded
+/// `generic_instance_name`.
 pub(crate) fn generic_instance_name(base: &str, args: &[Type]) -> String {
-    // A tuple reached through the generic path lands on the same struct as one
-    // written concretely, or the same tuple type would be two incompatible
-    // structs — `(Rule<Tok>, Rule<Tok>)` against `(Rule_Tok, Rule_Tok)`, which is
-    // exactly what a generic function handing a tuple to a concrete caller
-    // produces otherwise. The generic base carries its arity (`__tuple2`) so
-    // each arity can have a template of its own; the *instance* is named by its
-    // element types alone, which is what `tuple_struct_name` already spells.
-    if base.starts_with(TUPLE_TEMPLATE) {
-        return tuple_struct_name(args);
-    }
-    format!(
-        "{base}${}",
-        args.iter().map(mangle_type).collect::<Vec<_>>().join("$")
-    )
+    aipl_syntax::generic_instance_name(base, args)
 }
 
 /// Prefix of the synthetic *template* a tuple with abstract elements lowers to:
@@ -611,7 +542,7 @@ impl TypeValidator<'_> {
                 }
                 Ok(())
             }
-            // Generic applications are lowered to Named by lower_generics before
+            // Generic applications are lowered to Named by generics_lowered before
             // check runs; validate the type arguments in case one arrives.
             Type::Generic(_, args) => {
                 for a in args {
@@ -934,8 +865,6 @@ pub(crate) fn needs_lock(k: &ExprKind) -> bool {
         _ => false,
     }
 }
-
-const TYPEVAR: &str = "__typevar__$";
 
 pub(crate) fn is_typevar(t: &Type) -> bool {
     matches!(t, Type::TypeVar(_))

@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>crates/aipl-codegen/src/instance_names.aipl — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1><code>crates/aipl-codegen/src/instance_names.aipl</code></h1>
+
+      <div class="module-doc"><p>The names of the synthetic types the compiler makes from written ones: the struct a tuple lowers to (<code>__tuple$i64$str</code>) and the instance of a generic struct or variant (<code>Box$i64</code>). The type checker, monomorphization and the pass that lowers generic annotations all ask for the same name for the same type, so there is one implementation: this one, which the Rust side reaches through the <code>generic_instance_name_of_nodes</code> and <code>tuple_struct_name_of_nodes</code> entries.</p><p><code>$</code> cannot appear in a name a user writes, so these never collide with a name from source.</p></div>
+
+
+
+      <section class="group">
+        <h2 id="public">Public</h2>
+
+
+        <section class="item" id="item-tuple_template">
+          <h3>
+            <a class="anchor" href="#item-tuple_template">tuple_template</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn tuple_template() -&#62; str</code></pre>
+
+          <div class="doc"><p>The prefix of the synthetic template a tuple with an abstract element lowers to: <code>__tuple2</code>, <code>__tuple3</code>, one per arity. A tuple whose elements are all concrete skips it and lowers straight to its instance, which is named by its elements alone, so the template's instance and the concrete tuple land on one struct.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-mangled">
+          <h3>
+            <a class="anchor" href="#item-mangled">mangled</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn mangled(self: SuperType) -&#62; str</code></pre>
+
+          <div class="doc"><p>The part of an instance name that spells <code>self</code>: the same type always spells the same, and a refinement spells as its base, since it shares the base's layout.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-tuple_struct_name">
+          <h3>
+            <a class="anchor" href="#item-tuple_struct_name">tuple_struct_name</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn tuple_struct_name(elements: SuperType[]) -&#62; str</code></pre>
+
+          <div class="doc"><p>The name of the struct a tuple of <code>elements</code> lowers to.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-generic_instance_name">
+          <h3>
+            <a class="anchor" href="#item-generic_instance_name">generic_instance_name</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn generic_instance_name(base: str, arguments: SuperType[]) -&#62; str</code></pre>
+
+          <div class="doc"><p>The name of the instance of the generic struct or variant <code>base</code> applied to <code>arguments</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-TypeNode">
+          <h3>
+            <a class="anchor" href="#item-TypeNode">TypeNode</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct TypeNode</code></pre>
+
+          <div class="doc"><p>One node of a type as the host hands it over. The FFI cannot build a recursive value, so a type crosses as its nodes in prefix order, each node saying how many of the types after it are its parts. <code>text</code> is a name (a <code>Named</code>, a <code>TypeVar</code>, a <code>Generic</code>'s base) or a <code>Set</code>'s order (<code>Desc</code>, <code>Asc</code>, anything else is unordered). What a name does not read is not carried: a function's effects, and what a refinement excludes.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-generic_instance_name_of_nodes">
+          <h3>
+            <a class="anchor" href="#item-generic_instance_name_of_nodes">generic_instance_name_of_nodes</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn generic_instance_name_of_nodes(base: str, nodes: TypeNode[]) -&#62; str</code></pre>
+
+          <div class="doc"><p><code>generic_instance_name</code>, the arguments given as the nodes of one <code>Tuple</code> holding them.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-tuple_struct_name_of_nodes">
+          <h3>
+            <a class="anchor" href="#item-tuple_struct_name_of_nodes">tuple_struct_name_of_nodes</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn tuple_struct_name_of_nodes(nodes: TypeNode[]) -&#62; str</code></pre>
+
+          <div class="doc"><p><code>tuple_struct_name</code>, the elements given as the nodes of one <code>Tuple</code> holding them.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-mangled_all">
+          <h3>
+            <a class="anchor" href="#item-mangled_all">mangled_all</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn mangled_all(self: SuperType[], separator: str) -&#62; str</code></pre>
+
+          <div class="doc"><p><code>self</code> spelled one after another, <code>separator</code> between.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-flat">
+          <h3>
+            <a class="anchor" href="#item-flat">flat</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn flat(name: str) -&#62; str</code></pre>
+
+          <div class="doc"><p>A name with the characters an instance name uses for its own structure made plain.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-float_spelled">
+          <h3>
+            <a class="anchor" href="#item-float_spelled">float_spelled</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn float_spelled(name: str) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The float a canonical name stands for (<code>__builtin_IEEE754Float64</code>), which is spelled as the float's own name wherever it is written as a primitive.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-set_mangle">
+          <h3>
+            <a class="anchor" href="#item-set_mangle">set_mangle</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn set_mangle(self: SetOrder) -&#62; str</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-Decoded">
+          <h3>
+            <a class="anchor" href="#item-Decoded">Decoded</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Decoded</code></pre>
+
+          <div class="doc"><p>What <code>decoded</code> read: the type that starts at an index, and the index after it.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-part">
+          <h3>
+            <a class="anchor" href="#item-part">part</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn part(self: SuperType[], index: i64) -&#62; SuperType</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-decoded">
+          <h3>
+            <a class="anchor" href="#item-decoded">decoded</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn decoded(self: TypeNode[], at: i64) -&#62; Decoded</code></pre>
+
+          <div class="doc"><p>The type whose nodes start at <code>self[at]</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-set_order_of">
+          <h3>
+            <a class="anchor" href="#item-set_order_of">set_order_of</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn set_order_of(text: str) -&#62; SetOrder</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+      </section>
+
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

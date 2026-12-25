@@ -1,0 +1,240 @@
+# The names of the synthetic types the compiler makes from written ones: the struct a tuple lowers
+# to (`__tuple$i64$str`) and the instance of a generic struct or variant (`Box$i64`). The type
+# checker, monomorphization and the pass that lowers generic annotations all ask for the same name
+# for the same type, so there is one implementation: this one, which the Rust side reaches through
+# the `generic_instance_name_of_nodes` and `tuple_struct_name_of_nodes` entries.
+#
+# `$` cannot appear in a name a user writes, so these never collide with a name from source.
+
+import {
+    equal as ==,
+    less_than as <,
+    split,
+    value_or,
+    wrapping_add as +,
+    wrapping_increment as ++,
+} from builtins;
+import { prim_name } from "./prim.aipl";
+import {
+    Any,
+    Array,
+    Asc,
+    Case,
+    Declared,
+    Desc,
+    Dict,
+    EmptyArray,
+    Fn,
+    Generic,
+    Named,
+    NamedCase,
+    Optional,
+    Primitive,
+    Result,
+    Set,
+    SetOrder,
+    SuperType,
+    Tuple,
+    TypeVar,
+    Unit,
+    Unordered,
+    Without,
+} from "./ty.aipl";
+import { drop_last, join, last, push, starts_with } from lists;
+
+# The prefix of the synthetic template a tuple with an abstract element lowers to: `__tuple2`,
+# `__tuple3`, one per arity. A tuple whose elements are all concrete skips it and lowers straight
+# to its instance, which is named by its elements alone, so the template's instance and the
+# concrete tuple land on one struct.
+pub fn tuple_template() -> str { "__tuple" }
+
+# The part of an instance name that spells `self`: the same type always spells the same, and a
+# refinement spells as its base, since it shares the base's layout.
+pub fn mangled(self: SuperType) -> str {
+    match (self) {
+        Case(held) => `case_{held.mangled()}`,
+        // A unit or `any` is no member of a synthetic type; they are spelled rather than refused so
+        // a name is always made.
+        Unit => "unit",
+        Any => "any",
+        Primitive(primitive) => primitive.prim_name(),
+        Named(name) | Declared(name) => float_spelled(name).value_or(flat(name)),
+        TypeVar(name) => `__typevar___{name}`,
+        Array(element) => `arr_{element.mangled()}`,
+        Without(base, _) => base.mangled(),
+        Optional(element) => `opt_{element.mangled()}`,
+        Set(element, order) => `{order.set_mangle()}_{element.mangled()}`,
+        Dict(key, value) => `dict_{key.mangled()}_{value.mangled()}`,
+        Result(ok, error) => `res_{ok.mangled()}_{error.mangled()}`,
+        Fn(parameters, returned, ..) => `fn_{parameters.mangled_all("_")}_{returned.mangled()}`,
+        Tuple(elements) => `tuple_{elements.mangled_all("_")}`,
+        Generic(name, arguments) => `{name}_{arguments.mangled_all("_")}`,
+    }
+}
+
+# `self` spelled one after another, `separator` between.
+fn mangled_all(self: SuperType[], separator: str) -> str { self$mangled().join(sep=separator) }
+
+# A name with the characters an instance name uses for its own structure made plain.
+fn flat(name: str) -> str { name.split("$").join(sep="_").split("!").join(sep="_") }
+
+# The float a canonical name stands for (`__builtin_IEEE754Float64`), which is spelled as the
+# float's own name wherever it is written as a primitive.
+fn float_spelled(name: str) -> str? {
+    match (name) {
+        "__builtin_IEEE754Float32" => some("IEEE754Float32"),
+        "__builtin_IEEE754Float64" => some("IEEE754Float64"),
+        _ => none,
+    }
+}
+
+fn set_mangle(self: SetOrder) -> str {
+    match (self) {
+        Unordered => "set",
+        Desc => "setdesc",
+        Asc => "setasc",
+    }
+}
+
+# The name of the struct a tuple of `elements` lowers to.
+pub fn tuple_struct_name(elements: SuperType[]) -> str {
+    `{tuple_template()}${elements.mangled_all("$")}`
+}.test({
+    assert(tuple_struct_name([Named("i64"), Named("str")]) == "__tuple$i64$str");
+    assert(tuple_struct_name([Array(Named("A")), Optional(Named("B"))]) == "__tuple$arr_A$opt_B");
+})
+
+# The name of the instance of the generic struct or variant `base` applied to `arguments`.
+pub fn generic_instance_name(base: str, arguments: SuperType[]) -> str {
+    // A tuple reached through the generic path lands on the struct the same tuple written
+    // concretely does, or it would be two incompatible types.
+    if (base.starts_with(tuple_template())) { return tuple_struct_name(arguments); };
+    `{base}${arguments.mangled_all("$")}`
+}.test({
+    assert(generic_instance_name("Box", [Named("i64")]) == "Box$i64");
+    assert(generic_instance_name("Pair", [Named("i64"), Named("str")]) == "Pair$i64$str");
+    assert(generic_instance_name("Box", [Generic("Box", [Named("A")])]) == "Box$Box_A");
+    assert(generic_instance_name("Box", [Named("__m3__K")]) == "Box$__m3__K");
+    // A tuple template's instance is named by its elements, as the concrete tuple is.
+    assert(generic_instance_name("__tuple2", [Named("A"), Named("B")]) == "__tuple$A$B");
+    // Spelling: structure the name uses is made plain, a refinement is its base, a float its name.
+    assert(generic_instance_name("Box", [Named("a$b!c")]) == "Box$a_b_c");
+    assert(generic_instance_name("Box", [Without(Named("V"), NamedCase("C"))]) == "Box$V");
+    assert(
+        generic_instance_name("Box", [Named("__builtin_IEEE754Float64")]) == "Box$IEEE754Float64",
+    );
+    assert(generic_instance_name("Box", [TypeVar("T")]) == "Box$__typevar___T");
+    assert(
+        generic_instance_name(
+            "Box",
+            [Set(Named("i64"), Asc), Dict(Named("a"), Named("b"))],
+        ) == "Box$setasc_i64$dict_a_b",
+    );
+    assert(
+        generic_instance_name(
+            "Box",
+            [Fn([Named("a"), Named("b")], Named("c"), [])],
+        ) == "Box$fn_a_b_c",
+    );
+})
+
+# One node of a type as the host hands it over. The FFI cannot build a recursive value, so a type
+# crosses as its nodes in prefix order, each node saying how many of the types after it are its
+# parts. `text` is a name (a `Named`, a `TypeVar`, a `Generic`'s base) or a `Set`'s order
+# (`Desc`, `Asc`, anything else is unordered). What a name does not read is not carried: a
+# function's effects, and what a refinement excludes.
+pub struct TypeNode { shape: str, text: str, parts: i64 }
+
+# What `decoded` read: the type that starts at an index, and the index after it.
+struct Decoded { ty: SuperType, next: i64 }
+
+fn part(self: SuperType[], index: i64) -> SuperType { self[index].value_or(Unit) }
+
+# The type whose nodes start at `self[at]`.
+fn decoded(self: TypeNode[], at: i64) -> Decoded {
+    let some(TypeNode { shape, text, parts }) = self[at] else {
+        return Decoded { ty: Unit, next: at + 1 };
+    };
+    mut next = at + 1;
+    mut kids: SuperType[] = [];
+    mut taken = 0;
+    while (taken < parts) {
+        let Decoded { ty, next as after } = self.decoded(next);
+        set kids.push(ty);
+        set next = after;
+        set taken++;
+    }
+    let ty = match (shape) {
+        "Named" => Named(text),
+        "TypeVar" => TypeVar(text),
+        "Case" => Case(kids.part(0)),
+        "Optional" => Optional(kids.part(0)),
+        "Array" => Array(kids.part(0)),
+        "Set" => Set(kids.part(0), set_order_of(text)),
+        "Dict" => Dict(kids.part(0), kids.part(1)),
+        "Result" => Result(kids.part(0), kids.part(1)),
+        "Fn" => Fn(kids.drop_last(), kids.last().value_or(Unit), []),
+        "Tuple" => Tuple(kids),
+        "Generic" => Generic(text, kids),
+        "Without" => Without(kids.part(0), EmptyArray),
+        "Any" => Any,
+        _ => Unit,
+    };
+    Decoded { ty, next }
+}
+
+fn set_order_of(text: str) -> SetOrder {
+    match (text) {
+        "Desc" => Desc,
+        "Asc" => Asc,
+        _ => Unordered,
+    }
+}
+
+# `generic_instance_name`, the arguments given as the nodes of one `Tuple` holding them.
+pub fn generic_instance_name_of_nodes(base: str, nodes: TypeNode[]) -> str {
+    match (nodes.decoded(0).ty) {
+        Tuple(arguments) => generic_instance_name(base, arguments),
+        _ => base,
+    }
+}
+
+# `tuple_struct_name`, the elements given as the nodes of one `Tuple` holding them.
+pub fn tuple_struct_name_of_nodes(nodes: TypeNode[]) -> str {
+    match (nodes.decoded(0).ty) {
+        Tuple(elements) => tuple_struct_name(elements),
+        _ => tuple_template(),
+    }
+}.test({
+    // `Pair<i64, str[]>`: a tuple of the arguments, then each in prefix order.
+    let pair = [
+        TypeNode { shape: "Tuple", text: "", parts: 2 },
+        TypeNode { shape: "Named", text: "i64", parts: 0 },
+        TypeNode { shape: "Array", text: "", parts: 1 },
+        TypeNode { shape: "Named", text: "str", parts: 0 },
+    ];
+    assert(generic_instance_name_of_nodes("Pair", pair) == "Pair$i64$arr_str");
+    assert(tuple_struct_name_of_nodes(pair) == "__tuple$i64$arr_str");
+    // A tuple template is named by its elements.
+    assert(generic_instance_name_of_nodes("__tuple2", pair) == "__tuple$i64$arr_str");
+    // A nested application, a set's order and a function's parts.
+    let nested = [
+        TypeNode { shape: "Tuple", text: "", parts: 3 },
+        TypeNode { shape: "Generic", text: "Box", parts: 1 },
+        TypeNode { shape: "TypeVar", text: "T", parts: 0 },
+        TypeNode { shape: "Set", text: "Asc", parts: 1 },
+        TypeNode { shape: "Named", text: "i64", parts: 0 },
+        TypeNode { shape: "Fn", text: "", parts: 3 },
+        TypeNode { shape: "Named", text: "a", parts: 0 },
+        TypeNode { shape: "Named", text: "b", parts: 0 },
+        TypeNode { shape: "Named", text: "c", parts: 0 },
+    ];
+    assert(
+        generic_instance_name_of_nodes(
+            "Box",
+            nested,
+        ) == "Box$Box___typevar___T$setasc_i64$fn_a_b_c",
+    );
+    // No nodes name no arguments.
+    assert(generic_instance_name_of_nodes("Box", []) == "Box");
+})

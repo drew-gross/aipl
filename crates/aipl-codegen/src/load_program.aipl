@@ -21,6 +21,7 @@ import { User } from "./builtin_table.aipl";
 import { Expansion, FunctionUse, body_text, keywords_expanded } from "./expand_keywords.aipl";
 import { Call, Expr, UnresolvedName, descendants, map_subexprs } from "./expr.aipl";
 import { filled_type_defaults } from "./fill_type_defaults.aipl";
+import { GenericFault, generics_lowered } from "./generic_instances.aipl";
 import { grid_literals_lowered } from "./grid_literals.aipl";
 import {
     Const,
@@ -65,6 +66,7 @@ import {
     collect_arms,
     collect_some,
     contains,
+    distinct,
     drop_n,
     filter,
     find_if,
@@ -107,6 +109,18 @@ fn keyword_diagnosed_in(self: Refusal, files: LoadedFile[]) -> Diagnostic {
         } else {
             declaring.map(|LoadedFile { path, source }| file_source(path, source))
         },
+    }
+}
+
+# `self`, a generic annotation that cannot be instantiated, as a problem in the file of the
+# declaration that wrote it.
+fn generic_diagnosed_in(self: GenericFault, files: LoadedFile[]) -> Diagnostic {
+    let root_id = files.find_if(|file| file.is_root)$id.value_or(0);
+    let declaring = files.find_if(|file| file.id == self.owner.mangled_file_id().value_or(root_id));
+    Diagnostic {
+        message: self.message,
+        span: some(self.span),
+        file: declaring.map(|LoadedFile { path, source }| file_source(path, source)),
     }
 }
 
@@ -287,6 +301,98 @@ pub fn load_program(
             `fn g() = __m{b}__b(); __m{a}__a()`,
             "fn __test$g() = ()",
         ]);
+    };
+
+    // A generic written as an annotation is the named type of its instance, declared ahead of the
+    // program's items, and the generic itself stays as it was.
+    shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
+        let loaded = load_program(
+            [
+                Text(
+                    "./main.aipl",
+                    "struct Box<T: any> { value: T } variant Maybe<T: any> = Has(T) | Nothing struct Holder { b: Box<Box<str>>, m: Maybe<str> } fn f(b: Box<i64>) -> Box<i64> { b } fn g<T: any>(b: Box<T>) -> Box<T> { b } fn h(shape: Box<i64>) -> i64 { let read = |b: Box<i64>| { b.value }; read(shape) }",
+                ),
+            ],
+            "./main.aipl",
+            none,
+            "/builtins",
+        )?;
+        let shown = loaded.items$show_item();
+        assert(shown.contains("struct Box$i64(value: i64)"));
+        assert(shown.contains("struct Box$Box_str(value: Box$str)"));
+        assert(shown.contains("struct Box$str(value: str)"));
+        assert(shown.contains("variant Maybe$str(Has(str) | Nothing)"));
+        assert(shown.contains("struct Holder(b: Box$Box_str, m: Maybe$str)"));
+        assert(shown.contains("fn f(b: Box$i64) -> Box$i64 = b"));
+        // Inside a generic function the argument is still a variable, so the application stays.
+        assert(shown.contains("fn g<T: any>(b: Box<T>) -> Box<T> = b"));
+        assert(shown.contains("struct Box<T: any>(value: T)"));
+        // A lambda's annotation is lowered too.
+        assert(shown.contains(
+            "fn h(shape: Box$i64) -> i64 = let read = |b: Box$i64| b.value; read(shape)",
+        ));
+        // Every instance is declared once, and before a use of it.
+        assert(shown.distinct() == shown);
+    };
+
+    // A generic that cannot be instantiated is a problem in the file of the declaration that wrote it.
+    shim read_files { read_file_to_string = |path| err(`unexpected read of {path}`) } {
+        assert(
+            load_program(
+                [
+                    Text(
+                        "./main.aipl",
+                        "struct Sorted<T: ord> { v: T } struct P { x: i64 } fn f(s: Sorted<P>) { }",
+                    ),
+                ],
+                "./main.aipl",
+                none,
+                "/builtins",
+            )
+                .map_ok(|loaded| loaded.items.len())
+                .map_err(|found| found$message) == err([
+                `struct "Sorted": type parameter "T" requires bound "ord", but it was given type "P"`,
+            ]),
+        );
+        assert(
+            load_program(
+                [Text("./main.aipl", "struct Box<T: any> { value: T } fn f(b: Box<i64, i64>) { }")],
+                "./main.aipl",
+                none,
+                "/builtins",
+            )
+                .map_ok(|loaded| loaded.items.len())
+                .map_err(|found| found$message) == err([
+                `generic type "Box" expects 1 type argument(s), got 2`,
+            ]),
+        );
+        assert(
+            load_program(
+                [Text("./main.aipl", "fn f(b: Nope<i64>) { }")],
+                "./main.aipl",
+                none,
+                "/builtins",
+            )
+                .map_ok(|loaded| loaded.items.len())
+                .map_err(|found| found$message) == err([
+                `unknown generic type "Nope" (no such generic struct or variant)`,
+            ]),
+        );
+        assert(
+            load_program(
+                [
+                    Text(
+                        "./main.aipl",
+                        "struct Sorted<T: ord> { v: T } struct P { x: i64 } fn f(s: Sorted<P>) { }",
+                    ),
+                ],
+                "./main.aipl",
+                none,
+                "/builtins",
+            )
+                .map_ok(|loaded| loaded.items.len())
+                .map_err(|found| found$file.collect_some()$label) == err(["./main.aipl"]),
+        );
     };
 })
 
@@ -505,8 +611,12 @@ fn loaded(
             .map_err(|refusal| [refusal.keyword_diagnosed_in(files)])?;
         set keyword_uses = uses;
     };
+    // Every generic struct or variant written as an annotation is its instance, a named type.
+    let lowered = program_items
+        .generics_lowered()
+        .map_err(|fault| [fault.generic_diagnosed_in(files)])?;
     ok(LoadedProgram {
-        items: program_items,
+        items: lowered,
         constant_uses,
         sources: files.program_sources(constant_uses, keyword_uses),
         root_index: files.find_if(|file| file.is_root)$index.value_or(0),
