@@ -150,9 +150,11 @@ other 1.0s)`), which stdout, being recorded and parsed, leaves out. The worker t
 over the workers, so it exceeds the run's own time when several work at once. It is split into
 loading (reading and checking a file's program), jit compile (lowering it and generating its code
 for the JIT), testing (running its `.test` blocks), formatting, benchmarks, the leak gate's build
-(compiling and linking the instrumented program) and run, sections (what `main` does, a pinned
-`report`, the baseline row, the `check` sections), fixing, and `other` for what none of those
-account for. A time under a second is in milliseconds.
+(compiling and linking the instrumented program) and run, behavior sections (what `main` does, a
+pinned `report`, the baseline row) and check sections (the `check` sections), each left out of the
+line when no file has any, fixing, and `other` for what none of those account for. A time under
+a second is in milliseconds. A file with no sections to validate says `no sections to check` in
+the progress.
 `--batch` reports one file as a batch does, with its file named in its failures and the totals line a
 caller can read, instead of the single-file report.
 `--jobs n` sets how many files are checked at once: one per core by default. The files are
@@ -705,7 +707,8 @@ fn check_file(
         exit_code = 1;
     }
 
-    let _sectioning = check::Timer::start(check::Phase::Sections);
+    let _sectioning = (section_label.is_some() && sections::has_behavior(spec, baseline.is_some()))
+        .then(|| check::Timer::start(check::Phase::BehaviorSections));
     let mut found = Vec::new();
     if section_label.is_some() && sections::runs_main(spec) {
         let stem = staged
@@ -1055,12 +1058,16 @@ fn check_resolved(
         checked.traces = None;
     }
     if let (Some(section_label), None) = (&section_label, &spec.errors) {
-        let _sectioning = check::Timer::start(check::Phase::Sections);
-        checked
-            .sections
-            .extend(sections::projections(spec, |flags| {
-                run_check_for(project_root, section_label, flags)
-            }));
+        if sections::has_projections(spec) {
+            let _sectioning = check::Timer::start(check::Phase::CheckSections);
+            checked
+                .sections
+                .extend(sections::projections(spec, |flags| {
+                    run_check_for(project_root, section_label, flags)
+                }));
+        } else if !sections::has_behavior(spec, baseline.is_some()) {
+            check::say_no_sections();
+        }
     }
     Ok(checked)
 }

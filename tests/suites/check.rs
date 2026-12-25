@@ -587,7 +587,6 @@ fn a_run_says_on_stderr_what_it_took() {
         "benchmarks",
         "leak gate build",
         "leak gate run",
-        "sections",
         "fixing",
         "other",
     ];
@@ -1422,10 +1421,7 @@ fn progress_says_when_each_file_phase_and_test_starts_and_finishes() {
             "benchmarks done",
             "leak gate run ...",
             "leak gate run done",
-            "sections ...",
-            "sections done",
-            "sections ...",
-            "sections done",
+            "no sections to check",
             "done",
         ]
     );

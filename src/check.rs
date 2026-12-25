@@ -79,7 +79,7 @@ impl Parts {
 }
 
 /// How many [`Phase`]s there are.
-const PHASES: usize = 9;
+const PHASES: usize = 10;
 
 /// What a worker's time on a file is spent in. Everything a worker does that is none of these is
 /// `other` (reading the file, staging its directory, assembling the report).
@@ -100,9 +100,11 @@ pub enum Phase {
     LeakGateBuild,
     /// Running those builds.
     LeakGateRun,
-    /// The file's recorded sections: what `main` does, a pinned `report`, the baseline row, and the
-    /// `check` sections, each of which runs a child `aipl check`.
-    Sections,
+    /// The sections that record what the file's run does: what `main` prints and returns, a pinned
+    /// `report`, and the baseline row.
+    BehaviorSections,
+    /// The `check <flags>` sections, each of which runs a child `aipl check`.
+    CheckSections,
     /// Writing repaired sections back under `--fix`.
     Fixing,
 }
@@ -116,7 +118,8 @@ impl Phase {
         Phase::Benchmarks,
         Phase::LeakGateBuild,
         Phase::LeakGateRun,
-        Phase::Sections,
+        Phase::BehaviorSections,
+        Phase::CheckSections,
         Phase::Fixing,
     ];
 
@@ -129,9 +132,19 @@ impl Phase {
             Phase::Benchmarks => "benchmarks",
             Phase::LeakGateBuild => "leak gate build",
             Phase::LeakGateRun => "leak gate run",
-            Phase::Sections => "sections",
+            Phase::BehaviorSections => "behavior sections",
+            Phase::CheckSections => "check sections",
             Phase::Fixing => "fixing",
         }
+    }
+}
+
+impl Phase {
+    /// Whether the run's summary leaves this phase out when no worker ever entered it: a section
+    /// phase starts only for a file that has such a section, so a run without any has nothing to
+    /// say about it.
+    fn is_left_out_when_idle(self) -> bool {
+        matches!(self, Phase::BehaviorSections | Phase::CheckSections)
     }
 }
 
@@ -216,6 +229,11 @@ fn progress_line(file: &str, message: &str) {
     }
 }
 
+/// Said once for a file whose sections were looked for and none was there to check.
+pub fn say_no_sections() {
+    say("no sections to check");
+}
+
 /// A progress line about the file this worker is checking.
 fn say(message: &str) {
     if PROGRESS_CLOCK.get().is_some() {
@@ -283,7 +301,9 @@ pub fn render_runtime(
         |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
     let worker_time: Vec<String> = Phase::ALL
         .iter()
-        .map(|&phase| (phase.name(), spent.phases[phase as usize]))
+        .map(|&phase| (phase, spent.phases[phase as usize]))
+        .filter(|(phase, duration)| !(phase.is_left_out_when_idle() && duration.is_zero()))
+        .map(|(phase, duration)| (phase.name(), duration))
         .chain([("other", spent.other)])
         .map(|(name, duration)| format!("{name} {}", render_duration(duration)))
         .collect();
@@ -697,11 +717,11 @@ mod tests {
         spent.other = Duration::from_millis(1_000);
         assert_eq!(
             render_runtime(1179, Duration::from_millis(306_240), 12, spent),
-            "check: 1179 files in 306.2s (12 threads; worker time: loading 4.1s, jit compile 2600.4s, testing 610.3s, formatting 41ms, benchmarks 0ms, leak gate build 0ms, leak gate run 0ms, sections 0ms, fixing 0ms, other 1.0s)\n"
+            "check: 1179 files in 306.2s (12 threads; worker time: loading 4.1s, jit compile 2600.4s, testing 610.3s, formatting 41ms, benchmarks 0ms, leak gate build 0ms, leak gate run 0ms, fixing 0ms, other 1.0s)\n"
         );
         assert_eq!(
             render_runtime(1, Duration::from_millis(40), 1, Spent::default()),
-            "check: 1 file in 0.0s (1 thread; worker time: loading 0ms, jit compile 0ms, testing 0ms, formatting 0ms, benchmarks 0ms, leak gate build 0ms, leak gate run 0ms, sections 0ms, fixing 0ms, other 0ms)\n"
+            "check: 1 file in 0.0s (1 thread; worker time: loading 0ms, jit compile 0ms, testing 0ms, formatting 0ms, benchmarks 0ms, leak gate build 0ms, leak gate run 0ms, fixing 0ms, other 0ms)\n"
         );
     }
 

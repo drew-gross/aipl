@@ -65,6 +65,19 @@ pub fn runs_main(spec: &SpecFields) -> bool {
         || !spec.expect_files.is_empty()
 }
 
+/// Whether a run of the file has sections of its own to validate: what `main` does, a pinned
+/// `report`, or (`has_baseline`) its row in the baseline table.
+pub fn has_behavior(spec: &SpecFields, has_baseline: bool) -> bool {
+    runs_main(spec) || spec.report.is_some() || has_baseline
+}
+
+/// Whether the file pins any part of what `check` prints, which `projections` runs.
+pub fn has_projections(spec: &SpecFields) -> bool {
+    spec.checks
+        .iter()
+        .any(|(projection, _)| projection != "--compile")
+}
+
 /// A mismatch report for one section, or `None` when `actual` is what the file
 /// recorded. Its fix is the section rewritten to say `actual`.
 fn mismatch(section: &str, actual: &str, expected: &str) -> Option<Finding> {
