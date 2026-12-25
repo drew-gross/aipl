@@ -5,7 +5,7 @@
 #         _ => none,
 #     }
 #
-# — as the last thing a function does: a variant value taken apart when it is one
+# — as the last thing a function does: a variant value destructured when it is one
 # case, and given up on with `none` otherwise. That is
 # `let Field(base, field) = x.as_case::<Field>()?;` followed by `rest`, which says the early
 # exit first and leaves the rest of the function at one level instead of inside an arm.
@@ -46,7 +46,7 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
         other_arm.span,
     ))
 }.test({
-    // The value taken apart, with the payload it names bound by the `let`.
+    // The value destructured, with the payload it names bound by the `let`.
     assert(lint_with_unfilled(
         "fn f(x: Expr) -> i64? { match (x) { Field(base, field) => some(base), _ => none } }",
         "match_case_try_as_case",
@@ -174,7 +174,7 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
     );
 
     // Shapes the lint flags, and what it says of them.
-    // The arm takes the payload apart.
+    // The arm destructures the payload.
     assert(lint_with_unfilled(
         """
             fn radius(s: Shape) -> i64? {

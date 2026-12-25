@@ -1,5 +1,5 @@
 # `let T { a, b } = value;` binds each named field. The type name is part of the
-# pattern, not decoration: it pins which struct is being taken apart, so a
+# pattern, not decoration: it pins which struct is being destructured, so a
 # pattern naming a different struct is rejected even when the field names line
 # up (`err_destructure_wrong_struct.aipl`) — the same rule a `..` spread follows.
 

@@ -52,11 +52,11 @@ pub fn match_let_else(self: Function) -> LintHit[] {
         .map(|Let(name, ty, value, _, mutable)| {
             if (ty == none && !mutable) { value.unwrapped_or_leaves(name) } else { none }
         });
-    let taken_apart = self.body
+    let destructured = self.body
         .descendants_of_kind::<LetPattern>()
         $kind
         .map(|LetPattern(binding, value, _)| { value.unwrapped_or_leaves(binding.binding_text()) });
-    [..named, ..taken_apart].collect_some()
+    [..named, ..destructured].collect_some()
 }.test({
     // A name, and the hit's advice.
     assert(lint_with_unfilled(
@@ -66,7 +66,7 @@ pub fn match_let_else(self: Function) -> LintHit[] {
         """this `match` only leaves on the error — write "let ok(n) = r else (err(e)) { .. };" with the `err` arm's statements in the block""",
     ]);
 
-    // A pattern that takes the value apart.
+    // A pattern that destructures the value.
     assert(lint_with_unfilled(
         "fn f(r: P!str) -> i64 { let P { x } = match (r) { ok(p) => p, err(e) => { return 0; } }; x }",
         "match_let_else",

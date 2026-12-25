@@ -1066,7 +1066,7 @@ fn statements() -> Production<AiplTok, Ast>[] {
             Expect(Lit(";")),
         ]),
         // `let p: Point { x, y } = v;` and `let p: Wrap(inner) = v;`: the name is the
-        // whole value, which is also taken apart.
+        // whole value, which is also destructured.
         Then([
             Lit("let"),
             ALIASED_PATTERN,
@@ -1170,7 +1170,7 @@ fn statements() -> Production<AiplTok, Ast>[] {
             ),
             Named("loop_body"),
         ]),
-        // `p: Point { x, y }` and `p: Wrap(inner)`: the element is `p` and is taken apart.
+        // `p: Point { x, y }` and `p: Wrap(inner)`: the element is `p` and is destructured.
         // These come after the plain forms as whole alternatives: `x : f(y)` starts like
         // an alias and is told from it only by the `:` that must follow one.
         Then([
@@ -1506,13 +1506,13 @@ fn expressions() -> Production<AiplTok, Ast>[] {
         ]),
     ]);
 
-    // `Point { x, y }`, `Wrap(inner)` and `(a, b)` take the argument apart in place
+    // `Point { x, y }`, `Wrap(inner)` and `(a, b)` destructure the argument in place
     // of naming it, as a function parameter does and a tuple `let` does. Ahead of
     // the plain name, which would take the first token and leave the rest unparsed.
     let lambda_param: Rule<AiplTok> = OneOf([
         Then([Term(Name), field_binders()]),
         Then([Term(Name), CASE_PAYLOAD]),
-        // `p: Point { x, y }` and `p: Wrap(inner)` name the argument and take it apart.
+        // `p: Point { x, y }` and `p: Wrap(inner)` name the argument and destructure it.
         ALIASED_PATTERN,
         ARM_BINDERS,
         Then([Term(Name), Maybe(Then([Lit(":"), Named("ty")]))]),
@@ -2798,7 +2798,7 @@ fn lower_binding(src: str, node: Parts, kids: Ast[], mutable: bool) -> Ast!Parse
     };
     if (has_else && aliased) {
         return err(ParseError {
-            message: "a name that is also taken apart takes no `else` block; match the value with `let Case(..) = v else { .. };` and name it separately",
+            message: "a name that is also destructured takes no `else` block; match the value with `let Case(..) = v else { .. };` and name it separately",
             span: node.tok_span(),
         });
     };
@@ -2810,7 +2810,7 @@ fn lower_binding(src: str, node: Parts, kids: Ast[], mutable: bool) -> Ast!Parse
     };
 
     // `let p: T { x, y } = e;` and `let p: Wrap(inner) = e;` — the name is the whole value,
-    // which is taken apart as well.
+    // which is destructured as well.
     if (toks[2] == some(":")) {
         if (let some(WrittenBinding { binding, type_at }) = written_binding(
             toks,
@@ -2924,7 +2924,7 @@ fn let_else_error(
 ) -> Ast!ParseError {
     if (!pattern.is_case_of("ok") || !on_error.pattern.is_case_of("err")) {
         return err(ParseError {
-            message: "only a result's error can be taken apart by an `else`, as in `let ok(x) = y else (err(e)) { .. };`",
+            message: "only a result's error can be destructured by an `else`, as in `let ok(x) = y else (err(e)) { .. };`",
             span: on_error.span,
         });
     };
@@ -2938,7 +2938,7 @@ fn let_else_error(
     ok(AStmt(SLetElse(pattern, value, on_error.body, whole, written, on_error=some(on_error))))
 }
 
-# Whether `self` is a pattern of the case `name` that takes its payload apart.
+# Whether `self` is a pattern of the case `name` that destructures its payload.
 fn is_case_of(self: Pat, name: str) -> bool {
     match (self) {
         PatCtor(case_name, ..) | PatNested(case_name, ..) => case_name == name,
@@ -3116,7 +3116,7 @@ fn is_plain_index(Expr { kind }) -> bool {
     matches (kind) { Num(..) | UnresolvedName(..) | Field(..) }
 }
 
-# `for_stmt` — the plain loop and the two patterns a `let` takes apart a value
+# `for_stmt` — the plain loop and the two patterns a `let` destructures a value
 # with, tuple and struct, each with or without an index in front: `for (let x`,
 # `for (let (a, b)`, `for (let T { a, b }`, and `for (let i, ` before any of the
 # three. A comma after the first name says an index was written; the pattern
@@ -5451,7 +5451,7 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
         ) == "if (let some(v) = o) { v } else { 0 }",
     );
 
-    // A lambda parameter takes its argument apart as a function's does: a struct is
+    // A lambda parameter destructures its argument as a function's does: a struct is
     // a typed parameter read field by field, a tuple is read by slot, a case by a
     // `match` per name.
     assert(
@@ -5835,7 +5835,7 @@ pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
         ) == "for (let i, Import(P { x }) : xs) { f(x); 0 }; 0",
     );
 
-    // A name bound to the whole value that is also taken apart.
+    // A name bound to the whole value that is also destructured.
     // A plain loop over a call starts like an alias and is not one.
     assert(
         surface_dump("{ for (let x : f(y)) { g(x); } 0 }") == "for (let x : f(y)) { g(x); 0 }; 0",
@@ -7190,7 +7190,7 @@ let LET_CONDITION: Rule<AiplTok> = one(
 );
 
 // `p: Point { x, y }` and `p: Wrap(inner)`: a name bound to the whole value, which is
-// also taken apart. Its body is the pattern that follows a type name anywhere else.
+// also destructured. Its body is the pattern that follows a type name anywhere else.
 let ALIASED_PATTERN: Rule<AiplTok> = Then([
     Term(Name),
     Lit(":"),

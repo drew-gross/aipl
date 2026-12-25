@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>pub fn refine&#60;V: variant&#62;(self: V, f: (V without A) -&#62; V without A) -&#62; V without A</code></pre>
 
-          <div class="doc"><p><code>self</code> as <code>f</code> makes it when it is the case written as the type argument, and <code>self</code> otherwise: <code>shape.refine::&lt;Circle&gt;(|c| Square(c.r))</code>. The result is <code>V</code> without that case, which is what lets the rest be taken apart with no arm for it.</p><p>See <code>as_case</code> for reading a value as one case without rewriting it.</p></div>
+          <div class="doc"><p><code>self</code> as <code>f</code> makes it when it is the case written as the type argument, and <code>self</code> otherwise: <code>shape.refine::&lt;Circle&gt;(|c| Square(c.r))</code>. The result is <code>V</code> without that case, which is what lets the rest be destructured with no arm for it.</p><p>See <code>as_case</code> for reading a value as one case without rewriting it.</p></div>
 
 
 

@@ -1,4 +1,4 @@
-# A name can be bound to a whole value and take it apart in the same breath:
+# A name can be bound to a whole value and destructure it in the same breath:
 # `p: Point { x, y }` makes `p` the point and `x`, `y` its fields. It is what a function
 # parameter has always spelled (`self: Span { start, end }`), and a lambda parameter, a
 # `let` and a `for` take it too.

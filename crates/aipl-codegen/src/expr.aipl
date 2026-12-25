@@ -105,7 +105,7 @@ import { to_array } from sets;
 #
 # `K` is what `kind` is known to be. A bare `Expr` is `Expr<ExprKind>`, a node of any kind;
 # `Expr<Assign>` is one known to be an `Assign`, as `descendants_of_kind` returns, so its
-# kind is taken apart with no other case to handle. It goes wherever an `Expr` does.
+# kind is destructured with no other case to handle. It goes wherever an `Expr` does.
 pub struct Expr<K = ExprKind> {
     kind: K,
     span: Span,
@@ -397,7 +397,7 @@ pub variant ExprKind =
     # Last in the variant so an artifact built before it decodes as it always did.
     | TypeArgs(Expr, SuperType[])
     # `let T { x, y } = v; rest`, `let (a, b) = v; rest` and `let Case(a) = v; rest`:
-    # the pattern, what it takes apart, and the rest of the block. Written
+    # the pattern, what it destructures, and the rest of the block. Written
     # syntax, kept as it was written so the lints see it; `desugar.aipl` lowers it
     # to the `let`s and `match`es that bind the names, and nothing downstream of
     # it ever sees the node.
@@ -465,7 +465,7 @@ pub variant ExprKind =
     )
 
 # What a `let`, a `for` or a parameter binds a value to, as written. A plain name
-# is the simplest binding; the rest take the value apart. A tuple's slots are its
+# is the simplest binding; the rest destructure the value. A tuple's slots are its
 # positions, so only the names are kept; a case's payload is bound in order; a
 # struct names the fields it reads and what each is bound as, and `mutable` is
 # the `mut T { .. } = v` form.
@@ -479,7 +479,7 @@ pub variant Binding =
     # `match` arm is, so it is any pattern an arm takes; whether it can fail to
     # match is for the type checker to say, as it is for `ByCase`.
     | ByPattern(pattern: Pat)
-    # A name bound to the whole value that is also taken apart, `p: Point { x, y }`: the
+    # A name bound to the whole value that is also destructured, `p: Point { x, y }`: the
     # value is `name` and the inner binding reads its parts off it.
     | Alias(name: str, inner: Binding)
 
@@ -1646,7 +1646,7 @@ pub fn descendants_of_kind<A: arm of ExprKind>(self: Expr) -> Expr<A>[] {
     assert(call.descendants_of_kind::<UnresolvedName>()$show_expr() == ["a", "b"]);
     assert(call.descendants_of_kind::<Try>()$show_expr() == ["b?"]);
     assert(call.descendants_of_kind::<Num>().is_empty());
-    // The kind of each is taken apart as the one case.
+    // The kind of each is destructured as the one case.
     let Expr { kind, source } = call.descendants_of_kind::<Try>()[0]?;
     let Try(inner) = kind;
     assert(inner.show_expr() == "b");
@@ -1678,7 +1678,7 @@ pub fn read(self: Expr) -> Read? {
 
 # Every field `self` and the expressions under it read off a plain name, with a
 # read for each time it is read — the reads a destructuring pattern makes
-# included, since taking a field apart is reading it.
+# included, since destructuring a field is reading it.
 pub fn field_reads(self: Expr) -> Read[] {
     [..self.descendants()$read().collect_some(), ..self.descendants()$pattern_reads().join()]
 }.test({
@@ -1691,7 +1691,7 @@ pub fn field_reads(self: Expr) -> Read[] {
         Read { field: "a", base: "p" },
         Read { field: "b", base: "q" },
     ]);
-    // A struct pattern reads its fields off the value it takes apart.
+    // A struct pattern reads its fields off the value it destructures.
     let pattern = expr(LetPattern(
         ByStruct("P", [entry("x"), renamed("y", "b")], false),
         ident("v"),
@@ -1701,7 +1701,7 @@ pub fn field_reads(self: Expr) -> Read[] {
     assert(ident("x").field_reads().is_empty());
 })
 
-# The reads a destructuring `let` or `for` makes of the value it takes apart: one
+# The reads a destructuring `let` or `for` makes of the value it destructures: one
 # per field its pattern names, off a base of its own. A binding that is taken
 # apart by field reads to the same names is not a place for a second pattern, so
 # these count as reads like any other.

@@ -30,7 +30,7 @@ fn sides(self: Shape without Circle) -> i64 {
 
 # `self` as `f` makes it when it is the case written as the type argument, and `self` otherwise:
 # `shape.refine::<Circle>(|c| Square(c.r))`. The result is `V` without that case, which is what
-# lets the rest be taken apart with no arm for it.
+# lets the rest be destructured with no arm for it.
 #
 # See `as_case` for reading a value as one case without rewriting it.
 pub fn refine<V: variant, A: arm of V>(self: V, f: (A) -> V without A) -> V without A {

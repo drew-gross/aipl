@@ -184,7 +184,7 @@
           </h3>
           <pre class="signature"><code>pub fn is_tuple_field(self: str) -&#62; bool</code></pre>
 
-          <div class="doc"><p>Whether <code>self</code> is a tuple position (<code>t._0</code>).</p><p>No struct pattern can take a tuple apart — there is no type name to write — and <code>let (a, b) = t;</code> has to name every position, where the lints see only the ones that were read. So tuples are left alone rather than advised into a pattern that would not compile.</p></div>
+          <div class="doc"><p>Whether <code>self</code> is a tuple position (<code>t._0</code>).</p><p>No struct pattern can destructure a tuple — there is no type name to write — and <code>let (a, b) = t;</code> has to name every position, where the lints see only the ones that were read. So tuples are left alone rather than advised into a pattern that would not compile.</p></div>
 
 
 

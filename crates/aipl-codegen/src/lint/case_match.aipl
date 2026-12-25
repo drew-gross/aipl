@@ -38,11 +38,11 @@ pub struct CasePattern { case: str, bindings: str[] }
 # `self` as a [`CasePattern`], when it is one. `some`, `none`, `ok` and `err` are
 # optionals and results rather than cases of a declared variant, and a bare lowercase
 # name binds rather than naming a case. A slot written `_` makes the pattern a
-# `Nested` one rather than a `Ctor`, but it still only takes the payload apart by
+# `Nested` one rather than a `Ctor`, but it still only destructures the payload by
 # position, as `as_case` and a `let` do; a slot over a real sub-pattern does not.
 pub fn case_pattern(self: Pat) -> CasePattern? {
     if (let Ctor(case, bindings, ignore_payload) = self) {
-        // `K(a, ..)` takes only the leading slots apart, so it is not one pattern over the case.
+        // `K(a, ..)` destructures only the leading slots, so it is not one pattern over the case.
         if (ignore_payload && bindings.is_nonempty()) { return none; };
         return case.declared_case(if (ignore_payload) { [] } else { bindings });
     };
@@ -140,12 +140,12 @@ pub fn tail_matches(self: Expr) -> Expr[] {
     )? == ["Match", "Match"]);
     assert(tails("fn f(s: S) { let A(x) = s else { return none; }; x }")? == ["IfLet"]);
 
-    // Through a `let` that takes a value apart.
+    // Through a `let` that destructures a value.
     assert(tails("fn f(s: S, t: T) { let (a, b) = t; match (s) { A(..) => 1, _ => 2 } }")? == [
         "Match",
     ]);
 
-    // Through a `let` that takes a value apart.
+    // Through a `let` that destructures a value.
 })
 
 # The kind of each [`tail_matches`] of the function `src`.
@@ -161,7 +161,7 @@ fn tails(src: str) -> str[]!ParseFailure {
     )
 }
 
-# The statement that takes a case apart, as far as it precedes the receiver and as far
+# The statement that destructures a case, as far as it precedes the receiver and as far
 # as it follows the case: `let Circle(r) = ` and `?;`, or nothing before the receiver
 # when the pattern binds nothing. The advice quotes the receiver and `.as_case::<Circle>()`
 # between them.

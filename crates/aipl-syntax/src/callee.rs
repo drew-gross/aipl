@@ -334,7 +334,7 @@ pub enum Callee {
     Get,
     /// `dict_slot(self: #{K: V}, key: K) -> u64` — the address of the value `self` binds to `key`, or 0
     /// when it binds none. The half of `get` that finds the entry, with no optional built: known-constructor
-    /// elimination expands a `get` it is about to take apart into this, a test of the address, and
+    /// elimination expands a `get` it is about to destructure into this, a test of the address, and
     /// [`Callee::SlotValue`]. The address is valid until `self` is next written.
     DictSlot,
     /// `slot_value(slot: u64) -> V` — a copy of the `V` at an address [`Callee::DictSlot`] found, retained as

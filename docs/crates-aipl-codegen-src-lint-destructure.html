@@ -14,10 +14,10 @@
 
       <h1><code>crates/aipl-codegen/src/lint/destructure.aipl</code></h1>
 
-      <div class="module-doc"><p>The <code>destructure</code> lint: a name that a pattern could take apart, because the value itself is never used — only its fields are. Four places bind such a name, and the argument is the same for each:</p><pre><code>fn f(p: Point) { .. p.x .. p.y .. }        fn f(Point { x, y }) { .. x .. y .. }
+      <div class="module-doc"><p>The <code>destructure</code> lint: a name that a pattern could destructure, because the value itself is never used — only its fields are. Four places bind such a name, and the argument is the same for each:</p><pre><code>fn f(p: Point) { .. p.x .. p.y .. }        fn f(Point { x, y }) { .. x .. y .. }
 let p = pos_of(i); .. p.line .. p.col      let Pos { line, col } = pos_of(i);
 for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { line }
-</code></pre><ul><li><strong>A parameter</strong>, whose type is in the signature, so the advice names the struct.</li><li><strong>A <code>let</code></strong> of a plain name, with or without an annotation. A <code>mut</code> binding is a</li></ul><p>different question — whether it should be <code>mut</code> at all — and answering it here would advise a rewrite that changes more than the spelling.</p><ul><li><strong>A <code>for</code> loop's element</strong>, bound by name: <code>for (let p : xs) { p.x }</code> is</li></ul><p><code>for (let Point { x } : xs) { x }</code>. Its type is not written, so the advice leaves it as a placeholder. The index of <code>for (let i, x : xs)</code> is a number.</p><ul><li><strong>A slot of a pattern</strong>: the payload of a case, a position of a tuple, bound by a</li></ul><p>parameter, a <code>let</code> or a <code>for</code>. The slot's type is not written anywhere in the file, so the advice leaves it as a placeholder.</p><p>The reader of <code>fn f(Point { x, y })</code> or <code>let P { line, col } = pos_of(i);</code> knows the fields are the whole story; with a name they have to scan the rest of the body to find out whether it is also passed somewhere, compared, or returned.</p><p><strong>The name is taken apart in one of two ways</strong>, and either is advised:</p><ul><li><strong>Only fields are read</strong> (<code>p.x</code>, <code>p.y</code>). One bare mention is enough to stay</li></ul><p>quiet, because a pattern cannot reproduce it — the value itself is gone, only its fields survive. That covers the obvious escapes (<code>f(p)</code>, <code>p == q</code>, a trailing <code>p</code>) without special-casing any of them.</p><ul><li><strong>The name's one use opens a destructuring <code>let</code></strong> (<code>let Point { x, y } = p;</code></li></ul><p>right under the binding): the pattern is the one the author wrote, one step late, and moves up unchanged.</p><p><strong>A pattern binds one name per field, so each of those names has to mean one thing in the function.</strong> A name that is already spoken for is renamed in the advice rather than left to shadow: <code>let b = w.bump();</code> reading <code>b.text</code> and <code>b.w</code> where a <code>w</code> is in scope is <code>let Bump { text, w as b_w } = w.bump();</code>, the field renamed after the binding going away. The binding's own name does not count, being the one going away. One condition takes the lint out (<code>field_uses</code> holds the rules):</p><ul><li><strong>The field is read off more than one value.</strong> Three <code>let</code>s binding the same</li></ul><p>struct in one block are told apart by their names (<code>plain.cleaned</code>, <code>empty.cleaned</code>); destructuring them all binds <code>cleaned</code> three times and the distinction the names carried is gone. Reads inside a <code>let</code>'s own value are the exception: it is evaluated before the pattern binds anything.</p><p><strong>What is left alone</strong>:</p><ul><li><strong>A receiver read through its fields.</strong> Method-call syntax is defined by the receiver being</li></ul><p>named <code>self</code>, so its pattern is the named form <code>self: Span { start, end }</code>, not the <code>Span { start, end }</code> this lint's advice spells. A receiver whose one use is the <code>let</code> that opens the body is advised in that form; one whose fields are read as <code>self.start</code> is left alone.</p><ul><li><strong>A parameter already destructured</strong>, whose pattern the author wrote.</li></ul><p><strong>A parameter of a case's type</strong> (<code>self: Call</code>) has fields to take apart only through the case's own pattern, and the advice is the same either way it is spelled: <code>let Call(name, args) = self;</code> opening the body, with <code>self</code> used nowhere else, is <code>self: Call(name, args)</code> in the signature. That holds for the receiver too, the named form being the one it takes.</p><ul><li><strong>A keyword parameter.</strong> Its name <em>is</em> the call-site spelling (<code>f(sep = &quot;, &quot;)</code>),</li></ul><p>so destructuring it would break every caller.</p><ul><li><strong><code>mut</code> and variadic parameters.</strong> A <code>mut</code> receiver is written through rather</li></ul><p>than read, and a variadic parameter's type is a sequence.</p><ul><li><strong>Anything but a plain named type</strong> as a parameter's type. A generic instance is</li></ul><p>a template until monomorphization and a parameter has no value to infer arguments from, so <code>Box { v }</code> has nothing to bind; arrays, optionals and primitives have no fields to name.</p><ul><li><strong>A value built on the line.</strong> Taking apart <code>P { a: 1 }</code> restates the type name</li></ul><p>and re-lists the fields that literal just set.</p><ul><li><strong>A name the parser made</strong> (<code>__iset1$6</code>), which the author did not write and</li></ul><p>cannot put an <code>#[allow]</code> on, and <code>_</code>, which binds nothing.</p></div>
+</code></pre><ul><li><strong>A parameter</strong>, whose type is in the signature, so the advice names the struct.</li><li><strong>A <code>let</code></strong> of a plain name, with or without an annotation. A <code>mut</code> binding is a</li></ul><p>different question — whether it should be <code>mut</code> at all — and answering it here would advise a rewrite that changes more than the spelling.</p><ul><li><strong>A <code>for</code> loop's element</strong>, bound by name: <code>for (let p : xs) { p.x }</code> is</li></ul><p><code>for (let Point { x } : xs) { x }</code>. Its type is not written, so the advice leaves it as a placeholder. The index of <code>for (let i, x : xs)</code> is a number.</p><ul><li><strong>A slot of a pattern</strong>: the payload of a case, a position of a tuple, bound by a</li></ul><p>parameter, a <code>let</code> or a <code>for</code>. The slot's type is not written anywhere in the file, so the advice leaves it as a placeholder.</p><p>The reader of <code>fn f(Point { x, y })</code> or <code>let P { line, col } = pos_of(i);</code> knows the fields are the whole story; with a name they have to scan the rest of the body to find out whether it is also passed somewhere, compared, or returned.</p><p><strong>The name is destructured in one of two ways</strong>, and either is advised:</p><ul><li><strong>Only fields are read</strong> (<code>p.x</code>, <code>p.y</code>). One bare mention is enough to stay</li></ul><p>quiet, because a pattern cannot reproduce it — the value itself is gone, only its fields survive. That covers the obvious escapes (<code>f(p)</code>, <code>p == q</code>, a trailing <code>p</code>) without special-casing any of them.</p><ul><li><strong>The name's one use opens a destructuring <code>let</code></strong> (<code>let Point { x, y } = p;</code></li></ul><p>right under the binding): the pattern is the one the author wrote, one step late, and moves up unchanged.</p><p><strong>A pattern binds one name per field, so each of those names has to mean one thing in the function.</strong> A name that is already spoken for is renamed in the advice rather than left to shadow: <code>let b = w.bump();</code> reading <code>b.text</code> and <code>b.w</code> where a <code>w</code> is in scope is <code>let Bump { text, w as b_w } = w.bump();</code>, the field renamed after the binding going away. The binding's own name does not count, being the one going away. One condition takes the lint out (<code>field_uses</code> holds the rules):</p><ul><li><strong>The field is read off more than one value.</strong> Three <code>let</code>s binding the same</li></ul><p>struct in one block are told apart by their names (<code>plain.cleaned</code>, <code>empty.cleaned</code>); destructuring them all binds <code>cleaned</code> three times and the distinction the names carried is gone. Reads inside a <code>let</code>'s own value are the exception: it is evaluated before the pattern binds anything.</p><p><strong>What is left alone</strong>:</p><ul><li><strong>A receiver read through its fields.</strong> Method-call syntax is defined by the receiver being</li></ul><p>named <code>self</code>, so its pattern is the named form <code>self: Span { start, end }</code>, not the <code>Span { start, end }</code> this lint's advice spells. A receiver whose one use is the <code>let</code> that opens the body is advised in that form; one whose fields are read as <code>self.start</code> is left alone.</p><ul><li><strong>A parameter already destructured</strong>, whose pattern the author wrote.</li></ul><p><strong>A parameter of a case's type</strong> (<code>self: Call</code>) has fields to destructure only through the case's own pattern, and the advice is the same either way it is spelled: <code>let Call(name, args) = self;</code> opening the body, with <code>self</code> used nowhere else, is <code>self: Call(name, args)</code> in the signature. That holds for the receiver too, the named form being the one it takes.</p><ul><li><strong>A keyword parameter.</strong> Its name <em>is</em> the call-site spelling (<code>f(sep = &quot;, &quot;)</code>),</li></ul><p>so destructuring it would break every caller.</p><ul><li><strong><code>mut</code> and variadic parameters.</strong> A <code>mut</code> receiver is written through rather</li></ul><p>than read, and a variadic parameter's type is a sequence.</p><ul><li><strong>Anything but a plain named type</strong> as a parameter's type. A generic instance is</li></ul><p>a template until monomorphization and a parameter has no value to infer arguments from, so <code>Box { v }</code> has nothing to bind; arrays, optionals and primitives have no fields to name.</p><ul><li><strong>A value built on the line.</strong> Destructuring <code>P { a: 1 }</code> restates the type name</li></ul><p>and re-lists the fields that literal just set.</p><ul><li><strong>A name the parser made</strong> (<code>__iset1$6</code>), which the author did not write and</li></ul><p>cannot put an <code>#[allow]</code> on, and <code>_</code>, which binds nothing.</p></div>
 
 
 
@@ -30,9 +30,9 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
             <a class="anchor" href="#item-destructure">destructure</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn destructure(__spat$5835: Function) -&#62; LintHit[]</code></pre>
+          <pre class="signature"><code>pub fn destructure(__spat$5840: Function) -&#62; LintHit[]</code></pre>
 
-          <div class="doc"><p>A hit for each parameter, <code>let</code> and pattern slot in the program whose name is only ever taken apart.</p></div>
+          <div class="doc"><p>A hit for each parameter, <code>let</code> and pattern slot in the program whose name is only ever destructured.</p></div>
 
 
 
@@ -54,7 +54,7 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
           </h3>
           <pre class="signature"><code>variant Taken</code></pre>
 
-          <div class="doc"><p>The way a name is taken apart: only its fields are read, or its one use is a destructuring <code>let</code> of it right under it, which names the struct, at <code>span</code>.</p></div>
+          <div class="doc"><p>The way a name is destructured: only its fields are read, or its one use is a destructuring <code>let</code> of it right under it, which names the struct, at <code>span</code>.</p></div>
 
 
 
@@ -125,14 +125,14 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
 
 
 
-        <section class="item" id="item-taken_apart">
+        <section class="item" id="item-destructured">
           <h3>
-            <a class="anchor" href="#item-taken_apart">taken_apart</a>
+            <a class="anchor" href="#item-destructured">destructured</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn taken_apart(self: Expr, name: str, reads: Read[], value: Expr?, struct_name: str?) -&#62; Taken?</code></pre>
+          <pre class="signature"><code>fn destructured(self: Expr, name: str, reads: Read[], value: Expr?, struct_name: str?) -&#62; Taken?</code></pre>
 
-          <div class="doc"><p>How <code>name</code> is taken apart in <code>scope</code>, when it is.</p></div>
+          <div class="doc"><p>How <code>name</code> is destructured in <code>scope</code>, when it is.</p></div>
 
 
           <ul class="slots">
@@ -269,7 +269,7 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
           </h3>
           <pre class="signature"><code>fn lambda_hit(self: LambdaParam, body: Expr, reads: Read[]) -&#62; LintHit?</code></pre>
 
-          <div class="doc"><p>The hit for a lambda's parameter, used in <code>body</code>: a plain name that is only taken apart. A parameter that is already a pattern is the author's own.</p></div>
+          <div class="doc"><p>The hit for a lambda's parameter, used in <code>body</code>: a plain name that is only destructured. A parameter that is already a pattern is the author's own.</p></div>
 
 
 
@@ -346,12 +346,12 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
 
 
 
-        <section class="item" id="item-slots_taken_apart">
+        <section class="item" id="item-slots_destructured">
           <h3>
-            <a class="anchor" href="#item-slots_taken_apart">slots_taken_apart</a>
+            <a class="anchor" href="#item-slots_destructured">slots_destructured</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn slots_taken_apart(self: str[], case_name: str?, scope: Expr, reads: Read[], at: Span) -&#62; LintHit[]</code></pre>
+          <pre class="signature"><code>fn slots_destructured(self: str[], case_name: str?, scope: Expr, reads: Read[], at: Span) -&#62; LintHit[]</code></pre>
 
           <div class="doc"><p>The hits for the <code>names</code> a case pattern (or a tuple's, with no <code>case_name</code>) binds.</p></div>
 
@@ -387,7 +387,7 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
 
             <li><code>taken: Taken</code>
 
-              <div class="doc"><p>How it is taken apart.</p></div>
+              <div class="doc"><p>How it is destructured.</p></div>
 
             </li>
 
@@ -405,7 +405,7 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
           </h3>
           <pre class="signature"><code>fn slot_pattern(case_name: str?, names: str[], name: str, taken: str) -&#62; str</code></pre>
 
-          <div class="doc"><p>The pattern over <code>names</code>, with the slot <code>name</code> taken apart in place as <code>taken</code>.</p></div>
+          <div class="doc"><p>The pattern over <code>names</code>, with the slot <code>name</code> destructured in place as <code>taken</code>.</p></div>
 
 
           <ul class="slots">
@@ -424,13 +424,13 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
 
             <li><code>name: str</code>
 
-              <div class="doc"><p>The slot that is taken apart in place.</p></div>
+              <div class="doc"><p>The slot that is destructured in place.</p></div>
 
             </li>
 
             <li><code>taken: str</code>
 
-              <div class="doc"><p>The pattern it is taken apart as.</p></div>
+              <div class="doc"><p>The pattern it is destructured as.</p></div>
 
             </li>
 
@@ -493,7 +493,7 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
           </h3>
           <pre class="signature"><code>fn receiver_opening_message(name: str, struct_name: str, fields: str[]) -&#62; str</code></pre>
 
-          <div class="doc"><p>What is said of a receiver <code>name</code> that a <code>let</code> right under the signature takes apart: the pattern follows the name, which is what keeps the function callable as <code>receiver.f(..)</code>.</p></div>
+          <div class="doc"><p>What is said of a receiver <code>name</code> that a <code>let</code> right under the signature destructures: the pattern follows the name, which is what keeps the function callable as <code>receiver.f(..)</code>.</p></div>
 
 
 
@@ -523,7 +523,7 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
           </h3>
           <pre class="signature"><code>fn binding_opening_message(name: str, ty: str, fields: str[]) -&#62; str</code></pre>
 
-          <div class="doc"><p>What is said of the binding <code>name</code> that a <code>let</code> right under it takes apart.</p></div>
+          <div class="doc"><p>What is said of the binding <code>name</code> that a <code>let</code> right under it destructures.</p></div>
 
 
 
@@ -553,7 +553,7 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
           </h3>
           <pre class="signature"><code>fn element_opening_message(name: str, ty: str, fields: str[]) -&#62; str</code></pre>
 
-          <div class="doc"><p>What is said of a loop's element <code>name</code> that a <code>let</code> opening the body takes apart.</p></div>
+          <div class="doc"><p>What is said of a loop's element <code>name</code> that a <code>let</code> opening the body destructures.</p></div>
 
 
 
@@ -583,7 +583,7 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
           </h3>
           <pre class="signature"><code>fn lambda_opening_message(name: str, ty: str, fields: str[]) -&#62; str</code></pre>
 
-          <div class="doc"><p>What is said of a lambda's parameter <code>name</code> that a <code>let</code> opening the body takes apart.</p></div>
+          <div class="doc"><p>What is said of a lambda's parameter <code>name</code> that a <code>let</code> opening the body destructures.</p></div>
 
 
 
@@ -613,7 +613,7 @@ for (let Dot(pos) : xs) { pos.line }       for (let Dot(Pos { line }) : xs) { li
           </h3>
           <pre class="signature"><code>fn slot_opening_message(name: str, rewritten: str) -&#62; str</code></pre>
 
-          <div class="doc"><p>What is said of the slot <code>name</code> that a <code>let</code> right under the pattern takes apart.</p></div>
+          <div class="doc"><p>What is said of the slot <code>name</code> that a <code>let</code> right under the pattern destructures.</p></div>
 
 
 

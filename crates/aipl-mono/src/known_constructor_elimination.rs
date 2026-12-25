@@ -1,5 +1,5 @@
 //! Known-constructor elimination: an eliminator meeting the constructor it
-//! takes apart, at every leaf of what it examines.
+//! destructures, at every leaf of what it examines.
 //!
 //! The shape this exists for is `x.value_or_err(e)?`, which inlines to
 //! `match (x) { some(v) => ok(v), none => err(e) }?`. Compiled as written, the
@@ -94,7 +94,7 @@
 //! AIPL-implemented builtins (`value_or_err`, `value_or`, `is_some_and`,
 //! `map_ok`, `map_err`, `try_map`), which mono instantiates and the post-mono
 //! inliner folds into their callers, and any small function that builds a
-//! struct or variant its caller immediately takes apart. By then `if let` has
+//! struct or variant its caller immediately destructures. By then `if let` has
 //! been lowered to `match`, every pattern is a constructor, a binding, or a
 //! wildcard, and an ignored payload is a `_` binder per slot. A user's own
 //! `f(x)?` where `f`'s body ends in `ok(..)` and was inlined pre-mono is caught
@@ -523,7 +523,7 @@ fn constructor_pattern(case: &str) -> Pattern {
     }
 }
 
-/// The constructor a leaf is, if it is one this pass knows how to take apart.
+/// The constructor a leaf is, if it is one this pass knows how to destructure.
 enum Known<'a> {
     /// `ok(v)` or `ok()`.
     Ok(Option<&'a Typed>),
@@ -543,7 +543,7 @@ enum Known<'a> {
     Struct(&'a [TFieldInit<ConcreteType>]),
 }
 
-/// The constructor families each eliminator takes apart.
+/// The constructor families each eliminator destructures.
 fn is_optional_or_result(k: &Known<'_>) -> bool {
     matches!(
         k,

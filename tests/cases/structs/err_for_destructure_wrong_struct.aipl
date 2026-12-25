@@ -1,4 +1,4 @@
-# A `for` pattern names the struct it takes apart, as a `let` pattern does
+# A `for` pattern names the struct it destructures, as a `let` pattern does
 # (`err_destructure_wrong_struct.aipl`): `Q` shares the field `x` with `P`, but
 # sharing a field name is a coincidence rather than a contract.
 

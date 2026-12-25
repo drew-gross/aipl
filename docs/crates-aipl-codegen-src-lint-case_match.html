@@ -44,7 +44,7 @@
           </h3>
           <pre class="signature"><code>pub fn case_pattern(self: Pat) -&#62; CasePattern?</code></pre>
 
-          <div class="doc"><p><code>self</code> as a [<code>CasePattern</code>], when it is one. <code>some</code>, <code>none</code>, <code>ok</code> and <code>err</code> are optionals and results rather than cases of a declared variant, and a bare lowercase name binds rather than naming a case. A slot written <code>_</code> makes the pattern a <code>Nested</code> one rather than a <code>Ctor</code>, but it still only takes the payload apart by position, as <code>as_case</code> and a <code>let</code> do; a slot over a real sub-pattern does not.</p></div>
+          <div class="doc"><p><code>self</code> as a [<code>CasePattern</code>], when it is one. <code>some</code>, <code>none</code>, <code>ok</code> and <code>err</code> are optionals and results rather than cases of a declared variant, and a bare lowercase name binds rather than naming a case. A slot written <code>_</code> makes the pattern a <code>Nested</code> one rather than a <code>Ctor</code>, but it still only destructures the payload by position, as <code>as_case</code> and a <code>let</code> do; a slot over a real sub-pattern does not.</p></div>
 
 
 
@@ -89,7 +89,7 @@
           </h3>
           <pre class="signature"><code>pub fn statement_head(self: CasePattern) -&#62; str</code></pre>
 
-          <div class="doc"><p>The statement that takes a case apart, as far as it precedes the receiver and as far as it follows the case: <code>let Circle(r) = </code> and <code>?;</code>, or nothing before the receiver when the pattern binds nothing. The advice quotes the receiver and <code>.as_case::&lt;Circle&gt;()</code> between them.</p></div>
+          <div class="doc"><p>The statement that destructures a case, as far as it precedes the receiver and as far as it follows the case: <code>let Circle(r) = </code> and <code>?;</code>, or nothing before the receiver when the pattern binds nothing. The advice quotes the receiver and <code>.as_case::&lt;Circle&gt;()</code> between them.</p></div>
 
 
 

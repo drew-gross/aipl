@@ -130,7 +130,7 @@
 
             <li id="item-Many"><code>Many(Rule&#60;K&#62;, min: u64 = 0, max?: u64 = none, sep?: Rule&#60;K&#62; = none, trailing_sep: bool = true, leading_sep: bool = false, nested_in?: (Rule&#60;K&#62;, Rule&#60;K&#62;) = none, spaced: bool = false, sorted: bool = false, style?: ListStyle = none, group?: u64 = none)</code>
 
-              <div class="doc"><p>The rule repeated until it stops matching — by default a PEG <code>*</code>; <code>Many(r, min=1)</code> is a <code>+</code>, and <code>Many(r, min=1, max=1)</code> is exactly one. A rule that can match empty input would spin here forever, so the driver refuses one outright rather than hanging.</p><p>Between <code>sep</code>, <code>trailing_sep</code> and <code>leading_sep</code>, one rule covers every list a grammar writes. An LR grammar spells each combination as its own wrapper production around a left-recursive pair — <code>x_list | x_list COMMA | _</code> — and which of the four you picked is the thing that is easy to get subtly wrong; here it is arguments with names.</p><p><code>sep</code> and <code>max</code> are both written with the <code>?</code> on the <em>name</em>: a caller gives the rule itself (<code>sep=Lit(&quot;,&quot;)</code>), and leaving it out is what yields <code>none</code>. A caller that already holds an optional — <code>link_rule</code> and <code>desugar_rule</code>, rebuilding a rule they took apart — forwards it with <code>sep?=..</code>.</p></div>
+              <div class="doc"><p>The rule repeated until it stops matching — by default a PEG <code>*</code>; <code>Many(r, min=1)</code> is a <code>+</code>, and <code>Many(r, min=1, max=1)</code> is exactly one. A rule that can match empty input would spin here forever, so the driver refuses one outright rather than hanging.</p><p>Between <code>sep</code>, <code>trailing_sep</code> and <code>leading_sep</code>, one rule covers every list a grammar writes. An LR grammar spells each combination as its own wrapper production around a left-recursive pair — <code>x_list | x_list COMMA | _</code> — and which of the four you picked is the thing that is easy to get subtly wrong; here it is arguments with names.</p><p><code>sep</code> and <code>max</code> are both written with the <code>?</code> on the <em>name</em>: a caller gives the rule itself (<code>sep=Lit(&quot;,&quot;)</code>), and leaving it out is what yields <code>none</code>. A caller that already holds an optional — <code>link_rule</code> and <code>desugar_rule</code>, rebuilding a rule they destructured — forwards it with <code>sep?=..</code>.</p></div>
 
 
               <ul class="slots">
@@ -597,7 +597,7 @@
             <a class="anchor" href="#item-show_style">show_style</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn show_style(__spat$29426: ListStyle) -&#62; str</code></pre>
+          <pre class="signature"><code>pub fn show_style(__spat$29428: ListStyle) -&#62; str</code></pre>
 
           <div class="doc"><p>A <code>ListStyle</code> as the literal that builds it, defaults left out — <code>ListStyle {}</code> for the default style.</p></div>
 

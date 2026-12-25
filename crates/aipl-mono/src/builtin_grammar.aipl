@@ -122,7 +122,7 @@ pub variant Rule<K: variant> =
     # `sep` and `max` are both written with the `?` on the *name*: a caller
     # gives the rule itself (`sep=Lit(",")`), and leaving it out is what yields
     # `none`. A caller that already holds an optional — `link_rule` and
-    # `desugar_rule`, rebuilding a rule they took apart — forwards it with
+    # `desugar_rule`, rebuilding a rule they destructured — forwards it with
     # `sep?=..`.
     | Many(
         # The rule repeated.

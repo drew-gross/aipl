@@ -15,7 +15,7 @@ fn doubled(o: i64?) -> i64 {
     n + n
 }
 
-// A variant case, taking its payload apart.
+// A variant case, destructuring its payload.
 fn area(s: Shape) -> i64 {
     let Rect(w, h) = s else { return 0; };
     w + h

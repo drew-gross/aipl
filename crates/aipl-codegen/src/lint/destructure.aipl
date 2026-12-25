@@ -1,4 +1,4 @@
-# The `destructure` lint: a name that a pattern could take apart, because the value
+# The `destructure` lint: a name that a pattern could destructure, because the value
 # itself is never used — only its fields are. Four places bind such a name, and
 # the argument is the same for each:
 #
@@ -21,7 +21,7 @@
 # the fields are the whole story; with a name they have to scan the rest of the
 # body to find out whether it is also passed somewhere, compared, or returned.
 #
-# **The name is taken apart in one of two ways**, and either is advised:
+# **The name is destructured in one of two ways**, and either is advised:
 #
 # - **Only fields are read** (`p.x`, `p.y`). One bare mention is enough to stay
 #   quiet, because a pattern cannot reproduce it — the value itself is gone, only
@@ -52,7 +52,7 @@
 #   opens the body is advised in that form; one whose fields are read as `self.start` is left alone.
 # - **A parameter already destructured**, whose pattern the author wrote.
 #
-# **A parameter of a case's type** (`self: Call`) has fields to take apart only through the
+# **A parameter of a case's type** (`self: Call`) has fields to destructure only through the
 # case's own pattern, and the advice is the same either way it is spelled: `let Call(name,
 # args) = self;` opening the body, with `self` used nowhere else, is `self: Call(name, args)`
 # in the signature. That holds for the receiver too, the named form being the one it takes.
@@ -64,7 +64,7 @@
 #   a template until monomorphization and a parameter has no value to infer
 #   arguments from, so `Box { v }` has nothing to bind; arrays, optionals and
 #   primitives have no fields to name.
-# - **A value built on the line.** Taking apart `P { a: 1 }` restates the type name
+# - **A value built on the line.** Destructuring `P { a: 1 }` restates the type name
 #   and re-lists the fields that literal just set.
 # - **A name the parser made** (`__iset1$6`), which the author did not write and
 #   cannot put an `#[allow]` on, and `_`, which binds nothing.
@@ -123,11 +123,11 @@ import { LintHit, lint_function_messages, lint_message } from "./lint_hit.aipl";
 import { collect_some, contains, extend, is_empty, is_nonempty, join, len, map, push } from lists;
 
 # A hit for each parameter, `let` and pattern slot in the program whose name is only
-# ever taken apart.
+# ever destructured.
 pub fn destructure(Function { sig, body }) -> LintHit[] {
     // Every read is those of the whole body, so that a field read off two bases
     // anywhere in it counts against each name it belongs to; the destructured
-    // parameters take their fields apart at the top of it, and their reads count the
+    // parameters destructure their fields at the top of it, and their reads count the
     // same way.
     let reads = [..sig.params.ordered()$pattern_reads().join(), ..body.field_reads()];
     [
@@ -184,14 +184,14 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
         "fn f(p: Pair) -> i64 { let Pair(a, b) = p; a + b }",
         destructure,
     )? == [
-        ```parameter "p" is only taken apart by a destructuring `let` — destructure it in the signature instead: "Pair(a, b)" in place of "p: Pair"```,
+        ```parameter "p" is only destructured by a `let` — destructure it in the signature instead: "Pair(a, b)" in place of "p: Pair"```,
     ]);
     // The receiver keeps its name, which the pattern follows.
     assert(lint_function_messages(
         "fn f(self: Pair) -> i64 { let Pair(a, _) = self; a }",
         destructure,
     )? == [
-        ```parameter "self" is only taken apart by a destructuring `let` — destructure it in the signature instead: "self: Pair(a, _)" in place of "self: Pair"```,
+        ```parameter "self" is only destructured by a `let` — destructure it in the signature instead: "self: Pair(a, _)" in place of "self: Pair"```,
     ]);
     // Not the shape: the value is used again, it is another case, or the parameter is `mut`.
     assert(
@@ -234,12 +234,12 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
             destructure,
         )?.is_empty(),
     );
-    // A `let` that opens the body takes it apart.
+    // A `let` that opens the body destructures it.
     assert(lint_function_messages(
         "fn f(ps: Point[]) -> i64[] { ps.map(|p| { let Point { x } = p; x }) }",
         destructure,
     )? == [
-        ```"p" is only taken apart by a destructuring `let` — destructure it in the lambda instead: "|Point \{ x \}| .."```,
+        ```"p" is only destructured by a `let` — destructure it in the lambda instead: "|Point \{ x \}| .."```,
     ]);
 
     // Not the shape: the parameter is used whole, already a pattern, or its fields are not the
@@ -295,7 +295,7 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
     );
 
     // ---- a parameter ----
-    // Only fields are read: take the parameter apart in the signature.
+    // Only fields are read: destructure the parameter in the signature.
     assert(lint_function_messages("fn f(p: Point) -> i64 { p.x + p.y }", destructure)? == [
         param_message("p", "Point", ["x", "y"]),
     ]);
@@ -345,7 +345,7 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
             destructure,
         )?.is_empty(),
     );
-    // A tuple cannot be taken apart by a struct pattern.
+    // A tuple cannot be destructured by a struct pattern.
     assert(lint_function_messages("fn f(p: Point) -> i64 { p._0 }", destructure)?.is_empty());
 
     // A receiver read through its fields is left as it is: the pattern would be written after the
@@ -358,7 +358,7 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
         "fn f(self: Point, n: i64) -> i64 { let Point { x, y } = self; x + y + n }",
         destructure,
     )? == [
-        ```parameter "self" is only taken apart by a destructuring `let` — destructure it in the signature instead: "self: Point \{ x, y \}" in place of "self: Point"```,
+        ```parameter "self" is only destructured by a `let` — destructure it in the signature instead: "self: Point \{ x, y \}" in place of "self: Point"```,
     ]);
     // Not the shape: the receiver is used again, or the fields are bound under other names.
     assert(
@@ -382,7 +382,7 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
         lint_function_messages("fn f(Point { x, y }) -> i64 { x + y }", destructure)?.is_empty(),
     );
 
-    // A `let` that opens the body and takes the parameter apart is the same pattern
+    // A `let` that opens the body and destructures the parameter is the same pattern
     // written one step late.
     assert(lint_function_messages(
         "fn f(p: Point) -> i64 { let Point { x, y } = p; x + y }",
@@ -415,7 +415,7 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
     );
 
     // ---- a `let` ----
-    // Only fields are read: take it apart in the pattern.
+    // Only fields are read: destructure it in the pattern.
     assert(lint_function_messages("fn f() -> i64 { let p = g(); p.a + p.b }", destructure)? == [
         binding_message("p", ["a", "b"], "<Type>"),
     ]);
@@ -470,9 +470,9 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
     assert(lint_function_messages("fn f() -> i64 { let p = h(q.a); p.a }", destructure)? == [
         binding_message("p", ["a"], "<Type>"),
     ]);
-    // A tuple cannot be taken apart by a struct pattern.
+    // A tuple cannot be destructured by a struct pattern.
     assert(lint_function_messages("fn f() -> i64 { let p = g(); p._0 }", destructure)?.is_empty());
-    // A value built on the same line is not taken apart.
+    // A value built on the same line is not destructured.
     assert(
         lint_function_messages(
             "fn f() -> i64 { let p = P { a: 1 }; p.a }",
@@ -506,7 +506,7 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
         "fn self_named() -> i64 { let col = make(); col.col + col.line }",
         destructure,
     )? == [binding_message("col", ["col", "line"], "<Type>")]);
-    // Taken apart by a `let` right under it: the same pattern, one `let` earlier.
+    // Destructured by a `let` right under it: the same pattern, one `let` earlier.
     assert(lint_function_messages(
         "fn f() -> i64 { let p = g(); let P { a, b } = p; a + b }",
         destructure,
@@ -529,7 +529,7 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
         "fn f(v: V) -> i64 { let Tag(1, xs) = v else { return 0; }; let [a, b] = xs else { return 0; }; a + b }",
         destructure,
     )? == [slot_opening_message("xs", "Tag(1, [a, b])")]);
-    // Used again, or not taken apart by an array, the name stays.
+    // Used again, or not destructured by an array, the name stays.
     assert(
         lint_function_messages(
             "fn f(v: V) -> i64 { let Two(xs) = v else { return 0; }; let [a, b] = xs else { return 0; }; a + b + xs.len() }",
@@ -575,7 +575,7 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
         destructure,
     )? == [slot_message("function", "Fn(<Type> { sig })")]);
 
-    // Taken apart by a `let` right under the slot: the type is named, because the
+    // Destructured by a `let` right under the slot: the type is named, because the
     // author wrote it.
     assert(lint_function_messages(
         "fn f(xs: V[]) -> i64 { for (let Fn(function) : xs) { let F { sig, body } = function; g(sig + body); } 0 }",
@@ -613,7 +613,7 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
             destructure,
         )?.is_empty(),
     );
-    // A pattern that is already nested takes the slot apart itself.
+    // A pattern that is already nested destructures the slot itself.
     assert(lint_function_messages("fn f(Fn(P { sig })) -> i64 { sig }", destructure)?.is_empty());
     assert(
         lint_function_messages(
@@ -629,7 +629,7 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
     );
 })
 
-# The way a name is taken apart: only its fields are read, or its one use is a
+# The way a name is destructured: only its fields are read, or its one use is a
 # destructuring `let` of it right under it, which names the struct, at `span`.
 variant Taken = Fields(str[]) | Opening(Span, str, str[])
 
@@ -644,8 +644,8 @@ variant Place =
     | Element
     | LambdaParameter(str?)
 
-# How `name` is taken apart in `scope`, when it is.
-fn taken_apart(
+# How `name` is destructured in `scope`, when it is.
+fn destructured(
     self: Expr,
     # The name asked about.
     name: str,
@@ -688,7 +688,7 @@ fn hits(self: Param, body: Expr, reads: Read[], is_receiver: bool) -> LintHit[] 
     // There is no right-hand side to discount here the way a `let` has one: a
     // parameter is bound before the body runs, so every read in the function is one
     // the pattern's names would have to live alongside.
-    let some(taken) = body.taken_apart(name, reads, none, some(struct_name)) else { return []; };
+    let some(taken) = body.destructured(name, reads, none, some(struct_name)) else { return []; };
     if (is_receiver) {
         // The receiver keeps its name, so the pattern is written after it. Only the pattern the
         // author already wrote is moved up: a receiver read through `self.field` stays as it is.
@@ -729,7 +729,7 @@ fn case_opening_hit(self: Param, name: str, body: Expr, is_receiver: bool) -> Li
         (rewritten, `{name}: {case_name}`)
     };
     some(lint_message(
-        `parameter "{name}" is only taken apart by a destructuring \`let\` — destructure it in the signature instead: "{new}" in place of "{old}"`,
+        `parameter "{name}" is only destructured by a \`let\` — destructure it in the signature instead: "{new}" in place of "{old}"`,
         span=value.span,
     ))
 }
@@ -755,7 +755,7 @@ fn binding_hit(
     // forms are not among them: this reads the program before they are lowered.
     if (name.contains("$")) { return none; };
 
-    // Taking apart a value built on the same line is not an improvement: the pattern
+    // Destructuring a value built on the same line is not an improvement: the pattern
     // restates the type name that literal just wrote and re-lists the fields it just
     // set.
     if (matches (value.kind) { Construct(..) }) { return none; };
@@ -764,7 +764,7 @@ fn binding_hit(
         some(Named(struct_name)) => some(struct_name),
         _ => none,
     };
-    let taken = inner.taken_apart(name, reads, some(value), written)?;
+    let taken = inner.destructured(name, reads, some(value), written)?;
     some(lint_message(advice(Bound(written), name, taken), span=value.span))
 }
 
@@ -772,11 +772,11 @@ fn binding_hit(
 fn loop_hit(name: str, body: Expr, reads: Read[]) -> LintHit? {
     // The parser's own temporaries are not the author's to rewrite, and `_` binds nothing.
     if (name == "_" || name.contains("$")) { return none; };
-    let taken = body.taken_apart(name, reads, none, none)?;
+    let taken = body.destructured(name, reads, none, none)?;
     some(lint_message(advice(Element, name, taken), span=body.span))
 }
 
-# The hit for a lambda's parameter, used in `body`: a plain name that is only taken apart. A
+# The hit for a lambda's parameter, used in `body`: a plain name that is only destructured. A
 # parameter that is already a pattern is the author's own.
 fn lambda_hit(self: LambdaParam, body: Expr, reads: Read[]) -> LintHit? {
     let Name(name) = self.binding.as_case::<Name>()?;
@@ -786,7 +786,7 @@ fn lambda_hit(self: LambdaParam, body: Expr, reads: Read[]) -> LintHit? {
         some(Named(struct_name)) => some(struct_name),
         _ => none,
     };
-    let taken = body.taken_apart(name, reads, none, written)?;
+    let taken = body.destructured(name, reads, none, written)?;
 
     // One field read off the parameter is a projection, `$field`, which says it more briefly than
     // a pattern does.
@@ -804,8 +804,8 @@ fn slot_hits(
     at: Span,
 ) -> LintHit[] {
     match (self) {
-        ByCase(case_name, names) => names.slots_taken_apart(some(case_name), scope, reads, at),
-        ByTuple(names) => names.slots_taken_apart(none, scope, reads, at),
+        ByCase(case_name, names) => names.slots_destructured(some(case_name), scope, reads, at),
+        ByTuple(names) => names.slots_destructured(none, scope, reads, at),
         Alias(_, inner) => inner.slot_hits(scope, reads, at),
         _ => [],
     }
@@ -853,7 +853,7 @@ fn opening_array(self: Expr, name: str) -> (Span, str)? {
 }
 
 # The hits for the `names` a case pattern (or a tuple's, with no `case_name`) binds.
-fn slots_taken_apart(
+fn slots_destructured(
     self: str[],
     case_name: str?,
     scope: Expr,
@@ -865,7 +865,7 @@ fn slots_taken_apart(
         // The parser's own temporaries are not the author's to rewrite, and `_` binds
         // nothing.
         if (name != "_" && !name.contains("$")) {
-            if (let some(taken) = scope.taken_apart(name, reads, none, none)) {
+            if (let some(taken) = scope.destructured(name, reads, none, none)) {
                 set found.push(lint_message(advice(Slot(case_name, self), name, taken), span=at));
             };
         };
@@ -879,7 +879,7 @@ fn advice(
     place: Place,
     # The binding or parameter.
     name: str,
-    # How it is taken apart.
+    # How it is destructured.
     taken: Taken,
 ) -> str {
     match (place) {
@@ -916,15 +916,15 @@ fn advice(
     }
 }
 
-# The pattern over `names`, with the slot `name` taken apart in place as `taken`.
+# The pattern over `names`, with the slot `name` destructured in place as `taken`.
 fn slot_pattern(
     # The case the pattern is of, if it is one.
     case_name: str?,
     # The names the pattern binds.
     names: str[],
-    # The slot that is taken apart in place.
+    # The slot that is destructured in place.
     name: str,
-    # The pattern it is taken apart as.
+    # The pattern it is destructured as.
     taken: str,
 ) -> str {
     let spelled = names.map(|n| if (n == name) { taken } else { n }).join(sep=", ");
@@ -942,7 +942,7 @@ fn param_message(name: str, struct_name: str, fields: str[]) -> str {
 # What is said of a parameter `name` that a `let` right under the signature takes
 # apart.
 fn param_opening_message(name: str, struct_name: str, fields: str[]) -> str {
-    `parameter "{name}" is only taken apart by a destructuring \`let\` — destructure it in the signature instead: "{struct_name} \{ {fields.join(sep=", ")} \}" in place of "{name}: {struct_name}"`
+    `parameter "{name}" is only destructured by a \`let\` — destructure it in the signature instead: "{struct_name} \{ {fields.join(sep=", ")} \}" in place of "{name}: {struct_name}"`
 }
 
 # What is said of a receiver `name` whose `fields` are the ones read.
@@ -950,10 +950,10 @@ fn receiver_message(name: str, struct_name: str, fields: str[]) -> str {
     `only the fields of the receiver "{name}" are read — destructure it instead: "{name}: {struct_name} \{ {fields.join(sep=", ")} \}" in place of "{name}: {struct_name}"`
 }
 
-# What is said of a receiver `name` that a `let` right under the signature takes apart: the pattern
+# What is said of a receiver `name` that a `let` right under the signature destructures: the pattern
 # follows the name, which is what keeps the function callable as `receiver.f(..)`.
 fn receiver_opening_message(name: str, struct_name: str, fields: str[]) -> str {
-    `parameter "{name}" is only taken apart by a destructuring \`let\` — destructure it in the signature instead: "{name}: {struct_name} \{ {fields.join(sep=", ")} \}" in place of "{name}: {struct_name}"`
+    `parameter "{name}" is only destructured by a \`let\` — destructure it in the signature instead: "{name}: {struct_name} \{ {fields.join(sep=", ")} \}" in place of "{name}: {struct_name}"`
 }
 
 # What is said of the binding `name`, whose `fields` are the ones read.
@@ -961,9 +961,9 @@ fn binding_message(name: str, fields: str[], ty: str) -> str {
     `only the fields of "{name}" are read — destructure the binding instead: "let {ty} \{ {fields.join(sep=", ")} \} = ..."`
 }
 
-# What is said of the binding `name` that a `let` right under it takes apart.
+# What is said of the binding `name` that a `let` right under it destructures.
 fn binding_opening_message(name: str, ty: str, fields: str[]) -> str {
-    `"{name}" is only taken apart by a destructuring \`let\` — destructure the binding instead: "let {ty} \{ {fields.join(sep=", ")} \} = ..."`
+    `"{name}" is only destructured by a \`let\` — destructure the binding instead: "let {ty} \{ {fields.join(sep=", ")} \} = ..."`
 }
 
 # What is said of a loop's element `name`, whose `fields` are the ones read.
@@ -971,9 +971,9 @@ fn element_message(name: str, ty: str, fields: str[]) -> str {
     `only the fields of "{name}" are read — destructure it in the loop instead: "for (let {ty} \{ {fields.join(sep=", ")} \} : ...)"`
 }
 
-# What is said of a loop's element `name` that a `let` opening the body takes apart.
+# What is said of a loop's element `name` that a `let` opening the body destructures.
 fn element_opening_message(name: str, ty: str, fields: str[]) -> str {
-    `"{name}" is only taken apart by a destructuring \`let\` — destructure it in the loop instead: "for (let {ty} \{ {fields.join(sep=", ")} \} : ...)"`
+    `"{name}" is only destructured by a \`let\` — destructure it in the loop instead: "for (let {ty} \{ {fields.join(sep=", ")} \} : ...)"`
 }
 
 # What is said of a lambda's parameter `name`, whose `fields` are the ones read.
@@ -981,9 +981,9 @@ fn lambda_message(name: str, ty: str, fields: str[]) -> str {
     `only the fields of "{name}" are read — destructure it in the lambda instead: "|{ty} \{ {fields.join(sep=", ")} \}| .."`
 }
 
-# What is said of a lambda's parameter `name` that a `let` opening the body takes apart.
+# What is said of a lambda's parameter `name` that a `let` opening the body destructures.
 fn lambda_opening_message(name: str, ty: str, fields: str[]) -> str {
-    `"{name}" is only taken apart by a destructuring \`let\` — destructure it in the lambda instead: "|{ty} \{ {fields.join(sep=", ")} \}| .."`
+    `"{name}" is only destructured by a \`let\` — destructure it in the lambda instead: "|{ty} \{ {fields.join(sep=", ")} \}| .."`
 }
 
 # What is said of the slot `name`, whose pattern would read `rewritten`.
@@ -991,9 +991,9 @@ fn slot_message(name: str, rewritten: str) -> str {
     `only the fields of "{name}" are read — destructure it in the pattern instead: "{rewritten}"`
 }
 
-# What is said of the slot `name` that a `let` right under the pattern takes apart.
+# What is said of the slot `name` that a `let` right under the pattern destructures.
 fn slot_opening_message(name: str, rewritten: str) -> str {
-    `"{name}" is only taken apart by a destructuring \`let\` — destructure it in the pattern instead: "{rewritten}"`
+    `"{name}" is only destructured by a \`let\` — destructure it in the pattern instead: "{rewritten}"`
 }
 
 # The span, struct and field names of a `let T { a, b } = <name>;` that opens `self`,

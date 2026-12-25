@@ -1,4 +1,4 @@
-# A `for` pattern takes apart each element, so looping over an array of arrays with a struct
+# A `for` pattern destructures each element, so looping over an array of arrays with a struct
 # pattern names the struct where the element is an array of them; the error describes the
 # pattern, not the temporary the compiler reads its fields off.
 

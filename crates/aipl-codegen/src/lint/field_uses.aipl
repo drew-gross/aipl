@@ -254,7 +254,7 @@ fn bases_outside(
 
 # Whether `self` is a tuple position (`t._0`).
 #
-# No struct pattern can take a tuple apart — there is no type name to write — and
+# No struct pattern can destructure a tuple — there is no type name to write — and
 # `let (a, b) = t;` has to name every position, where the lints see only the ones
 # that were read. So tuples are left alone rather than advised into a pattern
 # that would not compile.

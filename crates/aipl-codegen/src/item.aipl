@@ -474,7 +474,7 @@ pub variant Program = SuperProgram without WrittenFn throughout
 # sugar is gone.
 variant ParsedBody = Block(Expr) | Construct(FieldInit[], Span)
 
-# A parameter as written, before the destructuring form is taken apart.
+# A parameter as written, before its destructuring form is lowered.
 struct ParsedParam {
     # For `Point { x, y }`, the synthetic scrutinee the function's own lowering binds the fields
     # off.
@@ -684,7 +684,7 @@ pub fn own_names(self: Expr) -> #{str} {
             ..arm.pattern.ctor_names(),
             ..otherwise.pattern.ctor_names(),
         },
-        // A destructuring `let` or `for` names the struct or case it takes apart.
+        // A destructuring `let` or `for` names the struct or case it destructures.
         LetPattern(binding, ..) | ForPattern(binding, ..) => binding.destructure_names(),
         Num(..)
         | FloatLit(..)

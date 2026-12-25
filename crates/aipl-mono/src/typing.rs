@@ -844,7 +844,7 @@ pub(crate) fn span_map_signature(array_form: &Signature) -> Signature {
 }
 
 /// Which tuple pattern the loader read a temporary's slots for — what a value
-/// that is not a tuple was being taken apart by.
+/// that is not a tuple was being destructured by.
 #[derive(Clone, Copy)]
 pub(crate) enum TuplePattern {
     /// `let (a, b) = v;`
@@ -857,7 +857,7 @@ impl TuplePattern {
     pub(crate) fn not_a_tuple(self, ty: &str) -> String {
         match self {
             TuplePattern::Let => format!(
-                "cannot destructure {ty} as a tuple — a pattern like \"(a, b)\" takes apart a tuple value"
+                "cannot destructure {ty} as a tuple — a pattern like \"(a, b)\" destructures a tuple value"
             ),
             TuplePattern::For => format!(
                 "cannot destructure the elements of this loop as tuples — they are {ty}. \

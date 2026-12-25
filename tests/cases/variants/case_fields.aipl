@@ -1,6 +1,6 @@
 # A value known to be one case of a variant — a `Circle`, the `Shape` less every other case —
 # has that case's named payload slots as fields, as a struct has its own. `c.r` reads one, and
-# so a struct-style pattern naming the case takes the payload apart wherever a tuple-style one
+# so a struct-style pattern naming the case destructures the payload wherever a tuple-style one
 # does: a parameter, a `let`, a `for`, a lambda parameter.
 
 import { equal as ==, wrapping_add as +, wrapping_add_assign as += } from builtins;

@@ -1851,7 +1851,7 @@ fn let_stmt(self: W) -> WDoc!FmtError {
             .expect("=")?.w
             .let_tail(Text(`let {n.text}({ids.names.join(sep=", ")}) = `));
     };
-    // `let p: Point { x, y } = v;`: a name that is also taken apart.
+    // `let p: Point { x, y } = v;`: a name that is also destructured.
     if (n.w.peek_text() == ":" && n.w.pattern_follows_name()) {
         let pat = n.w.bump().w.pattern()?;
         return pat.w
@@ -1923,7 +1923,7 @@ fn let_tail(self: W, head: Doc) -> WDoc!FmtError {
             .let_stmt()
             .rendered(20)? == "let some(v) = o else {\n    return none;\n};\n",
     );
-    // A name that is also taken apart.
+    // A name that is also destructured.
     assert(
         walker_of("let  p : P { a , b }  =  v ;")?
             .let_stmt()
@@ -2158,7 +2158,7 @@ fn for_stmt(self: W) -> WDoc!FmtError {
 # One binder of a `for` header. A pattern with another pattern inside it goes
 # through `pattern`, as a `let`'s does; the rest are laid out by `binder_item`.
 fn for_binder(self: W) -> WDoc!FmtError {
-    // `p: Point { x } : xs`: a name that is also taken apart. A plain `x : f(y)` has the
+    // `p: Point { x } : xs`: a name that is also destructured. A plain `x : f(y)` has the
     // same first tokens, so the pattern has to be followed by the loop's own `:`.
     if (self.peek_text_n(1) == ":" && self.opens_pattern_at(3)) {
         let name = self.bump();
@@ -3068,7 +3068,7 @@ fn lambda_params(self: W, acc0: Doc[]) -> WDocs!FmtError {
     ok(WDocs { w, docs: acc })
 }
 
-# One lambda parameter: a name, `name: T`, or one that takes its argument apart —
+# One lambda parameter: a name, `name: T`, or one that destructures its argument —
 # `Point { x, y }`, `Wrap(inner)` or `(a, b)`.
 fn lambda_param(self: W) -> WDoc!FmtError {
     let n = self.bump();
@@ -3087,7 +3087,7 @@ fn lambda_param(self: W) -> WDoc!FmtError {
         let closed = slots.w.expect(")")?.w;
         return ok(WDoc { w: closed, doc: Concat([Text(n.text), flat_parens(slots.docs)]) });
     };
-    // `p: Point { x, y }` and `p: Wrap(inner)`: a name that is also taken apart.
+    // `p: Point { x, y }` and `p: Wrap(inner)`: a name that is also destructured.
     if (n.w.peek_text() == ":" && n.w.pattern_follows_name()) {
         let inner = n.w.bump().w.lambda_param()?;
         return ok(WDoc { w: inner.w, doc: Concat([Text(`{n.text}: `), inner.doc]) });
@@ -3102,7 +3102,7 @@ fn lambda_param(self: W) -> WDoc!FmtError {
 })
 
 # Whether the tokens after a `:` are a type name opening a pattern — `Point {` or
-# `Wrap(` — which is a name that is also taken apart, where a type annotation would
+# `Wrap(` — which is a name that is also destructured, where a type annotation would
 # not be followed by either.
 fn pattern_follows_name(self: W) -> bool { self.opens_pattern_at(2) }
 

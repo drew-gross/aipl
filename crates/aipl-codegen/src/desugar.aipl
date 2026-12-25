@@ -9,7 +9,7 @@
 # its names off a temporary, and nothing past it knows the surface form existed.
 #
 # Spans and the temporaries' names come from the value or iterable the pattern
-# takes apart, as they always have, so the tree this produces is the one the
+# destructures, as they always have, so the tree this produces is the one the
 # parser used to produce directly.
 
 import {
@@ -437,7 +437,7 @@ fn lowered_expr(self: Expr) -> CoreExpr {
             .show_expr() == "for (let i, __fpat$0 : xs) { let a = __fpat$0._0; let b = __fpat$0._1; a }",
     );
 
-    // A plain name is a binding that takes nothing apart: the `let` or loop itself.
+    // A plain name is a binding that destructures nothing: the `let` or loop itself.
     assert(
         expr(LetPattern(Name("a"), ident("v"), ident("a")))
             .lowered_expr()

@@ -1,5 +1,5 @@
 # A value known to be one case of a variant has its unnamed payload slots by position: `c.0` is
-# the first slot, so a case with unnamed slots can be read without taking it apart. `$0` reads it
+# the first slot, so a case with unnamed slots can be read without destructuring it. `$0` reads it
 # off every element of an array of them, as `$r` reads a named slot. A named slot is read by its
 # name and only by it (see `err_case_field_index_of_named`).
 

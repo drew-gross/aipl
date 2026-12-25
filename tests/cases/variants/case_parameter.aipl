@@ -1,7 +1,7 @@
 # A function generic over one case of a declared variant, `<A: arm of Shape>`, takes its case as a
 # type argument, `f::<Circle>(..)` or `xs.f::<Circle>()`, as `as_case` and `collect_arms` do. A
 # generic struct holding `A` as its argument (`Tagged<A>[]`) is the struct of that one case, so
-# its kind is taken apart without the others.
+# its kind is destructured without the others.
 
 import { as_case, equal as == } from builtins;
 import { collect_some, is_empty, len, map } from lists;
@@ -21,7 +21,7 @@ pub fn of_kind<A: arm of Shape>(self: Tagged<Shape>[]) -> Tagged<A>[] {
     assert(items.of_kind::<Circle>().len() == 2);
     assert(items.of_kind::<Dot>().len() == 1);
     assert(of_kind::<Square>(items).is_empty());
-    // The element is a `Tagged<Circle>`: its kind is taken apart as the one case.
+    // The element is a `Tagged<Circle>`: its kind is destructured as the one case.
     let Tagged { kind, label } = items.of_kind::<Circle>()[0]?;
     let Circle(r) = kind;
     assert(r == 1);

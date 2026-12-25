@@ -5,7 +5,7 @@
 //!
 //! The scrutinee is bound to a temporary once and the tree reads it through further temporaries,
 //! one per payload slot or tuple field it looks at, so no sub-value is computed twice. A tuple
-//! literal scrutinee every arm takes apart is matched element by element and never becomes a
+//! literal scrutinee every arm destructures is matched element by element and never becomes a
 //! struct.
 //!
 //! The tree is Maranget's: the first column the first row constrains is tested, the matrix is
@@ -47,7 +47,7 @@ pub(crate) fn is_nested<T: TyRepr>(pattern: &TPattern<T>) -> bool {
     )
 }
 
-/// Whether every arm takes a tuple scrutinee of `arity` apart, so the tuple need never exist.
+/// Whether every arm destructures a tuple scrutinee of `arity`, so the tuple need never exist.
 pub(crate) fn matches_elementwise<T: TyRepr>(arms: &[TMatchArm<T>], arity: usize) -> bool {
     arms.iter().all(|a| {
         matches!(&a.pattern, TPattern::Tuple(ps) if ps.len() == arity)
@@ -436,7 +436,7 @@ fn binders(pattern: &Pattern, out: &mut Vec<String>) {
 
 impl Mono<'_> {
     /// Whether a `match` is compiled to a decision tree: an arm uses a nested pattern, or the
-    /// scrutinee is a tuple literal every arm takes apart.
+    /// scrutinee is a tuple literal every arm destructures.
     pub(crate) fn is_nested_match(
         scrutinee: &TExpr<ConcreteType>,
         arms: &[TMatchArm<ConcreteType>],

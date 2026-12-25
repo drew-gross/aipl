@@ -1,5 +1,5 @@
 # A parameter written `Tagged<Circle>` holds a `Tagged` whose kind is known to be a `Circle`,
-# so its kind is taken apart as that one case. A value of that type is what a function with a
+# so its kind is destructured as that one case. A value of that type is what a function with a
 # `Case<T>` parameter returns (`of_kind::<Circle>()`), and it goes wherever a `Tagged<Shape>` does.
 
 import { case_of, equal as == } from builtins;

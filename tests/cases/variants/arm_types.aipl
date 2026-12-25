@@ -57,7 +57,7 @@ test({
         let shapes = [Circle(1), Square(2), Dot, Circle(3), Rect(4, 5)];
         let found = circles(shapes);
 
-        // `let` takes a value that can only be the case apart.
+        // `let` destructures a value that can only be the case.
         mut total = 0;
         for (let Circle(r) : found) {
             set total += r;

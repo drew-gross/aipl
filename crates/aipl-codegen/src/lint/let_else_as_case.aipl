@@ -4,7 +4,7 @@
 #         return none;
 #     };
 #
-# — a variant value taken apart, with `none` as the answer when it is another case. That
+# — a variant value destructured, with `none` as the answer when it is another case. That
 # is `let Field(base, field) = x.as_case::<Field>()?;`, which says the same without the
 # block. (A hand-written `if (let K(..) = x) { rest } else { return none; }` lowers to
 # the same tree and is the same program.)
@@ -31,7 +31,7 @@ import { receiver_text } from "./option_match.aipl";
 import { is_empty } from lists;
 
 # The hit for the `let .. else { return none; }` `self`, a tail match of the function, when it
-# takes a variant value apart.
+# destructures a variant value.
 pub fn let_else_as_case(self: Expr) -> LintHit? {
     let IfLet(MatchArm { pattern }, scrutinee, otherwise) = self.kind.as_case::<IfLet>()?;
     let pattern = pattern.case_pattern()?;
@@ -46,7 +46,7 @@ pub fn let_else_as_case(self: Expr) -> LintHit? {
         leave.span,
     ))
 }.test({
-    // The value taken apart, with the payload bound by the `let`, and the hit on the
+    // The value destructured, with the payload bound by the `let`, and the hit on the
     // `return`.
     assert(lint_with_unfilled(
         "fn f(x: Expr) -> i64? { let Field(base, field) = x else { return none; }; some(base) }",
@@ -176,7 +176,7 @@ pub fn let_else_as_case(self: Expr) -> LintHit? {
     assert(lint_with_unfilled("fn show(o: i64?) -> str { `{o}` }", "let_else_as_case")?.is_empty());
 
     // Shapes the lint flags, and what it says of them.
-    // A payload the `let` takes apart.
+    // A payload the `let` destructures.
     assert(lint_with_unfilled(
         """
             fn radius(s: Shape) -> i64? {

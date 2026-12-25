@@ -1,4 +1,4 @@
-# `for (let T { a, b } : xs)` takes each element apart the way `let T { a, b } = e;`
+# `for (let T { a, b } : xs)` destructures each element the way `let T { a, b } = e;`
 # does (`destructure.aipl`), and everything that form takes this one takes: only
 # the fields that are read need naming, a field can be bound under another name
 # with `as` (`destructure_rename.aipl`), and a generic struct destructures too.

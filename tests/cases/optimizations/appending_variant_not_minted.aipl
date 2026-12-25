@@ -1,5 +1,5 @@
 # When an appending variant is *not* worth minting. A variant the folder cannot
-# take apart is strictly worse than the call it replaced — the same array, built
+# destructure is strictly worse than the call it replaced — the same array, built
 # and then copied into the receiver, now behind one more call and one more
 # function in the binary — so each of these keeps its call.
 #

@@ -1,4 +1,4 @@
-# A lambda parameter may take its argument apart in place of naming it, with the
+# A lambda parameter may destructure its argument in place of naming it, with the
 # same patterns a function's parameter or a `let` takes: a struct, a case, a tuple.
 # The names are bound at the top of the body, so they read like any other.
 

@@ -105,7 +105,7 @@ pub fn format_source(src: str, width: u64) -> str!FmtError {
         "fn f() -> str { `\"\\n\\t` }\n",
     ));
 
-    // A lambda parameter may take its argument apart, as a function's may.
+    // A lambda parameter may destructure its argument, as a function's may.
     assert(format_source(
         "fn f() { xs.map( |P  { x , y  as b }, ( a , b ), W( c ) , d : i64| a ) ; }",
         100,

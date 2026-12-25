@@ -1,11 +1,11 @@
-# A tuple pattern takes apart a tuple. Given any other value, the error is about
+# A tuple pattern destructures a tuple. Given any other value, the error is about
 # the pattern, not about a field read on a binding that was never written.
 
 fn subject() {
     let (a, b) = 5;
 }
 --- check --compile ---
-error: cannot destructure i64 as a tuple — a pattern like "(a, b)" takes apart a tuple value
+error: cannot destructure i64 as a tuple — a pattern like "(a, b)" destructures a tuple value
  --> ./tests/cases/tuples/err_destructure_non_tuple.aipl:5:18
   |
 5 |     let (a, b) = 5;

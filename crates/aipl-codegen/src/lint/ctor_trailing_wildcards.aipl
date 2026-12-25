@@ -102,8 +102,8 @@ pub fn ctor_trailing_wildcards(Function { sig, body }) -> LintHit[] {
     );
 })
 
-# The patterns a binding takes apart: a case's slots, or any other pattern, and whatever an alias
-# takes apart.
+# The patterns a binding destructures: a case's slots, or any other pattern, and whatever an alias
+# destructures.
 fn patterns(self: Binding) -> Pat[] {
     match (self) {
         ByCase(case_name, names) => [Ctor(case_name, bindings=names)],

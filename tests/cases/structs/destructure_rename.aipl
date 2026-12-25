@@ -4,7 +4,7 @@
 # both would bind `x`, and the second would shadow the first.
 #
 # Renamed and plain fields mix freely, the fields not named are not read, and the
-# same pattern works in all three places a struct is taken apart: `let`, `mut`,
+# same pattern works in all three places a struct is destructured: `let`, `mut`,
 # and a parameter.
 
 import {
@@ -23,7 +23,7 @@ struct Named { id: i64, label: str }
 
 fn origin() -> Point { x: 1, y: 2 }
 
-// Two points taken apart in the same scope, which a plain pattern cannot do.
+// Two points destructured in the same scope, which a plain pattern cannot do.
 fn manhattan(Point { x as ax, y as ay }, Point { x as bx, y as by }) -> i64 {
     let dx = if (ax < bx) { bx - ax } else { ax - bx };
     let dy = if (ay < by) { by - ay } else { ay - by };

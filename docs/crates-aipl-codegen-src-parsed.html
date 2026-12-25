@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-codegen/src/parsed.aipl</code></h1>
 
-      <div class="module-doc"><p>The shapes that exist only between a production and the fold that consumes it: a keyword statement before the rest of its block is in scope, a function body before its return type is, a parameter before its destructuring is taken apart, and a <code>.test</code> attribute. None is a node of the AST proper. One of the files the AST is declared across; see <code>ast.aipl</code>.</p></div>
+      <div class="module-doc"><p>The shapes that exist only between a production and the fold that consumes it: a keyword statement before the rest of its block is in scope, a function body before its return type is, a parameter before its destructuring is destructured, and a <code>.test</code> attribute. None is a node of the AST proper. One of the files the AST is declared across; see <code>ast.aipl</code>.</p></div>
 
 
 
@@ -68,7 +68,7 @@
 
             <li id="item-ForDestructure"><code>ForDestructure(binding: Binding, index: str?, iterable: Expr, body: Expr, span: Span, written: WrittenNames)</code>
 
-              <div class="doc"><p>A loop that takes each element apart with a pattern, as written; <code>span</code> runs from the iterable through the body.</p></div>
+              <div class="doc"><p>A loop that destructures each element with a pattern, as written; <code>span</code> runs from the iterable through the body.</p></div>
 
 
             </li>

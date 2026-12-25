@@ -1,4 +1,4 @@
-# A case whose payload is unnamed has no field to read: it is taken apart by position.
+# A case whose payload is unnamed has no field to read: it is destructured by position.
 
 variant Shape = Circle(i64) | Square(i64)
 

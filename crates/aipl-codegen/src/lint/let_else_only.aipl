@@ -4,7 +4,7 @@
 #         return none;
 #     };
 #
-# — an array taken apart for its one element, with `none` as the answer when it holds none or
+# — an array destructured for its one element, with `none` as the answer when it holds none or
 # several. That is `let binder = bindings.only()?;`, which says the same without the block. (A
 # hand-written `if (let [binder] = bindings) { rest } else { return none; }` lowers to the same
 # tree and is the same program.)
@@ -79,7 +79,7 @@ pub fn let_else_only(self: Expr) -> LintHit? {
         """this `else` only gives up with none — write "let x = xs.only()?;" and drop the block""",
     ]);
 
-    // The value taken apart is quoted as it was written, where a method can follow it.
+    // The value destructured is quoted as it was written, where a method can follow it.
     assert(lint_with_unfilled(
         "fn f(p: P) -> i64? { let [x] = p.xs else { return none; }; some(x) }",
         "let_else_only",

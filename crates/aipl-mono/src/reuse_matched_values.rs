@@ -1,4 +1,4 @@
-//! A `match` arm that rebuilds the value it just took apart: `Term(k) => Term(k)`.
+//! A `match` arm that rebuilds the value it just destructured: `Term(k) => Term(k)`.
 //!
 //! Variants are values, so a case rebuilt from exactly the payloads it was
 //! matched with *is* the scrutinee. Building it again allocates a block (a boxed

@@ -3840,7 +3840,7 @@ fn lower_program(
         // Push each `?`, each `match` on an optional/result/variant, and each
         // field access on a struct into the constructor-ending branches under
         // it, so an inlined `value_or_err`/`value_or`/`map_ok`/… — or a small
-        // function that builds what its caller immediately takes apart —
+        // function that builds what its caller immediately destructures —
         // hands its payload straight out instead of building a value the
         // eliminator undoes; and turn `x == some(e)` (any constructor, either
         // side) into a `match` that asks the tag instead of building the value

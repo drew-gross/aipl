@@ -8,7 +8,7 @@
 # *without every other case* — `Circle?`, the one case's own type — exactly as `collect_arms`
 # types its array. The value is the same either way, so the refinement costs nothing at run
 # time, and `if (let some(c) = shape.as_case::<Circle>())` hands back something a
-# `let Circle(r) = c;` takes apart with no `match`.
+# `let Circle(r) = c;` destructures with no `match`.
 #
 # The shorthand for `match (x) { Circle(..) => some(x), _ => none }`, which the
 # `match_case_as_case` lint asks for.

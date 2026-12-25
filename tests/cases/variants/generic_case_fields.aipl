@@ -1,5 +1,5 @@
 # The fields of a known case work for a case of a generic variant too: `Has<i64>` is `Opt<i64>`
-# less `Nothing`, so `h.value` is an `i64` and `Has { value }` takes it apart. Written without
+# less `Nothing`, so `h.value` is an `i64` and `Has { value }` destructures it. Written without
 # its argument, as the pattern is, the case takes them from the value.
 
 import { equal as ==, wrapping_add as +, wrapping_add_assign as += } from builtins;

@@ -1,4 +1,4 @@
-# A dict lookup that is taken apart on the spot (`match`, `?`, `value_or`, `is_some_and`,
+# A dict lookup that is destructured on the spot (`match`, `?`, `value_or`, `is_some_and`,
 # `== some(..)`) is one test of whether the key is bound and, where it is, a read of the
 # value: the optional `get` would build is never built. A lookup whose dict is a temporary
 # keeps building it, since the address it would test is gone with the temporary.
@@ -92,7 +92,7 @@ fn count_or_zero(counts: #{str: u64}, key: str) -> u64 { counts.get(key).value_o
     assert(count_or_zero(#{"a": 7}, "b") == 0);
 }).benchmark({
     let counts: #{str: u64} = #{"a": 7};
-    // Found or not, one test of the address and a select: no optional is built to be taken apart.
+    // Found or not, one test of the address and a select: no optional is built to be destructured.
     assert(measure("hit", "a", |key| count_or_zero(counts, key)) == Measurement {
         allocations: 0,
         bytes_allocated: 0,

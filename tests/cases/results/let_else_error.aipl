@@ -1,4 +1,4 @@
-# `let ok(x) = y else (err(e)) { .. };`: the `else` takes the error apart.
+# `let ok(x) = y else (err(e)) { .. };`: the `else` destructures the error.
 
 import { equal as ==, to_str, wrapping_add as +, wrapping_add_assign as += } from builtins;
 import { push } from lists;

@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-codegen/src/desugar.aipl</code></h1>
 
-      <div class="module-doc"><p>Lowering the destructuring forms, after the lints have read them.</p><p><code>let T { x, y } = v;</code>, <code>let (a, b) = v;</code>, <code>let Case(a) = v;</code>, the same in a <code>for</code> header, and a pattern in a parameter are kept as written when a file is parsed (<code>LetPattern</code>, <code>ForPattern</code>, <code>Param::pattern</code>). The lints that run next see what the author wrote, not the temporaries the lowering would bind, so none of them has to recognise a name the compiler made. This is the pass that does the binding: each form becomes the <code>let</code>s and one-arm <code>match</code>es that bind its names off a temporary, and nothing past it knows the surface form existed.</p><p>Spans and the temporaries' names come from the value or iterable the pattern takes apart, as they always have, so the tree this produces is the one the parser used to produce directly.</p></div>
+      <div class="module-doc"><p>Lowering the destructuring forms, after the lints have read them.</p><p><code>let T { x, y } = v;</code>, <code>let (a, b) = v;</code>, <code>let Case(a) = v;</code>, the same in a <code>for</code> header, and a pattern in a parameter are kept as written when a file is parsed (<code>LetPattern</code>, <code>ForPattern</code>, <code>Param::pattern</code>). The lints that run next see what the author wrote, not the temporaries the lowering would bind, so none of them has to recognise a name the compiler made. This is the pass that does the binding: each form becomes the <code>let</code>s and one-arm <code>match</code>es that bind its names off a temporary, and nothing past it knows the surface form existed.</p><p>Spans and the temporaries' names come from the value or iterable the pattern destructures, as they always have, so the tree this produces is the one the parser used to produce directly.</p></div>
 
 
 
@@ -199,7 +199,7 @@
             <a class="anchor" href="#item-core_with_kind">core_with_kind</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn core_with_kind(__spat$17822: Expr, kind: CoreKind) -&#62; CoreExpr</code></pre>
+          <pre class="signature"><code>fn core_with_kind(__spat$17824: Expr, kind: CoreKind) -&#62; CoreExpr</code></pre>
 
           <div class="doc"><p><code>base</code> with another kind: its spans and source stay.</p></div>
 
@@ -701,7 +701,7 @@
             <a class="anchor" href="#item-bind_one_param">bind_one_param</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn bind_one_param(__spat$38820: Param, body: Expr) -&#62; Expr</code></pre>
+          <pre class="signature"><code>fn bind_one_param(__spat$38822: Param, body: Expr) -&#62; Expr</code></pre>
 
           <div class="doc"><p>A destructured parameter's bindings in front of <code>body</code>: the case's payload, or the struct's fields, read off the parameter itself. Folded from the right by the caller so they come out in source order.</p></div>
 
