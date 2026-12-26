@@ -620,6 +620,7 @@ grammar:
   can `semicolon` 2nd arm be a plain refuse as long it's only used in last position in a OneOf? Maybe an Expect() can be an implicit Refuse for situations like this?
 
 utilities:
+  fn duplicates() should return a set that defaults to insertion order (once we have insertion order) but is user-specified
   oxford_join with "or" final sep
   drop_prefix (and suffix) (with lint) that takes off the prefix/suffix if present, and returns self if not
   split_when that iterates and splits when a predicate becomes false

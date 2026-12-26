@@ -1,27 +1,29 @@
 # No lint steers the longhand: a loop that collects what was seen before has too many spellings
 # for a shape that could be advised precisely.
 
-import { equal, equal as == } from builtins;
+import { equal, equal as ==, logical_not as ! } from builtins;
 import { any, is_empty, push } from lists;
 
-# The repeats in `self`: each element equal to an earlier one, in the order they appear, so the
-# first of each kind is not among them. Elements are compared with `==`, so a type that has none (a
-# float) is refused.
+# The elements of `self` that appear more than once, each listed once, in the order its first repeat
+# appears. Elements are compared with `==`, so a type that has none (a float) is refused.
 pub fn duplicates<T: any>(self: T[]) -> T[] {
     mut seen: T[] = [];
     mut found: T[] = [];
     for (let x : self) {
         if (seen$equal(x).any()) {
-            set found.push(x);
+            if (!found$equal(x).any()) { set found.push(x); };
         } else {
             set seen.push(x);
         };
     }
     found
 }.test({
-    // Every element after the first of its kind, in order.
-    assert([1, 2, 1, 3, 2, 1].duplicates() == [1, 2, 1]);
-    assert(["a", "b", "a", "a"].duplicates() == ["a", "a"]);
+    // Each repeated element once, however many times it repeats.
+    assert([1, 2, 1, 3, 2, 1].duplicates() == [1, 2]);
+    assert(["a", "b", "a", "a"].duplicates() == ["a"]);
+
+    // In the order the first repeat appears, which is not the order the elements first appear.
+    assert([1, 2, 2, 1].duplicates() == [2, 1]);
 
     // Nothing, one thing, and nothing repeated.
     assert([].duplicates().is_empty());

@@ -275,7 +275,7 @@ fn check_projection(name: str) -> str!str {
         );
     };
     // Every flag written more than once is named, in the order it first repeats.
-    let repeated = flags.duplicates().distinct();
+    let repeated = flags.duplicates();
     if (repeated.is_nonempty()) {
         return err(`{repeated.quoted_list()} given twice in "--- {name} ---"`);
     };
