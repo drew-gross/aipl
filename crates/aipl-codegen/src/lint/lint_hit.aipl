@@ -13,7 +13,6 @@ import {
     logical_not as !,
     logical_or as ||,
     not_equal as !=,
-    quoted,
     value_or,
 } from builtins;
 import {
@@ -77,6 +76,8 @@ import {
     join,
     len,
     map,
+    oxford_join,
+    quoted_list,
     zip,
 } from lists;
 import { has } from sets;
@@ -279,7 +280,7 @@ pub fn filled_with(self: LintHit, spell: (BuiltinTag, bool) -> Spelling?) -> Fil
     let requests = spellings$request.collect_some().distinct();
     let libraries = requests$library.distinct();
     let hint = if (requests.is_nonempty()) {
-        `, importing {libraries.map(|library| `{requests.filter(|request| request.library == library)$item.quoted_list()} from {library}`).join(sep=", ", final_sep=" and ", only_sep=" and ")}`
+        `, importing {libraries.map(|library| `{requests.filter(|request| request.library == library)$item.quoted_list(with='`')} from {library}`).oxford_join()}`
     } else {
         ""
     };
@@ -831,15 +832,6 @@ pub fn shown(self: LintHit[]) -> str[] {
     })
 }.test({
     assert([unfilled(Len, "use ", "()", 1..2)].shown() == ["use len()"]);
-})
-
-# `self` as backquoted names, read as a sentence: `a`, `a` and `b`, or `a`, `b` and `c`.
-fn quoted_list(self: str[]) -> str {
-    self$quoted(with='`').join(sep=", ", final_sep=" and ", only_sep=" and ")
-}.test({
-    assert(["a"].quoted_list() == "`a`");
-    assert(["a", "b"].quoted_list() == "`a` and `b`");
-    assert(["a", "b", "c"].quoted_list() == "`a`, `b` and `c`");
 })
 
 # At least one capital letter, and no lowercase one: how a top-level constant is named.

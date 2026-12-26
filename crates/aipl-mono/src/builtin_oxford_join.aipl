@@ -1,0 +1,28 @@
+# The AIPL implementation of the `oxford_join` builtin. The loader names this function by the
+# canonical name `__builtin_oxford_join` (see `aipl_syntax::aipl_builtins`), so a user's
+# `names.oxford_join()` resolves through the ordinary machinery — the in-file name is only for
+# this file's own tests, which read exactly like user code.
+#
+# No lint steers the longhand here: `join(sep=", ", final_sep=" and ", only_sep=" and ")` writes
+# no comma before the `and`, so the rewrite changes the text it makes, and a lint that advises a
+# change of wording is not one that can be applied without a decision.
+
+import { equal as == } from builtins;
+import { join } from lists;
+
+# `self` read as an English list, with the comma before the last `and` (the Oxford comma): `a`,
+# `a and b`, and `a, b, and c`. Nothing joins to the empty string. Callable as a method.
+pub fn oxford_join(self: str[]) -> str {
+    self.join(sep=", ", final_sep=", and ", only_sep=" and ")
+}.test({
+    // Three or more get the comma before `and`.
+    assert(["a", "b", "c"].oxford_join() == "a, b, and c");
+    assert(["a", "b", "c", "d"].oxford_join() == "a, b, c, and d");
+    // Two are joined by `and` alone.
+    assert(["a", "b"].oxford_join() == "a and b");
+    // One is itself, and none is nothing.
+    assert(["a"].oxford_join() == "a");
+    assert([""][..0].oxford_join() == "");
+    // The free-call form is the same call.
+    assert(oxford_join(["x", "y"]) == "x and y");
+})

@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">301 files, 3069 items.</p>
+      <p class="summary">303 files, 3074 items.</p>
 
       <section class="guide">
         <h2>Guide</h2>
@@ -254,7 +254,7 @@
           <p class="file-summary">Every importable builtin: which tag it is, where its signature and documentation come from, what else its source exports, and the library an import takes it from.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-builtin_table.html#private">122 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-builtin_table.html#private">124 private</a></span>
 
 
           <ul class="items">
@@ -3124,7 +3124,7 @@
           <p class="file-summary">What a lint reports: the message, and the span the caret goes under. The Rust side rebuilds each as an <code>aipl_syntax::Error</code>.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-lint-lint_hit.html#private">9 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-lint-lint_hit.html#private">8 private</a></span>
 
 
           <ul class="items">
@@ -7220,6 +7220,24 @@
         </li>
 
         <li>
+          <a class="file" href="crates-aipl-mono-src-builtin_oxford_join.html">crates/aipl-mono/src/builtin_oxford_join.aipl</a>
+
+          <p class="file-summary">The AIPL implementation of the <code>oxford_join</code> builtin. The loader names this function by the canonical name <code>__builtin_oxford_join</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>names.oxford_join()</code> resolves through the ordinary machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_oxford_join.html#item-oxford_join"><code>oxford_join</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
           <a class="file" href="crates-aipl-mono-src-builtin_pad.html">crates/aipl-mono/src/builtin_pad.aipl</a>
 
           <p class="file-summary">The AIPL implementation of the <code>pad</code> builtin. The loader names this function by the canonical name <code>__builtin_pad</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>text.pad(10)</code> resolves through the ordinary machinery — the in-file name is only for this file's own tests, which read exactly like user code. The file also defines <code>Direction</code> and its cases, which a program imports from builtins beside <code>pad</code>.</p>
@@ -7373,6 +7391,24 @@
 
             <li>
               <a href="crates-aipl-mono-src-builtin_quoted.html#item-quoted"><code>quoted</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-mono-src-builtin_quoted_list.html">crates/aipl-mono/src/builtin_quoted_list.aipl</a>
+
+          <p class="file-summary">The AIPL implementation of the <code>quoted_list</code> builtin. The loader names this function by the canonical name <code>__builtin_quoted_list</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>names.quoted_list()</code> resolves through the ordinary machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_quoted_list.html#item-quoted_list"><code>quoted_list</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 

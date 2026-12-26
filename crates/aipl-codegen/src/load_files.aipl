@@ -116,6 +116,7 @@ import {
     last,
     len,
     map,
+    oxford_join,
     partition_arms,
     push,
     reverse,
@@ -453,7 +454,7 @@ pub fn load_files(
     for (let colliding : files.gather_duplicates(|file| { file.id })) {
         let names = colliding$path;
         set errors.push(Diagnostic {
-            message: `{names.join(sep=", ", final_sep=" and ")} make the same file id, which names what each defines: rename all but one`,
+            message: `{names.oxford_join()} make the same file id, which names what each defines: rename all but one`,
             span: none,
             file: none,
         });

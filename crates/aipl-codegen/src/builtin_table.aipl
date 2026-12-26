@@ -250,7 +250,9 @@ pub variant BuiltinTag =
     | Duplicates
     | GatherDuplicates
     | Pad
+    | OxfordJoin
     | Quoted
+    | QuotedList
     | Tabulate
     | ToFixed
     | Equal
@@ -704,7 +706,11 @@ embed PAD_SOURCE: str from "../../aipl-mono/src/builtin_pad.aipl";
 
 embed PARSE_JSON_SOURCE: str from "../../aipl-mono/src/builtin_parse_json.aipl";
 
+embed OXFORD_JOIN_SOURCE: str from "../../aipl-mono/src/builtin_oxford_join.aipl";
+
 embed QUOTED_SOURCE: str from "../../aipl-mono/src/builtin_quoted.aipl";
+
+embed QUOTED_LIST_SOURCE: str from "../../aipl-mono/src/builtin_quoted_list.aipl";
 
 embed RANGE_SOURCE: str from "../../aipl-mono/src/builtin_range.aipl";
 
@@ -1786,10 +1792,22 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         source: some(PAD_SOURCE),
         exports: ["Direction", "Left", "Right"],
     },
+    OxfordJoin: BuiltinEntry {
+        import_name: "oxford_join",
+        library: ListsLibrary,
+        definition: Written("builtin_oxford_join.aipl"),
+        source: some(OXFORD_JOIN_SOURCE),
+    },
     Quoted: BuiltinEntry {
         import_name: "quoted",
         definition: Written("builtin_quoted.aipl"),
         source: some(QUOTED_SOURCE),
+    },
+    QuotedList: BuiltinEntry {
+        import_name: "quoted_list",
+        library: ListsLibrary,
+        definition: Written("builtin_quoted_list.aipl"),
+        source: some(QUOTED_LIST_SOURCE),
     },
     Tabulate: BuiltinEntry {
         import_name: "tabulate",

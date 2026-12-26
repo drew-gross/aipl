@@ -10,7 +10,6 @@ import {
     logical_and as &&,
     logical_or as ||,
     not_equal as !=,
-    quoted,
     trim,
     value_or,
     value_or_err,
@@ -31,6 +30,7 @@ import {
     len,
     map,
     push,
+    quoted_list,
     starts_with,
 } from lists;
 import { difference, to_set } from sets;
@@ -158,7 +158,7 @@ pub fn parse_spec(src: str) -> Spec!str {
         `unknown flags "--zoom" and "--run"`,
     )));
     assert(parse_spec("x\n--- check --c --a --b ---\n").is_err_and(|m| m.contains(
-        `unknown flags "--c", "--a" and "--b"`,
+        `unknown flags "--c", "--a", and "--b"`,
     )));
     assert(parse_spec("x\n--- check --run --run ---\n").is_err_and(|m| m.contains(
         `unknown flag "--run" in`,
@@ -297,7 +297,7 @@ fn check_projection(name: str) -> str!str {
     let unknown = flags.difference::<str[]>(CHECK_PARTS).distinct();
     if (unknown.is_nonempty()) {
         let noun = if (unknown.len() == 1) { "flag" } else { "flags" };
-        let named = unknown$quoted().join(sep=", ", final_sep=" and ", only_sep=" and ");
+        let named = unknown.quoted_list();
         return err(
             `unknown {noun} {named} in "--- {name} ---": a check section names the parts of \`aipl check\` it pins, {CHECK_PARTS.join(sep=", ")}`,
         );

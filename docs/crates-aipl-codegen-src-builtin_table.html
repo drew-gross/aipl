@@ -1075,7 +1075,17 @@
 
             </li>
 
+            <li id="item-OxfordJoin"><code>OxfordJoin</code>
+
+
+            </li>
+
             <li id="item-Quoted"><code>Quoted</code>
+
+
+            </li>
+
+            <li id="item-QuotedList"><code>QuotedList</code>
 
 
             </li>
@@ -2801,10 +2811,22 @@
         source: some(PAD_SOURCE),
         exports: [&#34;Direction&#34;, &#34;Left&#34;, &#34;Right&#34;],
     },
+    OxfordJoin: BuiltinEntry {
+        import_name: &#34;oxford_join&#34;,
+        library: ListsLibrary,
+        definition: Written(&#34;builtin_oxford_join.aipl&#34;),
+        source: some(OXFORD_JOIN_SOURCE),
+    },
     Quoted: BuiltinEntry {
         import_name: &#34;quoted&#34;,
         definition: Written(&#34;builtin_quoted.aipl&#34;),
         source: some(QUOTED_SOURCE),
+    },
+    QuotedList: BuiltinEntry {
+        import_name: &#34;quoted_list&#34;,
+        library: ListsLibrary,
+        definition: Written(&#34;builtin_quoted_list.aipl&#34;),
+        source: some(QUOTED_LIST_SOURCE),
     },
     Tabulate: BuiltinEntry {
         import_name: &#34;tabulate&#34;,
@@ -4095,12 +4117,42 @@
 
 
 
+        <section class="item" id="item-OXFORD_JOIN_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-OXFORD_JOIN_SOURCE">OXFORD_JOIN_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let OXFORD_JOIN_SOURCE: str = &#34;../../aipl-mono/src/builtin_oxford_join.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-QUOTED_SOURCE">
           <h3>
             <a class="anchor" href="#item-QUOTED_SOURCE">QUOTED_SOURCE</a>
             <span class="kind kind-const">let</span>
           </h3>
           <pre class="signature"><code>let QUOTED_SOURCE: str = &#34;../../aipl-mono/src/builtin_quoted.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-QUOTED_LIST_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-QUOTED_LIST_SOURCE">QUOTED_LIST_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let QUOTED_LIST_SOURCE: str = &#34;../../aipl-mono/src/builtin_quoted_list.aipl&#34;</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 

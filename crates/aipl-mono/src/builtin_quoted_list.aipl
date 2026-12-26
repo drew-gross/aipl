@@ -1,0 +1,29 @@
+# The AIPL implementation of the `quoted_list` builtin. The loader names this function by the
+# canonical name `__builtin_quoted_list` (see `aipl_syntax::aipl_builtins`), so a user's
+# `names.quoted_list()` resolves through the ordinary machinery — the in-file name is only for
+# this file's own tests, which read exactly like user code.
+#
+# It is `names$quoted().oxford_join()`: each name quoted, then read as a list. A message that names
+# several things (the flags a command did not know, the imports a file lacks) is written with it.
+
+import { equal as ==, quoted } from builtins;
+import { oxford_join } from lists;
+
+# The names in `self`, each between `with` on both sides, read as an English list with the
+# Oxford comma: `"a"`, `"a" and "b"`, `"a", "b", and "c"`. `with` is what `quoted` takes, a
+# character or a string, and defaults to a double quote. Callable as a method.
+pub fn quoted_list(self: str[], with: char+ = `"`) -> str {
+    self$quoted(with=with).oxford_join()
+}.test({
+    // Double quotes by default.
+    assert(["a"].quoted_list() == `"a"`);
+    assert(["a", "b"].quoted_list() == `"a" and "b"`);
+    assert(["a", "b", "c"].quoted_list() == `"a", "b", and "c"`);
+    // `with` is handed to `quoted`.
+    assert(["a", "b", "c"].quoted_list(with='`') == "`a`, `b`, and `c`");
+    assert(["a", "b"].quoted_list(with="<>") == "<>a<> and <>b<>");
+    // Nothing to list is nothing.
+    assert([""][..0].quoted_list() == "");
+    // The free-call form is the same call.
+    assert(quoted_list(["x"]) == `"x"`);
+})

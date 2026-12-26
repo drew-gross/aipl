@@ -110,6 +110,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  allow passing fns with kwargs as predicates, the kwargs are defaulted
   the aipl files that implement builtins don't all need to say so in their header docs
   Why isn't RandomSeedFromClock a regular Builtin instead of it's own arm? (answer: no reason, lets fix it, RandomSeed and WithOrSelf too)
   turn recommended import names into an ordered list, where it recommends importing the first in the list, or 2nd if it's already used, or 3rd, etc. Also unify import name and operator name, so the "get recommended import name" operations is just checking the list in order
@@ -620,6 +621,7 @@ grammar:
   can `semicolon` 2nd arm be a plain refuse as long it's only used in last position in a OneOf? Maybe an Expect() can be an implicit Refuse for situations like this?
 
 utilities:
+  oxford_join with "or" final sep
   drop_prefix (and suffix) (with lint) that takes off the prefix/suffix if present, and returns self if not
   split_when that iterates and splits when a predicate becomes false
   split_at for strings
