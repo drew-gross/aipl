@@ -240,6 +240,7 @@ optimizer / destination-passing:
   leading-spread literals (`[..xs.map(f).join(), b]`) still build then copy
   unchecked push (Round 3 of the $into project)
   loop_shape widenings left out for simplicity: nested loops in the body or result, `while` loops, a `str`/set/dict iterable, assigning to the walked element, setup statements that are not bindings, a body using `?` or closures
+  loop merge: `xs.try_map(f)?.join().fold(..)` still builds the `Excl[][]` (23 allocations against 19 for the hand loop, `tests/cases/optimizations/try_map_fusion.aipl` pins only the direct `try_map` > loop case): `join` between the two is not a merge point for a fallible producer; `join_try` and the infallible `join_plain` shape allocate the same (17), so the gap is join's, not `?`'s
   loop merge: unit-level cases for its silent refusals (a consumer state the producer reads, a name the producer binds that the consumer reads), beside loop_fusion_refusals.aipl
   loop merge: `merge_loops` runs every round of the post-mono pipeline and inlining grows bodies; measure with refresh_perfmon (build-time row) and add a size cap if it moved
   loop merge: stages whose early exit is not about the current element (a length check on the whole array) are not merged; `zip`, `cartesian_product`, `tuple_windows` and `split` (several streams) keep their own rules; reductions with an accumulator (`fold`, `reduce`, `count_if`, `maximum`) as consumers merge, but confirm they compose with `lower_reductions`

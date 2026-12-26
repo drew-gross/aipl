@@ -1,0 +1,72 @@
+# Loop fusion through `?`: a `try_map` is a loop whose step can leave the function, and the loop
+# that walks its array is merged into it when that changes nothing the caller could tell. The
+# mapped array is then never built.
+#
+# What makes it unobservable: run apart, `try_map` reaches the element it fails on before the
+# consumer has started; merged, the consumer has run for each element ahead of it. So the consumer
+# may have no effect, may not leave early, and may not assign what it does not declare.
+
+import {
+    equal as ==,
+    int_parse,
+    less_than as <,
+    measure,
+    print,
+    value_or_err,
+    wrapping_add as +,
+    wrapping_add_assign as +=,
+} from builtins;
+import { fold, push, try_map } from lists;
+
+fn digit(self: str) -> i64!str { self.int_parse().value_or_err(`bad {self}`) }
+
+fn total(xs: str[]) -> i64!str { ok(xs.try_map(digit)?.fold(0, |sum, n| sum + n)) }.test({
+    assert(total(["1", "2", "3"])? == 6);
+    assert(total([])? == 0);
+    // The first element that fails is the one reported.
+    assert(total(["1", "x", "y"])!? == "bad x");
+}).benchmark({
+    // The mapped array is never built.
+    assert(measure("ok", ["1", "2", "3"], total).allocations == 0);
+})
+
+// A consumer with an effect is not merged: apart, `try_map` fails before the first print, so a
+// failure prints nothing.
+fn show_all(xs: str[]) !prints -> i64!str {
+    for (let n : xs.try_map(digit)?) {
+        print(`{n}`);
+    }
+    ok(0)
+}.test({
+    mut log: str[] = [];
+    shim prints {
+        print = |text| {
+            set log.push(text);
+        },
+        put = |text| {
+            set log.push(text);
+        },
+    } {
+        assert(show_all(["1", "2"])? == 0);
+        assert(show_all(["3", "x"])!? == "bad x");
+    };
+    assert(log == ["1", "2"]);
+})
+
+// A consumer that leaves early is not merged: apart, `try_map` runs to its end first, so a failure
+// after the element the loop leaves at is still the answer. (`positive` always returns, so this is
+// the rule about leaving early and not the one about a step that may not return.)
+fn positive(self: i64) -> i64!str { if (self < 0) { err("negative") } else { ok(self) } }
+
+fn sum_until_zero(xs: i64[]) -> i64!str {
+    mut sum = 0;
+    for (let n : xs.try_map(positive)?) {
+        if (n == 0) { return err("zero"); };
+        set sum += n;
+    }
+    ok(sum)
+}.test({
+    assert(sum_until_zero([1, 2])? == 3);
+    assert(sum_until_zero([1, 0, 2])!? == "zero");
+    assert(sum_until_zero([1, 0, -1])!? == "negative");
+})

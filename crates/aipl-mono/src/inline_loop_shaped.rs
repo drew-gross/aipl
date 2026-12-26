@@ -20,8 +20,7 @@ use aipl_syntax::Names;
 use crate::loop_shape::{loop_shape, LoopParam};
 use crate::typed_util::{each_child_mut, Typed};
 use crate::{
-    collect_binders_mono, inline_typed, is_inline_shape_typed, use_counts_mono, ConcreteFn,
-    InlineParam, MonoProgram,
+    collect_binders_mono, inline_typed, use_counts_mono, ConcreteFn, InlineParam, MonoProgram,
 };
 
 /// A function a pipeline may take a loop from: what [`inline_typed::build_inlined`] needs of it,
@@ -34,6 +33,21 @@ struct Loop {
     function: ConcreteFn,
     params: Vec<InlineParam>,
     walked: usize,
+    /// Whether the loop's body uses `?`. Such a loop is only ever a producer, and only where its
+    /// call is itself the operand of a `?`: the body's `?` then leaves the caller with the same
+    /// error the call's would.
+    fallible: bool,
+}
+
+/// What [`rewrite`] reads, the same for every node of one function.
+struct Context<'a> {
+    loops: &'a HashMap<String, Loop>,
+    blocked: &'a HashSet<String>,
+    /// The function being rewritten: a loop's body is not copied into itself.
+    within: &'a str,
+    /// Whether a `?` may be moved into this function. A test body is not one: a `?` there fails
+    /// the test instead of leaving with its error.
+    carries_tries: bool,
 }
 
 /// Inline every call to a loop-shaped function that is in a pipeline, and drop the functions
@@ -57,14 +71,18 @@ pub fn inline_loop_shaped_post_mono(
         }
         let mut used = HashSet::new();
         let mut body = (*g.body).clone();
+        let cx = Context {
+            loops: &loops,
+            blocked: &blocked,
+            within: &g.name,
+            carries_tries: !g.visibility.is_test_body() && g.name != "__test_main",
+        };
         rewrite(
             &mut body,
             false,
             false,
             &mut HashSet::new(),
-            &loops,
-            &blocked,
-            &g.name,
+            &cx,
             &mut names,
             &mut used,
         );
@@ -368,7 +386,8 @@ fn loops_of(program: &MonoProgram) -> HashMap<String, Loop> {
                 .params
                 .iter()
                 .any(|p| matches!(p.ty, ConcreteType::Fn(_, _, _, _)));
-            if !is_inline_shape_typed(higher_order, &body) {
+            // A `?` is the shape's to judge: it is carried only from the loop's body.
+            if higher_order || crate::typed_util::contains_inplace_hof_intrinsic(&body) {
                 return None;
             }
             let params: Vec<LoopParam> = f
@@ -380,7 +399,8 @@ fn loops_of(program: &MonoProgram) -> HashMap<String, Loop> {
                     is_array: matches!(p.ty, ConcreteType::Array(_)),
                 })
                 .collect();
-            let walked = loop_shape(&params, &body)?.param;
+            let shape = loop_shape(&params, &body)?;
+            let (walked, fallible) = (shape.param, shape.tries);
             let inline_params = f
                 .params
                 .iter()
@@ -399,19 +419,33 @@ fn loops_of(program: &MonoProgram) -> HashMap<String, Loop> {
                     function,
                     params: inline_params,
                     walked,
+                    fallible,
                 },
             ))
         })
         .collect()
 }
 
-/// The loop `e` is a call to, when it is one of `loops`.
+/// The loop `e` is a call to, when it is one of `loops` and its body does not use `?`.
 fn loop_call<'a>(e: &Typed, loops: &'a HashMap<String, Loop>) -> Option<&'a Loop> {
     let TExprKind::Call { callee, args, .. } = &e.kind else {
         return None;
     };
     let found = loops.get(callee.name())?;
-    (args.len() == found.params.len()).then_some(found)
+    (args.len() == found.params.len() && !found.fallible).then_some(found)
+}
+
+/// The loop whose body uses `?` that `e`, a `?`, is applied to the call of, when the function
+/// being rewritten can carry that `?` of the body.
+fn fallible_call<'a>(e: &Typed, cx: &Context<'a>) -> Option<&'a Loop> {
+    let TExprKind::Try(operand) = &e.kind else {
+        return None;
+    };
+    let TExprKind::Call { callee, args, .. } = &operand.kind else {
+        return None;
+    };
+    let found = cx.loops.get(callee.name())?;
+    (found.fallible && args.len() == found.params.len() && cx.carries_tries).then_some(found)
 }
 
 /// How often `e` mentions the local `name`.
@@ -470,6 +504,48 @@ fn walked_once_by_for(e: &Typed, name: &str) -> bool {
     reads(e, name) == 1 && finds(e, name)
 }
 
+/// Whether the local `name` is read once in `e`, by a walk: a `for`, a loop's call, or an operation
+/// the merge makes a walk of its array. Locals that are only another name for `name` do not count as
+/// reading it.
+fn walked_through_aliases(e: &Typed, name: &str, cx: &Context) -> bool {
+    let dealiased = crate::merge_loops::without_aliases(e, name);
+    mentions_of(&dealiased, name) == 1
+        && (walked_once(&dealiased, name, cx.loops)
+            || walked_once_by_for(&dealiased, name)
+            || array_walked_by(&dealiased, name))
+}
+
+/// Whether `e` holds an operation the merge makes a walk of its array (see [`is_array_walk`]) on
+/// the local `name`.
+fn array_walked_by(e: &Typed, name: &str) -> bool {
+    let array = match &e.kind {
+        TExprKind::Index(array, _) => Some(&**array),
+        TExprKind::Call { args, .. } => args.first(),
+        _ => None,
+    };
+    (is_array_walk(e) && array.is_some_and(|a| a.kind == TExprKind::Ident(name.into())))
+        || crate::typed_util::any_child(e, |c| array_walked_by(c, name))
+}
+
+/// Whether `e` asks of its array what a walk answers: whether it has an element is a walk that
+/// leaves at the first one, a `join` of it is a walk that appends each part to a buffer, its
+/// length is a walk that counts, and its `reverse` is the same loop run from the far end. The
+/// merge joins each to the loop that builds the array, so such a call is a plain consumer of it.
+fn is_array_walk(e: &Typed) -> bool {
+    matches!(&e.kind, TExprKind::Index(_, position) if position.kind == TExprKind::Int(0) || is_length_minus_one(position))
+        || matches!(
+            &e.kind,
+            TExprKind::Call {
+                callee: Callee::IsEmpty
+                    | Callee::IsNonempty
+                    | Callee::Join
+                    | Callee::Len
+                    | Callee::Reverse,
+                ..
+            }
+        )
+}
+
 /// Inline the loops in pipelines under `e`. `feeds` says `e` is the array another loop, itself
 /// being inlined, walks, and `plain_consumer` that this other loop is not an in-place one; `fed` holds the locals bound to a loop's call that a loop below walks.
 fn rewrite(
@@ -477,16 +553,16 @@ fn rewrite(
     feeds: bool,
     plain_consumer: bool,
     fed: &mut HashSet<String>,
-    loops: &HashMap<String, Loop>,
-    blocked: &HashSet<String>,
-    within: &str,
+    cx: &Context,
     names: &mut Names,
     used: &mut HashSet<String>,
 ) {
     // A `for` over a loop's call walks an array nothing else holds: bound to a name, it is the
     // local a loop below walks, which the case after this one inlines.
     if let TExprKind::For(_, None, iterable, _) = &e.kind {
-        if !matches!(iterable.kind, TExprKind::Ident(_)) && loop_call(iterable, loops).is_some() {
+        if !matches!(iterable.kind, TExprKind::Ident(_))
+            && (loop_call(iterable, cx.loops).is_some() || fallible_call(iterable, cx).is_some())
+        {
             let ty = e.ty.clone();
             let TExprKind::For(var, index, iterable, body) =
                 std::mem::replace(&mut e.kind, TExprKind::Unit)
@@ -513,28 +589,64 @@ fn rewrite(
         let first_of = matches!(&body.kind, TExprKind::Index(indexed, position)
             if indexed.kind == TExprKind::Ident(name.clone()) && position.kind == TExprKind::Int(0));
         let plain_walk =
-            || loop_call(value, loops).is_some() && (walked_once_by_for(body, name) || first_of);
-        if (loop_call(value, loops).is_some_and(|l| !l.in_place)
-            || crate::merge_loops::builds_by_pushes(value, blocked))
-            && walked_once(body, name, loops)
+            || loop_call(value, cx.loops).is_some() && (walked_once_by_for(body, name) || first_of);
+        // A `?`'s operand is bound before the `?` is applied, and nothing moves a `?` into where it is read, so
+        // the walk that reads it is looked for through the bindings the call's arguments pass it by.
+        let fallible_walk =
+            || fallible_call(value, cx).is_some() && walked_through_aliases(body, name, cx);
+        if (loop_call(value, cx.loops).is_some_and(|l| !l.in_place)
+            || crate::merge_loops::builds_by_pushes(value, cx.blocked))
+            && walked_once(body, name, cx.loops)
             || plain_walk()
+            || fallible_walk()
         {
-            rewrite(value, true, true, fed, loops, blocked, within, names, used);
+            rewrite(value, true, true, fed, cx, names, used);
             fed.insert(name.clone());
-            rewrite(body, false, false, fed, loops, blocked, within, names, used);
+            rewrite(body, false, false, fed, cx, names, used);
             return;
         }
     }
-    if let Some(found) = loop_call(e, loops) {
+    // A loop whose body uses `?`, under the `?` of its call, as the array another loop walks: its
+    // body goes where the call is, and its `?` leaves this function with the error the call's
+    // `?` would have. Its own array is not fed by a producer: the merge does not take a step that
+    // leaves the function as the consumer of one.
+    if let Some(found) = fallible_call(e, cx) {
+        if feeds && found.function.name != cx.within {
+            let TExprKind::Try(operand) = &mut e.kind else {
+                unreachable!("a fallible call is a `?` of a call");
+            };
+            let TExprKind::Call { args, .. } = &mut operand.kind else {
+                unreachable!("a fallible call is a `?` of a call");
+            };
+            for arg in args.iter_mut() {
+                rewrite(arg, false, false, fed, cx, names, used);
+            }
+            let TExprKind::Call { args, .. } = &operand.kind else {
+                unreachable!("a fallible call is a `?` of a call");
+            };
+            let inlined = inline_typed::build_inlined(
+                &found.params,
+                &found.function.body,
+                args,
+                operand,
+                names,
+            );
+            **operand = inlined;
+            used.insert(found.function.name.clone());
+            return;
+        }
+    }
+    if let Some(found) = loop_call(e, cx.loops) {
         let walked_by_a_loop = match &e.kind {
             TExprKind::Call { args, .. } => match &args[found.walked].kind {
                 TExprKind::Ident(n) => fed.contains(n),
                 // An in-place producer is one a plain consumer takes the loop of: the pair is one
                 // loop with no array between, where the producer alone compacts the array it is given.
                 _ => {
-                    loop_call(&args[found.walked], loops)
+                    loop_call(&args[found.walked], cx.loops)
                         .is_some_and(|l| !l.in_place || !found.in_place)
-                        || crate::merge_loops::builds_by_pushes(&args[found.walked], blocked)
+                        || fallible_call(&args[found.walked], cx).is_some()
+                        || crate::merge_loops::builds_by_pushes(&args[found.walked], cx.blocked)
                         || crate::merge_loops::is_cursor_walkable_split(&args[found.walked])
                 }
             },
@@ -545,7 +657,7 @@ fn rewrite(
             true => walked_by_a_loop || (feeds && plain_consumer),
             false => feeds || walked_by_a_loop,
         };
-        if wanted && found.function.name != within {
+        if wanted && found.function.name != cx.within {
             if let TExprKind::Call { args, .. } = &mut e.kind {
                 for (i, arg) in args.iter_mut().enumerate() {
                     rewrite(
@@ -553,9 +665,7 @@ fn rewrite(
                         i == found.walked,
                         !found.in_place,
                         fed,
-                        loops,
-                        blocked,
-                        within,
+                        cx,
                         names,
                         used,
                     );
@@ -569,31 +679,14 @@ fn rewrite(
             return;
         }
     }
-    // Whether a loop's array has an element is asked by a walk that leaves at the first one, a
-    // `join` of it is a walk that appends each part to a buffer, its length is a walk that counts, and
-    // its `reverse` is the same loop run from the far end. The merge joins each to the loop, so the call is a plain consumer of
-    // that array.
-    let walks_the_array = matches!(&e.kind, TExprKind::Index(_, position) if position.kind == TExprKind::Int(0) || is_length_minus_one(position))
-        || matches!(
-            &e.kind,
-            TExprKind::Call {
-                callee: Callee::IsEmpty
-                    | Callee::IsNonempty
-                    | Callee::Join
-                    | Callee::Len
-                    | Callee::Reverse,
-                ..
-            }
-        );
+    let walks_the_array = is_array_walk(e);
     each_child_mut(e, &mut |child| {
         rewrite(
             child,
             walks_the_array,
             walks_the_array,
             fed,
-            loops,
-            blocked,
-            within,
+            cx,
             names,
             used,
         )

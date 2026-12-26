@@ -702,6 +702,7 @@ case_tests! {
     cases_optimizations_subst_single_use_binding = "cases/optimizations/subst_single_use_binding",
     cases_optimizations_to_str_len_fusion = "cases/optimizations/to_str_len_fusion",
     cases_optimizations_to_str_len_fusion_effects = "cases/optimizations/to_str_len_fusion_effects",
+    cases_optimizations_try_map_fusion = "cases/optimizations/try_map_fusion",
     cases_optimizations_try_with_fusion = "cases/optimizations/try_with_fusion",
     cases_optimizations_value_or_default_sinks = "cases/optimizations/value_or_default_sinks",
     cases_options_err_match_missing_arrow = "cases/options/err_match_missing_arrow",

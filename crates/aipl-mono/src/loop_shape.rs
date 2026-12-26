@@ -14,9 +14,10 @@
 //!
 //! The loop's body may read the element, the index, the other parameters and the setup bindings,
 //! and may assign only to the setup bindings declared `mut`. It may `return`, which is how a
-//! search leaves early ([`LoopShape::exits_early`]); it may not use `?`, hold a nested loop, or
-//! build a closure. Those last three would make the body something other than a function of the
-//! element and the state, which is what lets a producer's step be dropped into a consumer's.
+//! search leaves early ([`LoopShape::exits_early`]), and it may use `?`, which leaves the whole
+//! function ([`LoopShape::tries`]); it may not hold a nested loop or build a closure. Those would
+//! make the body something other than a function of the element and the state, which is what lets
+//! a producer's step be dropped into a consumer's. The setup and the result may not use `?`.
 //!
 //! This only recognizes the shape; the inliner carries an early exit out of the loop.
 
@@ -61,6 +62,8 @@ pub struct LoopShape<'a, T: TyRepr> {
     pub result: Option<&'a TExpr<T>>,
     /// Whether the loop body can `return`, leaving before the array is exhausted.
     pub exits_early: bool,
+    /// Whether the loop body uses `?`, which leaves the function with the error it carries.
+    pub tries: bool,
 }
 
 /// The shape of `body`, a function over `params`, or `None` when it is not a loop over one.
@@ -71,7 +74,7 @@ pub fn loop_shape<'a, T: TyRepr>(
     let mut setup = Vec::new();
     let mut rest = body;
     while let TExprKind::Let(name, value, next, mutable) = &rest.kind {
-        if walks(value) || has_exit(value) {
+        if walks(value) || has_exit(value) || has_try(value) {
             return None;
         }
         setup.push(Setup {
@@ -88,7 +91,7 @@ pub fn loop_shape<'a, T: TyRepr>(
     // Bindings that wrap only the loop (the counter an indexed loop is lowered to) are setup too,
     // as long as the result does not read them.
     while let (TExprKind::Let(name, value, next, mutable), Some(after)) = (&walk.kind, result) {
-        if walks(value) || has_exit(value) || mentions_free(after, name) {
+        if walks(value) || has_exit(value) || has_try(value) || mentions_free(after, name) {
             return None;
         }
         setup.push(Setup {
@@ -118,8 +121,8 @@ pub fn loop_shape<'a, T: TyRepr>(
         return None;
     }
     if walks(loop_body)
-        || uses_try_or_closure(loop_body)
-        || result.is_some_and(|r| walks(r) || has_exit(r) || uses_try_or_closure(r))
+        || has_closure(loop_body)
+        || result.is_some_and(|r| walks(r) || has_exit(r) || has_try(r) || has_closure(r))
     {
         return None;
     }
@@ -138,6 +141,7 @@ pub fn loop_shape<'a, T: TyRepr>(
         body: loop_body,
         result,
         exits_early: has_exit(loop_body),
+        tries: has_try(loop_body),
     })
 }
 
@@ -179,9 +183,14 @@ fn has_exit<T: TyRepr>(e: &TExpr<T>) -> bool {
     matches!(e.kind, TExprKind::Return(_)) || any_child(e, has_exit)
 }
 
-/// Whether `e` holds a `?` or a closure.
-fn uses_try_or_closure<T: TyRepr>(e: &TExpr<T>) -> bool {
-    matches!(e.kind, TExprKind::Try(_) | TExprKind::Lambda(..)) || any_child(e, uses_try_or_closure)
+/// Whether `e` holds a `?`.
+fn has_try<T: TyRepr>(e: &TExpr<T>) -> bool {
+    matches!(e.kind, TExprKind::Try(_)) || any_child(e, has_try)
+}
+
+/// Whether `e` holds a closure.
+fn has_closure<T: TyRepr>(e: &TExpr<T>) -> bool {
+    matches!(e.kind, TExprKind::Lambda(..)) || any_child(e, has_closure)
 }
 
 #[cfg(test)]
@@ -356,14 +365,31 @@ mod tests {
     }
 
     #[test]
-    fn nested_loops_try_and_closures_are_not_a_shape() {
+    fn a_try_in_the_loop_body_is_a_shape_that_tries() {
+        let tried = walk("xs", e(TExprKind::Try(Box::new(id("x")))));
+        let shape = loop_shape(&xs(), &tried).expect("a `?` in the loop body is a shape");
+        assert!(shape.tries);
+        assert!(!shape.exits_early);
+        let plain = walk("xs", id("x"));
+        assert!(!loop_shape(&xs(), &plain).expect("a plain loop").tries);
+    }
+
+    #[test]
+    fn a_try_outside_the_loop_body_is_not_a_shape() {
+        let tried = || e(TExprKind::Try(Box::new(id("x"))));
+        let in_setup = bind("n", tried(), walk("xs", id("x")), false);
+        assert!(loop_shape(&xs(), &in_setup).is_none());
+        let in_result = seq(walk("xs", id("x")), tried());
+        assert!(loop_shape(&xs(), &in_result).is_none());
+    }
+
+    #[test]
+    fn nested_loops_and_closures_are_not_a_shape() {
         let nested = walk(
             "xs",
             e(TExprKind::While(Box::new(id("x")), Box::new(id("x")))),
         );
         assert!(loop_shape(&xs(), &nested).is_none());
-        let tried = walk("xs", e(TExprKind::Try(Box::new(id("x")))));
-        assert!(loop_shape(&xs(), &tried).is_none());
         let closure = walk("xs", e(TExprKind::Lambda(Vec::new(), Box::new(id("x")))));
         assert!(loop_shape(&xs(), &closure).is_none());
         // A setup binding that itself walks.

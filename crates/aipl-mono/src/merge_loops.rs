@@ -1486,6 +1486,19 @@ fn count_mentions(e: &Typed, name: &str) -> usize {
     here + below
 }
 
+/// `e` with every local that is only another name for `walked` replaced by it, however long the
+/// chain of such bindings (see [`drop_aliases`]).
+pub(crate) fn without_aliases(e: &Typed, walked: &str) -> Typed {
+    let mut out = e.clone();
+    loop {
+        let before = out.clone();
+        drop_aliases(&mut out, walked);
+        if out == before {
+            return out;
+        }
+    }
+}
+
 /// A local that is just another name for `walked` (`let self = walked;`, what inlining a call
 /// leaves for each argument), replaced by `walked` itself, so the loop's iterable is the name the
 /// producer's result was bound to. The names are fresh per inlined call, so no other binding
@@ -1717,8 +1730,16 @@ fn leaves_its_body(e: &Typed, blocks: &mut Vec<String>) -> bool {
     }
 }
 
+fn uses_try(e: &Typed) -> bool {
+    matches!(e.kind, TExprKind::Try(_)) || any_child(e, uses_try)
+}
+
+fn uses_closure(e: &Typed) -> bool {
+    matches!(e.kind, TExprKind::Lambda(..)) || any_child(e, uses_closure)
+}
+
 fn uses_try_or_closure(e: &Typed) -> bool {
-    matches!(e.kind, TExprKind::Try(_) | TExprKind::Lambda(..)) || any_child(e, uses_try_or_closure)
+    uses_try(e) || uses_closure(e)
 }
 
 /// `e`, `let p = <producer> in <consumer>`, as one loop, when it is one.
@@ -1740,7 +1761,7 @@ fn merged(e: &Typed, facts: &Program, names: &mut Names) -> Option<Typed> {
         _ => None,
     };
     drop_size_hint(&mut consumer, p, size_from);
-    drop_aliases(&mut consumer, p);
+    consumer = without_aliases(&consumer, p);
     if count_mentions(&consumer, p) != 1 {
         return None;
     }
@@ -1784,7 +1805,7 @@ fn merged(e: &Typed, facts: &Program, names: &mut Names) -> Option<Typed> {
     let mut producer_assigns = HashSet::new();
     assigned_names(producer_body, &mut producer_assigns);
     if pushes_inside_a_loop(producer_body, producer.name, false)
-        || uses_try_or_closure(producer_body)
+        || uses_closure(producer_body)
         || leaves_its_body(producer_body, &mut Vec::new())
         || producer_assigns.iter().any(|n| {
             !producer_state.contains(n.as_str()) && !producer_declared.contains(n.as_str())
@@ -1798,6 +1819,20 @@ fn merged(e: &Typed, facts: &Program, names: &mut Names) -> Option<Typed> {
         return None;
     }
     let exits_early = leaves_its_body(consumer_body, &mut Vec::new());
+
+    // A producer step that uses `?` leaves the function at the first element it fails on. Run
+    // apart, the producer reaches that element before the consumer has started; merged, the
+    // consumer has run for each element ahead of it. That is not observable when the consumer has
+    // no effect, does not leave early itself (which would skip the failing step), and returns
+    // whenever it is run. What it assigns is not a question: a `?` leaves the whole function, so
+    // a binding that is not the merged code's own is gone with it.
+    if uses_try(producer_body)
+        && (exits_early
+            || reaches_blocked_typed(&consumer, &facts.blocked)
+            || may_not_return(&consumer, &facts.known, &facts.terminating))
+    {
+        return None;
+    }
 
     // Effects and termination, over both loops whole: the order of their steps changes.
     // The consumer may have effects: a producer with none cannot tell when they happen.

@@ -23,7 +23,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | crates/aipl-codegen/src/is_binary_operator | 263 | 257336 | 138824 | 2656407 | 199924 |
 | crates/aipl-codegen/src/is_operator_name | 261 | 253704 | 77176 | 2630730 | 202072 |
 | crates/aipl-codegen/src/is_step_or_compound_operator | 263 | 256976 | 71600 | 2617315 | 196528 |
-| crates/aipl-codegen/src/pipeline_benchmarks | 82234 | 11530177 | 1240249 | 73276705 | 2934424 |
+| crates/aipl-codegen/src/pipeline_benchmarks | 81952 | 11504129 | 1240249 | 73117710 | 2934256 |
 | crates/aipl-mono/src/builtin_measure | 0 | 0 | 0 | 86 | 384 |
 | crates/aipl-mono/src/builtin_parse_json | 2711 | 297634 | 23887 | 1865392 | 271176 |
 | crates/aipl-mono/src/builtin_tabulate | 117 | 8021 | 1578 | 23704 | 19588 |
@@ -113,6 +113,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/subst_single_use_binding | 16 | 1057 | 1022 | 2820 | 6532 |
 | tests/cases/optimizations/to_str_len_fusion | 22 | 1234 | 1234 | 1464 | 5420 |
 | tests/cases/optimizations/to_str_len_fusion_effects | 5 | 302 | 302 | 1019 | 5200 |
+| tests/cases/optimizations/try_map_fusion | 12 | 858 | 442 | 5717 | 16120 |
 | tests/cases/optimizations/try_with_fusion | 10 | 3248 | 3248 | 59208 | 6284 |
 | tests/cases/optimizations/value_or_default_sinks | 8 | 492 | 299 | 1197 | 5520 |
 | tests/cases/perf/instructions_executed | 2 | 106 | 106 | 1015 | 4660 |
