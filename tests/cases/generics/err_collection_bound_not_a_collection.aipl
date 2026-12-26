@@ -1,0 +1,11 @@
+# Only an array or a set meets the bound.
+
+fn pick<T: any, C: collection of T>(self: C, fallback: T) -> T { fallback }
+
+fn number() -> i64 { pick(5, 7) }
+--- check --compile ---
+error: fn "pick": type parameter "C" requires bound "collection", but argument "self" has type "i64"
+ --> ./tests/cases/generics/err_collection_bound_not_a_collection.aipl:5:27
+  |
+5 | fn number() -> i64 { pick(5, 7) }
+  |                           ^

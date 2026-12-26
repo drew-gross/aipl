@@ -1947,6 +1947,7 @@ fn synthesize_driver(program: &Program, kind: TestKind) -> Program {
             case_lacking: Vec::new(),
             effect_params: Vec::new(),
             arm_params: Vec::new(),
+            collection_params: Vec::new(),
             params: Vec::new(),
             effects: all_effects(),
             return_ty: Some(Type::Primitive(Primitive::I64)),

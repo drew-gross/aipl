@@ -207,6 +207,7 @@ import {
     Any as BoundAny,
     Arm as BoundArm,
     Cases as BoundCases,
+    Collection as BoundCollection,
     Variant as BoundVariant,
     bound_from_name,
 } from "./bound.aipl";
@@ -629,6 +630,7 @@ fn items() -> Production<AiplTok, Ast>[] {
     // `T: ord = u8`. Longest first.
     let type_param: Rule<AiplTok> = OneOf([
         Then([Term(Name), Lit(":"), Lit("arm"), Lit("of"), Term(Name)]),
+        Then([Term(Name), Lit(":"), Lit("collection"), Lit("of"), Term(Name)]),
         // `X: cases without Match`, or `without (A, B)`: the cases the parameter may not stand for.
         Then([
             Term(Name),
@@ -4072,6 +4074,17 @@ fn lower_type_params(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             };
         };
     }
+    // `C: collection of T` holds the elements `T`, a type parameter of the same list.
+    for (let param : params) {
+        if (let BoundCollection(of) = param.bound) {
+            if (!params.map(|other| other.name == of && other.name != param.name).any()) {
+                return err(ParseError {
+                    message: `"{param.name}" is a collection of "{of}", which is not another type parameter of this list`,
+                    span: param.name_span,
+                });
+            };
+        };
+    }
     ok(ATypeParams(params))
 }
 
@@ -4092,6 +4105,14 @@ fn lower_type_param(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         },
         [name, ":", "arm", "of", variant_name] => {
             ok(ATypeParam(TypeParam { name, bound: BoundArm(variant_name), default, name_span }))
+        },
+        [name, ":", "collection", "of", element_name] => {
+            ok(ATypeParam(TypeParam {
+                name,
+                bound: BoundCollection(element_name),
+                default,
+                name_span,
+            }))
         },
         [name, ":", "cases", "without", ..] => {
             let lacking = node.own_texts(src).drop_n(4).filter(|t| !#{"(", ")", ","}.has(t));
@@ -6177,6 +6198,11 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     );
     assert(
         program_dump(
+            "fn f<T, C: collection of T>(a: C) { }",
+        ) == "fn f<T: any, C: collection of T>(a: C) = ()",
+    );
+    assert(
+        program_dump(
             "fn f<T: ord = u8, U>(a: T, b: U) { }",
         ) == "fn f<T: ord = u8, U: any>(a: T, b: U) = ()",
     );
@@ -6737,6 +6763,15 @@ pub fn aipl_parse_surface_file(src: str) -> ParsedFile!ParseFailure {
     assert(messages("fn f<A: arm of Shape>(a: A) { }").is_empty());
     assert(messages("fn f<V, A: arm of V>(a: V) { }") == [
         ```"A" is a case of "V", which is not a `variant` type parameter of this list```,
+    ]);
+
+    // A collection parameter names another type parameter of its own list as its elements.
+    assert(messages("fn f<T, C: collection of T>(a: C) { }").is_empty());
+    assert(messages("fn f<C: collection of T>(a: C) { }") == [
+        `"C" is a collection of "T", which is not another type parameter of this list`,
+    ]);
+    assert(messages("fn f<C: collection of C>(a: C) { }") == [
+        `"C" is a collection of "C", which is not another type parameter of this list`,
     ]);
 
     // A program that parses has no errors.

@@ -678,6 +678,10 @@ pub mod ast {
         /// supplies as a type argument, the case the function is about. A signature keeps it among
         /// its type variables, after the others, so a copy is made for each case it is called with.
         Arm,
+        /// An array or a set of any order, written `<C: collection of T>`: a type whose elements
+        /// are of the type `T`, another parameter of the same list. The signature lists the link
+        /// in `collection_params`.
+        Collection,
     }
 
     impl Bound {
@@ -705,6 +709,7 @@ pub mod ast {
                 Bound::Cases => "cases",
                 Bound::Effects => "effects",
                 Bound::Arm => "arm",
+                Bound::Collection => "collection",
             }
         }
 
@@ -723,6 +728,7 @@ pub mod ast {
                 Bound::Cases | Bound::Effects => false,
                 // A case, not a type: it is checked where it is written.
                 Bound::Arm => true,
+                Bound::Collection => matches!(ty, Type::Array(_) | Type::Set(..)),
                 Bound::Ord => matches!(
                     ty,
                     Type::Primitive(p)
@@ -794,6 +800,9 @@ pub mod ast {
         /// each with the type parameter naming the variant: `(A, V)`. Every one is also in
         /// `case_params`, and its uses in the signature are written `V without A`.
         pub arm_params: Vec<(String, String)>,
+        /// The type parameters that stand for a collection (`<C: collection of T>`), each with the
+        /// type parameter naming its elements: `(C, T)`. Both are in `type_vars`.
+        pub collection_params: Vec<(String, String)>,
         pub params: Vec<Param>,
         /// Effects declared in the signature, e.g. `!prints`. Callers of this
         /// function must declare at least these effects themselves.
@@ -3917,6 +3926,7 @@ pub fn with_reduction_signatures(mut items: Vec<ast::Item>) -> Vec<ast::Item> {
                 case_lacking: decl.sig.case_lacking.clone(),
                 effect_params: decl.sig.effect_params.clone(),
                 arm_params: decl.sig.arm_params.clone(),
+                collection_params: decl.sig.collection_params.clone(),
                 params: vec![ast::Param {
                     doc: None,
                     name_span: Default::default(),

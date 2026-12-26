@@ -10,7 +10,9 @@ import { equal as == } from builtins;
 # that a `without` clause leaves out. `arm of V` is one case of the variant `V`, another
 # parameter of the same list: the type is `V` with every other case left out. `effects` is a
 # set of effects, the one a function type's `!E` and the function's own `!E` stand for.
-pub variant Bound = Any | Ord | Int | Variant | Cases | Effects | Arm(of: str)
+# `collection of T` is an array or a set of any order whose elements are `T`, another parameter of
+# the same list.
+pub variant Bound = Any | Ord | Int | Variant | Cases | Effects | Arm(of: str) | Collection(of: str)
 
 # The bound a keyword names, or `none` when it names none of them. The
 # `variant` bound has a keyword of its own in the grammar and so never reaches
@@ -46,5 +48,6 @@ pub fn show_bound(self: Bound) -> str {
         Cases => "cases",
         Effects => "effects",
         Arm(of) => `arm of {of}`,
+        Collection(of) => `collection of {of}`,
     }
 }

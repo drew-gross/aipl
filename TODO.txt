@@ -669,6 +669,7 @@ fix:
   return fixits in more lints, give subset options for each in --fix
 
 lint:
+  lint to use is_subset_of
   use value_or_err instead of let some(..) = vale else {return err(...)};
   this shape should lint to map with a predicate that matches
     mut x = [];

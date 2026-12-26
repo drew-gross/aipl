@@ -1,0 +1,20 @@
+# `C: collection of T` is an array or a set of any order whose elements are the type `T`, another
+# parameter of the same list: the call settles each from the other.
+
+import { equal as == } from builtins;
+
+fn pick<T: any, C: collection of T>(self: C, fallback: T) -> T { fallback }.test({
+    assert(pick([1, 2], 7) == 7);
+    assert(pick(#{1, 2}, 7) == 7);
+    assert(pick(#>{1, 2}, 7) == 7);
+    assert(pick(#<{'a', 'b'}, 'z') == 'z');
+    assert(pick(["a"], "b") == "b");
+})
+
+// The element type is read off the collection when nothing else says what it is.
+fn element_of<T: any, C: collection of T>(self: C) -> T? { none }.test({
+    let found: i64? = element_of([1, 2]);
+    assert(found == none);
+    let found_in_set: str? = element_of(#{"a"});
+    assert(found_in_set == none);
+})

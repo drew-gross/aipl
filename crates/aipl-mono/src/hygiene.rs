@@ -375,6 +375,7 @@ mod tests {
                 case_lacking: Vec::new(),
                 effect_params: Vec::new(),
                 arm_params: Vec::new(),
+                collection_params: Vec::new(),
                 params: Vec::new(),
                 effects: Vec::new(),
                 return_ty: None,

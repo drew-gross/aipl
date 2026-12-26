@@ -1016,6 +1016,12 @@ fn param_bound(self: W, name: str) -> WDoc {
         return WDoc { w: after, doc: Text(`{name}: arm of {of}`) };
     };
 
+    // `C: collection of T`: the bound is three tokens, as `arm of V`'s is.
+    if (text == "collection" && w.peek_text() == "of") {
+        let WStr { w as after, text as of } = w.bump().w.bump();
+        return WDoc { w: after, doc: Text(`{name}: collection of {of}`) };
+    };
+
     // `X: cases without Match`, or `without (A, B)`: the cases the parameter may not stand for,
     // written bare when there is one.
     if (text == "cases" && w.peek_text() == "without") {
@@ -3561,6 +3567,11 @@ fn walker_of(src: str) -> W!FmtError {
     assert(walker_of("< T >")?.type_params().rendered(100)? == "<T>");
     assert(walker_of("< T : any >")?.type_params().rendered(100)? == "<T: any>");
     assert(walker_of("< T , U : ord >")?.type_params().rendered(100)? == "<T, U: ord>");
+    assert(
+        walker_of("< T , C : collection  of T >")?
+            .type_params()
+            .rendered(100)? == "<T, C: collection of T>",
+    );
     assert(walker_of("< T : any = i64 >")?.type_params().rendered(100)? == "<T: any = i64>");
     assert(
         walker_of("< X : cases without Match >")?

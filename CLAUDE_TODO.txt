@@ -216,6 +216,9 @@ render (floats):
   an error raised inside an AIPL builtin's body when an instance is compiled (not at the call) carries a span from the builtin's source, drawn against the user's file (a caret past the end of the line): render now checks its float requirement at the call; the others are unaudited
 
 generics:
+  `C: collection of T` is opaque in a body (for-loop, len, to_set to C all refused): type C as an array or set of T there, so `difference<T, Out: collection of T>` can return Out
+  a type parameter's default may not name an earlier parameter (`Out = #{T}`): substitute the earlier arguments into it at the use, so difference can default Out to #{T}
+  "requires bound collection" error could read "collection of T" (bound_missed prints Bound::name only)
   an integer literal in a `<T: int>` body does not take T (`let one: T = 1;`, `1.narrow()?` and `set x++` all say "expected T, got i64"), so a generic integer builtin cannot write one; builtin_checked_increment.aipl and builtin_checked_decrement.aipl derive it (`x / 0` answers MAX, and MAX / MAX is 1)
   `a.count > b.count` on a `<N: ord>` type parameter is refused in the generic body ("comparison operand: expected i64, got type parameter N"), so a generic ordering cannot be written; ord bounds only reach `sort`/`maximum`-style builtins
   an integer literal in a generic struct literal does not flex to the declared field type: `let xs: Counted<u64>[] = [Counted { name: "x", count: 1 }]` says "declared Counted<u64>[], but its value is Counted<i64>[]"

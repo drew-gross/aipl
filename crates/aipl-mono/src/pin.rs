@@ -962,6 +962,9 @@ struct CallRecord {
     /// is.
     result_only: Vec<bool>,
     defaults: Vec<Option<Type>>,
+    /// The collection parameters (`<C: collection of T>`) as positions in `vars`: the collection's
+    /// and its elements'.
+    elements: Vec<(usize, usize)>,
     /// What at the call says what each variable is, where something written does.
     from: Vec<Option<Source>>,
     span: Span,
@@ -1914,6 +1917,26 @@ impl Pinner<'_> {
                         let ty = self.lower(default, &HashMap::new(), &rec.span)?;
                         self.agree(var, &ty).ok();
                     }
+                }
+            }
+        }
+        // A collection's elements are the type its `of` parameter is: what each says settles the other.
+        for rec in &calls {
+            for &(collection, element) in &rec.elements {
+                let held = match self.table.shallow(&rec.vars[collection]) {
+                    It::Arr(held) | It::Set(held, _) => *held,
+                    _ => continue,
+                };
+                if let Err(m) = self.agree(&held, &rec.vars[element]) {
+                    let found = self.table.show(&rec.vars[collection]);
+                    self.errors.push(Error::at(
+                        format!(
+                            "fn {:?}: type parameter {:?} is a collection of {:?}, but {found} \
+                             does not hold it ({m})",
+                            rec.callee, rec.names[collection], rec.names[element]
+                        ),
+                        rec.span.clone(),
+                    ));
                 }
             }
         }
@@ -4749,6 +4772,14 @@ impl Pinner<'_> {
                     })
                     .collect(),
                 defaults: sig.type_vars.iter().map(|t| t.default.clone()).collect(),
+                elements: sig
+                    .collection_params
+                    .iter()
+                    .filter_map(|(collection, element)| {
+                        let at = |name: &String| sig.type_vars.iter().position(|t| &t.name == name);
+                        Some((at(collection)?, at(element)?))
+                    })
+                    .collect(),
                 from: vec![None; sig.type_vars.len()],
                 span: span.clone(),
             });

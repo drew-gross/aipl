@@ -19,6 +19,7 @@ import {
     Any as BoundAny,
     Arm as BoundArm,
     Cases as BoundCases,
+    Collection as BoundCollection,
     Effects as BoundEffects,
     Int as BoundInt,
     Ord as BoundOrd,
@@ -361,7 +362,13 @@ fn rewrite_type_param(self: TypeParam, r: Resolve, all_params: TypeParam[]) -> T
         } else {
             BoundArm(r.resolved_name(of))
         },
-        BoundAny | BoundOrd | BoundInt | BoundVariant | BoundCases | BoundEffects => self.bound,
+        BoundAny
+        | BoundOrd
+        | BoundInt
+        | BoundVariant
+        | BoundCases
+        | BoundEffects
+        | BoundCollection(..) => self.bound,
     },
     default: self.default$rewrite_ty(r, all_params),
 }

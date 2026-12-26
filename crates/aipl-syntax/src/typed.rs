@@ -1133,6 +1133,7 @@ impl<T: TyRepr> TSignature<T> {
             case_lacking: Vec::new(),
             effect_params: Vec::new(),
             arm_params: Vec::new(),
+            collection_params: Vec::new(),
             params: self.params.iter().map(TParam::erase).collect(),
             effects: self.effects.clone(),
             return_ty: self.return_ty.as_ref().map(TyRepr::to_type),

@@ -1,0 +1,9 @@
+# The elements are another type parameter of the same list.
+
+fn pick<C: collection of T>(self: C) -> i64 { 1 }
+--- check --compile ---
+error: "C" is a collection of "T", which is not another type parameter of this list
+ --> ./tests/cases/generics/err_collection_bound_unknown_element.aipl:3:9
+  |
+3 | fn pick<C: collection of T>(self: C) -> i64 { 1 }
+  |         ^

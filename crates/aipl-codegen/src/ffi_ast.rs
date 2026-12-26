@@ -272,6 +272,9 @@ fn function(v: &FfiValue) -> R<ast::Function> {
     // A refinement parameter (`<X: cases>`) is not a type variable: it is kept apart. So is an
     // arm parameter (`<A: arm of V>`), which is one that stands for every case of `V` but one.
     let mut arms: Vec<(String, String)> = Vec::new();
+    // A collection parameter (`<C: collection of T>`) is a type variable, and the parameter naming
+    // its elements is kept beside it.
+    let mut collections: Vec<(String, String)> = Vec::new();
     let mut declared = Vec::new();
     let FfiValue::Array(written) = field(sig, "type_vars")? else {
         return Err("expected an array of type parameters".to_string());
@@ -294,6 +297,13 @@ fn function(v: &FfiValue) -> R<ast::Function> {
         match variant(field(tp, "bound")?)? {
             ("Arm", payload) => {
                 arms.push((text(field(tp, "name")?)?, text(at(payload, 0, "Arm")?)?))
+            }
+            ("Collection", payload) => {
+                collections.push((
+                    text(field(tp, "name")?)?,
+                    text(at(payload, 0, "Collection")?)?,
+                ));
+                declared.push(type_param(tp)?);
             }
             _ => declared.push(type_param(tp)?),
         }
@@ -367,6 +377,7 @@ fn function(v: &FfiValue) -> R<ast::Function> {
             case_lacking,
             effect_params,
             arm_params: arms,
+            collection_params: collections,
             params,
             effects: each(field(sig, "effects")?, text)?,
             return_ty,
@@ -602,6 +613,7 @@ fn bound(v: &FfiValue) -> R<ast::Bound> {
         "Variant" => ast::Bound::Variant,
         "Cases" => ast::Bound::Cases,
         "Effects" => ast::Bound::Effects,
+        "Collection" => ast::Bound::Collection,
         other => return Err(unknown("Bound", other)),
     })
 }

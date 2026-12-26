@@ -31,6 +31,7 @@ import {
     Arm as ArmBound,
     Bound,
     Cases,
+    Collection as CollectionBound,
     Effects,
     Int,
     Ord,
@@ -237,6 +238,7 @@ fn accepts(self: Bound, ty: SuperType, known: Declarations) -> bool {
     match (self) {
         AnyBound | ArmBound(..) => true,
         Cases | Effects => false,
+        CollectionBound(..) => matches (ty) { Array(..) | Set(..) },
         Ord => match (ty) {
             Primitive(primitive) => primitive.is_integer() || primitive == Char || primitive == Str,
             _ => false,
