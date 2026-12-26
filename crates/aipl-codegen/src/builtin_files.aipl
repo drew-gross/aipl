@@ -24,7 +24,6 @@ import {
     CollectOkDict,
     CountIf,
     Difference,
-    DifferenceArray,
     EnumDictAt,
     EnumDictOf,
     Extend,
@@ -226,8 +225,6 @@ pub fn companions(present: #{BuiltinTag}) -> #{BuiltinTag} {
         (present.has(CollectArms), FilterDict),
         (present.has(CollectArms), FilterOptional),
         (present.has(IntParse), IntParseUnsigned),
-        // The checker types `difference` as a `to_set` of this.
-        (present.has(Difference), DifferenceArray),
     ];
     mut found: #{BuiltinTag} = #{};
     for (let (applies, callee) : rules) {
@@ -239,5 +236,5 @@ pub fn companions(present: #{BuiltinTag}) -> #{BuiltinTag} {
     assert(companions(#{Map, FindIf}).is_empty());
     assert(companions(#{Minimum}) == #{Reduce});
     assert(companions(#{Sort, First}) == #{Reduce});
-    assert(companions(#{Difference}) == #{DifferenceArray});
+    assert(companions(#{Difference}).is_empty()); // the checker's `to_set` of it needs none
 })

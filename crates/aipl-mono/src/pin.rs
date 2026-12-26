@@ -6280,6 +6280,61 @@ impl Pinner<'_> {
         args: &[Expr],
         method_style: bool,
     ) -> Res<TExpr<It>> {
+        if *callee == Callee::Difference && args.len() == 2 {
+            return self.difference_call(e, args, method_style);
+        }
+        self.call_typed(e, callee, args, method_style)
+    }
+
+    /// A call of `difference`: the elements of the receiver that `other` lacks, as what the call
+    /// asks for. The builtin's own signature is the array of them, in the receiver's order. A type
+    /// argument written at the call names what is built: that array type, `a.difference::<i64[]>(b)`,
+    /// or a set type, `a.difference::<#<{i64}>(b)`. A set is also what a call with none builds
+    /// (`#{T}`, or the order its context wants), as for `to_set`.
+    fn difference_call(&mut self, e: &Expr, args: &[Expr], method_style: bool) -> Res<TExpr<It>> {
+        let written = self.explicit_args.take();
+        let kept = self.call_typed(e, &Callee::Difference, args, method_style)?;
+        let Some(written) = written else {
+            return self.set_built_from(kept, None, "difference", e, method_style);
+        };
+        let [wanted] = written.as_slice() else {
+            return reject(
+                format!(
+                    "\"difference\" takes one type argument, what it builds, got {}",
+                    written.len()
+                ),
+                &e.span,
+            );
+        };
+        let lowered = self.lower(wanted, &HashMap::new(), &e.span)?;
+        match self.table.shallow(&lowered) {
+            It::Arr(_) => {
+                self.agree(&kept.ty, &lowered).or_else(|m| {
+                    reject(format!("the type argument does not fit ({m})"), &e.span)
+                })?;
+                Ok(kept)
+            }
+            It::Set(..) => self.set_built_from(kept, Some(written), "difference", e, method_style),
+            _ => reject(
+                format!(
+                    "\"difference\" takes what it builds as its type argument, an array such as \
+                     `i64[]` or a set such as `#<{{i64}}`, but this is {}",
+                    self.table.show(&lowered)
+                ),
+                &e.span,
+            ),
+        }
+    }
+
+    /// A call of `callee` typed by its signature, and the forms the checker gives particular
+    /// builtins.
+    fn call_typed(
+        &mut self,
+        e: &Expr,
+        callee: &Callee,
+        args: &[Expr],
+        method_style: bool,
+    ) -> Res<TExpr<It>> {
         use TExprKind as K;
         let name = callee.name();
         let bool_ty = It::Prim(Primitive::Bool);
@@ -6452,17 +6507,6 @@ impl Pinner<'_> {
                 let written = self.explicit_args.take();
                 let x = self.expr(&args[0])?;
                 return self.set_built_from(x, written, "to_set", e, method_style);
-            }
-            Callee::Difference if args.len() == 2 => {
-                // The elements of the receiver that `other` lacks, as the set the call asks for:
-                // `a.difference::<#<{i64}>(b)`, or the one its context wants, like `to_set`.
-                let written = self.explicit_args.take();
-                let kept = Expr::new(
-                    ExprKind::Call(Callee::DifferenceArray, args.to_vec(), method_style),
-                    e.span.clone(),
-                );
-                let x = self.expr(&kept)?;
-                return self.set_built_from(x, written, "difference", e, method_style);
             }
             Callee::ToArray if args.len() == 1 => {
                 let x = self.expr(&args[0])?;

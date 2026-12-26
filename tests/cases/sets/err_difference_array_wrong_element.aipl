@@ -1,0 +1,11 @@
+# A written array type has the receiver's element type.
+
+import { difference } from sets;
+
+fn rest(xs: i64[]) -> str[] { xs.difference::<str[]>(#{1}) }
+--- check --compile ---
+error: the type argument does not fit (i64 is not str)
+ --> ./tests/cases/sets/err_difference_array_wrong_element.aipl:5:31
+  |
+5 | fn rest(xs: i64[]) -> str[] { xs.difference::<str[]>(#{1}) }
+  |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^

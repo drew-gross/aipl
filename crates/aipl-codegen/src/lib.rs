@@ -2036,7 +2036,6 @@ pub const DOGFOOD_EMBEDDED_FILES: &[&str] = &[
     "aipl-mono/src/builtin_count_if.aipl",
     "aipl-mono/src/builtin_count_while.aipl",
     "aipl-mono/src/builtin_difference.aipl",
-    "aipl-mono/src/builtin_difference_array.aipl",
     "aipl-mono/src/builtin_is_subset_of.aipl",
     "aipl-mono/src/builtin_distinct.aipl",
     "aipl-mono/src/builtin_duplicates.aipl",

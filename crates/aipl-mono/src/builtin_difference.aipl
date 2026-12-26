@@ -4,54 +4,66 @@
 # the ordinary generic machinery — the in-file name `difference` is only for this
 # file's own tests, which read exactly like user code.
 
-import { equal as == } from builtins;
-import { difference_array } from internal;
-import { to_array, to_set } from sets;
+import { equal as ==, logical_not as ! } from builtins;
+import { is_empty, push } from lists;
+import { has, to_array } from sets;
 
-# The elements of `self` that `other` does not hold, as a set. An empty `other`
-# gives `self` back, and a `self` that `other` holds entirely gives the empty set.
+# The elements of `self` that `other` does not hold. An empty `other` gives `self` back, and a
+# `self` that `other` holds entirely gives nothing.
 #
 # Callable as a method (`imported.difference(used)`). `self` is read as a sequence, so it may be
 # an array or a set of any order (a set keeps its own type and is walked in its own order, as for
-# every builtin that takes a `T[]` it only reads); `other` is a set of any order. An element
-# `self` holds twice is held once.
+# every builtin that takes a `T[]` it only reads); `other` is a set of any order.
 #
-# The set built is the one the call asks for, as for `to_set`: the type its context wants, or the
-# one written as the call's type argument, `a.difference::<#<{T}>(b)`. With neither it is a plain
-# `#{T}`. (The checker types a call of `difference` as a `to_set` of `difference_array`, so the
-# body here is what the in-file name runs.)
+# What it builds is what the call asks for: written as the call's type argument,
+# `a.difference::<#<{T}>(b)` is the set of those elements, in the order the set type names, and
+# `a.difference::<T[]>(b)` is an array of them, in `self`'s order with an element `self` holds
+# twice kept twice. With no type argument it is a plain `#{T}`, or the set its context wants, as
+# for `to_set`. The body here is the array form, which is what the in-file name runs; the checker
+# turns the other forms into a `to_set` of it.
 #
 # See `intersection` for the elements both sets hold, and `union` for those of either.
-pub fn difference<T: any>(self: T[], other: #{T}) -> #{T} {
-    self.difference_array(other).to_set()
+pub fn difference<T: any>(self: T[], other: #{T}) -> T[] {
+    // `push_loop_pipeline` flags this loop and advises `filter`; a set receiver keeps its own type
+    // here, and `filter` of one is the set form, which is not what this function returns.
+    mut kept: T[] = []; #[allow]
+    for (let x : self) {
+        if (!other.has(x)) { set kept.push(x); };
+    }
+    kept
 }.test({
-    assert([1, 2, 3].difference(#{2}) == #{1, 3}); // one element removed
-    assert(difference([1, 2], #{2, 3}) == #{1}); // free-call form; `other` may hold more
-    assert([1, 2].difference(#{3, 4}) == #{1, 2}); // disjoint: `self` back
-    assert([1, 2].difference(#{1, 2}) == #{}); // everything held: empty
-    assert([1, 2].difference(#{1, 2, 3}) == #{}); // `other` a superset
+    // The array form: `self`'s order, an element `self` holds twice kept twice.
+    assert([1, 2, 3].difference::<i64[]>(#{2}) == [1, 3]); // one element removed
+    assert(difference::<i64[]>([3, 1, 2], #{1}) == [3, 2]); // free-call form; `self`'s order kept
+    assert([1, 1, 2].difference::<i64[]>(#{2}) == [1, 1]); // an element held twice stays twice
+    assert([1, 2].difference::<i64[]>(#{3, 4}) == [1, 2]); // disjoint: `self` back
+    assert([1, 2].difference::<i64[]>(#{1, 2}).is_empty()); // everything held
+    assert([1, 2].difference::<i64[]>(#{1, 2, 3}).is_empty()); // `other` a superset
+    assert([].difference::<i64[]>(#{1}).is_empty()); // nothing to take from
+    assert([1, 2].difference::<i64[]>(#{}) == [1, 2]); // nothing to take away
+    assert(["a", "b"].difference::<str[]>(#{"b"}) == ["a"]);
+    assert(['x', 'y'].difference::<char[]>(#{'y'}) == ['x']);
+    assert([true, false].difference::<bool[]>(#{true}) == [false]);
+
+    // The set form, which is what a call with no type argument builds.
+    assert([1, 2, 3].difference(#{2}) == #{1, 3});
     assert([1, 2, 2, 3, 3].difference(#{2}) == #{1, 3}); // an element held twice is held once
-
-    // Either operand empty.
-    let empty: #{i64} = #{};
-    assert([].difference(#{1}) == empty);
-    assert([1, 2].difference(empty) == #{1, 2});
-    assert([].difference(empty) == empty);
-
-    // Any element type a set can hold.
+    assert([1, 2].difference(#{1, 2}) == #{}); // everything held: empty
     assert(["a", "b"].difference(#{"b"}) == #{"a"});
-    assert(['x', 'y'].difference(#{'x'}) == #{'y'});
-    assert([true, false].difference(#{true}) == #{false});
+
+    // The set's order is the one asked for.
+    assert([3, 1, 2, 5].difference::<#<{i64}>(#{2}).to_array() == [1, 3, 5]);
+    assert([3, 1, 2, 5].difference::<#>{i64}>(#{2}).to_array() == [5, 3, 1]);
 
     // Neither operand is changed.
     let left = [1, 2, 3];
     let right = #{2};
-    assert(left.difference(right) == #{1, 3});
+    assert(left.difference::<i64[]>(right) == [1, 3]);
     assert(left == [1, 2, 3]);
     assert(right == #{2});
 
-    // An ordered `other` is accepted; the result is unordered.
+    // An ordered `other` is accepted.
     let ordered: #>{i64} = #>{5, 1, 3};
-    assert([1, 2, 3].difference(ordered) == #{2});
+    assert([1, 2, 3].difference::<i64[]>(ordered) == [2]);
     assert(ordered.to_array() == [5, 3, 1]);
 })
