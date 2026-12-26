@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_distinct.aipl</code></h1>
 
-      <div class="module-doc"><p>The AIPL implementation of the <code>distinct</code> builtin. The loader names this function by the canonical name <code>__builtin_distinct</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>xs.distinct()</code> specializes through the ordinary generic machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p><p>It keeps the order the elements first appear in, which is what a set does not promise: <code>to_set</code> on an unordered set gives none, and an ordered one gives <em>sorted</em> order, which a type without <code>&lt;</code> cannot have. In exchange it compares each element with the ones kept so far, so it costs one comparison per kept element per input element; for a large array of something with an order, <code>to_set</code> is the cheaper way to the same elements.</p><p>No lint steers the longhand here: the loop that keeps an element unless it was already kept has too many spellings (<code>contains</code> or <code>any</code> on the array, <code>has</code> on a set kept alongside, a guard that also does other work) for a shape that could be advised precisely, and a mis-advised lint is worse than none.</p></div>
+      <div class="module-doc"><p>It keeps the order the elements first appear in, which is what a set does not promise: <code>to_set</code> on an unordered set gives none, and an ordered one gives <em>sorted</em> order, which a type without <code>&lt;</code> cannot have. In exchange it compares each element with the ones kept so far, so it costs one comparison per kept element per input element; for a large array of something with an order, <code>to_set</code> is the cheaper way to the same elements.</p><p>No lint steers the longhand here: the loop that keeps an element unless it was already kept has too many spellings (<code>contains</code> or <code>any</code> on the array, <code>has</code> on a set kept alongside, a guard that also does other work) for a shape that could be advised precisely, and a mis-advised lint is worse than none.</p></div>
 
 
 
@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>pub fn distinct&#60;T: any&#62;(self: T[]) -&#62; T[]</code></pre>
 
-          <div class="doc"><p><code>self</code> without its repeats: each element once, in the order it first appears. Elements are compared with <code>==</code>, so a type that has none (a float) is refused. Callable as a method.</p></div>
+          <div class="doc"><p><code>self</code> without its repeats: each element once, in the order it first appears. Elements are compared with <code>==</code>, so a type that has none (a float) is refused.</p></div>
 
 
 

@@ -5482,8 +5482,6 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_all.html">crates/aipl-mono/src/builtin_all.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>all</code> builtin. The loader names this function by the canonical name <code>__builtin_all</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>flags.all()</code> specializes through the ordinary generic / higher-order machinery — the in-file name <code>all</code> is only for this file's own tests, which read exactly like user code.</p>
-
 
 
           <ul class="items">
@@ -5500,7 +5498,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_any.html">crates/aipl-mono/src/builtin_any.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>any</code> builtin — the dual of <code>all</code> (see <code>builtin_all.aipl</code>). The loader names this function by the canonical name <code>__builtin_any</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>flags.any()</code> specializes through the ordinary generic / higher-order machinery — the in-file name <code>any</code> is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">The dual of <code>all</code> (see <code>builtin_all.aipl</code>).</p>
 
 
 
@@ -5518,7 +5516,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_as_case.html">crates/aipl-mono/src/builtin_as_case.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>as_case</code> builtin. The loader names this function by the canonical name <code>__builtin_as_case</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>shape.as_case::&lt;Circle&gt;()</code> resolves through the ordinary generic machinery — the in-file name <code>as_case</code> is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary"><code>A: arm of V</code> is the case written as the type argument, so the result is an optional of <code>V</code> <em>without every other case</em> — <code>Circle?</code>, the one case's own type — exactly as <code>collect_arms</code> types its array. The value is the same either way, so the refinement costs nothing at run time, and <code>if (let some(c) = shape.as_case::&lt;Circle&gt;())</code> hands back something a <code>let Circle(r) = c;</code> destructures with no <code>match</code>.</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_as_case.html#private">1 private</a></span>
@@ -5538,7 +5536,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_cartesian_product.html">crates/aipl-mono/src/builtin_cartesian_product.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>cartesian_product</code> builtin. The loader names this function by the canonical name <code>__builtin_cartesian_product</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.cartesian_product(ys)</code> resolves through the ordinary generic machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">A <code>for</code> over a call to it is fused (<code>loop_fusions</code>) into two nested loops, so the array below is only built where the pairs are kept. Either side may be a <code>Span</code> (<code>0..3</code>), which is taken as the array of its positions.</p>
 
 
 
@@ -5684,7 +5682,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_collect_arms.html">crates/aipl-mono/src/builtin_collect_arms.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>collect_arms</code> builtin. The loader names this function by the canonical name <code>__builtin_collect_arms</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.collect_arms::&lt;Circle&gt;()</code> resolves through the ordinary generic machinery — the in-file name <code>collect_arms</code> is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">What the body returns is a <code>T[]</code>, but a call in a user's file is typed more precisely than that: the checker reads the case off the constructor reference passed as <code>arm</code> and types the result as an array of <code>T</code> <em>without every other case</em> (see <code>refine_collected_arms</code> in <code>aipl-mono</code>) — the array of that case's own type, so <code>shapes.collect_arms::&lt;Circle&gt;()</code> is a <code>Circle[]</code>. The elements are the same values either way — the refinement costs nothing at run time — but a <code>match</code> on one needs only the arm that was collected and refuses any other, and <code>for (let Circle(r) : ..)</code> takes its payload with no <code>match</code> at all.</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_collect_arms.html#private">1 private</a></span>
@@ -5790,7 +5788,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_collect_some.html">crates/aipl-mono/src/builtin_collect_some.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>collect_some</code> builtin. The loader names this function by the canonical name <code>__builtin_collect_some</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.collect_some()</code> resolves through the ordinary generic machinery.</p>
+          <p class="file-summary">It is the other half of a map whose function may decline: <code>xs$read()</code> is a <code>T?[]</code>, one slot per element, and this keeps the answers. The elements stay in order, and the result is no longer than the receiver. A loop that pushes only when <code>if (let some(v) = f(x))</code> matches is this, written the long way.</p>
 
 
 
@@ -5808,7 +5806,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_count.html">crates/aipl-mono/src/builtin_count.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>count</code> builtin. The loader names this function by the canonical name <code>__builtin_count</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.count(x)</code> resolves through the ordinary generic machinery — the in-file name <code>count</code> is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">The counterpart of <code>count_while</code>, which counts a <em>leading run</em> matching a predicate; this counts <em>every</em> element equal to a value, anywhere. Unsigned, like <code>len</code>: a count is never negative.</p>
 
 
 
@@ -5826,7 +5824,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_count_if.html">crates/aipl-mono/src/builtin_count_if.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>count_if</code> builtin. The loader names this function by the canonical name <code>__builtin_count_if</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.count_if(pred)</code> resolves through the ordinary generic / higher-order machinery — the in-file name <code>count_if</code> is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">It completes the trio: <code>count</code> counts elements equal to a <em>value</em>, <code>count_while</code> counts a <em>leading run</em> matching a predicate, and this counts <em>every</em> element matching a predicate, anywhere. Unsigned, like <code>len</code>: a count is never negative.</p>
 
 
 
@@ -5844,7 +5842,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_count_while.html">crates/aipl-mono/src/builtin_count_while.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>count_while</code> builtin. The loader names this function by the canonical name <code>__builtin_count_while</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.count_while(pred)</code> resolves through the ordinary generic / higher-order machinery — the in-file name <code>count_while</code> is only for this file's own tests, which read exactly like user code. Because a builtin's body may call other builtins (loaded through the real loader), this is also the shared helper the <code>trim_while</code> builtin and the dogfooded compiler helpers (<code>dedent</code>, and <code>builtin_lexer.aipl</code>) call.</p>
+          <p class="file-summary">Because a builtin's body may call other builtins (loaded through the real loader), this is also the shared helper the <code>trim_while</code> builtin and the dogfooded compiler helpers (<code>dedent</code>, and <code>builtin_lexer.aipl</code>) call.</p>
 
 
 
@@ -5972,8 +5970,6 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_difference.html">crates/aipl-mono/src/builtin_difference.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>difference</code> builtin. The loader names this function by the canonical name <code>__builtin_difference</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>a.difference(b)</code> resolves through the ordinary generic machinery — the in-file name <code>difference</code> is only for this file's own tests, which read exactly like user code.</p>
-
 
 
           <ul class="items">
@@ -5990,7 +5986,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_distinct.html">crates/aipl-mono/src/builtin_distinct.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>distinct</code> builtin. The loader names this function by the canonical name <code>__builtin_distinct</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>xs.distinct()</code> specializes through the ordinary generic machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">It keeps the order the elements first appear in, which is what a set does not promise: <code>to_set</code> on an unordered set gives none, and an ordered one gives <em>sorted</em> order, which a type without <code>&lt;</code> cannot have. In exchange it compares each element with the ones kept so far, so it costs one comparison per kept element per input element; for a large array of something with an order, <code>to_set</code> is the cheaper way to the same elements.</p>
 
 
 
@@ -6008,7 +6004,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_drop_first.html">crates/aipl-mono/src/builtin_drop_first.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>drop_first</code> builtin (see <code>aipl_syntax::aipl_builtins</code>) — <code>drop_n(1)</code>, named for the common case.</p>
+          <p class="file-summary"><code>drop_n(1)</code>, named for the common case.</p>
 
 
 
@@ -6026,7 +6022,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_drop_last.html">crates/aipl-mono/src/builtin_drop_last.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>drop_last</code> builtin (see <code>aipl_syntax::aipl_builtins</code>) — <code>drop_last_n(1)</code>, named for the common case.</p>
+          <p class="file-summary"><code>drop_last_n(1)</code>, named for the common case.</p>
 
 
 
@@ -6044,7 +6040,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_drop_last_n.html">crates/aipl-mono/src/builtin_drop_last_n.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>drop_last_n</code> builtin (see <code>aipl_syntax::aipl_builtins</code>); <code>drop_n</code>'s mirror.</p>
+          <p class="file-summary"><code>drop_n</code>'s mirror.</p>
 
 
 
@@ -6062,7 +6058,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_drop_n.html">crates/aipl-mono/src/builtin_drop_n.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>drop_n</code> builtin (see <code>aipl_syntax::aipl_builtins</code>).</p>
+          <p class="file-summary">A start past the end already slices to empty, so dropping more than there is needs no guard.</p>
 
 
 
@@ -6080,7 +6076,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_duplicates.html">crates/aipl-mono/src/builtin_duplicates.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>duplicates</code> builtin. The loader names this function by the canonical name <code>__builtin_duplicates</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>xs.duplicates()</code> specializes through the ordinary generic machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">No lint steers the longhand: a loop that collects what was seen before has too many spellings for a shape that could be advised precisely.</p>
 
 
 
@@ -6148,7 +6144,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_ensure_nonempty.html">crates/aipl-mono/src/builtin_ensure_nonempty.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>ensure_nonempty</code> builtin (see <code>aipl_syntax::aipl_builtins</code>): the runtime road into <code>T[] without []</code>. A literal with an element in it takes the refined type on sight; every other array has to be tested, and this is where the test lives.</p>
+          <p class="file-summary">The runtime road into <code>T[] without []</code>. A literal with an element in it takes the refined type on sight; every other array has to be tested, and this is where the test lives.</p>
 
 
 
@@ -6166,7 +6162,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_enum_dict.html">crates/aipl-mono/src/builtin_enum_dict.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>enum_dict</code> builtin. The loader names this function by the canonical name <code>__builtin_enum_dict</code>; the parser writes <code>#@{ A: x, B: y }</code> as a call to it, with the cases the entries name and a function that is a <code>match</code> over them.</p>
+          <p class="file-summary">The parser writes <code>#@{ A: x, B: y }</code> as a call to it, with the cases the entries name and a function that is a <code>match</code> over them.</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_enum_dict.html#private">1 private</a></span>
@@ -6186,7 +6182,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_error_of.html">crates/aipl-mono/src/builtin_error_of.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>error_of</code> builtin. The loader names this function by the canonical name <code>__builtin_error_of</code> (see <code>aipl_syntax::aipl_builtins</code>); the parser writes <code>result!</code> as a call to it, so <code>parse(src)!</code> is <code>parse(src).error_of()</code>.</p>
+          <p class="file-summary">The parser writes <code>result!</code> as a call to it, so <code>parse(src)!</code> is <code>parse(src).error_of()</code>.</p>
 
 
 
@@ -6204,7 +6200,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_extend_optional.html">crates/aipl-mono/src/builtin_extend_optional.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>extend_optional</code> builtin — the <code>T?</code> shape of <code>extend</code>'s variadic source, for an array receiver. The loader names this function by the canonical name <code>__builtin_extend_optional</code> (see <code>aipl_syntax::aipl_builtins</code>), and mono's <code>Extend</code> arm is what resolves a <code>set xs.extend(maybe)</code> onto it; the in-file name is only for this file's own tests, which read exactly like the user code that never spells it.</p>
+          <p class="file-summary">The <code>T?</code> shape of <code>extend</code>'s variadic source, for an array receiver. Mono's <code>Extend</code> arm resolves a <code>set xs.extend(maybe)</code> onto it.</p>
 
 
 
@@ -6302,7 +6298,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_find_if.html">crates/aipl-mono/src/builtin_find_if.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>find_if</code> builtin. The loader names this function by the canonical name <code>__builtin_find_if</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.find_if(pred)</code> resolves through the ordinary generic / higher-order machinery — the in-file name <code>find_if</code> is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">It is <code>any</code> with the element handed back: both stop at the first element satisfying <code>pred</code>, and where <code>any</code> reports only that one existed, this returns it. The optional is what carries the not-found case, so the empty array needs no special handling.</p>
 
 
 
@@ -6320,7 +6316,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_find_index.html">crates/aipl-mono/src/builtin_find_index.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>find_index</code> builtin. The loader names this function by the canonical name <code>__builtin_find_index</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.find_index(pred)</code> resolves through the ordinary generic / higher-order machinery — the in-file name <code>find_index</code> is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">It is <code>find_if</code> answering a different question: both stop at the first element satisfying <code>pred</code>, and where that one hands back the element, this hands back where it was. The optional carries the not-found case, so an empty array needs no special handling — and <code>none</code> is a genuinely different answer from <code>some(0)</code>, which is why the position cannot be reported as a bare <code>u64</code>.</p>
 
 
 
@@ -6338,7 +6334,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_find_map.html">crates/aipl-mono/src/builtin_find_map.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>find_map</code> builtin. The loader names this function by the canonical name <code>__builtin_find_map</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.find_map(f)</code> resolves through the ordinary generic / higher-order machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">It is the one-pass shape of <code>xs.map(f).find_if(is_some)</code> with the double optional that chain produces already peeled: the first element <code>f</code> has an answer for, and that answer. The <code>map_find_if_some</code> lint sends the chain here.</p>
 
 
 
@@ -6356,7 +6352,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_first.html">crates/aipl-mono/src/builtin_first.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>first</code> builtin. The loader names this function by the canonical name <code>__builtin_first</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.first()</code> resolves through the ordinary generic machinery.</p>
+          <p class="file-summary">Indexing already yields an optional — <code>some(elem)</code> in bounds, <code>none</code> out of bounds — so the empty case needs no special handling: <code>[][0]</code> is <code>none</code>.</p>
 
 
 
@@ -6374,7 +6370,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_fold.html">crates/aipl-mono/src/builtin_fold.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>fold</code> builtin. The loader names this function by the canonical name <code>__builtin_fold</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.fold(init, f)</code> specializes through the ordinary generic / higher-order machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">The combiner takes the accumulator first and the element second whichever way the fold goes, so one function says what to do with each step and <code>direction</code> says where the walk starts.</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_fold.html#private">2 private</a></span>
@@ -6394,7 +6390,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_gather_duplicates.html">crates/aipl-mono/src/builtin_gather_duplicates.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>gather_duplicates</code> builtin. The loader names this function by the canonical name <code>__builtin_gather_duplicates</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>xs.gather_duplicates(key)</code> specializes through the ordinary generic machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">No lint steers the longhand: grouping by a key has too many spellings for a shape that could be advised precisely.</p>
 
 
 
@@ -6517,7 +6513,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_grid_from.html">crates/aipl-mono/src/builtin_grid_from.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>grid_from</code> builtin. The loader names this function by the canonical name <code>__builtin_grid_from</code> (see <code>aipl_syntax::aipl_builtins</code>); a nested array literal written where a grid is expected is rewritten to a call to it.</p>
+          <p class="file-summary">A nested array literal written where a grid is expected is rewritten to a call to it.</p>
 
 
 
@@ -6535,7 +6531,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_grid_get.html">crates/aipl-mono/src/builtin_grid_get.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>grid_get</code> builtin. The loader names this function by the canonical name <code>__builtin_grid_get</code> (see <code>aipl_syntax::aipl_builtins</code>); the parser writes <code>grid[row, column]</code> as a call to it.</p>
+          <p class="file-summary">The parser writes <code>grid[row, column]</code> as a call to it.</p>
 
 
 
@@ -6553,7 +6549,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_grid_is_in_bounds_of.html">crates/aipl-mono/src/builtin_grid_is_in_bounds_of.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>grid_is_in_bounds_of</code> builtin. The loader names this function by the canonical name <code>__builtin_grid_is_in_bounds_of</code> (see <code>aipl_syntax::aipl_builtins</code>); <code>(row, column).is_in_bounds_of(grid)</code> is rewritten to a call to it.</p>
+          <p class="file-summary"><code>(row, column).is_in_bounds_of(grid)</code> is rewritten to a call to it.</p>
 
 
 
@@ -6571,7 +6567,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_grid_of.html">crates/aipl-mono/src/builtin_grid_of.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>grid_of</code> builtin. The loader names this function by the canonical name <code>__builtin_grid_of</code> (see <code>aipl_syntax::aipl_builtins</code>).</p>
+          <p class="file-summary">No lint: the shape this replaces is <code>grid_from(width, (0..width * height).map(|_| value))</code>, and a program that writes it is saying the same thing at greater length; nothing in the corpus but the program this was written for does.</p>
 
 
 
@@ -6589,7 +6585,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_grid_try_set.html">crates/aipl-mono/src/builtin_grid_try_set.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>grid_try_set</code> builtin. The loader names this function by the canonical name <code>__builtin_grid_try_set</code> (see <code>aipl_syntax::aipl_builtins</code>); the parser writes <code>set grid[row, column] = value else { .. };</code> as a call to it, guarded by a read that has already shown the cell exists.</p>
+          <p class="file-summary">The parser writes <code>set grid[row, column] = value else { .. };</code> as a call to it, guarded by a read that has already shown the cell exists.</p>
 
 
 
@@ -6607,7 +6603,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_has_duplicates.html">crates/aipl-mono/src/builtin_has_duplicates.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>has_duplicates</code> builtin. The loader names this function by the canonical name <code>__builtin_has_duplicates</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>xs.has_duplicates()</code> specializes through the ordinary generic machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">No lint steers the longhand (<code>xs.distinct().len() != xs.len()</code>, or the same through <code>to_set</code>): the <code>to_set</code> spelling is the cheaper one for a type with an order, so advising against it would be wrong for some callers.</p>
 
 
 
@@ -6625,8 +6621,6 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_height.html">crates/aipl-mono/src/builtin_height.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>height</code> builtin. The loader names this function by the canonical name <code>__builtin_height</code> (see <code>aipl_syntax::aipl_builtins</code>), so <code>grid.height()</code> resolves through the ordinary generic machinery.</p>
-
 
 
           <ul class="items">
@@ -6642,8 +6636,6 @@
 
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_index_by.html">crates/aipl-mono/src/builtin_index_by.aipl</a>
-
-          <p class="file-summary">The AIPL implementation of the <code>index</code> builtin. The loader names this function by the canonical name <code>__builtin_index_by</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>xs.index(key)</code> resolves through the ordinary generic / higher-order machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
 
 
 
@@ -6661,7 +6653,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_inline_str.html">crates/aipl-mono/src/builtin_inline_str.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>inline_str</code> builtin. The loader names this function by the canonical name <code>__builtin_inline_str</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>s.inline_str()</code> resolves through the ordinary machinery.</p>
+          <p class="file-summary">It is the one member of the <code>*_str</code> family written in AIPL rather than as a runtime entry point, because it is the one that can fail: an inline value holds its content in the value's own words, so content past that capacity has no inline form at all. The two halves it is built from — <code>pack_inline</code>, which packs without checking, and <code>inline_capacity</code>, the bound — are internal for that reason: each is only sound behind the other.</p>
 
 
 
@@ -6679,8 +6671,6 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_insert.html">crates/aipl-mono/src/builtin_insert.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>insert</code> builtin. The loader names this function by the canonical name <code>__builtin_insert</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>set seen.insert(x);</code> resolves through the ordinary generic machinery — the in-file name <code>insert</code> is only for this file's own tests, which read exactly like user code.</p>
-
 
 
           <ul class="items">
@@ -6697,7 +6687,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_int_parse.html">crates/aipl-mono/src/builtin_int_parse.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>int_parse</code> builtin. The loader names this function by the canonical name <code>__builtin_int_parse</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>s.int_parse()</code> resolves through the ordinary machinery — the in-file name <code>int_parse</code> is only for this file's own tests, which read exactly like user code. The body's own builtin calls (<code>starts_with</code>, <code>to_digit</code>, ...) resolve through this file's imports, loaded like any user file.</p>
+          <p class="file-summary">The body's own builtin calls (<code>starts_with</code>, <code>to_digit</code>, ...) resolve through this file's imports, loaded like any user file.</p>
 
 
 
@@ -6715,7 +6705,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_int_parse_unsigned.html">crates/aipl-mono/src/builtin_int_parse_unsigned.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the internal <code>int_parse_unsigned</code> builtin: the unsigned half of <code>int_parse</code>. The loader names this function by the canonical name <code>__builtin_int_parse_unsigned</code> (see <code>aipl_syntax::aipl_builtins</code>), and loads it with any program that uses <code>int_parse</code>: nothing imports it, but the checker rewrites an <code>int_parse</code> whose position wants an unsigned integer into a call to this one, which reaches the whole <code>u64</code> range where the signed parse stops at <code>i64::MAX</code>.</p>
+          <p class="file-summary">The internal unsigned half of <code>int_parse</code>. It is loaded with any program that uses <code>int_parse</code>: nothing imports it, but the checker rewrites an <code>int_parse</code> whose position wants an unsigned integer into a call to this one, which reaches the whole <code>u64</code> range where the signed parse stops at <code>i64::MAX</code>.</p>
 
 
 
@@ -6733,8 +6723,6 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_intersection.html">crates/aipl-mono/src/builtin_intersection.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>intersection</code> builtin. The loader names this function by the canonical name <code>__builtin_intersection</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>a.intersection(b)</code> resolves through the ordinary generic machinery — the in-file name <code>intersection</code> is only for this file's own tests, which read exactly like user code.</p>
-
 
 
           <ul class="items">
@@ -6751,7 +6739,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_intersperse.html">crates/aipl-mono/src/builtin_intersperse.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>intersperse</code> builtin. The loader names this function by the canonical name <code>__builtin_intersperse</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.intersperse(sep)</code> specializes through the ordinary generic machinery.</p>
+          <p class="file-summary">The array counterpart of <code>join</code>: <code>join</code> is this followed by concatenation, which only <code>str</code> can do — every element type can be interleaved, so that is where the generic version stops. <code>Doc[]</code> is the motivating case, where the result is handed to a <code>Concat</code>.</p>
 
 
 
@@ -6769,7 +6757,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_is_all_whitespace.html">crates/aipl-mono/src/builtin_is_all_whitespace.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>is_all_whitespace</code> builtin. The loader names this function by the canonical name <code>__builtin_is_all_whitespace</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>s.is_all_whitespace()</code> resolves through the ordinary machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">It was a native runtime function (<code>aipl_str_is_all_whitespace</code>) and is now AIPL, which is the direction the whole compiler is headed. Two things made the port honest rather than approximate:</p>
 
 
 
@@ -6787,7 +6775,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_is_case.html">crates/aipl-mono/src/builtin_is_case.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>is_case</code> builtin. The loader names this function by the canonical name <code>__builtin_is_case</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>shape.is_case::&lt;Circle&gt;()</code> resolves through the ordinary generic machinery — the in-file name <code>is_case</code> is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">The shorthand for <code>matches (shape) { Circle(..) }</code> when the value is not a bare name, so it reads as a question asked of a value: <code>expr.kind.is_case::&lt;Spread&gt;()</code>.</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_is_case.html#private">1 private</a></span>
@@ -6807,7 +6795,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_is_err_and.html">crates/aipl-mono/src/builtin_is_err_and.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>is_err_and</code> builtin. The loader names this function by the canonical name <code>__builtin_is_err_and</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>r.is_err_and(pred)</code> specializes through the ordinary generic / higher-order machinery — the in-file name <code>is_err_and</code> is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">The result-world mirror of <code>is_some_and</code>. It exists mainly for tests that assert on a failure: <code>==</code> doesn't span the two sides of a result, so without it every such assertion needs a hand-written <code>match</code> helper per error type.</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_is_err_and.html#private">1 private</a></span>
@@ -6827,7 +6815,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_is_in_bounds_of.html">crates/aipl-mono/src/builtin_is_in_bounds_of.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>is_in_bounds_of</code> builtin. The loader names this function by the canonical name <code>__builtin_is_in_bounds_of</code> (see <code>aipl_syntax::aipl_builtins</code>), so <code>i.is_in_bounds_of(xs)</code> resolves through the ordinary generic machinery. A <code>(row, column)</code> pair asked about a grid is rewritten to <code>grid_is_in_bounds_of</code> before it gets here.</p>
+          <p class="file-summary">A <code>(row, column)</code> pair asked about a grid is rewritten to <code>grid_is_in_bounds_of</code> before it gets here.</p>
 
 
 
@@ -6845,7 +6833,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_is_none_or.html">crates/aipl-mono/src/builtin_is_none_or.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>is_none_or</code> builtin. The loader names this function by the canonical name <code>__builtin_is_none_or</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>x.is_none_or(pred)</code> specializes through the ordinary generic / higher-order machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">The mirror of <code>is_some_and</code>: that one is false for <code>none</code>, this one true. It is what <code>x.value_or(0) == 0</code> means, said without choosing a stand-in for the <code>none</code> that the comparison is meant to accept (<code>x.is_none_or(|n| n == 0)</code>), and it answers the question that is asked when an absent value should pass a check as well as one that satisfies it.</p>
 
 
 
@@ -6863,7 +6851,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_is_not_case.html">crates/aipl-mono/src/builtin_is_not_case.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>is_not_case</code> builtin. The loader names this function by the canonical name <code>__builtin_is_not_case</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>shape.is_not_case::&lt;Circle&gt;()</code> resolves through the ordinary generic machinery — the in-file name <code>is_not_case</code> is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">The other side of <code>is_case</code>, written as a call so a predicate over &quot;anything but this case&quot; reads as one: <code>shapes.filter(|shape| shape.is_not_case::&lt;Circle&gt;())</code>.</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_is_not_case.html#private">1 private</a></span>
@@ -6883,8 +6871,6 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_is_some_and.html">crates/aipl-mono/src/builtin_is_some_and.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>is_some_and</code> builtin. The loader names this function by the canonical name <code>__builtin_is_some_and</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>x.is_some_and(pred)</code> specializes through the ordinary generic / higher-order machinery — the in-file name <code>is_some_and</code> is only for this file's own tests, which read exactly like user code.</p>
-
 
 
           <ul class="items">
@@ -6900,8 +6886,6 @@
 
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_is_subset_of.html">crates/aipl-mono/src/builtin_is_subset_of.aipl</a>
-
-          <p class="file-summary">The AIPL implementation of the <code>is_subset_of</code> builtin. The loader names this function by the canonical name <code>__builtin_is_subset_of</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>a.is_subset_of(b)</code> resolves through the ordinary generic machinery — the in-file name <code>is_subset_of</code> is only for this file's own tests, which read exactly like user code.</p>
 
 
 
@@ -6919,7 +6903,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_is_true.html">crates/aipl-mono/src/builtin_is_true.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>is_true</code> builtin. The loader names this function by the canonical name <code>__builtin_is_true</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>x.is_true()</code> resolves through the ordinary machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">It ends a test taken through an optional: <code>x$contains(y).is_true()</code> asks whether <code>x</code> holds a value that contains <code>y</code>, where <code>x.is_some_and(|v| v.contains(y))</code> says the same with a name for the value to introduce and then repeat. A <code>none</code> and a <code>some(false)</code> are both not true, so the answer is always a plain <code>bool</code>.</p>
 
 
 
@@ -6937,7 +6921,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_last.html">crates/aipl-mono/src/builtin_last.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>last</code> builtin (see <code>aipl_syntax::aipl_builtins</code>); <code>first</code>'s mirror.</p>
+          <p class="file-summary"><code>first</code>'s mirror.</p>
 
 
 
@@ -7056,7 +7040,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_map_err.html">crates/aipl-mono/src/builtin_map_err.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>map_err</code> builtin. The loader names this function by the canonical name <code>__builtin_map_err</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>r.map_err(f)</code> specializes through the ordinary generic / higher-order machinery — the in-file name <code>map_err</code> is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary"><code>?</code> propagates only the enclosing function's error type, so a call whose error side differs from its caller's cannot be propagated directly. Without this, every such boundary needs a hand-written <code>match</code> that rebuilds one error as the other — one per pair of error types. <code>map_err</code> converts the error side and leaves the ok side alone, so the bridge becomes part of the call: <code>lex(src).map_err(|e| FmtError { message: e.message, span: e.span })?</code>.</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_map_err.html#private">2 private</a></span>
@@ -7076,7 +7060,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_map_join.html">crates/aipl-mono/src/builtin_map_join.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>map_join</code> builtin. The loader names this function by the canonical name <code>__builtin_map_join</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.map_join(f, sep=s)</code> resolves through the ordinary generic / higher-order machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">It is what <code>xs.map(f).join(sep=s)</code> means, in one pass and one buffer: <code>map</code> would build an array of every <code>f(x)</code> and <code>join</code> would then measure and copy them into a second allocation. Written by the compiler's operation-fusion pass for that chain (see <code>chain_fusions</code> in aipl-mono); also callable directly.</p>
 
 
 
@@ -7094,7 +7078,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_map_ok.html">crates/aipl-mono/src/builtin_map_ok.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>map_ok</code> builtin. The loader names this function by the canonical name <code>__builtin_map_ok</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>r.map_ok(f)</code> specializes through the ordinary generic / higher-order machinery — the in-file name <code>map_ok</code> is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">The mirror of <code>map_err</code>: this one rewrites the <em>value</em> side and leaves the error alone. <code>?</code> already covers the case where the error type is the enclosing function's, so what is left for this is the result that is handed straight back or stored rather than unwrapped — where a hand-written <code>match</code> would otherwise rebuild both sides in order to change one.</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_map_ok.html#private">2 private</a></span>
@@ -7114,7 +7098,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_map_to_dict.html">crates/aipl-mono/src/builtin_map_to_dict.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>map_to_dict</code> builtin. The loader names this function by the canonical name <code>__builtin_map_to_dict</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>xs.map_to_dict(f)</code> resolves through the ordinary generic / higher-order machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">It is what <code>xs.map(f).to_dict()</code> means, without the array of pairs: <code>map</code> would build one <code>(key, value)</code> per element for <code>to_dict</code> to walk once and drop, where here each pair is bound as <code>f</code> produces it. Written by the compiler's operation-fusion pass for that chain (see <code>chain_fusions</code> in aipl-mono); also callable directly.</p>
 
 
 
@@ -7132,7 +7116,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_measure.html">crates/aipl-mono/src/builtin_measure.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>measure</code> builtin. The loader names this function by the canonical name <code>__builtin_measure</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>measure(&quot;label&quot;, input, |x| f(x))</code> resolves through the ordinary generic / higher-order machinery — the in-file name <code>measure</code> is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">It runs <code>f(input)</code> once inside a counting window and hands back what that cost. The window is the three internal builtins it is made of: <code>measure_begin</code> opens it, <code>measure_end</code> closes it, and <code>measure_read</code> reads a counter of the closed window. Between them, <code>measure_consume</code> releases the result — inside the window, because freeing it is part of what the work costs, and as a use the optimizer cannot remove, because a pure call whose result nobody reads is dropped altogether, and a measurement of nothing is not a measurement.</p>
 
 
 
@@ -7150,7 +7134,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_nonempty_first.html">crates/aipl-mono/src/builtin_nonempty_first.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>nonempty_first</code> builtin (see <code>aipl_syntax::aipl_builtins</code>); <code>first</code> for an array the type system knows is not empty.</p>
+          <p class="file-summary"><code>first</code> for an array the type system knows is not empty.</p>
 
 
 
@@ -7168,7 +7152,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_nonempty_last.html">crates/aipl-mono/src/builtin_nonempty_last.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>nonempty_last</code> builtin (see <code>aipl_syntax::aipl_builtins</code>); <code>nonempty_first</code>'s mirror, and <code>last</code> for an array the type system knows is not empty. The <code>none</code> arm recurses for the reason <code>nonempty_first</code>'s does.</p>
+          <p class="file-summary"><code>nonempty_first</code>'s mirror, and <code>last</code> for an array the type system knows is not empty. The <code>none</code> arm recurses for the reason <code>nonempty_first</code>'s does.</p>
 
 
 
@@ -7186,7 +7170,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_only.html">crates/aipl-mono/src/builtin_only.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>only</code> builtin. The loader names this function by the canonical name <code>__builtin_only</code>, so a user's <code>xs.only()</code> resolves through the ordinary generic machinery.</p>
+          <p class="file-summary">It is what <code>let [x] = xs else { return none; };</code> asks, as an expression: <code>let x = xs.only()?;</code>. <code>first</code> is the element of an array that has one, <code>last</code> the element at the end, and this is the element of an array that is <em>only</em> that — none when there is no element, and none when there is more than one, since nothing says which was meant.</p>
 
 
 
@@ -7204,7 +7188,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_opt_fold.html">crates/aipl-mono/src/builtin_opt_fold.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>opt_fold</code> builtin: <code>fold</code> with a fallible combiner. The loader names this function by the canonical name <code>__builtin_opt_fold</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.opt_fold(init, f)</code> specializes through the ordinary generic / higher-order machinery.</p>
+          <p class="file-summary"><code>fold</code> with a fallible combiner.</p>
 
 
 
@@ -7222,7 +7206,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_oxford_join.html">crates/aipl-mono/src/builtin_oxford_join.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>oxford_join</code> builtin. The loader names this function by the canonical name <code>__builtin_oxford_join</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>names.oxford_join()</code> resolves through the ordinary machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">No lint steers the longhand here: <code>join(sep=&quot;, &quot;, final_sep=&quot; and &quot;, only_sep=&quot; and &quot;)</code> writes no comma before the <code>and</code>, so the rewrite changes the text it makes, and a lint that advises a change of wording is not one that can be applied without a decision.</p>
 
 
 
@@ -7240,7 +7224,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_pad.html">crates/aipl-mono/src/builtin_pad.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>pad</code> builtin. The loader names this function by the canonical name <code>__builtin_pad</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>text.pad(10)</code> resolves through the ordinary machinery — the in-file name is only for this file's own tests, which read exactly like user code. The file also defines <code>Direction</code> and its cases, which a program imports from builtins beside <code>pad</code>.</p>
+          <p class="file-summary">The file also defines <code>Direction</code> and its cases, which a program imports from builtins beside <code>pad</code>.</p>
 
 
 
@@ -7323,7 +7307,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_parse_json.html">crates/aipl-mono/src/builtin_parse_json.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>parse</code> builtin of the <code>json</code> library. The loader names this function by the canonical name <code>__builtin_parse_json</code> (see <code>aipl_syntax::aipl_builtins</code>). The file also defines <code>Json</code> and <code>Member</code>, and <code>Json</code>'s cases, which a program imports from <code>json</code> beside <code>parse</code>.</p>
+          <p class="file-summary">The file also defines <code>Json</code> and <code>Member</code>, and <code>Json</code>'s cases, which a program imports from <code>json</code> beside <code>parse</code>.</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_parse_json.html#private">7 private</a></span>
@@ -7363,7 +7347,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_partition_arms.html">crates/aipl-mono/src/builtin_partition_arms.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>partition_arms</code> builtin. The loader names this function by the canonical name <code>__builtin_partition_arms</code> (see <code>aipl_syntax::aipl_builtins</code>).</p>
+          <p class="file-summary">The body returns two <code>T[]</code>s, but a call is typed more precisely: the checker reads the case off the type argument and types the first array as <code>T</code> without every other case, and the second as <code>T</code> without that one (see <code>refine_partitioned_arms</code> in <code>aipl-mono</code>).</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_partition_arms.html#private">1 private</a></span>
@@ -7383,7 +7367,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_quoted.html">crates/aipl-mono/src/builtin_quoted.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>quoted</code> builtin. The loader names this function by the canonical name <code>__builtin_quoted</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>name.quoted()</code> resolves through the ordinary machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">It is <code>&quot;{x}&quot;</code> in a template: the text of a value between two quote marks, the way a message names a path or an identifier. The lint <code>quoted_interpolation</code> sends a hand-written <code>&quot;{x}&quot;</code> here.</p>
 
 
 
@@ -7401,7 +7385,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_quoted_list.html">crates/aipl-mono/src/builtin_quoted_list.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>quoted_list</code> builtin. The loader names this function by the canonical name <code>__builtin_quoted_list</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>names.quoted_list()</code> resolves through the ordinary machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">It is <code>names$quoted().oxford_join()</code>: each name quoted, then read as a list. A message that names several things (the flags a command did not know, the imports a file lacks) is written with it.</p>
 
 
 
@@ -7419,7 +7403,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_range.html">crates/aipl-mono/src/builtin_range.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>range</code> builtin. The loader names this function by the canonical name <code>__builtin_range</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.range()</code> resolves through the ordinary generic machinery.</p>
+          <p class="file-summary">A <code>Span</code> rather than a type of its own, because the language already has one for exactly this: <code>recv[span]</code> slices by a <code>Span</code>, so <code>0..len</code> is the span that names the whole receiver — which is what makes <code>xs[xs.range()]</code> the identity slice.</p>
 
 
 
@@ -7437,7 +7421,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_read_key.html">crates/aipl-mono/src/builtin_read_key.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>read_key</code> builtin. The loader names this function by the canonical name <code>__builtin_read_key</code> (see <code>aipl_syntax::aipl_builtins</code>). The file also defines <code>Key</code> and its cases, which a program imports from builtins beside <code>read_key</code>.</p>
+          <p class="file-summary">The file also defines <code>Key</code> and its cases, which a program imports from builtins beside <code>read_key</code>.</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_read_key.html#private">4 private</a></span>
@@ -7462,7 +7446,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_reduce.html">crates/aipl-mono/src/builtin_reduce.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>reduce</code> builtin. The loader names this function by the canonical name <code>__builtin_reduce</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.reduce(step)</code> resolves through the ordinary generic / higher-order machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">It is the one implementation of every reduction. A builtin that reduces a sequence to one value — <code>minimum</code>, <code>maximum</code> — has no body of its own: the compiler lowers <code>xs.minimum()</code> to <code>xs.reduce(min)</code> (see <code>Callee::reduction_step</code> and <code>lower_reductions</code> in aipl-mono), so each reduction is just a name for a step, and the step's own implementation is the only code that distinguishes it.</p>
 
 
 
@@ -7480,7 +7464,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_refine.html">crates/aipl-mono/src/builtin_refine.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>refine</code> builtin. The loader names this function by the canonical name <code>__builtin_refine</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>shape.refine::&lt;Circle&gt;(|c| ..)</code> resolves through the ordinary generic machinery — the in-file name <code>refine</code> is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">The call is typed more precisely than the body is written. <code>A: arm of V</code> is the case written as the type argument, so the callback receives the value as that case alone (<code>c.r</code>, <code>let Circle(r) = c;</code>) and has to return the variant <em>without</em> it, and so does the call: a value that was a <code>Circle</code> has been turned into something else, and one that was not is passed on untouched. The refinement costs nothing at run time.</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_refine.html#private">2 private</a></span>
@@ -7500,7 +7484,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_reject_arms.html">crates/aipl-mono/src/builtin_reject_arms.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>reject_arms</code> builtin. The loader names this function by the canonical name <code>__builtin_reject_arms</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.reject_arms::&lt;Circle&gt;()</code> resolves through the ordinary generic machinery — the in-file name <code>reject_arms</code> is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">What the body returns is a <code>T[]</code>, but a call in a user's file is typed more precisely than that: the checker reads the case off the constructor reference passed as <code>arm</code> and types the result as an array of <code>T</code> <em>without that case</em> (see <code>refine_collected_arms</code> in <code>aipl-mono</code>), as it types the second half of <code>partition_arms</code>. The elements are the same values either way — the refinement costs nothing at run time — but a <code>match</code> on one needs no arm for the case that was rejected, and the elements go wherever the variant less that case is taken.</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_reject_arms.html#private">1 private</a></span>
@@ -7520,7 +7504,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_remove_index.html">crates/aipl-mono/src/builtin_remove_index.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>remove_index</code> builtin. The loader names this function by the canonical name <code>__builtin_remove_index</code>, so a user's <code>xs.remove_index(i)</code> resolves through the ordinary generic machinery.</p>
+          <p class="file-summary">It is the array without one element, by position: <code>drop_first</code> and <code>drop_last</code> remove an end, <code>drop_n</code> a prefix, and this the element between. No lint flags the longhand <code>[..xs[..i], ..xs[(i + 1)..]]</code>: it is one shape among the many ways to build an array from slices, and the rewrite would not read better in each of them.</p>
 
 
 
@@ -7538,7 +7522,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_render.html">crates/aipl-mono/src/builtin_render.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>render</code> builtin. The loader names this function by the canonical name <code>__builtin_render</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>x.render(digits=1)</code> resolves through the ordinary generic machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary"><code>render</code> is <code>to_str</code> with options, for the output that wants a say in how a float is written where <code>to_str</code> always gives the one spelling that reads back as the same value. With no options it is <code>to_str</code>. The options are all keywords. It is for floats: its body writes one with a digit count, so another type does not compile.</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_render.html#private">1 private</a></span>
@@ -7558,7 +7542,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_repeat.html">crates/aipl-mono/src/builtin_repeat.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>repeat</code> builtin. The loader names this function by the canonical name <code>__builtin_repeat</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.repeat(n)</code> resolves through the ordinary generic machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">One implementation for every sequence. A <code>str</code> is its <code>char</code> sequence, so <code>&quot; &quot;.repeat(indent)</code> is this with <code>T = char</code>, and <code>[First {}].repeat(n)</code> is this with <code>T = First</code>; there is no second, string-only version.</p>
 
 
 
@@ -7576,7 +7560,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_reverse_find_map.html">crates/aipl-mono/src/builtin_reverse_find_map.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>reverse_find_map</code> builtin. The loader names this function by the canonical name <code>__builtin_reverse_find_map</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.reverse_find_map(f)</code> resolves through the ordinary generic / higher-order machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">It walks by index from the end rather than reversing first: <code>find_map</code> over <code>xs.reverse()</code> would allocate the reversed view each time, and a descent that asks this at every level (the parser's <code>last_leaf_of</code>) would pay that per level. The indexed loop is the whole reason the builtin exists rather than being spelled as the two calls.</p>
 
 
 
@@ -7594,8 +7578,6 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_seeded_with_clock.html">crates/aipl-mono/src/builtin_seeded_with_clock.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>seeded_with_clock</code> builtin. The loader names this function by the canonical name <code>__builtin_seeded_with_clock</code> (see <code>aipl_syntax::aipl_builtins</code>).</p>
-
 
 
           <ul class="items">
@@ -7611,8 +7593,6 @@
 
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_seeded_with_int.html">crates/aipl-mono/src/builtin_seeded_with_int.aipl</a>
-
-          <p class="file-summary">The AIPL implementation of the <code>seeded_with_int</code> builtin. The loader names this function by the canonical name <code>__builtin_seeded_with_int</code> (see <code>aipl_syntax::aipl_builtins</code>).</p>
 
 
 
@@ -7630,7 +7610,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_set_map.html">crates/aipl-mono/src/builtin_set_map.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>set_map</code> builtin. The loader names this function by the canonical name <code>__builtin_set_map</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>s.set_map(f)</code> resolves through the ordinary generic / higher-order machinery — the in-file name <code>set_map</code> is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">No lint steers a hand-written loop here, because the shape a lint could match is not the shape this replaces. <code>push_loop_pipeline</code> already flags <code>mut out = []; for (let x : s) { set out.push(f(x)); }</code>, and that loop builds an <em>array</em>; the loop <code>set_map</code> replaces builds a set, which means a <code>mut out = #{}</code> seed and a <code>union</code> per element — and <code>union_loop_union_all</code> owns that shape, pointing at <code>union_all</code>. Telling the two apart needs the element type of the mapping, which no lint has: they run in <code>aipl-syntax</code>, two passes before any type is known.</p>
 
 
 
@@ -7648,7 +7628,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_sort_by.html">crates/aipl-mono/src/builtin_sort_by.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>sort_by</code> builtin. The loader names this function by the canonical name <code>__builtin_sort_by</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.sort_by(less)</code> resolves through the ordinary generic / higher-order machinery — the in-file name <code>sort_by</code> is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">Insertion sort: each element is spliced into the already-sorted prefix at the first position it <code>less</code>-precedes, the splice being an array-literal spread — one pre-sized allocation per element (see the loader's <code>desugar_spread</code>).</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_sort_by.html#private">1 private</a></span>
@@ -7668,7 +7648,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_split_at.html">crates/aipl-mono/src/builtin_split_at.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>split_at</code> builtin (see <code>aipl_syntax::aipl_builtins</code>).</p>
+          <p class="file-summary">An index past the end slices to empty, so splitting past it needs no guard.</p>
 
 
 
@@ -7686,7 +7666,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_split_map.html">crates/aipl-mono/src/builtin_split_map.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>split_map</code> builtin. The loader names this function by the canonical name <code>__builtin_split_map</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>s.split_map(sep, f)</code> resolves through the ordinary generic / higher-order machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">It is what <code>s.split(sep).map(f)</code> means, without the array of parts between: <code>split</code> would build a block holding every part — a retained view each — for <code>map</code> to walk once and drop. Written by the compiler's operation-fusion pass for that chain (see <code>chain_fusions</code> in aipl-mono); also callable directly, and the shape <code>src.lines().map(f)</code> becomes once <code>lines</code> has inlined.</p>
 
 
 
@@ -7704,7 +7684,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_tabulate.html">crates/aipl-mono/src/builtin_tabulate.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>tabulate</code> builtin. The loader names this function by the canonical name <code>__builtin_tabulate</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>rows.tabulate(columns)</code> specializes through the ordinary generic machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">No lint steers the longhand here: a hand-drawn table is built from so many different pieces (separators, padding, borders) that no shape could be advised precisely, and a mis-advised lint is worse than ntwo.</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_tabulate.html#private">3 private</a></span>
@@ -7729,7 +7709,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_to_dict.html">crates/aipl-mono/src/builtin_to_dict.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>to_dict</code> builtin. The loader names this function by the canonical name <code>__builtin_to_dict</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>pairs.to_dict()</code> resolves through the ordinary generic machinery — the in-file name <code>to_dict</code> is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">The <code>insert_loop_to_dict</code> lint steers a hand-written loop to <code>map</code> and this. The loop here is that shape, and goes unflagged because advice that names the function it is written in is dropped.</p>
 
 
 
@@ -7747,7 +7727,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_to_uppercase.html">crates/aipl-mono/src/builtin_to_uppercase.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>to_uppercase</code> builtin. The loader names this function by the canonical name <code>__builtin_to_uppercase</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>c.to_uppercase()</code> resolves through the ordinary machinery: the in-file name <code>to_uppercase</code> is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary"><code>to_uppercase</code>, and the two sets of letters a program asks &quot;is this a letter, and which case?&quot; of. A program imports the sets beside it: <code>import { UPPERCASE_LETTERS, LOWERCASE_LETTERS } from builtins;</code>.</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_to_uppercase.html#private">1 private</a></span>
@@ -7777,7 +7757,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_trim_while.html">crates/aipl-mono/src/builtin_trim_while.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>trim_while</code> builtin. The loader names this function by the canonical name <code>__builtin_trim_while</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>s.trim_while(pred)</code> resolves through the ordinary generic / higher-order machinery — the in-file name <code>trim_while</code> is only for this file's own tests, which read exactly like user code. A builtin body may call other builtins (loaded through the real loader), so this drops the leading run via the <code>count_while</code> builtin — the complement of <code>count_while</code>.</p>
+          <p class="file-summary">A builtin body may call other builtins (loaded through the real loader), so this drops the leading run via the <code>count_while</code> builtin — the complement of <code>count_while</code>.</p>
 
 
 
@@ -7795,7 +7775,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_try_map.html">crates/aipl-mono/src/builtin_try_map.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>try_map</code> builtin. The loader names this function by the canonical name <code>__builtin_try_map</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.try_map(f)</code> resolves through the ordinary generic / higher-order machinery — the in-file name <code>try_map</code> is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary"><code>map</code> cannot call a fallible <code>f</code>: a <code>U[]</code> has nowhere to put an error, so every mapping that can fail had to be spelled out as a loop over <code>push</code> with <code>?</code> — the one array-building shape <code>map</code> could not absorb. This is that loop, written once.</p>
 
 
 
@@ -7813,7 +7793,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_tuple_windows.html">crates/aipl-mono/src/builtin_tuple_windows.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>tuple_windows</code> builtin. The loader names this function by the canonical name <code>__builtin_tuple_windows</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.tuple_windows()</code> specializes through the ordinary generic machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">Pairs only, for now: the two-wide window is the one a lookahead loop wants (<code>unescape</code> reads each char with the one after it), and a wider one would want a tuple whose arity is a parameter, which nothing else here has.</p>
 
 
 
@@ -7870,8 +7850,6 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_union_all.html">crates/aipl-mono/src/builtin_union_all.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>union_all</code> builtin. The loader names this function by the canonical name <code>__builtin_union_all</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.union_all()</code> specializes through the ordinary generic machinery — the in-file name <code>union_all</code> is only for this file's own tests, which read exactly like user code.</p>
-
 
 
           <ul class="items">
@@ -7888,7 +7866,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_value_or.html">crates/aipl-mono/src/builtin_value_or.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>value_or</code> builtin. The loader names this function by the canonical name <code>__builtin_value_or</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>o.value_or(d)</code> resolves through the ordinary generic machinery — the in-file name <code>value_or</code> is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">Written in AIPL rather than emitted natively so it works for <em>every</em> payload type. The native version was a tag <code>select</code> over a single i64 value, so it refused an optional whose payload is an inline struct or variant and told callers to &quot;use match to unwrap&quot; — which is how the compiler's own <code>walker.aipl</code> ended up spelling this out by hand. A generic AIPL body has no such restriction: the <code>match</code> it expands to is the one those callers were writing themselves.</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_value_or.html#private">2 private</a></span>
@@ -7908,7 +7886,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_value_or_err.html">crates/aipl-mono/src/builtin_value_or_err.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>value_or_err</code> builtin: the bridge from the optional world to the result world, and the <code>value_or</code> sibling that keeps a message about the failure instead of erasing it. The loader names this function by the canonical name <code>__builtin_value_or_err</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>x.value_or_err(e)</code> specializes through the ordinary generic machinery — the in-file name <code>value_or_err</code> is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">The bridge from the optional world to the result world, and the <code>value_or</code> sibling that keeps a message about the failure instead of erasing it.</p>
 
 
 
@@ -7925,8 +7903,6 @@
 
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_value_or_eval.html">crates/aipl-mono/src/builtin_value_or_eval.aipl</a>
-
-          <p class="file-summary">The AIPL implementation of the <code>value_or_eval</code> builtin. The loader names this function by the canonical name <code>__builtin_value_or_eval</code>, so a user's <code>o.value_or_eval(|| ..)</code> resolves through the ordinary generic machinery — the in-file name <code>value_or_eval</code> is only for this file's own tests.</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_value_or_eval.html#private">1 private</a></span>
@@ -7946,8 +7922,6 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_values.html">crates/aipl-mono/src/builtin_values.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>values</code> builtin. The loader names this function by the canonical name <code>__builtin_values</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>d.values()</code> resolves through the ordinary generic machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
-
 
 
           <ul class="items">
@@ -7963,8 +7937,6 @@
 
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_width.html">crates/aipl-mono/src/builtin_width.aipl</a>
-
-          <p class="file-summary">The AIPL implementation of the <code>width</code> builtin. The loader names this function by the canonical name <code>__builtin_width</code> (see <code>aipl_syntax::aipl_builtins</code>), so <code>grid.width()</code> resolves through the ordinary generic machinery.</p>
 
 
 
@@ -7982,7 +7954,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_words.html">crates/aipl-mono/src/builtin_words.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>words</code> builtin. The loader names this function by the canonical name <code>__builtin_words</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>line.words()</code> resolves through the ordinary machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">No lint points <code>s.trim().split(&quot; &quot;).filter(is_nonempty)</code> here: it is one site so far, and it splits on spaces only, so the rewrite would also change what a tab does.</p>
 
 
 
@@ -8000,7 +7972,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_zip.html">crates/aipl-mono/src/builtin_zip.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>zip</code> builtin. The loader names this function by the canonical name <code>__builtin_zip</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>xs.zip(ys)</code> specializes through the ordinary generic machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary">The pairs are what is wanted by default (to build a dict, to sort, to walk with a destructuring <code>for</code>), and <code>with</code> says what to make of each pair instead when it is only going to be combined: <code>xs.zip(ys, with=|x, y| { x + y })</code>. A lint steers a loop that pairs by index here (<code>push_loop_zip_with</code>).</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_zip.html#private">2 private</a></span>
@@ -8020,7 +7992,7 @@
         <li>
           <a class="file" href="crates-aipl-mono-src-builtin_zip_exact.html">crates/aipl-mono/src/builtin_zip_exact.aipl</a>
 
-          <p class="file-summary">The AIPL implementation of the <code>zip_exact</code> builtin. The loader names this function by the canonical name <code>__builtin_zip_exact</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>xs.zip_exact(ys)</code> specializes through the ordinary generic machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+          <p class="file-summary"><code>zip</code> stops at the shorter array, which is the right answer when the lengths are the caller's to choose and the wrong one when a mismatch is a mistake it should hear about. This is the second case: the length check and the pairing are one call, and a mismatch is a <code>none</code> to answer rather than a silently shortened result. No lint steers a hand-written <code>if (xs.len() != ys.len()) { .. }</code> before a <code>zip</code> here: what the branch does is the caller's, so there is no shape to match precisely.</p>
 
 
           <span class="private-count"><a href="crates-aipl-mono-src-builtin_zip_exact.html#private">1 private</a></span>

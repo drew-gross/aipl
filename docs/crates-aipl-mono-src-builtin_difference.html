@@ -14,8 +14,6 @@
 
       <h1><code>crates/aipl-mono/src/builtin_difference.aipl</code></h1>
 
-      <div class="module-doc"><p>The AIPL implementation of the <code>difference</code> builtin. The loader names this function by the canonical name <code>__builtin_difference</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>a.difference(b)</code> resolves through the ordinary generic machinery — the in-file name <code>difference</code> is only for this file's own tests, which read exactly like user code.</p></div>
-
 
 
       <section class="group">
@@ -29,7 +27,7 @@
           </h3>
           <pre class="signature"><code>pub fn difference&#60;T: any&#62;(self: T[], other: #{T}) -&#62; T[]</code></pre>
 
-          <div class="doc"><p>The elements of <code>self</code> that <code>other</code> does not hold. An empty <code>other</code> gives <code>self</code> back, and a <code>self</code> that <code>other</code> holds entirely gives nothing.</p><p>Callable as a method (<code>imported.difference(used)</code>). <code>self</code> is read as a sequence, so it may be an array or a set of any order (a set keeps its own type and is walked in its own order, as for every builtin that takes a <code>T[]</code> it only reads); <code>other</code> is a set of any order.</p><p>What it builds is what the call asks for: written as the call's type argument, <code>a.difference::&lt;#&lt;{T}&gt;(b)</code> is the set of those elements, in the order the set type names, and <code>a.difference::&lt;T[]&gt;(b)</code> is an array of them, in <code>self</code>'s order with an element <code>self</code> holds twice kept twice. With no type argument it is a plain <code>#{T}</code>, or the set its context wants, as for <code>to_set</code>. The body here is the array form, which is what the in-file name runs; the checker turns the other forms into a <code>to_set</code> of it.</p><p>See <code>intersection</code> for the elements both sets hold, and <code>union</code> for those of either.</p></div>
+          <div class="doc"><p>The elements of <code>self</code> that <code>other</code> does not hold. An empty <code>other</code> gives <code>self</code> back, and a <code>self</code> that <code>other</code> holds entirely gives nothing.</p><p><code>self</code> is read as a sequence, so it may be an array or a set of any order (a set keeps its own type and is walked in its own order, as for every builtin that takes a <code>T[]</code> it only reads); <code>other</code> is a set of any order.</p><p>What it builds is what the call asks for: written as the call's type argument, <code>a.difference::&lt;#&lt;{T}&gt;(b)</code> is the set of those elements, in the order the set type names, and <code>a.difference::&lt;T[]&gt;(b)</code> is an array of them, in <code>self</code>'s order with an element <code>self</code> holds twice kept twice. With no type argument it is a plain <code>#{T}</code>, or the set its context wants, as for <code>to_set</code>. The body here is the array form, which is what the in-file name runs; the checker turns the other forms into a <code>to_set</code> of it.</p><p>See <code>intersection</code> for the elements both sets hold, and <code>union</code> for those of either.</p></div>
 
 
 

@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_is_case.aipl</code></h1>
 
-      <div class="module-doc"><p>The AIPL implementation of the <code>is_case</code> builtin. The loader names this function by the canonical name <code>__builtin_is_case</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>shape.is_case::&lt;Circle&gt;()</code> resolves through the ordinary generic machinery — the in-file name <code>is_case</code> is only for this file's own tests, which read exactly like user code.</p><p>The shorthand for <code>matches (shape) { Circle(..) }</code> when the value is not a bare name, so it reads as a question asked of a value: <code>expr.kind.is_case::&lt;Spread&gt;()</code>.</p></div>
+      <div class="module-doc"><p>The shorthand for <code>matches (shape) { Circle(..) }</code> when the value is not a bare name, so it reads as a question asked of a value: <code>expr.kind.is_case::&lt;Spread&gt;()</code>.</p></div>
 
 
 

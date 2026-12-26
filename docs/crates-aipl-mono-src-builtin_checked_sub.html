@@ -27,7 +27,7 @@
           </h3>
           <pre class="signature"><code>pub fn checked_sub&#60;T: int&#62;(self: T, b: T) -&#62; T?</code></pre>
 
-          <div class="doc"><p>The AIPL implementation of the <code>checked_sub</code> builtin. The loader names this function by the canonical name <code>__builtin_checked_sub</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>a.checked_sub(b)</code> resolves through the ordinary generic machinery.</p><p><code>some(a - b)</code> when the difference fits in the type, and <code>none</code> when it does not: below zero for an unsigned type, or past either end of a signed one. It is the third answer to overflow beside <code>wrapping_sub</code> (wraps) and <code>saturating_sub</code> (stops at the end of the range). Callable as a method (<code>a.checked_sub(b)</code>).</p><p>Overflow is detected by the two total answers disagreeing: the difference fits exactly when wrapping and saturating give the same number, since an overflowing difference wraps to a value inside the range and saturates to the end of it, and those are never the same value.</p></div>
+          <div class="doc"><p><code>some(a - b)</code> when the difference fits in the type, and <code>none</code> when it does not: below zero for an unsigned type, or past either end of a signed one. It is the third answer to overflow beside <code>wrapping_sub</code> (wraps) and <code>saturating_sub</code> (stops at the end of the range).</p><p>Overflow is detected by the two total answers disagreeing: the difference fits exactly when wrapping and saturating give the same number, since an overflowing difference wraps to a value inside the range and saturates to the end of it, and those are never the same value.</p></div>
 
 
 

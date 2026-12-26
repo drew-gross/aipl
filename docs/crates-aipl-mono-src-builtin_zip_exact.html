@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_zip_exact.aipl</code></h1>
 
-      <div class="module-doc"><p>The AIPL implementation of the <code>zip_exact</code> builtin. The loader names this function by the canonical name <code>__builtin_zip_exact</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>xs.zip_exact(ys)</code> specializes through the ordinary generic machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p><p><code>zip</code> stops at the shorter array, which is the right answer when the lengths are the caller's to choose and the wrong one when a mismatch is a mistake it should hear about. This is the second case: the length check and the pairing are one call, and a mismatch is a <code>none</code> to answer rather than a silently shortened result. No lint steers a hand-written <code>if (xs.len() != ys.len()) { .. }</code> before a <code>zip</code> here: what the branch does is the caller's, so there is no shape to match precisely.</p></div>
+      <div class="module-doc"><p><code>zip</code> stops at the shorter array, which is the right answer when the lengths are the caller's to choose and the wrong one when a mismatch is a mistake it should hear about. This is the second case: the length check and the pairing are one call, and a mismatch is a <code>none</code> to answer rather than a silently shortened result. No lint steers a hand-written <code>if (xs.len() != ys.len()) { .. }</code> before a <code>zip</code> here: what the branch does is the caller's, so there is no shape to match precisely.</p></div>
 
 
 
@@ -33,7 +33,7 @@
     with: (T, U) -&#62; V = |first, second| { (first, second) },
 ) -&#62; V[]?</code></pre>
 
-          <div class="doc"><p>The elements of both arrays combined pairwise by <code>with</code>, or <code>none</code> when the arrays are not the same length: <code>[1, 2].zip_exact([&quot;a&quot;, &quot;b&quot;])</code> is <code>some([(1, &quot;a&quot;), (2, &quot;b&quot;)])</code>, and <code>[1, 2].zip_exact([&quot;a&quot;])</code> is <code>none</code>. Like <code>zip</code> otherwise, and callable as a method.</p></div>
+          <div class="doc"><p>The elements of both arrays combined pairwise by <code>with</code>, or <code>none</code> when the arrays are not the same length: <code>[1, 2].zip_exact([&quot;a&quot;, &quot;b&quot;])</code> is <code>some([(1, &quot;a&quot;), (2, &quot;b&quot;)])</code>, and <code>[1, 2].zip_exact([&quot;a&quot;])</code> is <code>none</code>. Like <code>zip</code> otherwise.</p></div>
 
 
           <ul class="slots">

@@ -21,7 +21,6 @@ import { trim_end_while } from "./trim_end_while.aipl";
 import {
     any,
     contains,
-    distinct,
     drop_n,
     duplicates,
     extend,
@@ -264,9 +263,8 @@ let CHECK_PARTS: #<{str} = #<{"--format", "--compile", "--tests", "--benchmarks"
 # a section is found by its header and no two spell the same projection differently.
 fn check_projection(name: str) -> str!str {
     let flags = name.words().drop_n(1);
-    let given = flags.to_set::<#<{str}>();
-    // Every unknown flag is named, in the order written, each once.
-    let unknown = flags.difference::<str[]>(CHECK_PARTS).distinct();
+    // Every unknown flag is named, each once, in alphabetical order.
+    let unknown = flags.difference::<#<{str}>(CHECK_PARTS);
     if (unknown.is_nonempty()) {
         let noun = if (unknown.len() == 1) { "flag" } else { "flags" };
         let named = unknown.quoted_list();
@@ -279,7 +277,7 @@ fn check_projection(name: str) -> str!str {
     if (repeated.is_nonempty()) {
         return err(`{repeated.quoted_list()} given twice in "--- {name} ---"`);
     };
-    let projection = given.join(sep=" ");
+    let projection = flags.to_set::<#<{str}>().join(sep=" ");
     if (name != `check {projection}`) {
         return err(
             `write "--- {name} ---" as "--- check {projection} ---": one spelling per projection`,
@@ -296,14 +294,14 @@ fn check_projection(name: str) -> str!str {
         )? == "--benchmarks --compile --format --tests",
     );
 
-    // An unknown flag is named, and so is every one when there are several, each once and in the
-    // order written.
+    // An unknown flag is named, and so is every one when there are several, each once and in
+    // alphabetical order, whatever order they were written in.
     assert(check_projection("check --run").is_err_and(|m| m.contains(`unknown flag "--run" in`)));
     assert(check_projection("check --zoom --run").is_err_and(|m| m.contains(
-        `unknown flags "--zoom" and "--run"`,
+        `unknown flags "--run" and "--zoom"`,
     )));
     assert(check_projection("check --c --a --b").is_err_and(|m| m.contains(
-        `unknown flags "--c", "--a", and "--b"`,
+        `unknown flags "--a", "--b", and "--c"`,
     )));
     assert(check_projection("check --run --run").is_err_and(|m| m.contains(
         `unknown flag "--run" in`,

@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_quoted.aipl</code></h1>
 
-      <div class="module-doc"><p>The AIPL implementation of the <code>quoted</code> builtin. The loader names this function by the canonical name <code>__builtin_quoted</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>name.quoted()</code> resolves through the ordinary machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p><p>It is <code>&quot;{x}&quot;</code> in a template: the text of a value between two quote marks, the way a message names a path or an identifier. The lint <code>quoted_interpolation</code> sends a hand-written <code>&quot;{x}&quot;</code> here.</p></div>
+      <div class="module-doc"><p>It is <code>&quot;{x}&quot;</code> in a template: the text of a value between two quote marks, the way a message names a path or an identifier. The lint <code>quoted_interpolation</code> sends a hand-written <code>&quot;{x}&quot;</code> here.</p></div>
 
 
 
@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>pub fn quoted&#60;T: any&#62;(self: T, with: str = `&#34;`) -&#62; str</code></pre>
 
-          <div class="doc"><p><code>self</code> as text, between <code>with</code> on both sides: <code>&quot;ab&quot;.quoted()</code> is <code>&quot;ab&quot;</code> with its double quotes, <code>&quot;ab&quot;.quoted(with='\'')</code> is <code>'ab'</code>, and <code>&quot;ab&quot;.quoted(with=&quot;&lt;&gt;&quot;)</code> is <code>&lt;&gt;ab&lt;&gt;</code>. A value that is not text is rendered as an interpolation renders it, so <code>5.quoted()</code> is <code>&quot;5&quot;</code> and the call is <code>&quot;{self}&quot;</code> for every <code>self</code>. Callable as a method.</p></div>
+          <div class="doc"><p><code>self</code> as text, between <code>with</code> on both sides: <code>&quot;ab&quot;.quoted()</code> is <code>&quot;ab&quot;</code> with its double quotes, <code>&quot;ab&quot;.quoted(with='\'')</code> is <code>'ab'</code>, and <code>&quot;ab&quot;.quoted(with=&quot;&lt;&gt;&quot;)</code> is <code>&lt;&gt;ab&lt;&gt;</code>. A value that is not text is rendered as an interpolation renders it, so <code>5.quoted()</code> is <code>&quot;5&quot;</code> and the call is <code>&quot;{self}&quot;</code> for every <code>self</code>.</p></div>
 
 
           <ul class="slots">

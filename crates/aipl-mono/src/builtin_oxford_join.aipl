@@ -7,7 +7,7 @@ import { join } from lists;
 
 # `self` read as an English list, with the comma before the last `and` (the Oxford comma): `a`, `a
 # and b`, and `a, b, and c`. Nothing joins to the empty string.
-pub fn oxford_join(self: str[]) -> str {
+pub fn oxford_join(self: str*) -> str {
     self.join(sep=", ", final_sep=", and ", only_sep=" and ")
 }.test({
     // Three or more get the comma before `and`.
@@ -18,6 +18,11 @@ pub fn oxford_join(self: str[]) -> str {
     // One is itself, and none is nothing.
     assert(["a"].oxford_join() == "a");
     assert([""][..0].oxford_join() == "");
+    // One name, an optional name, and a set whose order is promised are read as lists.
+    assert("a".oxford_join() == "a");
+    assert(some("a").oxford_join() == "a");
+    assert(#<{"c", "a", "b"}.oxford_join() == "a, b, and c");
+    assert(#>{"c", "a", "b"}.oxford_join() == "c, b, and a");
     // The free-call form is the same call.
     assert(oxford_join(["x", "y"]) == "x and y");
 })

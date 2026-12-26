@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_collect_some.aipl</code></h1>
 
-      <div class="module-doc"><p>The AIPL implementation of the <code>collect_some</code> builtin. The loader names this function by the canonical name <code>__builtin_collect_some</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.collect_some()</code> resolves through the ordinary generic machinery.</p><p>It is the other half of a map whose function may decline: <code>xs$read()</code> is a <code>T?[]</code>, one slot per element, and this keeps the answers. The elements stay in order, and the result is no longer than the receiver. A loop that pushes only when <code>if (let some(v) = f(x))</code> matches is this, written the long way.</p></div>
+      <div class="module-doc"><p>It is the other half of a map whose function may decline: <code>xs$read()</code> is a <code>T?[]</code>, one slot per element, and this keeps the answers. The elements stay in order, and the result is no longer than the receiver. A loop that pushes only when <code>if (let some(v) = f(x))</code> matches is this, written the long way.</p></div>
 
 
 

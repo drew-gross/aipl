@@ -27,7 +27,7 @@
           </h3>
           <pre class="signature"><code>pub fn checked_negate&#60;T: int&#62;(self: T) -&#62; T?</code></pre>
 
-          <div class="doc"><p>The AIPL implementation of the <code>checked_negate</code> builtin. The loader names this function by the canonical name <code>__builtin_checked_negate</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>x.checked_negate()</code> resolves through the ordinary generic machinery.</p><p><code>some(-x)</code> when the negation fits in the type, and <code>none</code> when it does not: the smallest value of a signed type, whose negation is one past the largest, and any nonzero value of an unsigned type. Callable as a method (<code>x.checked_negate()</code>).</p></div>
+          <div class="doc"><p><code>some(-x)</code> when the negation fits in the type, and <code>none</code> when it does not: the smallest value of a signed type, whose negation is one past the largest, and any nonzero value of an unsigned type.</p></div>
 
 
 

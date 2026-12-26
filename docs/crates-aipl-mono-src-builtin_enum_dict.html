@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_enum_dict.aipl</code></h1>
 
-      <div class="module-doc"><p>The AIPL implementation of the <code>enum_dict</code> builtin. The loader names this function by the canonical name <code>__builtin_enum_dict</code>; the parser writes <code>#@{ A: x, B: y }</code> as a call to it, with the cases the entries name and a function that is a <code>match</code> over them.</p><p>That <code>match</code> is what makes the dict total: it is exhaustive over the variant, so the cases given are exactly the variant's, each once, and the dict holds one value for each.</p></div>
+      <div class="module-doc"><p>The parser writes <code>#@{ A: x, B: y }</code> as a call to it, with the cases the entries name and a function that is a <code>match</code> over them.</p><p>That <code>match</code> is what makes the dict total: it is exhaustive over the variant, so the cases given are exactly the variant's, each once, and the dict holds one value for each.</p></div>
 
 
 

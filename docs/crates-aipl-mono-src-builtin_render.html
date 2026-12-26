@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_render.aipl</code></h1>
 
-      <div class="module-doc"><p>The AIPL implementation of the <code>render</code> builtin. The loader names this function by the canonical name <code>__builtin_render</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>x.render(digits=1)</code> resolves through the ordinary generic machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p><p><code>render</code> is <code>to_str</code> with options, for the output that wants a say in how a float is written where <code>to_str</code> always gives the one spelling that reads back as the same value. With no options it is <code>to_str</code>. The options are all keywords. It is for floats: its body writes one with a digit count, so another type does not compile.</p><p>No lint steers <code>to_str</code> calls to it: nothing about <code>to_str</code> is wrong, it is the one without options.</p></div>
+      <div class="module-doc"><p><code>render</code> is <code>to_str</code> with options, for the output that wants a say in how a float is written where <code>to_str</code> always gives the one spelling that reads back as the same value. With no options it is <code>to_str</code>. The options are all keywords. It is for floats: its body writes one with a digit count, so another type does not compile.</p><p>No lint steers <code>to_str</code> calls to it: nothing about <code>to_str</code> is wrong, it is the one without options.</p></div>
 
 
 

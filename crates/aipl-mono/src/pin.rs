@@ -3052,8 +3052,10 @@ impl Pinner<'_> {
     }
 
     /// An argument to a variadic parameter of sequence type `seq`: the sequence itself, one
-    /// element, or an optional element.
-    fn variadic_arg(&mut self, seq: &It, arg: &It) -> Result<(), String> {
+    /// element, an optional element, or a set whose order is promised (`#<{..}`, `#>{..}`), which
+    /// is read as the list of its elements. The answer is whether it was that last one, which the
+    /// caller turns into the list.
+    fn variadic_arg(&mut self, seq: &It, arg: &It) -> Result<bool, String> {
         let char_ty = It::Prim(Primitive::Char);
         let elem = match self.table.shallow(seq) {
             It::Prim(Primitive::Str) => char_ty,
@@ -3061,15 +3063,29 @@ impl Pinner<'_> {
             other => return Err(format!("{} is not a sequence", self.table.show(&other))),
         };
         match self.table.shallow(arg) {
-            It::Opt(x) => self.agree(&x, &elem),
+            It::Opt(x) => self.agree(&x, &elem).map(|()| false),
             a @ (It::Arr(_) | It::Set(..) | It::Prim(Primitive::Str)) => {
                 // A sequence for a sequence; a `str` where the element is a `str`.
                 match self.agree(&a, seq) {
-                    Ok(()) => Ok(()),
-                    Err(_) => self.agree(&a, &elem),
+                    Ok(()) => Ok(false),
+                    Err(_) => match self.agree(&a, &elem) {
+                        Ok(()) => Ok(false),
+                        Err(message) => match &a {
+                            // An unordered set has no walk to read, so it stays refused.
+                            It::Set(of, order)
+                                if matches!(
+                                    self.table.order(*order),
+                                    Ord::Known(PinnedOrder::Asc | PinnedOrder::Desc)
+                                ) =>
+                            {
+                                self.agree(of, &elem).map(|()| true)
+                            }
+                            _ => Err(message),
+                        },
+                    },
                 }
             }
-            a => self.agree(&a, &elem),
+            a => self.agree(&a, &elem).map(|()| false),
         }
     }
 
@@ -7135,7 +7151,8 @@ impl Pinner<'_> {
                         };
                         let given = self.table.shallow(&seen_ty);
                         if matches!(given, It::Opt(_))
-                            || (matches!(given, It::Arr(_)) && !matches!(elem, It::Arr(_)))
+                            || (matches!(given, It::Arr(_) | It::Set(..))
+                                && !matches!(elem, It::Arr(_) | It::Set(..)))
                         {
                             return reject(
                                 format!(
@@ -7152,7 +7169,7 @@ impl Pinner<'_> {
                         }
                     }
                     if !whole {
-                        self.variadic_arg(&ptys[i], &seen_ty).or_else(|_| {
+                        let read_as_list = self.variadic_arg(&ptys[i], &seen_ty).or_else(|_| {
                             let elem = match self.table.shallow(&ptys[i]) {
                                 It::Arr(t) => self.table.show(&t),
                                 other => self.table.show(&other),
@@ -7160,14 +7177,37 @@ impl Pinner<'_> {
                             reject(
                                 format!(
                                     "fn {:?} arg {i}: variadic parameter expects {}, {elem}, or \
-                                     {elem}?, got {}",
+                                     {elem}?, got {}{}",
                                     display(name),
                                     self.table.show(&ptys[i]),
-                                    self.table.show(&seen_ty)
+                                    self.table.show(&seen_ty),
+                                    if matches!(self.table.shallow(&seen_ty), It::Set(..)) {
+                                        " (a set is read as a list only when it promises an \
+                                         order: `#<{..}` or `#>{..}`)"
+                                    } else {
+                                        ""
+                                    }
                                 ),
                                 &arg.span,
                             )
                         })?;
+                        // The function reads its parameter as a list, so it is handed one: the
+                        // set's elements in the order the set promises.
+                        if read_as_list {
+                            let It::Set(of, _) = self.table.shallow(&seen_ty) else {
+                                unreachable!("only a set is read as a list")
+                            };
+                            typed = self.node(
+                                TExprKind::Call {
+                                    callee: Callee::ToArray,
+                                    type_args: Vec::new(),
+                                    args: vec![typed],
+                                    method_style: false,
+                                },
+                                It::Arr(of),
+                                arg,
+                            );
+                        }
                     }
                     true
                 } else {

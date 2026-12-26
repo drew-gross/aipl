@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_fold.aipl</code></h1>
 
-      <div class="module-doc"><p>The AIPL implementation of the <code>fold</code> builtin. The loader names this function by the canonical name <code>__builtin_fold</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.fold(init, f)</code> specializes through the ordinary generic / higher-order machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p><p>The combiner takes the accumulator first and the element second whichever way the fold goes, so one function says what to do with each step and <code>direction</code> says where the walk starts.</p></div>
+      <div class="module-doc"><p>The combiner takes the accumulator first and the element second whichever way the fold goes, so one function says what to do with each step and <code>direction</code> says where the walk starts.</p></div>
 
 
 
@@ -34,7 +34,7 @@
     direction: Direction = Left,
 ) -&#62; A</code></pre>
 
-          <div class="doc"><p>Combine the elements one at a time into an accumulator that starts as <code>init</code>: from the left, for <code>[a, b, c]</code>, <code>f(f(f(init, a), b), c)</code> — <code>xs.fold(0, |acc, x| acc + x)</code>; from the right, <code>f(f(f(init, c), b), a)</code> — building a cons list front to back from an array, the case where the direction matters: <code>xs.fold(Nil, |acc, x| Cons(x, acc), direction=Right)</code>. Callable as a method.</p></div>
+          <div class="doc"><p>Combine the elements one at a time into an accumulator that starts as <code>init</code>: from the left, for <code>[a, b, c]</code>, <code>f(f(f(init, a), b), c)</code> — <code>xs.fold(0, |acc, x| acc + x)</code>; from the right, <code>f(f(f(init, c), b), a)</code> — building a cons list front to back from an array, the case where the direction matters: <code>xs.fold(Nil, |acc, x| Cons(x, acc), direction=Right)</code>.</p></div>
 
 
           <ul class="slots">

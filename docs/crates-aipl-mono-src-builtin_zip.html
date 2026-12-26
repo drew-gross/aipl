@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_zip.aipl</code></h1>
 
-      <div class="module-doc"><p>The AIPL implementation of the <code>zip</code> builtin. The loader names this function by the canonical name <code>__builtin_zip</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>xs.zip(ys)</code> specializes through the ordinary generic machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p><p>The pairs are what is wanted by default (to build a dict, to sort, to walk with a destructuring <code>for</code>), and <code>with</code> says what to make of each pair instead when it is only going to be combined: <code>xs.zip(ys, with=|x, y| { x + y })</code>. A lint steers a loop that pairs by index here (<code>push_loop_zip_with</code>).</p><p>The pairing function's default is a lambda, which the call fills in and types from the arrays it is given; its parameters need no types of their own. The body is a loop, so a call with a lambda <code>with</code> is specialized for it like any function that takes one.</p></div>
+      <div class="module-doc"><p>The pairs are what is wanted by default (to build a dict, to sort, to walk with a destructuring <code>for</code>), and <code>with</code> says what to make of each pair instead when it is only going to be combined: <code>xs.zip(ys, with=|x, y| { x + y })</code>. A lint steers a loop that pairs by index here (<code>push_loop_zip_with</code>).</p><p>The pairing function's default is a lambda, which the call fills in and types from the arrays it is given; its parameters need no types of their own. The body is a loop, so a call with a lambda <code>with</code> is specialized for it like any function that takes one.</p></div>
 
 
 
@@ -33,7 +33,7 @@
     with: (T, U) -&#62; V = |first, second| { (first, second) },
 ) -&#62; V[]</code></pre>
 
-          <div class="doc"><p>The elements of both arrays combined pairwise by <code>with</code>, stopping at the shorter one: <code>[1, 2, 3].zip([&quot;a&quot;, &quot;b&quot;])</code> is <code>[(1, &quot;a&quot;), (2, &quot;b&quot;)]</code>, and <code>[1, 2].zip([10, 20], with=|x, y| { x + y })</code> is <code>[11, 22]</code>. Callable as a method.</p></div>
+          <div class="doc"><p>The elements of both arrays combined pairwise by <code>with</code>, stopping at the shorter one: <code>[1, 2, 3].zip([&quot;a&quot;, &quot;b&quot;])</code> is <code>[(1, &quot;a&quot;), (2, &quot;b&quot;)]</code>, and <code>[1, 2].zip([10, 20], with=|x, y| { x + y })</code> is <code>[11, 22]</code>.</p></div>
 
 
           <ul class="slots">

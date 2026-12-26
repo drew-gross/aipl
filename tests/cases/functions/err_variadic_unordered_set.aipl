@@ -1,0 +1,14 @@
+# A variadic parameter reads a set as the list of its elements only when the set promises an order:
+# `#<{..}` or `#>{..}`. An unordered `#{..}` has no walk to read.
+
+import { len } from lists;
+
+fn count(xs: i64*) -> u64 { xs.len() }
+
+fn unordered() -> u64 { count(#{3, 1, 2}) }
+--- check --compile ---
+error: fn "count" arg 0: variadic parameter expects i64[], i64, or i64?, got #{i64} (a set is read as a list only when it promises an order: `#<{..}` or `#>{..}`)
+ --> ./tests/cases/functions/err_variadic_unordered_set.aipl:8:31
+  |
+8 | fn unordered() -> u64 { count(#{3, 1, 2}) }
+  |                               ^^^^^^^^^^

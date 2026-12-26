@@ -27,7 +27,7 @@
           </h3>
           <pre class="signature"><code>pub fn checked_increment&#60;T: int&#62;(self: T) -&#62; T?</code></pre>
 
-          <div class="doc"><p>The AIPL implementation of the <code>checked_increment</code> builtin. The loader names this function by the canonical name <code>__builtin_checked_increment</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>x.checked_increment()</code> resolves through the ordinary generic machinery.</p><p><code>some(x + 1)</code> when that fits in the type, and <code>none</code> at the type's largest value: <code>checked_add</code> of one, for a caller stepping a counter that must not wrap. Callable as a method (<code>x.checked_increment()</code>).</p></div>
+          <div class="doc"><p><code>some(x + 1)</code> when that fits in the type, and <code>none</code> at the type's largest value: <code>checked_add</code> of one, for a caller stepping a counter that must not wrap.</p></div>
 
 
 

@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_words.aipl</code></h1>
 
-      <div class="module-doc"><p>The AIPL implementation of the <code>words</code> builtin. The loader names this function by the canonical name <code>__builtin_words</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>line.words()</code> resolves through the ordinary machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p><p>No lint points <code>s.trim().split(&quot; &quot;).filter(is_nonempty)</code> here: it is one site so far, and it splits on spaces only, so the rewrite would also change what a tab does.</p></div>
+      <div class="module-doc"><p>No lint points <code>s.trim().split(&quot; &quot;).filter(is_nonempty)</code> here: it is one site so far, and it splits on spaces only, so the rewrite would also change what a tab does.</p></div>
 
 
 

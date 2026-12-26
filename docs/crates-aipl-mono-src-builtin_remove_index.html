@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_remove_index.aipl</code></h1>
 
-      <div class="module-doc"><p>The AIPL implementation of the <code>remove_index</code> builtin. The loader names this function by the canonical name <code>__builtin_remove_index</code>, so a user's <code>xs.remove_index(i)</code> resolves through the ordinary generic machinery.</p><p>It is the array without one element, by position: <code>drop_first</code> and <code>drop_last</code> remove an end, <code>drop_n</code> a prefix, and this the element between. No lint flags the longhand <code>[..xs[..i], ..xs[(i + 1)..]]</code>: it is one shape among the many ways to build an array from slices, and the rewrite would not read better in each of them.</p></div>
+      <div class="module-doc"><p>It is the array without one element, by position: <code>drop_first</code> and <code>drop_last</code> remove an end, <code>drop_n</code> a prefix, and this the element between. No lint flags the longhand <code>[..xs[..i], ..xs[(i + 1)..]]</code>: it is one shape among the many ways to build an array from slices, and the rewrite would not read better in each of them.</p></div>
 
 
 

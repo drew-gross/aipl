@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_pad.aipl</code></h1>
 
-      <div class="module-doc"><p>The AIPL implementation of the <code>pad</code> builtin. The loader names this function by the canonical name <code>__builtin_pad</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>text.pad(10)</code> resolves through the ordinary machinery — the in-file name is only for this file's own tests, which read exactly like user code. The file also defines <code>Direction</code> and its cases, which a program imports from builtins beside <code>pad</code>.</p><p>No lint steers the longhand here: the padding by hand is <code>&quot; &quot;.repeat(width - text.len())</code> joined to the text in one of two orders, and which of the many ways of writing it a caller used (a loop, a <code>map</code>, an <code>if</code> on the length) is not a shape that can be advised precisely.</p></div>
+      <div class="module-doc"><p>The file also defines <code>Direction</code> and its cases, which a program imports from builtins beside <code>pad</code>.</p><p>No lint steers the longhand here: the padding by hand is <code>&quot; &quot;.repeat(width - text.len())</code> joined to the text in one of two orders, and which of the many ways of writing it a caller used (a loop, a <code>map</code>, an <code>if</code> on the length) is not a shape that can be advised precisely.</p></div>
 
 
 
@@ -63,7 +63,7 @@
     dir: Direction = Right,
 ) -&#62; str</code></pre>
 
-          <div class="doc"><p><code>self</code> made <code>width</code> long by adding <code>with</code> to the <code>dir</code> side of it: <code>&quot;ab&quot;.pad(5)</code> is <code>&quot;ab   &quot;</code>, <code>&quot;ab&quot;.pad(5, dir=Left)</code> is <code>&quot;   ab&quot;</code>, and <code>&quot;7&quot;.pad(3, with='0', dir=Left)</code> is <code>&quot;007&quot;</code>. The length is <code>len</code>'s, so a character wider than a byte counts as the bytes it takes. Callable as a method.</p></div>
+          <div class="doc"><p><code>self</code> made <code>width</code> long by adding <code>with</code> to the <code>dir</code> side of it: <code>&quot;ab&quot;.pad(5)</code> is <code>&quot;ab   &quot;</code>, <code>&quot;ab&quot;.pad(5, dir=Left)</code> is <code>&quot;   ab&quot;</code>, and <code>&quot;7&quot;.pad(3, with='0', dir=Left)</code> is <code>&quot;007&quot;</code>. The length is <code>len</code>'s, so a character wider than a byte counts as the bytes it takes.</p></div>
 
 
           <ul class="slots">

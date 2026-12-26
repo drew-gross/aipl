@@ -1152,6 +1152,7 @@ formatting:
   if (cond) { return; } should be able to format on one line as long as the block is a single statement.
 
 docs:
+  remove the "# `join` is a builtin the compiler expands itself: there is no source to show, so this is # its signature and documentation." header in go-to-def
   debugging section
   remove the x files, y items thing
   add a right side column with links e.g. language guide, reference sections, etc.

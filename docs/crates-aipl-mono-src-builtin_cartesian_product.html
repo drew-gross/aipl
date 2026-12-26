@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_cartesian_product.aipl</code></h1>
 
-      <div class="module-doc"><p>The AIPL implementation of the <code>cartesian_product</code> builtin. The loader names this function by the canonical name <code>__builtin_cartesian_product</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>xs.cartesian_product(ys)</code> resolves through the ordinary generic machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p><p>A <code>for</code> over a call to it is fused (<code>loop_fusions</code>) into two nested loops, so the array below is only built where the pairs are kept. Either side may be a <code>Span</code> (<code>0..3</code>), which is taken as the array of its positions.</p><p>No lint: the shape it replaces is a pair of nested loops pushing <code>(a, b)</code>, and there is no such site in the corpus to measure the advice against.</p></div>
+      <div class="module-doc"><p>A <code>for</code> over a call to it is fused (<code>loop_fusions</code>) into two nested loops, so the array below is only built where the pairs are kept. Either side may be a <code>Span</code> (<code>0..3</code>), which is taken as the array of its positions.</p><p>No lint: the shape it replaces is a pair of nested loops pushing <code>(a, b)</code>, and there is no such site in the corpus to measure the advice against.</p></div>
 
 
 

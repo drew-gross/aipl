@@ -27,7 +27,7 @@
           </h3>
           <pre class="signature"><code>pub fn checked_remainder&#60;T: int&#62;(self: T, b: T) -&#62; T?</code></pre>
 
-          <div class="doc"><p>The AIPL implementation of the <code>checked_remainder</code> builtin. The loader names this function by the canonical name <code>__builtin_checked_remainder</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>a.checked_remainder(b)</code> resolves through the ordinary generic machinery.</p><p><code>some(a % b)</code> when the divisor is not zero, and <code>none</code> when it is. The smallest value of a signed type has a remainder of <code>0</code> for <code>-1</code>, so only a zero divisor lacks one. <code>saturating_remainder</code> answers <code>a</code> for a zero divisor, so a caller that must tell it from a real remainder asks this. Callable as a method (<code>a.checked_remainder(b)</code>).</p></div>
+          <div class="doc"><p><code>some(a % b)</code> when the divisor is not zero, and <code>none</code> when it is. The smallest value of a signed type has a remainder of <code>0</code> for <code>-1</code>, so only a zero divisor lacks one. <code>saturating_remainder</code> answers <code>a</code> for a zero divisor, so a caller that must tell it from a real remainder asks this.</p></div>
 
 
 

@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_oxford_join.aipl</code></h1>
 
-      <div class="module-doc"><p>The AIPL implementation of the <code>oxford_join</code> builtin. The loader names this function by the canonical name <code>__builtin_oxford_join</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>names.oxford_join()</code> resolves through the ordinary machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p><p>No lint steers the longhand here: <code>join(sep=&quot;, &quot;, final_sep=&quot; and &quot;, only_sep=&quot; and &quot;)</code> writes no comma before the <code>and</code>, so the rewrite changes the text it makes, and a lint that advises a change of wording is not one that can be applied without a decision.</p></div>
+      <div class="module-doc"><p>No lint steers the longhand here: <code>join(sep=&quot;, &quot;, final_sep=&quot; and &quot;, only_sep=&quot; and &quot;)</code> writes no comma before the <code>and</code>, so the rewrite changes the text it makes, and a lint that advises a change of wording is not one that can be applied without a decision.</p></div>
 
 
 
@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>pub fn oxford_join(self: str[]) -&#62; str</code></pre>
 
-          <div class="doc"><p><code>self</code> read as an English list, with the comma before the last <code>and</code> (the Oxford comma): <code>a</code>, <code>a and b</code>, and <code>a, b, and c</code>. Nothing joins to the empty string. Callable as a method.</p></div>
+          <div class="doc"><p><code>self</code> read as an English list, with the comma before the last <code>and</code> (the Oxford comma): <code>a</code>, <code>a and b</code>, and <code>a, b, and c</code>. Nothing joins to the empty string.</p></div>
 
 
 

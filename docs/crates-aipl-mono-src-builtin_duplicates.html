@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-mono/src/builtin_duplicates.aipl</code></h1>
 
-      <div class="module-doc"><p>The AIPL implementation of the <code>duplicates</code> builtin. The loader names this function by the canonical name <code>__builtin_duplicates</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>xs.duplicates()</code> specializes through the ordinary generic machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p><p>No lint steers the longhand: a loop that collects what was seen before has too many spellings for a shape that could be advised precisely.</p></div>
+      <div class="module-doc"><p>No lint steers the longhand: a loop that collects what was seen before has too many spellings for a shape that could be advised precisely.</p></div>
 
 
 
@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>pub fn duplicates&#60;T: any&#62;(self: T[]) -&#62; T[]</code></pre>
 
-          <div class="doc"><p>The repeats in <code>self</code>: each element equal to an earlier one, in the order they appear, so the first of each kind is not among them. Elements are compared with <code>==</code>, so a type that has none (a float) is refused. Callable as a method.</p></div>
+          <div class="doc"><p>The elements of <code>self</code> that appear more than once, each listed once, in the order its first repeat appears. Elements are compared with <code>==</code>, so a type that has none (a float) is refused.</p></div>
 
 
 

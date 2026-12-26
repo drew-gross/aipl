@@ -27,7 +27,7 @@
           </h3>
           <pre class="signature"><code>pub fn checked_add&#60;T: int&#62;(self: T, b: T) -&#62; T?</code></pre>
 
-          <div class="doc"><p>The AIPL implementation of the <code>checked_add</code> builtin. The loader names this function by the canonical name <code>__builtin_checked_add</code> (see <code>aipl_syntax::builtin</code>), so a user's <code>a.checked_add(b)</code> resolves through the ordinary generic machinery.</p><p><code>some(a + b)</code> when the sum fits in the type, and <code>none</code> when it does not. It is the third answer to overflow beside <code>wrapping_add</code> (wraps) and <code>saturating_add</code> (stops at the end of the range), for a caller that wants to branch on it. Callable as a method (<code>a.checked_add(b)</code>).</p><p>Overflow is detected by the two total answers disagreeing: the sum fits exactly when wrapping and saturating give the same number, since an overflowing sum wraps to a value inside the range and saturates to the end of it, and those are never the same value.</p></div>
+          <div class="doc"><p><code>some(a + b)</code> when the sum fits in the type, and <code>none</code> when it does not. It is the third answer to overflow beside <code>wrapping_add</code> (wraps) and <code>saturating_add</code> (stops at the end of the range), for a caller that wants to branch on it.</p><p>Overflow is detected by the two total answers disagreeing: the sum fits exactly when wrapping and saturating give the same number, since an overflowing sum wraps to a value inside the range and saturates to the end of it, and those are never the same value.</p></div>
 
 
 
