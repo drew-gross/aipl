@@ -21,6 +21,7 @@ import { trim_end_while } from "./trim_end_while.aipl";
 import {
     any,
     contains,
+    distinct,
     drop_n,
     duplicates,
     extend,
@@ -31,9 +32,10 @@ import {
     map,
     push,
     quoted_list,
+    sort,
     starts_with,
 } from lists;
-import { difference, to_set } from sets;
+import { difference } from sets;
 
 # One `--- file: p ---` / `--- expect file: p ---` companion: a path and the
 # body that follows it.
@@ -264,12 +266,11 @@ let CHECK_PARTS: #<{str} = #<{"--format", "--compile", "--tests", "--benchmarks"
 fn check_projection(name: str) -> str!str {
     let flags = name.words().drop_n(1);
     // Every unknown flag is named, each once, in alphabetical order.
-    let unknown = flags.difference::<#<{str}>(CHECK_PARTS);
+    let unknown: #<{str} = flags.difference(CHECK_PARTS);
     if (unknown.is_nonempty()) {
         let noun = if (unknown.len() == 1) { "flag" } else { "flags" };
-        let named = unknown.quoted_list();
         return err(
-            `unknown {noun} {named} in "--- {name} ---": a check section names the parts of \`aipl check\` it pins, {CHECK_PARTS.join(sep=", ")}`,
+            `unknown {noun} {unknown.quoted_list()} in "--- {name} ---": a check section names the parts of \`aipl check\` it pins, {CHECK_PARTS.join(sep=", ")}`,
         );
     };
     // Every flag written more than once is named, in the order it first repeats.
@@ -277,7 +278,7 @@ fn check_projection(name: str) -> str!str {
     if (repeated.is_nonempty()) {
         return err(`{repeated.quoted_list()} given twice in "--- {name} ---"`);
     };
-    let projection = flags.to_set::<#<{str}>().join(sep=" ");
+    let projection = flags.distinct().sort().join(sep=" ");
     if (name != `check {projection}`) {
         return err(
             `write "--- {name} ---" as "--- check {projection} ---": one spelling per projection`,
