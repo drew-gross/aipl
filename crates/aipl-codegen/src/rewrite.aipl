@@ -98,6 +98,8 @@ import {
     UnresolvedCall,
     UnresolvedName,
     While,
+    at,
+    mapped,
     mapped_values,
     synthesized_name as lambda_param_name,
 } from "./expr.aipl";
@@ -622,6 +624,20 @@ fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
         ),
         // A name `resolve_callees` has already decided is rewritten like the one it came from.
         Ident(..) => kind,
+        // Nothing here binds a name or names anything itself: what is rewritten is the expressions
+        // it holds, in the scope it is in.
+        If(..)
+        | While(..)
+        | ArrayLit(..)
+        | SetLit(..)
+        | TupleLit(..)
+        | DictLit(..)
+        | Index(..)
+        | Slice(..)
+        | Try(..)
+        | Spread(..)
+        | Seq(..)
+        | Return(..) => children_rewritten(kind, r, locals),
         Construct(name, fields) => Construct(r.resolved_name(name), fields$rewrite_init(r, locals)),
         Field(object, field) => match (qualifier(object, field, r, locals)) {
             // `V.A`: a case without a payload, used as a value.
@@ -638,11 +654,6 @@ fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
             rewrite_arm(arm, r, locals),
             rewrite_expr(scrutinee, r, locals),
             rewrite_expr(otherwise, r, locals),
-        ),
-        If(cond, then_branch, else_branch) => If(
-            rewrite_expr(cond, r, locals),
-            rewrite_expr(then_branch, r, locals),
-            rewrite_expr(else_branch, r, locals),
         ),
         // The name is a local of the body, not of the value; the annotation names a type in this
         // file's view.
@@ -666,7 +677,6 @@ fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
             rewrite_expr(body, r, loop_locals(locals, name, index)),
             index=index,
         ),
-        While(cond, body) => While(rewrite_expr(cond, r, locals), rewrite_expr(body, r, locals)),
         // A shim's bound functions are global references; a local cannot shadow one, since a shim
         // binds a function and locals never name one here.
         Shim(effect, bindings, body) => Shim(
@@ -674,27 +684,7 @@ fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
             bindings$rewrite_binding(r),
             rewrite_expr(body, r, locals),
         ),
-        ArrayLit(elements) => ArrayLit(elements$rewrite_expr(r, locals)),
-        SetLit(elements, order) => SetLit(elements$rewrite_expr(r, locals), order),
-        TupleLit(elements) => TupleLit(elements$rewrite_expr(r, locals)),
-        DictLit(pairs) => DictLit(pairs$rewrite_pair(r, locals)),
-        Index(object, index) => Index(
-            rewrite_expr(object, r, locals),
-            rewrite_expr(index, r, locals),
-        ),
-        Slice(object, start, end) => Slice(
-            rewrite_expr(object, r, locals),
-            start$rewrite_expr(r, locals),
-            end$rewrite_expr(r, locals),
-        ),
-        Try(inner) => Try(rewrite_expr(inner, r, locals)),
         TypeArgs(inner, types) => TypeArgs(rewrite_expr(inner, r, locals), types$rewrite_ty(r, [])),
-        Spread(inner) => Spread(rewrite_expr(inner, r, locals)),
-        Seq(first_part, rest) => Seq(
-            rewrite_expr(first_part, r, locals),
-            rewrite_expr(rest, r, locals),
-        ),
-        Return(value) => Return(rewrite_expr(value, r, locals)),
         // Written syntax that lowering has already replaced by the time items reach the loader.
         LetElse(..)
         | LetPattern(..)
@@ -721,6 +711,21 @@ fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
     }
 }
 
+# `kind` with each expression it holds rewritten, in the scope `locals` describes. A function of
+# its own, not a call to `mapped` in the `match` of `rewrite_kind`: there `kind` is narrowed to
+# the cases not matched above it, and `mapped` would then hold the rewritten children to leaving
+# those cases out too, which a rewrite of names does not promise.
+fn children_rewritten(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
+    mapped(kind, |child| rewrite_expr(child, r, locals))
+}.test({
+    let r = Resolve { names: #{}, ctor_cases: #{} };
+    // A name a local shadows is not resolved, whatever holds it.
+    assert(children_rewritten(Try(UnresolvedName("x").at(0..0)), r, #{"x"}) == Try(UnresolvedName(
+        "x",
+    ).at(0..0)));
+    assert(children_rewritten(Num(1), r, #{}) == Num(1));
+})
+
 # The locals of a loop's body: the element and, in the two-binder form, the index.
 fn loop_locals(locals: #{str}, name: str, index: str?) -> #{str} {
     match (index) {
@@ -738,10 +743,6 @@ fn rewrite_init(self: FieldInit, r: Resolve, locals: #{str}) -> FieldInit {
 }
 
 fn rewrite_binding(self: (str, str), r: Resolve) -> (str, str) { (self.0, r.resolved_name(self.1)) }
-
-fn rewrite_pair(self: (Expr, Expr), r: Resolve, locals: #{str}) -> (Expr, Expr) {
-    (rewrite_expr(self.0, r, locals), rewrite_expr(self.1, r, locals))
-}
 
 # A lambda parameter's annotation names a type in this file's view.
 fn rewrite_param(self: LambdaParam, r: Resolve) -> LambdaParam {
