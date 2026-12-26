@@ -64,6 +64,7 @@ import {
     int_parse,
     is_case,
     is_digit,
+    is_err_and,
     is_some,
     is_some_and,
     is_space,
@@ -4698,12 +4699,7 @@ fn lower_variant_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # declaration stands for.
 fn lower_refinement_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
-    mut target = kids.kid(1)?.as_ty()?;
-    for (let x : kids.drop_n(2)) {
-        for (let left_out : x.as_exclusions()?) {
-            set target = TyWithout(target, left_out);
-        }
-    }
+    let target = kids.kid(1)?.as_ty()?.without_clauses(kids.drop_n(2))?;
     let is_pub = starts_pub(node.own_texts(src));
     ok(ARefinement(RefinementDecl {
         name: span_str(src, node.type_name_tok(is_pub, sp)),
@@ -7351,6 +7347,29 @@ fn as_exclusions(self: Ast) -> Exclusion[]!ParseError {
     err(wrong_kind("a `without` exclusion", self))
 }
 
+# `self` refined by what each of `clauses` leaves out, the first clause innermost: `T without A, B`
+# is `Without(Without(T, A), B)`. A child that is not a `without` clause is the rule and the
+# lowering
+# disagreeing about the production's shape.
+fn without_clauses(self: SuperType, clauses: Ast[]) -> SuperType!ParseError {
+    ok(clauses.try_map(as_exclusions)?.join().fold(self, TyWithout))
+}.test({
+    // No clause leaves the type as it was.
+    assert(TyUnit.without_clauses([])? == TyUnit);
+    assert(TyUnit.without_clauses([AExclusions([EmptyArray])])? == TyWithout(TyUnit, EmptyArray));
+    // The first exclusion of the first clause is innermost, and the clauses follow in order.
+    assert(TyUnit.without_clauses([
+        AExclusions([NamedCase("A"), Throughout("B")]),
+        AExclusions([EmptyArray]),
+    ])? == TyWithout(TyWithout(TyWithout(TyUnit, NamedCase("A")), Throughout("B")), EmptyArray));
+    // A child that is no clause is refused, whatever else is given.
+    assert(
+        TyUnit
+            .without_clauses([AExclusions([EmptyArray]), ATy(TyUnit)])
+            .is_err_and(|e| { e.message.contains("exclusion") }),
+    );
+})
+
 # Child `i`, or a refusal. A `build` reads its children positionally, and a
 # missing one means the rule and the lowering disagree about the production's
 # shape — the failure mode this exists to name.
@@ -7393,13 +7412,7 @@ fn lower_ty(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let some(head) = kids.first() else {
         return err(ParseError { message: "a type matched no alternative", span: sp });
     };
-    mut refined = head.as_ty()?;
-    for (let x : kids.drop_first()) {
-        for (let left_out : x.as_exclusions()?) {
-            set refined = TyWithout(refined, left_out);
-        }
-    }
-    ok(ATy(refined))
+    ok(ATy(head.as_ty()?.without_clauses(kids.drop_first())?))
 }
 
 # `exclusion` — what a `without` clause leaves out: `[]`, a case by name, a case

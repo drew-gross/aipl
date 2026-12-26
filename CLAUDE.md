@@ -44,6 +44,13 @@ the checks that fit its risk:
      hook, a changed signature many callers share);
    - or after several smaller changes have accumulated, run once for the lot.
    Everything in the Handoff section below applies when it is run.
+
+   What is risky is what a change can alter, not which file it is in. A small change that keeps
+   behavior (extracting a helper, folding a loop, renaming a local) does not need a full handoff
+   even in the parser, the formatter, codegen or the runtime: the edited file's own `.test` blocks
+   (`aipl check --fix <file>`) and `aipl check --from-git-diff` are its end, and it joins the
+   "since the last full handoff" list. A change that alters what the parser accepts, what the
+   formatter prints, or what code is generated is not that, whatever its size.
 4. **When the compiler change must be used by the compiler itself** (a new builtin, an entry the
    Rust side calls, changed IR generation the dogfooded sources depend on), use the fast
    `cargo handoff --regen-ir` rather than a full handoff to get the live artifact.
