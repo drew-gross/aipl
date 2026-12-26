@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>crates/aipl-codegen/src/ctor_refs.aipl — AIPL</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header>
+      <a class="home" href="index.html">AIPL</a>
+    </header>
+    <main>
+
+      <h1><code>crates/aipl-codegen/src/ctor_refs.aipl</code></h1>
+
+      <div class="module-doc"><p>A constructor named as a value, <code>xs.map(Circle)</code>, written as the function it is.</p><p>A constructor that carries a payload is a function from its payload to its variant, and a name standing where a value is wanted means that function. This pass writes it out, so the checker and monomorphization only ever see ordinary functions and lambdas:</p><p><code>xs.map(Circle)   =&gt;   xs.map(__ctor$Shape$Circle)           (Shape is not generic) xs.map(Boxed)    =&gt;   xs.map(|__ctor0: T| Boxed(__ctor0))   (Box&lt;T&gt; is generic)</code></p><p>A constructor of a variant that is not generic is one function with one address, so every reference to it shares the function <code>__ctor$Variant$Case</code>, which is added to the program when something reaches it. A generic variant's wrapper would have to be generic too, and a generic function has no single address to pass as a value, so each reference keeps its own lambda, whose types monomorphization pins per instance.</p><p>A constructor reaches here as <code>Case@Variant</code>, the name the loader gives it, and a name with an <code>@</code> in it is never a local, so no binding can shadow one. A nullary constructor is a value already, and is left as it is.</p><p><code>ctor_ref_case</code> (aipl-syntax) reads a case back out of the shapes this pass makes, so the two stay in step.</p></div>
+
+
+
+      <section class="group">
+        <h2 id="public">Public</h2>
+
+
+        <section class="item" id="item-ctor_refs_lowered">
+          <h3>
+            <a class="anchor" href="#item-ctor_refs_lowered">ctor_refs_lowered</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn ctor_refs_lowered(self: DeclaredItem[]) -&#62; DeclaredItem[]</code></pre>
+
+          <div class="doc"><p><code>self</code>, the items of a program, with each reference to a payload-carrying constructor written out as the function or lambda it stands for, and the wrapper functions that were reached added at the end, in the order of the constructors' names.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+      <section class="group private">
+        <h2 id="private">Private</h2>
+        <p class="note">Not importable from another file.</p>
+
+
+        <section class="item" id="item-Constructor">
+          <h3>
+            <a class="anchor" href="#item-Constructor">Constructor</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Constructor</code></pre>
+
+          <div class="doc"><p>A constructor that carries a payload: the <code>Case@Variant</code> name it is written as, the variant (its <code>owner</code>) it builds, whether that variant takes type parameters, and the types of its payload.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-wrapper_name">
+          <h3>
+            <a class="anchor" href="#item-wrapper_name">wrapper_name</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn wrapper_name(self: Constructor) -&#62; str</code></pre>
+
+          <div class="doc"><p>The name of the function every reference to the constructor shares.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-with_refs_lowered">
+          <h3>
+            <a class="anchor" href="#item-with_refs_lowered">with_refs_lowered</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn with_refs_lowered(self: Expr, constructors: #{str: Constructor}) -&#62; Expr</code></pre>
+
+          <div class="doc"><p><code>self</code>, with each reference to a constructor of <code>constructors</code> written out.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-wrapper_item">
+          <h3>
+            <a class="anchor" href="#item-wrapper_item">wrapper_item</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn wrapper_item(self: Constructor) -&#62; DeclaredItem</code></pre>
+
+          <div class="doc"><p>The functions <code>self</code> stands for: <code>fn __ctor$V$C(__ctor0: T0, ..) -&gt; V { C(__ctor0, ..) }</code>, private, with no effect and no type parameters, which is what a function passed as a value has to be. Its spans are empty: it is made, not written, and a diagnostic inside it would have nowhere to point. Every reference keeps its own span, on the name that stands for this.</p></div>
+
+
+
+        </section>
+
+
+      </section>
+
+
+    </main>
+    <footer>Generated by <code>aipl docs</code>.</footer>
+  </body>
+</html>

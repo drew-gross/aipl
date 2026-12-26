@@ -1,0 +1,264 @@
+# A constructor named as a value, `xs.map(Circle)`, written as the function it is.
+#
+# A constructor that carries a payload is a function from its payload to its variant, and a name
+# standing where a value is wanted means that function. This pass writes it out, so the checker and
+# monomorphization only ever see ordinary functions and lambdas:
+#
+# ```
+# xs.map(Circle)   =>   xs.map(__ctor$Shape$Circle)           (Shape is not generic)
+# xs.map(Boxed)    =>   xs.map(|__ctor0: T| Boxed(__ctor0))   (Box<T> is generic)
+# ```
+#
+# A constructor of a variant that is not generic is one function with one address, so every
+# reference to it shares the function `__ctor$Variant$Case`, which is added to the program when
+# something reaches it. A generic variant's wrapper would have to be generic too, and a generic
+# function has no single address to pass as a value, so each reference keeps its own lambda, whose
+# types monomorphization pins per instance.
+#
+# A constructor reaches here as `Case@Variant`, the name the loader gives it, and a name with an
+# `@` in it is never a local, so no binding can shadow one. A nullary constructor is a value
+# already, and is left as it is.
+#
+# `ctor_ref_case` (aipl-syntax) reads a case back out of the shapes this pass makes, so the two stay
+# in step.
+
+import { equal as ==, get, less_than as <, logical_and as &&, logical_not as ! } from builtins;
+import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
+import { Any } from "./bound.aipl";
+import { User } from "./builtin_table.aipl";
+import {
+    Expr,
+    Lambda,
+    LambdaParam,
+    Name,
+    Num,
+    PositionalCall,
+    UnresolvedName,
+    at,
+    descendants_of_kind,
+    map_subexprs,
+} from "./expr.aipl";
+import {
+    CaseParam,
+    DeclaredItem,
+    Function,
+    LoweredFn,
+    One,
+    Param,
+    Params,
+    Private,
+    Signature,
+    TypeParam,
+    Variant,
+    VariantCase,
+    VariantDecl,
+    map_roots,
+    roots,
+} from "./item.aipl";
+import { I64 } from "./prim.aipl";
+import { Named, Primitive, SuperType, TypeVar } from "./ty.aipl";
+import {
+    collect_arms,
+    filter,
+    is_empty,
+    is_nonempty,
+    join,
+    len,
+    map,
+    map_to_dict,
+    push,
+    sort_by,
+} from lists;
+import { has, to_set } from sets;
+
+# A constructor that carries a payload: the `Case@Variant` name it is written as, the variant
+# (its `owner`) it builds, whether that variant takes type parameters, and the types of its payload.
+struct Constructor { key: str, owner: str, case_name: str, generic: bool, payload: SuperType[] }
+
+# The name of the function every reference to the constructor shares.
+fn wrapper_name(self: Constructor) -> str { `__ctor${self.owner}${self.case_name}` }.test({
+    let circle = Constructor {
+        key: "Circle@Shape",
+        owner: "Shape",
+        case_name: "Circle",
+        generic: false,
+        payload: [],
+    };
+    assert(circle.wrapper_name() == "__ctor$Shape$Circle");
+})
+
+# `self`, the items of a program, with each reference to a payload-carrying constructor written out
+# as the function or lambda it stands for, and the wrapper functions that were reached added at the
+# end, in the order of the constructors' names.
+pub fn ctor_refs_lowered(self: DeclaredItem[]) -> DeclaredItem[] {
+    let all = self
+        .collect_arms::<Variant>()
+        .map(
+            |Variant(VariantDecl { name, type_vars, cases })| cases
+                .filter(|VariantCase { payload }| payload.is_nonempty())
+                .map(|VariantCase { name as case, payload }| Constructor {
+                    key: `{case.text}@{name.text}`,
+                    owner: name.text,
+                    case_name: case.text,
+                    generic: type_vars.is_nonempty(),
+                    payload: payload$ty,
+                }),
+        )
+        .join();
+    if (all.is_empty()) { return self; };
+    let constructors = all.map_to_dict(|constructor| (constructor.key, constructor));
+    let lowered = self$map_roots(|root| root.with_refs_lowered(constructors));
+    let reached = lowered
+        $roots()
+        .join()
+        $descendants_of_kind::<UnresolvedName>()
+        .join()
+        $kind
+        $name
+        .to_set();
+    let wrappers = all
+        .filter(|constructor| !constructor.generic && reached.has(constructor.wrapper_name()))
+        .sort_by(|a, b| a.key < b.key);
+    [..lowered, ..wrappers$wrapper_item()]
+}.test({
+    let shape: DeclaredItem = Variant(VariantDecl {
+        name: SpanStr { text: "Shape", span: 0..0 },
+        doc: none,
+        type_vars: [],
+        cases: [
+            VariantCase {
+                name: SpanStr { text: "Circle", span: 0..0 },
+                doc: none,
+                payload: [
+                    CaseParam {
+                        name: none,
+                        ty: Primitive(I64),
+                        default: none,
+                        implicit_some: false,
+                        doc: none,
+                    },
+                ],
+            },
+            VariantCase { name: SpanStr { text: "Point", span: 0..0 }, doc: none, payload: [] },
+        ],
+    });
+    let user = |body: Expr| {
+        let item: DeclaredItem = LoweredFn(Function {
+            name: SpanStr { text: "use_it", span: 0..0 },
+            visibility: Private,
+            sig: Signature {
+                type_vars: [],
+                params: Params {},
+                effects: [],
+                return_ty: none,
+                is_method: false,
+            },
+            body,
+            doc: none,
+        });
+        item
+    };
+    let circle = UnresolvedName("Circle@Shape").at(3..9);
+
+    // A reference to a constructor of a variant that is not generic is the one function every
+    // reference shares, which follows the items; a program that names no constructor is as it was.
+    let both = ctor_refs_lowered([shape, user(circle), user(circle)]);
+    assert(both.len() == 4);
+    assert(both$roots().join() == [
+        UnresolvedName("__ctor$Shape$Circle").at(3..9),
+        UnresolvedName("__ctor$Shape$Circle").at(3..9),
+        PositionalCall(User("Circle@Shape", false), [UnresolvedName("__ctor0").at(0..0)]).at(0..0),
+    ]);
+    assert(ctor_refs_lowered([user(circle)]) == [user(circle)]);
+
+    // A constructor without a payload is a value already, and one called is not a reference.
+    let point = UnresolvedName("Point@Shape").at(0..0);
+    assert(ctor_refs_lowered([shape, user(point)]) == [shape, user(point)]);
+    let called = PositionalCall(User("Circle@Shape", false), [Num(1).at(0..0)]).at(0..0);
+    assert(ctor_refs_lowered([shape, user(called)]) == [shape, user(called)]);
+
+    // A constructor of a generic variant keeps a lambda of its own at each reference, over the
+    // payload's types and at the reference's span, and adds no function.
+    let boxed: DeclaredItem = Variant(VariantDecl {
+        name: SpanStr { text: "Box", span: 0..0 },
+        doc: none,
+        type_vars: [TypeParam { name: "T", bound: Any, default: none }],
+        cases: [
+            VariantCase {
+                name: SpanStr { text: "Boxed", span: 0..0 },
+                doc: none,
+                payload: [
+                    CaseParam {
+                        name: none,
+                        ty: TypeVar("T"),
+                        default: none,
+                        implicit_some: false,
+                        doc: none,
+                    },
+                ],
+            },
+        ],
+    });
+    let generic = ctor_refs_lowered([boxed, user(UnresolvedName("Boxed@Box").at(3..9))]);
+    assert(generic.len() == 2);
+    assert(generic$roots().join() == [
+        Lambda(
+            [LambdaParam { binding: Name("__ctor0"), ty: some(TypeVar("T")), span: 3..9 }],
+            PositionalCall(User("Boxed@Box", false), [UnresolvedName("__ctor0").at(3..9)]).at(3..9),
+        ).at(3..9),
+    ]);
+})
+
+# `self`, with each reference to a constructor of `constructors` written out.
+fn with_refs_lowered(self: Expr, constructors: #{str: Constructor}) -> Expr {
+    let walked = self.map_subexprs(|child| child.with_refs_lowered(constructors));
+    let UnresolvedName(name) = walked.kind else { return walked; };
+    let some(constructor) = constructors.get(name) else { return walked; };
+    if (!constructor.generic) {
+        return Expr { ..walked, kind: UnresolvedName(constructor.wrapper_name()) };
+    };
+    // A lambda over the payload, every piece at the reference's span.
+    mut params: LambdaParam[] = [];
+    mut arguments: Expr[] = [];
+    for (let i, ty : constructor.payload) {
+        set params.push(LambdaParam { binding: Name(`__ctor{i}`), ty: some(ty), span: self.span });
+        set arguments.push(UnresolvedName(`__ctor{i}`).at(self.span));
+    }
+    Expr {
+        ..walked,
+        kind: Lambda(params, PositionalCall(User(constructor.key, false), arguments).at(self.span)),
+    }
+}
+
+# The functions `self` stands for: `fn __ctor$V$C(__ctor0: T0, ..) -> V { C(__ctor0, ..) }`,
+# private, with no effect and no type parameters, which is what a function passed as a value has
+# to be. Its spans are empty: it is made, not written, and a diagnostic inside it would have
+# nowhere to point. Every reference keeps its own span, on the name that stands for this.
+fn wrapper_item(self: Constructor) -> DeclaredItem {
+    mut params: Param[] = [];
+    mut arguments: Expr[] = [];
+    for (let i, ty : self.payload) {
+        set params.push(Param {
+            binding: Name(`__ctor{i}`),
+            ty,
+            mutable: false,
+            arity: One,
+            default: none,
+            implicit_some: false,
+        });
+        set arguments.push(UnresolvedName(`__ctor{i}`).at(0..0));
+    }
+    LoweredFn(Function {
+        name: SpanStr { text: self.wrapper_name(), span: 0..0 },
+        visibility: Private,
+        sig: Signature {
+            type_vars: [],
+            params: Params { positional: params },
+            effects: [],
+            return_ty: some(Named(self.owner)),
+            is_method: false,
+        },
+        body: PositionalCall(User(self.key, false), arguments).at(0..0),
+        doc: none,
+    })
+}

@@ -2180,6 +2180,7 @@ pub fn read_dogfood_embedded() -> Vec<(String, String)> {
 pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./free_names.aipl",
     "./grid_literals.aipl",
+    "./ctor_refs.aipl",
     "./display_name.aipl",
     "./instance_names.aipl",
     "./generic_instances.aipl",
@@ -3513,11 +3514,6 @@ pub fn lowered_for_check(program: &Program) -> Result<(Program, Program), Vec<Er
     // Lower tuple type annotations to named synthetic structs before checking
     // and monomorphization so the rest of the pipeline only sees named types.
     let program = &aipl_mono::lower_tuples(program);
-
-    // Rewrite payload-carrying variant constructors used as function values
-    // (`xs.map(Circle)`) into equivalent lambdas, so the checker and mono only
-    // ever see the ordinary lambda form.
-    let program = &aipl_mono::lower_ctor_refs(program);
 
     // Builtin signatures may contain tuple types (e.g. `enumerate`'s `(i64, T)[]`
     // return), so lower them the same way the user's program was lowered. The

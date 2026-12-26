@@ -1076,6 +1076,7 @@ case_tests! {
     crates_aipl_codegen_src_common_space_prefix = "crates/aipl-codegen/src/common_space_prefix",
     crates_aipl_codegen_src_companion_files = "crates/aipl-codegen/src/companion_files",
     crates_aipl_codegen_src_constructor_gate = "crates/aipl-codegen/src/constructor_gate",
+    crates_aipl_codegen_src_ctor_refs = "crates/aipl-codegen/src/ctor_refs",
     crates_aipl_codegen_src_dedent = "crates/aipl-codegen/src/dedent",
     crates_aipl_codegen_src_desugar = "crates/aipl-codegen/src/desugar",
     crates_aipl_codegen_src_display_name = "crates/aipl-codegen/src/display_name",

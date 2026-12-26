@@ -23,7 +23,7 @@
 //!
 //! A reduction named as a *value* — `measure(xs, minimum)`, `arrays.map(minimum)` —
 //! is the same thing without its argument, and becomes the function that supplies
-//! it: `|xs| xs.reduce(min)`, the shape `lower_ctor_refs` gives a constructor used
+//! it: `|xs| xs.reduce(min)`, the shape `ctor_refs_lowered` gives a constructor used
 //! as a function.
 //!
 //! Every function body and test body is rewritten, and the struct field defaults,

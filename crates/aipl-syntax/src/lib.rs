@@ -4966,13 +4966,13 @@ pub const LET_TUPLE_BASE_PREFIX: &str = "__tpat$";
 /// the temporary is the loop variable and the value in question is each element.
 pub const FOR_TUPLE_BASE_PREFIX: &str = "__fpat$";
 
-/// Parameter-name prefix of the lambda `aipl_mono::lower_ctor_refs` wraps a
+/// Parameter-name prefix of the lambda `ctor_refs.aipl` wraps a
 /// payload-carrying constructor reference in (`Circle` → `|__ctor0| Circle(__ctor0)`).
 /// Shared so [`ctor_ref_case`] can recognize that lambda and read the case back
 /// out of it — the two ends of one desugaring, like [`SPREAD_BASE_PREFIX`].
 pub const CTOR_PARAM_PREFIX: &str = "__ctor";
 
-/// Name prefix of the shared function `aipl_mono::lower_ctor_refs` synthesizes
+/// Name prefix of the shared function `ctor_refs.aipl` synthesizes
 /// for a payload-carrying constructor of a *non-generic* variant, so that every
 /// reference to it becomes one address rather than a lambda apiece. The other
 /// end of that desugaring is [`ctor_wrapper_name`] and [`ctor_ref_case`].
@@ -5008,7 +5008,7 @@ pub fn constructed_case(e: &ast::Expr) -> Option<(&str, &str)> {
 ///
 /// Two shapes reach here, because a reference is lowered differently by arity: a
 /// nullary constructor stays a bare `Ident`, while a payload-carrying one is
-/// already the lambda `lower_ctor_refs` made of it. Both still name the case, and
+/// already the lambda `ctor_refs_lowered` made of it. Both still name the case, and
 /// the loader's variant-qualified `Case@Variant` form carries the variant along
 /// with it — so this needs no symbol table, which is what lets it live here and
 /// be used from [`flex_fit`].
@@ -5032,7 +5032,7 @@ pub fn ctor_ref_case(e: &ast::Expr) -> Option<(&str, &str)> {
             let ast::ExprKind::Call(name, args, _) = &body.kind else {
                 return None;
             };
-            // Exactly the lambda `lower_ctor_refs` builds: one `__ctor{i}`
+            // Exactly the lambda `ctor_refs_lowered` builds: one `__ctor{i}`
             // parameter per payload slot, passed straight through in order. A
             // hand-written `|x| Circle(x)` is deliberately *not* matched — it is
             // a function the author wrote, and reading a case out of it would be

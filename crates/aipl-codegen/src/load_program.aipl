@@ -18,6 +18,7 @@ import {
 } from builtins;
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import { User } from "./builtin_table.aipl";
+import { ctor_refs_lowered } from "./ctor_refs.aipl";
 import { Expansion, FunctionUse, body_text, keywords_expanded } from "./expand_keywords.aipl";
 import { Call, Expr, UnresolvedName, descendants, map_subexprs } from "./expr.aipl";
 import { filled_type_defaults } from "./fill_type_defaults.aipl";
@@ -479,12 +480,14 @@ pub fn load_expanded_program(
                 "g",
             ) == `error: "f" is a function value, and a function value takes no keyword arguments`,
         );
-        // A case written as a type argument is the constructor the function was taking.
+
+        // A case written as a type argument is the constructor the function was taking, as the
+        // function a reference to it is.
         assert(
             after(
                 "variant Pair = Both(a: i64, b: i64) fn is_of<V: variant, A: arm of V>(self: V, case: Case<A>) -> bool { true } fn g(p: Pair) -> bool { p.is_of::<Pair>() }",
                 "g",
-            ) == "p.is_of(Both@Pair)",
+            ) == "p.is_of(__ctor$Pair$Both)",
         );
         // A function named with its type arguments and used as a value is a lambda calling it.
         assert(
@@ -616,7 +619,7 @@ fn loaded(
         .generics_lowered()
         .map_err(|fault| [fault.generic_diagnosed_in(files)])?;
     ok(LoadedProgram {
-        items: lowered,
+        items: lowered.ctor_refs_lowered(),
         constant_uses,
         sources: files.program_sources(constant_uses, keyword_uses),
         root_index: files.find_if(|file| file.is_root)$index.value_or(0),

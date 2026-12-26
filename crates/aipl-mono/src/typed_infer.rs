@@ -1113,7 +1113,7 @@ impl Mono<'_> {
     }
 
     /// The tag of the case a generic variant's constructor lambda names, when `ty` is its
-    /// `Case<V>`: the lambda `lower_ctor_refs` builds passes its `__ctor{i}` parameters straight
+    /// `Case<V>`: the lambda `ctor_refs_lowered` builds passes its `__ctor{i}` parameters straight
     /// through to the constructor.
     fn lambda_ctor_tag<T: TyRepr>(
         &self,
