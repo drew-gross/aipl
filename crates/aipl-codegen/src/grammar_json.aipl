@@ -10,7 +10,7 @@
 # across six alternatives, and a heterogeneous AST. Still no precedence; that
 # arrives with the calculator in `grammar_calc.aipl`.
 
-import { equal as == } from builtins;
+import { equal as ==, quoted } from builtins;
 import { show, text } from "../../aipl-mono/src/builtin_cst.aipl";
 import { ebnf, show_first_sets } from "../../aipl-mono/src/builtin_ebnf.aipl";
 import { ParseError, prod_names } from "../../aipl-mono/src/builtin_grammar.aipl";
@@ -108,7 +108,7 @@ pub fn render_json(self: Json) -> str {
         Null => "null",
         Bool(b) => if (b) { "true" } else { "false" },
         Number(n) => n,
-        String(s) => `"{escape_json(s)}"`,
+        String(s) => escape_json(s).quoted(),
         Array(xs) => `[{xs$render_json().join(sep=",")}]`,
         Object(ms) => `\{{ms$render_member().join(sep=",")}\}`,
     }

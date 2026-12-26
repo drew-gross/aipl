@@ -3,7 +3,7 @@
 # dump the item lowering's tests assert against. One of the files the AST is
 # declared across; see `ast.aipl`.
 
-import { Span, equal as ==, is_some, logical_not as !, split, value_or } from builtins;
+import { Span, equal as ==, is_some, logical_not as !, quoted, split, value_or } from builtins;
 import { SpanStr, span_str } from "../../aipl-mono/src/builtin_lexer.aipl";
 import { Bound, show_bound } from "./bound.aipl";
 import { Builtin, ToSet } from "./builtin_table.aipl";
@@ -625,7 +625,7 @@ fn opt_marker(self: bool) -> str {
 
 fn show_import_source(self: ImportSource) -> str {
     match (self) {
-        Path(path) => `"{path}"`,
+        Path(path) => path.quoted(),
         Builtins => "builtins",
         Library(name) => name,
     }

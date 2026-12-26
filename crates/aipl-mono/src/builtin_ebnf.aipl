@@ -48,6 +48,7 @@ import {
     equal as ==,
     logical_not as !,
     logical_or as ||,
+    quoted,
     saturating_sub as -,
     value_or,
     value_or_err,
@@ -233,7 +234,7 @@ fn desugared<K: variant, A: any>(p: Production<K, A>) -> Production<K, A> {
 fn render_rule<K: variant>(r: Rule<K>, names: str[], ctx: Ctx) -> str {
     match (r) {
         Term(k) => k.case_name(),
-        Literal(s) => `"{s}"`,
+        Literal(s) => s.quoted(),
         Named(n) => n,
         NamedIdx(i) => names[i].value_or("?"),
         Then(rs) => {
@@ -341,7 +342,8 @@ fn render_list<K: variant>(
 fn render_climb<K: variant>(atom: Rule<K>, precs: Prec[], names: str[], ctx: Ctx) -> str {
     let a = render_rule(atom, names, Seq);
     let ops = all_ops(precs);
-    let alts = ops.set_map(|o| `"{o}"`).join(sep=" | ");
+    // A lambda: `quoted` has a keyword parameter, so it cannot be passed as a function value.
+    let alts = ops.set_map(|o| o.quoted()).join(sep=" | "); #[allow]
     let op = match (ops.len()) {
         0 => "(* never *)",
         1 => alts,
@@ -402,7 +404,7 @@ fn powers_desc(precs: Prec[]) -> #>{u64} { precs$power.to_set() }
 fn level_text(precs: Prec[], power: u64) -> str {
     let level = precs.filter(|pr: Prec| pr.power == power);
     let right = level$right.any();
-    let listed = level.map(|pr: Prec| pr.ops).join().map(|o| `"{o}"`).join(sep=" ");
+    let listed = level.map(|pr: Prec| pr.ops).join()$quoted().join(sep=" ");
     if (right) { `{listed} (right)` } else { listed }
 }
 
@@ -660,7 +662,7 @@ pub fn can_start<K: variant>(
 # rule is nullable. A debug rendering, like `builtin_cst.aipl`'s `show`.
 pub fn show_first<K: variant>(self: First<K>) -> str {
     let kinds = self.kinds.set_map(case_name).join(sep=" ");
-    let texts = self.texts.set_map(|t| `"{t}"`).join(sep=" ");
+    let texts = self.texts.set_map(|t| t.quoted()).join(sep=" "); #[allow]
     let syms = [kinds, texts].filter(is_nonempty).join(sep=" ");
     if (!self.nullable) { return syms; };
     if (syms.is_empty()) { return "<empty>"; };

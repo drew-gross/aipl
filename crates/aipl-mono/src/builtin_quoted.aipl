@@ -1,0 +1,37 @@
+# The AIPL implementation of the `quoted` builtin. The loader names this function by the
+# canonical name `__builtin_quoted` (see `aipl_syntax::aipl_builtins`), so a user's
+# `name.quoted()` resolves through the ordinary machinery — the in-file name is only for this
+# file's own tests, which read exactly like user code.
+#
+# It is `"{x}"` in a template: the text of a value between two quote marks, the way a
+# message names a path or an identifier. The lint `quoted_interpolation` sends a hand-written
+# `"{x}"` here.
+
+import { equal as == } from builtins;
+
+# `self` as text, between `with` on both sides: `"ab".quoted()` is `"ab"` with its double quotes,
+# `"ab".quoted(with='\'')` is `'ab'`, and `"ab".quoted(with="<>")` is `<>ab<>`. A value that is not
+# text is rendered as an interpolation renders it, so `5.quoted()` is `"5"` and the call is
+# `"{self}"`
+# for every `self`. Callable as a method.
+pub fn quoted<T: any>(
+    self: T,
+    # What goes on both sides: a character or a string. Defaults to a double quote.
+    with: char+ = `"`,
+) -> str { `{with}{self}{with}` }.test({
+    // A double quote on each side by default.
+    assert("str".quoted() == `"str"`);
+    assert("".quoted() == `""`);
+    // `with` is a character or a string, written on both sides.
+    assert("str".quoted(with='\'') == "'str'");
+    assert("str".quoted(with="blah") == "blahstrblah");
+    assert("str".quoted(with="") == "str");
+    // Any value is rendered as an interpolation renders it.
+    assert(5.quoted() == `"5"`);
+    assert('c'.quoted() == `"c"`);
+    assert([1, 2].quoted() == `"[1, 2]"`);
+    // Quotes already in the text are left as they are.
+    assert(`a"b`.quoted() == `"a"b"`);
+    // The free-call form is the same call.
+    assert(quoted("x") == `"x"`);
+})

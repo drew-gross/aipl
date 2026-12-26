@@ -13,6 +13,7 @@ import {
     logical_not as !,
     logical_or as ||,
     not_equal as !=,
+    quoted,
     value_or,
 } from builtins;
 import {
@@ -834,7 +835,7 @@ pub fn shown(self: LintHit[]) -> str[] {
 
 # `self` as backquoted names, read as a sentence: `a`, `a` and `b`, or `a`, `b` and `c`.
 fn quoted_list(self: str[]) -> str {
-    self.map(|builtin| `\`{builtin}\``).join(sep=", ", final_sep=" and ", only_sep=" and ")
+    self$quoted(with='`').join(sep=", ", final_sep=" and ", only_sep=" and ")
 }.test({
     assert(["a"].quoted_list() == "`a`");
     assert(["a", "b"].quoted_list() == "`a` and `b`");

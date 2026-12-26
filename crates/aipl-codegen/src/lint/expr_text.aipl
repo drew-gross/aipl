@@ -100,7 +100,7 @@ import {
 } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { is_binary_operator } from "../is_binary_operator.aipl";
-import { pat_text, quoted } from "../pat.aipl";
+import { escaped_quoted, pat_text } from "../pat.aipl";
 import { requote } from "../requote.aipl";
 import { SuperType, set_spelling, type_text } from "../ty.aipl";
 import { lint_function_messages, lint_message } from "./lint_hit.aipl";
@@ -121,8 +121,8 @@ pub fn expr_text(self: Expr) -> str {
         Num(n) => `{n}`,
         FloatLit(text) => text,
         Bool(b) => `{b}`,
-        Str(text) => text.quoted('"').requote(),
-        Char(c) => `{c}`.quoted('\''),
+        Str(text) => text.escaped_quoted('"').requote(),
+        Char(c) => `{c}`.escaped_quoted('\''),
         Ident(name, _) | UnresolvedName(name) => name,
         None => "none",
         Continue => "continue",

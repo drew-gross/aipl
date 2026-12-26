@@ -56,6 +56,7 @@ import {
     logical_or as ||,
     map_err,
     not_equal as !=,
+    quoted,
     value_or,
     value_or_err,
     wrapping_add as +,
@@ -539,7 +540,7 @@ fn match_spelling<K: variant, A: any>(p: Parser<K, A>, s: str, pos: u64, far: Fa
     if (pos < p.toks.len() && tok_text(p, pos) == s) {
         Step { hit: true, pos: pos + 1, kids: leaf_at(p, pos), far }
     } else {
-        miss(far, pos, `\`{s}\``)
+        miss(far, pos, s.quoted(with='`'))
     }
 }
 
@@ -1015,7 +1016,7 @@ fn rule_labels<K: variant, A: any>(
 ) -> #{str} {
     match (r) {
         Term(k) => #{k.case_name()},
-        Literal(s) => #{`\`{s}\``},
+        Literal(s) => #{s.quoted(with='`')},
         // A sequence is tried from its front, and past every element that can
         // match nothing — the same walk `rule_first` makes over terminals.
         Then(rs) => seq_labels(rs, prods, firsts, labels),
@@ -1190,7 +1191,11 @@ fn error_at<K: variant, A: any>(
     src: str,
     Far { pos, expected, unclosed },
 ) -> ParseError {
-    let found = if (pos < p.toks.len()) { `\`{tok_text(p, pos)}\`` } else { "end of input" };
+    let found = if (pos < p.toks.len()) {
+        tok_text(p, pos).quoted(with='`')
+    } else {
+        "end of input"
+    };
     let span = p.toks[pos]$text$span.value_or(p.end..p.end);
     let hint = unclosed_hint(src, unclosed);
     if (expected.is_empty()) { return ParseError { message: `unexpected {found}{hint}`, span }; };

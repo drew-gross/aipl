@@ -19,6 +19,7 @@ import {
     map_err,
     map_ok,
     not_equal as !=,
+    quoted,
     value_or,
 } from builtins;
 import { Some } from "./builtin_table.aipl";
@@ -340,9 +341,6 @@ pub fn expand_call_args(
     )?;
     assert(uses == [KeywordUse { written: 5..6, function: "f", parameter: "k" }]);
 })
-
-# `name` in quotes.
-fn quoted(self: str) -> str { `"{self}"` }
 
 # The arguments of a call to a function with parameters `params`, in declaration order: `positional`
 # first, then each keyword parameter's argument (`supplied`, one per keyword parameter) or, where

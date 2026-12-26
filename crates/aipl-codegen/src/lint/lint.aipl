@@ -92,6 +92,7 @@ import { push_loop_collect_some } from "./push_loop_collect_some.aipl";
 import { push_loop_pipeline } from "./push_loop_pipeline.aipl";
 import { push_loop_try_map } from "./push_loop_try_map.aipl";
 import { push_loop_zip_with } from "./push_loop_zip_with.aipl";
+import { quoted_interpolation } from "./quoted_interpolation.aipl";
 import { redundant_slice_bound } from "./redundant_slice_bound.aipl";
 import { reserved_call_arity } from "./reserved_call_arity.aipl";
 import { reserved_names_not_bound } from "./reserved_names_not_bound.aipl";
@@ -182,6 +183,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "case_of_equal_matches", run: OfCall(case_of_equal_matches) },
         Lint { name: "filter_len_count_if", run: OfCall(filter_len_count_if) },
         Lint { name: "len_gt_zero", run: OfCall(len_gt_zero) },
+        Lint { name: "quoted_interpolation", run: OfCall(quoted_interpolation) },
         Lint { name: "is_empty_longhand", run: OfCall(is_empty_longhand) },
         Lint { name: "compare_empty_array", run: OfCall(compare_empty_array) },
     ]

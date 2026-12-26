@@ -10,6 +10,7 @@ import {
     logical_and as &&,
     logical_or as ||,
     not_equal as !=,
+    quoted,
     trim,
     value_or,
     value_or_err,
@@ -296,9 +297,7 @@ fn check_projection(name: str) -> str!str {
     let unknown = flags.difference::<str[]>(CHECK_PARTS).distinct();
     if (unknown.is_nonempty()) {
         let noun = if (unknown.len() == 1) { "flag" } else { "flags" };
-        let named = unknown
-            .map(|flag| `"{flag}"`)
-            .join(sep=", ", final_sep=" and ", only_sep=" and ");
+        let named = unknown$quoted().join(sep=", ", final_sep=" and ", only_sep=" and ");
         return err(
             `unknown {noun} {named} in "--- {name} ---": a check section names the parts of \`aipl check\` it pins, {CHECK_PARTS.join(sep=", ")}`,
         );

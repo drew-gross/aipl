@@ -10,6 +10,7 @@ import {
     logical_not as !,
     logical_or as ||,
     not_equal as !=,
+    quoted,
 } from builtins;
 import { all, filter_map, is_empty, join, map, zip } from lists;
 import { has } from sets;
@@ -172,8 +173,8 @@ pub fn ignores_payload(self: Pat) -> bool {
 pub fn show_pat(self: Pat) -> str {
     match (self) {
         Wildcard => "_",
-        Str(s) => s.quoted('"'),
-        Char(c) => `{c}`.quoted('\''),
+        Str(s) => s.escaped_quoted('"'),
+        Char(c) => `{c}`.escaped_quoted('\''),
         Array(elems) => `[{show_elements(elems)}]`,
         ArrayRest(elems) => if (elems.is_empty()) {
             "[..]"
@@ -233,8 +234,8 @@ fn show_pats(self: Pat[]) -> str { self$show_pat().join(sep=", ") }
 pub fn pat_text(self: Pat) -> str {
     match (self) {
         Wildcard => "_",
-        Str(s) => s.quoted('"'),
-        Char(c) => `{c}`.quoted('\''),
+        Str(s) => s.escaped_quoted('"'),
+        Char(c) => `{c}`.escaped_quoted('\''),
         Array(elems) => `[{elems$element_text().join(sep=", ")}]`,
         ArrayRest(elems) => if (elems.is_empty()) {
             "[..]"
@@ -282,14 +283,14 @@ pub fn pat_text(self: Pat) -> str {
 fn element_text(self: PatElement) -> str {
     match (self.kind) {
         Binder(name) => name,
-        Text(s) => s.quoted('"'),
-        Letter(c) => `{c}`.quoted('\''),
+        Text(s) => s.escaped_quoted('"'),
+        Letter(c) => `{c}`.escaped_quoted('\''),
         Number(n) => `{n}`,
     }
 }
 
 # `self` between `quote` marks, with the escapes its characters need.
-pub fn quoted(self: str, quote: char) -> str {
+pub fn escaped_quoted(self: str, quote: char) -> str {
     mut out = `{quote}`;
     for (let c : self) {
         let piece = if (c == quote || c == '\\') {
@@ -305,10 +306,10 @@ pub fn quoted(self: str, quote: char) -> str {
     }
     `{out}{quote}`
 }.test({
-    assert("a b".quoted('"') == `"a b"`);
-    assert(`q"q`.quoted('"') == `"q\\"q"`);
-    assert("a\nb".quoted('"') == `"a\\nb"`);
-    assert("it's".quoted('\'') == """'it\'s'""");
+    assert("a b".escaped_quoted('"') == `"a b"`);
+    assert(`q"q`.escaped_quoted('"') == `"q\\"q"`);
+    assert("a\nb".escaped_quoted('"') == `"a\\nb"`);
+    assert("it's".escaped_quoted('\'') == """'it\'s'""");
 })
 
 # The names a pattern binds, in order — `Pattern::bindings` in Rust. It is what
@@ -469,15 +470,15 @@ fn show_elements(self: PatElement[]) -> str { self$show_element().join(sep=", ")
 # binds nothing.
 pub fn pat_label(self: Pat) -> str {
     match (self) {
-        Ctor(name, ..) => `"{name}"`,
-        Nested(name, ..) => `"{name}"`,
+        Ctor(name, ..) => name.quoted(),
+        Nested(name, ..) => name.quoted(),
         Str(..) => "a string pattern",
         Char(..) => "a char pattern",
         Array(..) | ArrayRest(..) | ArrayNested(..) => "an array pattern",
         Wildcard => `"_"`,
         Tuple(..) => "a tuple pattern",
         Int(..) => "an integer pattern",
-        Struct(name, ..) => `"{name}"`,
+        Struct(name, ..) => name.quoted(),
     }
 }.test({
     assert(Ctor("some", bindings=["v"]).pat_label() == `"some"`);
@@ -492,7 +493,7 @@ pub fn pat_label(self: Pat) -> str {
 # word "nothing" when there are none.
 pub fn binder_list(self: str[]) -> str {
     if (self.is_empty()) { return "nothing"; };
-    self.map(|x| `"{x}"`).join(sep=", ")
+    self$quoted().join(sep=", ")
 }.test({
     let none_bound: str[] = [];
     assert(none_bound.binder_list() == "nothing");

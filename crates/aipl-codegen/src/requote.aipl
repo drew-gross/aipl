@@ -14,6 +14,7 @@ import {
     logical_not as !,
     logical_or as ||,
     not_equal as !=,
+    quoted,
     value_or,
     wrapping_increment as ++,
     wrapping_sub as -,
@@ -182,7 +183,7 @@ pub fn requote(self: str) -> str {
         cost: single_cost(value, '"'),
         block: false,
         foreign: !quoted,
-        text: `"{encode(value, '"')}"`,
+        text: encode(value, '"').quoted(),
     };
     set best = best.better(Spelling {
         cost: single_cost(value, '`'),

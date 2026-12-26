@@ -420,6 +420,32 @@ print the exact command to run.
 `fill_expected` always overwrites every section with current values — no need
 to set bodies to `?` first.
 
+## The standard perf check
+A **standard perf check** is how a task reports on cost: it **reports** every performance
+regression the change caused and **fixes none of them**. A regression is not a reason to revert the
+change, to rework it, or to stop: finish the task as asked, and put the numbers in the report so
+Drew can schedule the follow-up. (This is the opposite of the rule that baseline moves in plain
+feature work need no tracing: that is for rows that move incidentally, and this is for a change
+whose cost is the question.)
+
+Do one **when asked**, and **on your own** when a change plausibly makes programs slower or bigger:
+a new or changed builtin that existing code is converted to use, an optimizer or codegen change,
+anything on a hot path of the compiler or the runtime, or a rewrite of something that was
+hand-fused into a form the optimizer must now fuse. A check is two parts:
+
+- **The shape the change touches, before and after.** Measure what the change replaces and what
+  replaces it with `aipl report` (allocations, bytes, peak, instructions, code bytes), or a small
+  `.benchmark` block when the claim should stay pinned. When the change adds a spelling beside an
+  old one, a scratch file holding both measures them side by side; otherwise take the numbers
+  before editing, so they compare like with like.
+- **What moved in the corpus.** After the handoff, read `tests/performance_baseline.md`'s diff:
+  the rows that moved, in which direction, and the overall change. A row that got worse is a
+  regression to list; a row that got better is worth a mention.
+
+Report it as a short table (what, before, after, change) followed by one line saying what the
+numbers mean. Say "no regression" when there is none, and say so plainly when a metric was not
+measured. Do not trace why a number moved unless asked.
+
 ## `.benchmark` blocks and `measure`
 A function can carry a `.benchmark({ .. })` block beside its `.test`, in either
 order. It is not the baseline table above: that records a case's whole-program counts

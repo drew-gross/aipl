@@ -1,4 +1,6 @@
 lints:
+  identity_lambda ("lambda only forwards its argument(s) to X -- pass X directly") advises `ops.set_map(|o| o.quoted())` as `ops.set_map(quoted)`, but a function with a keyword parameter cannot be passed as a function value; skip callees that have keyword parameters (builtin_ebnf.aipl carries two `#[allow]`s for it)
+  use_field_projection: the advice for `xs.map(|b| b.quoted(with='`'))` is `xs$quoted()`, dropping the keyword argument (`xs$quoted(with='`')` is valid and is what it should say)
   push_array_literal: a `mut out = text; set out.push(c); out` over a `str` seed that is not a literal is still advised as `[..text, c]` (a `char[]`); the lint is type-blind, now that `push` also takes a str receiver (typed_infer lowers it to `extend`)
   array only ever searched with `contains` (a literal, or a local/parameter/return nothing else reads) should be a set: lint it (`#{..}.has(x)`); `#{str: str[]}` dicts of names cannot become `#{str: #{str}}` yet ("a set can be an array or optional element but not a dict value": refinements.aipl `cases`, rewrite.aipl `Resolve.ctor_cases`, load_files.aipl `VariantCases`)
   push_loop_pipeline (and match_value_or / match_map_value_or) advise `map` for a loop or match whose body calls a function with an effect, which `map` and `Optional.map` now refuse; skip them when the body performs one

@@ -20,12 +20,12 @@ cargo test --test cases -- --ignored refresh_baseline
 | Test | allocations | bytes allocated | peak live bytes | instructions | code bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | crates/aipl-codegen/src/dedent | 11 | 872 | 128 | 17898 | 4820 |
-| crates/aipl-codegen/src/is_binary_operator | 260 | 251312 | 137264 | 2594473 | 197576 |
-| crates/aipl-codegen/src/is_operator_name | 258 | 247728 | 76384 | 2569159 | 199724 |
-| crates/aipl-codegen/src/is_step_or_compound_operator | 260 | 250952 | 70760 | 2555888 | 194180 |
-| crates/aipl-codegen/src/pipeline_benchmarks | 82231 | 11524153 | 1239457 | 72921163 | 2931792 |
+| crates/aipl-codegen/src/is_binary_operator | 261 | 253312 | 137784 | 2615036 | 198388 |
+| crates/aipl-codegen/src/is_operator_name | 259 | 249712 | 76648 | 2589601 | 200536 |
+| crates/aipl-codegen/src/is_step_or_compound_operator | 261 | 252952 | 71040 | 2576282 | 194992 |
+| crates/aipl-codegen/src/pipeline_benchmarks | 82232 | 11526153 | 1239721 | 73235334 | 2932888 |
 | crates/aipl-mono/src/builtin_measure | 0 | 0 | 0 | 86 | 384 |
-| crates/aipl-mono/src/builtin_parse_json | 2711 | 297634 | 23887 | 1856295 | 270156 |
+| crates/aipl-mono/src/builtin_parse_json | 2711 | 297634 | 23887 | 1865392 | 271176 |
 | crates/aipl-mono/src/builtin_tabulate | 117 | 8021 | 1578 | 23704 | 19588 |
 | tests/cases/arrays/extend/extend_reserves_once | 2 | 202 | 202 | 271 | 1372 |
 | tests/cases/arrays/extend/push_loop_reallocates | 2 | 50 | 290 | 695 | 1484 |
@@ -64,7 +64,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/counting_variant | 565 | 31404 | 24258 | 100841 | 10980 |
 | tests/cases/optimizations/counting_variant_not_fused | 16 | 1154 | 1154 | 2793 | 6908 |
 | tests/cases/optimizations/ctor_eq_unwrap | 54 | 3477 | 3477 | 7807 | 9980 |
-| tests/cases/optimizations/dict_lookup_consumed | 6 | 736 | 576 | 3828 | 15740 |
+| tests/cases/optimizations/dict_lookup_consumed | 6 | 736 | 576 | 3838 | 15784 |
 | tests/cases/optimizations/filter_emptiness_fusion | 198 | 12412 | 6136 | 15047 | 9780 |
 | tests/cases/optimizations/filter_map_fusion | 15 | 395 | 14619 | 43539 | 4784 |
 | tests/cases/optimizations/fold_emptiness_and_index | 29 | 2146 | 2146 | 3083 | 11948 |
@@ -81,12 +81,12 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/inspect_only_args | 1 | 21 | 21 | 1487 | 1644 |
 | tests/cases/optimizations/is_empty_keeps_push_in_place | 0 | 0 | 0 | 2 | 28 |
 | tests/cases/optimizations/join_emptiness_fusion | 52 | 3702 | 3414 | 8105 | 27868 |
-| tests/cases/optimizations/loop_fusion_pipelines | 20 | 1584 | 1536 | 26032 | 16988 |
-| tests/cases/optimizations/loop_fusion_reductions | 0 | 0 | 0 | 1105 | 2992 |
-| tests/cases/optimizations/loop_fusion_refusals | 16 | 1036 | 924 | 4598 | 10528 |
+| tests/cases/optimizations/loop_fusion_pipelines | 20 | 1584 | 1536 | 26072 | 17160 |
+| tests/cases/optimizations/loop_fusion_reductions | 0 | 0 | 0 | 1125 | 3080 |
+| tests/cases/optimizations/loop_fusion_refusals | 16 | 1036 | 924 | 4638 | 10708 |
 | tests/cases/optimizations/loop_map_fusion | 30 | 1887 | 3919 | 20499 | 7148 |
 | tests/cases/optimizations/loop_reverse_fusion | 29 | 1746 | 3340 | 11386 | 9136 |
-| tests/cases/optimizations/loop_reverse_merge | 6 | 241 | 64 | 1794 | 5060 |
+| tests/cases/optimizations/loop_reverse_merge | 6 | 241 | 64 | 1804 | 5104 |
 | tests/cases/optimizations/loop_split_fusion | 99 | 6540 | 2877 | 8190 | 13932 |
 | tests/cases/optimizations/loop_tuple_windows_fusion | 11 | 329 | 6297 | 24991 | 7660 |
 | tests/cases/optimizations/map_find_if_fusion | 8 | 1926 | 3958 | 12318 | 4108 |
@@ -124,6 +124,6 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/strings/concat/print_rope | 4 | 352 | 352 | 149 | 960 |
 | tests/cases/strings/concat_in_place | 0 | 0 | 0 | 229 | 1704 |
 | tests/cases/strings/concat_in_place_grows | 2 | 112 | 152 | 1895 | 1684 |
-| tests/cases/strings/named_representations | 17 | 1202 | 1202 | 2189 | 10080 |
+| tests/cases/strings/named_representations | 17 | 1202 | 1202 | 2209 | 10176 |
 | tests/cases/strings/small_string_optimization | 8 | 634 | 634 | 1709 | 5576 |
 | tests/cases/strings/trim_in_place | 0 | 0 | 0 | 203 | 1344 |

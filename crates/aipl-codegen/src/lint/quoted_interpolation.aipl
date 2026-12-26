@@ -1,0 +1,197 @@
+# The `quoted_interpolation` lint: `` `"{name}"` `` — an interpolation whose template puts a quote
+# mark on each side of it and nothing else there. `name.quoted()` is that text, between double
+# quotes, so the marks and the braces say it twice: the builtin renders its value exactly as the
+# interpolation does, for every type, so the template is the call. A single quote or a backtick is
+# `quoted(with='\'')` and ``quoted(with='`')``.
+#
+# The mark has to be the whole of the text on each side of the interpolation, the same mark on both.
+# Quoting that is part of a longer run of text (`unknown flag "{name}" here`, `<a href="{url}">`)
+# is a message or markup being written out, where the quotes belong to the surrounding text and the
+# literal reads better than a call; `"{a}{b}"` is two interpolations in one quotation, and neither
+# is
+# the shape.
+#
+# The hit points at the interpolation, and its advice is the call that replaces it with the marks
+# beside it dropped.
+
+import {
+    equal as ==,
+    not_equal as !=,
+    saturating_sub as -,
+    value_or,
+    wrapping_add as +,
+} from builtins;
+import { Builtin, Quoted, TemplateConcat } from "../builtin_table.aipl";
+import { Call, Char, Expr, Interpolation, KeywordArgument, Str, at } from "../expr.aipl";
+import { lint_with_unfilled } from "./lint.aipl";
+import { LintHit, shown } from "./lint_hit.aipl";
+import { collect_some, is_empty, join, len, map, range, repeat } from lists;
+
+# The hits for the template `self`: each interpolation with the same quote mark as the whole of
+# the text before it and the whole of the text after it. A template is nested concatenations whose
+# grouping follows no rule, so a node answers for the interpolations whose neighbours sit in more
+# than one of its arguments; one that has all three inside a single argument is that argument's to
+# answer, which makes each interpolation the business of exactly one node.
+pub fn quoted_interpolation(self: Call(callee, args, ..)) -> LintHit[] {
+    if (callee != TemplateConcat) { return []; };
+    let groups = args$flattened();
+    let parts = groups.join();
+    // The argument each part came from.
+    let owners = groups.range().map(|g| { [g].repeat(groups[g].value_or([]).len()) }).join();
+    (1..parts.len() - 1)
+        .map(|i| {
+            if (owners[i - 1] == owners[i + 1]) { return none; };
+            let [before, middle, after] = parts[i - 1..i + 2] else { return none; };
+            let Str(opening) = before.kind else { return none; };
+            let Interpolation(value) = middle.kind else { return none; };
+            let Str(closing) = after.kind else { return none; };
+            if (opening != closing) { return none; };
+            // The character `quoted` is told to write, for the marks that are not its default.
+            let written = if (opening == `"`) {
+                none
+            } else if (opening == "'") {
+                some('\'')
+            } else if (opening == "`") {
+                some('`')
+            } else {
+                return none;
+            };
+            let kwargs = written
+                .map(|mark| {
+                    #{
+                        "with": KeywordArgument {
+                            value: Char(mark).at(0..0),
+                            forwarded: false,
+                            span: 0..0,
+                            name_span: 0..0,
+                        },
+                    }
+                })
+                .value_or(#{});
+            some(LintHit {
+                named: [],
+                tail: "an interpolation between quote marks written in the template",
+                span: middle.span,
+                replacement: some(Call(
+                    Builtin(Quoted),
+                    [value],
+                    method_style=true,
+                    kwargs=kwargs,
+                ).at(0..0)),
+            })
+        })
+        .collect_some()
+}.test({
+    // The marks and the braces say the same twice.
+    assert(lint_with_unfilled(
+        """fn f(name: str) -> str { `"{name}"` }""",
+        "quoted_interpolation",
+    )?.shown() == [
+        `an interpolation between quote marks written in the template — write "name.quoted()"`,
+    ]);
+
+    // An operand is written to stay the receiver, and the other marks name themselves to `quoted`.
+    assert(lint_with_unfilled(
+        """fn f(a: str, c: char) -> str { `"{a + a}"` }""",
+        "quoted_interpolation",
+    )?.shown() == [
+        `an interpolation between quote marks written in the template — write "(a + a).quoted()"`,
+    ]);
+    assert(lint_with_unfilled(
+        "fn f(c: char) -> str { `'{c}'` }",
+        "quoted_interpolation",
+    )?.shown() == [
+        `an interpolation between quote marks written in the template — write "c.quoted(with='\\'')"`,
+    ]);
+    assert(lint_with_unfilled(
+        """fn f(c: char) -> str { `\`{c}\`` }""",
+        "quoted_interpolation",
+    )?.shown() == [
+        ```an interpolation between quote marks written in the template — write "c.quoted(with='`')"```,
+    ]);
+
+    // Each interpolation that has the marks to itself is its own hit.
+    assert(lint_with_unfilled(
+        """fn f(a: str, b: str, x: i64) -> str { `"{a}"{x}'{b}'` }""",
+        "quoted_interpolation",
+    )?.shown() == [
+        `an interpolation between quote marks written in the template — write "a.quoted()"`,
+        `an interpolation between quote marks written in the template — write "b.quoted(with='\\'')"`,
+    ]);
+
+    // Not the shape. Text around the marks makes them part of a message or of markup, whatever
+    // the side it is on.
+    assert(
+        lint_with_unfilled(
+            """fn f(name: str) -> str { `unknown flag "{name}" here` }""",
+            "quoted_interpolation",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            """fn f(name: str) -> str { `stuff "{name}"` }""",
+            "quoted_interpolation",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            """fn f(name: str) -> str { `"{name}" blah` }""",
+            "quoted_interpolation",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            """fn f(url: str) -> str { `<a href="{url}">` }""",
+            "quoted_interpolation",
+        )?.is_empty(),
+    );
+
+    // A mark on one side only, two different marks, and a mark with a space inside it are not
+    // quoting.
+    assert(
+        lint_with_unfilled(
+            """fn f(name: str) -> str { `"{name}` }""",
+            "quoted_interpolation",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            """fn f(name: str) -> str { `"{name}'` }""",
+            "quoted_interpolation",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            """fn f(name: str) -> str { `" {name} "` }""",
+            "quoted_interpolation",
+        )?.is_empty(),
+    );
+    // Two interpolations in one quotation, other delimiters, and a template with no marks.
+    assert(
+        lint_with_unfilled(
+            """fn f(a: str, b: str) -> str { `"{a}{b}"` }""",
+            "quoted_interpolation",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(name: str) -> str { `({name})` }",
+            "quoted_interpolation",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(name: str) -> str { `hello {name}` }",
+            "quoted_interpolation",
+        )?.is_empty(),
+    );
+})
+
+# The parts of the template `self`, in order: the parts of a concatenation inside it, and any other
+# expression as itself.
+fn flattened(self: Expr) -> Expr[] {
+    match (self.kind) {
+        Call(TemplateConcat, args, ..) => args$flattened().join(),
+        _ => [self],
+    }
+}

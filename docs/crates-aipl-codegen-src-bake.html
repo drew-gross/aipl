@@ -51,7 +51,7 @@
           </h3>
           <pre class="signature"><code>struct Baking</code></pre>
 
-          <div class="doc"><p>What baking one function body needs: the text its spans index, and the name the file goes by.</p></div>
+          <div class="doc"><p>What baking one function body needs: the text its spans index, the name the file goes by, and whether the body is a test's, where a <code>?</code> fails the test.</p></div>
 
 
 
@@ -94,7 +94,7 @@
             <a class="anchor" href="#item-location">location</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn location(self: Expr, __spat$3773: Baking) -&#62; str</code></pre>
+          <pre class="signature"><code>fn location(self: Expr, __spat$5179: Baking) -&#62; str</code></pre>
 
           <div class="doc"><p><code>sub/lib.aipl:13 cond</code>: where <code>span</code> is and what was written there, the file's name in front.</p></div>
 
@@ -112,6 +112,24 @@
           <pre class="signature"><code>fn assert_call(self: Expr, baking: Baking) -&#62; ExprKind</code></pre>
 
           <div class="doc"><p><code>assert(cond)</code> as <code>__assert(cond, &quot;sub/lib.aipl:13 cond&quot;)</code>, which is what the <code>check</code> failure report names.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-site_block">
+          <h3>
+            <a class="anchor" href="#item-site_block">site_block</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn site_block(self: Expr, location: str) -&#62; ExprKind</code></pre>
+
+          <div class="doc"><p>The block <code>self</code> becomes under a <code>?</code> in a test body: it evaluates to <code>self</code>, but says where the <code>?</code> is first, so that a <code>?</code> which fails the test can name the place:</p><pre><code>let __try_value_5 = f(x);
+__test_site(&quot;subdir/file.aipl:5 f(x)?&quot;);
+__try_value_5
+</code></pre><p>The binding is named for where the operand starts, as a trace's is.</p></div>
 
 
 

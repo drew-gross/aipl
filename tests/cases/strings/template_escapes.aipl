@@ -20,7 +20,8 @@ test({
         },
     } {
         let s = "abc";
-        print(`\`{s}\``);
+        // The spelling under test, not a quotation to write with `quoted`.
+        print(`\`{s}\``); #[allow]
         print(`\{{s}\}`);
         print(`a \\ b \n c`);
         print(```\`{s}\` and \{raw\}```);

@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">299 files, 3063 items.</p>
+      <p class="summary">301 files, 3069 items.</p>
 
       <section class="guide">
         <h2>Guide</h2>
@@ -146,7 +146,7 @@
           <p class="file-summary">Baking the two reserved calls, <code>assert(cond)</code> and <code>trace(expr)</code>, with the place each is written.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-bake.html#private">6 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-bake.html#private">7 private</a></span>
 
 
           <ul class="items">
@@ -254,7 +254,7 @@
           <p class="file-summary">Every importable builtin: which tag it is, where its signature and documentation come from, what else its source exports, and the library an import takes it from.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-builtin_table.html#private">121 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-builtin_table.html#private">122 private</a></span>
 
 
           <ul class="items">
@@ -2023,7 +2023,7 @@
           <p class="file-summary">How one call's arguments become positional: the keyword arguments matched to the keyword parameters of the function called, each omitted one filled from its default.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-keyword_calls.html#private">4 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-keyword_calls.html#private">3 private</a></span>
 
 
           <ul class="items">
@@ -3883,6 +3883,26 @@
         </li>
 
         <li>
+          <a class="file" href="crates-aipl-codegen-src-lint-quoted_interpolation.html">crates/aipl-codegen/src/lint/quoted_interpolation.aipl</a>
+
+          <p class="file-summary">The <code>quoted_interpolation</code> lint: <code>`&quot;{name}&quot;`</code> — an interpolation whose template puts a quote mark on each side of it and nothing else there. <code>name.quoted()</code> is that text, between double quotes, so the marks and the braces say it twice: the builtin renders its value exactly as the interpolation does, for every type, so the template is the call. A single quote or a backtick is <code>quoted(with='\'')</code> and <code>quoted(with='`')</code>.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-codegen-src-lint-quoted_interpolation.html#private">1 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-lint-quoted_interpolation.html#item-quoted_interpolation"><code>quoted_interpolation</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
           <a class="file" href="crates-aipl-codegen-src-lint-redundant_slice_bound.html">crates/aipl-codegen/src/lint/redundant_slice_bound.aipl</a>
 
           <p class="file-summary">The <code>redundant_slice_bound</code> lint: a slice that says in its bounds what the open-ended form already says. Three shapes, told apart by which bound is redundant, and a slice is at most one of them:</p>
@@ -4732,7 +4752,7 @@
             </li>
 
             <li>
-              <a href="crates-aipl-codegen-src-pat.html#item-quoted"><code>quoted</code></a>
+              <a href="crates-aipl-codegen-src-pat.html#item-escaped_quoted"><code>escaped_quoted</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -7335,6 +7355,24 @@
 
             <li>
               <a href="crates-aipl-mono-src-builtin_partition_arms.html#item-partition_arms"><code>partition_arms</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-mono-src-builtin_quoted.html">crates/aipl-mono/src/builtin_quoted.aipl</a>
+
+          <p class="file-summary">The AIPL implementation of the <code>quoted</code> builtin. The loader names this function by the canonical name <code>__builtin_quoted</code> (see <code>aipl_syntax::aipl_builtins</code>), so a user's <code>name.quoted()</code> resolves through the ordinary machinery — the in-file name is only for this file's own tests, which read exactly like user code.</p>
+
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_quoted.html#item-quoted"><code>quoted</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 

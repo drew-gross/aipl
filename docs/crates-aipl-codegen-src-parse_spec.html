@@ -139,9 +139,9 @@
             <a class="anchor" href="#item-CHECK_PARTS">CHECK_PARTS</a>
             <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>let CHECK_PARTS: str[] = [&#34;--format&#34;, &#34;--compile&#34;, &#34;--tests&#34;, &#34;--benchmarks&#34;]</code></pre>
+          <pre class="signature"><code>let CHECK_PARTS: #&#60;{str} = #&#60;{&#34;--format&#34;, &#34;--compile&#34;, &#34;--tests&#34;, &#34;--benchmarks&#34;}</code></pre>
 
-          <div class="doc"><p>The parts of <code>aipl check</code> a section can pin, in the one order they are written.</p></div>
+          <div class="doc"><p>The parts of <code>aipl check</code> a section can pin. A header spells the ones it pins in alphabetical order, which is what a sorted set of them walks in.</p></div>
 
 
 
@@ -156,7 +156,7 @@
           </h3>
           <pre class="signature"><code>fn check_projection(name: str) -&#62; str!str</code></pre>
 
-          <div class="doc"><p>The projection a <code>check &lt;flags&gt;</code> header names, as its canonical flags (<code>--compile --tests</code>). A header is one spelling of its projection: the flags are the command line's own, each at most once, in the command line's order, single-spaced — so a section is found by its header and no two spell the same projection differently.</p></div>
+          <div class="doc"><p>The projection a <code>check &lt;flags&gt;</code> header names, as its canonical flags (<code>--compile --tests</code>). A header is one spelling of its projection: the flags are the command line's own, each at most once, in alphabetical order, single-spaced — so a section is found by its header and no two spell the same projection differently.</p></div>
 
 
 

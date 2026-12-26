@@ -1075,6 +1075,11 @@
 
             </li>
 
+            <li id="item-Quoted"><code>Quoted</code>
+
+
+            </li>
+
             <li id="item-Tabulate"><code>Tabulate</code>
 
 
@@ -1290,6 +1295,11 @@
             </li>
 
             <li id="item-Trace"><code>Trace</code>
+
+
+            </li>
+
+            <li id="item-TestSite"><code>TestSite</code>
 
 
             </li>
@@ -2791,6 +2801,11 @@
         source: some(PAD_SOURCE),
         exports: [&#34;Direction&#34;, &#34;Left&#34;, &#34;Right&#34;],
     },
+    Quoted: BuiltinEntry {
+        import_name: &#34;quoted&#34;,
+        definition: Written(&#34;builtin_quoted.aipl&#34;),
+        source: some(QUOTED_SOURCE),
+    },
     Tabulate: BuiltinEntry {
         import_name: &#34;tabulate&#34;,
         definition: Written(&#34;builtin_tabulate.aipl&#34;),
@@ -4071,6 +4086,21 @@
             <span class="kind kind-const">let</span>
           </h3>
           <pre class="signature"><code>let PARSE_JSON_SOURCE: str = &#34;../../aipl-mono/src/builtin_parse_json.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-QUOTED_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-QUOTED_SOURCE">QUOTED_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let QUOTED_SOURCE: str = &#34;../../aipl-mono/src/builtin_quoted.aipl&#34;</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 

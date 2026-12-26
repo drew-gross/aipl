@@ -250,6 +250,7 @@ pub variant BuiltinTag =
     | Duplicates
     | GatherDuplicates
     | Pad
+    | Quoted
     | Tabulate
     | ToFixed
     | Equal
@@ -702,6 +703,8 @@ embed OPT_FOLD_SOURCE: str from "../../aipl-mono/src/builtin_opt_fold.aipl";
 embed PAD_SOURCE: str from "../../aipl-mono/src/builtin_pad.aipl";
 
 embed PARSE_JSON_SOURCE: str from "../../aipl-mono/src/builtin_parse_json.aipl";
+
+embed QUOTED_SOURCE: str from "../../aipl-mono/src/builtin_quoted.aipl";
 
 embed RANGE_SOURCE: str from "../../aipl-mono/src/builtin_range.aipl";
 
@@ -1782,6 +1785,11 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         definition: Written("builtin_pad.aipl"),
         source: some(PAD_SOURCE),
         exports: ["Direction", "Left", "Right"],
+    },
+    Quoted: BuiltinEntry {
+        import_name: "quoted",
+        definition: Written("builtin_quoted.aipl"),
+        source: some(QUOTED_SOURCE),
     },
     Tabulate: BuiltinEntry {
         import_name: "tabulate",

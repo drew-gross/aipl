@@ -40,6 +40,7 @@ import {
     equal as ==,
     less_than as <,
     logical_and as &&,
+    quoted,
     split,
     to_str,
     value_or,
@@ -729,7 +730,7 @@ fn obj_of(fields: str[]) -> str {
 # escaped, and the three whitespace control characters spelled as `\\n`, `\\t`
 # and `\\r`. Nothing else in a generated grammar needs escaping — the regexes
 # carry backslashes by the handful, which is the case that matters.
-pub fn json_str(s: str) -> str { `"{s.map(json_char).join()}"` }.test({
+pub fn json_str(s: str) -> str { s.map(json_char).join().quoted() }.test({
     assert(json_str("abc") == `"abc"`);
     assert(json_str("") == `""`);
     // A regex's backslashes double, and its quotes escape.
