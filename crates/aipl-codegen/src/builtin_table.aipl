@@ -292,6 +292,7 @@ pub variant Callee =
     | Err
     | Assert
     | Trace
+    | TestSite
     | TemplateConcat
     | TemplateInterp
     | RandomSeed
@@ -320,6 +321,7 @@ pub fn is_method_callable(self: Callee) -> bool {
         | Err
         | Assert
         | Trace
+        | TestSite
         | TemplateConcat
         | TemplateInterp
         | RandomSeed

@@ -21,18 +21,18 @@ import { trim_end_while } from "./trim_end_while.aipl";
 import {
     any,
     contains,
+    distinct,
     drop_n,
     extend,
-    filter,
-    first,
     is_empty,
+    is_nonempty,
     join,
     len,
     map,
     push,
     starts_with,
 } from lists;
-import { difference, has, to_array, to_set } from sets;
+import { difference, to_set } from sets;
 
 # One `--- file: p ---` / `--- expect file: p ---` companion: a path and the
 # body that follows it.
@@ -152,9 +152,15 @@ pub fn parse_spec(src: str) -> Spec!str {
     assert(parse_spec("x\n--- check --run ---\n").is_err_and(|m| m.contains(
         `unknown flag "--run"`,
     )));
-    // With several unknown flags the alphabetically first is named, whatever order they are written in.
+    // Every unknown flag is named, in the order written, each once.
     assert(parse_spec("x\n--- check --zoom --run ---\n").is_err_and(|m| m.contains(
-        `unknown flag "--run"`,
+        `unknown flags "--zoom" and "--run"`,
+    )));
+    assert(parse_spec("x\n--- check --c --a --b ---\n").is_err_and(|m| m.contains(
+        `unknown flags "--c", "--a" and "--b"`,
+    )));
+    assert(parse_spec("x\n--- check --run --run ---\n").is_err_and(|m| m.contains(
+        `unknown flag "--run" in`,
     )));
     assert(parse_spec("x\n--- check --tests --tests ---\n").is_err_and(|m| m.contains(
         "given twice",
@@ -162,6 +168,16 @@ pub fn parse_spec(src: str) -> Spec!str {
     assert(parse_spec("x\n--- check --tests --compile ---\n").is_err_and(|m| m.contains(
         `as "--- check --compile --tests ---"`,
     )));
+    // The flags are spelled in alphabetical order, whichever the part.
+    assert(parse_spec("x\n--- check --tests --benchmarks ---\n").is_err_and(|m| m.contains(
+        `as "--- check --benchmarks --tests ---"`,
+    )));
+    assert(parse_spec("x\n--- check --format --compile ---\n").is_err_and(|m| m.contains(
+        `as "--- check --compile --format ---"`,
+    )));
+    assert(parse_spec("x\n--- check --benchmarks --tests ---\nb\n")?.checks$projection == [
+        "--benchmarks --tests",
+    ]);
     assert(parse_spec("x\n--- check  --tests ---\n").is_err_and(|m| m.contains(
         "one spelling per projection",
     )));
@@ -265,27 +281,30 @@ fn companion_path(name: str, prefix: str) -> str!str {
     ok(path)
 }
 
-# The parts of `aipl check` a section can pin, in the one order they are written.
-let CHECK_PARTS: str[] = ["--format", "--compile", "--tests", "--benchmarks"];
+# The parts of `aipl check` a section can pin. A header spells the ones it pins in alphabetical
+# order, which is what a sorted set of them walks in.
+let CHECK_PARTS: #<{str} = #<{"--format", "--compile", "--tests", "--benchmarks"};
 
 # The projection a `check <flags>` header names, as its canonical flags
 # (`--compile --tests`). A header is one spelling of its projection: the flags are the
-# command line's own, each at most once, in the command line's order, single-spaced — so
+# command line's own, each at most once, in alphabetical order, single-spaced — so
 # a section is found by its header and no two spell the same projection differently.
 fn check_projection(name: str) -> str!str {
     let flags = name.words().drop_n(1);
-    let given = flags.to_set();
-    // Several unknown flags are named one at a time, in alphabetical order.
-    if (let some(flag) = flags.difference::<#<{str}>(CHECK_PARTS.to_set()).to_array().first()) {
+    let given = flags.to_set::<#<{str}>();
+    // Every unknown flag is named, in the order written, each once.
+    let unknown = flags.difference::<str[]>(CHECK_PARTS).distinct();
+    if (unknown.is_nonempty()) {
+        let noun = if (unknown.len() == 1) { "flag" } else { "flags" };
+        let named = unknown
+            .map(|flag| `"{flag}"`)
+            .join(sep=", ", final_sep=" and ", only_sep=" and ");
         return err(
-            `unknown flag "{flag}" in "--- {name} ---": a check section names the parts of \`aipl check\` it pins, {CHECK_PARTS.join(sep=", ")}`,
+            `unknown {noun} {named} in "--- {name} ---": a check section names the parts of \`aipl check\` it pins, {CHECK_PARTS.join(sep=", ")}`,
         );
     };
-    let canonical = CHECK_PARTS.filter(|part| given.has(part));
-    if (canonical.len() != flags.len()) {
-        return err(`a flag is given twice in "--- {name} ---"`);
-    };
-    let projection = canonical.join(sep=" ");
+    if (given.len() != flags.len()) { return err(`a flag is given twice in "--- {name} ---"`); };
+    let projection = given.join(sep=" ");
     if (name != `check {projection}`) {
         return err(
             `write "--- {name} ---" as "--- check {projection} ---": one spelling per projection`,

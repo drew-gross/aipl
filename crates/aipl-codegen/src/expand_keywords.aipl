@@ -45,6 +45,7 @@ import {
     SpreadLen,
     TemplateConcat,
     TemplateInterp,
+    TestSite,
     Trace,
     User,
     WithOrSelf,
@@ -560,6 +561,7 @@ fn function_key(self: Callee) -> str {
         | Err
         | Assert
         | Trace
+        | TestSite
         | TemplateConcat
         | TemplateInterp
         | RandomSeed

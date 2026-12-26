@@ -69,6 +69,7 @@ use crate::MonoProgram;
 /// the program sees.
 const UNDEFERRABLE_BUILTINS: &[Callee] = &[
     Callee::Assert,
+    Callee::TestSite,
     Callee::CellNew,
     Callee::CellGet,
     Callee::CellSet,

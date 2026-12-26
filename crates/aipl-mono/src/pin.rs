@@ -684,6 +684,14 @@ impl Site<'_> {
 
     fn mismatch_marked(&self, given: &str, wanted: &str, hint: &str) -> String {
         match self {
+            // The function that computes a constant is the compiler's; what the author wrote is
+            // the constant, declared a type, with a value.
+            Site::Result(f) if aipl_syntax::is_constant_initializer(f) => {
+                let constant = &f[aipl_syntax::CONSTANT_INITIALIZER_PREFIX.len()..];
+                format!(
+                    "constant {constant:?} is declared {wanted}, but its value is {given}{hint}"
+                )
+            }
             Site::Result(f) => format!(
                 "fn {f:?}: body returns {given}, but the declared return type is {wanted}{hint}"
             ),

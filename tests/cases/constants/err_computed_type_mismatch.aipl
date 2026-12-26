@@ -1,0 +1,9 @@
+# A computed constant is declared a type, and what it computes must be that type.
+
+let ORDERED: #>{str} = #{"b", "a"};
+--- check --compile ---
+error: constant "ORDERED" is declared #>{str}, but its value is #{str}
+ --> ./tests/cases/constants/err_computed_type_mismatch.aipl:3:24
+  |
+3 | let ORDERED: #>{str} = #{"b", "a"};
+  |                        ^^^^^^^^^^^

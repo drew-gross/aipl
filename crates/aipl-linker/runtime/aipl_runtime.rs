@@ -151,6 +151,7 @@ mod builtin_calls {
         b"aipl_test_end\0",
         b"aipl_test_fail\0",
         b"aipl_test_fail_none\0",
+        b"aipl_test_site\0",
         b"aipl_test_summary\0",
         b"aipl_u64_len\0",
         b"aipl_write_bytes\0",
@@ -183,12 +184,13 @@ mod builtin_calls {
     pub const AIPL_TEST_END: usize = 19;
     pub const AIPL_TEST_FAIL: usize = 20;
     pub const AIPL_TEST_FAIL_NONE: usize = 21;
-    pub const AIPL_TEST_SUMMARY: usize = 22;
-    pub const AIPL_U64_LEN: usize = 23;
-    pub const AIPL_WRITE_BYTES: usize = 24;
-    pub const AIPL_WRITE_I64: usize = 25;
-    pub const AIPL_WRITE_STRING_TO_FILE: usize = 26;
-    pub const AIPL_WRITE_U64: usize = 27;
+    pub const AIPL_TEST_SITE: usize = 22;
+    pub const AIPL_TEST_SUMMARY: usize = 23;
+    pub const AIPL_U64_LEN: usize = 24;
+    pub const AIPL_WRITE_BYTES: usize = 25;
+    pub const AIPL_WRITE_I64: usize = 26;
+    pub const AIPL_WRITE_STRING_TO_FILE: usize = 27;
+    pub const AIPL_WRITE_U64: usize = 28;
 }
 
 // ---------- Per-AIPL-function call counts (instrumented build only) ----------
@@ -2540,6 +2542,21 @@ const TEST_NAME_CAP: usize = 256;
 static mut TEST_NAME: [u8; TEST_NAME_CAP] = [0; TEST_NAME_CAP];
 static TEST_NAME_LEN: AtomicUsize = AtomicUsize::new(0);
 
+/// Where the `?` that ran last in the running test is, copied as the name is; zero length until
+/// one has run. A site past the buffer is cut short.
+const TEST_SITE_CAP: usize = 512;
+static mut TEST_SITE: [u8; TEST_SITE_CAP] = [0; TEST_SITE_CAP];
+static TEST_SITE_LEN: AtomicUsize = AtomicUsize::new(0);
+
+/// ` at <site>` when a `?` has said where it is, nothing otherwise.
+fn out_site() {
+    let len = TEST_SITE_LEN.load(TestOrd::Relaxed);
+    if len > 0 {
+        out_bytes(b" at ");
+        out_bytes(unsafe { core::slice::from_raw_parts(core::ptr::addr_of!(TEST_SITE) as *const u8, len) });
+    }
+}
+
 /// `AIPL_TEST_REPORT`'s value, or null when failures are not to be reported.
 fn test_report_label() -> *const c_char {
     unsafe { getenv(b"AIPL_TEST_REPORT\0".as_ptr() as *const c_char) }
@@ -2594,6 +2611,26 @@ pub extern "C" fn aipl_test_begin(name: *const str24::Str) {
         true
     });
     TEST_NAME_LEN.store(len, TestOrd::Relaxed);
+    TEST_SITE_LEN.store(0, TestOrd::Relaxed);
+}
+
+#[no_mangle]
+pub extern "C" fn aipl_test_site(loc: *const str24::Str) {
+    count_builtin!(builtin_calls::AIPL_TEST_SITE);
+    let mut len = 0usize;
+    str24::for_each_chunk(unsafe { *loc }, &mut |chunk| {
+        let take = chunk.len().min(TEST_SITE_CAP - len);
+        unsafe {
+            core::ptr::copy_nonoverlapping(
+                chunk.as_ptr(),
+                (core::ptr::addr_of_mut!(TEST_SITE) as *mut u8).add(len),
+                take,
+            )
+        };
+        len += take;
+        true
+    });
+    TEST_SITE_LEN.store(len, TestOrd::Relaxed);
 }
 
 #[no_mangle]
@@ -2618,7 +2655,9 @@ pub extern "C" fn aipl_test_fail(msg: *const str24::Str) {
     let label = test_report_label();
     if !label.is_null() {
         print_fail_header(label);
-        out_bytes(b"  `?` propagated an error: ");
+        out_bytes(b"  `?` propagated an error");
+        out_site();
+        out_bytes(b": ");
         out_str(msg);
         out_bytes(b"\n");
     }
@@ -2632,7 +2671,9 @@ pub extern "C" fn aipl_test_fail_none() {
     let label = test_report_label();
     if !label.is_null() {
         print_fail_header(label);
-        out_bytes(b"  `?` propagated a `none`\n");
+        out_bytes(b"  `?` propagated a `none`");
+        out_site();
+        out_bytes(b"\n");
     }
 }
 

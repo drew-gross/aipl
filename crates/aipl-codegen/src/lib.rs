@@ -1211,6 +1211,9 @@ struct TestState {
     /// Set by `check`'s batch mode (see [`set_test_file`]); `None` in single-file mode, where the
     /// file is already obvious from the command line.
     cur_file: Option<String>,
+    /// Where the `?` that ran last in the running test is, as `__test_site` said; `None` until one
+    /// has run. Held as text, as [`TestState::cur_name`] is.
+    cur_site: Option<String>,
     /// Set by `check`'s batch mode (see [`set_quiet_summary`]).
     quiet_summary: bool,
     /// When the running test began, kept only while progress is being reported.
@@ -1356,10 +1359,21 @@ pub fn take_test_run() -> TestRun {
 #[no_mangle]
 extern "C" fn aipl_test_fail_none() {
     with_tests(|tests| {
+        let line = match &tests.cur_site {
+            Some(site) => format!("  `?` propagated a `none` at {site}"),
+            None => "  `?` propagated a `none`".to_string(),
+        };
         tests.print_fail_header();
-        tests.report_line("  `?` propagated a `none`");
+        tests.report_line(&line);
         tests.cur_failed = true;
     });
+}
+
+/// `__test_site(loc)`: the `?` about to be tried is at `loc`, which a failure then names.
+#[no_mangle]
+extern "C" fn aipl_test_site(loc: *const str24::Str) {
+    let site = wide_text(loc);
+    with_tests(|tests| tests.cur_site = Some(site));
 }
 
 /// Read a wide `str` argument as an owned `String` for the report. Materializes
@@ -1381,6 +1395,7 @@ extern "C" fn aipl_test_begin(name: *const str24::Str) {
     });
     with_tests(|tests| {
         tests.cur_name = Some(name);
+        tests.cur_site = None;
         tests.cur_failed = false;
         tests.header_printed = false;
         tests.cur_asserts_passed = 0;
@@ -1411,8 +1426,12 @@ extern "C" fn aipl_assert(cond: i64, loc: *const str24::Str) {
 /// [`aipl_test_fail`] under the wide ABI.
 #[no_mangle]
 extern "C" fn aipl_test_fail(msg: *const str24::Str) {
-    let line = format!("  `?` propagated an error: {}", wide_text(msg));
+    let msg = wide_text(msg);
     with_tests(|tests| {
+        let line = match &tests.cur_site {
+            Some(site) => format!("  `?` propagated an error at {site}: {msg}"),
+            None => format!("  `?` propagated an error: {msg}"),
+        };
         tests.print_fail_header();
         tests.report_line(&line);
         tests.cur_failed = true;
@@ -4590,6 +4609,7 @@ fn new_jit_module(frame_pointers: bool) -> Result<JITModule, Error> {
     jit_builder.symbol("aipl_count_call", aipl_count_call as *const u8);
     jit_builder.symbol("aipl_test_begin", aipl_test_begin as *const u8);
     jit_builder.symbol("aipl_assert", aipl_assert as *const u8);
+    jit_builder.symbol("aipl_test_site", aipl_test_site as *const u8);
     jit_builder.symbol("aipl_test_fail", aipl_test_fail as *const u8);
     jit_builder.symbol("aipl_test_fail_none", aipl_test_fail_none as *const u8);
     jit_builder.symbol("aipl_test_end", aipl_test_end as *const u8);
@@ -8295,6 +8315,7 @@ fn import_abi(sym: &str) -> (usize, Ret) {
         | "aipl_inc"
         | "aipl_dec"
         | "aipl_test_begin"
+        | "aipl_test_site"
         | "aipl_test_fail"
         | "aipl_array_dec"
         | "aipl_arr_inc"
@@ -8658,6 +8679,7 @@ fn register_builtins(funcs: &mut HashMap<String, FuncInfo>) -> Builtins {
         (Callee::Trace, "aipl_print"),
         // Test-runner hooks (used only by the `check` driver / `assert` lowering).
         (Callee::Assert, "aipl_assert"),
+        (Callee::TestSite, "aipl_test_site"),
         (Callee::TestBegin, "aipl_test_begin"),
         (Callee::TestEnd, "aipl_test_end"),
         (Callee::TestSummary, "aipl_test_summary"),

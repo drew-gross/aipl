@@ -38,6 +38,7 @@ import {
     SpreadLen,
     TemplateConcat,
     TemplateInterp,
+    TestSite,
     Trace,
     User,
     WithOrSelf,
@@ -427,6 +428,7 @@ fn internal_name(self: Callee) -> str {
     match (self) {
         Assert => "__assert",
         Trace => "__trace",
+        TestSite => "__test_site",
         TemplateConcat => "__aipl_concat",
         TemplateInterp => "__template_interp",
         RandomSeed => "__random_seed",

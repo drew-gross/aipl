@@ -449,6 +449,10 @@ pub enum Callee {
     /// `aipl check` refusing a program containing one buys back: the escape
     /// hatch stays a debugging one.
     Trace,
+    /// The place of the `?` about to be tried in a `.test({ .. })` body, `file:line text`, baked by
+    /// the loader as `assert`'s is: it is recorded when run, so that a `?` that then fails the
+    /// test can say where it is. Called only in test bodies, once per `?`.
+    TestSite,
     /// The `__test_main` driver's per-test bracketing and final summary.
     TestBegin,
     TestEnd,
@@ -785,6 +789,7 @@ impl Callee {
         Callee::Err,
         Callee::Assert,
         Callee::Trace,
+        Callee::TestSite,
         Callee::TestBegin,
         Callee::TestEnd,
         Callee::TestSummary,
@@ -1066,6 +1071,7 @@ impl Callee {
 
             Callee::Assert => "__assert",
             Callee::Trace => "__trace",
+            Callee::TestSite => "__test_site",
             Callee::TestBegin => "__test_begin",
             Callee::TestEnd => "__test_end",
             Callee::TestSummary => "__test_summary",

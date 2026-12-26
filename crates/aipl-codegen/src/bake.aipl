@@ -14,14 +14,16 @@
 # not: the loader is what holds the path.
 
 import { logical_not as ! } from builtins;
-import { Assert, TemplateConcat, TemplateInterp, Trace } from "./builtin_table.aipl";
+import { Assert, TemplateConcat, TemplateInterp, TestSite, Trace } from "./builtin_table.aipl";
 import {
     Call,
     Expr,
     ExprKind,
+    Lambda,
     Let,
     Seq,
     Str,
+    Try,
     UnresolvedCall,
     UnresolvedName,
     at,
@@ -29,12 +31,20 @@ import {
 } from "./expr.aipl";
 import { ParseFailure, aipl_parse_surface_file } from "./grammar_aipl.aipl";
 import { hoist_test_fns } from "./hoist_test_fns.aipl";
-import { Function, LoweredFn, Program, SuperProgram, show_program } from "./item.aipl";
+import {
+    Function,
+    LoweredFn,
+    Program,
+    SuperProgram,
+    is_test_body,
+    show_program,
+} from "./item.aipl";
 import { source_loc } from "./source_loc.aipl";
 import { contains, map } from lists;
 
-# What baking one function body needs: the text its spans index, and the name the file goes by.
-struct Baking { src: str, label: str }
+# What baking one function body needs: the text its spans index, the name the file goes by, and
+# whether the body is a test's, where a `?` fails the test.
+struct Baking { src: str, label: str, in_test: bool }
 
 # `self` with every `assert` and `trace` in a function body baked.
 pub fn baked(self: Program, src: str, label: str) -> Program {
@@ -65,6 +75,20 @@ pub fn baked(self: Program, src: str, label: str) -> Program {
     assert(baked_text("fn f() { }.test({ assert(true); })")?.contains("<Assert>"));
     assert(baked_text("fn f() { assert(true) }")?.contains("<Assert>"));
 
+    // A `?` in a test body says where it is first, so a failure can name the place; the operand is
+    // bound once so it is still evaluated once.
+    let tried = baked_text("fn f() { }.test({ let x = g()?; })")?;
+    assert(tried.contains("<TestSite>"));
+    assert(tried.contains("./f.aipl:1 g()?"));
+    assert(tried.contains("__try_value_"));
+
+    // Anywhere else a `?` is left as it is: it returns, and there is no test to fail.
+    assert(!baked_text("fn f() { g()? }")?.contains("<TestSite>"));
+
+    // A closure's `?` returns from the closure, so it is not the test's to name, and a `measure`d
+    // closure is not to be given more to run.
+    assert(!baked_text("fn f() { }.test({ [1].map(|x| x?); })")?.contains("<TestSite>"));
+
     // A call with other than one argument is left alone.
     assert(!baked_text("fn f() { trace(1, 2) }")?.contains("<Trace>"));
 })
@@ -72,12 +96,18 @@ pub fn baked(self: Program, src: str, label: str) -> Program {
 # `self` with its body baked.
 fn baked_function(self: Function, src: str, label: str) -> Function {
     ..self,
-    body: self.body.baked_expr(Baking { src, label }),
+    body: self.body.baked_expr(Baking { src, label, in_test: self.visibility.is_test_body() }),
 }
 
 # `self` and everything under it baked, the innermost call first.
 fn baked_expr(self: Expr, baking: Baking) -> Expr {
-    let inside = self.map_subexprs(|child| child.baked_expr(baking));
+    // A `?` in a closure returns from the closure; it is the test's only when it is not under one.
+    let below = if (matches (self.kind) { Lambda(..) }) {
+        Baking { ..baking, in_test: false }
+    } else {
+        baking
+    };
+    let inside = self.map_subexprs(|child| child.baked_expr(below));
     match (inside.kind) {
         UnresolvedCall("trace", [argument], ..) => Expr {
             ..inside,
@@ -86,6 +116,14 @@ fn baked_expr(self: Expr, baking: Baking) -> Expr {
         UnresolvedCall("assert", [argument], ..) => Expr {
             ..inside,
             kind: argument.assert_call(baking),
+        },
+        Try(operand) => if (baking.in_test) {
+            Expr {
+                ..inside,
+                kind: Try(operand.site_block(inside.location(baking)).at(operand.span)),
+            }
+        } else {
+            inside
         },
         _ => inside,
     }
@@ -98,6 +136,21 @@ fn location(self: Expr, Baking { src, label }) -> str { `{label}:{source_loc(src
 # report names.
 fn assert_call(self: Expr, baking: Baking) -> ExprKind {
     Call(Assert, [self, Str(self.location(baking)).at(self.span)])
+}
+
+# The block `self` becomes under a `?` in a test body: it evaluates to `self`, but says where the
+# `?` is first, so that a `?` which fails the test can name the place:
+#
+#     let __try_value_5 = f(x);
+#     __test_site("subdir/file.aipl:5 f(x)?");
+#     __try_value_5
+#
+# The binding is named for where the operand starts, as a trace's is.
+fn site_block(self: Expr, location: str) -> ExprKind {
+    let name = `__try_value_{self.span.start}`;
+    let value = UnresolvedName(name).at(self.span);
+    let site = Call(TestSite, [Str(location).at(self.span)]).at(self.span);
+    Let(name, none, self, Seq(site, value).at(self.span))
 }
 
 # The block `trace(self)` becomes. It evaluates to `self`, so the value is bound once and handed

@@ -197,6 +197,7 @@ case_tests! {
     cases_constants_computed_across_files = "cases/constants/computed_across_files",
     cases_constants_embed = "cases/constants/embed",
     cases_constants_err_computed_effect = "cases/constants/err_computed_effect",
+    cases_constants_err_computed_type_mismatch = "cases/constants/err_computed_type_mismatch",
     cases_constants_err_computed_value = "cases/constants/err_computed_value",
     cases_constants_err_lowercase_name = "cases/constants/err_lowercase_name",
     cases_constants_err_mut = "cases/constants/err_mut",

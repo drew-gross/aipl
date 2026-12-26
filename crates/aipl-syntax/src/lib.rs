@@ -3828,6 +3828,7 @@ fn some<T: any>(x: T) -> T? { none }
 // `__test_main` driver (see `build_test_program`). All are effect-free so test
 // code needs no effect annotations to call them.
 fn __assert(cond: bool, loc: str) {}
+fn __test_site(loc: str) {}
 fn __test_begin(name: str) {}
 fn __test_end() {}
 fn __test_summary() -> i64 { 0 }

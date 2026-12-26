@@ -435,7 +435,7 @@ mod tests {
 
     #[test]
     fn a_section_pins_every_part_its_header_names_and_never_the_compile() {
-        let pinned = pinned_parts(&spec(&[("--tests --benchmarks", ""), ("--compile", "")]));
+        let pinned = pinned_parts(&spec(&[("--benchmarks --tests", ""), ("--compile", "")]));
         assert_eq!(
             (
                 pinned.format,

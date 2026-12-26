@@ -19,7 +19,7 @@ fn filled(n: i64) -> i64[] {
 fn building() {}.benchmark({
     assert(measure("build", 10, filled).allocations == 0);
 })
---- check --tests --benchmarks ---
+--- check --benchmarks --tests ---
 test failures:
 test building.benchmark ... FAIL
   assert failed at ./tests/cases/benchmark/measure_claim_fails.aipl:20 measure("build", 10, filled).allocations == 0

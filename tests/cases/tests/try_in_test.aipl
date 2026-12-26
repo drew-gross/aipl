@@ -52,7 +52,7 @@ fn hits_none() -> i64 { 0 }.test({
     hits_none: 0 assertions passed, test failed
 test failures:
 test hits_err ... FAIL
-  `?` propagated an error: "zero is not allowed"
+  `?` propagated an error at ./tests/cases/tests/try_in_test.aipl:28 checked(0)?: "zero is not allowed"
 test hits_none ... FAIL
-  `?` propagated a `none`
+  `?` propagated a `none` at ./tests/cases/tests/try_in_test.aipl:44 first("")?
 4 tests: 2 passed, 2 failed

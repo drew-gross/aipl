@@ -287,7 +287,7 @@ the corpus's cases, scoped by `AIPL_CASE`.
 
 **A `--- check <flags> ---` section records what `check` prints for those parts** — byte
 for byte, with the file's other sections ignored. The flags are the command line's own
-(`--format --compile --tests --benchmarks`), each at most once, in that order, single-spaced;
+(`--benchmarks --compile --format --tests`), each at most once, in alphabetical order, single-spaced;
 a header spelled any other way is an error that says what to write, and so is a second
 section for the same part. A bare `--- check ---` records all of it. `check --compile` is a
 file that must not compile (its body is the rendered diagnostics); `check --tests` is the
@@ -472,7 +472,7 @@ measurement from inside a block (`check` then refuses the file, as it does any
 entry, which is why `begin` and `end` get blocks of their own in codegen; a
 window inside one block would count nothing.
 
-Fixtures: claims that pass, and one that fails and is pinned by `--- check --tests --benchmarks ---`,
+Fixtures: claims that pass, and one that fails and is pinned by `--- check --benchmarks --tests ---`,
 live in `tests/cases/benchmark/`. The compile-time refusals are tests in `tests/suites/check.rs`.
 Two `lint` interactions to know: two measurements compared by field are fine (the
 destructure lint stays quiet when a field is read off more than one value), but a
