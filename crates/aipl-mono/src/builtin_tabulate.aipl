@@ -1,8 +1,3 @@
-# The AIPL implementation of the `tabulate` builtin. The loader names this function by the
-# canonical name `__builtin_tabulate` (see `aipl_syntax::builtin`), so a user's
-# `rows.tabulate(columns)` specializes through the ordinary generic machinery — the in-file
-# name is only for this file's own tests, which read exactly like user code.
-#
 # No lint steers the longhand here: a hand-drawn table is built from so many different pieces
 # (separators, padding, borders) that no shape could be advised precisely, and a mis-advised
 # lint is worse than ntwo.
@@ -66,11 +61,10 @@ fn fitted<T: any>(
 })
 
 # `rows` drawn as a table, as text of one line each: a rule above, the headers of `columns` and a
-# heavier rule
-# under them, the rows, and a rule below. Each column is as wide as its widest cell, its header
-# included, and its cells are on the side its `Column` says. A row with fewer cells than there are
-# columns has blanks for the rest, and one with more is cut off. The lines are joined by newlines,
-# with none after the last. Callable as a method.
+# heavier rule under them, the rows, and a rule below. Each column is as wide as its widest cell,
+# its header included, and its cells are on the side its `Column` says. A row with fewer cells than
+# there are columns has blanks for the rest, and one with more is cut off. The lines are joined by
+# newlines, with none after the last.
 pub fn tabulate(self: str[][], columns: Column[]) -> str {
     let headers = columns$header;
     let cells = self$fitted(columns.len(), "");

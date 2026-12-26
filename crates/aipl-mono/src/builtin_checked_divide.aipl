@@ -9,14 +9,10 @@ import {
     wrapping_sub,
 } from builtins;
 
-# The AIPL implementation of the `checked_divide` builtin. The loader names this function by the
-# canonical name `__builtin_checked_divide` (see `aipl_syntax::builtin`), so a user's
-# `a.checked_divide(b)` resolves through the ordinary generic machinery.
-#
 # `some(a / b)` when there is a quotient in the type, and `none` when there is not: a zero divisor,
 # or the smallest value of a signed type divided by `-1`, whose quotient is one past the largest.
-# `saturating_divide` answers `MAX` for both, so a caller that must tell them from a true `MAX`
-# asks this. Callable as a method (`a.checked_divide(b)`).
+# `saturating_divide` answers `MAX` for both, so a caller that must tell them from a true `MAX` asks
+# this.
 #
 # `saturating_divide` and `saturating_remainder` keep `quotient * b + remainder == a` wherever the
 # quotient exists, and it fails for `MIN / -1` (`MAX * -1 + 0` is `MIN + 1`), which is how the

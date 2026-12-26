@@ -1,14 +1,8 @@
 import { equal as ==, saturating_sub, wrapping_sub } from builtins;
 
-# The AIPL implementation of the `checked_sub` builtin. The loader names this function by the
-# canonical name `__builtin_checked_sub` (see `aipl_syntax::builtin`), so a user's
-# `a.checked_sub(b)`
-# resolves through the ordinary generic machinery.
-#
-# `some(a - b)` when the difference fits in the type, and `none` when it does not: below zero for
-# an unsigned type, or past either end of a signed one. It is the third answer to overflow beside
-# `wrapping_sub` (wraps) and `saturating_sub` (stops at the end of the range). Callable as a
-# method (`a.checked_sub(b)`).
+# `some(a - b)` when the difference fits in the type, and `none` when it does not: below zero for an
+# unsigned type, or past either end of a signed one. It is the third answer to overflow beside
+# `wrapping_sub` (wraps) and `saturating_sub` (stops at the end of the range).
 #
 # Overflow is detected by the two total answers disagreeing: the difference fits exactly when
 # wrapping and saturating give the same number, since an overflowing difference wraps to a value

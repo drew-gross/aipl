@@ -1,13 +1,8 @@
 import { equal as ==, saturating_add, wrapping_add } from builtins;
 
-# The AIPL implementation of the `checked_add` builtin. The loader names this function by the
-# canonical name `__builtin_checked_add` (see `aipl_syntax::builtin`), so a user's
-# `a.checked_add(b)`
-# resolves through the ordinary generic machinery.
-#
 # `some(a + b)` when the sum fits in the type, and `none` when it does not. It is the third answer
 # to overflow beside `wrapping_add` (wraps) and `saturating_add` (stops at the end of the range),
-# for a caller that wants to branch on it. Callable as a method (`a.checked_add(b)`).
+# for a caller that wants to branch on it.
 #
 # Overflow is detected by the two total answers disagreeing: the sum fits exactly when wrapping
 # and saturating give the same number, since an overflowing sum wraps to a value inside the range

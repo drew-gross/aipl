@@ -1,9 +1,3 @@
-# The AIPL implementation of the `value_or` builtin. The loader names this
-# function by the canonical name `__builtin_value_or` (see
-# `aipl_syntax::aipl_builtins`), so a user's `o.value_or(d)` resolves through
-# the ordinary generic machinery — the in-file name `value_or` is only for this
-# file's own tests, which read exactly like user code.
-#
 # Written in AIPL rather than emitted natively so it works for *every* payload
 # type. The native version was a tag `select` over a single i64 value, so it
 # refused an optional whose payload is an inline struct or variant and told

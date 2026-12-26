@@ -1,16 +1,9 @@
-# The AIPL implementation of the `index` builtin. The loader names this function by the canonical
-# name `__builtin_index_by` (see `aipl_syntax::builtin`), so a user's `xs.index(key)` resolves
-# through the ordinary generic / higher-order machinery — the in-file name is only for this file's
-# own tests, which read exactly like user code.
-
 import { equal as ==, insert_key, saturating_remainder as %, to_str } from builtins;
 import { is_empty } from lists;
 
 # The elements of `self`, each under `key` of it: a dict to look an element up by. The last element
 # with a key wins, and the key keeps the place of its first, as with `to_dict`. Keys must be what
 # a dict key can be.
-#
-# Callable as a method (`files.index(|file| file.path)`).
 pub fn index<T: any, K: any>(self: T[], key: (T) -> K) -> #{K: T} {
     mut out: #{K: T} = #{};
     for (let x : self) {

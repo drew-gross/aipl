@@ -1,7 +1,5 @@
-# The AIPL implementation of the `ensure_nonempty` builtin (see
-# `aipl_syntax::aipl_builtins`): the runtime road into `T[] without []`. A
-# literal with an element in it takes the refined type on sight; every other
-# array has to be tested, and this is where the test lives.
+# The runtime road into `T[] without []`. A literal with an element in it takes the refined type on
+# sight; every other array has to be tested, and this is where the test lives.
 #
 # The test is a `match`: the arm that did not match the empty array knows its array is not empty,
 # so the checker types `self` there as `T[] without []`. The refinement is erased once the

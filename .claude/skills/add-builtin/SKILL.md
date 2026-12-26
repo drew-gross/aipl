@@ -25,14 +25,8 @@ one-liner.
 import { equal as ==, greater_than as > } from builtins;
 import { filter } from lists;
 
-# The AIPL implementation of the `find_if` builtin. The loader names this
-# function by the canonical name `__builtin_find_if` (see
-# `aipl_syntax::builtin`), so a user's `xs.find_if(pred)` resolves
-# through the ordinary generic / higher-order machinery — the in-file name
-# `find_if` is only for this file's own tests, which read exactly like user code.
-# What it returns, when it stops, and what an empty receiver gives. Say it is
-# callable as a method, and cross-reference the siblings a reader might have
-# wanted instead (`any` reports only *that* a match existed; `first` is the
+# What it returns, when it stops, and what an empty receiver gives. Cross-reference the siblings a
+# reader might have wanted instead (`any` reports only *that* a match existed; `first` is the
 # unconditional first element).
 pub fn find_if<T: any>(self: T[], pred: (T) -> bool) -> T? {
     for (let x : self) {
@@ -46,6 +40,9 @@ pub fn find_if<T: any>(self: T[], pred: (T) -> bool) -> T? {
 
 Rules that bite:
 
+- **Document the function, not the mechanism.** No "the AIPL implementation of ..", nothing about
+  how the loader names the file's function, and no "callable as a method": the loader code says the
+  first, and `self` on the first parameter says the other (DESIGN_PRINCIPLES.md §4).
 - **First parameter is `self`**, so the builtin is method-callable
   (`xs.find_if(p)`); the free-call form `find_if(xs, p)` is the same AST.
 - **Operators must be imported, always aliased** (`equal as ==`), including in

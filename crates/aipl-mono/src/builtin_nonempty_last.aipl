@@ -1,7 +1,5 @@
-# The AIPL implementation of the `nonempty_last` builtin (see
-# `aipl_syntax::aipl_builtins`); `nonempty_first`'s mirror, and `last` for an
-# array the type system knows is not empty. The `none` arm recurses for the
-# reason `nonempty_first`'s does.
+# `nonempty_first`'s mirror, and `last` for an array the type system knows is not empty. The `none`
+# arm recurses for the reason `nonempty_first`'s does.
 
 import { equal as ==, wrapping_sub as - } from builtins;
 import { len } from lists;

@@ -1,9 +1,3 @@
-# The AIPL implementation of the `set_map` builtin. The loader names this
-# function by the canonical name `__builtin_set_map` (see
-# `aipl_syntax::aipl_builtins`), so a user's `s.set_map(f)` resolves through the
-# ordinary generic / higher-order machinery — the in-file name `set_map` is only
-# for this file's own tests, which read exactly like user code.
-#
 # No lint steers a hand-written loop here, because the shape a lint could match
 # is not the shape this replaces. `push_loop_pipeline` already flags
 # `mut out = []; for (let x : s) { set out.push(f(x)); }`, and that loop builds
@@ -32,11 +26,10 @@ import { to_set } from sets;
 # so the set version is spelled differently and a reader sees which one they are
 # looking at.
 #
-# Callable as a method (`chars.set_map(escape)`). The receiver is a set of any
-# order; the result is always unordered, because `f` changes the very values an
-# order would be over. Ask for one explicitly when you want it —
-# `s.to_array().map(f).to_set()` with the binding annotated `#<{U}` — so the
-# re-sorting is written down rather than inferred.
+# The receiver is a set of any order; the result is always unordered, because `f` changes the very
+# values an order would be over. Ask for one explicitly when you want it —
+# `s.to_array().map(f).to_set()` with the binding annotated `#<{U}` — so the re-sorting is written
+# down rather than inferred.
 #
 # See `map` for the array and optional forms.
 pub fn set_map<T: any, U: any>(self: #{T}, f: (T) -> U) -> #{U} {

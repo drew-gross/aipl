@@ -1,5 +1,4 @@
-# The AIPL implementation of the `drop_first` builtin (see
-# `aipl_syntax::aipl_builtins`) — `drop_n(1)`, named for the common case.
+# `drop_n(1)`, named for the common case.
 
 import { equal as == } from builtins;
 import { drop_n, first, is_empty, len } from lists;

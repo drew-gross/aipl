@@ -1,7 +1,5 @@
-# The AIPL implementation of the `parse` builtin of the `json` library. The loader names this
-# function by the canonical name `__builtin_parse_json` (see
-# `aipl_syntax::aipl_builtins`). The file also defines `Json` and `Member`, and
-# `Json`'s cases, which a program imports from `json` beside `parse`.
+# The file also defines `Json` and `Member`, and `Json`'s cases, which a program imports from `json`
+# beside `parse`.
 #
 # It is the parser library's end-to-end JSON target: a lexer rule table, eight
 # productions and the lowering that builds a `Json`, driven by `lower_with`. The

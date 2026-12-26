@@ -1,8 +1,3 @@
-# The AIPL implementation of the `quoted` builtin. The loader names this function by the
-# canonical name `__builtin_quoted` (see `aipl_syntax::aipl_builtins`), so a user's
-# `name.quoted()` resolves through the ordinary machinery — the in-file name is only for this
-# file's own tests, which read exactly like user code.
-#
 # It is `"{x}"` in a template: the text of a value between two quote marks, the way a
 # message names a path or an identifier. The lint `quoted_interpolation` sends a hand-written
 # `"{x}"` here.
@@ -12,8 +7,7 @@ import { equal as == } from builtins;
 # `self` as text, between `with` on both sides: `"ab".quoted()` is `"ab"` with its double quotes,
 # `"ab".quoted(with='\'')` is `'ab'`, and `"ab".quoted(with="<>")` is `<>ab<>`. A value that is not
 # text is rendered as an interpolation renders it, so `5.quoted()` is `"5"` and the call is
-# `"{self}"`
-# for every `self`. Callable as a method.
+# `"{self}"` for every `self`.
 pub fn quoted<T: any>(
     self: T,
     # What goes on both sides: a character or a string. Defaults to a double quote.

@@ -1,8 +1,5 @@
-# The AIPL implementation of the `pad` builtin. The loader names this function by the
-# canonical name `__builtin_pad` (see `aipl_syntax::aipl_builtins`), so a user's
-# `text.pad(10)` resolves through the ordinary machinery — the in-file name is only for this
-# file's own tests, which read exactly like user code. The file also defines `Direction` and
-# its cases, which a program imports from builtins beside `pad`.
+# The file also defines `Direction` and its cases, which a program imports from builtins beside
+# `pad`.
 #
 # No lint steers the longhand here: the padding by hand is `" ".repeat(width - text.len())`
 # joined to the text in one of two orders, and which of the many ways of writing it a caller
@@ -14,10 +11,9 @@ import { len, repeat } from lists;
 # The side of the text that `pad` adds its padding to.
 pub variant Direction = Left | Right
 
-# `self` made `width` long by adding `with` to the `dir` side of it: `"ab".pad(5)` is
-# `"ab   "`, `"ab".pad(5, dir=Left)` is `"   ab"`, and `"7".pad(3, with='0', dir=Left)` is
-# `"007"`. The length is `len`'s, so a character wider than a byte counts as the bytes it takes.
-# Callable as a method.
+# `self` made `width` long by adding `with` to the `dir` side of it: `"ab".pad(5)` is `"ab   "`,
+# `"ab".pad(5, dir=Left)` is `"   ab"`, and `"7".pad(3, with='0', dir=Left)` is `"007"`. The length
+# is `len`'s, so a character wider than a byte counts as the bytes it takes.
 pub fn pad(
     self: str,
     # The length to make `self`. Text already this long or longer is left as it is.

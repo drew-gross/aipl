@@ -1,9 +1,3 @@
-# The AIPL implementation of the `map_to_dict` builtin. The loader names this
-# function by the canonical name `__builtin_map_to_dict` (see
-# `aipl_syntax::builtin`), so a user's `xs.map_to_dict(f)` resolves through the
-# ordinary generic / higher-order machinery — the in-file name is only for this
-# file's own tests, which read exactly like user code.
-#
 # It is what `xs.map(f).to_dict()` means, without the array of pairs: `map`
 # would build one `(key, value)` per element for `to_dict` to walk once and
 # drop, where here each pair is bound as `f` produces it. Written by the

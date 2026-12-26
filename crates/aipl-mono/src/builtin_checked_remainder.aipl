@@ -1,13 +1,8 @@
 import { equal as ==, saturating_remainder, wrapping_sub } from builtins;
 
-# The AIPL implementation of the `checked_remainder` builtin. The loader names this function by the
-# canonical name `__builtin_checked_remainder` (see `aipl_syntax::builtin`), so a user's
-# `a.checked_remainder(b)` resolves through the ordinary generic machinery.
-#
 # `some(a % b)` when the divisor is not zero, and `none` when it is. The smallest value of a signed
 # type has a remainder of `0` for `-1`, so only a zero divisor lacks one. `saturating_remainder`
 # answers `a` for a zero divisor, so a caller that must tell it from a real remainder asks this.
-# Callable as a method (`a.checked_remainder(b)`).
 pub fn checked_remainder<T: int>(self: T, b: T) -> T? {
     // A generic body has no way to write a literal of `T`, so zero is a number minus itself.
     if (b == wrapping_sub(b, b)) { none } else { some(saturating_remainder(self, b)) }

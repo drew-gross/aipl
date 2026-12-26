@@ -1,7 +1,5 @@
-# The AIPL implementation of the `read_key` builtin. The loader names this
-# function by the canonical name `__builtin_read_key` (see
-# `aipl_syntax::aipl_builtins`). The file also defines `Key` and its cases, which
-# a program imports from builtins beside `read_key`.
+# The file also defines `Key` and its cases, which a program imports from builtins beside
+# `read_key`.
 
 import { equal as ==, not_equal as !=, read_byte } from builtins;
 import { drop_first, first, push } from lists;

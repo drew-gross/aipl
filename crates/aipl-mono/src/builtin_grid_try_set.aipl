@@ -1,8 +1,5 @@
-# The AIPL implementation of the `grid_try_set` builtin. The loader names this
-# function by the canonical name `__builtin_grid_try_set` (see
-# `aipl_syntax::aipl_builtins`); the parser writes `set grid[row, column] =
-# value else { .. };` as a call to it, guarded by a read that has already shown
-# the cell exists.
+# The parser writes `set grid[row, column] = value else { .. };` as a call to it, guarded by a read
+# that has already shown the cell exists.
 
 import {
     Grid,

@@ -1,9 +1,3 @@
-# The AIPL implementation of the `is_subset_of` builtin. The loader names this
-# function by the canonical name `__builtin_is_subset_of` (see
-# `aipl_syntax::aipl_builtins`), so a user's `a.is_subset_of(b)` resolves through
-# the ordinary generic machinery — the in-file name `is_subset_of` is only for this
-# file's own tests, which read exactly like user code.
-
 import { logical_not as ! } from builtins;
 import { all, map } from lists;
 import { has, to_array } from sets;
@@ -11,8 +5,8 @@ import { has, to_array } from sets;
 # Whether `other` holds every element of `self`. The empty set is a subset of every set, and
 # every set is a subset of itself.
 #
-# Callable as a method (`flags.is_subset_of(known)`). Both operands are sets of any order; order
-# does not matter to the answer. See `difference` for *which* elements `other` lacks.
+# Both operands are sets of any order; order does not matter to the answer. See `difference` for
+# *which* elements `other` lacks.
 #
 # No lint steers `xs.map(|x| other.has(x)).all()` here: the shape has one site in the repository,
 # and it holds an array, which the rewrite would first have to turn into a set.

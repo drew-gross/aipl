@@ -1,11 +1,6 @@
-# The AIPL implementation of the `to_uppercase` builtin. The loader names this function by the
-# canonical name `__builtin_to_uppercase` (see `aipl_syntax::aipl_builtins`), so a user's
-# `c.to_uppercase()` resolves through the ordinary machinery: the in-file name `to_uppercase` is
-# only for this file's own tests, which read exactly like user code.
-#
-# The file also holds the two sets of letters a program asks "is this a letter, and which case?"
-# of. A program imports them beside `to_uppercase`:
-# `import { UPPERCASE_LETTERS, LOWERCASE_LETTERS } from builtins;`.
+# `to_uppercase`, and the two sets of letters a program asks "is this a letter, and which case?" of.
+# A program imports the sets beside it: `import { UPPERCASE_LETTERS, LOWERCASE_LETTERS } from
+# builtins;`.
 
 import { equal as ==, get, logical_not as !, value_or } from builtins;
 import { to_dict, zip } from lists;

@@ -6,13 +6,8 @@ import {
     wrapping_sub,
 } from builtins;
 
-# The AIPL implementation of the `checked_mul` builtin. The loader names this function by the
-# canonical name `__builtin_checked_mul` (see `aipl_syntax::builtin`), so a user's
-# `a.checked_mul(b)`
-# resolves through the ordinary generic machinery.
-#
 # `some(a * b)` when the product fits in the type, and `none` when it does not. The other answer to
-# overflow is `wrapping_mul`, which wraps. Callable as a method (`a.checked_mul(b)`).
+# overflow is `wrapping_mul`, which wraps.
 #
 # The product fits exactly when dividing the wrapped product by `a` gives `b` back, for a nonzero
 # `a`. The division is `saturating_divide`, which is total, so `MIN * -1` is caught too: its wrapped

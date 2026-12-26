@@ -1,6 +1,3 @@
-# The AIPL implementation of the `drop_n` builtin (see
-# `aipl_syntax::aipl_builtins`).
-#
 # A start past the end already slices to empty, so dropping more than there is
 # needs no guard.
 

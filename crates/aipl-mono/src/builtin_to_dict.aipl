@@ -1,9 +1,3 @@
-# The AIPL implementation of the `to_dict` builtin. The loader names this
-# function by the canonical name `__builtin_to_dict` (see
-# `aipl_syntax::builtin`), so a user's `pairs.to_dict()` resolves through the
-# ordinary generic machinery — the in-file name `to_dict` is only for this
-# file's own tests, which read exactly like user code.
-#
 # The `insert_loop_to_dict` lint steers a hand-written loop to `map` and this. The loop here is
 # that shape, and goes unflagged because advice that names the function it is written in is
 # dropped.
@@ -16,8 +10,7 @@ import { is_empty } from lists;
 # dict literal with a repeated key does. Keys must be what a dict key can be (an
 # integer, `bool`, `char` or `str`).
 #
-# Callable as a method (`pairs.to_dict()`). `xs.map(f).to_dict()` is computed by
-# `map_to_dict`, without the array of pairs `map` would build.
+# `xs.map(f).to_dict()` is computed by `map_to_dict`, without the array of pairs `map` would build.
 pub fn to_dict<K: any, V: any>(self: (K, V)[]) -> #{K: V} {
     mut out: #{K: V} = #{};
     for (let pair : self) {

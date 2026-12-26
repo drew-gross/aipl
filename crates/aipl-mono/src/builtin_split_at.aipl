@@ -1,6 +1,3 @@
-# The AIPL implementation of the `split_at` builtin (see
-# `aipl_syntax::aipl_builtins`).
-#
 # An index past the end slices to empty, so splitting past it needs no guard.
 
 import { equal as == } from builtins;
