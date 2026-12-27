@@ -1,0 +1,50 @@
+# What the lints that ask for a block's braces to go share: whether a body written between braces
+# holds nothing but its value.
+#
+# A block is transparent in the tree — `{ expr }` lowers to `expr` — so which spelling was
+# written
+# is recovered from the source around the body: a `{` before where the body starts, and a `}` right
+# after it ends. The caller knows what introduces the block (a match arm's `=>`, a lambda's
+# parameter list) and finds the `{`; this file decides whether the block needs its braces. Its
+# `value_block_close` is tested through those callers (`arm_block_value`, `lambda_block_construct`).
+
+import {
+    equal as ==,
+    is_whitespace,
+    less_than as <,
+    logical_not as !,
+    not_equal as !=,
+    saturating_sub as -,
+    trim_while,
+    wrapping_add as +,
+} from builtins;
+import { Assign, Expr, For, Let, Return, Seq, While } from "../expr.aipl";
+import { len, starts_with } from lists;
+
+# The index in `self` of the `}` closing the block the body is written in, when the `{` opening
+# that block is at `open` and the block holds nothing but the body; `base` is where `self` starts in
+# the file, since the body is placed by its file position. Not a block that needs its braces: a
+# statement in it lowers to a `Let`/`Seq`/… chain, which only a block can hold, and a comment
+# between the braces has no place to go once they are gone.
+pub fn value_block_close(self: str, base: u64, open: u64, Expr { kind, span }) -> u64? {
+    let needs_braces = matches (kind) {
+        Let(..) | Assign(..) | Seq(..) | For(..) | While(..) | Return(..)
+    };
+    if (needs_braces) { return none; };
+    // A body with no text of its own (an empty block) is not a value written between braces.
+    if (span.start < base + open + 1) { return none; };
+    // Anything but blanks between the braces and the value is a comment.
+    if (self[open + 1..span.start - base].trim_while(is_whitespace) != "") { return none; };
+    let close = self.blank_end(span.end - base);
+    if (!self[close..].starts_with("}")) { return none; };
+    some(close)
+}
+
+# The index in `self` of the first character at or after `start` that is not blank.
+pub fn blank_end(self: str, start: u64) -> u64 {
+    self.len() - self[start..].trim_while(is_whitespace).len()
+}.test({
+    assert("a  b".blank_end(1) == 3);
+    assert("a  b".blank_end(0) == 0);
+    assert("a  ".blank_end(1) == 3);
+})

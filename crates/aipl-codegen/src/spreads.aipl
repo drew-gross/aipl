@@ -716,8 +716,9 @@ fn item_desugared(self: DeclaredItem, structs: #{str: StructFields}, at: Positio
         LoweredFn(function) => {
             let Params { positional, keywords } = function.sig.params;
             let defaulted = keywords.map_with_key(
-                |slot, param| {
-                    Param { ..param, default: param.default$desugared(structs, Under(slot, at)) }
+                |slot, param| Param {
+                    ..param,
+                    default: param.default$desugared(structs, Under(slot, at)),
                 },
             );
             LoweredFn(Function {
@@ -731,32 +732,26 @@ fn item_desugared(self: DeclaredItem, structs: #{str: StructFields}, at: Positio
         },
         Struct(declared) => {
             let fields = declared.fields.map_with_key(
-                |slot, field| {
-                    FieldDecl {
-                        ..field,
-                        default: field.default$desugared(structs, Under(slot, at)),
-                    }
+                |slot, field| FieldDecl {
+                    ..field,
+                    default: field.default$desugared(structs, Under(slot, at)),
                 },
             );
             Struct(StructDecl { ..declared, fields })
         },
         Variant(declared) => {
             let cases = declared.cases.map_with_key(
-                |index, case| {
-                    VariantCase {
-                        ..case,
-                        payload: case.payload.map_with_key(
-                            |number, slot| {
-                                CaseParam {
-                                    ..slot,
-                                    default: slot.default$desugared(
-                                        structs,
-                                        Under(number, Under(index, at)),
-                                    ),
-                                }
-                            },
-                        ),
-                    }
+                |index, case| VariantCase {
+                    ..case,
+                    payload: case.payload.map_with_key(
+                        |number, slot| CaseParam {
+                            ..slot,
+                            default: slot.default$desugared(
+                                structs,
+                                Under(number, Under(index, at)),
+                            ),
+                        },
+                    ),
                 },
             );
             Variant(VariantDecl { ..declared, cases })

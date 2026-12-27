@@ -1016,11 +1016,9 @@ fn bind_fields(
     written: WrittenNames,
 ) -> Expr {
     let entries = names.map_with_key(
-        |i, name| {
-            AliasableEntry {
-                name: SpanStr { text: fields[i].value_or(""), span: 0..0 },
-                alias: some(SpanStr { text: name, span: written.binder_span(name) }),
-            }
+        |i, name| AliasableEntry {
+            name: SpanStr { text: fields[i].value_or(""), span: 0..0 },
+            alias: some(SpanStr { text: name, span: written.binder_span(name) }),
         },
     );
     bind_fields_mut(tmp, span, rest, entries, false)

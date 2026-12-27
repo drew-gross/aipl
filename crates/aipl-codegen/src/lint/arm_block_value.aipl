@@ -15,19 +15,16 @@
 
 import {
     equal as ==,
-    is_whitespace,
-    less_than as <,
     logical_not as !,
-    not_equal as !=,
     saturating_sub as -,
     to_str,
-    trim_while,
     wrapping_add as +,
 } from builtins;
-import { Assign, Expr, For, Let, Match, MatchArm, Return, Seq, While } from "../expr.aipl";
+import { Expr, Match, MatchArm } from "../expr.aipl";
+import { blank_end, value_block_close } from "./block_value.aipl";
 import { lint_with_messages, lint_with_unfilled } from "./lint.aipl";
 import { LintHit, lint_message } from "./lint_hit.aipl";
-import { collect_some, is_empty, len, starts_with } from lists;
+import { collect_some, is_empty, starts_with } from lists;
 
 # The hits for the arms of the match `self` whose block holds nothing but its value.
 pub fn arm_block_value(self: Expr) -> LintHit[] {
@@ -157,29 +154,8 @@ fn block_hit(self: MatchArm, within: Expr) -> LintHit? {
     if (!source[arrow..].starts_with("=>")) { return none; };
     let open = source.blank_end(arrow + 2);
     if (!source[open..].starts_with("{")) { return none; };
-    // A chain from a statement is a block that needs its braces.
-    let needs_braces = matches (self.body.kind) {
-        Let(..) | Assign(..) | Seq(..) | For(..) | While(..) | Return(..)
-    };
-    if (needs_braces) { return none; };
-    // A body with no text of its own (an empty block) is not a value written between braces.
-    if (self.body.span.start < base + open + 1) { return none; };
-    // Anything but blanks between the braces and the value is a comment.
-    if (source[open + 1..self.body.span.start - base].trim_while(is_whitespace) != "") {
-        return none;
-    };
-    let close = source.blank_end(self.body.span.end - base);
-    if (!source[close..].starts_with("}")) { return none; };
+    let close = source.value_block_close(base, open, self.body)?;
     some(lint_message(MESSAGE, span=base + close..base + close + 1))
 }
-
-# The index in `self` of the first character at or after `start` that is not blank.
-fn blank_end(self: str, start: u64) -> u64 {
-    self.len() - self[start..].trim_while(is_whitespace).len()
-}.test({
-    assert("a  b".blank_end(1) == 3);
-    assert("a  b".blank_end(0) == 0);
-    assert("a  ".blank_end(1) == 3);
-})
 
 let MESSAGE: str = "this arm's block holds nothing but its value — write the value as the arm's body, without the braces";

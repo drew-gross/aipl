@@ -22,8 +22,9 @@ pub fn shares(decks: Deck[], identifiers: Identifier[]) -> Counted[]!str {
     let named = found
         .distinct()
         .filter(|archetype| matches (archetype) { Meta(..) })
-        .map(|archetype| {
-            Counted { name: archetype.label(), count: found.count_if(|each| each == archetype) }
+        .map(|archetype| Counted {
+            name: archetype.label(),
+            count: found.count_if(|each| each == archetype),
         })
         .ranked();
     let others = found.count_if(|each| matches (each) { Other(..) });

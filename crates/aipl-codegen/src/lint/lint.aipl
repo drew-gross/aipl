@@ -37,6 +37,7 @@ import { interp_to_str } from "./interp_to_str.aipl";
 import { is_empty_longhand } from "./is_empty_longhand.aipl";
 import { is_some_and_projection } from "./is_some_and_projection.aipl";
 import { join_literals } from "./join_literals.aipl";
+import { lambda_block_construct } from "./lambda_block_construct.aipl";
 import { len_gt_zero } from "./len_gt_zero.aipl";
 import { let_else_as_case } from "./let_else_as_case.aipl";
 import { let_else_ignored_error } from "./let_else_ignored_error.aipl";
@@ -168,6 +169,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "char_set_literal", run: OfSetLitNode(char_set_literal) },
         Lint { name: "to_set_in_set_spread", run: OfSetLitNode(to_set_in_set_spread) },
         Lint { name: "arm_block_value", run: OfMatchNode(arm_block_value) },
+        Lint { name: "lambda_block_construct", run: OfCall(lambda_block_construct) },
         Lint { name: "field_init_shorthand", run: OfConstruct(field_init_shorthand) },
         Lint { name: "set_spread_field", run: OfAssign(set_spread_field) },
         Lint { name: "set_spread_insert", run: OfAssign(set_spread_insert) },
