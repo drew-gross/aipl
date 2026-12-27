@@ -57,7 +57,7 @@ let ROOM_EVENT: str = "MatchGameRoomStateChangedEvent";
 
 let GAME_EVENT: str = "GreToClientEvent";
 
-let HEADER_START: str = "[UnityCrossThreadLogger]";
+pub let HEADER_START: str = "[UnityCrossThreadLogger]";
 
 let TO_VIEWER: str = "Match to ";
 

@@ -50,5 +50,15 @@ recently modified is read (its time is asked of `stat`). A card the database doe
 by its number (`#103489`), and when no database can be read a note says why and every card is a
 number.
 
+## Backups
+
+Arena starts a new `Player.log` each time it runs, moves the old one to `Player-prev.log` and
+deletes the `Player-prev.log` that was there, so a session's log lasts one more run of the game. Each
+run of this program copies both to `~/Library/Application Support/mtga_log/logs`, one file for each
+session, named for the time of its first entry (`Player 12-27-2026 7-33-57 PM.log`). A session still
+being played is copied again once its log has grown, and a copy as long as the log is left alone. The
+first copy of a log is announced (`mtga_log: backed up Player.log as ..`); the table is still made
+from the log named on the command line, or else `Player.log`.
+
 Build a native binary with `./aipl build main.aipl`, and run the project's checks with
 `./aipl check`.

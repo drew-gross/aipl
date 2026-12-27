@@ -7,6 +7,7 @@ import {
     to_str,
     value_or,
 } from builtins;
+import { Created, Current, Failed, Missing, Updated, back_up } from "./backups.aipl";
 import { card_names } from "./cards.aipl";
 import { Opening } from "./hands.aipl";
 import { Drew, Lost, Match, Outcome, Won, played_matches } from "./matches.aipl";
@@ -16,7 +17,10 @@ import { Column, tabulate } from tabulate;
 # Lists the matches an Arena `Player.log` records: when each was first logged, against whom, the
 # size of the hand kept in each game, how each game and the match ended (blank while it has not),
 # and its id; then the hands themselves, by card name.
-fn main(args: str[]) !prints !read_files !get_homedir !list_files !execute_program -> i64 {
+fn main(
+    args: str[],
+) !prints !read_files !write_files !get_homedir !list_files !execute_program -> i64 {
+    back_up_logs();
     let some(path) = log_path(args) else {
         print("usage: mtga_log [Player.log]");
         return 1;
@@ -152,5 +156,28 @@ fn shown(self: Outcome?) -> str {
 fn log_path(args: str[]) !get_homedir -> str? {
     if (let some(path) = args.first()) { return some(path); };
     let home = get_homedir()?;
-    some(`{home}/Library/Logs/Wizards Of The Coast/MTGA/Player.log`)
+    some(`{home.log_directory()}/Player.log`)
+}
+
+# The folder Arena writes its logs in, under the home directory `self`.
+fn log_directory(self: str) -> str { `{self}/Library/Logs/Wizards Of The Coast/MTGA` }.test({
+    assert("/home".log_directory() == "/home/Library/Logs/Wizards Of The Coast/MTGA");
+})
+
+# Keeps the logs Arena has written. It starts each run with a new `Player.log` and keeps only the
+# one before it, so a log not copied by then is gone. The copies go in a folder of their own, and
+# the first copy of a log is announced.
+fn back_up_logs() !prints !read_files !write_files !get_homedir !execute_program {
+    if (let some(home) = get_homedir()) {
+        for (let name : ["Player.log", "Player-prev.log"]) {
+            match (back_up(
+                `{home.log_directory()}/{name}`,
+                `{home}/Library/Application Support/mtga_log/logs`,
+            )) {
+                Created(path) => print(`mtga_log: backed up {name} as {path}`),
+                Failed(reason) => print(`mtga_log: not backed up: {reason}`),
+                Updated(..) | Current(..) | Missing => {},
+            };
+        }
+    };
 }
