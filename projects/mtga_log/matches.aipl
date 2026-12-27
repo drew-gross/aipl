@@ -21,10 +21,8 @@ let HEADER_START: str = "[UnityCrossThreadLogger]";
 pub fn played_matches(self: str) -> Match[] {
     mut found: Match[] = [];
     for (let (line, next) : self.lines().tuple_windows()) {
-        if (let some(time) = line.room_event_time()) {
-            if (let some(id) = next.match_id()) {
-                if (!found$id.contains(id)) { set found.push(Match { id, time }); };
-            };
+        if (let (some(time), some(id)) = (line.room_event_time(), next.match_id())) {
+            if (!found$id.contains(id)) { set found.push(Match { id, time }); };
         };
     }
     found
