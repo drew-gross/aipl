@@ -1,0 +1,12 @@
+# An array added to a set must hold the set's elements.
+
+import { len } from lists;
+import { union } from sets;
+
+fn main() -> i64 { #{"a"}.union([1, 2]).len() }
+--- check --compile ---
+error: an argument to "union": expected a collection of str, got i64[]
+ --> ./tests/cases/sets/err_union_array_mismatch.aipl:6:33
+  |
+6 | fn main() -> i64 { #{"a"}.union([1, 2]).len() }
+  |                                 ^^^^^^

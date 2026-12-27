@@ -2959,7 +2959,7 @@ pub fn float_operation_yields_bool(callee: &Callee) -> Option<bool> {
 }
 
 /// A set in a generic signature's return type takes the order of the set the
-/// call was made on: `union(self: #{T}, other: #{T}) -> #{T}` is written once,
+/// call was made on: `union(self: #{T}, other: C) -> #{T}` is written once,
 /// for every order, and `#>{1}.union(#>{2})` has to come back a `#>{i64}`.
 ///
 /// So `#{T}` in a signature is order-agnostic — a parameter accepts any set
@@ -3653,8 +3653,8 @@ fn __builtin_narrow<T: any>(self: T) -> T? { none }
 # Set ops: membership and union. `#{T}` in a signature takes a set of any
 # order, and a set *returned* takes the receiver's (see `inherit_set_order`).
 fn __builtin_has<T: any>(self: #{T}, x: T) -> bool { false }
-# The elements of either set.
-fn __builtin_union<T: any>(self: #{T}, other: #{T}) -> #{T} { self }
+# The elements of either set; `other` is any collection of them, an array included.
+fn __builtin_union<T: any, C: collection of T>(self: #{T}, other: C) -> #{T} { self }
 # The elements of a set as an array: in its order for a `#<{T}` or `#>{T}`, and in no promised
 # order for a `#{T}`. Free at runtime: a set is an array block, so this is the same block retained.
 fn __builtin_to_array<T: any>(self: #{T}) -> T[] { [] }

@@ -5,7 +5,7 @@
 
 import { equal as == } from builtins;
 import { is_empty, len } from lists;
-import { has, union } from sets;
+import { has, to_array, union } from sets;
 
 fn basic() -> #{i64} {
     let a = #{1, 2, 3};
@@ -38,4 +38,16 @@ fn empty_union() -> #{i64} { empty_set().union(empty_set()) }.test({
     assert(#{"a", "b"}.union(#{"b", "c"}) == #{"a", "b", "c"});
     // Union of two empty sets is empty.
     assert(empty_union().is_empty());
+})
+
+// Any collection of the elements may be added, an array among them: its duplicates collapse, and
+// the result keeps the order of the set it is added to.
+fn with_array(a: #{i64}, xs: i64[]) -> #{i64} { a.union(xs) }.test({
+    assert(with_array(#{1, 2}, [2, 3, 3]) == #{1, 2, 3});
+    assert(with_array(#{1}, []) == #{1});
+    assert(with_array(#{}, [4]) == #{4});
+    assert(#>{5}.union([9, 1, 5]).to_array() == [9, 5, 1]);
+    // Strings are held on the heap, characters in a bit set: each is added by its own kind.
+    assert(#{"a"}.union(["b", "a"]).len() == 2);
+    assert(#{'a'}.union(['b', 'a']).len() == 2);
 })

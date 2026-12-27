@@ -576,7 +576,7 @@ pub fn qualified_constructor(self: Resolve, name: str) -> str? {
 fn rewrite_arm(self: MatchArm, r: Resolve, locals: #{str}) -> MatchArm {
     ..self,
     pattern: rewrite_pattern(self.pattern, r),
-    body: rewrite_expr(self.body, r, locals.union(self.pattern.pat_bindings().to_set())),
+    body: rewrite_expr(self.body, r, locals.union(self.pattern.pat_bindings())),
 }
 
 # `self` with every global reference resolved through the view. `locals` are the names bound in the
@@ -703,8 +703,8 @@ fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
                 body,
                 r,
                 locals
-                    .union(params$lambda_param_name().to_set())
-                    .union(captures.filter(|capture| capture.init.is_some())$name.to_set()),
+                    .union(params$lambda_param_name())
+                    .union(captures.filter(|capture| capture.init.is_some())$name),
             ),
             captures=captures$rewrite_capture(r, locals),
         ),

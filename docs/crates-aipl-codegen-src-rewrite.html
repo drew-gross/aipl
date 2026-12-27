@@ -386,7 +386,7 @@
             <a class="anchor" href="#item-qualifier">qualifier</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn qualifier(__spat$17257: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
+          <pre class="signature"><code>fn qualifier(__spat$17277: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
 
           <div class="doc"><p>The variant a bare <code>V</code> names, if <code>V.member</code> is one of its cases and <code>V</code> is not a local.</p></div>
 
@@ -491,6 +491,25 @@
 
 
 
+        <section class="item" id="item-children_rewritten">
+          <h3>
+            <a class="anchor" href="#item-children_rewritten">children_rewritten</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn children_rewritten(
+    kind: ExprKind,
+    r: Resolve,
+    locals: #{str},
+) -&#62; ExprKind</code></pre>
+
+          <div class="doc"><p><code>kind</code> with each expression it holds rewritten, in the scope <code>locals</code> describes. A function of its own, not a call to <code>mapped</code> in the <code>match</code> of <code>rewrite_kind</code>: there <code>kind</code> is narrowed to the cases not matched above it, and <code>mapped</code> would then hold the rewritten children to leaving those cases out too, which a rewrite of names does not promise.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-loop_locals">
           <h3>
             <a class="anchor" href="#item-loop_locals">loop_locals</a>
@@ -527,24 +546,6 @@
             <span class="kind kind-fn">fn</span>
           </h3>
           <pre class="signature"><code>fn rewrite_binding(self: (str, str), r: Resolve) -&#62; (str, str)</code></pre>
-
-          <p class="undocumented">Undocumented.</p>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-rewrite_pair">
-          <h3>
-            <a class="anchor" href="#item-rewrite_pair">rewrite_pair</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn rewrite_pair(self: (Expr, Expr), r: Resolve, locals: #{str}) -&#62; (
-    Expr,
-    Expr
-)</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 

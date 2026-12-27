@@ -770,6 +770,7 @@ case_tests! {
     cases_sets_err_to_set_tuple_mixed = "cases/sets/err_to_set_tuple_mixed",
     cases_sets_err_to_set_type_argument_not_a_set = "cases/sets/err_to_set_type_argument_not_a_set",
     cases_sets_err_to_set_type_argument_order = "cases/sets/err_to_set_type_argument_order",
+    cases_sets_err_union_array_mismatch = "cases/sets/err_union_array_mismatch",
     cases_sets_iteration = "cases/sets/iteration",
     cases_sets_optional_elements = "cases/sets/optional_elements",
     cases_sets_ordered = "cases/sets/ordered",

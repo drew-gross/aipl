@@ -7077,6 +7077,8 @@ impl Pinner<'_> {
         let instantiated = self.instantiate(name, &sig, &e.span);
         self.effect_names = saved_effect_names;
         let (ptys, ret, type_args) = instantiated?;
+        // The record `instantiate` made for this call: arguments typed below can make their own.
+        let call_record = (!sig.type_vars.is_empty()).then(|| self.calls.len() - 1);
         if !sig.type_vars.is_empty() {
             let slots: Vec<(&Type, String, Span)> = sig
                 .params
@@ -7118,7 +7120,7 @@ impl Pinner<'_> {
                 // A span given to `cartesian_product` is the array of its positions.
                 let as_positions = *callee == Callee::CartesianProduct
                     && matches!(self.table.shallow(&typed.ty), It::Named(ref n) if n == aipl_syntax::SPAN_TYPE);
-                let seen_ty = if as_positions {
+                let mut seen_ty = if as_positions {
                     It::Arr(Box::new(It::Prim(Primitive::U64)))
                 } else {
                     typed.ty.clone()
@@ -7211,6 +7213,70 @@ impl Pinner<'_> {
                     }
                     true
                 } else {
+                    // A native builtin reads a set where its signature names a collection
+                    // (`other: C` with `C: collection of T`), so an array given there is handed
+                    // over as the set of its elements. Its order is of no account to a callee
+                    // that takes any collection, which is what that bound says.
+                    let names_a_collection = matches!(
+                        &sig.params[i].ty,
+                        Type::TypeVar(v) if sig.collection_params.iter().any(|(c, _)| c == v)
+                    );
+                    let native = aipl_syntax::builtin::Builtin::of(callee)
+                        .is_some_and(|b| !b.is_aipl_implemented());
+                    let given_ty = self.table.show(&seen_ty);
+                    if names_a_collection
+                        && native
+                        && matches!(self.table.shallow(&seen_ty), It::Arr(_))
+                    {
+                        typed = self.set_built_from(typed, None, "to_set", arg, false)?;
+                        seen_ty = typed.ty.clone();
+                    }
+                    // What the argument holds is the element type at once, so a literal with no
+                    // elements (`#{}`) takes it too, rather than waiting for `settle`.
+                    if let (true, Some(record), Type::TypeVar(collection)) =
+                        (names_a_collection, call_record, &sig.params[i].ty)
+                    {
+                        let at = |name: &String| sig.type_vars.iter().position(|t| &t.name == name);
+                        let element = sig
+                            .collection_params
+                            .iter()
+                            .find(|(c, _)| c == collection)
+                            .and_then(|(_, of)| at(of));
+                        // `#{}` is a set or a dict by its position, and a collection's is a set.
+                        let brace = match self.table.shallow(&seen_ty) {
+                            It::Var(v) => self.table.slots[v].kind == Kind::Brace,
+                            _ => false,
+                        };
+                        if let (true, Some(element)) = (brace, element) {
+                            let order = self.table.fresh_order();
+                            let var = self.calls[record].vars[element].clone();
+                            let set = It::Set(Box::new(var), order);
+                            self.agree(&seen_ty, &set).or_else(|m| {
+                                reject(
+                                    format!("an argument to {:?}: {m}", display(name)),
+                                    &arg.span,
+                                )
+                            })?;
+                        }
+                        let held = match self.table.shallow(&seen_ty) {
+                            It::Arr(held) | It::Set(held, _) => Some(*held),
+                            _ => None,
+                        };
+                        if let (Some(held), Some(element)) = (held, element) {
+                            let var = self.calls[record].vars[element].clone();
+                            if self.agree(&held, &var).is_err() {
+                                return reject(
+                                    format!(
+                                        "an argument to {:?}: expected a collection of {}, got \
+                                         {given_ty}",
+                                        display(name),
+                                        self.table.show(&var),
+                                    ),
+                                    &arg.span,
+                                );
+                            }
+                        }
+                    }
                     self.adapt_receiver(callee, &ptys[i], &seen_ty)
                         .or_else(|m| {
                             reject(
