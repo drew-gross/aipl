@@ -2,6 +2,7 @@
 
 import {
     equal as ==,
+    lines,
     logical_not as !,
     logical_or as ||,
     not_equal as !=,
@@ -19,11 +20,11 @@ let HEADER_START: str = "[UnityCrossThreadLogger]";
 # Each match once, in the order the log first mentions it, with the time of that first entry.
 # A match's id is on the line after the entry's header, so no JSON is read.
 pub fn played_matches(self: str) -> Match[] {
-    let lines = self.split("\n");
+    let log_lines = self.lines();
     mut found: Match[] = [];
-    for (let index, line : lines) {
+    for (let index, line : log_lines) {
         if (let some(time) = line.room_event_time()) {
-            if (let some(next) = lines[index + 1]) {
+            if (let some(next) = log_lines[index + 1]) {
                 if (let some(id) = next.match_id()) {
                     if (!found$id.contains(id)) { set found.push(Match { id, time }); };
                 };

@@ -7,6 +7,7 @@
 import {
     equal as ==,
     less_than as <,
+    lines,
     logical_not as !,
     max,
     saturating_divide as /,
@@ -1244,7 +1245,7 @@ pub fn winrate_svg(self: Matrix, name: str) -> str {
         ],
     };
     let page = winrate_svg(matrix, "m");
-    let lines = page.split("\n");
+    let lines = page.lines();
     assert(lines.first()? == `<?xml version="1.0" standalone="no"?>`);
     assert(page.contains("Winrate Matrix from m"));
     // A cell says its pairing, and a name is escaped.

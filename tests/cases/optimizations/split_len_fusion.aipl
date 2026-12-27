@@ -26,7 +26,8 @@ fn parts(s: str, sep: str) -> u64 { s.split(sep).len() }
 
 // Not fused: the array is bound in between and read twice, so it has to exist.
 fn first_and_count(s: str) -> str {
-    let ps = s.split("\n");
+    // The split is spelled out: this case is about the call itself, not about reading text by line.
+    let ps = s.split("\n"); #[allow]
     `{ps.join(sep="|")} {ps.len()}`
 }
 
@@ -37,8 +38,10 @@ test({
     // An empty separator never matches: the whole string is the one part.
     assert(`{parts("abc", "")}` == "1");
     assert(first_and_count("first\nsecond") == "first|second 2");
+
     // The fused builtin is importable too, and answers the same as the chain.
-    assert(`{"x\ny\n".split_len("\n")} {"x\ny\n".split("\n").len()}` == "3 3");
+    // The chain is spelled out so the fused builtin can be compared with it.
+    assert(`{"x\ny\n".split_len("\n")} {"x\ny\n".split("\n").len()}` == "3 3"); #[allow]
 })
 --- report ---
 allocations       12

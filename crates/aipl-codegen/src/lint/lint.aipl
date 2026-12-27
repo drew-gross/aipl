@@ -104,6 +104,7 @@ import { return_loop_find_index } from "./return_loop_find_index.aipl";
 import { set_spread_field } from "./set_spread_field.aipl";
 import { set_spread_insert } from "./set_spread_insert.aipl";
 import { set_spread_push } from "./set_spread_push.aipl";
+import { split_lines } from "./split_lines.aipl";
 import { step_by_one } from "./step_by_one.aipl";
 import { to_set_in_set_spread } from "./to_set_in_set_spread.aipl";
 import { union_loop_union_all } from "./union_loop_union_all.aipl";
@@ -187,6 +188,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "case_of_equal_matches", run: OfCall(case_of_equal_matches) },
         Lint { name: "filter_len_count_if", run: OfCall(filter_len_count_if) },
         Lint { name: "len_gt_zero", run: OfCall(len_gt_zero) },
+        Lint { name: "split_lines", run: OfCall(split_lines) },
         Lint { name: "quoted_interpolation", run: OfCall(quoted_interpolation) },
         Lint { name: "is_empty_longhand", run: OfCall(is_empty_longhand) },
         Lint { name: "compare_empty_array", run: OfCall(compare_empty_array) },

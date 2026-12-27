@@ -254,6 +254,7 @@ pub variant BuiltinTag =
     | GatherDuplicates
     | Pad
     | OxfordJoin
+    | Lines
     | Quoted
     | QuotedList
     | Tabulate
@@ -710,6 +711,8 @@ embed PAD_SOURCE: str from "../../aipl-mono/src/builtin_pad.aipl";
 embed PARSE_JSON_SOURCE: str from "../../aipl-mono/src/builtin_parse_json.aipl";
 
 embed OXFORD_JOIN_SOURCE: str from "../../aipl-mono/src/builtin_oxford_join.aipl";
+
+embed LINES_SOURCE: str from "../../aipl-mono/src/builtin_lines.aipl";
 
 embed QUOTED_SOURCE: str from "../../aipl-mono/src/builtin_quoted.aipl";
 
@@ -1817,6 +1820,11 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         library: ListsLibrary,
         definition: Written("builtin_oxford_join.aipl"),
         source: some(OXFORD_JOIN_SOURCE),
+    },
+    Lines: BuiltinEntry {
+        import_name: "lines",
+        definition: Written("builtin_lines.aipl"),
+        source: some(LINES_SOURCE),
     },
     Quoted: BuiltinEntry {
         import_name: "quoted",

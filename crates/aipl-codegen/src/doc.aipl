@@ -19,6 +19,7 @@ import {
     greater_than as >,
     is_space,
     less_than as <,
+    lines,
     logical_and as &&,
     logical_not as !,
     saturating_sub as -,
@@ -325,7 +326,7 @@ fn col_after(
     # What is appended; for multi-line text only its last line counts.
     text: str,
 ) -> u64 {
-    let parts = text.split("\n");
+    let parts = text.lines();
     let n = parts.len();
     if (n < 2) { col + text.len() } else { parts[n - 1].value_or("").len() }
 }
@@ -342,7 +343,7 @@ fn blank_str(sp: u64) -> str { `\n\n{" ".repeat(sp)}` }
 # text is trimmed first so a break the layout left dangling at the end (a
 # newline plus its indentation) does not become a trailing blank line.
 fn cleanup(out: str) -> str {
-    let lines = out.trim_end_while(is_space).split("\n")$trim_end_while(is_space);
+    let lines = out.trim_end_while(is_space).lines()$trim_end_while(is_space);
     let body = lines.join(sep="\n");
     if (lines.len() > 1) { `{body}\n` } else { body }
 }.test({

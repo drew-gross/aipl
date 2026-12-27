@@ -3,12 +3,12 @@ import {
     equal as ==,
     is_all_whitespace,
     less_than_or_equal as <=,
+    lines,
     logical_not as !,
     measure,
     minimum,
     value_or,
 } from builtins;
-import { lines } from "./lines.aipl";
 import { count_while, filter, join, map, repeat } from lists;
 
 # Strips the common leading-space indentation shared by every non-blank line — the

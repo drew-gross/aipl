@@ -2106,6 +2106,7 @@ pub const DOGFOOD_EMBEDDED_FILES: &[&str] = &[
     "aipl-mono/src/builtin_oxford_join.aipl",
     "aipl-mono/src/builtin_pad.aipl",
     "aipl-mono/src/builtin_parse_json.aipl",
+    "aipl-mono/src/builtin_lines.aipl",
     "aipl-mono/src/builtin_quoted.aipl",
     "aipl-mono/src/builtin_quoted_list.aipl",
     "aipl-mono/src/builtin_range.aipl",
@@ -2166,8 +2167,8 @@ pub fn read_dogfood_embedded() -> Vec<(String, String)> {
 /// Every `.aipl` file the compiler dogfoods, by module name — the name a
 /// `from "./..."` import resolves against. The set is closed under imports and
 /// each file appears exactly once (unlike the old per-function engines, which
-/// each separately bundled copies of their shared dependencies — `lines.aipl`,
-/// `parse_test_section_header.aipl`, etc.).
+/// each separately bundled copies of their shared dependencies — `parse_test_section_header.aipl`,
+/// etc.).
 ///
 /// This list is the single source of truth shared by [`DOGFOOD_ENGINE`] (which
 /// runs the artifact these compile to), the author helper that regenerates it,
@@ -2194,7 +2195,6 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./spreads.aipl",
     "./process_raw_string.aipl",
     "./dedent.aipl",
-    "./lines.aipl",
     "./trim_prefix.aipl",
     "./trim_end_while.aipl",
     "./trim_suffix.aipl",
@@ -2344,6 +2344,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./lint/compound_assign.aipl",
     "./lint/filter_len_count_if.aipl",
     "./lint/len_gt_zero.aipl",
+    "./lint/split_lines.aipl",
     "./lint/quoted_interpolation.aipl",
     "./lint/value_or_compare.aipl",
     "./lint/is_empty_longhand.aipl",

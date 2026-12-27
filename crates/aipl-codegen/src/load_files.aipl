@@ -32,6 +32,7 @@ import {
     insert_key,
     is_some,
     less_than_or_equal as <=,
+    lines,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
@@ -39,7 +40,6 @@ import {
     not_equal as !=,
     read_file_to_string,
     saturating_remainder as %,
-    split,
     value_or,
     value_or_err,
     value_or_eval,
@@ -846,7 +846,7 @@ fn first_section_name(self: str) -> str? {
     // A marker starts at column 0, so most files need no section scan.
     if (!self.starts_with("---") && !self.contains("\n---")) { return none; };
     let (_, sections) = split_test_sections(self);
-    parse_test_section_header(sections.split("\n").first()?)
+    parse_test_section_header(sections.lines().first()?)
 }.test({
     assert("fn f() { }\n--- stdout ---\nx\n".first_section_name()? == "stdout");
     assert("--- report ---".first_section_name()? == "report");

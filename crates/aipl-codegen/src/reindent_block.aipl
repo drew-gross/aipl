@@ -9,6 +9,7 @@ import {
     equal as ==,
     greater_than as >,
     less_than as <,
+    lines,
     logical_and as &&,
     logical_or as ||,
     not_equal as !=,
@@ -18,7 +19,6 @@ import {
 } from builtins;
 import { dedent } from "./dedent.aipl";
 import { indent } from "./indent.aipl";
-import { lines } from "./lines.aipl";
 import { drop_first, drop_last, extend, first, join, last, len, repeat } from lists;
 
 # Re-lays-out a multi-line raw-string / template atom around `base` columns. The

@@ -414,6 +414,8 @@ pub enum Callee {
     Pad,
     /// `names.oxford_join()`: an English list with the Oxford comma (AIPL-implemented, `builtin_oxford_join.aipl`).
     OxfordJoin,
+    /// `text.lines()`: the lines of `text`, split on `\n` (AIPL-implemented, `builtin_lines.aipl`).
+    Lines,
     /// `x.quoted()`: the text of `x` between quote marks (AIPL-implemented, `builtin_quoted.aipl`).
     Quoted,
     /// `names.quoted_list()`: each name quoted, read as an English list (AIPL-implemented, `builtin_quoted_list.aipl`).
@@ -772,6 +774,7 @@ impl Callee {
         Callee::GatherDuplicates,
         Callee::Pad,
         Callee::OxfordJoin,
+        Callee::Lines,
         Callee::Quoted,
         Callee::QuotedList,
         Callee::Tabulate,
@@ -1064,6 +1067,7 @@ impl Callee {
             Callee::GatherDuplicates => "__builtin_gather_duplicates",
             Callee::Tabulate => "__builtin_tabulate",
             Callee::Pad => "__builtin_pad",
+            Callee::Lines => "__builtin_lines",
             Callee::Quoted => "__builtin_quoted",
             Callee::OxfordJoin => "__builtin_oxford_join",
             Callee::QuotedList => "__builtin_quoted_list",

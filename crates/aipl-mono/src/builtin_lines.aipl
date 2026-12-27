@@ -1,0 +1,31 @@
+# It is `self.split("\n")`: the text of a string, a line at a time. The lint `split_lines` sends a
+# hand-written `split("\n")` here.
+
+import { equal as ==, split } from builtins;
+
+# The lines of `self`, split on `\n`. A trailing `\n` yields a final empty element (this is not
+# Rust's `str::lines()`, which would drop it), and an empty `self` is a single empty line.
+pub fn lines(self: str) -> str[] { self.split("\n") }.test({
+    assert("""
+        a
+        b
+        c
+    """.lines() == ["a", "b", "c"]);
+    assert("solo".lines() == ["solo"]);
+    assert("".lines() == [""]);
+    // A trailing newline produces a trailing empty line.
+    assert("""
+        a
+        b
+
+    """.lines() == ["a", "b", ""]);
+    // Every line blank.
+    assert("\n\n".lines() == ["", "", ""]);
+    // Long (heap) lines exercise the view and concat paths.
+    assert("""
+        first long line
+        second long line
+    """.lines() == ["first long line", "second long line"]);
+    // The free-call form is the same call.
+    assert(lines("a\nb") == ["a", "b"]);
+})

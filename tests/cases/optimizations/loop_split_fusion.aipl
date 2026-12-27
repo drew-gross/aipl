@@ -96,7 +96,8 @@ fn count_parts(s: str, sep: str) -> u64 {
     assert(walked.bytes_allocated == 0);
 
     // Built, the same split is one block holding the three parts.
-    let built = measure("built", src, |s| s.split("\n"));
+    // The split is spelled out: it is the call this case measures.
+    let built = measure("built", src, |s| s.split("\n")); #[allow]
     assert(built.allocations == 1);
     assert(built.bytes_allocated == 104);
 

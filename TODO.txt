@@ -624,6 +624,7 @@ grammar:
   can `semicolon` 2nd arm be a plain refuse as long it's only used in last position in a OneOf? Maybe an Expect() can be an implicit Refuse for situations like this?
 
 utilities:
+  tuple_windows for [a, b, c] -> [(a, b), (b, c)]
   fn duplicates() should return a set that defaults to insertion order (once we have insertion order) but is user-specified
   oxford_join with "or" final sep
   drop_prefix (and suffix) (with lint) that takes off the prefix/suffix if present, and returns self if not
@@ -826,6 +827,7 @@ design:
   apis should express intent
 
 optimizations:
+  make loop fusion work with indexing i.e. x.lines().first() stops computing at the first line (same for x.lines()[2], etc.)
   lex: first-char can_start gate so a rule declines without building a StepResult │ 0.23s │
   dict_keys should return a set-like type that has fast "has" operation and can be passed to functions that accept sets, or T*
   investigate memory optimizations. Maybe make a memory flamegraph.

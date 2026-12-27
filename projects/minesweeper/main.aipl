@@ -18,6 +18,7 @@ import {
     is_in_bounds_of,
     leave_alternate_screen,
     less_than as <,
+    lines,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
@@ -32,7 +33,6 @@ import {
     saturating_remainder as %,
     seeded_with_clock,
     seeded_with_int,
-    split,
     value_or,
     value_or_err,
     width,
@@ -396,16 +396,16 @@ fn render(self: Mark[,], show_mines: bool, cursor: (u64, u64)?) -> str {
         +-------+
     """);
     // A shorter count still fills the box's width.
-    assert(game.toggle_flag((1, 2)).render(false, none).split("\n")[0]? == "Mines: 9 ");
+    assert(game.toggle_flag((1, 2)).render(false, none).lines()[0]? == "Mines: 9 ");
 
     // The cursor takes the spaces either side of its cell, and every row keeps its
     // width, so a row drawn over a longer one leaves nothing of it.
     let middle: (u64, u64) = (1, 1);
-    assert(game.render(false, some(middle)).split("\n")[3]? == "| .[1]# |");
+    assert(game.render(false, some(middle)).lines()[3]? == "| .[1]# |");
     let first: (u64, u64) = (0, 0);
     let last: (u64, u64) = (0, 2);
-    assert(game.render(false, some(first)).split("\n")[2]? == "|[.]1 # |");
-    assert(game.render(false, some(last)).split("\n")[2]? == "| . 1[#]|");
+    assert(game.render(false, some(first)).lines()[2]? == "|[.]1 # |");
+    assert(game.render(false, some(last)).lines()[2]? == "| . 1[#]|");
 })
 
 # One step toward the start of a board's side, stopping at the first cell.

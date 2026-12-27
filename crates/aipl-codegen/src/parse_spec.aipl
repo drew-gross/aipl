@@ -7,6 +7,7 @@ import {
     equal as ==,
     int_parse,
     is_err_and,
+    lines,
     logical_and as &&,
     logical_or as ||,
     not_equal as !=,
@@ -15,7 +16,6 @@ import {
     value_or_err,
     words,
 } from builtins;
-import { lines as split_lines } from "./lines.aipl";
 import { parse_test_section_header } from "./parse_test_section_header.aipl";
 import { trim_end_while } from "./trim_end_while.aipl";
 import {
@@ -82,7 +82,7 @@ pub fn parse_spec(src: str) -> Spec!str {
     // doubles as the "still in the preamble" flag.
     mut current = "";
     mut buf = "";
-    for (let line : src.split_lines()) {
+    for (let line : src.lines()) {
         let header = parse_test_section_header(line).value_or("");
         if (header == "") {
             set buf.extend(line);
@@ -227,7 +227,7 @@ fn finalize(spec: Spec, name: str, buf: str) -> Spec!str {
         "check" => with_check(spec, "", body),
         // One argument per line. An empty section is *no* arguments: `lines("")`
         // yields a single empty element, which would become one empty argument.
-        "cli" => ok(Spec { ..spec, cli: if (body == "") { [] } else { body.split_lines() } }),
+        "cli" => ok(Spec { ..spec, cli: if (body == "") { [] } else { body.lines() } }),
         "exit code" => ok(Spec { ..spec, exit_code: some(whole_number(name, body)?) }),
         "check exit code" => err(
             "the `check exit code` section is gone: the status of `check` follows from the body of the `check` section that records it",

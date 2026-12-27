@@ -14,6 +14,7 @@
 import {
     equal as ==,
     greater_than as >,
+    lines as builtin_lines,
     split,
     wrapping_add as +,
     wrapping_increment as ++,
@@ -57,7 +58,7 @@ pub variant Element =
 fn quoted(self: str) -> str {
     let slashes = self.split("""\""").join(sep="""\\""");
     let quotes = slashes.split(`"`).join(sep=`\\"`);
-    let newlines = quotes.split("\n").join(sep="""\n""");
+    let newlines = quotes.builtin_lines().join(sep="""\n""");
     let tabs = newlines.split("\t").join(sep="""\t""");
     `"{tabs}"`
 }.test({

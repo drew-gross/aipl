@@ -28,6 +28,7 @@ import {
     equal as ==,
     is_space,
     less_than as <,
+    lines,
     logical_and as &&,
     logical_not as !,
     map_err,
@@ -364,7 +365,7 @@ fn token_value(kind: AiplTok, in_raw_template: bool) -> str {
 # Every line of `self` with its leading spaces and tabs removed — the shape of a
 # raw template's text that survives re-indentation.
 fn strip_line_indent(self: str) -> str {
-    self.split("\n").map(|line: str| line.trim_while(is_space)).join(sep="\n")
+    self.lines().map(|line: str| line.trim_while(is_space)).join(sep="\n")
 }.test({
     assert("a".strip_line_indent() == "a");
     assert("  a".strip_line_indent() == "a");

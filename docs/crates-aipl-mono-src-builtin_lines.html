@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>crates/aipl-codegen/src/lines.aipl — AIPL</title>
+    <title>crates/aipl-mono/src/builtin_lines.aipl — AIPL</title>
     <link rel="stylesheet" href="style.css">
   </head>
   <body>
@@ -12,7 +12,9 @@
     </header>
     <main>
 
-      <h1><code>crates/aipl-codegen/src/lines.aipl</code></h1>
+      <h1><code>crates/aipl-mono/src/builtin_lines.aipl</code></h1>
+
+      <div class="module-doc"><p>It is <code>self.split(&quot;\n&quot;)</code>: the text of a string, a line at a time. The lint <code>split_lines</code> sends a hand-written <code>split(&quot;\n&quot;)</code> here.</p></div>
 
 
 
@@ -27,7 +29,7 @@
           </h3>
           <pre class="signature"><code>pub fn lines(self: str) -&#62; str[]</code></pre>
 
-          <div class="doc"><p>Splits <code>self</code> into lines on <code>\n</code>. Equivalent to <code>self.split(&quot;\n&quot;)</code>: a trailing <code>\n</code> yields a final empty element (not Rust's <code>str::lines()</code> semantics, which would drop it), and an empty <code>self</code> yields a single empty element.</p></div>
+          <div class="doc"><p>The lines of <code>self</code>, split on <code>\n</code>. A trailing <code>\n</code> yields a final empty element (this is not Rust's <code>str::lines()</code>, which would drop it), and an empty <code>self</code> is a single empty line.</p></div>
 
 
 
