@@ -1,7 +1,7 @@
 # mtga_log
 
 Lists the matches recorded in the log Magic: The Gathering Arena writes while it runs: when each
-was first logged, who it was against, how it ended and its id. That is all it reads so far.
+was first logged, who it was against, how it ended and its id, then the hand kept in each game.
 
 ```sh
 $ ./aipl run
@@ -11,6 +11,12 @@ $ ./aipl run
 | 1/2/2026 9:47:21 PM | Bob      | 7 6 7 | WLW   | Won    | 5b0f4c52-0000-0000-0000-000000000001 |
 | 1/3/2026 8:00:00 AM | Carol    |       |       |        | 5b0f4c52-0000-0000-0000-000000000002 |
 +---------------------+----------+-------+-------+--------+--------------------------------------+
+
+1/2/2026 9:47:21 PM vs Bob
+  Game 1: Forest, Forest, Forest, Island, Island, Llanowar Elves, Lightning Bolt
+  Game 2: Forest, Forest, Island, Island, Llanowar Elves, Lightning Bolt
+  Game 3: Forest, Forest, Forest, Island, Island, Llanowar Elves, Lightning Bolt
+1/3/2026 8:00:00 AM vs Carol
 ```
 
 ## Usage
@@ -29,11 +35,19 @@ entry, as seen by that player: `Won`, `Lost` or `Drew`. The games are the game r
 entry, in the order played, one letter each (`W`, `L` or `D`): `WLW` is a match won by taking the
 first and third game. Both are blank while the match is still going (or the log ends first).
 
-The hands are the size of the hand kept in each game, in the order played: seven cards less one for
-each mulligan taken, so `7 6 7` is a mulligan to six in the second game. They come from the
-mulligan offers the log records (a `mulliganReq` in the server's game messages, whose
-`mulliganCount` is how many mulligans came before it), so a game whose hand was never offered, or a
-match the log ends partway through, shows fewer hands than games.
+The hands are the cards kept in each game, in the order played. A game starts with a full game
+state whose stage is `GameStage_Start` (a full state later in a game is a reconnect, and does not
+start another). The cards offered are the objects in the player's hand zone, a new seven after each
+mulligan, and the hand kept is the hand zone in the first game state of turn 1, once the cards
+bottomed after a mulligan are gone. The Hands column is how many cards that is, so `7 6 7` is a
+mulligan to six in the second game; a game whose start the log does not hold, or a match it ends
+partway through, shows fewer hands than games.
+
+The cards are listed by name, sorted. Names come from the card database Arena keeps under
+`~/Library/Application Support/com.wizards.mtga/Downloads/Raw` (a SQLite file, read through the
+`sqlite3` command). A card the database does not know, which happens when Arena has not refreshed it
+since the card was added, is listed by its number (`#103489`); when the database cannot be read at
+all, a note says why and every card is a number.
 
 Build a native binary with `./aipl build main.aipl`, and run the project's checks with
 `./aipl check`.

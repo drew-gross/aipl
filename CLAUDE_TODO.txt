@@ -249,6 +249,7 @@ optimizer / destination-passing:
   fuse_pinned.rs: `sort>first/last` is unmeasured against the loop; `split>len` and `to_str>len` stay while they beat it (split>len is a native counting pass; to_str>len counts digits without building the text); `index` stays for a text receiver (`text.map(f)` types only inside a fused chain); shrinks to `comparison`/`slice`/those rows, or goes
 
 codegen/types:
+  SEGFAULT: `[[[1, 2]], []].map(|rows| rows$len())` (a `$len()` projection inside a map lambda over a nested array, no structs needed; `.map(|rows| rows.map(|row| row.len()))` runs fine, and use_field_projection steers the explicit form to the crashing one)
   enum dict `#@{K: V}`: `K` is not checked to be a payload-free variant until a literal or index meets it (the prelude struct's parameter is bound `any`, since a `variant` bound on a struct parameter reads as an unknown type)
   enum dict `#@{K: V}`: no `for (let key, value : d)` and no `entries()`; iterate `d.keys` / `d.values` (`TAGGED_ENTRIES` in builtin_table.aipl zips them)
   `let gap = to_str(c).repeat(n);` then `match (d) { A => `{gap}{s}`, B => `{s}{gap}` }` renders gap as `['x', 'x']` (a char array) instead of its text; `let gap: str = ..` avoids it (builtin_pad.aipl carries the annotation). Likely the sunk/inlined `repeat` loses its str-ness in the interpolation
@@ -300,4 +301,4 @@ guide (guide/*.md, shown on the docs site):
   the chapter renderer has no ordered lists, no nested lists and no images; the chapters were written to not need them
 
 mtga_log:
-  opening hands (deferred): hand = my Hand zone (ZoneType_Hand, my systemSeatId) when turn 1 begins, after MulliganReq(s) and bottoming; cards are only grpIds (names need Arena's SQLite card db). each GreToClientEvent payload is one line holding several messages, and zone/object updates are diffs (the first game state is full and empty, the 7 hand objects arrive in the next diff), so it needs state kept across the events of a game (hand ids, instanceId -> grpId); hand sizes are done (mulliganReq counts)
+  card names: Arena's card database can lag the game (a 2025-10 file lists no card above GrpId 100767 while the log has 103489); the hands show #<id> for those. no other local source found (Raw_ClientLocalization holds UI strings only)

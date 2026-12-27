@@ -1,20 +1,31 @@
-import { equal as ==, get_homedir, print, read_file_to_string, to_str, value_or } from builtins;
+import {
+    equal as ==,
+    get,
+    get_homedir,
+    print,
+    read_file_to_string,
+    to_str,
+    value_or,
+} from builtins;
+import { card_names } from "./cards.aipl";
+import { Opening } from "./hands.aipl";
 import { Drew, Lost, Match, Outcome, Won, played_matches } from "./matches.aipl";
-import { first, join, map } from lists;
+import { first, is_empty, is_nonempty, join, len, map, sort } from lists;
 import { Column, tabulate } from tabulate;
 
-# Lists the matches an Arena `Player.log` records: when each was first logged, against whom, how it
-# ended (blank while it has not), and its id.
-fn main(args: str[]) !prints !read_files !get_homedir -> i64 {
+# Lists the matches an Arena `Player.log` records: when each was first logged, against whom, the
+# size of the hand kept in each game, how each game and the match ended (blank while it has not),
+# and its id; then the hands themselves, by card name.
+fn main(args: str[]) !prints !read_files !get_homedir !list_files !execute_program -> i64 {
     let some(path) = log_path(args) else {
         print("usage: mtga_log [Player.log]");
         return 1;
     };
     match (read_file_to_string(path)) {
         ok(text) => {
+            let played = text.played_matches();
             print(
-                text
-                    .played_matches()
+                played
                     .map(row)
                     .tabulate([
                         Column { header: "Started" },
@@ -25,6 +36,8 @@ fn main(args: str[]) !prints !read_files !get_homedir -> i64 {
                         Column { header: "Match id" },
                     ]),
             );
+            let hands = played.opening_hands(known_names());
+            if (hands.is_nonempty()) { print(`\n{hands}`); };
             0
         },
         err(e) => {
@@ -35,11 +48,11 @@ fn main(args: str[]) !prints !read_files !get_homedir -> i64 {
 }
 
 # One match as a row of the table.
-fn row(Match { time, opponent, games, result, hand_sizes, id }) -> str[] {
+fn row(Match { time, opponent, games, result, openings, id }) -> str[] {
     [
         time,
         opponent.value_or(""),
-        hand_sizes$to_str().join(sep=" "),
+        openings$cards$len()$to_str().join(sep=" "),
         games$letter().join(),
         result.shown(),
         id,
@@ -51,7 +64,11 @@ fn row(Match { time, opponent, games, result, hand_sizes, id }) -> str[] {
         opponent: some("Bob"),
         games: [Won, Lost, Won],
         result: some(Won),
-        hand_sizes: [7, 6, 7],
+        openings: [
+            Opening { game: 1, cards: [1, 2, 3, 4, 5, 6, 7] },
+            Opening { game: 2, cards: [1, 2, 3, 4, 5, 6] },
+            Opening { game: 3, cards: [1, 2, 3, 4, 5, 6, 7] },
+        ],
     }) == ["t", "Bob", "7 6 7", "WLW", "Won", "m"]);
     // A match still going has no games or result to show.
     assert(row(Match {
@@ -60,9 +77,53 @@ fn row(Match { time, opponent, games, result, hand_sizes, id }) -> str[] {
         opponent: none,
         games: [],
         result: none,
-        hand_sizes: [],
+        openings: [],
     }) == ["t", "", "", "", "", "m"]);
 })
+
+# The hands kept in `matches`, a line for each game under a line for its match, by the card names
+# in `names` (a card it does not know is its number).
+fn opening_hands(self: Match[], names: #{u64: str}) -> str {
+    self
+        .map(|Match { time, opponent, openings }| {
+            [
+                `{time} vs {opponent.value_or("?")}`,
+                ..openings.map(|Opening { game, cards }| {
+                    `  Game {game}: {cards.map(|card| names.get(card).value_or(`#{card}`)).sort().join(sep=", ")}`
+                }),
+            ].join(sep="\n")
+        })
+        .join(sep="\n")
+}.test({
+    let played = Match {
+        id: "m",
+        time: "t",
+        opponent: some("Bob"),
+        games: [],
+        result: none,
+        openings: [Opening { game: 1, cards: [2, 1, 1] }, Opening { game: 2, cards: [3] }],
+    };
+    assert([played].opening_hands(#{1: "Forest", 2: "Island"}) == """
+        t vs Bob
+          Game 1: Forest, Forest, Island
+          Game 2: #3
+    """);
+    assert([Match { ..played, opponent: none, openings: [] }].opening_hands(#{}) == "t vs ?");
+    assert([].opening_hands(#{}).is_empty());
+})
+
+# The names of the cards Arena knows, or no names when its database cannot be read (the hands then
+# show card numbers, after a note of why).
+fn known_names() !prints !get_homedir !list_files !execute_program -> #{u64: str} {
+    let home = get_homedir().value_or("");
+    match (card_names(`{home}/Library/Application Support/com.wizards.mtga/Downloads/Raw`)) {
+        ok(names) => names,
+        err(e) => {
+            print(`mtga_log: card names unavailable: {e}`);
+            #{}
+        },
+    }
+}
 
 # The letter a game is shown as: W, L or D.
 fn letter(self: Outcome) -> str {
