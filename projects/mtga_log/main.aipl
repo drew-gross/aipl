@@ -2,6 +2,7 @@ import {
     equal as ==,
     get,
     get_homedir,
+    list_files,
     print,
     read_file_to_string,
     to_str,
@@ -10,13 +11,15 @@ import {
 import { Created, Current, Failed, Missing, Updated, back_up } from "./backups.aipl";
 import { card_names } from "./cards.aipl";
 import { Opening } from "./hands.aipl";
-import { Drew, Lost, Match, Outcome, Won, played_matches } from "./matches.aipl";
-import { first, is_empty, is_nonempty, join, len, map, sort } from lists;
+import { all_matches, read_logs } from "./history.aipl";
+import { Drew, Lost, Match, Outcome, Won } from "./matches.aipl";
+import { distinct, first, is_empty, is_nonempty, join, len, map, sort } from lists;
 import { Column, tabulate } from tabulate;
 
-# Lists the matches an Arena `Player.log` records: when each was first logged, against whom, the
-# size of the hand kept in each game, how each game and the match ended (blank while it has not),
-# and its id; then the hands themselves, by card name.
+# Lists the matches Arena's logs record, the log named (else the current `Player.log`) and every
+# copy kept of the logs before it: when each match was first logged, against whom, the size of the
+# hand kept in each game, how each game and the match ended (blank while it has not), and its id;
+# then the hands themselves, by card name.
 fn main(
     args: str[],
 ) !prints !read_files !write_files !get_homedir !list_files !execute_program -> i64 {
@@ -27,7 +30,7 @@ fn main(
     };
     match (read_file_to_string(path)) {
         ok(text) => {
-            let played = text.played_matches();
+            let played = [text, ..read_logs(backed_up_logs())].distinct().all_matches();
             print(
                 played
                     .map(row)
@@ -159,6 +162,21 @@ fn log_path(args: str[]) !get_homedir -> str? {
     some(`{home.log_directory()}/Player.log`)
 }
 
+# The copies of Arena's logs that earlier runs kept: the files of the backup folder, none when
+# there is no folder or no home directory.
+fn backed_up_logs() !get_homedir !list_files -> str[] {
+    let some(home) = get_homedir() else { return []; };
+    match (list_files(home.backup_directory())) {
+        ok(paths) => paths,
+        err(_) => [],
+    }
+}
+
+# The folder the copies of the logs are kept in, under the home directory `self`.
+fn backup_directory(self: str) -> str { `{self}/Library/Application Support/mtga_log/logs` }.test({
+    assert("somewhere".backup_directory() == "somewhere/Library/Application Support/mtga_log/logs");
+})
+
 # The folder Arena writes its logs in, under the home directory `self`.
 fn log_directory(self: str) -> str { `{self}/Library/Logs/Wizards Of The Coast/MTGA` }.test({
     assert("somewhere".log_directory() == "somewhere/Library/Logs/Wizards Of The Coast/MTGA");
@@ -170,10 +188,7 @@ fn log_directory(self: str) -> str { `{self}/Library/Logs/Wizards Of The Coast/M
 fn back_up_logs() !prints !read_files !write_files !get_homedir !execute_program {
     if (let some(home) = get_homedir()) {
         for (let name : ["Player.log", "Player-prev.log"]) {
-            match (back_up(
-                `{home.log_directory()}/{name}`,
-                `{home}/Library/Application Support/mtga_log/logs`,
-            )) {
+            match (back_up(`{home.log_directory()}/{name}`, home.backup_directory())) {
                 Created(path) => print(`mtga_log: backed up {name} as {path}`),
                 Failed(reason) => print(`mtga_log: not backed up: {reason}`),
                 Updated(..) | Current(..) | Missing => {},

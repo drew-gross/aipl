@@ -1,7 +1,8 @@
 # mtga_log
 
-Lists the matches recorded in the log Magic: The Gathering Arena writes while it runs: when each
-was first logged, who it was against, how it ended and its id, then the hand kept in each game.
+Lists the matches recorded in the logs Magic: The Gathering Arena writes while it runs, and in the
+copies this program keeps of them: when each was first logged, who it was against, how it ended and
+its id, then the hand kept in each game.
 
 ```sh
 $ ./aipl run
@@ -26,6 +27,12 @@ mtga_log [Player.log]
 ```
 
 With no argument it reads `~/Library/Logs/Wizards Of The Coast/MTGA/Player.log`.
+
+The matches of the backups (below) are listed with it, so the table is every match any kept log
+holds, oldest first. A session's log can be read more than once (as `Player.log` and as its backup,
+or a copy made while a match was still going and a later one), so the entries of a match are merged
+by its id: the earliest time, the first opponent and result any names, the games of one that has
+them and the most hands.
 
 A match is found from the log's `MatchGameRoomStateChangedEvent` entries, two for each match: one
 when it starts and one when it ends. The time is the one in the first entry that mentions it. The
@@ -57,8 +64,8 @@ deletes the `Player-prev.log` that was there, so a session's log lasts one more 
 run of this program copies both to `~/Library/Application Support/mtga_log/logs`, one file for each
 session, named for the time of its first entry (`Player 12-27-2026 7-33-57 PM.log`). A session still
 being played is copied again once its log has grown, and a copy as long as the log is left alone. The
-first copy of a log is announced (`mtga_log: backed up Player.log as ..`); the table is still made
-from the log named on the command line, or else `Player.log`.
+first copy of a log is announced (`mtga_log: backed up Player.log as ..`). The table is made from
+the log named on the command line, or else `Player.log`, and every copy in that folder.
 
 Build a native binary with `./aipl build main.aipl`, and run the project's checks with
 `./aipl check`.

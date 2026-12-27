@@ -1,0 +1,131 @@
+# Every match that the logs Arena has written record, the current one and the copies kept of the
+# ones before it, as one list. A session's log shows up more than once (as `Player.log` and as its
+# backup), and a match that was still going when one copy was made is finished in a later one, so
+# the entries of a match are merged by its id.
+
+import {
+    equal as ==,
+    greater_than as >,
+    int_parse,
+    less_than as <,
+    logical_not as !,
+    read_file_to_string,
+    saturating_remainder as %,
+    split,
+    value_or,
+    wrapping_add as +,
+    wrapping_mul as *,
+} from builtins;
+import { Opening } from "./hands.aipl";
+import { Lost, Match, Won, played_matches, sample_log } from "./matches.aipl";
+import {
+    collect_some,
+    distinct,
+    filter,
+    find_if,
+    first,
+    fold,
+    is_empty,
+    is_nonempty,
+    len,
+    map,
+    push,
+    sort_by,
+} from lists;
+
+# Each match of the logs `self`, once, oldest first: the logs are the text of Arena's log files, any
+# of which may hold part of a match another one holds the rest of.
+pub fn all_matches(self: str[]) -> Match[] {
+    let found = self.map(played_matches).fold([], |all, played| [..all, ..played]).sort_by(sooner);
+    found$id.distinct().map(|id| found.filter(|each| each.id == id).combined()).collect_some()
+}.test({
+    let start = Match {
+        id: "m",
+        time: "1/2/2026 9:47:21 PM",
+        opponent: none,
+        games: [],
+        result: none,
+        openings: [],
+    };
+    let end = Match {
+        ..start,
+        opponent: some("Bob"),
+        games: [Won, Lost],
+        result: some(Lost),
+        openings: [Opening { game: 1, cards: [1, 2] }],
+    };
+    assert([start, end].combined()? == end);
+    assert([end, start].combined()? == end);
+    assert([].combined() == none);
+    assert(all_matches([]).is_empty());
+    assert(all_matches(["", ""]).is_empty());
+    // A session logged twice, once as `Player.log` and once as its backup, is its matches once.
+    let session = sample_log("ABC123");
+    assert(all_matches([session, session]) == session.played_matches());
+    assert(all_matches([session, "", session]).len() == 3);
+})
+
+# Whether `self` was first logged before `other`.
+fn sooner(self: Match, other: Match) -> bool {
+    self.time.time_key().value_or(0) < other.time.time_key().value_or(0)
+}.test({
+    let early = Match {
+        id: "a",
+        time: "12/31/2025 11:00:00 PM",
+        opponent: none,
+        games: [],
+        result: none,
+        openings: [],
+    };
+    assert(early.sooner(Match { ..early, time: "1/1/2026 1:00:00 AM" }));
+    assert(!Match { ..early, time: "1/1/2026 1:00:00 AM" }.sooner(early));
+    assert(!early.sooner(early));
+})
+
+# The one match that `self`, copies of the same match, add up to: the earliest time, the first
+# opponent and result any of them names, the games of one that has any and the most hands.
+pub fn combined(self: Match[]) -> Match? {
+    let first = self.first()?;
+    some(Match {
+        ..first,
+        opponent: self$opponent.collect_some().first(),
+        games: self$games.find_if(is_nonempty).value_or([]),
+        result: self$result.collect_some().first(),
+        openings: self$openings.sort_by(|a, b| a.len() > b.len()).first().value_or([]),
+    })
+}
+
+# The text of each log in `paths`, those that can be read.
+pub fn read_logs(paths: str[]) !read_files -> str[] {
+    mut logs: str[] = [];
+    for (let path : paths) {
+        if (let ok(text) = read_file_to_string(path)) { set logs.push(text); };
+    }
+    logs
+}
+
+# `1/2/2026 9:47:21 PM` as a number that orders times: its year, month, day, hour (of 24), minute
+# and
+# second, two digits each after the year.
+pub fn time_key(self: str) -> i64? {
+    let parts = self.split(" ");
+    let date = parts[0]?.split("/");
+    let clock = parts[1]?.split(":");
+    let afternoon = parts[2]? == "PM";
+    let hour = clock[0]?.int_parse()? % 12 + if (afternoon) { 12 } else { 0 };
+    some([
+        date[2]?.int_parse()?,
+        date[0]?.int_parse()?,
+        date[1]?.int_parse()?,
+        hour,
+        clock[1]?.int_parse()?,
+        clock[2]?.int_parse()?,
+    ].fold(0, |key, part| key * 100 + part))
+}.test({
+    assert("1/2/2026 9:47:21 PM".time_key()? == 20260102214721);
+    assert("12/27/2026 7:33:57 AM".time_key()? == 20261227073357);
+    // Noon and midnight are 12 and 0 o'clock.
+    assert("1/2/2026 12:00:00 PM".time_key()? == 20260102120000);
+    assert("1/2/2026 12:00:00 AM".time_key()? == 20260102000000);
+    assert("later".time_key() == none);
+})

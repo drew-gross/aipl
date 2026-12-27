@@ -226,7 +226,7 @@ fn merged(self: Match[], openings: Opening[]) -> Match? {
 # A log of three matches, as the client of `viewer` wrote it: match 1 won by Alice, match 2 won by
 # Bob, match 3 drawn, with a start and an end entry each (match 3 only an end), the games of the
 # first two, noise between them, and a last entry with no payload.
-fn sample_log(viewer: str) -> str {
+pub fn sample_log(viewer: str) -> str {
     let header = `[UnityCrossThreadLogger]1/2/2026 9:47:21 PM: Match to {viewer}: MatchGameRoomStateChangedEvent`;
     `{header}
 {room("match-1", "Playing", "")}
