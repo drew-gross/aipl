@@ -300,4 +300,4 @@ guide (guide/*.md, shown on the docs site):
   the chapter renderer has no ordered lists, no nested lists and no images; the chapters were written to not need them
 
 mtga_log:
-  opening hands (deferred): hand = my Hand zone (ZoneType_Hand, my systemSeatId) when turn 1 begins, after MulliganReq(s) and bottoming; cards are only grpIds (names need Arena's SQLite card db). GreToClientEvent payloads are pretty-printed multi-line (closing } at column 0) and zone/object updates are diffs, so it needs state kept across ~16 events a game (hand ids, instanceId -> grpId)
+  opening hands (deferred): hand = my Hand zone (ZoneType_Hand, my systemSeatId) when turn 1 begins, after MulliganReq(s) and bottoming; cards are only grpIds (names need Arena's SQLite card db). each GreToClientEvent payload is one line holding several messages, and zone/object updates are diffs (the first game state is full and empty, the 7 hand objects arrive in the next diff), so it needs state kept across the events of a game (hand ids, instanceId -> grpId); hand sizes are done (mulliganReq counts)
