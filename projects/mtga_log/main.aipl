@@ -161,7 +161,7 @@ fn log_path(args: str[]) !get_homedir -> str? {
 
 # The folder Arena writes its logs in, under the home directory `self`.
 fn log_directory(self: str) -> str { `{self}/Library/Logs/Wizards Of The Coast/MTGA` }.test({
-    assert("/home".log_directory() == "/home/Library/Logs/Wizards Of The Coast/MTGA");
+    assert("somewhere".log_directory() == "somewhere/Library/Logs/Wizards Of The Coast/MTGA");
 })
 
 # Keeps the logs Arena has written. It starts each run with a new `Player.log` and keeps only the

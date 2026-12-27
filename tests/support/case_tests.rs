@@ -227,6 +227,7 @@ case_tests! {
     cases_dicts_err_mixed_literal = "cases/dicts/err_mixed_literal",
     cases_dicts_insert_key = "cases/dicts/insert_key",
     cases_dicts_iteration = "cases/dicts/iteration",
+    cases_dicts_large = "cases/dicts/large",
     cases_dicts_loop_over_composite_values = "cases/dicts/loop_over_composite_values",
     cases_dicts_remove_key = "cases/dicts/remove_key",
     cases_dicts_to_dict = "cases/dicts/to_dict",

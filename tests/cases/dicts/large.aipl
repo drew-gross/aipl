@@ -1,0 +1,138 @@
+# A dict with many entries is looked up through a hash index rather than by scanning its pairs.
+# What that must not change: which value a key has, that a key is held once, the order entries
+# were first inserted in, and that a copy of a dict is a dict of its own. These cases are large
+# enough to reach the index, and are checked against what a scan of the same entries gives.
+
+import {
+    contains_key,
+    equal as ==,
+    get,
+    insert_key,
+    less_than as <,
+    logical_and as &&,
+    logical_not as !,
+    remove_key,
+    saturating_remainder as %,
+    wrapping_add as +,
+    wrapping_increment as ++,
+    wrapping_mul as *,
+    wrapping_sub as -,
+} from builtins;
+import { first, last, len, map_with_key } from lists;
+
+fn keyed_by_number(count: i64) -> #{i64: i64} {
+    mut d: #{i64: i64} = #{};
+    mut i = 0;
+    while (i < count) {
+        // Keys collide with earlier ones, so some inserts replace.
+        set d.insert_key(i * 7 % 1500, i);
+        set i++;
+    }
+    d
+}.test({
+    let d = keyed_by_number(4000);
+    assert(d.len() == 1500);
+
+    // The last write to each key wins: key k was last written by the largest i below 4000
+    // with i * 7 % 1500 == k.
+    assert(d.get(0)? == 3000);
+    assert(d.get(7)? == 3001);
+    assert(d.get(1)? == 3643);
+    assert(!d.contains_key(1500));
+    assert(!d.contains_key(-1));
+})
+
+fn keyed_by_text(count: i64) -> #{str: i64} {
+    mut d: #{str: i64} = #{};
+    mut i = 0;
+    while (i < count) {
+        set d.insert_key(`key number {i % 900}, padded out so that it does not fit inline`, i);
+        set d.insert_key(`k{i % 700}`, i);
+        set i++;
+    }
+    d
+}.test({
+    let d = keyed_by_text(3000);
+    assert(d.len() == 1600);
+    assert(d.get("k5")? == 2805);
+    assert(d.get("k699")? == 2799);
+    assert(d.get("key number 3, padded out so that it does not fit inline")? == 2703);
+    assert(d.get("k700") == none);
+    // Looked up by a key built a different way.
+    assert(d.get(`k{2 + 3}`)? == 2805);
+})
+
+fn insertion_order() -> i64[] {
+    mut d: #{i64: i64} = #{};
+    mut i = 0;
+    while (i < 200) {
+        set d.insert_key(i * 3 % 101, i);
+        set i++;
+    }
+    d.map_with_key(|k, v| k)
+}.test({
+    let keys = insertion_order();
+    assert(keys.len() == 101);
+    // Entries come back in the order their keys were first inserted: 0, 3, 6, ...
+    assert(keys.first()? == 0);
+    assert(keys.last()? == 100 * 3 % 101);
+    assert(keys[1]? == 3);
+    assert(keys[34]? == 102 % 101);
+})
+
+fn removal() -> #{i64: i64} {
+    mut d = keyed_by_number(1500);
+    mut i = 0;
+    while (i < 500) {
+        set d.remove_key(i * 3);
+        set i++;
+    }
+    d
+}.test({
+    let d = removal();
+    assert(d.len() == 1000);
+    assert(!d.contains_key(0));
+    assert(!d.contains_key(1497));
+    assert(d.get(1)? == 643);
+    assert(d.contains_key(1498));
+    // A removed key can be bound again.
+    mut again = d;
+    set again.insert_key(3, -1);
+    assert(again.len() == 1001);
+    assert(again.get(3)? == -1);
+    assert(!d.contains_key(3));
+})
+
+test({
+    // A copy of a large dict is a dict of its own: binding and removing in it leaves the original as it was.
+    let original = keyed_by_number(600);
+    mut copy = original;
+    set copy.insert_key(100000, 1);
+    set copy.insert_key(0, -5);
+    set copy.remove_key(7);
+    assert(original.len() == 600);
+    assert(!original.contains_key(100000));
+    assert(original.get(0)? == 0);
+    assert(original.contains_key(7));
+    assert(copy.len() == 600);
+    assert(copy.get(0)? == -5);
+    assert(copy.get(100000)? == 1);
+    assert(!copy.contains_key(7));
+})
+
+fn equality() -> bool {
+    mut forward: #{i64: str} = #{};
+    mut backward: #{i64: str} = #{};
+    mut i = 0;
+    while (i < 120) {
+        set forward.insert_key(i, `v{i}`);
+        set backward.insert_key(119 - i, `v{119 - i}`);
+        set i++;
+    }
+    forward == backward && !(forward == forward.insert_key(
+        5,
+        "other",
+    )) && !(forward == forward.remove_key(5))
+}.test({
+    assert(equality());
+})

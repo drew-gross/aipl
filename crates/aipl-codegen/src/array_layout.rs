@@ -20,6 +20,7 @@
 // ```text
 // plain (elements need no drop):   [cap][refcount][elem0][elem1]...               16 bytes
 // drop (`str[]`, `T[][]`, ...):    [drop_fn][init][cap][refcount][elem0]...       32 bytes
+// indexed (a large dict):          [index][drop_fn][init][cap][refcount][elem0]... 40 bytes
 //                                  \_ prefix _/\_ the buffer: `buffer.rs` _/
 //                                                              ^ base
 // ```
@@ -42,25 +43,32 @@
 //
 // # The tags
 //
-// Arrays are 8-byte aligned, so the two low bits of a data pointer are free, and
-// they say which shape the block is — a type-erased walk (a nested array's
-// release, the FFI) reads it off the value rather than asking for the element
-// type:
+// Arrays are 8-byte aligned (a malloc'd block is 16-aligned and every prefix is a
+// multiple of 8, a static block's data object is 8-aligned and its header is one word,
+// and a borrowed block is allocated like any other), so the three low bits of a data
+// pointer are free, and they say which shape the block is — a type-erased walk
+// (a nested array's release, the FFI) reads it off the value rather than asking for the
+// element type:
 //
 // ```text
-// 0b00  Static — somebody else's block: a literal in the data section, or an array
+// 0b000  Static — somebody else's block: a literal in the data section, or an array
 //                the host lent. Its refcount is `STATIC_REFCOUNT`, and the runtime
 //                reads nothing else of it: it is never written, grown, walked or
 //                freed, only copied from through the value's `data`.
-// 0b01  Plain  — the plain block above
-// 0b10  Drop   — the drop block above
-// 0b11  Empty  — the shared empty array (below)
+// 0b001  Plain  — the plain block above
+// 0b010  Drop   — the drop block above
+// 0b011  Empty  — the shared empty array (below)
+// 0b100  Indexed — a drop block with one more word of prefix, the address of the hash
+//                index a large dict keeps beside its pairs (`array_ops`, "Dicts"). Only dict
+//                code makes one; every other operation treats it as the drop block it is.
+//                Growing one in place keeps the word (the prefix moves with the
+//                allocation); a copy of one is an ordinary drop block with no index.
 // ```
 //
 // # Empty
 //
 // The **empty** array, as a tagged pointer that owns no allocation: the bare tag
-// `0b11` over a shared static block. It is what an empty `filter`, a zero-length
+// `0b011` over a shared static block. It is what an empty `filter`, a zero-length
 // slice and a `map` over nothing produce, none of which needs a block.
 //
 // It is not where arrays with elements are held inline. Those carry their
@@ -77,12 +85,13 @@
 /// zero so the places that step from a block to its elements say so.
 pub(crate) const ARR_ELEMS_OFFSET: usize = 0;
 
-/// The representation tag, in the data pointer's two low bits.
-pub(crate) const ARR_TAG_MASK: usize = 0b11;
-pub(crate) const ARR_STATIC_TAG: usize = 0b00;
-pub(crate) const ARR_PLAIN_TAG: usize = 0b01;
-pub(crate) const ARR_DROP_TAG: usize = 0b10;
-pub(crate) const ARR_EMPTY_TAG: usize = 0b11;
+/// The representation tag, in the data pointer's three low bits.
+pub(crate) const ARR_TAG_MASK: usize = 0b111;
+pub(crate) const ARR_STATIC_TAG: usize = 0b000;
+pub(crate) const ARR_PLAIN_TAG: usize = 0b001;
+pub(crate) const ARR_DROP_TAG: usize = 0b010;
+pub(crate) const ARR_EMPTY_TAG: usize = 0b011;
+pub(crate) const ARR_INDEXED_TAG: usize = 0b100;
 
 /// A drop block is a `buffer` (`[cap][refcount][content]`, which a plain block is
 /// as it stands) with two words in front of it, `[drop_fn][init]`: its *prefix*.
@@ -91,6 +100,10 @@ pub(crate) const ARR_DROP_PREFIX: usize = 16;
 /// header is `buffer`'s).
 pub(crate) const ARR_INIT_BACK: usize = 24;
 pub(crate) const ARR_DROPFN_BACK: usize = 32;
+/// An indexed block is a drop block with `[index]` in front of `[drop_fn][init]`: a prefix of
+/// three words, the first of which is the address of the block's hash index (or zero).
+pub(crate) const ARR_INDEXED_PREFIX: usize = 24;
+pub(crate) const ARR_INDEX_BACK: usize = 40;
 
 /// The empty array, as a value: no allocation, no refcount, nothing to free.
 ///
@@ -126,6 +139,8 @@ pub(crate) enum ArrRepr {
     Static,
     Plain,
     Drop,
+    /// A drop block that also records the address of a hash index.
+    Indexed,
     /// The shared empty array.
     Empty,
 }
@@ -136,7 +151,9 @@ pub(crate) fn arr_repr(ptr: *const u8) -> ArrRepr {
         ARR_STATIC_TAG => ArrRepr::Static,
         ARR_PLAIN_TAG => ArrRepr::Plain,
         ARR_DROP_TAG => ArrRepr::Drop,
-        _ => ArrRepr::Empty,
+        ARR_INDEXED_TAG => ArrRepr::Indexed,
+        ARR_EMPTY_TAG => ArrRepr::Empty,
+        other => unreachable!("array pointer tag {other:#b} names no block shape"),
     }
 }
 
@@ -151,6 +168,7 @@ pub(crate) fn arr_untag(ptr: *const u8) -> *const u8 {
 pub(crate) fn block_prefix_bytes(repr: ArrRepr) -> usize {
     match repr {
         ArrRepr::Drop => ARR_DROP_PREFIX,
+        ArrRepr::Indexed => ARR_INDEXED_PREFIX,
         ArrRepr::Plain | ArrRepr::Static | ArrRepr::Empty => 0,
     }
 }
@@ -159,7 +177,9 @@ pub(crate) fn block_prefix_bytes(repr: ArrRepr) -> usize {
 /// does not own (a static one, the empty array): there is nothing to grow in place.
 pub(crate) unsafe fn block_cap_bytes(ptr: *const u8) -> usize {
     match arr_repr(ptr) {
-        ArrRepr::Plain | ArrRepr::Drop => unsafe { super::buffer::cap(arr_untag(ptr)) },
+        ArrRepr::Plain | ArrRepr::Drop | ArrRepr::Indexed => unsafe {
+            super::buffer::cap(arr_untag(ptr))
+        },
         ArrRepr::Static | ArrRepr::Empty => 0,
     }
 }
@@ -167,7 +187,7 @@ pub(crate) unsafe fn block_cap_bytes(ptr: *const u8) -> usize {
 /// The element drop helper a block records (zero for a plain block).
 pub(crate) unsafe fn block_drop_fn(ptr: *const u8) -> i64 {
     match arr_repr(ptr) {
-        ArrRepr::Drop => unsafe {
+        ArrRepr::Drop | ArrRepr::Indexed => unsafe {
             core::ptr::read(arr_untag(ptr).sub(ARR_DROPFN_BACK) as *const i64)
         },
         ArrRepr::Plain | ArrRepr::Static | ArrRepr::Empty => 0,
@@ -178,7 +198,7 @@ pub(crate) unsafe fn block_drop_fn(ptr: *const u8) -> i64 {
 /// nothing to release, and says zero.
 pub(crate) unsafe fn block_init(ptr: *const u8) -> usize {
     match arr_repr(ptr) {
-        ArrRepr::Drop => unsafe {
+        ArrRepr::Drop | ArrRepr::Indexed => unsafe {
             core::ptr::read(arr_untag(ptr).sub(ARR_INIT_BACK) as *const i64) as usize
         },
         ArrRepr::Plain | ArrRepr::Static | ArrRepr::Empty => 0,
@@ -187,7 +207,7 @@ pub(crate) unsafe fn block_init(ptr: *const u8) -> usize {
 
 /// Record that a drop block owns `n` elements. A plain block keeps no count.
 pub(crate) unsafe fn set_block_init(ptr: *const u8, n: usize) {
-    if arr_repr(ptr) == ArrRepr::Drop {
+    if matches!(arr_repr(ptr), ArrRepr::Drop | ArrRepr::Indexed) {
         unsafe { core::ptr::write(arr_untag(ptr).sub(ARR_INIT_BACK) as *mut i64, n as i64) };
     }
 }
@@ -195,9 +215,29 @@ pub(crate) unsafe fn set_block_init(ptr: *const u8, n: usize) {
 /// Record the element drop helper of a drop block. A plain block has none to
 /// record, and a nonzero one is the caller's mistake to have asked.
 pub(crate) unsafe fn set_block_drop_fn(ptr: *const u8, drop_fn: i64) {
-    if arr_repr(ptr) == ArrRepr::Drop {
+    if matches!(arr_repr(ptr), ArrRepr::Drop | ArrRepr::Indexed) {
         unsafe { core::ptr::write(arr_untag(ptr).sub(ARR_DROPFN_BACK) as *mut i64, drop_fn) };
     }
+}
+
+/// The address of the hash index an indexed block records, or null when it has none yet
+/// (and for every other shape, which has no word for one).
+pub(crate) unsafe fn block_index(ptr: *const u8) -> *mut u8 {
+    match arr_repr(ptr) {
+        ArrRepr::Indexed => unsafe {
+            core::ptr::read(arr_untag(ptr).sub(ARR_INDEX_BACK) as *const *mut u8)
+        },
+        ArrRepr::Plain | ArrRepr::Drop | ArrRepr::Static | ArrRepr::Empty => core::ptr::null_mut(),
+    }
+}
+
+/// Record the hash index of an indexed block.
+pub(crate) unsafe fn set_block_index(ptr: *const u8, index: *mut u8) {
+    debug_assert!(
+        arr_repr(ptr) == ArrRepr::Indexed,
+        "only an indexed block has a word for an index"
+    );
+    unsafe { core::ptr::write(arr_untag(ptr).sub(ARR_INDEX_BACK) as *mut *mut u8, index) };
 }
 
 /// The byte stride of an array element, from the `elem_size` codegen passes:

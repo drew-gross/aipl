@@ -106,13 +106,17 @@ unsafe fn free_block(a: *const u8) {
     unsafe {
         let repr = arr_repr(a);
         debug_assert!(
-            matches!(repr, ArrRepr::Plain | ArrRepr::Drop),
+            matches!(repr, ArrRepr::Plain | ArrRepr::Drop | ArrRepr::Indexed),
             "freeing a block we do not own"
         );
         let drop_fn = block_drop_fn(a);
         if drop_fn != 0 {
             let f: DropFn = core::mem::transmute(drop_fn);
             f(arr_untag(a), block_init(a) as i64);
+        }
+        let index = block_index(a);
+        if !index.is_null() {
+            dict_index_free(index);
         }
         buffer::free(arr_untag(a), block_prefix_bytes(repr));
     }
@@ -144,6 +148,34 @@ fn into_drop_shape(a: *const u8, len: usize, cap_bytes: usize, drop_fn: i64) -> 
         );
         buffer::free(arr_untag(a), 0);
         moved
+    }
+}
+
+/// A unique, owned block `a` of `len` elements as an indexed block: the same elements
+/// under a prefix with a word for a hash index, which starts out as none. The elements
+/// move, so none is retained or released, and the refcount is carried over as it is when a
+/// block grows in place. `drop_fn` is what a plain block's elements are dropped with
+/// (a drop block already records its own). Consumes `a`.
+fn into_indexed_shape(a: *const u8, len: usize, drop_fn: i64) -> *const u8 {
+    unsafe {
+        let repr = arr_repr(a);
+        let cap_bytes = block_cap_bytes(a);
+        let recorded = if repr == ArrRepr::Plain {
+            drop_fn
+        } else {
+            block_drop_fn(a)
+        };
+        let base = buffer::alloc(ARR_INDEXED_PREFIX, cap_bytes);
+        core::ptr::write(base.sub(ARR_INIT_BACK) as *mut i64, len as i64);
+        core::ptr::write(base.sub(ARR_DROPFN_BACK) as *mut i64, recorded);
+        core::ptr::write(
+            base.sub(ARR_INDEX_BACK) as *mut *mut u8,
+            core::ptr::null_mut(),
+        );
+        core::ptr::copy_nonoverlapping(arr_untag(a), base, cap_bytes);
+        *buffer::refcount(base) = *buffer::refcount(arr_untag(a));
+        buffer::free(arr_untag(a), block_prefix_bytes(repr));
+        (base as usize | ARR_INDEXED_TAG) as *const u8
     }
 }
 
@@ -553,7 +585,24 @@ pub(crate) fn set_union_mut(
 
 // ---------- Dicts ----------
 //
-// A dict is an array block of `[key][value]` pairs, `pair_size` bytes each.
+// A dict is an array block of `[key][value]` pairs, `pair_size` bytes each, in the order
+// they were first inserted.
+//
+// A dict with few pairs is searched by looking at each. One with
+// `DICT_INDEX_MIN_PAIRS` or more is an *indexed* block (`array_layout`): it keeps the
+// address of a hash index beside its pairs, so a lookup, an insert and a membership test
+// cost one probe rather than a scan. The index is a cache of the pairs and never the
+// owner of anything: dropping it loses no data, so it is built where a dict is built (an
+// insert into one that has none) and dropped wherever a block is copied (a copy is an
+// ordinary block with no index, and the first insert into it builds one).
+//
+// The index records `count`, the number of pairs it covers, and is used only while that is
+// the length of the dict asked about: anything that changes the pairs without maintaining
+// the index leaves it stale, and a stale index is a scan, never a wrong answer.
+
+/// Pairs at which a dict gets an index. Below it a scan is cheaper than a hash and
+/// a probe, and a small dict allocates nothing besides its pairs.
+const DICT_INDEX_MIN_PAIRS: usize = 16;
 
 /// The byte width of a dict key, which is also the offset of its value: a pair
 /// is `[key][value]` laid out back to back. `str_cmp` carries the width for a
@@ -567,10 +616,29 @@ fn dict_key_width(str_cmp: i64) -> usize {
     }
 }
 
+/// Whether the keys of a dict are `str` values, compared by content.
+fn dict_keys_are_str(str_cmp: i64) -> bool {
+    str_cmp == super::str24::STR_SIZE as i64
+}
+
+/// Whether the key at `at` equals the key at `want`, as dict keys of this kind compare.
+unsafe fn dict_key_eq(at: *const u8, want: *const u8, str_cmp: i64) -> bool {
+    unsafe {
+        if dict_keys_are_str(str_cmp) {
+            super::str24::eq(
+                core::ptr::read(at as *const super::str24::Str),
+                core::ptr::read(want as *const super::str24::Str),
+            )
+        } else {
+            core::ptr::read(at as *const i64) == core::ptr::read(want as *const i64)
+        }
+    }
+}
+
 /// Index of the pair in the dict `a` of `len` pairs whose key matches the key at
-/// `pair_ptr`, or -1. Keys compare by `str_cmp`: a 24-byte value compare for a
-/// `str` key, else the raw 8-byte value.
-unsafe fn dict_find(
+/// `pair_ptr`, or -1, found by looking at every pair. Keys compare by `str_cmp`: a
+/// 24-byte value compare for a `str` key, else the raw 8-byte value.
+unsafe fn dict_scan(
     a: *const u8,
     len: usize,
     pair_ptr: *const u8,
@@ -578,28 +646,220 @@ unsafe fn dict_find(
     str_cmp: i64,
 ) -> i64 {
     let stride = pair_size as usize;
-    let wide = str_cmp == super::str24::STR_SIZE as i64;
-    let want_wide = if wide {
-        unsafe { core::ptr::read(pair_ptr as *const super::str24::Str) }
-    } else {
-        super::str24::Str::empty()
-    };
-    let want = unsafe { core::ptr::read(pair_ptr as *const i64) };
     for i in 0..len {
-        let ep = unsafe { elem_ptr(a, i, stride) };
-        let eq = if wide {
-            super::str24::eq(
-                unsafe { core::ptr::read(ep as *const super::str24::Str) },
-                want_wide,
-            )
-        } else {
-            unsafe { core::ptr::read(ep as *const i64) == want }
-        };
-        if eq {
+        if unsafe { dict_key_eq(elem_ptr(a, i, stride), pair_ptr, str_cmp) } {
             return i as i64;
         }
     }
     -1
+}
+
+// The hash index. One allocation, `[slots][count][entry; slots]`, with `slots` a power of
+// two of at least twice the pairs it covers so a probe always ends. An entry is zero when
+// empty, else `[hash tag: 32 bits][pair index + 1: 32 bits]`: the tag is the top half of
+// the key's mixed hash, which is both the place to start probing (its low bits) and what a
+// rehash reads, so growing the table never reads a key; and a probe compares a pair's key
+// only when its tag matches.
+
+const DICT_INDEX_HEADER: usize = 16;
+
+/// A finalizer over the key's own hash, so that the tag's bits all depend on all of the
+/// key's (a word key hashes to itself, and a run of consecutive ones must not probe as one).
+fn dict_hash_mix(mut x: u64) -> u64 {
+    x ^= x >> 30;
+    x = x.wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    x ^= x >> 27;
+    x = x.wrapping_mul(0x94d0_49bb_1331_11eb);
+    x ^ (x >> 31)
+}
+
+/// The mixed hash of the key at `key`.
+unsafe fn dict_hash(key: *const u8, str_cmp: i64) -> u64 {
+    unsafe {
+        let raw = if dict_keys_are_str(str_cmp) {
+            super::str24::hash(core::ptr::read(key as *const super::str24::Str)) as u64
+        } else {
+            core::ptr::read(key as *const i64) as u64
+        };
+        dict_hash_mix(raw)
+    }
+}
+
+fn dict_hash_tag(hash: u64) -> u32 {
+    (hash >> 32) as u32
+}
+
+unsafe fn dict_index_slots(index: *const u8) -> usize {
+    unsafe { *(index as *const usize) }
+}
+
+/// The number of pairs the index covers.
+unsafe fn dict_index_count(index: *const u8) -> usize {
+    unsafe { *(index as *const usize).add(1) }
+}
+
+unsafe fn dict_index_table(index: *const u8) -> *mut u64 {
+    unsafe { index.add(DICT_INDEX_HEADER) as *mut u64 }
+}
+
+/// How many slots an index over `pairs` pairs has: a power of two, at least twice as many.
+fn dict_index_slots_for(pairs: usize) -> usize {
+    (pairs * 2 + 2).next_power_of_two().max(32)
+}
+
+/// An empty index of `slots` slots.
+fn dict_index_alloc(slots: usize) -> *mut u8 {
+    unsafe {
+        let bytes = DICT_INDEX_HEADER + slots * 8;
+        let index = super::rt_alloc(bytes) as *mut u8;
+        assert!(!index.is_null(), "out of memory");
+        core::ptr::write_bytes(index, 0, bytes);
+        *(index as *mut usize) = slots;
+        index
+    }
+}
+
+fn dict_index_free(index: *mut u8) {
+    unsafe { super::rt_free(index as *mut _) }
+}
+
+/// Record pair `at` under `tag` in an index with room for it.
+unsafe fn dict_index_put(index: *mut u8, tag: u32, at: usize) {
+    unsafe {
+        let mask = dict_index_slots(index) - 1;
+        let table = dict_index_table(index);
+        let mut slot = tag as usize & mask;
+        while *table.add(slot) != 0 {
+            slot = (slot + 1) & mask;
+        }
+        *table.add(slot) = ((tag as u64) << 32) | (at as u64 + 1);
+        *(index as *mut usize).add(1) += 1;
+    }
+}
+
+/// Index of the pair whose key matches the key at `want` (hashing to `hash`), or -1, found
+/// by probing the index `index` of the dict `a`.
+unsafe fn dict_index_find(
+    index: *const u8,
+    a: *const u8,
+    want: *const u8,
+    hash: u64,
+    pair_size: i64,
+    str_cmp: i64,
+) -> i64 {
+    unsafe {
+        let mask = dict_index_slots(index) - 1;
+        let table = dict_index_table(index);
+        let tag = dict_hash_tag(hash);
+        let mut slot = tag as usize & mask;
+        loop {
+            let entry = *table.add(slot);
+            if entry == 0 {
+                return -1;
+            }
+            if (entry >> 32) as u32 == tag {
+                let at = (entry as u32 - 1) as usize;
+                if dict_key_eq(elem_ptr(a, at, pair_size as usize), want, str_cmp) {
+                    return at as i64;
+                }
+            }
+            slot = (slot + 1) & mask;
+        }
+    }
+}
+
+/// Give the indexed block `a` of `len` pairs an index over all of them, in place of any
+/// it had.
+unsafe fn dict_index_build(a: *const u8, len: usize, pair_size: i64, str_cmp: i64) {
+    unsafe {
+        assert!(
+            len < u32::MAX as usize,
+            "a dict of {len} pairs is too large to index"
+        );
+        let old = block_index(a);
+        if !old.is_null() {
+            dict_index_free(old);
+        }
+        let index = dict_index_alloc(dict_index_slots_for(len));
+        for at in 0..len {
+            let hash = dict_hash(elem_ptr(a, at, pair_size as usize), str_cmp);
+            dict_index_put(index, dict_hash_tag(hash), at);
+        }
+        set_block_index(a, index);
+    }
+}
+
+/// A pair's index and, when the dict's index answered, the hash of the key asked about
+/// (so an insert does not hash it twice).
+struct Located {
+    at: i64,
+    hash: Option<u64>,
+}
+
+/// Where the key at `want` is in the dict `a` of `len` pairs: through its index while it
+/// covers exactly these pairs, else by a scan.
+unsafe fn dict_locate(
+    a: *const u8,
+    len: usize,
+    want: *const u8,
+    pair_size: i64,
+    str_cmp: i64,
+) -> Located {
+    unsafe {
+        let index = block_index(a);
+        if !index.is_null() && dict_index_count(index) == len {
+            let hash = dict_hash(want, str_cmp);
+            let at = dict_index_find(index, a, want, hash, pair_size, str_cmp);
+            return Located {
+                at,
+                hash: Some(hash),
+            };
+        }
+        Located {
+            at: dict_scan(a, len, want, pair_size, str_cmp),
+            hash: None,
+        }
+    }
+}
+
+/// `a`, the dict that has just taken its `len`th pair (at `len - 1`) by an append, with its
+/// index kept up to date: a covering index grows by one entry (and is rebuilt twice as large
+/// when it would pass half full); a stale one is rebuilt; and a dict that has reached
+/// `min_pairs` without one becomes an indexed block with one built.
+/// `hash` is the new key's, when the lookup that preceded the append computed it.
+unsafe fn dict_index_after_append(
+    min_pairs: usize,
+    a: *const u8,
+    len: usize,
+    hash: Option<u64>,
+    drop_fn: i64,
+    pair_size: i64,
+    str_cmp: i64,
+) -> *const u8 {
+    unsafe {
+        let index = block_index(a);
+        if !index.is_null() {
+            if dict_index_count(index) == len - 1 && len * 2 <= dict_index_slots(index) {
+                let hash = hash.unwrap_or_else(|| {
+                    dict_hash(elem_ptr(a, len - 1, pair_size as usize), str_cmp)
+                });
+                dict_index_put(index, dict_hash_tag(hash), len - 1);
+            } else {
+                dict_index_build(a, len, pair_size, str_cmp);
+            }
+            return a;
+        }
+        if len < min_pairs {
+            return a;
+        }
+        let a = if arr_repr(a) == ArrRepr::Indexed {
+            a
+        } else {
+            into_indexed_shape(a, len, drop_fn)
+        };
+        dict_index_build(a, len, pair_size, str_cmp);
+        a
+    }
 }
 
 /// Insert (or, on a duplicate key, replace) the `[key][value]` pair at `pair_ptr`
@@ -618,21 +878,55 @@ pub(crate) fn dict_insert(
     pair_size: i64,
     str_cmp: i64,
 ) -> (*const u8, usize) {
-    let idx = unsafe { dict_find(a, len, pair_ptr, pair_size, str_cmp) };
-    if idx >= 0 {
+    dict_insert_indexing_from(
+        DICT_INDEX_MIN_PAIRS,
+        a,
+        len,
+        pair_ptr,
+        drop_fn,
+        retain_fn,
+        pair_size,
+        str_cmp,
+    )
+}
+
+/// [`dict_insert`] for a dict that gets an index at `min_pairs` pairs. The tests use a
+/// small one, to reach an index without building a large dict.
+pub(crate) fn dict_insert_indexing_from(
+    min_pairs: usize,
+    a: *const u8,
+    len: usize,
+    pair_ptr: *const u8,
+    drop_fn: i64,
+    retain_fn: i64,
+    pair_size: i64,
+    str_cmp: i64,
+) -> (*const u8, usize) {
+    let found = unsafe { dict_locate(a, len, pair_ptr, pair_size, str_cmp) };
+    if found.at >= 0 {
+        // The key is unchanged, so the index (which holds nothing else of the pair) is too.
         let stride = pair_size as usize;
         unsafe {
-            let slot = elem_ptr(a, idx as usize, stride) as *mut u8;
+            let slot = elem_ptr(a, found.at as usize, stride) as *mut u8;
             super::elem_rc(drop_fn, slot, 1); // release the old key+value
             core::ptr::copy_nonoverlapping(pair_ptr, slot, stride);
             super::elem_rc(retain_fn, slot, 1); // co-own the new key+value
         }
         return (a, len);
     }
-    (
-        push_mut(a, len, pair_ptr, drop_fn, retain_fn, pair_size),
-        len + 1,
-    )
+    let grown = push_mut(a, len, pair_ptr, drop_fn, retain_fn, pair_size);
+    let grown = unsafe {
+        dict_index_after_append(
+            min_pairs,
+            grown,
+            len + 1,
+            found.hash,
+            drop_fn,
+            pair_size,
+            str_cmp,
+        )
+    };
+    (grown, len + 1)
 }
 
 /// Remove `key_ptr`'s pair from the dict `a` of `len` pairs, which `reserve` has
@@ -642,7 +936,8 @@ pub(crate) fn dict_insert(
 /// down one so the survivors keep the order they were inserted in. Order-
 /// preserving rather than swap-with-last: nothing *promises* a dict's order, but
 /// it is what iterating one hands back, so a removal that quietly permuted the
-/// rest would be a surprise for one saved move.
+/// rest would be a surprise for one saved move. The index of a dict whose pairs
+/// moved is rebuilt, which costs what the move did.
 ///
 /// Returns whether a pair was removed (the dict then holds `len - 1`); when the
 /// key was absent nothing is touched.
@@ -655,7 +950,7 @@ pub(crate) fn dict_remove(
     str_cmp: i64,
 ) -> bool {
     unsafe {
-        let idx = dict_find(a, len, key_ptr, pair_size, str_cmp);
+        let idx = dict_locate(a, len, key_ptr, pair_size, str_cmp).at;
         if idx < 0 {
             return false;
         }
@@ -670,6 +965,9 @@ pub(crate) fn dict_remove(
             core::ptr::copy(elem_ptr(a, idx + 1, stride), slot, moved * stride);
         }
         set_block_init(a, len - 1);
+        if !block_index(a).is_null() {
+            dict_index_build(a, len - 1, pair_size, str_cmp);
+        }
         true
     }
 }
@@ -684,7 +982,7 @@ pub(crate) fn dict_get(
     pair_size: i64,
     str_cmp: i64,
 ) -> *const u8 {
-    let idx = unsafe { dict_find(a, len, key_ptr, pair_size, str_cmp) };
+    let idx = unsafe { dict_locate(a, len, key_ptr, pair_size, str_cmp).at };
     if idx < 0 {
         return core::ptr::null();
     }
@@ -701,5 +999,258 @@ pub(crate) fn dict_contains_key(
     pair_size: i64,
     str_cmp: i64,
 ) -> bool {
-    unsafe { dict_find(a, len, key_ptr, pair_size, str_cmp) >= 0 }
+    unsafe { dict_locate(a, len, key_ptr, pair_size, str_cmp).at >= 0 }
+}
+
+#[cfg(test)]
+mod dict_index_tests {
+    use super::super::str24::{self, Str, STR_SIZE};
+    use super::*;
+    use std::collections::HashMap;
+
+    /// Pairs at which these tests' dicts get an index: small, so that a dict of a few dozen
+    /// pairs reaches one.
+    const FROM: usize = 4;
+
+    /// A deterministic stream of keys that are spread out and collide in no obvious way.
+    fn keys(n: usize) -> Vec<i64> {
+        let mut x = 0x9e37_79b9_7f4a_7c15u64;
+        (0..n)
+            .map(|_| {
+                x ^= x << 13;
+                x ^= x >> 7;
+                x ^= x << 17;
+                (x % 1000) as i64
+            })
+            .collect()
+    }
+
+    /// Bind `key` to `value` in the word-keyed dict `a` of `len` pairs.
+    fn bind(a: *const u8, len: usize, key: i64, value: i64) -> (*const u8, usize) {
+        let pair = [key, value];
+        dict_insert_indexing_from(FROM, a, len, pair.as_ptr() as *const u8, 0, 0, 16, 0)
+    }
+
+    /// What the dict `a` of `len` word-keyed pairs binds `key` to.
+    fn lookup(a: *const u8, len: usize, key: i64) -> Option<i64> {
+        let want = [key];
+        let found = dict_get(a, len, want.as_ptr() as *const u8, 16, 0);
+        (!found.is_null()).then(|| unsafe { core::ptr::read(found as *const i64) })
+    }
+
+    /// The pairs of `a` in the order they are stored.
+    fn pairs(a: *const u8, len: usize) -> Vec<(i64, i64)> {
+        (0..len)
+            .map(|i| unsafe {
+                let p = elem_ptr(a, i, 16) as *const i64;
+                (core::ptr::read(p), core::ptr::read(p.add(1)))
+            })
+            .collect()
+    }
+
+    fn empty_dict() -> *const u8 {
+        alloc_block(0, 1, 0, 16)
+    }
+
+    /// The order the model keeps: first insertion, with a rebinding keeping its place.
+    fn bind_in_model(model: &mut Vec<(i64, i64)>, key: i64, value: i64) {
+        match model.iter_mut().find(|(k, _)| *k == key) {
+            Some(pair) => pair.1 = value,
+            None => model.push((key, value)),
+        }
+    }
+
+    #[test]
+    fn a_dict_is_indexed_once_it_reaches_the_threshold_and_agrees_with_a_model() {
+        let (mut a, mut len) = (empty_dict(), 0);
+        let mut model = Vec::new();
+        for (n, key) in keys(3000).into_iter().enumerate() {
+            (a, len) = bind(a, len, key, n as i64);
+            bind_in_model(&mut model, key, n as i64);
+            assert_eq!(len, model.len());
+            if len < FROM {
+                assert!(
+                    arr_repr(a) != ArrRepr::Indexed,
+                    "{len} pairs is below the threshold"
+                );
+            }
+        }
+        assert!(arr_repr(a) == ArrRepr::Indexed);
+        assert_eq!(pairs(a, len), model);
+        let bound: HashMap<i64, i64> = model.iter().copied().collect();
+        for key in -50..1050 {
+            assert_eq!(lookup(a, len, key), bound.get(&key).copied(), "key {key}");
+            let want = [key];
+            assert_eq!(
+                dict_contains_key(a, len, want.as_ptr() as *const u8, 16, 0),
+                bound.contains_key(&key)
+            );
+        }
+        release(a);
+    }
+
+    #[test]
+    fn removing_keeps_the_order_and_the_index_answers() {
+        let (mut a, mut len) = (empty_dict(), 0);
+        let mut model = Vec::new();
+        for (n, key) in keys(400).into_iter().enumerate() {
+            (a, len) = bind(a, len, key, n as i64);
+            bind_in_model(&mut model, key, n as i64);
+        }
+        assert!(arr_repr(a) == ArrRepr::Indexed);
+        // Every third key, then some that are not there.
+        let doomed: Vec<i64> = model.iter().map(|(k, _)| *k).step_by(3).collect();
+        for key in doomed.iter().copied().chain([-1, 5000]) {
+            let want = [key];
+            let removed = dict_remove(a, len, want.as_ptr() as *const u8, 0, 16, 0);
+            assert_eq!(removed, model.iter().any(|(k, _)| *k == key));
+            if removed {
+                len -= 1;
+                model.retain(|(k, _)| *k != key);
+            }
+        }
+        assert_eq!(pairs(a, len), model);
+        let bound: HashMap<i64, i64> = model.iter().copied().collect();
+        for key in 0..1000 {
+            assert_eq!(lookup(a, len, key), bound.get(&key).copied(), "key {key}");
+        }
+        // A removed key comes back at the end.
+        (a, len) = bind(a, len, doomed[0], -7);
+        bind_in_model(&mut model, doomed[0], -7);
+        assert_eq!(pairs(a, len), model);
+        assert_eq!(lookup(a, len, doomed[0]), Some(-7));
+        release(a);
+    }
+
+    #[test]
+    fn a_copy_of_an_indexed_dict_is_an_ordinary_block_that_gets_its_own_index() {
+        let (mut a, mut len) = (empty_dict(), 0);
+        for (n, key) in keys(200).into_iter().enumerate() {
+            (a, len) = bind(a, len, key, n as i64);
+        }
+        assert!(arr_repr(a) == ArrRepr::Indexed);
+        // A second reference, as a shared dict has: `reserve` then copies.
+        retain(a);
+        let copy = reserve(a, len, 0, 0, 0, 16);
+        assert!(arr_untag(copy) != arr_untag(a));
+        assert!(
+            arr_repr(copy) != ArrRepr::Indexed,
+            "the copy carries no index"
+        );
+        assert_eq!(pairs(copy, len), pairs(a, len));
+        for key in 0..1000 {
+            assert_eq!(lookup(copy, len, key), lookup(a, len, key), "key {key}");
+        }
+        // Binding into the copy builds an index for it, and leaves the original alone.
+        let (copy, copy_len) = bind(copy, len, 5000, 1);
+        assert!(arr_repr(copy) == ArrRepr::Indexed);
+        assert_eq!(lookup(copy, copy_len, 5000), Some(1));
+        assert_eq!(lookup(a, len, 5000), None);
+        release(copy);
+        release(a);
+    }
+
+    #[test]
+    fn an_index_that_does_not_cover_the_dict_is_not_used() {
+        let (mut a, mut len) = (empty_dict(), 0);
+        for key in 0..40 {
+            (a, len) = bind(a, len, key, key * 10);
+        }
+        assert!(arr_repr(a) == ArrRepr::Indexed);
+        // A pair appended without the dict operations leaves the index a pair behind.
+        let extra = [777i64, 1];
+        a = push_mut(a, len, extra.as_ptr() as *const u8, 0, 0, 16);
+        len += 1;
+        assert_eq!(
+            lookup(a, len, 777),
+            Some(1),
+            "found by the scan the stale index falls back to"
+        );
+        // The next binding rebuilds it.
+        (a, len) = bind(a, len, 778, 2);
+        assert_eq!(lookup(a, len, 777), Some(1));
+        assert_eq!(lookup(a, len, 778), Some(2));
+        assert_eq!(lookup(a, len, 39), Some(390));
+        release(a);
+    }
+
+    #[test]
+    fn string_keys_hash_by_content_whatever_their_representation() {
+        const PAIR: i64 = (STR_SIZE + 8) as i64;
+        let key_of = |text: &str| -> [u64; 4] {
+            let mut pair = [0u64; 4];
+            unsafe {
+                core::ptr::write(
+                    pair.as_mut_ptr() as *mut Str,
+                    str24::from_bytes(text.as_bytes()),
+                )
+            };
+            pair
+        };
+        let (mut a, mut len) = (alloc_block(0, 1, 0, PAIR), 0usize);
+        let names: Vec<String> = (0..300)
+            .map(|n| {
+                // Short ones are inline, long ones are on the heap.
+                if n % 2 == 0 {
+                    format!("k{n}")
+                } else {
+                    format!("a longer key, which is not inline, number {n}")
+                }
+            })
+            .collect();
+        for (n, name) in names.iter().enumerate() {
+            let mut pair = key_of(name);
+            pair[3] = n as u64;
+            (a, len) = dict_insert_indexing_from(
+                FROM,
+                a,
+                len,
+                pair.as_ptr() as *const u8,
+                0,
+                0,
+                PAIR,
+                STR_SIZE as i64,
+            );
+        }
+        assert_eq!(len, names.len());
+        assert!(arr_repr(a) == ArrRepr::Indexed);
+        fn find(a: *const u8, len: usize, key: Str) -> Option<u64> {
+            let mut want = [0u64; 4];
+            unsafe { core::ptr::write(want.as_mut_ptr() as *mut Str, key) };
+            let found = dict_get(a, len, want.as_ptr() as *const u8, PAIR, STR_SIZE as i64);
+            (!found.is_null()).then(|| unsafe { core::ptr::read(found as *const u64) })
+        }
+        for (n, name) in names.iter().enumerate() {
+            assert_eq!(
+                find(a, len, str24::from_bytes(name.as_bytes())),
+                Some(n as u64),
+                "{name}"
+            );
+            // The same text joined from two pieces is a rope, and is the same key.
+            let (head, tail) = name.as_bytes().split_at(name.len() / 2);
+            let rope = str24::concat(str24::from_bytes(head), str24::from_bytes(tail));
+            assert_eq!(find(a, len, rope), Some(n as u64), "{name} as a rope");
+        }
+        assert_eq!(find(a, len, str24::from_bytes(b"k1")), None);
+        assert_eq!(find(a, len, str24::from_bytes(b"")), None);
+        // Rebinding a key replaces its value in place.
+        let mut again = key_of(&names[7]);
+        again[3] = 999;
+        (a, len) = dict_insert_indexing_from(
+            FROM,
+            a,
+            len,
+            again.as_ptr() as *const u8,
+            0,
+            0,
+            PAIR,
+            STR_SIZE as i64,
+        );
+        assert_eq!(len, names.len());
+        assert_eq!(
+            find(a, len, str24::from_bytes(names[7].as_bytes())),
+            Some(999)
+        );
+        release(a);
+    }
 }
