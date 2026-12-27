@@ -1,0 +1,77 @@
+# The matches a `Player.log` records, found from its `MatchGameRoomStateChangedEvent` entries.
+
+import {
+    equal as ==,
+    logical_not as !,
+    logical_or as ||,
+    not_equal as !=,
+    split,
+    wrapping_add as +,
+} from builtins;
+import { contains, is_empty, len, push, starts_with } from lists;
+
+pub struct Match { id: str, time: str }
+
+let ROOM_EVENT: str = "MatchGameRoomStateChangedEvent";
+
+let HEADER_START: str = "[UnityCrossThreadLogger]";
+
+# Each match once, in the order the log first mentions it, with the time of that first entry.
+# A match's id is on the line after the entry's header, so no JSON is read.
+pub fn played_matches(self: str) -> Match[] {
+    let lines = self.split("\n");
+    mut found: Match[] = [];
+    for (let index, line : lines) {
+        if (let some(time) = line.room_event_time()) {
+            if (let some(next) = lines[index + 1]) {
+                if (let some(id) = next.match_id()) {
+                    if (!found$id.contains(id)) { set found.push(Match { id, time }); };
+                };
+            };
+        };
+    }
+    found
+}.test({
+    let log = """
+        [UnityCrossThreadLogger]1/2/2026 9:47:21 PM: Match to ABC123: MatchGameRoomStateChangedEvent
+        { "transactionId": "t1", "matchGameRoomStateChangedEvent": { "gameRoomInfo": { "gameRoomConfig": { "matchId": "match-1" } } } }
+        [UnityCrossThreadLogger]1/2/2026 9:48:00 PM: Match to ABC123: GreToClientEvent
+        { "matchId": "ignored" }
+        [UnityCrossThreadLogger]1/2/2026 10:13:40 PM: Match to ABC123: MatchGameRoomStateChangedEvent
+        { "matchGameRoomStateChangedEvent": { "gameRoomInfo": { "gameRoomConfig": { "matchId": "match-1" } } } }
+        [UnityCrossThreadLogger]1/3/2026 8:00:00 AM: Match to ABC123: MatchGameRoomStateChangedEvent
+        { "matchGameRoomStateChangedEvent": { "gameRoomInfo": { "gameRoomConfig": { "matchId": "match-2" } } } }
+        [UnityCrossThreadLogger]1/3/2026 8:05:00 AM: Match to ABC123: MatchGameRoomStateChangedEvent
+    """;
+    assert(log.played_matches() == [
+        Match { id: "match-1", time: "1/2/2026 9:47:21 PM" },
+        Match { id: "match-2", time: "1/3/2026 8:00:00 AM" },
+    ]);
+    assert("".played_matches().is_empty());
+})
+
+# The time in the header of a room event's entry, else `none`.
+fn room_event_time(self: str) -> str? {
+    let parts = self.split(": ");
+    if (parts.len() != 3 || parts[2] != some(ROOM_EVENT) || !parts[0]?.starts_with(HEADER_START)) {
+        return none;
+    };
+    some(parts[0]?[HEADER_START.len()..])
+}.test({
+    assert(
+        "[UnityCrossThreadLogger]1/2/2026 9:47:21 PM: Match to ABC123: MatchGameRoomStateChangedEvent".room_event_time()? == "1/2/2026 9:47:21 PM",
+    );
+    assert(
+        "[UnityCrossThreadLogger]1/2/2026 9:47:21 PM: Match to ABC123: GreToClientEvent".room_event_time() == none,
+    );
+    assert("not a header".room_event_time() == none);
+})
+
+# The match id in an entry's payload line, else `none`.
+fn match_id(self: str) -> str? {
+    let after = self.split(`"matchId": "`)[1]?;
+    after.split(`"`)[0]
+}.test({
+    assert("""{ "matchId": "match-1", "x": 1 }""".match_id()? == "match-1");
+    assert("""{ "x": 1 }""".match_id() == none);
+})

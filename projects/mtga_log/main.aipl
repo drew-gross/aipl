@@ -1,7 +1,9 @@
-import { get_homedir, print, read_file_to_string, split } from builtins;
-import { first, len } from lists;
+import { get_homedir, print, read_file_to_string } from builtins;
+import { Match, played_matches } from "./matches.aipl";
+import { first, map } from lists;
+import { Column, tabulate } from tabulate;
 
-# Reads an Arena `Player.log` and says how many lines it has. The log is not parsed yet.
+# Lists the matches an Arena `Player.log` records, with the time each was first logged and its id.
 fn main(args: str[]) !prints !read_files !get_homedir -> i64 {
     let some(path) = log_path(args) else {
         print("usage: mtga_log [Player.log]");
@@ -9,7 +11,12 @@ fn main(args: str[]) !prints !read_files !get_homedir -> i64 {
     };
     match (read_file_to_string(path)) {
         ok(text) => {
-            print(`{text.split("\n").len()} lines`);
+            print(
+                text
+                    .played_matches()
+                    .map(|Match { time, id }| [time, id])
+                    .tabulate([Column { header: "Started" }, Column { header: "Match id" }]),
+            );
             0
         },
         err(e) => {
