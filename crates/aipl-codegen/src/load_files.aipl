@@ -116,6 +116,7 @@ import {
     last,
     len,
     map,
+    map_with_key,
     oxford_join,
     partition_arms,
     push,
@@ -1220,11 +1221,11 @@ fn viewed(
     }
 
     if (problems.is_nonempty()) { return err(problems); };
-    mut bindings: Binding[] = [];
-    for (let name, target : view) {
-        set bindings.push(Binding { name, target });
-    }
-    ok(LoadedFile { ..self, view: bindings, import_sites: sites })
+    ok(LoadedFile {
+        ..self,
+        view: view.map_with_key(|name, target| Binding { name, target }),
+        import_sites: sites,
+    })
 }
 
 # `self`, or each operator it uses that its imports do not allow, at its first use: wherever in the

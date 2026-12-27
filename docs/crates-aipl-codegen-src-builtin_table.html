@@ -220,6 +220,11 @@
 
             </li>
 
+            <li id="item-MapWithKey"><code>MapWithKey</code>
+
+
+            </li>
+
             <li id="item-TryMap"><code>TryMap</code>
 
 
@@ -821,6 +826,11 @@
             </li>
 
             <li id="item-FilterOptional"><code>FilterOptional</code>
+
+
+            </li>
+
+            <li id="item-MapWithKeyDict"><code>MapWithKeyDict</code>
 
 
             </li>
@@ -1999,6 +2009,12 @@
     ToStr: BuiltinEntry { import_name: &#34;to_str&#34;, definition: Declared },
     ToStrLen: BuiltinEntry { import_name: &#34;to_str_len&#34;, definition: Declared },
     Map: BuiltinEntry { import_name: &#34;map&#34;, definition: Declared, library: ListsLibrary },
+    MapWithKey: BuiltinEntry {
+        import_name: &#34;map_with_key&#34;,
+        library: ListsLibrary,
+        definition: Written(&#34;builtin_map_with_key.aipl&#34;),
+        source: some(MAP_WITH_KEY_SOURCE),
+    },
     TryMap: BuiltinEntry {
         import_name: &#34;try_map&#34;,
         library: ListsLibrary,
@@ -2559,6 +2575,12 @@
         import_name: &#34;filter_optional&#34;,
         definition: Written(&#34;builtin_filter_optional.aipl&#34;),
         source: some(FILTER_OPTIONAL_SOURCE),
+        library: InternalLibrary,
+    },
+    MapWithKeyDict: BuiltinEntry {
+        import_name: &#34;map_with_key_dict&#34;,
+        definition: Written(&#34;builtin_map_with_key_dict.aipl&#34;),
+        source: some(MAP_WITH_KEY_DICT_SOURCE),
         library: InternalLibrary,
     },
     CollectArmsSet: BuiltinEntry {
@@ -4363,6 +4385,36 @@
             <span class="kind kind-const">let</span>
           </h3>
           <pre class="signature"><code>let FILTER_OPTIONAL_SOURCE: str = &#34;../../aipl-mono/src/builtin_filter_optional.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-MAP_WITH_KEY_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-MAP_WITH_KEY_SOURCE">MAP_WITH_KEY_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let MAP_WITH_KEY_SOURCE: str = &#34;../../aipl-mono/src/builtin_map_with_key.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-MAP_WITH_KEY_DICT_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-MAP_WITH_KEY_DICT_SOURCE">MAP_WITH_KEY_DICT_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let MAP_WITH_KEY_DICT_SOURCE: str = &#34;../../aipl-mono/src/builtin_map_with_key_dict.aipl&#34;</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 

@@ -1,0 +1,30 @@
+# `xs.map_with_key(|index, x| ..)` is `xs.map(..)` for a function that wants the position as well:
+# the results of calling it with each element's index and the element, in order. It is what
+# `for (let index, x : xs) { set out.push(..); }` builds, as `map` is the one-binder form.
+#
+# On a dict the key is the dict's own: `d.map_with_key(|key, value| ..)` calls the function with
+# each entry, in the order the dict iterates, and gives an array. The checker emits
+# `map_with_key_dict` for a dict receiver, so this file is the array's form.
+
+import { equal as ==, wrapping_add as + } from builtins;
+import { is_empty, push } from lists;
+
+# The results of `f` called with the index of each element of `self` and the element.
+pub fn map_with_key<T: any, U: any>(self: T[], f: (u64, T) -> U) -> U[] {
+    mut out: U[] = [];
+    for (let index, x : self) {
+        set out.push(f(index, x));
+    }
+    out
+}.test({
+    assert(["a", "b"].map_with_key(|index, x| `{index}{x}`) == ["0a", "1b"]);
+    assert([10, 20, 30].map_with_key(|index, x| x + index) == [10, 21, 32]);
+    assert([].map_with_key(|index, x: i64| index).is_empty());
+    // Free-call form.
+    assert(map_with_key([5], |index, x| x + index) == [5]);
+    // A named function.
+    fn pair(index: u64, x: u64) -> u64 { x + index }
+    assert([7, 7].map_with_key(pair) == [7, 8]);
+    // The text's characters.
+    assert("ab".map_with_key(|index, c| `{c}{index}`) == ["a0", "b1"]);
+})

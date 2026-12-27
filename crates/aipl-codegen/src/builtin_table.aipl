@@ -79,6 +79,7 @@ pub variant BuiltinTag =
     | ToStr
     | ToStrLen
     | Map
+    | MapWithKey
     | TryMap
     | Filter
     | FilterMap
@@ -200,6 +201,7 @@ pub variant BuiltinTag =
     | FilterSetDescending
     | FilterDict
     | FilterOptional
+    | MapWithKeyDict
     | CollectArmsSet
     | CollectArmsDict
     | CollectArmsOptional
@@ -740,6 +742,10 @@ embed FILTER_DICT_SOURCE: str from "../../aipl-mono/src/builtin_filter_dict.aipl
 
 embed FILTER_OPTIONAL_SOURCE: str from "../../aipl-mono/src/builtin_filter_optional.aipl";
 
+embed MAP_WITH_KEY_SOURCE: str from "../../aipl-mono/src/builtin_map_with_key.aipl";
+
+embed MAP_WITH_KEY_DICT_SOURCE: str from "../../aipl-mono/src/builtin_map_with_key_dict.aipl";
+
 embed COLLECT_ARMS_SET_SOURCE: str from "../../aipl-mono/src/builtin_collect_arms_set.aipl";
 
 embed COLLECT_ARMS_DICT_SOURCE: str from "../../aipl-mono/src/builtin_collect_arms_dict.aipl";
@@ -980,6 +986,12 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
     ToStr: BuiltinEntry { import_name: "to_str", definition: Declared },
     ToStrLen: BuiltinEntry { import_name: "to_str_len", definition: Declared },
     Map: BuiltinEntry { import_name: "map", definition: Declared, library: ListsLibrary },
+    MapWithKey: BuiltinEntry {
+        import_name: "map_with_key",
+        library: ListsLibrary,
+        definition: Written("builtin_map_with_key.aipl"),
+        source: some(MAP_WITH_KEY_SOURCE),
+    },
     TryMap: BuiltinEntry {
         import_name: "try_map",
         library: ListsLibrary,
@@ -1540,6 +1552,12 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         import_name: "filter_optional",
         definition: Written("builtin_filter_optional.aipl"),
         source: some(FILTER_OPTIONAL_SOURCE),
+        library: InternalLibrary,
+    },
+    MapWithKeyDict: BuiltinEntry {
+        import_name: "map_with_key_dict",
+        definition: Written("builtin_map_with_key_dict.aipl"),
+        source: some(MAP_WITH_KEY_DICT_SOURCE),
         library: InternalLibrary,
     },
     CollectArmsSet: BuiltinEntry {

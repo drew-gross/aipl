@@ -51,6 +51,8 @@ import {
     Map,
     MapJoin,
     MapToDict,
+    MapWithKey,
+    MapWithKeyDict,
     Maximum,
     Minimum,
     ReadKey,
@@ -216,6 +218,8 @@ pub fn companions(present: #{BuiltinTag}) -> #{BuiltinTag} {
         (present.has(Filter), FilterSetDescending),
         (present.has(Filter), FilterDict),
         (present.has(Filter), FilterOptional),
+        // And `map_with_key`'s form for a dict, which the checker emits for it.
+        (present.has(MapWithKey), MapWithKeyDict),
         // As `filter`'s forms are, and each calls the `filter` of its receiver.
         (present.has(CollectOk), CollectOkDict),
         (present.has(CollectArms), CollectArmsSet),

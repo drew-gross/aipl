@@ -38,7 +38,17 @@ import {
     wait_until_closed,
 } from "./events.aipl";
 import { close_window, next_event, show_view } from gui;
-import { count_if, drop_first, first, is_empty, len, push, remove_index, starts_with } from lists;
+import {
+    count_if,
+    drop_first,
+    first,
+    is_empty,
+    len,
+    map_with_key,
+    push,
+    remove_index,
+    starts_with,
+} from lists;
 
 # One thing to do.
 struct Todo { text: str, done: bool }
@@ -205,12 +215,13 @@ fn interact() !gui {
     mut open = true;
     while (open) {
         if (changed) {
-            mut rows: Element[] = [];
-            for (let index, todo : todos) {
-                set rows.push(todo.item([mut todos] || {
-                    set todos = todos.remove_index(index);
-                }));
-            }
+            let rows = todos.map_with_key(
+                |index, todo| {
+                    todo.item([mut todos] || {
+                        set todos = todos.remove_index(index);
+                    })
+                },
+            );
             set view = todos.todo_app(rows, add);
             show_view("Todo", view.to_text());
             set changed = false;

@@ -6977,7 +6977,7 @@ impl Pinner<'_> {
         // than the one named.
         let mut emitted = callee.clone();
         let arity = match callee {
-            Callee::Filter => Some(2),
+            Callee::Filter | Callee::MapWithKey => Some(2),
             Callee::CollectArms | Callee::CollectOk => Some(1),
             _ => None,
         };
@@ -7478,6 +7478,18 @@ impl Pinner<'_> {
                 return None;
             }
             return Some((Callee::CollectOkDict, collect_ok_dict_signature(array_form)));
+        }
+        if *callee == Callee::MapWithKey {
+            if !matches!(self.table.shallow(receiver), It::Dict(..)) {
+                return None;
+            }
+            let sig = self
+                .decls
+                .sigs
+                .get(Callee::MapWithKeyDict.name())?
+                .sig
+                .clone();
+            return Some((Callee::MapWithKeyDict, sig));
         }
         if *callee == Callee::CollectArms {
             // The form for each kind of receiver is a builtin of its own, with its own signature.

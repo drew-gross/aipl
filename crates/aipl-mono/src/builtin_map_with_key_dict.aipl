@@ -1,0 +1,21 @@
+import { equal as == } from builtins;
+import { is_empty, push } from lists;
+
+# What `f` makes of each entry of `self`, called with its key and its value, in the order the dict
+# iterates.
+#
+# The form of `map_with_key` for a dict receiver. The checker types a call of `map_with_key` and
+# emits this builtin for it, so no file names it but this one's own tests.
+pub fn map_with_key_dict<K: any, V: any, U: any>(self: #{K: V}, f: (K, V) -> U) -> U[] {
+    // The longhand `push_loop_map_with_key` asks to replace, in the function it asks for.
+    mut out: U[] = []; #[allow]
+
+    for (let key, value : self) {
+        set out.push(f(key, value));
+    }
+    out
+}.test({
+    assert(#{"a": 1, "b": 2}.map_with_key_dict(|key, value| `{key}{value}`) == ["a1", "b2"]);
+    assert(#{1: "x"}.map_with_key_dict(|key, value| value) == ["x"]);
+    assert(#{}.map_with_key_dict(|key: i64, value: i64| key).is_empty());
+})

@@ -1,0 +1,109 @@
+# The `push_loop_map_with_key` lint:
+#
+#     mut out = [];
+#     for (let key, value : xs) {
+#         set out.push(f(key, value));
+#     }
+#
+# — an array seeded empty and filled by a loop that binds a position and an element, or a dict's
+# key and value, and does nothing but push something derived from them. That is
+# `xs.map_with_key(|key, value| f(key, value))`: one expression that says the array *is* what `f`
+# makes of each entry, as `push_loop_pipeline` does for a loop with one binder. See
+# `accumulation.aipl` for how exact the shape is.
+#
+# A loop with a guard is not advised: a `filter` has no key to pass on, so there is no pipeline
+# for it, and the same goes for a loop over a range, which `map_with_key` does not take.
+#
+# What this cannot check is that the loop walks an array, a `str` or a dict, the receivers
+# `map_with_key` has: a `for` also walks a set, where it binds the same two names, and which it
+# is only becomes known two passes later. `#[allow]` is the answer there, as it is for
+# `push_loop_pipeline`.
+#
+# The hit points at the seed.
+
+import { equal as ==, is_case, is_some, logical_or as || } from builtins;
+import { MapWithKey, Push } from "../builtin_table.aipl";
+import { Range } from "../expr.aipl";
+import { Function } from "../item.aipl";
+import { SeededLoop, accumulation, indexed_seeded_loops, pipeline_hit } from "./accumulation.aipl";
+import { LintHit, lint_function_unfilled, shown } from "./lint_hit.aipl";
+import { collect_some, is_empty } from lists;
+
+# A hit for each array the program seeds empty and fills with a loop over keys and values that
+# pushes one value for each.
+pub fn push_loop_map_with_key(Function { body }) -> LintHit[] {
+    body.indexed_seeded_loops()$map_with_key_hit().collect_some()
+}.test({
+    // The loop over a position and an element, and over a dict's keys and values: the same
+    // advice, since the receiver is the file's to know.
+    assert(lint_function_unfilled(
+        "fn f(xs: i64[]) -> i64[] { mut out = []; for (let i, x : xs) { set out.push(x + i); } out }",
+        push_loop_map_with_key,
+    )?.shown() == [
+        `"out" is seeded empty and filled by this loop and nothing else — write "mut out = xs.map_with_key(|i, x| ..);" and drop the loop`,
+    ]);
+    assert(lint_function_unfilled(
+        "fn f(d: #{str: i64}) -> str[] { mut out: str[] = []; for (let k, v : d) { set out.push(`{k}`); } out }",
+        push_loop_map_with_key,
+    )?.shown() == [
+        `"out" is seeded empty and filled by this loop and nothing else — write "mut out = d.map_with_key(|k, v| ..);" and drop the loop`,
+    ]);
+
+    // Not the shape: a loop with one binder (`push_loop_pipeline`'s), a guard, a second
+    // statement, a seed that holds something, a loop over a range, a pushed value that reads
+    // the array being built, and one that propagates with `?`.
+    assert(
+        lint_function_unfilled(
+            "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { set out.push(x); } out }",
+            push_loop_map_with_key,
+        )?.is_empty(),
+    );
+    assert(
+        lint_function_unfilled(
+            "fn f(xs: i64[]) -> i64[] { mut out = []; for (let i, x : xs) { if (i > 0) { set out.push(x); }; } out }",
+            push_loop_map_with_key,
+        )?.is_empty(),
+    );
+    assert(
+        lint_function_unfilled(
+            "fn f(xs: i64[]) -> i64[] { mut out = []; for (let i, x : xs) { g(x); set out.push(i); } out }",
+            push_loop_map_with_key,
+        )?.is_empty(),
+    );
+    assert(
+        lint_function_unfilled(
+            "fn f(xs: i64[]) -> i64[] { mut out = [0]; for (let i, x : xs) { set out.push(i); } out }",
+            push_loop_map_with_key,
+        )?.is_empty(),
+    );
+    assert(
+        lint_function_unfilled(
+            "fn f(n: i64) -> i64[] { mut out = []; for (let i, x : 0..n) { set out.push(i); } out }",
+            push_loop_map_with_key,
+        )?.is_empty(),
+    );
+    assert(
+        lint_function_unfilled(
+            "fn f(xs: i64[]) -> i64[] { mut out = []; for (let i, x : xs) { set out.push(out.len()); } out }",
+            push_loop_map_with_key,
+        )?.is_empty(),
+    );
+    assert(
+        lint_function_unfilled(
+            "fn f(xs: i64[]) -> i64[] { mut out = []; for (let i, x : xs) { set out.push(g(x)?); } out }",
+            push_loop_map_with_key,
+        )?.is_empty(),
+    );
+})
+
+# `self` as the advice for the loop it is, when it pushes one value for each key and value.
+fn map_with_key_hit(self: SeededLoop) -> LintHit? {
+    let some(key) = self.index else { return none; };
+    let guard = self.accumulation(Push)?.guard;
+    if (guard.is_some() || self.iterable.kind.is_case::<Range>()) { return none; };
+    some(self.pipeline_hit(
+        "filled by this loop and nothing else",
+        "",
+        [(MapWithKey, `(|{key}, {self.variable}| ..)`)],
+    ))
+}

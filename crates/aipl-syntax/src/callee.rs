@@ -114,6 +114,8 @@ pub enum Callee {
     /// `v.to_str().len()`; also callable directly.
     ToStrLen,
     Map,
+    /// `map` that also hands the function the key of each element: its index in an array.
+    MapWithKey,
     TryMap,
     Filter,
     FilterMap,
@@ -321,6 +323,8 @@ pub enum Callee {
     FilterSetDescending,
     FilterDict,
     FilterOptional,
+    /// [`Callee::MapWithKey`] over a dict, where the key is the dict's own.
+    MapWithKeyDict,
     /// [`Callee::CollectArms`] over the same receivers.
     CollectArmsSet,
     CollectArmsDict,
@@ -590,6 +594,7 @@ impl Callee {
         Callee::ToStr,
         Callee::ToStrLen,
         Callee::Map,
+        Callee::MapWithKey,
         Callee::TryMap,
         Callee::Filter,
         Callee::FilterMap,
@@ -711,6 +716,7 @@ impl Callee {
         Callee::FilterSetDescending,
         Callee::FilterDict,
         Callee::FilterOptional,
+        Callee::MapWithKeyDict,
         Callee::CollectArmsSet,
         Callee::CollectArmsDict,
         Callee::CollectArmsOptional,
@@ -873,6 +879,7 @@ impl Callee {
             Callee::ToStr => "__builtin_to_str",
             Callee::ToStrLen => "__builtin_to_str_len",
             Callee::Map => "__builtin_map",
+            Callee::MapWithKey => "__builtin_map_with_key",
             Callee::TryMap => "__builtin_try_map",
             Callee::Filter => "__builtin_filter",
             Callee::FilterMap => "__builtin_filter_map",
@@ -996,6 +1003,7 @@ impl Callee {
             Callee::FilterSetDescending => "__builtin_filter_set_descending",
             Callee::FilterDict => "__builtin_filter_dict",
             Callee::FilterOptional => "__builtin_filter_optional",
+            Callee::MapWithKeyDict => "__builtin_map_with_key_dict",
             Callee::CollectArmsSet => "__builtin_collect_arms_set",
             Callee::CollectArmsDict => "__builtin_collect_arms_dict",
             Callee::CollectArmsOptional => "__builtin_collect_arms_optional",

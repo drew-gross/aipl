@@ -1,0 +1,29 @@
+# `map_with_key` calls its function with the key of each entry along with the entry: an array's
+# index, a dict's own key. The receiver picks the form, as it does for `filter`.
+
+import { equal as == } from builtins;
+import { is_empty, map_with_key } from lists;
+
+fn indexed(xs: str[]) -> str[] { xs.map_with_key(|index, x| `{index}{x}`) }.test({
+    assert(indexed(["a", "b"]) == ["0a", "1b"]);
+    assert(indexed([]).is_empty());
+})
+
+fn keyed(entries: #{str: i64}) -> str[] { entries.map_with_key(|key, value| `{key}={value}`) }.test({
+    // The dict's own order, which insertion decides.
+    assert(keyed(#{"b": 2, "a": 1}) == ["b=2", "a=1"]);
+    assert(keyed(#{}).is_empty());
+    // A dict whose keys are not text.
+    assert(#{3: "x", 1: "y"}.map_with_key(|key, value| `{value}{key}`) == ["x3", "y1"]);
+})
+
+fn named(index: u64, x: str) -> str { `{x}@{index}` }
+
+fn by_name(xs: str[]) -> str[] { xs.map_with_key(named) }.test({
+    assert(by_name(["p", "q"]) == ["p@0", "q@1"]);
+})
+
+fn characters(text: str) -> str[] { text.map_with_key(|index, c| `{c}{index}`) }.test({
+    // The characters of a `str`.
+    assert(characters("hi") == ["h0", "i1"]);
+})

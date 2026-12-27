@@ -147,6 +147,7 @@ import {
     join,
     len,
     map,
+    map_with_key,
     push,
     range,
     reverse,
@@ -1014,13 +1015,14 @@ fn bind_fields(
     fields: str[],
     written: WrittenNames,
 ) -> Expr {
-    mut entries: AliasableEntry[] = [];
-    for (let i, name : names) {
-        set entries.push(AliasableEntry {
-            name: SpanStr { text: fields[i].value_or(""), span: 0..0 },
-            alias: some(SpanStr { text: name, span: written.binder_span(name) }),
-        });
-    }
+    let entries = names.map_with_key(
+        |i, name| {
+            AliasableEntry {
+                name: SpanStr { text: fields[i].value_or(""), span: 0..0 },
+                alias: some(SpanStr { text: name, span: written.binder_span(name) }),
+            }
+        },
+    );
     bind_fields_mut(tmp, span, rest, entries, false)
 }
 

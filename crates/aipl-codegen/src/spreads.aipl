@@ -119,6 +119,7 @@ import {
     len,
     map,
     map_to_dict,
+    map_with_key,
     push,
     reject_arms,
     reverse,
@@ -586,10 +587,9 @@ fn destructure_annotation(name: str, ty: SuperType?, structs: #{str: StructField
 # does not depend on what the others made. The order the children are visited in does not matter.
 fn desugared(self: Expr, structs: #{str: StructFields}, at: Position) -> Expr {
     let opened = self.struct_spread_opened(structs, at).value_or(self);
-    mut children: Expr[] = [];
-    for (let index, child : opened.subexprs()) {
-        set children.push(child.desugared(structs, Under(index, at)));
-    }
+    let children = opened
+        .subexprs()
+        .map_with_key(|index, child| { child.desugared(structs, Under(index, at)) });
     let rebuilt = opened.with_subexprs(children);
 
     // The whole kind, for `refine`: in the arms below `rebuilt.kind` is narrowed to the case the
@@ -639,11 +639,7 @@ fn desugared(self: Expr, structs: #{str: StructFields}, at: Position) -> Expr {
 # variant's cases and then their payload slots.
 pub fn spreads_desugared(self: DeclaredItem[]) -> DeclaredItem[] {
     let structs = self.struct_table();
-    mut done: DeclaredItem[] = [];
-    for (let index, item : self) {
-        set done.push(item.item_desugared(structs, Under(index, Root)));
-    }
-    done
+    self.map_with_key(|index, item| item.item_desugared(structs, Under(index, Root)))
 }.test({
     fn written(source: str) -> str[] {
         let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
@@ -719,13 +715,11 @@ fn item_desugared(self: DeclaredItem, structs: #{str: StructFields}, at: Positio
     match (self) {
         LoweredFn(function) => {
             let Params { positional, keywords } = function.sig.params;
-            mut defaulted: Param[] = [];
-            for (let slot, param : keywords) {
-                set defaulted.push(Param {
-                    ..param,
-                    default: param.default$desugared(structs, Under(slot, at)),
-                });
-            }
+            let defaulted = keywords.map_with_key(
+                |slot, param| {
+                    Param { ..param, default: param.default$desugared(structs, Under(slot, at)) }
+                },
+            );
             LoweredFn(Function {
                 ..function,
                 sig: Signature {
@@ -736,27 +730,35 @@ fn item_desugared(self: DeclaredItem, structs: #{str: StructFields}, at: Positio
             })
         },
         Struct(declared) => {
-            mut fields: FieldDecl[] = [];
-            for (let slot, field : declared.fields) {
-                set fields.push(FieldDecl {
-                    ..field,
-                    default: field.default$desugared(structs, Under(slot, at)),
-                });
-            }
+            let fields = declared.fields.map_with_key(
+                |slot, field| {
+                    FieldDecl {
+                        ..field,
+                        default: field.default$desugared(structs, Under(slot, at)),
+                    }
+                },
+            );
             Struct(StructDecl { ..declared, fields })
         },
         Variant(declared) => {
-            mut cases: VariantCase[] = [];
-            for (let index, case : declared.cases) {
-                mut payload: CaseParam[] = [];
-                for (let number, slot : case.payload) {
-                    set payload.push(CaseParam {
-                        ..slot,
-                        default: slot.default$desugared(structs, Under(number, Under(index, at))),
-                    });
-                }
-                set cases.push(VariantCase { ..case, payload });
-            }
+            let cases = declared.cases.map_with_key(
+                |index, case| {
+                    VariantCase {
+                        ..case,
+                        payload: case.payload.map_with_key(
+                            |number, slot| {
+                                CaseParam {
+                                    ..slot,
+                                    default: slot.default$desugared(
+                                        structs,
+                                        Under(number, Under(index, at)),
+                                    ),
+                                }
+                            },
+                        ),
+                    }
+                },
+            );
             Variant(VariantDecl { ..declared, cases })
         },
         Refinement(..) | Const(..) => self,

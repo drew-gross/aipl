@@ -458,6 +458,7 @@ import {
     last,
     len,
     map,
+    map_with_key,
     push,
     range,
     split_at,
@@ -3402,10 +3403,7 @@ fn array_pattern(elems: Pat[], subs: Cst[], rest: bool, span: Span) -> Pat!Parse
         };
         return ok(PatArrayNested(elems));
     };
-    mut elements: PatElement[] = [];
-    for (let i, p : elems) {
-        set elements.push(plain_element(p, sub_span(subs, i, 0..0)));
-    }
+    let elements = elems.map_with_key(|i, p| plain_element(p, sub_span(subs, i, 0..0)));
     if (rest) { return ok(PatArrayRest(elements)); };
     ok(PatArray(elements))
 }

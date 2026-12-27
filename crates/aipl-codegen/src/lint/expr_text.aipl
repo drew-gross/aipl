@@ -105,7 +105,17 @@ import { requote } from "../requote.aipl";
 import { SuperType, set_spelling, type_text } from "../ty.aipl";
 import { lint_function_messages, lint_message } from "./lint_hit.aipl";
 import { slot_shown } from "./places.aipl";
-import { drop_first, ends_with, first, is_empty, join, len, map, push, starts_with } from lists;
+import {
+    drop_first,
+    ends_with,
+    first,
+    is_empty,
+    join,
+    len,
+    map,
+    map_with_key,
+    starts_with,
+} from lists;
 import { has } from sets;
 
 # The operators written before one operand.
@@ -361,11 +371,9 @@ fn texts(self: Expr[]) -> str { self$expr_text().join(sep=", ") }
 
 # The text of an argument list: the positional arguments, then the keyword ones.
 fn arguments_text(self: Expr[], kwargs: #{str: KeywordArgument}) -> str {
-    mut keywords: str[] = [];
-    for (let name, keyword : kwargs) {
-        set keywords.push(keyword.keyword_text(name));
-    }
-    [..self$expr_text(), ..keywords].join(sep=", ")
+    [..self$expr_text(), ..kwargs.map_with_key(|name, keyword| keyword.keyword_text(name))].join(
+        sep=", ",
+    )
 }
 
 # `k=v`, or `k?=v` for the optional a `k?: T` parameter is given as it is.

@@ -63,6 +63,7 @@ import {
     join,
     len,
     map,
+    map_with_key,
     push,
 } from lists;
 import { to_array } from sets;
@@ -981,11 +982,9 @@ fn show_call(
 
 # The text of an argument list: the positional arguments, then the keyword ones.
 fn show_arguments(args: Expr[], kwargs: #{str: KeywordArgument}) -> str {
-    mut keywords: str[] = [];
-    for (let name, keyword : kwargs) {
-        set keywords.push(keyword.show_keyword(name));
-    }
-    [..args$show_expr(), ..keywords].join(sep=", ")
+    [..args$show_expr(), ..kwargs.map_with_key(|name, keyword| keyword.show_keyword(name))].join(
+        sep=", ",
+    )
 }
 
 # `k=v`, or `k?=v` for the optional a `k?: T` parameter is given as it is.
@@ -1412,11 +1411,7 @@ fn with_values(self: #{str: KeywordArgument}, values: Expr[]) -> #{str: KeywordA
 
 # `self` with each arm's body replaced by the child at `first` and after in `children`.
 fn with_bodies(self: MatchArm[], children: Expr[], first: u64) -> MatchArm[] {
-    mut arms: MatchArm[] = [];
-    for (let i, arm : self) {
-        set arms.push(MatchArm { ..arm, body: children[first + i].value_or(arm.body) });
-    }
-    arms
+    self.map_with_key(|i, arm| MatchArm { ..arm, body: children[first + i].value_or(arm.body) })
 }
 
 # `self` with its direct sub-expressions replaced by `children`, which are as many as `subexprs`
@@ -1501,13 +1496,10 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
                 }
                 Lambda(params, kid(0), captures=rebuilt)
             },
-            Construct(name, inits) => {
-                mut rebuilt: FieldInit[] = [];
-                for (let i, init : inits) {
-                    set rebuilt.push(FieldInit { ..init, value: kid(i) });
-                }
-                Construct(name, rebuilt)
-            },
+            Construct(name, inits) => Construct(
+                name,
+                inits.map_with_key(|i, init| FieldInit { ..init, value: kid(i) }),
+            ),
             DictLit(pairs) => DictLit((0..pairs.len()).map(|i| { (kid(i * 2), kid(i * 2 + 1)) })),
             Seq(..) => Seq(kid(0), kid(1)),
             Index(..) => Index(kid(0), kid(1)),

@@ -80,7 +80,18 @@ import {
     group,
     print,
 } from "./doc.aipl";
-import { first, intersperse, is_empty, is_nonempty, last, len, map, push, sort_by } from lists;
+import {
+    first,
+    intersperse,
+    is_empty,
+    is_nonempty,
+    last,
+    len,
+    map,
+    map_with_key,
+    push,
+    sort_by,
+} from lists;
 
 # One child of a node, reduced to what layout needs from it.
 #
@@ -690,14 +701,7 @@ variant FKind = Word
 # write a rule that has one. The carrier productions are never matched against
 # anything; they exist to be linked.
 fn grammar_of(layouts: Layout[], groups: ListStyle[]) -> Grammar<FKind, str> {
-    mut prods: Production<FKind, str>[] = [];
-    for (let i, l : layouts) {
-        set prods.push(prod_of(i, l));
-    }
-    for (let i, st : groups) {
-        set prods.push(group_prod(i, st));
-    }
-    Grammar { prods }
+    prods: [..layouts.map_with_key(prod_of), ..groups.map_with_key(group_prod)],
 }
 
 # A production whose whole purpose is to carry one group style into `groups`.
