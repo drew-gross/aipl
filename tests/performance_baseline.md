@@ -20,10 +20,10 @@ cargo test --test cases -- --ignored refresh_baseline
 | Test | allocations | bytes allocated | peak live bytes | instructions | code bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | crates/aipl-codegen/src/dedent | 11 | 872 | 128 | 17898 | 4820 |
-| crates/aipl-codegen/src/is_binary_operator | 267 | 265480 | 140904 | 2740064 | 202920 |
-| crates/aipl-codegen/src/is_operator_name | 265 | 261784 | 78232 | 2713911 | 205068 |
-| crates/aipl-codegen/src/is_step_or_compound_operator | 267 | 265120 | 72720 | 2700304 | 199524 |
-| crates/aipl-codegen/src/pipeline_benchmarks | 81956 | 11512273 | 1241305 | 73201367 | 2937096 |
+| crates/aipl-codegen/src/is_binary_operator | 271 | 273752 | 142984 | 2825073 | 206004 |
+| crates/aipl-codegen/src/is_operator_name | 269 | 269992 | 79288 | 2798436 | 208152 |
+| crates/aipl-codegen/src/is_step_or_compound_operator | 271 | 273392 | 72624 | 2784637 | 202608 |
+| crates/aipl-codegen/src/pipeline_benchmarks | 81960 | 11520545 | 1242361 | 73286376 | 2940180 |
 | crates/aipl-mono/src/builtin_measure | 0 | 0 | 0 | 86 | 384 |
 | crates/aipl-mono/src/builtin_parse_json | 2711 | 297634 | 23887 | 1865392 | 271176 |
 | crates/aipl-mono/src/builtin_tabulate | 117 | 8021 | 1578 | 23704 | 19588 |

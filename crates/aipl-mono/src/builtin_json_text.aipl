@@ -1,0 +1,14 @@
+import { equal as == } from builtins;
+import { Array, Bool, Json, Null, Number, Object, String } from json;
+
+# `self` as text, if it is a string.
+pub fn text(self: Json) -> str? {
+    match (self) {
+        String(written) => some(written),
+        Null | Bool(..) | Number(..) | Array(..) | Object(..) => none,
+    }
+}.test({
+    assert(String("a").text()? == "a");
+    assert(Number("1").text() == none);
+    assert(Null.text() == none);
+})

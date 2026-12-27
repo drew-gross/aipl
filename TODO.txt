@@ -586,6 +586,7 @@ companion_files.aipl:
   With split_with_predicate, implement this more functionally.
 
 format:
+  comvert ` strings to ``` strings if they are multiline
   AIPL_INJECT_FORMAT_REFUSAL test to verify that check fails when formatting fails
   why is char_set_literal passing check --format? it looks broken to me
   some way to allow really long string literals to wrap

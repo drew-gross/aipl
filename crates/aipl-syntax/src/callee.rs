@@ -249,6 +249,10 @@ pub enum Callee {
     ReadKey,
     /// `parse(text) -> Json!str` of the `json` library — a JSON document as a `Json` tree.
     ParseJson,
+    JsonField,
+    JsonElements,
+    JsonText,
+    JsonUnsigned,
     /// The `cst` module of the parser library, which the `json` library's `parse` is written
     /// from; no program calls it, and only the builtins' own sources import it.
     CstModule,
@@ -698,6 +702,10 @@ impl Callee {
         Callee::CellSet,
         Callee::ReadKey,
         Callee::ParseJson,
+        Callee::JsonField,
+        Callee::JsonElements,
+        Callee::JsonText,
+        Callee::JsonUnsigned,
         Callee::CstModule,
         Callee::EbnfModule,
         Callee::GrammarModule,
@@ -984,6 +992,10 @@ impl Callee {
             Callee::ShimCellSet => "__builtin_shim_cell_set",
             Callee::ReadKey => "__builtin_read_key",
             Callee::ParseJson => "__builtin_parse_json",
+            Callee::JsonField => "__builtin_json_field",
+            Callee::JsonElements => "__builtin_json_elements",
+            Callee::JsonText => "__builtin_json_text",
+            Callee::JsonUnsigned => "__builtin_json_unsigned",
             Callee::CstModule => "__builtin_cst_module",
             Callee::EbnfModule => "__builtin_ebnf_module",
             Callee::GrammarModule => "__builtin_grammar_module",

@@ -23,8 +23,6 @@ import {
     wrapping_mul as *,
 } from builtins;
 import {
-    elements,
-    field,
     integer_field,
     list_field,
     optional_text_field,
@@ -32,7 +30,7 @@ import {
     text_field,
     unsigned_field,
 } from "./json.aipl";
-import { Json, parse } from json;
+import { Json, elements, field, parse } from json;
 import { collect_some, extend, filter, first, is_empty, map, push, to_dict, try_map } from lists;
 import { has, to_set } from sets;
 

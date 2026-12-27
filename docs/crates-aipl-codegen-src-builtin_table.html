@@ -715,6 +715,26 @@
 
             </li>
 
+            <li id="item-JsonField"><code>JsonField</code>
+
+
+            </li>
+
+            <li id="item-JsonElements"><code>JsonElements</code>
+
+
+            </li>
+
+            <li id="item-JsonText"><code>JsonText</code>
+
+
+            </li>
+
+            <li id="item-JsonUnsigned"><code>JsonUnsigned</code>
+
+
+            </li>
+
             <li id="item-CstModule"><code>CstModule</code>
 
 
@@ -2440,6 +2460,30 @@
         exports: [&#34;Json&#34;, &#34;Member&#34;, &#34;Null&#34;, &#34;Bool&#34;, &#34;Number&#34;, &#34;String&#34;, &#34;Array&#34;, &#34;Object&#34;],
         library: JsonLibrary,
     },
+    JsonField: BuiltinEntry {
+        import_name: &#34;field&#34;,
+        definition: Written(&#34;builtin_json_field.aipl&#34;),
+        source: some(JSON_FIELD_SOURCE),
+        library: JsonLibrary,
+    },
+    JsonElements: BuiltinEntry {
+        import_name: &#34;elements&#34;,
+        definition: Written(&#34;builtin_json_elements.aipl&#34;),
+        source: some(JSON_ELEMENTS_SOURCE),
+        library: JsonLibrary,
+    },
+    JsonText: BuiltinEntry {
+        import_name: &#34;text&#34;,
+        definition: Written(&#34;builtin_json_text.aipl&#34;),
+        source: some(JSON_TEXT_SOURCE),
+        library: JsonLibrary,
+    },
+    JsonUnsigned: BuiltinEntry {
+        import_name: &#34;unsigned&#34;,
+        definition: Written(&#34;builtin_json_unsigned.aipl&#34;),
+        source: some(JSON_UNSIGNED_SOURCE),
+        library: JsonLibrary,
+    },
     CstModule: BuiltinEntry {
         import_name: &#34;cst_module&#34;,
         definition: Written(&#34;builtin_cst.aipl&#34;),
@@ -4146,6 +4190,66 @@
             <span class="kind kind-const">let</span>
           </h3>
           <pre class="signature"><code>let PARSE_JSON_SOURCE: str = &#34;../../aipl-mono/src/builtin_parse_json.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-JSON_FIELD_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-JSON_FIELD_SOURCE">JSON_FIELD_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let JSON_FIELD_SOURCE: str = &#34;../../aipl-mono/src/builtin_json_field.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-JSON_ELEMENTS_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-JSON_ELEMENTS_SOURCE">JSON_ELEMENTS_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let JSON_ELEMENTS_SOURCE: str = &#34;../../aipl-mono/src/builtin_json_elements.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-JSON_TEXT_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-JSON_TEXT_SOURCE">JSON_TEXT_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let JSON_TEXT_SOURCE: str = &#34;../../aipl-mono/src/builtin_json_text.aipl&#34;</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-JSON_UNSIGNED_SOURCE">
+          <h3>
+            <a class="anchor" href="#item-JSON_UNSIGNED_SOURCE">JSON_UNSIGNED_SOURCE</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let JSON_UNSIGNED_SOURCE: str = &#34;../../aipl-mono/src/builtin_json_unsigned.aipl&#34;</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 

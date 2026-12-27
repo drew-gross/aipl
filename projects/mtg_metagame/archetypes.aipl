@@ -13,9 +13,9 @@ import {
     value_or,
     value_or_err,
 } from builtins;
-import { field, keys, list_field, optional_text_field, scalar_text, text_field } from "./json.aipl";
+import { keys, list_field, optional_text_field, scalar_text, text_field } from "./json.aipl";
 import { Card, Deck } from "./metagame.aipl";
-import { Json, parse } from json;
+import { Json, field, parse } from json;
 import { all, any, filter, is_empty, is_nonempty, join, map, push, try_map } from lists;
 import { has, to_array, to_set, union } from sets;
 

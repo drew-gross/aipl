@@ -178,6 +178,10 @@ pub variant BuiltinTag =
     | CellSet
     | ReadKey
     | ParseJson
+    | JsonField
+    | JsonElements
+    | JsonText
+    | JsonUnsigned
     | CstModule
     | EbnfModule
     | GrammarModule
@@ -594,6 +598,9 @@ pub fn builtin_imported(library: str, name: str) -> BuiltinTag? {
     assert(builtin_imported("lists", "union") == none);
     assert(builtin_imported("sets", "union")? == Union);
     assert(builtin_imported("json", "parse")? == ParseJson);
+    assert(builtin_imported("json", "field")? == JsonField);
+    assert(builtin_imported("json", "unsigned")? == JsonUnsigned);
+    assert(builtin_imported("builtins", "field") == none);
     assert(builtin_imported("sets", "len") == none);
     assert(builtin_imported("builtins", "__builtin_len") == none);
 })
@@ -709,6 +716,14 @@ embed OPT_FOLD_SOURCE: str from "../../aipl-mono/src/builtin_opt_fold.aipl";
 embed PAD_SOURCE: str from "../../aipl-mono/src/builtin_pad.aipl";
 
 embed PARSE_JSON_SOURCE: str from "../../aipl-mono/src/builtin_parse_json.aipl";
+
+embed JSON_FIELD_SOURCE: str from "../../aipl-mono/src/builtin_json_field.aipl";
+
+embed JSON_ELEMENTS_SOURCE: str from "../../aipl-mono/src/builtin_json_elements.aipl";
+
+embed JSON_TEXT_SOURCE: str from "../../aipl-mono/src/builtin_json_text.aipl";
+
+embed JSON_UNSIGNED_SOURCE: str from "../../aipl-mono/src/builtin_json_unsigned.aipl";
 
 embed OXFORD_JOIN_SOURCE: str from "../../aipl-mono/src/builtin_oxford_join.aipl";
 
@@ -1409,6 +1424,30 @@ pub let BUILTINS: #@{BuiltinTag: BuiltinEntry} = #@{
         definition: Written("builtin_parse_json.aipl"),
         source: some(PARSE_JSON_SOURCE),
         exports: ["Json", "Member", "Null", "Bool", "Number", "String", "Array", "Object"],
+        library: JsonLibrary,
+    },
+    JsonField: BuiltinEntry {
+        import_name: "field",
+        definition: Written("builtin_json_field.aipl"),
+        source: some(JSON_FIELD_SOURCE),
+        library: JsonLibrary,
+    },
+    JsonElements: BuiltinEntry {
+        import_name: "elements",
+        definition: Written("builtin_json_elements.aipl"),
+        source: some(JSON_ELEMENTS_SOURCE),
+        library: JsonLibrary,
+    },
+    JsonText: BuiltinEntry {
+        import_name: "text",
+        definition: Written("builtin_json_text.aipl"),
+        source: some(JSON_TEXT_SOURCE),
+        library: JsonLibrary,
+    },
+    JsonUnsigned: BuiltinEntry {
+        import_name: "unsigned",
+        definition: Written("builtin_json_unsigned.aipl"),
+        source: some(JSON_UNSIGNED_SOURCE),
         library: JsonLibrary,
     },
     CstModule: BuiltinEntry {

@@ -1,0 +1,18 @@
+import { equal as ==, int_parse, narrow } from builtins;
+import { Array, Bool, Json, Null, Number, Object, String } from json;
+
+# `self` as a non-negative whole number, if it is a number written as one.
+pub fn unsigned(self: Json) -> u64? {
+    match (self) {
+        Number(written) => {
+            let whole: u64? = written.int_parse()?.narrow();
+            whole
+        },
+        Null | Bool(..) | String(..) | Array(..) | Object(..) => none,
+    }
+}.test({
+    assert(Number("7").unsigned()? == 7);
+    assert(Number("-7").unsigned() == none);
+    assert(Number("1.5").unsigned() == none);
+    assert(String("7").unsigned() == none);
+})

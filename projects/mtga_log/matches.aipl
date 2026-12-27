@@ -12,8 +12,7 @@ import {
     split,
     value_or,
 } from builtins;
-import { elements, field, text, unsigned } from "./json_fields.aipl";
-import { Json, parse } from json;
+import { Json, elements, field, parse, text, unsigned } from json;
 import {
     collect_some,
     distinct,

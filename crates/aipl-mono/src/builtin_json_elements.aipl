@@ -1,0 +1,14 @@
+import { equal as == } from builtins;
+import { Array, Bool, Json, Null, Number, Object, String } from json;
+
+# The elements of `self`, if it is a list.
+pub fn elements(self: Json) -> Json[]? {
+    match (self) {
+        Array(items) => some(items),
+        Null | Bool(..) | Number(..) | String(..) | Object(..) => none,
+    }
+}.test({
+    assert(Array([Null]).elements()? == [Null]);
+    assert(Null.elements() == none);
+    assert(Object([]).elements() == none);
+})
