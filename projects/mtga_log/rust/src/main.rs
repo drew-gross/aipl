@@ -396,6 +396,203 @@ fn merged(entries: Vec<&Match>, openings: Vec<Opening>) -> Option<Match> {
     })
 }
 
+// ---- history.aipl ----
+
+fn all_matches(logs: &[String]) -> Vec<Match> {
+    let mut found: Vec<Match> =
+        logs.iter()
+            .map(|log| played_matches(log))
+            .fold(vec![], |mut all, played| {
+                all.extend(played);
+                all
+            });
+    found.sort_by(|a, b| {
+        time_key(&a.time)
+            .unwrap_or(0)
+            .cmp(&time_key(&b.time).unwrap_or(0))
+    });
+    let ids: Vec<String> = found.iter().map(|each| each.id.clone()).collect();
+    let mut seen = HashSet::new();
+    ids.into_iter()
+        .filter(|id| seen.insert(id.clone()))
+        .filter_map(|id| combined(found.iter().filter(|each| each.id == id).collect()))
+        .collect()
+}
+
+fn combined(copies: Vec<&Match>) -> Option<Match> {
+    let first = copies.first()?;
+    let mut hands: Vec<Vec<Opening>> = copies.iter().map(|copy| copy.openings.clone()).collect();
+    hands.sort_by(|a, b| b.len().cmp(&a.len()));
+    Some(Match {
+        opponent: copies
+            .iter()
+            .filter_map(|copy| copy.opponent.clone())
+            .next(),
+        games: copies
+            .iter()
+            .map(|copy| &copy.games)
+            .find(|games| !games.is_empty())
+            .cloned()
+            .unwrap_or_default(),
+        result: copies.iter().filter_map(|copy| copy.result).next(),
+        openings: hands.first().cloned().unwrap_or_default(),
+        ..(*first).clone()
+    })
+}
+
+fn read_logs(paths: &[String]) -> Vec<String> {
+    let mut logs: Vec<String> = vec![];
+    for path in paths {
+        if let Ok(text) = std::fs::read_to_string(path) {
+            logs.push(text);
+        }
+    }
+    logs
+}
+
+fn time_key(time: &str) -> Option<i64> {
+    let parts: Vec<&str> = time.split(' ').collect();
+    let date: Vec<&str> = parts.get(0)?.split('/').collect();
+    let clock: Vec<&str> = parts.get(1)?.split(':').collect();
+    let afternoon = *parts.get(2)? == "PM";
+    let hour = clock.get(0)?.parse::<i64>().ok()? % 12 + if afternoon { 12 } else { 0 };
+    Some(
+        [
+            date.get(2)?.parse::<i64>().ok()?,
+            date.get(0)?.parse::<i64>().ok()?,
+            date.get(1)?.parse::<i64>().ok()?,
+            hour,
+            clock.get(1)?.parse::<i64>().ok()?,
+            clock.get(2)?.parse::<i64>().ok()?,
+        ]
+        .iter()
+        .fold(0, |key, part| key * 100 + part),
+    )
+}
+
+// ---- backups.aipl ----
+
+enum Backup {
+    Created(String),
+    Updated(String),
+    Current(String),
+    Missing,
+    Failed(String),
+}
+
+fn back_up(source: &str, directory: &str) -> Backup {
+    match std::fs::read_to_string(source) {
+        Err(_) => Backup::Missing,
+        Ok(text) => match session_start(&text) {
+            None => Backup::Failed(format!(
+                "{} has no entry to give its session a name",
+                source
+            )),
+            Some(start) => {
+                let target = format!("{}/{}", directory, backup_name(&start));
+                match std::fs::read_to_string(&target) {
+                    Ok(copy) => {
+                        if copy.len() >= text.len() {
+                            Backup::Current(target)
+                        } else {
+                            saved(&text, &target, directory, true)
+                        }
+                    }
+                    Err(_) => saved(&text, &target, directory, false),
+                }
+            }
+        },
+    }
+}
+
+fn saved(text: &str, target: &str, directory: &str, replaced: bool) -> Backup {
+    match Command::new("mkdir").args(["-p", directory]).output() {
+        Err(e) => Backup::Failed(format!("cannot make {}: {}", directory, e)),
+        Ok(output) => {
+            if !output.status.success() {
+                Backup::Failed(format!(
+                    "cannot make {}: {}",
+                    directory,
+                    String::from_utf8_lossy(&output.stderr)
+                ))
+            } else {
+                match std::fs::write(target, text) {
+                    Err(e) => Backup::Failed(format!("cannot write {}: {}", target, e)),
+                    Ok(()) => {
+                        if replaced {
+                            Backup::Updated(target.to_string())
+                        } else {
+                            Backup::Created(target.to_string())
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn session_start(text: &str) -> Option<String> {
+    text.split('\n').find_map(started)
+}
+
+fn started(line: &str) -> Option<String> {
+    if !line.starts_with(HEADER_START) {
+        return None;
+    }
+    let time = line[HEADER_START.len()..].split(": ").next()?;
+    if is_time(time) {
+        Some(time.to_string())
+    } else {
+        None
+    }
+}
+
+fn is_time(time: &str) -> bool {
+    let parts: Vec<&str> = time.split(' ').collect();
+    parts.len() == 3
+        && parts[0].split('/').count() == 3
+        && parts[1].split(':').count() == 3
+        && (parts[2] == "AM" || parts[2] == "PM")
+}
+
+fn backup_name(start: &str) -> String {
+    format!(
+        "Player {}.log",
+        start
+            .split('/')
+            .collect::<Vec<_>>()
+            .join("-")
+            .split(':')
+            .collect::<Vec<_>>()
+            .join("-")
+    )
+}
+
+fn back_up_logs(home: &str) {
+    for name in ["Player.log", "Player-prev.log"] {
+        match back_up(
+            &format!("{}/{}", log_directory(home), name),
+            &backup_directory(home),
+        ) {
+            Backup::Created(path) => println!("mtga_log: backed up {} as {}", name, path),
+            Backup::Failed(reason) => println!("mtga_log: not backed up: {}", reason),
+            Backup::Updated(_) | Backup::Current(_) | Backup::Missing => {}
+        }
+    }
+}
+
+fn log_directory(home: &str) -> String {
+    format!("{}/Library/Logs/Wizards Of The Coast/MTGA", home)
+}
+
+fn backup_directory(home: &str) -> String {
+    format!("{}/Library/Application Support/mtga_log/logs", home)
+}
+
+fn backed_up_logs(home: &str) -> Vec<String> {
+    list_files(&backup_directory(home)).unwrap_or_default()
+}
+
 // ---- cards.aipl ----
 
 const QUERY: &str = "
@@ -584,19 +781,28 @@ fn opening_hands(matches: &[Match], names: &HashMap<u64, String>) -> String {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let home = std::env::var("HOME").unwrap_or_default();
-    let path = args.first().cloned().unwrap_or(format!(
-        "{}/Library/Logs/Wizards Of The Coast/MTGA/Player.log",
-        home
-    ));
+    let path = args
+        .first()
+        .cloned()
+        .unwrap_or(format!("{}/Player.log", log_directory(&home)));
     let mut timings: Vec<(&str, u128)> = vec![];
     let clock = Instant::now();
     let lap = |name: &'static str, timings: &mut Vec<(&str, u128)>| {
         timings.push((name, clock.elapsed().as_nanos()));
     };
 
+    back_up_logs(&home);
+    lap("backup", &mut timings);
     let text = std::fs::read_to_string(&path).unwrap();
+    let mut logs = vec![text];
+    logs.extend(read_logs(&backed_up_logs(&home)));
+    let mut seen = HashSet::new();
+    let logs: Vec<String> = logs
+        .into_iter()
+        .filter(|log| seen.insert(log.clone()))
+        .collect();
     lap("read", &mut timings);
-    let played = played_matches(&text);
+    let played = all_matches(&logs);
     lap("matches", &mut timings);
 
     let directories = vec![
