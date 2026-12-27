@@ -1,4 +1,4 @@
-import { equal as ==, get_homedir, print, read_file_to_string, value_or } from builtins;
+import { equal as ==, get_homedir, print, read_file_to_string, to_str, value_or } from builtins;
 import { Drew, Lost, Match, Outcome, Won, played_matches } from "./matches.aipl";
 import { first, join, map } from lists;
 import { Column, tabulate } from tabulate;
@@ -19,6 +19,7 @@ fn main(args: str[]) !prints !read_files !get_homedir -> i64 {
                     .tabulate([
                         Column { header: "Started" },
                         Column { header: "Opponent" },
+                        Column { header: "Hands" },
                         Column { header: "Games" },
                         Column { header: "Result" },
                         Column { header: "Match id" },
@@ -34,8 +35,15 @@ fn main(args: str[]) !prints !read_files !get_homedir -> i64 {
 }
 
 # One match as a row of the table.
-fn row(Match { time, opponent, games, result, id }) -> str[] {
-    [time, opponent.value_or(""), games$letter().join(), result.shown(), id]
+fn row(Match { time, opponent, games, result, hand_sizes, id }) -> str[] {
+    [
+        time,
+        opponent.value_or(""),
+        hand_sizes$to_str().join(sep=" "),
+        games$letter().join(),
+        result.shown(),
+        id,
+    ]
 }.test({
     assert(row(Match {
         id: "m",
@@ -43,15 +51,17 @@ fn row(Match { time, opponent, games, result, id }) -> str[] {
         opponent: some("Bob"),
         games: [Won, Lost, Won],
         result: some(Won),
-    }) == ["t", "Bob", "WLW", "Won", "m"]);
+        hand_sizes: [7, 6, 7],
+    }) == ["t", "Bob", "7 6 7", "WLW", "Won", "m"]);
     // A match still going has no games or result to show.
-    assert(row(Match { id: "m", time: "t", opponent: none, games: [], result: none }) == [
-        "t",
-        "",
-        "",
-        "",
-        "m",
-    ]);
+    assert(row(Match {
+        id: "m",
+        time: "t",
+        opponent: none,
+        games: [],
+        result: none,
+        hand_sizes: [],
+    }) == ["t", "", "", "", "", "m"]);
 })
 
 # The letter a game is shown as: W, L or D.

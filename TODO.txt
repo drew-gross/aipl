@@ -27,6 +27,8 @@ projects:
     accept paths, don't do munging
     archetypes_of does some weird stuff with sets (why convert to array when caller converts back to set?)
     scrapers
+  mtga_analyzer:
+    log opening hands
   curl:
 
 floats:
@@ -624,6 +626,7 @@ grammar:
   can `semicolon` 2nd arm be a plain refuse as long it's only used in last position in a OneOf? Maybe an Expect() can be an implicit Refuse for situations like this?
 
 utilities:
+  distinct_by() that takes a predicate (or regular distinct can take an optinal predicate)
   fn duplicates() should return a set that defaults to insertion order (once we have insertion order) but is user-specified
   oxford_join with "or" final sep
   drop_prefix (and suffix) (with lint) that takes off the prefix/suffix if present, and returns self if not

@@ -2,10 +2,13 @@
 
 import {
     equal as ==,
+    int_parse,
     lines,
     logical_not as !,
     logical_or as ||,
+    narrow,
     not_equal as !=,
+    saturating_sub as -,
     split,
     value_or,
 } from builtins;
@@ -22,6 +25,7 @@ import {
     join,
     len,
     map,
+    push,
     starts_with,
     tuple_windows,
 } from lists;
@@ -30,10 +34,22 @@ pub variant Outcome = Won | Lost | Drew
 
 # What a match records. `opponent` is `none` until the log names the other player, and `games` (the
 # outcome of each game, in the order played) and `result` (of the match as a whole) are empty and
-# `none` until the match has ended.
-pub struct Match { id: str, time: str, opponent: str?, games: Outcome[], result: Outcome? }
+# `none` until the match has ended. `hand_sizes` is the size of the hand kept in each game, in the
+# order played, as far as the log has got.
+pub struct Match {
+    id: str,
+    time: str,
+    opponent: str?,
+    games: Outcome[],
+    result: Outcome?,
+    hand_sizes: u64[],
+}
 
 struct Header { time: str, viewer: str }
+
+# A mulligan decision: how many times the hand had been mulliganed when it was offered, in the match
+# whose entry came last before it.
+struct Mulligan { id: str, count: u64 }
 
 struct Player { user_id: str, name: str, team: u64 }
 
@@ -48,12 +64,28 @@ let TO_VIEWER: str = "Match to ";
 # Each match once, in the order the log first mentions it, with the time of that first entry. A
 # match's entries are one when it starts and one when it ends, and what one lacks another has.
 pub fn played_matches(self: str) -> Match[] {
-    let entries = self
-        .lines()
-        .tuple_windows()
-        .map(|(line, next)| { next.entry(line.room_event_header()?) })
-        .collect_some();
-    entries$id.distinct().map(|id| entries.filter(|entry| entry.id == id).merged()).collect_some()
+    mut entries: Match[] = [];
+    mut mulligans: Mulligan[] = [];
+    mut current = "";
+    for (let (line, next) : self.lines().tuple_windows()) {
+        if (let some(header) = line.room_event_header()) {
+            if (let some(entry) = next.entry(header)) {
+                set current = entry.id;
+                set entries.push(entry);
+            };
+        } else if (let some(count) = next.mulligan_count()) {
+            set mulligans.push(Mulligan { id: current, count });
+        };
+    }
+    entries
+        $id
+        .distinct()
+        .map(|id| {
+            entries
+                .filter(|entry| entry.id == id)
+                .merged(mulligans.filter(|mulligan| mulligan.id == id)$count.hand_sizes())
+        })
+        .collect_some()
 }.test({
     assert(sample_log("ABC123").played_matches() == [
         Match {
@@ -62,6 +94,7 @@ pub fn played_matches(self: str) -> Match[] {
             opponent: some("Bob"),
             games: [Won, Lost, Won],
             result: some(Won),
+            hand_sizes: [7, 6, 7],
         },
         Match {
             id: "match-2",
@@ -69,6 +102,7 @@ pub fn played_matches(self: str) -> Match[] {
             opponent: some("Bob"),
             games: [Lost, Lost],
             result: some(Lost),
+            hand_sizes: [5, 7],
         },
         Match {
             id: "match-3",
@@ -76,6 +110,7 @@ pub fn played_matches(self: str) -> Match[] {
             opponent: some("Bob"),
             games: [Drew],
             result: some(Drew),
+            hand_sizes: [],
         },
     ]);
     assert("".played_matches().is_empty());
@@ -85,6 +120,7 @@ pub fn played_matches(self: str) -> Match[] {
     assert(from_bob$opponent == [some("Alice"), some("Alice"), some("Alice")]);
     assert(from_bob$result == [some(Lost), some(Won), some(Drew)]);
     assert(from_bob$games == [[Lost, Won, Lost], [Won, Won], [Drew]]);
+    assert(from_bob$hand_sizes == [[7, 6, 7], [5, 7], []]);
 })
 
 # The entry's header, if the line is a room event's: the time it was logged and the player it is
@@ -125,6 +161,7 @@ fn entry(self: str, Header { time, viewer }) -> Match? {
         opponent: players.find_if(|player| player.user_id != viewer)$name,
         games: finished$games.value_or([]),
         result: finished$result,
+        hand_sizes: [],
     })
 }
 
@@ -157,16 +194,48 @@ fn scope(self: Json) -> str? { self.field("scope")?.text() }
 fn winner(self: Json) -> u64? { self.field("winningTeamId")?.unsigned() }
 
 # The one match that `self`, all the entries of one match, add up to: its first entry's time, and
-# the first opponent and the first result any of them names.
-fn merged(self: Match[]) -> Match? {
+# the first opponent and the first result any of them names, with the `hand_sizes` its mulligans
+# gave.
+fn merged(self: Match[], hand_sizes: u64[]) -> Match? {
     let first = self.first()?;
     some(Match {
         ..first,
         opponent: self$opponent.collect_some().first(),
         games: self$games.find_if(is_nonempty).value_or([]),
         result: self$result.collect_some().first(),
+        hand_sizes,
     })
 }
+
+# How many times the hand had been mulliganed when the payload line `self` offered it, if it offers
+# a hand: the first offer of a game has no count, and each mulligan adds one.
+fn mulligan_count(self: str) -> u64? {
+    let request = self.split(`"mulliganReq"`)[1]?;
+    some(request.counted().value_or(0))
+}.test({
+    assert(request("").mulligan_count()? == 0);
+    assert(request(`, "mulliganCount": 2`).mulligan_count()? == 2);
+    assert(request(`, "mulliganCount": 12`).mulligan_count()? == 12);
+    assert("""{ "mulliganType": "MulliganType_London" }""".mulligan_count() == none);
+})
+
+fn counted(self: str) -> u64? {
+    let rest = self.split(`"mulliganCount": `)[1]?;
+    let whole: u64? = rest.split(" ")[0]?.int_parse()?.narrow();
+    whole
+}
+
+# The size of the hand kept in each game, from the mulligan counts of its offers in order: a
+# game's last offer is the one kept, and a hand of seven is cut by one for each mulligan before it.
+fn hand_sizes(self: u64[]) -> u64[] {
+    [..self, 0].tuple_windows().filter(|(_, next)| next == 0).map(|(count, _)| 7 - count)
+}.test({
+    assert([0, 0, 1, 0].hand_sizes() == [7, 6, 7]);
+    assert([0, 1, 2, 0].hand_sizes() == [5, 7]);
+    assert([0, 1, 2].hand_sizes() == [5]);
+    assert([0].hand_sizes() == [7]);
+    assert([].hand_sizes().is_empty());
+})
 
 # A log of three matches, as the client of `viewer` wrote it: match 1 won by Alice, match 2 won by
 # Bob, match 3 drawn, with a start and an end entry each (match 3 only an end), noise between them,
@@ -175,18 +244,40 @@ fn sample_log(viewer: str) -> str {
     let header = `[UnityCrossThreadLogger]1/2/2026 9:47:21 PM: Match to {viewer}: MatchGameRoomStateChangedEvent`;
     `{header}
 {room("match-1", "Playing", "")}
+{mulligan_offer(viewer, 0)}
+{mulligan_offer(viewer, 0)}
+{mulligan_offer(viewer, 1)}
+{mulligan_offer(viewer, 0)}
 [UnityCrossThreadLogger]1/2/2026 9:48:00 PM: Match to {viewer}: GreToClientEvent
 \{ "matchId": "ignored" \}
 [UnityCrossThreadLogger]1/2/2026 10:13:40 PM: Match to {viewer}: MatchGameRoomStateChangedEvent
 {room("match-1", "MatchCompleted", final_result([1, 2, 1], 1))}
 [UnityCrossThreadLogger]1/3/2026 8:00:00 AM: Match to {viewer}: MatchGameRoomStateChangedEvent
 {room("match-2", "Playing", "")}
+{mulligan_offer(viewer, 0)}
+{mulligan_offer(viewer, 1)}
+{mulligan_offer(viewer, 2)}
+{mulligan_offer(viewer, 0)}
 [UnityCrossThreadLogger]1/3/2026 8:05:00 AM: Match to {viewer}: MatchGameRoomStateChangedEvent
 {room("match-2", "MatchCompleted", final_result([2, 2], 2))}
 [UnityCrossThreadLogger]1/3/2026 9:00:00 AM: Match to {viewer}: MatchGameRoomStateChangedEvent
 {room("match-3", "MatchCompleted", final_result([0], 0))}
 [UnityCrossThreadLogger]1/3/2026 9:30:00 AM: Match to {viewer}: MatchGameRoomStateChangedEvent
 `
+}
+
+# An offer of a hand to `viewer`, as the log writes it: the header line, then the payload line,
+# which names the mulligan count unless it is the first offer of a game.
+fn mulligan_offer(viewer: str, count: u64) -> str {
+    `[UnityCrossThreadLogger]1/2/2026 9:50:00 PM: Match to {viewer}: GreToClientEvent
+{request(if (count == 0) { "" } else { `, "mulliganCount": {count}` })}`
+}
+
+# The payload line of an offer of a hand, with `counted` as the rest of its `mulliganReq`. A real
+# line is a whole state message, so a player's own `mulliganCount` comes before the request here
+# too.
+fn request(counted: str) -> str {
+    `\{ "greToClientEvent": \{ "greToClientMessages": [ \{ "type": "GREMessageType_GameStateMessage", "players": [ \{ "mulliganCount": 1 \} ] \}, \{ "type": "GREMessageType_MulliganReq", "mulliganReq": \{ "mulliganType": "MulliganType_London"{counted} \} \} ] \} \}`
 }
 
 # A room event's payload line for tests: `match_id`'s room in `state`, Alice (team 1) against
