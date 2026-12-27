@@ -1,9 +1,10 @@
-import { get_homedir, print, read_file_to_string } from builtins;
-import { Match, played_matches } from "./matches.aipl";
+import { get_homedir, print, read_file_to_string, value_or } from builtins;
+import { Drew, Lost, Match, Outcome, Won, played_matches } from "./matches.aipl";
 import { first, map } from lists;
 import { Column, tabulate } from tabulate;
 
-# Lists the matches an Arena `Player.log` records, with the time each was first logged and its id.
+# Lists the matches an Arena `Player.log` records: when each was first logged, against whom, how it
+# ended (blank while it has not), and its id.
 fn main(args: str[]) !prints !read_files !get_homedir -> i64 {
     let some(path) = log_path(args) else {
         print("usage: mtga_log [Player.log]");
@@ -14,8 +15,13 @@ fn main(args: str[]) !prints !read_files !get_homedir -> i64 {
             print(
                 text
                     .played_matches()
-                    .map(|Match { time, id }| [time, id])
-                    .tabulate([Column { header: "Started" }, Column { header: "Match id" }]),
+                    .map(row)
+                    .tabulate([
+                        Column { header: "Started" },
+                        Column { header: "Opponent" },
+                        Column { header: "Result" },
+                        Column { header: "Match id" },
+                    ]),
             );
             0
         },
@@ -23,6 +29,21 @@ fn main(args: str[]) !prints !read_files !get_homedir -> i64 {
             print(`mtga_log: {path}: {e}`);
             1
         },
+    }
+}
+
+# One match as a row of the table.
+fn row(Match { time, opponent, result, id }) -> str[] {
+    [time, opponent.value_or(""), result.shown(), id]
+}
+
+# How a match ended, or nothing yet.
+fn shown(self: Outcome?) -> str {
+    match (self) {
+        some(Won) => "Won",
+        some(Lost) => "Lost",
+        some(Drew) => "Drew",
+        none => "",
     }
 }
 

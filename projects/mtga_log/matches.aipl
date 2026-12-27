@@ -7,66 +7,177 @@ import {
     logical_or as ||,
     not_equal as !=,
     split,
+    value_or,
 } from builtins;
-import { contains, is_empty, len, push, starts_with, tuple_windows } from lists;
+import { elements, field, text, unsigned } from "./json_fields.aipl";
+import { Json, parse } from json;
+import {
+    collect_some,
+    distinct,
+    filter,
+    find_if,
+    first,
+    is_empty,
+    len,
+    map,
+    starts_with,
+    tuple_windows,
+} from lists;
 
-pub struct Match { id: str, time: str }
+pub variant Outcome = Won | Lost | Drew
+
+# What a match records. `opponent` and `result` are `none` while the log has not named the other
+# player or the match has not finished.
+pub struct Match { id: str, time: str, opponent: str?, result: Outcome? }
+
+struct Header { time: str, viewer: str }
+
+struct Player { user_id: str, name: str, team: u64 }
 
 let ROOM_EVENT: str = "MatchGameRoomStateChangedEvent";
 
 let HEADER_START: str = "[UnityCrossThreadLogger]";
 
-# Each match once, in the order the log first mentions it, with the time of that first entry.
-# A match's id is on the line after the entry's header, so no JSON is read.
+let TO_VIEWER: str = "Match to ";
+
+# Each match once, in the order the log first mentions it, with the time of that first entry. A
+# match's entries are one when it starts and one when it ends, and what one lacks another has.
 pub fn played_matches(self: str) -> Match[] {
-    mut found: Match[] = [];
-    for (let (line, next) : self.lines().tuple_windows()) {
-        if (let (some(time), some(id)) = (line.room_event_time(), next.match_id())) {
-            if (!found$id.contains(id)) { set found.push(Match { id, time }); };
-        };
-    }
-    found
+    let entries = self
+        .lines()
+        .tuple_windows()
+        .map(|(line, next)| { next.entry(line.room_event_header()?) })
+        .collect_some();
+    entries$id.distinct().map(|id| entries.filter(|entry| entry.id == id).merged()).collect_some()
 }.test({
-    let log = """
-        [UnityCrossThreadLogger]1/2/2026 9:47:21 PM: Match to ABC123: MatchGameRoomStateChangedEvent
-        { "transactionId": "t1", "matchGameRoomStateChangedEvent": { "gameRoomInfo": { "gameRoomConfig": { "matchId": "match-1" } } } }
-        [UnityCrossThreadLogger]1/2/2026 9:48:00 PM: Match to ABC123: GreToClientEvent
-        { "matchId": "ignored" }
-        [UnityCrossThreadLogger]1/2/2026 10:13:40 PM: Match to ABC123: MatchGameRoomStateChangedEvent
-        { "matchGameRoomStateChangedEvent": { "gameRoomInfo": { "gameRoomConfig": { "matchId": "match-1" } } } }
-        [UnityCrossThreadLogger]1/3/2026 8:00:00 AM: Match to ABC123: MatchGameRoomStateChangedEvent
-        { "matchGameRoomStateChangedEvent": { "gameRoomInfo": { "gameRoomConfig": { "matchId": "match-2" } } } }
-        [UnityCrossThreadLogger]1/3/2026 8:05:00 AM: Match to ABC123: MatchGameRoomStateChangedEvent
-    """;
-    assert(log.played_matches() == [
-        Match { id: "match-1", time: "1/2/2026 9:47:21 PM" },
-        Match { id: "match-2", time: "1/3/2026 8:00:00 AM" },
+    assert(sample_log("ABC123").played_matches() == [
+        Match {
+            id: "match-1",
+            time: "1/2/2026 9:47:21 PM",
+            opponent: some("Bob"),
+            result: some(Won),
+        },
+        Match {
+            id: "match-2",
+            time: "1/3/2026 8:00:00 AM",
+            opponent: some("Bob"),
+            result: some(Lost),
+        },
+        Match {
+            id: "match-3",
+            time: "1/3/2026 9:00:00 AM",
+            opponent: some("Bob"),
+            result: some(Drew),
+        },
     ]);
     assert("".played_matches().is_empty());
+
+    // From the other player's side of the same matches, the other player is the opponent.
+    let from_bob = sample_log("DEF456").played_matches();
+    assert(from_bob$opponent == [some("Alice"), some("Alice"), some("Alice")]);
+    assert(from_bob$result == [some(Lost), some(Won), some(Drew)]);
 })
 
-# The time in the header of a room event's entry, else `none`.
-fn room_event_time(self: str) -> str? {
+# The entry's header, if the line is a room event's: the time it was logged and the player it is
+# logged for.
+fn room_event_header(self: str) -> Header? {
     let parts = self.split(": ");
-    if (parts.len() != 3 || parts[2] != some(ROOM_EVENT) || !parts[0]?.starts_with(HEADER_START)) {
+    if (parts.len() != 3 || parts[2] != some(ROOM_EVENT) || !parts[0]?.starts_with(
+        HEADER_START,
+    ) || !parts[1]?.starts_with(TO_VIEWER)) {
         return none;
     };
-    some(parts[0]?[HEADER_START.len()..])
+    some(Header { time: parts[0]?[HEADER_START.len()..], viewer: parts[1]?[TO_VIEWER.len()..] })
 }.test({
+    assert("[UnityCrossThreadLogger]1/2/2026 9:47:21 PM: Match to ABC123: MatchGameRoomStateChangedEvent".room_event_header()? == Header {
+        time: "1/2/2026 9:47:21 PM",
+        viewer: "ABC123",
+    });
     assert(
-        "[UnityCrossThreadLogger]1/2/2026 9:47:21 PM: Match to ABC123: MatchGameRoomStateChangedEvent".room_event_time()? == "1/2/2026 9:47:21 PM",
+        "[UnityCrossThreadLogger]1/2/2026 9:47:21 PM: Match to ABC123: GreToClientEvent".room_event_header() == none,
     );
+    // An entry the client sent is not the room telling it anything.
     assert(
-        "[UnityCrossThreadLogger]1/2/2026 9:47:21 PM: Match to ABC123: GreToClientEvent".room_event_time() == none,
+        "[UnityCrossThreadLogger]1/2/2026 9:47:21 PM: ABC123 to Match: MatchGameRoomStateChangedEvent".room_event_header() == none,
     );
-    assert("not a header".room_event_time() == none);
+    assert("not a header".room_event_header() == none);
 })
 
-# The match id in an entry's payload line, else `none`.
-fn match_id(self: str) -> str? {
-    let after = self.split(`"matchId": "`)[1]?;
-    after.split(`"`)[0]
-}.test({
-    assert("""{ "matchId": "match-1", "x": 1 }""".match_id()? == "match-1");
-    assert("""{ "x": 1 }""".match_id() == none);
-})
+# What the payload line `self` of an entry with `header` says of its match, if it is one.
+fn entry(self: str, Header { time, viewer }) -> Match? {
+    let ok(json) = parse(self) else { return none; };
+    let room = json.field("matchGameRoomStateChangedEvent")?.field("gameRoomInfo")?;
+    let config = room.field("gameRoomConfig")?;
+    let players = config.field("reservedPlayers")?.elements()?$player().collect_some();
+    some(Match {
+        id: config.field("matchId")?.text()?,
+        time,
+        opponent: players.find_if(|player| player.user_id != viewer)$name,
+        result: room.outcome(players.find_if(|player| player.user_id == viewer)),
+    })
+}
+
+fn player(self: Json) -> Player? {
+    some(Player {
+        user_id: self.field("userId")?.text()?,
+        name: self.field("playerName")?.text()?,
+        team: self.field("teamId")?.unsigned()?,
+    })
+}
+
+# How the match in `self` ended for `viewer`, once it has: the winning team of the match as a whole
+# is the viewer's, or is another's, or there is none.
+fn outcome(self: Json, viewer: Player?) -> Outcome? {
+    let Player { team } = viewer?;
+    let results = self.field("finalMatchResult")?.field("resultList")?.elements()?;
+    let whole = results.find_if(|result| result.scope() == some("MatchScope_Match"))?;
+    some(whole.winner().map(|winner| if (winner == team) { Won } else { Lost }).value_or(Drew))
+}
+
+fn scope(self: Json) -> str? { self.field("scope")?.text() }
+
+fn winner(self: Json) -> u64? { self.field("winningTeamId")?.unsigned() }
+
+# The one match that `self`, all the entries of one match, add up to: its first entry's time, and
+# the first opponent and the first result any of them names.
+fn merged(self: Match[]) -> Match? {
+    let first = self.first()?;
+    some(Match {
+        ..first,
+        opponent: self$opponent.collect_some().first(),
+        result: self$result.collect_some().first(),
+    })
+}
+
+# A log of three matches, as the client of `viewer` wrote it: match 1 won by Alice, match 2 won by
+# Bob, match 3 drawn, with a start and an end entry each (match 3 only an end), noise between them,
+# and a last entry with no payload.
+fn sample_log(viewer: str) -> str {
+    let header = `[UnityCrossThreadLogger]1/2/2026 9:47:21 PM: Match to {viewer}: MatchGameRoomStateChangedEvent`;
+    `{header}
+{room("match-1", "Playing", "")}
+[UnityCrossThreadLogger]1/2/2026 9:48:00 PM: Match to {viewer}: GreToClientEvent
+\{ "matchId": "ignored" \}
+[UnityCrossThreadLogger]1/2/2026 10:13:40 PM: Match to {viewer}: MatchGameRoomStateChangedEvent
+{room("match-1", "MatchCompleted", result(1))}
+[UnityCrossThreadLogger]1/3/2026 8:00:00 AM: Match to {viewer}: MatchGameRoomStateChangedEvent
+{room("match-2", "Playing", "")}
+[UnityCrossThreadLogger]1/3/2026 8:05:00 AM: Match to {viewer}: MatchGameRoomStateChangedEvent
+{room("match-2", "MatchCompleted", result(2))}
+[UnityCrossThreadLogger]1/3/2026 9:00:00 AM: Match to {viewer}: MatchGameRoomStateChangedEvent
+{room("match-3", "MatchCompleted", result(0))}
+[UnityCrossThreadLogger]1/3/2026 9:30:00 AM: Match to {viewer}: MatchGameRoomStateChangedEvent
+`
+}
+
+# A room event's payload line for tests: `match_id`'s room in `state`, Alice (team 1) against
+# Bob (team 2), with the match's `result` section when it is over.
+fn room(match_id: str, state: str, result: str) -> str {
+    `\{ "matchGameRoomStateChangedEvent": \{ "gameRoomInfo": \{ "gameRoomConfig": \{ "reservedPlayers": [ \{ "userId": "ABC123", "playerName": "Alice", "teamId": 1 \}, \{ "userId": "DEF456", "playerName": "Bob", "teamId": 2 \} ], "matchId": "{match_id}" \}, "stateType": "MatchGameRoomStateType_{state}"{result} \} \} \}`
+}
+
+# The `finalMatchResult` of a match that `winner` won (0 for a draw), after a game it split.
+fn result(winner: u64) -> str {
+    let whole = if (winner == 0) { "" } else { `, "winningTeamId": {winner}` };
+    `, "finalMatchResult": \{ "resultList": [ \{ "scope": "MatchScope_Game", "winningTeamId": 2 \}, \{ "scope": "MatchScope_Match"{whole} \} ] \}`
+}

@@ -1,0 +1,64 @@
+# Reading a `Json` tree: looking a field up and taking it as text, a whole number or a list. The
+# tree comes from `parse` in the `json` library.
+
+import { equal as ==, int_parse, narrow } from builtins;
+import { Array, Bool, Json, Member, Null, Number, Object, String } from json;
+import { find_map } from lists;
+
+# The value stored under `key`, if `self` is an object that has one. With a key repeated, the first.
+pub fn field(self: Json, key: str) -> Json? {
+    match (self) {
+        Object(members) => members.find_map(|Member { key as written, value }| if (written == key) {
+            some(value)
+        } else {
+            none
+        }),
+        Null | Bool(..) | Number(..) | String(..) | Array(..) => none,
+    }
+}.test({
+    let object = Object([
+        Member { key: "a", value: Number("1") },
+        Member { key: "a", value: Number("2") },
+    ]);
+    assert(object.field("a")? == Number("1"));
+    assert(object.field("b") == none);
+    assert(Number("1").field("a") == none);
+})
+
+# The elements of `self`, if it is a list.
+pub fn elements(self: Json) -> Json[]? {
+    match (self) {
+        Array(items) => some(items),
+        Null | Bool(..) | Number(..) | String(..) | Object(..) => none,
+    }
+}.test({
+    assert(Array([Null]).elements()? == [Null]);
+    assert(Null.elements() == none);
+})
+
+# `self` as text, if it is a string.
+pub fn text(self: Json) -> str? {
+    match (self) {
+        String(written) => some(written),
+        Null | Bool(..) | Number(..) | Array(..) | Object(..) => none,
+    }
+}.test({
+    assert(String("a").text()? == "a");
+    assert(Number("1").text() == none);
+})
+
+# `self` as a non-negative whole number, if it is a number written as one.
+pub fn unsigned(self: Json) -> u64? {
+    match (self) {
+        Number(written) => {
+            let whole: u64? = written.int_parse()?.narrow();
+            whole
+        },
+        Null | Bool(..) | String(..) | Array(..) | Object(..) => none,
+    }
+}.test({
+    assert(Number("7").unsigned()? == 7);
+    assert(Number("-7").unsigned() == none);
+    assert(Number("1.5").unsigned() == none);
+    assert(String("7").unsigned() == none);
+})
