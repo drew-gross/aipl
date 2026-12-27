@@ -18,6 +18,8 @@ import {
     find_if,
     first,
     is_empty,
+    is_nonempty,
+    join,
     len,
     map,
     starts_with,
@@ -26,13 +28,16 @@ import {
 
 pub variant Outcome = Won | Lost | Drew
 
-# What a match records. `opponent` and `result` are `none` while the log has not named the other
-# player or the match has not finished.
-pub struct Match { id: str, time: str, opponent: str?, result: Outcome? }
+# What a match records. `opponent` is `none` until the log names the other player, and `games` (the
+# outcome of each game, in the order played) and `result` (of the match as a whole) are empty and
+# `none` until the match has ended.
+pub struct Match { id: str, time: str, opponent: str?, games: Outcome[], result: Outcome? }
 
 struct Header { time: str, viewer: str }
 
 struct Player { user_id: str, name: str, team: u64 }
+
+struct Finished { games: Outcome[], result: Outcome }
 
 let ROOM_EVENT: str = "MatchGameRoomStateChangedEvent";
 
@@ -55,18 +60,21 @@ pub fn played_matches(self: str) -> Match[] {
             id: "match-1",
             time: "1/2/2026 9:47:21 PM",
             opponent: some("Bob"),
+            games: [Won, Lost, Won],
             result: some(Won),
         },
         Match {
             id: "match-2",
             time: "1/3/2026 8:00:00 AM",
             opponent: some("Bob"),
+            games: [Lost, Lost],
             result: some(Lost),
         },
         Match {
             id: "match-3",
             time: "1/3/2026 9:00:00 AM",
             opponent: some("Bob"),
+            games: [Drew],
             result: some(Drew),
         },
     ]);
@@ -76,6 +84,7 @@ pub fn played_matches(self: str) -> Match[] {
     let from_bob = sample_log("DEF456").played_matches();
     assert(from_bob$opponent == [some("Alice"), some("Alice"), some("Alice")]);
     assert(from_bob$result == [some(Lost), some(Won), some(Drew)]);
+    assert(from_bob$games == [[Lost, Won, Lost], [Won, Won], [Drew]]);
 })
 
 # The entry's header, if the line is a room event's: the time it was logged and the player it is
@@ -109,11 +118,13 @@ fn entry(self: str, Header { time, viewer }) -> Match? {
     let room = json.field("matchGameRoomStateChangedEvent")?.field("gameRoomInfo")?;
     let config = room.field("gameRoomConfig")?;
     let players = config.field("reservedPlayers")?.elements()?$player().collect_some();
+    let finished = room.finished(players.find_if(|player| player.user_id == viewer));
     some(Match {
         id: config.field("matchId")?.text()?,
         time,
         opponent: players.find_if(|player| player.user_id != viewer)$name,
-        result: room.outcome(players.find_if(|player| player.user_id == viewer)),
+        games: finished$games.value_or([]),
+        result: finished$result,
     })
 }
 
@@ -125,13 +136,20 @@ fn player(self: Json) -> Player? {
     })
 }
 
-# How the match in `self` ended for `viewer`, once it has: the winning team of the match as a whole
-# is the viewer's, or is another's, or there is none.
-fn outcome(self: Json, viewer: Player?) -> Outcome? {
+# How the match in `self` ended for `viewer`, once it has: for each game, and for the match as a
+# whole, whether the winning team is the viewer's, is another's, or there is none.
+fn finished(self: Json, viewer: Player?) -> Finished? {
     let Player { team } = viewer?;
     let results = self.field("finalMatchResult")?.field("resultList")?.elements()?;
     let whole = results.find_if(|result| result.scope() == some("MatchScope_Match"))?;
-    some(whole.winner().map(|winner| if (winner == team) { Won } else { Lost }).value_or(Drew))
+    some(Finished {
+        games: results.filter(|result| result.scope() == some("MatchScope_Game"))$outcome(team),
+        result: whole.outcome(team),
+    })
+}
+
+fn outcome(self: Json, team: u64) -> Outcome {
+    self.winner().map(|winner| if (winner == team) { Won } else { Lost }).value_or(Drew)
 }
 
 fn scope(self: Json) -> str? { self.field("scope")?.text() }
@@ -145,6 +163,7 @@ fn merged(self: Match[]) -> Match? {
     some(Match {
         ..first,
         opponent: self$opponent.collect_some().first(),
+        games: self$games.find_if(is_nonempty).value_or([]),
         result: self$result.collect_some().first(),
     })
 }
@@ -159,13 +178,13 @@ fn sample_log(viewer: str) -> str {
 [UnityCrossThreadLogger]1/2/2026 9:48:00 PM: Match to {viewer}: GreToClientEvent
 \{ "matchId": "ignored" \}
 [UnityCrossThreadLogger]1/2/2026 10:13:40 PM: Match to {viewer}: MatchGameRoomStateChangedEvent
-{room("match-1", "MatchCompleted", result(1))}
+{room("match-1", "MatchCompleted", final_result([1, 2, 1], 1))}
 [UnityCrossThreadLogger]1/3/2026 8:00:00 AM: Match to {viewer}: MatchGameRoomStateChangedEvent
 {room("match-2", "Playing", "")}
 [UnityCrossThreadLogger]1/3/2026 8:05:00 AM: Match to {viewer}: MatchGameRoomStateChangedEvent
-{room("match-2", "MatchCompleted", result(2))}
+{room("match-2", "MatchCompleted", final_result([2, 2], 2))}
 [UnityCrossThreadLogger]1/3/2026 9:00:00 AM: Match to {viewer}: MatchGameRoomStateChangedEvent
-{room("match-3", "MatchCompleted", result(0))}
+{room("match-3", "MatchCompleted", final_result([0], 0))}
 [UnityCrossThreadLogger]1/3/2026 9:30:00 AM: Match to {viewer}: MatchGameRoomStateChangedEvent
 `
 }
@@ -176,8 +195,11 @@ fn room(match_id: str, state: str, result: str) -> str {
     `\{ "matchGameRoomStateChangedEvent": \{ "gameRoomInfo": \{ "gameRoomConfig": \{ "reservedPlayers": [ \{ "userId": "ABC123", "playerName": "Alice", "teamId": 1 \}, \{ "userId": "DEF456", "playerName": "Bob", "teamId": 2 \} ], "matchId": "{match_id}" \}, "stateType": "MatchGameRoomStateType_{state}"{result} \} \} \}`
 }
 
-# The `finalMatchResult` of a match that `winner` won (0 for a draw), after a game it split.
-fn result(winner: u64) -> str {
-    let whole = if (winner == 0) { "" } else { `, "winningTeamId": {winner}` };
-    `, "finalMatchResult": \{ "resultList": [ \{ "scope": "MatchScope_Game", "winningTeamId": 2 \}, \{ "scope": "MatchScope_Match"{whole} \} ] \}`
+# The `finalMatchResult` of a match won by team `winner` (0 for a draw) whose games were won by the
+# teams in `games` (0 for a drawn game).
+fn final_result(games: u64[], winner: u64) -> str {
+    let played = games.map(|won| `\{ "scope": "MatchScope_Game"{winning(won)} \}`).join(sep=", ");
+    `, "finalMatchResult": \{ "resultList": [ {played}, \{ "scope": "MatchScope_Match"{winning(winner)} \} ] \}`
 }
+
+fn winning(team: u64) -> str { if (team == 0) { "" } else { `, "winningTeamId": {team}` } }

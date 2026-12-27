@@ -1,6 +1,6 @@
-import { get_homedir, print, read_file_to_string, value_or } from builtins;
+import { equal as ==, get_homedir, print, read_file_to_string, value_or } from builtins;
 import { Drew, Lost, Match, Outcome, Won, played_matches } from "./matches.aipl";
-import { first, map } from lists;
+import { first, join, map } from lists;
 import { Column, tabulate } from tabulate;
 
 # Lists the matches an Arena `Player.log` records: when each was first logged, against whom, how it
@@ -19,6 +19,7 @@ fn main(args: str[]) !prints !read_files !get_homedir -> i64 {
                     .tabulate([
                         Column { header: "Started" },
                         Column { header: "Opponent" },
+                        Column { header: "Games" },
                         Column { header: "Result" },
                         Column { header: "Match id" },
                     ]),
@@ -33,8 +34,33 @@ fn main(args: str[]) !prints !read_files !get_homedir -> i64 {
 }
 
 # One match as a row of the table.
-fn row(Match { time, opponent, result, id }) -> str[] {
-    [time, opponent.value_or(""), result.shown(), id]
+fn row(Match { time, opponent, games, result, id }) -> str[] {
+    [time, opponent.value_or(""), games$letter().join(), result.shown(), id]
+}.test({
+    assert(row(Match {
+        id: "m",
+        time: "t",
+        opponent: some("Bob"),
+        games: [Won, Lost, Won],
+        result: some(Won),
+    }) == ["t", "Bob", "WLW", "Won", "m"]);
+    // A match still going has no games or result to show.
+    assert(row(Match { id: "m", time: "t", opponent: none, games: [], result: none }) == [
+        "t",
+        "",
+        "",
+        "",
+        "m",
+    ]);
+})
+
+# The letter a game is shown as: W, L or D.
+fn letter(self: Outcome) -> str {
+    match (self) {
+        Won => "W",
+        Lost => "L",
+        Drew => "D",
+    }
 }
 
 # How a match ended, or nothing yet.
