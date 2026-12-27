@@ -649,7 +649,6 @@ utilities:
   is_case_and: variant matches case and predicate
   set add operation
   __builtin_drop_* should be mutating methods
-  int_parse improvements: https://kholdstare.github.io/technical/2020/05/26/faster-integer-parsing.html
   (T, U)[] -> (T[], U[]) function (unzip)
   generic sum function with int bound
   numeric < vs. lexicographic <. Also maybe a < for map/dict purposes that uses compiler-decided ordering?
@@ -661,6 +660,10 @@ utilities:
   do we need intersperse now that we've souped up join?
   find (plus linter that require use of find)
   string_with_span -> strings already are represented as pointer+slice half the time, exposing that representation should make a lot of parser/grammer stuff cleaner
+
+int_parse:
+  improvements: https://kholdstare.github.io/technical/2020/05/26/faster-integer-parsing.html
+  accept the int type as an arg (signed vs unsigned)
 
 skills:
   we don't have backwards compatiple users yet, we don't need to say "x is now y" in errors

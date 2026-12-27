@@ -112,11 +112,15 @@ fn opening_hands(self: Match[], names: #{u64: str}) -> str {
     assert([].opening_hands(#{}).is_empty());
 })
 
-# The names of the cards Arena knows, or no names when its database cannot be read (the hands then
-# show card numbers, after a note of why).
+# The names of the cards Arena knows, from the newest card database of its installs (the standalone
+# one and the Steam one each keep one). When none can be read, a note says why and the hands show
+# card numbers.
 fn known_names() !prints !get_homedir !list_files !execute_program -> #{u64: str} {
     let home = get_homedir().value_or("");
-    match (card_names(`{home}/Library/Application Support/com.wizards.mtga/Downloads/Raw`)) {
+    match (card_names([
+        `{home}/Library/Application Support/com.wizards.mtga/Downloads/Raw`,
+        `{home}/Library/Application Support/Steam/steamapps/common/MTGA/MTGA_Data/Downloads/Raw`,
+    ])) {
         ok(names) => names,
         err(e) => {
             print(`mtga_log: card names unavailable: {e}`);

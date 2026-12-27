@@ -44,10 +44,11 @@ mulligan to six in the second game; a game whose start the log does not hold, or
 partway through, shows fewer hands than games.
 
 The cards are listed by name, sorted. Names come from the card database Arena keeps under
-`~/Library/Application Support/com.wizards.mtga/Downloads/Raw` (a SQLite file, read through the
-`sqlite3` command). A card the database does not know, which happens when Arena has not refreshed it
-since the card was added, is listed by its number (`#103489`); when the database cannot be read at
-all, a note says why and every card is a number.
+`~/Library/Application Support` (a SQLite file, read through the `sqlite3` command). The standalone
+install and the Steam install each keep one, and one may be older than the other, so the most
+recently modified is read (its time is asked of `stat`). A card the database does not know is listed
+by its number (`#103489`), and when no database can be read a note says why and every card is a
+number.
 
 Build a native binary with `./aipl build main.aipl`, and run the project's checks with
 `./aipl check`.

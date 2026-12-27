@@ -5,14 +5,33 @@ import {
     ExecResult,
     equal as ==,
     execute_program,
+    greater_than as >,
+    int_parse,
+    lines,
     list_files,
     logical_and as &&,
     logical_not as !,
     not_equal as !=,
+    split,
+    value_or,
     value_or_err,
 } from builtins;
 import { Json, elements, field, parse, text, unsigned } from json;
-import { contains, drop_last, ends_with, find_if, join, to_dict, try_map } from lists;
+import {
+    contains,
+    drop_last,
+    drop_n,
+    ends_with,
+    extend,
+    filter,
+    first,
+    is_empty,
+    is_nonempty,
+    join,
+    len,
+    to_dict,
+    try_map,
+} from lists;
 
 # Every card's id and its name. A name has up to three rows in the localization table: the plain
 # text (`Formatted` 0, which only a hyphenated name has, where the formatted row wraps its parts in
@@ -26,12 +45,11 @@ let QUERY: str = """
     where name is not null
 """;
 
-# The name of each card by its `grpId`, from the card database in `raw_directory` (Arena keeps it
-# under `Downloads/Raw` in its application support folder, as `Raw_CardDatabase_<hash>.mtga`).
-pub fn card_names(raw_directory: str) !list_files !execute_program -> #{u64: str}!str {
-    let database = list_files(raw_directory)?
-        .find_if(is_card_database)
-        .value_or_err(`no card database in {raw_directory}`)?;
+# The name of each card by its `grpId`, from the newest card database in `raw_directories` (Arena
+# keeps one under `Downloads/Raw` in the application support folder of each install, as
+# `Raw_CardDatabase_<hash>.mtga`, and an install that has not been run lately holds an old one).
+pub fn card_names(raw_directories: str[]) !list_files !execute_program -> #{u64: str}!str {
+    let database = raw_directories.newest_card_database()?;
     let ExecResult { stdout, stderr, exit_code } = "sqlite3".execute_program(args=[
         "-readonly",
         "-json",
@@ -52,7 +70,7 @@ pub fn card_names(raw_directory: str) !list_files !execute_program -> #{u64: str
                 exit_code: 0,
             }),
         } {
-            assert(card_names("raw") == ok(#{
+            assert(card_names(["raw"]) == ok(#{
                 7: "sqlite3 -readonly -json raw/Raw_CardDatabase_2.mtga",
             }));
         };
@@ -63,15 +81,83 @@ pub fn card_names(raw_directory: str) !list_files !execute_program -> #{u64: str
                 exit_code: 1,
             }),
         } {
-            assert(card_names("raw") == err("sqlite3 failed: no such table"));
+            assert(card_names(["raw"]) == err("sqlite3 failed: no such table"));
         };
     };
-    // Without a database in the listing, `sqlite3` is never run.
+    // Of two databases the newer is read, however the directories are ordered.
+    shim list_files { list_files = |dir| ok([`{dir}/Raw_CardDatabase_1.mtga`]) } {
+        shim execute_program {
+            execute_program = |program, args| ok(ExecResult {
+                stdout: if (program == "stat") {
+                    "100\tnew/Raw_CardDatabase_1.mtga\n90\told/Raw_CardDatabase_1.mtga\n"
+                } else {
+                    `[\{"id":1,"name":"{args.drop_n(2).first().value_or("")}"\}]`
+                },
+                stderr: "",
+                exit_code: 0,
+            }),
+        } {
+            assert(card_names(["old", "new"]) == ok(#{1: "new/Raw_CardDatabase_1.mtga"}));
+        };
+    };
+
+    // Without a database in the listing, `sqlite3` is never run; a directory that cannot be listed
+    // is passed over.
     shim list_files { list_files = |dir| ok(["a.txt"]) } {
         shim execute_program { execute_program = |program, args| err("run") } {
-            assert(card_names("raw") == err("no card database in raw"));
+            assert(card_names(["raw", "more"]) == err("no card database in raw, more"));
         };
     };
+    shim list_files { list_files = |dir| err("cannot list") } {
+        shim execute_program { execute_program = |program, args| err("run") } {
+            assert(card_names(["raw"]) == err("no card database in raw"));
+        };
+    };
+})
+
+# The card database most recently modified among those in the directories `self`.
+fn newest_card_database(self: str[]) !list_files !execute_program -> str!str {
+    mut databases: str[] = [];
+    for (let directory : self) {
+        match (list_files(directory)) {
+            ok(files) => {
+                set databases.extend(files.filter(is_card_database));
+            },
+            err(_) => {},
+        };
+    }
+    if (databases.is_empty()) { return err(`no card database in {self.join(sep=", ")}`); };
+    if (databases.len() == 1) { return databases.first().value_or_err("no card database"); };
+    let ExecResult { stdout, stderr, exit_code } = "stat".execute_program(args=[
+        "-f",
+        "%m\t%N",
+        ..databases,
+    ])?;
+    if (exit_code != 0) { return err(`stat failed: {stderr}`); };
+    mut newest: str = "";
+    mut newest_time: i64 = -1;
+    for (let line : stdout.lines().filter(is_nonempty)) {
+        let (seconds, path) = line.modified().value_or_err(`stat said: {line}`)?;
+        if (seconds > newest_time) {
+            set newest = path;
+            set newest_time = seconds;
+        };
+    }
+    ok(newest)
+}
+
+# The modification time in seconds and the path in a line `<seconds>\t<path>` of `stat`.
+fn modified(self: str) -> (i64, str)? {
+    let parts = self.split("\t");
+    some((parts.first()?.int_parse()?, parts[1]?))
+}.test({
+    assert("1765892400\t/a b/Raw_CardDatabase_1.mtga".modified()? == (
+        1765892400,
+        "/a b/Raw_CardDatabase_1.mtga",
+    ));
+    assert("".modified() == none);
+    assert("12".modified() == none);
+    assert("x\tp".modified() == none);
 })
 
 # Whether the path `self` is Arena's card database.
