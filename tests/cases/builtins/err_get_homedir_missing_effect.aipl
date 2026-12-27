@@ -1,0 +1,12 @@
+# `get_homedir` has the `!get_homedir` effect; a caller that doesn't declare it is
+# rejected.
+
+import { get_homedir } from builtins;
+
+fn home() -> str? { get_homedir() }
+--- check --compile ---
+error: fn "get_homedir" has effect "!get_homedir" but the calling function does not declare it
+ --> ./tests/cases/builtins/err_get_homedir_missing_effect.aipl:6:21
+  |
+6 | fn home() -> str? { get_homedir() }
+  |                     ^^^^^^^^^^^^^

@@ -1,10 +1,10 @@
-import { print, read_file_to_string, split } from builtins;
-import { len } from lists;
+import { get_homedir, print, read_file_to_string, split } from builtins;
+import { first, len } from lists;
 
 # Reads an Arena `Player.log` and says how many lines it has. The log is not parsed yet.
-fn main(args: str[]) !prints !read_files -> i64 {
-    let [path] = args else {
-        print("usage: mtga_log <Player.log>");
+fn main(args: str[]) !prints !read_files !get_homedir -> i64 {
+    let some(path) = log_path(args) else {
+        print("usage: mtga_log [Player.log]");
         return 1;
     };
     match (read_file_to_string(path)) {
@@ -17,4 +17,11 @@ fn main(args: str[]) !prints !read_files -> i64 {
             1
         },
     }
+}
+
+# The log named on the command line, else the one Arena writes under the home directory.
+fn log_path(args: str[]) !get_homedir -> str? {
+    if (let some(path) = args.first()) { return some(path); };
+    let home = get_homedir()?;
+    some(`{home}/Library/Logs/Wizards Of The Coast/MTGA/Player.log`)
 }

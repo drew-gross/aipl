@@ -631,6 +631,23 @@ pub extern "C" fn aipl_read_line(out: *mut str24::Str) -> i64 {
     }
 }
 
+/// `get_homedir()` under the wide ABI: the `HOME` environment variable through `out`, and 1/0 as
+/// the return value (0 when it is unset or empty, with `out` left empty). See
+/// `str24_host::aipl_get_homedir`.
+#[no_mangle]
+pub extern "C" fn aipl_get_homedir(out: *mut str24::Str) -> i64 {
+    unsafe {
+        *out = str24::Str::empty();
+        let home = getenv(b"HOME\0".as_ptr() as *const c_char);
+        if home.is_null() || *home == 0 {
+            return 0;
+        }
+        let len = strlen(home);
+        *out = str24::from_bytes(core::slice::from_raw_parts(home as *const u8, len));
+        1
+    }
+}
+
 /// `struct termios` and the constants this file needs from it, per platform.
 #[cfg(target_os = "macos")]
 mod terminal {
@@ -1119,8 +1136,8 @@ unsafe fn clock_nanos(id: c_int) -> i64 {
 /// assigns. 0 means "no shim installed" — the state every slot starts in and
 /// returns to. Sized by `aipl_syntax::SHIM_SLOT_COUNT`; `shim_slots_match_runtime`
 /// in `tests/shims.rs` holds the two in sync.
-static SHIM_SLOTS: [core::sync::atomic::AtomicI64; 20] =
-    [const { core::sync::atomic::AtomicI64::new(0) }; 20];
+static SHIM_SLOTS: [core::sync::atomic::AtomicI64; 21] =
+    [const { core::sync::atomic::AtomicI64::new(0) }; 21];
 
 /// The shim installed for slot `idx`, or 0 if none. An out-of-range index reads
 /// as "no shim" rather than trapping (codegen only ever emits valid indices).

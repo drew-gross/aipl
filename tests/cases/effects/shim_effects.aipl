@@ -12,6 +12,7 @@ import {
     enter_alternate_screen,
     equal as ==,
     execute_program,
+    get_homedir,
     leave_alternate_screen,
     list_files,
     move_to,
@@ -140,6 +141,13 @@ fn shimmed_fetch() -> str {
     }
 }
 
+// ---- get_homedir
+fn home() !get_homedir -> str? { get_homedir() }
+
+fn shimmed_home() -> str {
+    shim get_homedir { get_homedir = || some("scripted-home") } { to_str(home()) }
+}
+
 // ---- gui
 fn announce(title: str, text: str) !gui { show_window(title, text) }
 
@@ -179,6 +187,7 @@ test({
         print(shimmed_run());
         print(shimmed_fetch());
         print(shimmed_window());
+        print(shimmed_home());
         greet();
     };
     assert(out == """
@@ -192,6 +201,7 @@ test({
         ran tool exit=3
         204 http://example.test/
         Greeting: Hello, World!
+        some("scripted-home")
         hello
 
     """);

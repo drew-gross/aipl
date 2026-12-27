@@ -4554,6 +4554,10 @@ fn new_jit_module(frame_pointers: bool) -> Result<JITModule, Error> {
     );
     jit_builder.symbol("aipl_list_files", aipl_list_files as *const u8);
     jit_builder.symbol("aipl_read_line", str24_host::aipl_read_line as *const u8);
+    jit_builder.symbol(
+        "aipl_get_homedir",
+        str24_host::aipl_get_homedir as *const u8,
+    );
     jit_builder.symbol("aipl_read_byte", str24_host::aipl_read_byte as *const u8);
     jit_builder.symbol(
         "aipl_clear_terminal",
@@ -8376,7 +8380,7 @@ fn import_abi(sym: &str) -> (usize, Ret) {
         | "aipl_arr_retain_warr"
         | "aipl_arr_drop_opt_warr"
         | "aipl_arr_retain_opt_warr" => (2, Ret::None),
-        "aipl_shim_get" | "aipl_read_line" | "aipl_str_len" | "aipl_str_hash" | "aipl_str_iter_next"
+        "aipl_shim_get" | "aipl_read_line" | "aipl_get_homedir" | "aipl_str_len" | "aipl_str_hash" | "aipl_str_iter_next"
         | "aipl_str_write_ptr" | "aipl_i64_len" | "aipl_u64_len" | "aipl_const_peek" => {
             (1, Ret::Word)
         }
@@ -8651,6 +8655,7 @@ fn register_builtins(funcs: &mut HashMap<String, FuncInfo>) -> Builtins {
         (Callee::WriteStringToFile, "aipl_write_string_to_file"),
         (Callee::ListFiles, "aipl_list_files"),
         (Callee::ReadLine, "aipl_read_line"),
+        (Callee::GetHomedir, "aipl_get_homedir"),
         (Callee::ReadByte, "aipl_read_byte"),
         (Callee::ClearTerminal, "aipl_clear_terminal"),
         (Callee::MoveTo, "aipl_move_to"),
@@ -18470,6 +18475,32 @@ fn compile_call_expr_direct<M: Module>(
             // The ok payload is a fresh, owned array (the err is a static
             // literal): track so it's released at scope exit (drop decs the
             // array — and cascades to its strs — only on tag 1).
+            scopes
+                .last_mut()
+                .expect("scope")
+                .push(Tracked::new(ptr, &result_ty));
+            (ptr, result_ty)
+        }
+        Callee::GetHomedir => {
+            // `() -> str?`: `some(path)` of the user's home directory, `none` when the
+            // system names none. The runtime writes the path through an out pointer this
+            // call site allocates and returns 1/0 for "there was one". The `!get_homedir`
+            // effect is checker-enforced.
+            if !args.is_empty() {
+                return Err(arity_bug(name, 0, args.len(), &span));
+            }
+            let str_ty = ConcreteType::Primitive(Primitive::Str);
+            let result_ty = ConcreteType::Optional(Box::new(str_ty.clone()));
+            let path = builder.create_sized_stack_slot(StackSlotData::new(
+                StackSlotKind::ExplicitSlot,
+                str24::STR_SIZE as u32,
+                3,
+            ));
+            let path_addr = builder.ins().stack_addr(types::I64, path, 0);
+            let found = builtins.call(module, builder, "aipl_get_homedir", &[path_addr]);
+            let is_some = builder.ins().icmp_imm_s(IntCC::NotEqual, found, 0);
+            let ptr = emit_optional_split(builder, cx, is_some, path_addr, &str_ty);
+            // The `some` payload is a fresh, owned str, as `read_line`'s is.
             scopes
                 .last_mut()
                 .expect("scope")

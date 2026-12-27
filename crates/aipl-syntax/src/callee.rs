@@ -238,6 +238,9 @@ pub enum Callee {
     WriteStringToFile,
     ListFiles,
     ReadLine,
+    /// `get_homedir() -> str?` — the home directory of the user running the program
+    /// (`!get_homedir`).
+    GetHomedir,
     /// `read_byte() -> u8?` — one byte of standard input, read without waiting for
     /// a line (`!read_stdin_raw`).
     ReadByte,
@@ -680,6 +683,7 @@ impl Callee {
         Callee::WriteStringToFile,
         Callee::ListFiles,
         Callee::ReadLine,
+        Callee::GetHomedir,
         Callee::ReadByte,
         Callee::ClearTerminal,
         Callee::MoveTo,
@@ -964,6 +968,7 @@ impl Callee {
             Callee::WriteStringToFile => "__builtin_write_string_to_file",
             Callee::ListFiles => "__builtin_list_files",
             Callee::ReadLine => "__builtin_read_line",
+            Callee::GetHomedir => "__builtin_get_homedir",
             Callee::ReadByte => "__builtin_read_byte",
             Callee::ClearTerminal => "__builtin_clear_terminal",
             Callee::MoveTo => "__builtin_move_to",

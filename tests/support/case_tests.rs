@@ -139,6 +139,7 @@ case_tests! {
     cases_builtins_collect_arms_collections = "cases/builtins/collect_arms_collections",
     cases_builtins_collect_results = "cases/builtins/collect_results",
     cases_builtins_err_filter_predicate = "cases/builtins/err_filter_predicate",
+    cases_builtins_err_get_homedir_missing_effect = "cases/builtins/err_get_homedir_missing_effect",
     cases_builtins_err_import_conflicts_with_local = "cases/builtins/err_import_conflicts_with_local",
     cases_builtins_err_read_line_missing_effect = "cases/builtins/err_read_line_missing_effect",
     cases_builtins_err_span_without_import = "cases/builtins/err_span_without_import",

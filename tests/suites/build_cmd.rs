@@ -242,6 +242,53 @@ fn read_line_returns_long_lines_whole() {
     );
 }
 
+/// Prints the home directory the program is given.
+const HOME_DIR: &str = "import { get_homedir, print, to_str } from builtins;\n\n\
+     fn main() !prints !get_homedir {\n\
+     \x20   print(to_str(get_homedir()));\n\
+     }\n";
+
+/// What `HOME_DIR` prints with `HOME` set to `home`, or removed when that is `None`.
+fn home_dir_printed(mut command: Command, home: Option<&str>) -> String {
+    match home {
+        Some(home) => command.env("HOME", home),
+        None => command.env_remove("HOME"),
+    };
+    let out = command.output().expect("run the program");
+    assert!(out.status.success());
+    String::from_utf8_lossy(&out.stdout).replace("\r\n", "\n")
+}
+
+#[test]
+fn get_homedir_reads_the_home_variable_under_the_jit() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("build_cmd_get_homedir_run");
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    std::fs::write(dir.join("main.aipl"), HOME_DIR).expect("write temp source");
+    let run = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_aipl"));
+        command.arg("run").arg("--jit").current_dir(&dir);
+        command
+    };
+    assert_eq!(
+        home_dir_printed(run(), Some("test-home")),
+        "some(\"test-home\")\n"
+    );
+    assert_eq!(home_dir_printed(run(), Some("")), "none\n");
+    assert_eq!(home_dir_printed(run(), None), "none\n");
+}
+
+#[test]
+fn get_homedir_reads_the_home_variable_in_a_built_binary() {
+    let (stderr, code, exe) = build("get_homedir", HOME_DIR);
+    assert_eq!(code, 0, "stderr:\n{stderr}");
+    assert_eq!(
+        home_dir_printed(Command::new(&exe), Some("test-home")),
+        "some(\"test-home\")\n"
+    );
+    assert_eq!(home_dir_printed(Command::new(&exe), Some("")), "none\n");
+    assert_eq!(home_dir_printed(Command::new(&exe), None), "none\n");
+}
+
 /// Reads two bytes, the rest of the line, one more byte, then past the end: the
 /// bytes and the line come from one stream, in order.
 const READ_BYTES: &str = "import { print, read_byte, read_line, to_str } from builtins;\n\n\

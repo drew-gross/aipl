@@ -3429,6 +3429,10 @@ fn __builtin_list_files(self: str) !list_files -> str[]!Error { ok([]) }
 # `none` always means end of input. Standard input is read in order across
 # calls, and is not echoed or prompted for: print the prompt first.
 fn __builtin_read_line() !read_stdin -> str? { none }
+# The home directory of the user running the program, as the system names it (the `HOME`
+# environment variable): `some(path)`, or `none` when the system names none. The path is as the
+# system gives it, with no trailing `/` added, so a path under it is `` `{home}/Library` ``.
+fn __builtin_get_homedir() !get_homedir -> str? { none }
 # The next byte of standard input, as soon as it is typed: `some(byte)` for each
 # byte, `none` once input is exhausted. While the call waits, a terminal on
 # standard input is taken out of line mode and stops echoing, so a key arrives
@@ -4340,6 +4344,7 @@ pub const SHIMMABLE_EFFECTS: &[(&str, &[&str])] = &[
         "gui",
         &["show_window", "show_view", "next_event", "close_window"],
     ),
+    ("get_homedir", &["get_homedir"]),
 ];
 
 /// The effects that have no default implementation: the program must install one
@@ -4358,6 +4363,7 @@ pub const SHIM_ONLY_EFFECTS: &[&str] = &["random"];
 /// `list_files` = enumerates the filesystem (directory listing);
 /// `http_get` = makes an HTTP GET request over the network;
 /// `gui` = puts a window on the screen;
+/// `get_homedir` = reads the home directory of the user running the program;
 /// `execute_program` = spawns a child process; `clock` = reads the wall clock
 /// (so a function's result depends on when it ran); `random` = draws random
 /// numbers, which only a `shim` can supply ([`SHIM_ONLY_EFFECTS`]). `measure` is internal:
@@ -4374,6 +4380,7 @@ pub const KNOWN_EFFECTS: &[&str] = &[
     "execute_program",
     "http_get",
     "gui",
+    "get_homedir",
     "clock",
     "random",
     "measure",
@@ -4409,7 +4416,7 @@ pub fn shim_slot_index(op: &str) -> Option<usize> {
 
 /// How many shim slots the runtimes must reserve. Kept in sync by
 /// `shim_slots_match_runtime` in `tests/shims.rs`.
-pub const SHIM_SLOT_COUNT: usize = 20;
+pub const SHIM_SLOT_COUNT: usize = 21;
 
 /// How many constants computed on first use ([`constant_initializer_name`]) a
 /// program may have. Each owns a cache slot in the runtime, and both runtimes

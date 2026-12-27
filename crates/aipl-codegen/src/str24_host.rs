@@ -101,6 +101,22 @@ pub(crate) extern "C" fn aipl_read_line(out: *mut Str) -> i64 {
     1
 }
 
+/// `get_homedir()` under the wide ABI: the `HOME` environment variable through `out`, and
+/// **1/0 as the return value** (0 when it is unset or empty, with `out` left empty).
+#[no_mangle]
+pub(crate) extern "C" fn aipl_get_homedir(out: *mut Str) -> i64 {
+    match std::env::var_os("HOME") {
+        Some(home) if !home.is_empty() => {
+            unsafe { *out = from_bytes(home.as_encoded_bytes()) };
+            1
+        }
+        _ => {
+            unsafe { *out = Str::empty() };
+            0
+        }
+    }
+}
+
 /// Standard input taken out of line mode and stopped from echoing, for as long as
 /// the value lives. Standard input that is not a terminal is left as it is.
 struct UnbufferedTerminal(Option<libc::termios>);
