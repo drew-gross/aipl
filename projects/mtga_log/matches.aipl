@@ -7,9 +7,8 @@ import {
     logical_or as ||,
     not_equal as !=,
     split,
-    wrapping_add as +,
 } from builtins;
-import { contains, is_empty, len, push, starts_with } from lists;
+import { contains, is_empty, len, push, starts_with, tuple_windows } from lists;
 
 pub struct Match { id: str, time: str }
 
@@ -20,14 +19,11 @@ let HEADER_START: str = "[UnityCrossThreadLogger]";
 # Each match once, in the order the log first mentions it, with the time of that first entry.
 # A match's id is on the line after the entry's header, so no JSON is read.
 pub fn played_matches(self: str) -> Match[] {
-    let log_lines = self.lines();
     mut found: Match[] = [];
-    for (let index, line : log_lines) {
+    for (let (line, next) : self.lines().tuple_windows()) {
         if (let some(time) = line.room_event_time()) {
-            if (let some(next) = log_lines[index + 1]) {
-                if (let some(id) = next.match_id()) {
-                    if (!found$id.contains(id)) { set found.push(Match { id, time }); };
-                };
+            if (let some(id) = next.match_id()) {
+                if (!found$id.contains(id)) { set found.push(Match { id, time }); };
             };
         };
     }
