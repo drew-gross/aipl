@@ -75,8 +75,8 @@ deallocations     44
 reallocations     3
 bytes allocated   2802
 peak live bytes   2842
-instructions      9837
-binary size       28272 bytes (code 18768, data 1987, metadata 7517)
+instructions      9424
+binary size       27768 bytes (code 18328, data 1987, metadata 7453)
 
 function                   calls  code bytes
 __arr_drop_First               2         228
@@ -97,7 +97,7 @@ aipl_u64_len                   4    external
 aipl_write_bytes             105    external
 aipl_write_i64                 5    external
 aipl_write_u64                 2    external
-fold                           2        2780
+fold                           2        2340
 main                           1         104
 rename                         2         796
 rename$own0                    4         908

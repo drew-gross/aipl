@@ -1,0 +1,98 @@
+# An array held in a struct field and grown with `set s.items.push(x)` is written in place: the
+# cost of growing it does not depend on how long it already is.
+#
+# The update is `set s = S { items: push(s.items, x), .. }`, and the field was read, and retained,
+# while `s` still held it. `push` then saw a shared array and copied it on every call, so growing
+# a field a thousand times copied it a thousand times. A struct the update hands over (`s` is read
+# once and assigned right after) gives each heap field up with it, and `push` holds the only
+# reference.
+#
+# Each shape below is held to the same allocations at a hundred pushes as at a thousand: the
+# struct built where it is grown, the struct handed through a function that grows it, and the
+# struct arriving as a parameter its caller still reads afterwards (which the callee must not
+# change).
+
+import { equal as ==, measure } from builtins;
+import { len, push } from lists;
+
+struct Parts { label: str, items: u64[], marks: u64[] }
+
+fn grown_here(n: u64) -> Parts {
+    mut p = Parts { label: "x", items: [], marks: [] };
+    for (let i : 0..n) {
+        set p.items.push(i);
+    }
+    p
+}.test({
+    assert(grown_here(3) == Parts { label: "x", items: [0, 1, 2], marks: [] });
+}).benchmark({
+    let small = measure("100", 100, grown_here);
+    let large = measure("1000", 1000, grown_here);
+    assert(small.allocations == large.allocations);
+})
+
+fn add(acc: Parts, i: u64) -> Parts {
+    mut a = acc;
+    set a.items.push(i);
+    set a.marks.push(i);
+    a
+}.test({
+    assert(add(Parts { label: "x", items: [], marks: [] }, 7) == Parts {
+        label: "x",
+        items: [7],
+        marks: [7],
+    });
+})
+
+fn handed_through(n: u64) -> Parts {
+    mut p = Parts { label: "x", items: [], marks: [] };
+    for (let i : 0..n) {
+        set p = add(p, i);
+    }
+    p
+}.test({
+    assert(handed_through(3) == Parts { label: "x", items: [0, 1, 2], marks: [0, 1, 2] });
+}).benchmark({
+    let small = measure("100", 100, handed_through);
+    let large = measure("1000", 1000, handed_through);
+    assert(small.allocations == large.allocations);
+})
+
+fn fill(n: u64, acc: Parts) -> Parts {
+    mut a = acc;
+    for (let i : 0..n) {
+        set a = add(a, i);
+    }
+    a
+}.test({
+    // The argument is read afterwards, so `fill` does not own it, and what it grows is a copy:
+    // the caller's value is the one it passed.
+    let start = Parts { label: "x", items: [7], marks: [] };
+    assert(fill(2, start) == Parts { label: "x", items: [7, 0, 1], marks: [0, 1] });
+    assert(start == Parts { label: "x", items: [7], marks: [] });
+}).benchmark({
+    let start = Parts { label: "x", items: [], marks: [] };
+    let small = measure("100", 100, |n| fill(n, start));
+    let large = measure("1000", 1000, |n| fill(n, start));
+    assert(small.allocations == large.allocations);
+})
+
+fn alias_is_untouched() -> (Parts, Parts) {
+    let original = Parts { label: "x", items: [1], marks: [] };
+    mut copy = original;
+    set copy.items.push(2);
+    (original, copy)
+}.test({
+    assert(alias_is_untouched() == (
+        Parts { label: "x", items: [1], marks: [] },
+        Parts { label: "x", items: [1, 2], marks: [] },
+    ));
+})
+
+fn reads_itself_while_growing() -> Parts {
+    mut p = Parts { label: "x", items: [4, 5], marks: [] };
+    set p.items.push(p.items.len());
+    p
+}.test({
+    assert(reads_itself_while_growing() == Parts { label: "x", items: [4, 5, 2], marks: [] });
+})

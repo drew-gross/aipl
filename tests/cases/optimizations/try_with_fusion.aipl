@@ -42,20 +42,20 @@ test({
     assert(to_str(a == b && holds(c, b)) == "true");
 })
 --- report ---
-allocations       10
-deallocations     10
+allocations       9
+deallocations     9
 reallocations     0
-bytes allocated   3248
-peak live bytes   3248
-instructions      59208
-binary size       9408 bytes (code 6284, data 566, metadata 2558)
+bytes allocated   2720
+peak live bytes   2720
+instructions      54261
+binary size       9096 bytes (code 6008, data 566, metadata 2522)
 
 function                   calls  code bytes
 __builtin_repeat$i64           3         660
 __eq_i64$arr                   5         260
-__test$__test_block_1          1        5040
+__test$__test_block_1          1        4764
 __to_str_bool                  4         220
-aipl_array_dec                 6    external
+aipl_array_dec                 5    external
 aipl_assert                    4    external
 aipl_test_begin                1    external
 aipl_test_end                  1    external

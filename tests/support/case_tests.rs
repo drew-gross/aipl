@@ -700,6 +700,7 @@ case_tests! {
     cases_optimizations_split_map_fusion = "cases/optimizations/split_map_fusion",
     cases_optimizations_spread_joined_into_literal = "cases/optimizations/spread_joined_into_literal",
     cases_optimizations_spread_mapped_into_literal = "cases/optimizations/spread_mapped_into_literal",
+    cases_optimizations_struct_field_push_stays_in_place = "cases/optimizations/struct_field_push_stays_in_place",
     cases_optimizations_struct_move_in = "cases/optimizations/struct_move_in",
     cases_optimizations_subst_single_use_binding = "cases/optimizations/subst_single_use_binding",
     cases_optimizations_to_str_len_fusion = "cases/optimizations/to_str_len_fusion",

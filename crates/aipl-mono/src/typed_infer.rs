@@ -418,7 +418,7 @@ impl Mono<'_> {
 
     /// `set a.b.c = v;` as the functional update it means: `set a = A { b: B { c: v, .. }, .. }`,
     /// every other field copied from the current value.
-    pub(crate) fn desugar_field_assign(&self, e: TExpr<ConcreteType>) -> TExpr<ConcreteType> {
+    pub(crate) fn desugar_field_assign(&mut self, e: TExpr<ConcreteType>) -> TExpr<ConcreteType> {
         let TExpr {
             kind: TExprKind::Assign(target, value, body),
             ty,
@@ -437,12 +437,89 @@ impl Mono<'_> {
         }
         path.reverse();
         let base = at.clone();
-        let update = self.field_update(&base, &path, *value, &span);
+        let update = match self.taken_field_update(&base, &path, &value, &span) {
+            Some(update) => update,
+            None => self.field_update(&base, &path, *value, &span),
+        };
         TExpr::new(
             TExprKind::Assign(Box::new(base), Box::new(update), body),
             ty,
             span,
         )
+    }
+
+    /// `set a.f.m(rest..);` for a mutating `m` as an update of the struct `a` hands over: `set a = {
+    /// let taken = a; A { f: { mut copy = taken.f; set copy.m(rest..); copy }, g: taken.g } }`. The
+    /// struct is read once and `a` is assigned right after, so when `a` owns its value the marking
+    /// of last uses moves it into `taken` and each heap field on from there: `m` then holds the only
+    /// reference to `f` and updates it in place. Written as `m(a.f, ..)` the field would be read
+    /// while `a` still holds it, and `m` would see a shared value and copy it, once per call.
+    ///
+    /// `None` when `a` is read again by what `m` is given (it is moved from by then), or when the
+    /// assignment is not that shape.
+    fn taken_field_update(
+        &mut self,
+        base: &TExpr<ConcreteType>,
+        path: &[String],
+        value: &TExpr<ConcreteType>,
+        span: &aipl_syntax::Span,
+    ) -> Option<TExpr<ConcreteType>> {
+        let (TExprKind::Ident(root), [field]) = (&base.kind, path) else {
+            return None;
+        };
+        let TExprKind::Call {
+            callee,
+            args,
+            method_style: true,
+            ..
+        } = &value.kind
+        else {
+            return None;
+        };
+        if !self.mutating.contains(callee.name()) || self.cur_lenv.contains_key(callee.name()) {
+            return None;
+        }
+        let (receiver, rest) = args.split_first()?;
+        let reads_field = matches!(
+            &receiver.kind,
+            TExprKind::Field(object, f)
+                if f == field && matches!(&object.kind, TExprKind::Ident(n) if n == root)
+        );
+        if !reads_field
+            || rest
+                .iter()
+                .any(|a| crate::move_last_use_typed::count_ident(root, a) > 0)
+        {
+            return None;
+        }
+        let taken = self.names.temp("taken");
+        let read_taken = || {
+            TExpr::new(
+                TExprKind::Ident(taken.clone()),
+                base.ty.clone(),
+                span.clone(),
+            )
+        };
+        let mut call = value.clone();
+        if let TExprKind::Call { args, .. } = &mut call.kind {
+            args[0] = TExpr::new(
+                TExprKind::Field(Box::new(read_taken()), field.clone()),
+                receiver.ty.clone(),
+                span.clone(),
+            );
+        }
+        let updated = self.desugar_mutating_call(call);
+        let rebuilt = self.field_update(&read_taken(), path, updated, span);
+        Some(TExpr::new(
+            TExprKind::Let(
+                taken.clone(),
+                Box::new(crate::move_last_use_typed::moved(base.clone())),
+                Box::new(rebuilt),
+                false,
+            ),
+            base.ty.clone(),
+            span.clone(),
+        ))
     }
 
     /// A construction of `base`'s struct with the field at `path` set to `value` and the others

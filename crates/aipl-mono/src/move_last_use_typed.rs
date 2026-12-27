@@ -16,7 +16,7 @@ fn placeholder(like: &Typed) -> Typed {
 }
 
 /// `inner` handed over: `__move(inner)`, which is the value `inner` is and so has its type.
-fn moved(inner: Typed) -> Typed {
+pub(crate) fn moved(inner: Typed) -> Typed {
     let mut node = TExpr::new(
         TExprKind::Call {
             callee: Callee::Move,
@@ -134,20 +134,27 @@ pub(crate) fn move_last_uses(
     mutating: &HashSet<String>,
 ) -> Typed {
     let mut out = body.clone();
-    move_last_uses_in_place(name, value, &mut out, heap_fields, mutating);
+    move_last_uses_in_place(name, value, false, &mut out, heap_fields, mutating);
     out
 }
 
 /// [`move_last_uses`] on `body` itself. It copies the body only to mark it, which a binding with
 /// nothing to hand on never does.
+///
+/// A binding initialized from another name is an alias of it and owns nothing, so it is not
+/// marked, unless it is `mut` (`owns_alias`): a `mut` binding holds references of its own (its slot
+/// retains what it was initialized from, and a private buffer when the body moves it), so what it
+/// hands on is its to give.
 fn move_last_uses_in_place(
     name: &str,
     value: &Typed,
+    owns_alias: bool,
     body: &mut Typed,
     heap_fields: &HashSet<String>,
     mutating: &HashSet<String>,
 ) {
-    if matches!(&value.kind, TExprKind::Ident(_)) || !forwarded(name, body, true, heap_fields) {
+    let alias = matches!(&value.kind, TExprKind::Ident(_)) && !owns_alias;
+    if alias || !forwarded(name, body, true, heap_fields) {
         return;
     }
     let mut marked = body.clone();
@@ -335,23 +342,22 @@ fn strip(e: &mut Typed) {
     each_child_mut(e, &mut strip);
 }
 
-/// Moves for the aliases this binding's marking just turned into owners.
+/// Moves for the aliases this binding's marking just turned into owners. A binding is marked
+/// before what it scopes over is visited, so that an alias its marking turned into an owner is
+/// itself marked when the walk reaches it, however long the chain of aliases is.
 fn marks_of_moved_aliases(e: &mut Typed, program: &MonoProgram, mutating: &HashSet<String>) {
+    let heap_fields = heap_fields_annotated(program, e.annotation.as_ref());
+    if let TExprKind::Let(name, value, body, mutable) = &mut e.kind {
+        let moved_alias = matches!(&value.kind,
+            TExprKind::Call { callee: Callee::Move, args, .. } if matches!(args.as_slice(), [a] if matches!(a.kind, TExprKind::Ident(_))));
+        if moved_alias && !already_moves(name, body) {
+            move_last_uses_in_place(name, value, *mutable, body, &heap_fields, mutating);
+            move_field_reads_in_place(name, value, body, &heap_fields);
+        }
+    }
     each_child_mut(e, &mut |child| {
         marks_of_moved_aliases(child, program, mutating)
     });
-    let heap_fields = heap_fields_annotated(program, e.annotation.as_ref());
-    let (name, value, body) = match &mut e.kind {
-        TExprKind::Let(n, v, b, _) => (n, v, b),
-        _ => return,
-    };
-    let moved_alias = matches!(&value.kind,
-        TExprKind::Call { callee: Callee::Move, args, .. } if matches!(args.as_slice(), [a] if matches!(a.kind, TExprKind::Ident(_))));
-    if !moved_alias || already_moves(name, body) {
-        return;
-    }
-    move_last_uses_in_place(name, value, body, &heap_fields, mutating);
-    move_field_reads_in_place(name, value, body, &heap_fields);
 }
 
 /// Whether `body` already contains `__move(name)` or `__move(name.f)`.
@@ -375,11 +381,11 @@ fn already_moves(name: &str, body: &Typed) -> bool {
 fn remark(e: &mut Typed, program: &MonoProgram, mutating: &HashSet<String>) {
     each_child_mut(e, &mut |child| remark(child, program, mutating));
     let heap_fields = heap_fields_annotated(program, e.annotation.as_ref());
-    let (name, value, body) = match &mut e.kind {
-        TExprKind::Let(n, v, b, _) => (n, v, b),
+    let (name, value, body, mutable) = match &mut e.kind {
+        TExprKind::Let(n, v, b, mutable) => (n, v, b, *mutable),
         _ => return,
     };
-    move_last_uses_in_place(name, value, body, &heap_fields, mutating);
+    move_last_uses_in_place(name, value, mutable, body, &heap_fields, mutating);
     move_field_reads_in_place(name, value, body, &heap_fields);
     marks_of_moved_aliases(body, program, mutating);
 }

@@ -58,11 +58,11 @@ deallocations     1
 reallocations     0
 bytes allocated   21
 peak live bytes   21
-instructions      1487
-binary size       4272 bytes (code 1644, data 702, metadata 1926)
+instructions      1525
+binary size       4576 bytes (code 1916, data 702, metadata 1958)
 
 function                         calls  code bytes
-__test$count_via_copy                1         964
+__test$count_via_copy                1        1236
 __test$count_via_copy$total          2         132
 __to_str_i64                         1         200
 aipl_assert                          7    external

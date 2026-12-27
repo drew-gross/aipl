@@ -24137,7 +24137,26 @@ fn compile_expr_inner<M: Module>(
                     let own = value_slot(builder, &t, structs);
                     let own_addr = builder.ins().stack_addr(types::I64, own, 0);
                     copy_composite(builder, own_addr, v, &t, structs);
-                    emit_retain(builder, module, builtins, structs, own_addr, &t);
+                    // The buffer is the only holder of its fields' references when the
+                    // value is one nothing else names (a fresh value, or a parameter
+                    // moved in): it takes them over, so a field is not shared and an
+                    // in-place update of it need not copy. A binding read from another
+                    // (`mut a = b`) is a borrow and gets references of its own.
+                    if matches!(&value.kind, TExprKind::Ident(_)) && !owned_move {
+                        emit_retain(builder, module, builtins, structs, own_addr, &t);
+                    } else {
+                        own_value_into_slot(
+                            builder,
+                            module,
+                            builtins,
+                            structs,
+                            scopes,
+                            v,
+                            &t,
+                            value,
+                            cx.owned_params,
+                        );
+                    }
                     builder.ins().stack_store(types::I64, own_addr, slot, 0);
                 } else {
                     emit_retain(builder, module, builtins, structs, v, &t);
@@ -24445,7 +24464,27 @@ fn compile_expr_inner<M: Module>(
                 // the outgoing value's storage (one buffer per `set` site), and
                 // copying first would leave the drop reading — and freeing — the
                 // fields just written.
-                emit_retain(builder, module, builtins, structs, v, &expected_ty);
+                //
+                // A value nothing else names (a fresh construction or call result) gives
+                // its references to the slot, as the array arm above does for a fresh value:
+                // the slot is then the fields' only holder, and a field updated in place
+                // next is not shared. Reading another binding (`set a = b`) is a borrow, and
+                // the slot retains for itself.
+                if matches!(&value.kind, TExprKind::Ident(_)) {
+                    emit_retain(builder, module, builtins, structs, v, &expected_ty);
+                } else {
+                    own_value_into_slot(
+                        builder,
+                        module,
+                        builtins,
+                        structs,
+                        scopes,
+                        v,
+                        &expected_ty,
+                        value,
+                        cx.owned_params,
+                    );
+                }
                 emit_drop(builder, module, builtins, structs, old_ptr, &expected_ty);
                 copy_composite(builder, buf_addr, v, &expected_ty, structs);
                 builder.ins().stack_store(types::I64, buf_addr, slot, 0);
