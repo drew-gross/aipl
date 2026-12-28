@@ -235,7 +235,6 @@ case_tests! {
     cases_dicts_values = "cases/dicts/values",
     cases_docs_doc_comments = "cases/docs/doc_comments",
     cases_docs_err_detached_doc = "cases/docs/err_detached_doc",
-    cases_docs_err_doc_attr = "cases/docs/err_doc_attr",
     cases_docs_err_doc_in_body = "cases/docs/err_doc_in_body",
     cases_docs_err_doc_on_import = "cases/docs/err_doc_on_import",
     cases_docs_err_test_wrong_arg = "cases/docs/err_test_wrong_arg",

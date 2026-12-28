@@ -4458,12 +4458,6 @@ fn lower_fn_attr(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         [_, name, ..] => {
             let name_span = node.second_tok(node.tok_span());
             if (kids.is_empty()) {
-                if (name == "doc") {
-                    return err(ParseError {
-                        message: """`.doc("..")` is no longer a function attribute — write the documentation as `# ..` lines above the declaration, which also documents structs and variants""",
-                        span: name_span,
-                    });
-                };
                 if (name == "test" || name == "benchmark") {
                     return err(ParseError {
                         message: `\`.{name}\` takes a \`\{ .. \}\` block, not a string argument`,
@@ -6598,11 +6592,6 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
         program_dump(
             """fn f() -> i64 { 1 }.benchmark("x")""",
         ) == "error: `.benchmark` takes a `{ .. }` block, not a string argument",
-    );
-    assert(
-        program_dump(
-            """fn f() -> i64 { 1 }.doc("d")""",
-        ) == """error: `.doc("..")` is no longer a function attribute — write the documentation as `# ..` lines above the declaration, which also documents structs and variants""",
     );
     assert(
         program_dump(

@@ -1,7 +1,7 @@
 # A `# ..` block in front of a declaration is its documentation. It is ignored
 # by run/check/build (only `aipl doc` and `aipl docs` surface it) and attaches
-# to any declaration, not just a function — which is what `.doc("..")`, the
-# form it replaced, could not do.
+# to any declaration, not just a function: a struct, a variant, a constant or
+# a refinement can carry one too.
 
 import { equal as ==, print, wrapping_add as + } from builtins;
 
