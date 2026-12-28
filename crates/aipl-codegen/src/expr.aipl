@@ -918,6 +918,16 @@ pub fn is_ident(self: ExprKind, name: str) -> bool {
     assert(!Num(1).is_ident("x"));
 })
 
+# The literal `self` is, when it is `true` or `false`.
+pub fn bool_value(self: Expr) -> bool? {
+    let Bool(value) = self.kind.as_case::<Bool>()?;
+    some(value)
+}.test({
+    assert(expr(Bool(true)).bool_value()? == true);
+    assert(expr(Bool(false)).bool_value()? == false);
+    assert(ident("b").bool_value() == none);
+})
+
 # One match arm as `pattern => body`.
 pub fn show_arm(self: MatchArm) -> str { `{self.pattern.show_pat()} => {self.body.show_branch()}` }
 

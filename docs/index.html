@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">315 files, 3119 items.</p>
+      <p class="summary">317 files, 3124 items.</p>
 
       <section class="guide">
         <h2>Guide</h2>
@@ -254,7 +254,7 @@
           <p class="file-summary">Every importable builtin: which tag it is, where its signature and documentation come from, what else its source exports, and the library an import takes it from.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-builtin_table.html#private">131 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-builtin_table.html#private">132 private</a></span>
 
 
           <ul class="items">
@@ -814,6 +814,11 @@
 
             <li>
               <a href="crates-aipl-codegen-src-expr.html#item-is_ident"><code>is_ident</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-expr.html#item-bool_value"><code>bool_value</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -3485,7 +3490,7 @@
           <p class="file-summary">The <code>match_bool_arms_matches</code> lint:</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-lint-match_bool_arms_matches.html#private">2 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-lint-match_bool_arms_matches.html#private">1 private</a></span>
 
 
           <ul class="items">
@@ -3528,6 +3533,24 @@
 
             <li>
               <a href="crates-aipl-codegen-src-lint-match_case_try_as_case.html#item-match_case_try_as_case"><code>match_case_try_as_case</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-codegen-src-lint-match_is_ok.html">crates/aipl-codegen/src/lint/match_is_ok.aipl</a>
+
+          <p class="file-summary">The <code>match_is_ok</code> lint:</p>
+
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-codegen-src-lint-match_is_ok.html#item-match_is_ok"><code>match_is_ok</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -6984,6 +7007,26 @@
 
             <li>
               <a href="crates-aipl-mono-src-builtin_is_not_case.html#item-is_not_case"><code>is_not_case</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+          </ul>
+
+        </li>
+
+        <li>
+          <a class="file" href="crates-aipl-mono-src-builtin_is_ok.html">crates/aipl-mono/src/builtin_is_ok.aipl</a>
+
+          <p class="file-summary">Whether a result holds its value. <code>==</code> doesn't span the two sides of a result, so asking only &quot;did it work?&quot; otherwise takes a <code>match</code> with a <code>true</code> arm and a <code>false</code> arm; <code>is_some</code> is the same question of an optional.</p>
+
+
+          <span class="private-count"><a href="crates-aipl-mono-src-builtin_is_ok.html#private">1 private</a></span>
+
+
+          <ul class="items">
+
+            <li>
+              <a href="crates-aipl-mono-src-builtin_is_ok.html#item-is_ok"><code>is_ok</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 

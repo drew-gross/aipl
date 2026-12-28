@@ -65,6 +65,7 @@ import {
     is_case,
     is_digit,
     is_err_and,
+    is_ok,
     is_some,
     is_some_and,
     is_space,
@@ -2065,12 +2066,7 @@ pub fn matches_binders(self: Pat) -> str[] {
 
 # Whether `kid` is an expression, as the first block of `shim <effect> { provider } { body }`
 # is, rather than a `name = name` binding.
-fn is_block_kid(kid: Ast?) -> bool {
-    kid.is_some_and(|k| match (k.as_expr()) {
-        ok(..) => true,
-        err(..) => false,
-    })
-}
+fn is_block_kid(kid: Ast?) -> bool { kid$as_expr()$is_ok().is_true() }
 
 # `shim <effect> { op = f, .. } { body }`. Spanned over `shim <effect>` rather
 # than over the whole form: the body's span is empty when it ends in a `;`.
@@ -7017,12 +7013,7 @@ pub fn aipl_parse_report(src: str) -> str {
 # Whether `src` parses as AIPL. The FFI entry the corpus differential test
 # calls: it compares this against `aipl_parser::parse` succeeding, file by
 # file, over every `.aipl` in the repository.
-pub fn aipl_parses(src: str) -> bool {
-    match (aipl_parse_cst(src)) {
-        ok(..) => true,
-        err(..) => false,
-    }
-}.test({
+pub fn aipl_parses(src: str) -> bool { aipl_parse_cst(src).is_ok() }.test({
     // The same, against an analysed grammar — the path that prunes on FIRST sets.
     // `builtin_parse.aipl` proves pruning is invisible against toy grammars; this asks the
     // same question of the real one, where the sets are large and nearly every

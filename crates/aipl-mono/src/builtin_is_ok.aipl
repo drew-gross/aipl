@@ -1,0 +1,28 @@
+# Whether a result holds its value. `==` doesn't span the two sides of a result, so asking only
+# "did it work?" otherwise takes a `match` with a `true` arm and a `false` arm; `is_some` is the
+# same question of an optional.
+
+import { equal as ==, logical_not as ! } from builtins;
+
+# True when `self` is `ok(..)`, whatever it holds; false for `err(..)`. Neither side is read, so
+# a result whose payloads are not comparable can be asked.
+pub fn is_ok<T: any, E: any>(self: T!E) -> bool {
+    match (self) {
+        ok(..) => true,
+        err(..) => false,
+    }
+}.test({
+    fn parse_digit(s: str) -> i64!str { if (s == "7") { ok(7) } else { err("not a digit") } }
+    assert(parse_digit("7").is_ok());
+    assert(!parse_digit("x").is_ok());
+    assert(is_ok(parse_digit("7"))); // free-call form
+    // A struct on the error side, which `==` could not compare with the ok side.
+    fn check(passes: bool) -> i64!Reason {
+        if (passes) { ok(1) } else { err(Reason { why: "failed" }) }
+    }
+    assert(check(true).is_ok());
+    assert(!check(false).is_ok());
+})
+
+# What the tests fail with.
+struct Reason { why: str }

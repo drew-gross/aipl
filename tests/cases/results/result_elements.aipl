@@ -8,6 +8,7 @@ import {
     equal as ==,
     get,
     insert_key,
+    is_ok,
     logical_not as !,
     logical_or as ||,
     not_equal as !=,
@@ -56,12 +57,7 @@ fn heap_results(n: i64) -> (str!str)[] {
     assert(`{xs}` == `[ok("ok0"), err("bad1"), ok("ok2"), err("bad3")]`);
 })
 
-fn is_good(self: str!i64) -> bool {
-    match (self) {
-        ok(..) => true,
-        err(..) => false,
-    }
-}
+fn is_good(self: str!i64) -> bool { self.is_ok() }
 
 fn sample() -> (str!i64)[] { [ok("a"), err(1), ok("c")] }
 

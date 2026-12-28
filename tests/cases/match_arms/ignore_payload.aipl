@@ -50,10 +50,11 @@ fn present(o: i64?) -> bool {
     }
 }
 
+// The `match` is the point: it is the `ok(..)` pattern that is under test, not a question about `r`.
 fn succeeded(r: i64!str) -> bool {
     match (r) {
         ok(..) => true,
-        err(..) => false,
+        err(..) => false, #[allow]
     }
 }
 

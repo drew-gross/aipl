@@ -18,7 +18,7 @@
 # The hit points at the `_` arm's literal, a short line the formatter keeps in place.
 
 import { as_case, equal as ==, logical_not as !, logical_or as ||, not_equal as != } from builtins;
-import { Bool, Expr, Match, TupleLit } from "../expr.aipl";
+import { Match, TupleLit, bool_value } from "../expr.aipl";
 import { matches_binders } from "../grammar_aipl.aipl";
 import { ArrayRest, Pat, Wildcard, pat_text } from "../pat.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
@@ -120,12 +120,6 @@ pub fn match_bool_arms_matches(self: Match(scrutinee, arms)) -> LintHit? {
         )?.is_empty(),
     );
 })
-
-# The literal `self` is, when it is `true` or `false`.
-fn bool_value(self: Expr) -> bool? {
-    let Bool(value) = self.kind.as_case::<Bool>()?;
-    some(value)
-}
 
 # Whether `self` is an array pattern that ends in `..`.
 fn is_array_rest(self: Pat) -> bool { matches (self) { ArrayRest(..) } }.test({
