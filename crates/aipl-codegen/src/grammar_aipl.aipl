@@ -459,6 +459,7 @@ import {
     len,
     map,
     map_with_key,
+    partition_arms,
     push,
     range,
     split_at,
@@ -7510,41 +7511,35 @@ fn lower_ty_head(src: str, node: Parts, written: Ast[]) -> Ast!ParseError {
 
     // The effects of `(A) !prints -> R` arrive among the children as names; what is left is the
     // alternative's other parts.
-    mut effects: str[] = [];
-    mut kids: Ast[] = [];
-    for (let k : written) {
-        if (let AName(effect) = k) {
-            set effects.push(effect);
-        } else {
-            set kids.push(k);
-        };
-    }
-    let head = kids.kid(0)?;
-    if (kids.len() == 2) {
-        let rhs = kids.kid(1)?.as_ty()?;
-
-        // `(A, B) -> R` and `(A, B)!E`: a list on the left, and the token
-        // between says which. Anything else on the left is `A!E`.
-        if (let ATys(ts) = head) {
-            // The tokens the node matched itself are `mut` (if written) and the arrow.
+    let (names, kids) = written.partition_arms::<AName>();
+    let effects = names.map(|AName(effect)| effect);
+    match (kids) {
+        // `(A, B) -> R` and `(A, B)!E`: a list on the left, and the token between says which.
+        // The tokens the node matched itself are `mut` (if written) and the arrow.
+        [ATys(ts), rhs] => {
             let written = node.own_texts(src);
             if (written.contains("->")) {
-                return ok(ATy(TyFn(ts, rhs, effects, mutating=written.contains("mut"))));
-            };
-            return ok(ATy(TyResult(tuple_ty(ts, "!Error", sp)?, rhs)));
-        };
-        return ok(ATy(TyResult(head.as_ty()?, rhs)));
-    };
-    if (let ATys(ts) = head) {
-        return match (ops) {
+                ok(ATy(TyFn(ts, rhs.as_ty()?, effects, mutating=written.contains("mut"))))
+            } else {
+                ok(ATy(TyResult(tuple_ty(ts, "!Error", sp)?, rhs.as_ty()?)))
+            }
+        },
+        // Anything else on the left is `A!E`.
+        [head, rhs] => ok(ATy(TyResult(head.as_ty()?, rhs.as_ty()?))),
+        [ATys(ts)] => match (ops) {
             "[]" => ok(ATy(TyArray(tuple_ty(ts, "[]", sp)?))),
             "?" => ok(ATy(TyOptional(tuple_ty(ts, "?", sp)?))),
             _ => if (ts.is_empty()) { ok(ATy(TyUnit)) } else { ok(ATy(tuple_ty(ts, "", sp)?)) },
-        };
-    };
-    let t = head.as_ty()?;
-    if (ops == "!") { return ok(ATy(TyResult(TyUnit, t))); };
-    ok(ATy(t))
+        },
+        [head] => {
+            let t = head.as_ty()?;
+            if (ops == "!") { ok(ATy(TyResult(TyUnit, t))) } else { ok(ATy(t)) }
+        },
+        _ => err(ParseError {
+            message: "a type head matched an unexpected set of children",
+            span: sp,
+        }),
+    }
 }
 
 # `ty_parens` — the parenthesized list every `(`-led type form opens with. It is
