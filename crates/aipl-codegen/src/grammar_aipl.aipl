@@ -4457,13 +4457,6 @@ fn lower_fn_attr(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     match (node.own_texts(src)) {
         [_, name, ..] => {
             let name_span = node.second_tok(node.tok_span());
-
-            if (name == "performance") {
-                return err(ParseError {
-                    message: "`.performance` is now `.benchmark`",
-                    span: name_span,
-                });
-            };
             if (kids.is_empty()) {
                 if (name == "doc") {
                     return err(ParseError {
@@ -6169,12 +6162,6 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
         written_dump(
             "test({ }) benchmark({ }) test({ }) benchmark({ })",
         ) == "fn __test_block_1() = () .test(())\nfn __benchmark_block_1() = () .benchmark(())\nfn __test_block_2() = () .test(())\nfn __benchmark_block_2() = () .benchmark(())",
-    );
-    // `.performance` was renamed `.benchmark`, and says so.
-    assert(
-        written_dump(
-            "fn f() -> i64 { 1 }.performance({ 2 })",
-        ) == "error: `.performance` is now `.benchmark`",
     );
     assert(
         written_dump(
