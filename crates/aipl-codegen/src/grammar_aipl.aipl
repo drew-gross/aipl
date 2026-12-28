@@ -4521,51 +4521,48 @@ fn lower_test_block(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # function exists, so neither could mean anything.
 fn lower_test_body(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
-    if (kids.is_empty()) { return ok(ATestBlock(TestBlock { fns: [], body: none })); };
-    if (let AFunction(f, attributes) = kids.kid(0)?) {
-        // The refusals point at the declaration — the first child node, from the `pub` before it
-        // when there is one.
-        let is_pub = node.own_texts(src).contains("pub");
-        let declaration = node.child_span(0).value_or(sp);
-        let fn_span = if (is_pub) {
-            node.first_tok(sp).start..declaration.end
-        } else {
-            declaration
-        };
-        if (is_pub) {
-            return err(ParseError {
-                message: `a function inside a \`.test\` block cannot be \`pub\`: "{f.name.text}" exists only for that test`,
-                span: fn_span,
-            });
-        };
-        if (attributes.test_body.is_some()) {
-            return err(ParseError {
-                message: `a function inside a \`.test\` block cannot carry a \`.test\` of its own: "{f.name.text}" is test code already`,
-                span: fn_span,
-            });
-        };
-        if (attributes.benchmark.is_some()) {
-            return err(ParseError {
-                message: `a function inside a \`.test\` block cannot carry a \`.benchmark\` of its own: "{f.name.text}" is test code already`,
-                span: fn_span,
-            });
-        };
-        let rest = kids.kid(1)?.as_test_block()?;
-        return ok(ATestBlock(TestBlock { ..rest, fns: [f, ..rest.fns] }));
-    };
-    if (let AStmt(st) = kids.kid(0)?) {
-        let rest = kids.kid(1)?.as_test_block()?;
-        return ok(ATestBlock(TestBlock {
+    match (kids) {
+        [] => ok(ATestBlock(TestBlock { fns: [], body: none })),
+        [AFunction(f, attributes), ATestBlock(rest)] => {
+            // The refusals point at the declaration — the first child node, from the `pub` before it
+            // when there is one. A `pub` is the only token this node owns.
+            let pub_at = node.tokens.first();
+            let declaration = node.child_span(0).value_or(sp);
+            let fn_span = pub_at.map(|at| at.start..declaration.end).value_or(declaration);
+            if (pub_at.is_some()) {
+                err(ParseError {
+                    message: `a function inside a \`.test\` block cannot be \`pub\`: "{f.name.text}" exists only for that test`,
+                    span: fn_span,
+                })
+            } else if (attributes.test_body.is_some()) {
+                err(ParseError {
+                    message: `a function inside a \`.test\` block cannot carry a \`.test\` of its own: "{f.name.text}" is test code already`,
+                    span: fn_span,
+                })
+            } else if (attributes.benchmark.is_some()) {
+                err(ParseError {
+                    message: `a function inside a \`.test\` block cannot carry a \`.benchmark\` of its own: "{f.name.text}" is test code already`,
+                    span: fn_span,
+                })
+            } else {
+                ok(ATestBlock(TestBlock { ..rest, fns: [f, ..rest.fns] }))
+            }
+        },
+        [AStmt(st), ATestBlock(rest)] => ok(ATestBlock(TestBlock {
             ..rest,
             body: some(wrap_stmt(st, rest.body.value_or(Unit.at(0..0)))),
-        }));
-    };
-    let value = kids.kid_expr(0)?;
-    let tail = kids.kid(1)?.as_test_block()?;
-    let body = tail.body
-        .map(|rest| Seq(value, rest).at(join_spans(value.span, rest.span)))
-        .value_or(value);
-    ok(ATestBlock(TestBlock { ..tail, body: some(body) }))
+        })),
+        [AExpr(value), ATestBlock(tail)] => {
+            let body = tail.body
+                .map(|rest| Seq(value, rest).at(join_spans(value.span, rest.span)))
+                .value_or(value);
+            ok(ATestBlock(TestBlock { ..tail, body: some(body) }))
+        },
+        _ => err(ParseError {
+            message: "a test body lowered an unexpected set of children",
+            span: sp,
+        }),
+    }
 }
 
 # `test_tail` — `block_tail`'s twin: nothing followed (the expression before it
