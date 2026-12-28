@@ -47,7 +47,7 @@ import {
 import { is_operator_name } from "../is_operator_name.aipl";
 import { mentions_any } from "./field_uses.aipl";
 import { lint_with_messages } from "./lint.aipl";
-import { any, drop_first, first, is_empty, len } from lists;
+import { any, is_empty, len } from lists;
 
 # A function argument as a projection: the projection, and the function's own name when the
 # argument was a bare function (`xs.map(shout)`) rather than a lambda.
@@ -114,8 +114,7 @@ fn chain(self: Expr, parameter: str, receiver: Expr, operators: bool) -> Expr? {
     };
     let Call(callee, arguments, spelled, method_style, _, types) = self.kind.as_case::<Call>()?;
     let name = spelled?;
-    let target = arguments.first()?;
-    let rest = arguments.drop_first();
+    let [target, ..rest] = arguments else { return none; };
 
     // An operator use is a call named for its spelling, made up as a step from its builtin.
     if (name.is_operator_name()) {

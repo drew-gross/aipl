@@ -105,17 +105,7 @@ import { requote } from "../requote.aipl";
 import { SuperType, set_spelling, type_text } from "../ty.aipl";
 import { lint_function_messages, lint_message } from "./lint_hit.aipl";
 import { slot_shown } from "./places.aipl";
-import {
-    drop_first,
-    ends_with,
-    first,
-    is_empty,
-    join,
-    len,
-    map,
-    map_with_key,
-    starts_with,
-} from lists;
+import { ends_with, first, is_empty, join, len, map, map_with_key, starts_with } from lists;
 import { has } from sets;
 
 # The operators written before one operand.
@@ -460,8 +450,8 @@ fn plain_call_text(
     type_args: str,
 ) -> str {
     match (args) {
-        [receiver, ..] => if (method_style) {
-            `{receiver.operand_text()}.{self}{type_args}({args.drop_first().arguments_text(kwargs)})`
+        [receiver, ..others] => if (method_style) {
+            `{receiver.operand_text()}.{self}{type_args}({others.arguments_text(kwargs)})`
         } else {
             `{self}{type_args}({args.arguments_text(kwargs)})`
         },

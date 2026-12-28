@@ -27,16 +27,15 @@ import { mentions_any } from "./field_uses.aipl";
 import { lint_str } from "./lint.aipl";
 import { LintHit, lint_message } from "./lint_hit.aipl";
 import { is_same_place, root_name } from "./places.aipl";
-import { any, drop_first, first, is_empty, len, map_join } from lists;
+import { any, is_empty, len, map_join } from lists;
 
 # The hit for the `set` `self`, when it sets a place to a literal that starts from the same place
 # and replaces fields.
 pub fn set_spread_field(self: Assign(target, value, _)) -> LintHit? {
     let Construct(_, inits) = value.kind.as_case::<Construct>()?;
     let root = target.root_name()?;
-    let spread = inits.first()?;
+    let [spread, ..fields] = inits else { return none; };
     let Spread(base) = spread.value.kind.as_case::<Spread>()?;
-    let fields = inits.drop_first();
     if (!base.is_same_place(target) || fields.is_empty()) { return none; };
     if (fields.len() > 1 && fields$value$mentions_any(root).any()) { return none; };
     let place = target.source;

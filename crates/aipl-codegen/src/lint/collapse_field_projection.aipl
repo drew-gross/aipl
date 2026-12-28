@@ -51,7 +51,7 @@ import { mentions_any } from "./field_uses.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, shown, unfilled } from "./lint_hit.aipl";
 import { slot_shown } from "./places.aipl";
-import { any, drop_first, first, is_empty, join } from lists;
+import { any, is_empty, join } from lists;
 import { has } from sets;
 
 # The advice for the call `self`, when it is one of the builtins above whose lambda starts by
@@ -67,10 +67,9 @@ pub fn collapse_field_projection(self: Call) -> LintHit? {
     let Call(_, arguments, spelled, _, _, type_args) = body.kind.as_case::<Call>()?;
     let type_arguments = type_args.written_type_args();
     let name = spelled?;
-    let target = arguments.first()?;
+    let [target, ..others] = arguments else { return none; };
     let steps = target.member_steps(parameter.synthesized_name())?;
-    if (steps.is_empty() || name.is_operator_name() || arguments
-        .drop_first()
+    if (steps.is_empty() || name.is_operator_name() || others
         $mentions_any(parameter.synthesized_name())
         .any()) {
         return none;
@@ -78,11 +77,7 @@ pub fn collapse_field_projection(self: Call) -> LintHit? {
     some(unfilled(
         collapse,
         `the lambda reads a member of each element before using it — project it first, write "{receiver.operand_text()}{steps.join()}.`,
-        if (arguments.drop_first().is_empty()) {
-            `({name}{type_arguments})"`
-        } else {
-            `(|..| ..)"`
-        },
+        if (others.is_empty()) { `({name}{type_arguments})"` } else { `(|..| ..)"` },
         target.span,
     ))
 }.test({

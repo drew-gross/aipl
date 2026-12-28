@@ -21,7 +21,7 @@ import { Builtin, Join, TemplateConcat } from "../builtin_table.aipl";
 import { ArrayLit, Call, Expr, KeywordArgument, Str } from "../expr.aipl";
 import { lint_with_messages } from "./lint.aipl";
 import { LintHit, lint_message } from "./lint_hit.aipl";
-import { all, drop_first, first, is_empty, len } from lists;
+import { all, first, is_empty, len } from lists;
 
 # Whether `self` is a string literal or a template.
 fn is_text_literal(self: Expr) -> bool {
@@ -45,11 +45,10 @@ fn is_literal_separator(self: Expr[], kwargs: #{str: KeywordArgument}) -> bool {
 # The hit for the call `self`, when it joins a list of literals.
 pub fn join_literals(self: Call(callee, arguments, _, _, kwargs, ..)) -> LintHit? {
     if (callee != Builtin(Join)) { return none; };
-    let ArrayLit(elements) = arguments.first()?.kind.as_case::<ArrayLit>()?;
+    let [list, ..others] = arguments else { return none; };
+    let ArrayLit(elements) = list.kind.as_case::<ArrayLit>()?;
     let [first, ..] = elements else { return none; };
-    if (!elements$is_text_literal().all() || !arguments.drop_first().is_literal_separator(kwargs)) {
-        return none;
-    };
+    if (!elements$is_text_literal().all() || !others.is_literal_separator(kwargs)) { return none; };
     some(lint_message(
         "a joined list of literals is one literal — write it as a single string or template",
         span=first.span,

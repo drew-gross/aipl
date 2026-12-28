@@ -42,7 +42,7 @@ import { mentions_any } from "./field_uses.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, Named, shown } from "./lint_hit.aipl";
 import { is_same_place, root_name } from "./places.aipl";
-import { any, drop_first, first, is_empty, len, map, push } from lists;
+import { any, is_empty, len, map, push } from lists;
 import { insert } from sets;
 
 # The hit for the `set` `self`, when it sets a place to a set literal that starts by spreading it.
@@ -51,9 +51,8 @@ pub fn set_spread_insert(self: Assign(target, value, _)) -> LintHit? {
     // `insert` writes back an unordered set, so an ordered literal is left as it is.
     if (!matches (order) { Unordered }) { return none; };
     let root = target.root_name()?;
-    let spread = elements.first()?;
+    let [spread, ..added] = elements else { return none; };
     let Spread(base) = spread.kind.as_case::<Spread>()?;
-    let added = elements.drop_first();
     if (!base.is_same_place(target) || added.is_empty()) { return none; };
     // A spread in the tail adds a whole set, which `insert` does not.
     if (added.map(|element| matches (element.kind) { Spread(..) }).any()) { return none; };

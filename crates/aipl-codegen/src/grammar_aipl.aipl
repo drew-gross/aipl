@@ -4142,8 +4142,8 @@ fn lower_type_param(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                 name_span,
             }))
         },
-        [name, ":", "cases", "without", ..] => {
-            let lacking = node.own_texts(src).drop_n(4).filter(|t| !#{"(", ")", ","}.has(t));
+        [name, ":", "cases", "without", ..excluded] => {
+            let lacking = excluded.filter(|t| !#{"(", ")", ","}.has(t));
             ok(ATypeParam(TypeParam { name, bound: BoundCases, default, name_span, lacking }))
         },
         [name, ":", bound_name, ..] => {

@@ -974,9 +974,9 @@ fn show_call(
         };
     };
     if (!method_style) { return `{name}{written}({show_arguments(args, kwargs)})`; };
-    match (args.first()) {
-        some(recv) => `{recv.operand()}.{name}{written}({show_arguments(args[1..], kwargs)})`,
-        none => `{name}{written}({show_arguments(args, kwargs)})`,
+    match (args) {
+        [recv, ..others] => `{recv.operand()}.{name}{written}({show_arguments(others, kwargs)})`,
+        _ => `{name}{written}({show_arguments(args, kwargs)})`,
     }
 }
 

@@ -141,8 +141,7 @@ fn source_of(
 # The id in the name of an item a file other than the root declared (`__m<id>__name`), and nothing
 # for any other name.
 pub fn mangled_file_id(self: str) -> i64? {
-    if (!self.starts_with("__m")) { return none; };
-    let rest = self[3..];
+    let ['_', '_', 'm', ..rest] = self else { return none; };
     let digits = rest.count_while(is_digit);
     if (digits == 0 || !rest[digits..].starts_with("__")) { return none; };
     rest[..digits].int_parse()

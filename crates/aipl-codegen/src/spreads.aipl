@@ -483,13 +483,12 @@ fn in_place_spread(elements: Expr[], span: Span, label: str) -> ExprKind without
 # A literal that is not a well-formed spread (see `spread_problem`) is returned as it is.
 fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, at: Position) -> Expr? {
     let Construct(name, inits) = self.kind.as_case::<Construct>()?;
-    let some(head) = inits.first() else { return none; };
+    let [head, ..given] = inits else { return none; };
     let Spread(base) = head.value.kind.as_case::<Spread>()?;
     let some(StructFields { names, generic }) = structs.get(name) else { return none; };
     if (inits$value$kind.count_if(is_case::<Spread>) != 1) { return none; };
     let binding = `{SPREAD_BASE_PREFIX}{at.rendered()}`;
     let base_ref = UnresolvedName(binding).at(head.value.span);
-    let given = inits[1..];
     let fields = [
         ..names.map(
             |field| given

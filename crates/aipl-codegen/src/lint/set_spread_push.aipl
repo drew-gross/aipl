@@ -48,16 +48,15 @@ import { mentions_any } from "./field_uses.aipl";
 import { lint_with_unfilled } from "./lint.aipl";
 import { LintHit, Named, shown } from "./lint_hit.aipl";
 import { is_same_place, root_name } from "./places.aipl";
-import { any, drop_first, extend, first, is_empty, len, push } from lists;
+import { any, extend, is_empty, len, push } from lists;
 
 # The hit for the `set` `self`, when it sets a place to an array literal that starts by spreading
 # it.
 pub fn set_spread_push(self: Assign(target, value, _)) -> LintHit? {
     let ArrayLit(elements) = value.kind.as_case::<ArrayLit>()?;
     let root = target.root_name()?;
-    let spread = elements.first()?;
+    let [spread, ..appended] = elements else { return none; };
     let Spread(base) = spread.kind.as_case::<Spread>()?;
-    let appended = elements.drop_first();
     if (!base.is_same_place(target) || appended.is_empty()) { return none; };
     if (appended.len() > 1 && appended$mentions_any(root).any()) { return none; };
     let place = target.source;
