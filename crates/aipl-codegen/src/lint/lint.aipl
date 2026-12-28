@@ -91,6 +91,7 @@ import { negated_is_true_is_none_or } from "./negated_is_true_is_none_or.aipl";
 import { push_array_literal } from "./push_array_literal.aipl";
 import { push_loop_collect_some } from "./push_loop_collect_some.aipl";
 import { push_loop_map_with_key } from "./push_loop_map_with_key.aipl";
+import { push_loop_partition_arms } from "./push_loop_partition_arms.aipl";
 import { push_loop_pipeline } from "./push_loop_pipeline.aipl";
 import { push_loop_try_map } from "./push_loop_try_map.aipl";
 import { push_loop_zip_with } from "./push_loop_zip_with.aipl";
@@ -147,6 +148,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "push_loop_pipeline", run: OfMutableLet(push_loop_pipeline) },
         Lint { name: "push_loop_collect_some", run: OfMutableLet(push_loop_collect_some) },
         Lint { name: "push_loop_try_map", run: OfMutableLet(push_loop_try_map) },
+        Lint { name: "push_loop_partition_arms", run: OfMutableLet(push_loop_partition_arms) },
         Lint { name: "insert_loop_to_dict", run: OfMutableLet(insert_loop_to_dict) },
         Lint { name: "extend_loop_map_join", run: OfFunction(extend_loop_map_join) },
         Lint { name: "union_loop_union_all", run: OfFunction(union_loop_union_all) },

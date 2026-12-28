@@ -1,0 +1,175 @@
+# The `push_loop_partition_arms` lint:
+#
+#     mut effects = [];
+#     mut kids = [];
+#     for (let k : written) {
+#         if (let AName(effect) = k) {
+#             set effects.push(effect);
+#         } else {
+#             set kids.push(k);
+#         };
+#     }
+#
+# — two arrays seeded empty and filled by one loop that sorts each element by its case:
+# the elements of one case go to the first array, and every other element, unchanged, to
+# the second. That is `written.partition_arms::<AName>()`, which says the arrays *are* the
+# two halves and, unlike the loop, types the second one without the case.
+#
+# What the `if` pushes may be derived from the case's payload (`effect` above, where the
+# partition holds the `AName`s themselves); the advice then says to map the matched half.
+# The shape is held to the same discipline as `push_loop_pipeline`: the loop is plain
+# (one binder), the scrutinee is the loop variable itself, the `if` and the `else` each hold
+# the one push, what the `else` pushes is the element as it came, and what the `if` pushes
+# may not mention either array or propagate with `?` (see `is_liftable`). The partition
+# binds both names without `mut`, so a later `set` on either one is left alone.
+#
+# The hit points at the first seed, like the other loop lints.
+
+import { as_case, equal as ==, is_some, logical_not as !, logical_or as || } from builtins;
+import { PartitionArms, Push } from "../builtin_table.aipl";
+import {
+    ArrayLit,
+    Assign,
+    For,
+    IfLet,
+    Let,
+    MatchArm,
+    Seq,
+    descendants_of_kind,
+    is_ident,
+} from "../expr.aipl";
+import { Ctor } from "../pat.aipl";
+import { is_liftable, pushed } from "./accumulation.aipl";
+import { mentions_any } from "./field_uses.aipl";
+import { lint_with_unfilled } from "./lint.aipl";
+import { LintHit, shown, unfilled } from "./lint_hit.aipl";
+import { iterable_text, lone_statement } from "./loop_shape.aipl";
+import { any, is_empty, is_nonempty } from lists;
+
+# The hit for the two arrays the binding `self` and the one right after it seed, when
+# a loop that follows them splits an array's elements into the two by case.
+pub fn push_loop_partition_arms(self: Let(first, _, first_seed, rest, _)) -> LintHit? {
+    let Let(second, _, second_seed, after, _) = rest.kind.as_case::<Let>()?;
+    let ArrayLit(first_elements) = first_seed.kind.as_case::<ArrayLit>()?;
+    let ArrayLit(second_elements) = second_seed.kind.as_case::<ArrayLit>()?;
+    if (first_elements.is_nonempty() || second_elements.is_nonempty()) { return none; };
+    let Seq(loop_expression, tail) = after.kind.as_case::<Seq>()?;
+    let For(variable, iterable, loop_body, index) = loop_expression.kind.as_case::<For>()?;
+    if (index.is_some()) { return none; };
+
+    // `if (let Case(..) = element)`: a constructor of the variant the elements are, which
+    // the optional and result cases are not.
+    let IfLet(MatchArm { pattern, body }, scrutinee, otherwise) = loop_body
+        .lone_statement()?.kind
+        .as_case::<IfLet>()?;
+    if (!scrutinee.kind.is_ident(variable)) { return none; };
+    let Ctor(case, ..) = pattern.as_case::<Ctor>()?;
+    if (case == "some" || case == "none" || case == "ok" || case == "err") { return none; };
+
+    // The `if` fills one seed with something it makes of the case, the `else` the other
+    // with the element as it came.
+    let then_statement = body.lone_statement()?;
+    let (matched, others) = if (then_statement.pushed(first, Push).is_some()) {
+        (first, second)
+    } else {
+        (second, first)
+    };
+    let kept = then_statement.pushed(matched, Push)?.element;
+    let passed = otherwise.lone_statement()?.pushed(others, Push)?.element;
+    if (!passed.kind.is_ident(variable) || !kept.is_liftable(first) || !kept.is_liftable(second)) {
+        return none;
+    };
+
+    // The partition's names are not `mut`: a later assignment to either would not compile.
+    let reassigned = tail
+        .descendants_of_kind::<Assign>()
+        $kind
+        $lhs
+        $mentions_any([first, second])
+        .any();
+    if (reassigned) { return none; };
+
+    let ending = if (kept.kind.is_ident(variable)) {
+        `::<{case}>();" and drop the loop`
+    } else {
+        `::<{case}>();", then map the matched ones to what the loop pushes, and drop the loop`
+    };
+    some(unfilled(
+        PartitionArms,
+        `"{first}" and "{second}" are seeded empty and split by this loop on whether each element is {case} — write "let ({matched}, {others}) = {iterable.iterable_text()}.`,
+        ending,
+        first_seed.span,
+    ))
+}.test({
+    // The case's payload mapped, the element itself, and the seeds written the other way round.
+    assert(lint_with_unfilled(
+        "fn f(xs: Ast[]) -> i64 { mut effects = []; mut kids = []; for (let k : xs) { if (let AName(effect) = k) { set effects.push(effect); } else { set kids.push(k); }; } 0 }",
+        "push_loop_partition_arms",
+    )?.shown() == [
+        `"effects" and "kids" are seeded empty and split by this loop on whether each element is AName — write "let (effects, kids) = xs.partition_arms::<AName>();", then map the matched ones to what the loop pushes, and drop the loop`,
+    ]);
+    assert(lint_with_unfilled(
+        "fn f(xs: Ast[]) -> i64 { mut effects = []; mut kids = []; for (let k : xs) { if (let AName(..) = k) { set effects.push(k); } else { set kids.push(k); }; } 0 }",
+        "push_loop_partition_arms",
+    )?.shown() == [
+        `"effects" and "kids" are seeded empty and split by this loop on whether each element is AName — write "let (effects, kids) = xs.partition_arms::<AName>();" and drop the loop`,
+    ]);
+    assert(lint_with_unfilled(
+        "fn f(xs: Ast[]) -> i64 { mut kids = []; mut names = []; for (let k : xs) { if (let AName(n) = k) { set names.push(n); } else { set kids.push(k); }; } 0 }",
+        "push_loop_partition_arms",
+    )?.shown() == [
+        `"kids" and "names" are seeded empty and split by this loop on whether each element is AName — write "let (names, kids) = xs.partition_arms::<AName>();", then map the matched ones to what the loop pushes, and drop the loop`,
+    ]);
+
+    // Not the shape: an `else` that pushes more than the element, no `else`, an optional or
+    // result pattern, a scrutinee that is not the loop variable, an indexed loop, a seed with
+    // elements, a push that reads an array, and an array assigned after the loop.
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: Ast[]) -> i64 { mut a = []; mut b = []; for (let k : xs) { if (let AName(n) = k) { set a.push(n); } else { set b.push(g(k)); }; } 0 }",
+            "push_loop_partition_arms",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: Ast[]) -> i64 { mut a = []; mut b = []; for (let k : xs) { if (let AName(n) = k) { set a.push(n); }; } 0 }",
+            "push_loop_partition_arms",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: i64?[]) -> i64 { mut a = []; mut b = []; for (let k : xs) { if (let some(n) = k) { set a.push(n); } else { set b.push(k); }; } 0 }",
+            "push_loop_partition_arms",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: Ast[]) -> i64 { mut a = []; mut b = []; for (let k : xs) { if (let AName(n) = g(k)) { set a.push(n); } else { set b.push(k); }; } 0 }",
+            "push_loop_partition_arms",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: Ast[]) -> i64 { mut a = []; mut b = []; for (let i, k : xs) { if (let AName(n) = k) { set a.push(n); } else { set b.push(k); }; } 0 }",
+            "push_loop_partition_arms",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: Ast[]) -> i64 { mut a = [1]; mut b = []; for (let k : xs) { if (let AName(n) = k) { set a.push(n); } else { set b.push(k); }; } 0 }",
+            "push_loop_partition_arms",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: Ast[]) -> i64 { mut a = []; mut b = []; for (let k : xs) { if (let AName(n) = k) { set a.push(b.len()); } else { set b.push(k); }; } 0 }",
+            "push_loop_partition_arms",
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f(xs: Ast[]) -> i64 { mut a = []; mut b = []; for (let k : xs) { if (let AName(n) = k) { set a.push(n); } else { set b.push(k); }; } set a.push(1); 0 }",
+            "push_loop_partition_arms",
+        )?.is_empty(),
+    );
+})

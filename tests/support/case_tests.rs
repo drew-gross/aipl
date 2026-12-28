@@ -1185,6 +1185,7 @@ case_tests! {
     crates_aipl_codegen_src_lint_push_array_literal = "crates/aipl-codegen/src/lint/push_array_literal",
     crates_aipl_codegen_src_lint_push_loop_collect_some = "crates/aipl-codegen/src/lint/push_loop_collect_some",
     crates_aipl_codegen_src_lint_push_loop_map_with_key = "crates/aipl-codegen/src/lint/push_loop_map_with_key",
+    crates_aipl_codegen_src_lint_push_loop_partition_arms = "crates/aipl-codegen/src/lint/push_loop_partition_arms",
     crates_aipl_codegen_src_lint_push_loop_pipeline = "crates/aipl-codegen/src/lint/push_loop_pipeline",
     crates_aipl_codegen_src_lint_push_loop_try_map = "crates/aipl-codegen/src/lint/push_loop_try_map",
     crates_aipl_codegen_src_lint_push_loop_zip_with = "crates/aipl-codegen/src/lint/push_loop_zip_with",
