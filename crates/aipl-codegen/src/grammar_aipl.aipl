@@ -2173,27 +2173,52 @@ fn provider_block_shim_expr(src: str, node: Parts, kids: Ast[], sp: Span) -> Exp
 # identically wherever they appear, so one lowering serves both.
 fn lower_if(src: str, node: Parts, kids: Ast[]) -> Expr!ParseError {
     let tsp = node.tok_span();
-    if (node.own_texts(src).contains("let")) {
-        let arm = MatchArm {
-            pattern: kids.kid(0)?.as_pat()?,
-            body: kids.kid_expr(2)?,
-            span: sub_span(node, 0, tsp),
-            written: some(sub_written(node, 0, src, true)),
-        };
-        return ok(IfLet(arm, kids.kid_expr(1)?, else_or_unit(kids, 3, tsp)?).at(tsp));
+    let unexpected = ParseError {
+        message: "an `if` lowered an unexpected set of children",
+        span: tsp,
     };
-    let cond = kids.kid_expr(0)?;
-    let then_branch = kids.kid_expr(1)?;
-    ok(If(cond, then_branch, else_or_unit(kids, 2, tsp)?).at(tsp))
+    if (node.own_texts(src).contains("let")) {
+        // The pattern, the scrutinee, the body, and the `else` when there is one.
+        return match (kids) {
+            [pattern, AExpr(scrutinee), AExpr(body)] => {
+                if_let(src, node, pattern, scrutinee, body, Unit.at(tsp))
+            },
+            [pattern, AExpr(scrutinee), AExpr(body), AExpr(otherwise)] => {
+                if_let(src, node, pattern, scrutinee, body, otherwise)
+            },
+            _ => err(unexpected),
+        };
+    };
+
+    // An else-less `if` gets the synthetic unit, so it is typed and lowered exactly like
+    // `if (..) { .. } else {}`.
+    match (kids) {
+        [AExpr(cond), AExpr(then_branch)] => ok(If(cond, then_branch, Unit.at(tsp)).at(tsp)),
+        [AExpr(cond), AExpr(then_branch), AExpr(otherwise)] => {
+            ok(If(cond, then_branch, otherwise).at(tsp))
+        },
+        _ => err(unexpected),
+    }
 }
 
-# The `else` branch, or the synthetic unit an else-less `if` gets — so it is
-# typed and lowered exactly like `if (..) { .. } else {}`.
-fn else_or_unit(kids: Ast[], i: u64, tsp: Span) -> Expr!ParseError {
-    match (kids[i]) {
-        some(k) => k.as_expr(),
-        none => ok(Unit.at(tsp)),
-    }
+# `if (let p = e) { body } else otherwise`, with `pattern` the first child of the node, which is
+# where the arm takes its span and what it wrote.
+fn if_let(
+    src: str,
+    node: Parts,
+    pattern: Ast,
+    scrutinee: Expr,
+    body: Expr,
+    otherwise: Expr,
+) -> Expr!ParseError {
+    let tsp = node.tok_span();
+    let arm = MatchArm {
+        pattern: pattern.as_pat()?,
+        body,
+        span: sub_span(node, 0, tsp),
+        written: some(sub_written(node, 0, src, true)),
+    };
+    ok(IfLet(arm, scrutinee, otherwise).at(tsp))
 }
 
 # `else_branch` — a block, or another `if` in the else position. The block form

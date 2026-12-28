@@ -308,6 +308,16 @@ pub fn rewrite_item(self: DeclaredItem, r: Resolve) -> DeclaredItem {
         };
         program.items.reject_arms::<Import>()$rewrite_item(resolve())$show_item()
     }
+    // A constructor nested in a pattern is resolved as one at the top is.
+    assert(rewritten("fn h(xs: Shape[]) -> i64 { match (xs) { [Circle(r)] => r, _ => 0 } }") == [
+        "fn h(xs: Shape[]) -> i64 = match (xs) { [Circle@__m1__Shape(r)] => r, _ => 0 }",
+    ]);
+    assert(rewritten(
+        "fn h(x: (Shape, i64)) -> i64 { match (x) { (Circle(r), 1) => r, _ => 0 } }",
+    ) == ["fn h(x: (Shape, i64)) -> i64 = match (x) { (Circle@__m1__Shape(r), 1) => r, _ => 0 }"]);
+    assert(rewritten("fn h(x: Shape?) -> i64 { match (x) { some(Circle(r)) => r, _ => 0 } }") == [
+        "fn h(x: Shape?) -> i64 = match (x) { some(Circle@__m1__Shape(r)) => r, _ => 0 }",
+    ]);
     // What each call in the rewritten program is to, which the Rust side reads in place of the name.
     fn called(source: str) -> Callee[] {
         let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else { return []; };
@@ -511,31 +521,31 @@ fn rewrite_pattern(self: Pat, r: Resolve) -> Pat {
             r,
         ),
         // A constructor over nothing but binders and `_` is the plain one: the grammar leaves it
-        // nested when a slot is `_`.
-        Nested(name, args, ignore_payload) => plain_binders(args)
-            .map(|bindings| constructor_pattern(name, bindings, ignore_payload, r))
-            .value_or(self),
-        Str(..)
-        | Char(..)
-        | Array(..)
-        | ArrayRest(..)
-        | ArrayNested(..)
-        | Wildcard
-        | Tuple(..)
-        | Int(..)
-        | Struct(..) => self,
+        // nested when a slot is `_`. Over any other pattern it stays nested, and the constructors
+        // inside it are resolved like one at the top.
+        Nested(name, args, ignore_payload) => match (plain_binders(args)) {
+            some(bindings) => constructor_pattern(name, bindings, ignore_payload, r),
+            none => Nested(
+                constructor_name(name, r),
+                args$rewrite_pattern(r),
+                ignore_payload=ignore_payload,
+            ),
+        },
+        ArrayNested(elements) => ArrayNested(elements$rewrite_pattern(r)),
+        Tuple(elements) => Tuple(elements$rewrite_pattern(r)),
+        Str(..) | Char(..) | Array(..) | ArrayRest(..) | Wildcard | Int(..) | Struct(..) => self,
     }
 }
 
 fn constructor_pattern(name: str, bindings: str[], ignore_payload: bool, r: Resolve) -> Pat {
-    if (#{"some", "ok", "err", "none"}.has(name)) {
-        return Ctor(name, bindings=bindings, ignore_payload=ignore_payload);
-    };
-    Ctor(
-        r.qualified_constructor(name).value_or(name),
-        bindings=bindings,
-        ignore_payload=ignore_payload,
-    )
+    Ctor(constructor_name(name, r), bindings=bindings, ignore_payload=ignore_payload)
+}
+
+# The name a constructor pattern is written with, as the variant-qualified global it stands for.
+# The builtin constructors and a name that is no case are left as written.
+fn constructor_name(name: str, r: Resolve) -> str {
+    if (#{"some", "ok", "err", "none"}.has(name)) { return name; };
+    r.qualified_constructor(name).value_or(name)
 }
 
 # The names `args` bind, when every one is a plain binder or `_`.

@@ -421,6 +421,7 @@ case_tests! {
     cases_if_let_err_wrong_arity = "cases/if_let/err_wrong_arity",
     cases_if_let_result_and_str = "cases/if_let/result_and_str",
     cases_if_let_variant_chain = "cases/if_let/variant_chain",
+    cases_imports_aliased_case_in_nested_pattern = "cases/imports/aliased_case_in_nested_pattern",
     cases_imports_constructor_generic_scoping = "cases/imports/constructor_generic_scoping",
     cases_imports_constructor_scoping = "cases/imports/constructor_scoping",
     cases_imports_constructor_shared_case_name = "cases/imports/constructor_shared_case_name",
