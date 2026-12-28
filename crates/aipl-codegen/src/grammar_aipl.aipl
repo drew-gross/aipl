@@ -494,28 +494,24 @@ fn items() -> Production<AiplTok, Ast>[] {
     // does not fit.
     let item: Rule<AiplTok> = Then([
         Many(Term(DocComment)),
+        // `pub` is this node's own token, so every declaration shares one place for it. The ones
+        // that declare nothing to export (a `test` or `benchmark` block, an `import`) are refused
+        // in `lower_decl`, which can say why.
+        Maybe(Lit("pub")),
         OneOf([
-            // `pub` is this node's own token, so the declarations that can be exported share
-            // one place for it. A `test` or `benchmark` block and an `import` declare nothing to
-            // export, so `pub` before one is a parse error.
-            Then([
-                Maybe(Lit("pub")),
-                OneOf([
-                    Named("function"),
-                    Named("struct_decl"),
-                    // Before `variant_decl`: `variant W = V without C` opens the way a
-                    // one-case variant does, and only the `without` after the first
-                    // name tells them apart. Ordered choice backtracks to the cases.
-                    Named("refinement_decl"),
-                    Named("variant_decl"),
-                    Named("const_decl"),
-                    Named("embed_decl"),
-                ]),
-            ]),
+            Named("function"),
             // `test({ .. })`: a test attached to no function.
             Named("test_item"),
             Named("benchmark_item"),
+            Named("struct_decl"),
+            // Before `variant_decl`: `variant W = V without C` opens the way a
+            // one-case variant does, and only the `without` after the first
+            // name tells them apart. Ordered choice backtracks to the cases.
+            Named("refinement_decl"),
+            Named("variant_decl"),
             Named("import_decl"),
+            Named("const_decl"),
+            Named("embed_decl"),
             // `mut NAME = ..;` at the top level: not a form, but one a reader
             // plausibly writes, so it is refused by name rather than as an
             // unexpected token. The error underlines the `mut`.
@@ -3832,8 +3828,9 @@ fn lower_item(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let decl_at = node.child_span(0).value_or(sp);
     // The node's own tokens are its `# ..` lines and the `pub` before the declaration, if any.
     let doc_lines = node.tokens.filter(|t| src[t].starts_with('#'));
+    let pub_at = node.tokens.find_if(|t| src[t] == "pub");
     let DocSplit { detached, attached } = split_doc_lines(src, doc_lines, decl_at.start);
-    let item = lower_decl(src, kids.kid(0)?, attached, node.own_texts(src).contains("pub"), sp)?;
+    let item = lower_decl(src, kids.kid(0)?, attached, pub_at, sp)?;
     match (detached) {
         [first, ..] => {
             let end = detached.last().value_or(first).end;
@@ -3847,10 +3844,26 @@ fn lower_item(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # above it. Every kind but an `import` has somewhere to put them; an `import`
 # declares nothing, so a block adjacent to one documents nothing — and the fix
 # is the blank line that would make it the file's own documentation, which is
-# what the message says.
-fn lower_decl(src: str, decl: Ast, lines: Span[], is_pub: bool, sp: Span) -> WrittenItem!ParseError {
+# what the message says. `pub_at` is the `pub` written before the declaration, which an
+# `import` and a `test` or `benchmark` block have nothing to export under.
+fn lower_decl(
+    src: str,
+    decl: Ast,
+    lines: Span[],
+    pub_at: Span?,
+    sp: Span,
+) -> WrittenItem!ParseError {
     let docs = doc_block(lines.map(|t| src[t]));
+    let is_pub = pub_at.is_some();
     if (let AFunction(f, attributes) = decl) {
+        if (let some(at) = pub_at) {
+            if (f.name.text.is_unattached_test() || f.name.text.is_unattached_benchmark()) {
+                return err(ParseError {
+                    message: "a `test` or `benchmark` block cannot be `pub`: it declares nothing to export",
+                    span: at,
+                });
+            };
+        };
         if ((f.name.text.is_unattached_test() || f.name.text.is_unattached_benchmark()) && docs.is_some()) {
             return err(ParseError {
                 message: "a `test` or `benchmark` block documents nothing, so a `# ..` block directly above it has nothing to attach to — use `//` for a note about it",
@@ -3869,6 +3882,12 @@ fn lower_decl(src: str, decl: Ast, lines: Span[], is_pub: bool, sp: Span) -> Wri
     };
     if (let AConst(c) = decl) { return ok(ItemConst(ConstDecl { ..c, is_pub, doc: docs })); };
     let d = decl.as_import()?;
+    if (let some(at) = pub_at) {
+        return err(ParseError {
+            message: "an `import` cannot be `pub`: it declares nothing to export",
+            span: at,
+        });
+    };
     if (docs.is_some()) {
         return err(ParseError {
             message: "an import cannot be documented — `# ..` lines attach to the declaration below them and an `import` declares nothing; a blank line under the block makes it the file's documentation instead",
@@ -6171,23 +6190,23 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
         ) == "error: a `test` or `benchmark` block documents nothing, so a `# ..` block directly above it has nothing to attach to — use `//` for a note about it",
     );
 
-    // `pub` precedes only the declarations that can be exported: a `test` or `benchmark` block, an
-    // `import` and a `mut` declare nothing to export, so each is refused at the keyword after it.
+    // `pub` parses before every item; the ones that declare nothing to export refuse it.
     assert(
         written_dump(
             "pub import { len } from builtins;",
-        ) == "error: expected `embed`, `fn`, `let`, `struct`, or `variant`, found `import`",
+        ) == "error: an `import` cannot be `pub`: it declares nothing to export",
     );
     assert(
         written_dump(
             "pub test({ })",
-        ) == "error: expected `embed`, `fn`, `let`, `struct`, or `variant`, found `test`",
+        ) == "error: a `test` or `benchmark` block cannot be `pub`: it declares nothing to export",
     );
     assert(
         written_dump(
-            "pub mut X = 1;",
-        ) == "error: expected `embed`, `fn`, `let`, `struct`, or `variant`, found `mut`",
+            "pub benchmark({ })",
+        ) == "error: a `test` or `benchmark` block cannot be `pub`: it declares nothing to export",
     );
+    assert(written_dump("pub mut X = 1;") == "error: aipl does not allow mutable global variables");
     // A documented `pub` declaration takes its docs from the lines above the `pub`.
     assert(written_dump("# Docs.\npub fn f() -> i64 { 1 }") == "doc(Docs.) pub fn f() -> i64 = 1");
 
