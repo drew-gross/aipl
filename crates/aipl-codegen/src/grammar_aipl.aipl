@@ -99,7 +99,9 @@ import {
     Tok,
     Tree,
     Trivia,
-    extent,
+    all_tokens,
+    child_span,
+    child_tokens,
     own_texts,
     own_token_text,
     parts,
@@ -110,8 +112,6 @@ import {
     span,
     text,
     tok_span,
-    token_leaves,
-    token_span,
 } from "../../aipl-mono/src/builtin_cst.aipl";
 import {
     Build,
@@ -1655,22 +1655,9 @@ fn patterns() -> Production<AiplTok, Ast>[] {
 // receiver yet, and an entry is not known to be a set element or a dict pair
 // until the whole body is in scope.
 
-# The span a lowered node takes: this node's *tokens*, with the trivia in front
-# of the first one left out. `span` reaches back over that trivia, which is what
-# losslessness needs and the opposite of what a diagnostic wants.
-# The tight token span of an interior child, which a lowering holds as a bare
-# `Cst` rather than as the `Parts` its own node arrives as. The counterpart of
-# `tok_span`, which answers the same question about the node itself.
-fn child_span(self: Cst) -> Span {
-    match (self.token_span()) {
-        some(sp) => sp,
-        none => self.extent(),
-    }
-}
-
-# The token span of interior child `i`, for the nodes whose parts want their own
-# spans — a match arm's pattern, one step of a postfix chain.
-fn sub_span(subs: Cst[], i: u64, fallback: Span) -> Span { subs[i]$child_span().value_or(fallback) }
+# The token span of interior child `i` of `node`, or `fallback` for a node with no child `i`: for
+# the nodes whose parts want their own spans — a match arm's pattern, one step of a postfix chain.
+fn sub_span(node: Parts, i: u64, fallback: Span) -> Span { node.child_span(i).value_or(fallback) }
 
 fn as_expr(self: Ast) -> Expr!ParseError {
     if (let AExpr(e) = self) { return ok(e); };
@@ -1775,11 +1762,11 @@ fn lower_unary(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 
 # `postfix` — an atom and the run of suffixes applied to it, left to right, each
 # step spanning from the atom's start to that suffix's end.
-fn lower_postfix(src: str, Parts { children }, kids: Ast[]) -> Ast!ParseError {
+fn lower_postfix(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     mut e = kids.kid_expr(0)?;
     for (let i, k : kids[1..]) {
         let suf = k.as_suffix()?;
-        let end = sub_span(children, i + 1, e.span);
+        let end = sub_span(node, i + 1, e.span);
         set e = apply_suffix(e, suf, join_spans(e.span, end));
     }
     ok(AExpr(e))
@@ -2038,12 +2025,12 @@ fn match_expr(kids: Ast[], tsp: Span, sp: Span) -> Expr!ParseError {
 # `matches (e) { P | Q }`: the scrutinee, and one arm per alternative with `true` for its body.
 # The `false` of the other cases is `desugar.aipl`'s to add. An alternative binds no name,
 # since nothing reads it: it says `..` or `_` for what it does not care about.
-fn matches_expr(Parts { children as subs }, kids: Ast[], src: str, tsp: Span) -> Expr!ParseError {
+fn matches_expr(node: Parts, kids: Ast[], src: str, tsp: Span) -> Expr!ParseError {
     let scrutinee = kids.kid_expr(0)?;
     let heads = kids[1..].try_map(as_pat)?;
     mut arms: MatchArm[] = [];
     for (let i, pat : heads) {
-        let span = sub_span(subs, i + 1, tsp);
+        let span = sub_span(node, i + 1, tsp);
         let bound = pat.matches_binders();
         if (bound.is_nonempty()) {
             return err(ParseError {
@@ -2055,7 +2042,7 @@ fn matches_expr(Parts { children as subs }, kids: Ast[], src: str, tsp: Span) ->
             pattern: pat,
             body: Bool(true).at(span),
             span,
-            written: some(sub_written(subs, i + 1, src, true)),
+            written: some(sub_written(node, i + 1, src, true)),
         });
     }
     ok(Matches(scrutinee, arms).at(tsp))
@@ -2186,13 +2173,12 @@ fn provider_block_shim_expr(src: str, node: Parts, kids: Ast[], sp: Span) -> Exp
 # identically wherever they appear, so one lowering serves both.
 fn lower_if(src: str, node: Parts, kids: Ast[]) -> Expr!ParseError {
     let tsp = node.tok_span();
-    let subs = node.children;
     if (node.own_texts(src).contains("let")) {
         let arm = MatchArm {
             pattern: kids.kid(0)?.as_pat()?,
             body: kids.kid_expr(2)?,
-            span: sub_span(subs, 0, tsp),
-            written: some(sub_written(subs, 0, src, true)),
+            span: sub_span(node, 0, tsp),
+            written: some(sub_written(node, 0, src, true)),
         };
         return ok(IfLet(arm, kids.kid_expr(1)?, else_or_unit(kids, 3, tsp)?).at(tsp));
     };
@@ -2836,7 +2822,7 @@ fn lower_binding(src: str, node: Parts, kids: Ast[], mutable: bool) -> Ast!Parse
             let rest = last > 0 && kids[last - 1].is_some_and(is_rest);
             let written = if (rest) { kids[..last - 1] } else { kids[..last] };
             let elems = written.try_map(as_pat)?;
-            let pattern = array_pattern(elems, node.children, rest, node.tok_span())?;
+            let pattern = array_pattern(elems, node, rest, node.tok_span())?;
             let_else(pattern, kids.kid_expr(last)?, kids.kid_expr(last + 1)?, sp, spelled)
         },
         // `let PATTERN = e else { .. };` — a pattern the binding forms below do not
@@ -2870,8 +2856,8 @@ fn lower_binding(src: str, node: Parts, kids: Ast[], mutable: bool) -> Ast!Parse
                 let on_error = MatchArm {
                     pattern: kids.kid(2)?.as_pat()?,
                     body: kids.kid_expr(3)?,
-                    span: sub_span(node.children, 2, sp),
-                    written: some(sub_written(node.children, 2, src, true)),
+                    span: sub_span(node, 2, sp),
+                    written: some(sub_written(node, 2, src, true)),
                 };
                 return let_else_error(pattern, value, on_error, sp, spelled);
             };
@@ -3300,15 +3286,14 @@ fn lower_while_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # outer one only inside the inner loop, where the outer one is never read.
 fn lower_while_let(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let tsp = node.tok_span();
-    let subs = node.children;
     let scrutinee = kids.kid_expr(1)?;
     let body = kids.kid_expr(2)?;
     let span = join_spans(scrutinee.span, body.span);
     let arm = MatchArm {
         pattern: kids.kid(0)?.as_pat()?,
         body,
-        span: sub_span(subs, 0, tsp),
-        written: some(sub_written(subs, 0, src, true)),
+        span: sub_span(node, 0, tsp),
+        written: some(sub_written(node, 0, src, true)),
     };
     let flag = "__while_let_more";
     let stop = Assign(UnresolvedName(flag).at(tsp), Bool(false).at(tsp), Num(0).at(tsp)).at(tsp);
@@ -3354,8 +3339,6 @@ fn lower_match_arm(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let last = kids.len() - 1;
     let body = kids.kid_expr(last)?;
 
-    let subs = node.children;
-
     // `[p0, p1] => body` — an array-destructuring arm. Its own first token is
     // the `[`, which is what tells it from the `|`-separated alternation and
     // from the single-pattern arm; the elements are ordinary patterns, so the
@@ -3367,16 +3350,16 @@ fn lower_match_arm(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             let rest = last > 0 && kids[last - 1].is_some_and(is_rest);
             let written = if (rest) { kids[..last - 1] } else { kids[..last] };
             let elems = written.try_map(as_pat)?;
-            let pattern = array_pattern(elems, subs, rest, tsp)?;
+            let pattern = array_pattern(elems, node, rest, tsp)?;
             let written = written_in(node, src, 0, "=>", true);
             ok(AArms([MatchArm { pattern, body, span: tsp, written: some(written) }]))
         },
         _ => {
-            let heads = same_bindings(kids[..last].try_map(as_pat)?, subs, tsp)?;
+            let heads = same_bindings(kids[..last].try_map(as_pat)?, node, tsp)?;
             mut arms: MatchArm[] = [];
             for (let i, pat : heads) {
-                let span = arm_span(pat, subs, i, tsp, heads.len() == 1);
-                let written = some(sub_written(subs, i, src, true));
+                let span = arm_span(pat, node, i, tsp, heads.len() == 1);
+                let written = some(sub_written(node, i, src, true));
                 set arms.push(MatchArm { pattern: pat, body, span, written });
             }
             ok(AArms(arms))
@@ -3393,7 +3376,7 @@ fn lower_match_arm(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # With a trailing `..` the elements must be plain: the length test of "at least"
 # is the simple form's, and the decision tree that compiles the nested form
 # dispatches on exact lengths.
-fn array_pattern(elems: Pat[], subs: Cst[], rest: bool, span: Span) -> Pat!ParseError {
+fn array_pattern(elems: Pat[], node: Parts, rest: bool, span: Span) -> Pat!ParseError {
     if (!elems$is_plain_elem().all()) {
         if (rest) {
             return err(ParseError {
@@ -3403,7 +3386,7 @@ fn array_pattern(elems: Pat[], subs: Cst[], rest: bool, span: Span) -> Pat!Parse
         };
         return ok(PatArrayNested(elems));
     };
-    let elements = elems.map_with_key(|i, p| plain_element(p, sub_span(subs, i, 0..0)));
+    let elements = elems.map_with_key(|i, p| plain_element(p, sub_span(node, i, 0..0)));
     if (rest) { return ok(PatArrayRest(elements)); };
     ok(PatArray(elements))
 }
@@ -3446,9 +3429,9 @@ fn plain_element(self: Pat, span: Span) -> PatElement {
 # arm rather than at everything it does. The one exception is a char pattern,
 # whose span is a single quoted byte — too narrow to read — so it takes the
 # whole arm.
-fn arm_span(pat: Pat, subs: Cst[], i: u64, tsp: Span, alone: bool) -> Span {
+fn arm_span(pat: Pat, node: Parts, i: u64, tsp: Span, alone: bool) -> Span {
     if (let PatChar(..) = pat) { if (alone) { return tsp; }; };
-    sub_span(subs, i, tsp)
+    sub_span(node, i, tsp)
 }
 
 # Every alternative of one arm must bind the same names in the same order, so
@@ -3456,7 +3439,7 @@ fn arm_span(pat: Pat, subs: Cst[], i: u64, tsp: Span, alone: bool) -> Span {
 # payloads line up may therefore group by naming them alike; alternatives that
 # disagree are refused here rather than left to fail as an unbound name
 # somewhere in the body.
-fn same_bindings(heads: Pat[], subs: Cst[], tsp: Span) -> Pat[]!ParseError {
+fn same_bindings(heads: Pat[], node: Parts, tsp: Span) -> Pat[]!ParseError {
     match (heads) {
         [first_pat, ..] => {
             let want = first_pat.pat_bindings();
@@ -3465,7 +3448,7 @@ fn same_bindings(heads: Pat[], subs: Cst[], tsp: Span) -> Pat[]!ParseError {
                 if (got != want) {
                     return err(ParseError {
                         message: `alternatives of one arm must bind the same names: {first_pat.pat_label()} binds {want.binder_list()}, but {pat.pat_label()} binds {got.binder_list()}`,
-                        span: join_spans(sub_span(subs, 0, tsp), sub_span(subs, i, tsp)),
+                        span: join_spans(sub_span(node, 0, tsp), sub_span(node, i, tsp)),
                     });
                 };
             }
@@ -3516,7 +3499,7 @@ fn second_tok(self: Parts, fallback: Span) -> Span {
 
 # The names written in the tokens of `node` after its first `skip` and before the first `stop`.
 fn written_in(
-    Parts { cst },
+    node: Parts,
     src: str,
     # How many of the node's tokens to pass first.
     skip: u64,
@@ -3525,18 +3508,17 @@ fn written_in(
     # As `written_names` takes it.
     bare_is_case: bool,
 ) -> WrittenNames {
-    written_names(cst.token_leaves().tokens_between(src, skip, stop), src, bare_is_case)
+    written_names(node.all_tokens().tokens_between(src, skip, stop), src, bare_is_case)
 }
 
-# The names written in the pattern child `i` of `subs`.
+# The names written in the pattern child `i` of `node`.
 fn sub_written(
-    # The node's children.
-    subs: Cst[],
-    # Which of them is the pattern.
+    node: Parts,
+    # Which of its children is the pattern.
     i: u64,
     src: str,
     bare_is_case: bool,
-) -> WrittenNames { written_names(subs[i].map(token_leaves).value_or([]), src, bare_is_case) }
+) -> WrittenNames { written_names(node.child_tokens(i), src, bare_is_case) }
 
 # `self`, less the first `skip` tokens and everything from the first one spelled `stop`.
 fn tokens_between(
@@ -3638,7 +3620,7 @@ fn lower_pattern(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                         span: sp,
                     });
                 };
-                return ok(APat(array_pattern(kids.try_map(as_pat)?, node.children, false, sp)?));
+                return ok(APat(array_pattern(kids.try_map(as_pat)?, node, false, sp)?));
             };
             if (let some(n) = head.int_parse()) { return ok(APat(PatInt(n))); };
             if (toks[1] == some("{")) {
@@ -3806,7 +3788,7 @@ fn number_unattached_blocks(self: WrittenItem[]) -> WrittenItem[] {
 # the only production that can see whether it sits at the top of the file.
 fn lower_item(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
-    let decl_at = node.children.first()$child_span().value_or(sp);
+    let decl_at = node.child_span(0).value_or(sp);
     let DocSplit { detached, attached } = split_doc_lines(src, node.tokens, decl_at.start);
     let item = lower_decl(src, kids.kid(0)?, attached, sp)?;
     match (detached) {
@@ -3918,7 +3900,7 @@ fn lower_embed_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     if (ty.type_text() != "str") {
         return err(ParseError {
             message: `an \`embed\` holds a \`str\`, not {ty.type_text()}: no other type is taken yet`,
-            span: sub_span(node.children, 0, sp),
+            span: sub_span(node, 0, sp),
         });
     };
     let name = span_str(src, spans[at_name].value_or(node.tok_span()));
@@ -4038,10 +4020,7 @@ fn lower_import_name(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         // ...and `a as +` as the `operator` production, which is a child.
         [name, "as"] => ok(AImportName(AliasableEntry {
             name: SpanStr { text: name, span: name_span },
-            alias: some(SpanStr {
-                text: kids.kid(0)?.as_name()?,
-                span: sub_span(node.children, 0, sp),
-            }),
+            alias: some(SpanStr { text: kids.kid(0)?.as_name()?, span: sub_span(node, 0, sp) }),
         })),
         [name, ..] => ok(AImportName(AliasableEntry {
             name: SpanStr { text: name, span: name_span },
@@ -4369,7 +4348,7 @@ fn nonempty_seq_ty(elem: SuperType) -> SuperType {
 fn lower_fn_body(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let child = kids.kid(0)?;
     if (let AFieldInits(fields) = child) {
-        return ok(ABody(PConstruct(fields, sub_span(node.children, 0, node.tok_span()))));
+        return ok(ABody(PConstruct(fields, sub_span(node, 0, node.tok_span()))));
     };
     ok(ABody(PBlock(child.as_expr()?)))
 }
@@ -4484,7 +4463,7 @@ fn lower_test_body(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     if (kids.is_empty()) { return ok(ATestBlock(TestBlock { fns: [], body: none })); };
     if (let AFunction(f, attributes) = kids.kid(0)?) {
         // The refusals point at the declaration — the first child node.
-        let fn_span = node.children.first()$child_span().value_or(sp);
+        let fn_span = node.child_span(0).value_or(sp);
         if (f.visibility == Public) {
             return err(ParseError {
                 message: `a function inside a \`.test\` block cannot be \`pub\`: "{f.name.text}" exists only for that test`,
@@ -4661,12 +4640,11 @@ fn slot_expr(self: Slot, kids: Ast[], span: Span) -> Expr!ParseError {
 # and itself here, where both are in hand.
 fn lower_variant_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
-    let case_nodes = node.children[1..];
     mut cases: VariantCase[] = [];
     mut after = sp.start;
     for (let i, k : kids[1..]) {
         let c = k.as_variant_case()?;
-        let at = case_nodes[i]$child_span().value_or(sp);
+        let at = node.child_span(i + 1).value_or(sp);
         for (let case : cases) {
             if (c.name.text == case.name.text) {
                 return err(ParseError {

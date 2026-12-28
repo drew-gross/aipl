@@ -17,7 +17,14 @@
 # block and the array holds strong references to its element nodes — see
 # `tests/cases/variants/recursive_through_array.aipl`.
 
-import { Span, equal as ==, value_or, wrapping_increment as ++ } from builtins;
+import {
+    Span,
+    equal as ==,
+    is_some,
+    logical_not as !,
+    value_or,
+    wrapping_increment as ++,
+} from builtins;
 import { find_map, is_empty, join, len, map, push, reverse_find_map, sort } from lists;
 
 # An interior node is `Tree(prod, kids)`; a `Group` is the bracket pair a
@@ -454,6 +461,49 @@ pub fn own_texts(self: Parts, src: str) -> str[] { self.tokens.map(|t| src[t]) }
 # The source text of `self`'s direct token leaves, run together with nothing
 # between them — the operator of a binary node, the keyword that opened a form.
 pub fn own_token_text(self: Parts, src: str) -> str { self.own_texts(src).join() }
+
+# Every token under the node, where `tokens` holds only the ones it matched itself: the leaves
+# of its whole subtree, its children's included.
+pub fn all_tokens(self: Parts) -> Span[] { self.cst.token_leaves() }.test({
+    let node = Tree(0, [Leaf(0..1), Tree(1, [Trivia(1..2), Leaf(2..3)])]).parts();
+    assert(node.all_tokens() == [0..1, 2..3]);
+    assert(node.all_token_text("a b") == "ab");
+})
+
+# The source text of every token under the node, run together with nothing between them.
+pub fn all_token_text(self: Parts, src: str) -> str { self.cst.token_text(src) }
+
+# The token-tight span of interior child `i`, as `tok_span` is for the node itself — or its whole
+# extent when it matched no token. none when the node has no child `i`.
+pub fn child_span(self: Parts, i: u64) -> Span? {
+    let some(child) = self.children[i] else { return none; };
+    match (child.token_span()) {
+        some(sp) => some(sp),
+        none => some(child.extent()),
+    }
+}.test({
+    // Child 0 holds a token behind some trivia, child 1 only trivia, and there is no child 2.
+    let node = Tree(
+        0,
+        [Leaf(0..1), Tree(1, [Trivia(1..2), Leaf(2..3)]), Tree(2, [Trivia(3..4)])],
+    ).parts();
+    assert(node.child_span(0)? == 2..3);
+    assert(node.child_span(1)? == 3..4);
+    assert(!node.child_span(2).is_some());
+})
+
+# Every token under interior child `i`, in source order. Empty when the node has no child `i`.
+pub fn child_tokens(self: Parts, i: u64) -> Span[] {
+    self.children[i]$token_leaves().value_or([])
+}.test({
+    let node = Tree(
+        0,
+        [Leaf(0..1), Tree(1, [Trivia(1..2), Leaf(2..3), Leaf(4..5)]), Tree(2, [])],
+    ).parts();
+    assert(node.child_tokens(0) == [2..3, 4..5]);
+    assert(node.child_tokens(1).is_empty());
+    assert(node.child_tokens(2).is_empty());
+})
 
 # `self` rendered as an S-expression against the grammar's production names
 # (`prod_names`), for tests and for reading a tree by eye: a leaf as its source

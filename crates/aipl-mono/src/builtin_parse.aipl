@@ -2367,9 +2367,9 @@ variant Node = Atom(str) | List(Node[])
 
 # The lowering every fixture production uses: a node with no interior children
 # is a leaf carrying its text, anything else a branch carrying its children.
-fn build_node(src: str, Parts { cst }, kids: Node[]) -> Node {
+fn build_node(src: str, node: Parts, kids: Node[]) -> Node {
     if (kids.is_nonempty()) { return List(kids); };
-    Atom(cst.text(src))
+    Atom(src[node.span()])
 }
 
 fn one(name: str, rule: Rule<Tok>) -> Production<Tok, Node> {

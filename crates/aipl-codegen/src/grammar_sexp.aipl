@@ -28,7 +28,7 @@
 # itself is `builtin_parse.aipl`'s, unmodified.
 
 import { equal as ==, map_err, map_ok } from builtins;
-import { Cst, Parts, show, text, token_text } from "../../aipl-mono/src/builtin_cst.aipl";
+import { Cst, Parts, all_token_text, show, text } from "../../aipl-mono/src/builtin_cst.aipl";
 import { ebnf, show_first_sets } from "../../aipl-mono/src/builtin_ebnf.aipl";
 import {
     Grammar,
@@ -86,10 +86,10 @@ fn sexp_rules() -> TokenRule<SexpKind>[] {
 # An `item` is one of its two alternatives, told apart by whether it got an
 # interior child: the `list` branch lowered one, and the `Atom` branch matched a
 # bare token, whose spelling is the node's own text with trivia dropped.
-fn lower_item(src: str, Parts { cst }, kids: Sexp[]) -> Sexp {
+fn lower_item(src: str, node: Parts, kids: Sexp[]) -> Sexp {
     match (kids.first()) {
         some(inner) => inner,
-        none => AtomNode(cst.token_text(src)),
+        none => AtomNode(node.all_token_text(src)),
     }
 }
 
