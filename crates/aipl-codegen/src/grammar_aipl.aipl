@@ -2174,31 +2174,26 @@ fn provider_block_shim_expr(src: str, node: Parts, kids: Ast[], sp: Span) -> Exp
 # identically wherever they appear, so one lowering serves both.
 fn lower_if(src: str, node: Parts, kids: Ast[]) -> Expr!ParseError {
     let tsp = node.tok_span();
-    let unexpected = ParseError {
-        message: "an `if` lowered an unexpected set of children",
-        span: tsp,
-    };
-    if (node.own_texts(src).contains("let")) {
-        // The pattern, the scrutinee, the body, and the `else` when there is one.
-        return match (kids) {
-            [pattern, AExpr(scrutinee), AExpr(body)] => {
-                if_let(src, node, pattern, scrutinee, body, Unit.at(tsp))
-            },
-            [pattern, AExpr(scrutinee), AExpr(body), AExpr(otherwise)] => {
-                if_let(src, node, pattern, scrutinee, body, otherwise)
-            },
-            _ => err(unexpected),
-        };
-    };
 
-    // An else-less `if` gets the synthetic unit, so it is typed and lowered exactly like
-    // `if (..) { .. } else {}`.
+    // The first child says which form this is: a condition is an expression, and the pattern of an
+    // `if let` is not, so the plain arms come first and an `if let` never matches them. An else-less
+    // `if` gets the synthetic unit, so it is typed and lowered exactly like `if (..) { .. } else {}`.
     match (kids) {
         [AExpr(cond), AExpr(then_branch)] => ok(If(cond, then_branch, Unit.at(tsp)).at(tsp)),
         [AExpr(cond), AExpr(then_branch), AExpr(otherwise)] => {
             ok(If(cond, then_branch, otherwise).at(tsp))
         },
-        _ => err(unexpected),
+        // The pattern, the scrutinee, the body, and the `else` when there is one.
+        [pattern, AExpr(scrutinee), AExpr(body)] => {
+            if_let(src, node, pattern, scrutinee, body, Unit.at(tsp))
+        },
+        [pattern, AExpr(scrutinee), AExpr(body), AExpr(otherwise)] => {
+            if_let(src, node, pattern, scrutinee, body, otherwise)
+        },
+        _ => err(ParseError {
+            message: "an `if` lowered an unexpected set of children",
+            span: tsp,
+        }),
     }
 }
 
@@ -3298,9 +3293,9 @@ fn for_chain(
 # so the statement is spanned from its condition through its body — the same
 # choice `for` makes with its loop variable.
 fn lower_while_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    if (node.own_texts(src).contains("let")) { return lower_while_let(src, node, kids); };
-    let cond = kids.kid_expr(0)?;
-    let body = kids.kid_expr(1)?;
+    // A condition is an expression and the pattern of a `while let` is not, so the children say
+    // which form this is.
+    let [AExpr(cond), AExpr(body)] = kids else { return lower_while_let(src, node, kids); };
     let span = join_spans(cond.span, body.span);
     ok(AStmt(SWhile(cond, body, span)))
 }
@@ -3607,8 +3602,8 @@ fn qualified_name(toks: str[], head: str) -> str {
 # is a `..` (the pattern list's own trailing rest) for the third form.
 fn lower_ctor_payload(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let no_slots: Pat[] = [];
-    match (node.own_texts(src)) {
-        ["..", ..] => ok(APayload(no_slots, true)),
+    match (kids) {
+        [] => ok(APayload(no_slots, true)),
         _ => {
             let tail = kids.last().rest_of();
             if (kids.last().is_some_and(is_named_rest)) {
@@ -4061,23 +4056,22 @@ fn missing_semicolon(next: str) -> str {
 fn lower_import_name(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
     let name_span = node.first_tok(node.tok_span());
-    match (node.own_texts(src)) {
-        // `a as b` spells the alias as a token...
-        [name, "as", alias, ..] => ok(AImportName(AliasableEntry {
-            name: SpanStr { text: name, span: name_span },
-            alias: some(SpanStr { text: alias, span: node.tokens[2].value_or(sp) }),
-        })),
-        // ...and `a as +` as the `operator` production, which is a child.
-        [name, "as"] => ok(AImportName(AliasableEntry {
-            name: SpanStr { text: name, span: name_span },
-            alias: some(SpanStr { text: kids.kid(0)?.as_name()?, span: sub_span(node, 0, sp) }),
-        })),
-        [name, ..] => ok(AImportName(AliasableEntry {
-            name: SpanStr { text: name, span: name_span },
-            alias: none,
-        })),
-        _ => err(ParseError { message: "an import name matched no token", span: sp }),
-    }
+    let [name, ..after] = node.own_texts(src) else {
+        return err(ParseError { message: "an import name matched no token", span: sp });
+    };
+    let alias = match (kids) {
+        // `a as +` spells the alias as the `operator` production, which is a child...
+        [operator] => some(SpanStr { text: operator.as_name()?, span: sub_span(node, 0, sp) }),
+        // ...and `a as b` as a token after the `as`; a bare `a` has no alias.
+        _ => match (after) {
+            ["as", written, ..] => some(SpanStr {
+                text: written,
+                span: node.tokens[2].value_or(sp),
+            }),
+            _ => none,
+        },
+    };
+    ok(AImportName(AliasableEntry { name: SpanStr { text: name, span: name_span }, alias }))
 }
 
 fn lower_effect(src: str, node: Parts, kids: Ast[]) -> Ast {
