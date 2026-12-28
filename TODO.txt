@@ -112,6 +112,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  integrate set/dict types better so that @ works more like > and <
   move "aipl does not allow mutable global variables" error to lowering, so more errors can be returned at once
   map_with_key should accept indexed collection bound
   filter dict and map with key have a dict/array dispatch mechansim that isn't available to language users and it should be

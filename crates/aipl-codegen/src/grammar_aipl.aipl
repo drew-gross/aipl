@@ -7594,28 +7594,35 @@ fn lower_ty_core(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         [head_tok, ..] => {
             let head = src[head_tok];
             if (head == "#") {
-                let inner = kids.kid(0)?.as_ty()?;
-                if (kids.len() == 2) {
-                    let value = kids.kid(1)?.as_ty()?;
-                    if (node.own_texts(src)[1] == some("@")) {
-                        return ok(ATy(TyGeneric("__builtin_EnumDict", [inner, value])));
-                    };
-                    return ok(ATy(TyDict(inner, value)));
-                };
-                return ok(ATy(TySet(inner, order_after_hash(node.own_texts(src)))));
-            };
-            if (kids.is_empty()) { return ok(ATy(named_ty(head))); };
-            let args = kids.try_map(as_ty)?;
-            if (head == "Case") {
-                if (args.len() != 1) {
-                    return err(ParseError {
+                match (kids) {
+                    [key, value] => if (node.own_texts(src)[1] == some("@")) {
+                        ok(ATy(TyGeneric("__builtin_EnumDict", [key.as_ty()?, value.as_ty()?])))
+                    } else {
+                        ok(ATy(TyDict(key.as_ty()?, value.as_ty()?)))
+                    },
+                    [element] => ok(ATy(TySet(
+                        element.as_ty()?,
+                        order_after_hash(node.own_texts(src)),
+                    ))),
+                    _ => err(ParseError {
+                        message: "a `#` type matched an unexpected set of children",
+                        span: sp,
+                    }),
+                }
+            } else if (kids.is_empty()) {
+                ok(ATy(named_ty(head)))
+            } else if (head == "Case") {
+                let args = kids.try_map(as_ty)?;
+                match (args) {
+                    [base] => ok(ATy(TyCase(base))),
+                    _ => err(ParseError {
                         message: `Case<V> takes one type argument, got {args.len()}`,
                         span: sp,
-                    });
-                };
-                return ok(ATy(TyCase(kids.kid(0)?.as_ty()?)));
-            };
-            ok(ATy(TyGeneric(head, args)))
+                    }),
+                }
+            } else {
+                ok(ATy(TyGeneric(head, kids.try_map(as_ty)?)))
+            }
         },
         _ => err(ParseError { message: "a type core matched no token", span: sp }),
     }

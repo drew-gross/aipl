@@ -23,14 +23,11 @@ pub variant SuperType =
     | Set(SuperType, SetOrder)
     | Dict(SuperType, SuperType)
     | Result(SuperType, SuperType)
-    # `mutating` is last so an artifact built before it decodes a function type as the plain one
-    # it was.
     | Fn(SuperType[], SuperType, str[], mutating: bool = false)
     | Tuple(SuperType[])
     | Generic(str, SuperType[])
     | Any
     | Without(SuperType, Exclusion)
-    # Added last so an artifact built before it decodes the cases it had.
     | Declared(str)
 
 # A type once `promoted` has decided what each `Named` is.
