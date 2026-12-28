@@ -7018,19 +7018,12 @@ pub fn aipl_parses(src: str) -> bool { aipl_parse_cst(src).is_ok() }.test({
     // `builtin_parse.aipl` proves pruning is invisible against toy grammars; this asks the
     // same question of the real one, where the sets are large and nearly every
     // production reference is a candidate to skip.
-    fn why_prepared(src: str) -> str {
+    fn why_prepared(src: str) -> str!ParseError {
         let text = aipl_source(src);
-        let parsed = match (lex_lossless(text)) {
-            ok(lexed) => match (prepare(aipl_grammar())) {
-                ok(prep) => parse_prepared(text, lexed, prep, "program"),
-                err(e) => err(e),
-            },
-            err(e) => err(e),
-        };
-        match (parsed) {
+        ok(match (parse_prepared(text, lex_lossless(text)?, prepare(aipl_grammar())?, "program")) {
             ok(..) => "parsed",
             err(e) => e.message,
-        }
+        })
     }
 
     // ---- Unclosed brackets ----
@@ -7072,15 +7065,15 @@ pub fn aipl_parses(src: str) -> bool { aipl_parse_cst(src).is_ok() }.test({
     // twenty alternatives behind one production reference each, so this is where
     // pruning does the most work and where losing an expectation would be most
     // visible.
-    assert(why_prepared("fn f() {\n    g();\n") == why("fn f() {\n    g();\n"));
-    assert(why_prepared("struct P {\n    x: i64,\n") == why("struct P {\n    x: i64,\n"));
-    assert(why_prepared("fn f() {\n    g(1,\n    2") == why("fn f() {\n    g(1,\n    2"));
-    assert(why_prepared("fn f() {\n    g(1, 2\n}") == why("fn f() {\n    g(1, 2\n}"));
-    assert(why_prepared("fn f() { }}") == why("fn f() { }}"));
-    assert(why_prepared("fn f() { g(1,) }") == "parsed");
-    assert(why_prepared("let x = 1;") == why("let x = 1;"));
-    assert(why_prepared("fn f(a: ) { }") == why("fn f(a: ) { }"));
-    assert(why_prepared("match") == why("match"));
+    assert(why_prepared("fn f() {\n    g();\n")? == why("fn f() {\n    g();\n"));
+    assert(why_prepared("struct P {\n    x: i64,\n")? == why("struct P {\n    x: i64,\n"));
+    assert(why_prepared("fn f() {\n    g(1,\n    2")? == why("fn f() {\n    g(1,\n    2"));
+    assert(why_prepared("fn f() {\n    g(1, 2\n}")? == why("fn f() {\n    g(1, 2\n}"));
+    assert(why_prepared("fn f() { }}")? == why("fn f() { }}"));
+    assert(why_prepared("fn f() { g(1,) }")? == "parsed");
+    assert(why_prepared("let x = 1;")? == why("let x = 1;"));
+    assert(why_prepared("fn f(a: ) { }")? == why("fn f(a: ) { }"));
+    assert(why_prepared("match")? == why("match"));
 
     // Doc comments in front of a declaration, and only there.
     assert(parses("# One line.\nfn f() { }"));
