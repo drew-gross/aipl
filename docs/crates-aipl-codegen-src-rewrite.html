@@ -386,7 +386,7 @@
             <a class="anchor" href="#item-qualifier">qualifier</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn qualifier(__spat$17277: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
+          <pre class="signature"><code>fn qualifier(__spat$17954: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
 
           <div class="doc"><p>The variant a bare <code>V</code> names, if <code>V.member</code> is one of its cases and <code>V</code> is not a local.</p></div>
 
@@ -424,6 +424,21 @@
 ) -&#62; Pat</code></pre>
 
           <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-constructor_name">
+          <h3>
+            <a class="anchor" href="#item-constructor_name">constructor_name</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn constructor_name(name: str, r: Resolve) -&#62; str</code></pre>
+
+          <div class="doc"><p>The name a constructor pattern is written with, as the variant-qualified global it stands for. The builtin constructors and a name that is no case are left as written.</p></div>
 
 
 

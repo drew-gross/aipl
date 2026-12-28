@@ -18,9 +18,11 @@ import {
     as_case,
     equal as ==,
     greater_than as >,
+    is_some,
     logical_and as &&,
     logical_not as !,
     logical_or as ||,
+    narrow,
     not_equal as !=,
     refine,
     value_or,
@@ -72,6 +74,7 @@ import {
     Range,
     Seq,
     Shim,
+    Slice,
     Unit,
     UnresolvedCall,
     UnresolvedName,
@@ -136,6 +139,7 @@ import {
 import { Declared } from "./ty.aipl";
 import { tail_marker, unit_tail, without_continues } from "./without_continues.aipl";
 import {
+    any,
     collect_some,
     contains,
     extend,
@@ -298,7 +302,7 @@ fn lowered_expr(self: Expr) -> CoreExpr {
         .range_spanned()
         .interpolation_rendered()
         .continue_dropped()
-        .binders_lifted();
+        .binders_lifted(self.span);
 
     // The rewritten node sits where the written one did, so it keeps its spans, its source and what
     // it wrote. A projection's name is the exception: `projected` writes it on the call of the
@@ -348,12 +352,38 @@ fn lowered_expr(self: Expr) -> CoreExpr {
 # bound off the parameter itself, in front of its body, as a function's are. Only the node's own
 # patterns are rewritten: the bodies are as written, and `lowered_expr` lowers them with every
 # other child.
-fn binders_lifted<X: cases without (Lambda, Match, IfLet)>(
+fn binders_lifted<X: cases without (Lambda, Match, IfLet, Let)>(
     self: ExprKind without X,
+    span: Span,
 ) -> ExprKind without X {
     match (self) {
-        Match(scrutinee, arms) => Match(scrutinee, arms$lifted_arm()),
-        IfLet(arm, scrutinee, otherwise) => IfLet(arm.lifted_arm(), scrutinee, otherwise),
+        // An arm that names what its `..` covers reads it off the scrutinee, which is held in a
+        // binding so it is evaluated once. The held `match` is lowered again with the children, by
+        // which time no arm names a rest.
+        Match(scrutinee, arms) => if (arms$reads_rest().any()) {
+            let held = scrutinee.held_name();
+            Let(
+                held,
+                none,
+                scrutinee,
+                Match(UnresolvedName(held).at(scrutinee.span), arms$rest_read(held)).at(span),
+            )
+        } else {
+            Match(scrutinee, arms$lifted_arm())
+        },
+        IfLet(arm, scrutinee, otherwise) => if (arm.reads_rest()) {
+            let held = scrutinee.held_name();
+            Let(
+                held,
+                none,
+                scrutinee,
+                IfLet(arm.rest_read(held), UnresolvedName(held).at(scrutinee.span), otherwise).at(
+                    span,
+                ),
+            )
+        } else {
+            IfLet(arm.lifted_arm(), scrutinee, otherwise)
+        },
         Lambda(params, body, captures) => Lambda(
             params.map(|p: LambdaParam| LambdaParam {
                 ..p,
@@ -385,10 +415,60 @@ fn binders_lifted<X: cases without (Lambda, Match, IfLet)>(
         span: 4..9,
     };
     assert(
-        expr(
-            IfLet(inside, ident("v"), ident("z")).binders_lifted(),
-        ).show_expr() == "if (let [__npat$4_0] = v) { let __spat$4_0: P = __npat$4_0; let x = __spat$4_0.x; x } else { z }",
+        expr(IfLet(inside, ident("v"), ident("z")).binders_lifted(
+            0..0,
+        )).show_expr() == "if (let [__npat$4_0] = v) { let __spat$4_0: P = __npat$4_0; let x = __spat$4_0.x; x } else { z }",
     );
+})
+
+# The name `..rest` in the arm's pattern gives to what the `..` covers, if the pattern gives one.
+fn rest_binder(self: Pat) -> str? {
+    let ArrayRest(_, rest) = self.as_case::<ArrayRest>()?;
+    if (rest == "_") { none } else { some(rest) }
+}
+
+fn reads_rest(self: MatchArm) -> bool { self.pattern.rest_binder().is_some() }
+
+# The binding that holds a scrutinee read by an arm that names its rest. The `$` is not an
+# identifier
+# character, so no source can write the name, and the scrutinee's span makes it its own.
+fn held_name(self: Expr) -> str { `__rest${self.span.start}_{self.span.end}` }
+
+# `self` with what its `..rest` covers read off the scrutinee, which `held` names: the pattern keeps
+# its `..` and loses the name, and the body begins with `let rest = held[n..];`, where `n` is the
+# number of elements written before the `..`. The pattern has already tested the length, so the
+# slice is in range. The binding is named where the rest was written.
+fn rest_read(self: MatchArm, held: str) -> MatchArm {
+    let ArrayRest(elements, rest) = self.pattern else { return self; };
+    if (rest == "_") { return self; };
+    let span = self.span;
+    let covered = Slice(
+        UnresolvedName(held).at(span),
+        some(Num(elements.len().narrow().value_or(0)).at(span)),
+        none,
+    ).at(span);
+    MatchArm {
+        ..self,
+        pattern: ArrayRest(elements),
+        body: Let(rest, none, covered, self.body)
+            .at(join_spans(span, self.body.span))
+            .named_at(self.written.value_or(WrittenNames {}).binder_span(rest)),
+    }
+}.test({
+    // The arm reads the rest off the held scrutinee and its pattern keeps the `..` alone.
+    let a_element = PatElement { kind: ElementKind.Binder("a"), span: 0..0 };
+    let arm = MatchArm {
+        pattern: ArrayRest([a_element], rest="tail"),
+        body: ident("tail"),
+        span: 1..9,
+    };
+    assert(arm.reads_rest());
+    assert(arm.rest_read("held").pattern == ArrayRest([a_element]));
+    assert(arm.rest_read("held").body.show_expr() == "let tail = held[1..]; tail");
+    // An arm with a bare `..`, or none, reads nothing and is left as written.
+    let bare = MatchArm { pattern: ArrayRest([]), body: ident("x"), span: 1..9 };
+    assert(!bare.reads_rest());
+    assert(bare.rest_read("held") == bare);
 })
 
 # What a `random` provider's shim runs before its body: `random_u64` is the runtime's generator,
@@ -1119,7 +1199,10 @@ fn keeping(self: Pat, name: str) -> Pat {
             Pat.Struct(struct_name, fields, names.map(|n| if (n == name) { n } else { "_" }))
         },
         Array(elements) => Array(elements$keeping_ident(name)),
-        ArrayRest(elements) => ArrayRest(elements$keeping_ident(name)),
+        ArrayRest(elements, rest) => ArrayRest(
+            elements$keeping_ident(name),
+            rest=if (rest == name) { rest } else { "_" },
+        ),
         Str(..) | Char(..) | Wildcard | Int(..) => self,
     }
 }

@@ -212,6 +212,7 @@ case_tests! {
     cases_debug_trace = "cases/debug/trace",
     cases_debug_trace_fails_check = "cases/debug/trace_fails_check",
     cases_destructuring_alias_bindings = "cases/destructuring/alias_bindings",
+    cases_destructuring_array_rest_binding = "cases/destructuring/array_rest_binding",
     cases_destructuring_err_alias_else = "cases/destructuring/err_alias_else",
     cases_destructuring_err_alias_wrong_struct = "cases/destructuring/err_alias_wrong_struct",
     cases_destructuring_err_nested_array_rest = "cases/destructuring/err_nested_array_rest",

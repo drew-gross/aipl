@@ -1,19 +1,18 @@
-# An array *pattern* has no rest form. Its elements are patterns, and no
-# pattern is led by `..`, so the parser is what refuses one — where a `..` in a
-# call argument list parses and is refused later.
+# `..rest` ends an array pattern: it stands for everything after the elements before it, so an
+# element written after it is refused by the parser.
 
-import { equal as ==} from builtins;
+import { equal as == } from builtins;
 
 fn subject() -> i64 {
     let a = [1];
     match (a) {
-        [..a] => 1,
+        [..rest, a] => 1,
         _ => 0,
     }
 }
 --- check --compile ---
-error: expected `,` or `]`, found `a`
-  --> ./tests/cases/arrays/spread/err_spread_in_pattern.aipl:10:12
-   |
-10 |         [..a] => 1,
-   |            ^
+error: `..` is only allowed as the last element of an array pattern or a constructor's slots, as in `[a, ..]` or `A(a, ..)`
+ --> ./tests/cases/arrays/spread/err_spread_in_pattern.aipl:9:10
+  |
+9 |         [..rest, a] => 1,
+  |          ^^^^^^

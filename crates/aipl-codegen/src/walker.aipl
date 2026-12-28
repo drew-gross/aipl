@@ -2891,6 +2891,17 @@ fn pattern(self: W) -> WDoc!FmtError {
         return ok(WDoc { w: b.w, doc: Text(b.text) });
     };
 
+    // `..` at the end of an array pattern's elements, and `..rest` naming what it covers, spelled
+    // tight against its name.
+    if (self.peek_text() == "..") {
+        let dots = self.bump();
+        if (dots.w.peek_is(Ident)) {
+            let name = dots.w.bump();
+            return ok(WDoc { w: name.w, doc: Text(`..{name.text}`) });
+        };
+        return ok(WDoc { w: dots.w, doc: Text("..") });
+    };
+
     // An array-destructuring pattern. Its elements are *patterns* — the grammar
     // reaches them through `pattern` like every other slot — so a constructor
     // element (`[Tok(..), n]`) lays out as one rather than being walked as a
@@ -2937,6 +2948,9 @@ fn pattern(self: W) -> WDoc!FmtError {
     );
     // A constructor's trailing `..` is one more element of its flat list.
     assert(walker_of("A ( x , .. ) =")?.pattern().rendered(100)? == "A(x, ..)");
+    // `..rest` is one element, spelled tight.
+    assert(walker_of("[ a , .. rest ] =")?.pattern().rendered(100)? == "[a, ..rest]");
+    assert(walker_of("[ a , .. ] =")?.pattern().rendered(100)? == "[a, ..]");
     assert(walker_of("A ( some ( x ) , .. ) =")?.pattern().rendered(100)? == "A(some(x), ..)");
 })
 

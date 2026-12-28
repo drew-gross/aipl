@@ -184,9 +184,72 @@
             <a class="anchor" href="#item-binders_lifted">binders_lifted</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn binders_lifted(self: ExprKind without X) -&#62; ExprKind without X</code></pre>
+          <pre class="signature"><code>fn binders_lifted(
+    self: ExprKind without X,
+    span: Span,
+) -&#62; ExprKind without X</code></pre>
 
           <div class="doc"><p><code>self</code> with the binders its patterns write lifted: the struct patterns inside an arm's pattern become binders the arm's body reads the fields off, and a lambda's destructured parameters are bound off the parameter itself, in front of its body, as a function's are. Only the node's own patterns are rewritten: the bodies are as written, and <code>lowered_expr</code> lowers them with every other child.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rest_binder">
+          <h3>
+            <a class="anchor" href="#item-rest_binder">rest_binder</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rest_binder(self: Pat) -&#62; str?</code></pre>
+
+          <div class="doc"><p>The name <code>..rest</code> in the arm's pattern gives to what the <code>..</code> covers, if the pattern gives one.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-reads_rest">
+          <h3>
+            <a class="anchor" href="#item-reads_rest">reads_rest</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn reads_rest(self: MatchArm) -&#62; bool</code></pre>
+
+          <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-held_name">
+          <h3>
+            <a class="anchor" href="#item-held_name">held_name</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn held_name(self: Expr) -&#62; str</code></pre>
+
+          <div class="doc"><p>The binding that holds a scrutinee read by an arm that names its rest. The <code>$</code> is not an identifier character, so no source can write the name, and the scrutinee's span makes it its own.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rest_read">
+          <h3>
+            <a class="anchor" href="#item-rest_read">rest_read</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rest_read(self: MatchArm, held: str) -&#62; MatchArm</code></pre>
+
+          <div class="doc"><p><code>self</code> with what its <code>..rest</code> covers read off the scrutinee, which <code>held</code> names: the pattern keeps its <code>..</code> and loses the name, and the body begins with <code>let rest = held[n..];</code>, where <code>n</code> is the number of elements written before the <code>..</code>. The pattern has already tested the length, so the slice is in range. The binding is named where the rest was written.</p></div>
 
 
 
@@ -820,7 +883,7 @@
             <a class="anchor" href="#item-bind_one_param">bind_one_param</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn bind_one_param(__spat$42599: Param, body: Expr) -&#62; Expr</code></pre>
+          <pre class="signature"><code>fn bind_one_param(__spat$45980: Param, body: Expr) -&#62; Expr</code></pre>
 
           <div class="doc"><p>A destructured parameter's bindings in front of <code>body</code>: the case's payload, or the struct's fields, read off the parameter itself. Folded from the right by the caller so they come out in source order.</p></div>
 

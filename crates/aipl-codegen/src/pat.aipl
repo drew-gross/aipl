@@ -61,8 +61,10 @@ pub variant Pat =
     # The same, of an array of *at least* that many elements, written with a
     # trailing `..` — `[first, ..]`. The elements are the first ones; the rest are
     # not looked at. Only the plain elements `Array` takes are allowed, so it is
-    # compiled the way `Array` is, with a length test of `>=` in place of `==`.
-    | ArrayRest(PatElement[])
+    # compiled the way `Array` is, with a length test of `>=` in place of `==`. `..rest` names
+    # what follows the elements, which `rest` holds (`_` for a bare `..`): it is read off the
+    # scrutinee where the arm is desugared, and a pattern that reaches the checker has none.
+    | ArrayRest(PatElement[], rest: str = "_")
     # The same arm where at least one element is a real sub-pattern —
     # `[n, Tok("?"), _, ty]`, `[some(v), none]`. The counterpart of `Array`
     # exactly as `Nested` is of `Ctor`, and chosen by the same kind of test:
@@ -176,10 +178,10 @@ pub fn show_pat(self: Pat) -> str {
         Str(s) => s.escaped_quoted('"'),
         Char(c) => `{c}`.escaped_quoted('\''),
         Array(elems) => `[{show_elements(elems)}]`,
-        ArrayRest(elems) => if (elems.is_empty()) {
-            "[..]"
+        ArrayRest(elems, rest) => if (elems.is_empty()) {
+            `[..{rest_name(rest)}]`
         } else {
-            `[{show_elements(elems)}, ..]`
+            `[{show_elements(elems)}, ..{rest_name(rest)}]`
         },
         ArrayNested(ps) => `[{show_pats(ps)}]`,
         Ctor(name, bindings, ignore_payload) => if (ignore_payload) {
@@ -215,6 +217,7 @@ pub fn show_pat(self: Pat) -> str {
     );
     assert(ArrayRest([element(ElementKind.Binder("x"))]).show_pat() == "[x, ..]");
     assert(ArrayRest([]).show_pat() == "[..]");
+    assert(ArrayRest([element(ElementKind.Binder("x"))], rest="tail").show_pat() == "[x, ..tail]");
     assert(Tuple([Int(1), Nested("some", [Int(1)])]).show_pat() == "(1, some(1))");
     assert(Nested("Pair", [Ctor("lo"), Wildcard]).show_pat() == "Pair(lo, _)");
 })
@@ -237,10 +240,10 @@ pub fn pat_text(self: Pat) -> str {
         Str(s) => s.escaped_quoted('"'),
         Char(c) => `{c}`.escaped_quoted('\''),
         Array(elems) => `[{elems$element_text().join(sep=", ")}]`,
-        ArrayRest(elems) => if (elems.is_empty()) {
-            "[..]"
+        ArrayRest(elems, rest) => if (elems.is_empty()) {
+            `[..{rest_name(rest)}]`
         } else {
-            `[{elems$element_text().join(sep=", ")}, ..]`
+            `[{elems$element_text().join(sep=", ")}, ..{rest_name(rest)}]`
         },
         ArrayNested(ps) => `[{ps$pat_text().join(sep=", ")}]`,
         Ctor(name, bindings, ignore_payload) => if (ignore_payload) {
@@ -277,6 +280,7 @@ pub fn pat_text(self: Pat) -> str {
         ]).pat_text() == `["a", 'b', x]`,
     );
     assert(ArrayRest([]).pat_text() == "[..]");
+    assert(ArrayRest([element(ElementKind.Binder("x"))], rest="tail").pat_text() == "[x, ..tail]");
 })
 
 # One element of a simple array pattern as it was written.
@@ -321,7 +325,8 @@ pub fn escaped_quoted(self: str, quote: char) -> str {
 pub fn pat_bindings(self: Pat) -> str[] {
     match (self) {
         Ctor(_, bindings, _) => bindings,
-        Array(elems) | ArrayRest(elems) => elems.filter_map(is_ident, ident_name),
+        Array(elems) => elems.filter_map(is_ident, ident_name),
+        ArrayRest(elems, rest) => [..elems.filter_map(is_ident, ident_name), ..rest_names(rest)],
         ArrayNested(ps) => ps$nested_bindings().join(),
         Str(..) | Char(..) | Wildcard | Int(..) => NO_NAMES,
         // A nested slot binds where a bare binder name sits, at any depth.
@@ -345,6 +350,11 @@ pub fn pat_bindings(self: Pat) -> str[] {
         element(ElementKind.Binder("a")),
         element(ElementKind.Number(1)),
     ]).pat_bindings() == ["a"]);
+    // `..rest` binds its name after the elements.
+    assert(ArrayRest([element(ElementKind.Binder("a"))], rest="tail").pat_bindings() == [
+        "a",
+        "tail",
+    ]);
     // Nested: every binder, depth first, left to right; a case name is not one.
     assert(Tuple([Ctor("lo"), Nested("some", [Ctor("hi")])]).pat_bindings() == ["lo", "hi"]);
     assert(Nested("Pair", [Ctor("Nil"), Int(1)]).pat_bindings() == none_bound);
@@ -374,7 +384,10 @@ pub fn renamed_bindings(self: Pat, f: (str) -> str) -> Pat {
             ignore_payload=ignore_payload,
         ),
         Array(elems) => Array(elems$renamed_binder(f)),
-        ArrayRest(elems) => ArrayRest(elems$renamed_binder(f)),
+        ArrayRest(elems, rest) => ArrayRest(
+            elems$renamed_binder(f),
+            rest=if (rest == "_") { rest } else { f(rest) },
+        ),
         ArrayNested(ps) => ArrayNested(ps$renamed_nested(f)),
         Tuple(ps) => Tuple(ps$renamed_nested(f)),
         Nested(name, args, ignore_payload) => Nested(
@@ -438,6 +451,19 @@ fn renamed_binder(self: PatElement, f: (str) -> str) -> PatElement {
 # empty array literal does not flex through a generic parameter, so a `[]`
 # written in argument or return position needs somewhere to be annotated.
 let NO_NAMES: str[] = [];
+
+# What follows a `[a, b, ..` in an array pattern, as written: nothing for the bare `..`, whose
+# name is `_`, and the name for `..rest`.
+fn rest_name(rest: str) -> str { if (rest == "_") { "" } else { rest } }.test({
+    assert(rest_name("_") == "");
+    assert(rest_name("tail") == "tail");
+})
+
+# The names a `..rest` binds: none for the bare `..`.
+fn rest_names(rest: str) -> str[] { if (rest == "_") { [] } else { [rest] } }.test({
+    assert(rest_names("_").is_empty());
+    assert(rest_names("tail") == ["tail"]);
+})
 
 fn is_ident(self: PatElement) -> bool {
     if (let Binder(..) = self.kind) { return true; };

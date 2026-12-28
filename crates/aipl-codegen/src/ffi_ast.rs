@@ -888,7 +888,17 @@ fn pattern(v: &FfiValue) -> R<ast::Pattern> {
         "Str" => ast::Pattern::Str(text(at(payload, 0, case)?)?),
         "Char" => ast::Pattern::Char(byte(at(payload, 0, case)?)?),
         "Array" => ast::Pattern::Array(each(at(payload, 0, case)?, pattern_element)?),
-        "ArrayRest" => ast::Pattern::ArrayRest(each(at(payload, 0, case)?, pattern_element)?),
+        "ArrayRest" => {
+            // A `..rest` is bound by desugaring, which leaves the bare `..` (`_`) behind; a name
+            // here would be dropped without its binding, so it is refused.
+            if let Some(rest) = payload.get(1) {
+                let rest = text(rest)?;
+                if rest != "_" {
+                    return Err(format!("the array pattern's `..{rest}` was not desugared"));
+                }
+            }
+            ast::Pattern::ArrayRest(each(at(payload, 0, case)?, pattern_element)?)
+        }
         "ArrayNested" => ast::Pattern::ArrayNested(each(at(payload, 0, case)?, pattern)?),
         "Wildcard" => ast::Pattern::Wildcard,
         "Tuple" => ast::Pattern::Tuple(each(at(payload, 0, case)?, pattern)?),

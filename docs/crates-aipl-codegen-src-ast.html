@@ -60,9 +60,9 @@
 
             </li>
 
-            <li id="item-Rest"><code>Rest(Span)</code>
+            <li id="item-Rest"><code>Rest(Span, name: str = &#34;_&#34;)</code>
 
-              <div class="doc"><p>A bare <code>..</code> in a pattern position. Only the end of an array arm's elements accepts one, where it says &quot;and more&quot;; anywhere else it is refused when the pattern around it is lowered.</p></div>
+              <div class="doc"><p>A bare <code>..</code> in a pattern position, or <code>..rest</code> with the name <code>rest</code> holds what it covers (<code>_</code> for a bare one). Only the end of an array arm's elements accepts one, where it says &quot;and more&quot;; anywhere else it is refused when the pattern around it is lowered.</p></div>
 
 
             </li>

@@ -289,6 +289,7 @@ lsp:
 sets: a generic builtin can build a set of an element type that is refused when written (`s.set_map(f)` with `f` returning an array, so `#{i64[]}`); the checker should refuse the instance
 sets: spreading an unordered set into an array literal (`[..s]`) passes the checker and fails in codegen with an internal name (`binding "$inl184_$arr": expected T[], got #{T}`)
 handoff: a loader change that alters load order needs two IR regenerations (the first is built by the old loader); the gate regenerates once, then fails at the final run with checked_in_ir_is_current. Regenerate until the fingerprint settles
+language: `if (let [a, ..rest] = xs)` is refused (an array pattern with `..` only stands at the top of a `match` arm or `let .. else`); `if let` takes the nested pattern path, which compiles by exact length
 language: a dict cannot be a dict or optional value (`#{str: #{str: T}}`), so `load_files.aipl` wraps the inner one in `FileLocals`
 table: the module builtins (`cst_module` ...) define no fn of their import name, so the aipl-index every_builtin test skips internal AIPL rows with no definition; a BuiltinDefinition case for a module would say it
 loader: `load_files.aipl` mirrors `IMPORTABLE_BUILTIN_TYPES` and `builtin_type_library` from aipl-syntax; have the Rust side read the AIPL ones

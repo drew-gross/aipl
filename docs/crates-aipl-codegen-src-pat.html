@@ -139,9 +139,9 @@
 
             </li>
 
-            <li id="item-ArrayRest"><code>ArrayRest(PatElement[])</code>
+            <li id="item-ArrayRest"><code>ArrayRest(PatElement[], rest: str = &#34;_&#34;)</code>
 
-              <div class="doc"><p>The same, of an array of <em>at least</em> that many elements, written with a trailing <code>..</code> — <code>[first, ..]</code>. The elements are the first ones; the rest are not looked at. Only the plain elements <code>Array</code> takes are allowed, so it is compiled the way <code>Array</code> is, with a length test of <code>&gt;=</code> in place of <code>==</code>.</p></div>
+              <div class="doc"><p>The same, of an array of <em>at least</em> that many elements, written with a trailing <code>..</code> — <code>[first, ..]</code>. The elements are the first ones; the rest are not looked at. Only the plain elements <code>Array</code> takes are allowed, so it is compiled the way <code>Array</code> is, with a length test of <code>&gt;=</code> in place of <code>==</code>. <code>..rest</code> names what follows the elements, which <code>rest</code> holds (<code>_</code> for a bare <code>..</code>): it is read off the scrutinee where the arm is desugared, and a pattern that reaches the checker has none.</p></div>
 
 
             </li>
@@ -505,6 +505,36 @@
           <pre class="signature"><code>let NO_NAMES: str[] = []</code></pre>
 
           <div class="doc"><p>The empty binding list, which <code>#{}</code>'s sibling problem makes worth naming: an empty array literal does not flex through a generic parameter, so a <code>[]</code> written in argument or return position needs somewhere to be annotated.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rest_name">
+          <h3>
+            <a class="anchor" href="#item-rest_name">rest_name</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rest_name(rest: str) -&#62; str</code></pre>
+
+          <div class="doc"><p>What follows a <code>[a, b, ..</code> in an array pattern, as written: nothing for the bare <code>..</code>, whose name is <code>_</code>, and the name for <code>..rest</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rest_names">
+          <h3>
+            <a class="anchor" href="#item-rest_names">rest_names</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rest_names(rest: str) -&#62; str[]</code></pre>
+
+          <div class="doc"><p>The names a <code>..rest</code> binds: none for the bare <code>..</code>.</p></div>
 
 
 

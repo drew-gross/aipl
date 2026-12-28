@@ -1611,9 +1611,10 @@ fn patterns() -> Production<AiplTok, Ast>[] {
         // sub-pattern does: `TupleLit([left, right])`.
         Many(Named("pattern"), sep=Lit(","), nested_in=BRACKETS, style=LOOSE),
         // `..` is only a pattern at the end of an array arm's elements — `[a, ..]`
-        // — where it says "and more". It is a pattern here so the elements are one
-        // list, and `as_pat` refuses it everywhere that is not that end.
-        Lit(".."),
+        // — where it says "and more", and `..rest` there names what it covers. It is a
+        // pattern here so the elements are one list, and `as_pat` refuses it everywhere
+        // that is not that end.
+        Then([Lit(".."), Maybe(Term(Name))]),
     ]);
 
     // `Ctor(p, q)` matches each slot against a pattern; `Ctor(..)` says the
@@ -2844,10 +2845,10 @@ fn lower_binding(src: str, node: Parts, kids: Ast[], mutable: bool) -> Ast!Parse
         // ahead of the value and the block.
         [_, "[", ..] => {
             let last = kids.len() - 2;
-            let rest = last > 0 && kids[last - 1].is_some_and(is_rest);
-            let written = if (rest) { kids[..last - 1] } else { kids[..last] };
+            let tail = if (last > 0) { kids[last - 1].rest_of() } else { none };
+            let written = if (tail.is_some()) { kids[..last - 1] } else { kids[..last] };
             let elems = written.try_map(as_pat)?;
-            let pattern = array_pattern(elems, node, rest, node.tok_span())?;
+            let pattern = array_pattern(elems, node, tail, node.tok_span())?;
             let_else(pattern, kids.kid_expr(last)?, kids.kid_expr(last + 1)?, sp, spelled)
         },
         // `let PATTERN = e else { .. };` — a pattern the binding forms below do not
@@ -3372,10 +3373,10 @@ fn lower_match_arm(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         ["[", ..] => {
             // A trailing `..` is not an element: it says the elements are only the
             // first ones.
-            let rest = last > 0 && kids[last - 1].is_some_and(is_rest);
-            let written = if (rest) { kids[..last - 1] } else { kids[..last] };
+            let tail = if (last > 0) { kids[last - 1].rest_of() } else { none };
+            let written = if (tail.is_some()) { kids[..last - 1] } else { kids[..last] };
             let elems = written.try_map(as_pat)?;
-            let pattern = array_pattern(elems, node, rest, tsp)?;
+            let pattern = array_pattern(elems, node, tail, tsp)?;
             let written = written_in(node, src, 0, "=>", true);
             ok(AArms([MatchArm { pattern, body, span: tsp, written: some(written) }]))
         },
@@ -3400,10 +3401,11 @@ fn lower_match_arm(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 #
 # With a trailing `..` the elements must be plain: the length test of "at least"
 # is the simple form's, and the decision tree that compiles the nested form
-# dispatches on exact lengths.
-fn array_pattern(elems: Pat[], node: Parts, rest: bool, span: Span) -> Pat!ParseError {
+# dispatches on exact lengths. `tail` is what the trailing `..` is called, `_` for a bare one,
+# and `none` for a pattern with no `..`.
+fn array_pattern(elems: Pat[], node: Parts, tail: str?, span: Span) -> Pat!ParseError {
     if (!elems$is_plain_elem().all()) {
-        if (rest) {
+        if (tail.is_some()) {
             return err(ParseError {
                 message: "an array pattern ending in `..` holds only names, `_` and literals",
                 span,
@@ -3412,11 +3414,18 @@ fn array_pattern(elems: Pat[], node: Parts, rest: bool, span: Span) -> Pat!Parse
         return ok(PatArrayNested(elems));
     };
     let elements = elems.map_with_key(|i, p| plain_element(p, sub_span(node, i, 0..0)));
-    if (rest) { return ok(PatArrayRest(elements)); };
+    if (let some(rest) = tail) { return ok(PatArrayRest(elements, rest=rest)); };
     ok(PatArray(elements))
 }
 
 fn is_rest(v: Ast) -> bool { if (let ARest(..) = v) { true } else { false } }
+
+# Whether a `..` pattern is `..rest` rather than the bare `..`.
+fn is_named_rest(v: Ast) -> bool { if (let ARest(_, name) = v) { name != "_" } else { false } }
+
+# What a `..` pattern is called: `_` for the bare one, the name for `..rest`; `none` for anything
+# that is not a `..`.
+fn rest_of(self: Ast?) -> str? { if (let some(ARest(_, name)) = self) { some(name) } else { none } }
 
 # Whether an element needs no sub-pattern machinery: a binder name, `_`, or a
 # literal. A bare name that is *not* a binder — `none`, or a capitalised case —
@@ -3571,7 +3580,7 @@ fn tokens_between(
 
 fn as_pat(self: Ast) -> Pat!ParseError {
     if (let APat(pat) = self) { return ok(pat); };
-    if (let ARest(at) = self) {
+    if (let ARest(at, ..) = self) {
         return err(ParseError {
             message: "`..` is only allowed as the last element of an array pattern or a constructor's slots, as in `[a, ..]` or `A(a, ..)`",
             span: at,
@@ -3601,7 +3610,14 @@ fn lower_ctor_payload(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     match (node.own_texts(src)) {
         ["..", ..] => ok(APayload(no_slots, true)),
         _ => {
-            let rest = kids.last().is_some_and(is_rest);
+            let tail = kids.last().rest_of();
+            if (kids.last().is_some_and(is_named_rest)) {
+                return err(ParseError {
+                    message: "`..` in a constructor's slots skips the ones it covers, so it cannot name them",
+                    span: node.span(),
+                });
+            };
+            let rest = tail.is_some();
             let slots = if (rest) { kids.drop_last() } else { kids };
             ok(APayload(slots.try_map(as_pat)?, rest))
         },
@@ -3636,7 +3652,16 @@ fn lower_pattern(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                 return ok(APat(PatChar(c)));
             };
             // A tuple pattern: the parenthesized run of two or more patterns.
-            if (head == "..") { return ok(ARest(sp)); };
+            if (head == "..") {
+                let name = toks[1].value_or("_");
+                if (toks.len() > 1 && (name == "_" || !name.is_binder_name())) {
+                    return err(ParseError {
+                        message: "`..` names what it covers with a binder, as in `[a, ..rest]`; a bare `..` covers it without a name",
+                        span: sp,
+                    });
+                };
+                return ok(ARest(sp, name=name));
+            };
             if (head == "(") { return ok(APat(PatTuple(kids.try_map(as_pat)?))); };
             if (head == "[") {
                 if (kids.last().is_some_and(is_rest)) {
@@ -3645,7 +3670,7 @@ fn lower_pattern(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
                         span: sp,
                     });
                 };
-                return ok(APat(array_pattern(kids.try_map(as_pat)?, node, false, sp)?));
+                return ok(APat(array_pattern(kids.try_map(as_pat)?, node, none, sp)?));
             };
             if (let some(n) = head.int_parse()) { return ok(APat(PatInt(n))); };
             if (toks[1] == some("{")) {
@@ -5518,6 +5543,39 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
         expr_dump("match (xs) { [a, ..] => a, _ => 0 }") == "match (xs) { [a, ..] => a, _ => 0 }",
     );
     assert(expr_dump("match (xs) { [..] => 0 }") == "match (xs) { [..] => 0 }");
+
+    // `..rest` names what the `..` covers: the arm reads it off the scrutinee, which is held in a
+    // binding of its own, and the pattern keeps the bare `..`.
+    assert(
+        expr_dump(
+            "match (xs) { [a, ..rest] => rest, _ => [] }",
+        ) == "let __rest$7_9 = xs; match (__rest$7_9) { [a, ..] => { let rest = __rest$7_9[1..]; rest }, _ => [] }",
+    );
+    assert(
+        expr_dump(
+            "match (xs) { [..rest] => rest }",
+        ) == "let __rest$7_9 = xs; match (__rest$7_9) { [..] => { let rest = __rest$7_9[0..]; rest } }",
+    );
+    assert(
+        expr_dump(
+            "match (xs) { [a, .._] => a, _ => 0 }",
+        ) == "error: `..` names what it covers with a binder, as in `[a, ..rest]`; a bare `..` covers it without a name",
+    );
+    assert(
+        expr_dump(
+            "match (xs) { [a, ..Rest] => a, _ => 0 }",
+        ) == "error: `..` names what it covers with a binder, as in `[a, ..rest]`; a bare `..` covers it without a name",
+    );
+    assert(
+        expr_dump(
+            "match (xs) { [some(a), ..rest] => a, _ => 0 }",
+        ) == "error: an array pattern ending in `..` holds only names, `_` and literals",
+    );
+    assert(
+        expr_dump(
+            "match (v) { A(x, ..rest) => x, _ => 0 }",
+        ) == "error: `..` in a constructor's slots skips the ones it covers, so it cannot name them",
+    );
     assert(
         expr_dump(
             "match (xs) { [a, .., b] => a, _ => 0 }",
@@ -5894,6 +5952,11 @@ pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
         block_dump(
             "{ let [a, ..] = xs else { return 0; }; a }",
         ) == "if (let [a, ..] = xs) { a } else { return 0; }",
+    );
+    assert(
+        block_dump(
+            "{ let [a, ..rest] = xs else { return 0; }; rest }",
+        ) == "let __rest$20_22 = xs; if (let [a, ..] = __rest$20_22) { let rest = __rest$20_22[1..]; rest } else { return 0; }",
     );
     assert(
         block_dump(

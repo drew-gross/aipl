@@ -29,7 +29,7 @@ A match must cover every possibility, and an arm that could never be reached is 
 - A literal (a number, string or character) matches that value, and needs a final `_` or name arm to cover the rest.
 - A case name matches that case: `Dot`, `none`. With a payload, the slots are patterns themselves: `Rect(w, h)`, `some(x)`, `ok(value)`.
 - `(p, q)` splits a tuple into patterns.
-- `[a, b]` matches an array of exactly two elements, and `[first, ..]` one with at least one.
+- `[a, b]` matches an array of exactly two elements, and `[first, ..]` one with at least one. `[first, ..rest]` names what the `..` covers: `rest` is an array, or a `str` when the value is one.
 - `Point { x, y }` takes a struct's fields.
 
 A name beginning with a capital letter, and `none`, is read as a case, so `Dot` is the case and `dot` is a binder.
@@ -107,6 +107,22 @@ fn describe_list(xs: i64[]) -> str {
     assert(describe_list([4, 5]) == "starts with 4");
 })
 ```
+
+`..rest` binds what follows the elements written before it, so a function can take a list apart one element at a time:
+
+```aipl
+fn sum(xs: i64[]) -> i64 {
+    match (xs) {
+        [first, ..rest] => first + sum(rest),
+        _ => 0,
+    }
+}.test({
+    assert(sum([1, 2, 3]) == 6);
+    assert(sum([]) == 0);
+})
+```
+
+`..rest` ends the elements, and only names, `_` and literals may stand before it. A constructor's `..` takes no name.
 
 An array has no fixed number of shapes for the compiler to count, so a match on one always ends with a `_` arm.
 

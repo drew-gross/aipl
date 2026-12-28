@@ -1,0 +1,55 @@
+# `..rest` at the end of an array pattern names what the `..` covers, as an array for an array
+# and as a `str` for a `str`. It reads off the scrutinee after the length test, so it is the
+# slice from the elements written onward. A bare `..` still covers them without a name.
+
+import { equal as ==, wrapping_add as + } from builtins;
+import { is_empty, len } from lists;
+
+fn tail(xs: i64[]) -> i64[] {
+    match (xs) {
+        [_, ..rest] => rest,
+        _ => [],
+    }
+}.test({
+    assert(tail([1, 2, 3]) == [2, 3]);
+    assert(tail([1]).is_empty());
+    assert(tail([]).is_empty());
+})
+
+fn after_two(s: str) -> str {
+    let [_, _, ..rest] = s else { return ""; };
+    rest
+}.test({
+    assert(after_two("abcd") == "cd");
+    assert(after_two("ab").is_empty());
+    assert(after_two("a").is_empty());
+})
+
+# The arm's other binders and a literal element still bind and match as before.
+fn describe(xs: i64[]) -> u64 {
+    match (xs) {
+        [0, ..rest] => rest.len(),
+        [_, second, ..rest] => rest.len() + 10,
+        _ => 99,
+    }
+}.test({
+    assert(describe([0, 5, 6]) == 2);
+    assert(describe([1, 2, 3, 4]) == 12);
+    assert(describe([7]) == 99);
+})
+
+# A statement `match` may assign to a binding outside it, and its scrutinee may be any expression.
+fn total(xs: i64[]) -> u64 {
+    mut sum: u64 = 0;
+    match (tail(xs)) {
+        [_, ..rest] => {
+            set sum = rest.len();
+        },
+        _ => {},
+    };
+    sum
+}.test({
+    assert(total([9, 10, 1, 2]) == 2);
+    assert(total([9]) == 0);
+    assert(total([]) == 0);
+})

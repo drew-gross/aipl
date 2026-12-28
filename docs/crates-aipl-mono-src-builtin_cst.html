@@ -353,6 +353,66 @@
 
 
 
+        <section class="item" id="item-all_tokens">
+          <h3>
+            <a class="anchor" href="#item-all_tokens">all_tokens</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn all_tokens(self: Parts) -&#62; Span[]</code></pre>
+
+          <div class="doc"><p>Every token under the node, where <code>tokens</code> holds only the ones it matched itself: the leaves of its whole subtree, its children's included.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-all_token_text">
+          <h3>
+            <a class="anchor" href="#item-all_token_text">all_token_text</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn all_token_text(self: Parts, src: str) -&#62; str</code></pre>
+
+          <div class="doc"><p>The source text of every token under the node, run together with nothing between them.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-child_span">
+          <h3>
+            <a class="anchor" href="#item-child_span">child_span</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn child_span(self: Parts, i: u64) -&#62; Span?</code></pre>
+
+          <div class="doc"><p>The token-tight span of interior child <code>i</code>, as <code>tok_span</code> is for the node itself — or its whole extent when it matched no token. none when the node has no child <code>i</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-child_tokens">
+          <h3>
+            <a class="anchor" href="#item-child_tokens">child_tokens</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn child_tokens(self: Parts, i: u64) -&#62; Span[]</code></pre>
+
+          <div class="doc"><p>Every token under interior child <code>i</code>, in source order. Empty when the node has no child <code>i</code>.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-show">
           <h3>
             <a class="anchor" href="#item-show">show</a>
@@ -380,7 +440,7 @@
             <a class="anchor" href="#item-through">through</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn through(self: Span, __spat$5733: Span) -&#62; Span</code></pre>
+          <pre class="signature"><code>fn through(self: Span, __spat$5785: Span) -&#62; Span</code></pre>
 
           <div class="doc"><p>The span from <code>self</code>'s start through the other span's end — what two ends of a node, a first leaf and a last, cover between them. Nothing is checked about the order: a second span that ends before <code>self</code> starts gives a span that ends before it starts, exactly as <code>a.start..b.end</code> spelled out would.</p></div>
 

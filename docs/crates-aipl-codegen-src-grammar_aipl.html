@@ -434,29 +434,14 @@
 
 
 
-        <section class="item" id="item-child_span">
-          <h3>
-            <a class="anchor" href="#item-child_span">child_span</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn child_span(self: Cst) -&#62; Span</code></pre>
-
-          <div class="doc"><p>The span a lowered node takes: this node's <em>tokens</em>, with the trivia in front of the first one left out. <code>span</code> reaches back over that trivia, which is what losslessness needs and the opposite of what a diagnostic wants. The tight token span of an interior child, which a lowering holds as a bare <code>Cst</code> rather than as the <code>Parts</code> its own node arrives as. The counterpart of <code>tok_span</code>, which answers the same question about the node itself.</p></div>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-sub_span">
           <h3>
             <a class="anchor" href="#item-sub_span">sub_span</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn sub_span(subs: Cst[], i: u64, fallback: Span) -&#62; Span</code></pre>
+          <pre class="signature"><code>fn sub_span(node: Parts, i: u64, fallback: Span) -&#62; Span</code></pre>
 
-          <div class="doc"><p>The token span of interior child <code>i</code>, for the nodes whose parts want their own spans — a match arm's pattern, one step of a postfix chain.</p></div>
+          <div class="doc"><p>The token span of interior child <code>i</code> of <code>node</code>, or <code>fallback</code> for a node with no child <code>i</code>: for the nodes whose parts want their own spans — a match arm's pattern, one step of a postfix chain.</p></div>
 
 
 
@@ -679,7 +664,7 @@
             <a class="anchor" href="#item-lower_postfix">lower_postfix</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lower_postfix(src: str, __spat$68688: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
+          <pre class="signature"><code>fn lower_postfix(src: str, node: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
 
           <div class="doc"><p><code>postfix</code> — an atom and the run of suffixes applied to it, left to right, each step spanning from the atom's start to that suffix's end.</p></div>
 
@@ -854,7 +839,12 @@
             <a class="anchor" href="#item-matches_expr">matches_expr</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn matches_expr(__spat$81036: Parts, kids: Ast[], src: str, tsp: Span) -&#62; Expr!ParseError</code></pre>
+          <pre class="signature"><code>fn matches_expr(
+    node: Parts,
+    kids: Ast[],
+    src: str,
+    tsp: Span,
+) -&#62; Expr!ParseError</code></pre>
 
           <div class="doc"><p><code>matches (e) { P | Q }</code>: the scrutinee, and one arm per alternative with <code>true</code> for its body. The <code>false</code> of the other cases is <code>desugar.aipl</code>'s to add. An alternative binds no name, since nothing reads it: it says <code>..</code> or <code>_</code> for what it does not care about.</p></div>
 
@@ -919,7 +909,7 @@
             <a class="anchor" href="#item-shim_head">shim_head</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn shim_head(src: str, __spat$83886: Parts, sp: Span) -&#62; ShimHead!ParseError</code></pre>
+          <pre class="signature"><code>fn shim_head(src: str, __spat$83411: Parts, sp: Span) -&#62; ShimHead!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -1003,14 +993,21 @@ shim random seeded_with_clock() { body }
 
 
 
-        <section class="item" id="item-else_or_unit">
+        <section class="item" id="item-if_let">
           <h3>
-            <a class="anchor" href="#item-else_or_unit">else_or_unit</a>
+            <a class="anchor" href="#item-if_let">if_let</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn else_or_unit(kids: Ast[], i: u64, tsp: Span) -&#62; Expr!ParseError</code></pre>
+          <pre class="signature"><code>fn if_let(
+    src: str,
+    node: Parts,
+    pattern: Ast,
+    scrutinee: Expr,
+    body: Expr,
+    otherwise: Expr,
+) -&#62; Expr!ParseError</code></pre>
 
-          <div class="doc"><p>The <code>else</code> branch, or the synthetic unit an else-less <code>if</code> gets — so it is typed and lowered exactly like <code>if (..) { .. } else {}</code>.</p></div>
+          <div class="doc"><p><code>if (let p = e) { body } else otherwise</code>, with <code>pattern</code> the first child of the node, which is where the arm takes its span and what it wrote.</p></div>
 
 
 
@@ -1661,7 +1658,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-is_plain_index">is_plain_index</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn is_plain_index(__spat$127514: Expr) -&#62; bool</code></pre>
+          <pre class="signature"><code>fn is_plain_index(__spat$127790: Expr) -&#62; bool</code></pre>
 
           <div class="doc"><p>Whether <code>e</code> is cheap and pure enough to read more than once.</p></div>
 
@@ -1879,12 +1876,12 @@ if (let some(..) = target[__iset$N]) {
           </h3>
           <pre class="signature"><code>fn array_pattern(
     elems: Pat[],
-    subs: Cst[],
-    rest: bool,
+    node: Parts,
+    tail: str?,
     span: Span,
 ) -&#62; Pat!ParseError</code></pre>
 
-          <div class="doc"><p>An array-destructuring arm's pattern: the simple <code>Array</code> when every element is a plain binder or a literal — the form codegen compiles directly, and the one that carries a span per element — and the nested <code>ArrayNested</code> otherwise. The same split <code>nested_or_ctor</code> makes between <code>Ctor</code> and <code>Nested</code>, for the same reason: an arm written the old way lowers exactly as it always did.</p><p>With a trailing <code>..</code> the elements must be plain: the length test of &quot;at least&quot; is the simple form's, and the decision tree that compiles the nested form dispatches on exact lengths.</p></div>
+          <div class="doc"><p>An array-destructuring arm's pattern: the simple <code>Array</code> when every element is a plain binder or a literal — the form codegen compiles directly, and the one that carries a span per element — and the nested <code>ArrayNested</code> otherwise. The same split <code>nested_or_ctor</code> makes between <code>Ctor</code> and <code>Nested</code>, for the same reason: an arm written the old way lowers exactly as it always did.</p><p>With a trailing <code>..</code> the elements must be plain: the length test of &quot;at least&quot; is the simple form's, and the decision tree that compiles the nested form dispatches on exact lengths. <code>tail</code> is what the trailing <code>..</code> is called, <code>_</code> for a bare one, and <code>none</code> for a pattern with no <code>..</code>.</p></div>
 
 
 
@@ -1900,6 +1897,36 @@ if (let some(..) = target[__iset$N]) {
           <pre class="signature"><code>fn is_rest(v: Ast) -&#62; bool</code></pre>
 
           <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-is_named_rest">
+          <h3>
+            <a class="anchor" href="#item-is_named_rest">is_named_rest</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn is_named_rest(v: Ast) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether a <code>..</code> pattern is <code>..rest</code> rather than the bare <code>..</code>.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-rest_of">
+          <h3>
+            <a class="anchor" href="#item-rest_of">rest_of</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn rest_of(self: Ast?) -&#62; str?</code></pre>
+
+          <div class="doc"><p>What a <code>..</code> pattern is called: <code>_</code> for the bare one, the name for <code>..rest</code>; <code>none</code> for anything that is not a <code>..</code>.</p></div>
 
 
 
@@ -1942,7 +1969,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-arm_span">arm_span</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn arm_span(pat: Pat, subs: Cst[], i: u64, tsp: Span, alone: bool) -&#62; Span</code></pre>
+          <pre class="signature"><code>fn arm_span(pat: Pat, node: Parts, i: u64, tsp: Span, alone: bool) -&#62; Span</code></pre>
 
           <div class="doc"><p>An arm's span is its <em>pattern's</em>, so a diagnostic points at what selected the arm rather than at everything it does. The one exception is a char pattern, whose span is a single quoted byte — too narrow to read — so it takes the whole arm.</p></div>
 
@@ -1957,7 +1984,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-same_bindings">same_bindings</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn same_bindings(heads: Pat[], subs: Cst[], tsp: Span) -&#62; Pat[]!ParseError</code></pre>
+          <pre class="signature"><code>fn same_bindings(heads: Pat[], node: Parts, tsp: Span) -&#62; Pat[]!ParseError</code></pre>
 
           <div class="doc"><p>Every alternative of one arm must bind the same names in the same order, so the shared body means the same thing whichever matched. Two cases whose payloads line up may therefore group by naming them alike; alternatives that disagree are refused here rather than left to fail as an unbound name somewhere in the body.</p></div>
 
@@ -2047,14 +2074,20 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-written_in">written_in</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn written_in(__spat$144860: Parts, src: str, skip: u64, stop: str, bare_is_case: bool) -&#62; WrittenNames</code></pre>
+          <pre class="signature"><code>fn written_in(
+    node: Parts,
+    src: str,
+    skip: u64,
+    stop: str,
+    bare_is_case: bool,
+) -&#62; WrittenNames</code></pre>
 
           <div class="doc"><p>The names written in the tokens of <code>node</code> after its first <code>skip</code> and before the first <code>stop</code>.</p></div>
 
 
           <ul class="slots">
 
-            <li><code>__spat$144860: Parts</code>
+            <li><code>node: Parts</code>
 
             </li>
 
@@ -2093,26 +2126,24 @@ if (let some(..) = target[__iset$N]) {
             <span class="kind kind-fn">fn</span>
           </h3>
           <pre class="signature"><code>fn sub_written(
-    subs: Cst[],
+    node: Parts,
     i: u64,
     src: str,
     bare_is_case: bool,
 ) -&#62; WrittenNames</code></pre>
 
-          <div class="doc"><p>The names written in the pattern child <code>i</code> of <code>subs</code>.</p></div>
+          <div class="doc"><p>The names written in the pattern child <code>i</code> of <code>node</code>.</p></div>
 
 
           <ul class="slots">
 
-            <li><code>subs: Cst[]</code>
-
-              <div class="doc"><p>The node's children.</p></div>
+            <li><code>node: Parts</code>
 
             </li>
 
             <li><code>i: u64</code>
 
-              <div class="doc"><p>Which of them is the pattern.</p></div>
+              <div class="doc"><p>Which of its children is the pattern.</p></div>
 
             </li>
 
@@ -3125,7 +3156,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-doc_lines_between">doc_lines_between</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$194919: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
+          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$196221: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
 
           <div class="doc"><p>The <code># ..</code> lines among <code>node</code>'s own tokens that start in <code>lo..hi</code>.</p></div>
 
@@ -3136,7 +3167,7 @@ if (let some(..) = target[__iset$N]) {
 
             </li>
 
-            <li><code>__spat$194919: Parts</code>
+            <li><code>__spat$196221: Parts</code>
 
             </li>
 
@@ -3996,7 +4027,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-lower_base_ty">lower_base_ty</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lower_base_ty(src: str, __spat$321267: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
+          <pre class="signature"><code>fn lower_base_ty(src: str, __spat$324181: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
 
           <div class="doc"><p><code>base_ty</code> — a core and its <code>?</code>/<code>[]</code> suffix run, applied in source order, so <code>i64?[]</code> is an array of optionals and <code>i64[]?</code> an optional array. The suffixes are literals inside a <code>Many</code> and so are this node's own tokens; <code>[</code> contributes nothing and <code>]</code> is what closes an array suffix.</p></div>
 

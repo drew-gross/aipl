@@ -78,10 +78,10 @@ pub variant Ast =
     | Exclusions(ExclusionNode[])
     | Pat(PatNode)
     | Payload(PatNode[], bool)
-    # A bare `..` in a pattern position. Only the end of an array arm's elements
-    # accepts one, where it says "and more"; anywhere else it is refused when the
-    # pattern around it is lowered.
-    | Rest(Span)
+    # A bare `..` in a pattern position, or `..rest` with the name `rest` holds what it covers
+    # (`_` for a bare one). Only the end of an array arm's elements accepts one, where it says
+    # "and more"; anywhere else it is refused when the pattern around it is lowered.
+    | Rest(Span, name: str = "_")
     | Expr(ExprNode)
     | Exprs(ExprNode[])
     # One `k = v` of an argument list, before the list it belongs to is known.
