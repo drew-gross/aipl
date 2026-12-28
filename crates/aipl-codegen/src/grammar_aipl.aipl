@@ -495,19 +495,27 @@ fn items() -> Production<AiplTok, Ast>[] {
     let item: Rule<AiplTok> = Then([
         Many(Term(DocComment)),
         OneOf([
-            Named("function"),
+            // `pub` is this node's own token, so the declarations that can be exported share
+            // one place for it. A `test` or `benchmark` block and an `import` declare nothing to
+            // export, so `pub` before one is a parse error.
+            Then([
+                Maybe(Lit("pub")),
+                OneOf([
+                    Named("function"),
+                    Named("struct_decl"),
+                    // Before `variant_decl`: `variant W = V without C` opens the way a
+                    // one-case variant does, and only the `without` after the first
+                    // name tells them apart. Ordered choice backtracks to the cases.
+                    Named("refinement_decl"),
+                    Named("variant_decl"),
+                    Named("const_decl"),
+                    Named("embed_decl"),
+                ]),
+            ]),
             // `test({ .. })`: a test attached to no function.
             Named("test_item"),
             Named("benchmark_item"),
-            Named("struct_decl"),
-            // Before `variant_decl`: `variant W = V without C` opens the way a
-            // one-case variant does, and only the `without` after the first
-            // name tells them apart. Ordered choice backtracks to the cases.
-            Named("refinement_decl"),
-            Named("variant_decl"),
             Named("import_decl"),
-            Named("const_decl"),
-            Named("embed_decl"),
             // `mut NAME = ..;` at the top level: not a form, but one a reader
             // plausibly writes, so it is refused by name rather than as an
             // unexpected token. The error underlines the `mut`.
@@ -578,7 +586,6 @@ fn items() -> Production<AiplTok, Ast>[] {
     ]);
 
     let function: Rule<AiplTok> = Then([
-        Maybe(Lit("pub")),
         Lit("fn"),
         Term(Name),
         Named("type_params"),
@@ -590,12 +597,11 @@ fn items() -> Production<AiplTok, Ast>[] {
     ]);
     let effect: Rule<AiplTok> = Then([Lit("!"), Term(Name)]);
 
-    // `pub let NAME: T = <literal>;` — a top-level constant. The value is an
+    // `let NAME: T = <literal>;` — a top-level constant. The value is an
     // `expr` here rather than a literal rule: `let NAME = f();` then parses and
     // is refused by the loader, which can say *why* a constant takes a literal,
     // where a parse error could only say what it expected instead.
     let const_decl: Rule<AiplTok> = Then([
-        Maybe(Lit("pub")),
         Lit("let"),
         Term(Name),
         Maybe(Then([Lit(":"), Named("ty")])),
@@ -608,7 +614,6 @@ fn items() -> Production<AiplTok, Ast>[] {
     // type is a `ty` here so that one that is not `str` is refused by name, as a constant's value
     // is, and not as an unexpected token.
     let embed_decl: Rule<AiplTok> = Then([
-        Maybe(Lit("pub")),
         Lit("embed"),
         Term(Name),
         Lit(":"),
@@ -741,14 +746,15 @@ fn items() -> Production<AiplTok, Ast>[] {
     // the statement or expression forms, so the choice stays one token.
     let test_block: Rule<AiplTok> = one(Named("test_body"), nested_in=BRACES);
     let test_body: Rule<AiplTok> = Maybe(OneOf([
-        Then([Named("function"), Named("test_body")]),
+        // A `pub` helper parses, to be refused by name: the block is the only place the
+        // function exists, so there is nowhere to export it to.
+        Then([Maybe(Lit("pub")), Named("function"), Named("test_body")]),
         Then([Named("kw_stmt"), Named("test_body")]),
         Then([Named("expr"), Named("test_tail")]),
     ]));
     let test_tail: Rule<AiplTok> = Maybe(Then([Lit(";"), Named("test_body")]));
 
     let struct_decl: Rule<AiplTok> = Then([
-        Maybe(Lit("pub")),
         Lit("struct"),
         Term(Name),
         Named("type_params"),
@@ -773,7 +779,6 @@ fn items() -> Production<AiplTok, Ast>[] {
     // it; doc lines after the last case are the next item's, since no `|`
     // follows them.
     let variant_decl: Rule<AiplTok> = Then([
-        Maybe(Lit("pub")),
         Lit("variant"),
         Term(Name),
         Named("type_params"),
@@ -794,7 +799,6 @@ fn items() -> Production<AiplTok, Ast>[] {
     // `ty_head` keeps `variant V = A B` from also expecting every suffix a type
     // can take.
     let refinement_decl: Rule<AiplTok> = Then([
-        Maybe(Lit("pub")),
         Lit("variant"),
         Term(Name),
         Named("type_params"),
@@ -3494,14 +3498,6 @@ fn same_bindings(heads: Pat[], node: Parts, tsp: Span) -> Pat[]!ParseError {
 // that decode the same bytes on the way in, because a `build` is handed the
 // source and a span and has to strip the delimiters for itself.
 
-# The name of a type declaration: the token after its keyword, which `pub` may precede.
-fn type_name_tok(self: Parts, is_pub: bool, fallback: Span) -> Span {
-    if (is_pub) { self.tokens[2].value_or(fallback) } else { self.second_tok(fallback) }
-}
-
-# Whether a declaration's own tokens open with `pub`.
-fn starts_pub(toks: str[]) -> bool { toks.starts_with(["pub"]) }
-
 # The span of a node's first own token, or `fallback` for a node that matched none.
 fn first_tok(self: Parts, fallback: Span) -> Span {
     match (self.tokens) {
@@ -3834,8 +3830,10 @@ fn number_unattached_blocks(self: WrittenItem[]) -> WrittenItem[] {
 fn lower_item(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
     let decl_at = node.child_span(0).value_or(sp);
-    let DocSplit { detached, attached } = split_doc_lines(src, node.tokens, decl_at.start);
-    let item = lower_decl(src, kids.kid(0)?, attached, sp)?;
+    // The node's own tokens are its `# ..` lines and the `pub` before the declaration, if any.
+    let doc_lines = node.tokens.filter(|t| src[t].starts_with('#'));
+    let DocSplit { detached, attached } = split_doc_lines(src, doc_lines, decl_at.start);
+    let item = lower_decl(src, kids.kid(0)?, attached, node.own_texts(src).contains("pub"), sp)?;
     match (detached) {
         [first, ..] => {
             let end = detached.last().value_or(first).end;
@@ -3850,7 +3848,7 @@ fn lower_item(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # declares nothing, so a block adjacent to one documents nothing — and the fix
 # is the blank line that would make it the file's own documentation, which is
 # what the message says.
-fn lower_decl(src: str, decl: Ast, lines: Span[], sp: Span) -> WrittenItem!ParseError {
+fn lower_decl(src: str, decl: Ast, lines: Span[], is_pub: bool, sp: Span) -> WrittenItem!ParseError {
     let docs = doc_block(lines.map(|t| src[t]));
     if (let AFunction(f, attributes) = decl) {
         if ((f.name.text.is_unattached_test() || f.name.text.is_unattached_benchmark()) && docs.is_some()) {
@@ -3859,14 +3857,17 @@ fn lower_decl(src: str, decl: Ast, lines: Span[], sp: Span) -> WrittenItem!Parse
                 span: sp,
             });
         };
-        return ok(ItemFn(Function { ..f, doc: docs }, attributes));
+        return ok(ItemFn(
+            Function { ..f, visibility: if (is_pub) { Public } else { f.visibility }, doc: docs },
+            attributes,
+        ));
     };
-    if (let AStruct(st) = decl) { return ok(ItemStruct(StructDecl { ..st, doc: docs })); };
-    if (let AVariant(v) = decl) { return ok(ItemVariant(VariantDecl { ..v, doc: docs })); };
+    if (let AStruct(st) = decl) { return ok(ItemStruct(StructDecl { ..st, is_pub, doc: docs })); };
+    if (let AVariant(v) = decl) { return ok(ItemVariant(VariantDecl { ..v, is_pub, doc: docs })); };
     if (let ARefinement(r) = decl) {
-        return ok(ItemRefinement(RefinementDecl { ..r, doc: docs }));
+        return ok(ItemRefinement(RefinementDecl { ..r, is_pub, doc: docs }));
     };
-    if (let AConst(c) = decl) { return ok(ItemConst(ConstDecl { ..c, doc: docs })); };
+    if (let AConst(c) = decl) { return ok(ItemConst(ConstDecl { ..c, is_pub, doc: docs })); };
     let d = decl.as_import()?;
     if (docs.is_some()) {
         return err(ParseError {
@@ -3937,8 +3938,6 @@ fn lower_embed_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
     let spans = node.tokens;
     let toks = node.own_texts(src);
-    let is_pub = starts_pub(toks);
-    let at_name: u64 = if (is_pub) { 2 } else { 1 };
     let ty = kids.kid(0)?.as_ty()?;
     let path_at = toks.len() - 2;
     let path_span = spans[path_at].value_or(node.tok_span());
@@ -3948,10 +3947,11 @@ fn lower_embed_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             span: sub_span(node, 0, sp),
         });
     };
-    let name = span_str(src, spans[at_name].value_or(node.tok_span()));
+    let name = span_str(src, node.second_tok(node.tok_span()));
     ok(AConst(ConstDecl {
         name,
-        is_pub,
+        // `item` holds the `pub`, and this production is reached through it.
+        is_pub: false,
         ty: some(ty),
         value: Str("").at(path_span),
         doc: none,
@@ -3965,22 +3965,20 @@ fn lower_embed_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # `import_decl` — the names, and where they come from. The source is the token
 # after `from`, which is the second-to-last this production matched.
 # `const_decl` — `pub let NAME: T = <literal>;`. The annotation is a child when
-# one was written, so the value is the last child either way; `pub` and the name
-# are read off this production's own tokens. The two rules a constant has —
+# one was written, so the value is the last child either way; the name is read off
+# this production's own tokens. The two rules a constant has —
 # ALL_CAPS, and a literal value — are the loader's, which is where a name is
 # resolved and where the substitution that makes them matter happens.
 fn lower_const_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let spans = node.tokens;
-    let is_pub = starts_pub(node.own_texts(src));
-    let at_name: u64 = if (is_pub) { 2 } else { 1 };
     let annotated = kids.len() == 2;
     let ty = if (annotated) { some(kids.kid(0)?.as_ty()?) } else { none };
     let value = kids.kid_expr(if (annotated) { 1 } else { 0 })?;
     ok(AConst(ConstDecl {
         // The name carries its own span — what the diagnostics checking a
         // constant's ALL_CAPS and literal-value rules point at.
-        name: span_str(src, spans[at_name].value_or(node.tok_span())),
-        is_pub,
+        name: span_str(src, node.second_tok(node.tok_span())),
+        // `item` holds the `pub`, and this production is reached through it.
+        is_pub: false,
         ty,
         value,
         // The `# ..` lines above the declaration belong to `item`, which fills
@@ -4506,9 +4504,16 @@ fn lower_test_body(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
     if (kids.is_empty()) { return ok(ATestBlock(TestBlock { fns: [], body: none })); };
     if (let AFunction(f, attributes) = kids.kid(0)?) {
-        // The refusals point at the declaration — the first child node.
-        let fn_span = node.child_span(0).value_or(sp);
-        if (f.visibility == Public) {
+        // The refusals point at the declaration — the first child node, from the `pub` before it
+        // when there is one.
+        let is_pub = node.own_texts(src).contains("pub");
+        let declaration = node.child_span(0).value_or(sp);
+        let fn_span = if (is_pub) {
+            node.first_tok(sp).start..declaration.end
+        } else {
+            declaration
+        };
+        if (is_pub) {
             return err(ParseError {
                 message: `a function inside a \`.test\` block cannot be \`pub\`: "{f.name.text}" exists only for that test`,
                 span: fn_span,
@@ -4632,12 +4637,11 @@ fn unknown_attr(name: str) -> str {
 
 fn lower_struct_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
-    let is_pub = starts_pub(node.own_texts(src));
     ok(AStruct(StructDecl {
-        name: span_str(src, node.type_name_tok(is_pub, sp)),
-        is_pub,
-        // The `item` production is what has the docs; this one is reached
-        // through it, so the slot is filled in there.
+        name: span_str(src, node.second_tok(sp)),
+        // The `item` production is what has the `pub` and the docs; this one is reached
+        // through it, so the slots are filled in there.
+        is_pub: false,
         doc: none,
         type_vars: kids.kid(0)?.as_type_params()?,
         fields: kids[1..].try_map(as_field_decl)?,
@@ -4703,10 +4707,9 @@ fn lower_variant_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         });
         set after = at.end;
     }
-    let is_pub = starts_pub(node.own_texts(src));
     ok(AVariant(VariantDecl {
-        name: span_str(src, node.type_name_tok(is_pub, sp)),
-        is_pub,
+        name: span_str(src, node.second_tok(sp)),
+        is_pub: false,
         doc: none,
         type_vars: kids.kid(0)?.as_type_params()?,
         cases,
@@ -4720,10 +4723,9 @@ fn lower_variant_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 fn lower_refinement_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
     let target = kids.kid(1)?.as_ty()?.without_clauses(kids.drop_n(2))?;
-    let is_pub = starts_pub(node.own_texts(src));
     ok(ARefinement(RefinementDecl {
-        name: span_str(src, node.type_name_tok(is_pub, sp)),
-        is_pub,
+        name: span_str(src, node.second_tok(sp)),
+        is_pub: false,
         doc: none,
         type_vars: kids.kid(0)?.as_type_params()?,
         target,
@@ -4821,9 +4823,7 @@ fn lower_case_param(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 # list, and each is a different `Ast` case.
 fn lower_function(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
-    let is_pub = starts_pub(node.own_texts(src));
-    let at_name: u64 = if (is_pub) { 2 } else { 1 };
-    let name = span_str(src, node.tokens[at_name].value_or(node.tok_span()));
+    let name = span_str(src, node.second_tok(node.tok_span()));
     mut type_vars: TypeParam[] = [];
     mut params: Param[] = [];
     mut effects: str[] = [];
@@ -4871,13 +4871,8 @@ fn lower_function(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     ok(AFunction(
         Function {
             name,
-            visibility: if (is_pub) {
-                Public
-            } else if (name.text == "main") {
-                EntryPoint
-            } else {
-                Private
-            },
+            // `item` makes it `Public` when a `pub` precedes the declaration.
+            visibility: if (name.text == "main") { EntryPoint } else { Private },
             sig: Signature {
                 type_vars,
                 params: parameters,
@@ -6175,6 +6170,26 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
             "# note\ntest({ })",
         ) == "error: a `test` or `benchmark` block documents nothing, so a `# ..` block directly above it has nothing to attach to — use `//` for a note about it",
     );
+
+    // `pub` precedes only the declarations that can be exported: a `test` or `benchmark` block, an
+    // `import` and a `mut` declare nothing to export, so each is refused at the keyword after it.
+    assert(
+        written_dump(
+            "pub import { len } from builtins;",
+        ) == "error: expected `embed`, `fn`, `let`, `struct`, or `variant`, found `import`",
+    );
+    assert(
+        written_dump(
+            "pub test({ })",
+        ) == "error: expected `embed`, `fn`, `let`, `struct`, or `variant`, found `test`",
+    );
+    assert(
+        written_dump(
+            "pub mut X = 1;",
+        ) == "error: expected `embed`, `fn`, `let`, `struct`, or `variant`, found `mut`",
+    );
+    // A documented `pub` declaration takes its docs from the lines above the `pub`.
+    assert(written_dump("# Docs.\npub fn f() -> i64 { 1 }") == "doc(Docs.) pub fn f() -> i64 = 1");
 
     // Functions declared inside a `.test` block ride along with it, wherever
     // in the block they sit; the chain is what the statements around them make.

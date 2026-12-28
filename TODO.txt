@@ -112,6 +112,8 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  move Maybe(Lit("pub")) production in fn items to the top level Then, so that all items accept pub at the parser layer, then move the rejection of invalid let (or invalid mut) to the lowering layer
+  move "aipl does not allow mutable global variables" error to lowering, so more errors can be returned at once
   map_with_key should accept indexed collection bound
   filter dict and map with key have a dict/array dispatch mechansim that isn't available to language users and it should be
   desugar try (?) operations. has to be after type checking so save this for when type checking is in rust.
