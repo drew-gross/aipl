@@ -1164,16 +1164,14 @@ fn statements() -> Production<AiplTok, Ast>[] {
     // The four `for` shapes, told apart after `for ( let` by one token: `(` is
     // the tuple form, a `,` after the name the indexed form — and after that
     // comma, `(` again is the indexed tuple form.
+    // The index in front of the pattern, `for (let i, x : xs)`, is a position that may be left
+    // unfilled, so the plain and the aliased pattern each need the one alternative.
+    let for_index: Rule<AiplTok> = Maybe(Then([Term(Name), Lit(",")]));
     let for_stmt: Rule<AiplTok> = OneOf([
         Then([
             Lit("for"),
-            one(Then([Lit("let"), bind_target, Lit(":"), Named("expr")]), nested_in=PARENS),
-            Named("loop_body"),
-        ]),
-        Then([
-            Lit("for"),
             one(
-                Then([Lit("let"), Term(Name), Lit(","), bind_target, Lit(":"), Named("expr")]),
+                Then([Lit("let"), for_index, bind_target, Lit(":"), Named("expr")]),
                 nested_in=PARENS,
             ),
             Named("loop_body"),
@@ -1183,13 +1181,8 @@ fn statements() -> Production<AiplTok, Ast>[] {
         // an alias and is told from it only by the `:` that must follow one.
         Then([
             Lit("for"),
-            one(Then([Lit("let"), ALIASED_PATTERN, Lit(":"), Named("expr")]), nested_in=PARENS),
-            Named("loop_body"),
-        ]),
-        Then([
-            Lit("for"),
             one(
-                Then([Lit("let"), Term(Name), Lit(","), ALIASED_PATTERN, Lit(":"), Named("expr")]),
+                Then([Lit("let"), for_index, ALIASED_PATTERN, Lit(":"), Named("expr")]),
                 nested_in=PARENS,
             ),
             Named("loop_body"),
@@ -3124,7 +3117,6 @@ fn is_plain_index(Expr { kind }) -> bool {
 fn lower_for_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
     let toks = node.own_texts(src);
-    let names = binder_names(toks);
     // A case pattern's payload is a child ahead of the iterable and the body.
     let payload = kids.len() - 2;
     let iterable = kids.kid_expr(payload)?;
@@ -3135,10 +3127,14 @@ fn lower_for_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     // is what a plain loop is spanned from.
     let name_span = node.tokens[3].value_or(node.tok_span());
     let span = join_spans(name_span, body.span);
-    // The pattern starts after an index and its comma, when one was written.
-    let indexed = toks[4] == some(",");
-    let index = if (indexed) { toks[3] } else { none };
-    let at = if (indexed) { 5 } else { 3 };
+
+    // The index is `Unfilled` when none was written; the pattern starts after the index and its
+    // comma otherwise.
+    let index: str? = match (node.slots()[3]) {
+        some(Unfilled) | none => none,
+        some(written_index) => some(written_index.slot_text(src)),
+    };
+    let at: u64 = if (index.is_some()) { 5 } else { 3 };
 
     // `for (let Import(decl) : xs)`, `for (let T { x, y as b } : xs)` and
     // `for (let p: T { x } : xs)`, each with or without the index.
@@ -3152,18 +3148,13 @@ fn lower_for_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         let spelled = written_in(node, src, type_at, ":", false);
         return ok(AStmt(for_destructure(binding, index, iterable, body, spelled)));
     };
-    match (toks) {
-        // `for (let i, (a, b) : xs)`
-        [_, _, _, index, ",", "(", ..] => {
-            ok(AStmt(for_tuple(names[1..], some(index), iterable, body, sp, written)?))
+    match (toks[at..]) {
+        // `for (let (a, b) : xs)`, and with an index in front of the pattern.
+        ["(", ..] => {
+            ok(AStmt(for_tuple(binder_names(toks[at..]), index, iterable, body, sp, written)?))
         },
-        // `for (let (a, b) : xs)`
-        [_, _, _, "(", ..] => ok(AStmt(for_tuple(names, none, iterable, body, sp, written)?)),
-        // `for (let i, x : xs)` — two names, the first of which is the index.
-        [_, _, _, index, ",", name, ..] => {
-            ok(AStmt(SFor(name, name_span, some(index), iterable, body, span)))
-        },
-        [_, _, _, name, ..] => ok(AStmt(SFor(name, name_span, none, iterable, body, span))),
+        // `for (let x : xs)`, and `for (let i, x : xs)` with the index in front.
+        [name, ..] => ok(AStmt(SFor(name, name_span, index, iterable, body, span))),
         _ => err(ParseError { message: "a for loop matched no alternative", span: sp }),
     }
 }
