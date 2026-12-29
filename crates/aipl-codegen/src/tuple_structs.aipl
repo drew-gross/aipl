@@ -11,7 +11,7 @@
 # monomorphization instantiates it per substitution, onto the struct the same tuple written
 # concretely lowers to (see `generic_instance_name`).
 
-import { equal as ==, logical_not as ! } from builtins;
+import { equal as ==, logical_not as !, refine } from builtins;
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import { Any as AnyBound } from "./bound.aipl";
 import { generic_instance_name, tuple_struct_name, tuple_template } from "./instance_names.aipl";
@@ -39,21 +39,25 @@ import {
     children,
     has_type_variable,
     mapped_children,
+    mapped_children_without,
 } from "./ty.aipl";
 import { any, is_empty, join, len, map, map_with_key, push, reject_arms } from lists;
 import { has, union } from sets;
 
-# `self` with every tuple in it made the named type it is, the innermost first.
-fn tuples_named(self: SuperType) -> SuperType {
-    let lowered = self.mapped_children(tuples_named);
-    match (lowered) {
-        Tuple(elements) => if (elements$has_type_variable().any()) {
-            Generic(`{tuple_template()}{elements.len()}`, elements)
-        } else {
-            Declared(tuple_struct_name(elements))
-        },
-        _ => lowered,
+# The named type `self`, a tuple, stands for, its elements made named types first.
+fn named_tuple(self: Tuple(elements)) -> SuperType without Tuple throughout {
+    let parts = elements$tuples_named();
+    if (parts$has_type_variable().any()) {
+        Generic(`{tuple_template()}{parts.len()}`, parts)
+    } else {
+        Declared(tuple_struct_name(parts))
     }
+}
+
+# `self` with every tuple in it made the named type it is. The type says so: no tuple is left in
+# it, however deep.
+fn tuples_named(self: SuperType) -> SuperType without Tuple throughout {
+    self.refine::<Tuple>(named_tuple).mapped_children_without(tuples_named)
 }.test({
     let i64_ty: SuperType = Primitive(I64);
     let str_ty: SuperType = Primitive(Str);

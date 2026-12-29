@@ -195,10 +195,22 @@ pub fn children(self: SuperType) -> SuperType[] {
     assert(Generic("Box", [Unit]).children() == [Unit]);
 })
 
-# `self` with `f` applied to each of its direct parts.
-pub fn mapped_children(self: SuperType, f: (SuperType) -> SuperType) -> SuperType {
+# `self` with `f` applied to each of its direct parts. What `f` leaves out of every type it
+# returns, the result leaves out, so a pass that removes a case from the types it returns removes
+# it from the whole result; a case with no parts is built again for that reason, not returned as it
+# is. A caller that matched `self` first holds it as the type without the cases it matched, which
+# is what `f` is then held to; `mapped_children` asks nothing of `f`.
+pub fn mapped_children_without<X: cases>(
+    self: SuperType without X,
+    f: (SuperType) -> SuperType without X throughout,
+) -> SuperType without X throughout {
     match (self) {
-        Unit | Primitive(..) | Named(..) | TypeVar(..) | Any | Declared(..) => self,
+        Unit => Unit,
+        Primitive(primitive) => Primitive(primitive),
+        Named(name) => Named(name),
+        TypeVar(name) => TypeVar(name),
+        Any => Any,
+        Declared(name) => Declared(name),
         Case(inner) => Case(f(inner)),
         Optional(inner) => Optional(f(inner)),
         Array(inner) => Array(f(inner)),
@@ -228,6 +240,14 @@ pub fn mapped_children(self: SuperType, f: (SuperType) -> SuperType) -> SuperTyp
     ));
     assert(Tuple([Unit, Any]).mapped_children(Array) == Tuple([Array(Unit), Array(Any)]));
     assert(Generic("Box", [Unit]).mapped_children(Array) == Generic("Box", [Array(Unit)]));
+})
+
+# `self` with `f` applied to each of its direct parts.
+pub fn mapped_children(self: SuperType, f: (SuperType) -> SuperType) -> SuperType {
+    self.mapped_children_without(f)
+}.test({
+    assert(Optional(Unit).mapped_children(Array) == Optional(Array(Unit)));
+    assert(Primitive(I64).mapped_children(Array) == Primitive(I64));
 })
 
 # Whether `self` has a type variable anywhere inside.
