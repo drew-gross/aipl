@@ -28,8 +28,7 @@ import { as_case, equal as ==, logical_not as !, logical_or as ||, not_equal as 
 import { BuiltinTag, CollectSome, Map, Push } from "../builtin_table.aipl";
 import { ArrayLit, IfLet, Let, Unit, is_ident } from "../expr.aipl";
 import { is_liftable, pipeline_hit, plain_seeded_loop, pushed } from "./accumulation.aipl";
-import { lint_with_unfilled } from "./lint.aipl";
-import { LintHit, shown } from "./lint_hit.aipl";
+import { LintHit, OfMutableLet, lint_with_unfilled, shown } from "./lint_hit.aipl";
 import { lone_statement } from "./loop_shape.aipl";
 import { names_case, payload_binders } from "./option_match.aipl";
 import { collect_some, is_empty, is_nonempty, only } from lists;
@@ -69,19 +68,19 @@ pub fn push_loop_collect_some(self: Let) -> LintHit? {
     // An answer asked of each element and mapped, asked only, and the optionals themselves.
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(v) = f(x)) { set out.push(g(v)); }; } out }",
-        "push_loop_collect_some",
+        OfMutableLet(push_loop_collect_some),
     )?.shown() == [
         `"out" is seeded empty and filled by this loop with the answers that exist and nothing else — write "mut out = xs.map(|x| ..).collect_some().map(|v| ..);" and drop the loop`,
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(v) = f(x)) { set out.push(v); }; } out }",
-        "push_loop_collect_some",
+        OfMutableLet(push_loop_collect_some),
     )?.shown() == [
         `"out" is seeded empty and filled by this loop with the answers that exist and nothing else — write "mut out = xs.map(|x| ..).collect_some();" and drop the loop`,
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(v) = x) { set out.push(v); }; } out }",
-        "push_loop_collect_some",
+        OfMutableLet(push_loop_collect_some),
     )?.shown() == [
         `"out" is seeded empty and filled by this loop with the answers that exist and nothing else — write "mut out = xs.collect_some();" and drop the loop`,
     ]);
@@ -95,43 +94,43 @@ pub fn push_loop_collect_some(self: Let) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(v) = f(x)) { set out.push(v); } else { g(); }; } out }",
-            "push_loop_collect_some",
+            OfMutableLet(push_loop_collect_some),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(..) = f(x)) { set out.push(x); }; } out }",
-            "push_loop_collect_some",
+            OfMutableLet(push_loop_collect_some),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[] { mut out = []; for (let i, x : xs) { if (let some(v) = f(x)) { set out.push(v); }; } out }",
-            "push_loop_collect_some",
+            OfMutableLet(push_loop_collect_some),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(v) = f(x)) { set out.push(out.len()); }; } out }",
-            "push_loop_collect_some",
+            OfMutableLet(push_loop_collect_some),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { if (let some(v) = f(out)) { set out.push(v); }; } out }",
-            "push_loop_collect_some",
+            OfMutableLet(push_loop_collect_some),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { g(x); if (let some(v) = f(x)) { set out.push(v); }; } out }",
-            "push_loop_collect_some",
+            OfMutableLet(push_loop_collect_some),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[] { mut out = [1]; for (let x : xs) { if (let some(v) = f(x)) { set out.push(v); }; } out }",
-            "push_loop_collect_some",
+            OfMutableLet(push_loop_collect_some),
         )?.is_empty(),
     );
 
@@ -139,13 +138,13 @@ pub fn push_loop_collect_some(self: Let) -> LintHit? {
     assert(
         lint_with_unfilled(
             """fn show(xs: i64[]) -> str { xs$to_str().join(sep=",") }""",
-            "push_loop_collect_some",
+            OfMutableLet(push_loop_collect_some),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             """fn show_u(xs: u64[]) -> str { xs$to_str().join(sep=",") }""",
-            "push_loop_collect_some",
+            OfMutableLet(push_loop_collect_some),
         )?.is_empty(),
     );
     // An `else` that does something: the pipeline has nowhere to put it.
@@ -164,7 +163,7 @@ pub fn push_loop_collect_some(self: Let) -> LintHit? {
                     out
                 }
             """,
-            "push_loop_collect_some",
+            OfMutableLet(push_loop_collect_some),
         )?.is_empty(),
     );
     // The loop does something else as well.
@@ -180,7 +179,7 @@ pub fn push_loop_collect_some(self: Let) -> LintHit? {
                     out
                 }
             """,
-            "push_loop_collect_some",
+            OfMutableLet(push_loop_collect_some),
         )?.is_empty(),
     );
 
@@ -197,7 +196,7 @@ pub fn push_loop_collect_some(self: Let) -> LintHit? {
                     out
                 }
             """,
-            "push_loop_collect_some",
+            OfMutableLet(push_loop_collect_some),
         )?.is_empty(),
     );
     // An indexed loop: `map` has no index to pass.
@@ -212,7 +211,7 @@ pub fn push_loop_collect_some(self: Let) -> LintHit? {
                     out
                 }
             """,
-            "push_loop_collect_some",
+            OfMutableLet(push_loop_collect_some),
         )?.is_empty(),
     );
 

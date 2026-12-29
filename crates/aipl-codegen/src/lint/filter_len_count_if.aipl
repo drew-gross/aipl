@@ -15,8 +15,7 @@
 import { equal as ==, not_equal as != } from builtins;
 import { Builtin, CountIf, Filter, Len } from "../builtin_table.aipl";
 import { Call, Expr } from "../expr.aipl";
-import { lint_with_unfilled } from "./lint.aipl";
-import { LintHit, Named, shown } from "./lint_hit.aipl";
+import { LintHit, Named, OfCall, lint_with_unfilled, shown } from "./lint_hit.aipl";
 import { is_empty, len, only } from lists;
 
 # The advice for the call `self`, when it is the length of a `filter`.
@@ -39,7 +38,7 @@ pub fn filter_len_count_if(self: Call(callee, arguments, ..)) -> LintHit? {
 }.test({
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> u64 { xs.filter(g).len() }",
-        "filter_len_count_if",
+        OfCall(filter_len_count_if),
     )?.shown() == [
         `"filter" then "len()" collects every match into an array to count it — write "count_if(..)" over the predicate, which counts them without building one`,
     ]);
@@ -48,13 +47,13 @@ pub fn filter_len_count_if(self: Call(callee, arguments, ..)) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> u64 { len(filter(xs, |x| x > 0)) }",
-            "filter_len_count_if",
+            OfCall(filter_len_count_if),
         )?.len() == 1,
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> u64 { xs.filter(|x| g(x)).len() }",
-            "filter_len_count_if",
+            OfCall(filter_len_count_if),
         )?.len() == 1,
     );
 
@@ -64,25 +63,25 @@ pub fn filter_len_count_if(self: Call(callee, arguments, ..)) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> u64 { xs.len() }",
-            "filter_len_count_if",
+            OfCall(filter_len_count_if),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64? { xs.filter(g).first() }",
-            "filter_len_count_if",
+            OfCall(filter_len_count_if),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> u64 { xs.filter(g).map(h).len() }",
-            "filter_len_count_if",
+            OfCall(filter_len_count_if),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> u64 { xs.map(h).len() }",
-            "filter_len_count_if",
+            OfCall(filter_len_count_if),
         )?.is_empty(),
     );
 
@@ -90,7 +89,7 @@ pub fn filter_len_count_if(self: Call(callee, arguments, ..)) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn len(self: i64[]) -> u64 { 0 } fn f(xs: i64[]) -> u64 { xs.filter(g).len() }",
-            "filter_len_count_if",
+            OfCall(filter_len_count_if),
         )?.is_empty(),
     );
 })

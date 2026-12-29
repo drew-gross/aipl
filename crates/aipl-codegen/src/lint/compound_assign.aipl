@@ -41,8 +41,14 @@ import {
 } from "../builtin_table.aipl";
 import { Assign, Call } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
-import { lint_with_filled_messages, lint_with_unfilled } from "./lint.aipl";
-import { LintHit, Named, shown } from "./lint_hit.aipl";
+import {
+    LintHit,
+    Named,
+    OfAssign,
+    lint_with_filled_messages,
+    lint_with_unfilled,
+    shown,
+} from "./lint_hit.aipl";
 import { is_same_place, place_text } from "./places.aipl";
 import { is_empty } from lists;
 
@@ -86,13 +92,13 @@ pub fn compound_assign(self: Assign(target, value, _)) -> LintHit? {
 }.test({
     assert(lint_with_unfilled(
         "fn f(x: i64) -> i64 { mut n = x; set n = n + x; n }",
-        "compound_assign",
+        OfAssign(compound_assign),
     )?.shown() == [
         `"n" accumulates onto itself — use the compound form "set n wrapping_add_assign ...;"`,
     ]);
     assert(lint_with_unfilled(
         "fn f(x: i64) -> i64 { mut n = x; set n = x * n; n }",
-        "compound_assign",
+        OfAssign(compound_assign),
     )?.shown() == [
         `"n" accumulates onto itself — use the compound form "set n wrapping_mul_assign ...;"`,
     ]);
@@ -100,7 +106,7 @@ pub fn compound_assign(self: Assign(target, value, _)) -> LintHit? {
     // The import to add is named, in the flavor of the operator written.
     assert(lint_with_filled_messages(
         "import { saturating_add as + } from builtins; fn f(mut n: i64, m: i64) { set n = n + m; }",
-        "compound_assign",
+        OfAssign(compound_assign),
     )? == [
         ```"n" accumulates onto itself — use the compound form "set n += ...;", importing `saturating_add_assign as +=` from builtins```,
     ]);
@@ -109,7 +115,7 @@ pub fn compound_assign(self: Assign(target, value, _)) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn f(x: i64) -> i64 { mut n = x; set n = x - n; n }",
-            "compound_assign",
+            OfAssign(compound_assign),
         )?.is_empty(),
     );
 
@@ -118,7 +124,7 @@ pub fn compound_assign(self: Assign(target, value, _)) -> LintHit? {
     fn on_field(body: str) -> str[]!ParseFailure {
         lint_with_filled_messages(
             `import \{ wrapping_add as +, wrapping_add_assign as += \} from builtins; fn f(mut c: Counter, m: i64) \{ {body} \}`,
-            "compound_assign",
+            OfAssign(compound_assign),
         )
     }
     assert(on_field("set c.n = c.n + 5;")? == [

@@ -46,7 +46,7 @@ import {
 } from "../expr.aipl";
 import { is_operator_name } from "../is_operator_name.aipl";
 import { mentions_any } from "./field_uses.aipl";
-import { lint_with_messages } from "./lint.aipl";
+import { LintHit, OfCall, lint_message, lint_with_messages } from "./lint_hit.aipl";
 import { any, is_empty, len } from lists;
 
 # A function argument as a projection: the projection, and the function's own name when the
@@ -81,24 +81,31 @@ pub fn projection_of(self: Expr, function: Expr, operators: bool = false) -> Pro
         function: none,
     })
 }.test({
+    // Whether the call's second argument is a projection of its receiver.
+    fn projected(self: Call, operators: bool) -> LintHit? {
+        let Call(_, [receiver, argument], ..) = self else { return none; };
+        receiver.projection_of(argument, operators=operators)?;
+        some(lint_message("projected"))
+    }
+
     // A method, a function name, a type argument kept, and a step that is an operator.
     assert(
         lint_with_messages(
             "fn f(x: str?, y: str) -> bool { x.is_some_and(|s| s.contains(y)) }",
-            "is_some_and_projection",
+            OfCall(|call| call.projected(true)),
         )?.len() == 1,
     );
     assert(
         lint_with_messages(
             """fn f(x: str?) -> bool { x.is_some_and(|s| s.trim() == "self") }""",
-            "is_some_and_projection",
+            OfCall(|call| call.projected(true)),
         )?.len() == 1,
     );
     // The same operator is no step for a lint that does not ask for operators.
     assert(
         lint_with_messages(
             "fn f(x: i64[]) -> i64[] { x.map(|n| n == 1) }",
-            "use_field_projection",
+            OfCall(|call| call.projected(false)),
         )?.is_empty(),
     );
 })

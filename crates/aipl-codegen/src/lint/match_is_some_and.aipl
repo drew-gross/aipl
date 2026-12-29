@@ -33,8 +33,7 @@ import {
 } from builtins;
 import { IsSomeAnd } from "../builtin_table.aipl";
 import { Bool, Match } from "../expr.aipl";
-import { lint_with_unfilled } from "./lint.aipl";
-import { LintHit, shown, unfilled } from "./lint_hit.aipl";
+import { LintHit, OfMatch, lint_with_unfilled, shown, unfilled } from "./lint_hit.aipl";
 import { OptionMatch, option_match, receiver_text } from "./option_match.aipl";
 import { is_empty } from lists;
 
@@ -48,17 +47,17 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
     // The `none => false` arm is what is pointed at, in either arm order.
     assert(lint_with_unfilled(
         "fn f(o: i64?) -> bool { match (o) { some(v) => v > 1, none => false } }",
-        "match_is_some_and",
+        OfMatch(match_is_some_and),
     )?.shown() == [
         """this `match` only asks whether the optional holds a value the arm accepts — write "o.is_some_and(|v| ..)" instead""",
     ]);
     assert(lint_with_unfilled(
         "fn f(o: i64?) -> bool { match (o) { some(v) => v > 1, none => false } }",
-        "match_is_some_and",
+        OfMatch(match_is_some_and),
     )?$span == [62..67]);
     assert(lint_with_unfilled(
         "fn f(o: i64?) -> bool { match (o) { none => false, some(v) => v > 1 } }",
-        "match_is_some_and",
+        OfMatch(match_is_some_and),
     )?.shown() == [
         """this `match` only asks whether the optional holds a value the arm accepts — write "o.is_some_and(|v| ..)" instead""",
     ]);
@@ -66,7 +65,7 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
     // A receiver that cannot take a method as written is not quoted.
     assert(lint_with_unfilled(
         "fn f(a: i64?, b: i64?) -> bool { match (a || b) { some(v) => v > 1, none => false } }",
-        "match_is_some_and",
+        OfMatch(match_is_some_and),
     )?.shown() == [
         """this `match` only asks whether the optional holds a value the arm accepts — write "<value>.is_some_and(|v| ..)" instead""",
     ]);
@@ -74,7 +73,7 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
     // The `.test` block is held to it too.
     assert(lint_with_unfilled(
         "fn f() { }.test({ assert(match (o) { some(v) => v > 1, none => false }); })",
-        "match_is_some_and",
+        OfMatch(match_is_some_and),
     )?.shown() == [
         """this `match` only asks whether the optional holds a value the arm accepts — write "o.is_some_and(|v| ..)" instead""",
     ]);
@@ -84,19 +83,19 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn f(o: i64?) -> bool { match (o) { some(v) => v > 1, none => flag } }",
-            "match_is_some_and",
+            OfMatch(match_is_some_and),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(o: i64?) -> bool { match (o) { some(v) => true, none => false } }",
-            "match_is_some_and",
+            OfMatch(match_is_some_and),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(o: i64?) -> bool { match (o) { some(v) => v > 1, _ => false } }",
-            "match_is_some_and",
+            OfMatch(match_is_some_and),
         )?.is_empty(),
     );
 
@@ -115,7 +114,7 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
                     }
                 }
             """,
-            "match_is_some_and",
+            OfMatch(match_is_some_and),
         )?.is_empty(),
     );
 
@@ -132,7 +131,7 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
                     }
                 }
             """,
-            "match_is_some_and",
+            OfMatch(match_is_some_and),
         )?.is_empty(),
     );
 
@@ -149,7 +148,7 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
                     }
                 }
             """,
-            "match_is_some_and",
+            OfMatch(match_is_some_and),
         )?.is_empty(),
     );
     // Not a bool at all.
@@ -163,7 +162,7 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
                     }
                 }
             """,
-            "match_is_some_and",
+            OfMatch(match_is_some_and),
         )?.is_empty(),
     );
 
@@ -177,7 +176,7 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
                 }
             }
         """,
-        "match_is_some_and",
+        OfMatch(match_is_some_and),
     )?.shown() == [
         """this `match` only asks whether the optional holds a value the arm accepts — write "o.is_some_and(|v| ..)" instead""",
     ]);
@@ -190,7 +189,7 @@ pub fn match_is_some_and(self: Match) -> LintHit? {
                 }
             }
         """,
-        "match_is_some_and",
+        OfMatch(match_is_some_and),
     )?.shown() == [
         """this `match` only asks whether the optional holds a value the arm accepts — write "o.is_some_and(|v| ..)" instead""",
     ]);

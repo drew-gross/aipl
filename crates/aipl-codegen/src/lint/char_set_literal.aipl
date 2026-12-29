@@ -45,8 +45,7 @@ import {
 import { ToSet } from "../builtin_table.aipl";
 import { Char, Expr, SetLit } from "../expr.aipl";
 import { Unordered } from "../ty.aipl";
-import { lint_with_unfilled } from "./lint.aipl";
-import { LintHit, shown, unfilled } from "./lint_hit.aipl";
+import { LintHit, OfSetLitNode, lint_with_unfilled, shown, unfilled } from "./lint_hit.aipl";
 import { collect_some, contains, is_empty, join, len } from lists;
 import { has, to_set } from sets;
 
@@ -74,7 +73,7 @@ pub fn char_set_literal(self: Expr) -> LintHit? {
 }.test({
     assert(lint_with_unfilled(
         "fn f() -> #{char} { #{'a', 'b', 'c'} }",
-        "char_set_literal",
+        OfSetLitNode(char_set_literal),
     )?.shown() == ["""a char set of 3 elements spelled out — write `"abc".to_set()`"""]);
 
     // The file's spelling of `to_set`, or the import to add.
@@ -82,16 +81,21 @@ pub fn char_set_literal(self: Expr) -> LintHit? {
     // The escapes a string takes.
     assert(lint_with_unfilled(
         """fn f() -> #{char} { #{'"', '\\', '\n', 'x'} }""",
-        "char_set_literal",
+        OfSetLitNode(char_set_literal),
     )?.shown() == ["""a char set of 4 elements spelled out — write `"\"\\\nx".to_set()`"""]);
 
     // Two elements are a tie, an ordered set is another thing, a character with no spelling and
     // a literal broken over lines are left alone.
-    assert(lint_with_unfilled("fn f() -> #{char} { #{'a', 'b'} }", "char_set_literal")?.is_empty());
+    assert(
+        lint_with_unfilled(
+            "fn f() -> #{char} { #{'a', 'b'} }",
+            OfSetLitNode(char_set_literal),
+        )?.is_empty(),
+    );
     assert(
         lint_with_unfilled(
             "fn f() -> #{char} { #<{'a', 'b', 'c'} }",
-            "char_set_literal",
+            OfSetLitNode(char_set_literal),
         )?.is_empty(),
     );
     assert(
@@ -99,7 +103,7 @@ pub fn char_set_literal(self: Expr) -> LintHit? {
             "fn f() -> #{char} { #{'a',
  'b',
  'c'} }",
-            "char_set_literal",
+            OfSetLitNode(char_set_literal),
         )?.is_empty(),
     );
 
@@ -120,7 +124,7 @@ pub fn char_set_literal(self: Expr) -> LintHit? {
                 print(`{abc.has('b')} {digits.has('7')} {escapes.has('\n')}`);
             }
         """,
-        "char_set_literal",
+        OfSetLitNode(char_set_literal),
     )?.shown() == [
         """a char set of 3 elements spelled out — write `"abc".to_set()`""",
         """a char set of 10 elements spelled out — write `"0123456789".to_set()`""",

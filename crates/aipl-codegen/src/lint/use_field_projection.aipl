@@ -23,8 +23,7 @@
 import { equal as == } from builtins;
 import { Builtin, Map } from "../builtin_table.aipl";
 import { Call } from "../expr.aipl";
-import { lint_with_messages } from "./lint.aipl";
-import { LintHit } from "./lint_hit.aipl";
+import { LintHit, OfCall, lint_with_messages } from "./lint_hit.aipl";
 import { Projected, projection_of } from "./projection_chain.aipl";
 import { is_empty } from lists;
 
@@ -47,43 +46,43 @@ pub fn use_field_projection(self: Call) -> LintHit? {
     // A member read, a method call with arguments, a chain, a builtin and a function name.
     assert(lint_with_messages(
         "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { xs.map(|p| p.name) }",
-        "use_field_projection",
+        OfCall(use_field_projection),
     )? == [`"map" with a lambda that only uses a member of its argument — write "xs$name"`]);
     assert(lint_with_messages(
         "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { xs.map(|p| p.f(1, 2)) }",
-        "use_field_projection",
+        OfCall(use_field_projection),
     )? == [`"map" with a lambda that only uses a member of its argument — write "xs$f(1, 2)"`]);
     assert(lint_with_messages(
         "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { xs.map(|p| p.a.f().c) }",
-        "use_field_projection",
+        OfCall(use_field_projection),
     )? == [`"map" with a lambda that only uses a member of its argument — write "xs$a$f()$c"`]);
     assert(lint_with_messages(
         "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { ys.map(|n| to_str(n)) }",
-        "use_field_projection",
+        OfCall(use_field_projection),
     )? == [`"map" with a lambda that only uses a member of its argument — write "ys$to_str()"`]);
     assert(lint_with_messages(
         "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { ys.map(shout) }",
-        "use_field_projection",
+        OfCall(use_field_projection),
     )? == [`"map" over the function "shout" — write "ys$shout()"`]);
     assert(lint_with_messages(
         "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { g().map(|p| p.name) }",
-        "use_field_projection",
+        OfCall(use_field_projection),
     )? == [`"map" with a lambda that only uses a member of its argument — write "g()$name"`]);
 
     // The type arguments are kept, on a function name and on a step of a chain.
     assert(lint_with_messages(
         "variant V = A(i64) | B(i64) fn f(xs: V[]) -> bool { xs.map(is_case::<A>).any() }",
-        "use_field_projection",
+        OfCall(use_field_projection),
     )? == [`"map" over the function "is_case" — write "xs$is_case::<A>()"`]);
     assert(lint_with_messages(
         "variant V = A(i64) | B(i64) fn f(xs: V[]) -> bool { xs.map(|v| v.is_case::<A>()).any() }",
-        "use_field_projection",
+        OfCall(use_field_projection),
     )? == [
         `"map" with a lambda that only uses a member of its argument — write "xs$is_case::<A>()"`,
     ]);
     assert(lint_with_messages(
         "struct S { kind: i64 } fn f(xs: S[]) -> i64[] { xs.map(|s| s.kind.narrow::<u8, str>(1)) }",
-        "use_field_projection",
+        OfCall(use_field_projection),
     )? == [
         `"map" with a lambda that only uses a member of its argument — write "xs$kind$narrow::<u8, str>(1)"`,
     ]);
@@ -93,13 +92,13 @@ pub fn use_field_projection(self: Call) -> LintHit? {
     assert(
         lint_with_messages(
             "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { xs.map(|p: P| p.name) }",
-            "use_field_projection",
+            OfCall(use_field_projection),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { xs.map(|p| p.f(p)) }",
-            "use_field_projection",
+            OfCall(use_field_projection),
         )?.is_empty(),
     );
 
@@ -107,7 +106,7 @@ pub fn use_field_projection(self: Call) -> LintHit? {
     assert(
         lint_with_messages(
             "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { xs.map(|p| p.name$shout().len()) }",
-            "use_field_projection",
+            OfCall(use_field_projection),
         )?.is_empty(),
     );
 
@@ -115,7 +114,7 @@ pub fn use_field_projection(self: Call) -> LintHit? {
     assert(
         lint_with_messages(
             "fn f(xs: i64[,][]) -> i64 { xs.map(|g| g[1, 2]) }",
-            "use_field_projection",
+            OfCall(use_field_projection),
         )?.is_empty(),
     );
 
@@ -124,19 +123,19 @@ pub fn use_field_projection(self: Call) -> LintHit? {
     assert(
         lint_with_messages(
             "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { ys.map(g) }",
-            "use_field_projection",
+            OfCall(use_field_projection),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             """struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { xs.filter(|p| p.name == "a") }""",
-            "use_field_projection",
+            OfCall(use_field_projection),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "struct P { name: str } fn shout(self: str) -> str { self } fn f(xs: P[], ys: str[]) -> i64 { xs.map(|n| n + 1) }",
-            "use_field_projection",
+            OfCall(use_field_projection),
         )?.is_empty(),
     );
 })

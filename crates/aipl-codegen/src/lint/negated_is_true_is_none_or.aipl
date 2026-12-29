@@ -32,8 +32,7 @@ import {
     UnresolvedName,
     at,
 } from "../expr.aipl";
-import { lint_with_messages } from "./lint.aipl";
-import { LintHit } from "./lint_hit.aipl";
+import { LintHit, OfCall, lint_with_messages } from "./lint_hit.aipl";
 import { is_empty } from lists;
 
 # The advice for the call `self`, when it is a `!` of an `is_true` of a `$` chain.
@@ -65,7 +64,7 @@ pub fn negated_is_true_is_none_or(self: Call) -> LintHit? {
     // A method with an argument, as it was found.
     assert(lint_with_messages(
         "fn f(parts: str[]) -> bool { !parts[1]$is_mangled_id().is_true() }",
-        "negated_is_true_is_none_or",
+        OfCall(negated_is_true_is_none_or),
     )? == [
         `"!" of an "is_true" over a projection is true for a "none" too — write "parts[1].is_none_or(|value| logical_not(value.is_mangled_id()))"`,
     ]);
@@ -73,13 +72,13 @@ pub fn negated_is_true_is_none_or(self: Call) -> LintHit? {
     // A comparison at the end of the chain cancels the negation.
     assert(lint_with_messages(
         "fn f(known: str?, named: str) -> bool { !known$not_equal(named).is_true() }",
-        "negated_is_true_is_none_or",
+        OfCall(negated_is_true_is_none_or),
     )? == [
         `"!" of an "is_true" over a projection is true for a "none" too — write "known.is_none_or(|value| equal(value, named))"`,
     ]);
     assert(lint_with_messages(
         "fn f(known: str?, named: str) -> bool { !known$equal(named).is_true() }",
-        "negated_is_true_is_none_or",
+        OfCall(negated_is_true_is_none_or),
     )? == [
         `"!" of an "is_true" over a projection is true for a "none" too — write "known.is_none_or(|value| not_equal(value, named))"`,
     ]);
@@ -87,7 +86,7 @@ pub fn negated_is_true_is_none_or(self: Call) -> LintHit? {
     // A longer chain, with a field read and a type argument kept.
     assert(lint_with_messages(
         "variant V = A(i64) | B(i64) struct W { kind: V } fn f(inits: W[]) -> bool { !inits.first()$kind$is_case::<A>().is_true() }",
-        "negated_is_true_is_none_or",
+        OfCall(negated_is_true_is_none_or),
     )? == [
         `"!" of an "is_true" over a projection is true for a "none" too — write "inits.first().is_none_or(|value| logical_not(value.kind.is_case::<A>()))"`,
     ]);
@@ -97,19 +96,19 @@ pub fn negated_is_true_is_none_or(self: Call) -> LintHit? {
     assert(
         lint_with_messages(
             "fn f(x: str?) -> bool { x$is_empty().is_true() }",
-            "negated_is_true_is_none_or",
+            OfCall(negated_is_true_is_none_or),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(x: bool?) -> bool { !x.is_true() }",
-            "negated_is_true_is_none_or",
+            OfCall(negated_is_true_is_none_or),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(x: str?) -> bool { !x$is_empty().is_some() }",
-            "negated_is_true_is_none_or",
+            OfCall(negated_is_true_is_none_or),
         )?.is_empty(),
     );
 })

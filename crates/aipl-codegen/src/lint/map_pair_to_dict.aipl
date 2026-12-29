@@ -11,8 +11,7 @@ import { equal as ==, logical_not as !, not_equal as != } from builtins;
 import { Builtin, IndexBy, Map, ToDict } from "../builtin_table.aipl";
 import { Call, Lambda, TupleLit, is_ident, synthesized_name } from "../expr.aipl";
 import { expr_text, operand_text } from "./expr_text.aipl";
-import { lint_with_unfilled } from "./lint.aipl";
-import { LintHit, Named, shown } from "./lint_hit.aipl";
+import { LintHit, Named, OfCall, lint_with_unfilled, shown } from "./lint_hit.aipl";
 import { is_empty, only } from lists;
 
 # The hit for the call `self`, when it is a `to_dict` of a `map` pairing each element with a key.
@@ -42,7 +41,7 @@ pub fn map_pair_to_dict(self: Call(callee, arguments, ..)) -> LintHit? {
     // The key is any expression of the element.
     assert(lint_with_unfilled(
         "fn f() { xs.map(|x| (x.name, x)).to_dict() }",
-        "map_pair_to_dict",
+        OfCall(|call| [..call.map_pair_to_dict()]),
     )?.shown() == [
         `"map" pairing each element with a key, then "to_dict", is an index by that key — write "xs.index(|x| x.name)"`,
     ]);
@@ -52,23 +51,31 @@ pub fn map_pair_to_dict(self: Call(callee, arguments, ..)) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn f() { xs.map(|x| (x.name, x.span)).to_dict() }",
-            "map_pair_to_dict",
+            OfCall(|call| [..call.map_pair_to_dict()]),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f() { xs.map(|x| (x, g(x))).to_dict() }",
-            "map_pair_to_dict",
+            OfCall(|call| [..call.map_pair_to_dict()]),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f() { xs.map(|x| (x, y)).to_dict() }",
-            "map_pair_to_dict",
+            OfCall(|call| [..call.map_pair_to_dict()]),
         )?.is_empty(),
     );
-    assert(lint_with_unfilled("fn f() { xs.map(g).to_dict() }", "map_pair_to_dict")?.is_empty());
     assert(
-        lint_with_unfilled("fn f() { xs.map(|x| (x.name, x)) }", "map_pair_to_dict")?.is_empty(),
+        lint_with_unfilled(
+            "fn f() { xs.map(g).to_dict() }",
+            OfCall(|call| [..call.map_pair_to_dict()]),
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_unfilled(
+            "fn f() { xs.map(|x| (x.name, x)) }",
+            OfCall(|call| [..call.map_pair_to_dict()]),
+        )?.is_empty(),
     );
 })

@@ -5,7 +5,6 @@
 # an entry in `all_lints`; the hits come back in the order the lints are listed.
 
 import { equal as ==, logical_and as &&, logical_not as !, not_equal as != } from builtins;
-import { ParseError } from "../../../aipl-mono/src/builtin_grammar.aipl";
 import { ParseFailure, aipl_parse_surface_file } from "../grammar_aipl.aipl";
 import { hoist_test_fns } from "../hoist_test_fns.aipl";
 import { SuperProgram } from "../item.aipl";
@@ -45,7 +44,6 @@ import { let_else_only } from "./let_else_only.aipl";
 import {
     FilledHit,
     Lint,
-    LintHit,
     OfAssign,
     OfCall,
     OfConstant,
@@ -64,10 +62,7 @@ import {
     filled,
     functions,
     hit,
-    lint_lints_filled_messages,
-    lint_lints_unfilled,
     run_program_lints,
-    shown,
     unfilled_hits_of,
 } from "./lint_hit.aipl";
 import { map_constant_repeat } from "./map_constant_repeat.aipl";
@@ -117,7 +112,7 @@ import { use_field_projection } from "./use_field_projection.aipl";
 import { value_or_compare } from "./value_or_compare.aipl";
 import { value_or_same_literal } from "./value_or_same_literal.aipl";
 import { with_value_or_self } from "./with_value_or_self.aipl";
-import { contains, filter, find_if, is_empty } from lists;
+import { filter, is_empty } from lists;
 import { has, to_set } from sets;
 
 # Every lint of one function, under the name of its file, in the order its hits are reported. A lint
@@ -207,42 +202,6 @@ pub fn all_program_lints() -> ProgramLint[] {
         ProgramLint { name: "constant_needs_type", run: OfConstant(constant_needs_type) },
     ]
 }
-
-# The lints named `names`, or the first name no lint has.
-fn lints_named(names: str[]) -> Lint[]!ParseFailure {
-    let registry = all_lints();
-    let known = registry$name.to_set();
-    if (let some(missing) = names.find_if(|name| !known.has(name))) {
-        return err(ParseFailure {
-            errors: [ParseError { message: `no lint is named "{missing}"`, span: 0..0 }],
-        });
-    };
-    ok(registry.filter(|lint| names.contains(lint.name)))
-}
-
-# What the lints named `names` say of the program `src` parses to, as they say it, before any file's
-# imports decide how they are written. Every builtin counts as imported, so a lint's own tests are
-# about the shape it finds and nothing about imports, or about any other lint.
-pub fn lint_with_unfilled(
-    # The program's source.
-    src: str,
-    # The lints to run, by their registered names.
-    names: str*,
-) -> LintHit[]!ParseFailure { lint_lints_unfilled(src, lints_named(names)?) }
-
-# [`lint_with_unfilled`], shown as messages.
-pub fn lint_with_messages(src: str, names: str*) -> str[]!ParseFailure {
-    ok(lint_with_unfilled(src, names)?.shown())
-}
-
-# What the lints named `names` report for the program `src` parses to, filled in for the imports
-# `src` has.
-pub fn lint_with_filled_messages(
-    # The program's source.
-    src: str,
-    # The lints to run, by their registered names.
-    names: str*,
-) -> str[]!ParseFailure { lint_lints_filled_messages(src, lints_named(names)?) }
 
 # `self` less the hits at a place `others` has a hit at.
 fn not_at(self: FilledHit[], others: FilledHit[]) -> FilledHit[] {

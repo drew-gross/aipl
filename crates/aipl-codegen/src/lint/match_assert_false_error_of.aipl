@@ -18,8 +18,7 @@ import { equal as ==, logical_and as &&, logical_not as !, logical_or as || } fr
 import { Assert } from "../builtin_table.aipl";
 import { Bool, Call, Expr, Match, MatchArm } from "../expr.aipl";
 import { Ctor, Pat } from "../pat.aipl";
-import { lint_with_unfilled } from "./lint.aipl";
-import { LintHit, lint_message, shown } from "./lint_hit.aipl";
+import { LintHit, OfMatch, lint_message, lint_with_unfilled, shown } from "./lint_hit.aipl";
 import { names_case, payload_binders, receiver_text } from "./option_match.aipl";
 import { ok_first } from "./result_match.aipl";
 import { is_empty, only, sort_by } from lists;
@@ -46,24 +45,24 @@ pub fn match_assert_false_error_of(self: Match(scrutinee, arms)) -> LintHit? {
     // Either arm order; the hit is the `assert(false)`.
     assert(lint_with_unfilled(
         """fn f() -> i64!str { err("x") }.test({ match (f()) { ok(..) => assert(false), err(e) => assert(e == "x") }; })""",
-        "match_assert_false_error_of",
+        OfMatch(match_assert_false_error_of),
     )?.shown() == [
         """this `match` fails the test unless f() is an error — bind the error with "let e = f()!?;", which fails the test when the result is ok, and write the `err` arm's body after it""",
     ]);
     assert(lint_with_unfilled(
         """fn f() -> i64!str { err("x") }.test({ match (f()) { err(e) => assert(e == "x"), ok(..) => assert(false) }; })""",
-        "match_assert_false_error_of",
+        OfMatch(match_assert_false_error_of),
     )?.shown() == [
         """this `match` fails the test unless f() is an error — bind the error with "let e = f()!?;", which fails the test when the result is ok, and write the `err` arm's body after it""",
     ]);
     assert(lint_with_unfilled(
         """fn f() -> i64!str { err("x") }.test({ match (f()) { ok(..) => assert(false), err(e) => assert(e == "x") }; })""",
-        "match_assert_false_error_of",
+        OfMatch(match_assert_false_error_of),
     )?$span == [62..75]);
     // A scrutinee that cannot take a postfix as written is not quoted.
     assert(lint_with_unfilled(
         """fn f() -> i64!str { err("x") }.test({ match (f() || f()) { ok(..) => assert(false), err(e) => assert(e == "x") }; })""",
-        "match_assert_false_error_of",
+        OfMatch(match_assert_false_error_of),
     )?.shown() == [
         """this `match` fails the test unless <value> is an error — bind the error with "let e = <value>!?;", which fails the test when the result is ok, and write the `err` arm's body after it""",
     ]);
@@ -72,25 +71,25 @@ pub fn match_assert_false_error_of(self: Match(scrutinee, arms)) -> LintHit? {
     assert(
         lint_with_unfilled(
             """fn f() -> i64!str { err("x") }.test({ match (f()) { ok(v) => assert(v == 1), err(e) => assert(e == "x") }; })""",
-            "match_assert_false_error_of",
+            OfMatch(match_assert_false_error_of),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             """fn f() -> i64!str { err("x") }.test({ match (f()) { ok(..) => assert(false), err(..) => assert(true) }; })""",
-            "match_assert_false_error_of",
+            OfMatch(match_assert_false_error_of),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             """fn f() -> i64!str { err("x") }.test({ match (f()) { ok(..) => assert(false), _ => assert(true) }; })""",
-            "match_assert_false_error_of",
+            OfMatch(match_assert_false_error_of),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f() -> i64? { none }.test({ match (f()) { some(..) => assert(false), none => assert(true) }; })",
-            "match_assert_false_error_of",
+            OfMatch(match_assert_false_error_of),
         )?.is_empty(),
     );
 })

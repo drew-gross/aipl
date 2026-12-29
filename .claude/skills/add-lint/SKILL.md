@@ -31,8 +31,8 @@ DRY is critical here. Before writing a helper, search for it:
 
 - `lint/lint_hit.aipl` — `lint_message`, `LintHit`, `functions`,
   `unfilled_hits`, and the `lint_function_*` drivers for a lint written as a function of `Function`. A
-  lint in the registry is tested with `lint.aipl`'s `lint_with_messages`, `lint_with_unfilled` and
-  `lint_with_filled_messages`, which take the lint's registered name.
+  lint is tested with `lint_hit.aipl`'s `lint_with_messages`, `lint_with_unfilled` and
+  `lint_with_filled_messages`, which take the lint's run (`OfCall(my_lint)`) and so load no registry.
 - `lint/field_uses.aipl`, `lint/slice_bounds.aipl` (reading a bound), `lint/option_match.aipl`,
   `lint/constant_default.aipl`, `lint/accumulation.aipl` (the seeded-empty-then-filled-by-a-loop
   shape and its pipeline advice). Template interpolations are `Interpolation` nodes (`interp_lints` in `lint.aipl`).
@@ -93,12 +93,12 @@ parser cannot express in one body). When you do that:
 ## 4. Tests belong in the lint, not in fixtures
 
 **A lint's tests are `.test` assertions in its own file.** Each assertion runs the lint's driver
-(`lint_with_messages(src, "name")`, `lint_with_unfilled`, `lint_with_filled_messages`, ...) on one small source
-string, running only the registered lint of that name, and checks the messages, so the flagged shape, the near-miss and the message text sit beside the
+(`lint_with_messages(src, OfCall(my_lint))`, `lint_with_unfilled`, `lint_with_filled_messages`, ...) on one small source
+string, running only that lint, and checks the messages, so the flagged shape, the near-miss and the message text sit beside the
 code that produces them and run in-process with the file's other tests. A lint over one kind of expression (a function of one node, run by a helper in `lint.aipl`) is tested with `lint_str(src)` from `lint.aipl`, which runs every lint and returns the messages, so its snippets must be ones no other lint objects to. The three kinds:
 
 - **Flagged:** `assert(driver("fn f(..) {..}", lint_fn)? == [message(..)])`, what the lint says of the shape.
-  The driver is `lint_with_unfilled(src, "name")`, which resolves every builtin as if imported and
+  The driver is `lint_with_unfilled(src, OfCall(my_lint))`, which resolves every builtin as if imported and
   returns the hits as the lint made them; `lint_with_messages` writes each builtin as its own name
   with no import named. A lint's tests are about the shape it
   finds, never about the file's imports (aliasing and the import hint are the framework's, tested in

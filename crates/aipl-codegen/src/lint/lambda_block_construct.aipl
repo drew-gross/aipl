@@ -28,8 +28,13 @@ import {
 import { Call, Construct, Expr, Lambda } from "../expr.aipl";
 import { trim_end_while } from "../trim_end_while.aipl";
 import { value_block_close } from "./block_value.aipl";
-import { lint_with_messages, lint_with_unfilled } from "./lint.aipl";
-import { LintHit, lint_message } from "./lint_hit.aipl";
+import {
+    LintHit,
+    OfCall,
+    lint_message,
+    lint_with_messages,
+    lint_with_unfilled,
+} from "./lint_hit.aipl";
 import { collect_some, ends_with, is_empty, len } from lists;
 
 # The hits for the lambdas among the arguments of the call `self` that hold a struct literal in a
@@ -39,19 +44,19 @@ pub fn lambda_block_construct(Call(_, arguments, ..)) -> LintHit[] {
 }.test({
     assert(lint_with_messages(
         "fn f(xs: i64[]) -> P[] { xs.map(|x| { P { v: x } }) }",
-        "lambda_block_construct",
+        OfCall(lambda_block_construct),
     )? == [MESSAGE]);
 
     // The hit is the closing brace.
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> P[] { xs.map(|x| { P { v: x } }) }",
-        "lambda_block_construct",
+        OfCall(lambda_block_construct),
     )?$span == [49..50]);
 
     // A lambda with several parameters.
     assert(lint_with_messages(
         "fn f(xs: i64[]) -> P[] { xs.map_with_key(|i, x| { P { v: x, w: i } }) }",
-        "lambda_block_construct",
+        OfCall(lambda_block_construct),
     )? == [MESSAGE]);
 
     // A broken block is the same block.
@@ -63,7 +68,7 @@ pub fn lambda_block_construct(Call(_, arguments, ..)) -> LintHit[] {
                 })
             }
         """,
-        "lambda_block_construct",
+        OfCall(lambda_block_construct),
     )? == [MESSAGE]);
 
     // The bare form, a block with a statement in it, a block with a comment in it, a literal
@@ -71,31 +76,31 @@ pub fn lambda_block_construct(Call(_, arguments, ..)) -> LintHit[] {
     assert(
         lint_with_messages(
             "fn f(xs: i64[]) -> P[] { xs.map(|x| P { v: x }) }",
-            "lambda_block_construct",
+            OfCall(lambda_block_construct),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(xs: i64[]) -> P[] { xs.map(|x| { let y = x; P { v: y } }) }",
-            "lambda_block_construct",
+            OfCall(lambda_block_construct),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(xs: i64[]) -> P[] { xs.map(|x| { /* kept */ P { v: x } }) }",
-            "lambda_block_construct",
+            OfCall(lambda_block_construct),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(xs: i64[]) -> i64[] { xs.map(|x| { P { v: x }.v }) }",
-            "lambda_block_construct",
+            OfCall(lambda_block_construct),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(xs: i64[]) -> i64[] { xs.map(|x| { x + 1 }) }",
-            "lambda_block_construct",
+            OfCall(lambda_block_construct),
         )?.is_empty(),
     );
 
@@ -103,13 +108,13 @@ pub fn lambda_block_construct(Call(_, arguments, ..)) -> LintHit[] {
     assert(
         lint_with_messages(
             "fn f(xs: i64[], ys: i64[]) -> P[] { xs.zip(ys, with=|x, y| { P { v: x } }) }",
-            "lambda_block_construct",
+            OfCall(lambda_block_construct),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f() -> P { let g = |x: i64| { P { v: x } }; g(1) }",
-            "lambda_block_construct",
+            OfCall(lambda_block_construct),
         )?.is_empty(),
     );
 
@@ -118,7 +123,7 @@ pub fn lambda_block_construct(Call(_, arguments, ..)) -> LintHit[] {
     assert(
         lint_with_messages(
             "fn f() -> P { g(|| { P { v: 1 } }) }",
-            "lambda_block_construct",
+            OfCall(lambda_block_construct),
         )?.is_empty(),
     );
 
@@ -126,13 +131,13 @@ pub fn lambda_block_construct(Call(_, arguments, ..)) -> LintHit[] {
     assert(
         lint_with_messages(
             "fn f(x: i64) -> P { P { v: x } }",
-            "lambda_block_construct",
+            OfCall(lambda_block_construct),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(x: i64) -> P { match (x) { 0 => { P { v: x } }, _ => P { v: 1 } } }",
-            "lambda_block_construct",
+            OfCall(lambda_block_construct),
         )?.is_empty(),
     );
 })

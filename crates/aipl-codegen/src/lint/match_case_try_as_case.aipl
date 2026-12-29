@@ -23,8 +23,7 @@ import { as_case, equal as ==, logical_not as ! } from builtins;
 import { AsCase, Some } from "../builtin_table.aipl";
 import { Call, Expr, Match, show_expr } from "../expr.aipl";
 import { case_pattern, is_give_up, statement_head } from "./case_match.aipl";
-import { lint_with_unfilled } from "./lint.aipl";
-import { LintHit, shown, unfilled } from "./lint_hit.aipl";
+import { LintHit, OfTailMatches, lint_with_unfilled, shown, unfilled } from "./lint_hit.aipl";
 import { receiver_text } from "./option_match.aipl";
 import { is_empty } from lists;
 
@@ -49,7 +48,7 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
     // The value destructured, with the payload it names bound by the `let`.
     assert(lint_with_unfilled(
         "fn f(x: Expr) -> i64? { match (x) { Field(base, field) => some(base), _ => none } }",
-        "match_case_try_as_case",
+        OfTailMatches(match_case_try_as_case),
     )?.shown() == [
         `this match gives up with none unless the value is Field, and is the last thing the function does — write "let Field(base, field) = x.as_case::<Field>()?;" and continue with the arm's body`,
     ]);
@@ -58,13 +57,13 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
     // statements is still the tail.
     assert(lint_with_unfilled(
         "fn f(x: Expr) -> i64? { g(); match (x) { Field(..) => some(1), _ => none } }",
-        "match_case_try_as_case",
+        OfTailMatches(match_case_try_as_case),
     )?.shown() == [
         `this match gives up with none unless the value is Field, and is the last thing the function does — write "x.as_case::<Field>()?;" and continue with the arm's body`,
     ]);
     assert(lint_with_unfilled(
         "fn f(x: Expr) -> i64? { match (x) { Empty => some(1), _ => none } }",
-        "match_case_try_as_case",
+        OfTailMatches(match_case_try_as_case),
     )?.shown() == [
         `this match gives up with none unless the value is Empty, and is the last thing the function does — write "x.as_case::<Empty>()?;" and continue with the arm's body`,
     ]);
@@ -72,7 +71,7 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
     // Through an `if`'s branch and another `match`'s arm.
     assert(lint_with_unfilled(
         "fn f(x: Expr, c: bool) -> i64? { if (c) { match (x) { Field(b, f) => some(b), _ => none } } else { none } }",
-        "match_case_try_as_case",
+        OfTailMatches(match_case_try_as_case),
     )?.shown() == [
         `this match gives up with none unless the value is Field, and is the last thing the function does — write "let Field(b, f) = x.as_case::<Field>()?;" and continue with the arm's body`,
     ]);
@@ -82,25 +81,25 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn f(x: Expr) -> i64? { let y = match (x) { Field(b, f) => some(b), _ => none }; y }",
-            "match_case_try_as_case",
+            OfTailMatches(match_case_try_as_case),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(x: Expr) -> Expr? { match (x) { Field(..) => some(x), _ => none } }",
-            "match_case_try_as_case",
+            OfTailMatches(match_case_try_as_case),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(x: Expr) -> i64? { match (x) { Field(b, f) => some(b), _ => some(0) } }",
-            "match_case_try_as_case",
+            OfTailMatches(match_case_try_as_case),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(o: i64?) -> i64? { match (o) { some(v) => some(v), _ => none } }",
-            "match_case_try_as_case",
+            OfTailMatches(match_case_try_as_case),
         )?.is_empty(),
     );
 
@@ -118,7 +117,7 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
                     r
                 }
             """,
-            "match_case_try_as_case",
+            OfTailMatches(match_case_try_as_case),
         )?.is_empty(),
     );
     // The fallthrough is not `none`.
@@ -132,7 +131,7 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
                     }
                 }
             """,
-            "match_case_try_as_case",
+            OfTailMatches(match_case_try_as_case),
         )?.is_empty(),
     );
     // More than one case is named.
@@ -147,7 +146,7 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
                     }
                 }
             """,
-            "match_case_try_as_case",
+            OfTailMatches(match_case_try_as_case),
         )?.is_empty(),
     );
     // Inside a lambda, where `?` would leave the lambda and not this function.
@@ -163,13 +162,13 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
                     })
                 }
             """,
-            "match_case_try_as_case",
+            OfTailMatches(match_case_try_as_case),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn show(o: i64?) -> str { `{o}` }",
-            "match_case_try_as_case",
+            OfTailMatches(match_case_try_as_case),
         )?.is_empty(),
     );
 
@@ -184,7 +183,7 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
                 }
             }
         """,
-        "match_case_try_as_case",
+        OfTailMatches(match_case_try_as_case),
     )?.shown() == [
         `this match gives up with none unless the value is Circle, and is the last thing the function does — write "let Circle(r) = s.as_case::<Circle>()?;" and continue with the arm's body`,
     ]);
@@ -201,7 +200,7 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
                 }
             }
         """,
-        "match_case_try_as_case",
+        OfTailMatches(match_case_try_as_case),
     )?.shown() == [
         `this match gives up with none unless the value is Rect, and is the last thing the function does — write "let Rect(w, h) = s.as_case::<Rect>()?;" and continue with the arm's body`,
         `this match gives up with none unless the value is Circle, and is the last thing the function does — write "let Circle(r) = Circle(w).as_case::<Circle>()?;" and continue with the arm's body`,
@@ -216,7 +215,7 @@ pub fn match_case_try_as_case(self: Expr) -> LintHit? {
                 }
             }
         """,
-        "match_case_try_as_case",
+        OfTailMatches(match_case_try_as_case),
     )?.shown() == [
         `this match gives up with none unless the value is Empty, and is the last thing the function does — write "s.as_case::<Empty>()?;" and continue with the arm's body`,
     ]);

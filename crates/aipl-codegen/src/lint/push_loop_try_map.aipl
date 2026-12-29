@@ -43,8 +43,7 @@ import {
 import { BuiltinTag, Filter, Push, TryMap } from "../builtin_table.aipl";
 import { ArrayLit, Expr, If, Let, Range, Try, Unit, is_ident } from "../expr.aipl";
 import { is_liftable, pipeline_hit, plain_seeded_loop, pushed } from "./accumulation.aipl";
-import { lint_with_unfilled } from "./lint.aipl";
-import { LintHit, shown } from "./lint_hit.aipl";
+import { LintHit, OfMutableLet, lint_with_unfilled, shown } from "./lint_hit.aipl";
 import { lone_statement } from "./loop_shape.aipl";
 import { collect_some, is_empty, is_nonempty } from lists;
 
@@ -81,13 +80,13 @@ pub fn push_loop_try_map(self: Let) -> LintHit? {
     // The push, and the push behind a guard.
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64[]!str { mut out = []; for (let x : xs) { set out.push(g(x)?); } ok(out) }",
-        "push_loop_try_map",
+        OfMutableLet(push_loop_try_map),
     )?.shown() == [
         `"out" is seeded empty and filled by this loop and nothing else — write "mut out = xs.try_map(|x| ..)?;" and drop the loop`,
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64[]!str { mut out = []; for (let x : xs) { if (x > 0) { set out.push(g(x)?); }; } ok(out) }",
-        "push_loop_try_map",
+        OfMutableLet(push_loop_try_map),
     )?.shown() == [
         `"out" is seeded empty and filled by this loop and nothing else — write "mut out = xs.filter(|x| ..).try_map(|x| ..)?;" and drop the loop`,
     ]);
@@ -95,7 +94,7 @@ pub fn push_loop_try_map(self: Let) -> LintHit? {
     // An iterable that cannot be quoted is a placeholder.
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64[]!str { mut out = []; for (let x : g(xs)) { set out.push(h(x)?); } ok(out) }",
-        "push_loop_try_map",
+        OfMutableLet(push_loop_try_map),
     )?.shown() == [
         `"out" is seeded empty and filled by this loop and nothing else — write "mut out = <iterable>.try_map(|x| ..)?;" and drop the loop`,
     ]);
@@ -105,13 +104,13 @@ pub fn push_loop_try_map(self: Let) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[] { mut out = []; for (let x : xs) { set out.push(g(x)); } out }",
-            "push_loop_try_map",
+            OfMutableLet(push_loop_try_map),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[]!str { mut out = []; for (let x : xs) { set out.push(x?); } ok(out) }",
-            "push_loop_try_map",
+            OfMutableLet(push_loop_try_map),
         )?.is_empty(),
     );
 
@@ -120,13 +119,13 @@ pub fn push_loop_try_map(self: Let) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[]!str { mut out = []; for (let x : xs) { set out.push(g(h(x)?)?); } ok(out) }",
-            "push_loop_try_map",
+            OfMutableLet(push_loop_try_map),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[]!str { mut out = []; for (let x : xs) { if (c(x)?) { set out.push(g(x)?); }; } ok(out) }",
-            "push_loop_try_map",
+            OfMutableLet(push_loop_try_map),
         )?.is_empty(),
     );
 
@@ -135,37 +134,37 @@ pub fn push_loop_try_map(self: Let) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[]!str { mut out = []; for (let x : xs) { set out.push(g(out.len())?); } ok(out) }",
-            "push_loop_try_map",
+            OfMutableLet(push_loop_try_map),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[]!str { mut out = []; for (let x : xs) { log(x); set out.push(g(x)?); } ok(out) }",
-            "push_loop_try_map",
+            OfMutableLet(push_loop_try_map),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[]!str { mut out = []; for (let i, x : xs) { set out.push(g(x)?); } ok(out) }",
-            "push_loop_try_map",
+            OfMutableLet(push_loop_try_map),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[]!str { mut out = []; for (let x : 0..3) { set out.push(g(x)?); } ok(out) }",
-            "push_loop_try_map",
+            OfMutableLet(push_loop_try_map),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[]!str { mut out = []; for (let x : xs) { if (x > 0) { set out.push(g(x)?); } else { log(x); }; } ok(out) }",
-            "push_loop_try_map",
+            OfMutableLet(push_loop_try_map),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64[]!str { mut out = [1]; for (let x : xs) { set out.push(g(x)?); } ok(out) }",
-            "push_loop_try_map",
+            OfMutableLet(push_loop_try_map),
         )?.is_empty(),
     );
 })

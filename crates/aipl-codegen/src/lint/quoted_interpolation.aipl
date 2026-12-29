@@ -23,8 +23,7 @@ import {
 } from builtins;
 import { Builtin, Quoted, TemplateConcat } from "../builtin_table.aipl";
 import { Call, Char, Expr, Interpolation, KeywordArgument, Str, at } from "../expr.aipl";
-import { lint_with_unfilled } from "./lint.aipl";
-import { LintHit, shown } from "./lint_hit.aipl";
+import { LintHit, OfCall, lint_with_unfilled, shown } from "./lint_hit.aipl";
 import { collect_some, is_empty, join, len, map, range, repeat } from lists;
 
 # The hits for the template `self`: each interpolation with the same quote mark as the whole of
@@ -85,7 +84,7 @@ pub fn quoted_interpolation(self: Call(callee, args, ..)) -> LintHit[] {
     // The marks and the braces say the same twice.
     assert(lint_with_unfilled(
         """fn f(name: str) -> str { `"{name}"` }""",
-        "quoted_interpolation",
+        OfCall(quoted_interpolation),
     )?.shown() == [
         `an interpolation between quote marks written in the template — write "name.quoted()"`,
     ]);
@@ -93,19 +92,19 @@ pub fn quoted_interpolation(self: Call(callee, args, ..)) -> LintHit[] {
     // An operand is written to stay the receiver, and the other marks name themselves to `quoted`.
     assert(lint_with_unfilled(
         """fn f(a: str, c: char) -> str { `"{a + a}"` }""",
-        "quoted_interpolation",
+        OfCall(quoted_interpolation),
     )?.shown() == [
         `an interpolation between quote marks written in the template — write "(a + a).quoted()"`,
     ]);
     assert(lint_with_unfilled(
         "fn f(c: char) -> str { `'{c}'` }",
-        "quoted_interpolation",
+        OfCall(quoted_interpolation),
     )?.shown() == [
         `an interpolation between quote marks written in the template — write "c.quoted(with='\\'')"`,
     ]);
     assert(lint_with_unfilled(
         """fn f(c: char) -> str { `\`{c}\`` }""",
-        "quoted_interpolation",
+        OfCall(quoted_interpolation),
     )?.shown() == [
         ```an interpolation between quote marks written in the template — write "c.quoted(with='`')"```,
     ]);
@@ -113,7 +112,7 @@ pub fn quoted_interpolation(self: Call(callee, args, ..)) -> LintHit[] {
     // Each interpolation that has the marks to itself is its own hit.
     assert(lint_with_unfilled(
         """fn f(a: str, b: str, x: i64) -> str { `"{a}"{x}'{b}'` }""",
-        "quoted_interpolation",
+        OfCall(quoted_interpolation),
     )?.shown() == [
         `an interpolation between quote marks written in the template — write "a.quoted()"`,
         `an interpolation between quote marks written in the template — write "b.quoted(with='\\'')"`,
@@ -124,25 +123,25 @@ pub fn quoted_interpolation(self: Call(callee, args, ..)) -> LintHit[] {
     assert(
         lint_with_unfilled(
             """fn f(name: str) -> str { `unknown flag "{name}" here` }""",
-            "quoted_interpolation",
+            OfCall(quoted_interpolation),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             """fn f(name: str) -> str { `stuff "{name}"` }""",
-            "quoted_interpolation",
+            OfCall(quoted_interpolation),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             """fn f(name: str) -> str { `"{name}" blah` }""",
-            "quoted_interpolation",
+            OfCall(quoted_interpolation),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             """fn f(url: str) -> str { `<a href="{url}">` }""",
-            "quoted_interpolation",
+            OfCall(quoted_interpolation),
         )?.is_empty(),
     );
 
@@ -151,38 +150,38 @@ pub fn quoted_interpolation(self: Call(callee, args, ..)) -> LintHit[] {
     assert(
         lint_with_unfilled(
             """fn f(name: str) -> str { `"{name}` }""",
-            "quoted_interpolation",
+            OfCall(quoted_interpolation),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             """fn f(name: str) -> str { `"{name}'` }""",
-            "quoted_interpolation",
+            OfCall(quoted_interpolation),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             """fn f(name: str) -> str { `" {name} "` }""",
-            "quoted_interpolation",
+            OfCall(quoted_interpolation),
         )?.is_empty(),
     );
     // Two interpolations in one quotation, other delimiters, and a template with no marks.
     assert(
         lint_with_unfilled(
             """fn f(a: str, b: str) -> str { `"{a}{b}"` }""",
-            "quoted_interpolation",
+            OfCall(quoted_interpolation),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(name: str) -> str { `({name})` }",
-            "quoted_interpolation",
+            OfCall(quoted_interpolation),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(name: str) -> str { `hello {name}` }",
-            "quoted_interpolation",
+            OfCall(quoted_interpolation),
         )?.is_empty(),
     );
 })

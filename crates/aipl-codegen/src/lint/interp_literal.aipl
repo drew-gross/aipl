@@ -13,8 +13,7 @@
 
 import { equal as ==, logical_and as &&, logical_not as ! } from builtins;
 import { Char, Expr, Interpolation, Str } from "../expr.aipl";
-import { lint_with_messages } from "./lint.aipl";
-import { LintHit, lint_message } from "./lint_hit.aipl";
+import { LintHit, OfInterpolation, lint_message, lint_with_messages } from "./lint_hit.aipl";
 import { is_empty, starts_with } from lists;
 
 # The hit for the interpolation `self`, when its whole value is a string or char literal.
@@ -31,28 +30,34 @@ pub fn interp_literal(self: Interpolation(Expr { source, kind })) -> LintHit? {
     };
     some(lint_message(message(what)))
 }.test({
-    assert(lint_with_messages("fn f() -> str { `a: {'a'}` }", "interp_literal")? == [
+    assert(lint_with_messages("fn f() -> str { `a: {'a'}` }", OfInterpolation(interp_literal))? == [
         message("char"),
     ]);
-    assert(lint_with_messages("""fn f() -> str { `a: {"aa"}` }""", "interp_literal")? == [
-        message("string"),
-    ]);
+    assert(lint_with_messages(
+        """fn f() -> str { `a: {"aa"}` }""",
+        OfInterpolation(interp_literal),
+    )? == [message("string")]);
 
     // A literal that is only part of the interpolation computes something, a
     // `"""` literal is raw text a template cannot say, and a name is not a literal.
     assert(
         lint_with_messages(
             """fn f(s: str) -> str { `{"a" == s}` }""",
-            "interp_literal",
+            OfInterpolation(interp_literal),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f() -> str { `{\"\"\"back\\slash\"\"\"}` }",
-            "interp_literal",
+            OfInterpolation(interp_literal),
         )?.is_empty(),
     );
-    assert(lint_with_messages("fn f(c: char) -> str { `{c}` }", "interp_literal")?.is_empty());
+    assert(
+        lint_with_messages(
+            "fn f(c: char) -> str { `{c}` }",
+            OfInterpolation(interp_literal),
+        )?.is_empty(),
+    );
     // Shapes the lint must leave alone.
 })
 

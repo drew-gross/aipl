@@ -38,8 +38,7 @@ import {
 import { diverges } from "../grammar_aipl.aipl";
 import { Function } from "../item.aipl";
 import { binding_text } from "./expr_text.aipl";
-import { lint_with_unfilled } from "./lint.aipl";
-import { LintHit, lint_message, shown } from "./lint_hit.aipl";
+import { LintHit, OfFunction, lint_message, lint_with_unfilled, shown } from "./lint_hit.aipl";
 import { receiver_text } from "./option_match.aipl";
 import { ResultMatch, passes_through, result_match } from "./result_match.aipl";
 import { collect_some, is_empty, map } from lists;
@@ -61,7 +60,7 @@ pub fn match_let_else(self: Function) -> LintHit[] {
     // A name, and the hit's advice.
     assert(lint_with_unfilled(
         "fn f(r: i64!str) -> i64 { let n = match (r) { ok(v) => v, err(e) => { return 0; } }; n }",
-        "match_let_else",
+        OfFunction(match_let_else),
     )?.shown() == [
         """this `match` only leaves on the error — write "let ok(n) = r else (err(e)) { .. };" with the `err` arm's statements in the block""",
     ]);
@@ -69,7 +68,7 @@ pub fn match_let_else(self: Function) -> LintHit[] {
     // A pattern that destructures the value.
     assert(lint_with_unfilled(
         "fn f(r: P!str) -> i64 { let P { x } = match (r) { ok(p) => p, err(e) => { return 0; } }; x }",
-        "match_let_else",
+        OfFunction(match_let_else),
     )?.shown() == [
         """this `match` only leaves on the error — write "let ok(P { x }) = r else (err(e)) { .. };" with the `err` arm's statements in the block""",
     ]);
@@ -78,35 +77,35 @@ pub fn match_let_else(self: Function) -> LintHit[] {
     assert(
         lint_with_unfilled(
             "fn f(r: i64!str) -> i64!str { let n = match (r) { ok(v) => v, err(e) => { return err(e); } }; ok(n) }",
-            "match_let_else",
+            OfFunction(match_let_else),
         )?.is_empty(),
     );
     // The error side has a value of its own, so nothing leaves.
     assert(
         lint_with_unfilled(
             "fn f(r: i64!str) -> i64 { let n = match (r) { ok(v) => v, err(e) => 0 }; n }",
-            "match_let_else",
+            OfFunction(match_let_else),
         )?.is_empty(),
     );
     // The value is changed on the way out.
     assert(
         lint_with_unfilled(
             "fn f(r: i64!str) -> i64 { let n = match (r) { ok(v) => v + 1, err(e) => { return 0; } }; n }",
-            "match_let_else",
+            OfFunction(match_let_else),
         )?.is_empty(),
     );
     // An annotation has nowhere to go in the pattern.
     assert(
         lint_with_unfilled(
             "fn f(r: i64!str) -> i64 { let n: i64 = match (r) { ok(v) => v, err(e) => { return 0; } }; n }",
-            "match_let_else",
+            OfFunction(match_let_else),
         )?.is_empty(),
     );
     // Not a result.
     assert(
         lint_with_unfilled(
             "fn f(o: i64?) -> i64 { let n = match (o) { some(v) => v, none => { return 0; } }; n }",
-            "match_let_else",
+            OfFunction(match_let_else),
         )?.is_empty(),
     );
 })

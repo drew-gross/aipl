@@ -32,8 +32,8 @@ import {
 import { Builtin, Equal, NotEqual, ValueOr } from "../builtin_table.aipl";
 import { Bool, Call, Char, Expr, Num, Str } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
-import { lint_str, lint_with_unfilled } from "./lint.aipl";
-import { LintHit, lint_message } from "./lint_hit.aipl";
+import { lint_str } from "./lint.aipl";
+import { LintHit, OfCall, lint_message, lint_with_unfilled } from "./lint_hit.aipl";
 import { is_empty } from lists;
 
 # The hit for the comparison `self`, when it compares a `value_or` of one literal with a different
@@ -92,7 +92,7 @@ pub fn value_or_compare(self: Call(callee, args, ..)) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn f(x: char?) -> bool { x.value_or('.') == '.' }",
-            "value_or_compare",
+            OfCall(value_or_compare),
         )?.is_empty(),
     );
     assert(messages("value_or, equal as ==", "x.value_or(y) == '.'")?.is_empty());

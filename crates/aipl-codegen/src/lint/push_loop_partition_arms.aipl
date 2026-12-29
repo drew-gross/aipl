@@ -41,8 +41,7 @@ import {
 import { Ctor } from "../pat.aipl";
 import { is_liftable, pushed } from "./accumulation.aipl";
 import { mentions_any } from "./field_uses.aipl";
-import { lint_with_unfilled } from "./lint.aipl";
-import { LintHit, shown, unfilled } from "./lint_hit.aipl";
+import { LintHit, OfMutableLet, lint_with_unfilled, shown, unfilled } from "./lint_hit.aipl";
 import { iterable_text, lone_statement } from "./loop_shape.aipl";
 import { any, is_empty, is_nonempty } from lists;
 
@@ -104,19 +103,19 @@ pub fn push_loop_partition_arms(self: Let(first, _, first_seed, rest, _)) -> Lin
     // The case's payload mapped, the element itself, and the seeds written the other way round.
     assert(lint_with_unfilled(
         "fn f(xs: Ast[]) -> i64 { mut effects = []; mut kids = []; for (let k : xs) { if (let AName(effect) = k) { set effects.push(effect); } else { set kids.push(k); }; } 0 }",
-        "push_loop_partition_arms",
+        OfMutableLet(push_loop_partition_arms),
     )?.shown() == [
         `"effects" and "kids" are seeded empty and split by this loop on whether each element is AName — write "let (effects, kids) = xs.partition_arms::<AName>();", then map the matched ones to what the loop pushes, and drop the loop`,
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: Ast[]) -> i64 { mut effects = []; mut kids = []; for (let k : xs) { if (let AName(..) = k) { set effects.push(k); } else { set kids.push(k); }; } 0 }",
-        "push_loop_partition_arms",
+        OfMutableLet(push_loop_partition_arms),
     )?.shown() == [
         `"effects" and "kids" are seeded empty and split by this loop on whether each element is AName — write "let (effects, kids) = xs.partition_arms::<AName>();" and drop the loop`,
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: Ast[]) -> i64 { mut kids = []; mut names = []; for (let k : xs) { if (let AName(n) = k) { set names.push(n); } else { set kids.push(k); }; } 0 }",
-        "push_loop_partition_arms",
+        OfMutableLet(push_loop_partition_arms),
     )?.shown() == [
         `"kids" and "names" are seeded empty and split by this loop on whether each element is AName — write "let (names, kids) = xs.partition_arms::<AName>();", then map the matched ones to what the loop pushes, and drop the loop`,
     ]);
@@ -127,49 +126,49 @@ pub fn push_loop_partition_arms(self: Let(first, _, first_seed, rest, _)) -> Lin
     assert(
         lint_with_unfilled(
             "fn f(xs: Ast[]) -> i64 { mut a = []; mut b = []; for (let k : xs) { if (let AName(n) = k) { set a.push(n); } else { set b.push(g(k)); }; } 0 }",
-            "push_loop_partition_arms",
+            OfMutableLet(push_loop_partition_arms),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: Ast[]) -> i64 { mut a = []; mut b = []; for (let k : xs) { if (let AName(n) = k) { set a.push(n); }; } 0 }",
-            "push_loop_partition_arms",
+            OfMutableLet(push_loop_partition_arms),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64?[]) -> i64 { mut a = []; mut b = []; for (let k : xs) { if (let some(n) = k) { set a.push(n); } else { set b.push(k); }; } 0 }",
-            "push_loop_partition_arms",
+            OfMutableLet(push_loop_partition_arms),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: Ast[]) -> i64 { mut a = []; mut b = []; for (let k : xs) { if (let AName(n) = g(k)) { set a.push(n); } else { set b.push(k); }; } 0 }",
-            "push_loop_partition_arms",
+            OfMutableLet(push_loop_partition_arms),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: Ast[]) -> i64 { mut a = []; mut b = []; for (let i, k : xs) { if (let AName(n) = k) { set a.push(n); } else { set b.push(k); }; } 0 }",
-            "push_loop_partition_arms",
+            OfMutableLet(push_loop_partition_arms),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: Ast[]) -> i64 { mut a = [1]; mut b = []; for (let k : xs) { if (let AName(n) = k) { set a.push(n); } else { set b.push(k); }; } 0 }",
-            "push_loop_partition_arms",
+            OfMutableLet(push_loop_partition_arms),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: Ast[]) -> i64 { mut a = []; mut b = []; for (let k : xs) { if (let AName(n) = k) { set a.push(b.len()); } else { set b.push(k); }; } 0 }",
-            "push_loop_partition_arms",
+            OfMutableLet(push_loop_partition_arms),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: Ast[]) -> i64 { mut a = []; mut b = []; for (let k : xs) { if (let AName(n) = k) { set a.push(n); } else { set b.push(k); }; } set a.push(1); 0 }",
-            "push_loop_partition_arms",
+            OfMutableLet(push_loop_partition_arms),
         )?.is_empty(),
     );
 })

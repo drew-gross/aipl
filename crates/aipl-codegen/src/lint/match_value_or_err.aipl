@@ -54,8 +54,7 @@ import {
     descendants,
 } from "../expr.aipl";
 import { Function, is_test_code } from "../item.aipl";
-import { lint_with_unfilled } from "./lint.aipl";
-import { LintHit, shown, unfilled } from "./lint_hit.aipl";
+import { LintHit, OfMatchIn, lint_with_unfilled, shown, unfilled } from "./lint_hit.aipl";
 import { lone_statement } from "./loop_shape.aipl";
 import { OptionMatch, option_match, receiver_text } from "./option_match.aipl";
 import { passes_through, wraps_with } from "./result_match.aipl";
@@ -134,17 +133,17 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
     // error quoted when it is a single token and the hit on the `err` call.
     assert(lint_with_unfilled(
         """fn f(o: i64?) -> i64!str { match (o) { some(v) => ok(v), none => err("m") } }""",
-        "match_value_or_err",
+        OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write "o.value_or_err("m")" instead""",
     ]);
     assert(lint_with_unfilled(
         """fn f(o: i64?) -> i64!str { match (o) { some(v) => ok(v), none => err("m") } }""",
-        "match_value_or_err",
+        OfMatchIn(match_value_or_err),
     )?$span == [65..73]);
     assert(lint_with_unfilled(
         """fn f(o: i64?) -> i64!str { match (o) { none => err("m"), some(v) => ok(v) } }""",
-        "match_value_or_err",
+        OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write "o.value_or_err("m")" instead""",
     ]);
@@ -152,13 +151,13 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
     // An error that is not a single token is named rather than quoted.
     assert(lint_with_unfilled(
         "fn f(o: i64?) -> i64!P { match (o) { some(v) => ok(v), none => err(P { code: 7 }) } }",
-        "match_value_or_err",
+        OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write it as "o.value_or_err(..)" with that arm's error""",
     ]);
     assert(lint_with_unfilled(
         "fn f(o: i64?, t: str) -> i64!str { match (o) { some(v) => ok(v), none => err(g(t)) } }",
-        "match_value_or_err",
+        OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write it as "o.value_or_err(..)" with that arm's error""",
     ]);
@@ -166,13 +165,13 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
     // A `some` arm that does more than hand the payload back needs the `?`.
     assert(lint_with_unfilled(
         """fn f(o: i64?) -> T!str { match (o) { some(v) => ok(Tok(v)), none => err("m") } }""",
-        "match_value_or_err",
+        OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write "o.value_or_err("m")?" and use the payload directly — `?` does the early return this arm is doing by hand""",
     ]);
     assert(lint_with_unfilled(
         "fn f(o: i64?) -> T!P { match (o) { some(v) => ok(Tok(v)), none => err(P { code: 7 }) } }",
-        "match_value_or_err",
+        OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write it as "o.value_or_err(..)?" with that arm's error, and use the payload directly — `?` does the early return this arm is doing by hand""",
     ]);
@@ -181,13 +180,13 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
     // hit is the `return`'s call.
     assert(lint_with_unfilled(
         """fn f(o: i64?) -> i64!str { match (o) { some(v) => { g(v); }, none => { return err("m"); } }; ok(1) }""",
-        "match_value_or_err",
+        OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write "let v = o.value_or_err("m")?;" and continue with the `some` arm's body — `?` does the early return this arm is doing by hand""",
     ]);
     assert(lint_with_unfilled(
         "fn f(o: i64?) -> i64!P { match (o) { some(v) => { g(v); }, none => { return err(P { code: 7 }); } }; ok(1) }",
-        "match_value_or_err",
+        OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write it as "let v = o.value_or_err(..)?;" with that arm's error and continue with the `some` arm's body — `?` does the early return this arm is doing by hand""",
     ]);
@@ -195,7 +194,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
     // A call that is not a name or field cannot take the method as written.
     assert(lint_with_unfilled(
         """fn f(a: i64?, b: i64?) -> i64!str { match (a || b) { some(v) => ok(v), none => err("m") } }""",
-        "match_value_or_err",
+        OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write "<value>.value_or_err("m")" instead""",
     ]);
@@ -205,19 +204,19 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
     assert(
         lint_with_unfilled(
             "fn f(o: i64?) -> i64!str { match (o) { some(v) => ok(v), none => ok(0) } }",
-            "match_value_or_err",
+            OfMatchIn(match_value_or_err),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             """fn f(o: i64?) -> i64!str { match (o) { some(v) => { g(v); }, none => { g(); return err("m"); } }; ok(1) }""",
-            "match_value_or_err",
+            OfMatchIn(match_value_or_err),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             """fn f(o: i64?) -> i64!str { match (o) { some(v) => ok(v), _ => err("m") } }""",
-            "match_value_or_err",
+            OfMatchIn(match_value_or_err),
         )?.is_empty(),
     );
 
@@ -227,25 +226,25 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
     assert(
         lint_with_unfilled(
             "fn f(o: i64?) -> i64!str { match (o) { some(v) => ok(v), none => err(g()?) } }",
-            "match_value_or_err",
+            OfMatchIn(match_value_or_err),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(o: i64?) -> i64!str { match (o) { some(v) => ok(v), none => err(assert(false)) } }",
-            "match_value_or_err",
+            OfMatchIn(match_value_or_err),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(o: i64?) !prints -> i64!str { match (o) { some(v) => ok(v), none => err(g()) } }",
-            "match_value_or_err",
+            OfMatchIn(match_value_or_err),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f() { }.test({ match (o) { some(v) => ok(v), none => err(g()) }; })",
-            "match_value_or_err",
+            OfMatchIn(match_value_or_err),
         )?.is_empty(),
     );
 
@@ -265,7 +264,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
                     }
                 }
             """,
-            "match_value_or_err",
+            OfMatchIn(match_value_or_err),
         )?.is_empty(),
     );
 
@@ -285,7 +284,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
                     }
                 }
             """,
-            "match_value_or_err",
+            OfMatchIn(match_value_or_err),
         )?.is_empty(),
     );
 
@@ -307,7 +306,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
                     ok(0)
                 }
             """,
-            "match_value_or_err",
+            OfMatchIn(match_value_or_err),
         )?.is_empty(),
     );
 
@@ -326,7 +325,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
                     }
                 }
             """,
-            "match_value_or_err",
+            OfMatchIn(match_value_or_err),
         )?.is_empty(),
     );
     assert(
@@ -337,7 +336,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
                     `no rule named "{tag}"`
                 }
             """,
-            "match_value_or_err",
+            OfMatchIn(match_value_or_err),
         )?.is_empty(),
     );
 
@@ -353,7 +352,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
                     }
                 }
             """,
-            "match_value_or_err",
+            OfMatchIn(match_value_or_err),
         )?.is_empty(),
     );
     assert(
@@ -366,7 +365,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
                     }
                 }
             """,
-            "match_value_or_err",
+            OfMatchIn(match_value_or_err),
         )?.is_empty(),
     );
 
@@ -380,7 +379,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
                 }
             }
         """,
-        "match_value_or_err",
+        OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write "o.value_or_err("missing")" instead""",
     ]);
@@ -393,7 +392,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
                 }
             }
         """,
-        "match_value_or_err",
+        OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write "o.value_or_err("missing")" instead""",
     ]);
@@ -411,7 +410,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
                 }
             }
         """,
-        "match_value_or_err",
+        OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write "o.value_or_err("integer literal overflows i64")?" and use the payload directly — `?` does the early return this arm is doing by hand""",
     ]);
@@ -434,14 +433,14 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
                 ok(k)
             }
         """,
-        "match_value_or_err",
+        OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write "let v = o.value_or_err("missing")?;" and continue with the `some` arm's body — `?` does the early return this arm is doing by hand""",
     ]);
     assert(
         lint_with_unfilled(
             """fn describe(tag: str) -> str { `no rule named "{tag}"` }""",
-            "match_value_or_err",
+            OfMatchIn(match_value_or_err),
         )?.is_empty(),
     );
 
@@ -459,7 +458,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
                 }
             }
         """,
-        "match_value_or_err",
+        OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write it as "o.value_or_err(..)" with that arm's error""",
     ]);
@@ -476,7 +475,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
                 }
             }
         """,
-        "match_value_or_err",
+        OfMatchIn(match_value_or_err),
     )?.shown() == [
         """this `match` turns an optional into a result — write it as "o.value_or_err(..)" with that arm's error""",
     ]);

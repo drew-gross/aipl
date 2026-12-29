@@ -16,8 +16,7 @@ import { equal as ==, logical_not as !, logical_or as ||, not_equal as != } from
 import { IsOk } from "../builtin_table.aipl";
 import { Match, bool_value } from "../expr.aipl";
 import { ignores_payload } from "../pat.aipl";
-import { lint_with_unfilled } from "./lint.aipl";
-import { LintHit, shown, unfilled } from "./lint_hit.aipl";
+import { LintHit, OfMatch, lint_with_unfilled, shown, unfilled } from "./lint_hit.aipl";
 import { names_case, receiver_text } from "./option_match.aipl";
 import { ok_first } from "./result_match.aipl";
 import { is_empty, sort_by } from lists;
@@ -40,13 +39,13 @@ pub fn match_is_ok(self: Match(scrutinee, arms)) -> LintHit? {
     // Either order.
     assert(lint_with_unfilled(
         "fn f(r: i64!str) -> bool { match (r) { ok(..) => true, err(..) => false } }",
-        "match_is_ok",
+        OfMatch(match_is_ok),
     )?.shown() == [
         """this `match` only answers whether its result is an `ok` — write "r.is_ok()" instead""",
     ]);
     assert(lint_with_unfilled(
         "fn f(r: i64!str) -> bool { match (r) { err(..) => false, ok(..) => true } }",
-        "match_is_ok",
+        OfMatch(match_is_ok),
     )?.shown() == [
         """this `match` only answers whether its result is an `ok` — write "r.is_ok()" instead""",
     ]);
@@ -54,7 +53,7 @@ pub fn match_is_ok(self: Match(scrutinee, arms)) -> LintHit? {
     // The hit is the `err` arm's literal.
     assert(lint_with_unfilled(
         "fn f(r: i64!str) -> bool { match (r) { ok(..) => true, err(..) => false } }",
-        "match_is_ok",
+        OfMatch(match_is_ok),
     )?$span == [66..71]);
 
     // Not the shape: the literals the other way round, a payload that is read, an arm that
@@ -62,37 +61,37 @@ pub fn match_is_ok(self: Match(scrutinee, arms)) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn f(r: i64!str) -> bool { match (r) { ok(..) => false, err(..) => true } }",
-            "match_is_ok",
+            OfMatch(match_is_ok),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(r: i64!str) -> bool { match (r) { ok(v) => true, err(..) => false } }",
-            "match_is_ok",
+            OfMatch(match_is_ok),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(r: i64!str) -> bool { match (r) { ok(_) => true, err(_) => false } }",
-            "match_is_ok",
+            OfMatch(match_is_ok),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(r: i64!str, b: bool) -> bool { match (r) { ok(..) => b, err(..) => false } }",
-            "match_is_ok",
+            OfMatch(match_is_ok),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(r: i64!str) -> bool { match (r) { ok(..) => true, _ => false } }",
-            "match_is_ok",
+            OfMatch(match_is_ok),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(o: i64?) -> bool { match (o) { some(..) => true, none => false } }",
-            "match_is_ok",
+            OfMatch(match_is_ok),
         )?.is_empty(),
     );
 })

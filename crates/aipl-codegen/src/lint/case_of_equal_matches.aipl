@@ -16,8 +16,7 @@ import { as_case, equal as ==, not_equal as != } from builtins;
 import { Builtin, CaseOf, Equal } from "../builtin_table.aipl";
 import { Call, Expr, Ident } from "../expr.aipl";
 import { is_binder_name } from "../pat.aipl";
-import { lint_with_messages } from "./lint.aipl";
-import { LintHit, lint_message } from "./lint_hit.aipl";
+import { LintHit, OfCall, lint_message, lint_with_messages } from "./lint_hit.aipl";
 import { receiver_text } from "./option_match.aipl";
 import { is_empty } from lists;
 
@@ -35,13 +34,13 @@ pub fn case_of_equal_matches(self: Call(callee, operands, ..)) -> LintHit? {
     // Either side, and the call form.
     assert(lint_with_messages(
         "fn f(s: Shape) -> bool { s.case_of() == Circle }",
-        "case_of_equal_matches",
+        OfCall(case_of_equal_matches),
     )? == [
         """this compares a value's case with Circle — write "matches (s) { Circle }" instead of reading it with "case_of()" (the case's name takes "(..)" after it when the case carries a payload)""",
     ]);
     assert(lint_with_messages(
         "fn f(s: Shape) -> bool { Dot == case_of(s) }",
-        "case_of_equal_matches",
+        OfCall(case_of_equal_matches),
     )? == [
         """this compares a value's case with Dot — write "matches (s) { Dot }" instead of reading it with "case_of()" (the case's name takes "(..)" after it when the case carries a payload)""",
     ]);
@@ -51,25 +50,25 @@ pub fn case_of_equal_matches(self: Call(callee, operands, ..)) -> LintHit? {
     assert(
         lint_with_messages(
             "fn f(a: Shape, b: Shape) -> bool { a.case_of() == b.case_of() }",
-            "case_of_equal_matches",
+            OfCall(case_of_equal_matches),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(s: Shape, arm: Case<Shape>) -> bool { s.case_of() == arm }",
-            "case_of_equal_matches",
+            OfCall(case_of_equal_matches),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn same_held(a: Case<Shape>, b: Case<Shape>) -> bool { a == b }",
-            "case_of_equal_matches",
+            OfCall(case_of_equal_matches),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(s: Shape) -> bool { s.case_of() != Circle }",
-            "case_of_equal_matches",
+            OfCall(case_of_equal_matches),
         )?.is_empty(),
     );
 })

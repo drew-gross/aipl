@@ -30,8 +30,7 @@ import {
 } from builtins;
 import { Err, MapOk, Ok } from "../builtin_table.aipl";
 import { Match } from "../expr.aipl";
-import { lint_with_unfilled } from "./lint.aipl";
-import { LintHit, shown, unfilled } from "./lint_hit.aipl";
+import { LintHit, OfMatch, lint_with_unfilled, shown, unfilled } from "./lint_hit.aipl";
 import { receiver_text } from "./option_match.aipl";
 import { ResultMatch, passes_through, rebuilds, result_match } from "./result_match.aipl";
 import { is_empty } from lists;
@@ -53,17 +52,17 @@ pub fn match_map_ok(self: Match) -> LintHit? {
     // The value side is rebuilt, in either arm order; the hit is the pass-through arm.
     assert(lint_with_unfilled(
         "fn f(r: i64!str) -> i64!str { match (r) { ok(v) => ok(g(v)), err(e) => err(e) } }",
-        "match_map_ok",
+        OfMatch(match_map_ok),
     )?.shown() == [
         """this `match` rewrites the result's value side and passes its error through — write "r.map_ok(|v| ..)" instead""",
     ]);
     assert(lint_with_unfilled(
         "fn f(r: i64!str) -> i64!str { match (r) { ok(v) => ok(g(v)), err(e) => err(e) } }",
-        "match_map_ok",
+        OfMatch(match_map_ok),
     )?$span == [71..77]);
     assert(lint_with_unfilled(
         "fn f(r: i64!str) -> i64!str { match (r) { err(e) => err(e), ok(v) => ok(v + 1) } }",
-        "match_map_ok",
+        OfMatch(match_map_ok),
     )?.shown() == [
         """this `match` rewrites the result's value side and passes its error through — write "r.map_ok(|v| ..)" instead""",
     ]);
@@ -72,13 +71,13 @@ pub fn match_map_ok(self: Match) -> LintHit? {
     // stands in when it cannot.
     assert(lint_with_unfilled(
         "fn f(s: str) -> i64!str { match (parse(s)) { ok(v) => ok(g(v)), err(e) => err(e) } }",
-        "match_map_ok",
+        OfMatch(match_map_ok),
     )?.shown() == [
         """this `match` rewrites the result's value side and passes its error through — write "parse(s).map_ok(|v| ..)" instead""",
     ]);
     assert(lint_with_unfilled(
         "fn f(a: i64!str) -> i64!str { match (a || b) { ok(v) => ok(g(v)), err(e) => err(e) } }",
-        "match_map_ok",
+        OfMatch(match_map_ok),
     )?.shown() == [
         """this `match` rewrites the result's value side and passes its error through — write "<value>.map_ok(|v| ..)" instead""",
     ]);
@@ -89,38 +88,38 @@ pub fn match_map_ok(self: Match) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn f(r: i64!str) -> i64!P { match (r) { ok(v) => ok(g(v)), err(e) => err(h(e)) } }",
-            "match_map_ok",
+            OfMatch(match_map_ok),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             """fn f(r: i64!str) -> i64!str { match (r) { ok(v) => ok(g(v)), err(e) => err("x") } }""",
-            "match_map_ok",
+            OfMatch(match_map_ok),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(r: i64!str) -> i64!str { match (r) { ok(v) => ok(v), err(e) => err(e) } }",
-            "match_map_ok",
+            OfMatch(match_map_ok),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(r: i64!str) -> i64 { match (r) { ok(v) => v, err(e) => err(e) } }",
-            "match_map_ok",
+            OfMatch(match_map_ok),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(r: i64!str) -> i64!str { match (r) { _ => ok(g()), err(e) => err(e) } }",
-            "match_map_ok",
+            OfMatch(match_map_ok),
         )?.is_empty(),
     );
     // Shapes the lint must leave alone.
     assert(
         lint_with_unfilled(
             """fn parse(s: str) -> i64!str { if (s == "1") { ok(1) } else { err("not a one") } }""",
-            "match_map_ok",
+            OfMatch(match_map_ok),
         )?.is_empty(),
     );
 
@@ -137,7 +136,7 @@ pub fn match_map_ok(self: Match) -> LintHit? {
                     }
                 }
             """,
-            "match_map_ok",
+            OfMatch(match_map_ok),
         )?.is_empty(),
     );
     // The `err` arm ignores its binding, so the error does not pass through.
@@ -151,7 +150,7 @@ pub fn match_map_ok(self: Match) -> LintHit? {
                     }
                 }
             """,
-            "match_map_ok",
+            OfMatch(match_map_ok),
         )?.is_empty(),
     );
 
@@ -168,7 +167,7 @@ pub fn match_map_ok(self: Match) -> LintHit? {
                     }
                 }
             """,
-            "match_map_ok",
+            OfMatch(match_map_ok),
         )?.is_empty(),
     );
 
@@ -184,7 +183,7 @@ pub fn match_map_ok(self: Match) -> LintHit? {
                     }
                 }
             """,
-            "match_map_ok",
+            OfMatch(match_map_ok),
         )?.is_empty(),
     );
     assert(
@@ -197,7 +196,7 @@ pub fn match_map_ok(self: Match) -> LintHit? {
                     }
                 }
             """,
-            "match_map_ok",
+            OfMatch(match_map_ok),
         )?.is_empty(),
     );
 
@@ -212,7 +211,7 @@ pub fn match_map_ok(self: Match) -> LintHit? {
                 }
             }
         """,
-        "match_map_ok",
+        OfMatch(match_map_ok),
     )?.shown() == [
         """this `match` rewrites the result's value side and passes its error through — write "r.map_ok(|v| ..)" instead""",
     ]);
@@ -225,11 +224,13 @@ pub fn match_map_ok(self: Match) -> LintHit? {
                 }
             }
         """,
-        "match_map_ok",
+        OfMatch(match_map_ok),
     )?.shown() == [
         """this `match` rewrites the result's value side and passes its error through — write "r.map_ok(|v| ..)" instead""",
     ]);
-    assert(lint_with_unfilled("fn double(x: i64) -> i64 { x * 2 }", "match_map_ok")?.is_empty());
+    assert(
+        lint_with_unfilled("fn double(x: i64) -> i64 { x * 2 }", OfMatch(match_map_ok))?.is_empty(),
+    );
 
     // A *call* in the `ok` arm is "match_map_ok" too. Unlike `value_or`, there is no
     // eager/lazy question to guard against: `map_ok` takes a function, which runs on
@@ -243,7 +244,7 @@ pub fn match_map_ok(self: Match) -> LintHit? {
                 }
             }
         """,
-        "match_map_ok",
+        OfMatch(match_map_ok),
     )?.shown() == [
         """this `match` rewrites the result's value side and passes its error through — write "r.map_ok(|v| ..)" instead""",
     ]);
@@ -259,7 +260,7 @@ pub fn match_map_ok(self: Match) -> LintHit? {
                 }
             }
         """,
-        "match_map_ok",
+        OfMatch(match_map_ok),
     )?.shown() == [
         """this `match` rewrites the result's value side and passes its error through — write "parse(s).map_ok(|v| ..)" instead""",
     ]);

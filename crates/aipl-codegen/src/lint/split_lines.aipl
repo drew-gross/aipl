@@ -7,8 +7,7 @@
 import { as_case, equal as ==, logical_or as ||, not_equal as != } from builtins;
 import { Builtin, Lines, Split } from "../builtin_table.aipl";
 import { Call, Str, at } from "../expr.aipl";
-import { lint_with_unfilled } from "./lint.aipl";
-import { LintHit, shown } from "./lint_hit.aipl";
+import { LintHit, OfCall, lint_with_unfilled, shown } from "./lint_hit.aipl";
 import { is_empty } from lists;
 
 # The advice for the call `self`, when it splits a string on `"\n"`.
@@ -24,34 +23,39 @@ pub fn split_lines(self: Call(callee, args, ..)) -> LintHit? {
 }.test({
     assert(lint_with_unfilled(
         """fn f(s: str) -> str[] { s.split("\n") }""",
-        "split_lines",
+        OfCall(split_lines),
     )?.shown() == [`a string split on its newlines — write "s.lines()"`]);
     // The free call is the same call.
     assert(lint_with_unfilled(
         """fn f(s: str) -> str[] { split(s, "\n") }""",
-        "split_lines",
+        OfCall(split_lines),
     )?.shown() == [`a string split on its newlines — write "s.lines()"`]);
     // A call as the receiver is written out.
     assert(lint_with_unfilled(
         """fn f(s: str) -> str[] { g(s).split("\n") }""",
-        "split_lines",
+        OfCall(split_lines),
     )?.shown() == [`a string split on its newlines — write "g(s).lines()"`]);
 
     // Another separator is not a split into lines, nor is a separator that is not a literal.
     assert(
-        lint_with_unfilled("""fn f(s: str) -> str[] { s.split(",") }""", "split_lines")?.is_empty(),
+        lint_with_unfilled(
+            """fn f(s: str) -> str[] { s.split(",") }""",
+            OfCall(split_lines),
+        )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             """fn f(s: str) -> str[] { s.split("\r\n") }""",
-            "split_lines",
+            OfCall(split_lines),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(s: str, d: str) -> str[] { s.split(d) }",
-            "split_lines",
+            OfCall(split_lines),
         )?.is_empty(),
     );
-    assert(lint_with_unfilled("fn f(s: str) -> str[] { s.lines() }", "split_lines")?.is_empty());
+    assert(
+        lint_with_unfilled("fn f(s: str) -> str[] { s.lines() }", OfCall(split_lines))?.is_empty(),
+    );
 })

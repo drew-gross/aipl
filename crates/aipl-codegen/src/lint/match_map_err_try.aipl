@@ -25,8 +25,7 @@ import { as_case, equal as ==, logical_not as ! } from builtins;
 import { Err, MapErr } from "../builtin_table.aipl";
 import { Expr, Match } from "../expr.aipl";
 import { Ctor, Nested, Pat, pat_text } from "../pat.aipl";
-import { lint_with_unfilled } from "./lint.aipl";
-import { LintHit, shown, unfilled } from "./lint_hit.aipl";
+import { LintHit, OfTailMatches, lint_with_unfilled, shown, unfilled } from "./lint_hit.aipl";
 import { names_case, payload_binders, receiver_text } from "./option_match.aipl";
 import { ok_first, rebuilds } from "./result_match.aipl";
 import { is_empty, map, only, sort_by } from lists;
@@ -50,13 +49,13 @@ pub fn match_map_err_try(self: Expr) -> LintHit? {
     // A name bound by the `ok` arm, in either arm order; the hit is the `err` arm's body.
     assert(lint_with_unfilled(
         "fn f(r: i64!str) -> i64!P { match (r) { ok(v) => ok(v + 1), err(e) => err(P { m: e }) } }",
-        "match_map_err_try",
+        OfTailMatches(match_map_err_try),
     )?.shown() == [
         """this `match` only rebuilds the error and otherwise carries on with the value — write "let v = r.map_err(|e| ..)?;" and continue with the `ok` arm's body""",
     ]);
     assert(lint_with_unfilled(
         "fn f(r: i64!str) -> i64!P { match (r) { err(e) => err(g(e)), ok(v) => ok(v + 1) } }",
-        "match_map_err_try",
+        OfTailMatches(match_map_err_try),
     )?.shown() == [
         """this `match` only rebuilds the error and otherwise carries on with the value — write "let v = r.map_err(|e| ..)?;" and continue with the `ok` arm's body""",
     ]);
@@ -64,7 +63,7 @@ pub fn match_map_err_try(self: Expr) -> LintHit? {
     // A destructuring `ok` pattern becomes the `let`'s.
     assert(lint_with_unfilled(
         "fn f(r: Pt!str) -> i64!P { match (r) { ok(Pt { x }) => ok(x), err(e) => err(g(e)) } }",
-        "match_map_err_try",
+        OfTailMatches(match_map_err_try),
     )?.shown() == [
         """this `match` only rebuilds the error and otherwise carries on with the value — write "let Pt { x } = r.map_err(|e| ..)?;" and continue with the `ok` arm's body""",
     ]);
@@ -75,31 +74,31 @@ pub fn match_map_err_try(self: Expr) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn f(r: i64!str) -> i64!str { match (r) { ok(v) => ok(v + 1), err(e) => err(e) } }",
-            "match_map_err_try",
+            OfTailMatches(match_map_err_try),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(r: i64!str) -> i64 { match (r) { ok(v) => v + 1, err(e) => 0 } }",
-            "match_map_err_try",
+            OfTailMatches(match_map_err_try),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(r: i64!str) -> i64!P { match (r) { ok(..) => ok(1), err(e) => err(g(e)) } }",
-            "match_map_err_try",
+            OfTailMatches(match_map_err_try),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(r: i64!str) -> i64!P { match (r) { _ => ok(1), err(e) => err(g(e)) } }",
-            "match_map_err_try",
+            OfTailMatches(match_map_err_try),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(r: i64!str) -> i64!P { let n = match (r) { ok(v) => ok(v + 1), err(e) => err(g(e)) }; n }",
-            "match_map_err_try",
+            OfTailMatches(match_map_err_try),
         )?.is_empty(),
     );
 })

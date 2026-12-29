@@ -17,8 +17,7 @@
 import { equal as ==, not_equal as != } from builtins;
 import { Builtin, FindIf, FindMap, IsSome, Map } from "../builtin_table.aipl";
 import { Call, Ident } from "../expr.aipl";
-import { lint_with_unfilled } from "./lint.aipl";
-import { LintHit, Named, shown } from "./lint_hit.aipl";
+import { LintHit, Named, OfCall, lint_with_unfilled, shown } from "./lint_hit.aipl";
 import { is_empty, len } from lists;
 
 # The advice for the call `self`, when it is a `map(..).find_if(is_some)` chain.
@@ -44,7 +43,7 @@ pub fn map_find_if_some(self: Call(callee, arguments, ..)) -> LintHit? {
     // The name itself; a lambda that forwards to it is `identity_lambda`'s to simplify first.
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64?? { xs.map(g).find_if(is_some) }",
-        "map_find_if_some",
+        OfCall(map_find_if_some),
     )?.shown() == [
         `"map" then "find_if(is_some)" is the first element with an answer, wrapped twice — write "find_map(..)" over the mapping function, which hands the answer back once`,
     ]);
@@ -54,37 +53,37 @@ pub fn map_find_if_some(self: Call(callee, arguments, ..)) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64?? { xs.map(g).find_if(|r| r.is_some() && c) }",
-            "map_find_if_some",
+            OfCall(map_find_if_some),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64?? { xs.map(g).find_if(other) }",
-            "map_find_if_some",
+            OfCall(map_find_if_some),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64?? { xs.filter(g).find_if(is_some) }",
-            "map_find_if_some",
+            OfCall(map_find_if_some),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[], is_some: (i64?) -> bool) -> i64?? { xs.map(g).find_if(is_some) }",
-            "map_find_if_some",
+            OfCall(map_find_if_some),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn first_big(xs: i64[]) -> i64? { xs.map(|x| x * 10).find_if(|y| y == 20) }",
-            "map_find_if_some",
+            OfCall(map_find_if_some),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn first_some(os: i64?[]) -> i64?? { os.find_if(is_some) }",
-            "map_find_if_some",
+            OfCall(map_find_if_some),
         )?.is_empty(),
     );
 })

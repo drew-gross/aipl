@@ -25,8 +25,7 @@ import { as_case, equal as ==, logical_or as ||, not_equal as != } from builtins
 import { AsCase } from "../builtin_table.aipl";
 import { Expr, IfLet, MatchArm, None, Return, Seq, Unit } from "../expr.aipl";
 import { case_pattern, statement_head } from "./case_match.aipl";
-import { lint_with_unfilled } from "./lint.aipl";
-import { LintHit, shown, unfilled } from "./lint_hit.aipl";
+import { LintHit, OfTailMatches, lint_with_unfilled, shown, unfilled } from "./lint_hit.aipl";
 import { receiver_text } from "./option_match.aipl";
 import { is_empty } from lists;
 
@@ -50,7 +49,7 @@ pub fn let_else_as_case(self: Expr) -> LintHit? {
     // `return`.
     assert(lint_with_unfilled(
         "fn f(x: Expr) -> i64? { let Field(base, field) = x else { return none; }; some(base) }",
-        "let_else_as_case",
+        OfTailMatches(let_else_as_case),
     )?.shown() == [
         """this `else` only gives up with none — write "let Field(base, field) = x.as_case::<Field>()?;" and drop the block""",
     ]);
@@ -58,7 +57,7 @@ pub fn let_else_as_case(self: Expr) -> LintHit? {
     // A case with no payload is asked of the value alone.
     assert(lint_with_unfilled(
         "fn f(x: Expr) -> i64? { let Empty(..) = x else { return none; }; some(1) }",
-        "let_else_as_case",
+        OfTailMatches(let_else_as_case),
     )?.shown() == [
         """this `else` only gives up with none — write "x.as_case::<Empty>()?;" and drop the block""",
     ]);
@@ -66,7 +65,7 @@ pub fn let_else_as_case(self: Expr) -> LintHit? {
     // A hand-written `if (let ..)` is the same tree.
     assert(lint_with_unfilled(
         "fn f(x: Expr) -> i64? { if (let Field(b, f) = x) { some(b) } else { return none; } }",
-        "let_else_as_case",
+        OfTailMatches(let_else_as_case),
     )?.shown() == [
         """this `else` only gives up with none — write "let Field(b, f) = x.as_case::<Field>()?;" and drop the block""",
     ]);
@@ -76,31 +75,31 @@ pub fn let_else_as_case(self: Expr) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn f(x: Expr) -> i64? { let Field(b, f) = x else { return some(0); }; some(b) }",
-            "let_else_as_case",
+            OfTailMatches(let_else_as_case),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(x: Expr) -> i64? { let Field(b, f) = x else { g(); return none; }; some(b) }",
-            "let_else_as_case",
+            OfTailMatches(let_else_as_case),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(o: i64?) -> i64? { let some(n) = o else { return none; }; some(n) }",
-            "let_else_as_case",
+            OfTailMatches(let_else_as_case),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64? { let [a, ..] = xs else { return none; }; some(a) }",
-            "let_else_as_case",
+            OfTailMatches(let_else_as_case),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(x: Expr) -> i64? { let w = if (let Field(b, f) = x) { b } else { return none; }; some(w) }",
-            "let_else_as_case",
+            OfTailMatches(let_else_as_case),
         )?.is_empty(),
     );
 
@@ -114,7 +113,7 @@ pub fn let_else_as_case(self: Expr) -> LintHit? {
                     r
                 }
             """,
-            "let_else_as_case",
+            OfTailMatches(let_else_as_case),
         )?.is_empty(),
     );
     // The block does something before it returns.
@@ -129,7 +128,7 @@ pub fn let_else_as_case(self: Expr) -> LintHit? {
                     some(r)
                 }
             """,
-            "let_else_as_case",
+            OfTailMatches(let_else_as_case),
         )?.is_empty(),
     );
     // An optional's `some` has no `as_case`, and neither has an array pattern.
@@ -141,7 +140,7 @@ pub fn let_else_as_case(self: Expr) -> LintHit? {
                     some(n + n)
                 }
             """,
-            "let_else_as_case",
+            OfTailMatches(let_else_as_case),
         )?.is_empty(),
     );
     assert(
@@ -152,7 +151,7 @@ pub fn let_else_as_case(self: Expr) -> LintHit? {
                     some(b)
                 }
             """,
-            "let_else_as_case",
+            OfTailMatches(let_else_as_case),
         )?.is_empty(),
     );
 
@@ -170,10 +169,15 @@ pub fn let_else_as_case(self: Expr) -> LintHit? {
                     some(w)
                 }
             """,
-            "let_else_as_case",
+            OfTailMatches(let_else_as_case),
         )?.is_empty(),
     );
-    assert(lint_with_unfilled("fn show(o: i64?) -> str { `{o}` }", "let_else_as_case")?.is_empty());
+    assert(
+        lint_with_unfilled(
+            "fn show(o: i64?) -> str { `{o}` }",
+            OfTailMatches(let_else_as_case),
+        )?.is_empty(),
+    );
 
     // Shapes the lint flags, and what it says of them.
     // A payload the `let` destructures.
@@ -184,7 +188,7 @@ pub fn let_else_as_case(self: Expr) -> LintHit? {
                 some(r * 2)
             }
         """,
-        "let_else_as_case",
+        OfTailMatches(let_else_as_case),
     )?.shown() == [
         """this `else` only gives up with none — write "let Circle(r) = s.as_case::<Circle>()?;" and drop the block""",
     ]);
@@ -199,7 +203,7 @@ pub fn let_else_as_case(self: Expr) -> LintHit? {
                 }
             }
         """,
-        "let_else_as_case",
+        OfTailMatches(let_else_as_case),
     )?.shown() == [
         """this `else` only gives up with none — write "let Rect(w, h) = s.as_case::<Rect>()?;" and drop the block""",
     ]);
@@ -216,7 +220,7 @@ pub fn let_else_as_case(self: Expr) -> LintHit? {
                 }
             }
         """,
-        "let_else_as_case",
+        OfTailMatches(let_else_as_case),
     )?.shown() == [
         """this `else` only gives up with none — write "s.as_case::<Empty>()?;" and drop the block""",
     ]);

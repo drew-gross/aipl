@@ -25,8 +25,7 @@ import { Wildcard } from "../pat.aipl";
 import { is_give_up } from "./case_match.aipl";
 import { is_constant_default } from "./constant_default.aipl";
 import { single_binder } from "./let_else_only.aipl";
-import { lint_with_unfilled } from "./lint.aipl";
-import { LintHit, Named, shown, unfilled } from "./lint_hit.aipl";
+import { LintHit, Named, OfMatch, lint_with_unfilled, shown, unfilled } from "./lint_hit.aipl";
 import { default_text, receiver_text } from "./option_match.aipl";
 import { first, is_empty, last, len, only } from lists;
 
@@ -70,38 +69,38 @@ pub fn match_only(self: Match(scrutinee, arms)) -> LintHit? {
     // The element or nothing, and the hit on the catch-all's `none`.
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64? { match (xs) { [x] => some(x), _ => none } }",
-        "match_only",
+        OfMatch(match_only),
     )?.shown() == [
         """this `match` hands back an array's one element or `none` — write "xs.only()" instead""",
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64? { match (xs) { [x] => some(x), _ => none } }",
-        "match_only",
+        OfMatch(match_only),
     )?$span == [60..64]);
 
     // The element or a default, and the hit on the default.
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64 { match (xs) { [x] => x, _ => 0 } }",
-        "match_only",
+        OfMatch(match_only),
     )?.shown() == [
         """this `match` hands back an array's one element or a default — write "xs.only().value_or(0)" instead""",
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64 { match (xs) { [x] => x, _ => 0 } }",
-        "match_only",
+        OfMatch(match_only),
     )?$span == [53..54]);
 
     // The default is quoted as written, a struct literal included, and the receiver as far as a
     // method can follow it.
     assert(lint_with_unfilled(
         "fn f(p: P) -> P { match (p.xs) { [x] => x, _ => P { x: 0, y: 1 } } }",
-        "match_only",
+        OfMatch(match_only),
     )?.shown() == [
         """this `match` hands back an array's one element or a default — write "p.xs.only().value_or(P { x: 0, y: 1 })" instead""",
     ]);
     assert(lint_with_unfilled(
         "fn f(a: i64[], b: i64[]) -> i64? { match (a || b) { [x] => some(x), _ => none } }",
-        "match_only",
+        OfMatch(match_only),
     )?.shown() == [
         """this `match` hands back an array's one element or `none` — write "<value>.only()" instead""",
     ]);
@@ -111,27 +110,27 @@ pub fn match_only(self: Match(scrutinee, arms)) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64? { match (xs) { [x] => some(g(x)), _ => none } }",
-            "match_only",
+            OfMatch(match_only),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64 { match (xs) { [x] => g(x), _ => 0 } }",
-            "match_only",
+            OfMatch(match_only),
         )?.is_empty(),
     );
     // Another name handed back, or a `some` of another value.
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64? { match (xs) { [x] => some(y), _ => none } }",
-            "match_only",
+            OfMatch(match_only),
         )?.is_empty(),
     );
     // A default that does work would move it onto the path that did not run it.
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64 { match (xs) { [x] => x, _ => h() } }",
-            "match_only",
+            OfMatch(match_only),
         )?.is_empty(),
     );
 
@@ -140,40 +139,40 @@ pub fn match_only(self: Match(scrutinee, arms)) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn f(xs: i64?[]) -> i64? { match (xs) { [x] => x, _ => none } }",
-            "match_only",
+            OfMatch(match_only),
         )?.is_empty(),
     );
     // Not exactly one plain name: two elements, a literal, a trailing `..`, `_`.
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64? { match (xs) { [a, b] => some(a), _ => none } }",
-            "match_only",
+            OfMatch(match_only),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64? { match (xs) { [1] => some(1), _ => none } }",
-            "match_only",
+            OfMatch(match_only),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64? { match (xs) { [a, ..] => some(a), _ => none } }",
-            "match_only",
+            OfMatch(match_only),
         )?.is_empty(),
     );
     // A third arm: the catch-all is not what is left.
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64? { match (xs) { [x] => some(x), [] => some(0), _ => none } }",
-            "match_only",
+            OfMatch(match_only),
         )?.is_empty(),
     );
     // A catch-all that is not `none` over `some(x)`: another question.
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64? { match (xs) { [x] => some(x), _ => some(0) } }",
-            "match_only",
+            OfMatch(match_only),
         )?.is_empty(),
     );
 })

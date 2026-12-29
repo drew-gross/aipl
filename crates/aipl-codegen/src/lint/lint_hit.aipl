@@ -768,6 +768,57 @@ pub fn lint_lints_filled_messages(src: str, lints: Lint[]) -> str[]!ParseFailure
     ok(program.functions().unfilled_hits_of(lints).filled(program.items)$message)
 }
 
+# `self` as lints that are not in the registry: the registry's names only pick a lint out of its
+# list, so these have none.
+fn run_alone(self: LintRun[]) -> Lint[] { self.map(|run| Lint { name: "", run }) }
+
+# What the lints that are `runs` say of the program `src` parses to, as they say it, before any
+# file's imports decide how they are written. Every builtin counts as imported, so a lint's own
+# tests are about the shape it finds and nothing about imports, or about any other lint. A test
+# names its lint by its run, so it loads no registry and none of the other lints.
+pub fn lint_with_unfilled(
+    # The program's source.
+    src: str,
+    # The lints to run, each as the run its file registers.
+    runs: LintRun*,
+) -> LintHit[]!ParseFailure { lint_lints_unfilled(src, runs.run_alone()) }.test({
+    assert(lint_with_unfilled(
+        "fn f() { } fn g() { }",
+        OfFunction(|function| lint_message(function.name.text, span=0..1)),
+    )?.shown() == ["f", "g"]);
+    assert(lint_with_unfilled(
+        "fn f() { }",
+        [
+            OfFunction(|function| lint_message(`a {function.name.text}`)),
+            OfFunction(|function| lint_message(`b {function.name.text}`)),
+        ],
+    )?.shown() == ["a f", "b f"]);
+})
+
+# [`lint_with_unfilled`], shown as messages.
+pub fn lint_with_messages(src: str, runs: LintRun*) -> str[]!ParseFailure {
+    ok(lint_with_unfilled(src, runs)?.shown())
+}.test({
+    assert(lint_with_messages(
+        "fn f() { }",
+        OfFunction(|function| lint_message(function.name.text)),
+    )? == ["f"]);
+})
+
+# What the lints that are `runs` report for the program `src` parses to, filled in for the imports
+# `src` has.
+pub fn lint_with_filled_messages(
+    # The program's source.
+    src: str,
+    # The lints to run, each as the run its file registers.
+    runs: LintRun*,
+) -> str[]!ParseFailure { lint_lints_filled_messages(src, runs.run_alone()) }.test({
+    assert(lint_with_filled_messages(
+        "fn f() { }",
+        OfFunction(|function| lint_message(function.name.text)),
+    )? == ["f"]);
+})
+
 # `hits` less those that advise the builtin `self` is itself: a function written to be `any` holds
 # the longhand that `any` replaces, and advising it to call `any` would have it call itself.
 fn outside_its_definition(self: Function, hits: LintHit[]) -> LintHit[] {

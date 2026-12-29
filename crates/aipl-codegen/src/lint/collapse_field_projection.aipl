@@ -48,8 +48,7 @@ import {
 import { is_operator_name } from "../is_operator_name.aipl";
 import { operand_text } from "./expr_text.aipl";
 import { mentions_any } from "./field_uses.aipl";
-import { lint_with_unfilled } from "./lint.aipl";
-import { LintHit, shown, unfilled } from "./lint_hit.aipl";
+import { LintHit, OfCall, lint_with_unfilled, shown, unfilled } from "./lint_hit.aipl";
 import { slot_shown } from "./places.aipl";
 import { any, is_empty, join } from lists;
 import { has } from sets;
@@ -84,27 +83,27 @@ pub fn collapse_field_projection(self: Call) -> LintHit? {
     // Each collapsing builtin, a chain of members, and a single member.
     assert(lint_with_unfilled(
         "struct A { kind: K } struct K { lhs: i64 } fn f(xs: A[]) -> bool { xs.count_if(|a| a.kind.lhs.g(1)) }",
-        "collapse_field_projection",
+        OfCall(collapse_field_projection),
     )?.shown() == [
         `the lambda reads a member of each element before using it — project it first, write "xs$kind$lhs.count_if(|..| ..)"`,
     ]);
     // A call with nothing but the member is the function itself, passed by name.
     assert(lint_with_unfilled(
         "struct A { kind: i64 } fn f(xs: A[]) -> bool { xs.count_if(|a| a.kind.g()) }",
-        "collapse_field_projection",
+        OfCall(collapse_field_projection),
     )?.shown() == [
         `the lambda reads a member of each element before using it — project it first, write "xs$kind.count_if(g)"`,
     ]);
     // The type arguments the call was written with go with the name.
     assert(lint_with_unfilled(
         "variant V = P(i64) | Q struct W { v: V } fn f(ws: W[]) -> u64 { ws.count_if(|w| w.v.is_case::<P>()) }",
-        "collapse_field_projection",
+        OfCall(collapse_field_projection),
     )?.shown() == [
         `the lambda reads a member of each element before using it — project it first, write "ws$v.count_if(is_case::<P>)"`,
     ]);
     assert(lint_with_unfilled(
         "struct A { kind: i64 } fn f(xs: A[]) -> u64 { xs.count_if(|a| a.kind.g()) }",
-        "collapse_field_projection",
+        OfCall(collapse_field_projection),
     )?.shown() == [
         `the lambda reads a member of each element before using it — project it first, write "xs$kind.count_if(g)"`,
     ]);
@@ -113,31 +112,31 @@ pub fn collapse_field_projection(self: Call) -> LintHit? {
     // what the first made, and whether an optional holds one.
     assert(lint_with_unfilled(
         "struct A { kind: i64 } fn f(xs: A[]) -> u64 { xs.count_while(|a| a.kind.g()) }",
-        "collapse_field_projection",
+        OfCall(collapse_field_projection),
     )?.shown() == [
         `the lambda reads a member of each element before using it — project it first, write "xs$kind.count_while(g)"`,
     ]);
     assert(lint_with_unfilled(
         "struct A { kind: i64 } fn f(xs: A[]) -> u64? { xs.find_index(|a| a.kind.g()) }",
-        "collapse_field_projection",
+        OfCall(collapse_field_projection),
     )?.shown() == [
         `the lambda reads a member of each element before using it — project it first, write "xs$kind.find_index(g)"`,
     ]);
     assert(lint_with_unfilled(
         "struct A { kind: i64 } fn f(xs: A[]) -> i64? { xs.find_map(|a| a.kind.g(1)) }",
-        "collapse_field_projection",
+        OfCall(collapse_field_projection),
     )?.shown() == [
         `the lambda reads a member of each element before using it — project it first, write "xs$kind.find_map(|..| ..)"`,
     ]);
     assert(lint_with_unfilled(
         "struct A { kind: i64 } fn f(o: A?) -> bool { o.is_some_and(|a| a.kind.g()) }",
-        "collapse_field_projection",
+        OfCall(collapse_field_projection),
     )?.shown() == [
         `the lambda reads a member of each element before using it — project it first, write "o$kind.is_some_and(g)"`,
     ]);
     assert(lint_with_unfilled(
         "struct A { kind: i64 } fn f(o: A?) -> bool { o.is_none_or(|a| a.kind.g()) }",
-        "collapse_field_projection",
+        OfCall(collapse_field_projection),
     )?.shown() == [
         `the lambda reads a member of each element before using it — project it first, write "o$kind.is_none_or(g)"`,
     ]);
@@ -148,49 +147,49 @@ pub fn collapse_field_projection(self: Call) -> LintHit? {
     assert(
         lint_with_unfilled(
             "struct A { kind: i64 } fn f(xs: A[]) -> bool { xs.count_if(|a| a.g(1)) }",
-            "collapse_field_projection",
+            OfCall(collapse_field_projection),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "struct A { ok: bool } fn f(xs: A[]) -> bool { xs.count_if(|a| a.ok) }",
-            "collapse_field_projection",
+            OfCall(collapse_field_projection),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "struct A { n: i64 } fn f(xs: A[]) -> bool { xs.count_if(|a| a.n == 1) }",
-            "collapse_field_projection",
+            OfCall(collapse_field_projection),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "struct A { n: i64 } fn f(xs: A[]) -> bool { xs.count_if(|a| a.n.g(a)) }",
-            "collapse_field_projection",
+            OfCall(collapse_field_projection),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "struct A { n: i64 } fn f(xs: A[]) -> bool { xs.count_if(|a: A| a.n.g()) }",
-            "collapse_field_projection",
+            OfCall(collapse_field_projection),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "struct A { n: i64 } fn f(xs: A[]) -> bool { xs.count_if(|a| { let m = a.n; m.g() }) }",
-            "collapse_field_projection",
+            OfCall(collapse_field_projection),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "struct A { n: i64 } fn f(xs: A[]) -> A? { xs.find_if(|a| a.n.g()) }",
-            "collapse_field_projection",
+            OfCall(collapse_field_projection),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "struct A { n: i64 } fn f(xs: A[]) -> bool[] { xs.map(|a| a.n.g()) }",
-            "collapse_field_projection",
+            OfCall(collapse_field_projection),
         )?.is_empty(),
     );
 })

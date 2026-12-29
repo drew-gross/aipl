@@ -24,8 +24,7 @@
 import { equal as == } from builtins;
 import { Builtin, IsSomeAnd, IsTrue } from "../builtin_table.aipl";
 import { Call, at } from "../expr.aipl";
-import { lint_with_messages } from "./lint.aipl";
-import { LintHit } from "./lint_hit.aipl";
+import { LintHit, OfCall, lint_with_messages } from "./lint_hit.aipl";
 import { Projected, projection_of } from "./projection_chain.aipl";
 import { is_empty } from lists;
 
@@ -47,7 +46,7 @@ pub fn is_some_and_projection(self: Call) -> LintHit? {
     // A method with an argument, as the issue was found: the lambda says `cases` twice over.
     assert(lint_with_messages(
         "fn f(cases: str?, member: str) -> bool { cases.is_some_and(|c| c.contains(member)) }",
-        "is_some_and_projection",
+        OfCall(is_some_and_projection),
     )? == [
         `"is_some_and" with a lambda that only uses its argument once — write "cases$contains(member).is_true()"`,
     ]);
@@ -55,7 +54,7 @@ pub fn is_some_and_projection(self: Call) -> LintHit? {
     // A bare function, indexed receiver included.
     assert(lint_with_messages(
         "fn is_mangled_id(self: str) -> bool { true } fn f(parts: str[]) -> bool { parts[1].is_some_and(is_mangled_id) }",
-        "is_some_and_projection",
+        OfCall(is_some_and_projection),
     )? == [
         `"is_some_and" over the function "is_mangled_id" — write "parts[1]$is_mangled_id().is_true()"`,
     ]);
@@ -63,7 +62,7 @@ pub fn is_some_and_projection(self: Call) -> LintHit? {
     // An operator at the end of a chain is the named form of its builtin.
     assert(lint_with_messages(
         """fn f(x: str?) -> bool { x.is_some_and(|p| p.trim() == "self") }""",
-        "is_some_and_projection",
+        OfCall(is_some_and_projection),
     )? == [
         `"is_some_and" with a lambda that only uses its argument once — write "x$trim()$equal("self").is_true()"`,
     ]);
@@ -71,7 +70,7 @@ pub fn is_some_and_projection(self: Call) -> LintHit? {
     // Or the whole of the lambda: the parameter is the operator's left operand.
     assert(lint_with_messages(
         "fn f(x: char?) -> bool { x.is_some_and(|c| c == 'a') }",
-        "is_some_and_projection",
+        OfCall(is_some_and_projection),
     )? == [
         `"is_some_and" with a lambda that only uses its argument once — write "x$equal('a').is_true()"`,
     ]);
@@ -79,11 +78,11 @@ pub fn is_some_and_projection(self: Call) -> LintHit? {
     // Type arguments are kept, on a function name and on a step of a chain.
     assert(lint_with_messages(
         "variant V = A(i64) | B(i64) fn f(x: V?) -> bool { x.is_some_and(is_case::<A>) }",
-        "is_some_and_projection",
+        OfCall(is_some_and_projection),
     )? == [`"is_some_and" over the function "is_case" — write "x$is_case::<A>().is_true()"`]);
     assert(lint_with_messages(
         "variant V = A(i64) | B(i64) fn f(x: V?) -> bool { x.is_some_and(|v| v.is_case::<A>()) }",
-        "is_some_and_projection",
+        OfCall(is_some_and_projection),
     )? == [
         `"is_some_and" with a lambda that only uses its argument once — write "x$is_case::<A>().is_true()"`,
     ]);
@@ -93,31 +92,31 @@ pub fn is_some_and_projection(self: Call) -> LintHit? {
     assert(
         lint_with_messages(
             "fn f(x: str?) -> bool { x.is_some_and(|s| s.contains(s)) }",
-            "is_some_and_projection",
+            OfCall(is_some_and_projection),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(x: str?, y: str) -> bool { x.is_some_and(|s| y.contains(s)) }",
-            "is_some_and_projection",
+            OfCall(is_some_and_projection),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(x: str?) -> bool { x.is_some_and(|s: str| s.is_empty()) }",
-            "is_some_and_projection",
+            OfCall(is_some_and_projection),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(x: i64?) -> bool { x.is_some_and(|n| 1 == n) }",
-            "is_some_and_projection",
+            OfCall(is_some_and_projection),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(x: i64?) -> bool { x.is_some_and(|n| n == n.f()) }",
-            "is_some_and_projection",
+            OfCall(is_some_and_projection),
         )?.is_empty(),
     );
 
@@ -126,13 +125,13 @@ pub fn is_some_and_projection(self: Call) -> LintHit? {
     assert(
         lint_with_messages(
             "fn f(x: str?, ok: bool) -> bool { x.is_some_and(|s| s.is_empty() && ok) }",
-            "is_some_and_projection",
+            OfCall(is_some_and_projection),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(x: bool?) -> bool { x.is_some_and(|b| !b) }",
-            "is_some_and_projection",
+            OfCall(is_some_and_projection),
         )?.is_empty(),
     );
 
@@ -140,7 +139,7 @@ pub fn is_some_and_projection(self: Call) -> LintHit? {
     assert(
         lint_with_messages(
             "fn f(x: i64?, m: i64) -> bool { x.is_some_and(|n| n + 1 < m) }",
-            "is_some_and_projection",
+            OfCall(is_some_and_projection),
         )?.is_empty(),
     );
 
@@ -149,13 +148,13 @@ pub fn is_some_and_projection(self: Call) -> LintHit? {
     assert(
         lint_with_messages(
             "fn f(x: str?, test: (str) -> bool) -> bool { x.is_some_and(test) }",
-            "is_some_and_projection",
+            OfCall(is_some_and_projection),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(x: bool?) -> bool { x.is_some_and(|b| b) }",
-            "is_some_and_projection",
+            OfCall(is_some_and_projection),
         )?.is_empty(),
     );
 })

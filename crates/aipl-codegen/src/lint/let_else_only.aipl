@@ -23,8 +23,7 @@ import { as_case, equal as ==, logical_or as ||, not_equal as != } from builtins
 import { Only } from "../builtin_table.aipl";
 import { Expr, IfLet, MatchArm, None, Return, Seq, Unit } from "../expr.aipl";
 import { Array, Binder, Pat } from "../pat.aipl";
-import { lint_with_unfilled } from "./lint.aipl";
-import { LintHit, shown, unfilled } from "./lint_hit.aipl";
+import { LintHit, OfTailMatches, lint_with_unfilled, shown, unfilled } from "./lint_hit.aipl";
 import { receiver_text } from "./option_match.aipl";
 import { is_empty, only } from lists;
 
@@ -54,19 +53,19 @@ pub fn let_else_only(self: Expr) -> LintHit? {
     // The element taken out and named by the `let`, and the hit on the `return`.
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64? { let [x] = xs else { return none; }; some(x) }",
-        "let_else_only",
+        OfTailMatches(let_else_only),
     )?.shown() == [
         """this `else` only gives up with none — write "let x = xs.only()?;" and drop the block""",
     ]);
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64? { let [x] = xs else { return none; }; some(x) }",
-        "let_else_only",
+        OfTailMatches(let_else_only),
     )?$span == [53..57]);
 
     // A name that is not read asks only whether there is one element.
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64? { let [_] = xs else { return none; }; some(1) }",
-        "let_else_only",
+        OfTailMatches(let_else_only),
     )?.shown() == [
         """this `else` only gives up with none — write "xs.only()?;" and drop the block""",
     ]);
@@ -74,7 +73,7 @@ pub fn let_else_only(self: Expr) -> LintHit? {
     // A hand-written `if let` is the same tree.
     assert(lint_with_unfilled(
         "fn f(xs: i64[]) -> i64? { if (let [x] = xs) { some(x) } else { return none; } }",
-        "let_else_only",
+        OfTailMatches(let_else_only),
     )?.shown() == [
         """this `else` only gives up with none — write "let x = xs.only()?;" and drop the block""",
     ]);
@@ -82,13 +81,13 @@ pub fn let_else_only(self: Expr) -> LintHit? {
     // The value destructured is quoted as it was written, where a method can follow it.
     assert(lint_with_unfilled(
         "fn f(p: P) -> i64? { let [x] = p.xs else { return none; }; some(x) }",
-        "let_else_only",
+        OfTailMatches(let_else_only),
     )?.shown() == [
         """this `else` only gives up with none — write "let x = p.xs.only()?;" and drop the block""",
     ]);
     assert(lint_with_unfilled(
         "fn f(o: i64[]?) -> i64? { let [x] = o? else { return none; }; some(x) }",
-        "let_else_only",
+        OfTailMatches(let_else_only),
     )?.shown() == [
         """this `else` only gives up with none — write "let x = o?.only()?;" and drop the block""",
     ]);
@@ -98,14 +97,14 @@ pub fn let_else_only(self: Expr) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64 { let [x] = xs else { return 0; }; x }",
-            "let_else_only",
+            OfTailMatches(let_else_only),
         )?.is_empty(),
     );
     // The block does something before it returns.
     assert(
         lint_with_unfilled(
             """fn f(xs: i64[]) !prints -> i64? { let [x] = xs else { print("no"); return none; }; some(x) }""",
-            "let_else_only",
+            OfTailMatches(let_else_only),
         )?.is_empty(),
     );
 
@@ -114,25 +113,25 @@ pub fn let_else_only(self: Expr) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64? { let [a, b] = xs else { return none; }; some(a) }",
-            "let_else_only",
+            OfTailMatches(let_else_only),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64? { let [1] = xs else { return none; }; some(1) }",
-            "let_else_only",
+            OfTailMatches(let_else_only),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64? { let [a, ..] = xs else { return none; }; some(a) }",
-            "let_else_only",
+            OfTailMatches(let_else_only),
         )?.is_empty(),
     );
     assert(
         lint_with_unfilled(
             "fn f(o: i64?) -> i64? { let some(n) = o else { return none; }; some(n) }",
-            "let_else_only",
+            OfTailMatches(let_else_only),
         )?.is_empty(),
     );
 
@@ -141,7 +140,7 @@ pub fn let_else_only(self: Expr) -> LintHit? {
     assert(
         lint_with_unfilled(
             "fn f(xs: i64[]) -> i64? { let w = if (let [x] = xs) { x } else { return none; }; some(w) }",
-            "let_else_only",
+            OfTailMatches(let_else_only),
         )?.is_empty(),
     );
 })
