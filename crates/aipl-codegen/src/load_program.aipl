@@ -563,6 +563,32 @@ pub fn load_expanded_program(
     };
 })
 
+# A `..` spread that cannot be written out, in the file whose literal it is.
+struct SpreadFault { problem: SpreadProblem, path: str, source: str }
+
+# What stopped a desugaring that reads the whole program, before it is told as a problem in a file.
+variant ProgramFault =
+    | SpreadsRefused(SpreadFault[])
+    | KeywordsRefused(Refusal)
+    | GenericsRefused(GenericFault)
+    | SignaturesUnparsed
+
+# `self` as the problems it is, each in the file it belongs to.
+fn program_diagnosed_in(self: ProgramFault, files: LoadedFile[]) -> Diagnostic[] {
+    match (self) {
+        SpreadsRefused(faults) => faults.map(|SpreadFault { problem, path, source }| Diagnostic {
+            message: problem.message,
+            span: some(problem.span),
+            file: some(file_source(path, source)),
+        }),
+        KeywordsRefused(refusal) => [refusal.keyword_diagnosed_in(files)],
+        GenericsRefused(fault) => [fault.generic_diagnosed_in(files)],
+        SignaturesUnparsed => [
+            Diagnostic { message: "the builtin signatures do not parse", span: none, file: none },
+        ],
+    }
+}
+
 # What the desugarings that read the whole program make: its items, and where each call's keyword
 # arguments were made positional.
 struct ProgramDesugared { items: DeclaredItem[], keyword_uses: FunctionUse[] }
@@ -576,46 +602,36 @@ fn program_desugared(
     self: DeclaredItem[],
     files: LoadedFile[],
     signatures: str?,
-) -> ProgramDesugared!Diagnostic[] {
+) -> ProgramDesugared!ProgramFault {
     // A struct literal's `..` spread that `spreads_desugared` cannot write out is a problem in the
     // file whose literal it is.
     let structs = self.struct_table();
-    let problems = files
+    let spread_faults = files
         .map(
             |LoadedFile { rewritten, path, source }| rewritten
                 $spread_problems(structs)
                 .join()
-                .map(|SpreadProblem { message, span }| Diagnostic {
-                    message,
-                    span: some(span),
-                    file: some(file_source(path, source)),
-                }),
+                .map(|problem| SpreadFault { problem, path, source }),
         )
         .join();
-    if (problems.is_nonempty()) { return err(problems); };
+    if (spread_faults.is_nonempty()) { return err(SpreadsRefused(spread_faults)); };
     let desugared = self.filled_type_defaults()$separated_alternatives().spreads_desugared();
     // The keyword arguments of every call made positional, when the builtins' signatures are given.
     mut keyword_uses: FunctionUse[] = [];
     mut program_items = desugared;
     if (let some(text) = signatures) {
-        let declared = builtin_keyword_infos(text).map_err(|_| [
-            Diagnostic { message: "the builtin signatures do not parse", span: none, file: none },
-        ])?;
+        let declared = builtin_keyword_infos(text).map_err(|_| SignaturesUnparsed)?;
         let Expansion { items as expanded, uses } = desugared
             .keywords_expanded(declared)
-            .map_err(|refusal| [refusal.keyword_diagnosed_in(files)])?;
+            .map_err(KeywordsRefused)?;
 
         // A nested literal where a grid is expected becomes a call to `grid_from`; its arguments are
         // matched to the function's parameters by position, so it follows the expansion.
-        set program_items = expanded
-            .grid_literals_lowered()
-            .map_err(|refusal| [refusal.keyword_diagnosed_in(files)])?;
+        set program_items = expanded.grid_literals_lowered().map_err(KeywordsRefused)?;
         set keyword_uses = uses;
     };
     // Every generic struct or variant written as an annotation is its instance, a named type.
-    let lowered = program_items
-        .generics_lowered()
-        .map_err(|fault| [fault.generic_diagnosed_in(files)])?;
+    let lowered = program_items.generics_lowered().map_err(GenericsRefused)?;
     ok(ProgramDesugared { items: lowered.ctor_refs_lowered().tuples_lowered(), keyword_uses })
 }
 
@@ -635,10 +651,9 @@ fn loaded(
     let Expanded { items } = substituted
         .expand_refinements()
         .map_err(|fault| [fault.diagnosed_in(files)])?;
-    let ProgramDesugared { items as desugared, keyword_uses } = items.program_desugared(
-        files,
-        signatures,
-    )?;
+    let ProgramDesugared { items as desugared, keyword_uses } = items
+        .program_desugared(files, signatures)
+        .map_err(|fault| fault.program_diagnosed_in(files))?;
     ok(LoadedProgram {
         items: desugared,
         constant_uses,
