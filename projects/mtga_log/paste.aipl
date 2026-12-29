@@ -1,0 +1,413 @@
+# The finished matches written as the JSON the paste box of Log a Match reads: a list of match
+# objects, each of which opens as a draft there. Matches Arena made are online matches, and those
+# played by challenging a named player are playtests; what the log does not say (the format of some
+# events, the deck, the opponent's hand sizes, sideboarding) is left out for the draft to be filled
+# in.
+
+import {
+    Left,
+    equal as ==,
+    get,
+    greater_than as >,
+    int_parse,
+    is_some,
+    less_than as <,
+    less_than_or_equal as <=,
+    lines,
+    logical_and as &&,
+    logical_not as !,
+    logical_or as ||,
+    pad,
+    quoted,
+    split,
+    to_str,
+    value_or,
+    wrapping_add as +,
+} from builtins;
+import { Opening } from "./hands.aipl";
+import { Drew, Lost, Match, Outcome, Won } from "./matches.aipl";
+import { Array, Bool, Json, Member, Null, Number, Object, String } from json;
+import {
+    collect_some,
+    contains,
+    distinct,
+    drop_first,
+    filter,
+    find_if,
+    first,
+    is_empty,
+    is_nonempty,
+    join,
+    len,
+    map,
+    map_with_key,
+    push,
+    quoted_list,
+    repeat,
+} from lists;
+
+# What the logs do not say and the player may: the format the matches that name none were played in
+# and the deck they were played with. A deck brings its own format.
+pub struct Defaults { format: str?, deck: str? }
+
+# The most matches the paste box takes at once.
+let PASTE_LIMIT: u64 = 20;
+
+# The longest line the JSON is written on before it is broken across lines.
+let LINE_WIDTH: u64 = 100;
+
+# The pastes of the matches in `self` that have ended, in order: the JSON of each run of up to
+# `PASTE_LIMIT` of them, since the paste box takes no more at once. `names` are the cards' names by
+# `grpId`; with none, the hands are left out. An error says why nothing can be pasted: no match has
+# ended, or some do not name a format and none was given.
+pub fn pasted(self: Match[], names: #{u64: str}, Defaults { format, deck }) -> str[]!str {
+    let ended = self.filter(|each| each.result.is_some());
+    if (ended.is_empty()) { return err("no match in the logs has ended"); };
+    let unknown = ended.filter(|each| !deck.is_some() && !each.format_of(format, deck).is_some());
+    if (unknown.is_nonempty()) {
+        let events = unknown$event.collect_some().distinct();
+        let named = if (events.is_empty()) { "" } else { ` (event {events.quoted_list()})` };
+        return err(
+            `the format of {unknown.len()} of the matches{named} is not known: say it with --format NAME, or the deck they were played with with --deck NAME`,
+        );
+    };
+    let written = ended.map(|each| each.pasted_match(each.format_of(format, deck), deck, names));
+
+    // A loop and not a `map`: the strings `rendered` builds, mapped into an array, read back
+    // corrupted (CLAUDE_TODO.txt).
+    mut pastes: str[] = []; #[allow]
+    for (let batch : written.in_batches(PASTE_LIMIT)) {
+        set pastes.push(Array(batch).rendered(""));
+    }
+    ok(pastes)
+}.test({
+    let played = Match {
+        id: "m",
+        time: "1/2/2026 9:47:21 PM",
+        opponent: some("Bob"),
+        games: [Won, Lost],
+        result: some(Lost),
+        openings: [Opening { game: 1, cards: [1, 2], on_play: some(true) }],
+        event: some("Traditional_Ladder"),
+    };
+    let names: #{u64: str} = #{1: "Forest", 2: "Island"};
+    let said = Defaults { format: none, deck: none };
+    assert([played].pasted(names, said)? == [
+        """
+            [
+              {
+                "kind": "online",
+                "format": "Standard",
+                "opponent": "Bob",
+                "date": "2026-01-02",
+                "where": "arena",
+                "bestOf": 3,
+                "games": [
+                  {
+                    "result": "won",
+                    "first": "me",
+                    "myKept": 2,
+                    "hands": [
+                      {
+                        "kept": true,
+                        "cards": [{ "name": "Forest", "bottomed": false }, { "name": "Island", "bottomed": false }]
+                      }
+                    ]
+                  },
+                  { "result": "lost" }
+                ]
+              }
+            ]
+        """,
+    ]);
+
+    // A deck brings its own format, so the match names the deck and no format.
+    let with_deck = Defaults { format: none, deck: some("Elementals") };
+    let ended = Match { ..played, opponent: none, games: [], openings: [], event: none };
+    assert([ended].pasted(names, with_deck)? == [
+        """[{ "kind": "online", "deck": "Elementals", "date": "2026-01-02", "where": "arena", "games": [] }]""",
+    ]);
+
+    // An event that names no format takes the one given; one that names it keeps it.
+    let brawl = Match { ..ended, event: some("Play_Brawl") };
+    let pioneer = Defaults { format: some("Pioneer"), deck: none };
+    assert([brawl].pasted(names, pioneer)? == [
+        """[{ "kind": "online", "format": "Pioneer", "date": "2026-01-02", "where": "arena", "games": [] }]""",
+    ]);
+    assert([played].pasted(names, pioneer)?.first()?.contains(`"format": "Standard"`));
+
+    // A challenge is a playtest, which has no site to have been played on or number of games, and
+    // an online match of one game is best of one.
+    let challenge = [Match { ..played, event: some("DirectGame") }].pasted(names, pioneer)?;
+    assert(challenge.first()?.contains(`"kind": "playtest"`));
+    assert(challenge.first()?.contains(`"format": "Pioneer"`));
+    assert(!challenge.first()?.contains("where"));
+    assert(!challenge.first()?.contains("bestOf"));
+    assert(
+        [Match { ..played, games: [Won] }].pasted(names, said)?.first()?.contains(`"bestOf": 1`),
+    );
+    assert([played].pasted(names, said)?.first()?.contains(`"bestOf": 3`));
+
+    // With no card names the hands are left out, and a hand the paste cannot hold has no size.
+    assert(![played].pasted(#{}, said)?.first()?.contains("hands"));
+    let odd = Match { ..played, openings: [Opening { game: 1, cards: [], on_play: none }] };
+    assert(![odd].pasted(names, said)?.first()?.contains("myKept"));
+
+    // A match that has not ended is not pasted, and without one that has there is nothing to paste.
+    let going = Match { ..played, games: [], result: none };
+    assert([played, going].pasted(names, said)?.len() == 1);
+    assert([going].pasted(names, said) == err("no match in the logs has ended"));
+
+    // A match whose format cannot be told is an error that names its event, until one is given.
+    assert([ended].pasted(names, said) == err(
+        "the format of 1 of the matches is not known: say it with --format NAME, or the deck they were played with with --deck NAME",
+    ));
+    assert([brawl].pasted(names, said) == err(
+        `the format of 1 of the matches (event "Play_Brawl") is not known: say it with --format NAME, or the deck they were played with with --deck NAME`,
+    ));
+
+    // The paste box takes 20 matches at a time.
+    let many = [played].repeat(21).pasted(names, said)?;
+    assert(many.len() == 2);
+})
+
+# The match `self` as a paste, with the `format` it was played in (none when `deck` says it) and
+# the `deck` it was played with.
+fn pasted_match(
+    self: Match { time, opponent, games, openings, event },
+    format: str?,
+    deck: str?,
+    names: #{u64: str},
+) -> Json {
+    let online = event.kind_of() == "online";
+    Object(
+        [
+            text_member("kind", some(event.kind_of())),
+            text_member("deck", deck),
+            text_member("format", format),
+            text_member("opponent", opponent),
+            text_member("date", time.iso_date()),
+            text_member("where", if (online) { some("arena") } else { none }),
+            number_member("bestOf", if (online) { games.best_of() } else { none }),
+            member_of(
+                "games",
+                some(Array(games.map_with_key(
+                    |at, outcome| {
+                        outcome.pasted_game(
+                            openings.find_if(|opening| opening.game == at + 1),
+                            names,
+                        )
+                    },
+                ))),
+            ),
+        ].collect_some(),
+    )
+}
+
+# The game that ended as `self` and was played with the hand `opening`, if the log holds it.
+fn pasted_game(self: Outcome, opening: Opening?, names: #{u64: str}) -> Json {
+    Object(
+        [
+            text_member("result", some(self.word())),
+            text_member("first", opening.side()),
+            number_member("myKept", opening.kept()),
+            member_of("hands", opening.hand(names)),
+        ].collect_some(),
+    )
+}
+
+# The hand `self` kept as the paste writes a hand, by the names in `names`; none when there are no
+# names, or no hand. A card the names do not hold is its number.
+fn hand(self: Opening?, names: #{u64: str}) -> Json? {
+    let Opening { cards } = self?;
+    if (names.is_empty()) { return none; };
+    some(Array([
+        Object([
+            Member { key: "kept", value: Bool(true) },
+            Member {
+                key: "cards",
+                value: Array(cards.map(|card| {
+                    Object([
+                        Member { key: "name", value: String(names.get(card).value_or(`#{card}`)) },
+                        Member { key: "bottomed", value: Bool(false) },
+                    ])
+                })),
+            },
+        ]),
+    ]))
+}
+
+# Who was on the play in the game of the hand `self`: "me" or "them".
+fn side(self: Opening?) -> str? {
+    let on_play = self?.on_play?;
+    some(if (on_play) { "me" } else { "them" })
+}
+
+# How many cards the hand `self` kept, if that is a hand the paste can hold.
+fn kept(self: Opening?) -> str? {
+    let size = self?.cards.len();
+    if (size < 1 || size > 7) { return none; };
+    some(size.to_str())
+}
+
+# How a game ended, as the paste says it.
+fn word(self: Outcome) -> str {
+    match (self) {
+        Won => "won",
+        Lost => "lost",
+        Drew => "draw",
+    }
+}
+
+# The format the match `self` was played in: the one its event names, else `format`, and none when
+# `deck` is given, since the deck brings the format.
+fn format_of(self: Match, format: str?, deck: str?) -> str? {
+    if (deck.is_some()) { return none; };
+    [self.event.format_named(), format].collect_some().first()
+}
+
+# The format the Arena event `self` is for, when it is one the paste takes.
+fn format_named(self: str?) -> str? {
+    match (self) {
+        some("Ladder") | some("Traditional_Ladder") => some("Standard"),
+        some("Explorer_Ladder") | some("Traditional_Explorer_Ladder") => some("Pioneer"),
+        _ => none,
+    }
+}.test({
+    assert(some("Ladder").format_named()? == "Standard");
+    assert(some("Traditional_Ladder").format_named()? == "Standard");
+    assert(some("Explorer_Ladder").format_named()? == "Pioneer");
+    assert(some("Traditional_Explorer_Ladder").format_named()? == "Pioneer");
+    // An event of another kind, or none, names no format the paste takes.
+    assert(some("Play_Brawl").format_named() == none);
+    assert(none.format_named() == none);
+})
+
+# What kind of match the one played in the Arena event `self` is: a challenge to a named player is
+# a playtest, and any other event an online match.
+fn kind_of(self: str?) -> str {
+    match (self) {
+        some("DirectGame") => "playtest",
+        _ => "online",
+    }
+}.test({
+    assert(some("DirectGame").kind_of() == "playtest");
+    assert(some("Traditional_Ladder").kind_of() == "online");
+    assert(none.kind_of() == "online");
+})
+
+# The number of games a match that went as `self` is played to: a match of one game was best of one,
+# and a longer one best of three, which is not over before the second game. None before a game.
+fn best_of(self: Outcome[]) -> str? {
+    if (self.is_empty()) { return none; };
+    some(if (self.len() == 1) { "1" } else { "3" })
+}.test({
+    assert([Won].best_of()? == "1");
+    assert([Won, Lost].best_of()? == "3");
+    assert([Won, Lost, Won].best_of()? == "3");
+    assert([Won].drop_first().best_of() == none);
+})
+
+# The day the log time `self` (`1/2/2026 9:47:21 PM`, month first) is in, as `2026-01-02`; none for
+# a time written another way.
+fn iso_date(self: str) -> str? {
+    let date = self.split(" ")[0]?.split("/");
+    let year = date[2]?.int_parse()?;
+    let month = date[0]?.int_parse()?;
+    let day = date[1]?.int_parse()?;
+    if (year < 1000 || year > 9999 || month < 1 || month > 12 || day < 1 || day > 31) {
+        return none;
+    };
+    some(
+        `{year}-{month.to_str().pad(2, with='0', dir=Left)}-{day.to_str().pad(2, with='0', dir=Left)}`,
+    )
+}.test({
+    assert("1/2/2026 9:47:21 PM".iso_date()? == "2026-01-02");
+    assert("12/27/2026 7:33:57 AM".iso_date()? == "2026-12-27");
+    // A time written day first, or not at all, is not a date the paste can take.
+    assert("27/12/2026 7:33:57 AM".iso_date() == none);
+    assert("later".iso_date() == none);
+})
+
+# The member `key` holding the text `value`, if there is one.
+fn text_member(key: str, value: str?) -> Member? { some(Member { key, value: String(value?) }) }
+
+# The member `key` holding the number written `value`, if there is one.
+fn number_member(key: str, value: str?) -> Member? { some(Member { key, value: Number(value?) }) }
+
+# The member `key` holding `value`, if there is one.
+fn member_of(key: str, value: Json?) -> Member? { some(Member { key, value: value? }) }
+
+# `self` as the runs of up to `size` of its elements, in order.
+fn in_batches<T: any>(self: T[], size: u64) -> T[][] {
+    mut batches: T[][] = [];
+    mut current: T[] = [];
+    for (let item : self) {
+        if (current.len() == size) {
+            set batches.push(current);
+            set current = [];
+        };
+        set current.push(item);
+    }
+    if (current.is_nonempty()) { set batches.push(current); };
+    batches
+}.test({
+    assert([1, 2, 3, 4, 5].in_batches(2) == [[1, 2], [3, 4], [5]]);
+    assert([1, 2].in_batches(2) == [[1, 2]]);
+    assert([1].drop_first().in_batches(2).is_empty());
+})
+
+# `self` as JSON text, on one line when it fits and otherwise with each element or member on a
+# line of its own, `indent` in from the left.
+fn rendered(self: Json, indent: str) -> str {
+    let line = self.one_line();
+    if (indent.len() + line.len() <= LINE_WIDTH) { return line; };
+    let inner = `{indent}  `;
+    match (self) {
+        Array(items) => `[\n{items.map(|item| `{inner}{item.rendered(inner)}`).join(sep=",\n")}\n{indent}]`,
+        Object(members) => `\{\n{members.map(|Member { key, value }| `{inner}{key.quoted_json()}: {value.rendered(inner)}`).join(sep=",\n")}\n{indent}\}`,
+        Null | Bool(..) | Number(..) | String(..) => line,
+    }
+}
+
+# `self` as JSON text on one line.
+fn one_line(self: Json) -> str {
+    match (self) {
+        Null => "null",
+        Bool(on) => if (on) { "true" } else { "false" },
+        Number(written) => written,
+        String(text) => text.quoted_json(),
+        Array(items) => if (items.is_empty()) {
+            "[]"
+        } else {
+            `[{items$one_line().join(sep=", ")}]`
+        },
+        Object(members) => if (members.is_empty()) {
+            "{}"
+        } else {
+            `\{ {members.map(|Member { key, value }| `{key.quoted_json()}: {value.one_line()}`).join(sep=", ")} \}`
+        },
+    }
+}
+
+# `self` as a JSON string. The backslash, the quote and the line breaks and tab are escaped; any
+# other control character (a name has none) is written as it is.
+fn quoted_json(self: str) -> str {
+    self
+        .split("""\""")
+        .join(sep="""\\""")
+        .split(`"`)
+        .join(sep=`\\"`)
+        .lines()
+        .join(sep="""\n""")
+        .split("\r")
+        .join(sep="""\r""")
+        .split("\t")
+        .join(sep="""\t""")
+        .quoted()
+}.test({
+    assert("Bob".quoted_json() == `"Bob"`);
+    assert("""a"b\c""".quoted_json() == `"a\\"b\\\\c"`);
+    assert("one\ntwo\tthree".quoted_json() == `"one\\ntwo\\tthree"`);
+    assert("".quoted_json() == `""`);
+})

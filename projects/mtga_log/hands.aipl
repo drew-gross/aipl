@@ -6,6 +6,7 @@
 # id, so the instance ids seen so far say which card each id in the hand zone is.
 
 import {
+    equal,
     equal as ==,
     get,
     insert_key,
@@ -21,8 +22,9 @@ import {
 import { Json, elements, field, parse, text, unsigned } from json;
 import { collect_some, contains, find_if, first, join, last, map, map_with_key, zip } from lists;
 
-# The hand a game was kept with: the `grpId`s of its cards, for the game of that number.
-pub struct Opening { game: u64, cards: u64[] }
+# The hand a game was kept with: the `grpId`s of its cards, for the game of that number, and
+# whether the player was on the play, once the state that settles the hand says whose turn it is.
+pub struct Opening { game: u64, cards: u64[], on_play: bool? = none }
 
 # A game whose hand is not settled yet: the instance ids in the hand zone, and the `grpId` of every
 # instance id seen so far.
@@ -32,8 +34,15 @@ pub struct Dealing { game: u64, hand: u64[], cards: #{u64: u64} }
 pub struct Followed { dealing: Dealing?, opening: Opening? }
 
 # What one game state message says: whose view it is, the game it starts, the cards it names, the
-# hand zone of that view if it lists one, and the turn.
-struct State { seat: u64, started: u64?, named: (u64, u64)[], hand: u64[]?, turn: u64? }
+# hand zone of that view if it lists one, the turn, and the seat whose turn it is.
+struct State {
+    seat: u64,
+    started: u64?,
+    named: (u64, u64)[],
+    hand: u64[]?,
+    turn: u64?,
+    active: u64?,
+}
 
 let GAME_START: str = `"stage": "GameStage_Start"`;
 
@@ -60,6 +69,12 @@ pub fn followed(self: str, dealing: Dealing?) -> Followed {
     let settled = gre([state_message(1, turn_one(1, [101, 103]))]).followed(drawn.dealing);
     assert(settled.opening? == Opening { game: 1, cards: [11, 13] });
     assert(settled.dealing == none);
+
+    // The seat whose turn it is on turn 1 is on the play; the other seat is not.
+    let played = gre([state_message(1, turn_one_of(1, [101, 103], 1))]).followed(drawn.dealing);
+    assert(played.opening? == Opening { game: 1, cards: [11, 13], on_play: some(true) });
+    let drawing = gre([state_message(1, turn_one_of(1, [101, 103], 2))]).followed(drawn.dealing);
+    assert(drawing.opening? == Opening { game: 1, cards: [11, 13], on_play: some(false) });
 
     // The states that follow the settling one in the same event do not unsettle the hand.
     let trailing = gre([
@@ -106,6 +121,7 @@ fn state(self: Json) -> State? {
         named: state.objects().value_or([])$card().collect_some(),
         hand: state.hand_zone(seat),
         turn: state.turn_number(),
+        active: state.active_player(),
     })
 }
 
@@ -114,6 +130,9 @@ fn objects(self: Json) -> Json[]? { self.field("gameObjects")?.elements() }
 
 # The number of the turn the state `self` is in, once the game is.
 fn turn_number(self: Json) -> u64? { self.field("turnInfo")?.field("turnNumber")?.unsigned() }
+
+# The seat whose turn the state `self` is in, once the game is.
+fn active_player(self: Json) -> u64? { self.field("turnInfo")?.field("activePlayer")?.unsigned() }
 
 # The number of the game the state `self` starts, if it is the full state of a game's start.
 fn starts_game(self: Json) -> u64? {
@@ -141,11 +160,12 @@ fn hand_owner(self: Json) -> u64? {
     self.field("ownerSeatId")?.unsigned()
 }
 
-# The game after the state `self`, with the hand it settled if this is the first state of turn 1.
-# A hand an earlier state of the same event settled is kept, since the states that follow it in the
-# event do not unsettle it.
+# The game after the state `self`, with the hand it settled if this is the first state of turn 1,
+# and whether the seat the state is for is the one whose turn that is (on the play). A hand an
+# earlier state of the same event settled is kept, since the states that follow it in the event do
+# not unsettle it.
 fn advanced(
-    self: State { started, named, hand, turn },
+    self: State { seat, started, named, hand, turn, active },
     Followed { dealing, opening as settled },
 ) -> Followed {
     let current = if (let some(game) = started) {
@@ -167,6 +187,7 @@ fn advanced(
             opening: some(Opening {
                 game,
                 cards: kept.map(|instance| known.get(instance)).collect_some(),
+                on_play: active$equal(seat),
             }),
         };
     };
@@ -204,6 +225,11 @@ fn dealt(seat: u64, ids: u64[], grps: u64[]) -> str {
 # The first state of turn 1, with the hand zone of `seat` holding the instance ids `ids`.
 fn turn_one(seat: u64, ids: u64[]) -> str {
     `"type": "GameStateType_Diff", "turnInfo": \{ "turnNumber": 1 \}, "zones": [ {hand_zone_of(seat, ids)} ]`
+}
+
+# The first state of turn 1, as `turn_one` has it, in the turn of the seat `active`.
+fn turn_one_of(seat: u64, ids: u64[], active: u64) -> str {
+    `"type": "GameStateType_Diff", "turnInfo": \{ "turnNumber": 1, "activePlayer": {active} \}, "zones": [ {hand_zone_of(seat, ids)} ]`
 }
 
 fn hand_zone_of(seat: u64, ids: u64[]) -> str {

@@ -56,6 +56,8 @@ pub fn all_matches(self: str[]) -> Match[] {
     };
     assert([start, end].combined()? == end);
     assert([end, start].combined()? == end);
+    // The event any copy names is the match's, even when the first copy does not.
+    assert([start, Match { ..start, event: some("Ladder") }].combined()?.event? == "Ladder");
     assert([].combined() == none);
     assert(all_matches([]).is_empty());
     assert(all_matches(["", ""]).is_empty());
@@ -83,7 +85,7 @@ fn sooner(self: Match, other: Match) -> bool {
 })
 
 # The one match that `self`, copies of the same match, add up to: the earliest time, the first
-# opponent and result any of them names, the games of one that has any and the most hands.
+# opponent, event and result any of them names, the games of one that has any and the most hands.
 pub fn combined(self: Match[]) -> Match? {
     let first = self.first()?;
     some(Match {
@@ -92,6 +94,7 @@ pub fn combined(self: Match[]) -> Match? {
         games: self$games.find_if(is_nonempty).value_or([]),
         result: self$result.collect_some().first(),
         openings: self$openings.sort_by(|a, b| a.len() > b.len()).first().value_or([]),
+        event: self$event.collect_some().first(),
     })
 }
 
