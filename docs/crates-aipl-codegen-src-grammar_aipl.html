@@ -909,7 +909,7 @@
             <a class="anchor" href="#item-shim_head">shim_head</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn shim_head(src: str, __spat$83675: Parts, sp: Span) -&#62; ShimHead!ParseError</code></pre>
+          <pre class="signature"><code>fn shim_head(src: str, __spat$83697: Parts, sp: Span) -&#62; ShimHead!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -1045,14 +1045,14 @@ shim random seeded_with_clock() { body }
 
 
 
-        <section class="item" id="item-template_slots">
+        <section class="item" id="item-template_texts">
           <h3>
-            <a class="anchor" href="#item-template_slots">template_slots</a>
+            <a class="anchor" href="#item-template_texts">template_texts</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn template_slots(toks: str[]) -&#62; str[]</code></pre>
+          <pre class="signature"><code>fn template_texts(self: Slot[], src: str) -&#62; str[]</code></pre>
 
-          <div class="doc"><p>A template's text slots, as written: one per gap, with an empty string where the source had no text there at all. A template alternates text and interpolation and begins and ends with text, so there is always one more slot than interpolation — which is the shape <code>template_chain</code> folds.</p><p><code>toks</code> is every token this production matched: the two delimiters at the ends, and between them the text runs and the braces (the interpolated expressions are children, not tokens, so a <code>{</code> is always followed by its <code>}</code>).</p><p>An opening brace is told from text by its spelling — an unescaped <code>{</code> always lexes as a brace, and a literal one is written <code>\{</code>, two characters long. A <em>closing</em> brace is not: <code>}</code> needs no escape in template text, so a text run holding exactly <code>}</code> reads the same as the token. It is found by pairing instead — the token after a <code>{</code> is its <code>}</code> — which is what <code>`\{{x}}`</code> needs to keep its trailing <code>}</code> as text.</p></div>
+          <div class="doc"><p>A template's text segments, as written: one per gap, with an empty string where the source had no text there at all. A template alternates text and interpolation and begins and ends with text, so there is always one more segment than interpolation — which is the shape <code>template_chain</code> folds.</p><p>The rule is the opening delimiter, a text run that may be left out, then for each interpolation a <code>{</code>, the expression, a <code>}</code> and a text run that may be left out, and the closing delimiter. A text run left out is an <code>Unfilled</code> position, so the segments are every fourth position from the second, and nothing has to tell a text run from a brace by its spelling: a <code>}</code> needs no escape in template text, so a run holding exactly <code>}</code> reads the same as the token.</p></div>
 
 
 
@@ -1269,7 +1269,7 @@ shim random seeded_with_clock() { body }
           </h3>
           <pre class="signature"><code>fn lower_capture(src: str, node: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
 
-          <div class="doc"><p><code>capture</code> — <code>mut name</code> or <code>mut name = init</code>: the name is the second token, and the initializer, if there is one, the only child.</p></div>
+          <div class="doc"><p><code>capture</code> — <code>mut name</code> or <code>mut name = init</code>, the initializer being a position that may be left unfilled.</p></div>
 
 
 
@@ -1658,7 +1658,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-is_plain_index">is_plain_index</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn is_plain_index(__spat$128157: Expr) -&#62; bool</code></pre>
+          <pre class="signature"><code>fn is_plain_index(__spat$127840: Expr) -&#62; bool</code></pre>
 
           <div class="doc"><p>Whether <code>e</code> is cheap and pure enough to read more than once.</p></div>
 
@@ -3127,7 +3127,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-doc_lines_between">doc_lines_between</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$196776: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
+          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$196459: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
 
           <div class="doc"><p>The <code># ..</code> lines among <code>node</code>'s own tokens that start in <code>lo..hi</code>.</p></div>
 
@@ -3138,7 +3138,7 @@ if (let some(..) = target[__iset$N]) {
 
             </li>
 
-            <li><code>__spat$196776: Parts</code>
+            <li><code>__spat$196459: Parts</code>
 
             </li>
 
@@ -3998,7 +3998,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-lower_base_ty">lower_base_ty</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lower_base_ty(src: str, __spat$324757: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
+          <pre class="signature"><code>fn lower_base_ty(src: str, __spat$324829: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
 
           <div class="doc"><p><code>base_ty</code> — a core and its <code>?</code>/<code>[]</code> suffix run, applied in source order, so <code>i64?[]</code> is an array of optionals and <code>i64[]?</code> an optional array. The suffixes are literals inside a <code>Many</code> and so are this node's own tokens; <code>[</code> contributes nothing and <code>]</code> is what closes an array suffix.</p></div>
 
