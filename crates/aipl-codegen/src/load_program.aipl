@@ -63,6 +63,7 @@ import {
 import { Expanded, RefinementFault, expand_refinements } from "./refinements.aipl";
 import { separated_alternatives } from "./separate_alternatives.aipl";
 import { SpreadProblem, spread_problems, spreads_desugared, struct_table } from "./spreads.aipl";
+import { tuples_lowered } from "./tuple_structs.aipl";
 import {
     collect_arms,
     collect_some,
@@ -619,7 +620,7 @@ fn loaded(
         .generics_lowered()
         .map_err(|fault| [fault.generic_diagnosed_in(files)])?;
     ok(LoadedProgram {
-        items: lowered.ctor_refs_lowered(),
+        items: lowered.ctor_refs_lowered().tuples_lowered(),
         constant_uses,
         sources: files.program_sources(constant_uses, keyword_uses),
         root_index: files.find_if(|file| file.is_root)$index.value_or(0),

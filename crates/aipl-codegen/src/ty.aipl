@@ -1,10 +1,10 @@
 # `aipl_syntax::ast::Type` as AIPL declares it. One of the files the AST is
 # declared across; see `ast.aipl`.
 
-import { equal as == } from builtins;
+import { equal as ==, logical_not as ! } from builtins;
 import { display } from "./display_name.aipl";
 import { I64, Prim, Str, prim_name } from "./prim.aipl";
-import { join, map } from lists;
+import { any, is_empty, join, map } from lists;
 import { has } from sets;
 
 # `aipl_syntax::ast::Type`, less the four checker sentinels (see the header).
@@ -171,4 +171,76 @@ pub fn promoted(self: SuperType, vars: #{str}) -> ResolvedType {
     assert(Generic("Box", [Named("T")]).promoted(vars) == Generic("Box", [TypeVar("T")]));
     let none_declared: #{str} = #{};
     assert(Named("T").promoted(none_declared) == Declared("T"));
+})
+
+# What each of a type's direct parts is, in order.
+pub fn children(self: SuperType) -> SuperType[] {
+    match (self) {
+        Unit | Primitive(..) | Named(..) | TypeVar(..) | Any | Declared(..) => [],
+        Case(inner) | Optional(inner) | Array(inner) | Set(inner, _) | Without(inner, _) => [inner],
+        Dict(first, second) | Result(first, second) => [first, second],
+        Fn(parameters, returned, ..) => [..parameters, returned],
+        Tuple(elements) | Generic(_, elements) => elements,
+    }
+}.test({
+    assert(Primitive(I64).children().is_empty());
+    assert(Array(Primitive(I64)).children() == [Primitive(I64)]);
+    assert(Dict(Primitive(Str), Declared("P")).children() == [Primitive(Str), Declared("P")]);
+    assert(Fn([Primitive(I64), Unit], Primitive(Str), []).children() == [
+        Primitive(I64),
+        Unit,
+        Primitive(Str),
+    ]);
+    assert(Tuple([Unit, Any]).children() == [Unit, Any]);
+    assert(Generic("Box", [Unit]).children() == [Unit]);
+})
+
+# `self` with `f` applied to each of its direct parts.
+pub fn mapped_children(self: SuperType, f: (SuperType) -> SuperType) -> SuperType {
+    match (self) {
+        Unit | Primitive(..) | Named(..) | TypeVar(..) | Any | Declared(..) => self,
+        Case(inner) => Case(f(inner)),
+        Optional(inner) => Optional(f(inner)),
+        Array(inner) => Array(f(inner)),
+        Set(inner, order) => Set(f(inner), order),
+        Without(inner, excluded) => Without(f(inner), excluded),
+        Dict(key, value) => Dict(f(key), f(value)),
+        Result(ok, error) => Result(f(ok), f(error)),
+        Fn(parameters, returned, effects, mutating) => Fn(
+            parameters.map(f),
+            f(returned),
+            effects,
+            mutating=mutating,
+        ),
+        Tuple(elements) => Tuple(elements.map(f)),
+        Generic(base, arguments) => Generic(base, arguments.map(f)),
+    }
+}.test({
+    assert(Primitive(I64).mapped_children(Array) == Primitive(I64));
+    assert(Optional(Unit).mapped_children(Array) == Optional(Array(Unit)));
+    assert(Set(Unit, Desc).mapped_children(Array) == Set(Array(Unit), Desc));
+    assert(Dict(Unit, Any).mapped_children(Array) == Dict(Array(Unit), Array(Any)));
+    assert(Fn([Unit], Any, ["prints"], mutating=true).mapped_children(Array) == Fn(
+        [Array(Unit)],
+        Array(Any),
+        ["prints"],
+        mutating=true,
+    ));
+    assert(Tuple([Unit, Any]).mapped_children(Array) == Tuple([Array(Unit), Array(Any)]));
+    assert(Generic("Box", [Unit]).mapped_children(Array) == Generic("Box", [Array(Unit)]));
+})
+
+# Whether `self` has a type variable anywhere inside.
+pub fn has_type_variable(self: SuperType) -> bool {
+    match (self) {
+        TypeVar(..) => true,
+        _ => self.children()$has_type_variable().any(),
+    }
+}.test({
+    assert(TypeVar("T").has_type_variable());
+    assert(Dict(Unit, Array(TypeVar("T"))).has_type_variable());
+    assert(Fn([Unit], TypeVar("T"), []).has_type_variable());
+    assert(Generic("Box", [Tuple([Unit, TypeVar("T")])]).has_type_variable());
+    assert(!Generic("Box", [Tuple([Unit, Declared("P")])]).has_type_variable());
+    assert(!Primitive(I64).has_type_variable());
 })

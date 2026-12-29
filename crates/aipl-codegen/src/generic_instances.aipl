@@ -62,23 +62,18 @@ import {
 } from "./item.aipl";
 import { Bool, Char, I16, I32, I64, I8, Prim, Str, U16, U32, U64, U8 } from "./prim.aipl";
 import {
-    Any,
     Array,
     Case,
     Declared,
-    Dict,
-    Fn,
     Generic,
     Named,
-    Optional,
     Primitive,
-    Result,
     Set,
     SuperType,
-    Tuple,
     TypeVar,
-    Unit,
     Without,
+    children,
+    mapped_children,
     type_text,
 } from "./ty.aipl";
 import {
@@ -112,39 +107,6 @@ struct Application { base: str, arguments: SuperType[] }
 
 # An application some declaration needs an instance of.
 struct Request { application: Application, owner: str, span: Span }
-
-# What each of a type's direct parts is, in order.
-fn children(self: SuperType) -> SuperType[] {
-    match (self) {
-        Unit | Primitive(..) | Named(..) | TypeVar(..) | Any | Declared(..) => [],
-        Case(inner) | Optional(inner) | Array(inner) | Set(inner, _) | Without(inner, _) => [inner],
-        Dict(first, second) | Result(first, second) => [first, second],
-        Fn(parameters, returned, ..) => [..parameters, returned],
-        Tuple(elements) | Generic(_, elements) => elements,
-    }
-}
-
-# `self` with `f` applied to each of its direct parts.
-fn mapped_children(self: SuperType, f: (SuperType) -> SuperType) -> SuperType {
-    match (self) {
-        Unit | Primitive(..) | Named(..) | TypeVar(..) | Any | Declared(..) => self,
-        Case(inner) => Case(f(inner)),
-        Optional(inner) => Optional(f(inner)),
-        Array(inner) => Array(f(inner)),
-        Set(inner, order) => Set(f(inner), order),
-        Without(inner, excluded) => Without(f(inner), excluded),
-        Dict(key, value) => Dict(f(key), f(value)),
-        Result(ok, error) => Result(f(ok), f(error)),
-        Fn(parameters, returned, effects, mutating) => Fn(
-            parameters.map(f),
-            f(returned),
-            effects,
-            mutating=mutating,
-        ),
-        Tuple(elements) => Tuple(elements.map(f)),
-        Generic(base, arguments) => Generic(base, arguments.map(f)),
-    }
-}
 
 # Whether `self` mentions any of the type variables `vars`.
 fn mentions(self: SuperType, vars: #{str}) -> bool {

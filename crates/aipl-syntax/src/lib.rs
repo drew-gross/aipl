@@ -1459,7 +1459,7 @@ pub mod ast {
         /// `(A, B, C)` — a tuple of 2+ types, stored inline like a struct,
         /// addressed by pointer (sret). Lowered to a synthetic named struct
         /// `__tuple$A$B$C` before type-checking, so only the parser and the
-        /// `lower_tuples` pre-pass ever see this variant.
+        /// loader's `tuples_lowered` pass (`tuple_structs.aipl`) ever see this variant.
         Tuple(Vec<Type>),
         /// `Foo<A, B>` — a use of a generic struct/variant with concrete type
         /// arguments. Lowered to a synthetic monomorphic named type

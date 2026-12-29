@@ -82,6 +82,21 @@
 
 
 
+        <section class="item" id="item-written_types">
+          <h3>
+            <a class="anchor" href="#item-written_types">written_types</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn written_types(self: DeclaredItem[]) -&#62; SuperType[]</code></pre>
+
+          <div class="doc"><p>Every type <code>self</code> writes or records: the signatures, fields and payload slots of each item first, then the annotations inside the bodies, in the order <code>map_types</code> visits them.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-map_types">
           <h3>
             <a class="anchor" href="#item-map_types">map_types</a>
@@ -92,7 +107,7 @@
     f: (SuperType) -&#62; SuperType,
 ) -&#62; DeclaredItem</code></pre>
 
-          <div class="doc"><p><code>self</code> with <code>f</code> applied to every type it writes, in the order <code>types</code> reads them.</p></div>
+          <div class="doc"><p><code>self</code> with <code>f</code> applied to every type it writes, in the order <code>written_types</code> reads them.</p></div>
 
 
 
@@ -326,21 +341,6 @@
           <pre class="signature"><code>fn peeled(self: SuperType) -&#62; Peeled</code></pre>
 
           <div class="doc"><p><code>self</code> as the type it refines and what it leaves out of it.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-types">
-          <h3>
-            <a class="anchor" href="#item-types">types</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn types(self: DeclaredItem[]) -&#62; SuperType[]</code></pre>
-
-          <div class="doc"><p>Every type <code>self</code> writes or records: the signatures, fields and payload slots of each item first, then the annotations inside the bodies, in the order <code>map_types</code> visits them.</p></div>
 
 
 

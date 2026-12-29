@@ -248,6 +248,54 @@
         </section>
 
 
+
+        <section class="item" id="item-children">
+          <h3>
+            <a class="anchor" href="#item-children">children</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn children(self: SuperType) -&#62; SuperType[]</code></pre>
+
+          <div class="doc"><p>What each of a type's direct parts is, in order.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-mapped_children">
+          <h3>
+            <a class="anchor" href="#item-mapped_children">mapped_children</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn mapped_children(
+    self: SuperType,
+    f: (SuperType) -&#62; SuperType,
+) -&#62; SuperType</code></pre>
+
+          <div class="doc"><p><code>self</code> with <code>f</code> applied to each of its direct parts.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-has_type_variable">
+          <h3>
+            <a class="anchor" href="#item-has_type_variable">has_type_variable</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn has_type_variable(self: SuperType) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> has a type variable anywhere inside.</p></div>
+
+
+
+        </section>
+
+
       </section>
 
 

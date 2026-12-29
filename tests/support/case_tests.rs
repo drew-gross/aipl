@@ -1248,6 +1248,7 @@ case_tests! {
     crates_aipl_codegen_src_trim_end_while = "crates/aipl-codegen/src/trim_end_while",
     crates_aipl_codegen_src_trim_prefix = "crates/aipl-codegen/src/trim_prefix",
     crates_aipl_codegen_src_trim_suffix = "crates/aipl-codegen/src/trim_suffix",
+    crates_aipl_codegen_src_tuple_structs = "crates/aipl-codegen/src/tuple_structs",
     crates_aipl_codegen_src_ty = "crates/aipl-codegen/src/ty",
     crates_aipl_codegen_src_walker = "crates/aipl-codegen/src/walker",
     crates_aipl_codegen_src_without_continues = "crates/aipl-codegen/src/without_continues",

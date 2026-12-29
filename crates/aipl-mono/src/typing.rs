@@ -534,7 +534,7 @@ impl TypeValidator<'_> {
                 }
                 self.check_ty(ret, type_params, ctx)
             }
-            // Tuple types are lowered to Named by lower_tuples before check
+            // Tuple types are lowered to Named by the loader before check
             // runs, but handle them permissively in case one arrives.
             Type::Tuple(elems) => {
                 for e in elems {

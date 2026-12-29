@@ -2192,6 +2192,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./display_name.aipl",
     "./instance_names.aipl",
     "./generic_instances.aipl",
+    "./tuple_structs.aipl",
     "./params.aipl",
     "./position.aipl",
     "./keyword_info.aipl",
@@ -3524,29 +3525,14 @@ pub fn lowered_for_check(program: &Program) -> Result<(Program, Program), Vec<Er
     // monomorphization and codegen lower the real implementations. An
     // AIPL-implemented builtin needs none: the loader loaded its file as one of
     // the program's, so it is checked and compiled with the rest.
-    // Lower tuple type annotations to named synthetic structs before checking
-    // and monomorphization so the rest of the pipeline only sees named types.
-    let program = &aipl_mono::lower_tuples(program);
-
-    // Builtin signatures may contain tuple types (e.g. `enumerate`'s `(i64, T)[]`
-    // return), so lower them the same way the user's program was lowered. The
-    // resulting synthetic struct definitions are prepended; the checker overwrites
-    // on duplicate names, which is fine since identical structs are always produced
-    // (this also re-adds the builtin struct decls spliced in above, redundantly but
-    // harmlessly — the checker's struct map is a plain overwrite-on-insert, not an
-    // error, on a duplicate name).
-    let lowered_builtins = aipl_mono::lower_tuples(&Program {
-        items: native_builtin_decls().to_vec(),
-        // Synthesized declarations: no source file behind them, and so no file
-        // documentation either.
-        sources: Vec::new(),
-        doc: None,
-    });
+    // The loader has already made every tuple type a named struct (`tuple_structs.aipl`), so the
+    // checker and monomorphization only see named types. The native builtin declarations hold no
+    // tuple type either (`native_builtin_declarations_hold_no_tuple`), so they need no lowering.
     let check_program = Program {
-        items: lowered_builtins
-            .items
-            .into_iter()
-            .chain(program.items.iter().cloned())
+        items: native_builtin_decls()
+            .iter()
+            .chain(program.items.iter())
+            .cloned()
             .collect(),
         // The map the checker attributes its diagnostics with — see
         // `Program::sources`. The builtin declarations prepended above carry no
@@ -10575,7 +10561,7 @@ fn needs_drop(ty: &ConcreteType, structs: &HashMap<String, TypeDef>) -> bool {
         ConcreteType::Result(ok, err) => needs_drop(ok, structs) || needs_drop(err, structs),
         // Function types are erased by monomorphization; never a runtime value.
         ConcreteType::Fn(_, _, _, _) => false,
-        // Tuple type annotations are lowered to Named by lower_tuples before codegen.
+        // Tuple type annotations are lowered to Named by the loader before codegen.
         // Generic applications are lowered to Named by generics_lowered before codegen.
     }
 }
@@ -12559,7 +12545,7 @@ fn emit_rc_expanded<M: Module>(
         // Unreachable: `needs_drop` returns false for function types (erased by
         // monomorphization), so this arm is guarded out above.
         ConcreteType::Fn(_, _, _, _) => {}
-        // Tuple type annotations are lowered to Named by lower_tuples before codegen.
+        // Tuple type annotations are lowered to Named by the loader before codegen.
         // Already handled by the `is_str_repr` guard above.
         ConcreteType::ConcatStr => unreachable!(),
     }
@@ -26275,6 +26261,25 @@ impl Abi {
     /// answer again if it ever gets a second.
     fn str_is_composite(self) -> bool {
         true
+    }
+}
+
+#[cfg(test)]
+mod native_declaration_tests {
+    use super::native_builtin_decls;
+
+    /// The loader lowers the tuple types of the program it loads (`tuple_structs.aipl`), and
+    /// `lowered_for_check` hands the checker the native builtin declarations as they are. So none of
+    /// them may name a tuple type; one that did would reach the checker unlowered.
+    #[test]
+    fn native_builtin_declarations_hold_no_tuple() {
+        super::install_parser_hooks();
+        for item in native_builtin_decls() {
+            assert!(
+                !format!("{item:?}").contains("Tuple("),
+                "a native builtin declaration names a tuple type: {item:?}"
+            );
+        }
     }
 }
 

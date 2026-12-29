@@ -143,7 +143,7 @@ pub fn expand_refinements(self: DeclaredItem[]) -> Expanded!RefinementFault {
         let target = decl.target.expanded(decls, [decl.name.text])?;
         ok(ExpandedRefinement { name: decl.name, target })
     })?;
-    items.types().try_map(|ty| ty.expanded(decls, []))?;
+    items.written_types().try_map(|ty| ty.expanded(decls, []))?;
     let cases: #{str: str[]} = items
         .collect_arms::<Variant>()
         $0
@@ -414,7 +414,7 @@ fn qualified_names(self: SuperType) -> str[] {
 # reading every type it holds. A generic variant's arm type takes the variant's own type arguments
 # (`Some<i64>`), which is what declaring it with the variant's type parameters makes it do.
 fn arm_type_decls(self: DeclaredItem[]) -> RefinementDecl[] {
-    let written = self.types()$qualified_names().join();
+    let written = self.written_types()$qualified_names().join();
     if (written.is_empty()) { return []; };
     self
         .collect_arms::<Variant>()
@@ -518,10 +518,10 @@ fn peeled(self: SuperType) -> Peeled {
 
 # Every type `self` writes or records: the signatures, fields and payload slots of each item first,
 # then the annotations inside the bodies, in the order `map_types` visits them.
-fn types(self: DeclaredItem[]) -> SuperType[] {
+pub fn written_types(self: DeclaredItem[]) -> SuperType[] {
     [..self$signature_types().join(), ..self$roots().join()$descendants().join()$own_types().join()]
 }.test({
-    // Every site `types` reads is one `map_types` rewrites, and no other.
+    // Every site `written_types` reads is one `map_types` rewrites, and no other.
     fn declarations(source: str) -> DeclaredItem[] {
         let parsed = parse_and_bake(source, "t.aipl");
         if (let ok(PartialLoad { program }) = parsed) {
@@ -536,8 +536,8 @@ fn types(self: DeclaredItem[]) -> SuperType[] {
         variant V = A(i64) | B
         fn f(a: i64, b: str?) -> bool { let c: i64? = none; let g = |d: i64, e: i64| { d }; xs.h::<str>() }
     """);
-    assert(items.types().len() == 9);
-    assert(items$map_types(Array).types() == items.types()$Array());
+    assert(items.written_types().len() == 9);
+    assert(items$map_types(Array).written_types() == items.written_types()$Array());
 })
 
 # The types in the declaration `self` itself, apart from its bodies.
@@ -566,7 +566,7 @@ fn own_types(self: Expr) -> SuperType[] {
     }
 }
 
-# `self` with `f` applied to every type it writes, in the order `types` reads them.
+# `self` with `f` applied to every type it writes, in the order `written_types` reads them.
 pub fn map_types(self: DeclaredItem, f: (SuperType) -> SuperType) -> DeclaredItem {
     self.with_signature_types(f).map_roots(|root| root.map_expr_types(f))
 }

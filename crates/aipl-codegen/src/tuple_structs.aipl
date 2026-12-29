@@ -1,0 +1,230 @@
+# A tuple type, written as an annotation, made the named struct it stands for.
+#
+# `(i64, str)` is `__tuple$i64$str`, a struct whose fields `_0: i64` and `_1: str` are its
+# elements, declared ahead of the program's own items, once for each distinct tuple. The checker
+# and monomorphization only ever see named types. A tuple *literal* is not touched here:
+# monomorphization builds the struct a literal's type names.
+#
+# A tuple that mentions a type variable (`(T, i64)` in `fn f<T>(..)`) has no layout until `T` is
+# known, so it becomes an application of the template of its arity (`__tuple2<T, i64>`), the way
+# `Box<T>` is one. The template is one struct with a type parameter for each element, and
+# monomorphization instantiates it per substitution, onto the struct the same tuple written
+# concretely lowers to (see `generic_instance_name`).
+
+import { equal as ==, logical_not as ! } from builtins;
+import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
+import { Any as AnyBound } from "./bound.aipl";
+import { generic_instance_name, tuple_struct_name, tuple_template } from "./instance_names.aipl";
+import {
+    DeclaredItem,
+    FieldDecl,
+    Import,
+    Struct,
+    StructDecl,
+    TypeParam,
+    show_item,
+} from "./item.aipl";
+import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
+import { I64, Str } from "./prim.aipl";
+import { map_types, written_types } from "./refinements.aipl";
+import {
+    Array,
+    Declared,
+    Generic,
+    Optional,
+    Primitive,
+    SuperType,
+    Tuple,
+    TypeVar,
+    children,
+    has_type_variable,
+    mapped_children,
+} from "./ty.aipl";
+import { any, is_empty, join, len, map, map_with_key, push, reject_arms } from lists;
+import { has, union } from sets;
+
+# `self` with every tuple in it made the named type it is, the innermost first.
+fn tuples_named(self: SuperType) -> SuperType {
+    let lowered = self.mapped_children(tuples_named);
+    match (lowered) {
+        Tuple(elements) => if (elements$has_type_variable().any()) {
+            Generic(`{tuple_template()}{elements.len()}`, elements)
+        } else {
+            Declared(tuple_struct_name(elements))
+        },
+        _ => lowered,
+    }
+}.test({
+    let i64_ty: SuperType = Primitive(I64);
+    let str_ty: SuperType = Primitive(Str);
+    assert(i64_ty.tuples_named() == i64_ty);
+    assert(Tuple([i64_ty, str_ty]).tuples_named() == Declared("__tuple$i64$str"));
+    // Inside whatever holds it, and inside another tuple.
+    assert(Array(Tuple([i64_ty, str_ty])).tuples_named() == Array(Declared("__tuple$i64$str")));
+    assert(Tuple([i64_ty, Tuple([str_ty, i64_ty])]).tuples_named() == Declared(
+        "__tuple$i64$__tuple_str_i64",
+    ));
+    // A tuple that mentions a type variable is an application of its arity's template.
+    assert(Tuple([TypeVar("T"), i64_ty]).tuples_named() == Generic(
+        "__tuple2",
+        [TypeVar("T"), i64_ty],
+    ));
+    assert(Optional(Tuple([
+        Array(TypeVar("T")),
+        i64_ty,
+        str_ty,
+    ])).tuples_named() == Optional(Generic("__tuple3", [Array(TypeVar("T")), i64_ty, str_ty])));
+})
+
+# `self` with each application of a generic to arguments that name no type variable made the
+# named type its instance is.
+fn instance_named(self: SuperType) -> SuperType {
+    match (self) {
+        Generic(base, written) => {
+            let arguments = written$instance_named();
+            if (arguments$has_type_variable().any()) {
+                Generic(base, arguments)
+            } else {
+                Declared(generic_instance_name(base, arguments))
+            }
+        },
+        _ => self.mapped_children(instance_named),
+    }
+}.test({
+    let i64_ty: SuperType = Primitive(I64);
+    assert(Generic("Box", [i64_ty]).instance_named() == Declared("Box$i64"));
+    assert(Array(Generic("Box", [Generic("Box", [i64_ty])])).instance_named() == Array(Declared(
+        "Box$Box_i64",
+    )));
+    // An application over a type variable has no instance yet.
+    assert(Generic("Box", [TypeVar("T")]).instance_named() == Generic("Box", [TypeVar("T")]));
+    assert(i64_ty.instance_named() == i64_ty);
+})
+
+# The name of a declaration the pass makes: written nowhere, so it has no span.
+fn synthetic_name(text: str) -> SpanStr { text, span: 0..0 }
+
+# The struct of the tuple whose elements, already lowered, are `elements`: the template of their
+# arity when one mentions a type variable, and otherwise the struct named for them.
+fn tuple_struct(elements: SuperType[]) -> StructDecl {
+    let positions = 0..elements.len();
+    if (elements$has_type_variable().any()) {
+        StructDecl {
+            name: synthetic_name(`{tuple_template()}{elements.len()}`),
+            doc: none,
+            type_vars: positions.map(|position| TypeParam {
+                name: `_T{position}`,
+                bound: AnyBound,
+                default: none,
+            }),
+            fields: positions.map(|position| FieldDecl {
+                name: synthetic_name(`_{position}`),
+                ty: TypeVar(`_T{position}`),
+                default: none,
+            }),
+        }
+    } else {
+        // The struct is named for its elements as written, but a field names the instance an
+        // application of a generic is.
+        StructDecl {
+            name: synthetic_name(tuple_struct_name(elements)),
+            doc: none,
+            type_vars: [],
+            fields: elements.map_with_key(
+                |position, element| FieldDecl {
+                    name: synthetic_name(`_{position}`),
+                    ty: element.instance_named(),
+                    default: none,
+                },
+            ),
+        }
+    }
+}
+
+# The structs the tuples in `self` are, the inner ones before the tuple that holds them.
+fn tuple_structs(self: SuperType) -> StructDecl[] {
+    let inner = self.children()$tuple_structs().join();
+    match (self) {
+        Tuple(written) => [..inner, tuple_struct(written$tuples_named())],
+        _ => inner,
+    }
+}
+
+# `self` with every tuple in a type it writes made a named struct type, and the structs declared
+# ahead of the rest, one for each distinct tuple, in the order the types are written.
+pub fn tuples_lowered(self: DeclaredItem[]) -> DeclaredItem[] {
+    let declared = self.written_types()$tuple_structs().join();
+    if (declared.is_empty()) { return self; };
+    mut seen: #{str} = #{};
+    mut structs: DeclaredItem[] = [];
+    for (let declaration : declared) {
+        if (!seen.has(declaration.name.text)) {
+            set seen.union(#{declaration.name.text});
+            set structs.push(Struct(declaration));
+        };
+    }
+    [..structs, ..self$map_types(tuples_named)]
+}.test({
+    fn lowered(source: str) -> str[] {
+        let ok(PartialLoad { program }) = parse_and_bake(source, "t.aipl") else {
+            return ["does not parse"];
+        };
+        program.items.reject_arms::<Import>().tuples_lowered()$show_item()
+    }
+    // A program with no tuple is as it was.
+    assert(lowered("struct P { x: i64 } fn f(p: P) -> i64 { 1 }") == [
+        "struct P(x: i64)",
+        "fn f(p: P) -> i64 = 1",
+    ]);
+    // A tuple is the struct of its elements, declared first, wherever it is written.
+    assert(lowered("fn f(p: (i64, str)) -> (i64, str) { p }") == [
+        "struct __tuple$i64$str(_0: i64, _1: str)",
+        "fn f(p: __tuple$i64$str) -> __tuple$i64$str = p",
+    ]);
+
+    // One struct for each distinct tuple, in the order the tuples are first written, the inner of
+    // two nested ones first.
+    assert(lowered(
+        "fn f(p: (i64, (str, bool))) { } fn g(q: (str, bool)) { } fn h(r: (i64, str)) { }",
+    ) == [
+        "struct __tuple$str$bool(_0: str, _1: bool)",
+        "struct __tuple$i64$__tuple_str_bool(_0: i64, _1: __tuple$str$bool)",
+        "struct __tuple$i64$str(_0: i64, _1: str)",
+        "fn f(p: __tuple$i64$__tuple_str_bool) = ()",
+        "fn g(q: __tuple$str$bool) = ()",
+        "fn h(r: __tuple$i64$str) = ()",
+    ]);
+
+    // A tuple in a struct's field, a variant's payload, a `let` annotation and a lambda's
+    // parameter.
+    assert(lowered("""
+        struct S { pair: (i64, i64)[] }
+        variant V = A((str, str)) | B
+        fn f() { let x: (i64, i64)? = none; let g = |p: (str, str)| { p }; }
+    """) == [
+        "struct __tuple$i64$i64(_0: i64, _1: i64)",
+        "struct __tuple$str$str(_0: str, _1: str)",
+        "struct S(pair: __tuple$i64$i64[])",
+        "variant V(A(__tuple$str$str) | B)",
+        "fn f() = let x: __tuple$i64$i64? = none; let g = |p: __tuple$str$str| p;",
+    ]);
+
+    // A tuple over a type variable has no layout yet: it is an application of the template of
+    // its arity, however many functions write it, and the template is declared once.
+    assert(lowered(
+        "fn f<T>(p: (T, i64)) { } fn g<U>(q: (U, bool)) { } fn h<V>(r: (i64, V)) { }",
+    ) == [
+        "struct __tuple2<_T0: any, _T1: any>(_0: _T0, _1: _T1)",
+        "fn f<T: any>(p: __tuple2<T, i64>) = ()",
+        "fn g<U: any>(q: __tuple2<U, bool>) = ()",
+        "fn h<V: any>(r: __tuple2<i64, V>) = ()",
+    ]);
+
+    // An element that is an application of a generic over concrete types is its instance, in
+    // the struct's field, though the struct is named for the element as written.
+    assert(lowered("struct Box<T> { v: T } fn f(p: (Box<i64>, str)) { }") == [
+        "struct __tuple$Box_i64$str(_0: Box$i64, _1: str)",
+        "struct Box<T: any>(v: T)",
+        "fn f(p: __tuple$Box_i64$str) = ()",
+    ]);
+})
