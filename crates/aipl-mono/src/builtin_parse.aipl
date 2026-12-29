@@ -63,16 +63,22 @@ import {
     wrapping_increment as ++,
 } from builtins;
 import {
+    Absent,
     Cst,
     Group,
     Leaf,
     Missing,
     Parts,
+    Slot,
+    Sub,
+    Tok as SlotTok,
     Tree,
     Trivia,
+    Unfilled,
     extent,
     parts,
     show,
+    slots,
     span,
     text,
     token_leaves,
@@ -427,6 +433,7 @@ fn with_trailing<K: variant, A: any>(p: Parser<K, A>, root: Cst) -> Cst {
         Leaf(sp) => Leaf(sp),
         Trivia(sp) => Trivia(sp),
         Missing(pos, expected, unclosed) => Missing(pos, expected, unclosed),
+        Absent => Absent,
         // The root is a production's node, never a group — `match_prod` is what
         // `parse_cst` starts with — so there is nothing to append to here.
         Group(gi, open, body, close) => Group(gi, open, body, close),
@@ -841,7 +848,7 @@ fn match_maybe<K: variant, A: any>(
 ) -> Step!Abort {
     let st = match_rule(p, sub, pos, cur, far)?;
     if (st.hit) { return ok(st); };
-    ok(Step { hit: true, pos, kids: [], far: st.far })
+    ok(Step { hit: true, pos, kids: [Absent], far: st.far })
 }
 
 # `sub`, which the grammar is committed to: when it does not match, the miss is
@@ -1432,7 +1439,7 @@ fn missing_slips(node: Cst) -> Slip[] {
             ..body.map(missing_slips).join(),
             ..close.map(missing_slips).join(),
         ],
-        Leaf(..) | Trivia(..) => [],
+        Leaf(..) | Trivia(..) | Absent => [],
     }
 }
 
@@ -1517,6 +1524,10 @@ fn lower_node<K: variant, A: any>(src: str, node: Cst, prods: Production<K, A>[]
         },
         Leaf(span) => err(ParseError { message: "a token leaf has no lowered value", span }),
         Trivia(span) => err(ParseError { message: "trivia has no lowered value", span }),
+        Absent => err(ParseError {
+            message: "an absent optional part has no lowered value",
+            span: node.extent(),
+        }),
         // A marker is where text was missing: a tree holding one is broken input,
         // and `parse_cst` fails before anything lowers it.
         Missing(..) => err(ParseError {
@@ -1620,6 +1631,12 @@ pub fn parse<K: variant, A: any>(
 
     // The same as `shown`, against an *analysed* grammar — so the assertions can be
     // made twice and compared. This is the path that prunes.
+    // The positions of the root node of `src`, a rule's places in order, as `slots` names them.
+    fn slots_of(src: str, g: Grammar<Tok, Node>, start: str) -> Slot[]!ParseError {
+        let lexed = lex_toks(src, tok_rules())?;
+        ok(parse_cst(src, lexed, g, start)?.parts().slots())
+    }
+
     fn shown_prepared(src: str, g: Grammar<Tok, Node>, start: str) -> str!ParseError {
         let lexed = lex_toks(src, tok_rules())?;
         let tree = parse_prepared(src, lexed, prepare(g)?, start)?;
@@ -1756,6 +1773,15 @@ pub fn parse<K: variant, A: any>(
     let g_opt = Grammar { prods: [one("m", r_opt)] };
     assert(shown("a 1", g_opt, "m")? == "(m a 1)");
     assert(shown("a", g_opt, "m")? == "(m a)");
+
+    // An optional part that is left out still has its place, so the positions are the same two
+    // either way.
+    assert(slots_of("a 1", g_opt, "m")? == [SlotTok(0..1), SlotTok(2..3)]);
+    assert(slots_of("a", g_opt, "m")? == [SlotTok(0..1), Unfilled]);
+    let r_opt_child: Rule<Tok> = Then([Maybe(Named("w")), Term(Num)]);
+    let g_opt_child = Grammar { prods: [one("m", r_opt_child), one("w", Term(Word))] };
+    assert(slots_of("1", g_opt_child, "m")? == [Unfilled, SlotTok(0..1)]);
+    assert(slots_of("a 1", g_opt_child, "m")? == [Sub(0), SlotTok(2..3)]);
 
     // ---- Named/NamedIdx: a reference reaching back through another production,
     // which is what makes the CST (and the parse) genuinely recursive ----

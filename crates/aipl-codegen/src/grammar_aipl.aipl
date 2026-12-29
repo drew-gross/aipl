@@ -90,6 +90,7 @@ import {
     wrapping_sub as -,
 } from builtins;
 import {
+    Absent,
     Cst,
     Group,
     Leaf,
@@ -100,6 +101,7 @@ import {
     Tok,
     Tree,
     Trivia,
+    Unfilled,
     all_tokens,
     child_span,
     child_tokens,
@@ -2571,19 +2573,20 @@ fn lower_brace_body(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 fn lower_entry(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
 
-    // The rule's alternatives are `Then([expr, ":", expr])`, a bare `expr`, and
-    // `Then(["..", expr])` — three positions, one and two — so the arm that binds
-    // three is the pair. Nothing counts children or looks for the `:`.
+    // The rule's alternatives are `Then(["..", expr])` and an `expr` with an optional `: expr`
+    // after it — so the pair is the three positions, the spread the two with a `..` first, and a
+    // key with no value an `expr` and the unfilled place of the pair. Nothing counts children or
+    // looks for the `:`.
     match (node.slots()) {
         [k, _, v] => ok(AEntry(Pair(slot_expr(k, kids, sp)?, slot_expr(v, kids, sp)?))),
         // `..xs`. The `..` carries no meaning of its own, so the node takes the
         // operand's span, as an array literal's spread does.
-        [_, x] => {
+        [Tok(_), x] => {
             let value = slot_expr(x, kids, sp)?;
             let span = value.span;
             ok(AEntry(Key(Spread(value).at(span))))
         },
-        [k] => ok(AEntry(Key(slot_expr(k, kids, sp)?))),
+        [k, Unfilled] => ok(AEntry(Key(slot_expr(k, kids, sp)?))),
         _ => err(ParseError { message: "an entry matched no alternative", span: sp }),
     }
 }
@@ -6922,7 +6925,7 @@ fn type_leaves(self: Cst, names: str[], inside: bool) -> Span[] {
             ..between$type_leaves(names, inside).join(),
             ..closing$type_leaves(names, inside).join(),
         ],
-        Trivia(..) | Missing(..) => [],
+        Trivia(..) | Missing(..) | Absent => [],
     }
 }
 

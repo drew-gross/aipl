@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>variant Cst</code></pre>
 
-          <div class="doc"><p>An interior node is <code>Tree(prod, kids)</code>; a <code>Group</code> is the bracket pair a bracketed repetition matched, holding its opening kids, the kids between the and its closing kids as three runs.</p><p>A group is <em>transparent</em>: it is not a production, it lowers to nothing of its own, and <code>nodes</code> and <code>own_tokens</code> splice straight through it — so converting a <code>Then([Lit(&quot;(&quot;), x, Lit(&quot;)&quot;)])</code> into a <code>nested_in</code> leaves every <code>build</code> function reading exactly the children it read before. The only pass that sees a group is the formatter, which is the pass that needs to know where the brackets are.</p><p><code>Missing(pos, expected, unclosed)</code> is where an <code>Expect</code> found its rule absent and carried on: a marker that takes no space in the source and holds no text. <code>pos</code> is the index of the token that stood where the rule was wanted (one past the last token, at the end of the input), <code>expected</code> what could have been there, and <code>unclosed</code> the bracket left hanging there, if any — everything <code>builtin_parse.aipl</code> needs to word the error once it has the source. It is not a token and not a child, so every walk below passes over it exactly as it does trivia, and a tree holding one is a tree of broken input: to find more errors in, and never to lower.</p></div>
+          <div class="doc"><p>An interior node is <code>Tree(prod, kids)</code>; a <code>Group</code> is the bracket pair a bracketed repetition matched, holding its opening kids, the kids between the and its closing kids as three runs.</p><p>A group is <em>transparent</em>: it is not a production, it lowers to nothing of its own, and <code>nodes</code> and <code>own_tokens</code> splice straight through it — so converting a <code>Then([Lit(&quot;(&quot;), x, Lit(&quot;)&quot;)])</code> into a <code>nested_in</code> leaves every <code>build</code> function reading exactly the children it read before. The only pass that sees a group is the formatter, which is the pass that needs to know where the brackets are.</p><p><code>Missing(pos, expected, unclosed)</code> is where an <code>Expect</code> found its rule absent and carried on: a marker that takes no space in the source and holds no text. <code>pos</code> is the index of the token that stood where the rule was wanted (one past the last token, at the end of the input), <code>expected</code> what could have been there, and <code>unclosed</code> the bracket left hanging there, if any — everything <code>builtin_parse.aipl</code> needs to word the error once it has the source. It is not a token and not a child, so every walk below passes over it exactly as it does trivia, and a tree holding one is a tree of broken input: to find more errors in, and never to lower.</p><p><code>Absent</code> is where a <code>Maybe</code> found its rule not there, which is a perfectly good parse: the optional thing was left out. It holds nothing and takes no space, and it is not a child or a token, so every walk below passes over it as it does a <code>Missing</code> — except <code>slots</code>, which is the one view that names positions and so gives it one: a production holding a <code>Maybe</code> then has the same slots whether the optional part was written or not.</p></div>
 
 
 
@@ -56,6 +56,11 @@
             </li>
 
             <li id="item-Missing"><code>Missing(u64, str[], Span[])</code>
+
+
+            </li>
+
+            <li id="item-Absent"><code>Absent</code>
 
 
             </li>
@@ -211,7 +216,7 @@
           </h3>
           <pre class="signature"><code>variant Slot</code></pre>
 
-          <div class="doc"><p>One position of a production's rule, as the match filled it: the token a <code>Lit</code>/<code>Term</code> sub-rule consumed, or the index of the child a <code>Named</code> sub-rule produced — an index into <code>children</code>, and so into the lowered values a <code>build</code> is handed alongside.</p><p>This is the rule read back as a positional list, which is what lets a <code>build</code> <em>match</em> the shape it matched rather than reconstruct it. <code>field_decl</code>'s two alternatives are five sub-rules and three, so an arm binding five slots is the one with a default — where counting interior children or searching the token list for an <code>=</code> is the same question asked sideways.</p><p>A slot <em>names</em> a position rather than carrying its contents, which is the whole reason this type is not generic. Holding the lowered value instead — <code>Sub(A)</code>, with <code>A</code> the caller's AST — makes every slot a composite carrying a large recursive variant, and the refcount glue for it is generated at every site that touches one: measured, that made the accessor that reads a slot's child ten times the size of the <code>kids</code>-indexing version it replaced, and grew each converted production fivefold. An index costs a word and no glue.</p><p>A slot is one sub-rule only where that sub-rule matches exactly one kid, which is every <code>Lit</code>, <code>Term</code> and <code>Named</code>. A <code>Maybe</code> or a <code>Many</code> contributes as many slots as it matched kids, so a rule holding one does not line up position for position and its <code>build</code> still reads <code>children</code> and <code>tokens</code>.</p></div>
+          <div class="doc"><p>One position of a production's rule, as the match filled it: the token a <code>Lit</code>/<code>Term</code> sub-rule consumed, or the index of the child a <code>Named</code> sub-rule produced — an index into <code>children</code>, and so into the lowered values a <code>build</code> is handed alongside.</p><p>This is the rule read back as a positional list, which is what lets a <code>build</code> <em>match</em> the shape it matched rather than reconstruct it. <code>field_decl</code>'s two alternatives are five sub-rules and three, so an arm binding five slots is the one with a default — where counting interior children or searching the token list for an <code>=</code> is the same question asked sideways.</p><p>A slot <em>names</em> a position rather than carrying its contents, which is the whole reason this type is not generic. Holding the lowered value instead — <code>Sub(A)</code>, with <code>A</code> the caller's AST — makes every slot a composite carrying a large recursive variant, and the refcount glue for it is generated at every site that touches one: measured, that made the accessor that reads a slot's child ten times the size of the <code>kids</code>-indexing version it replaced, and grew each converted production fivefold. An index costs a word and no glue.</p><p>A slot is one sub-rule only where that sub-rule matches exactly one kid, which is every <code>Lit</code>, <code>Term</code> and <code>Named</code>. A <code>Maybe</code> is one slot too: its kid when it matched, <code>Unfilled</code> when it did not. A <code>Many</code> contributes as many slots as it matched kids, so a rule holding one does not line up position for position and its <code>build</code> still reads <code>children</code> and <code>tokens</code>.</p></div>
 
 
 
@@ -223,6 +228,11 @@
             </li>
 
             <li id="item-Sub"><code>Sub(u64)</code>
+
+
+            </li>
+
+            <li id="item-Unfilled"><code>Unfilled</code>
 
 
             </li>
@@ -440,7 +450,7 @@
             <a class="anchor" href="#item-through">through</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn through(self: Span, __spat$5785: Span) -&#62; Span</code></pre>
+          <pre class="signature"><code>fn through(self: Span, __spat$6270: Span) -&#62; Span</code></pre>
 
           <div class="doc"><p>The span from <code>self</code>'s start through the other span's end — what two ends of a node, a first leaf and a last, cover between them. Nothing is checked about the order: a second span that ends before <code>self</code> starts gives a span that ends before it starts, exactly as <code>a.start..b.end</code> spelled out would.</p></div>
 

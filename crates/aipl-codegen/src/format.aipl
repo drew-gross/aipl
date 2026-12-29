@@ -44,6 +44,7 @@ import {
     wrapping_increment as ++,
 } from builtins;
 import {
+    Absent,
     Cst,
     Group,
     Leaf,
@@ -136,6 +137,7 @@ fn fmt_node<K: variant, A: any>(
         // Reached only when a caller hands a leaf straight in; the driver turns
         // a node's own leaves into pieces rather than recursing into them.
         Leaf(sp) | Trivia(sp) => ok(Text(src[sp])),
+        Absent => ok(Text("")),
         Tree(i, kids) => {
             let layout = g.prods[i].value_or_err(ParseError {
                 message: `no production at index {i}`,
@@ -285,6 +287,7 @@ fn pieces<K: variant, A: any>(
                     set out.push(Note(src[sp], breaks_after(src, sp.end)));
                 };
             },
+            Absent => {},
             Missing(..) => {
                 return err(missing_token(k));
             },

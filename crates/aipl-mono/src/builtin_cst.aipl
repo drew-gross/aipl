@@ -25,7 +25,7 @@ import {
     value_or,
     wrapping_increment as ++,
 } from builtins;
-import { find_map, is_empty, join, len, map, push, reverse_find_map, sort } from lists;
+import { filter, find_map, is_empty, join, len, map, push, reverse_find_map, sort } from lists;
 
 # An interior node is `Tree(prod, kids)`; a `Group` is the bracket pair a
 # bracketed repetition matched, holding its opening kids, the kids between the
@@ -45,12 +45,19 @@ import { find_map, is_empty, join, len, map, push, reverse_find_map, sort } from
 # to word the error once it has the source. It is not a token and not a child, so
 # every walk below passes over it exactly as it does trivia, and a tree holding one
 # is a tree of broken input: to find more errors in, and never to lower.
+#
+# `Absent` is where a `Maybe` found its rule not there, which is a perfectly good parse: the
+# optional thing was left out. It holds nothing and takes no space, and it is not a child or a
+# token, so every walk below passes over it as it does a `Missing` — except `slots`, which is the
+# one view that names positions and so gives it one: a production holding a `Maybe` then has the
+# same slots whether the optional part was written or not.
 pub variant Cst =
     | Leaf(Span)
     | Trivia(Span)
     | Tree(u64, Cst[])
     | Group(u64, Cst[], Cst[], Cst[])
     | Missing(u64, str[], Span[])
+    | Absent
 
 # Every leaf span under `self`, in source order — token leaves and trivia
 # alike. The whole losslessness property is stated in terms of this list: the
@@ -59,7 +66,7 @@ pub variant Cst =
 pub fn leaves(self: Cst) -> Span[] {
     match (self) {
         Leaf(sp) | Trivia(sp) => [sp],
-        Missing(..) => [],
+        Missing(..) | Absent => [],
         Tree(_, kids) => kids$leaves().join(),
         Group(_, open, body, close) => [
             ..open$leaves().join(),
@@ -83,7 +90,7 @@ pub fn text(self: Cst, src: str) -> str { self.leaves().map(|sp| src[sp]).join()
 pub fn token_leaves(self: Cst) -> Span[] {
     match (self) {
         Leaf(sp) => [sp],
-        Trivia(..) | Missing(..) => [],
+        Trivia(..) | Missing(..) | Absent => [],
         Tree(_, kids) => kids$token_leaves().join(),
         Group(_, open, body, close) => [
             ..open$token_leaves().join(),
@@ -130,7 +137,7 @@ fn through(self: Span, Span { end }) -> Span { self.start..end }.test({
 fn first_token(self: Cst) -> Span? {
     match (self) {
         Leaf(sp) => some(sp),
-        Trivia(..) | Missing(..) => none,
+        Trivia(..) | Missing(..) | Absent => none,
         Tree(_, kids) => kids.find_map(first_token),
         Group(_, open, body, close) => {
             let in_open = open.find_map(first_token);
@@ -149,7 +156,7 @@ fn first_token(self: Cst) -> Span? {
 fn last_token(self: Cst) -> Span? {
     match (self) {
         Leaf(sp) => some(sp),
-        Trivia(..) | Missing(..) => none,
+        Trivia(..) | Missing(..) | Absent => none,
         Tree(_, kids) => kids.reverse_find_map(last_token),
         Group(_, open, body, close) => {
             let in_open = open.reverse_find_map(last_token);
@@ -197,7 +204,7 @@ pub fn extent(self: Cst) -> Span {
 fn first_leaf(self: Cst) -> Span? {
     match (self) {
         Leaf(sp) | Trivia(sp) => some(sp),
-        Missing(..) => none,
+        Missing(..) | Absent => none,
         Tree(_, kids) => kids.find_map(first_leaf),
         Group(_, open, body, close) => {
             let in_open = open.find_map(first_leaf);
@@ -217,7 +224,7 @@ fn first_leaf(self: Cst) -> Span? {
 fn last_leaf(self: Cst) -> Span? {
     match (self) {
         Leaf(sp) | Trivia(sp) => some(sp),
-        Missing(..) => none,
+        Missing(..) | Absent => none,
         Tree(_, kids) => kids.reverse_find_map(last_leaf),
         Group(_, open, body, close) => {
             let in_open = open.reverse_find_map(last_leaf);
@@ -276,7 +283,7 @@ pub struct Parts {
 pub fn parts(self: Cst) -> Parts {
     let empty = Parts { cst: self, children: [], tokens: [] };
     match (self) {
-        Leaf(..) | Trivia(..) | Missing(..) => empty,
+        Leaf(..) | Trivia(..) | Missing(..) | Absent => empty,
         Tree(_, kids) => split_kids(kids, empty),
         Group(_, open, body, close) => split_kids(close, split_kids(body, split_kids(open, empty))),
     }
@@ -303,7 +310,7 @@ fn split_kids(
 fn split_kid(acc: Parts, kid: Cst) -> Parts {
     mut a = acc;
     match (kid) {
-        Trivia(..) | Missing(..) => {},
+        Trivia(..) | Missing(..) | Absent => {},
         Leaf(sp) => {
             set a.tokens.push(sp);
         },
@@ -339,10 +346,11 @@ fn split_kid(acc: Parts, kid: Cst) -> Parts {
 # each converted production fivefold. An index costs a word and no glue.
 #
 # A slot is one sub-rule only where that sub-rule matches exactly one kid, which
-# is every `Lit`, `Term` and `Named`. A `Maybe` or a `Many` contributes as many
-# slots as it matched kids, so a rule holding one does not line up position for
-# position and its `build` still reads `children` and `tokens`.
-pub variant Slot = Tok(Span) | Sub(u64)
+# is every `Lit`, `Term` and `Named`. A `Maybe` is one slot too: its kid when it
+# matched, `Unfilled` when it did not. A `Many` contributes as many slots as it
+# matched kids, so a rule holding one does not line up position for position and its
+# `build` still reads `children` and `tokens`.
+pub variant Slot = Tok(Span) | Sub(u64) | Unfilled
 
 # `self`'s direct kids in source order — the positional view a `build` matches
 # on in place of deducing its shape.
@@ -364,7 +372,7 @@ struct SlotWalk { out: Slot[], next: u64 }
 fn slot_walk(node: Cst, acc: SlotWalk) -> SlotWalk {
     mut a = acc;
     match (node) {
-        Leaf(..) | Trivia(..) | Missing(..) => {},
+        Leaf(..) | Trivia(..) | Missing(..) | Absent => {},
         Tree(_, kids) => {
             set a = slot_walk_kids(kids, a);
         },
@@ -393,6 +401,9 @@ fn slot_walk_kid(acc: SlotWalk, kid: Cst) -> SlotWalk {
     mut a = acc;
     match (kid) {
         Trivia(..) | Missing(..) => {},
+        Absent => {
+            set a.out.push(Unfilled);
+        },
         Leaf(sp) => {
             set a.out.push(Tok(sp));
         },
@@ -412,7 +423,7 @@ fn slot_walk_kid(acc: SlotWalk, kid: Cst) -> SlotWalk {
 pub fn slot_text(self: Slot, src: str) -> str {
     match (self) {
         Tok(sp) => src[sp],
-        Sub(..) => "",
+        Sub(..) | Unfilled => "",
     }
 }
 
@@ -421,7 +432,7 @@ pub fn slot_text(self: Slot, src: str) -> str {
 pub fn slot_span(self: Slot) -> Span? {
     match (self) {
         Tok(sp) => some(sp),
-        Sub(..) => none,
+        Sub(..) | Unfilled => none,
     }
 }
 
@@ -432,7 +443,7 @@ pub fn slot_span(self: Slot) -> Span? {
 pub fn slot_child(self: Slot) -> u64? {
     match (self) {
         Sub(i) => some(i),
-        Tok(..) => none,
+        Tok(..) | Unfilled => none,
     }
 }
 
@@ -515,15 +526,19 @@ pub fn show(self: Cst, src: str, names: str[]) -> str {
         Leaf(sp) => src[sp],
         Trivia(sp) => `~{src[sp]}`,
         Missing(_, expected, _) => `<missing {expected.sort().join(sep=" | ")}>`,
+        // An optional part that was left out has nothing to show; its kids' parts skip it.
+        Absent => "",
         Tree(i, kids) => {
-            let parts = kids$show(src, names);
+            let parts = kids.filter(|kid| !matches (kid) { Absent })$show(src, names);
             let name = names[i].value_or("?");
             if (parts.is_empty()) { `({name})` } else { `({name} {parts.join(sep=" ")})` }
         },
         // A group has no name to print, so it renders as its own brackets: what
         // it holds, between `[` and `]`, whatever the source spelled them.
         Group(_, open, body, close) => {
-            let parts = [..open, ..body, ..close]$show(src, names);
+            let parts = [..open, ..body, ..close]
+                .filter(|kid| !matches (kid) { Absent })
+                $show(src, names);
             `[{parts.join(sep=" ")}]`
         },
     }
@@ -617,6 +632,17 @@ pub fn show(self: Cst, src: str, names: str[]) -> str {
     // positions are: one slot per leaf, one per interior child, trivia skipped.
     // `nested` is `1`, a space, then a child — two positions, not three.
     assert(nested.parts().slots() == [Tok(0..1), Sub(0)]);
+
+    // An optional part that was left out is a position of its own, `Unfilled`, though it is neither a
+    // token nor a child, so everything else reads the node as it would without it.
+    let left_out = Tree(0, [Leaf(0..1), Absent, Tree(1, [Leaf(2..3)])]);
+    assert(left_out.parts().slots() == [Tok(0..1), Unfilled, Sub(0)]);
+    assert(left_out.parts().tokens == [0..1]);
+    assert(left_out.parts().children == [Tree(1, [Leaf(2..3)])]);
+    assert(left_out.leaves() == [0..1, 2..3]);
+    assert(Tree(0, [Absent]).token_span() == none);
+    assert(Tree(0, [Leaf(0..1), Absent]).show("a", ["p"]) == "(p a)");
+    assert(Absent.show("", []) == "");
 
     // A node of nothing but tokens has no child position at all.
     assert(t.parts().slots() == [Tok(0..1), Tok(2..3), Tok(4..5)]);
