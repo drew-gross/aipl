@@ -546,6 +546,7 @@ case_tests! {
     cases_lambdas_map_empty = "cases/lambdas/map_empty",
     cases_lambdas_map_fresh_variant = "cases/lambdas/map_fresh_variant",
     cases_lambdas_map_in_place = "cases/lambdas/map_in_place",
+    cases_lambdas_map_in_place_nested = "cases/lambdas/map_in_place_nested",
     cases_lambdas_map_span = "cases/lambdas/map_span",
     cases_lambdas_method_form = "cases/lambdas/method_form",
     cases_lambdas_mutating_closure_arguments = "cases/lambdas/mutating_closure_arguments",

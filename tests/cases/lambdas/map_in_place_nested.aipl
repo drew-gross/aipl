@@ -1,0 +1,38 @@
+# An in-place `map` over a fresh array of arrays, sets or dicts overwrites each slot with the mapped
+# value, which need not be one of the same kind: a `str[]` slot becomes a `str`. The slot is read
+# before it is overwritten, and the loop releases the element it read when the iteration ends, so
+# what it releases has to be the old element and not whatever the slot holds by then.
+
+import { equal as ==, heap_str, measure, to_str } from builtins;
+import { join, len, push } from lists;
+import { to_set } from sets;
+
+# Each group of words as one text.
+fn joined(self: str[]) -> str { self.join(sep=",") }.test({
+    // Constant inner arrays, whose blocks are never freed.
+    assert([["a", "b"], ["c"]]$joined() == ["a,b", "c"]);
+
+    // Inner arrays built at run time, so the old element's release frees a block, and joined texts
+    // too long to be inline, so the new element is a block as well.
+    mut first: str[] = [];
+    set first.push(heap_str("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+    set first.push(heap_str("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"));
+    mut second: str[] = [];
+    set second.push(heap_str("cccccccccccccccccccccccccccccccccccccccc"));
+    assert([first, second]$joined()$len() == [81, 40]);
+}).benchmark({
+    // The groups are built outside the measurement. Mapping them allocates the joined texts and
+    // one block for the array, as building the same two texts into an array literal does; the
+    // groups the slots held are released inside, which the leak gate holds to freeing everything.
+    mut first: str[] = [];
+    set first.push(heap_str("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+    set first.push(heap_str("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"));
+    let mapped = measure("mapped", [first, first], |groups| groups$joined());
+    let built = measure("built", first, |group| [group.joined(), group.joined()]);
+    assert(mapped.allocations == built.allocations);
+})
+
+# How many words a set holds, as text.
+fn size_text(self: #{str}) -> str { to_str(self.len()) }.test({
+    assert([["a", "b"].to_set(), ["c"].to_set()]$size_text() == ["2", "1"]);
+})

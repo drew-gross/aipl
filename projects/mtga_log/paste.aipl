@@ -72,14 +72,7 @@ pub fn pasted(self: Match[], names: #{u64: str}, Defaults { format, deck }) -> s
         );
     };
     let written = ended.map(|each| each.pasted_match(each.format_of(format, deck), deck, names));
-
-    // A loop and not a `map`: the strings `rendered` builds, mapped into an array, read back
-    // corrupted (CLAUDE_TODO.txt).
-    mut pastes: str[] = []; #[allow]
-    for (let batch : written.in_batches(PASTE_LIMIT)) {
-        set pastes.push(Array(batch).rendered(""));
-    }
-    ok(pastes)
+    ok(written.in_batches(PASTE_LIMIT).map(|batch| Array(batch).rendered("")))
 }.test({
     let played = Match {
         id: "m",

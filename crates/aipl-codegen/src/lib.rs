@@ -11895,6 +11895,13 @@ fn load_elem_at(
             // A tagged element is loaded, which was already a snapshot: the word
             // is copied out.
             copy_str_value(builder, addr)
+        } else if is_block_seq(elem) {
+            // A snapshot for the same reason, of the other 24-byte values that hold a
+            // block: an array, set or dict element read by address names the slot, so
+            // an in-place `map` that overwrites the slot (a `str[]` replaced by a
+            // `str`) leaves the loop's end-of-iteration release dereferencing the new
+            // value's bytes as a block pointer.
+            copy_slot_value(builder, addr, arr24::ARR_SIZE as u32)
         } else if is_composite(elem, structs) {
             addr
         } else {

@@ -106,8 +106,8 @@ deallocations     24
 reallocations     0
 bytes allocated   2096
 peak live bytes   1163
-instructions      24481
-binary size       29008 bytes (code 18440, data 2653, metadata 7915)
+instructions      24516
+binary size       29096 bytes (code 18528, data 2653, metadata 7915)
 
 function                                 calls  code bytes
 __aipl_const_teardown                        1          88
@@ -115,14 +115,14 @@ __eq_Cell                                    4          92
 __eq_Cell$arr                                2         236
 __eq_bool$arr                                3         156
 __eq_i64$arr                                16         260
-__eq_i64$arr$arr                             1         236
+__eq_i64$arr$arr                             1         300
 __eq_str$arr                                 1         308
 __eq_u8$arr                                  1         260
 __test$__test_block_1                        1        3136
 __test$__test_block_1$shim_closure0          0        1380
 __test$__test_block_1$shim_closure1          1        1380
 __test$basics                                1        3220
-__test$other_elements                        1        3944
+__test$other_elements                        1        3968
 __test$statement                             1        2224
 __test$views                                 1         944
 __to_str_i64                                 1         200
