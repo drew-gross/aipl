@@ -136,7 +136,7 @@ import {
     nested_or_ctor,
     pat_bindings,
 } from "./pat.aipl";
-import { Declared } from "./ty.aipl";
+import { Generic } from "./ty.aipl";
 import { tail_marker, unit_tail, without_continues } from "./without_continues.aipl";
 import {
     any,
@@ -792,7 +792,7 @@ fn let_patterned<X: cases without Let>(
                 let tmp = `__spat${span.start}`;
                 Let(
                     tmp,
-                    some(Declared(struct_name)),
+                    some(Generic(struct_name, [])),
                     value,
                     bind_fields_mut(tmp, span, body, entries, mutable),
                 )
@@ -806,7 +806,7 @@ fn let_patterned<X: cases without Let>(
             Alias(name, inner) => match (inner) {
                 ByStruct(struct_name, entries, mutable) => Let(
                     name,
-                    some(Declared(struct_name)),
+                    some(Generic(struct_name, [])),
                     value,
                     bind_fields_mut(name, span, body, entries, mutable),
                 ),
@@ -1234,7 +1234,7 @@ fn destructure_struct(
 ) -> Expr {
     let inner = bind_fields_mut(tmp, span, acc, entries, mutable);
     let outer_span = join_spans(span, inner.span);
-    Let(tmp, some(Declared(struct_name)), value, inner).at(outer_span)
+    Let(tmp, some(Generic(struct_name, [])), value, inner).at(outer_span)
 }
 
 # A destructured parameter's bindings in front of `body`: the case's payload, or

@@ -44,14 +44,29 @@
         <p class="note">Not importable from another file.</p>
 
 
+        <section class="item" id="item-named_tuple">
+          <h3>
+            <a class="anchor" href="#item-named_tuple">named_tuple</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn named_tuple(self: Tuple) -&#62; SuperType without Tuple throughout</code></pre>
+
+          <div class="doc"><p>The named type <code>self</code>, a tuple, stands for, its elements made named types first.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-tuples_named">
           <h3>
             <a class="anchor" href="#item-tuples_named">tuples_named</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn tuples_named(self: SuperType) -&#62; SuperType</code></pre>
+          <pre class="signature"><code>fn tuples_named(self: SuperType) -&#62; SuperType without Tuple throughout</code></pre>
 
-          <div class="doc"><p><code>self</code> with every tuple in it made the named type it is, the innermost first.</p></div>
+          <div class="doc"><p><code>self</code> with every tuple in it made the named type it is. The type says so: no tuple is left in it, however deep.</p></div>
 
 
 

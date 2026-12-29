@@ -29,7 +29,7 @@
           </h3>
           <pre class="signature"><code>variant SuperType</code></pre>
 
-          <div class="doc"><p><code>aipl_syntax::ast::Type</code>, less the four checker sentinels (see the header).</p><p>A type written as an identifier reaches the parser's output as <code>Named</code>, whether it is a type parameter or a reference to a declared type; <code>promoted</code> decides which, turning each into a <code>TypeVar</code> or a <code>Declared</code>. A <code>Declared</code> is not checked to exist: that is the checker's.</p></div>
+          <div class="doc"><p><code>aipl_syntax::ast::Type</code>, less the four checker sentinels (see the header).</p><p>A type written as an identifier reaches the parser's output as <code>Named</code>, whether it is a type parameter or a reference to a declared type; <code>promoted</code> decides which, turning each into a <code>TypeVar</code> or a <code>Generic</code> with no arguments. A <code>Generic</code> is not checked to exist: that is the checker's.</p></div>
 
 
 
@@ -106,11 +106,6 @@
             </li>
 
             <li id="item-Without"><code>Without(SuperType, Exclusion)</code>
-
-
-            </li>
-
-            <li id="item-Declared"><code>Declared(str)</code>
 
 
             </li>
@@ -241,7 +236,7 @@
           </h3>
           <pre class="signature"><code>pub fn promoted(self: SuperType, vars: #{str}) -&#62; ResolvedType</code></pre>
 
-          <div class="doc"><p><code>self</code> with each <code>Named</code> made a <code>TypeVar</code> when its name is one of <code>vars</code> and a <code>Declared</code> otherwise, at any depth. A declared type parameter shadows a type of the same name, so the decision is by name alone, and a type that is already a <code>TypeVar</code> or a <code>Declared</code> is kept. Whether a <code>Declared</code> names anything is not decided here.</p></div>
+          <div class="doc"><p><code>self</code> with each <code>Named</code> made a <code>TypeVar</code> when its name is one of <code>vars</code> and a <code>Generic</code> with no arguments otherwise, at any depth. A declared type parameter shadows a type of the same name, so the decision is by name alone, and a type that is already a <code>TypeVar</code> is kept. Whether a <code>Generic</code> names anything is not decided here.</p></div>
 
 
 
@@ -257,6 +252,24 @@
           <pre class="signature"><code>pub fn children(self: SuperType) -&#62; SuperType[]</code></pre>
 
           <div class="doc"><p>What each of a type's direct parts is, in order.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-mapped_children_without">
+          <h3>
+            <a class="anchor" href="#item-mapped_children_without">mapped_children_without</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn mapped_children_without(
+    self: SuperType without X,
+    f: (SuperType) -&#62; SuperType without X throughout,
+) -&#62; SuperType without X throughout</code></pre>
+
+          <div class="doc"><p><code>self</code> with <code>f</code> applied to each of its direct parts. What <code>f</code> leaves out of every type it returns, the result leaves out, so a pass that removes a case from the types it returns removes it from the whole result; a case with no parts is built again for that reason, not returned as it is. A caller that matched <code>self</code> first holds it as the type without the cases it matched, which is what <code>f</code> is then held to; <code>mapped_children</code> asks nothing of <code>f</code>.</p></div>
 
 
 

@@ -80,7 +80,6 @@ import {
     Any,
     Array as TyArray,
     Case,
-    Declared,
     Dict,
     Fn as TyFn,
     Generic,
@@ -779,7 +778,7 @@ pub fn optional_ty_names(self: SuperType?) -> #{str} { self$ty_names().value_or(
 # forces a decision here.
 pub fn ty_names(self: SuperType) -> #{str} {
     match (self) {
-        Named(name) | Declared(name) => #{name},
+        Named(name) => #{name},
         // `Case<V>` mentions `V`, so importing a variant to name one of its cases
         // counts as using the import.
         Case(inner)

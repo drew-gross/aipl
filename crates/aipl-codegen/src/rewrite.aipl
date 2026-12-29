@@ -146,7 +146,6 @@ import {
     Any,
     Array as TyArray,
     Case,
-    Declared,
     Dict,
     Fn as TyFn,
     Generic,
@@ -168,6 +167,7 @@ import {
     filter,
     find_if,
     first,
+    is_empty,
     is_nonempty,
     len,
     map,
@@ -473,7 +473,6 @@ fn rewrite_ty(self: SuperType, r: Resolve, type_vars: TypeParam[]) -> SuperType 
         Case(inner) => Case(rewrite_ty(inner, r, type_vars)),
         // `Error` is the ambient builtin type; any other name is a struct or variant of some file.
         TyNamed(name) => if (name == "Error") { self } else { TyNamed(r.resolved_name(name)) },
-        Declared(name) => if (name == "Error") { self } else { Declared(r.resolved_name(name)) },
         Optional(inner) => Optional(rewrite_ty(inner, r, type_vars)),
         TyArray(inner) => TyArray(rewrite_ty(inner, r, type_vars)),
         Without(base, excluded) => Without(rewrite_ty(base, r, type_vars), excluded),
@@ -487,10 +486,12 @@ fn rewrite_ty(self: SuperType, r: Resolve, type_vars: TypeParam[]) -> SuperType 
             mutating=mutating,
         ),
         TyTuple(elements) => TyTuple(elements$rewrite_ty(r, type_vars)),
-        // `Foo<A, B>`: the template's name is a user struct or variant unless it is a type
-        // parameter in scope.
+        // `Foo<A, B>`, or a bare `Foo`: the name is a user struct or variant unless it is a type
+        // parameter in scope, or the ambient `Error`.
         Generic(name, args) => Generic(
-            if (type_vars.map(|var| var.name == name).any()) {
+            if (type_vars
+                .map(|var| var.name == name)
+                .any() || (args.is_empty() && name == "Error")) {
                 name
             } else {
                 r.resolved_name(name)

@@ -29,7 +29,6 @@ import { I64, Str } from "./prim.aipl";
 import { map_types, written_types } from "./refinements.aipl";
 import {
     Array,
-    Declared,
     Generic,
     Optional,
     Primitive,
@@ -50,7 +49,7 @@ fn named_tuple(self: Tuple(elements)) -> SuperType without Tuple throughout {
     if (parts$has_type_variable().any()) {
         Generic(`{tuple_template()}{parts.len()}`, parts)
     } else {
-        Declared(tuple_struct_name(parts))
+        Generic(tuple_struct_name(parts), [])
     }
 }
 
@@ -62,11 +61,12 @@ fn tuples_named(self: SuperType) -> SuperType without Tuple throughout {
     let i64_ty: SuperType = Primitive(I64);
     let str_ty: SuperType = Primitive(Str);
     assert(i64_ty.tuples_named() == i64_ty);
-    assert(Tuple([i64_ty, str_ty]).tuples_named() == Declared("__tuple$i64$str"));
+    assert(Tuple([i64_ty, str_ty]).tuples_named() == Generic("__tuple$i64$str", []));
     // Inside whatever holds it, and inside another tuple.
-    assert(Array(Tuple([i64_ty, str_ty])).tuples_named() == Array(Declared("__tuple$i64$str")));
-    assert(Tuple([i64_ty, Tuple([str_ty, i64_ty])]).tuples_named() == Declared(
+    assert(Array(Tuple([i64_ty, str_ty])).tuples_named() == Array(Generic("__tuple$i64$str", [])));
+    assert(Tuple([i64_ty, Tuple([str_ty, i64_ty])]).tuples_named() == Generic(
         "__tuple$i64$__tuple_str_i64",
+        [],
     ));
     // A tuple that mentions a type variable is an application of its arity's template.
     assert(Tuple([TypeVar("T"), i64_ty]).tuples_named() == Generic(
@@ -84,21 +84,23 @@ fn tuples_named(self: SuperType) -> SuperType without Tuple throughout {
 # named type its instance is.
 fn instance_named(self: SuperType) -> SuperType {
     match (self) {
+        Generic(_, []) => self,
         Generic(base, written) => {
             let arguments = written$instance_named();
             if (arguments$has_type_variable().any()) {
                 Generic(base, arguments)
             } else {
-                Declared(generic_instance_name(base, arguments))
+                Generic(generic_instance_name(base, arguments), [])
             }
         },
         _ => self.mapped_children(instance_named),
     }
 }.test({
     let i64_ty: SuperType = Primitive(I64);
-    assert(Generic("Box", [i64_ty]).instance_named() == Declared("Box$i64"));
-    assert(Array(Generic("Box", [Generic("Box", [i64_ty])])).instance_named() == Array(Declared(
+    assert(Generic("Box", [i64_ty]).instance_named() == Generic("Box$i64", []));
+    assert(Array(Generic("Box", [Generic("Box", [i64_ty])])).instance_named() == Array(Generic(
         "Box$Box_i64",
+        [],
     )));
     // An application over a type variable has no instance yet.
     assert(Generic("Box", [TypeVar("T")]).instance_named() == Generic("Box", [TypeVar("T")]));

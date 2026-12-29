@@ -100,7 +100,7 @@ import {
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { Position, Root, Under, rendered } from "./position.aipl";
 import { canonical_text } from "./rewrite.aipl";
-import { Declared, Generic, Named, SuperType } from "./ty.aipl";
+import { Generic, Named, SuperType } from "./ty.aipl";
 import {
     all,
     any,
@@ -500,7 +500,7 @@ fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, at: Position)
         ),
         ..given.filter(|init| !names.contains(init.name)),
     ];
-    let annotation = if (generic) { none } else { some(Declared(name)) };
+    let annotation = if (generic) { none } else { some(Generic(name, [])) };
     let built = Expr { ..self, kind: Construct(name, fields) };
     some(Expr { ..self, kind: Let(binding, annotation, base, built) })
 }
@@ -568,10 +568,7 @@ pub fn spread_problems(self: DeclaredItem, structs: #{str: StructFields}) -> Spr
 fn destructure_annotation(name: str, ty: SuperType?, structs: #{str: StructFields}) -> SuperType? {
     if (!name.starts_with(DESTRUCTURE_BASE_PREFIX)) { return ty; };
     match (ty) {
-        some(Named(text)) | some(Declared(text)) | some(Generic(text, _)) => if (structs
-            .get(text)
-            $generic
-            .is_true()) {
+        some(Named(text)) | some(Generic(text, _)) => if (structs.get(text)$generic.is_true()) {
             none
         } else {
             ty

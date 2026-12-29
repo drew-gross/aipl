@@ -728,6 +728,16 @@ fn import_source(v: &FfiValue) -> R<ast::ImportSource> {
     })
 }
 
+// A float is a builtin type a file imports, so the loader's rewrite names it by its canonical name
+// and the checker is given the primitive it stands for.
+fn named(v: &FfiValue) -> R<ast::Type> {
+    let name = text(v)?;
+    Ok(match aipl_syntax::float_primitive_of_canonical(&name) {
+        Some(float) => ast::Type::Primitive(float),
+        None => ast::Type::Named(name),
+    })
+}
+
 fn ty(v: &FfiValue) -> R<ast::Type> {
     use ast::Type as T;
     let (case, payload) = variant(v)?;
@@ -735,15 +745,7 @@ fn ty(v: &FfiValue) -> R<ast::Type> {
     Ok(match case {
         "Unit" => T::Unit,
         "Primitive" => T::Primitive(primitive(at(payload, 0, case)?)?),
-        // A float is a builtin type a file imports, so the loader's rewrite names it by its
-        // canonical name and the checker is given the primitive it stands for.
-        "Named" | "Declared" => {
-            let name = text(at(payload, 0, case)?)?;
-            match aipl_syntax::float_primitive_of_canonical(&name) {
-                Some(float) => T::Primitive(float),
-                None => T::Named(name),
-            }
-        }
+        "Named" => named(at(payload, 0, case)?)?,
         "Case" => T::Case(one(0)?),
         "TypeVar" => T::TypeVar(text(at(payload, 0, case)?)?),
         "Optional" => T::Optional(one(0)?),
@@ -758,10 +760,11 @@ fn ty(v: &FfiValue) -> R<ast::Type> {
             flag(at(payload, 3, case)?)?,
         ),
         "Tuple" => T::Tuple(each(at(payload, 0, case)?, ty)?),
-        "Generic" => T::Generic(
-            text(at(payload, 0, case)?)?,
-            each(at(payload, 1, case)?, ty)?,
-        ),
+        // A name applied to no arguments is a written name, a float or a plain struct or variant.
+        "Generic" => match each(at(payload, 1, case)?, ty)? {
+            arguments if arguments.is_empty() => named(at(payload, 0, case)?)?,
+            arguments => T::Generic(text(at(payload, 0, case)?)?, arguments),
+        },
         "Any" => T::Any,
         "Without" => T::Without(one(0)?, exclusion(at(payload, 1, case)?)?),
         other => return Err(unknown("SuperType", other)),

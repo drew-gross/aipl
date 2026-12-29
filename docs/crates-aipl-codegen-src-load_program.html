@@ -157,6 +157,112 @@
 
 
 
+        <section class="item" id="item-SpreadFault">
+          <h3>
+            <a class="anchor" href="#item-SpreadFault">SpreadFault</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct SpreadFault</code></pre>
+
+          <div class="doc"><p>A <code>..</code> spread that cannot be written out, in the file whose literal it is.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-ProgramFault">
+          <h3>
+            <a class="anchor" href="#item-ProgramFault">ProgramFault</a>
+            <span class="kind kind-variant">variant</span>
+          </h3>
+          <pre class="signature"><code>variant ProgramFault</code></pre>
+
+          <div class="doc"><p>What stopped a desugaring that reads the whole program, before it is told as a problem in a file.</p></div>
+
+
+
+          <ul class="cases">
+
+            <li id="item-SpreadsRefused"><code>SpreadsRefused(SpreadFault[])</code>
+
+
+            </li>
+
+            <li id="item-KeywordsRefused"><code>KeywordsRefused(Refusal)</code>
+
+
+            </li>
+
+            <li id="item-GenericsRefused"><code>GenericsRefused(GenericFault)</code>
+
+
+            </li>
+
+            <li id="item-SignaturesUnparsed"><code>SignaturesUnparsed</code>
+
+
+            </li>
+
+          </ul>
+
+        </section>
+
+
+
+        <section class="item" id="item-program_diagnosed_in">
+          <h3>
+            <a class="anchor" href="#item-program_diagnosed_in">program_diagnosed_in</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn program_diagnosed_in(
+    self: ProgramFault,
+    files: LoadedFile[],
+) -&#62; Diagnostic[]</code></pre>
+
+          <div class="doc"><p><code>self</code> as the problems it is, each in the file it belongs to.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-ProgramDesugared">
+          <h3>
+            <a class="anchor" href="#item-ProgramDesugared">ProgramDesugared</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct ProgramDesugared</code></pre>
+
+          <div class="doc"><p>What the desugarings that read the whole program make: its items, and where each call's keyword arguments were made positional.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-program_desugared">
+          <h3>
+            <a class="anchor" href="#item-program_desugared">program_desugared</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn program_desugared(
+    self: DeclaredItem[],
+    files: LoadedFile[],
+    signatures: str?,
+) -&#62; ProgramDesugared!ProgramFault</code></pre>
+
+          <div class="doc"><p><code>self</code>, the items of the files <code>files</code> hold, with the desugarings that need other files' declarations done: the spreads written out and, when <code>signatures</code> is given, the keyword arguments of every call made positional, then the generic annotations, constructor references and tuple types made the named types and functions they stand for. A pass reads what the ones before it made, so they run in this order.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-loaded">
           <h3>
             <a class="anchor" href="#item-loaded">loaded</a>
@@ -170,7 +276,7 @@
     signatures: str?,
 ) !read_files -&#62; LoadedProgram!Diagnostic[]</code></pre>
 
-          <div class="doc"><p>The program <code>roots</code> start with its files loaded, constants substituted and refinements expanded, its spreads written out and, when <code>signatures</code> is given, its keyword arguments made positional.</p></div>
+          <div class="doc"><p>The program <code>roots</code> start with its files loaded, constants substituted and refinements expanded, and the desugarings that read the whole program done (<code>program_desugared</code>).</p></div>
 
 
 

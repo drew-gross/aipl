@@ -20,7 +20,6 @@ import {
     Array,
     Asc,
     Case,
-    Declared,
     Desc,
     Dict,
     EmptyArray,
@@ -58,7 +57,7 @@ pub fn mangled(self: SuperType) -> str {
         Unit => "unit",
         Any => "any",
         Primitive(primitive) => primitive.prim_name(),
-        Named(name) | Declared(name) => float_spelled(name).value_or(flat(name)),
+        Named(name) => float_spelled(name).value_or(flat(name)),
         TypeVar(name) => `__typevar___{name}`,
         Array(element) => `arr_{element.mangled()}`,
         Without(base, _) => base.mangled(),
@@ -68,6 +67,7 @@ pub fn mangled(self: SuperType) -> str {
         Result(ok, error) => `res_{ok.mangled()}_{error.mangled()}`,
         Fn(parameters, returned, ..) => `fn_{parameters.mangled_all("_")}_{returned.mangled()}`,
         Tuple(elements) => `tuple_{elements.mangled_all("_")}`,
+        Generic(name, []) => float_spelled(name).value_or(flat(name)),
         Generic(name, arguments) => `{name}_{arguments.mangled_all("_")}`,
     }
 }

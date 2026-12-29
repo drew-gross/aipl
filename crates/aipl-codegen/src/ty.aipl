@@ -11,7 +11,8 @@ import { has } from sets;
 #
 # A type written as an identifier reaches the parser's output as `Named`, whether it is a type
 # parameter or a reference to a declared type; `promoted` decides which, turning each into a
-# `TypeVar` or a `Declared`. A `Declared` is not checked to exist: that is the checker's.
+# `TypeVar` or a `Generic` with no arguments. A `Generic` is not checked to exist: that is the
+# checker's.
 pub variant SuperType =
     | Unit
     | Primitive(Prim)
@@ -28,7 +29,6 @@ pub variant SuperType =
     | Generic(str, SuperType[])
     | Any
     | Without(SuperType, Exclusion)
-    | Declared(str)
 
 # A type once `promoted` has decided what each `Named` is.
 pub variant ResolvedType = SuperType without Named throughout
@@ -51,7 +51,7 @@ pub fn type_text(self: SuperType) -> str {
     match (self) {
         Unit => "()",
         Primitive(p) => p.prim_name(),
-        Named(n) | Declared(n) => n.display(),
+        Named(n) => n.display(),
         Any => "any",
         TypeVar(n) => if (n == "") { "any" } else { n },
         Case(t) => `Case<{t.type_text()}>`,
@@ -65,7 +65,11 @@ pub fn type_text(self: SuperType) -> str {
             `({ps$type_text().join(sep=", ")}){mutation}{effects.map(|effect| ` !{effect}`).join()} -> {r.type_text()}`
         },
         Tuple(ts) => `({ts$type_text().join(sep=", ")})`,
-        Generic(n, args) => `{n}<{args$type_text().join(sep=", ")}>`,
+        Generic(n, args) => if (args.is_empty()) {
+            n.display()
+        } else {
+            `{n}<{args$type_text().join(sep=", ")}>`
+        },
         Without(t, x) => {
             let excluded = match (x) {
                 EmptyArray => "[]",
@@ -93,6 +97,8 @@ pub fn type_text(self: SuperType) -> str {
     );
     assert(Tuple([i64_ty, Named("P")]).type_text() == "(i64, P)");
     assert(Generic("Box", [i64_ty]).type_text() == "Box<i64>");
+    assert(Generic("Box", []).type_text() == "Box");
+    assert(Generic("__m3__Box", []).type_text() == "Box");
     assert(Case(Named("Shape")).type_text() == "Case<Shape>");
     assert(TypeVar("").type_text() == "any");
 
@@ -123,14 +129,14 @@ pub fn set_spelling(self: SetOrder) -> str {
     }
 }
 
-# `self` with each `Named` made a `TypeVar` when its name is one of `vars` and a `Declared`
-# otherwise, at any depth. A declared type parameter shadows a type of the same name, so the
-# decision is by name alone, and a type that is already a `TypeVar` or a `Declared` is kept.
-# Whether a `Declared` names anything is not decided here.
+# `self` with each `Named` made a `TypeVar` when its name is one of `vars` and a `Generic` with
+# no arguments otherwise, at any depth. A declared type parameter shadows a type of the same
+# name, so the decision is by name alone, and a type that is already a `TypeVar` is kept.
+# Whether a `Generic` names anything is not decided here.
 pub fn promoted(self: SuperType, vars: #{str}) -> ResolvedType {
     match (self) {
-        Named(n) => if (vars.has(n)) { TypeVar(n) } else { Declared(n) },
-        Unit | Primitive(..) | Any | TypeVar(..) | Declared(..) => self,
+        Named(n) => if (vars.has(n)) { TypeVar(n) } else { Generic(n, []) },
+        Unit | Primitive(..) | Any | TypeVar(..) => self,
         Case(t) => Case(t.promoted(vars)),
         Optional(t) => Optional(t.promoted(vars)),
         Array(t) => Array(t.promoted(vars)),
@@ -150,12 +156,12 @@ pub fn promoted(self: SuperType, vars: #{str}) -> ResolvedType {
 }.test({
     let vars = #{"T"};
     assert(Named("T").promoted(vars) == TypeVar("T"));
-    assert(Named("P").promoted(vars) == Declared("P")); // not a type parameter
+    assert(Named("P").promoted(vars) == Generic("P", [])); // not a type parameter
     assert(Primitive(I64).promoted(vars) == Primitive(I64));
     // At every depth, through every constructor that holds a type.
     assert(Array(Optional(Named("T"))).promoted(vars) == Array(Optional(TypeVar("T"))));
     assert(Set(Named("T"), Desc).promoted(vars) == Set(TypeVar("T"), Desc));
-    assert(Dict(Named("T"), Named("P")).promoted(vars) == Dict(TypeVar("T"), Declared("P")));
+    assert(Dict(Named("T"), Named("P")).promoted(vars) == Dict(TypeVar("T"), Generic("P", [])));
     assert(Result(Named("T"), Named("T")).promoted(vars) == Result(TypeVar("T"), TypeVar("T")));
     assert(Case(Named("T")).promoted(vars) == Case(TypeVar("T")));
     assert(Without(Array(Named("T")), EmptyArray).promoted(vars) == Without(
@@ -170,13 +176,13 @@ pub fn promoted(self: SuperType, vars: #{str}) -> ResolvedType {
     assert(Tuple([Named("T"), Any]).promoted(vars) == Tuple([TypeVar("T"), Any]));
     assert(Generic("Box", [Named("T")]).promoted(vars) == Generic("Box", [TypeVar("T")]));
     let none_declared: #{str} = #{};
-    assert(Named("T").promoted(none_declared) == Declared("T"));
+    assert(Named("T").promoted(none_declared) == Generic("T", []));
 })
 
 # What each of a type's direct parts is, in order.
 pub fn children(self: SuperType) -> SuperType[] {
     match (self) {
-        Unit | Primitive(..) | Named(..) | TypeVar(..) | Any | Declared(..) => [],
+        Unit | Primitive(..) | Named(..) | TypeVar(..) | Any => [],
         Case(inner) | Optional(inner) | Array(inner) | Set(inner, _) | Without(inner, _) => [inner],
         Dict(first, second) | Result(first, second) => [first, second],
         Fn(parameters, returned, ..) => [..parameters, returned],
@@ -185,7 +191,7 @@ pub fn children(self: SuperType) -> SuperType[] {
 }.test({
     assert(Primitive(I64).children().is_empty());
     assert(Array(Primitive(I64)).children() == [Primitive(I64)]);
-    assert(Dict(Primitive(Str), Declared("P")).children() == [Primitive(Str), Declared("P")]);
+    assert(Dict(Primitive(Str), Generic("P", [])).children() == [Primitive(Str), Generic("P", [])]);
     assert(Fn([Primitive(I64), Unit], Primitive(Str), []).children() == [
         Primitive(I64),
         Unit,
@@ -210,7 +216,6 @@ pub fn mapped_children_without<X: cases>(
         Named(name) => Named(name),
         TypeVar(name) => TypeVar(name),
         Any => Any,
-        Declared(name) => Declared(name),
         Case(inner) => Case(f(inner)),
         Optional(inner) => Optional(f(inner)),
         Array(inner) => Array(f(inner)),
@@ -261,6 +266,6 @@ pub fn has_type_variable(self: SuperType) -> bool {
     assert(Dict(Unit, Array(TypeVar("T"))).has_type_variable());
     assert(Fn([Unit], TypeVar("T"), []).has_type_variable());
     assert(Generic("Box", [Tuple([Unit, TypeVar("T")])]).has_type_variable());
-    assert(!Generic("Box", [Tuple([Unit, Declared("P")])]).has_type_variable());
+    assert(!Generic("Box", [Tuple([Unit, Generic("P", [])])]).has_type_variable());
     assert(!Primitive(I64).has_type_variable());
 })

@@ -69,7 +69,6 @@ import {
     Any,
     Array,
     Case,
-    Declared,
     Dict,
     EmptyArray,
     Exclusion,
@@ -180,7 +179,7 @@ pub fn expand_refinements(self: DeclaredItem[]) -> Expanded!RefinementFault {
     // An arm type is its variant less every other case, and is declared only where it is written.
     let arms = declarations("variant Shape = Circle(i64) | Square(i64) | Dot fn f(x: Place) { }");
     let Expanded { items as arm_items } = arms
-        $map_types(|ty| if (ty == Declared("Place")) { Declared("Square@Shape") } else { ty })
+        $map_types(|ty| if (ty == Generic("Place", [])) { Generic("Square@Shape", []) } else { ty })
         .expand_refinements()?;
     assert(arm_items$show_item() == [
         "variant Shape(Circle(i64) | Square(i64) | Dot)",
@@ -215,7 +214,7 @@ fn expanded(
     stack: str[],
 ) -> SuperType!RefinementFault {
     match (self) {
-        Named(name) | Declared(name) => self.refinement_use(name, [], decls, stack),
+        Named(name) => self.refinement_use(name, [], decls, stack),
         Generic(name, args) => self.generic_use(name, args, decls, stack),
         Case(inner) => inner.expanded(decls, stack).map_ok(Case),
         Optional(inner) => inner.expanded(decls, stack).map_ok(Optional),
@@ -330,7 +329,7 @@ fn refinement_use(
     // A case of a generic variant written bare, as a struct pattern's temporary is
     // (`let Has { value } = h`), has its type arguments inferred: the checker settles them from the
     // value.
-    if (matches (self) { Named(..) | Declared(..) } && name.contains(
+    if (matches (self) { Named(..) | Generic(_, []) } && name.contains(
         "@",
     ) && decl.type_vars.is_nonempty()) {
         return ok(self);
@@ -368,7 +367,7 @@ fn substituted(self: SuperType, types: #{str: SuperType}) -> SuperType {
         ),
         Tuple(elements) => Tuple(elements$substituted(types)),
         Generic(name, args) => Generic(name, args$substituted(types)),
-        Unit | Primitive(..) | Named(..) | Declared(..) | Any => self,
+        Unit | Primitive(..) | Named(..) | Any => self,
     }
 }.test({
     let types = #{"T": Array(Named("P"))};
@@ -384,7 +383,7 @@ fn substituted(self: SuperType, types: #{str: SuperType}) -> SuperType {
 # The names written in `self` that are an arm type's, `Case@Variant`.
 fn qualified_names(self: SuperType) -> str[] {
     match (self) {
-        Named(name) | Declared(name) => if (name.contains("@")) { [name] } else { [] },
+        Named(name) => if (name.contains("@")) { [name] } else { [] },
         Generic(name, args) => [
             ..if (name.contains("@")) { [name] } else { [] },
             ..args$qualified_names().join(),
@@ -431,7 +430,7 @@ fn arm_type_decls(self: DeclaredItem[]) -> RefinementDecl[] {
 # in declaration order as `collect_arms` types its result, so the two spell one type.
 fn arm_type_decl(self: VariantDecl, case: VariantCase) -> RefinementDecl {
     let base: SuperType = if (self.type_vars.is_empty()) {
-        Declared(self.name.text)
+        Generic(self.name.text, [])
     } else {
         Generic(self.name.text, self.type_vars$name.map(TypeVar))
     };
@@ -452,7 +451,7 @@ fn arm_type_decl(self: VariantDecl, case: VariantCase) -> RefinementDecl {
 fn target_fault(self: ExpandedRefinement, cases: #{str: str[]}) -> RefinementFault? {
     let Peeled { base, excluded } = self.target.peeled();
     let held = match (base) {
-        Named(name) | Declared(name) | Generic(name, _) => cases.get(name),
+        Named(name) | Generic(name, _) => cases.get(name),
         _ => none,
     };
     let fault = |message: str| {

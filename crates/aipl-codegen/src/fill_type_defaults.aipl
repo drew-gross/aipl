@@ -20,7 +20,6 @@ import { map_types } from "./refinements.aipl";
 import {
     Array,
     Case,
-    Declared,
     Dict,
     Fn,
     Generic,
@@ -124,7 +123,7 @@ fn filled(self: SuperType, defaults: #{str: SuperType?[]}) -> SuperType {
 # The declaration `self` names and how many arguments it gives it, when it names one.
 fn declared_name(self: SuperType) -> (str, u64)? {
     match (self) {
-        Named(name) | Declared(name) => some((name, 0)),
+        Named(name) => some((name, 0)),
         Generic(name, arguments) => some((name, arguments.len())),
         _ => none,
     }

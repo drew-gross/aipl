@@ -64,7 +64,6 @@ import { Bool, Char, I16, I32, I64, I8, Prim, Str, U16, U32, U64, U8 } from "./p
 import {
     Array,
     Case,
-    Declared,
     Generic,
     Named,
     Primitive,
@@ -145,12 +144,13 @@ fn substituted(self: SuperType, bound_to: #{str: SuperType}) -> SuperType {
 fn lowered(self: SuperType, vars: #{str}) -> SuperType {
     match (self) {
         Case(..) => self,
+        Generic(_, []) => self,
         Generic(base, written) => {
             let arguments = written$lowered(vars);
             if (arguments$mentions(vars).any() || arguments$is_refined().any()) {
                 Generic(base, arguments)
             } else {
-                Declared(generic_instance_name(base, arguments))
+                Generic(generic_instance_name(base, arguments), [])
             }
         },
         _ => self.mapped_children(|part| part.lowered(vars)),
@@ -162,6 +162,7 @@ fn lowered(self: SuperType, vars: #{str}) -> SuperType {
 fn applications(self: SuperType, vars: #{str}) -> Application[] {
     match (self) {
         Case(..) => [],
+        Generic(_, []) => [],
         Generic(base, written) => {
             let arguments = written$lowered(vars);
             let nested = written$applications(vars).join();
@@ -176,12 +177,12 @@ fn applications(self: SuperType, vars: #{str}) -> Application[] {
 }.test({
     // An application over concrete types is its instance; over a type variable of the function it
     // stays an application, since the variable has no layout yet.
-    assert(Generic("Box", [Named("i64")]).lowered(#{}) == Declared("Box$i64"));
+    assert(Generic("Box", [Named("i64")]).lowered(#{}) == Generic("Box$i64", []));
     assert(Generic("Box", [TypeVar("T")]).lowered(#{"T"}) == Generic("Box", [TypeVar("T")]));
     // Nested applications are instances, the inner one first.
     assert(Generic("Box", [Generic("Box", [Named("i64")])]).applications(#{}) == [
         Application { base: "Box", arguments: [Named("i64")] },
-        Application { base: "Box", arguments: [Declared("Box$i64")] },
+        Application { base: "Box", arguments: [Generic("Box$i64", [])] },
     ]);
     assert(Array(TypeVar("T")).mentions(#{"T"}));
     assert(!Array(Named("i64")).mentions(#{"T"}));
@@ -211,9 +212,9 @@ fn accepts(self: Bound, ty: SuperType, known: Declarations) -> bool {
         },
         // A `Case<V>` satisfies it too, since a case answers `case_name` the way a variant does.
         VariantBound => match (ty) {
-            Named(name) | Declared(name) => known.is_variant(name),
+            Named(name) | Generic(name, []) => known.is_variant(name),
             Case(held) => match (held) {
-                Named(name) | Declared(name) => known.is_variant(name),
+                Named(name) | Generic(name, []) => known.is_variant(name),
                 TypeVar(..) => true,
                 _ => false,
             },
