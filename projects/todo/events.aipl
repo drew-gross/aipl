@@ -6,19 +6,82 @@
 # program, so a program that has something to ask first (unsaved changes) asks it, and closes the
 # window only when it is time.
 
-import { equal as ==, value_or, wrapping_increment as ++ } from builtins;
+import {
+    equal as ==,
+    less_than as <,
+    logical_not as !,
+    logical_or as ||,
+    split,
+    value_or,
+    wrapping_increment as ++,
+    wrapping_sub as -,
+} from builtins;
 import { close_window, next_event, show_view, show_window } from gui;
-import { drop_first, first, is_empty, starts_with } from lists;
+import { drop_first, ends_with, first, is_empty, join, len, push, starts_with } from lists;
 
-# What the window can tell the program: a request to close it or to quit, that it is gone, or that
-# the button with a key was clicked.
-pub variant Event = CloseRequested | QuitRequested | Closed | Clicked(str)
+# What the window can tell the program: a request to close it or to quit, that it is gone, that the
+# button with a key was clicked, that the field with a key now holds some text, or that Return was
+# pressed in it.
+pub variant Event =
+    | CloseRequested
+    | QuitRequested
+    | Closed
+    | Clicked(str)
+    | Changed(str, str)
+    | Submitted(str)
+
+# `text`, a quoted text with a backslash, a quote, a newline and a tab written as `\\`, `\"`,
+# `\n` and `\t`, as the text it stands for.
+fn unescaped(text: str) -> str!str {
+    mut parts: str[] = [];
+    mut escaped = false;
+    for (let c : text) {
+        if (escaped) {
+            if (c == 'n') {
+                set parts.push("\n");
+            } else if (c == 't') {
+                set parts.push("\t");
+            } else if (c == '\\' || c == '"') {
+                set parts.push(`{c}`);
+            } else {
+                return err(`\\{c} is not an escape`);
+            };
+            set escaped = false;
+        } else if (c == '\\') {
+            set escaped = true;
+        } else {
+            set parts.push(`{c}`);
+        };
+    }
+    if (escaped) { err("a text ends in a backslash") } else { ok(parts.join()) }
+}.test({
+    assert(unescaped("plain") == ok("plain"));
+    assert(unescaped("") == ok(""));
+    assert(unescaped("""a \"b\" \\ \n\t""") == ok(`a "b" \\ \n\t`));
+    assert(unescaped("""bad \x""") == err("""\x is not an escape"""));
+    assert(unescaped("""ends \""") == err("a text ends in a backslash"));
+})
 
 # `text`, as `next_event` gives it, as the event it names, or what is wrong with it.
 pub fn parse_event(text: str) -> Event!str {
     if (text.starts_with("clicked ")) {
         let key = text[8..];
         return if (key.is_empty()) { err("a click names no button") } else { ok(Clicked(key)) };
+    };
+    if (text.starts_with("submitted ")) {
+        let key = text[10..];
+        return if (key.is_empty()) { err("a return names no field") } else { ok(Submitted(key)) };
+    };
+    if (text.starts_with("changed ")) {
+        // The key, a space, and the field's text in double quotes, which may hold spaces.
+        let parts = text[8..].split(" ");
+        let key = parts.first().value_or("");
+        let held = parts.drop_first().join(sep=" ");
+        if (key.is_empty()) { return err("a change names no field"); };
+        if (!held.starts_with(`"`) || !held.ends_with(`"`) || held.len() < 2) {
+            return err(`not a change of a field: {text}`);
+        };
+        return ok(Changed(key, unescaped(held[1..held.len() - 1])?));
     };
     match (text) {
         "close_requested" => ok(CloseRequested),
@@ -33,6 +96,22 @@ pub fn parse_event(text: str) -> Event!str {
     assert(parse_event("clicked add-first") == ok(Clicked("add-first")));
     assert(parse_event("clicked ") == err("a click names no button"));
     assert(parse_event("clicked") == err("not an event: clicked"));
+    assert(parse_event("submitted new-todo") == ok(Submitted("new-todo")));
+    assert(parse_event("submitted ") == err("a return names no field"));
+    // A field's text is quoted, and may hold spaces, quotes, a backslash and the escapes of a view.
+    assert(parse_event(`changed name "Ada Lovelace"`) == ok(Changed("name", "Ada Lovelace")));
+    assert(parse_event(`changed name ""`) == ok(Changed("name", "")));
+    assert(parse_event(`changed name "say \\"hi\\"\\n\\\\ \\t"`) == ok(Changed(
+        "name",
+        `say "hi"\n\\ \t`,
+    )));
+    assert(parse_event(`changed name "a" "b"`) == ok(Changed("name", `a" "b`)));
+    assert(parse_event("changed ") == err("a change names no field"));
+    assert(parse_event("changed name") == err("not a change of a field: changed name"));
+    assert(parse_event(`changed name "unclosed`) == err(
+        `not a change of a field: changed name "unclosed`,
+    ));
+    assert(parse_event(`changed name "bad \\x"`) == err("""\x is not an escape"""));
 })
 
 # Listen to the window until it is gone, closing it when it is asked to close (its close button,
@@ -47,7 +126,7 @@ pub fn wait_until_closed() !gui {
             ok(CloseRequested) | ok(QuitRequested) => {
                 close_window();
             },
-            ok(Clicked(..)) | err(..) => {},
+            ok(Clicked(..)) | ok(Changed(..)) | ok(Submitted(..)) | err(..) => {},
         };
     }
 }.test({

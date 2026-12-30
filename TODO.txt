@@ -1051,6 +1051,7 @@ gui:
   2026-11-25 22:45:46.326 main[97759:120934980] NSKeyBindingManager: Bad key binding selector for '^@' = 'noop'
 
 todo app:
+  adding a todo unchecks all the other todos
 
 check:
   don't print timing for parts of check that didn't run (e.g. sections for code with no sections)

@@ -35,7 +35,9 @@
 //     separator        a thin line across its column
 //
 // Any element takes `width=` (points) and `key="name"`: a key is up to 64 letters, digits and
-// `- _ . : /`, and names the element in the events it causes. A button has to have one. The root
+// `- _ . : /`, and names the element in the events it causes. A button has to have one, and a field
+// with one tells the program what is typed into it (see Events); a field without is drawn and says
+// nothing. Two fields may not have the same key. The root
 // takes `icon="glyph"`, a glyph (or a short word) drawn white on a colored tile as the application's
 // icon in the Dock and the Cmd-Tab switcher; without one the icon is the first letter of the
 // program's name, on a tile colored from the name. A line the reader cannot make sense of stops the
@@ -47,13 +49,25 @@
 // and gives it as text:
 //
 //     clicked <key>    the button with that key was clicked
+//     changed <key> "text"
+//                      the field with that key was typed into: `text` is everything it holds now,
+//                      written as in a view (`\\`, `\"`, `\n` and `\t`), so a burst of keystrokes
+//                      the program has not yet heard is one event, the last text
+//     submitted <key>  Return was pressed in the field with that key
 //     close_requested  the window's close button or Cmd-W was used: the window is still open
 //     quit_requested   Cmd-Q was used: the window is still open
 //     closed           the window is gone (the program closed it, or there never was one)
 //
+// A field the program has shown again keeps its focus and its selection: the new window contents
+// are built afresh (AppKit takes first responder from a field moved to a new container), and the
+// field with the key that was being typed into is made first responder again with its selection
+// put back, clamped to the text it now holds. What a field's undo history and an input method's
+// unfinished composition held does not survive a new view.
+//
 // The runtime closes nothing of its own accord: a program that hears a request decides whether
 // to `close_window` or to carry on, which is how it can ask about unsaved changes first. The main
-// menu has Quit (Cmd-Q) and Close Window (Cmd-W). AppKit has to be used from the process's main
+// menu has Quit (Cmd-Q), Close Window (Cmd-W) and Edit (Cmd-Z, X, C, V and A, which a text field
+// takes). AppKit has to be used from the process's main
 // thread, so a program run anywhere else gets an error from `show_view`.
 
 use core::ffi::{c_char, c_int, c_void};
@@ -612,6 +626,13 @@ impl Builder<'_> {
                     let placeholder = self.text(placeholder)?;
                     send!(*objc, field, "setPlaceholderString:", [Id] -> (), placeholder);
                 }
+                if let Some(key) = item.key {
+                    // The key is how the delegate tells which field was typed into; a field
+                    // without one tells it nothing.
+                    let key = self.text(key)?;
+                    send!(*objc, field, "setIdentifier:", [Id] -> (), key);
+                    send!(*objc, field, "setDelegate:", [Id] -> (), self.delegate);
+                }
                 field
             }
             Kind::Separator => {
@@ -657,6 +678,16 @@ impl Builder<'_> {
         } else if item.depth > self.count {
             return Err("indented deeper than a container above it");
         }
+        if item.kind == Kind::Field {
+            if let Some(key) = item.key {
+                // The events of a field are told apart by its key alone.
+                let room = core::slice::from_raw_parts_mut(self.scratch, self.scratch_length);
+                let length = unescape(key, room)?;
+                if !self.root.is_null() && !find_field(objc, self.root, &room[..length]).is_null() {
+                    return Err("two fields have the same key");
+                }
+            }
+        }
         let view = self.make(item)?;
         if item.width > 0.0 || item.kind == Kind::Separator {
             send!(*objc, view, "setTranslatesAutoresizingMaskIntoConstraints:", [i8] -> (), 0);
@@ -701,6 +732,91 @@ impl Builder<'_> {
     }
 }
 
+// The text field under `view` (or `view`) whose key is `key`, or null: the keyed fields are found by
+// looking, since the window holds them and the runtime keeps no list of its own.
+unsafe fn find_field(objc: &Objc, view: Id, key: &[u8]) -> Id {
+    if view.is_null() {
+        return view;
+    }
+    let field = class(objc, b"NSTextField\0");
+    if send!(*objc, view, "isKindOfClass:", [Id] -> i8, field) != 0 {
+        if let Some((found, length)) = key_of(view) {
+            if &found[..length] == key {
+                return view;
+            }
+        }
+    }
+    let children = send!(*objc, view, "subviews", [] -> Id);
+    let count = send!(*objc, children, "count", [] -> u64);
+    for index in 0..count {
+        let child = send!(*objc, children, "objectAtIndex:", [u64] -> Id, index);
+        let found = find_field(objc, child, key);
+        if !found.is_null() {
+            return found;
+        }
+    }
+    core::ptr::null_mut()
+}
+
+// A range of characters in a text, as `NSRange`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct TextRange {
+    location: u64,
+    length: u64,
+}
+
+// The field being typed into: its key, and what is selected in it. `None` when the window's first
+// responder is not a keyed field's editor.
+struct Focus {
+    key: [u8; MAX_KEY],
+    key_length: usize,
+    selection: TextRange,
+}
+
+unsafe fn focus_of(objc: &Objc, window: Id) -> Option<Focus> {
+    if window.is_null() {
+        return None;
+    }
+    let editor = send!(*objc, window, "firstResponder", [] -> Id);
+    if editor.is_null()
+        || send!(*objc, editor, "isKindOfClass:", [Id] -> i8, class(objc, b"NSTextView\0")) == 0
+    {
+        return None;
+    }
+    // The editor of a field has the field as its delegate.
+    let field = send!(*objc, editor, "delegate", [] -> Id);
+    if field.is_null()
+        || send!(*objc, field, "isKindOfClass:", [Id] -> i8, class(objc, b"NSTextField\0")) == 0
+    {
+        return None;
+    }
+    let (key, key_length) = key_of(field)?;
+    Some(Focus {
+        key,
+        key_length,
+        selection: send!(*objc, editor, "selectedRange", [] -> TextRange),
+    })
+}
+
+// Make the field `focus` was in, which `root` holds a new one of, the field being typed into again,
+// with what was selected selected, as far as what it holds now reaches.
+unsafe fn restore_focus(objc: &Objc, window: Id, root: Id, focus: &Focus) {
+    let field = find_field(objc, root, &focus.key[..focus.key_length]);
+    if field.is_null() {
+        return;
+    }
+    send!(*objc, window, "makeFirstResponder:", [Id] -> i8, field);
+    let editor = send!(*objc, field, "currentEditor", [] -> Id);
+    if editor.is_null() {
+        return;
+    }
+    let held = send!(*objc, send!(*objc, field, "stringValue", [] -> Id), "length", [] -> u64);
+    let location = focus.selection.location.min(held);
+    let length = focus.selection.length.min(held - location);
+    send!(*objc, editor, "setSelectedRange:", [TextRange] -> (), TextRange { location, length });
+}
+
 // ---------- Events ----------
 
 // What a window tells the program: see the top of this file.
@@ -711,6 +827,11 @@ pub enum Event {
     Closed,
     // A button was clicked: the `Pending` says which, by its key.
     Clicked,
+    // A field was typed into: the `Pending` says which, by its key. What it holds is read when the
+    // event is handed over, not when it happened.
+    Changed,
+    // Return was pressed in a field: the `Pending` says which, by its key.
+    Submitted,
 }
 
 // The most bytes in a key.
@@ -746,13 +867,44 @@ impl Pending {
         }
     }
 
-    fn clicked(key: &[u8]) -> Pending {
-        let mut pending = Pending::of(Event::Clicked);
+    // `event`, caused by the element with `key`.
+    fn keyed(event: Event, key: &[u8]) -> Pending {
+        let mut pending = Pending::of(event);
         let length = key.len().min(MAX_KEY);
         pending.key[..length].copy_from_slice(&key[..length]);
         pending.key_length = length;
         pending
     }
+
+    fn clicked(key: &[u8]) -> Pending {
+        Pending::keyed(Event::Clicked, key)
+    }
+}
+
+// The `changed <key> "text"` that goes with the `Changed` event last handed out: its text is as long
+// as the field's, so it is kept apart from the short events, in a buffer of its own that the next
+// one replaces.
+static mut CHANGED: (*mut u8, usize) = (core::ptr::null_mut(), 0);
+
+// Write the event for the field `key` holding `text` as the one `Heard::of` gives for `Changed`.
+unsafe fn keep_changed(key: &[u8], text: &[u8]) {
+    let changed = &mut *core::ptr::addr_of_mut!(CHANGED);
+    if !changed.0.is_null() {
+        free(changed.0 as *mut c_void);
+    }
+    let mut before = [0u8; 8 + MAX_KEY + 2];
+    let words = b"changed ";
+    before[..words.len()].copy_from_slice(words);
+    let mut length = words.len();
+    let key = &key[..key.len().min(MAX_KEY)];
+    before[length..length + key.len()].copy_from_slice(key);
+    length += key.len();
+    before[length] = b' ';
+    before[length + 1] = b'"';
+    length += 2;
+    // No room for it: the event is then an empty text, which no program takes for one.
+    *changed =
+        escaped_into_view(&before[..length], text, b"\"").unwrap_or((core::ptr::null_mut(), 0));
 }
 
 // An event as `next_event` hands it over: its text.
@@ -760,6 +912,8 @@ impl Pending {
 pub struct Heard {
     bytes: [u8; 16 + MAX_KEY],
     length: usize,
+    /// Set for a `changed` event, whose text is `CHANGED`'s.
+    changed: bool,
 }
 
 impl Heard {
@@ -767,16 +921,19 @@ impl Heard {
         let mut heard = Heard {
             bytes: [0; 16 + MAX_KEY],
             length: 0,
+            changed: pending.event == Event::Changed,
         };
         let name: &[u8] = match pending.event {
             Event::CloseRequested => b"close_requested",
             Event::QuitRequested => b"quit_requested",
             Event::Closed => b"closed",
             Event::Clicked => b"clicked ",
+            Event::Changed => b"",
+            Event::Submitted => b"submitted ",
         };
         heard.bytes[..name.len()].copy_from_slice(name);
         heard.length = name.len();
-        if pending.event == Event::Clicked {
+        if matches!(pending.event, Event::Clicked | Event::Submitted) {
             let key = &pending.key[..pending.key_length];
             heard.bytes[heard.length..heard.length + key.len()].copy_from_slice(key);
             heard.length += key.len();
@@ -784,8 +941,18 @@ impl Heard {
         heard
     }
 
-    // The words of the event: `closed`, or `clicked save`.
+    // The words of the event: `closed`, or `clicked save`, or `changed name "Ada"`. Good until the
+    // next event is handed out.
     pub fn text(&self) -> &[u8] {
+        if self.changed {
+            unsafe {
+                let (buffer, length) = *core::ptr::addr_of!(CHANGED);
+                if buffer.is_null() {
+                    return b"";
+                }
+                return core::slice::from_raw_parts(buffer, length);
+            }
+        }
         &self.bytes[..self.length]
     }
 }
@@ -799,6 +966,10 @@ struct Queue {
 
 impl Queue {
     fn push(&mut self, pending: Pending) {
+        // What a field holds is read when its event is handed over, so one waiting already says it.
+        if pending.event == Event::Changed && self.items[..self.length].contains(&pending) {
+            return;
+        }
         if self.length < self.items.len() {
             self.items[self.length] = pending;
             self.length += 1;
@@ -834,12 +1005,18 @@ struct Reader {
     send: *const c_void,
     identifier: Selector,
     utf8: Selector,
+    /// `object`, of the notification a field's text changing posts.
+    object: Selector,
+    /// `insertNewline:`: what Return in a field asks its editor to do.
+    newline: Selector,
 }
 
 static mut READER: Reader = Reader {
     send: core::ptr::null(),
     identifier: core::ptr::null_mut(),
     utf8: core::ptr::null_mut(),
+    object: core::ptr::null_mut(),
+    newline: core::ptr::null_mut(),
 };
 
 // The window is asked to close (its close button, Cmd-W): it is not closed, the program is told.
@@ -853,31 +1030,76 @@ extern "C" fn quit_requested(_this: Id, _selector: Selector, _sender: Id) {
     unsafe { queue().push(Pending::of(Event::QuitRequested)) };
 }
 
+// The key an element was made with, which is its identifier: up to `MAX_KEY` bytes, and how many.
+unsafe fn key_of(element: Id) -> Option<([u8; MAX_KEY], usize)> {
+    let reader = *core::ptr::addr_of!(READER);
+    if reader.send.is_null() || element.is_null() {
+        return None;
+    }
+    let object: unsafe extern "C" fn(Id, Selector) -> Id = core::mem::transmute(reader.send);
+    let text: unsafe extern "C" fn(Id, Selector) -> *const c_char =
+        core::mem::transmute(reader.send);
+    let identifier = object(element, reader.identifier);
+    if identifier.is_null() {
+        return None;
+    }
+    let chars = text(identifier, reader.utf8) as *const u8;
+    if chars.is_null() {
+        return None;
+    }
+    let mut key = [0u8; MAX_KEY];
+    let mut length = 0;
+    while length < MAX_KEY && *chars.add(length) != 0 {
+        key[length] = *chars.add(length);
+        length += 1;
+    }
+    Some((key, length))
+}
+
 // A button is clicked: the program is told, with the key the button was made with.
 extern "C" fn clicked(_this: Id, _selector: Selector, sender: Id) {
+    unsafe {
+        if let Some((key, length)) = key_of(sender) {
+            queue().push(Pending::clicked(&key[..length]));
+        }
+    }
+}
+
+// A field's text changed, whether typed, pasted, cut or undone: the program is told which field.
+extern "C" fn text_changed(_this: Id, _selector: Selector, notification: Id) {
     unsafe {
         let reader = *core::ptr::addr_of!(READER);
         if reader.send.is_null() {
             return;
         }
         let object: unsafe extern "C" fn(Id, Selector) -> Id = core::mem::transmute(reader.send);
-        let text: unsafe extern "C" fn(Id, Selector) -> *const c_char =
-            core::mem::transmute(reader.send);
-        let identifier = object(sender, reader.identifier);
-        if identifier.is_null() {
-            return;
+        let field = object(notification, reader.object);
+        if let Some((key, length)) = key_of(field) {
+            queue().push(Pending::keyed(Event::Changed, &key[..length]));
         }
-        let chars = text(identifier, reader.utf8) as *const u8;
-        if chars.is_null() {
-            return;
+    }
+}
+
+// A field's editor is asked to do something that is not typing a character. Return is the program's
+// to hear, and it is taken; anything else (Tab, the arrow keys, Escape) is the editor's.
+extern "C" fn text_command(
+    _this: Id,
+    _selector: Selector,
+    field: Id,
+    _editor: Id,
+    command: Selector,
+) -> i8 {
+    unsafe {
+        if command != (*core::ptr::addr_of!(READER)).newline {
+            return 0;
         }
-        let mut key = [0u8; MAX_KEY];
-        let mut length = 0;
-        while length < MAX_KEY && *chars.add(length) != 0 {
-            key[length] = *chars.add(length);
-            length += 1;
+        match key_of(field) {
+            Some((key, length)) => {
+                queue().push(Pending::keyed(Event::Submitted, &key[..length]));
+                1
+            }
+            None => 0,
         }
-        queue().push(Pending::clicked(&key[..length]));
     }
 }
 
@@ -1008,10 +1230,32 @@ unsafe fn make_delegate(objc: &Objc) -> Option<Id> {
         clicked as *const c_void,
         b"v@:@\0".as_ptr() as *const c_char,
     );
+    (objc.add_method)(
+        class,
+        selector(objc, b"controlTextDidChange:\0"),
+        text_changed as *const c_void,
+        b"v@:@\0".as_ptr() as *const c_char,
+    );
+    (objc.add_method)(
+        class,
+        selector(objc, b"control:textView:doCommandBySelector:\0"),
+        text_command as *const c_void,
+        b"c@:@@:\0".as_ptr() as *const c_char,
+    );
     (objc.register_class)(class);
     let delegate = send!(*objc, class, "alloc", [] -> Id);
     Some(send!(*objc, delegate, "init", [] -> Id))
 }
+
+// The Edit menu's items: the title, the action sent down the responder chain (a selector's name,
+// ending in a null), and the key that is Cmd and it (a capital also takes Shift).
+const EDIT_MENU: [(&[u8], &[u8], &[u8]); 5] = [
+    (b"Undo", b"undo:\0", b"z"),
+    (b"Cut", b"cut:\0", b"x"),
+    (b"Copy", b"copy:\0", b"c"),
+    (b"Paste", b"paste:\0", b"v"),
+    (b"Select All", b"selectAll:\0", b"a"),
+];
 
 // The main menu: Quit (Cmd-Q), which tells the program, and Close Window (Cmd-W), which asks the
 // key window to close and so reaches the delegate the same way the close button does.
@@ -1050,6 +1294,17 @@ unsafe fn install_menu(objc: &Objc, application: Id, delegate: Id) {
     );
     item_in(bar, file_menu);
 
+    // Edit: what a text field takes its shortcuts from, which are the menu's key equivalents. The
+    // actions have no target, so they go to whatever has the keyboard: the field being typed into.
+    let edit_menu = menu(string(objc, b"Edit"));
+    for (title, action, key) in EDIT_MENU {
+        send!(
+            *objc, edit_menu, "addItemWithTitle:action:keyEquivalent:", [Id, Selector, Id] -> Id,
+            string(objc, title), selector(objc, action), string(objc, key)
+        );
+    }
+    item_in(bar, edit_menu);
+
     send!(*objc, application, "setMainMenu:", [Id] -> (), bar);
 }
 
@@ -1069,6 +1324,8 @@ unsafe fn start() -> Option<Gui> {
         send: objc.send,
         identifier: selector(&objc, b"identifier\0"),
         utf8: selector(&objc, b"UTF8String\0"),
+        object: selector(&objc, b"object\0"),
+        newline: selector(&objc, b"insertNewline:\0"),
     };
     let clicked = selector(&objc, b"aiplClicked:\0");
     Some(Gui {
@@ -1097,6 +1354,8 @@ impl Gui {
     // contents need.
     unsafe fn show(&mut self, title: &[u8], view: &[u8], sized: bool) -> Shown {
         let objc = &self.objc;
+        // What the program was typing into, to be typed into again in the view that replaces this.
+        let focus = focus_of(objc, self.window);
         let scratch_length = view.len() + 1;
         let scratch = malloc(scratch_length) as *mut u8;
         if scratch.is_null() {
@@ -1150,6 +1409,9 @@ impl Gui {
         let window = self.window;
         send!(*objc, window, "setTitle:", [Id] -> (), string(objc, title));
         send!(*objc, window, "setContentView:", [Id] -> (), root);
+        if let Some(focus) = &focus {
+            restore_focus(objc, window, root, focus);
+        }
         if fresh {
             let fitting = send!(*objc, root, "fittingSize", [] -> Size);
             let size = if sized {
@@ -1185,7 +1447,36 @@ impl Gui {
             let objc = &self.objc;
             let pool = (objc.pool_push)();
             let found = if let Some(event) = queue().pop() {
-                Some(event)
+                if event.event == Event::Changed {
+                    // What the field holds now, which is the latest of whatever was typed: a field
+                    // that is gone since has nothing to say.
+                    let key = &event.key[..event.key_length];
+                    let content = if self.window.is_null() {
+                        self.window
+                    } else {
+                        send!(*objc, self.window, "contentView", [] -> Id)
+                    };
+                    let field = find_field(objc, content, key);
+                    if field.is_null() {
+                        None
+                    } else {
+                        let held = send!(*objc, field, "stringValue", [] -> Id);
+                        let chars = send!(*objc, held, "UTF8String", [] -> *const u8);
+                        let mut length = 0;
+                        while !chars.is_null() && *chars.add(length) != 0 {
+                            length += 1;
+                        }
+                        let text: &[u8] = if chars.is_null() {
+                            b""
+                        } else {
+                            core::slice::from_raw_parts(chars, length)
+                        };
+                        keep_changed(key, text);
+                        Some(event)
+                    }
+                } else {
+                    Some(event)
+                }
             } else if self.window.is_null() {
                 Some(Pending::of(Event::Closed))
             } else {
@@ -1338,7 +1629,7 @@ pub fn show_window(title: &[u8], text: &[u8]) -> Shown {
             match next_pending().event {
                 Event::CloseRequested | Event::QuitRequested => close_window(),
                 Event::Closed => return Shown::Done,
-                Event::Clicked => {}
+                Event::Clicked | Event::Changed | Event::Submitted => {}
             }
         }
     }
@@ -1488,6 +1779,75 @@ mod tests {
             text(Pending::clicked(&long)).len(),
             "clicked ".len() + MAX_KEY
         );
+    }
+
+    #[test]
+    fn a_return_in_a_field_is_told_by_its_key() {
+        let text = |pending: Pending| Heard::of(&pending).text().to_vec();
+        assert_eq!(
+            text(Pending::keyed(Event::Submitted, b"new-todo")),
+            b"submitted new-todo"
+        );
+        let long = [b'k'; MAX_KEY];
+        assert_eq!(
+            text(Pending::keyed(Event::Submitted, &long)).len(),
+            "submitted ".len() + MAX_KEY
+        );
+    }
+
+    #[test]
+    fn what_a_field_holds_is_told_whole_and_written_as_a_view_writes_a_text() {
+        let told = |key: &[u8], held: &[u8]| unsafe {
+            keep_changed(key, held);
+            Heard::of(&Pending::keyed(Event::Changed, key))
+                .text()
+                .to_vec()
+        };
+        // The one thread these tests share `CHANGED` through is this one, so the events cannot mix.
+        assert_eq!(told(b"name", b"Ada"), b"changed name \"Ada\"");
+        assert_eq!(told(b"name", b""), b"changed name \"\"");
+        assert_eq!(
+            told(b"name", b"say \"hi\"\n\\ \t"),
+            b"changed name \"say \\\"hi\\\"\\n\\\\ \\t\""
+        );
+        // A text far longer than a short event holds is not cut.
+        let long = [b'x'; 5000];
+        assert_eq!(told(b"name", &long).len(), "changed name \"\"".len() + 5000);
+    }
+
+    #[test]
+    fn a_field_with_a_key_is_read_and_a_key_has_to_be_one() {
+        let read = items("column\n  field key=\"name\" value=\"v\"\n").unwrap();
+        assert_eq!(read[1].kind, Kind::Field);
+        assert_eq!(read[1].key, Some(&b"name"[..]));
+        assert_eq!(
+            why("column\n  field key=\"two words\"").1,
+            "a key is up to 64 letters, digits and - _ . : /"
+        );
+        // A field without a key is drawn and says nothing.
+        assert_eq!(items("column\n  field\n").unwrap()[1].key, None);
+    }
+
+    #[test]
+    fn typing_in_a_field_is_one_event_until_it_is_heard() {
+        let mut queue = Queue {
+            items: [Pending::of(Event::Closed); 8],
+            length: 0,
+        };
+        for _ in 0..20 {
+            queue.push(Pending::keyed(Event::Changed, b"name"));
+        }
+        // Keystrokes the program has not heard are the one event, since it reads what the field
+        // holds when it hears it.
+        assert_eq!(queue.length, 1);
+        // Another field is another event, and so is Return, which is not a change of text.
+        queue.push(Pending::keyed(Event::Changed, b"other"));
+        queue.push(Pending::keyed(Event::Submitted, b"name"));
+        assert_eq!(queue.length, 3);
+        // Once heard, the next keystroke is an event again.
+        assert_eq!(queue.pop(), Some(Pending::keyed(Event::Changed, b"name")));
+        queue.push(Pending::keyed(Event::Changed, b"name"));
+        assert_eq!(queue.length, 3);
     }
 
     #[test]

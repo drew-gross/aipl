@@ -9,7 +9,9 @@ as far as the app needs.
 - The `gui` effect has four operations, all shimmable. `show_view(title, view)` shows a view given in
   its text form in the one window, opening it if need be, and returns. `next_event()` waits for what
   the window has to tell the program, as text: `clicked <key>` (a button was clicked),
-  `close_requested` (the close button or Cmd-W), `quit_requested` (Cmd-Q) or `closed`. `close_window()` closes it. `show_window(title, text)` shows
+  `changed <key> "text"` (a keyed field now holds that text, written as in a view),
+  `submitted <key>` (Return in a keyed field), `close_requested` (the close button or Cmd-W),
+  `quit_requested` (Cmd-Q) or `closed`. `close_window()` closes it. `show_window(title, text)` shows
   some text and waits until the window is closed, granting every request to close it. The text form is one element a line, children indented two spaces; its grammar and what
   each element becomes are described at the top of `crates/aipl-codegen/src/gui_cocoa.rs`, which
   also reads it (without allocating), makes the one window and the main menu (Quit, Cmd-Q; Close
@@ -29,18 +31,20 @@ as far as the app needs.
   the `Event` variant, its parser and `wait_until_closed`, the loop that grants requests to close and
   quit. A `Button` holds what a click does as a closure that names the variables it changes,
   `Button("Add", [mut todos] || { .. })`, which shares them with the code that made it, the way
-  React's `setTodos` does; a button is named in events by its `key`, which is where it is in the tree
-  (`b0.2.1`) until one is written. `main.aipl` has `todo_app`, a function of the list, its rows and
-  an `add` callback that answers the window (a component `item` per row, given its `remove`
-  callback as a prop), and `interact`, the loop the todo window runs in, which owns `mut todos`
-  and makes the closures: an event is looked up in the tree last shown (`click`), which calls the
-  button's closure, which changes the list, and the window is drawn again when it differs; the
-  list lives only as long as the window. Its buttons
-  add an item ("Add your first todo" on an empty list, "Add a todo" under the items of any other,
-  each with placeholder text) and remove one.
-- What reaches the program is the window's own requests and button clicks. A button has to have a
-  `key` (up to 64 letters, digits and `- _ . : /`), which names it in its `clicked` event; checkboxes
-  and fields are drawn and do nothing. A window needs the process's main thread: a
+  React's `setTodos` does; a `Field` holds `on_change` and `on_submit` the same way. A button or
+  field is named in events by its `key`, which is where it is in the tree (`b0.2.1`, `f0.2.1`)
+  until one is written. `main.aipl` has `todo_app`, a function of the list, its rows, the text of the field and
+  the `on_draft` and `add` callbacks that answer the window (a component `item` per row, given its
+  `remove` callback as a prop), and `interact`, the loop the todo window runs in, which owns
+  `mut todos` and `mut draft` and makes the closures: an event is looked up in the tree last shown
+  (`click`, `change`, `submit`), which calls the element's closure, which changes the list or the
+  draft, and the window is drawn again when what it shows differs from the program's model (typing
+  is not drawn again, for the field holds what was typed); the list lives only as long as the
+  window. Its field and button add an item, and a button on each row removes one.
+- What reaches the program is the window's own requests, button clicks and what is typed into
+  keyed fields. A button has to have a `key` (up to 64 letters, digits and `- _ . : /`), which names
+  it in its `clicked` event, and a field with one reports `changed` and `submitted`; checkboxes
+  are drawn and do nothing. A window needs the process's main thread: a
   built binary has it, `aipl check` and `--jit` do not (a real window there is an error), so the app
   is tested with the operations shimmed.
 - A window must be made on the process's main thread. A built binary's `main` is on it. `aipl
@@ -85,11 +89,6 @@ as far as the app needs.
 - **A `run_app(model, update, view)` helper.** *Recommended:* yes, written in AIPL in the `gui`
   library over the two operations, so it needs no runtime support. Settled once two apps have
   written the same loop.
-- **Text events.** *Recommended:* controlled fields, as in React: a field shows the model's text and
-  sends `Changed(key, text)` on every keystroke, which the program writes back into its model, and
-  `Submitted(key)` on Enter. Setting a field's text from the model must not fight the user's typing
-  (write it only when it differs, keep the cursor), which is what makes this the hard stage-2 item.
-
 ## Stages
 
 Order: 0 can go on at any time; 2, 3 and 5 are independent of each other; 4 needs 2 and 3; 6 can
@@ -124,16 +123,22 @@ opened at its default size, widened and narrowed.
 
 Goal: a text field whose Enter gives an event with its text, and a checkbox whose toggling gives one.
 
-- [ ] Text field and checkbox in the view's text form carry keys that name them, and give
-      `Changed(key, text)`, `Submitted(key)` and `Toggled(key, on)` events, through the delegate the
-      buttons already use.
-- [ ] Replacing the window's contents reconciles by key and kind, as React does: an element with a
-      key and kind already on screen is updated in place, one with a new key is made, one gone is
-      removed; so the field keeps its focus and cursor.
-- [ ] A shim-driven case that types, submits and ticks.
+- [ ] The checkbox in the view's text form carries a key that names it and gives `Toggled(key, on)`,
+      through the delegate the buttons and fields already use; `Checkbox` holds an `on_toggle`.
+- [ ] A shim-driven case that ticks.
+- [ ] A field can ask for the keyboard when its window opens (an `autofocus` attribute), so the
+      todo window can be typed into at once.
 
-Watch: rebuilding every view on each `show_view` loses the first responder and the cursor; the
-keyed reuse is the point of this stage, not an optimization. Two elements with one key in one
+Fields are done: a keyed field reports `changed <key> "text"` and `submitted <key>`, and the program
+holds the text (controlled). Each `show_view` builds the window's contents again, so the runtime
+notes the field being typed into and its selection before it, and makes the same field (by key) the
+first responder again with the selection clamped to what it now holds; AppKit takes the keyboard
+from a field that is moved. What a rebuild loses is the field's undo history and an input method's
+composition in progress (a Chinese or Japanese candidate not yet committed): a program that would
+rather not lose them has to draw the window again less often, as `interact` does for typing. Real
+reconciliation (reusing views by key) would keep them, and is not planned until they hurt.
+
+Watch: two elements with one key in one
 parent are the program's error and are refused, not guessed at.
 
 ### 3. Layout
@@ -152,8 +157,7 @@ Goal: `projects/todo` is the interactive app.
 
 - [ ] The view is a field to add, a row per item (checkbox, text, remove button) and a footer with
       how many are left, the row a function of one item and keyed by it, as a React list item is.
-      Done but for the field and the checkbox's handler, which need stage 2: the rows, their
-      handlers and the footer.
+      Done but for the checkbox's handler, which needs stage 2.
 - [ ] The whole interaction is a test: scripted events in, the views shown. Done for the buttons
       there are.
 

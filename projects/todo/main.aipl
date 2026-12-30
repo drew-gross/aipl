@@ -1,20 +1,22 @@
-# A todo list, shown in a window. `todo` opens it, with nothing to do and a button to add the first
-# item; `todo gallery` shows every element the window can draw, from constants. The list lives only
-# as
-# long as the window: nothing is saved yet. GUI_TODO_APP.md plans the rest.
+# A todo list, shown in a window. `todo` opens it, with nothing to do and a field to type the first
+# item into; `todo gallery` shows every element the window can draw, from constants. The list lives
+# only as long as the window: nothing is saved yet. GUI_TODO_APP.md plans the rest.
 #
-# It is written the way the React version is: `todo_app` is a function of the list that answers the
-# elements to show, `item` is a component it uses, and what a button does when it is clicked is
-# written on the button as a closure that names the list it changes, `[mut todos] || { .. }`, made
-# where the list is and handed down to the components as a callback.
+# It is written the way the React version is: `todo_app` is a function of the list and of the text
+# in
+# the field that answers the elements to show, `item` is a component it uses, and what a button does
+# when it is clicked, or what the field does with what is typed into it, is written on the element
+# as a closure that names what it changes, `[mut todos] || { .. }`, made where the list is and
+# handed down to the components as a callback.
 
 import {
     equal as ==,
     logical_not as !,
+    logical_or as ||,
     not_equal as !=,
     print,
+    trim,
     value_or,
-    wrapping_add as +,
     wrapping_increment as ++,
 } from builtins;
 import {
@@ -26,14 +28,18 @@ import {
     Label,
     Row,
     Separator,
+    change,
     click,
+    submit,
     to_text,
 } from "./elements.aipl";
 import {
+    Changed,
     Clicked,
     CloseRequested,
     Closed,
     QuitRequested,
+    Submitted,
     parse_event,
     wait_until_closed,
 } from "./events.aipl";
@@ -43,7 +49,7 @@ import {
     drop_first,
     first,
     is_empty,
-    len,
+    is_nonempty,
     map_with_key,
     push,
     remove_index,
@@ -103,22 +109,35 @@ fn header() -> Element[] { [Label("Todo", size=24, bold=true), Separator()] }
 # A line, and how many of the items are not done.
 fn footer(left: u64) -> Element[] { [Separator(), Label(`{left} left`, muted=true)] }
 
-# The window for the list `self`: a title, the rows and a button for another, or for the first when
-# there is none, and how many are left.
+# The window for the list `self`: a title, the rows, a field for the next item with a button that
+# adds it, and how many are left.
 fn todo_app(
     self: Todo[],
     # The elements of the items, one each.
     rows: Element[],
-    # Called when the button for another item (or the first) is clicked.
+    # What the field for the next item holds.
+    draft: str,
+    # Called with what the field holds, after each keystroke.
+    on_draft: (str) mut -> (),
+    # Called when the button for another item is clicked, or Return is pressed in the field.
     add: () mut -> (),
 ) -> Element {
-    let label = if (self.is_empty()) { "Add your first todo" } else { "Add a todo" };
     let left = self.count_if(|todo| !todo.done);
     Column(
         [
             ..header(),
             ..if (self.is_empty()) { [Label("Nothing to do.", muted=true)] } else { rows },
-            Button(label, add),
+            Row([
+                Field(
+                    value=draft,
+                    placeholder="What needs doing?",
+                    width=240,
+                    key="draft",
+                    on_change=on_draft,
+                    on_submit=add,
+                ),
+                Button("Add", add, key="add"),
+            ]),
             ..footer(left),
         ],
         padding=16,
@@ -127,43 +146,64 @@ fn todo_app(
 }.test({
     let list = [Todo { text: "a", done: false }, Todo { text: "b", done: true }];
     assert(
-        [].todo_app([], || {}).to_text() == """
+        [].todo_app([], "", |text: str| {}, || {}).to_text() == """
             column spacing=8 padding=16 icon="✓"
               label "Todo" size=24 bold
               separator
               label "Nothing to do." muted
-              button "Add your first todo" key="b0.3"
+              row spacing=8
+                field placeholder="What needs doing?" width=240 key="draft"
+                button "Add" key="add"
               separator
               label "0 left" muted
 
         """,
     );
+    // The field shows the draft it is given, and the rows are the ones given.
     assert(
-        list.todo_app([Label("row a"), Label("row b")], || {}).to_text() == """
+        list
+            .todo_app([Label("row a"), Label("row b")], "Buy milk", |text: str| {}, || {})
+            .to_text() == """
             column spacing=8 padding=16 icon="✓"
               label "Todo" size=24 bold
               separator
               label "row a"
               label "row b"
-              button "Add a todo" key="b0.4"
+              row spacing=8
+                field value="Buy milk" placeholder="What needs doing?" width=240 key="draft"
+                button "Add" key="add"
               separator
               label "1 left" muted
 
         """,
     );
 
-    // The button calls `add`, and only the button.
+    // The button and the field's Return call `add`, what is typed goes to `on_draft`, and nothing
+    // else is heard.
     mut added = 0;
+    mut typed = "";
     let view = list.todo_app(
         [],
+        "",
+        [mut typed] |text: str| {
+            set typed = text;
+        },
         [mut added] || {
             set added++;
         },
     );
-    view.click("b0.2");
+    view.click("add");
     assert(added == 1);
+    view.submit("draft");
+    assert(added == 2);
+    view.change("draft", "Buy milk");
+    assert(typed == "Buy milk");
+    assert(added == 2);
     view.click("nothing");
-    assert(added == 1);
+    view.submit("nothing");
+    view.change("nothing", "x");
+    assert(added == 2);
+    assert(typed == "Buy milk");
 })
 
 # One of each element, with the options each takes, from constants: what to look at while the
@@ -201,14 +241,22 @@ fn gallery() -> Element {
 })
 
 # Show the empty list in a window, and keep the window to date as it is used, until the window is
-# gone:
-# it is closed when asked to close or to quit. The list is `todos`; the window is built from it, and
-# the buttons' closures change it.
+# gone: it is closed when asked to close or to quit. The list is `todos` and the text of the field
+# for the next item is `draft`; the window is built from them, and the closures on its elements
+# change them.
+#
+# What is typed into the field is already on screen when it is heard, so the window is drawn again
+# for it only when the program holds something else (a draft it changed on the way), which keeps
+# the field from being rebuilt under the user's fingers on every keystroke.
 fn interact() !gui {
     mut todos: Todo[] = [];
-    let add = [mut todos] || {
-        let text = if (todos.is_empty()) { "My first todo" } else { `Todo {todos.len() + 1}` };
-        set todos.push(Todo { text, done: false });
+    mut draft = "";
+    let add = [mut todos, mut draft] || {
+        let text = draft.trim();
+        if (text.is_nonempty()) {
+            set todos.push(Todo { text, done: false });
+            set draft = "";
+        };
     };
     mut view = Label("");
     mut changed = true;
@@ -222,7 +270,14 @@ fn interact() !gui {
                     })
                 },
             );
-            set view = todos.todo_app(rows, add);
+            set view = todos.todo_app(
+                rows,
+                draft,
+                [mut draft] |text: str| {
+                    set draft = text;
+                },
+                add,
+            );
             show_view("Todo", view.to_text());
             set changed = false;
         };
@@ -235,22 +290,43 @@ fn interact() !gui {
             },
             ok(Clicked(key)) => {
                 let before = todos;
+                let held = draft;
                 view.click(key);
-                set changed = todos != before;
+                set changed = todos != before || draft != held;
+            },
+            ok(Submitted(key)) => {
+                let before = todos;
+                let held = draft;
+                view.submit(key);
+                set changed = todos != before || draft != held;
+            },
+            ok(Changed(key, text)) => {
+                let before = todos;
+                view.change(key, text);
+                set changed = todos != before || draft != text;
             },
             err(..) => {},
         };
     }
 }.test({
-    // The window for `todos`, from handlers that do nothing: the text does not show them.
-    fn shows(todos: Todo[]) -> str { todos.todo_app(todos$item(|| {}), || {}).to_text() }
+    // The window for `todos` and `draft`, from handlers that do nothing: the text does not show them.
+    fn shows(todos: Todo[], draft: str) -> str {
+        todos.todo_app(todos$item(|| {}), draft, |text: str| {}, || {}).to_text()
+    }
 
-    // A click on the button of an empty list adds the first item and shows it; the new window's
-    // button adds another, and the first item's removes it, and then the other. A click on a button
-    // that is not there changes nothing, and the window is not drawn again.
+    // Typing into the field is not drawn again, for the field shows what was typed; Return adds
+    // the first item and draws the window with it and an empty field; typing and the button add
+    // another; the first item's button removes it, and then the other. Spaces only, a Return with
+    // nothing typed and a button that is not there add or remove nothing and draw nothing.
     mut script = [
-        "clicked b0.3",
-        "clicked b0.3",
+        `changed draft "Buy"`,
+        `changed draft "Buy milk"`,
+        "submitted draft",
+        "submitted draft",
+        `changed draft "  "`,
+        "clicked add",
+        `changed draft "Walk the dog"`,
+        "clicked add",
         "clicked b0.2.2",
         "clicked b0.2.2",
         "clicked b0.9",
@@ -277,17 +353,16 @@ fn interact() !gui {
     };
     assert(closes == 1);
 
-    // The empty list's window, the window with the item in it, with two, with one after the first is
-    // removed, and with none after the other is: one for each state the list was in, and none for
-    // the click that changed nothing.
-    let first = [Todo { text: "My first todo", done: false }];
-    let second = [..first, Todo { text: "Todo 2", done: false }];
+    // The empty window, then one for each state of the list: with the first item, with two, with
+    // one after the first is removed, and with none after the other is.
+    let first = [Todo { text: "Buy milk", done: false }];
+    let second = [..first, Todo { text: "Walk the dog", done: false }];
     assert(shown == [
-        shows([]),
-        shows(first),
-        shows(second),
-        shows([Todo { text: "Todo 2", done: false }]),
-        shows([]),
+        shows([], ""),
+        shows(first, ""),
+        shows(second, ""),
+        shows([Todo { text: "Walk the dog", done: false }], ""),
+        shows([], ""),
     ]);
     assert(script.is_empty());
 })

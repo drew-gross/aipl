@@ -4,17 +4,21 @@
 # default: `Label("Todo", size=24, bold=true)`, `Column([..], padding=16)`. A `Column` or `Row`
 # holds elements, which is how a view is composed. A `Button` holds what a click does, a closure
 # that names the variables it changes, `[mut todos] || { set todos = .. }`, which share them with
-# the code that made it, the way React's `setTodos` does. What names an element in the events it
+# the code that made it, the way React's `setTodos` does. A `Field` holds two: `on_change`, called
+# with the text it holds after each keystroke, and `on_submit`, called when Return is pressed in it.
+# The field shows the `value` it is given and no other, as a controlled input does, so a program
+# that keeps what is typed writes it back from `on_change`. What names an element in the events it
 # causes is its `key`, which it need not be given: it is where the element is in the tree, until
 # one is written. The root takes an `icon`, a glyph the window draws as the application's icon.
 # `to_text` writes a view as the lines the runtime reads, one element a line with its children
-# indented two spaces under it, and `click` calls the handler of the button an event names. The
-# runtime's reader (`gui_cocoa.rs`) says what each element means.
+# indented two spaces under it, and `click`, `change` and `submit` call the handler of the element
+# an event names. The runtime's reader (`gui_cocoa.rs`) says what each element means.
 
 import {
     equal as ==,
     greater_than as >,
     lines as builtin_lines,
+    logical_and as &&,
     split,
     wrapping_add as +,
     wrapping_increment as ++,
@@ -50,7 +54,14 @@ pub variant Element =
     )
     | Button(text: str, on_click: () mut -> (), key: str = "")
     | Checkbox(text: str, checked: bool = false, key: str = "")
-    | Field(value: str = "", placeholder: str = "", width: u64 = 0, key: str = "")
+    | Field(
+        value: str = "",
+        placeholder: str = "",
+        width: u64 = 0,
+        key: str = "",
+        on_change: (str) mut -> () = |text: str| {},
+        on_submit: () mut -> () = || {}
+    )
     | Separator(key: str = "")
 
 # `text` in double quotes, with a backslash, a quote, a newline and a tab written as the runtime
@@ -115,11 +126,14 @@ fn container(name: str, children: Element[], attributes: str[], depth: u64, path
     out
 }
 
-# What names a button in the events it causes: the key it was given, and else where it is in the
-# tree, `b0.2.1`.
-fn event_key(key: str, path: str) -> str { if (key.is_empty()) { `b{path}` } else { key } }.test({
-    assert(event_key("add", "0.2") == "add");
-    assert(event_key("", "0.2") == "b0.2");
+# What names an element in the events it causes: the key it was given, and else where it is in the
+# tree, `b0.2.1` for a button and `f0.2.1` for a field (`kind` is that letter).
+fn event_key(kind: str, key: str, path: str) -> str {
+    if (key.is_empty()) { `{kind}{path}` } else { key }
+}.test({
+    assert(event_key("b", "add", "0.2") == "add");
+    assert(event_key("b", "", "0.2") == "b0.2");
+    assert(event_key("f", "", "0.2") == "f0.2");
 })
 
 # `self` as lines of the text form.
@@ -169,7 +183,7 @@ fn lines(
             ].line(depth),
         ],
         Button(text, _, key) => [
-            ["button", text.quoted(), `key={event_key(key, path).quoted()}`].line(depth),
+            ["button", text.quoted(), `key={event_key("b", key, path).quoted()}`].line(depth),
         ],
         Checkbox(text, checked, key) => [
             [
@@ -179,13 +193,13 @@ fn lines(
                 ..text_attribute("key", key),
             ].line(depth),
         ],
-        Field(value, placeholder, width, key) => [
+        Field(value, placeholder, width, key, ..) => [
             [
                 "field",
                 ..text_attribute("value", value),
                 ..text_attribute("placeholder", placeholder),
                 ..number("width", width),
-                ..text_attribute("key", key),
+                `key={event_key("f", key, path).quoted()}`,
             ].line(depth),
         ],
         Separator(key) => [["separator", ..text_attribute("key", key)].line(depth)],
@@ -199,10 +213,12 @@ fn lines(
     assert(Button("Add", || {}, key="add").lines(0, "0") == [`button "Add" key="add"`]);
     assert(Checkbox("Milk", checked=true).lines(0, "0") == [`checkbox "Milk" checked`]);
     assert(Checkbox("Milk").lines(0, "0") == [`checkbox "Milk"`]);
+    // A field is named by its place unless it is given a key, as a button is.
     assert(Field(placeholder="Name", width=220).lines(0, "0") == [
-        `field placeholder="Name" width=220`,
+        `field placeholder="Name" width=220 key="f0"`,
     ]);
-    assert(Field(value="x").lines(0, "0") == [`field value="x"`]);
+    assert(Field(value="x").lines(0, "0") == [`field value="x" key="f0"`]);
+    assert(Field(value="x", key="name").lines(1, "0.3") == [`  field value="x" key="name"`]);
     assert(Separator().lines(0, "0") == ["separator"]);
 
     // A container is its own line and then its children, a level in, and a button that was given
@@ -229,38 +245,65 @@ pub fn to_text(self: Element) -> str { `{self.lines(0, "0").join(sep="\n")}\n` }
     );
 })
 
-# Call the handler of the button the event `key` names, if `self` or what it holds has one.
-fn click_at(self: Element, key: str, path: str) {
+# What happened to the element an event names, for `react`.
+variant Happened = Clicked | Typed(str) | Returned
+
+# Call the handler of the element the event `key` names that takes what `happened`, if `self` or
+# what it holds has one: a button's click, a field's change or its Return.
+fn react_at(self: Element, key: str, path: str, happened: Happened) {
     match (self) {
-        Column(children, ..) => {
-            children.click_in(key, path);
-        },
-        Row(children, ..) => {
-            children.click_in(key, path);
+        Column(children, ..) | Row(children, ..) => {
+            children.react_in(key, path, happened);
         },
         Button(_, on_click, own) => {
-            if (event_key(own, path) == key) { on_click(); };
+            if (event_key("b", own, path) == key && happened == Clicked) { on_click(); };
         },
-        Label(..) | Checkbox(..) | Field(..) | Separator(..) => {},
+        Field(_, _, _, own, on_change, on_submit) => {
+            if (event_key("f", own, path) == key) {
+                match (happened) {
+                    Typed(text) => {
+                        on_change(text);
+                    },
+                    Returned => {
+                        on_submit();
+                    },
+                    Clicked => {},
+                };
+            };
+        },
+        Label(..) | Checkbox(..) | Separator(..) => {},
     };
 }
 
-# Call the handler of the button `key` names, among `self`.
-fn click_in(
+# `react_at` for each of `self`.
+fn react_in(
     self: Element[],
-    # The event key a click names.
+    # The event key.
     key: str,
     # Where `self` is in the tree.
     path: str,
+    happened: Happened,
 ) {
     for (let index, child : self) {
-        child.click_at(key, `{path}.{index}`);
+        child.react_at(key, `{path}.{index}`, happened);
     }
 }
 
 # Call the handler of the button the event `key` names, and nothing when no button has the name.
 pub fn click(self: Element, key: str) {
-    self.click_at(key, "0");
+    self.react_at(key, "0", Clicked);
+}
+
+# Call the handler of the field the event `key` names with the text it now holds, and nothing when
+# no field has the name.
+pub fn change(self: Element, key: str, text: str) {
+    self.react_at(key, "0", Typed(text));
+}
+
+# Call the handler of the field the event `key` names for a press of Return in it, and nothing when
+# no field has the name.
+pub fn submit(self: Element, key: str) {
+    self.react_at(key, "0", Returned);
 }.test({
     mut n = 5;
     let view = Column([
@@ -290,4 +333,43 @@ pub fn click(self: Element, key: str) {
     // A key no button has changes nothing.
     view.click("b0.7");
     assert(n == 12);
+
+    // A field hears the text typed into it and a Return, by the key it was given or else its place,
+    // and a button does not hear what is meant for a field.
+    mut typed = "";
+    mut returns = 0;
+    let form = Column([
+        Field(
+            key="name",
+            on_change=[mut typed] |text| {
+                set typed = text;
+            },
+            on_submit=[mut returns] || {
+                set returns++;
+            },
+        ),
+        Field(
+            value="x",
+            on_change=[mut typed] |text| {
+                set typed = `second: {text}`;
+            },
+        ),
+        Button("b", || {}, key="b"),
+    ]);
+    form.change("name", "Ada");
+    assert(typed == "Ada");
+    form.change("f0.1", "Grace");
+    assert(typed == "second: Grace");
+    form.submit("name");
+    assert(returns == 1);
+
+    // A Return in the second field does nothing, for its handler is the default; a change or a
+    // Return for a name no field has, or a button's, changes nothing.
+    form.submit("f0.1");
+    form.change("nobody", "x");
+    form.change("b", "x");
+    form.submit("b");
+    form.click("name");
+    assert(typed == "second: Grace");
+    assert(returns == 1);
 })
