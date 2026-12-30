@@ -1264,12 +1264,10 @@ fn pin_struct(decls: &Decls, s: &aipl_syntax::ast::StructDecl) -> Res<Option<TSt
             name: f.name.clone(),
             ty,
             default,
-            doc: f.doc.clone(),
         });
     }
     Ok(Some(TStructDecl {
         name: s.name.clone(),
-        doc: s.doc.clone(),
         type_vars,
         fields,
     }))
@@ -1321,18 +1319,15 @@ fn pin_variant(decls: &Decls, v: &aipl_syntax::ast::VariantDecl) -> Res<Option<T
                 ty,
                 default,
                 implicit_some: slot.implicit_some,
-                doc: slot.doc.clone(),
             });
         }
         cases.push(TVariantCase {
             name: c.name.clone(),
-            doc: c.doc.clone(),
             payload,
         });
     }
     Ok(Some(TVariantDecl {
         name: v.name.clone(),
-        doc: v.doc.clone(),
         type_vars,
         cases,
     }))

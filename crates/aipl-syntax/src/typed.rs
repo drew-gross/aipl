@@ -1046,13 +1046,11 @@ pub struct TFieldDecl {
     pub name: SpanStr,
     pub ty: Ty,
     pub default: Option<TExpr<Ty>>,
-    pub doc: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TStructDecl {
     pub name: SpanStr,
-    pub doc: Option<String>,
     pub type_vars: Vec<TTypeParam>,
     pub fields: Vec<TFieldDecl>,
 }
@@ -1063,20 +1061,17 @@ pub struct TCaseParam {
     pub ty: Ty,
     pub default: Option<TExpr<Ty>>,
     pub implicit_some: bool,
-    pub doc: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TVariantCase {
     pub name: SpanStr,
-    pub doc: Option<String>,
     pub payload: Vec<TCaseParam>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TVariantDecl {
     pub name: SpanStr,
-    pub doc: Option<String>,
     pub type_vars: Vec<TTypeParam>,
     pub cases: Vec<TVariantCase>,
 }
@@ -1143,7 +1138,9 @@ impl<T: TyRepr> TSignature<T> {
 
 impl TProgram {
     /// The declarations of this program as the untyped program carries them: signatures, structs
-    /// and variants. A function's body is left empty, since the typed tree is where it is read.
+    /// and variants. A function's body is left empty, since the typed tree is where it is read, and
+    /// a struct, a variant and their parts carry no documentation, which only the untyped program
+    /// keeps.
     pub fn declarations(&self) -> Program {
         Program {
             builtin_items: Vec::new(),
@@ -1162,7 +1159,7 @@ impl TProgram {
                     TItem::Struct(s) => Item::Struct(StructDecl {
                         is_pub: false,
                         name: s.name.clone(),
-                        doc: s.doc.clone(),
+                        doc: None,
                         type_vars: s.type_vars.iter().map(TTypeParam::erase).collect(),
                         fields: s
                             .fields
@@ -1171,21 +1168,21 @@ impl TProgram {
                                 name: field.name.clone(),
                                 ty: field.ty.to_type(),
                                 default: field.default.as_ref().map(TExpr::erase),
-                                doc: field.doc.clone(),
+                                doc: None,
                             })
                             .collect(),
                     }),
                     TItem::Variant(v) => Item::Variant(VariantDecl {
                         is_pub: false,
                         name: v.name.clone(),
-                        doc: v.doc.clone(),
+                        doc: None,
                         type_vars: v.type_vars.iter().map(TTypeParam::erase).collect(),
                         cases: v
                             .cases
                             .iter()
                             .map(|case| VariantCase {
                                 name: case.name.clone(),
-                                doc: case.doc.clone(),
+                                doc: None,
                                 payload: case
                                     .payload
                                     .iter()
@@ -1195,7 +1192,7 @@ impl TProgram {
                                         default: p.default.as_ref().map(TExpr::erase),
                                         implicit_some: p.implicit_some,
                                         returns_many: false,
-                                        doc: p.doc.clone(),
+                                        doc: None,
                                         name_span: Default::default(),
                                     })
                                     .collect(),
