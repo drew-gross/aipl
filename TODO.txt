@@ -112,6 +112,8 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  store "effectful" on Callee so we don't have to have a separate loopup map
+  flag functions as "may diverge" (hang/infinite loop) and treat that as an effect for optimization purposes.
   integrate set/dict types better so that @ works more like > and <
   move "aipl does not allow mutable global variables" error to lowering, so more errors can be returned at once
   map_with_key should accept indexed collection bound
@@ -979,7 +981,6 @@ optimizations:
 
   common subexpression elimination
   sroa
-  licm
   why does nextest listing take so long?
   we generally re-parse the test section headers a lot, making a dict once and using that throughout would probably be better
   dead code elimination, plus a better uncalled function elimination pass

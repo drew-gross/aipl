@@ -1,0 +1,83 @@
+# A loop that repeats a computation its own iterations never change. `tag_all` writes
+# `costly(n)` as an argument to `tagged`, so the source evaluates it once per element; the
+# optimizer computes it once, ahead of the loop, as `tag_all_by_hand` does.
+#
+# `running` is the shape that must stay in the loop: its argument is the accumulator the loop
+# assigns, so each iteration's call differs. `guarded` keeps a call under a branch it may never
+# take, which stays where it is rather than being made on every entry.
+
+import {
+    equal as ==,
+    less_than_or_equal as <=,
+    measure,
+    wrapping_add as +,
+    wrapping_add_assign as +=,
+} from builtins;
+import { is_empty, len } from lists;
+
+fn costly(n: u64) -> str {
+    mut out = "";
+    for (let i : 0..n) {
+        set out = `{out}{i}`;
+    }
+    out
+}
+
+fn tagged(self: u64, tag: str) -> str { `{self}{tag}` }
+
+fn tag_all(xs: u64[], n: u64) -> str[] { xs$tagged(costly(n)) }
+
+fn tag_all_by_hand(xs: u64[], n: u64) -> str[] {
+    let tag = costly(n);
+    xs$tagged(tag)
+}
+
+fn running(xs: u64[]) -> u64 {
+    mut total: u64 = 0;
+    for (let x : xs) {
+        set total += costly(total).len() + x;
+    }
+    total
+}
+
+fn guarded(xs: u64[], n: u64) -> u64 {
+    mut total: u64 = 0;
+    for (let x : xs) {
+        if (x == 2) { set total += costly(n).len(); };
+        set total += x;
+    }
+    total
+}
+
+test({
+    assert(tag_all([1, 2, 3], 4) == ["10123", "20123", "30123"]);
+    assert(tag_all([], 4).is_empty());
+    assert(tag_all([7], 0) == ["7"]);
+    assert(running([1, 2, 3]) == 11);
+    assert(guarded([1, 2, 3], 3) == 9);
+    assert(guarded([1, 3], 3) == 4);
+})
+
+// The call is made once, as when written by hand: the same allocations, and the instructions
+// differ only by the binding. The loop that assigns what the call reads is not the same program.
+benchmark({
+    let xs = [1, 2, 3, 4, 5, 6, 7, 8];
+    let hoisted = measure("tag_all", (xs, 6), |input| tag_all(input.0, input.1));
+    let by_hand = measure("by hand", (xs, 6), |input| tag_all_by_hand(input.0, input.1));
+    assert(hoisted.allocations == by_hand.allocations);
+    assert(hoisted.instructions <= by_hand.instructions + 40);
+
+    // A branch the loop does not take costs nothing, with or without the call written in it.
+    let untaken = [1, 3, 4, 5, 6, 7, 8];
+    let skipped = measure("guarded", (untaken, 6), |input| guarded(input.0, input.1));
+    let plain = measure("no call", untaken, guarded_total);
+    assert(skipped.allocations == plain.allocations);
+})
+
+fn guarded_total(xs: u64[]) -> u64 {
+    mut total: u64 = 0;
+    for (let x : xs) {
+        set total += x;
+    }
+    total
+}

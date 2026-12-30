@@ -3856,6 +3856,13 @@ fn lower_program(
         // `fold_matches_post_mono`. Before the passes below, which look for
         // constructors and bindings the fold may remove.
         Pass::scoped("fold_matches_post_mono", aipl_mono::fold_matches_post_mono),
+        // A call a loop repeats with arguments the loop never changes is made once, ahead of it:
+        // after the merging above, which is what puts a lambda's body inside the loop that calls
+        // it, and before the sinking below, which moves a binding into a branch and never into a loop.
+        Pass::scoped("hoist_invariants_post_mono", {
+            let effectful = effectful.clone();
+            move |program, scope| aipl_mono::hoist_invariants_post_mono(program, &effectful, scope)
+        }),
         // Push each `?`, each `match` on an optional/result/variant, and each
         // field access on a struct into the constructor-ending branches under
         // it, so an inlined `value_or_err`/`value_or`/`map_ok`/… — or a small

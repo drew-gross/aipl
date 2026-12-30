@@ -655,6 +655,7 @@ case_tests! {
     cases_optimizations_fold_lengths = "cases/optimizations/fold_lengths",
     cases_optimizations_fold_match = "cases/optimizations/fold_match",
     cases_optimizations_fusion_function_parameter = "cases/optimizations/fusion_function_parameter",
+    cases_optimizations_hoist_invariants = "cases/optimizations/hoist_invariants",
     cases_optimizations_in_place_map_chain = "cases/optimizations/in_place_map_chain",
     cases_optimizations_index_map_fusion = "cases/optimizations/index_map_fusion",
     cases_optimizations_index_map_fusion_effects = "cases/optimizations/index_map_fusion_effects",

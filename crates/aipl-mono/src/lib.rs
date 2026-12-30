@@ -71,7 +71,9 @@ mod fold_extends_pinned;
 
 mod appending_variants_pinned;
 
+mod hoist_invariants;
 mod sink;
+pub use hoist_invariants::hoist_invariants_post_mono;
 pub use sink::{sink_bindings_pinned, sink_bindings_post_mono};
 
 mod known_constructor_elimination;

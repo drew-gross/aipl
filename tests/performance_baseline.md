@@ -23,7 +23,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | crates/aipl-codegen/src/is_binary_operator | 272 | 275840 | 143504 | 2846527 | 206820 |
 | crates/aipl-codegen/src/is_operator_name | 270 | 272064 | 79552 | 2819769 | 208968 |
 | crates/aipl-codegen/src/is_step_or_compound_operator | 272 | 275480 | 72904 | 2805922 | 203424 |
-| crates/aipl-codegen/src/pipeline_benchmarks | 80413 | 11267345 | 1220001 | 71179885 | 4319488 |
+| crates/aipl-codegen/src/pipeline_benchmarks | 80413 | 11267345 | 1220001 | 71178505 | 4319648 |
 | crates/aipl-mono/src/builtin_measure | 0 | 0 | 0 | 86 | 384 |
 | crates/aipl-mono/src/builtin_parse_json | 2760 | 301594 | 24015 | 1829272 | 274040 |
 | crates/aipl-mono/src/builtin_tabulate | 117 | 8021 | 1578 | 23788 | 19612 |
@@ -72,6 +72,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/fold_extends_value_or | 39 | 2447 | 2423 | 9975 | 15272 |
 | tests/cases/optimizations/fold_lengths | 22 | 1138 | 1186 | 2179 | 6608 |
 | tests/cases/optimizations/fold_match | 11 | 620 | 620 | 640 | 2976 |
+| tests/cases/optimizations/hoist_invariants | 32 | 1552 | 1340 | 4823 | 4984 |
 | tests/cases/optimizations/in_place_map_chain | 2 | 96 | 96 | 917 | 1484 |
 | tests/cases/optimizations/index_map_fusion | 74 | 3911 | 4439 | 6924 | 20432 |
 | tests/cases/optimizations/inline_early_exit | 13 | 791 | 791 | 1008 | 4144 |

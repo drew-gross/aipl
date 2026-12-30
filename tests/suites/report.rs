@@ -184,11 +184,11 @@ functions:
 /// before the next begins.
 fn builds_arrays(rounds: u32) -> String {
     format!(
-        "import {{ not_equal as !=, wrapping_increment as ++ }} from builtins;\nimport {{ push }} from lists;\n\n\
+        "import {{ not_equal as !=, wrapping_add as +, wrapping_increment as ++ }} from builtins;\nimport {{ push }} from lists;\n\n\
          fn built(n: i64) -> i64[] {{\n    mut xs: i64[] = [];\n    mut i: i64 = 0;\n    \
          while (i != n) {{\n        set xs.push(i);\n        set i++;\n    }}\n    xs\n}}\n\n\
          fn main() {{\n    mut round: i64 = 0;\n    while (round != {rounds}) {{\n        \
-         built(100);\n        set round++;\n    }}\n}}\n"
+         built(round + 100);\n        set round++;\n    }}\n}}\n"
     )
 }
 
