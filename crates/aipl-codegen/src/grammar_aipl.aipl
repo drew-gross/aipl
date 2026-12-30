@@ -439,6 +439,7 @@ import {
     Without as TyWithout,
     type_text,
 } from "./ty.aipl";
+import { defaults_name_no_parameter, defaults_trail } from "./type_param_defaults.aipl";
 import { written_names } from "./written_names.aipl";
 import {
     all,
@@ -4619,13 +4620,18 @@ fn unknown_attr(name: str) -> str {
 
 fn lower_struct_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let sp = node.span();
+    let name = span_str(src, node.second_tok(sp));
     ok(AStruct(StructDecl {
-        name: span_str(src, node.second_tok(sp)),
+        name,
         // The `item` production is what has the `pub` and the docs; this one is reached
         // through it, so the slots are filled in there.
         is_pub: false,
         doc: none,
-        type_vars: kids.kid(0)?.as_type_params()?,
+        type_vars: defaults_trail(
+            `struct "{name.text}"`,
+            name.span,
+            kids.kid(0)?.as_type_params()?,
+        )?,
         fields: kids[1..].try_map(as_field_decl)?,
     }))
 }
@@ -4689,11 +4695,16 @@ fn lower_variant_decl(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         });
         set after = at.end;
     }
+    let name = span_str(src, node.second_tok(sp));
     ok(AVariant(VariantDecl {
-        name: span_str(src, node.second_tok(sp)),
+        name,
         is_pub: false,
         doc: none,
-        type_vars: kids.kid(0)?.as_type_params()?,
+        type_vars: defaults_trail(
+            `variant "{name.text}"`,
+            name.span,
+            kids.kid(0)?.as_type_params()?,
+        )?,
         cases,
     }))
 }
@@ -4849,6 +4860,11 @@ fn lower_function(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         };
     }
     let resolved = resolve_body(name.text, body, return_ty)?;
+    let type_vars = defaults_name_no_parameter(
+        `fn "{name.text}"`,
+        name.span,
+        defaults_trail(`fn "{name.text}"`, name.span, type_vars)?,
+    )?;
     let parameters = method_declared(
         `fn "{name.text}"`,
         name.span,
@@ -6260,8 +6276,8 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     );
     assert(
         program_dump(
-            "fn f<T: ord = u8, U>(a: T, b: U) { }",
-        ) == "fn f<T: ord = u8, U: any>(a: T, b: U) = ()",
+            "fn f<T, U: ord = u8>(a: T, b: U) { }",
+        ) == "fn f<T: any, U: ord = u8>(a: T, b: U) = ()",
     );
 
     // A `cases` parameter may say which cases it may not stand for: one, or several.

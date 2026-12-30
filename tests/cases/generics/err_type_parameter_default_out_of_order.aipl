@@ -1,0 +1,9 @@
+# A parameter without a default may not follow one with a default.
+
+fn out_of_order<T: any = i64, U: any>(x: T[], y: U[]) -> u64 { 0 }
+--- check --compile ---
+error: fn "out_of_order": type parameter "U" has no default but follows one that does; give it one or move it before the defaulted ones
+ --> ./tests/cases/generics/err_type_parameter_default_out_of_order.aipl:3:4
+  |
+3 | fn out_of_order<T: any = i64, U: any>(x: T[], y: U[]) -> u64 { 0 }
+  |    ^^^^^^^^^^^^

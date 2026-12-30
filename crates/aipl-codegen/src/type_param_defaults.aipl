@@ -1,0 +1,93 @@
+# What a declaration's type parameters may say about their defaults, which the grammar accepts:
+# a parameter with a default (`<T: any, U: any = u8>`) lets a use leave out a tail of the type
+# arguments, so the defaulted parameters come last, and a default is a type no sibling parameter
+# is part of, since a default is filled in where nothing has pinned the parameters it could name.
+#
+# What a default must be *as a type* — one that exists, one its parameter's bound accepts —
+# needs
+# the declarations of the program, so the checker holds those.
+
+import {
+    Span,
+    equal as ==,
+    is_err_and,
+    is_some,
+    logical_and as &&,
+    logical_not as !,
+} from builtins;
+import { ParseError } from "../../aipl-mono/src/builtin_grammar.aipl";
+import { Any } from "./bound.aipl";
+import { TypeParam } from "./item.aipl";
+import { Str } from "./prim.aipl";
+import { Array, Named, Primitive, names_a_type_named } from "./ty.aipl";
+import { contains, drop_n, find_if, find_index, is_empty, len } from lists;
+import { to_set } from sets;
+
+# `params` when no parameter without a default follows one with a default, else the first that
+# does. `what` says what is declared, for the message (`fn "f"`, `struct "Pair"`), and `at` is
+# where it is reported.
+pub fn defaults_trail(what: str, at: Span, params: TypeParam[]) -> TypeParam[]!ParseError {
+    let some(first) = params$default.find_index(is_some) else { return ok(params); };
+    if (let some(TypeParam { name }) = params
+        .drop_n(first)
+        .find_if(|TypeParam { default }| !default.is_some())) {
+        return err(ParseError {
+            message: `{what}: type parameter "{name}" has no default but follows one that does; give it one or move it before the defaulted ones`,
+            span: at,
+        });
+    };
+    ok(params)
+}.test({
+    let plain = TypeParam { name: "T", bound: Any, default: none };
+    let defaulted = TypeParam { ..plain, name: "U", default: some(Primitive(Str)) };
+    assert(defaults_trail(`fn "f"`, 0..1, [])?.is_empty());
+    assert(defaults_trail(`fn "f"`, 0..1, [plain, defaulted])? == [plain, defaulted]);
+    assert(defaults_trail(`fn "f"`, 0..1, [defaulted, defaulted])?.len() == 2);
+    // A parameter without a default after one with a default is named, wherever it is.
+    let late = defaults_trail(`struct "Pair"`, 3..7, [defaulted, plain]);
+    assert(late.is_err_and(
+        |ParseError { message, span }| message == `struct "Pair": type parameter "T" has no default but follows one that does; give it one or move it before the defaulted ones` && span == 3..7,
+    ));
+})
+
+# `params` when no default names a parameter of the list, else the first that does. A default is
+# filled in where nothing has pinned the parameters it could name, so it has to stand without any
+# of them, not even an earlier one.
+pub fn defaults_name_no_parameter(
+    what: str,
+    at: Span,
+    params: TypeParam[],
+) -> TypeParam[]!ParseError {
+    let own = params$name.to_set();
+    for (let TypeParam { name, default } : params) {
+        let some(default) = default else { continue; };
+        if (default.names_a_type_named(own)) {
+            return err(ParseError {
+                message: `{what}: the default of type parameter "{name}" must be a type that names no type parameter`,
+                span: at,
+            });
+        };
+    }
+    ok(params)
+}.test({
+    let plain = TypeParam { name: "T", bound: Any, default: none };
+    let reads = TypeParam { ..plain, name: "U", default: some(Named("T")) };
+    assert(defaults_name_no_parameter(`fn "f"`, 0..1, [plain, reads]).is_err_and(
+        |e| e.message == `fn "f": the default of type parameter "U" must be a type that names no type parameter`,
+    ));
+    // A default naming itself is no better, and one nested inside a type is found.
+    assert(defaults_name_no_parameter(
+        `fn "f"`,
+        0..1,
+        [TypeParam { ..plain, default: some(Named("T")) }],
+    ).is_err_and(|e| e.span == 0..1));
+    assert(defaults_name_no_parameter(
+        `fn "f"`,
+        0..1,
+        [plain, TypeParam { ..reads, default: some(Array(Named("T"))) }],
+    ).is_err_and(|e| e.message.contains(`"U"`)));
+    // A default that names a declared type, or none at all, is fine.
+    let fine = TypeParam { ..plain, name: "U", default: some(Primitive(Str)) };
+    assert(defaults_name_no_parameter(`fn "f"`, 0..1, [plain, fine])? == [plain, fine]);
+    assert(defaults_name_no_parameter(`fn "f"`, 0..1, [])?.is_empty());
+})

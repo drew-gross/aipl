@@ -2195,6 +2195,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./generic_instances.aipl",
     "./tuple_structs.aipl",
     "./params.aipl",
+    "./type_param_defaults.aipl",
     "./position.aipl",
     "./builtin_declarations.aipl",
     "./keyword_info.aipl",

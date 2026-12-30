@@ -3,7 +3,7 @@
 
 struct Pair<A: any = i64, B: any> { first: A, second: B }
 --- check --compile ---
-error: struct "Pair": a type parameter without a default follows one with a default; a use may leave out only the last ones
+error: struct "Pair": type parameter "B" has no default but follows one that does; give it one or move it before the defaulted ones
  --> ./tests/cases/generics/err_struct_type_parameter_default.aipl:4:8
   |
 4 | struct Pair<A: any = i64, B: any> { first: A, second: B }

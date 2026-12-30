@@ -303,25 +303,6 @@ impl<'a> TypeValidator<'a> {
     }
 }
 
-/// Whether the defaults of a declaration's type parameters come last: a parameter after one
-/// with a default has a default too, so a use can leave out a tail of them and nothing else.
-pub(crate) fn defaults_trail(params: &[aipl_syntax::ast::TypeParam]) -> bool {
-    let first = params.iter().position(|p| p.default.is_some());
-    first.is_none_or(|i| params[i..].iter().all(|p| p.default.is_some()))
-}
-
-/// The refusal of a declaration whose type parameters have a default before one without.
-pub(crate) fn defaults_must_trail(kind: &str, name: &aipl_syntax::SpanStr) -> Error {
-    Error::at(
-        format!(
-            "{kind} {:?}: a type parameter without a default follows one with a default; a use \
-             may leave out only the last ones",
-            name.text
-        ),
-        name.span.clone(),
-    )
-}
-
 /// Tag `e` with the file the function named `name` came from, so a renderer looks its spans up
 /// in that file.
 ///
@@ -912,28 +893,6 @@ fn check_ordered_elem(
          be an integer, char, or str, got {}",
         tyname(inner)
     )))
-}
-
-/// Whether `t` names a type called one of `names`, anywhere inside it.
-pub(crate) fn names_a_type_named(t: &Type, names: &[&str]) -> bool {
-    match t {
-        Type::Named(n) => names.contains(&n.as_str()),
-        Type::Case(inner)
-        | Type::Optional(inner)
-        | Type::Array(inner)
-        | Type::Set(inner, _)
-        | Type::Without(inner, _) => names_a_type_named(inner, names),
-        Type::Dict(k, v) => names_a_type_named(k, names) || names_a_type_named(v, names),
-        Type::Result(ok, err) => names_a_type_named(ok, names) || names_a_type_named(err, names),
-        Type::Fn(ps, ret, _, _) => {
-            ps.iter().any(|p| names_a_type_named(p, names)) || names_a_type_named(ret, names)
-        }
-        Type::Tuple(elems) => elems.iter().any(|e| names_a_type_named(e, names)),
-        Type::Generic(n, args) => {
-            names.contains(&n.as_str()) || args.iter().any(|a| names_a_type_named(a, names))
-        }
-        _ => false,
-    }
 }
 
 /// Whether `t` names the type variable `v`.

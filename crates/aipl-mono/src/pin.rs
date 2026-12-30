@@ -1127,18 +1127,6 @@ pub fn pin_behind(program: &Program, declarations: usize) -> Pinned {
                 Ok(t) => items.push(TItem::Fn(t)),
                 Err(es) => failures.extend(es.into_iter().map(|e| (f.name.text.clone(), e))),
             },
-            Item::Struct(s) if !crate::typing::defaults_trail(&s.type_vars) => {
-                failures.push((
-                    s.name.text.clone(),
-                    Failure::Rejected(crate::typing::defaults_must_trail("struct", &s.name)),
-                ));
-            }
-            Item::Variant(v) if !crate::typing::defaults_trail(&v.type_vars) => {
-                failures.push((
-                    v.name.text.clone(),
-                    Failure::Rejected(crate::typing::defaults_must_trail("variant", &v.name)),
-                ));
-            }
             Item::Struct(s) if !s.is_generic() && declaration_error(&decls, item).is_some() => {
                 failures.push((
                     s.name.text.clone(),
@@ -1817,65 +1805,37 @@ fn typed_result_lambdas(e: &mut Expr, returned: &Type) {
 }
 
 /// A type parameter's default is what it takes when nothing pins it, so it must be a type that
-/// parameter could have been pinned to, and a parameter after a defaulted one needs a default too.
+/// parameter could have been pinned to. That it trails the parameters without one, and names no
+/// parameter of the list, are the parser's (`type_param_defaults.aipl`).
 fn check_type_param_defaults(p: &Pinner, f: &Function) -> Res<()> {
-    let mut defaulted = false;
     let is_variant =
         |n: &str| p.decls.variants.contains_key(n) || p.decls.generic_variants.contains_key(n);
     for tp in &f.sig.type_vars {
-        match &tp.default {
-            Some(default) => {
-                defaulted = true;
-                let own: Vec<&str> = f.sig.type_vars.iter().map(|t| t.name.as_str()).collect();
-                if crate::typing::mentions_typevar(default)
-                    || crate::typing::names_a_type_named(default, &own)
-                {
-                    return reject(
-                        format!(
-                            "fn {:?}: the default of type parameter {:?} must be a type that \
-                             names no type parameter",
-                            display(&f.name.text),
-                            tp.name
-                        ),
-                        &f.name.span,
-                    );
-                }
-                p.decls.validate(
-                    default,
-                    &[],
-                    &format!(
-                        "fn {:?} type parameter {:?} default",
-                        display(&f.name.text),
-                        tp.name
-                    ),
-                    &f.name.span,
-                )?;
-                if !tp.bound.accepts(default, &is_variant) {
-                    return reject(
-                        format!(
-                            "fn {:?}: type parameter {:?} requires bound \"{}\", but its default {} \
-                             is not one",
-                            display(&f.name.text),
-                            tp.name,
-                            tp.bound.name(),
-                            aipl_syntax::type_name(default)
-                        ),
-                        &f.name.span,
-                    );
-                }
-            }
-            None if defaulted => {
-                return reject(
-                    format!(
-                        "fn {:?}: type parameter {:?} has no default but follows one that does; \
-                         give it one or move it before the defaulted ones",
-                        display(&f.name.text),
-                        tp.name
-                    ),
-                    &f.name.span,
-                );
-            }
-            None => {}
+        let Some(default) = &tp.default else {
+            continue;
+        };
+        p.decls.validate(
+            default,
+            &[],
+            &format!(
+                "fn {:?} type parameter {:?} default",
+                display(&f.name.text),
+                tp.name
+            ),
+            &f.name.span,
+        )?;
+        if !tp.bound.accepts(default, &is_variant) {
+            return reject(
+                format!(
+                    "fn {:?}: type parameter {:?} requires bound \"{}\", but its default {} \
+                     is not one",
+                    display(&f.name.text),
+                    tp.name,
+                    tp.bound.name(),
+                    aipl_syntax::type_name(default)
+                ),
+                &f.name.span,
+            );
         }
     }
     Ok(())

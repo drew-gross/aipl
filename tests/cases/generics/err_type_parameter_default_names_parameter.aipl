@@ -1,0 +1,9 @@
+# A default is filled in where nothing has pinned the parameters it could name, so it names none.
+
+fn names_a_parameter<T: any, U: any = T>(x: T[], y: U[]) -> u64 { 0 }
+--- check --compile ---
+error: fn "names_a_parameter": the default of type parameter "U" must be a type that names no type parameter
+ --> ./tests/cases/generics/err_type_parameter_default_names_parameter.aipl:3:4
+  |
+3 | fn names_a_parameter<T: any, U: any = T>(x: T[], y: U[]) -> u64 { 0 }
+  |    ^^^^^^^^^^^^^^^^^
