@@ -1,6 +1,6 @@
 # A todo list, shown in a window. `todo` opens it, with nothing to do and a field to type the first
 # item into; `todo gallery` shows every element the window can draw, from constants. The list lives
-# only as long as the window: nothing is saved yet. GUI_TODO_APP.md plans the rest.
+# only as long as the window: nothing is saved yet.
 #
 # It is written the way the React version is: `todo_app` is a function of the list and of the text
 # in

@@ -1,7 +1,7 @@
 # todo
 
 A todo list, shown in a window. macOS only. It is a vehicle for building up AIPL's GUI, so what it
-does is whatever the window can do so far; [GUI_TODO_APP.md](../../GUI_TODO_APP.md) plans the rest.
+does is whatever the window can do so far.
 
 ```sh
 $ ./aipl build main.aipl

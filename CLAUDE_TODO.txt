@@ -62,7 +62,6 @@ function values:
   function types carry effects (`(A) !prints -> B`; calling a value needs them declared, fewer effects fits more) but there is no type variable for an effect set, so a function that should take pure or effectful functions needs a signature per effect set
   `map`, `filter` and the other fused or specialized builtins take only pure functions; if effectful ones are ever allowed again, the fusion/sink cases deleted for it (tests/cases/optimizations/*_effects.aipl, effects/shim_covers_synthesized_functions) are in git history
   a local called inside a lambda has its function type rebuilt from the call with no effects (`free_locals` in typed_higher_order.rs, the probe in closure_conversion.rs): harmless after the pinner, wrong if anything starts reading them
-  projects/todo: `Element` carries `on_click: (Todo[]) -> Todo[]` handlers (generic `Element<M>`) that close over the item, and the loop applies the clicked key's handler; then GUI_TODO_APP.md stage 4 says handlers, not `clicked` by key (closures that capture, return and mutate all work now)
   `==` on a type holding a closure is refused, so an element tree with handlers cannot be compared in a test (compare `to_text()` or a key list)
   arrays and optionals cannot hold function types, though a variant or struct holding one can be in an array
   a call's result cannot be called directly: `f(1)(2)` is a parse error (`let g = f(1); g(2)` works)
@@ -107,7 +106,15 @@ error messages (regressions when the pinner replaced the checker's reporting; th
   `grid_get` literal without a grid: was "cannot infer a type for T in __builtin_grid_get", now names `grid_get` which the user didn't write
 
 effects / shims:
-  gui: GUI_TODO_APP.md plans a todo app on the gui effect (events, text input, layout); projects/todo is its project
+  gui: checkbox `Toggled(key, on)` event and an `on_toggle` on `Checkbox`, with a shim-driven case that ticks; todo's rows then toggle done
+  gui: field `autofocus` attribute, so the todo window can be typed into without a click first
+  gui: window grows with its contents after it is open (as far as the opening limit) and a view can say how big it opens and how small it may be made; a scroll column in a row has no width unless given `width=`
+  gui: todo rows are keyed by place (`b0.2.0.2`), so a remove button's key changes as rows go; key a row by its item, as a React list item is
+  gui: every show_view rebuilds the window, losing a field's undo history and an input method's unfinished composition; reuse views by key and kind if it hurts
+  gui: look of the elements never audited in the gallery (alignment, spacing, widths, font sizes; a label squeezed narrow runs ~12pt into its container's padding); then move `Element` and `to_text` from projects/todo/elements.aipl into the `gui` library
+  gui: app behavior: icon as a picture (a path or text encoding, a `str` cannot carry PNG bytes), the Dock's and logout's quit requests reaching the program as `quit_requested`, a window asked a question (unsaved changes) not closing until the program says
+  gui: `run_app(model, update, view)` helper in the `gui` library, if two apps end up writing the same loop (`wait_until_closed` and todo's `interact` are two now)
+  todo: persistence: read the list at start and write after each change; an item's text with a newline must not break the file; the save must not leave a half-written file; `read_file_to_string` says nothing about why it failed, so an unreadable file read as empty would be overwritten (wants an error kind)
   http_get: request headers (`headers = [..]`); needs the runtimes to read an array of structs they are handed
   http_get: other verbs (post, put, delete); decide `HttpHeader[]` vs a dict for request headers when they land
   http_get is missing from the instrumented AOT runtime's per-builtin call counts (`aipl report` breakdown)
@@ -287,7 +294,8 @@ loader:
 
 types:
   lint a loop that pushes only `ok` values: use collect_ok
-  `filterable` bound so filter/collect_arms take lists, sets, dicts and optionals: staged plan in FILTERABLE.md
+  `filterable` bound: `fn filter<C: filterable, T: any>(self: C<T>, pred: (T) -> bool) -> C<T>` so filter and collect_arms take arrays, sets (each ordering), dicts (judged by their values, keys kept) and optionals and give back the same kind, not str; today the signatures say only the array and `Pinner::collection_form` types the other receivers against signatures made for it, emitting `builtin_filter_*.aipl` / `builtin_collect_arms_*.aipl`; `C<T>` with `C` a type parameter already parses and has no meaning; needs the checker to unify `C<T>` with each filterable type, errors for a non-filterable type and a bare `C`, and `filter` on an opaque `C<T>` in a generic body; then declare the builtins with it and drop the per-receiver forms; the compiler's own sources can use it only after a handoff has put a parser that knows the bound into the artifact
+  `eq` bound for what compares values (`contains`, `distinct`, set elements, dict keys; whatever meets `ord` meets it): a generic body may use `==`/`!=` on `T: eq` and not on `T: any`, builtins and user generics declare it, a type without it (a function, a float inside a struct) is refused where the type is chosen with the bound and type named, today `contains` on functions says `equality is not supported for type () -> i64` with no location; `bound.aipl`'s test says `eq` names no bound; same artifact caveat as `filterable`
 
 lsp:
   go-to-definition on a shim binding's key (`shim read_files { read_file_to_string = .. }`) errors "name resolution does not cover"; the key is not recorded as a use of the operation it stands in for
