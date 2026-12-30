@@ -37,6 +37,26 @@
 
 
 
+        <section class="item" id="item-method_declared">
+          <h3>
+            <a class="anchor" href="#item-method_declared">method_declared</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn method_declared(
+    what: str,
+    at: Span,
+    parameters: Params,
+    returns_a_value: bool,
+) -&#62; Params!ParseError</code></pre>
+
+          <div class="doc"><p>The rules on how a function may be declared as a method, which the grammar accepts: only the first parameter may be <code>mut</code>, a <code>mut</code> receiver is named <code>self</code> (it is what <code>recv.f(..)</code> changes in place, so it is the receiver), and a method that changes its receiver returns nothing. <code>what</code> says what is declared, as for <code>params_of</code>, and each is reported at <code>at</code>, where it is named. The parameters come back when none is broken.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-as_params">
           <h3>
             <a class="anchor" href="#item-as_params">as_params</a>

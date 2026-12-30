@@ -345,7 +345,7 @@ import {
     template_segments,
 } from "./lex_aipl.aipl";
 import { operator_named_forms } from "./operator_named_forms.aipl";
-import { as_params, params_of } from "./params.aipl";
+import { as_params, method_declared, params_of } from "./params.aipl";
 import {
     Assign as SAssign,
     Block as PBlock,
@@ -4849,7 +4849,12 @@ fn lower_function(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         };
     }
     let resolved = resolve_body(name.text, body, return_ty)?;
-    let parameters = params_of(`fn "{name.text}"`, params)?;
+    let parameters = method_declared(
+        `fn "{name.text}"`,
+        name.span,
+        params_of(`fn "{name.text}"`, params)?,
+        return_ty.is_some(),
+    )?;
     ok(AFunction(
         Function {
             name,
@@ -6281,8 +6286,8 @@ pub fn lower_aipl_program(src: str) -> Program!ParseError {
     // since an AIPL string is the char sequence), and a `k?: T` keeps `T?`.
     assert(
         program_dump(
-            "fn f(mut xs: i64[], z: i64*, k?: u64 = none) { }",
-        ) == "fn f(mut xs: i64[], z: i64[]*, k?: u64? = none) = ()",
+            "fn f(mut self: i64[], z: i64*, k?: u64 = none) { }",
+        ) == "fn f(mut self: i64[], z: i64[]*, k?: u64? = none) = ()",
     );
     assert(program_dump("fn f(c: char*) { }") == "fn f(c: str*) = ()");
 
@@ -6751,9 +6756,9 @@ pub fn aipl_parse_surface_file(src: str) -> ParsedFile!ParseFailure {
     // a default — so this is what proves `lower_param` tells them apart by
     // shape rather than by searching the tokens for a `mut`, a `?` or an `=`.
     let named = aipl_parse_file(
-        "fn f(a: i64, mut b: i64, e: i64*, g: i64+, c: i64 = 1, d?: i64 = none) { }",
+        "fn f(mut self: i64, b: i64, e: i64*, g: i64+, c: i64 = 1, d?: i64 = none) { }",
     )?;
-    let want = "fn f(a: i64, mut b: i64, e: i64[]*, g: i64[] without []+, c: i64 = 1, d?: i64? = none) = ()";
+    let want = "fn f(mut self: i64, b: i64, e: i64[]*, g: i64[] without []+, c: i64 = 1, d?: i64? = none) = ()";
     assert(named.program.show_program() == want);
 
     // Every postfix step, lowered. The seven are seven distinct runs of

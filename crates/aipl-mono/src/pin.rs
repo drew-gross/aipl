@@ -1624,7 +1624,6 @@ fn pin_function_in(p: &mut Pinner<'_>, decls: &Decls, f: &Function) -> Res<TFunc
         None => It::Unit,
     };
     check_type_param_defaults(&p, f)?;
-    check_method_declaration(f)?;
     let type_var_names: Vec<String> = f
         .sig
         .type_vars
@@ -1815,24 +1814,6 @@ fn typed_result_lambdas(e: &mut Expr, returned: &Type) {
         }
         _ => {}
     }
-}
-
-/// The rules on how a function may be declared as a method.
-fn check_method_declaration(f: &Function) -> Res<()> {
-    let name = display(&f.name.text);
-    let fail = |what: &str| reject(format!("fn {name:?}: {what}"), &f.name.span);
-    if f.sig.params.iter().skip(1).any(|p| p.mutable) {
-        return fail("only the first parameter may be \"mut\"");
-    }
-    if f.sig.is_mutating() {
-        if !f.sig.is_method() {
-            return fail("a \"mut\" receiver must be named \"self\"");
-        }
-        if f.sig.return_ty.is_some() {
-            return fail("a mutating method cannot return a value");
-        }
-    }
-    Ok(())
 }
 
 /// A type parameter's default is what it takes when nothing pins it, so it must be a type that

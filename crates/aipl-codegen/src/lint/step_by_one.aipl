@@ -110,7 +110,7 @@ pub fn step_by_one(self: Assign(target, value, _)) -> LintHit? {
 }.test({
     fn on_field(body: str) -> str[]!ParseFailure {
         lint_with_filled_messages(
-            `import \{ wrapping_add as + \} from builtins; fn f(mut c: Counter, m: i64) \{ {body} \}`,
+            `import \{ wrapping_add as + \} from builtins; fn f(x: Counter, m: i64) -> Counter \{ mut c = x; {body} c \}`,
             OfAssign(step_by_one),
         )
     }
@@ -131,14 +131,14 @@ pub fn step_by_one(self: Assign(target, value, _)) -> LintHit? {
     // The import to add is named, in the flavor of the operator written; where the file binds `++` to
     // the other flavor there is no step to advise.
     assert(lint_with_filled_messages(
-        "import { saturating_add as + } from builtins; fn f(mut n: i64) { set n = n + 1; }",
+        "import { saturating_add as + } from builtins; fn f(x: i64) -> i64 { mut n = x; set n = n + 1; n }",
         OfAssign(step_by_one),
     )? == [
         """adding 1 to "n" — use the increment form "set n++;", importing `saturating_increment as ++` from builtins""",
     ]);
     assert(
         lint_with_filled_messages(
-            "import { saturating_add as +, wrapping_increment as ++ } from builtins; fn f(mut n: i64) { set n = n + 1; }",
+            "import { saturating_add as +, wrapping_increment as ++ } from builtins; fn f(x: i64) -> i64 { mut n = x; set n = n + 1; n }",
             OfAssign(step_by_one),
         )?.is_empty(),
     );

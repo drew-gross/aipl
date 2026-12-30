@@ -105,7 +105,7 @@ pub fn compound_assign(self: Assign(target, value, _)) -> LintHit? {
 
     // The import to add is named, in the flavor of the operator written.
     assert(lint_with_filled_messages(
-        "import { saturating_add as + } from builtins; fn f(mut n: i64, m: i64) { set n = n + m; }",
+        "import { saturating_add as + } from builtins; fn f(x: i64, m: i64) -> i64 { mut n = x; set n = n + m; n }",
         OfAssign(compound_assign),
     )? == [
         ```"n" accumulates onto itself — use the compound form "set n += ...;", importing `saturating_add_assign as +=` from builtins```,
@@ -123,7 +123,7 @@ pub fn compound_assign(self: Assign(target, value, _)) -> LintHit? {
     // store is not an accumulate.
     fn on_field(body: str) -> str[]!ParseFailure {
         lint_with_filled_messages(
-            `import \{ wrapping_add as +, wrapping_add_assign as += \} from builtins; fn f(mut c: Counter, m: i64) \{ {body} \}`,
+            `import \{ wrapping_add as +, wrapping_add_assign as += \} from builtins; fn f(x: Counter, m: i64) -> Counter \{ mut c = x; {body} c \}`,
             OfAssign(compound_assign),
         )
     }

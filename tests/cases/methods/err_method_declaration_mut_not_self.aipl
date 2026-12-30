@@ -1,0 +1,11 @@
+# A `mut` receiver must be named `self`: it is what `recv.f(..)` changes in place.
+
+fn mut_not_self(mut other: i64) {
+    set other = 0;
+}
+--- check --compile ---
+error: fn "mut_not_self": a "mut" receiver must be named "self"
+ --> ./tests/cases/methods/err_method_declaration_mut_not_self.aipl:3:4
+  |
+3 | fn mut_not_self(mut other: i64) {
+  |    ^^^^^^^^^^^^

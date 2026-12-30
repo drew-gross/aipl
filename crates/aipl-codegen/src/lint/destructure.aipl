@@ -208,7 +208,7 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
     );
     assert(
         lint_function_messages(
-            "fn f(mut p: Pair) -> i64 { let Pair(a, b) = p; a + b }",
+            "fn f(mut self: Pair) { let Pair(a, b) = self; a + b; }",
             destructure,
         )?.is_empty(),
     );
@@ -374,7 +374,7 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
 
     // `mut` is written through rather than read; a variadic is a sequence; anything
     // but a plain named type has no fields to name.
-    assert(lint_function_messages("fn f(mut p: Point) -> i64 { p.x }", destructure)?.is_empty());
+    assert(lint_function_messages("fn f(mut self: Point) { self.x; }", destructure)?.is_empty());
     assert(lint_function_messages("fn f(p: Point*) -> i64 { p.x }", destructure)?.is_empty());
     assert(lint_function_messages("fn f(p: Point[]) -> i64 { p.x }", destructure)?.is_empty());
     // A parameter the author already destructured is not advised about.

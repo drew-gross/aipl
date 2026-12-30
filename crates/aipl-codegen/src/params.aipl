@@ -7,13 +7,21 @@
 # shape, which the grammar accepts, so they are checked here, once, as the parameters become a
 # `Params`. Everything after the parse reads the sorted form and checks nothing.
 
-import { equal as ==, is_err_and, is_some, logical_not as !, value_or } from builtins;
+import {
+    Span,
+    equal as ==,
+    is_err_and,
+    is_some,
+    logical_not as !,
+    not_equal as !=,
+    value_or,
+} from builtins;
 import { ParseError } from "../../aipl-mono/src/builtin_grammar.aipl";
 import { Name, None, ident, num } from "./expr.aipl";
 import { free_names } from "./free_names.aipl";
-import { CaseParam, One, Param, Params, ReturnsMany, synthesized_name } from "./item.aipl";
+import { CaseParam, One, Param, Params, ReturnsMany, ordered, synthesized_name } from "./item.aipl";
 import { Named } from "./ty.aipl";
-import { contains, drop_n, filter, find_if, last, push } from lists;
+import { any, contains, drop_n, filter, find_if, first, last, push } from lists;
 import { has } from sets;
 
 # `declared` as a `Params`, or the rule it breaks. `what` says what is declared, for the message
@@ -101,6 +109,85 @@ pub fn params_of(what: str, declared: Param[]) -> Params!ParseError {
         `fn "f"`,
         [Param { ..reads_k, default: some(ident("j")) }],
     ).is_err_and(|e| e.message.contains("reads itself")));
+})
+
+# The rules on how a function may be declared as a method, which the grammar accepts: only the first
+# parameter may be `mut`, a `mut` receiver is named `self` (it is what `recv.f(..)` changes in
+# place, so it is the receiver), and a method that changes its receiver returns nothing. `what`
+# says what is declared, as for `params_of`, and each is reported at `at`, where it is named. The
+# parameters come back when none is broken.
+pub fn method_declared(
+    what: str,
+    at: Span,
+    parameters: Params,
+    returns_a_value: bool,
+) -> Params!ParseError {
+    let ordered = parameters.ordered();
+    if (ordered.drop_n(1)$mutable.any()) {
+        return err(ParseError {
+            message: `{what}: only the first parameter may be "mut"`,
+            span: at,
+        });
+    };
+    let some(receiver) = ordered.first() else { return ok(parameters); };
+    if (receiver.mutable) {
+        if (receiver.synthesized_name() != "self") {
+            return err(ParseError {
+                message: `{what}: a "mut" receiver must be named "self"`,
+                span: at,
+            });
+        };
+        if (returns_a_value) {
+            return err(ParseError {
+                message: `{what}: a mutating method cannot return a value`,
+                span: at,
+            });
+        };
+    };
+    ok(parameters)
+}.test({
+    fn refused(parameters: Param[], returns: bool) -> str {
+        match (method_declared(`fn "f"`, 0..1, Params { positional: parameters }, returns)) {
+            ok(..) => "",
+            err(e) => e.message,
+        }
+    }
+    let plain = Param {
+        binding: Name("a"),
+        ty: Named("P"),
+        mutable: false,
+        arity: One,
+        default: none,
+        implicit_some: false,
+    };
+    let receiver = Param { ..plain, binding: Name("self"), mutable: true };
+    assert(method_declared(`fn "f"`, 0..1, Params {}, false)? == Params {});
+    // A method that changes its receiver, and one that changes nothing, are both fine.
+    assert(method_declared(
+        `fn "f"`,
+        0..1,
+        Params { positional: [receiver, plain] },
+        false,
+    )?.positional == [receiver, plain]);
+    assert(method_declared(`fn "f"`, 0..1, Params { positional: [plain] }, true)?.positional == [
+        plain,
+    ]);
+    // Only the first parameter may be `mut`.
+    assert(
+        refused(
+            [plain, Param { ..plain, mutable: true }],
+            false,
+        ) == `fn "f": only the first parameter may be "mut"`,
+    );
+    // A `mut` receiver is named `self`.
+    assert(
+        refused(
+            [Param { ..receiver, binding: Name("other") }],
+            false,
+        ) == `fn "f": a "mut" receiver must be named "self"`,
+    );
+    // And what changes its receiver returns nothing.
+    assert(refused([receiver], true) == `fn "f": a mutating method cannot return a value`);
 })
 
 # The slots of a variant case's payload as parameters, for `params_of`: an unnamed slot gets a name

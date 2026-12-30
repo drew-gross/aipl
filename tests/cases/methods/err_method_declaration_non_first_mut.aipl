@@ -1,0 +1,11 @@
+# Only the first parameter may be `mut`.
+
+fn non_first_mut(self: i64, mut x: i64) {
+    set x = 0;
+}
+--- check --compile ---
+error: fn "non_first_mut": only the first parameter may be "mut"
+ --> ./tests/cases/methods/err_method_declaration_non_first_mut.aipl:3:4
+  |
+3 | fn non_first_mut(self: i64, mut x: i64) {
+  |    ^^^^^^^^^^^^^

@@ -139,7 +139,8 @@ pub fn set_spread_push(self: Assign(target, value, _)) -> LintHit? {
     // Shapes the lint flags, and what it says of them.
     assert(lint_with_unfilled(
         """
-            fn grow(mut out: i64[], more: i64[]) {
+            fn grow(start: i64[], more: i64[]) {
+                mut out = start;
                 set out = [..out, 1];
                 set out = [..out, 2, 3];
                 set out = [..out, ..more];
@@ -168,7 +169,8 @@ pub fn set_spread_push(self: Assign(target, value, _)) -> LintHit? {
     assert(
         lint_with_unfilled(
             """
-                fn other(mut out: u64[], xs: u64[]) {
+                fn other(start: u64[], xs: u64[]) {
+                    mut out = start;
                     set out = [0, ..out];
                     set out = [..xs, 9];
                     set out = [..out, out.len(), out.len()];

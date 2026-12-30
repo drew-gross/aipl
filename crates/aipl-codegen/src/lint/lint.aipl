@@ -250,7 +250,7 @@ pub fn lint_str(src: str) -> str[]!ParseFailure {
     // `set n = n + 1;` has two pieces of advice, and the step form is the better where the file can
     // take it: the compound lint's hit for the same `set` is dropped.
     assert(lint_str(
-        "import { wrapping_add as + } from builtins; fn f(mut n: i64) { set n = n + 1; }",
+        "import { wrapping_add as + } from builtins; fn f(x: i64) -> i64 { mut n = x; set n = n + 1; n }",
     )? == [
         """adding 1 to "n" — use the increment form "set n++;", importing `wrapping_increment as ++` from builtins""",
     ]);
@@ -258,13 +258,13 @@ pub fn lint_str(src: str) -> str[]!ParseFailure {
     // Where it cannot (`++` is the other flavor) the compound form is the only advice left, and
     // it is not left out for a step lint that has nothing to say.
     assert(lint_str(
-        "import { saturating_add as +, wrapping_increment as ++ } from builtins; fn f(mut n: i64) { set n = n + 1; set n++; }",
+        "import { saturating_add as +, wrapping_increment as ++ } from builtins; fn f(x: i64) -> i64 { mut n = x; set n = n + 1; set n++; n }",
     )? == [
         ```"n" accumulates onto itself — use the compound form "set n += ...;", importing `saturating_add_assign as +=` from builtins```,
     ]);
     // An operand other than one is not a step at all.
     assert(lint_str(
-        "import { wrapping_add as + } from builtins; fn f(mut n: i64, m: i64) { set n = n + m; }",
+        "import { wrapping_add as + } from builtins; fn f(x: i64, m: i64) -> i64 { mut n = x; set n = n + m; n }",
     )? == [
         ```"n" accumulates onto itself — use the compound form "set n += ...;", importing `wrapping_add_assign as +=` from builtins```,
     ]);

@@ -160,7 +160,7 @@ pub fn parse_and_resolve(src: str) -> PartialLoad!ParseFailure {
     // A builtin that only runs another's implementation is that other builtin.
     let PartialLoad { program } = parse_and_resolve("""
         import { wrapping_increment as ++, wrapping_add as + } from builtins;
-        fn f(mut n: i64) { set n++; }
+        fn f(x: i64) -> i64 { mut n = x; set n++; n }
     """)?;
     assert(program.items.callees_called() == [Builtin(WrappingAdd)]);
 })

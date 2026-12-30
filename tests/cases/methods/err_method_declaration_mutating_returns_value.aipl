@@ -1,0 +1,9 @@
+# A method that changes its receiver in place returns nothing.
+
+fn mutating_returns_value(mut self: i64) -> i64 { self }
+--- check --compile ---
+error: fn "mutating_returns_value": a mutating method cannot return a value
+ --> ./tests/cases/methods/err_method_declaration_mutating_returns_value.aipl:3:4
+  |
+3 | fn mutating_returns_value(mut self: i64) -> i64 { self }
+  |    ^^^^^^^^^^^^^^^^^^^^^^
