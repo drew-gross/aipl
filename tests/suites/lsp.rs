@@ -2234,14 +2234,8 @@ fn a_builtin_with_no_source_goes_to_a_file_documenting_it() {
         );
         let text = fs::read_to_string(documented.trim_start_matches("file://"))
             .expect("the documentation file exists");
-        assert!(
-            text.starts_with(
-                "# `len` is a builtin the compiler expands itself: there is no source to show, so this is\n\
-                 # its signature and documentation.\n\
-                 \n"
-            ),
-            "{text}"
-        );
+        // The builtin's own documentation comes first, with no note of ours above it.
+        assert!(text.starts_with("# Element/byte count."), "{text}");
         // The declaration follows its documentation, and the name in it is where the editor lands.
         let declaration = text
             .lines()

@@ -43,12 +43,7 @@ pub(crate) fn document(symbol: &Symbol) -> Option<(PathBuf, String, Span)> {
     {
         return None;
     }
-    let mut text = format!(
-        "# `{}` is a builtin the compiler expands itself: there is no source to show, so this is\n\
-         # its signature and documentation.\n\
-         \n",
-        symbol.name
-    );
+    let mut text = String::new();
     if let Some(doc) = &symbol.doc {
         for line in doc.lines() {
             if line.is_empty() {
