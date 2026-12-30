@@ -52,86 +52,6 @@
 
 
 
-        <section class="item" id="item-lint_with_unfilled">
-          <h3>
-            <a class="anchor" href="#item-lint_with_unfilled">lint_with_unfilled</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>pub fn lint_with_unfilled(src: str, names: str[]) -&#62; LintHit[]!ParseFailure</code></pre>
-
-          <div class="doc"><p>What the lints named <code>names</code> say of the program <code>src</code> parses to, as they say it, before any file's imports decide how they are written. Every builtin counts as imported, so a lint's own tests are about the shape it finds and nothing about imports, or about any other lint.</p></div>
-
-
-          <ul class="slots">
-
-            <li><code>src: str</code>
-
-              <div class="doc"><p>The program's source.</p></div>
-
-            </li>
-
-            <li><code>names: str[]</code>
-
-              <div class="doc"><p>The lints to run, by their registered names.</p></div>
-
-            </li>
-
-          </ul>
-
-
-        </section>
-
-
-
-        <section class="item" id="item-lint_with_messages">
-          <h3>
-            <a class="anchor" href="#item-lint_with_messages">lint_with_messages</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>pub fn lint_with_messages(src: str, names: str[]) -&#62; str[]!ParseFailure</code></pre>
-
-          <div class="doc"><p>[<code>lint_with_unfilled</code>], shown as messages.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-lint_with_filled_messages">
-          <h3>
-            <a class="anchor" href="#item-lint_with_filled_messages">lint_with_filled_messages</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>pub fn lint_with_filled_messages(
-    src: str,
-    names: str[],
-) -&#62; str[]!ParseFailure</code></pre>
-
-          <div class="doc"><p>What the lints named <code>names</code> report for the program <code>src</code> parses to, filled in for the imports <code>src</code> has.</p></div>
-
-
-          <ul class="slots">
-
-            <li><code>src: str</code>
-
-              <div class="doc"><p>The program's source.</p></div>
-
-            </li>
-
-            <li><code>names: str[]</code>
-
-              <div class="doc"><p>The lints to run, by their registered names.</p></div>
-
-            </li>
-
-          </ul>
-
-
-        </section>
-
-
-
         <section class="item" id="item-lint">
           <h3>
             <a class="anchor" href="#item-lint">lint</a>
@@ -167,21 +87,6 @@
       <section class="group private">
         <h2 id="private">Private</h2>
         <p class="note">Not importable from another file.</p>
-
-
-        <section class="item" id="item-lints_named">
-          <h3>
-            <a class="anchor" href="#item-lints_named">lints_named</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn lints_named(names: str[]) -&#62; Lint[]!ParseFailure</code></pre>
-
-          <div class="doc"><p>The lints named <code>names</code>, or the first name no lint has.</p></div>
-
-
-
-        </section>
-
 
 
         <section class="item" id="item-not_at">

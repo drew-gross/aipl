@@ -639,6 +639,89 @@
 
 
 
+        <section class="item" id="item-lint_with_unfilled">
+          <h3>
+            <a class="anchor" href="#item-lint_with_unfilled">lint_with_unfilled</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn lint_with_unfilled(
+    src: str,
+    runs: LintRun[],
+) -&#62; LintHit[]!ParseFailure</code></pre>
+
+          <div class="doc"><p>What the lints that are <code>runs</code> say of the program <code>src</code> parses to, as they say it, before any file's imports decide how they are written. Every builtin counts as imported, so a lint's own tests are about the shape it finds and nothing about imports, or about any other lint. A test names its lint by its run, so it loads no registry and none of the other lints.</p></div>
+
+
+          <ul class="slots">
+
+            <li><code>src: str</code>
+
+              <div class="doc"><p>The program's source.</p></div>
+
+            </li>
+
+            <li><code>runs: LintRun[]</code>
+
+              <div class="doc"><p>The lints to run, each as the run its file registers.</p></div>
+
+            </li>
+
+          </ul>
+
+
+        </section>
+
+
+
+        <section class="item" id="item-lint_with_messages">
+          <h3>
+            <a class="anchor" href="#item-lint_with_messages">lint_with_messages</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn lint_with_messages(src: str, runs: LintRun[]) -&#62; str[]!ParseFailure</code></pre>
+
+          <div class="doc"><p>[<code>lint_with_unfilled</code>], shown as messages.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-lint_with_filled_messages">
+          <h3>
+            <a class="anchor" href="#item-lint_with_filled_messages">lint_with_filled_messages</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn lint_with_filled_messages(
+    src: str,
+    runs: LintRun[],
+) -&#62; str[]!ParseFailure</code></pre>
+
+          <div class="doc"><p>What the lints that are <code>runs</code> report for the program <code>src</code> parses to, filled in for the imports <code>src</code> has.</p></div>
+
+
+          <ul class="slots">
+
+            <li><code>src: str</code>
+
+              <div class="doc"><p>The program's source.</p></div>
+
+            </li>
+
+            <li><code>runs: LintRun[]</code>
+
+              <div class="doc"><p>The lints to run, each as the run its file registers.</p></div>
+
+            </li>
+
+          </ul>
+
+
+        </section>
+
+
+
         <section class="item" id="item-lint_function_unfilled_hits">
           <h3>
             <a class="anchor" href="#item-lint_function_unfilled_hits">lint_function_unfilled_hits</a>
@@ -834,6 +917,21 @@
           <pre class="signature"><code>fn declared(self: LoweredFn) -&#62; Function</code></pre>
 
           <p class="undocumented">Undocumented.</p>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-run_alone">
+          <h3>
+            <a class="anchor" href="#item-run_alone">run_alone</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn run_alone(self: LintRun[]) -&#62; Lint[]</code></pre>
+
+          <div class="doc"><p><code>self</code> as lints that are not in the registry: the registry's names only pick a lint out of its list, so these have none.</p></div>
 
 
 

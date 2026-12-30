@@ -1637,10 +1637,7 @@ pub fn descendants(self: Expr) -> Expr[] { [self, ..self.subexprs()$descendants(
 # is written as a type argument, as `collect_arms` takes it, and the result is typed as that
 # case alone: `body.descendants_of_kind::<Slice>()` is a list of `Expr<Slice>`.
 pub fn descendants_of_kind<A: arm of ExprKind>(self: Expr) -> Expr<A>[] {
-    self
-        .descendants()
-        .map(|node| node.kind.as_case::<A>().map(|kind| Expr { ..node, kind }))
-        .collect_some()
+    self.descendants().of_kind::<A>()
 }.test({
     let call = expr(UnresolvedCall("f", [ident("a"), expr(Try(ident("b")))], false));
     assert(call.descendants_of_kind::<UnresolvedName>()$show_expr() == ["a", "b"]);
@@ -1651,6 +1648,18 @@ pub fn descendants_of_kind<A: arm of ExprKind>(self: Expr) -> Expr<A>[] {
     let Try(inner) = kind;
     assert(inner.show_expr() == "b");
     assert(source == "");
+})
+
+# The expressions of `self` whose kind is the case `arm`, in order, typed as that case alone. For
+# the several kinds a list from one [`descendants`] holds, so the tree is walked once.
+pub fn of_kind<A: arm of ExprKind>(self: Expr[]) -> Expr<A>[] {
+    self.map(|node| node.kind.as_case::<A>().map(|kind| Expr { ..node, kind })).collect_some()
+}.test({
+    let nodes = expr(UnresolvedCall("f", [ident("a"), expr(Try(ident("b")))], false)).descendants();
+    assert(nodes.of_kind::<UnresolvedName>()$show_expr() == ["a", "b"]);
+    assert(nodes.of_kind::<Try>()$show_expr() == ["b?"]);
+    assert(nodes.of_kind::<Num>().is_empty());
+    assert([].of_kind::<Try>().is_empty());
 })
 
 # `self` and every expression under it that is a `mut` binding, outermost first, typed as the

@@ -51,6 +51,7 @@ matches (x) { Circle(..) | Square(..) | Dot }   // bool: is `x` any of these; bi
 for (let x : xs) { .. }   for (let i, x : xs) { .. }   while (c) { .. }   return v;
 xs$f()  ≡ xs.map(|e| e.f())      xs$field  ≡ xs.map(|e| e.field)
 ```
+- `xs$f(arg)` is `xs.map(|e| e.f(arg))`: `arg` is evaluated once per element, so bind a costly one with `let` first.
 - Blocks: statements end in `;`, optional trailing expression is the value. A construct used as a value
   (`let v = match ..`) may not assign to outer bindings; as a statement (`match ..;`) it may.
 - `.join(sep=", ", final_sep=" and ", only_sep=" and ")` writes English lists; `leading_sep=true` / `trailing_sep=true` write `sep` before the first part and after the last (`cells.join(sep="|", leading_sep=true, trailing_sep=true)` is `"|a|b|"`). `T?[]` flattens with
