@@ -1981,6 +1981,7 @@ fn synthesize_driver(program: &Program, kind: TestKind) -> Program {
         // raised while checking a `.test` body still attributes to its file.
         sources: program.sources.clone(),
         doc: program.doc.clone(),
+        builtin_items: program.builtin_items.clone(),
     }
 }
 
@@ -2195,6 +2196,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./tuple_structs.aipl",
     "./params.aipl",
     "./position.aipl",
+    "./builtin_declarations.aipl",
     "./keyword_info.aipl",
     "./keyword_calls.aipl",
     "./expand_keywords.aipl",
@@ -3508,39 +3510,32 @@ pub struct Frontend {
     pub signatures: aipl_mono::instantiation::Signatures,
 }
 
-/// The first half of [`frontend`]: the program lowered the way the checker sees it. Returns the
-/// lowered program (what compilation continues from) and the checker's view of it (the native
-/// builtin declarations followed by the lowered program). Exposed so the pinner can be run on
-/// programs the checker rejects.
-pub fn lowered_for_check(program: &Program) -> Result<(Program, Program), Vec<Error>> {
-    // Standalone type-check over the (non-monomorphized) source: validates
-    // every function in isolation, so errors are reported independent of which
-    // instances get emitted. Runs before monomorphization.
-    //
-    // The native builtins are handed to the checker as ordinary function
-    // *declarations* (signatures with a trivial reference body) merged ahead of
-    // the user's items: the checker resolves a call to `map`/`filter`/`print`/…
-    // through these signatures exactly as it would a user function, with no
-    // notion that they're builtin. They're for the checker only —
-    // monomorphization and codegen lower the real implementations. An
-    // AIPL-implemented builtin needs none: the loader loaded its file as one of
-    // the program's, so it is checked and compiled with the rest.
-    // The loader has already made every tuple type a named struct (`tuple_structs.aipl`), so the
-    // checker and monomorphization only see named types. The native builtin declarations hold no
-    // tuple type either (`native_builtin_declarations_hold_no_tuple`), so they need no lowering.
-    let check_program = Program {
-        items: native_builtin_decls()
+/// The program as the checker sees it: the declarations of the builtins written in Rust
+/// ([`Program::builtin_items`], which the loader made) followed by the program's own items.
+///
+/// The checker resolves a call to `map`/`filter`/`print`/… through those declarations exactly as it
+/// would a user function, with no notion that they're builtin. They're for the checker only —
+/// monomorphization and codegen lower the real implementations. An AIPL-implemented builtin needs
+/// none: the loader loaded its file as one of the program's, so it is checked and compiled with the
+/// rest.
+///
+/// The loader has already made every tuple type a named struct (`tuple_structs.aipl`), so the
+/// checker and monomorphization only see named types. The native builtin declarations hold no
+/// tuple type either (`native_builtin_declarations_hold_no_tuple`).
+pub fn check_program(program: &Program) -> Program {
+    Program {
+        items: program
+            .builtin_items
             .iter()
             .chain(program.items.iter())
             .cloned()
             .collect(),
-        // The map the checker attributes its diagnostics with — see
-        // `Program::sources`. The builtin declarations prepended above carry no
-        // file index, so they resolve to nothing and stay untagged.
+        // The map the checker attributes its diagnostics with — see `Program::sources`. The
+        // builtin declarations carry no file index, so they resolve to nothing and stay untagged.
         sources: program.sources.clone(),
         doc: program.doc.clone(),
-    };
-    Ok((program.clone(), check_program))
+        builtin_items: Vec::new(),
+    }
 }
 
 /// Everything from a loaded [`Program`] up to and including the type check:
@@ -3555,14 +3550,10 @@ pub fn lowered_for_check(program: &Program) -> Result<(Program, Program), Vec<Er
 /// for the frontend alone. It reports every finding the checker collected, not
 /// just the first.
 pub fn frontend(program: &Program) -> Result<Frontend, Vec<Error>> {
-    let (program, check_program) = lowered_for_check(program)?;
-    let program = &program;
+    let check_program = check_program(program);
     // The pinner is the type checker: what it rejects is the program's findings. A `.test` block
     // is typed as a function of its own when the tests run, and not otherwise.
-    let pinned = aipl_mono::pin::pin_behind(
-        &check_program,
-        check_program.items.len() - program.items.len(),
-    );
+    let pinned = aipl_mono::pin::pin_behind(&check_program, program.builtin_items.len());
     let findings = pinned_findings(&pinned, &check_program.sources);
     if !findings.is_empty() {
         return Err(findings);
@@ -3572,9 +3563,10 @@ pub fn frontend(program: &Program) -> Result<Frontend, Vec<Error>> {
     // `check_program` is the synthesized builtin decls followed by the real program; take back
     // the second half.
     let mut program = Program {
-        items: check_program.items[check_program.items.len() - program.items.len()..].to_vec(),
+        items: check_program.items[program.builtin_items.len()..].to_vec(),
         sources: check_program.sources.clone(),
         doc: check_program.doc.clone(),
+        builtin_items: program.builtin_items.clone(),
     };
     // The checker is the last pass that cares about a `without` refinement:
     // it has verified every value entering one, and from here on a
@@ -26283,7 +26275,7 @@ mod native_declaration_tests {
     use super::native_builtin_decls;
 
     /// The loader lowers the tuple types of the program it loads (`tuple_structs.aipl`), and
-    /// `lowered_for_check` hands the checker the native builtin declarations as they are. So none of
+    /// `check_program` hands the checker the native builtin declarations as they are. So none of
     /// them may name a tuple type; one that did would reach the checker unlowered.
     #[test]
     fn native_builtin_declarations_hold_no_tuple() {
@@ -26294,6 +26286,17 @@ mod native_declaration_tests {
                 "a native builtin declaration names a tuple type: {item:?}"
             );
         }
+    }
+
+    /// The loader (`builtin_declarations.aipl`) makes the declarations the checker resolves a call
+    /// to a native builtin through, and the call-site registry reads the same ones built here from
+    /// `BUILTIN_SIGNATURES`. They are the same list, reductions included, so a reduction added to
+    /// `Callee::reduction_step` that the loader's table lacks is caught here.
+    #[test]
+    fn the_loader_declares_what_the_registry_reads() {
+        super::install_parser_hooks();
+        let program = aipl_loader::load_program_str("fn main() { }").unwrap();
+        assert_eq!(program.builtin_items.as_slice(), native_builtin_decls());
     }
 }
 

@@ -17,6 +17,7 @@ import {
     value_or,
 } from builtins;
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
+import { builtin_declarations } from "./builtin_declarations.aipl";
 import { User } from "./builtin_table.aipl";
 import { ctor_refs_lowered } from "./ctor_refs.aipl";
 import { Expansion, FunctionUse, body_text, keywords_expanded } from "./expand_keywords.aipl";
@@ -135,6 +136,10 @@ struct LoadedProgram {
     sources: ProgramSource[],
     # Where in `sources` the file whose names are kept as written is.
     root_index: u64,
+    # The declarations of the builtins written in Rust, which the checker resolves their calls
+    # through, when the load was given their signatures; apart from `items`, which they are no part
+    # of. See `builtin_declarations`.
+    builtin_items: DeclaredItem[] = [],
 }
 
 # The program `roots` start, `root` being the file whose items keep their names. Every file keeps
@@ -398,6 +403,13 @@ pub fn load_program(
     };
 })
 
+# The declarations the reductions are made from: a load given signatures reads the step of each
+# reduction (`builtin_declarations`) from them.
+let REDUCTION_STEPS: str = """
+    fn __builtin_min<T: ord>(self: T, other: T) -> T { self }
+    fn __builtin_max<T: ord>(self: T, other: T) -> T { self }
+""";
+
 # `load_program`, and then every call's keyword arguments made positional and every omitted keyword
 # parameter filled from its default; `signatures` is the text declaring the builtins that are not
 # written in AIPL. A misuse of one is a problem in the file the call is written in.
@@ -418,7 +430,7 @@ pub fn load_expanded_program(
             "./main.aipl",
             none,
             "/builtins",
-            "",
+            REDUCTION_STEPS,
         )) {
             ok(LoadedProgram { items }) => items.body_text(name).value_or("no such function"),
             err(found) => `error: {found$message.join(sep="; ")}`,
@@ -510,7 +522,7 @@ pub fn load_expanded_program(
             "./main.aipl",
             none,
             "/builtins",
-            "",
+            REDUCTION_STEPS,
         )?;
         assert(items.drop_n(8)$show_item() == [
             "fn h(a: i64, m: i64 = 7) -> i64 = a",
@@ -520,6 +532,31 @@ pub fn load_expanded_program(
         ]);
         assert(sources$keyword_uses.join()$callee == ["f"]);
         assert(sources$keyword_uses.join()$param == ["k"]);
+
+        // The declarations of the builtins written in Rust come back apart from the program's own
+        // items, when the signatures were given, and not otherwise.
+        let LoadedProgram { builtin_items, items as program_items } = load_expanded_program(
+            [Text("./main.aipl", "fn f() { }")],
+            "./main.aipl",
+            none,
+            "/builtins",
+            REDUCTION_STEPS,
+        )?;
+        assert(builtin_items.collect_arms::<LoweredFn>()$0$name$text == [
+            "__builtin_min",
+            "__builtin_max",
+            "__builtin_minimum",
+            "__builtin_maximum",
+        ]);
+        assert(!program_items.collect_arms::<LoweredFn>()$0$name$text.contains("__builtin_min"));
+        assert(
+            load_program(
+                [Text("./main.aipl", "fn f() { }")],
+                "./main.aipl",
+                none,
+                "/builtins",
+            )?.builtin_items.is_empty(),
+        );
 
         // A nested literal where a grid is expected is the grid, and stays an array of arrays
         // anywhere else.
@@ -557,7 +594,7 @@ pub fn load_expanded_program(
             "./main.aipl",
             none,
             "/builtins",
-            "",
+            REDUCTION_STEPS,
         );
         assert(refused.map_err(|found| found$file.collect_some()$label) == err(["./main.aipl"]));
     };
@@ -654,11 +691,18 @@ fn loaded(
     let ProgramDesugared { items as desugared, keyword_uses } = items
         .program_desugared(files, signatures)
         .map_err(|fault| fault.program_diagnosed_in(files))?;
+    mut builtin_items: DeclaredItem[] = [];
+    if (let some(text) = signatures) {
+        set builtin_items = builtin_declarations(text).map_err(|message| [
+            Diagnostic { message, span: none, file: none },
+        ])?;
+    };
     ok(LoadedProgram {
         items: desugared,
         constant_uses,
         sources: files.program_sources(constant_uses, keyword_uses),
         root_index: files.find_if(|file| file.is_root)$index.value_or(0),
+        builtin_items,
     })
 }
 

@@ -337,7 +337,7 @@ self-hosting:
   rough order of what's left:
     lower_program
       frontend
-        lowered_for_check
+        pin_behind
     checker
     type
     mono and optimizer

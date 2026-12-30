@@ -533,6 +533,12 @@ pub mod ast {
         /// other's. Nothing downstream of the loader reads it — this is for the
         /// tools that index one file at a time (`aipl doc`, `aipl docs`).
         pub doc: Option<String>,
+        /// The declarations of the builtins written in Rust, which the checker resolves a call to
+        /// `map`, `filter` or `print` through: ordinary function declarations with trivial bodies,
+        /// made by the loader from [`crate::BUILTIN_SIGNATURES`]. They are no part of `items`,
+        /// which are what the program says (a documentation page or a lint has no use for them).
+        /// Empty for a program that was not loaded.
+        pub builtin_items: Vec<Item>,
     }
 
     impl Program {

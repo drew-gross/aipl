@@ -1,0 +1,126 @@
+# The declarations of the builtins written in Rust, as the checker resolves a call to `map`,
+# `filter` or `print` through them: each is an ordinary function with a trivial body, and `pub`
+# like the hand-built ones were. The builtins whose body is AIPL are not here, their files are
+# files of the program.
+
+import { equal as ==, logical_or as ||, map_err, not_equal as != } from builtins;
+import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
+import { Name, None, at } from "./expr.aipl";
+import {
+    DeclaredItem,
+    Function,
+    Import,
+    LoweredFn,
+    One,
+    Param,
+    Params,
+    Program,
+    Public,
+    Signature,
+    ordered,
+} from "./item.aipl";
+import { PartialLoad, parse_and_resolve } from "./parse_and_partial_load.aipl";
+import { Array, Optional } from "./ty.aipl";
+import { collect_arms, find_if, map, partition_arms, push } from lists;
+
+# The reductions: each takes a sequence and combines its elements with a binary step, so the
+# signature of a reduction is its step's with the types lifted. Nothing in a reduction's own
+# declaration says anything the step's does not, so it is not written in the signatures: that is
+# also what stops the two from disagreeing about a bound or an effect.
+fn reduction_steps() -> (str, str)[] {
+    [("__builtin_minimum", "__builtin_min"), ("__builtin_maximum", "__builtin_max")]
+}
+
+# The declaration of the reduction `name`, from the declaration of its `step` in `declared`:
+# `<T: ord>(self: T, other: T) -> T` makes `<T: ord>(self: T[]) -> T?`. A step that is not declared,
+# or is not of the shape `(A, A) -> A`, is a fault in the table, and is said to be.
+fn reduction_declared(name: str, step: str, declared: Function[]) -> Function!str {
+    let some(found) = declared.find_if(|function| function.name.text == step) else {
+        return err(
+            `{name} is a reduction by {step}, which has no declaration to take its signature from`,
+        );
+    };
+    let [first, second] = found.sig.params.ordered() else {
+        return err(`{name}'s step {step} must have the shape (A, A) -> A`);
+    };
+    if (first.ty != second.ty || found.sig.return_ty != some(first.ty)) {
+        return err(`{name}'s step {step} must have the shape (A, A) -> A`);
+    };
+    ok(Function {
+        name: SpanStr { text: name, span: 0..0 },
+        visibility: Public,
+        sig: Signature {
+            type_vars: found.sig.type_vars,
+            params: Params {
+                positional: [
+                    Param {
+                        binding: Name("self"),
+                        ty: Array(first.ty),
+                        mutable: false,
+                        arity: One,
+                        default: none,
+                        implicit_some: false,
+                    },
+                ],
+            },
+            effects: found.sig.effects,
+            return_ty: some(Optional(first.ty)),
+            is_method: true,
+        },
+        // A declaration only: the checker reads the signature, and the body is never run. `none`
+        // is a well-typed body for an optional result.
+        body: None.at(0..0),
+        doc: none,
+    })
+}
+
+# The declarations `signatures` makes, followed by the ones the reductions add.
+pub fn builtin_declarations(signatures: str) -> DeclaredItem[]!str {
+    let PartialLoad { program } = parse_and_resolve(signatures).map_err(
+        |_| "the builtin signatures do not parse",
+    )?;
+    let Program { items } = program;
+    let (_, declared) = items.partition_arms::<Import>();
+    let functions = declared.collect_arms::<LoweredFn>()$0;
+    mut items: DeclaredItem[] = declared.map(|item| match (item) {
+        LoweredFn(function) => LoweredFn(Function { ..function, visibility: Public }),
+        _ => item,
+    });
+    for (let (name, step) : reduction_steps()) {
+        set items.push(LoweredFn(reduction_declared(name, step, functions)?));
+    }
+    ok(items)
+}.test({
+    let items = builtin_declarations("""
+        fn __builtin_min<T: ord>(self: T, other: T) -> T { self }
+        fn __builtin_max<T: ord>(self: T, other: T) -> T { self }
+    """)?;
+    let functions = items.collect_arms::<LoweredFn>()$0;
+    // The reductions follow what was written, and every one of them is `pub`.
+    assert(functions$name$text == [
+        "__builtin_min",
+        "__builtin_max",
+        "__builtin_minimum",
+        "__builtin_maximum",
+    ]);
+    assert(functions$visibility == [Public, Public, Public, Public]);
+    // A reduction's signature is its step's with the types lifted.
+    let Function { sig as minimum } = functions[2]?;
+    let element = functions[0]?.sig.params.positional[0]?.ty;
+    assert(minimum.params.positional$ty == [Array(element)]);
+    assert(minimum.return_ty? == Optional(element));
+    assert(minimum.type_vars == functions[0]?.sig.type_vars);
+    // A step that is not declared is said so.
+    assert(
+        builtin_declarations(
+            "fn __builtin_min<T: ord>(self: T, other: T) -> T { self }",
+        )!? == "__builtin_maximum is a reduction by __builtin_max, which has no declaration to take its signature from",
+    );
+    // And one of the wrong shape.
+    assert(
+        builtin_declarations("""
+            fn __builtin_min<T: ord>(self: T) -> T { self }
+            fn __builtin_max<T: ord>(self: T, other: T) -> T { self }
+        """)!? == "__builtin_minimum's step __builtin_min must have the shape (A, A) -> A",
+    );
+})

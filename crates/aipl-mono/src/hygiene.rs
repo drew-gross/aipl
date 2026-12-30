@@ -392,6 +392,7 @@ mod tests {
             items: fns,
             sources: Vec::new(),
             doc: None,
+            builtin_items: Vec::new(),
         };
         violations(&program)
             .into_iter()

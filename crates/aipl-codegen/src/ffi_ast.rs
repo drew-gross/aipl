@@ -116,6 +116,7 @@ pub fn loaded_program_from_ffi(
             items: each(field(program, "items")?, item)?,
             sources: each(field(program, "sources")?, program_source)?,
             root_index: int(field(program, "root_index")?)? as u32,
+            builtin_items: each(field(program, "builtin_items")?, item)?,
         })),
         FfiValue::Res(Err(failure)) => Ok(Err(load_failure(failure, entry)?)),
         other => Err(format!("expected a result, got {}", shape(other))),
@@ -217,6 +218,7 @@ fn program(v: &FfiValue) -> R<ast::Program> {
         // in when it flattens several files together.
         sources: Vec::new(),
         doc: maybe(field(v, "doc")?, text)?,
+        builtin_items: Vec::new(),
     })
 }
 

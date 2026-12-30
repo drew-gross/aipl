@@ -150,7 +150,31 @@
 
             </li>
 
+            <li><code>builtin_items: DeclaredItem[] = []</code>
+
+              <div class="doc"><p>The declarations of the builtins written in Rust, which the checker resolves their calls through, when the load was given their signatures; apart from <code>items</code>, which they are no part of. See <code>builtin_declarations</code>.</p></div>
+
+            </li>
+
           </ul>
+
+
+        </section>
+
+
+
+        <section class="item" id="item-REDUCTION_STEPS">
+          <h3>
+            <a class="anchor" href="#item-REDUCTION_STEPS">REDUCTION_STEPS</a>
+            <span class="kind kind-const">let</span>
+          </h3>
+          <pre class="signature"><code>let REDUCTION_STEPS: str = &#34;&#34;&#34;
+    fn __builtin_min&#60;T: ord&#62;(self: T, other: T) -&#62; T { self }
+    fn __builtin_max&#60;T: ord&#62;(self: T, other: T) -&#62; T { self }
+&#34;&#34;&#34;</code></pre>
+
+          <div class="doc"><p>The declarations the reductions are made from: a load given signatures reads the step of each reduction (<code>builtin_declarations</code>) from them.</p></div>
+
 
 
         </section>

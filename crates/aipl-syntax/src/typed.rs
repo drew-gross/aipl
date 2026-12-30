@@ -1146,6 +1146,7 @@ impl TProgram {
     /// and variants. A function's body is left empty, since the typed tree is where it is read.
     pub fn declarations(&self) -> Program {
         Program {
+            builtin_items: Vec::new(),
             items: self
                 .items
                 .iter()

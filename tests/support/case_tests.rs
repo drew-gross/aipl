@@ -1077,6 +1077,7 @@ case_tests! {
     crates_aipl_codegen_src_bake = "crates/aipl-codegen/src/bake",
     crates_aipl_codegen_src_bound = "crates/aipl-codegen/src/bound",
     crates_aipl_codegen_src_brace_entry = "crates/aipl-codegen/src/brace_entry",
+    crates_aipl_codegen_src_builtin_declarations = "crates/aipl-codegen/src/builtin_declarations",
     crates_aipl_codegen_src_builtin_files = "crates/aipl-codegen/src/builtin_files",
     crates_aipl_codegen_src_builtin_table = "crates/aipl-codegen/src/builtin_table",
     crates_aipl_codegen_src_caret_block = "crates/aipl-codegen/src/caret_block",

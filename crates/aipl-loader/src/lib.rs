@@ -247,6 +247,8 @@ pub struct LoadedProgram {
     pub sources: Vec<aipl_syntax::ast::FileSource>,
     /// Where in `sources` the file whose names are kept as written is.
     pub root_index: u32,
+    /// The declarations of the builtins written in Rust, apart from `items`.
+    pub builtin_items: Vec<Item>,
 }
 
 /// What loads a program: the dogfooded `load_program`, run through the embedding FFI (see
@@ -381,10 +383,16 @@ fn load_queue(
     // The calls come back positional: every keyword argument is expanded and every omitted
     // keyword parameter filled from its default, so no keyword argument survives into the merged
     // program.
-    let LoadedProgram { items, sources, .. } = load_files(root, project_root, queue)?;
+    let LoadedProgram {
+        items,
+        sources,
+        builtin_items,
+        ..
+    } = load_files(root, project_root, queue)?;
     Ok(Program {
         items,
         sources,
+        builtin_items,
         // A merged program is several files; no one file's `# ..` header
         // documents it, so it carries none.
         doc: None,
