@@ -45,7 +45,7 @@
 ; variant __m5604414580__SuperItem 432 WrittenFn(8:__m5604414580__Function,296:__m5604414580__Attributes) LoweredFn(8:__m5604414580__Function) Struct(8:__m5604414580__StructDecl) Variant(8:__m5604414580__VariantDecl) Refinement(8:__m5604414580__RefinementDecl) Import(8:__m5604414580__ImportDecl) Const(8:__m5604414580__ConstDecl)
 ; struct __m5604414580__Function 288 name@0:__m687115633681__SpanStr visibility@40:__m5604414580__Visibility sig@96:__m5604414580__Signature body@216:__m574336166408__Expr$__m574336166408__ExprKind shorthand_body@224:bool doc@232:str? attribute@264:__builtin_Span?
 ; struct __m687115633681__SpanStr 40 text@0:str span@24:__builtin_Span
-; variant __m5604414580__Visibility 56 Public Private EntryPoint Test(8:str) BenchmarkBody(8:str) Helper(8:str,32:str) BenchmarkStandIn(8:str) BlockCarrier
+; variant __m5604414580__Visibility 56 Public Private EntryPoint Test(8:str) BenchmarkBody(8:str) Helper(8:str,32:str) BenchmarkStandIn(8:str) BlockCarrier BuiltinDeclaration
 ; struct __m5604414580__Signature 120 type_vars@0:__m5604414580__TypeParam[] params@24:__m5604414580__Params effects@72:str[] return_ty@96:__m284621209372__SuperType? is_method@112:bool
 ; struct __m5604414580__TypeParam 112 name@0:str bound@24:__m10634944543__Bound default@56:__m284621209372__SuperType? name_span@72:__builtin_Span lacking@88:str[]
 ; variant __m10634944543__Bound 32 Any Ord Int Variant Cases Effects Arm(8:str) Collection(8:str)
@@ -89,7 +89,7 @@
 ; struct __m955975881318__ParseError 40 message@0:str span@24:__builtin_Span
 ; variant __m63856020763__Pending 112 Read(8:str,32:__m63856020763__ImportedBy?,104:bool) Text(8:str,32:str,56:bool) Builtin(8:str,32:__m63856020763__ImportedBy?) Data(8:str,32:str)
 ; struct __m63856020763__ImportedBy 64 importer@0:str written@24:str span@48:__builtin_Span
-; struct __m1064152586508__LoadedProgram 104 items@0:__m5604414580__SuperItem[] constant_uses@24:__m153451794142__ConstantUse[] sources@48:__m153451794142__ProgramSource[] root_index@72:u64 builtin_items@80:__m5604414580__SuperItem[]
+; struct __m1064152586508__LoadedProgram 80 items@0:__m5604414580__SuperItem[] constant_uses@24:__m153451794142__ConstantUse[] sources@48:__m153451794142__ProgramSource[] root_index@72:u64
 ; struct __m153451794142__ConstantUse 64 holder@0:str span@24:__builtin_Span target@40:str
 ; struct __m153451794142__ProgramSource 296 id@0:i64 label@8:str source@32:str path@56:str imports@80:__m153451794142__NamedSite[] type_uses@104:__m153451794142__NamedSite[] type_var_uses@128:__builtin_Span[] exclusion_uses@152:__m153451794142__NamedSite[] constants@176:__m153451794142__NamedSite[] private_constants@200:__builtin_Span[] constant_uses@224:__m153451794142__NamedSite[] refinements@248:__m153451794142__NamedSite[] keyword_uses@272:__m153451794142__KeywordSite[]
 ; struct __m153451794142__NamedSite 40 span@0:__builtin_Span target@16:str
@@ -919,4 +919,4 @@
 ; data 735 __tostr_lit_108 66616c7365
 
 ; __m961660320319__operator_entries
-; source-fingerprint 957351033621668146
+; source-fingerprint 17310654912984202793

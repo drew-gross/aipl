@@ -7,6 +7,7 @@ import { equal as ==, logical_or as ||, map_err, not_equal as != } from builtins
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import { Name, None, at } from "./expr.aipl";
 import {
+    BuiltinDeclaration,
     DeclaredItem,
     Function,
     Import,
@@ -15,7 +16,6 @@ import {
     Param,
     Params,
     Program,
-    Public,
     Signature,
     ordered,
 } from "./item.aipl";
@@ -48,7 +48,7 @@ fn reduction_declared(name: str, step: str, declared: Function[]) -> Function!st
     };
     ok(Function {
         name: SpanStr { text: name, span: 0..0 },
-        visibility: Public,
+        visibility: BuiltinDeclaration,
         sig: Signature {
             type_vars: found.sig.type_vars,
             params: Params {
@@ -83,7 +83,7 @@ pub fn builtin_declarations(signatures: str) -> DeclaredItem[]!str {
     let (_, declared) = items.partition_arms::<Import>();
     let functions = declared.collect_arms::<LoweredFn>()$0;
     mut items: DeclaredItem[] = declared.map(|item| match (item) {
-        LoweredFn(function) => LoweredFn(Function { ..function, visibility: Public }),
+        LoweredFn(function) => LoweredFn(Function { ..function, visibility: BuiltinDeclaration }),
         _ => item,
     });
     for (let (name, step) : reduction_steps()) {
@@ -96,14 +96,19 @@ pub fn builtin_declarations(signatures: str) -> DeclaredItem[]!str {
         fn __builtin_max<T: ord>(self: T, other: T) -> T { self }
     """)?;
     let functions = items.collect_arms::<LoweredFn>()$0;
-    // The reductions follow what was written, and every one of them is `pub`.
+    // The reductions follow what was written, and every one of them is a builtin's declaration.
     assert(functions$name$text == [
         "__builtin_min",
         "__builtin_max",
         "__builtin_minimum",
         "__builtin_maximum",
     ]);
-    assert(functions$visibility == [Public, Public, Public, Public]);
+    assert(functions$visibility == [
+        BuiltinDeclaration,
+        BuiltinDeclaration,
+        BuiltinDeclaration,
+        BuiltinDeclaration,
+    ]);
     // A reduction's signature is its step's with the types lifted.
     let Function { sig as minimum } = functions[2]?;
     let element = functions[0]?.sig.params.positional[0]?.ty;

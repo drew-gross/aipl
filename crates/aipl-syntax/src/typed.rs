@@ -1143,7 +1143,6 @@ impl TProgram {
     /// keeps.
     pub fn declarations(&self) -> Program {
         Program {
-            builtin_items: Vec::new(),
             items: self
                 .items
                 .iter()

@@ -533,15 +533,25 @@ pub mod ast {
         /// other's. Nothing downstream of the loader reads it — this is for the
         /// tools that index one file at a time (`aipl doc`, `aipl docs`).
         pub doc: Option<String>,
-        /// The declarations of the builtins written in Rust, which the checker resolves a call to
-        /// `map`, `filter` or `print` through: ordinary function declarations with trivial bodies,
-        /// made by the loader from [`crate::BUILTIN_SIGNATURES`]. They are no part of `items`,
-        /// which are what the program says (a documentation page or a lint has no use for them).
-        /// Empty for a program that was not loaded.
-        pub builtin_items: Vec<Item>,
     }
 
     impl Program {
+        /// How many of the leading items are declarations of the builtins written in Rust
+        /// ([`Visibility::BuiltinDeclaration`]): what the checker resolves a call to `map`, `filter` or `print`
+        /// through. The loader puts them ahead of the program's own items, made from
+        /// [`crate::BUILTIN_SIGNATURES`]; none for a program that was not loaded.
+        pub fn builtin_count(&self) -> usize {
+            self.items
+                .iter()
+                .take_while(|item| item.is_builtin())
+                .count()
+        }
+
+        /// The items that are what the program says: everything after the builtin declarations.
+        pub fn own_items(&self) -> &[Item] {
+            &self.items[self.builtin_count()..]
+        }
+
         /// `errors` a pass raised against this program, with the files they point into.
         pub fn diagnose(&self, errors: Vec<crate::Error>) -> crate::Diagnostics {
             crate::Diagnostics::new(errors, self.sources.clone())
@@ -556,6 +566,13 @@ pub mod ast {
         Refinement(RefinementDecl),
         Import(ImportDecl),
         Const(ConstDecl),
+    }
+
+    impl Item {
+        /// Whether this is the declaration of a builtin written in Rust, not something a file wrote.
+        pub fn is_builtin(&self) -> bool {
+            matches!(self, Item::Fn(f) if f.visibility.is_builtin())
+        }
     }
 
     /// `variant Name = V without C` — a named refinement of a variant: the type
@@ -936,6 +953,11 @@ pub mod ast {
         BenchmarkStandIn { source: String },
         /// The function a top-level `benchmark({ .. })` hangs from, which exists only to carry it.
         BlockCarrier,
+        /// A declaration of a builtin written in Rust, which the checker resolves a call through
+        /// as it would a user function, and so counts as exported. No file wrote it, so there is
+        /// nothing to document or compile: the loader puts these ahead of the program's own items,
+        /// and `frontend` takes them back out once the checker has used them.
+        BuiltinDeclaration,
     }
 
     impl Visibility {
@@ -950,7 +972,14 @@ pub mod ast {
                     | Visibility::BenchmarkBody { .. }
                     | Visibility::BenchmarkStandIn { .. }
                     | Visibility::BlockCarrier
+                    | Visibility::BuiltinDeclaration
             )
+        }
+
+        /// Whether the function is a declaration of a builtin written in Rust, and no part of
+        /// what the program says.
+        pub fn is_builtin(&self) -> bool {
+            matches!(self, Visibility::BuiltinDeclaration)
         }
 
         /// Whether the function is exactly a `.test` or `.benchmark` block's body. Codegen makes

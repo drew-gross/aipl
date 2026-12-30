@@ -240,15 +240,15 @@ fn is_builtin_source(path: &Path) -> bool {
 /// A program loaded: the items of its files put together into one list with the top-level
 /// constants substituted away, and the source map of its files (`load_program.aipl`).
 pub struct LoadedProgram {
-    /// The items of every file, in the order of the files' paths.
+    /// The declarations of the builtins written in Rust ([`aipl_syntax::ast::Visibility::BuiltinDeclaration`])
+    /// when the loader was given their signatures, then the items of every file in the order of
+    /// the files' paths.
     pub items: Vec<Item>,
     /// The files in the order they were loaded, with the places in each that a diagnostic or a
     /// language server needs to find again.
     pub sources: Vec<aipl_syntax::ast::FileSource>,
     /// Where in `sources` the file whose names are kept as written is.
     pub root_index: u32,
-    /// The declarations of the builtins written in Rust, apart from `items`.
-    pub builtin_items: Vec<Item>,
 }
 
 /// What loads a program: the dogfooded `load_program`, run through the embedding FFI (see
@@ -383,16 +383,10 @@ fn load_queue(
     // The calls come back positional: every keyword argument is expanded and every omitted
     // keyword parameter filled from its default, so no keyword argument survives into the merged
     // program.
-    let LoadedProgram {
-        items,
-        sources,
-        builtin_items,
-        ..
-    } = load_files(root, project_root, queue)?;
+    let LoadedProgram { items, sources, .. } = load_files(root, project_root, queue)?;
     Ok(Program {
         items,
         sources,
-        builtin_items,
         // A merged program is several files; no one file's `# ..` header
         // documents it, so it carries none.
         doc: None,

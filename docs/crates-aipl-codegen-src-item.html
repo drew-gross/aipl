@@ -358,7 +358,7 @@
           </h3>
           <pre class="signature"><code>variant Visibility</code></pre>
 
-          <div class="doc"><p>How a function is reached, and which of the functions a <code>.test</code> or <code>.benchmark</code> block makes it is. <code>Public</code> is written <code>pub</code> and may be imported; <code>EntryPoint</code> is reached by whatever runs the file, as <code>main</code> is, without being importable; <code>Private</code> is reached only by a call from inside the file. The rest are made by hoisting:</p><ul><li><code>Test</code>: the function a <code>.test</code> block is, run by <code>check</code>. <code>owner</code> is the function the block</li></ul><p>hangs from: the function it is written on, or the carrier of a top-level <code>test({ .. })</code>.</p><ul><li><code>BenchmarkBody</code>: the function a <code>.benchmark</code> block is, which declares <code>measure</code> and runs apart</li></ul><p>from the tests. <code>source</code> is the function the attribute is written on, or the carrier of a top-level <code>benchmark({ .. })</code>.</p><ul><li><code>Helper</code>: a function declared inside a <code>.test</code> or <code>.benchmark</code> block, <code>helper</code> being the name</li></ul><p>it was declared with and <code>owner</code> the function the attribute is written on. It is test code, like the body.</p><ul><li><code>BenchmarkStandIn</code>: the function standing for <code>source</code>'s <code>.benchmark</code> block, whose own <code>.test</code></li></ul><p>body is the block.</p><ul><li><code>BlockCarrier</code>: the function a top-level <code>benchmark({ .. })</code> hangs from, which exists only to</li></ul><p>carry it.</p></div>
+          <div class="doc"><p>How a function is reached, and which of the functions a <code>.test</code> or <code>.benchmark</code> block makes it is. <code>Public</code> is written <code>pub</code> and may be imported; <code>EntryPoint</code> is reached by whatever runs the file, as <code>main</code> is, without being importable; <code>Private</code> is reached only by a call from inside the file. The rest are made by hoisting:</p><ul><li><code>Test</code>: the function a <code>.test</code> block is, run by <code>check</code>. <code>owner</code> is the function the block</li></ul><p>hangs from: the function it is written on, or the carrier of a top-level <code>test({ .. })</code>.</p><ul><li><code>BenchmarkBody</code>: the function a <code>.benchmark</code> block is, which declares <code>measure</code> and runs apart</li></ul><p>from the tests. <code>source</code> is the function the attribute is written on, or the carrier of a top-level <code>benchmark({ .. })</code>.</p><ul><li><code>Helper</code>: a function declared inside a <code>.test</code> or <code>.benchmark</code> block, <code>helper</code> being the name</li></ul><p>it was declared with and <code>owner</code> the function the attribute is written on. It is test code, like the body.</p><ul><li><code>BenchmarkStandIn</code>: the function standing for <code>source</code>'s <code>.benchmark</code> block, whose own <code>.test</code></li></ul><p>body is the block.</p><ul><li><code>BlockCarrier</code>: the function a top-level <code>benchmark({ .. })</code> hangs from, which exists only to</li></ul><p>carry it.</p><p><code>BuiltinDeclaration</code> is not a function a file wrote: it is the declaration of a builtin written in Rust, which the checker resolves a call through as it would a user function. The loader puts these ahead of a program's own items.</p></div>
 
 
 
@@ -400,6 +400,11 @@
             </li>
 
             <li id="item-BlockCarrier"><code>BlockCarrier</code>
+
+
+            </li>
+
+            <li id="item-BuiltinDeclaration"><code>BuiltinDeclaration</code>
 
 
             </li>

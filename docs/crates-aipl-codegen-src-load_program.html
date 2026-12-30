@@ -132,7 +132,7 @@
 
             <li><code>items: DeclaredItem[]</code>
 
-              <div class="doc"><p>The items of every file, in the order of the files' paths, constants substituted away.</p></div>
+              <div class="doc"><p>The declarations of the builtins written in Rust (<code>BuiltinDeclaration</code>), when the load was given their signatures, then the items of every file in the order of the files' paths, constants substituted away. See <code>builtin_declarations</code>.</p></div>
 
             </li>
 
@@ -147,12 +147,6 @@
             <li><code>root_index: u64</code>
 
               <div class="doc"><p>Where in <code>sources</code> the file whose names are kept as written is.</p></div>
-
-            </li>
-
-            <li><code>builtin_items: DeclaredItem[] = []</code>
-
-              <div class="doc"><p>The declarations of the builtins written in Rust, which the checker resolves their calls through, when the load was given their signatures; apart from <code>items</code>, which they are no part of. See <code>builtin_declarations</code>.</p></div>
 
             </li>
 

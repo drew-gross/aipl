@@ -237,6 +237,11 @@ pub struct Signature {
 #   body is the block.
 # - `BlockCarrier`: the function a top-level `benchmark({ .. })` hangs from, which exists only to
 #   carry it.
+#
+# `BuiltinDeclaration` is not a function a file wrote: it is the declaration of a builtin written in
+# Rust,
+# which the checker resolves a call through as it would a user function. The loader puts these
+# ahead of a program's own items.
 pub variant Visibility =
     | Public
     | Private
@@ -246,13 +251,14 @@ pub variant Visibility =
     | Helper(helper: str, owner: str)
     | BenchmarkStandIn(source: str)
     | BlockCarrier
+    | BuiltinDeclaration
 
 # Whether the function is test code: a block's body, a helper declared in a block, or the function
 # standing for a `.benchmark` block. A name no source file can spell.
 pub fn is_test_code(self: Visibility) -> bool {
     match (self) {
         Test(..) | BenchmarkBody(..) | Helper(..) | BenchmarkStandIn(..) => true,
-        Public | Private | EntryPoint | BlockCarrier => false,
+        Public | Private | EntryPoint | BlockCarrier | BuiltinDeclaration => false,
     }
 }.test({
     assert(Test("f").is_test_code());
@@ -277,7 +283,7 @@ pub fn tested(self: Visibility) -> str? {
     match (self) {
         Test(owner) | Helper(_, owner) => some(owner),
         BenchmarkBody(source) | BenchmarkStandIn(source) => some(source),
-        Public | Private | EntryPoint | BlockCarrier => none,
+        Public | Private | EntryPoint | BlockCarrier | BuiltinDeclaration => none,
     }
 }.test({
     assert(Test("f").tested()? == "f");
@@ -549,7 +555,8 @@ fn show_fn(self: Function) -> str {
         | BenchmarkBody(..)
         | Helper(..)
         | BenchmarkStandIn(..)
-        | BlockCarrier => "",
+        | BlockCarrier
+        | BuiltinDeclaration => "",
     };
     let Signature { return_ty, effects, type_vars, params } = self.sig;
     let params = params.ordered();

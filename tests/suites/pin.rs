@@ -29,7 +29,7 @@ fn scaled(n: i64, by: i64 = 2) -> i64 {
     .unwrap();
     let program = aipl::loader::load_program_rooted(&file, &dir).unwrap();
     std::fs::remove_dir_all(&dir).ok();
-    let lowered = aipl::codegen::check_program(&program);
+    let lowered = program;
     let pinned = pin(&lowered);
     let failures: Vec<String> = pinned
         .failures
@@ -88,7 +88,7 @@ fn the_pass_manager_runs_a_typed_pass_over_a_pinned_program() {
     .unwrap();
     let program = aipl::loader::load_program_rooted(&file, &dir).unwrap();
     std::fs::remove_dir_all(&dir).ok();
-    let lowered = aipl::codegen::check_program(&program);
+    let lowered = program;
     let pinned = pin(&lowered).program;
     let passes = vec![Pass::scoped(
         "fold_matches",

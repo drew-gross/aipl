@@ -1032,7 +1032,7 @@ pub struct Pinned {
 /// Pin every function of `program`. Functions are independent: one that fails is reported and
 /// left out of [`Pinned::program`], and the rest are still pinned.
 pub fn pin(program: &Program) -> Pinned {
-    pin_behind(program, 0)
+    pin_behind(program, program.builtin_count())
 }
 
 /// `pinned` without the items that stand for the declarations it was pinned behind.
@@ -1043,7 +1043,7 @@ pub fn drop_declarations(pinned: &mut Pinned) {
 
 /// [`pin`], the first `declarations` items of `program` being declarations the rest is pinned
 /// against: [`Pinned::declared`] says how many of them are in the result.
-pub fn pin_behind(program: &Program, declarations: usize) -> Pinned {
+fn pin_behind(program: &Program, declarations: usize) -> Pinned {
     let mut decls = Decls {
         sources: &program.sources,
         instances: Default::default(),
