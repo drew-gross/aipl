@@ -2,7 +2,9 @@
 #
 # An element is a case of `Element`, built like any variant, with what it leaves out at its
 # default: `Label("Todo", size=24, bold=true)`, `Column([..], padding=16)`. A `Column` or `Row`
-# holds elements, which is how a view is composed. A `Button` holds what a click does, a closure
+# holds elements, which is how a view is composed; a `Column` with `scroll=true` is as tall as the
+# space it is given and no taller, and has a scroll bar when its children are taller than that. A
+# `Button` holds what a click does, a closure
 # that names the variables it changes, `[mut todos] || { set todos = .. }`, which share them with
 # the code that made it, the way React's `setTodos` does. A `Field` holds two: `on_change`, called
 # with the text it holds after each keystroke, and `on_submit`, called when Return is pressed in it.
@@ -34,7 +36,8 @@ pub variant Element =
         padding: u64 = 0,
         width: u64 = 0,
         key: str = "",
-        icon: str = ""
+        icon: str = "",
+        scroll: bool = false
     )
     | Row(
         children: Element[],
@@ -145,7 +148,7 @@ fn lines(
     path: str,
 ) -> str[] {
     match (self) {
-        Column(children, spacing, padding, width, key, icon) => container(
+        Column(children, spacing, padding, width, key, icon, scroll) => container(
             "column",
             children,
             [
@@ -154,6 +157,7 @@ fn lines(
                 ..number("width", width),
                 ..text_attribute("key", key),
                 ..text_attribute("icon", icon),
+                ..flag("scroll", scroll),
             ],
             depth,
             path,
@@ -233,6 +237,11 @@ fn lines(
     // The root's icon is a text attribute like the key.
     assert(Column([], icon="✓").lines(0, "0") == [`column spacing=8 icon="✓"`]);
     assert(Row([], key="r", icon="T").lines(0, "0") == [`row spacing=8 key="r" icon="T"`]);
+    // A column that scrolls says so, and has the height of the space it is given.
+    assert(Column([Label("a")], scroll=true).lines(1, "0.2") == [
+        "  column spacing=8 scroll",
+        `    label "a"`,
+    ]);
 })
 
 # `self` in the text form `show_view` is given.

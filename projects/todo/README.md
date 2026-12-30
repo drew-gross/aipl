@@ -19,7 +19,8 @@ todo [show | gallery]
 With no command (or `show`) a window opens with an empty list and a field under it. Type what needs
 doing and press Return, or click Add, to add it; each item has a "Remove" button. Its checkboxes are
 drawn and do nothing yet, and nothing is saved: the list lasts as long as the window. `gallery`
-opens a window of every element instead.
+opens a window of every element instead. The list scrolls when there are more items than fit, and
+stays where it was scrolled to when an item is added or removed.
 
 It is written the way the React version is. `todo_app` is a function of the list and of the text in
 the field that answers the elements to show, `item` is a component it uses for each row, and what a

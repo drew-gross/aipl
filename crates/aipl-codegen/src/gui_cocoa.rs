@@ -27,7 +27,9 @@
 // `\"`, `\n` and `\t` stand for a backslash, a quote, a newline and a tab. The view is one `column`
 // or `row` and what is under it.
 //
-//     column, row      children; `spacing=` between them, `padding=` around them (points)
+//     column, row      children; `spacing=` between them, `padding=` around them (points); a
+//                      column with the flag `scroll` is as tall as the space it is given and no
+//                      taller, and has a scroll bar when its children are taller than that
 //     label "text"     `size=` points; flags `bold`, `muted` (the secondary color), `strike`
 //     button "text"    a push button; needs a key, and a click gives `clicked <key>`
 //     checkbox "text"  flag `checked`
@@ -57,6 +59,9 @@
 //     close_requested  the window's close button or Cmd-W was used: the window is still open
 //     quit_requested   Cmd-Q was used: the window is still open
 //     closed           the window is gone (the program closed it, or there never was one)
+//
+// A scrolling column the program has shown again is scrolled as far as it was (the first with the
+// first, and so on in the order they are written), as far as its new children reach.
 //
 // A field the program has shown again keeps its focus and its selection: the new window contents
 // are built afresh (AppKit takes first responder from a field moved to a new container), and the
@@ -161,6 +166,7 @@ struct Item<'a> {
     muted: bool,
     strike: bool,
     checked: bool,
+    scroll: bool,
 }
 
 fn is_name_byte(byte: u8) -> bool {
@@ -241,6 +247,7 @@ fn parse_line(line: &[u8]) -> Result<Option<Item<'_>>, &'static str> {
         muted: false,
         strike: false,
         checked: false,
+        scroll: false,
     };
     loop {
         let gap = at;
@@ -309,6 +316,7 @@ fn parse_line(line: &[u8]) -> Result<Option<Item<'_>>, &'static str> {
                 b"muted" if kind == Kind::Label => item.muted = true,
                 b"strike" if kind == Kind::Label => item.strike = true,
                 b"checked" if kind == Kind::Checkbox => item.checked = true,
+                b"scroll" if kind == Kind::Column => item.scroll = true,
                 _ => return Err("this element has no flag of that name"),
             }
         }
@@ -476,6 +484,11 @@ const LIMIT_WIDTH: f64 = 960.0;
 const LIMIT_HEIGHT: f64 = 720.0;
 const MINIMUM_WIDTH: f64 = 240.0;
 const MINIMUM_HEIGHT: f64 = 160.0;
+// The least height a scrolling column is given, so that a window made small leaves a list a
+// few lines, not nothing.
+const SCROLL_LEAST: f64 = 64.0;
+// How many scrolling columns of one view have their scroll position kept when it is shown again.
+const MAX_SCROLLS: usize = 8;
 
 // The layout priority of what gives way to a window: below the 500 at which a window holds its size.
 const WINDOW_FOLLOWS: f32 = 250.0;
@@ -569,6 +582,50 @@ impl Builder<'_> {
             WINDOW_FOLLOWS, 0
         );
         Ok(label)
+    }
+
+    // A scroll view that shows `stack` as tall as the space it is given: the stack is as wide as
+    // the scroll view and as tall as its children want, and the scroll view has a bar when that is
+    // more than it has. It has no wish about its height, which is why the column around it asks
+    // for its views to fill it (`add`), and never less than `SCROLL_LEAST` of it.
+    unsafe fn scrolling(&self, stack: Id) -> Id {
+        let objc = self.objc;
+        let scroll = send!(*objc, class(objc, b"NSScrollView\0"), "alloc", [] -> Id);
+        let scroll = send!(*objc, scroll, "init", [] -> Id);
+        let scroll = send!(*objc, scroll, "autorelease", [] -> Id);
+        send!(*objc, scroll, "setHasVerticalScroller:", [i8] -> (), 1);
+        send!(*objc, scroll, "setHasHorizontalScroller:", [i8] -> (), 0);
+        send!(*objc, scroll, "setAutohidesScrollers:", [i8] -> (), 1);
+        // The window's own background shows through, and there is no frame around the list.
+        send!(*objc, scroll, "setDrawsBackground:", [i8] -> (), 0);
+        send!(*objc, scroll, "setBorderType:", [u64] -> (), 0);
+        send!(*objc, scroll, "setTranslatesAutoresizingMaskIntoConstraints:", [i8] -> (), 0);
+        send!(*objc, stack, "setTranslatesAutoresizingMaskIntoConstraints:", [i8] -> (), 0);
+        send!(*objc, scroll, "setDocumentView:", [Id] -> (), stack);
+        let clip = send!(*objc, scroll, "contentView", [] -> Id);
+        for anchor in [
+            b"leadingAnchor\0".as_slice(),
+            b"topAnchor\0",
+            b"widthAnchor\0",
+        ] {
+            let selector = selector(objc, anchor);
+            let own: unsafe extern "C" fn(Id, Selector) -> Id = core::mem::transmute(objc.send);
+            let same = send!(
+                *objc, own(stack, selector), "constraintEqualToAnchor:", [Id] -> Id,
+                own(clip, selector)
+            );
+            send!(*objc, same, "setActive:", [i8] -> (), 1);
+        }
+        // The list gives up height before anything else in its column does.
+        send!(
+            *objc, scroll, "setContentHuggingPriority:forOrientation:", [f32, i64] -> (), 1.0, 1
+        );
+        let least = send!(
+            *objc, send!(*objc, scroll, "heightAnchor", [] -> Id),
+            "constraintGreaterThanOrEqualToConstant:", [f64] -> Id, SCROLL_LEAST
+        );
+        send!(*objc, least, "setActive:", [i8] -> (), 1);
+        scroll
     }
 
     unsafe fn make(&self, item: &Item<'_>) -> Result<Id, &'static str> {
@@ -688,7 +745,14 @@ impl Builder<'_> {
                 }
             }
         }
-        let view = self.make(item)?;
+        let container = self.make(item)?;
+        // What goes under the parent, and is the window's contents if it has none: the column,
+        // or the scroll view that shows it.
+        let view = if item.scroll {
+            self.scrolling(container)
+        } else {
+            container
+        };
         if item.width > 0.0 || item.kind == Kind::Separator {
             send!(*objc, view, "setTranslatesAutoresizingMaskIntoConstraints:", [i8] -> (), 0);
         }
@@ -707,13 +771,21 @@ impl Builder<'_> {
         } else {
             let parent = self.open[item.depth - 1];
             send!(*objc, parent, "addArrangedSubview:", [Id] -> (), view);
-            if item.kind == Kind::Separator {
-                // As wide as the container's inside, and a point thick.
+            if item.scroll {
+                // The views of a column that holds a list share its height out by how much each
+                // wants to keep its own (`Fill`), which the list wants least, so it takes what
+                // the others leave.
+                send!(*objc, parent, "setDistribution:", [i64] -> (), 0);
+            }
+            if item.kind == Kind::Separator || item.scroll {
+                // As wide as the container's inside; a separator is a point thick.
                 let across = send!(*objc, send!(*objc, view, "widthAnchor", [] -> Id),
                     "constraintEqualToAnchor:constant:", [Id, f64] -> Id,
                     send!(*objc, parent, "widthAnchor", [] -> Id),
                     -2.0 * self.padding[item.depth - 1]);
                 send!(*objc, across, "setActive:", [i8] -> (), 1);
+            }
+            if item.kind == Kind::Separator {
                 let thin = send!(
                     *objc, send!(*objc, view, "heightAnchor", [] -> Id),
                     "constraintEqualToConstant:", [f64] -> Id, 1.0
@@ -722,7 +794,8 @@ impl Builder<'_> {
             }
         }
         if item.kind.is_container() {
-            self.open[item.depth] = view;
+            // The children go in the column itself, not in the scroll view that may show it.
+            self.open[item.depth] = container;
             self.padding[item.depth] = item.padding;
             self.count = item.depth + 1;
         } else {
@@ -756,6 +829,62 @@ unsafe fn find_field(objc: &Objc, view: Id, key: &[u8]) -> Id {
         }
     }
     core::ptr::null_mut()
+}
+
+// How far each scrolling column under a view is scrolled, in the order they come in the tree.
+struct Scrolls {
+    offsets: [f64; MAX_SCROLLS],
+    count: usize,
+}
+
+unsafe fn is_scroll_view(objc: &Objc, view: Id) -> bool {
+    send!(*objc, view, "isKindOfClass:", [Id] -> i8, class(objc, b"NSScrollView\0")) != 0
+}
+
+// Note how far each scroll view at or under `view` is scrolled, from its top.
+unsafe fn note_scrolls(objc: &Objc, view: Id, seen: &mut Scrolls) {
+    if view.is_null() {
+        return;
+    }
+    if is_scroll_view(objc, view) && seen.count < MAX_SCROLLS {
+        let clip = send!(*objc, view, "contentView", [] -> Id);
+        seen.offsets[seen.count] = send!(*objc, clip, "bounds", [] -> Rect).origin.y;
+        seen.count += 1;
+    }
+    let children = send!(*objc, view, "subviews", [] -> Id);
+    let count = send!(*objc, children, "count", [] -> u64);
+    for index in 0..count {
+        note_scrolls(
+            objc,
+            send!(*objc, children, "objectAtIndex:", [u64] -> Id, index),
+            seen,
+        );
+    }
+}
+
+// Scroll the scroll views at or under `view`, in the order `note_scrolls` found theirs, as far as
+// they were, or as far as their contents now reach. `next` is how many have been given theirs.
+unsafe fn restore_scrolls(objc: &Objc, view: Id, seen: &Scrolls, next: &mut usize) {
+    if view.is_null() {
+        return;
+    }
+    if is_scroll_view(objc, view) && *next < seen.count {
+        let wanted = seen.offsets[*next];
+        *next += 1;
+        let clip = send!(*objc, view, "contentView", [] -> Id);
+        let document = send!(*objc, view, "documentView", [] -> Id);
+        let held = send!(*objc, document, "frame", [] -> Rect).size.height;
+        let shown = send!(*objc, clip, "bounds", [] -> Rect).size.height;
+        let top = wanted.min((held - shown).max(0.0));
+        send!(*objc, clip, "scrollToPoint:", [Point] -> (), Point { x: 0.0, y: top });
+        send!(*objc, view, "reflectScrolledClipView:", [Id] -> (), clip);
+    }
+    let children = send!(*objc, view, "subviews", [] -> Id);
+    let count = send!(*objc, children, "count", [] -> u64);
+    for index in 0..count {
+        let child = send!(*objc, children, "objectAtIndex:", [u64] -> Id, index);
+        restore_scrolls(objc, child, seen, next);
+    }
 }
 
 // A range of characters in a text, as `NSRange`.
@@ -1356,6 +1485,18 @@ impl Gui {
         let objc = &self.objc;
         // What the program was typing into, to be typed into again in the view that replaces this.
         let focus = focus_of(objc, self.window);
+        // And how far the lists were scrolled, to be scrolled as far again.
+        let mut scrolled = Scrolls {
+            offsets: [0.0; MAX_SCROLLS],
+            count: 0,
+        };
+        if !self.window.is_null() {
+            note_scrolls(
+                objc,
+                send!(*objc, self.window, "contentView", [] -> Id),
+                &mut scrolled,
+            );
+        }
         let scratch_length = view.len() + 1;
         let scratch = malloc(scratch_length) as *mut u8;
         if scratch.is_null() {
@@ -1409,6 +1550,11 @@ impl Gui {
         let window = self.window;
         send!(*objc, window, "setTitle:", [Id] -> (), string(objc, title));
         send!(*objc, window, "setContentView:", [Id] -> (), root);
+        if scrolled.count > 0 {
+            // The lists have to be laid out to be known to be as tall as they are.
+            send!(*objc, root, "layoutSubtreeIfNeeded", [] -> ());
+            restore_scrolls(objc, root, &scrolled, &mut 0);
+        }
         if let Some(focus) = &focus {
             restore_focus(objc, window, root, focus);
         }
@@ -1778,6 +1924,20 @@ mod tests {
         assert_eq!(
             text(Pending::clicked(&long)).len(),
             "clicked ".len() + MAX_KEY
+        );
+    }
+
+    #[test]
+    fn only_a_column_scrolls() {
+        let read = items("column scroll\n  row\n").unwrap();
+        assert!(read[0].scroll && !read[1].scroll);
+        assert_eq!(
+            why("column\n  row scroll").1,
+            "this element has no flag of that name"
+        );
+        assert_eq!(
+            why("column\n  label \"x\" scroll").1,
+            "this element has no flag of that name"
         );
     }
 

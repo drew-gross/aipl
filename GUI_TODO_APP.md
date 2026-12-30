@@ -145,7 +145,13 @@ parent are the program's error and are refused, not guessed at.
 
 Goal: contents that fit the window and scroll when there are too many.
 
-- [ ] A scrolling container.
+A column with the flag `scroll` is done: it is as tall as the space its column gives it, with a bar
+when its children are taller, and a program shown again is scrolled as far as it was (by order in the
+tree, clamped to the new height). The column around it shares its height out by hugging priority
+(`Fill`), which the list has the least of, so it takes what the others leave and never less than 64
+points. It is meant for a column inside a column: in a row it has no width of its own unless it is
+given `width=`.
+
 - [ ] The window resizes without clipping, and a field or separator grows with it; contents that
       grow after the window is open (a longer list) make it bigger, as far as the opening limit.
 - [ ] A view can say how big its window opens and how small it may be made, for a program whose idea

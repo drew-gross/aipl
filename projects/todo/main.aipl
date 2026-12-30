@@ -109,8 +109,9 @@ fn header() -> Element[] { [Label("Todo", size=24, bold=true), Separator()] }
 # A line, and how many of the items are not done.
 fn footer(left: u64) -> Element[] { [Separator(), Label(`{left} left`, muted=true)] }
 
-# The window for the list `self`: a title, the rows, a field for the next item with a button that
-# adds it, and how many are left.
+# The window for the list `self`: a title, the rows in a column that scrolls when there are more
+# than
+# fit, a field for the next item with a button that adds it, and how many are left.
 fn todo_app(
     self: Todo[],
     # The elements of the items, one each.
@@ -126,7 +127,10 @@ fn todo_app(
     Column(
         [
             ..header(),
-            ..if (self.is_empty()) { [Label("Nothing to do.", muted=true)] } else { rows },
+            Column(
+                if (self.is_empty()) { [Label("Nothing to do.", muted=true)] } else { rows },
+                scroll=true,
+            ),
             Row([
                 Field(
                     value=draft,
@@ -150,7 +154,8 @@ fn todo_app(
             column spacing=8 padding=16 icon="✓"
               label "Todo" size=24 bold
               separator
-              label "Nothing to do." muted
+              column spacing=8 scroll
+                label "Nothing to do." muted
               row spacing=8
                 field placeholder="What needs doing?" width=240 key="draft"
                 button "Add" key="add"
@@ -167,8 +172,9 @@ fn todo_app(
             column spacing=8 padding=16 icon="✓"
               label "Todo" size=24 bold
               separator
-              label "row a"
-              label "row b"
+              column spacing=8 scroll
+                label "row a"
+                label "row b"
               row spacing=8
                 field value="Buy milk" placeholder="What needs doing?" width=240 key="draft"
                 button "Add" key="add"
@@ -327,8 +333,8 @@ fn interact() !gui {
         "clicked add",
         `changed draft "Walk the dog"`,
         "clicked add",
-        "clicked b0.2.2",
-        "clicked b0.2.2",
+        "clicked b0.2.0.2",
+        "clicked b0.2.0.2",
         "clicked b0.9",
         "close_requested",
         "closed",
