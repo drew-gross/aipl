@@ -13,7 +13,7 @@
     <main>
 
       <h1>AIPL</h1>
-      <p class="summary">320 files, 3156 items.</p>
+      <p class="summary">320 files, 3154 items.</p>
 
       <section class="guide">
         <h2>Guide</h2>
@@ -562,7 +562,7 @@
           <p class="file-summary">Lowering the destructuring forms, after the lints have read them.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-desugar.html#private">49 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-desugar.html#private">50 private</a></span>
 
 
           <ul class="items">
@@ -794,6 +794,11 @@
 
             <li>
               <a href="crates-aipl-codegen-src-expr.html#item-show_expr"><code>show_expr</code></a>
+              <span class="kind kind-fn">fn</span>
+            </li>
+
+            <li>
+              <a href="crates-aipl-codegen-src-expr.html#item-template_written"><code>template_written</code></a>
               <span class="kind kind-fn">fn</span>
             </li>
 
@@ -1252,7 +1257,7 @@
           <p class="file-summary">AIPL's own syntax, as a <code>Grammar</code> value — the third and largest consumer of the parser library, and the one the whole thing was built for. It is the only description of the language there is: every compile runs this grammar over <code>lex_aipl.aipl</code>'s token stream, the compiler's own sources included.</p>
 
 
-          <span class="private-count"><a href="crates-aipl-codegen-src-grammar_aipl.html#private">218 private</a></span>
+          <span class="private-count"><a href="crates-aipl-codegen-src-grammar_aipl.html#private">214 private</a></span>
 
 
           <ul class="items">
@@ -4020,8 +4025,6 @@
 
           <p class="file-summary">The <code>quoted_interpolation</code> lint: <code>`&quot;{name}&quot;`</code> — an interpolation whose template puts a quote mark on each side of it and nothing else there. <code>name.quoted()</code> is that text, between double quotes, so the marks and the braces say it twice: the builtin renders its value exactly as the interpolation does, for every type, so the template is the call. A single quote or a backtick is <code>quoted(with='\'')</code> and <code>quoted(with='`')</code>.</p>
 
-
-          <span class="private-count"><a href="crates-aipl-codegen-src-lint-quoted_interpolation.html#private">1 private</a></span>
 
 
           <ul class="items">

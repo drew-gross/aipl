@@ -58,6 +58,7 @@ import {
     OfSetLitNode,
     OfSlice,
     OfTailMatches,
+    OfTemplate,
     ProgramLint,
     filled,
     functions,
@@ -188,7 +189,7 @@ pub fn all_lints() -> Lint[] {
         Lint { name: "filter_len_count_if", run: OfCall(filter_len_count_if) },
         Lint { name: "len_gt_zero", run: OfCall(len_gt_zero) },
         Lint { name: "split_lines", run: OfCall(split_lines) },
-        Lint { name: "quoted_interpolation", run: OfCall(quoted_interpolation) },
+        Lint { name: "quoted_interpolation", run: OfTemplate(quoted_interpolation) },
         Lint { name: "is_empty_longhand", run: OfCall(is_empty_longhand) },
         Lint { name: "compare_empty_array", run: OfCall(compare_empty_array) },
     ]

@@ -54,7 +54,6 @@
 # annotation is what every constructor inside resolves from.
 
 import {
-    Right,
     Span,
     contains_key,
     equal as ==,
@@ -216,7 +215,6 @@ import {
     bound_from_name,
 } from "./bound.aipl";
 import { BraceEntry, Key, Pair, brace_literal, enum_dict_literal } from "./brace_entry.aipl";
-import { TemplateConcat } from "./builtin_table.aipl";
 import { desugar, desugared } from "./desugar.aipl";
 import { Doc, print } from "./doc.aipl";
 import {
@@ -230,7 +228,6 @@ import {
     ByPattern,
     ByStruct,
     ByTuple,
-    Call,
     Capture,
     Char,
     Construct,
@@ -244,7 +241,6 @@ import {
     If,
     IfLet,
     IndexedAssign,
-    Interpolation,
     KeywordArgument,
     Lambda,
     LambdaParam,
@@ -263,6 +259,7 @@ import {
     Shim,
     Spread,
     Str,
+    Template,
     TupleLit,
     TypeArgs,
     Unit,
@@ -468,7 +465,6 @@ import {
     split_at,
     starts_with,
     try_map,
-    zip,
 } from lists;
 import { has } from sets;
 
@@ -1593,12 +1589,9 @@ fn patterns() -> Production<AiplTok, Ast>[] {
 //   - **An operator is a call on its spelling.** `a + b` is `+(a, b)`, `!x` is
 //     `!(x)`, and an operator passed as a value is a two-parameter lambda whose
 //     body is that call. Nothing downstream can tell an operator was written.
-//   - **A template is a concat chain.** Each interpolation is an `Interpolation` node
-//     (lowered to `__template_interp` by `desugar.aipl`) and the pieces go through
-//     `__aipl_concat`, folded from the tail backwards so the tree matches the one the
-//     right-recursive `template_rest` produces.
 //
-// A range `a..b` is a `Range` node, kept as written for the lints and lowered to the builtin
+// A template is a `Template` node, kept as written for the lints and lowered by `desugar.aipl` to
+// the concatenation of its text runs and the rendered values between them. A range `a..b` is a `Range` node, kept as written for the lints and lowered to the builtin
 // `Span` by `desugar.aipl`.
 //
 // A `suffix` and a `#{ .. }` entry get `Ast` cases of their own (`ASuffix`,
@@ -2169,12 +2162,12 @@ fn lower_else_branch(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     ok(AExpr(lower_if(src, node, kids)?))
 }
 
-# `template` — the delimiters, the text runs and the braces, as one concat
-# chain. The segments are decoded here, together: a raw template is de-dented
+# `template` — the delimiters, the text runs and the braces, as one `Template` of its text runs
+# and
+# the expressions between them. The segments are decoded here, together: a raw template is de-dented
 # across the whole literal, so no segment can be read on its own — which is why
 # the lexer leaves them as written (see `raw_tpl_text` in `lex_aipl.aipl`).
 fn lower_template(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    let sp = node.span();
     let toks = node.own_texts(src);
     let raw = match (toks) {
         [open, ..] => open.starts_with("```"),
@@ -2182,13 +2175,12 @@ fn lower_template(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     };
     let segs = template_segments(raw, node.slots().template_texts(src));
     let exprs = kids.try_map(as_expr)?;
-    ok(AExpr(template_chain(segs, exprs, sp).kind.at(node.tok_span())))
+    ok(AExpr(Template(segs, exprs).at(node.tok_span())))
 }
 
 # A template's text segments, as written: one per gap, with an empty string where the source had
 # no text there at all. A template alternates text and interpolation and begins and ends with text,
-# so there is always one more segment than interpolation — which is the shape `template_chain`
-# folds.
+# so there is always one more segment than interpolation — which is the shape `Template` holds.
 #
 # The rule is the opening delimiter, a text run that may be left out, then for each interpolation
 # a `{`, the expression, a `}` and a text run that may be left out, and the closing delimiter. A
@@ -2201,38 +2193,6 @@ fn template_texts(self: Slot[], src: str) -> str[] {
         if (at % 4 == 1) { set texts.push(slot.slot_text(src)); };
     }
     texts
-}
-
-# The concat chain a template lowers to. A template alternates segments and
-# interpolations and always begins and ends with a segment, so there is exactly
-# one more segment than interpolation: `zip` pairs each interpolation with
-# the segment in front of it (stopping at the shorter side, which is `exprs`),
-# and the one segment left over is the tail the fold starts from.
-#
-# Right-associated — `concat(concat(s0, i0), concat(concat(s1, i1), .. sN))` — because
-# that is the tree the parser's right-recursive `template_rest` produces, and
-# the concat chain has to agree with it.
-fn template_chain(segs: str[], exprs: Expr[], sp: Span) -> Expr {
-    let tail = Str(segs[exprs.len()].value_or("")).at(sp);
-    let pieces = zip(segs, exprs, with=|s: str, e: Expr| { interpolation_piece(s, e, sp) });
-    pieces.fold(tail, |rest, piece| { concat_call(piece, rest) }, direction=Right)
-}
-
-# One link of the chain: the segment in front of an interpolation, joined to
-# the interpolation itself.
-fn interpolation_piece(segment: str, e: Expr, sp: Span) -> Expr {
-    concat_call(Str(segment).at(sp), interp_call(e))
-}
-
-# The `{e}` of a template, as written. `desugar.aipl` lowers it to `__template_interp`.
-fn interp_call(e: Expr) -> Expr {
-    let span = e.span;
-    Interpolation(e).at(span)
-}
-
-fn concat_call(a: Expr, b: Expr) -> Expr {
-    let span = join_spans(a.span, b.span);
-    Call(TemplateConcat, [a, b]).at(span)
 }
 
 # `args` — the comma-separated list every call, array literal and array pattern
@@ -5320,8 +5280,8 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
     assert(expr_dump("#>{1, ..a, ..b}") == "#>{1, ..a, ..b}");
     assert(expr_dump("#{1: 2, ..a}").starts_with("error: a `..` spread is only allowed in a set"));
 
-    // A template is a concat chain over `__template_interp` of each interpolation (the
-    // `Interpolation` node, once desugared), folded from the tail backwards.
+    // A template is the concatenation of its text runs and the rendered values between them,
+    // folded from the tail backwards, once desugared.
     assert(expr_dump("`a{x}b`") == "`a{x}b`");
 
     // Arguments: lambdas, bare operators, keyword arguments.

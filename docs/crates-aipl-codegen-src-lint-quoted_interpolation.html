@@ -27,31 +27,9 @@
             <a class="anchor" href="#item-quoted_interpolation">quoted_interpolation</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn quoted_interpolation(self: Call) -&#62; LintHit[]</code></pre>
+          <pre class="signature"><code>pub fn quoted_interpolation(self: Template) -&#62; LintHit[]</code></pre>
 
-          <div class="doc"><p>The hits for the template <code>self</code>: each interpolation with the same quote mark as the whole of the text before it and the whole of the text after it. A template is nested concatenations whose grouping follows no rule, so a node answers for the interpolations whose neighbours sit in more than one of its arguments; one that has all three inside a single argument is that argument's to answer, which makes each interpolation the business of exactly one node.</p></div>
-
-
-
-        </section>
-
-
-      </section>
-
-
-      <section class="group private">
-        <h2 id="private">Private</h2>
-        <p class="note">Not importable from another file.</p>
-
-
-        <section class="item" id="item-flattened">
-          <h3>
-            <a class="anchor" href="#item-flattened">flattened</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn flattened(self: Expr) -&#62; Expr[]</code></pre>
-
-          <div class="doc"><p>The parts of the template <code>self</code>, in order: the parts of a concatenation inside it, and any other expression as itself.</p></div>
+          <div class="doc"><p>The hits for the template <code>self</code>: each interpolation with the same quote mark as the whole of the text before it and the whole of the text after it.</p></div>
 
 
 
@@ -59,6 +37,7 @@
 
 
       </section>
+
 
 
     </main>

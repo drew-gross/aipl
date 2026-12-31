@@ -12,12 +12,12 @@
 # The hit points at the literal.
 
 import { equal as ==, logical_and as &&, logical_not as ! } from builtins;
-import { Char, Expr, Interpolation, Str } from "../expr.aipl";
+import { Char, Expr, Str } from "../expr.aipl";
 import { LintHit, OfInterpolation, lint_message, lint_with_messages } from "./lint_hit.aipl";
 import { is_empty, starts_with } from lists;
 
 # The hit for the interpolation `self`, when its whole value is a string or char literal.
-pub fn interp_literal(self: Interpolation(Expr { source, kind })) -> LintHit? {
+pub fn interp_literal(self: Expr { source, kind }) -> LintHit? {
     // The tree does not record which form a string literal was written in; its
     // first characters do.
     let raw = source.starts_with(`"""`);

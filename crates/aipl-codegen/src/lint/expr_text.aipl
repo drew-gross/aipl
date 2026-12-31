@@ -4,7 +4,7 @@
 # It writes every form of the language: what comes back parses to the tree it was written from.
 # An operand that is itself an operator use is parenthesized, so `(a + b).len()` is not
 # `a + b.len()`, and a block is written on one line, its statements between braces. A call the
-# parser made of another form (`__aipl_concat`) is written under the name it has.
+# parser made of another form (`recv!` is `__builtin_error_of`) is written under the name it has.
 #
 # The span of a node is not used: a call's span stops before its closing paren, so the source
 # text of one is no spelling of it.
@@ -66,7 +66,6 @@ import {
     IfLet,
     Index,
     IndexedAssign,
-    Interpolation,
     KeywordArgument,
     Lambda,
     LambdaParam,
@@ -89,6 +88,7 @@ import {
     Slice,
     Spread,
     Str,
+    Template,
     Try,
     TupleLit,
     TypeArgs,
@@ -97,6 +97,7 @@ import {
     UnresolvedName,
     While,
     show_binding,
+    template_written,
     written_type_args,
 } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
@@ -162,7 +163,7 @@ pub fn expr_text(self: Expr) -> str {
         Range(start, end) => `{start.operand_text()}..{end.operand_text()}`,
         Matches(scrutinee, arms) => `matches ({scrutinee.expr_text()}) \{ {arms$pattern$pat_text().join(sep=" | ")} \}`,
         Spread(inner) => `..{inner.expr_text()}`,
-        Interpolation(inner) => `\`\{{inner.expr_text()}\}\``,
+        Template(texts, values) => template_written(texts, values, expr_text),
         ArrayLit(elements) => `[{elements.texts()}]`,
         // A one-element tuple is not written in source; the comma is what it would take.
         TupleLit(elements) => if (elements.len() == 1) {
@@ -303,8 +304,9 @@ pub fn expr_text(self: Expr) -> str {
     assert(text("|x| { set xs[i] = x else { return none; }; }")? == [
         "|x| { set xs[i] = x else { return none; }; }",
     ]);
-    // A template is the chain of concatenations the parser made of it.
-    assert(text("`a{x}b`")? == ["""__aipl_concat(__aipl_concat("a", `{x}`), "b")"""]);
+    // A template is written as it was, its text runs escaped.
+    assert(text("`a{x}b`")? == ["`a{x}b`"]);
+    assert(text("""`{x}\{`""")? == ["""`{x}\{`"""]);
     // `let .. else` is the `if let` the parser made of it.
     assert(text("|x| { let Circle(r) = x else { return none; }; r }")? == [
         "|x| if (let Circle(r) = x) { r } else { return none; }",
@@ -340,7 +342,7 @@ fn is_tight(self: Expr) -> bool {
         | GridIndex(..)
         | Slice(..)
         | Try(..)
-        | Interpolation(..)
+        | Template(..)
         | ArrayLit(..)
         | TupleLit(..)
         | SetLit(..)

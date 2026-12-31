@@ -70,7 +70,6 @@ import {
     IfLet,
     Index,
     IndexedAssign,
-    Interpolation,
     KeywordArgument,
     Lambda,
     LambdaParam,
@@ -93,6 +92,7 @@ import {
     Slice,
     Spread,
     Str,
+    Template,
     Try,
     TupleLit,
     TypeArgs,
@@ -704,7 +704,7 @@ fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
         | ForPattern(..)
         | ProviderShim(..)
         | Projection(..)
-        | Interpolation(..)
+        | Template(..)
         | Range(..)
         | Matches(..)
         | IndexedAssign(..)

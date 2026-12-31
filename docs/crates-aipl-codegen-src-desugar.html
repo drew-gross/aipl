@@ -435,7 +435,7 @@
             <a class="anchor" href="#item-CoreExpr">CoreExpr</a>
             <span class="kind kind-variant">variant</span>
           </h3>
-          <pre class="signature"><code>variant CoreExpr = Expr without LetElse throughout without LetPattern throughout without ForPattern throughout without ProviderShim throughout without Projection throughout without Interpolation throughout without Range throughout without Matches throughout without IndexedAssign throughout without GridIndex throughout without Continue throughout</code></pre>
+          <pre class="signature"><code>variant CoreExpr = Expr without LetElse throughout without LetPattern throughout without ForPattern throughout without ProviderShim throughout without Projection throughout without Template throughout without Range throughout without Matches throughout without IndexedAssign throughout without GridIndex throughout without Continue throughout</code></pre>
 
           <div class="doc"><p>The tree every pass after this one is handed: an expression with none of the surface forms <code>desugared</code> lowers anywhere in it.</p></div>
 
@@ -450,7 +450,7 @@
             <a class="anchor" href="#item-CoreKind">CoreKind</a>
             <span class="kind kind-variant">variant</span>
           </h3>
-          <pre class="signature"><code>variant CoreKind = ExprKind without LetElse throughout without LetPattern throughout without ForPattern throughout without ProviderShim throughout without Projection throughout without Interpolation throughout without Range throughout without Matches throughout without IndexedAssign throughout without GridIndex throughout without Continue throughout</code></pre>
+          <pre class="signature"><code>variant CoreKind = ExprKind without LetElse throughout without LetPattern throughout without ForPattern throughout without ProviderShim throughout without Projection throughout without Template throughout without Range throughout without Matches throughout without IndexedAssign throughout without GridIndex throughout without Continue throughout</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -465,7 +465,7 @@
             <a class="anchor" href="#item-CoreFieldInit">CoreFieldInit</a>
             <span class="kind kind-variant">variant</span>
           </h3>
-          <pre class="signature"><code>variant CoreFieldInit = FieldInit without LetElse throughout without LetPattern throughout without ForPattern throughout without ProviderShim throughout without Projection throughout without Interpolation throughout without Range throughout without Matches throughout without IndexedAssign throughout without GridIndex throughout without Continue throughout</code></pre>
+          <pre class="signature"><code>variant CoreFieldInit = FieldInit without LetElse throughout without LetPattern throughout without ForPattern throughout without ProviderShim throughout without Projection throughout without Template throughout without Range throughout without Matches throughout without IndexedAssign throughout without GridIndex throughout without Continue throughout</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -480,7 +480,7 @@
             <a class="anchor" href="#item-CoreMatchArm">CoreMatchArm</a>
             <span class="kind kind-variant">variant</span>
           </h3>
-          <pre class="signature"><code>variant CoreMatchArm = MatchArm without LetElse throughout without LetPattern throughout without ForPattern throughout without ProviderShim throughout without Projection throughout without Interpolation throughout without Range throughout without Matches throughout without IndexedAssign throughout without GridIndex throughout without Continue throughout</code></pre>
+          <pre class="signature"><code>variant CoreMatchArm = MatchArm without LetElse throughout without LetPattern throughout without ForPattern throughout without ProviderShim throughout without Projection throughout without Template throughout without Range throughout without Matches throughout without IndexedAssign throughout without GridIndex throughout without Continue throughout</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -670,16 +670,32 @@ if (let some(..) = target[__iset$N]) {
 
 
 
-        <section class="item" id="item-interpolation_rendered">
+        <section class="item" id="item-templated">
           <h3>
-            <a class="anchor" href="#item-interpolation_rendered">interpolation_rendered</a>
+            <a class="anchor" href="#item-templated">templated</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn interpolation_rendered(
+          <pre class="signature"><code>fn templated(
     self: ExprKind without X,
-) -&#62; ExprKind without X without Interpolation</code></pre>
+    span: Span,
+) -&#62; ExprKind without X without Template</code></pre>
 
-          <div class="doc"><p><code>{value}</code> in a template is the call that renders the value, which is as written.</p></div>
+          <div class="doc"><p>A template is its text runs joined to the values between them, each value rendered by the call that renders it: the concatenation of each run with the value after it, folded from the tail, so the last run is the last operand. A template with no value is its one run. <code>span</code> is where every run is written, and a value's call is written where the value is.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-concatenated">
+          <h3>
+            <a class="anchor" href="#item-concatenated">concatenated</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn concatenated(a: Expr, b: Expr) -&#62; Expr</code></pre>
+
+          <div class="doc"><p><code>a</code> and <code>b</code>, joined: the call the runs and rendered values of a template are folded with.</p></div>
 
 
 
@@ -942,7 +958,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-bind_one_param">bind_one_param</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn bind_one_param(__spat$51698: Param, body: Expr) -&#62; Expr</code></pre>
+          <pre class="signature"><code>fn bind_one_param(__spat$53582: Param, body: Expr) -&#62; Expr</code></pre>
 
           <div class="doc"><p>A destructured parameter's bindings in front of <code>body</code>: the case's payload, or the struct's fields, read off the parameter itself. Folded from the right by the caller so they come out in source order.</p></div>
 

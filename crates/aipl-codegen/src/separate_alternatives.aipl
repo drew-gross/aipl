@@ -37,7 +37,6 @@ import {
     IfLet,
     Index,
     IndexedAssign,
-    Interpolation,
     Lambda,
     LambdaParam,
     Let,
@@ -60,6 +59,7 @@ import {
     Slice,
     Spread,
     Str,
+    Template,
     Try,
     TupleLit,
     TypeArgs,
@@ -318,7 +318,7 @@ fn renamed_kind(kind: ExprKind, prefix: str, bound: #{str}) -> ExprKind {
         | ForPattern(..)
         | ProviderShim(..)
         | Projection(..)
-        | Interpolation(..)
+        | Template(..)
         | Range(..)
         | IndexedAssign(..)
         | GridIndex(..)

@@ -37,13 +37,13 @@ import {
     Expr,
     Field,
     Ident,
-    Interpolation,
     Let,
     LetElse,
     Match,
     Projection,
     SetLit,
     Slice,
+    Template,
     UnresolvedCall,
     descendants,
     expr,
@@ -519,7 +519,8 @@ pub variant LintRun =
     | OfAssign((Assign) -> LintHit*)
     | OfLetElse((LetElse) -> LintHit*)
     | OfSetLitNode((Expr) -> LintHit*)
-    | OfInterpolation((Interpolation) -> LintHit*)
+    | OfInterpolation((Expr) -> LintHit*)
+    | OfTemplate((Template) -> LintHit*)
     | OfSlice((Slice) -> LintHit*)
     | OfConstruct((Construct) -> LintHit*)
     | OfMutableLet((Let) -> LintHit*)
@@ -596,7 +597,7 @@ pub fn run_lints(self: Function, lints: Lint[]) -> LintHit[] {
     let assigns = nodes.of_kind::<Assign>();
     let let_elses = nodes.of_kind::<LetElse>();
     let set_literals = nodes.of_kind::<SetLit>();
-    let interpolations = nodes.of_kind::<Interpolation>();
+    let templates = nodes.of_kind::<Template>();
     let slices = nodes.of_kind::<Slice>();
     let constructs = nodes.of_kind::<Construct>();
     mut hits: LintHit[] = [];
@@ -646,7 +647,15 @@ pub fn run_lints(self: Function, lints: Lint[]) -> LintHit[] {
                 }
             },
             OfInterpolation(lint_run) => {
-                for (let Expr { kind, span } : interpolations) {
+                for (let Expr { kind } : templates) {
+                    let Template(_, values) = kind;
+                    for (let value : values) {
+                        set hits.extend(lint_run(value)$at(value.span));
+                    }
+                }
+            },
+            OfTemplate(lint_run) => {
+                for (let Expr { kind, span } : templates) {
                     set hits.extend(lint_run(kind)$at(span));
                 }
             },

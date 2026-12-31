@@ -38,6 +38,7 @@ import {
     Map,
     RandomSeed,
     RandomSeedFromClock,
+    TemplateConcat,
     TemplateInterp,
     WithOrSelf,
 } from "./builtin_table.aipl";
@@ -65,7 +66,6 @@ import {
     IfLet,
     Index,
     IndexedAssign,
-    Interpolation,
     Lambda,
     LambdaParam,
     Let,
@@ -82,6 +82,8 @@ import {
     Seq,
     Shim,
     Slice,
+    Str,
+    Template,
     Unit,
     UnresolvedCall,
     UnresolvedName,
@@ -136,7 +138,7 @@ import {
     Nested,
     Pattern,
     PatternElement,
-    Str,
+    Str as PatternStr,
     Tuple,
     Wildcard,
     is_binder_name,
@@ -309,7 +311,7 @@ fn lowered_expr(self: Expr) -> CoreExpr {
         .let_else_matched(self.span)
         .provider_shimmed(self.span)
         .range_spanned()
-        .interpolation_rendered()
+        .templated(self.span)
         .continue_dropped()
         .binders_lifted(self.span);
 
@@ -602,10 +604,13 @@ fn lifted(
             let LiftedAll { patterns, structs } = elements.lifted_all(tag, taken, written);
             Lifted { pattern: ArrayNested(patterns), structs }
         },
-        Ctor(..) | Str(..) | Char(..) | Array(..) | ArrayRest(..) | Wildcard | Int(..) => Lifted {
-            pattern: self,
-            structs: [],
-        },
+        Ctor(..)
+        | PatternStr(..)
+        | Char(..)
+        | Array(..)
+        | ArrayRest(..)
+        | Wildcard
+        | Int(..) => Lifted { pattern: self, structs: [] },
     }
 }
 
@@ -628,7 +633,7 @@ variant CoreExpr = Expr without (
     ForPattern,
     ProviderShim,
     Projection,
-    Interpolation,
+    Template,
     Range,
     Matches,
     IndexedAssign,
@@ -642,7 +647,7 @@ variant CoreKind = ExprKind without (
     ForPattern,
     ProviderShim,
     Projection,
-    Interpolation,
+    Template,
     Range,
     Matches,
     IndexedAssign,
@@ -656,7 +661,7 @@ variant CoreFieldInit = FieldInit without (
     ForPattern,
     ProviderShim,
     Projection,
-    Interpolation,
+    Template,
     Range,
     Matches,
     IndexedAssign,
@@ -670,7 +675,7 @@ variant CoreMatchArm = MatchArm without (
     ForPattern,
     ProviderShim,
     Projection,
-    Interpolation,
+    Template,
     Range,
     Matches,
     IndexedAssign,
@@ -1157,23 +1162,67 @@ fn range_spanned<X: cases without Construct>(
     assert(Unit.range_spanned() == Unit);
 })
 
-# `{value}` in a template is the call that renders the value, which is as written.
-fn interpolation_rendered<X: cases without Call>(
+# A template is its text runs joined to the values between them, each value rendered by the call
+# that renders it: the concatenation of each run with the value after it, folded from the tail, so
+# the last run is the last operand. A template with no value is its one run. `span` is where every
+# run is written, and a value's call is written where the value is.
+fn templated<X: cases without (Call, Str)>(
     self: ExprKind without X,
-) -> ExprKind without X without Interpolation {
-    self.refine::<Interpolation>(|written| {
-        let Interpolation(value) = written;
-        Call(TemplateInterp, [value])
+    span: Span,
+) -> ExprKind without X without Template {
+    self.refine::<Template>(|written| {
+        let Template(texts, values) = written;
+        let last = texts[values.len()].value_or("");
+        let tail = Str(last).at(span);
+        let pieces = texts.zip(
+            values,
+            with=|text: str, value: Expr| {
+                concatenated(Str(text).at(span), Call(TemplateInterp, [value]).at(value.span))
+            },
+        );
+        match (pieces) {
+            [first, ..rest] => Call(
+                TemplateConcat,
+                [
+                    first,
+                    rest.fold(tail, |after, piece| { concatenated(piece, after) }, direction=Right),
+                ],
+            ),
+            _ => Str(last),
+        }
     })
 }.test({
-    // An interpolation is the `__template_interp` call.
-    assert(
-        expr(
-            Interpolation(ident("x")).interpolation_rendered(),
-        ).show_expr() == "<TemplateInterp>(x)",
-    );
-    assert(Unit.interpolation_rendered() == Unit);
+    // A template with no value is its run, and one value is the run before it joined to the run
+    // after it.
+    assert(Template([""], []).templated(0..0) == Str(""));
+    assert(expr(Template(["a", "b"], [ident("x")]).templated(0..0)).show_expr() == "`a{x}b`");
+    // Each value is the call that renders it, and the runs fold from the tail.
+    assert(Template(["a", "b", "c"], [ident("x"), ident("y")]).templated(0..0) == Call(
+        TemplateConcat,
+        [
+            Call(
+                TemplateConcat,
+                [Str("a").at(0..0), Call(TemplateInterp, [ident("x")]).at(0..0)],
+            ).at(0..0),
+            Call(
+                TemplateConcat,
+                [
+                    Call(
+                        TemplateConcat,
+                        [Str("b").at(0..0), Call(TemplateInterp, [ident("y")]).at(0..0)],
+                    ).at(0..0),
+                    Str("c").at(0..0),
+                ],
+            ).at(0..0),
+        ],
+    ));
+    assert(Unit.templated(0..0) == Unit);
 })
+
+# `a` and `b`, joined: the call the runs and rendered values of a template are folded with.
+fn concatenated(a: Expr, b: Expr) -> Expr {
+    Call(TemplateConcat, [a, b]).at(join_spans(a.span, b.span))
+}
 
 # A `continue` that reaches here is worth nothing: `desugared` and `desugar` refuse a stray one
 # before anything is lowered, and the loops' own are moved out of their bodies first.
@@ -1343,7 +1392,7 @@ fn keeping(self: Pattern, name: str) -> Pattern {
             elements$keeping_ident(name),
             rest=if (rest == name) { rest } else { "_" },
         ),
-        Str(..) | Char(..) | Wildcard | Int(..) => self,
+        PatternStr(..) | Char(..) | Wildcard | Int(..) => self,
     }
 }
 

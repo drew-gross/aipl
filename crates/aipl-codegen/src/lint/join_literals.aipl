@@ -17,19 +17,13 @@ import {
     logical_or as ||,
     not_equal as !=,
 } from builtins;
-import { Builtin, Join, TemplateConcat } from "../builtin_table.aipl";
-import { ArrayLit, Call, Expr, KeywordArgument, Str } from "../expr.aipl";
+import { Builtin, Join } from "../builtin_table.aipl";
+import { ArrayLit, Call, Expr, KeywordArgument, Str, Template } from "../expr.aipl";
 import { LintHit, OfCall, lint_message, lint_with_messages } from "./lint_hit.aipl";
 import { all, first, is_empty, len } from lists;
 
 # Whether `self` is a string literal or a template.
-fn is_text_literal(self: Expr) -> bool {
-    match (self.kind) {
-        Str(..) => true,
-        Call(callee, ..) => callee == TemplateConcat,
-        _ => false,
-    }
-}
+fn is_text_literal(self: Expr) -> bool { matches (self.kind) { Str(..) | Template(..) } }
 
 # Whether `self` and `kwargs`, the arguments of a `join` after its receiver, put a literal or
 # nothing between the elements: any positional argument is a literal, and the only keyword given is

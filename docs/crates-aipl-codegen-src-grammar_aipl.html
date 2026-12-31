@@ -909,7 +909,7 @@
             <a class="anchor" href="#item-shim_head">shim_head</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn shim_head(src: str, __spat$82277: Parts, sp: Span) -&#62; ShimHead!ParseError</code></pre>
+          <pre class="signature"><code>fn shim_head(src: str, __spat$82052: Parts, sp: Span) -&#62; ShimHead!ParseError</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -1037,7 +1037,7 @@ shim random seeded_with_clock() { body }
           </h3>
           <pre class="signature"><code>fn lower_template(src: str, node: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
 
-          <div class="doc"><p><code>template</code> — the delimiters, the text runs and the braces, as one concat chain. The segments are decoded here, together: a raw template is de-dented across the whole literal, so no segment can be read on its own — which is why the lexer leaves them as written (see <code>raw_tpl_text</code> in <code>lex_aipl.aipl</code>).</p></div>
+          <div class="doc"><p><code>template</code> — the delimiters, the text runs and the braces, as one <code>Template</code> of its text runs and the expressions between them. The segments are decoded here, together: a raw template is de-dented across the whole literal, so no segment can be read on its own — which is why the lexer leaves them as written (see <code>raw_tpl_text</code> in <code>lex_aipl.aipl</code>).</p></div>
 
 
 
@@ -1052,67 +1052,7 @@ shim random seeded_with_clock() { body }
           </h3>
           <pre class="signature"><code>fn template_texts(self: Slot[], src: str) -&#62; str[]</code></pre>
 
-          <div class="doc"><p>A template's text segments, as written: one per gap, with an empty string where the source had no text there at all. A template alternates text and interpolation and begins and ends with text, so there is always one more segment than interpolation — which is the shape <code>template_chain</code> folds.</p><p>The rule is the opening delimiter, a text run that may be left out, then for each interpolation a <code>{</code>, the expression, a <code>}</code> and a text run that may be left out, and the closing delimiter. A text run left out is an <code>Unfilled</code> position, so the segments are every fourth position from the second, and nothing has to tell a text run from a brace by its spelling: a <code>}</code> needs no escape in template text, so a run holding exactly <code>}</code> reads the same as the token.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-template_chain">
-          <h3>
-            <a class="anchor" href="#item-template_chain">template_chain</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn template_chain(segs: str[], exprs: Expr[], sp: Span) -&#62; Expr</code></pre>
-
-          <div class="doc"><p>The concat chain a template lowers to. A template alternates segments and interpolations and always begins and ends with a segment, so there is exactly one more segment than interpolation: <code>zip</code> pairs each interpolation with the segment in front of it (stopping at the shorter side, which is <code>exprs</code>), and the one segment left over is the tail the fold starts from.</p><p>Right-associated — <code>concat(concat(s0, i0), concat(concat(s1, i1), .. sN))</code> — because that is the tree the parser's right-recursive <code>template_rest</code> produces, and the concat chain has to agree with it.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-interpolation_piece">
-          <h3>
-            <a class="anchor" href="#item-interpolation_piece">interpolation_piece</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn interpolation_piece(segment: str, e: Expr, sp: Span) -&#62; Expr</code></pre>
-
-          <div class="doc"><p>One link of the chain: the segment in front of an interpolation, joined to the interpolation itself.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-interp_call">
-          <h3>
-            <a class="anchor" href="#item-interp_call">interp_call</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn interp_call(e: Expr) -&#62; Expr</code></pre>
-
-          <div class="doc"><p>The <code>{e}</code> of a template, as written. <code>desugar.aipl</code> lowers it to <code>__template_interp</code>.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-concat_call">
-          <h3>
-            <a class="anchor" href="#item-concat_call">concat_call</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn concat_call(a: Expr, b: Expr) -&#62; Expr</code></pre>
-
-          <p class="undocumented">Undocumented.</p>
+          <div class="doc"><p>A template's text segments, as written: one per gap, with an empty string where the source had no text there at all. A template alternates text and interpolation and begins and ends with text, so there is always one more segment than interpolation — which is the shape <code>Template</code> holds.</p><p>The rule is the opening delimiter, a text run that may be left out, then for each interpolation a <code>{</code>, the expression, a <code>}</code> and a text run that may be left out, and the closing delimiter. A text run left out is an <code>Unfilled</code> position, so the segments are every fourth position from the second, and nothing has to tell a text run from a brace by its spelling: a <code>}</code> needs no escape in template text, so a run holding exactly <code>}</code> reads the same as the token.</p></div>
 
 
 
@@ -3082,7 +3022,7 @@ shim random seeded_with_clock() { body }
             <a class="anchor" href="#item-doc_lines_between">doc_lines_between</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$192398: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
+          <pre class="signature"><code>fn doc_lines_between(src: str, __spat$190746: Parts, lo: u64, hi: u64) -&#62; str[]</code></pre>
 
           <div class="doc"><p>The <code># ..</code> lines among <code>node</code>'s own tokens that start in <code>lo..hi</code>.</p></div>
 
@@ -3093,7 +3033,7 @@ shim random seeded_with_clock() { body }
 
             </li>
 
-            <li><code>__spat$192398: Parts</code>
+            <li><code>__spat$190746: Parts</code>
 
             </li>
 
@@ -3953,7 +3893,7 @@ shim random seeded_with_clock() { body }
             <a class="anchor" href="#item-lower_base_ty">lower_base_ty</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lower_base_ty(src: str, __spat$320807: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
+          <pre class="signature"><code>fn lower_base_ty(src: str, __spat$319138: Parts, kids: Ast[]) -&#62; Ast!ParseError</code></pre>
 
           <div class="doc"><p><code>base_ty</code> — a core and its <code>?</code>/<code>[]</code> suffix run, applied in source order, so <code>i64?[]</code> is an array of optionals and <code>i64[]?</code> an optional array. The suffixes are literals inside a <code>Many</code> and so are this node's own tokens; <code>[</code> contributes nothing and <code>]</code> is what closes an array suffix.</p></div>
 

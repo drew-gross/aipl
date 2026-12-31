@@ -165,7 +165,7 @@
             <a class="anchor" href="#item-name_at">name_at</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$6895: Span) -&#62; str</code></pre>
+          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$6904: Span) -&#62; str</code></pre>
 
           <div class="doc"><p>The name of the variable a parameter bound as <code>self</code> is lowered to, for a parameter that starts at <code>span</code>: the name it was written with, and for a destructuring built from where it starts, which no source can spell.</p></div>
 
@@ -627,9 +627,9 @@
 
             </li>
 
-            <li id="item-Interpolation"><code>Interpolation(Expr)</code>
+            <li id="item-Template"><code>Template(texts: str[], values: Expr[])</code>
 
-              <div class="doc"><p>The <code>{e}</code> of a template, as written, so the lints see an interpolation rather than the <code>__template_interp</code> call (<code>to_str</code> under another name) it means; <code>desugar.aipl</code> lowers it to that call and nothing downstream of it ever sees the node.</p></div>
+              <div class="doc"><p>A template, as written: its text runs and the expressions between them, so the lints see an interpolation rather than the <code>__template_interp</code> calls and the <code>__aipl_concat</code> chain it means. There is always one more text run than there are values, and a run left out is an empty one: <code>a{x}b{y}</code> is <code>[&quot;a&quot;, &quot;b&quot;, &quot;&quot;]</code> and <code>[x, y]</code>. <code>desugar.aipl</code> lowers it to that chain and nothing downstream of it ever sees the node.</p></div>
 
 
             </li>
@@ -765,6 +765,25 @@
           <pre class="signature"><code>pub fn show_expr(self: Expr) -&#62; str</code></pre>
 
           <div class="doc"><p>An expression as one line of AIPL, written the way the source would write it. Spans are left out: they are what 5e has to settle and what would make every assertion unreadable in the meantime, and none of them is what a lowering test is asking about.</p><p>A free call renders <code>f(a, b)</code> and a method call <code>a.f(b)</code>, so the <code>method_style</code> flag is visible without a tag of its own. An operator call is infix (<code>a + b</code>, <code>!a</code>, <code>a++</code>), its operands parenthesized when they are operators themselves, and a template is a template. What is not source is what the compiler made: a call it synthesized is <code>&lt;Callee&gt;(..)</code>, and the statements of a block are written one after another with no braces around them (<code>let x = 1; x</code>), since the block's own braces belong to the construct that holds it.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-template_written">
+          <h3>
+            <a class="anchor" href="#item-template_written">template_written</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>pub fn template_written(
+    texts: str[],
+    values: Expr[],
+    show: (Expr) -&#62; str,
+) -&#62; str</code></pre>
+
+          <div class="doc"><p>The template of the text runs <code>texts</code> and the <code>values</code> between them, as <code>show</code> writes each value: the runs escaped and each value braced. There is one more run than there are values.</p></div>
 
 
 

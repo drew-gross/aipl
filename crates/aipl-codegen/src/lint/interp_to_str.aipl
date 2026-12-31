@@ -13,13 +13,13 @@
 
 import { equal as == } from builtins;
 import { Builtin, ToStr } from "../builtin_table.aipl";
-import { Call, Expr, Interpolation } from "../expr.aipl";
+import { Call, Expr } from "../expr.aipl";
 import { expr_text } from "./expr_text.aipl";
 import { LintHit, OfInterpolation, lint_message, lint_with_messages } from "./lint_hit.aipl";
 import { is_empty } from lists;
 
 # The hit for the interpolation `self`, when its whole value is a `to_str` call.
-pub fn interp_to_str(self: Interpolation(Expr { kind })) -> LintHit? {
+pub fn interp_to_str(self: Expr { kind }) -> LintHit? {
     let Call(Builtin(ToStr), [argument], some(to_str), ..) = kind else { return none; };
 
     some(lint_message(message(to_str, `write "\{{argument.expr_text()}\}"`)))
