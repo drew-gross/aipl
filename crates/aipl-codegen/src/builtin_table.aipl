@@ -420,7 +420,7 @@ pub struct TaggedEntry { tag: BuiltinTag, entry: BuiltinEntry }
 # Every entry, in the order the tags are declared. A constant, so it is built once.
 pub let TAGGED_ENTRIES: TaggedEntry[] = BUILTINS.keys.zip(
     BUILTINS.values,
-    with=|tag, entry| { TaggedEntry { tag, entry } },
+    with=|tag, entry| TaggedEntry { tag, entry },
 );
 
 # Every builtin that provides an operator, in the order a diagnostic suggests them: the integer

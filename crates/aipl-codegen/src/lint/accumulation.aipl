@@ -345,7 +345,7 @@ pub fn pipeline_hit(
         named: zip(
             [opening, ..separators],
             stages,
-            with=|text: str, stage: (BuiltinTag, str)| { Named { text, builtin: stage.0 } },
+            with=|text: str, stage: (BuiltinTag, str)| Named { text, builtin: stage.0 },
         ),
         tail: `{stages.last()$1.value_or("")};" and drop the loop`,
         span: self.seed.span,

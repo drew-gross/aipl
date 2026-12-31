@@ -1,0 +1,22 @@
+# A lambda that is a keyword argument's value takes a bare expression as its body, as a positional
+# argument's does: `with=|x, y| x + y`. The braced form is the same lambda.
+
+import { equal as ==, wrapping_add as + } from builtins;
+import { zip } from lists;
+
+struct Pair { left: i64, sum: i64 }
+
+fn sums(xs: i64[], ys: i64[]) -> i64[] { xs.zip(ys, with=|x, y| x + y) }.test({
+    assert(sums([1, 2, 3], [10, 20, 30]) == [11, 22, 33]);
+    assert(sums([1, 2, 3], [10]) == [11]);
+})
+
+fn pairs(xs: i64[], ys: i64[]) -> Pair[] {
+    xs.zip(ys, with=|x, y| Pair { left: x, sum: x + y })
+}.test({
+    assert(pairs([1, 2], [10, 20]) == [Pair { left: 1, sum: 11 }, Pair { left: 2, sum: 22 }]);
+})
+
+fn braced(xs: i64[], ys: i64[]) -> i64[] { xs.zip(ys, with=|x, y| { x + y }) }.test({
+    assert(braced([1, 2], [3, 4]) == sums([1, 2], [3, 4]));
+})

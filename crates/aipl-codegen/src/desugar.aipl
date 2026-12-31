@@ -1097,11 +1097,9 @@ fn bind_fields(
 ) -> Expr {
     let entries = names.zip(
         fields,
-        with=|name, field| {
-            AliasableEntry {
-                name: SpanStr { text: field, span: 0..0 },
-                alias: some(SpanStr { text: name, span: written.binder_span(name) }),
-            }
+        with=|name, field| AliasableEntry {
+            name: SpanStr { text: field, span: 0..0 },
+            alias: some(SpanStr { text: name, span: written.binder_span(name) }),
         },
     );
     bind_fields_mut(tmp, span, rest, entries, false)

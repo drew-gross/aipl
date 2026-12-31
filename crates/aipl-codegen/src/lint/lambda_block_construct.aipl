@@ -7,9 +7,10 @@
 # the body's own `{` follows the parameter list's closing `|`, and `block_value.aipl` decides
 # whether what the braces hold is only the literal.
 #
-# Only a lambda written as a positional argument can drop its braces: the parser requires them on
-# one that is a keyword argument's value (`with=|x| { .. }`) or a `let`'s, so this lint reads the
-# positional arguments of a call and nothing else.
+# A lambda written as an argument can drop its braces, positional or keyword (`with=|x, y| P { ..
+# }`);
+# one that is a `let`'s value (`let g = |x| { .. };`) cannot, since the parser requires them there,
+# so this lint reads the arguments of a call and nothing else.
 #
 # The hit points at the closing brace, the one line that carries an `#[allow]` whatever the layout.
 #
@@ -23,6 +24,7 @@ import {
     is_whitespace,
     logical_not as !,
     saturating_sub as -,
+    values,
     wrapping_add as +,
 } from builtins;
 import { Call, Construct, Expr, Lambda } from "../expr.aipl";
@@ -37,10 +39,10 @@ import {
 } from "./lint_hit.aipl";
 import { collect_some, ends_with, is_empty, len } from lists;
 
-# The hits for the lambdas among the arguments of the call `self` that hold a struct literal in a
-# block of their own.
-pub fn lambda_block_construct(Call(_, arguments, ..)) -> LintHit[] {
-    arguments$block_hit().collect_some()
+# The hits for the lambdas among the arguments of the call `self`, keyword ones included, that hold
+# a struct literal in a block of their own.
+pub fn lambda_block_construct(Call(_, arguments, _, _, kwargs, _)) -> LintHit[] {
+    [..arguments, ..kwargs.values()$value]$block_hit().collect_some()
 }.test({
     assert(lint_with_messages(
         "fn f(xs: i64[]) -> P[] { xs.map(|x| { P { v: x } }) }",
@@ -104,13 +106,19 @@ pub fn lambda_block_construct(Call(_, arguments, ..)) -> LintHit[] {
         )?.is_empty(),
     );
 
-    // A lambda that is a keyword argument's value, or a `let`'s, needs its braces: the parser does.
+    // A keyword argument's lambda is the same lambda: braced it is reported, bare it is not.
+    assert(lint_with_messages(
+        "fn f(xs: i64[], ys: i64[]) -> P[] { xs.zip(ys, with=|x, y| { P { v: x } }) }",
+        OfCall(lambda_block_construct),
+    )? == [MESSAGE]);
     assert(
         lint_with_messages(
-            "fn f(xs: i64[], ys: i64[]) -> P[] { xs.zip(ys, with=|x, y| { P { v: x } }) }",
+            "fn f(xs: i64[], ys: i64[]) -> P[] { xs.zip(ys, with=|x, y| P { v: x }) }",
             OfCall(lambda_block_construct),
         )?.is_empty(),
     );
+
+    // A lambda that is a `let`'s value needs its braces: the parser does.
     assert(
         lint_with_messages(
             "fn f() -> P { let g = |x: i64| { P { v: x } }; g(1) }",

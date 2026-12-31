@@ -1647,7 +1647,7 @@
           </h3>
           <pre class="signature"><code>pub let TAGGED_ENTRIES: TaggedEntry[] = BUILTINS.keys.zip(
     BUILTINS.values,
-    with=|tag, entry| { TaggedEntry { tag, entry } },
+    with=|tag, entry| TaggedEntry { tag, entry },
 )</code></pre>
 
           <div class="doc"><p>Every entry, in the order the tags are declared. A constant, so it is built once.</p></div>

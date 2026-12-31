@@ -23,7 +23,7 @@ pub fn card_counts(decks: Deck[]) -> Counted[] {
             set totals.try_set(i, totals[i].value_or(0) + count);
         };
     }
-    names.zip(totals, with=|name, count| { Counted { name, count } }).ranked()
+    names.zip(totals, with=|name, count| Counted { name, count }).ranked()
 }.test({
     let deck = |main: Card[], side: Card[]| {
         Deck { deck_id: "", maindeck: main, sideboard: side }

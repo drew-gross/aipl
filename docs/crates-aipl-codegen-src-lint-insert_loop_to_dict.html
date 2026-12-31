@@ -15,7 +15,7 @@
       <h1><code>crates/aipl-codegen/src/lint/insert_loop_to_dict.aipl</code></h1>
 
       <div class="module-doc"><p>The <code>insert_loop_to_dict</code> lint:</p><pre><code>mut names: #{str: Target} = #{};
-for (let Binding { name, target } : self.view) {
+for (let Entry { name, target } : entries) {
     set names.insert_key(name, target);
 }
 </code></pre><p>— a dict seeded empty and filled by a loop that does nothing but insert one entry per element. That is <code>xs.map(|x| (key, value)).to_dict()</code>, or <code>xs.index(|x| key)</code> when the entry's value is the element itself: one expression that says the dict <em>is</em> its entries, rather than a loop the reader has to run to find out that nothing else happens to it. The loop may destructure its element, as the one above does, and the lambda then takes the same pattern.</p><p>It is the dict sibling of <code>push_loop_pipeline</code> and held to the same discipline: the loop body is the one insert, or an else-less <code>if</code> around it (a <code>filter</code> first), the key and the value and the guard may not mention the dict (see <code>is_liftable</code>), and an indexed loop is left alone, since <code>map</code> has no index to pass. A range has no <code>filter</code> and no <code>index</code>, so a guard or an element kept whole is not advised there. A <code>str</code>, set or dict receiver is the blind spot <code>push_loop_pipeline</code> documents: the lint runs before types are known, so <code>#[allow]</code> or <code>.values()</code> is the answer there.</p><p>The hit points at the seed.</p></div>

@@ -1428,7 +1428,8 @@ fn expressions() -> Production<AiplTok, Ast>[] {
         // otherwise supplied as a bare `T`. Tried before the plain keyword
         // argument, whose `=` would not match the `?`.
         Then([Term(Name), Lit("?"), Lit("="), Named("expr")]),
-        Then([Term(Name), Lit("="), Named("expr")]),
+        // The value is a lambda as a positional argument's is: `with=|x, y| x + y`.
+        Then([Term(Name), Lit("="), OneOf([Named("lambda"), Named("expr")])]),
         Named("lambda"),
         Named("op_value"),
         Named("expr"),
