@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-codegen/src/lint/expr_text.aipl</code></h1>
 
-      <div class="module-doc"><p>The source text of an expression, written from its tree: what a lint's advice quotes when it says &quot;write <code>xs.is_empty()</code>&quot; about code it read as <code>len(xs) == 0</code>.</p><p>It writes every form of the language: what comes back parses to the tree it was written from. An operand that is itself an operator use is parenthesized, so <code>(a + b).len()</code> is not <code>a + b.len()</code>, and a block is written on one line, its statements between braces. A call the parser made of another form (<code>__builtin_grid_get</code>, <code>__aipl_concat</code>) is written under the name it has.</p><p>The span of a node is not used: a call's span stops before its closing paren, so the source text of one is no spelling of it.</p></div>
+      <div class="module-doc"><p>The source text of an expression, written from its tree: what a lint's advice quotes when it says &quot;write <code>xs.is_empty()</code>&quot; about code it read as <code>len(xs) == 0</code>.</p><p>It writes every form of the language: what comes back parses to the tree it was written from. An operand that is itself an operator use is parenthesized, so <code>(a + b).len()</code> is not <code>a + b.len()</code>, and a block is written on one line, its statements between braces. A call the parser made of another form (<code>__aipl_concat</code>) is written under the name it has.</p><p>The span of a node is not used: a call's span stops before its closing paren, so the source text of one is no spelling of it.</p></div>
 
 
 

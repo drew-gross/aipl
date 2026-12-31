@@ -31,6 +31,7 @@ import {
     FloatLit,
     For,
     ForPattern,
+    GridIndex,
     Ident,
     If,
     IfLet,
@@ -320,6 +321,7 @@ fn renamed_kind(kind: ExprKind, prefix: str, bound: #{str}) -> ExprKind {
         | Interpolation(..)
         | Range(..)
         | IndexedAssign(..)
+        | GridIndex(..)
         | Matches(..) => kind,
     }
 }

@@ -3,11 +3,12 @@
 
 import { Span, equal as == } from builtins;
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
-import { Builtin, ErrorOf as ErrorOfCallee, GridGet } from "./builtin_table.aipl";
+import { Builtin, ErrorOf as ErrorOfCallee } from "./builtin_table.aipl";
 import {
     Call,
     Expr,
     Field as FieldExpr,
+    GridIndex,
     Index as IndexExpr,
     KeywordArgument,
     Projection,
@@ -73,7 +74,7 @@ pub fn apply_suffix(recv: Expr, suf: Suffix, span: Span) -> Expr {
             .named_at(name.span),
         Index(index) => index_or_slice(recv, index, span),
         // `recv[row, column]` reads one cell of a grid; the builtin answers `none` off the grid.
-        Index2(row, column) => Call(Builtin(GridGet), [recv, row, column]).at(span),
+        Index2(row, column) => GridIndex(recv, row, column).at(span),
         SliceFrom(lo) => Slice(recv, some(lo), none).at(span),
         SliceTo(hi) => Slice(recv, none, some(hi)).at(span),
         Try => TryExpr(recv).at(span),
@@ -102,7 +103,7 @@ pub fn apply_suffix(recv: Expr, suf: Suffix, span: Span) -> Expr {
         ).show_expr() == "p.f::<()>(1)",
     );
     assert(apply_suffix(p, Index(num(1)), 0..0).show_expr() == "p[1]");
-    assert(apply_suffix(p, Index2(num(1), num(2)), 0..0).show_expr() == "<GridGet>(p, 1, 2)");
+    assert(apply_suffix(p, Index2(num(1), num(2)), 0..0).show_expr() == "p[1, 2]");
     assert(apply_suffix(p, SliceFrom(num(1)), 0..0).show_expr() == "p[1..]");
     assert(apply_suffix(p, SliceTo(num(2)), 0..0).show_expr() == "p[..2]");
     assert(apply_suffix(p, Try, 0..0).show_expr() == "p?");

@@ -110,10 +110,10 @@ pub fn use_field_projection(self: Call) -> LintHit? {
         )?.is_empty(),
     );
 
-    // A form the parser lowered to a call is no step: `p[1, 2]` reads a grid cell.
+    // A form the parser lowered to a call is no step: a template concatenates its pieces.
     assert(
         lint_with_messages(
-            "fn f(xs: i64[,][]) -> i64 { xs.map(|g| g[1, 2]) }",
+            "fn f(xs: str[]) -> str[] { xs.map(|s| `{s}!`) }",
             OfCall(use_field_projection),
         )?.is_empty(),
     );

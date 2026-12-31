@@ -50,6 +50,7 @@ import {
     FloatLit,
     For,
     ForPattern,
+    GridIndex,
     Ident,
     If,
     IfLet,
@@ -555,6 +556,11 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: #{str}) -> Re
         Matches(scrutinee, arms) => Matches(
             scrutinee.resolved(imported, locals),
             arms$resolved_arm(imported, locals),
+        ),
+        GridIndex(receiver, row, column) => GridIndex(
+            receiver.resolved(imported, locals),
+            row.resolved(imported, locals),
+            column.resolved(imported, locals),
         ),
         IndexedAssign(target, indexes, value, handler) => IndexedAssign(
             target.resolved(imported, locals),

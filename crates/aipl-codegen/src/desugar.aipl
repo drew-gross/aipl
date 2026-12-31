@@ -60,6 +60,7 @@ import {
     FieldInit,
     For,
     ForPattern,
+    GridIndex,
     If,
     IfLet,
     Index,
@@ -302,6 +303,7 @@ fn lowered_expr(self: Expr) -> CoreExpr {
         .projected(self.span, self.name_span)
         .matched(self.span)
         .indexed_assigned(self.span)
+        .grid_indexed()
         .let_patterned(written)
         .for_patterned(written)
         .let_else_matched(self.span)
@@ -630,6 +632,7 @@ variant CoreExpr = Expr without (
     Range,
     Matches,
     IndexedAssign,
+    GridIndex,
     Continue,
 ) throughout
 
@@ -643,6 +646,7 @@ variant CoreKind = ExprKind without (
     Range,
     Matches,
     IndexedAssign,
+    GridIndex,
     Continue,
 ) throughout
 
@@ -656,6 +660,7 @@ variant CoreFieldInit = FieldInit without (
     Range,
     Matches,
     IndexedAssign,
+    GridIndex,
     Continue,
 ) throughout
 
@@ -669,6 +674,7 @@ variant CoreMatchArm = MatchArm without (
     Range,
     Matches,
     IndexedAssign,
+    GridIndex,
     Continue,
 ) throughout
 
@@ -833,6 +839,27 @@ fn indexed_assigned<X: cases without (Let, IfLet)>(
 fn is_plain_index(self: Expr) -> bool {
     matches (self.kind) { Num(..) | UnresolvedName(..) | Field(..) }
 }
+
+# What `receiver[row, column]` means: the call of `grid_get` on the grid and the two positions,
+# which
+# is `none` off the grid. Only the index itself is rewritten: the receiver and the positions are as
+# written, and `lowered_expr` lowers them with every other child.
+fn grid_indexed<X: cases without Call>(
+    self: ExprKind without X,
+) -> ExprKind without X without GridIndex {
+    self.refine::<GridIndex>(|written| {
+        let GridIndex(receiver, row, column) = written;
+        Call(Builtin(GridGet), [receiver, row, column])
+    })
+}.test({
+    // A grid index is the `grid_get` call of the grid and its two positions.
+    assert(
+        expr(
+            GridIndex(ident("p"), num(1), num(2)).grid_indexed(),
+        ).show_expr() == "<GridGet>(p, 1, 2)",
+    );
+    assert(Unit.grid_indexed() == Unit);
+})
 
 # What `scrutinee matches (alternatives)` means: the `match` of its alternatives, each saying
 # `true`, and a `_ => false` after them, so whatever else the value is, it is not any of them.

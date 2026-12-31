@@ -14,6 +14,7 @@ import {
 } from builtins;
 import {
     Any,
+    Builtin,
     BuiltinTag,
     Callee,
     CollectArms,
@@ -59,16 +60,25 @@ import {
     Reduce,
     Sort,
     ToDict,
+    WithOrSelf,
     builtin_exporting,
     builtin_imported,
     builtin_tag,
 } from "./builtin_table.aipl";
-import { Call, Expr, Let, descendants, descendants_of_kind } from "./expr.aipl";
+import {
+    Call,
+    Expr,
+    GridIndex,
+    IndexedAssign,
+    Let,
+    descendants,
+    descendants_of_kind,
+} from "./expr.aipl";
 import { ParseFailure } from "./grammar_aipl.aipl";
 import { Const, Import, Item, LoweredFn, Refinement, Struct, Variant, ordered } from "./item.aipl";
 import { parse_and_partial_load } from "./parse_and_partial_load.aipl";
 import { SuperType, type_text } from "./ty.aipl";
-import { any, collect_some, contains, is_empty, join, map } from lists;
+import { any, collect_some, contains, is_empty, join, len, map } from lists;
 import { has, insert, set_map, to_set } from sets;
 
 # The builtin an import of `name` from `library` brings in: the builtin spelled that way, or the one
@@ -96,9 +106,23 @@ fn roots(self: Item) -> Expr[] {
 
 fn roots_of(self: Item[]) -> Expr[] { self$roots().join() }
 
-# The callees of every call in `self`.
+# The callees of every call in `self`, and of the calls a written form is lowered to: a
+# `v[row, column]` reads with `grid_get`, and `set xs[i] = x else { .. };` writes with
+# `with_or_self`, or with `grid_get` and `grid_try_set` when it names a grid's two indexes.
 fn calls(self: Item[]) -> #{Callee} {
-    self.roots_of()$descendants_of_kind::<Call>().join()$callee().to_set()
+    let roots = self.roots_of();
+    let reads = roots$descendants_of_kind::<GridIndex>().join();
+    #{
+        ..roots$descendants_of_kind::<Call>().join()$callee(),
+        ..if (reads.is_empty()) { #{} } else { #{Builtin(GridGet)} },
+        ..roots$descendants_of_kind::<IndexedAssign>().join()$lowered_callees().join(),
+    }
+}
+
+# The callees of the calls `self` is lowered to.
+fn lowered_callees(self: Expr<IndexedAssign>) -> Callee[] {
+    let IndexedAssign(_, indexes, ..) = self.kind;
+    if (indexes.len() == 2) { [Builtin(GridGet), Builtin(GridTrySet)] } else { [WithOrSelf] }
 }
 
 # The callee of a call.
@@ -132,6 +156,14 @@ pub fn syntax_builtins(self: Item[]) -> #{BuiltinTag} {
     // A call the syntax makes of a builtin: `g[0, 0]` is `grid_get`. Once each, and not a call
     // written by name, which is the file's imports to resolve.
     assert(items("fn f() { g[0, 0].value_or(g[1, 1]?); }")?.syntax_builtins() == #{GridGet});
+
+    // So does a written write: a grid's two indexes read and write with the grid builtins, and an
+    // array's one writes with a builtin the compiler does not load a file for.
+    assert(items("fn f() { set g[0, 0] = 1 else {}; }")?.syntax_builtins() == #{
+        GridGet,
+        GridTrySet,
+    });
+    assert(items("fn f() { set xs[0] = 1 else {}; }")?.syntax_builtins() == #{});
     // Naming a grid type brings every grid builtin.
     assert(items("fn f(g: i64[,]) -> i64? { g[0, 0] }")?.syntax_builtins() == #{
         GridGet,

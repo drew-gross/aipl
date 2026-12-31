@@ -64,6 +64,7 @@ import {
     FloatLit,
     For,
     ForPattern,
+    GridIndex,
     Ident,
     If,
     IfLet,
@@ -707,6 +708,7 @@ fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
         | Range(..)
         | Matches(..)
         | IndexedAssign(..)
+        | GridIndex(..)
         | Continue => kind,
         // The parameters are locals of the body, and so are the captures that start with a value of
         // their own; a capture's initializer is evaluated outside the lambda.

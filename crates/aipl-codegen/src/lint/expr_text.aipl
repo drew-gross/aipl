@@ -4,8 +4,7 @@
 # It writes every form of the language: what comes back parses to the tree it was written from.
 # An operand that is itself an operator use is parenthesized, so `(a + b).len()` is not
 # `a + b.len()`, and a block is written on one line, its statements between braces. A call the
-# parser made of another form (`__builtin_grid_get`, `__aipl_concat`) is written under the name it
-# has.
+# parser made of another form (`__aipl_concat`) is written under the name it has.
 #
 # The span of a node is not used: a call's span stops before its closing paren, so the source
 # text of one is no spelling of it.
@@ -61,6 +60,7 @@ import {
     FloatLit,
     For,
     ForPattern,
+    GridIndex,
     Ident,
     If,
     IfLet,
@@ -156,6 +156,7 @@ pub fn expr_text(self: Expr) -> str {
             },
         },
         Index(receiver, index) => `{receiver.operand_text()}[{index.expr_text()}]`,
+        GridIndex(receiver, row, column) => `{receiver.operand_text()}[{row.expr_text()}, {column.expr_text()}]`,
         Slice(receiver, start, end) => `{receiver.operand_text()}[{start.bound_text()}..{end.bound_text()}]`,
         Try(inner) => `{inner.operand_text()}?`,
         Range(start, end) => `{start.operand_text()}..{end.operand_text()}`,
@@ -336,6 +337,7 @@ fn is_tight(self: Expr) -> bool {
         | Field(..)
         | Projection(..)
         | Index(..)
+        | GridIndex(..)
         | Slice(..)
         | Try(..)
         | Interpolation(..)

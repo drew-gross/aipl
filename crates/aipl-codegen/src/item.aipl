@@ -29,6 +29,7 @@ import {
     FloatLit,
     For,
     ForPattern,
+    GridIndex,
     Ident,
     If,
     IfLet,
@@ -718,6 +719,7 @@ pub fn own_names(self: Expr) -> #{str} {
         | Seq(..)
         | Return(..)
         | IndexedAssign(..)
+        | GridIndex(..)
         | TupleLit(..) => #{},
         // `f::<Circle>()` names the type it writes.
         TypeArgs(_, types) => types$ty_names().union_all(),

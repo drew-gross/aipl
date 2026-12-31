@@ -452,6 +452,11 @@ pub variant ExprKind =
     # the `let`s, the `if let` and the write it means; `desugar.aipl` lowers it, and nothing
     # downstream of it ever sees the node.
     | IndexedAssign(target: Expr, indexes: Expr[], value: Expr, handler: Expr)
+    # `receiver[row, column]`, as written: the cell of a grid, or `none` off the grid. Kept as it
+    # was
+    # written so the lints see an index and not the `grid_get` call it means; `desugar.aipl` lowers
+    # it to that call, and nothing downstream of it ever sees the node.
+    | GridIndex(receiver: Expr, row: Expr, column: Expr)
     # `continue;`: go on to the next iteration of the innermost loop. Written syntax, kept as it was
     # written so the loops can lower it where they are built (`without_continues.aipl`): what is
     # left is one that cannot be, which a lint reports, and nothing downstream of it ever sees the
@@ -592,6 +597,7 @@ pub fn show_expr(self: Expr) -> str {
         Range(start, end) => `{start.operand()}..{end.operand()}`,
         Matches(e, arms) => `matches ({e.show_expr()}) {braced(arms$pattern$show_pat().join(sep=", "))}`,
         IndexedAssign(target, indexes, value, handler) => `set {target.show_expr()}[{show_exprs(indexes)}] = {value.show_expr()} else {handler.show_block()}`,
+        GridIndex(receiver, row, column) => `{receiver.operand()}[{row.show_expr()}, {column.show_expr()}]`,
         Continue => "continue",
         Projection(receiver, name, args, type_args, _, kwargs) => {
             let written = if (type_args.is_empty()) {
@@ -648,6 +654,7 @@ pub fn show_expr(self: Expr) -> str {
             expr(Unit),
         )).show_expr() == "set a[3, j] = 1 else {}",
     );
+    assert(expr(GridIndex(ident("a"), three, ident("j"))).show_expr() == "a[3, j]");
     assert(expr(ArrayLit([three, three])).show_expr() == "[3, 3]");
     assert(expr(TupleLit([three, ident("x")])).show_expr() == "(3, x)");
     assert(expr(SetLit([three], Unordered)).show_expr() == "#{3}");
@@ -1243,6 +1250,7 @@ pub fn mapped<X: cases>(
             f(value),
             f(handler),
         ),
+        GridIndex(receiver, row, column) => GridIndex(f(receiver), f(row), f(column)),
         Projection(receiver, name, args, type_args, step, _) => Projection(
             f(receiver),
             name,
@@ -1386,6 +1394,7 @@ pub fn subexprs(self: Expr) -> Expr[] {
         Assign(a, b, c) | If(a, b, c) => [a, b, c],
         Match(scrutinee, arms) | Matches(scrutinee, arms) => [scrutinee, ..arms$body],
         IndexedAssign(target, indexes, value, handler) => [target, ..indexes, value, handler],
+        GridIndex(receiver, row, column) => [receiver, row, column],
         IfLet(arm, scrutinee, else_branch) => [scrutinee, arm.body, else_branch],
         LetElse(arm, scrutinee, otherwise) => [scrutinee, arm.body, otherwise.body],
         Slice(receiver, start, end) => [
@@ -1543,6 +1552,7 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
             If(..) => If(kid(0), kid(1), kid(2)),
             Match(_, arms) => Match(kid(0), arms.with_bodies(children, 1)),
             Matches(_, arms) => Matches(kid(0), arms.with_bodies(children, 1)),
+            GridIndex(..) => GridIndex(kid(0), kid(1), kid(2)),
             IndexedAssign(_, indexes, ..) => IndexedAssign(
                 kid(0),
                 indexes.map_with_key(|i, _| kid(i + 1)),

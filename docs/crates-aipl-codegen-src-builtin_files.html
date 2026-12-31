@@ -111,7 +111,22 @@
           </h3>
           <pre class="signature"><code>fn calls(self: Item[]) -&#62; #{Callee}</code></pre>
 
-          <div class="doc"><p>The callees of every call in <code>self</code>.</p></div>
+          <div class="doc"><p>The callees of every call in <code>self</code>, and of the calls a written form is lowered to: a <code>v[row, column]</code> reads with <code>grid_get</code>, and <code>set xs[i] = x else { .. };</code> writes with <code>with_or_self</code>, or with <code>grid_get</code> and <code>grid_try_set</code> when it names a grid's two indexes.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-lowered_callees">
+          <h3>
+            <a class="anchor" href="#item-lowered_callees">lowered_callees</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn lowered_callees(self: Expr&#60;IndexedAssign&#62;) -&#62; Callee[]</code></pre>
+
+          <div class="doc"><p>The callees of the calls <code>self</code> is lowered to.</p></div>
 
 
 
