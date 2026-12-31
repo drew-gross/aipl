@@ -25,7 +25,8 @@
 //!    goes after `cargo fmt` (which can invalidate what it built) and before
 //!    `format_corpus` (which, since the dogfooded `.aipl` sources became
 //!    run-time reads, no longer can).
-//! 1b. If any dogfooded `.aipl` is newer than the checked-in `dogfood.o`,
+//! 1b. If any dogfooded `.aipl` (under `aipl-codegen/src` or `aipl-mono/src`, whose
+//!    builtin sources are embedded in the artifact) is newer than the checked-in `dogfood.o`,
 //!    regenerate and promote the artifact *before* anything runs against it.
 //!    A stale artifact does not fail tidily — the compiler runs on it, so the
 //!    fresh Rust half and the stale AIPL half disagree and misbehave wherever
@@ -372,28 +373,31 @@ fn nextest_build() -> Cmd {
 
 /// Whether any dogfooded `.aipl` is newer than the artifact compiled from it.
 ///
-/// The sources are every `.aipl` under `crates/aipl-codegen/src/`, in its subdirectories too (the
-/// lints are in `lint/`), which is a superset of `DOGFOOD_SOURCE_FILES` — deliberately, so that
-/// adding a file to the list cannot leave this check silently blind to it. A file there that the
-/// list doesn't name costs at most one needless regeneration, on the run that edits it and not
-/// after: generation is deterministic, so an artifact rebuilt from sources that did not really
-/// change comes out byte-identical and the promote leaves nothing in the diff — it costs the
-/// seconds, not the churn.
+/// The sources are every `.aipl` under `crates/aipl-codegen/src/` and `crates/aipl-mono/src/`, in
+/// their subdirectories too (the lints are in `lint/`). The second directory holds the builtin
+/// sources, which `builtin_table.aipl` embeds into the artifact, so an edit there is an edit to
+/// what the artifact was compiled from. Both are a superset of `DOGFOOD_SOURCE_FILES` and of the
+/// embedded files, deliberately, so that adding a file to either cannot leave this check silently
+/// blind to it. A file there that the artifact does not hold costs at most one needless
+/// regeneration, on the run that edits it and not after: generation is deterministic, so an
+/// artifact rebuilt from sources that did not really change comes out byte-identical and the
+/// promote leaves nothing in the diff — it costs the seconds, not the churn.
 ///
 /// Unreadable metadata answers "not behind": a missing artifact is a different
 /// problem, reported by the run itself, and a missing source is the loud panic
 /// `read_dogfood_sources` already raises.
 fn ir_is_behind_sources(repo: &Path) -> bool {
-    let dir = repo.join("crates/aipl-codegen/src");
+    let codegen = repo.join("crates/aipl-codegen/src");
     // The checked-in artifact is the compiled object; the `.clif` it was
     // generated from is a working-tree intermediate that need not exist.
-    let Some(artifact) = std::fs::metadata(dir.join("dogfood.o"))
+    let Some(artifact) = std::fs::metadata(codegen.join("dogfood.o"))
         .and_then(|m| m.modified())
         .ok()
     else {
         return false;
     };
-    any_aipl_newer_than(&dir, artifact)
+    any_aipl_newer_than(&codegen, artifact)
+        || any_aipl_newer_than(&repo.join("crates/aipl-mono/src"), artifact)
 }
 
 /// Whether a `.aipl` file under `dir`, at any depth, was modified after `time`.
@@ -1294,15 +1298,16 @@ mod tests {
         }
     }
 
-    /// A repo with the compiled artifact and one dogfooded source at `relative` under
-    /// `crates/aipl-codegen/src/`, the source modified `offset` seconds after the artifact
+    /// A repo with the compiled artifact (in `crates/aipl-codegen/src/`) and one dogfooded source
+    /// at `relative` under `crates/`, the source modified `offset` seconds after the artifact
     /// (before it, when negative).
     fn repo_with_source(name: &str, relative: &str, offset: i64) -> std::path::PathBuf {
         let repo = std::env::temp_dir().join(format!("handoff-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&repo);
         let src = repo.join("crates/aipl-codegen/src");
-        let source = src.join(relative);
+        let source = repo.join("crates").join(relative);
         std::fs::create_dir_all(source.parent().unwrap()).unwrap();
+        std::fs::create_dir_all(&src).unwrap();
         std::fs::write(src.join("dogfood.o"), b"object").unwrap();
         std::fs::write(&source, b"fn f() {}").unwrap();
         let artifact = std::fs::metadata(src.join("dogfood.o"))
@@ -1326,19 +1331,30 @@ mod tests {
     #[test]
     fn a_source_in_a_subdirectory_newer_than_the_artifact_makes_the_ir_stale() {
         // The lints are under `lint/`, and an edit to one is an edit to the compiler.
-        let behind = repo_with_source("behind-sub", "lint/assert.aipl", 10);
+        let behind = repo_with_source("behind-sub", "aipl-codegen/src/lint/assert.aipl", 10);
         assert!(ir_is_behind_sources(&behind));
-        let top = repo_with_source("behind-top", "walker.aipl", 10);
+        let top = repo_with_source("behind-top", "aipl-codegen/src/walker.aipl", 10);
         assert!(ir_is_behind_sources(&top));
         let _ = std::fs::remove_dir_all(&behind);
         let _ = std::fs::remove_dir_all(&top);
     }
 
     #[test]
-    fn sources_older_than_the_artifact_leave_it_current() {
-        let repo = repo_with_source("current", "lint/assert.aipl", -10);
-        assert!(!ir_is_behind_sources(&repo));
+    fn a_builtin_source_newer_than_the_artifact_makes_the_ir_stale() {
+        // The builtin sources are embedded in the artifact by `builtin_table.aipl`.
+        let repo = repo_with_source("behind-builtin", "aipl-mono/src/builtin_grammar.aipl", 10);
+        assert!(ir_is_behind_sources(&repo));
         let _ = std::fs::remove_dir_all(&repo);
+    }
+
+    #[test]
+    fn sources_older_than_the_artifact_leave_it_current() {
+        let repo = repo_with_source("current", "aipl-codegen/src/lint/assert.aipl", -10);
+        assert!(!ir_is_behind_sources(&repo));
+        let builtin = repo_with_source("current-builtin", "aipl-mono/src/builtin_zip.aipl", -10);
+        assert!(!ir_is_behind_sources(&builtin));
+        let _ = std::fs::remove_dir_all(&repo);
+        let _ = std::fs::remove_dir_all(&builtin);
     }
 
     #[test]
