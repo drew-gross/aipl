@@ -545,6 +545,7 @@ case_tests! {
     cases_lambdas_fn_ref_shadowing = "cases/lambdas/fn_ref_shadowing",
     cases_lambdas_generic_fn_as_value = "cases/lambdas/generic_fn_as_value",
     cases_lambdas_keyword_argument_bare_body = "cases/lambdas/keyword_argument_bare_body",
+    cases_lambdas_lambda_is_an_expression = "cases/lambdas/lambda_is_an_expression",
     cases_lambdas_map_capture = "cases/lambdas/map_capture",
     cases_lambdas_map_empty = "cases/lambdas/map_empty",
     cases_lambdas_map_fresh_variant = "cases/lambdas/map_fresh_variant",

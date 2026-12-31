@@ -1,4 +1,5 @@
 lints:
+  lambda_block_construct reads only call arguments; a lambda is now an expression wherever one goes (`let g = |x: i64| { P { v: x } };`), so a lint run over every `Lambda` node (a new `OfLambda` kind in lint_hit.aipl) would flag those too
   use_field_projection: the advice for `items.map(|item| item.text(`{indent}  `))` prints the lowered template (`items$text(__aipl_concat(__aipl_concat("", `{indent}`), "  "))`), an internal name; it should print the argument as written
   identity_lambda ("lambda only forwards its argument(s) to X -- pass X directly") advises `ops.set_map(|o| o.quoted())` as `ops.set_map(quoted)`, but a function with a keyword parameter cannot be passed as a function value; skip callees that have keyword parameters (builtin_ebnf.aipl carries two `#[allow]`s for it)
   use_field_projection: the advice for `xs.map(|b| b.quoted(with='`'))` is `xs$quoted()`, dropping the keyword argument (`xs$quoted(with='`')` is valid and is what it should say)

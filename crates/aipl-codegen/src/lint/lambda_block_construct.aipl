@@ -7,15 +7,11 @@
 # the body's own `{` follows the parameter list's closing `|`, and `block_value.aipl` decides
 # whether what the braces hold is only the literal.
 #
-# A lambda written as an argument can drop its braces, positional or keyword (`with=|x, y| P { ..
-# }`);
-# one that is a `let`'s value (`let g = |x| { .. };`) cannot, since the parser requires them there,
-# so this lint reads the arguments of a call and nothing else.
+# A lambda written as an argument can drop its braces, positional or keyword
+# (`with=|x, y| P { .. }`). This lint reads the arguments of a call and nothing else, so a lambda
+# elsewhere (a `let`'s value) is not looked at.
 #
 # The hit points at the closing brace, the one line that carries an `#[allow]` whatever the layout.
-#
-# A lambda with no parameters (`|| { .. }`) is not reported: the parser spans it by its body, so the
-# source the lint reads has no `{` in it to find.
 
 import {
     as_case,
@@ -118,7 +114,7 @@ pub fn lambda_block_construct(Call(_, arguments, _, _, kwargs, _)) -> LintHit[] 
         )?.is_empty(),
     );
 
-    // A lambda that is a `let`'s value needs its braces: the parser does.
+    // A lambda that is a `let`'s value is not an argument, so it is not read.
     assert(
         lint_with_messages(
             "fn f() -> P { let g = |x: i64| { P { v: x } }; g(1) }",
@@ -126,14 +122,11 @@ pub fn lambda_block_construct(Call(_, arguments, _, _, kwargs, _)) -> LintHit[] 
         )?.is_empty(),
     );
 
-    // A lambda with no parameters is not seen: its span starts at its body, so the `{` before it
-    // is outside the text the lint reads.
-    assert(
-        lint_with_messages(
-            "fn f() -> P { g(|| { P { v: 1 } }) }",
-            OfCall(lambda_block_construct),
-        )?.is_empty(),
-    );
+    // A lambda with no parameters is reported like any other.
+    assert(lint_with_messages(
+        "fn f() -> P { g(|| { P { v: 1 } }) }",
+        OfCall(lambda_block_construct),
+    )? == [MESSAGE]);
 
     // A block that is not a lambda's: a function's body, and a match arm's.
     assert(

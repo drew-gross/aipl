@@ -1,0 +1,35 @@
+# A lambda is an expression wherever an expression goes, and its body is a block or any expression:
+# `|x| x + 1` as a `let`'s value, as what a function returns, as an array element.
+
+import { equal as ==, wrapping_add as + } from builtins;
+
+fn doubled(n: i64) -> i64 {
+    let twice = |x: i64| x + x;
+    twice(n)
+}.test({
+    assert(doubled(4) == 8);
+})
+
+fn adder(n: i64) -> (i64) -> i64 { |x| x + n }.test({
+    let add_three = adder(3);
+    assert(add_three(4) == 7);
+})
+
+fn chosen(up: bool, n: i64) -> i64 {
+    let step = if (up) { |x: i64| x + 1 } else { |x: i64| { x + 2 } };
+    step(n)
+}.test({
+    assert(chosen(true, 10) == 11);
+    assert(chosen(false, 10) == 12);
+})
+
+fn early(n: i64) -> (i64) -> i64 {
+    if (n == 0) { return |x| x; };
+    |x| x + n
+}.test({
+    // A call's result cannot be called in place, so each is bound first.
+    let keep = early(0);
+    let add_two = early(2);
+    assert(keep(7) == 7);
+    assert(add_two(7) == 9);
+})

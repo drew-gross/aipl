@@ -1258,6 +1258,10 @@ fn expressions() -> Production<AiplTok, Ast>[] {
         Lit("!"),
     ]);
 
+    // A lambda's body is a block or any expression, and the expression runs as far right as it
+    // can: `|x| x + 1 == y` is one lambda. A block cannot be mistaken for an expression, since no
+    // expression starts with `{`.
+    let lambda_body: Rule<AiplTok> = OneOf([Named("block"), Named("expr")]);
     let atom: Rule<AiplTok> = OneOf([
         Then([
             Lit("if"),
@@ -1369,10 +1373,10 @@ fn expressions() -> Production<AiplTok, Ast>[] {
         Then([
             Maybe(Named("captures")),
             Many(Named("lambda_param"), sep=Lit(","), trailing_sep=false, nested_in=PIPES),
-            Named("block"),
+            lambda_body,
         ]),
         // A closure with no parameters: `|| { .. }`. The `||` is one token.
-        Then([Maybe(Named("captures")), Lit("||"), Named("block")]),
+        Then([Maybe(Named("captures")), Lit("||"), lambda_body]),
     ]);
 
     // `else` takes a block or another `if` — never an arbitrary expression, so
@@ -1412,11 +1416,7 @@ fn expressions() -> Production<AiplTok, Ast>[] {
 
     // What an operation is bound to is a function's name, which lowers to a plain
     // binding, or a closure: the lambda forms an argument can be.
-    let shim_binding: Rule<AiplTok> = Then([
-        Term(Name),
-        Lit("="),
-        OneOf([Named("expr"), Named("lambda")]),
-    ]);
+    let shim_binding: Rule<AiplTok> = Then([Term(Name), Lit("="), Named("expr")]);
     let args: Rule<AiplTok> = Many(Named("arg"), sep=Lit(","));
 
     // The spread and the keyword argument lead with tokens no expression can, so
@@ -1428,9 +1428,7 @@ fn expressions() -> Production<AiplTok, Ast>[] {
         // otherwise supplied as a bare `T`. Tried before the plain keyword
         // argument, whose `=` would not match the `?`.
         Then([Term(Name), Lit("?"), Lit("="), Named("expr")]),
-        // The value is a lambda as a positional argument's is: `with=|x, y| x + y`.
-        Then([Term(Name), Lit("="), OneOf([Named("lambda"), Named("expr")])]),
-        Named("lambda"),
+        Then([Term(Name), Lit("="), Named("expr")]),
         Named("op_value"),
         Named("expr"),
     ]);
@@ -1462,17 +1460,6 @@ fn expressions() -> Production<AiplTok, Ast>[] {
         Lit("mut"),
         Term(Name),
         Maybe(Then([Lit("="), Named("expr")])),
-    ]);
-    let lambda: Rule<AiplTok> = Then([
-        Maybe(Named("captures")),
-        OneOf([
-            Then([
-                Many(Named("lambda_param"), sep=Lit(","), trailing_sep=false, nested_in=PIPES),
-                Named("expr"),
-            ]),
-            Then([Lit("||"), Named("block")]),
-            Then([Lit("||"), Named("expr")]),
-        ]),
     ]);
 
     // `Point { x, y }`, `Wrap(inner)` and `(a, b)` destructure the argument in place
@@ -1518,7 +1505,6 @@ fn expressions() -> Production<AiplTok, Ast>[] {
         p("args", args, TryMk(lower_args)),
         p("arg", arg, TryMk(lower_arg)),
         p("op_value", op_value, Mk(lower_op_value)),
-        p("lambda", lambda, TryMk(lower_lambda)),
         p("captures", captures, TryMk(lower_captures)),
         p("capture", capture, TryMk(lower_capture)),
         p("lambda_param", lambda_param, TryMk(lower_lambda_param)),
@@ -2356,27 +2342,9 @@ fn lower_op_value(src: str, node: Parts, kids: Ast[]) -> Ast {
     AExpr(Lambda(params, body).at(tsp))
 }
 
-# `lambda` — `|a, b| body`, or the no-parameter `|| body`. The `||` is one
-# token, so its presence is what says the parameter list is empty.
-fn lower_lambda(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
-    // The *first* token, not the run of them: `|x|` matches two `|` tokens, and
-    // their texts run together are indistinguishable from the one `||` token
-    // the no-parameter form is.
-    match (node.own_texts(src)) {
-        ["||", ..] => {
-            let (captures, rest) = split_captures(kids);
-            let body = rest.kid_expr(0)?;
-            let span = body.span;
-            let no_params: LambdaParam[] = [];
-            ok(AExpr(Lambda(no_params, body, captures=captures).at(span)))
-        },
-        _ => ok(AExpr(lambda_of(kids, node.tok_span())?)),
-    }
-}
-
-# `|a, b| body` — the parameters are every child but the last, which is the
-# body. Shared with the value-position lambda in `atom`, which is the same shape
-# with a block for a body.
+# `|a, b| body`, or the no-parameter `|| body` — the parameters are every child but the last,
+# which is the body, a block or an expression. The `||` is one token, so its presence is what says
+# the parameter list is empty.
 fn lambda_of(written: Ast[], span: Span) -> Expr!ParseError {
     let (captures, kids) = split_captures(written);
     let last = kids.len() - 1;
@@ -5587,7 +5555,7 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
     assert(
         expr_dump(
             "shim clock { now_nanos = || 5, monotonic_now = f } { h() }",
-        ) == "let $shimfn$now_nanos$28 = || 5; shim clock { now_nanos = $shimfn$now_nanos$28, monotonic_now = f } { h() }",
+        ) == "let $shimfn$now_nanos$25 = || 5; shim clock { now_nanos = $shimfn$now_nanos$25, monotonic_now = f } { h() }",
     );
     assert(expr_dump("shim prints { print = 1 } { g() }").starts_with(
         `error: "print" is bound to a function's name or to a closure`,

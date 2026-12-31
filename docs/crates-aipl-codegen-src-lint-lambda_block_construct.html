@@ -14,7 +14,7 @@
 
       <h1><code>crates/aipl-codegen/src/lint/lambda_block_construct.aipl</code></h1>
 
-      <div class="module-doc"><p>The <code>lambda_block_construct</code> lint: <code>|x| { P { .. } }</code> — a lambda whose block holds nothing but a struct literal. A lambda's body is any expression and a struct literal is one, so <code>|x| P { .. }</code> is the same lambda without a level of nesting. (A function's body shorthand is a different thing: it drops the type name, which a lambda has no declared return type to supply.)</p><p>A block is transparent in the tree, so which spelling was written is recovered from the source: the body's own <code>{</code> follows the parameter list's closing <code>|</code>, and <code>block_value.aipl</code> decides whether what the braces hold is only the literal.</p><p>A lambda written as an argument can drop its braces, positional or keyword (<code>with=|x, y| P { .. }</code>); one that is a <code>let</code>'s value (<code>let g = |x| { .. };</code>) cannot, since the parser requires them there, so this lint reads the arguments of a call and nothing else.</p><p>The hit points at the closing brace, the one line that carries an <code>#[allow]</code> whatever the layout.</p><p>A lambda with no parameters (<code>|| { .. }</code>) is not reported: the parser spans it by its body, so the source the lint reads has no <code>{</code> in it to find.</p></div>
+      <div class="module-doc"><p>The <code>lambda_block_construct</code> lint: <code>|x| { P { .. } }</code> — a lambda whose block holds nothing but a struct literal. A lambda's body is any expression and a struct literal is one, so <code>|x| P { .. }</code> is the same lambda without a level of nesting. (A function's body shorthand is a different thing: it drops the type name, which a lambda has no declared return type to supply.)</p><p>A block is transparent in the tree, so which spelling was written is recovered from the source: the body's own <code>{</code> follows the parameter list's closing <code>|</code>, and <code>block_value.aipl</code> decides whether what the braces hold is only the literal.</p><p>A lambda written as an argument can drop its braces, positional or keyword (<code>with=|x, y| P { .. }</code>). This lint reads the arguments of a call and nothing else, so a lambda elsewhere (a <code>let</code>'s value) is not looked at.</p><p>The hit points at the closing brace, the one line that carries an <code>#[allow]</code> whatever the layout.</p></div>
 
 
 
@@ -27,7 +27,7 @@
             <a class="anchor" href="#item-lambda_block_construct">lambda_block_construct</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn lambda_block_construct(__cpat$1861: Call) -&#62; LintHit[]</code></pre>
+          <pre class="signature"><code>pub fn lambda_block_construct(__cpat$1663: Call) -&#62; LintHit[]</code></pre>
 
           <div class="doc"><p>The hits for the lambdas among the arguments of the call <code>self</code>, keyword ones included, that hold a struct literal in a block of their own.</p></div>
 
