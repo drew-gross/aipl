@@ -1,0 +1,63 @@
+# A join of parts that begins with the variable it is assigned to, with nothing between the parts,
+# appends the rest to that variable where it can, instead of copying all of the variable into a
+# new value each time: `set s = [s, a, b].join();` is `set s.extend([a, b].join());`.
+#
+# `counted` is the shape, a string that grows by a few parts a step. Its bytes allocated grow
+# with the count and not with its square: twice the count costs about twice the bytes, where a
+# copy of the whole string each step would cost about four times.
+#
+# The others are the joins it must leave alone, each of which still means what it says: a part
+# that reads the variable, a separator, an array of arrays, and a part that leaves the function
+# before anything is appended.
+
+import { equal as ==, less_than as <, measure, to_str, wrapping_mul as * } from builtins;
+import { is_empty, join } from lists;
+
+fn counted(count: u64) -> str {
+    mut s = "";
+    for (let i : 0..count) {
+        set s = [s, i.to_str(), ","].join();
+    }
+    s
+}.test({
+    assert(counted(0) == "");
+    assert(counted(4) == "0,1,2,3,");
+}).benchmark({
+    let small = measure("a hundred", 100, counted);
+    let large = measure("two hundred", 200, counted);
+    assert(large.bytes_allocated < small.bytes_allocated * 3);
+})
+
+fn doubled(text: str) -> str {
+    mut s = text;
+    set s = [s, s].join();
+    s
+}.test({
+    assert(doubled("ab") == "abab");
+})
+
+fn separated(text: str) -> str {
+    mut s = text;
+    set s = [s, "b"].join(sep="-");
+    s
+}.test({
+    assert(separated("a") == "a-b");
+})
+
+fn concatenated(first: i64[], second: i64[]) -> i64[] {
+    mut out = first;
+    set out = [out, second].join();
+    out
+}.test({
+    assert(concatenated([1, 2], [3]) == [1, 2, 3]);
+    assert(concatenated([], []).is_empty());
+})
+
+fn guarded(a: str?, b: str?) -> str? {
+    mut s = "x";
+    set s = [s, a?, b?].join();
+    some(s)
+}.test({
+    assert(guarded(some("a"), some("b"))? == "xab");
+    assert(guarded(some("a"), none) == none);
+})
