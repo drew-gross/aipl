@@ -490,6 +490,21 @@
 
 
 
+        <section class="item" id="item-MissingBefore">
+          <h3>
+            <a class="anchor" href="#item-MissingBefore">MissingBefore</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct MissingBefore</code></pre>
+
+          <div class="doc"><p>A better word for a miss with a likely cause: <code>f(x) print(y)</code> is missing a <code>;</code>, not &quot;expected <code>;</code>, <code>}</code>, or an operator, found <code>print</code>&quot;. When a parse fails expecting <code>expected</code> (a label as the error lists it, <code>`;`</code>) at a token that can begin one of the productions named in <code>begins</code>, the error is <code>say</code> of that token's text. Name productions that cannot match nothing: one that can begins with every token.</p></div>
+
+
+
+        </section>
+
+
+
         <section class="item" id="item-Grammar">
           <h3>
             <a class="anchor" href="#item-Grammar">Grammar</a>
@@ -511,6 +526,12 @@
             <li><code>groups: ListStyle[] = []</code>
 
               <div class="doc"><p>The same idea for bracket pairs: <code>link</code> collects every bracketed <code>ListStyle</code> into it, in the order the rules mention them, and stamps the rule with the entry's index. A <code>Group</code> node then carries that index rather than a style, which keeps the CST as free of layout as it is of production names. It is empty on an unlinked grammar and written only by <code>link</code>, so no grammar file ever spells it out.</p></div>
+
+            </li>
+
+            <li><code>missing: MissingBefore[] = []</code>
+
+              <div class="doc"><p>Better words for the misses that have a likely cause, tried in order.</p></div>
 
             </li>
 
@@ -601,7 +622,7 @@
             <a class="anchor" href="#item-show_style">show_style</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn show_style(__spat$27828: ListStyle) -&#62; str</code></pre>
+          <pre class="signature"><code>pub fn show_style(__spat$28497: ListStyle) -&#62; str</code></pre>
 
           <div class="doc"><p>A <code>ListStyle</code> as the literal that builds it, defaults left out — <code>ListStyle {}</code> for the default style.</p></div>
 

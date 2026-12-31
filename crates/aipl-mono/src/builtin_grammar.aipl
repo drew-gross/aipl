@@ -43,7 +43,18 @@ import {
     wrapping_add_assign as +=,
 } from builtins;
 import { Parts } from "./builtin_cst.aipl";
-import { extend, find_index, is_empty, join, len, map, push, try_map } from lists;
+import {
+    contains,
+    extend,
+    find_if,
+    find_index,
+    is_empty,
+    join,
+    len,
+    map,
+    push,
+    try_map,
+} from lists;
 
 # Why a parse failed: a message, and the span of the offending source (absolute
 # into the parsed string — slice it to show the offender, or hand it to
@@ -402,6 +413,13 @@ pub struct Production<K: variant, A: any> {
     layout: Layout = Inline,
 }
 
+# A better word for a miss with a likely cause: `f(x) print(y)` is missing a `;`, not "expected `;`,
+# `}`, or an operator, found `print`". When a parse fails expecting `expected` (a label as the error
+# lists it, `` `;` ``) at a token that can begin one of the productions named in `begins`, the error
+# is `say` of that token's text. Name productions that cannot match nothing: one that can begins
+# with every token.
+pub struct MissingBefore { expected: str, begins: str[], say: (str) -> str }
+
 # A whole language.
 pub struct Grammar<K: variant, A: any> {
     # Its productions, in order. Position is identity — a `NamedIdx` and a `Tree` both name a
@@ -414,6 +432,8 @@ pub struct Grammar<K: variant, A: any> {
     # production names. It is empty on an unlinked grammar and written only by `link`, so no grammar
     # file ever spells it out.
     groups: ListStyle[] = [],
+    # Better words for the misses that have a likely cause, tried in order.
+    missing: MissingBefore[] = [],
 }
 
 # A rule with no `Named` reference left in it, at any depth: what `link` returns. It is a
@@ -810,7 +830,15 @@ pub fn link<K: variant, A: any>(g: Grammar<K, A>) -> LinkedGrammar<K, A>!ParseEr
         set prods.push(Production { ..p, rule: link_rule(rule, names, groups.len())? });
         set groups.extend(group_styles(rule));
     }
-    ok(Grammar { prods, groups })
+    for (let MissingBefore { expected, begins } : g.missing) {
+        if (let some(unknown) = begins.find_if(|n| !names.contains(n))) {
+            return err(ParseError {
+                message: `the hint for a missing {expected} names "{unknown}", which is no rule`,
+                span: 0..0,
+            });
+        };
+    }
+    ok(Grammar { prods, groups, missing: g.missing })
 }.test({
     // The rule of production `i` of `g`, shown, for the assertions above — neither a
     // grammar value nor a rule can be compared with `==` (both may hold function

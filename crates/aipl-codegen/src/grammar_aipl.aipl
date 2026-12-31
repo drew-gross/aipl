@@ -127,6 +127,7 @@ import {
     Literal as Lit,
     Many,
     Maybe,
+    MissingBefore,
     Mk,
     Msg,
     Named,
@@ -482,6 +483,12 @@ import { has } from sets;
 # (a linked `NamedIdx` and a `Tree` both name a production by its index).
 pub fn aipl_grammar() -> Grammar<AiplTok, Ast> {
     prods: [..items(), ..types(), ..statements(), ..expressions(), ..patterns()],
+    // A token that begins a statement, straight after an expression with no `;`, is nearly always
+    // an `if` or `match` used for its effect, whose closing `}` reads as the end of a statement in
+    // every language with a block form.
+    missing: [
+        MissingBefore { expected: "`;`", begins: ["kw_stmt", "expr"], say: missing_semicolon },
+    ],
 }
 
 // ---------- items ----------
@@ -980,49 +987,14 @@ fn statements() -> Production<AiplTok, Ast>[] {
         Then([Named("expr"), Named("block_tail")]),
     ]));
 
-    //
-    // The second alternative of `semicolon` is the one failure this position has
-    // a better word for than "expected `;`, `}`, or an operator": a token that
-    // opens a new statement, straight after an expression. The expression is
-    // nearly always an `if` or `match` used for its effect, whose closing `}`
-    // reads as the end of a statement in every language with a block form.
-    let semicolon: Rule<AiplTok> = OneOf([
-        Lit(";"),
-        Then([Named("statement_start"), Refuse(Fn(missing_semicolon))]),
-    ]);
-    let block_tail: Rule<AiplTok> = Maybe(Then([semicolon, Named("block_body")]));
-
-    // Only a token that can *only* begin a statement. `(`, `[`, `-`, `!` and `|`
-    // also continue the expression before them (a call, an index, a binary
-    // minus), so they stay the expression's and are not diagnosed here.
-    let statement_start: Rule<AiplTok> = OneOf([
-        Term(Name),
-        Term(FloatTok),
-        Term(IntLit),
-        Term(StrLit),
-        Term(CharTok),
-        Lit("let"),
-        Lit("mut"),
-        Lit("set"),
-        Lit("for"),
-        Lit("while"),
-        Lit("return"),
-        Lit("continue"),
-        Lit("if"),
-        Lit("match"),
-        Lit("matches"),
-        Lit("shim"),
-        Lit("true"),
-        Lit("false"),
-        Lit("none"),
-    ]);
+    let block_tail: Rule<AiplTok> = Maybe(Then([Lit(";"), Named("block_body")]));
 
     // A loop body admits no trailing expression: its value could never be
     // observed, so every expression in it must be an `expr;` statement.
     let loop_body: Rule<AiplTok> = one(Named("loop_inner"), nested_in=BRACES);
     let loop_inner: Rule<AiplTok> = Maybe(OneOf([
         Then([Named("kw_stmt"), Named("loop_inner")]),
-        Then([Named("expr"), Expect(semicolon), Named("loop_inner")]),
+        Then([Named("expr"), Expect(Lit(";")), Named("loop_inner")]),
     ]));
 
     // Keyword-led statements, so their first tokens stay disjoint from `expr`'s
@@ -1199,11 +1171,6 @@ fn statements() -> Production<AiplTok, Ast>[] {
         p("block", block, TryMk(lower_block)),
         p("block_body", block_body, TryMk(lower_block_body)),
         p("block_tail", block_tail, TryMk(lower_block_tail)),
-        // Labelled "`;`" so a token that is no statement's start leaves the
-        // "expected" list as it was: `semicolon` already expects exactly that, and
-        // the label dedups against it. The node is never built; its only use is
-        // to be followed by the refusal.
-        pl("statement_start", statement_start, "`;`", Kid),
         // `loop_body` passes its `loop_inner` through, and is deliberately
         // *not* repaired the way `block` is. A loop body's value is discarded,
         // so no diagnostic ever points at the synthetic `0` an empty one
@@ -6845,11 +6812,12 @@ pub fn aipl_parse_surface_file(src: str) -> ParsedFile!ParseFailure {
     assert(messages("fn f() { let x = 1; x }").is_empty());
 
     // Each statement's `;` is committed to, so a missing one is reported where it
-    // is and the parse reads on — which is why the second slip is found at all.
-    let semi = "expected `;`";
+    // is and the parse reads on — which is why the second slip is found at all. A
+    // token that begins a statement says what is missing before it; any other keeps
+    // the plain "expected".
     assert(messages("fn f() { let x = 1 let y = 2 y }") == [
-        `{semi}, found \`let\``,
-        `{semi}, found \`y\``,
+        missing_semicolon("let"),
+        missing_semicolon("y"),
     ]);
 
     // Across items, and across statement kinds: a missing `from`, then the `;`
@@ -6857,10 +6825,10 @@ pub fn aipl_parse_surface_file(src: str) -> ParsedFile!ParseFailure {
     let src = "import { a } builtins\nlet X: i64 = 1\nfn f() { set x++ return 1 }";
     assert(messages(src) == [
         "expected `from`, found `builtins`",
-        "expected `;`, found `let`",
-        `{semi}, found \`fn\``,
-        "expected `;`, found `return`",
-        `{semi}, found \`\}\``,
+        missing_semicolon("let"),
+        "expected `;`, found `fn`",
+        missing_semicolon("return"),
+        "expected `;`, found `}`",
     ]);
 
     // Where they are is part of the answer: each error points at the token found.
@@ -6870,23 +6838,20 @@ pub fn aipl_parse_surface_file(src: str) -> ParsedFile!ParseFailure {
     };
     assert(spans == [19..22]);
 
-    // A `Refuse` is not recovered from: the statement-start check has a better word
-    // for a missing `;` inside a loop than "expected", and ends the parse with it.
-    let loop_slip = "missing `;` before `h`: every statement ends with one, even an `if` or `match` whose value is unused";
-    assert(messages("fn f() { while (c) { g() h(); } }") == [loop_slip]);
-
-    // But it comes last, and what was met before it is not lost: the slip in the
-    // first statement is reported, then the refusal that stopped the parse.
+    // Inside a loop body too, and the slip in the first statement is still reported.
+    assert(messages("fn f() { while (c) { g() h(); } }") == [missing_semicolon("h")]);
     assert(messages("fn f() { let x = 1 let y = 2; while (c) { g() h(); } }") == [
-        `{semi}, found \`let\``,
-        loop_slip,
+        missing_semicolon("let"),
+        missing_semicolon("h"),
     ]);
 
-    // The same for a parse that simply cannot go on. The brace never closes, so
-    // the function is given up on whole — and the slip inside it is still reported,
-    // ahead of the failure.
+    // After a block statement used for its effect, the usual cause.
+    assert(messages("fn f() { if (c) { 1 } print(x) }") == [missing_semicolon("print")]);
+
+    // A parse that simply cannot go on. The brace never closes, so the function is
+    // given up on whole — and the slip inside it is still reported, ahead of the failure.
     assert(messages("fn f() { let x = 1 let y = 2;") == [
-        `{semi}, found \`let\``,
+        missing_semicolon("let"),
         "expected `}`, a statement, or an expression, found end of input (`{` at line 1 is never closed)",
     ]);
 })

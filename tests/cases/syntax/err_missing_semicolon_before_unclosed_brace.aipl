@@ -5,7 +5,7 @@ fn main() {
     let a = 1
     let b = 2;
 --- check --compile ---
-error: expected `;`, found `let`
+error: missing `;` before `let`: every statement ends with one, even an `if` or `match` whose value is unused
  --> ./tests/cases/syntax/err_missing_semicolon_before_unclosed_brace.aipl:6:5
   |
 6 |     let b = 2;

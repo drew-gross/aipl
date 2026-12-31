@@ -100,6 +100,7 @@ import {
     Literal,
     Many,
     Maybe,
+    MissingBefore,
     Mk,
     Msg,
     Named,
@@ -256,6 +257,8 @@ struct Parser<K: variant, A: any> {
     # first token — what makes pruning invisible to error messages. See
     # `label_sets`.
     labels: #{str}[],
+    # The grammar's better words for a miss with a likely cause, which `error_at` tries.
+    missing: MissingBefore[],
 }
 
 # `far` updated with "`label` was expected at `pos`". Deeper wins outright;
@@ -1205,6 +1208,9 @@ fn error_at<K: variant, A: any>(
     let span = p.toks[pos]$text$span.value_or(p.end..p.end);
     let hint = unclosed_hint(src, unclosed);
     if (expected.is_empty()) { return ParseError { message: `unexpected {found}{hint}`, span }; };
+    if (let some(message) = missing_before(p, pos, expected)) {
+        return ParseError { message, span };
+    };
 
     // Sorted, not in the order the alternatives happened to be tried. The order
     // a PEG reaches its alternatives in is an artefact of how the grammar was
@@ -1221,6 +1227,37 @@ fn error_at<K: variant, A: any>(
     // separators write directly.
     let alternatives = expected.sort().join(sep=", ", final_sep=", or ", only_sep=" or ");
     ParseError { message: `expected {alternatives}, found {found}{hint}`, span }
+}
+
+# What the grammar says of a miss at token `pos` that expected `expected`, when one of its
+# `MissingBefore` hints fits: the hint's label is among what was expected, and the token found can
+# begin one of its productions. The first that fits answers. A grammar analysed beforehand has its
+# FIRST sets in `p`; one that was only linked has them worked out here, on the error path, which
+# is the only one that pays.
+fn missing_before<K: variant, A: any>(p: Parser<K, A>, pos: u64, expected: str[]) -> str? {
+    let Token { kind, text } = p.toks[pos]?;
+    let candidates = p.missing.filter(|hint| expected.contains(hint.expected));
+    if (candidates.is_empty()) { return none; };
+    let firsts = if (p.firsts.is_empty()) {
+        match (first_sets(Grammar { prods: p.prods })) {
+            ok(sets) => sets,
+            err(..) => [],
+        }
+    } else {
+        p.firsts
+    };
+    for (let MissingBefore { begins, say } : candidates) {
+        let begun = begins
+            .map(|name| {
+                let some(i) = p.prods.find_index(|production| production.name == name) else {
+                    return false;
+                };
+                firsts[i]$can_start(kind.case_of(), text.text).value_or(false)
+            })
+            .any();
+        if (begun) { return some(say(text.text)); };
+    }
+    none
 }
 
 # The parenthetical naming the bracket that was never closed, or the empty string
@@ -1375,6 +1412,7 @@ pub fn parse_prepared_recovering<K: variant, A: any>(
         end: src.len(),
         firsts,
         labels,
+        missing: grammar.missing,
     };
     match (match_prod(p, i, 0, Far { pos: 0, expected: [] })) {
         ok(step) => finished(p, src, step),
@@ -1622,6 +1660,16 @@ pub fn parse<K: variant, A: any>(
     // A message function for the `Refuse(Fn(..))` assertions: the matched text,
     // quoted back.
     fn as_word(matched: str) -> str { `write {matched} as a word` }
+
+    // A hint's wording, and what linking a grammar says of it.
+    fn semicolon_is_missing(next: str) -> str { `a \`;\` is missing before \`{next}\`` }
+
+    fn link_message(g: Grammar<Tok, Node>) -> str {
+        match (link(g)) {
+            ok(..) => "linked",
+            err(e) => e.message,
+        }
+    }
 
     fn msg_of_prepared(src: str, g: Grammar<Tok, Node>, start: str) -> str {
         shown_prepared(src, g, start).failure_message()
@@ -2156,6 +2204,43 @@ pub fn parse<K: variant, A: any>(
         "expected `;`, found `c`",
     ]);
     assert(errors_of("a; b c d", g_e, "stmts").len() == 3);
+
+    // ---- MissingBefore: a better word for a miss with a likely cause ----
+    //
+    // The token after the missing `;` begins a statement, so the error says what is missing
+    // before it. The parse recovers exactly as it does without the hint: same tree, every
+    // mistake found.
+    let g_m = Grammar {
+        prods: [one("stmts", e_stmts), one("stmt", e_stmt)],
+        missing: [MissingBefore { expected: "`;`", begins: ["stmt"], say: semicolon_is_missing }],
+    };
+    assert(errors_of("a b;", g_m, "stmts") == ["a `;` is missing before `b`"]);
+    assert(tree_of("a b;", g_m, "stmts") == "(stmts (stmt a <missing `;`>) (stmt b ;))");
+    assert(errors_of("a b c;", g_m, "stmts") == [
+        "a `;` is missing before `b`",
+        "a `;` is missing before `c`",
+    ]);
+
+    // A token that cannot begin a statement keeps the plain message, and so does a miss of
+    // something else.
+    assert(errors_of("a 1;", g_m, "stmts").first()? == "expected `;`, found `1`");
+    let e_pair: Rule<Tok> = Then([Term(Word), Expect(Literal(","))]);
+    let g_other = Grammar {
+        prods: [one("stmts", Many(Named("pair"))), one("pair", e_pair)],
+        missing: [MissingBefore { expected: "`;`", begins: ["pair"], say: semicolon_is_missing }],
+    };
+    assert(errors_of("a b,", g_other, "stmts") == ["expected `,`, found `b`"]);
+
+    // An analysed grammar has its FIRST sets already, and says the same.
+    assert(errors_of_prepared("a b c;", g_m, "stmts") == errors_of("a b c;", g_m, "stmts"));
+    assert(errors_of_prepared("a 1;", g_m, "stmts").first()? == "expected `;`, found `1`");
+
+    // A hint naming a rule the grammar lacks is the grammar's mistake, found when it is linked.
+    let g_lost = Grammar {
+        prods: [one("stmts", e_stmts), one("stmt", e_stmt)],
+        missing: [MissingBefore { expected: "`;`", begins: ["nope"], say: semicolon_is_missing }],
+    };
+    assert(link_message(g_lost) == """the hint for a missing `;` names "nope", which is no rule""");
 
     // The error points at the token that was found; at the end of the input, at
     // the end.

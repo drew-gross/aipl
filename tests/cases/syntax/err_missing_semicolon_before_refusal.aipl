@@ -12,7 +12,7 @@ fn f() {}
 
 fn g() {}
 --- check --compile ---
-error: expected `;`, found `while`
+error: missing `;` before `while`: every statement ends with one, even an `if` or `match` whose value is unused
  --> ./tests/cases/syntax/err_missing_semicolon_before_refusal.aipl:6:5
   |
 6 |     while (true) {

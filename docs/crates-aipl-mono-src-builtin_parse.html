@@ -336,7 +336,7 @@
             <a class="anchor" href="#item-refused">refused</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn refused(error: ParseError, __spat$7382: Far) -&#62; Abort</code></pre>
+          <pre class="signature"><code>fn refused(error: ParseError, __spat$7401: Far) -&#62; Abort</code></pre>
 
           <div class="doc"><p>The <code>Abort</code> for a refusal: an error in the input, with what <code>far</code> had recorded.</p></div>
 
@@ -440,6 +440,12 @@
             <li><code>labels: #{str}[]</code>
 
               <div class="doc"><p>The expectation labels each production would record on failing at its own first token — what makes pruning invisible to error messages. See <code>label_sets</code>.</p></div>
+
+            </li>
+
+            <li><code>missing: MissingBefore[]</code>
+
+              <div class="doc"><p>The grammar's better words for a miss with a likely cause, which <code>error_at</code> tries.</p></div>
 
             </li>
 
@@ -1464,9 +1470,28 @@
             <a class="anchor" href="#item-error_at">error_at</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn error_at&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, src: str, __spat$50183: Far) -&#62; ParseError</code></pre>
+          <pre class="signature"><code>fn error_at&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, src: str, __spat$50321: Far) -&#62; ParseError</code></pre>
 
           <div class="doc"><p>The error a furthest failure describes: what was expected there, and what was found instead. The span is the offending token's (or the empty span at the end of the source), which is what <code>caret_block.aipl</code> renders the underline from.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-missing_before">
+          <h3>
+            <a class="anchor" href="#item-missing_before">missing_before</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn missing_before&#60;K: variant, A: any&#62;(
+    p: Parser&#60;K, A&#62;,
+    pos: u64,
+    expected: str[],
+) -&#62; str?</code></pre>
+
+          <div class="doc"><p>What the grammar says of a miss at token <code>pos</code> that expected <code>expected</code>, when one of its <code>MissingBefore</code> hints fits: the hint's label is among what was expected, and the token found can begin one of its productions. The first that fits answers. A grammar analysed beforehand has its FIRST sets in <code>p</code>; one that was only linked has them worked out here, on the error path, which is the only one that pays.</p></div>
 
 
 
@@ -1494,7 +1519,7 @@
             <a class="anchor" href="#item-finished">finished</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn finished&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, src: str, __spat$58723: Step) -&#62; Recovered!ParseError</code></pre>
+          <pre class="signature"><code>fn finished&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, src: str, __spat$60341: Step) -&#62; Recovered!ParseError</code></pre>
 
           <div class="doc"><p>What a parse that ran to a result made of it: the tree and its errors, or the failure that ended it with the <code>Expect</code>s met on the way.</p></div>
 
@@ -1509,7 +1534,7 @@
             <a class="anchor" href="#item-stopped">stopped</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn stopped&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, src: str, __spat$60026: Abort) -&#62; Recovered!ParseError</code></pre>
+          <pre class="signature"><code>fn stopped&#60;K: variant, A: any&#62;(p: Parser&#60;K, A&#62;, src: str, __spat$61644: Abort) -&#62; Recovered!ParseError</code></pre>
 
           <div class="doc"><p>A parse that a <code>Refuse</code> ended: the input's error, after the <code>Expect</code>s met before it. Anything else that aborts is the grammar's fault, and the call's.</p></div>
 
@@ -1609,7 +1634,7 @@
             <a class="anchor" href="#item-lower_children">lower_children</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lower_children&#60;K: variant, A: any&#62;(src: str, __spat$65661: Parts, prods: Production&#60;K, A&#62;[]) -&#62; A[]!ParseError</code></pre>
+          <pre class="signature"><code>fn lower_children&#60;K: variant, A: any&#62;(src: str, __spat$67279: Parts, prods: Production&#60;K, A&#62;[]) -&#62; A[]!ParseError</code></pre>
 
           <div class="doc"><p>The children in <code>parts</code> lowered, in order. <code>parts</code> is the one walk of a node's direct kids (<code>Cst.parts</code>), which splices groups away, so a production that wraps a bracket pair hands its <code>build</code> the same children it would without one — and walking once is what stops each <code>build</code> from rebuilding the same list.</p></div>
 
