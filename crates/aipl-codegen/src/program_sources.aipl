@@ -20,7 +20,7 @@ import {
 import { FunctionUse } from "./expand_keywords.aipl";
 import { Const, LoweredFn, Refinement, Struct, Variant } from "./item.aipl";
 import { LoadedFile, global_name } from "./load_files.aipl";
-import { Target, global_text } from "./rewrite.aipl";
+import { global_text } from "./rewrite.aipl";
 import {
     collect_arms,
     collect_some,
@@ -33,8 +33,6 @@ import {
     map,
     push,
     starts_with,
-    to_dict,
-    zip,
 } from lists;
 import { has, to_set } from sets;
 
@@ -163,11 +161,6 @@ fn type_var_names(self: LoadedFile) -> #{str} {
         .to_set()
 }
 
-# What each name the file can use stands for.
-fn view_targets(self: LoadedFile) -> #{str: Target} {
-    self.view$name.zip(self.view$target).to_dict()
-}
-
 # Whether `self` begins like a name, `_` included.
 fn begins_a_name(self: str, with_underscore: bool) -> bool {
     let some(first) = self[0] else { return false; };
@@ -181,12 +174,11 @@ fn begins_a_name(self: str, with_underscore: bool) -> bool {
 # use means depends on the function it sits in, and a wrong answer is worse than none.
 fn type_sites(self: LoadedFile) -> NamedSite[] {
     let parameters = self.type_var_names();
-    let view = self.view_targets();
     self.type_uses
         .map(|span| {
             let name = self.text_at(span);
             if (!name.begins_a_name(true) || parameters.has(name)) { return none; };
-            let some(target) = view.get(name) else { return none; };
+            let some(target) = self.view.get(name) else { return none; };
             some(NamedSite { span, target: target.global_text() })
         })
         .collect_some()
@@ -203,13 +195,12 @@ fn type_var_sites(self: LoadedFile) -> Span[] {
 # the `without` means. `without` is a keyword, so a type token spelled that way is always the
 # clause, and what follows it is its exclusion: one token, or the names inside a parenthesized list.
 fn exclusion_sites(self: LoadedFile) -> NamedSite[] {
-    let view = self.view_targets();
     let spans = self.type_uses;
     mut sites: NamedSite[] = [];
     for (let at, span : spans) {
         if (at == 0 || self.text_at(span) != "without") { continue; };
         let some(before) = spans[at - 1] else { continue; };
-        let some(target) = view.get(self.text_at(before)) else { continue; };
+        let some(target) = self.view.get(self.text_at(before)) else { continue; };
         let some(first) = spans[at + 1] else { continue; };
         let written = if (self.text_at(first) == "(") {
             let rest = spans[at + 2..];

@@ -192,9 +192,6 @@ fn local_of(self: #{str: FileLocals}, path: str, name: str) -> Local? {
 # A variant, by its global name, with the names of its cases.
 struct VariantCases { global: str, cases: str[] }
 
-# A name a file can use, and what it stands for.
-struct Binding { name: str, target: Target }
-
 # An imported name where it is written, and what it stands for.
 struct ImportSite { span: Span, target: Target }
 
@@ -230,7 +227,7 @@ pub struct LoadedFile {
     variants: VariantCases[] = [],
     # Every name the file can use, its own and the imported ones, and where each import is: known
     # once every file's own names are.
-    view: Binding[] = [],
+    view: #{str: Target} = #{},
     import_sites: ImportSite[] = [],
 }
 
@@ -1221,11 +1218,7 @@ fn viewed(
     }
 
     if (problems.is_nonempty()) { return err(problems); };
-    ok(LoadedFile {
-        ..self,
-        view: view.map_with_key(|name, target| Binding { name, target }),
-        import_sites: sites,
-    })
+    ok(LoadedFile { ..self, view, import_sites: sites })
 }
 
 # `self`, or each operator it uses that its imports do not allow, at its first use: wherever in the
@@ -1233,15 +1226,17 @@ fn viewed(
 fn operator_gated(self: LoadedFile) -> LoadedFile!Diagnostic[] {
     let file = file_source(self.path, self.source);
     let bound: #{str: str?} = self.view
-        .map(|Binding { name, target }| {
-            (
-                name,
-                match (target) {
-                    OfOperator(builtin) => some(builtin),
-                    Named(..) | OfBuiltin(..) => none,
-                },
-            )
-        })
+        .map_with_key(
+            |name, target| {
+                (
+                    name,
+                    match (target) {
+                        OfOperator(builtin) => some(builtin),
+                        Named(..) | OfBuiltin(..) => none,
+                    },
+                )
+            },
+        )
         .to_dict();
     let problems = self.items
         .collect_arms::<LoweredFn>()
@@ -1269,8 +1264,7 @@ fn operator_gated(self: LoadedFile) -> LoadedFile!Diagnostic[] {
 # What is wrong with each constructor the patterns of `self` name that its view does not reach.
 fn constructors_gated(self: LoadedFile, ctor_cases: #{str: str[]}) -> Diagnostic[] {
     let file = file_source(self.path, self.source);
-    let names: #{str: Target} = self.view.map(|Binding { name, target }| (name, target)).to_dict();
-    let resolve = Resolve { names, ctor_cases };
+    let resolve = Resolve { names: self.view, ctor_cases };
     self.items
         .collect_arms::<LoweredFn>()
         $0
@@ -1289,8 +1283,7 @@ fn constructors_gated(self: LoadedFile, ctor_cases: #{str: str[]}) -> Diagnostic
 # `self` with its items resolved through its view. `ctor_cases` has the cases of every variant of
 # the program, by the variant's global name.
 fn with_rewritten(self: LoadedFile, ctor_cases: #{str: str[]}) -> LoadedFile {
-    let names: #{str: Target} = self.view.map(|Binding { name, target }| (name, target)).to_dict();
-    let resolve = Resolve { names, ctor_cases };
+    let resolve = Resolve { names: self.view, ctor_cases };
     LoadedFile { ..self, rewritten: self.items$rewrite_item(resolve) }
 }.test({
     let file = LoadedFile {

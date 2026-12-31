@@ -1,7 +1,7 @@
 # The `insert_loop_to_dict` lint:
 #
 #     mut names: #{str: Target} = #{};
-#     for (let Binding { name, target } : self.view) {
+#     for (let Entry { name, target } : entries) {
 #         set names.insert_key(name, target);
 #     }
 #
