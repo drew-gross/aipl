@@ -123,12 +123,12 @@ import {
     Binder,
     Char,
     Ctor,
-    Ctor as PatCtor,
+    Ctor as PatternCtor,
     ElementKind,
     Int,
     Nested,
-    Pat,
-    PatElement,
+    Pattern,
+    PatternElement,
     Str,
     Tuple,
     Wildcard,
@@ -410,7 +410,7 @@ fn binders_lifted<X: cases without (Lambda, Match, IfLet, Let)>(
     // A struct pattern inside another pattern becomes a binder, and the arm's body
     // reads the fields off it.
     let inside = MatchArm {
-        pattern: ArrayNested([Pat.Struct("P", ["x"], ["x"])]),
+        pattern: ArrayNested([Pattern.Struct("P", ["x"], ["x"])]),
         body: ident("x"),
         span: 4..9,
     };
@@ -422,7 +422,7 @@ fn binders_lifted<X: cases without (Lambda, Match, IfLet, Let)>(
 })
 
 # The name `..rest` in the arm's pattern gives to what the `..` covers, if the pattern gives one.
-fn rest_binder(self: Pat) -> str? {
+fn rest_binder(self: Pattern) -> str? {
     let ArrayRest(_, rest) = self.as_case::<ArrayRest>()?;
     if (rest == "_") { none } else { some(rest) }
 }
@@ -456,7 +456,7 @@ fn rest_read(self: MatchArm, held: str) -> MatchArm {
     }
 }.test({
     // The arm reads the rest off the held scrutinee and its pattern keeps the `..` alone.
-    let a_element = PatElement { kind: ElementKind.Binder("a"), span: 0..0 };
+    let a_element = PatternElement { kind: ElementKind.Binder("a"), span: 0..0 };
     let arm = MatchArm {
         pattern: ArrayRest([a_element], rest="tail"),
         body: ident("tail"),
@@ -483,7 +483,7 @@ fn random_seeding(provider: str, args: Expr[], head: Span) -> Expr {
             .first()
             .map(|value| IfLet(
                 MatchArm {
-                    pattern: PatCtor("some", bindings=["seed$provider"]),
+                    pattern: PatternCtor("some", bindings=["seed$provider"]),
                     body: Call(RandomSeed, [UnresolvedName("seed$provider").at(head)]).at(head),
                     span: head,
                     written: none,
@@ -549,16 +549,16 @@ fn placed_entries(fields: str[], names: str[], written: AliasableEntry[]) -> Ali
 struct Found { binder: str, struct_name: str, entries: AliasableEntry[], temporary: str }
 
 # A pattern with its struct patterns replaced, and what they were, in order.
-struct Lifted { pattern: Pat, structs: Found[] }
+struct Lifted { pattern: Pattern, structs: Found[] }
 
 # The same for a list of patterns.
-struct LiftedAll { patterns: Pat[], structs: Found[] }
+struct LiftedAll { patterns: Pattern[], structs: Found[] }
 
 # `self` with each struct pattern in it replaced by a binder named for `tag` and
 # its place, counting from `taken` — the number already lifted from the patterns
 # before this one in the arm.
 fn lifted(
-    self: Pat,
+    self: Pattern,
     # Names each binder (with its place) the pattern is replaced by.
     tag: u64,
     # How many have already been lifted from the patterns before this one in the arm; counting
@@ -568,7 +568,7 @@ fn lifted(
 ) -> Lifted {
     match (self) {
         Struct(struct_name, fields, names) => Lifted {
-            pattern: PatCtor(`__npat${tag}_{taken}`),
+            pattern: PatternCtor(`__npat${tag}_{taken}`),
             structs: [
                 Found {
                     binder: `__npat${tag}_{taken}`,
@@ -600,8 +600,8 @@ fn lifted(
     }
 }
 
-fn lifted_all(self: Pat[], tag: u64, taken: u64, written: WrittenNames) -> LiftedAll {
-    mut patterns: Pat[] = [];
+fn lifted_all(self: Pattern[], tag: u64, taken: u64, written: WrittenNames) -> LiftedAll {
+    mut patterns: Pattern[] = [];
     mut structs: Found[] = [];
     for (let p : self) {
         let Lifted { pattern, structs as found } = p.lifted(tag, taken + structs.len(), written);
@@ -1142,12 +1142,12 @@ fn bind_arm(
     # from outside it.
     rest: Expr,
     written: WrittenNames,
-) -> Expr { bind_pattern(PatCtor(case_name, bindings=names), tmp, span, rest, written) }
+) -> Expr { bind_pattern(PatternCtor(case_name, bindings=names), tmp, span, rest, written) }
 
 # The same for any pattern: a `match` of `pattern` per name it binds, with the
 # other names left unbound. Struct patterns inside it become binders and reads in
 # front of the arm's body, as in any other arm.
-fn bind_pattern(pattern: Pat, tmp: str, span: Span, rest: Expr, written: WrittenNames) -> Expr {
+fn bind_pattern(pattern: Pattern, tmp: str, span: Span, rest: Expr, written: WrittenNames) -> Expr {
     let names = pattern.pat_bindings();
     mut result = rest;
     mut i = names.len();
@@ -1169,7 +1169,7 @@ fn bind_pattern(pattern: Pat, tmp: str, span: Span, rest: Expr, written: Written
 }
 
 # `self` with every name but `name` left unbound: `_` where a binder stood.
-fn keeping(self: Pat, name: str) -> Pat {
+fn keeping(self: Pattern, name: str) -> Pattern {
     match (self) {
         Ctor(case_name, bindings, ignore) => {
             if (bindings.is_empty() && !ignore) {
@@ -1197,7 +1197,7 @@ fn keeping(self: Pat, name: str) -> Pat {
         // anything, as `_` does: the arm that keeps one of its names checks its type.
         Struct(struct_name, fields, names) => {
             if (!names.contains(name)) { return Wildcard; };
-            Pat.Struct(struct_name, fields, names.map(|n| if (n == name) { n } else { "_" }))
+            Pattern.Struct(struct_name, fields, names.map(|n| if (n == name) { n } else { "_" }))
         },
         Array(elements) => Array(elements$keeping_ident(name)),
         ArrayRest(elements, rest) => ArrayRest(
@@ -1209,10 +1209,10 @@ fn keeping(self: Pat, name: str) -> Pat {
 }
 
 # An array pattern's element, `_` unless it is the binder `name`.
-fn keeping_ident(self: PatElement, name: str) -> PatElement {
+fn keeping_ident(self: PatternElement, name: str) -> PatternElement {
     if (let Binder(bound) = self.kind) {
         if (bound != name) {
-            return PatElement { kind: ElementKind.Binder("_"), span: self.span };
+            return PatternElement { kind: ElementKind.Binder("_"), span: self.span };
         };
     };
     self

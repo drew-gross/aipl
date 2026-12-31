@@ -912,7 +912,7 @@ fn pattern(v: &FfiValue) -> R<ast::Pattern> {
             ignore_payload: flag(at(payload, 2, case)?)?,
         },
         "Int" => ast::Pattern::Int(int(at(payload, 0, case)?)?),
-        other => return Err(unknown("Pat", other)),
+        other => return Err(unknown("Pattern", other)),
     })
 }
 

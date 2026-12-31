@@ -135,7 +135,7 @@ import {
     Ctor,
     Int,
     Nested,
-    Pat,
+    Pattern,
     Tuple,
     Wildcard,
     is_binder_name,
@@ -513,7 +513,7 @@ fn qualifier(Expr { kind }, member: str, r: Resolve, locals: #{str}) -> str? {
 # resolves through the view when it is a case, and `V.A` resolves `V` to its variant. The builtin
 # constructors, patterns that are not constructors and a name out of scope are left as written, the
 # last for the checker to refuse.
-fn rewrite_pattern(self: Pat, r: Resolve) -> Pat {
+fn rewrite_pattern(self: Pattern, r: Resolve) -> Pattern {
     match (self) {
         Ctor(name, bindings, ignore_payload) => constructor_pattern(
             name,
@@ -538,7 +538,7 @@ fn rewrite_pattern(self: Pat, r: Resolve) -> Pat {
     }
 }
 
-fn constructor_pattern(name: str, bindings: str[], ignore_payload: bool, r: Resolve) -> Pat {
+fn constructor_pattern(name: str, bindings: str[], ignore_payload: bool, r: Resolve) -> Pattern {
     Ctor(constructor_name(name, r), bindings=bindings, ignore_payload=ignore_payload)
 }
 
@@ -550,7 +550,7 @@ fn constructor_name(name: str, r: Resolve) -> str {
 }
 
 # The names `args` bind, when every one is a plain binder or `_`.
-fn plain_binders(args: Pat[]) -> str[]? {
+fn plain_binders(args: Pattern[]) -> str[]? {
     mut names: str[] = [];
     for (let arg : args) {
         if (matches (arg) { Wildcard }) {

@@ -74,7 +74,7 @@ import {
     show_expr,
     subexprs,
 } from "./expr.aipl";
-import { Pat } from "./pat.aipl";
+import { Pattern } from "./pat.aipl";
 import { I64 } from "./prim.aipl";
 import {
     Any,
@@ -742,23 +742,27 @@ pub fn destructure_names(self: Binding) -> #{str} {
 # The constructors a pattern names, at any depth. A `V.A` path names the variant
 # as well as the case. Written with the variant's name because `Str` and `Char`
 # are also expression cases here.
-pub fn ctor_names(self: Pat) -> #{str} {
+pub fn ctor_names(self: Pattern) -> #{str} {
     match (self) {
-        Pat.Ctor(name, ..) => path_names(name),
-        Pat.Nested(name, args, _) => #{..path_names(name), ..args$ctor_names().union_all()},
-        Pat.Struct(name, ..) => #{name},
-        Pat.ArrayNested(patterns) | Pat.Tuple(patterns) => patterns$ctor_names().union_all(),
-        Pat.Str(..)
-        | Pat.Char(..)
-        | Pat.Array(..)
-        | Pat.ArrayRest(..)
-        | Pat.Wildcard
-        | Pat.Int(..) => #{},
+        Pattern.Ctor(name, ..) => path_names(name),
+        Pattern.Nested(name, args, _) => #{..path_names(name), ..args$ctor_names().union_all()},
+        Pattern.Struct(name, ..) => #{name},
+        Pattern.ArrayNested(patterns) | Pattern.Tuple(patterns) => patterns
+            $ctor_names()
+            .union_all(),
+        Pattern.Str(..)
+        | Pattern.Char(..)
+        | Pattern.Array(..)
+        | Pattern.ArrayRest(..)
+        | Pattern.Wildcard
+        | Pattern.Int(..) => #{},
     }
 }.test({
-    assert(Pat.Ctor("V.A", bindings=["x"]).ctor_names() == #{"V", "V.A"});
-    assert(Pat.Nested("some", [Pat.Struct("P", ["x"], ["x"])]).ctor_names() == #{"some", "P"});
-    assert(Pat.Wildcard.ctor_names() == #{});
+    assert(Pattern.Ctor("V.A", bindings=["x"]).ctor_names() == #{"V", "V.A"});
+    assert(
+        Pattern.Nested("some", [Pattern.Struct("P", ["x"], ["x"])]).ctor_names() == #{"some", "P"},
+    );
+    assert(Pattern.Wildcard.ctor_names() == #{});
 })
 
 # The names a constructor written `name` mentions: the name, and the variant too

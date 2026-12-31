@@ -22,13 +22,13 @@
 import { as_case, equal as ==, logical_or as ||, not_equal as != } from builtins;
 import { Only } from "../builtin_table.aipl";
 import { Expr, IfLet, MatchArm, None, Return, Seq, Unit } from "../expr.aipl";
-import { Array, Binder, Pat } from "../pat.aipl";
+import { Array, Binder, Pattern } from "../pat.aipl";
 import { LintHit, OfTailMatches, lint_with_unfilled, shown, unfilled } from "./lint_hit.aipl";
 import { receiver_text } from "./option_match.aipl";
 import { is_empty, only } from lists;
 
 # The name `self` binds when it is an array pattern of exactly one plain name (`_` included).
-pub fn single_binder(self: Pat) -> str? {
+pub fn single_binder(self: Pattern) -> str? {
     let Array(elements) = self.as_case::<Array>()?;
     let Binder(name) = elements.only()?.kind.as_case::<Binder>()?;
     some(name)

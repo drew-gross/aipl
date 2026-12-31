@@ -112,7 +112,7 @@ import {
     ArrayNested,
     Ctor,
     Nested,
-    Pat,
+    Pattern,
     ignores_payload,
     is_binder_name,
     show_pat,
@@ -735,7 +735,7 @@ fn case_opening_hit(self: Param, name: str, body: Expr, is_receiver: bool) -> Li
 }
 
 # The case a pattern is of, when it is one.
-fn pattern_case(self: Pat) -> str? {
+fn pattern_case(self: Pattern) -> str? {
     match (self) {
         Ctor(name, ..) | Nested(name, ..) => some(name),
         _ => none,

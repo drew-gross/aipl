@@ -317,7 +317,7 @@ top-level name in its own file is not even an error, it is silently shadowed.
 So when two definitions in one file want the same name, the answer is not a
 prefix and not a compromise name: **move one of them to a new file**, and let
 whichever file needs both rename on import. `ast.aipl` was one file holding
-`Ty`, `ExprKind`, `Pat` and `Stmt`, each with a string case, and is now nine;
+`Ty`, `ExprKind`, `Pattern` and `Stmt`, each with a string case, and is now nine;
 `Sexp` left `grammar_sexp.aipl` because its `Atom` and the token kind's `Atom`
 are the same word at two levels.
 

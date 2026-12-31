@@ -36,7 +36,7 @@ import {
     Expansion,
     Include,
     Match,
-    Pat,
+    Pattern,
     Region,
     Tm,
     brace_group_entry,
@@ -56,7 +56,7 @@ import { to_set } from sets;
 # inside are its escapes and the `{ .. }` interpolation that includes the whole
 # language back into itself. `template_inner` builds the inside — the one piece
 # of this that is not AIPL-specific, so it stays in `highlight.aipl`.
-fn template_pat(delim: str, escapes: #{char}) -> Pat {
+fn template_pat(delim: str, escapes: #{char}) -> Pattern {
     Region(
         re_escape(delim),
         re_escape(delim),
@@ -71,7 +71,7 @@ fn template_pat(delim: str, escapes: #{char}) -> Pat {
 # header.
 pub fn aipl_tmlanguage() -> str {
     let Expansion { pats, entries } = rule_pats(aipl_rules(), ESCAPE_SCOPE);
-    let main: Pat[] = [
+    let main: Pattern[] = [
         // These four come before the lexical patterns so that a tie at one
         // position goes to the more specific one: `fn` here rather than as a
         // bare keyword, `i64` here rather than as a bare identifier. A pattern
@@ -193,7 +193,7 @@ let BUILTIN_TYPES: str[] = [
 # An effect declaration — `!prints` in a signature. The effect names are spelled
 # out rather than matched as any `!ident`, which would mis-scope the unary `!`
 # in `!true` / `!ready`; they must stay in step with `KNOWN_EFFECTS`.
-let EFFECT_PAT: Pat = Caps(
+let EFFECT_PAT: Pattern = Caps(
     """(!)(prints)\b""",
     ["keyword.operator.effect.aipl", "entity.name.tag.effect.aipl"],
 );
@@ -203,7 +203,7 @@ let EFFECT_PAT: Pat = Caps(
 # only the markers themselves are painted — as comments, which is the closest
 # thing a theme has to "not code". `\z` never matches inside the text, so the
 # region runs to end of file.
-fn section_tail() -> Pat {
+fn section_tail() -> Pattern {
     let marker = """^[ \t]*---[ \t]+\S.*?\S[ \t]+---[ \t]*\r?$""";
     Region(
         marker,

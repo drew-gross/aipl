@@ -26,7 +26,7 @@ import {
     Seq,
 } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
-import { Ctor, Int, Nested, Pat, Wildcard, is_binder_name } from "../pat.aipl";
+import { Ctor, Int, Nested, Pattern, Wildcard, is_binder_name } from "../pat.aipl";
 import { lint_function_messages, lint_message } from "./lint_hit.aipl";
 import { all, is_empty, is_nonempty, join, map } from lists;
 import { has } from sets;
@@ -40,7 +40,7 @@ pub struct CasePattern { case: str, bindings: str[] }
 # name binds rather than naming a case. A slot written `_` makes the pattern a
 # `Nested` one rather than a `Ctor`, but it still only destructures the payload by
 # position, as `as_case` and a `let` do; a slot over a real sub-pattern does not.
-pub fn case_pattern(self: Pat) -> CasePattern? {
+pub fn case_pattern(self: Pattern) -> CasePattern? {
     if (let Ctor(case, bindings, ignore_payload) = self) {
         // `K(a, ..)` destructures only the leading slots, so it is not one pattern over the case.
         if (ignore_payload && bindings.is_nonempty()) { return none; };
@@ -88,7 +88,7 @@ fn declared_case(self: str, bindings: str[]) -> CasePattern? {
 
 # The name `self` binds when it fills one slot of a constructor pattern: a plain name,
 # or `_`.
-fn binder_slot(self: Pat) -> str? {
+fn binder_slot(self: Pattern) -> str? {
     match (self) {
         Wildcard => some("_"),
         Ctor(name, bindings, ignore_payload) => if (bindings.is_empty() && !ignore_payload && name.is_binder_name()) {

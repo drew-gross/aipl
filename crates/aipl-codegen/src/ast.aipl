@@ -55,7 +55,7 @@ import {
     WrittenProgram as ProgramNode,
 } from "./item.aipl";
 import { FnAttr, ParsedBody, Stmt as StmtNode, TestBlock as TestBlockNode } from "./parsed.aipl";
-import { Pat as PatNode } from "./pat.aipl";
+import { Pattern as PatternNode } from "./pat.aipl";
 import { Suffix as SuffixNode, Try } from "./suffix.aipl";
 import { Exclusion as ExclusionNode, SuperType as TyNode, Unit } from "./ty.aipl";
 
@@ -70,14 +70,14 @@ import { Exclusion as ExclusionNode, SuperType as TyNode, Unit } from "./ty.aipl
 # `ty`'s alternatives apart — `(A, B)` and `A` reach `ty` as different `Ast`
 # cases, so nothing has to count tokens to know which matched. `Payload` is a
 # constructor pattern's slot list — each slot a pattern — and whether it was
-# written `..`, which is what `Pat`'s `Ctor`/`Nested` need and no node of its
+# written `..`, which is what `Pattern`'s `Ctor`/`Nested` need and no node of its
 # own.
 pub variant Ast =
     | SuperType(TyNode)
     | Tys(TyNode[])
     | Exclusions(ExclusionNode[])
-    | Pat(PatNode)
-    | Payload(PatNode[], bool)
+    | Pattern(PatternNode)
+    | Payload(PatternNode[], bool)
     # A bare `..` in a pattern position, or `..rest` with the name `rest` holds what it covers
     # (`_` for a bare one). Only the end of an array arm's elements accepts one, where it says
     # "and more"; anywhere else it is refused when the pattern around it is lowered.
@@ -135,7 +135,7 @@ pub fn ast_case_name(self: Ast) -> str {
         SuperType(..) => "a type",
         Tys(..) => "a list of types",
         Exclusions(..) => "a `without` exclusion",
-        Pat(..) => "a pattern",
+        Pattern(..) => "a pattern",
         Payload(..) => "a constructor payload",
         Rest(..) => "a `..`",
         Expr(..) => "an expression",

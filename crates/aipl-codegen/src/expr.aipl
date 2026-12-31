@@ -35,7 +35,7 @@ import {
     arm_name,
 } from "./builtin_table.aipl";
 import { is_operator_name } from "./is_operator_name.aipl";
-import { Ctor, Pat, Wildcard, escaped_quoted, pat_bindings, show_pat } from "./pat.aipl";
+import { Ctor, Pattern, Wildcard, escaped_quoted, pat_bindings, show_pat } from "./pat.aipl";
 import { I64 } from "./prim.aipl";
 import {
     Array,
@@ -222,7 +222,8 @@ pub fn show_entry(self: AliasableEntry) -> str {
     assert(renamed("x", "y").show_entry() == "x as y");
 })
 
-# The names a pattern spells and where, so a language server can point at them. `Pat` keeps names as
+# The names a pattern spells and where, so a language server can point at them. `Pattern` keeps
+# names as
 # text, which is all the compiler needs; this is the part of the source it drops.
 pub struct WrittenNames {
     # The constructors the pattern names.
@@ -269,7 +270,7 @@ pub fn struct_written(self: WrittenNames, i: u64) -> AliasableEntry[] {
 
 # One arm of a `match`, and the `then` half of an `if let`.
 pub struct MatchArm {
-    pattern: Pat,
+    pattern: Pattern,
     body: Expr,
     # The *pattern's* span, so a diagnostic points at what selected the arm rather than at
     # everything it does.
@@ -477,7 +478,7 @@ pub variant Binding =
     # `(Point { x }, n)`, which the forms above cannot spell. It is read the way a
     # `match` arm is, so it is any pattern an arm takes; whether it can fail to
     # match is for the type checker to say, as it is for `ByCase`.
-    | ByPattern(pattern: Pat)
+    | ByPattern(pattern: Pattern)
     # A name bound to the whole value that is also destructured, `p: Point { x, y }`: the
     # value is `name` and the inner binding reads its parts off it.
     | Alias(name: str, inner: Binding)
@@ -1047,8 +1048,8 @@ pub fn show_binding(self: Binding) -> str {
     }
 }.test({
     assert(
-        ByPattern(Pat.Tuple([
-            Pat.Struct("P", ["x"], ["x"]),
+        ByPattern(Pattern.Tuple([
+            Pattern.Struct("P", ["x"], ["x"]),
             Ctor("n"),
         ])).show_binding() == "(P { x }, n)",
     );
@@ -1751,7 +1752,9 @@ pub fn binders(self: Binding) -> str[] {
         Alias(name, inner) => [name, ..inner.binders()],
     }
 }.test({
-    assert(ByPattern(Pat.Nested("some", [Pat.Struct("P", ["x"], ["b"])])).binders() == ["b"]);
+    assert(ByPattern(Pattern.Nested("some", [Pattern.Struct("P", ["x"], ["b"])])).binders() == [
+        "b",
+    ]);
     assert(Name("x").binders() == ["x"]);
     assert(Alias("p", ByCase("C", ["a"])).binders() == ["p", "a"]);
     assert(ByTuple(["a", "b"]).binders() == ["a", "b"]);

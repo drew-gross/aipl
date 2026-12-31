@@ -24,7 +24,7 @@
 import { as_case, equal as ==, logical_not as ! } from builtins;
 import { Err, MapErr } from "../builtin_table.aipl";
 import { Expr, Match } from "../expr.aipl";
-import { Ctor, Nested, Pat, pat_text } from "../pat.aipl";
+import { Ctor, Nested, Pattern, pat_text } from "../pat.aipl";
 import { LintHit, OfTailMatches, lint_with_unfilled, shown, unfilled } from "./lint_hit.aipl";
 import { names_case, payload_binders, receiver_text } from "./option_match.aipl";
 import { ok_first, rebuilds } from "./result_match.aipl";
@@ -104,7 +104,7 @@ pub fn match_map_err_try(self: Expr) -> LintHit? {
 })
 
 # What an `ok(..)` pattern binds, as written: a name, or the one sub-pattern it destructures.
-fn ok_payload(self: Pat) -> str? {
+fn ok_payload(self: Pattern) -> str? {
     match (self) {
         Ctor(name, bindings, _) => if (name == "ok") { bindings.only() } else { none },
         Nested(name, args, _) => if (name == "ok") { args.only().map(pat_text) } else { none },

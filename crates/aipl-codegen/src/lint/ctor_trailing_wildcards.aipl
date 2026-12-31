@@ -35,7 +35,7 @@ import {
     Ctor,
     Int,
     Nested,
-    Pat,
+    Pattern,
     Str,
     Struct,
     Tuple,
@@ -104,7 +104,7 @@ pub fn ctor_trailing_wildcards(Function { sig, body }) -> LintHit[] {
 
 # The patterns a binding destructures: a case's slots, or any other pattern, and whatever an alias
 # destructures.
-fn patterns(self: Binding) -> Pat[] {
+fn patterns(self: Binding) -> Pattern[] {
     match (self) {
         ByCase(case_name, names) => [Ctor(case_name, bindings=names)],
         ByPattern(pattern) => [pattern],
@@ -141,7 +141,7 @@ fn let_hits(self: Expr<LetPattern>) -> LintHit[] {
 fn arm_hits(self: MatchArm) -> LintHit[] { self.pattern.pattern_hits(self.span) }
 
 # The hits for `self`, and the patterns nested in it, each blamed on `span`.
-fn pattern_hits(self: Pat, span: Span) -> LintHit[] {
+fn pattern_hits(self: Pattern, span: Span) -> LintHit[] {
     match (self) {
         Ctor(name, bindings, ignore_payload) => {
             let run = bindings.reverse().count_while(|slot| slot == "_");
@@ -185,7 +185,7 @@ fn pattern_hits(self: Pat, span: Span) -> LintHit[] {
 }
 
 # The hit for the pattern `self`, which ends in `run` unread slots that `shortened` writes as `..`.
-fn trailing_hit(self: Pat, shortened: Pat, run: u64, span: Span) -> LintHit {
+fn trailing_hit(self: Pattern, shortened: Pattern, run: u64, span: Span) -> LintHit {
     lint_message(
         `\`{self.pat_text()}\` ends in {run} unread slots — write \`{shortened.pat_text()}\``,
         span=span,

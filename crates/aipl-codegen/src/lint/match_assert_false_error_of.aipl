@@ -17,7 +17,7 @@
 import { equal as ==, logical_and as &&, logical_not as !, logical_or as || } from builtins;
 import { Assert } from "../builtin_table.aipl";
 import { Bool, Call, Expr, Match, MatchArm } from "../expr.aipl";
-import { Ctor, Pat } from "../pat.aipl";
+import { Ctor, Pattern } from "../pat.aipl";
 import { LintHit, OfMatch, lint_message, lint_with_unfilled, shown } from "./lint_hit.aipl";
 import { names_case, payload_binders, receiver_text } from "./option_match.aipl";
 import { ok_first } from "./result_match.aipl";
@@ -95,7 +95,7 @@ pub fn match_assert_false_error_of(self: Match(scrutinee, arms)) -> LintHit? {
 })
 
 # Whether `self` is the constructor pattern for `want` with its payload ignored: `ok(..)`.
-fn ignores_payload_of(self: Pat, want: str) -> bool {
+fn ignores_payload_of(self: Pattern, want: str) -> bool {
     match (self) {
         Ctor(name, _, ignored) => name == want && ignored,
         _ => false,

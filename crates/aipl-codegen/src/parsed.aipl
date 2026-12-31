@@ -18,7 +18,7 @@ import {
     show_expr,
 } from "./expr.aipl";
 import { Function } from "./item.aipl";
-import { Pat } from "./pat.aipl";
+import { Pattern } from "./pat.aipl";
 import { Generic, Named, SuperType, Unit, type_text } from "./ty.aipl";
 
 # One keyword statement, after its own production has read it and before the
@@ -39,7 +39,7 @@ pub variant Stmt =
     # pattern's names bound when `value` matches, and `otherwise` (which returns)
     # when it does not.
     | LetElse(
-        pattern: Pat,
+        pattern: Pattern,
         value: Expr,
         otherwise: Expr,
         span: Span,

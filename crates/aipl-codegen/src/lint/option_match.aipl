@@ -25,7 +25,7 @@ import {
 } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { is_operator_name } from "../is_operator_name.aipl";
-import { Ctor, Pat } from "../pat.aipl";
+import { Ctor, Pattern } from "../pat.aipl";
 import { lint_function_messages, lint_message } from "./lint_hit.aipl";
 import { collect_some, contains, is_empty, is_nonempty, map, only, sort_by } from lists;
 
@@ -100,13 +100,13 @@ pub fn some_first(a: MatchArm, b: MatchArm) -> bool {
 })
 
 # The names a constructor pattern binds, when `self` is one.
-pub fn payload_binders(self: Pat) -> str[]? {
+pub fn payload_binders(self: Pattern) -> str[]? {
     let Ctor(_, bindings, _) = self.as_case::<Ctor>()?;
     some(bindings)
 }
 
 # Whether `self` is a constructor pattern for the case `want`.
-pub fn names_case(self: Pat, want: str) -> bool {
+pub fn names_case(self: Pattern, want: str) -> bool {
     match (self) {
         Ctor(name, ..) => name == want,
         _ => false,

@@ -19,7 +19,7 @@ import { has } from sets;
 # included) or a literal. It holds no expression, so a pattern cannot hold a node of the
 # expression tree; the Rust side reads each as the identifier or literal expression
 # codegen compiles.
-pub struct PatElement { kind: ElementKind, span: Span }
+pub struct PatternElement { kind: ElementKind, span: Span }
 
 pub variant ElementKind = Binder(str) | Text(str) | Letter(char) | Number(i64)
 
@@ -34,7 +34,7 @@ pub variant ElementKind = Binder(str) | Text(str) | Letter(char) | Number(i64)
 # name in a nested slot binds or names a case is decided on the Rust side
 # (`Pattern::normalized`, the `Bind` case this declaration lacks), by the same
 # rule `is_binder_name` states here.
-pub variant Pat =
+pub variant Pattern =
     # A constructor whose slots are all plain binder names — `some(v)`,
     # `Pair(a, b)` — or a bare name (`none`, `Nil`), or the `Ctor(..)` form that
     # matches a case and ignores what it carries. The two optional slots are
@@ -57,24 +57,24 @@ pub variant Pat =
     # binder name or a literal. The elements are not patterns because that is the
     # shape codegen compiles directly, and each carries the span a diagnostic about
     # it wants.
-    | Array(PatElement[])
+    | Array(PatternElement[])
     # The same, of an array of *at least* that many elements, written with a
     # trailing `..` — `[first, ..]`. The elements are the first ones; the rest are
     # not looked at. Only the plain elements `Array` takes are allowed, so it is
     # compiled the way `Array` is, with a length test of `>=` in place of `==`. `..rest` names
     # what follows the elements, which `rest` holds (`_` for a bare `..`): it is read off the
     # scrutinee where the arm is desugared, and a pattern that reaches the checker has none.
-    | ArrayRest(PatElement[], rest: str = "_")
+    | ArrayRest(PatternElement[], rest: str = "_")
     # The same arm where at least one element is a real sub-pattern —
     # `[n, Tok("?"), _, ty]`, `[some(v), none]`. The counterpart of `Array`
     # exactly as `Nested` is of `Ctor`, and chosen by the same kind of test:
     # `array_pattern` in `grammar_aipl.aipl` keeps the simple form whenever
     # every element is plain.
-    | ArrayNested(Pat[])
+    | ArrayNested(Pattern[])
     # `_` — matches anything, binds nothing.
     | Wildcard
     # `(p, q)` — a tuple of sub-patterns, one per element.
-    | Tuple(Pat[])
+    | Tuple(Pattern[])
     # A constructor whose slots are patterns rather than plain names —
     # `some(1)`, `Pair(x, none)`. A slot that is a bare name is a nullary `Ctor`
     # here; whether it binds or names a case is decided on the Rust side.
@@ -83,7 +83,7 @@ pub variant Pat =
         name: str,
         # One sub-pattern per payload slot, in slot order, or per leading slot when
         # `ignore_payload`.
-        args: Pat[],
+        args: Pattern[],
         # Whether the arm was written `name(p, q, ..)`: the slots after `args` are
         # matched but not read.
         ignore_payload: bool = false
@@ -109,44 +109,44 @@ pub fn is_binder_name(self: str) -> bool {
     assert(!"Pair".is_binder_name());
 })
 
-# A constructor over sub-patterns, as the simplest `Pat` that spells it: the
+# A constructor over sub-patterns, as the simplest `Pattern` that spells it: the
 # plain `Ctor` when every slot is a bare binder name, else `Nested`. A nullary
 # sub-pattern arrives as a nullary `Ctor` (the parser cannot tell a binder from
 # a case by shape alone), which is what the binder test reads.
-pub fn nested_or_ctor(name: str, args: Pat[], ignore_payload: bool = false) -> Pat {
+pub fn nested_or_ctor(name: str, args: Pattern[], ignore_payload: bool = false) -> Pattern {
     if (args$is_plain_binder().all()) {
         return Ctor(name, bindings=args$binder_name(), ignore_payload=ignore_payload);
     };
     Nested(name, args, ignore_payload=ignore_payload)
 }.test({
-    let plain: Pat[] = [Ctor("a"), Ctor("b")];
+    let plain: Pattern[] = [Ctor("a"), Ctor("b")];
     assert(nested_or_ctor("Pair", plain).show_pat() == "Pair(a, b)");
     assert(nested_or_ctor("some", [Int(1)]).show_pat() == "some(1)");
     // A capitalised name is a case, so the constructor over it nests.
     assert(nested_or_ctor("Pair", [Ctor("Nil"), Ctor("x")]).show_pat() == "Pair(Nil, x)");
     // `..` and no slots keep the plain shape.
-    let no_args: Pat[] = [];
+    let no_args: Pattern[] = [];
     assert(nested_or_ctor("Empty", no_args).show_pat() == "Empty");
     // A trailing `..` stays on whichever shape the written slots make.
     assert(nested_or_ctor("Pair", plain, ignore_payload=true).show_pat() == "Pair(a, b, ..)");
     assert(nested_or_ctor("some", [Int(1)], ignore_payload=true).show_pat() == "some(1, ..)");
 })
 
-fn is_plain_binder(self: Pat) -> bool {
+fn is_plain_binder(self: Pattern) -> bool {
     if (let Ctor(name, bindings, ignore) = self) {
         return bindings.is_empty() && !ignore && name.is_binder_name();
     };
     false
 }
 
-fn binder_name(self: Pat) -> str {
+fn binder_name(self: Pattern) -> str {
     if (let Ctor(name, ..) = self) { return name; };
     ""
 }
 
 # Whether `self` is a constructor pattern written with `..` for the slots it does not read:
 # `K(..)` and `K(a, ..)`.
-pub fn ignores_payload(self: Pat) -> bool {
+pub fn ignores_payload(self: Pattern) -> bool {
     match (self) {
         Ctor(_, _, ignore_payload) | Nested(_, _, ignore_payload) => ignore_payload,
         Str(..)
@@ -172,7 +172,7 @@ pub fn ignores_payload(self: Pat) -> bool {
 # `Ctor(..)`, a bare name, `_`. The two literal forms are tagged, because their
 # whole point is that they are values rather than names and `"1"` against `1`
 # would otherwise read the same.
-pub fn show_pat(self: Pat) -> str {
+pub fn show_pat(self: Pattern) -> str {
     match (self) {
         Wildcard => "_",
         Str(s) => s.escaped_quoted('"'),
@@ -229,12 +229,12 @@ fn show_field_binder(field: str, name: str) -> str {
 }
 
 # The elements of a pattern list, comma-separated.
-fn show_pats(self: Pat[]) -> str { self$show_pat().join(sep=", ") }
+fn show_pats(self: Pattern[]) -> str { self$show_pat().join(sep=", ") }
 
 # `self` as the pattern was written, where `show_pat` is a dump: a string or char literal is
 # quoted with the escapes its text needs, so what comes back parses to the pattern it was made
 # from.
-pub fn pat_text(self: Pat) -> str {
+pub fn pat_text(self: Pattern) -> str {
     match (self) {
         Wildcard => "_",
         Str(s) => s.escaped_quoted('"'),
@@ -284,7 +284,7 @@ pub fn pat_text(self: Pat) -> str {
 })
 
 # One element of a simple array pattern as it was written.
-fn element_text(self: PatElement) -> str {
+fn element_text(self: PatternElement) -> str {
     match (self.kind) {
         Binder(name) => name,
         Text(s) => s.escaped_quoted('"'),
@@ -322,7 +322,7 @@ pub fn escaped_quoted(self: str, quote: char) -> str {
 #
 # An array pattern binds its `Ident` elements and nothing else: a literal
 # element is a value to match, not a name to bind.
-pub fn pat_bindings(self: Pat) -> str[] {
+pub fn pat_bindings(self: Pattern) -> str[] {
     match (self) {
         Ctor(_, bindings, _) => bindings,
         Array(elems) => elems.filter_map(is_ident, ident_name),
@@ -365,7 +365,7 @@ pub fn pat_bindings(self: Pat) -> str[] {
 
 # The binders of one nested slot: a bare binder name is itself, a case or a
 # literal nothing, and a deeper pattern its own binders.
-fn nested_bindings(self: Pat) -> str[] {
+fn nested_bindings(self: Pattern) -> str[] {
     if (let Ctor(name, bindings, ignore) = self) {
         if (bindings.is_empty() && !ignore) {
             return if (name.is_binder_name()) { [name] } else { NO_NAMES };
@@ -376,7 +376,7 @@ fn nested_bindings(self: Pat) -> str[] {
 
 # `self` with each name it binds replaced by `f` of it, from the places `pat_bindings` reads them
 # out of, and nothing else changed: a case name, a field a struct pattern reads and a literal stay.
-pub fn renamed_bindings(self: Pat, f: (str) -> str) -> Pat {
+pub fn renamed_bindings(self: Pattern, f: (str) -> str) -> Pattern {
     match (self) {
         Ctor(name, bindings, ignore_payload) => Ctor(
             name,
@@ -434,7 +434,7 @@ pub fn renamed_bindings(self: Pat, f: (str) -> str) -> Pat {
 
 # One slot of a nested pattern: a bare binder name is itself the binder, as `nested_bindings` reads
 # it, and anything deeper is renamed by its own rule.
-fn renamed_nested(self: Pat, f: (str) -> str) -> Pat {
+fn renamed_nested(self: Pattern, f: (str) -> str) -> Pattern {
     if (let Ctor(name, bindings, ignore) = self) {
         if (bindings.is_empty() && !ignore && name.is_binder_name()) { return Ctor(f(name)); };
     };
@@ -442,8 +442,8 @@ fn renamed_nested(self: Pat, f: (str) -> str) -> Pat {
 }
 
 # `self`, its name replaced by `f` of it when it is a binder.
-fn renamed_binder(self: PatElement, f: (str) -> str) -> PatElement {
-    if (let Binder(name) = self.kind) { return PatElement { ..self, kind: Binder(f(name)) }; };
+fn renamed_binder(self: PatternElement, f: (str) -> str) -> PatternElement {
+    if (let Binder(name) = self.kind) { return PatternElement { ..self, kind: Binder(f(name)) }; };
     self
 }
 
@@ -465,21 +465,21 @@ fn rest_names(rest: str) -> str[] { if (rest == "_") { [] } else { [rest] } }.te
     assert(rest_names("tail") == ["tail"]);
 })
 
-fn is_ident(self: PatElement) -> bool {
+fn is_ident(self: PatternElement) -> bool {
     if (let Binder(..) = self.kind) { return true; };
     false
 }
 
-fn ident_name(self: PatElement) -> str {
+fn ident_name(self: PatternElement) -> str {
     if (let Binder(name) = self.kind) { return name; };
     ""
 }
 
 # An element at no particular place, for tests.
-fn element(kind: ElementKind) -> PatElement { kind, span: 0..0 }
+fn element(kind: ElementKind) -> PatternElement { kind, span: 0..0 }
 
 # An element as it is written: a name, `_`, or a tagged literal.
-fn show_element(self: PatElement) -> str {
+fn show_element(self: PatternElement) -> str {
     match (self.kind) {
         Binder(name) => name,
         Text(s) => `Str({s})`,
@@ -488,13 +488,13 @@ fn show_element(self: PatElement) -> str {
     }
 }
 
-fn show_elements(self: PatElement[]) -> str { self$show_element().join(sep=", ") }
+fn show_elements(self: PatternElement[]) -> str { self$show_element().join(sep=", ") }
 
 # How a pattern is named in the "alternatives must bind the same names"
 # diagnostic: the constructor for a constructor pattern, and a description for
 # the literal forms, which bind nothing and so only ever appear on the side that
 # binds nothing.
-pub fn pat_label(self: Pat) -> str {
+pub fn pat_label(self: Pattern) -> str {
     match (self) {
         Ctor(name, ..) => name.quoted(),
         Nested(name, ..) => name.quoted(),
