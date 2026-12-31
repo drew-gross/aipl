@@ -594,25 +594,22 @@ fn desugared(self: Expr, structs: #{str: StructFields}, at: Position) -> Expr {
     let unchanged: Expr = rebuilt;
     match (rebuilt.kind) {
         ArrayLit(elements) => if (elements$kind$is_case::<Spread>().any()) {
-            // Typed as a plain `Expr`, so that the arms agree whichever case each was cut from.
-            let spread: Expr = Expr {
+            Expr {
                 ..rebuilt,
                 kind: whole.refine::<ArrayLit>(|literal| array_spread(
                     literal,
                     rebuilt.span,
                     at.rendered(),
                 )),
-            };
-            spread
+            }
         } else {
             unchanged
         },
         SetLit(elements, _) => if (elements$kind$is_case::<Spread>().any()) {
-            let spread: Expr = Expr {
+            Expr {
                 ..rebuilt,
                 kind: whole.refine::<SetLit>(|literal| set_spread(literal, rebuilt.span)),
-            };
-            spread
+            }
         } else {
             unchanged
         },

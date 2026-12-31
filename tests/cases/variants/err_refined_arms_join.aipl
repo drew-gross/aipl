@@ -1,0 +1,21 @@
+// Arms that exclude different cases are not known to exclude either: the value is not a
+// `Tagged<Shape without Dot>`.
+
+variant Shape = Dot | Circle(i64) | Square(i64)
+
+struct Tagged<K> { kind: K, size: i64 }
+
+fn needs_a_shape(t: Tagged<Shape without Dot>) -> i64 { t.size }
+
+fn mixed(a: Tagged<Shape without Dot>, b: Tagged<Shape without Circle>, which: i64) -> i64 {
+    needs_a_shape(match (which) {
+        0 => a,
+        _ => b,
+    })
+}
+--- check --compile ---
+error: fn "needs_a_shape" arg 0: expected Tagged<Shape>, got Tagged<Shape>
+  --> ./tests/cases/variants/err_refined_arms_join.aipl:13:14
+   |
+13 |         _ => b,
+   |              ^

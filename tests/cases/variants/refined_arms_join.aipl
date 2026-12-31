@@ -1,0 +1,79 @@
+# Arms that each return a refinement of one generic type are the least refined type all of them
+# are: what every arm excludes is kept, and what only some of them exclude is not. The same goes for
+# the branches of an `if`, whichever of them is the refined one.
+
+import { equal as ==, refine } from builtins;
+
+variant Shape = Dot | Circle(i64) | Square(i64)
+
+struct Tagged<K> { kind: K, size: i64 }
+
+fn size_of(self: Tagged<Shape>) -> i64 { self.size }
+
+// A `Tagged` whose shape is known not to be a `Dot`, or not to be a `Circle`.
+fn without_dot(shape: Shape, size: i64) -> Tagged<Shape without Dot> {
+    kind: shape.refine::<Dot>(|dot| Circle(0)),
+    size,
+}
+
+fn without_circle(shape: Shape, size: i64) -> Tagged<Shape without Circle> {
+    kind: shape.refine::<Circle>(|circle| Dot),
+    size,
+}
+
+// Two different refinements are a `Tagged<Shape>`.
+fn either(a: Tagged<Shape without Dot>, b: Tagged<Shape without Circle>, which: i64) -> Tagged<
+    Shape
+> {
+    match (which) {
+        0 => a,
+        _ => b,
+    }
+}.test({
+    assert(either(without_dot(Square(1), 10), without_circle(Dot, 20), 0).size_of() == 10);
+    assert(either(without_dot(Square(1), 10), without_circle(Dot, 20), 1).size_of() == 20);
+})
+
+fn either_if(a: Tagged<Shape without Dot>, b: Tagged<Shape without Circle>, first: bool) -> Tagged<
+    Shape
+> { if (first) { a } else { b } }.test({
+    assert(either_if(without_dot(Square(1), 1), without_circle(Dot, 2), true).size_of() == 1);
+    assert(either_if(without_dot(Square(1), 1), without_circle(Dot, 2), false).size_of() == 2);
+})
+
+// The branch that is not refined is the same: the type is the one without the refinement.
+fn plain_or_refined(a: Tagged<Shape>, b: Tagged<Shape without Circle>, first: bool) -> Tagged<
+    Shape
+> { if (first) { a } else { b } }
+
+fn refined_or_plain(a: Tagged<Shape without Circle>, b: Tagged<Shape>, first: bool) -> Tagged<
+    Shape
+> { if (first) { a } else { b } }.test({
+    assert(
+        plain_or_refined(
+            Tagged { kind: Dot, size: 5 },
+            without_circle(Dot, 6),
+            true,
+        ).size_of() == 5,
+    );
+    assert(
+        refined_or_plain(
+            without_circle(Dot, 6),
+            Tagged { kind: Dot, size: 5 },
+            true,
+        ).size_of() == 6,
+    );
+})
+
+// A refinement every arm has is kept, so the value can go where it is required.
+fn needs_a_shape(t: Tagged<Shape without Dot>) -> i64 { t.size }
+
+fn same(a: Tagged<Shape without Dot>, b: Tagged<Shape without Dot>, which: i64) -> i64 {
+    needs_a_shape(match (which) {
+        0 => a,
+        _ => b,
+    })
+}.test({
+    assert(same(without_dot(Circle(1), 3), without_dot(Square(1), 4), 0) == 3);
+    assert(same(without_dot(Circle(1), 3), without_dot(Square(1), 4), 1) == 4);
+})

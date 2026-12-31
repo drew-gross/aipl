@@ -2843,16 +2843,62 @@ fn coerce<'s>(
     })
 }
 
+/// Make `a` and `b` the same type, where two refinements of one type are the same type: the
+/// value of the type they are joined into is either, which is what the exclusions of its parts
+/// say (`merged`). Where one is a refinement the other is not shown to meet, they agree once the
+/// refinements are left off.
+fn agree_joining(pinner: &mut Pinner<'_>, a: &It, b: &It) -> Result<(), String> {
+    agree(pinner, a, b).or_else(|_| {
+        let (a, b) = (unrefined(pinner, a), unrefined(pinner, b));
+        agree(pinner, &a, &b)
+    })
+}
+
+/// What a value that is a `a` or a `b` is as far as their types go, once they agree: the shape
+/// they share, each part of it (a type argument, an element) joined the same way, and no
+/// refinement but the ones both carry. So the type of a value that is `Tagged<Shape without Dot>`
+/// or `Tagged<Shape without Circle>` is `Tagged<Shape>`, and one that is either of those or a
+/// `Tagged<Shape without Dot>` is that.
+fn merged(pinner: &Pinner<'_>, a: &It, b: &It) -> It {
+    let base = merged_base(pinner, a, b);
+    let (given_a, given_b) = (pinner.table.exclusions(a), pinner.table.exclusions(b));
+    given_a
+        .into_iter()
+        .filter(|x| excluded_by(&given_b, x))
+        .fold(base, |out, x| It::Without(Box::new(out), x))
+}
+
+/// [`merged`] without the refinements of `a` and `b` themselves, only those of their parts.
+fn merged_base(pinner: &Pinner<'_>, a: &It, b: &It) -> It {
+    let (a, b) = (pinner.table.shallow(a), pinner.table.shallow(b));
+    let both = |x: &It, y: &It| Box::new(merged(pinner, x, y));
+    match (&a, &b) {
+        (It::Gen(n, x), It::Gen(m, y)) if n == m && x.len() == y.len() => It::Gen(
+            n.clone(),
+            x.iter().zip(y).map(|(p, q)| merged(pinner, p, q)).collect(),
+        ),
+        // An instance written without its arguments names none of their refinements.
+        (It::Gen(..), It::Named(_)) => b,
+        (It::Opt(x), It::Opt(y)) => It::Opt(both(x, y)),
+        (It::Arr(x), It::Arr(y)) => It::Arr(both(x, y)),
+        (It::Case(x), It::Case(y)) => It::Case(both(x, y)),
+        (It::Set(x, order), It::Set(y, _)) => It::Set(both(x, y), *order),
+        (It::Dict(k1, v1), It::Dict(k2, v2)) => It::Dict(both(k1, k2), both(v1, v2)),
+        (It::Res(x1, e1), It::Res(x2, e2)) => It::Res(both(x1, x2), both(e1, e2)),
+        _ => a,
+    }
+}
+
 /// The type of a value that is `a` or `b`: their bases agree, and it keeps each exclusion
 /// both are known to meet, by their types or by what they are.
 fn joined(pinner: &mut Pinner<'_>, a: &TExpr<It>, b: &TExpr<It>) -> Result<It, String> {
     let (base_a, base_b) = (pinner.table.shallow(&a.ty), pinner.table.shallow(&b.ty));
-    agree(pinner, &base_a, &base_b)?;
+    agree_joining(pinner, &base_a, &base_b)?;
     let (given_a, given_b) = (
         pinner.table.exclusions(&a.ty),
         pinner.table.exclusions(&b.ty),
     );
-    let mut out = base_a;
+    let mut out = merged_base(pinner, &base_a, &base_b);
     for x in given_a.iter().chain(&given_b) {
         let met = |given: &[aipl_syntax::ast::Exclusion], e: &TExpr<It>| {
             excluded_by(given, x) || shows(pinner, e, x)
@@ -2869,7 +2915,11 @@ fn joined(pinner: &mut Pinner<'_>, a: &TExpr<It>, b: &TExpr<It>) -> Result<It, S
 /// they share, which keeps each exclusion every one of them is known to meet.
 fn joined_all(pinner: &mut Pinner<'_>, values: &[&TExpr<It>]) -> Result<It, String> {
     let first = values.first().expect("at least one value");
-    let base = pinner.table.shallow(&first.ty);
+    let base = values[1..]
+        .iter()
+        .fold(pinner.table.shallow(&first.ty), |base, v| {
+            merged_base(pinner, &base, &v.ty)
+        });
     let mut candidates: Vec<aipl_syntax::ast::Exclusion> = Vec::new();
     for v in values {
         for x in pinner.table.exclusions(&v.ty) {
@@ -4095,7 +4145,7 @@ fn expr_unstamped(pinner: &mut Pinner<'_>, e: &Expr, pos: Pos) -> Res<TExpr<It>>
                     // The arms agree on what they are; what each is known not to be is joined
                     // once they are all typed.
                     let base = pinner.table.shallow(&body.ty);
-                    agree(pinner, &base, &result).or_else(|m| {
+                    agree_joining(pinner, &base, &result).or_else(|m| {
                         reject(format!("the arms of a `match` disagree ({m})"), &arm.span)
                     })?;
                     live.push(out.len());
