@@ -61,6 +61,20 @@ pub(crate) fn document(symbol: &Symbol) -> Option<(PathBuf, String, Span)> {
     Some((path, text, name_at..name_at + symbol.name.len()))
 }
 
+/// The documentation file for the builtin type `name`, which holds `declaration`: the struct as
+/// the compiler's own source writes it, documentation above. It sits in a directory of its own
+/// because a type is spelled like a function whose name differs only in case, and a file system
+/// need not tell the two apart. `None` when it cannot be written, or the name is not a plain
+/// identifier.
+pub(crate) fn document_type(name: &str, declaration: &str) -> Option<PathBuf> {
+    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return None;
+    }
+    let path = directory().join("types").join(format!("{name}.aipl"));
+    write_once(&path, declaration)?;
+    Some(path)
+}
+
 /// A place to open the builtin source `text`, which the compiler carries and which has no file on
 /// the disk: `name`'s file, written to the documentation directory like the others, and read-only
 /// for the same reason. `None` when it cannot be written.

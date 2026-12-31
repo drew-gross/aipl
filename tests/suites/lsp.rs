@@ -2063,10 +2063,11 @@ const LITERALS: &str = "import { Span } from builtins;\n\
                         \n\
                         fn width(s: Span) -> (Span, u64) { (s, s.end) }\n";
 
-/// A struct literal with a spread names its struct, and a builtin type is a builtin with no
-/// source to show — whether it is imported, annotated, or has a field read off it.
+/// A struct literal with a spread names its struct, and a builtin type goes to a file of its
+/// declaration and documentation, the way a builtin function does — whether the type is imported,
+/// annotated, or has a field read off it.
 #[test]
-fn a_spread_literal_names_its_struct_and_builtin_types_say_they_have_no_source() {
+fn a_spread_literal_names_its_struct_and_a_builtin_type_goes_to_a_file_documenting_it() {
     let workspace = Workspace::new("literals", &[("main.aipl", LITERALS)]);
     let mut server = opened(&workspace, "main.aipl");
     let uri = workspace.uri("main.aipl");
@@ -2078,15 +2079,25 @@ fn a_spread_literal_names_its_struct_and_builtin_types_say_they_have_no_source()
         definition_starts(&mut server, &uri, LITERALS, "name: 2"),
         vec![cursor_on(LITERALS, "name: i64")]
     );
-    for snippet in ["Span }", "Span) ->", "end)"] {
-        let error = request_error(
-            &mut server,
-            "textDocument/definition",
-            json!({ "textDocument": { "uri": uri }, "position": cursor_on(LITERALS, snippet) }),
-        );
+    // The type, and then the field, each landing on its own name in the same file.
+    for (snippet, line, character) in [("Span }", 1, 7), ("Span) ->", 1, 7), ("end)", 1, 26)] {
+        let found = definition_at(&mut server, &uri, cursor_on(LITERALS, snippet));
+        let documented = found["uri"].as_str().expect("a uri");
         assert!(
-            error.ends_with("is a builtin the compiler expands itself; it has no source to show"),
-            "from {snippet:?}: {error}"
+            documented.ends_with("/aipl-builtin-docs/types/Span.aipl"),
+            "from {snippet:?}: {documented}"
+        );
+        assert_eq!(
+            found["range"]["start"],
+            json!({ "line": line, "character": character }),
+            "from {snippet:?}"
+        );
+        let text = fs::read_to_string(documented.trim_start_matches("file://"))
+            .expect("the documentation file exists");
+        assert_eq!(
+            text,
+            "# A half-open byte range `[start, end)`, e.g. a source-text location.\n\
+             struct Span { start: u64, end: u64 }\n"
         );
     }
 }

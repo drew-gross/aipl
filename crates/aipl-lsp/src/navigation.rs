@@ -213,6 +213,24 @@ impl Navigation {
                         }
                     }
                 }
+                Item::Struct(s) if builtin_type(&s.name).is_some() => {
+                    // A builtin type's declaration is in the compiler's own source, which has no
+                    // file to open: its text is written out as a place to go, like a builtin
+                    // function's signature.
+                    let Some((site, field_sites)) =
+                        builtin_type_found(s, &program.sources, &mut sources)
+                    else {
+                        continue;
+                    };
+                    builtins.push((
+                        site.clone(),
+                        s.name.trim_start_matches("__builtin_").to_string(),
+                    ));
+                    structs.insert(&s.name, site);
+                    for (field, site) in field_sites {
+                        fields.insert((&s.name, field), site);
+                    }
+                }
                 Item::Struct(s) => {
                     let Some(file) = file_of(&s.name) else {
                         continue;
@@ -437,6 +455,12 @@ impl Navigation {
             for import in &source.imports {
                 let found = match import.target.strip_prefix("__builtin_") {
                     Some(builtin) => builtin_found(builtin, &mut sources, &mut builtins)
+                        .or_else(|| {
+                            structs
+                                .get(import.target.as_str())
+                                .cloned()
+                                .map(Found::Declared)
+                        })
                         .or_else(|| builtin_type(&import.target).map(Found::Native)),
                     // A case is imported by its constructor's name, `Case@Variant`.
                     None => functions
@@ -665,6 +689,75 @@ fn builtin_type(global: &str) -> Option<String> {
     aipl_syntax::IMPORTABLE_BUILTIN_TYPES
         .contains(&name)
         .then(|| name.to_string())
+}
+
+/// The place of the builtin struct `declared` and of each of its fields, in a file written out
+/// for it: the struct as `builtin_types.aipl` spells it, with the `# ..` lines above. `None` when
+/// that file is not among `program_sources`, the struct's name is not written in it, or the file
+/// cannot be written. The file's text is added to `sources`.
+fn builtin_type_found<'a>(
+    declared: &'a aipl_syntax::ast::StructDecl,
+    program_sources: &[aipl_syntax::ast::FileSource],
+    sources: &mut HashMap<PathBuf, String>,
+) -> Option<(Site, Vec<(&'a str, Site)>)> {
+    let types_file = program_sources.iter().find(|source| {
+        Path::new(&source.path).file_name() == Some(std::ffi::OsStr::new("builtin_types.aipl"))
+    })?;
+    let (text, name_at, braces_at) = struct_declaration(&types_file.source, &declared.name.span)?;
+    let name = declared.name.trim_start_matches("__builtin_");
+    let file = resolved(&crate::builtin_docs::document_type(name, &text)?);
+    sources.entry(file.clone()).or_insert_with(|| text.clone());
+    let site = Site {
+        file: file.clone(),
+        span: name_at..name_at + name.len(),
+    };
+    // Each field is found after the one before it, so a field named like part of a type is not
+    // mistaken for it.
+    let mut from = braces_at;
+    let mut fields = Vec::new();
+    for field in &declared.fields {
+        let start = from + text[from..].find(&format!("{}:", field.name.text))?;
+        from = start + field.name.text.len();
+        fields.push((
+            field.name.text.as_str(),
+            Site {
+                file: file.clone(),
+                span: start..from,
+            },
+        ));
+    }
+    Some((site, fields))
+}
+
+/// The declaration of the struct whose name is at `name` in `source`, with the `# ..` lines
+/// directly above it: its text, where the name starts in it, and where its braces open.
+fn struct_declaration(source: &str, name: &Span) -> Option<(String, usize, usize)> {
+    let mut start = source.get(..name.start)?.rfind('\n').map_or(0, |at| at + 1);
+    while let Some(above) = source.get(..start.checked_sub(1)?) {
+        let line_start = above.rfind('\n').map_or(0, |at| at + 1);
+        if !source[line_start..start].starts_with('#') {
+            break;
+        }
+        start = line_start;
+    }
+    let open = name.end + source.get(name.end..)?.find('{')?;
+    let mut depth = 0usize;
+    let mut end = None;
+    for (at, c) in source[open..].char_indices() {
+        match c {
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    end = Some(open + at + 1);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let text = format!("{}\n", &source[start..end?]);
+    Some((text, name.start - start, open - start))
 }
 
 /// A builtin written in AIPL is a place to jump to; a native one goes to a file of its
