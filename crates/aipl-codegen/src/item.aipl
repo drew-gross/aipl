@@ -33,6 +33,7 @@ import {
     If,
     IfLet,
     Index,
+    IndexedAssign,
     Interpolation,
     Lambda,
     Let,
@@ -716,6 +717,7 @@ pub fn own_names(self: Expr) -> #{str} {
         | Try(..)
         | Seq(..)
         | Return(..)
+        | IndexedAssign(..)
         | TupleLit(..) => #{},
         // `f::<Circle>()` names the type it writes.
         TypeArgs(_, types) => types$ty_names().union_all(),

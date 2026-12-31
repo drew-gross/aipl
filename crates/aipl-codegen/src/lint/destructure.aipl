@@ -66,8 +66,7 @@
 #   primitives have no fields to name.
 # - **A value built on the line.** Destructuring `P { a: 1 }` restates the type name
 #   and re-lists the fields that literal just set.
-# - **A name the parser made** (`__iset1$6`), which the author did not write and
-#   cannot put an `#[allow]` on, and `_`, which binds nothing.
+# - **`_`**, which binds nothing.
 
 import {
     Span,
@@ -120,7 +119,7 @@ import {
 import { Named, SuperType } from "../ty.aipl";
 import { Uses, is_name, sole_fields, uses_of } from "./field_uses.aipl";
 import { LintHit, lint_function_messages, lint_message } from "./lint_hit.aipl";
-import { collect_some, contains, extend, is_empty, is_nonempty, join, len, map, push } from lists;
+import { collect_some, extend, is_empty, is_nonempty, join, len, map, push } from lists;
 
 # A hit for each parameter, `let` and pattern slot in the program whose name is only
 # ever destructured.
@@ -750,11 +749,6 @@ fn binding_hit(
     inner: Expr,
     reads: Read[],
 ) -> LintHit? {
-    // A name the parser made (`__iset1$6`, the `seed$provider` of a shim) was never
-    // written by the author, who cannot put an `#[allow]` on it. The destructuring
-    // forms are not among them: this reads the program before they are lowered.
-    if (name.contains("$")) { return none; };
-
     // Destructuring a value built on the same line is not an improvement: the pattern
     // restates the type name that literal just wrote and re-lists the fields it just
     // set.
@@ -770,8 +764,8 @@ fn binding_hit(
 
 # The hit for a `for` loop's element `name`, used in `body`.
 fn loop_hit(name: str, body: Expr, reads: Read[]) -> LintHit? {
-    // The parser's own temporaries are not the author's to rewrite, and `_` binds nothing.
-    if (name == "_" || name.contains("$")) { return none; };
+    // `_` binds nothing.
+    if (name == "_") { return none; };
     let taken = body.destructured(name, reads, none, none)?;
     some(lint_message(advice(Element, name, taken), span=body.span))
 }
@@ -780,8 +774,8 @@ fn loop_hit(name: str, body: Expr, reads: Read[]) -> LintHit? {
 # parameter that is already a pattern is the author's own.
 fn lambda_hit(self: LambdaParam, body: Expr, reads: Read[]) -> LintHit? {
     let Name(name) = self.binding.as_case::<Name>()?;
-    // The parser's own temporaries are not the author's to rewrite, and `_` binds nothing.
-    if (name == "_" || name.contains("$")) { return none; };
+    // `_` binds nothing.
+    if (name == "_") { return none; };
     let written = match (self.ty) {
         some(Named(struct_name)) => some(struct_name),
         _ => none,
@@ -828,7 +822,7 @@ fn array_slot_hits(self: MatchArm) -> LintHit[] {
     };
     mut found: LintHit[] = [];
     for (let name : slots) {
-        if (name != "_" && !name.contains("$") && name.is_binder_name()) {
+        if (name != "_" && name.is_binder_name()) {
             if (let some((span, array)) = self.body.opening_array(name)) {
                 set found.push(lint_message(
                     slot_opening_message(name, slot_pattern(some(case_name), slots, name, array)),
@@ -862,9 +856,8 @@ fn slots_destructured(
 ) -> LintHit[] {
     mut found: LintHit[] = [];
     for (let name : self) {
-        // The parser's own temporaries are not the author's to rewrite, and `_` binds
-        // nothing.
-        if (name != "_" && !name.contains("$")) {
+        // `_` binds nothing.
+        if (name != "_") {
             if (let some(taken) = scope.destructured(name, reads, none, none)) {
                 set found.push(lint_message(advice(Slot(case_name, self), name, taken), span=at));
             };

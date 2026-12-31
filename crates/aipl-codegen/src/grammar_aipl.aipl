@@ -216,7 +216,7 @@ import {
     bound_from_name,
 } from "./bound.aipl";
 import { BraceEntry, Key, Pair, brace_literal, enum_dict_literal } from "./brace_entry.aipl";
-import { Builtin, GridGet, GridTrySet, TemplateConcat, WithOrSelf } from "./builtin_table.aipl";
+import { TemplateConcat } from "./builtin_table.aipl";
 import { desugar, desugared } from "./desugar.aipl";
 import { Doc, print } from "./doc.aipl";
 import {
@@ -243,7 +243,7 @@ import {
     ForPattern,
     If,
     IfLet,
-    Index,
+    IndexedAssign,
     Interpolation,
     KeywordArgument,
     Lambda,
@@ -465,7 +465,6 @@ import {
     map_with_key,
     partition_arms,
     push,
-    range,
     split_at,
     starts_with,
     try_map,
@@ -2926,7 +2925,8 @@ fn lower_assign_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
         let at_value: u64 = indexes.len();
         let value = kids.kid_expr(at_value)?;
         let handler = kids.kid_expr(at_value + 1)?;
-        return ok(AStmt(indexed_write(target, indexes, value, handler, name_span)));
+        let span = join_spans(name_span, handler.span);
+        return ok(AStmt(SEffect(IndexedAssign(target, indexes, value, handler).at(span), span)));
     };
 
     // `set n++;` is `set n = n ++ 1;`, and `set n--;` its twin. The `1` and the
@@ -2980,66 +2980,6 @@ fn lower_assign_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
 let COMPOUND_OPS: #{str} = #{"+=", "-=", "*=", "/="};
 
 let UNHANDLED_INDEX_WRITE: str = "an indexed write can miss, because the index may be off the end: say what happens then, as in `set xs[i] = x else { return none; };`, or `else {}` to do nothing";
-
-# `set target[i] = value else { handler };` writes the element when there is one
-# and runs the handler when there is not:
-#
-#     let __iset$N = i;
-#     if (let some(..) = target[__iset$N]) {
-#         set target = <WithOrSelf>(target, __iset$N, value);
-#     } else { handler }
-#
-# A grid takes two indexes, `target[row, column]`, and `grid_get` / `grid_try_set`.
-# The value is evaluated only when the element exists. An index that is not a
-# literal, a name or a field is bound first so that it is evaluated once; those
-# three are read twice, which costs nothing and keeps a literal's type open to
-# the index it is used as (`let` would have made it an `i64`).
-fn indexed_write(
-    target: Expr,
-    indexes: Expr[],
-    value: Expr,
-    handler: Expr,
-    name_span: Span,
-) -> Stmt {
-    let sp = join_spans(name_span, handler.span);
-    let tag = name_span.start;
-    let names = indexes.range().map(|i| `__iset{i}${tag}`);
-    let reads = indexes.zip(
-        names,
-        with=|index, name| if (is_plain_index(index)) {
-            index
-        } else {
-            UnresolvedName(name).at(sp)
-        },
-    );
-    let grid = indexes.len() == 2;
-    let read = if (grid) {
-        Call(Builtin(GridGet), [target, ..reads]).at(sp)
-    } else {
-        Index(target, reads[0].value_or(target)).at(sp)
-    };
-    let write_callee = if (grid) { Builtin(GridTrySet) } else { WithOrSelf };
-    let write = Call(write_callee, [target, ..reads, value]).at(sp);
-    let arm = MatchArm {
-        pattern: PatternCtor("some", ignore_payload=true),
-        body: Assign(target, write, Unit.at(sp)).at(sp),
-        span: sp,
-    };
-    let head = names
-        .zip(indexes)
-        .filter(|(_, index)| !is_plain_index(index))
-        .fold(
-            IfLet(arm, read, handler).at(sp),
-            |head, (name, index)| Let(name, none, index, head).at(sp),
-            direction=Right,
-        );
-    SEffect(head, sp)
-}
-
-# Whether `e` is cheap and pure enough to read more than once.
-fn is_plain_index(Expr { kind }) -> bool {
-    matches (kind) { Num(..) | UnresolvedName(..) | Field(..) }
-}
 
 # `for_stmt` — the plain loop and the two patterns a `let` destructures a value
 # with, tuple and struct, each with or without an index in front: `for (let x`,

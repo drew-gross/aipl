@@ -202,7 +202,7 @@
             <a class="anchor" href="#item-rest_binder">rest_binder</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn rest_binder(self: Pat) -&#62; str?</code></pre>
+          <pre class="signature"><code>fn rest_binder(self: Pattern) -&#62; str?</code></pre>
 
           <div class="doc"><p>The name <code>..rest</code> in the arm's pattern gives to what the <code>..</code> covers, if the pattern gives one.</p></div>
 
@@ -371,14 +371,19 @@
             <a class="anchor" href="#item-lifted">lifted</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn lifted(self: Pat, tag: u64, taken: u64, written: WrittenNames) -&#62; Lifted</code></pre>
+          <pre class="signature"><code>fn lifted(
+    self: Pattern,
+    tag: u64,
+    taken: u64,
+    written: WrittenNames,
+) -&#62; Lifted</code></pre>
 
           <div class="doc"><p><code>self</code> with each struct pattern in it replaced by a binder named for <code>tag</code> and its place, counting from <code>taken</code> — the number already lifted from the patterns before this one in the arm.</p></div>
 
 
           <ul class="slots">
 
-            <li><code>self: Pat</code>
+            <li><code>self: Pattern</code>
 
             </li>
 
@@ -411,7 +416,7 @@
             <span class="kind kind-fn">fn</span>
           </h3>
           <pre class="signature"><code>fn lifted_all(
-    self: Pat[],
+    self: Pattern[],
     tag: u64,
     taken: u64,
     written: WrittenNames,
@@ -430,7 +435,7 @@
             <a class="anchor" href="#item-CoreExpr">CoreExpr</a>
             <span class="kind kind-variant">variant</span>
           </h3>
-          <pre class="signature"><code>variant CoreExpr = Expr without LetElse throughout without LetPattern throughout without ForPattern throughout without ProviderShim throughout without Projection throughout without Interpolation throughout without Range throughout without Matches throughout without Continue throughout</code></pre>
+          <pre class="signature"><code>variant CoreExpr = Expr without LetElse throughout without LetPattern throughout without ForPattern throughout without ProviderShim throughout without Projection throughout without Interpolation throughout without Range throughout without Matches throughout without IndexedAssign throughout without Continue throughout</code></pre>
 
           <div class="doc"><p>The tree every pass after this one is handed: an expression with none of the surface forms <code>desugared</code> lowers anywhere in it.</p></div>
 
@@ -445,7 +450,7 @@
             <a class="anchor" href="#item-CoreKind">CoreKind</a>
             <span class="kind kind-variant">variant</span>
           </h3>
-          <pre class="signature"><code>variant CoreKind = ExprKind without LetElse throughout without LetPattern throughout without ForPattern throughout without ProviderShim throughout without Projection throughout without Interpolation throughout without Range throughout without Matches throughout without Continue throughout</code></pre>
+          <pre class="signature"><code>variant CoreKind = ExprKind without LetElse throughout without LetPattern throughout without ForPattern throughout without ProviderShim throughout without Projection throughout without Interpolation throughout without Range throughout without Matches throughout without IndexedAssign throughout without Continue throughout</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -460,7 +465,7 @@
             <a class="anchor" href="#item-CoreFieldInit">CoreFieldInit</a>
             <span class="kind kind-variant">variant</span>
           </h3>
-          <pre class="signature"><code>variant CoreFieldInit = FieldInit without LetElse throughout without LetPattern throughout without ForPattern throughout without ProviderShim throughout without Projection throughout without Interpolation throughout without Range throughout without Matches throughout without Continue throughout</code></pre>
+          <pre class="signature"><code>variant CoreFieldInit = FieldInit without LetElse throughout without LetPattern throughout without ForPattern throughout without ProviderShim throughout without Projection throughout without Interpolation throughout without Range throughout without Matches throughout without IndexedAssign throughout without Continue throughout</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -475,7 +480,7 @@
             <a class="anchor" href="#item-CoreMatchArm">CoreMatchArm</a>
             <span class="kind kind-variant">variant</span>
           </h3>
-          <pre class="signature"><code>variant CoreMatchArm = MatchArm without LetElse throughout without LetPattern throughout without ForPattern throughout without ProviderShim throughout without Projection throughout without Interpolation throughout without Range throughout without Matches throughout without Continue throughout</code></pre>
+          <pre class="signature"><code>variant CoreMatchArm = MatchArm without LetElse throughout without LetPattern throughout without ForPattern throughout without ProviderShim throughout without Projection throughout without Interpolation throughout without Range throughout without Matches throughout without IndexedAssign throughout without Continue throughout</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -497,6 +502,43 @@
 ) -&#62; ExprKind without X without Projection</code></pre>
 
           <div class="doc"><p>What <code>receiver$name</code> and <code>receiver$name(args)</code> mean: <code>receiver.map(|e| e.name)</code> and <code>receiver.map(|e| e.name(args))</code>, a field read when <code>args</code> is <code>none</code> and a method call when it is <code>some</code>. <code>e</code> sits where the projection's name is written so an error about it points at the name. The element's name has a <code>$</code> in it, so no source can spell it and an argument can never mean it by accident; it carries the projection's span, so no two projections of a function name their element alike.</p><p>Only the projection itself is rewritten: the receiver and the arguments are as written, and <code>lowered_expr</code> lowers them with every other child.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-indexed_assigned">
+          <h3>
+            <a class="anchor" href="#item-indexed_assigned">indexed_assigned</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn indexed_assigned(
+    self: ExprKind without X,
+    span: Span,
+) -&#62; ExprKind without X without IndexedAssign</code></pre>
+
+          <div class="doc"><p>What <code>set target[i] = value else { handler };</code> means: write the element when there is one, and run the handler when there is not.</p><pre><code>let __iset$N = i;
+if (let some(..) = target[__iset$N]) {
+    set target = &lt;WithOrSelf&gt;(target, __iset$N, value);
+} else { handler }
+</code></pre><p>A grid takes two indexes, <code>target[row, column]</code>, and <code>grid_get</code> / <code>grid_try_set</code>. The value is evaluated only when the element exists. An index that is not a literal, a name or a field is bound first so that it is evaluated once; those three are read twice, which costs nothing and keeps a literal's type open to the index it is used as (<code>let</code> would have made it an <code>i64</code>).</p><p>Only the assignment itself is rewritten: the target, the indexes, the value and the handler are as written, and <code>lowered_expr</code> lowers them with every other child. The names the bindings are given carry the assignment's start, so no two assignments of a function name them alike.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-is_plain_index">
+          <h3>
+            <a class="anchor" href="#item-is_plain_index">is_plain_index</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn is_plain_index(self: Expr) -&#62; bool</code></pre>
+
+          <div class="doc"><p>Whether <code>self</code> is cheap and pure enough to read more than once.</p></div>
 
 
 
@@ -810,7 +852,7 @@
             <span class="kind kind-fn">fn</span>
           </h3>
           <pre class="signature"><code>fn bind_pattern(
-    pattern: Pat,
+    pattern: Pattern,
     tmp: str,
     span: Span,
     rest: Expr,
@@ -830,7 +872,7 @@
             <a class="anchor" href="#item-keeping">keeping</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn keeping(self: Pat, name: str) -&#62; Pat</code></pre>
+          <pre class="signature"><code>fn keeping(self: Pattern, name: str) -&#62; Pattern</code></pre>
 
           <div class="doc"><p><code>self</code> with every name but <code>name</code> left unbound: <code>_</code> where a binder stood.</p></div>
 
@@ -845,7 +887,7 @@
             <a class="anchor" href="#item-keeping_ident">keeping_ident</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn keeping_ident(self: PatElement, name: str) -&#62; PatElement</code></pre>
+          <pre class="signature"><code>fn keeping_ident(self: PatternElement, name: str) -&#62; PatternElement</code></pre>
 
           <div class="doc"><p>An array pattern's element, <code>_</code> unless it is the binder <code>name</code>.</p></div>
 
@@ -883,7 +925,7 @@
             <a class="anchor" href="#item-bind_one_param">bind_one_param</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn bind_one_param(__spat$45978: Param, body: Expr) -&#62; Expr</code></pre>
+          <pre class="signature"><code>fn bind_one_param(__spat$50777: Param, body: Expr) -&#62; Expr</code></pre>
 
           <div class="doc"><p>A destructured parameter's bindings in front of <code>body</code>: the case's payload, or the struct's fields, read off the parameter itself. Folded from the right by the caller so they come out in source order.</p></div>
 

@@ -446,6 +446,12 @@ pub variant ExprKind =
     # Each alternative is an arm whose body is `true`. `desugar.aipl` lowers it to the `match` with
     # those arms and a `_ => false` after them, and nothing downstream of it ever sees the node.
     | Matches(scrutinee: Expr, arms: MatchArm[])
+    # `set target[i] = value else { handler };` and its grid form `set target[row, column] = value
+    # else { handler };`, as written: the element is written when there is one, and `handler` runs
+    # when the index is off the end. Kept as it was written so the lints see the assignment and not
+    # the `let`s, the `if let` and the write it means; `desugar.aipl` lowers it, and nothing
+    # downstream of it ever sees the node.
+    | IndexedAssign(target: Expr, indexes: Expr[], value: Expr, handler: Expr)
     # `continue;`: go on to the next iteration of the innermost loop. Written syntax, kept as it was
     # written so the loops can lower it where they are built (`without_continues.aipl`): what is
     # left is one that cannot be, which a lint reports, and nothing downstream of it ever sees the
@@ -585,6 +591,7 @@ pub fn show_expr(self: Expr) -> str {
         Interpolation(_) => self.show_template(),
         Range(start, end) => `{start.operand()}..{end.operand()}`,
         Matches(e, arms) => `matches ({e.show_expr()}) {braced(arms$pattern$show_pat().join(sep=", "))}`,
+        IndexedAssign(target, indexes, value, handler) => `set {target.show_expr()}[{show_exprs(indexes)}] = {value.show_expr()} else {handler.show_block()}`,
         Continue => "continue",
         Projection(receiver, name, args, type_args, _, kwargs) => {
             let written = if (type_args.is_empty()) {
@@ -633,6 +640,14 @@ pub fn show_expr(self: Expr) -> str {
     assert(expr(Spread(ident("xs"))).show_expr() == "..xs");
     assert(expr(Range(num(0), ident("n"))).show_expr() == "0..n");
     assert(expr(Index(ident("a"), three)).show_expr() == "a[3]");
+    assert(
+        expr(IndexedAssign(
+            ident("a"),
+            [three, ident("j")],
+            num(1),
+            expr(Unit),
+        )).show_expr() == "set a[3, j] = 1 else {}",
+    );
     assert(expr(ArrayLit([three, three])).show_expr() == "[3, 3]");
     assert(expr(TupleLit([three, ident("x")])).show_expr() == "(3, x)");
     assert(expr(SetLit([three], Unordered)).show_expr() == "#{3}");
@@ -821,6 +836,7 @@ fn operand(self: Expr) -> str {
         | Return(..)
         | LetPattern(..)
         | LetElse(..)
+        | IndexedAssign(..)
         | Matches(..) => true,
         _ => false,
     };
@@ -1221,6 +1237,12 @@ pub fn mapped<X: cases>(
             }
             Matches(f(scrutinee), arms)
         },
+        IndexedAssign(target, indexes, value, handler) => IndexedAssign(
+            f(target),
+            indexes.map(f),
+            f(value),
+            f(handler),
+        ),
         Projection(receiver, name, args, type_args, step, _) => Projection(
             f(receiver),
             name,
@@ -1363,6 +1385,7 @@ pub fn subexprs(self: Expr) -> Expr[] {
         | While(a, b) => [a, b],
         Assign(a, b, c) | If(a, b, c) => [a, b, c],
         Match(scrutinee, arms) | Matches(scrutinee, arms) => [scrutinee, ..arms$body],
+        IndexedAssign(target, indexes, value, handler) => [target, ..indexes, value, handler],
         IfLet(arm, scrutinee, else_branch) => [scrutinee, arm.body, else_branch],
         LetElse(arm, scrutinee, otherwise) => [scrutinee, arm.body, otherwise.body],
         Slice(receiver, start, end) => [
@@ -1520,6 +1543,12 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
             If(..) => If(kid(0), kid(1), kid(2)),
             Match(_, arms) => Match(kid(0), arms.with_bodies(children, 1)),
             Matches(_, arms) => Matches(kid(0), arms.with_bodies(children, 1)),
+            IndexedAssign(_, indexes, ..) => IndexedAssign(
+                kid(0),
+                indexes.map_with_key(|i, _| kid(i + 1)),
+                kid(indexes.len() + 1),
+                kid(indexes.len() + 2),
+            ),
             IfLet(arm, ..) => IfLet(MatchArm { ..arm, body: kid(1) }, kid(0), kid(2)),
             LetElse(arm, _, otherwise) => LetElse(
                 MatchArm { ..arm, body: kid(1) },

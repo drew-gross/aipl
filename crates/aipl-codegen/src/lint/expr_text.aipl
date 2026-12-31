@@ -65,6 +65,7 @@ import {
     If,
     IfLet,
     Index,
+    IndexedAssign,
     Interpolation,
     KeywordArgument,
     Lambda,
@@ -192,7 +193,12 @@ pub fn expr_text(self: Expr) -> str {
             Unit => "return",
             _ => `return {value.expr_text()}`,
         },
-        Let(..) | LetPattern(..) | LetElse(..) | Assign(..) | Seq(..) => self.braced(),
+        Let(..)
+        | LetPattern(..)
+        | LetElse(..)
+        | Assign(..)
+        | IndexedAssign(..)
+        | Seq(..) => self.braced(),
     }
 }.test({
     // The text written for the expression `src`, read as the argument of a call.
@@ -292,6 +298,10 @@ pub fn expr_text(self: Expr) -> str {
     assert(text("|x| { shim prints { print = f } { g(x); }; }")? == [
         "|x| { shim prints { print = f } { g(x); }; }",
     ]);
+    // An indexed assignment is written as it was, with the handler braced.
+    assert(text("|x| { set xs[i] = x else { return none; }; }")? == [
+        "|x| { set xs[i] = x else { return none; }; }",
+    ]);
     // A template is the chain of concatenations the parser made of it.
     assert(text("`a{x}b`")? == ["""__aipl_concat(__aipl_concat("a", `{x}`), "b")"""]);
     // `let .. else` is the `if let` the parser made of it.
@@ -352,6 +362,7 @@ fn is_tight(self: Expr) -> bool {
         | LetPattern(..)
         | LetElse(..)
         | Assign(..)
+        | IndexedAssign(..)
         | Seq(..) => false,
     }
 }
@@ -476,6 +487,7 @@ fn block_text(self: Expr, loop_body: bool) -> str {
             loop_body,
         ),
         Assign(target, value, body) => target.set_text(value).followed_by(body, loop_body),
+        IndexedAssign(target, indexes, value, handler) => `set {target.expr_text()}[{indexes.texts()}] = {value.expr_text()} else {handler.braced()}`,
         Seq(first, rest) => first.statement_text().followed_by(rest, loop_body),
         Unit => "",
         Num(0) => if (loop_body) { "" } else { "0" },
@@ -502,6 +514,7 @@ fn body_text(self: Expr) -> str {
         | LetPattern(..)
         | LetElse(..)
         | Assign(..)
+        | IndexedAssign(..)
         | Seq(..)
         | For(..)
         | ForPattern(..)

@@ -165,7 +165,7 @@
             <a class="anchor" href="#item-name_at">name_at</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$6891: Span) -&#62; str</code></pre>
+          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$6895: Span) -&#62; str</code></pre>
 
           <div class="doc"><p>The name of the variable a parameter bound as <code>self</code> is lowered to, for a parameter that starts at <code>span</code>: the name it was written with, and for a destructuring built from where it starts, which no source can spell.</p></div>
 
@@ -272,7 +272,7 @@
           </h3>
           <pre class="signature"><code>struct WrittenNames</code></pre>
 
-          <div class="doc"><p>The names a pattern spells and where, so a language server can point at them. <code>Pat</code> keeps names as text, which is all the compiler needs; this is the part of the source it drops.</p></div>
+          <div class="doc"><p>The names a pattern spells and where, so a language server can point at them. <code>Pattern</code> keeps names as text, which is all the compiler needs; this is the part of the source it drops.</p></div>
 
 
           <ul class="slots">
@@ -359,7 +359,7 @@
 
           <ul class="slots">
 
-            <li><code>pattern: Pat</code>
+            <li><code>pattern: Pattern</code>
 
             </li>
 
@@ -648,6 +648,13 @@
 
             </li>
 
+            <li id="item-IndexedAssign"><code>IndexedAssign(target: Expr, indexes: Expr[], value: Expr, handler: Expr)</code>
+
+              <div class="doc"><p><code>set target[i] = value else { handler };</code> and its grid form <code>set target[row, column] = value else { handler };</code>, as written: the element is written when there is one, and <code>handler</code> runs when the index is off the end. Kept as it was written so the lints see the assignment and not the <code>let</code>s, the <code>if let</code> and the write it means; <code>desugar.aipl</code> lowers it, and nothing downstream of it ever sees the node.</p></div>
+
+
+            </li>
+
             <li id="item-Continue"><code>Continue</code>
 
               <div class="doc"><p><code>continue;</code>: go on to the next iteration of the innermost loop. Written syntax, kept as it was written so the loops can lower it where they are built (<code>without_continues.aipl</code>): what is left is one that cannot be, which a lint reports, and nothing downstream of it ever sees the node.</p></div>
@@ -708,7 +715,7 @@
 
             </li>
 
-            <li id="item-ByPattern"><code>ByPattern(pattern: Pat)</code>
+            <li id="item-ByPattern"><code>ByPattern(pattern: Pattern)</code>
 
               <div class="doc"><p>A pattern with something nested in it, <code>Case(Point { x, y })</code> or <code>(Point { x }, n)</code>, which the forms above cannot spell. It is read the way a <code>match</code> arm is, so it is any pattern an arm takes; whether it can fail to match is for the type checker to say, as it is for <code>ByCase</code>.</p></div>
 

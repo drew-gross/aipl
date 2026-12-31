@@ -54,6 +54,7 @@ import {
     If,
     IfLet,
     Index,
+    IndexedAssign,
     Interpolation,
     KeywordArgument,
     Lambda,
@@ -554,6 +555,12 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: #{str}) -> Re
         Matches(scrutinee, arms) => Matches(
             scrutinee.resolved(imported, locals),
             arms$resolved_arm(imported, locals),
+        ),
+        IndexedAssign(target, indexes, value, handler) => IndexedAssign(
+            target.resolved(imported, locals),
+            indexes$resolved(imported, locals),
+            value.resolved(imported, locals),
+            handler.resolved(imported, locals),
         ),
         Range(start, end) => Range(
             start.resolved(imported, locals),

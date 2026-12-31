@@ -33,14 +33,18 @@ import { ParseError } from "../../aipl-mono/src/builtin_grammar.aipl";
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
 import {
     Builtin,
+    GridGet,
+    GridTrySet,
     Map,
     RandomSeed,
     RandomSeedFromClock,
     TemplateInterp,
+    WithOrSelf,
 } from "./builtin_table.aipl";
 import {
     Alias,
     AliasableEntry,
+    Assign,
     Binding,
     Bool,
     ByCase,
@@ -58,6 +62,8 @@ import {
     ForPattern,
     If,
     IfLet,
+    Index,
+    IndexedAssign,
     Interpolation,
     Lambda,
     LambdaParam,
@@ -295,6 +301,7 @@ fn lowered_expr(self: Expr) -> CoreExpr {
     let staged = kind
         .projected(self.span, self.name_span)
         .matched(self.span)
+        .indexed_assigned(self.span)
         .let_patterned(written)
         .for_patterned(written)
         .let_else_matched(self.span)
@@ -622,6 +629,7 @@ variant CoreExpr = Expr without (
     Interpolation,
     Range,
     Matches,
+    IndexedAssign,
     Continue,
 ) throughout
 
@@ -634,6 +642,7 @@ variant CoreKind = ExprKind without (
     Interpolation,
     Range,
     Matches,
+    IndexedAssign,
     Continue,
 ) throughout
 
@@ -646,6 +655,7 @@ variant CoreFieldInit = FieldInit without (
     Interpolation,
     Range,
     Matches,
+    IndexedAssign,
     Continue,
 ) throughout
 
@@ -658,6 +668,7 @@ variant CoreMatchArm = MatchArm without (
     Interpolation,
     Range,
     Matches,
+    IndexedAssign,
     Continue,
 ) throughout
 
@@ -721,6 +732,107 @@ fn projected<X: cases without Call>(
     // Any other kind is passed on as it was.
     assert(Unit.projected(0..0, 0..0) == Unit);
 })
+
+# What `set target[i] = value else { handler };` means: write the element when there is one, and run
+# the handler when there is not.
+#
+#     let __iset$N = i;
+#     if (let some(..) = target[__iset$N]) {
+#         set target = <WithOrSelf>(target, __iset$N, value);
+#     } else { handler }
+#
+# A grid takes two indexes, `target[row, column]`, and `grid_get` / `grid_try_set`. The value is
+# evaluated only when the element exists. An index that is not a literal, a name or a field is bound
+# first so that it is evaluated once; those three are read twice, which costs nothing and keeps a
+# literal's type open to the index it is used as (`let` would have made it an `i64`).
+#
+# Only the assignment itself is rewritten: the target, the indexes, the value and the handler are as
+# written, and `lowered_expr` lowers them with every other child. The names the bindings are given
+# carry the assignment's start, so no two assignments of a function name them alike.
+fn indexed_assigned<X: cases without (Let, IfLet)>(
+    self: ExprKind without X,
+    span: Span,
+) -> ExprKind without X without IndexedAssign {
+    self.refine::<IndexedAssign>(|written| {
+        let IndexedAssign(target, indexes, value, handler) = written;
+        let names = indexes.range().map(|i| `__iset{i}${span.start}`);
+        let reads = indexes.zip(
+            names,
+            with=|index, name| if (index.is_plain_index()) {
+                index
+            } else {
+                UnresolvedName(name).at(span)
+            },
+        );
+        let grid = indexes.len() == 2;
+        let read = if (grid) {
+            Call(Builtin(GridGet), [target, ..reads]).at(span)
+        } else {
+            Index(target, reads[0].value_or(target)).at(span)
+        };
+        let write_callee = if (grid) { Builtin(GridTrySet) } else { WithOrSelf };
+        let write = Call(write_callee, [target, ..reads, value]).at(span);
+        let arm = MatchArm {
+            pattern: PatternCtor("some", ignore_payload=true),
+            body: Assign(target, write, Unit.at(span)).at(span),
+            span,
+        };
+        // The first index bound is outermost, so the bindings are laid from the last inward.
+        let bound = names.zip(indexes).filter(|(_, index)| !index.is_plain_index());
+        match (bound) {
+            [outer, ..inner] => {
+                let (name, index) = outer;
+                Let(
+                    name,
+                    none,
+                    index,
+                    inner.fold(
+                        IfLet(arm, read, handler).at(span),
+                        |body, (inner_name, inner_index)| Let(
+                            inner_name,
+                            none,
+                            inner_index,
+                            body,
+                        ).at(span),
+                        direction=Right,
+                    ),
+                )
+            },
+            _ => IfLet(arm, read, handler),
+        }
+    })
+}.test({
+    // A plain index is read twice, and the write is guarded by whether the element is there.
+    assert(
+        expr(IndexedAssign(ident("xs"), [ident("i")], num(1), ident("h")).indexed_assigned(
+            0..0,
+        )).show_expr() == "if (let some(..) = xs[i]) { set xs = <WithOrSelf>(xs, i, 1); } else { h }",
+    );
+
+    // Any other index is bound first, and a grid's two are read with `grid_get` and written with
+    // `grid_try_set`.
+    let bumped = UnresolvedCall("f", [ident("c")], false).at(0..0);
+    assert(
+        expr(IndexedAssign(ident("g"), [ident("r"), bumped], num(1), expr(Unit)).indexed_assigned(
+            6..9,
+        )).show_expr() == "let __iset1$6 = f(c); if (let some(..) = <GridGet>(g, r, __iset1$6)) { set g = <GridTrySet>(g, r, __iset1$6, 1); }",
+    );
+
+    // Each index that needs it is bound, the first outermost.
+    let first = UnresolvedCall("f", [ident("a")], false).at(0..0);
+    let second = UnresolvedCall("f", [ident("b")], false).at(0..0);
+    assert(
+        expr(IndexedAssign(ident("g"), [first, second], num(1), expr(Unit)).indexed_assigned(
+            6..9,
+        )).show_expr() == "let __iset0$6 = f(a); let __iset1$6 = f(b); if (let some(..) = <GridGet>(g, __iset0$6, __iset1$6)) { set g = <GridTrySet>(g, __iset0$6, __iset1$6, 1); }",
+    );
+    assert(Unit.indexed_assigned(0..0) == Unit);
+})
+
+# Whether `self` is cheap and pure enough to read more than once.
+fn is_plain_index(self: Expr) -> bool {
+    matches (self.kind) { Num(..) | UnresolvedName(..) | Field(..) }
+}
 
 # What `scrutinee matches (alternatives)` means: the `match` of its alternatives, each saying
 # `true`, and a `_ => false` after them, so whatever else the value is, it is not any of them.

@@ -28,7 +28,7 @@
             <a class="anchor" href="#item-ctor_trailing_wildcards">ctor_trailing_wildcards</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn ctor_trailing_wildcards(__spat$1549: Function) -&#62; LintHit[]</code></pre>
+          <pre class="signature"><code>pub fn ctor_trailing_wildcards(__spat$1553: Function) -&#62; LintHit[]</code></pre>
 
           <div class="doc"><p>A hit for each constructor pattern in <code>self</code> that ends in unread slots it could write as <code>..</code>.</p></div>
 
@@ -50,7 +50,7 @@
             <a class="anchor" href="#item-patterns">patterns</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn patterns(self: Binding) -&#62; Pat[]</code></pre>
+          <pre class="signature"><code>fn patterns(self: Binding) -&#62; Pattern[]</code></pre>
 
           <div class="doc"><p>The patterns a binding destructures: a case's slots, or any other pattern, and whatever an alias destructures.</p></div>
 
@@ -140,7 +140,7 @@
             <a class="anchor" href="#item-pattern_hits">pattern_hits</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn pattern_hits(self: Pat, span: Span) -&#62; LintHit[]</code></pre>
+          <pre class="signature"><code>fn pattern_hits(self: Pattern, span: Span) -&#62; LintHit[]</code></pre>
 
           <div class="doc"><p>The hits for <code>self</code>, and the patterns nested in it, each blamed on <code>span</code>.</p></div>
 
@@ -155,7 +155,12 @@
             <a class="anchor" href="#item-trailing_hit">trailing_hit</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn trailing_hit(self: Pat, shortened: Pat, run: u64, span: Span) -&#62; LintHit</code></pre>
+          <pre class="signature"><code>fn trailing_hit(
+    self: Pattern,
+    shortened: Pattern,
+    run: u64,
+    span: Span,
+) -&#62; LintHit</code></pre>
 
           <div class="doc"><p>The hit for the pattern <code>self</code>, which ends in <code>run</code> unread slots that <code>shortened</code> writes as <code>..</code>.</p></div>
 

@@ -35,6 +35,7 @@ import {
     If,
     IfLet,
     Index,
+    IndexedAssign,
     Interpolation,
     Lambda,
     LambdaParam,
@@ -318,6 +319,7 @@ fn renamed_kind(kind: ExprKind, prefix: str, bound: #{str}) -> ExprKind {
         | Projection(..)
         | Interpolation(..)
         | Range(..)
+        | IndexedAssign(..)
         | Matches(..) => kind,
     }
 }

@@ -386,7 +386,7 @@
             <a class="anchor" href="#item-qualifier">qualifier</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn qualifier(__spat$17960: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
+          <pre class="signature"><code>fn qualifier(__spat$17983: Expr, member: str, r: Resolve, locals: #{str}) -&#62; str?</code></pre>
 
           <div class="doc"><p>The variant a bare <code>V</code> names, if <code>V.member</code> is one of its cases and <code>V</code> is not a local.</p></div>
 
@@ -401,7 +401,7 @@
             <a class="anchor" href="#item-rewrite_pattern">rewrite_pattern</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn rewrite_pattern(self: Pat, r: Resolve) -&#62; Pat</code></pre>
+          <pre class="signature"><code>fn rewrite_pattern(self: Pattern, r: Resolve) -&#62; Pattern</code></pre>
 
           <div class="doc"><p>A constructor name in a pattern as the variant-qualified global, as a call's is: a bare <code>A</code> resolves through the view when it is a case, and <code>V.A</code> resolves <code>V</code> to its variant. The builtin constructors, patterns that are not constructors and a name out of scope are left as written, the last for the checker to refuse.</p></div>
 
@@ -421,7 +421,7 @@
     bindings: str[],
     ignore_payload: bool,
     r: Resolve,
-) -&#62; Pat</code></pre>
+) -&#62; Pattern</code></pre>
 
           <p class="undocumented">Undocumented.</p>
 
@@ -451,7 +451,7 @@
             <a class="anchor" href="#item-plain_binders">plain_binders</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn plain_binders(args: Pat[]) -&#62; str[]?</code></pre>
+          <pre class="signature"><code>fn plain_binders(args: Pattern[]) -&#62; str[]?</code></pre>
 
           <div class="doc"><p>The names <code>args</code> bind, when every one is a plain binder or <code>_</code>.</p></div>
 

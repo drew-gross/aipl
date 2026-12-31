@@ -50,7 +50,7 @@
             <a class="anchor" href="#item-template_pat">template_pat</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn template_pat(delim: str, escapes: #{char}) -&#62; Pat</code></pre>
+          <pre class="signature"><code>fn template_pat(delim: str, escapes: #{char}) -&#62; Pattern</code></pre>
 
           <div class="doc"><p>One template literal as a region: the delimiter opens and closes it, and inside are its escapes and the <code>{ .. }</code> interpolation that includes the whole language back into itself. <code>template_inner</code> builds the inside — the one piece of this that is not AIPL-specific, so it stays in <code>highlight.aipl</code>.</p></div>
 
@@ -123,7 +123,7 @@
             <a class="anchor" href="#item-EFFECT_PAT">EFFECT_PAT</a>
             <span class="kind kind-const">let</span>
           </h3>
-          <pre class="signature"><code>let EFFECT_PAT: Pat = Caps(
+          <pre class="signature"><code>let EFFECT_PAT: Pattern = Caps(
     &#34;&#34;&#34;(!)(prints)\b&#34;&#34;&#34;,
     [&#34;keyword.operator.effect.aipl&#34;, &#34;entity.name.tag.effect.aipl&#34;],
 )</code></pre>
@@ -141,7 +141,7 @@
             <a class="anchor" href="#item-section_tail">section_tail</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn section_tail() -&#62; Pat</code></pre>
+          <pre class="signature"><code>fn section_tail() -&#62; Pattern</code></pre>
 
           <div class="doc"><p>A test-case file's <code>--- name ---</code> markers and everything after the first one. The tail is expected output, not AIPL, so it is scoped as plain content and only the markers themselves are painted — as comments, which is the closest thing a theme has to &quot;not code&quot;. <code>\z</code> never matches inside the text, so the region runs to end of file.</p></div>
 

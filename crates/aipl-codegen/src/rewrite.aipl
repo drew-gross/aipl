@@ -68,6 +68,7 @@ import {
     If,
     IfLet,
     Index,
+    IndexedAssign,
     Interpolation,
     KeywordArgument,
     Lambda,
@@ -705,6 +706,7 @@ fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
         | Interpolation(..)
         | Range(..)
         | Matches(..)
+        | IndexedAssign(..)
         | Continue => kind,
         // The parameters are locals of the body, and so are the captures that start with a value of
         // their own; a capture's initializer is evaluated outside the lambda.

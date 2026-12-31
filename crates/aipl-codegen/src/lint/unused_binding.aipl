@@ -8,8 +8,8 @@
 # included. A missed dead binding costs one stale line, while a false hit costs a build that
 # cannot be made to pass except by `#[allow]`.
 #
-# A name the parser made (`__idx$3`) was never written by the author, so it is not flagged. Every
-# name an author wrote is, `_` included: a value kept only for its effect is a statement, and a
+# Every name an author wrote is flagged, `_` included: a value kept only for its effect is a
+# statement, and a
 # binding that must stay unused carries `#[allow]` like any other lint hit.
 # Bindings a pattern makes (`let P { a } = v;`, `for (let x : xs)`, parameters) are not
 # `let`s here and are left alone.
@@ -29,7 +29,7 @@ import { Function } from "../item.aipl";
 import { resolved_with_builtins } from "../resolve_callees.aipl";
 import { uses_of } from "./field_uses.aipl";
 import { LintHit, lint_function_messages, lint_message } from "./lint_hit.aipl";
-import { any, collect_some, contains, is_empty, map } from lists;
+import { any, collect_some, is_empty, map } from lists;
 
 # What the lint says of the binding `name`.
 fn message(name: str) -> str {
@@ -81,7 +81,6 @@ fn unused_in(
     # The rest of the block.
     inner: Expr,
 ) -> LintHit? {
-    if (name.contains("$")) { return none; };
     if (inner.is_mentioned(name)) { return none; };
     some(lint_message(message(name), span=at))
 }

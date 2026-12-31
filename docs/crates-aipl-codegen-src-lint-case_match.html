@@ -42,7 +42,7 @@
             <a class="anchor" href="#item-case_pattern">case_pattern</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn case_pattern(self: Pat) -&#62; CasePattern?</code></pre>
+          <pre class="signature"><code>pub fn case_pattern(self: Pattern) -&#62; CasePattern?</code></pre>
 
           <div class="doc"><p><code>self</code> as a [<code>CasePattern</code>], when it is one. <code>some</code>, <code>none</code>, <code>ok</code> and <code>err</code> are optionals and results rather than cases of a declared variant, and a bare lowercase name binds rather than naming a case. A slot written <code>_</code> makes the pattern a <code>Nested</code> one rather than a <code>Ctor</code>, but it still only destructures the payload by position, as <code>as_case</code> and a <code>let</code> do; a slot over a real sub-pattern does not.</p></div>
 
@@ -124,7 +124,7 @@
             <a class="anchor" href="#item-binder_slot">binder_slot</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn binder_slot(self: Pat) -&#62; str?</code></pre>
+          <pre class="signature"><code>fn binder_slot(self: Pattern) -&#62; str?</code></pre>
 
           <div class="doc"><p>The name <code>self</code> binds when it fills one slot of a constructor pattern: a plain name, or <code>_</code>.</p></div>
 
