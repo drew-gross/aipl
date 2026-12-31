@@ -3004,16 +3004,14 @@ fn indexed_write(
     let sp = join_spans(name_span, handler.span);
     let tag = name_span.start;
     let names = indexes.range().map(|i| `__iset{i}${tag}`);
-    let reads = indexes
-        .range()
-        .map(|i| {
-            let index = indexes[i].value_or(target);
-            if (is_plain_index(index)) {
-                index
-            } else {
-                UnresolvedName(names[i].value_or("")).at(sp)
-            }
-        });
+    let reads = indexes.zip(
+        names,
+        with=|index, name| if (is_plain_index(index)) {
+            index
+        } else {
+            UnresolvedName(name).at(sp)
+        },
+    );
     let grid = indexes.len() == 2;
     let read = if (grid) {
         Call(Builtin(GridGet), [target, ..reads]).at(sp)
@@ -3027,15 +3025,17 @@ fn indexed_write(
         body: Assign(target, write, Unit.at(sp)).at(sp),
         span: sp,
     };
-    mut head = IfLet(arm, read, handler).at(sp);
-    mut i = indexes.len();
-    while (i > 0) {
-        set i--;
-        let index = indexes[i].value_or(target);
-        if (!is_plain_index(index)) {
-            set head = Let(names[i].value_or(""), none, index, head).at(sp);
-        };
-    }
+    let head = names
+        .zip(indexes)
+        .fold(
+            IfLet(arm, read, handler).at(sp),
+            |head, (name, index)| if (is_plain_index(index)) {
+                head
+            } else {
+                Let(name, none, index, head).at(sp)
+            },
+            direction=Right,
+        );
     SEffect(head, sp)
 }
 
