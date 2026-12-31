@@ -3027,13 +3027,10 @@ fn indexed_write(
     };
     let head = names
         .zip(indexes)
+        .filter(|(_, index)| !is_plain_index(index))
         .fold(
             IfLet(arm, read, handler).at(sp),
-            |head, (name, index)| if (is_plain_index(index)) {
-                head
-            } else {
-                Let(name, none, index, head).at(sp)
-            },
+            |head, (name, index)| Let(name, none, index, head).at(sp),
             direction=Right,
         );
     SEffect(head, sp)
