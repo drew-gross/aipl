@@ -1,6 +1,6 @@
 # A join of parts that begins with the variable it is assigned to, with nothing between the parts,
 # appends the rest to that variable where it can, instead of copying all of the variable into a
-# new value each time: `set s = [s, a, b].join();` is `set s.extend([a, b].join());`.
+# new value each time: `set s = [s, a, b].join();` is `set s.extend(a); set s.extend(b);`.
 #
 # `counted` is the shape, a string that grows by a few parts a step. Its bytes allocated grow
 # with the count and not with its square: twice the count costs about twice the bytes, where a

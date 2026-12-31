@@ -144,11 +144,11 @@ fn fold_expr(e: &P, arrays: &mut ArrayReceivers) -> P {
 }
 
 /// `v = [v, a, b].join()`, a join of parts that begin with the receiver and put nothing between
-/// them, as the `extend` it is: `v = v.extend([a, b].join())`, which appends into `v` where it can
-/// instead of copying all of `v` into a new value. A join of one more part is that part. The parts
-/// after the first are evaluated before anything is appended, as the join evaluates them, and none
-/// may read `v`, which the append changes.
-fn join_extended(e: &P, arrays: &ArrayReceivers) -> Option<P> {
+/// them, as the appends it is: `v.extend(a); v.extend(b);`, which write into `v` where they can
+/// instead of copying all of `v` into a new value. The parts after the first are each bound before
+/// anything is appended, as the join evaluates them all before it builds a value, and none may
+/// read `v`, which the appends change.
+fn join_extended(e: &P, arrays: &mut ArrayReceivers) -> Option<P> {
     let TExprKind::Assign(lhs, value, rest) = &e.kind else {
         return None;
     };
@@ -167,9 +167,8 @@ fn join_extended(e: &P, arrays: &ArrayReceivers) -> Option<P> {
     }
     let TExprKind::Call {
         callee: Callee::Join,
-        type_args,
         args,
-        method_style,
+        ..
     } = &call.kind
     else {
         return None;
@@ -202,50 +201,54 @@ fn join_extended(e: &P, arrays: &ArrayReceivers) -> Option<P> {
     {
         return None;
     }
-    let source = match after {
-        [only] => only.clone(),
-        _ => {
-            let mut join_args = args.clone();
-            join_args[0] =
-                TExpr::rebuilt(TExprKind::ArrayLit(after.to_vec()), parts.ty.clone(), parts);
-            let join = TExpr::rebuilt(
-                TExprKind::Call {
-                    callee: Callee::Join,
-                    type_args: type_args.clone(),
-                    args: join_args,
-                    method_style: *method_style,
-                },
-                call.ty.clone(),
-                call,
-            );
-            bindings.iter().rev().fold(join, |inner, binding| {
-                let TExprKind::Let(name, bound, ..) = &binding.kind else {
-                    unreachable!("a binding is a `Let`")
-                };
-                TExpr::rebuilt(
-                    TExprKind::Let(name.clone(), bound.clone(), Box::new(inner), false),
-                    call.ty.clone(),
-                    binding,
-                )
-            })
-        }
+    let append = |part: P, rest: P| {
+        let target = || TExpr::rebuilt(TExprKind::Ident(receiver.clone()), lhs.ty.clone(), lhs);
+        let extend = TExpr::rebuilt(
+            TExprKind::Call {
+                callee: Callee::Extend,
+                type_args: Vec::new(),
+                args: vec![target(), part],
+                method_style: true,
+            },
+            lhs.ty.clone(),
+            value,
+        );
+        TExpr::rebuilt(
+            TExprKind::Assign(lhs.clone(), Box::new(extend), Box::new(rest)),
+            e.ty.clone(),
+            e,
+        )
     };
-    let target = || TExpr::rebuilt(TExprKind::Ident(receiver.clone()), lhs.ty.clone(), lhs);
-    let extend = TExpr::rebuilt(
-        TExprKind::Call {
-            callee: Callee::Extend,
-            type_args: Vec::new(),
-            args: vec![target(), source],
-            method_style: true,
-        },
-        lhs.ty.clone(),
-        value,
-    );
-    Some(TExpr::rebuilt(
-        TExprKind::Assign(lhs.clone(), Box::new(extend), rest.clone()),
-        e.ty.clone(),
-        e,
-    ))
+    // One part is appended as it is. Several are each bound first, so every one is evaluated, and
+    // may leave the function, before the first is appended.
+    if let [only] = after {
+        return Some(append(only.clone(), (**rest).clone()));
+    }
+    let names: Vec<String> = after
+        .iter()
+        .map(|_| arrays.names.fresh("ext", "x"))
+        .collect();
+    let appended = after
+        .iter()
+        .zip(&names)
+        .rev()
+        .fold((**rest).clone(), |rest, (part, name)| {
+            let bound = TExpr::rebuilt(TExprKind::Ident(name.clone()), part.ty.clone(), part);
+            append(bound, rest)
+        });
+    Some(
+        after
+            .iter()
+            .zip(&names)
+            .rev()
+            .fold(appended, |body, (part, name)| {
+                TExpr::rebuilt(
+                    TExprKind::Let(name.clone(), Box::new(part.clone()), Box::new(body), false),
+                    e.ty.clone(),
+                    part,
+                )
+            }),
+    )
 }
 
 pub(crate) fn folds_anything(e: &P) -> bool {
