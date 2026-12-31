@@ -1224,12 +1224,14 @@ fn pin_struct(decls: &Decls, s: &aipl_syntax::ast::StructDecl) -> Res<Option<TSt
         return Ok(None);
     };
     let mut fields = Vec::new();
+    let mut typed = true;
     for f in &s.fields {
-        let Some(ty) = declared(&f.ty) else {
-            return Ok(None);
-        };
-        let default = match &f.default {
-            Some(d) => {
+        let ty = declared(&f.ty);
+        // A field written in terms of the struct's own type variables has no type before an
+        // instance meets it, and neither has its default. The default of a field with a type of
+        // its own is checked here all the same, so that the names in it resolve.
+        let default = match (&f.default, &ty) {
+            (Some(d), Some(_)) => {
                 let what = format!(
                     "default for struct {:?} field {:?}",
                     s.name.text, f.name.text
@@ -1244,13 +1246,19 @@ fn pin_struct(decls: &Decls, s: &aipl_syntax::ast::StructDecl) -> Res<Option<TSt
                     &what,
                 )?)
             }
-            None => None,
+            _ => None,
         };
-        fields.push(TFieldDecl {
-            name: f.name.clone(),
-            ty,
-            default,
-        });
+        match ty {
+            Some(ty) => fields.push(TFieldDecl {
+                name: f.name.clone(),
+                ty,
+                default,
+            }),
+            None => typed = false,
+        }
+    }
+    if !typed {
+        return Ok(None);
     }
     Ok(Some(TStructDecl {
         name: s.name.clone(),
@@ -1443,7 +1451,9 @@ fn pin_slot_default(
     let e = expr(&mut p, default)?;
     coerce_expr(&mut p, &e, &expected, &default.span, what)?;
     settle(&mut p)?;
-    finish(&mut p, e, &default.span)
+    let typed = finish(&mut p, e, &default.span)?;
+    decls.resolutions.borrow_mut().append(&mut p.resolutions);
+    Ok(typed)
 }
 
 fn pin_function(decls: &Decls, f: &Function) -> Result<TFunction, Vec<Failure>> {

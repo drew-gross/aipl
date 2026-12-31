@@ -2102,6 +2102,29 @@ fn a_spread_literal_names_its_struct_and_a_builtin_type_goes_to_a_file_documenti
     }
 }
 
+const DEFAULTS: &str = "variant Style = Tight | Inline | Loose\n\
+                        \n\
+                        struct Plain { style: Style = Inline }\n\
+                        \n\
+                        struct Boxed<T: any> { value: T, style: Style = Loose }\n";
+
+/// A name in a struct field's default goes to its declaration, whether or not the struct is
+/// generic: the default of a field typed without the struct's type parameters is checked where
+/// it is written.
+#[test]
+fn a_name_in_a_field_default_goes_to_its_declaration() {
+    let workspace = Workspace::new("defaults", &[("main.aipl", DEFAULTS)]);
+    let mut server = opened(&workspace, "main.aipl");
+    let uri = workspace.uri("main.aipl");
+    for (from, to) in [("Inline }", "Inline |"), ("Loose }", "Loose\n")] {
+        assert_eq!(
+            definition_starts(&mut server, &uri, DEFAULTS, from),
+            vec![cursor_on(DEFAULTS, to)],
+            "from {from:?}"
+        );
+    }
+}
+
 const CONSTANTS: &str = "let GREETING = \"hello\";\n\
                          \n\
                          let PAIR: i64[] = [1, 2];\n\
