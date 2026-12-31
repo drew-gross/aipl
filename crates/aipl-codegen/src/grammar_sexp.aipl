@@ -32,7 +32,6 @@ import { Cst, Parts, all_token_text, show, text } from "../../aipl-mono/src/buil
 import { ebnf, show_first_sets } from "../../aipl-mono/src/builtin_ebnf.aipl";
 import {
     Grammar,
-    Inline,
     Kids,
     Literal as Lit,
     Many,
@@ -116,13 +115,12 @@ pub fn sexp_grammar() -> Grammar<SexpKind, Sexp> {
             // A `list` node's children are exactly its interior `item`s — the
             // parentheses are leaves, and leaves have no lowered value — so the
             // list *is* its kids.
-            Production { name: "list", rule: r_list, build: Kids(List), layout: Inline },
+            Production { name: "list", rule: r_list, build: Kids(List) },
             Production {
                 name: "item",
                 rule: r_item,
                 build: Mk(lower_item),
                 expect_as: "an s-expression",
-                layout: Inline,
             },
         ],
     }

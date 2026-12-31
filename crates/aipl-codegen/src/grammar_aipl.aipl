@@ -122,7 +122,6 @@ import {
     Expect,
     Fn,
     Grammar,
-    Inline,
     Kid,
     ListStyle,
     Literal as Lit,
@@ -7182,19 +7181,16 @@ pub fn aipl_parses(src: str) -> bool { aipl_parse_cst(src).is_ok() }.test({
 
 // ---------- production helpers ----------
 
-# One production, laid out `Inline`. `build` takes the wrapped `Build`, not the
-# function — a function value may be *called* through a parameter but not
+# One production, laid out by `Production`'s default, `Inline`. `build` takes the wrapped
+# `Build`, not the function — a function value may be *called* through a parameter but not
 # stored into a field or a constructor from one, so `Mk` has to be written at
 # the call site where the name is still a name.
 #
-# `Inline` is the default in the same sense `expect_as: ""` is: it is what a
-# production says when it has nothing particular to say. A production whose
-# layout matters names it through `pt` below.
+# A production whose layout matters names it through `pt` below.
 fn p(name: str, rule: Rule<AiplTok>, build: Build<Ast>) -> Production<AiplTok, Ast> {
     name,
     rule,
     build,
-    layout: Inline,
 }
 
 # The same, labelled: what an error blames when this production fails having
@@ -7204,7 +7200,7 @@ fn p(name: str, rule: Rule<AiplTok>, build: Build<Ast>) -> Production<AiplTok, A
 fn pl(name: str, rule: Rule<AiplTok>, expect_as: str, build: Build<Ast>) -> Production<
     AiplTok,
     Ast
-> { name, rule, build, expect_as, layout: Inline }
+> { name, rule, build, expect_as }
 
 # The bracket pairs, for `Many`'s `nested_in`. A pair rather than two arguments
 # because that is what a bracket is, and naming them here keeps the lists below

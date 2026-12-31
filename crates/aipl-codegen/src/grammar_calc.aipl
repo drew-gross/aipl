@@ -50,7 +50,6 @@ import { ebnf, show_first_sets } from "../../aipl-mono/src/builtin_ebnf.aipl";
 import {
     Climb,
     Grammar,
-    Inline,
     Literal,
     Named,
     OneOf,
@@ -196,7 +195,7 @@ pub fn calc_grammar() -> Grammar<CalcTok, Calc> {
             // `Inline` spaces by the rule below; a unary minus is written
             // against what it negates, which is `Tight`; and a parenthesized
             // atom hugs its parentheses, which the rule already says.
-            Production { name: "expr", rule: r_expr, build: TryMk(lower_expr), layout: Inline },
+            Production { name: "expr", rule: r_expr, build: TryMk(lower_expr) },
             Production {
                 name: "unary",
                 rule: r_unary,
@@ -209,7 +208,6 @@ pub fn calc_grammar() -> Grammar<CalcTok, Calc> {
                 rule: r_atom,
                 build: TryMk(lower_atom),
                 expect_as: "an expression",
-                layout: Inline,
             },
         ],
     }

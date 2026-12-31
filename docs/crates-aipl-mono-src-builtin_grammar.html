@@ -413,7 +413,7 @@
           </h3>
           <pre class="signature"><code>variant Layout</code></pre>
 
-          <div class="doc"><p>How a production's matched children are joined into a <code>Doc</code> — the formatting half of a language description, read by <code>format.aipl</code> exactly as <code>Rule</code> is read by <code>builtin_parse.aipl</code>.</p><p>The vocabulary is deliberately small, and it is not the whole of a formatter: comment attachment, call hugging and chain breaking are judgement about <em>this</em> language and do not fall out of any grammar. What these two do cover is the mechanical majority — the productions whose layout is fully determined by the tokens they matched.</p><p>Wrapping is not here, and that is the point of <code>nested_in</code>. Where a list breaks is a property of the bracket pair holding it, not of the production the pair happens to sit in, so it is written at the brackets and read back off the <code>Group</code> node they build. A production may hold several groups, each with its own style — <code>match (e) { .. }</code> is two — which is exactly what a single field on the production could not say.</p></div>
+          <div class="doc"><p>How a production's matched children are joined into a <code>Doc</code>: <code>-x</code> is <code>Tight</code>, <code>a + b</code> is <code>Inline</code>. <code>format.aipl</code> reads it as <code>builtin_parse.aipl</code> reads a <code>Rule</code>.</p><p>Where a list breaks is a property of its bracket pair, not of the production around it, so it is written at the brackets (<code>nested_in</code>, <code>ListStyle</code>) and a production may hold several.</p></div>
 
 
 
@@ -421,10 +421,14 @@
 
             <li id="item-Tight"><code>Tight</code>
 
+              <div class="doc"><p>The children with nothing between them: <code>-x</code>, <code>a.b</code>, <code>i64?[]</code>.</p></div>
+
 
             </li>
 
             <li id="item-Inline"><code>Inline</code>
+
+              <div class="doc"><p>The children in order, spaced according to the spacing rule passed to <code>format_cst</code>: <code>a + b</code>.</p></div>
 
 
             </li>
@@ -473,9 +477,9 @@
 
             </li>
 
-            <li><code>layout: Layout</code>
+            <li><code>layout: Layout = Inline</code>
 
-              <div class="doc"><p>How the formatter joins what this production matched.</p><p>It has no default, unlike the two hints above it, and that is the compiler's decision rather than the design's: a struct field's default must be a literal, and <code>Layout</code> has no literal form. A bare <code>= Inline</code> is refused (&quot;unknown identifier&quot;), <code>Layout?</code> is refused as a field type because <code>Layout</code> is not recursive and so is not boxed, and a <code>= inline()</code> call <em>is</em> accepted but is then resolved in every file that constructs a <code>Production</code> — so a grammar that never mentions layout would have to import a function it never names, and the error when it forgets points at an unrelated line. Spelling the layout out is the honest version of that, and a grammar saying how each production prints beside how it parses is the whole point of the field.</p></div>
+              <div class="doc"><p>How the formatter joins what this production matched; a production that only passes its children through leaves it at <code>Inline</code>.</p></div>
 
             </li>
 
@@ -597,7 +601,7 @@
             <a class="anchor" href="#item-show_style">show_style</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn show_style(__spat$29428: ListStyle) -&#62; str</code></pre>
+          <pre class="signature"><code>pub fn show_style(__spat$27828: ListStyle) -&#62; str</code></pre>
 
           <div class="doc"><p>A <code>ListStyle</code> as the literal that builds it, defaults left out — <code>ListStyle {}</code> for the default style.</p></div>
 

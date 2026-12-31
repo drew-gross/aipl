@@ -372,30 +372,15 @@ pub struct ListStyle {
     wraps: bool = true,
 }
 
-# How a production's matched children are joined into a `Doc` — the formatting
-# half of a language description, read by `format.aipl` exactly as `Rule` is
-# read by `builtin_parse.aipl`.
+# How a production's matched children are joined into a `Doc`: `-x` is `Tight`, `a + b` is
+# `Inline`. `format.aipl` reads it as `builtin_parse.aipl` reads a `Rule`.
 #
-# The vocabulary is deliberately small, and it is not the whole of a formatter:
-# comment attachment, call hugging and chain breaking are judgement about
-# *this* language and do not fall out of any grammar. What these two do cover is
-# the mechanical majority — the productions whose layout is fully determined by
-# the tokens they matched.
-#
-# Wrapping is not here, and that is the point of `nested_in`. Where a list breaks
-# is a property of the bracket pair holding it, not of the production the pair
-# happens to sit in, so it is written at the brackets and read back off the
-# `Group` node they build. A production may hold several groups, each with its
-# own style — `match (e) { .. }` is two — which is exactly what a single field on
-# the production could not say.
+# Where a list breaks is a property of its bracket pair, not of the production around it, so it is
+# written at the brackets (`nested_in`, `ListStyle`) and a production may hold several.
 pub variant Layout =
-    // The children in order with nothing inserted between them: `-x`, `a.b`,
-    // `i64?[]`. The layout for a production whose parts are written together.
+    # The children with nothing between them: `-x`, `a.b`, `i64?[]`.
     | Tight
-    // The children in order, with a space between two of them exactly where the
-    // spacing rule passed to `format_cst` says one belongs. The default, and
-    // what a production that only passes a child through wants — a lone child
-    // has no gaps to decide.
+    # The children in order, spaced according to the spacing rule passed to `format_cst`: `a + b`.
     | Inline
 
 # One named production: its rule, and what each downstream pass needs from it.
@@ -412,19 +397,9 @@ pub struct Production<K: variant, A: any> {
     expect_as: str = "",
     # The highlighter hint; it is carried, not yet consumed.
     scope: str = "",
-    # How the formatter joins what this production matched.
-    #
-    # It has no default, unlike the two hints above it, and that is the compiler's decision rather
-    # than the design's: a struct field's default must be a literal, and `Layout` has no literal
-    # form. A bare `= Inline` is refused ("unknown identifier"), `Layout?` is refused as a field
-    # type because `Layout` is not recursive and so is not boxed, and a `= inline()` call *is*
-    # accepted but is then resolved in every file that constructs a `Production` — so a grammar
-    # that
-    # never mentions layout would have to import a function it never names, and the error when it
-    # forgets points at an unrelated line. Spelling the layout out is the honest version of that,
-    # and a grammar saying how each production prints beside how it parses is the whole point of the
-    # field.
-    layout: Layout,
+    # How the formatter joins what this production matched; a production that only passes its
+    # children through leaves it at `Inline`.
+    layout: Layout = Inline,
 }
 
 # A whole language.
@@ -855,14 +830,8 @@ pub fn link<K: variant, A: any>(g: Grammar<K, A>) -> LinkedGrammar<K, A>!ParseEr
     let r_item: Rule<Kind> = OneOf([Term(Atom), Named("list")]);
     let g: Grammar<Kind, Node> = Grammar {
         prods: [
-            Production { name: "list", rule: r_list, build: Kids(List), layout: Inline },
-            Production {
-                name: "item",
-                rule: r_item,
-                build: Kids(List),
-                expect_as: "an item",
-                layout: Inline,
-            },
+            Production { name: "list", rule: r_list, build: Kids(List) },
+            Production { name: "item", rule: r_item, build: Kids(List), expect_as: "an item" },
         ],
     };
 
@@ -887,42 +856,24 @@ pub fn link<K: variant, A: any>(g: Grammar<K, A>) -> LinkedGrammar<K, A>!ParseEr
     // Every rule shape carries its reference, and every one is rewritten.
     let shapes: Grammar<Kind, Node> = Grammar {
         prods: [
-            Production { name: "a", rule: Maybe(Named("a")), build: Kids(List), layout: Inline },
-            Production {
-                name: "b",
-                rule: Many(Named("a"), sep=Literal(",")),
-                build: Kids(List),
-                layout: Inline,
-            },
+            Production { name: "a", rule: Maybe(Named("a")), build: Kids(List) },
+            Production { name: "b", rule: Many(Named("a"), sep=Literal(",")), build: Kids(List) },
             Production {
                 name: "c",
                 rule: Climb(Named("a"), [Prec { power: 1, right: false, ops: ["+"] }]),
                 build: Kids(List),
-                layout: Inline,
             },
-            Production {
-                name: "d",
-                rule: Many(Named("b"), min=1),
-                build: Kids(List),
-                layout: Inline,
-            },
+            Production { name: "d", rule: Many(Named("b"), min=1), build: Kids(List) },
             Production {
                 name: "e",
                 rule: Then([Named("a"), Refuse(Msg("no"))]),
                 build: Kids(List),
-                layout: Inline,
             },
-            Production {
-                name: "f",
-                rule: Then([Named("a"), Refuse(Fn(echo))]),
-                build: Kids(List),
-                layout: Inline,
-            },
+            Production { name: "f", rule: Then([Named("a"), Refuse(Fn(echo))]), build: Kids(List) },
             Production {
                 name: "g",
                 rule: Then([Named("a"), Expect(Named("b"))]),
                 build: Kids(List),
-                layout: Inline,
             },
         ],
     };
@@ -944,17 +895,15 @@ pub fn link<K: variant, A: any>(g: Grammar<K, A>) -> LinkedGrammar<K, A>!ParseEr
 
     // An unresolved reference is a grammar error, named in the message.
     let bad: Grammar<Kind, Node> = Grammar {
-        prods: [
-            Production { name: "a", rule: Named("missing"), build: Kids(List), layout: Inline },
-        ],
+        prods: [Production { name: "a", rule: Named("missing"), build: Kids(List) }],
     };
     assert(link(bad) == err(ParseError { message: `no rule named "missing"`, span: 0..0 }));
 
     // So is a duplicate name — the typo that otherwise reads as a working grammar.
     let dup: Grammar<Kind, Node> = Grammar {
         prods: [
-            Production { name: "a", rule: Literal("x"), build: Kids(List), layout: Inline },
-            Production { name: "a", rule: Literal("y"), build: Kids(List), layout: Inline },
+            Production { name: "a", rule: Literal("x"), build: Kids(List) },
+            Production { name: "a", rule: Literal("y"), build: Kids(List) },
         ],
     };
     assert(link(dup) == err(ParseError { message: `duplicate rule name "a"`, span: 0..0 }));
@@ -985,8 +934,8 @@ pub fn link<K: variant, A: any>(g: Grammar<K, A>) -> LinkedGrammar<K, A>!ParseEr
     );
     let nests: Grammar<Kind, Node> = Grammar {
         prods: [
-            Production { name: "p", rule: outer, build: Kids(List), layout: Inline },
-            Production { name: "q", rule: q_rule, build: Kids(List), layout: Inline },
+            Production { name: "p", rule: outer, build: Kids(List) },
+            Production { name: "q", rule: q_rule, build: Kids(List) },
         ],
     };
     let ns = link(nests)?;
@@ -1028,7 +977,7 @@ pub fn link<K: variant, A: any>(g: Grammar<K, A>) -> LinkedGrammar<K, A>!ParseEr
         nested_in=(Literal("("), Literal(")")),
     );
     let short_g: Grammar<Kind, Node> = Grammar {
-        prods: [Production { name: "a", rule: sugar, build: Kids(List), layout: Inline }],
+        prods: [Production { name: "a", rule: sugar, build: Kids(List) }],
     };
     assert(link(short_g)?.groups == [ListStyle { sep: ",", trailing: false }]);
 
@@ -1036,14 +985,14 @@ pub fn link<K: variant, A: any>(g: Grammar<K, A>) -> LinkedGrammar<K, A>!ParseEr
     // the shorthand says "a bracket pair holding one thing" without restating it.
     let single: Rule<Kind> = Many(Term(Atom), min=1, max=1, nested_in=(Literal("("), Literal(")")));
     let single_g: Grammar<Kind, Node> = Grammar {
-        prods: [Production { name: "a", rule: single, build: Kids(List), layout: Inline }],
+        prods: [Production { name: "a", rule: single, build: Kids(List) }],
     };
     assert(link(single_g)?.groups == [ListStyle { sep: "", wraps: false }]);
 
     // A maximum below the minimum is a rule that could never match.
     let backwards: Rule<Kind> = Many(Term(Atom), min=2, max=1);
     let back_g: Grammar<Kind, Node> = Grammar {
-        prods: [Production { name: "a", rule: backwards, build: Kids(List), layout: Inline }],
+        prods: [Production { name: "a", rule: backwards, build: Kids(List) }],
     };
     assert(link(back_g) == err(ParseError {
         message: "a repetition's max must be at least its min, got min=2, max=1",
@@ -1059,7 +1008,7 @@ pub fn link<K: variant, A: any>(g: Grammar<K, A>) -> LinkedGrammar<K, A>!ParseEr
         sorted=true,
     );
     let keyed_g: Grammar<Kind, Node> = Grammar {
-        prods: [Production { name: "a", rule: keyed, build: Kids(List), layout: Inline }],
+        prods: [Production { name: "a", rule: keyed, build: Kids(List) }],
     };
     assert(link(keyed_g)?.groups == [ListStyle { sorted: true }]);
 
@@ -1067,7 +1016,7 @@ pub fn link<K: variant, A: any>(g: Grammar<K, A>) -> LinkedGrammar<K, A>!ParseEr
     // `spaced` is the one thing the `Many` cannot answer for itself.
     let words: Rule<Kind> = Many(Term(Atom), nested_in=(Literal("{"), Literal("}")), spaced=true);
     let words_g: Grammar<Kind, Node> = Grammar {
-        prods: [Production { name: "a", rule: words, build: Kids(List), layout: Inline }],
+        prods: [Production { name: "a", rule: words, build: Kids(List) }],
     };
     assert(link(words_g)?.groups == [ListStyle { sep: "", spaced: true }]);
 
@@ -1082,7 +1031,7 @@ pub fn link<K: variant, A: any>(g: Grammar<K, A>) -> LinkedGrammar<K, A>!ParseEr
         nested_in=(Literal("("), Literal(")")),
     );
     let odd_g: Grammar<Kind, Node> = Grammar {
-        prods: [Production { name: "a", rule: odd_sep, build: Kids(List), layout: Inline }],
+        prods: [Production { name: "a", rule: odd_sep, build: Kids(List) }],
     };
     assert(link(odd_g) == err(ParseError {
         message: "a bracketed list's separator must be a literal, so the printer can write it back",
@@ -1097,7 +1046,6 @@ pub fn link<K: variant, A: any>(g: Grammar<K, A>) -> LinkedGrammar<K, A>!ParseEr
                 name: "a",
                 rule: Many(Named("nope"), min=1, max=1, nested_in=(Literal("("), Literal(")"))),
                 build: Kids(List),
-                layout: Inline,
             },
         ],
     };

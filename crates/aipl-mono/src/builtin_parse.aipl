@@ -91,7 +91,6 @@ import {
     Expect,
     Fn,
     Grammar,
-    Inline,
     Kid,
     Kids,
     LinkedGrammar,
@@ -1604,7 +1603,6 @@ pub fn parse<K: variant, A: any>(
         rule,
         build: Mk(build_node),
         expect_as,
-        layout: Inline,
     }
 
     // The message a failed parse reports — and a distinguishable string when it
@@ -1932,15 +1930,11 @@ pub fn parse<K: variant, A: any>(
         Atom("c"),
     ]));
     // A `build` that refuses fails the parse with its own error, unchanged.
-    let refuser = Grammar {
-        prods: [Production { name: "w", rule: r_word, build: TryMk(refuse), layout: Inline }],
-    };
+    let refuser = Grammar { prods: [Production { name: "w", rule: r_word, build: TryMk(refuse) }] };
     assert(parsed("abc", refuser, "w") == err(ParseError { message: "refused", span: 0..3 }));
     // One that names no place is placed at the node it was lowering.
     let unplaced = Grammar {
-        prods: [
-            Production { name: "w", rule: r_word, build: TryMk(refuse_unplaced), layout: Inline },
-        ],
+        prods: [Production { name: "w", rule: r_word, build: TryMk(refuse_unplaced) }],
     };
     assert(parsed("abc", unplaced, "w") == err(ParseError { message: "refused", span: 0..3 }));
 
@@ -1955,9 +1949,9 @@ pub fn parse<K: variant, A: any>(
     let r_two_w: Rule<Tok> = Then([Named("w"), Named("w")]);
     let g_kid = Grammar {
         prods: [
-            Production { name: "pass", rule: r_one_w, build: Kid, layout: Inline },
-            Production { name: "two_kids", rule: r_two_w, build: Kid, layout: Inline },
-            Production { name: "no_kid", rule: r_word, build: Kid, layout: Inline },
+            Production { name: "pass", rule: r_one_w, build: Kid },
+            Production { name: "two_kids", rule: r_two_w, build: Kid },
+            Production { name: "no_kid", rule: r_word, build: Kid },
             one("w", r_word),
         ],
     };
@@ -2398,12 +2392,7 @@ fn build_node(src: str, node: Parts, kids: Node[]) -> Node {
     Atom(src[node.span()])
 }
 
-fn one(name: str, rule: Rule<Tok>) -> Production<Tok, Node> {
-    name,
-    rule,
-    build: Mk(build_node),
-    layout: Inline,
-}
+fn one(name: str, rule: Rule<Tok>) -> Production<Tok, Node> { name, rule, build: Mk(build_node) }
 
 fn parsed(src: str, g: Grammar<Tok, Node>, start: str) -> Node!ParseError {
     let lexed = lex_toks(src, tok_rules())?;

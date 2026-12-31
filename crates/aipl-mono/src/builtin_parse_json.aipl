@@ -41,7 +41,6 @@ import {
     Exact,
     Float,
     Grammar,
-    Inline,
     Int,
     Keyword,
     Kid,
@@ -206,39 +205,22 @@ pub fn json_grammar() -> Grammar<JsonTok, Json> {
     let r_null: Rule<JsonTok> = Lit("null");
     Grammar {
         prods: [
-            Production {
-                name: "value",
-                rule: r_value,
-                build: Kid,
-                expect_as: "a JSON value",
-                layout: Inline,
-            },
-            Production { name: "object", rule: r_object, build: Kids(object_of), layout: Inline },
-            Production {
-                name: "member",
-                rule: r_member,
-                build: TryMk(lower_member),
-                layout: Inline,
-            },
-            Production { name: "array", rule: r_array, build: Kids(Array), layout: Inline },
+            Production { name: "value", rule: r_value, build: Kid, expect_as: "a JSON value" },
+            Production { name: "object", rule: r_object, build: Kids(object_of) },
+            Production { name: "member", rule: r_member, build: TryMk(lower_member) },
+            Production { name: "array", rule: r_array, build: Kids(Array) },
             Production {
                 name: "string",
                 rule: r_string,
                 build: Text(|t| String(unquote(t).unescape())),
-                layout: Inline,
             },
             // The spelling, sign included — `Text` hands over the matched tokens
             // run together with nothing between them, which is exactly right for
             // `-` followed by digits. And since a sign and its digits are written
             // together, the spacing rule is not consulted at all.
             Production { name: "number", rule: r_number, build: Text(Number), layout: Tight },
-            Production {
-                name: "bool",
-                rule: r_bool,
-                build: Text(|t| Bool(t == "true")),
-                layout: Inline,
-            },
-            Production { name: "null", rule: r_null, build: Const(Null), layout: Inline },
+            Production { name: "bool", rule: r_bool, build: Text(|t| Bool(t == "true")) },
+            Production { name: "null", rule: r_null, build: Const(Null) },
         ],
     }
 }

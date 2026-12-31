@@ -58,7 +58,6 @@ import {
     Expect,
     Fn,
     Grammar,
-    Inline,
     Kids,
     LinkedGrammar,
     LinkedRule,
@@ -730,12 +729,7 @@ variant Tok = Num(str) | Name(str) | Punct
 
 variant Node = Leaf(str) | List(Node[])
 
-fn one(name: str, rule: Rule<Tok>) -> Production<Tok, Node> {
-    name,
-    rule,
-    build: Kids(List),
-    layout: Inline,
-}
+fn one(name: str, rule: Rule<Tok>) -> Production<Tok, Node> { name, rule, build: Kids(List) }
 
 # A grammar with one production per shape worth rendering: a separated list, a
 # sequence, a precedence climb over two levels, an ordered choice with a nested
