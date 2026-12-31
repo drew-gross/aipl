@@ -151,10 +151,10 @@ import {
     join,
     len,
     map,
-    map_with_key,
     push,
     range,
     reverse,
+    zip,
 } from lists;
 
 # `self` with every destructuring form lowered, in every expression it holds, or the first
@@ -1095,10 +1095,13 @@ fn bind_fields(
     fields: str[],
     written: WrittenNames,
 ) -> Expr {
-    let entries = names.map_with_key(
-        |i, name| AliasableEntry {
-            name: SpanStr { text: fields[i].value_or(""), span: 0..0 },
-            alias: some(SpanStr { text: name, span: written.binder_span(name) }),
+    let entries = names.zip(
+        fields,
+        with=|name, field| {
+            AliasableEntry {
+                name: SpanStr { text: field, span: 0..0 },
+                alias: some(SpanStr { text: name, span: written.binder_span(name) }),
+            }
         },
     );
     bind_fields_mut(tmp, span, rest, entries, false)
