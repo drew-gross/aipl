@@ -294,6 +294,7 @@ loader:
   keep file paths project-relative end to end: the loader canonicalizes the roots and project root (aipl-loader/src/lib.rs), `load_files` works on absolute paths, then `location_label`/`root_label` (file_labels.aipl, and the Rust `label`) strip the root again. Identity for dedup (`files.loaded`) and disk-read-vs-supplied (`is_absolute`) would need a normalized relative form; symlinks and `..` out of the project are the hard cases
 
 types:
+  OPTION_RESULT_CASES.md: `Some`/`None`/`Ok`/`Err` as the spellings of optional and result cases (reserved names, patterns, corpus migration, rendering)
   lint a loop that pushes only `ok` values: use collect_ok
   a refinement inside a type argument is not printed: "expected Tagged<Shape>, got Tagged<Shape>" for `Tagged<Shape without Dot>` vs `Tagged<Shape>` (pin.rs `show` resolves through `Ty`, which drops the `Without`); tests/cases/variants/err_refined_arms_join.aipl records the message as it is
   a plain `Tagged<Shape>` goes where `Tagged<Shape without Dot>` is declared with no error (`fn f(b: Tagged<Shape>) -> Tagged<Shape without Dot> { b }`, and as an argument): `agree` links a written instance to its generic and never checks the exclusions of the type arguments, so only a refinement written as a `Gen` argument is checked

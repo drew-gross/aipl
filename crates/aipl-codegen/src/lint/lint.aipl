@@ -95,6 +95,7 @@ import { push_loop_zip_with } from "./push_loop_zip_with.aipl";
 import { quoted_interpolation } from "./quoted_interpolation.aipl";
 import { redundant_slice_bound } from "./redundant_slice_bound.aipl";
 import { reserved_call_arity } from "./reserved_call_arity.aipl";
+import { reserved_case_names } from "./reserved_case_names.aipl";
 import { reserved_names_not_bound } from "./reserved_names_not_bound.aipl";
 import { return_loop_any_all } from "./return_loop_any_all.aipl";
 import { return_loop_find_if } from "./return_loop_find_if.aipl";
@@ -228,6 +229,7 @@ pub fn lint(program: ResolvedProgram) -> FilledHit[] {
     let others = [
         ..program.run_program_lints(all_program_lints()),
         ..import_non_aipl_file(program),
+        ..reserved_case_names(program),
         ..reserved_names_not_bound(program),
         ..unused_imports(program),
         ..unused_functions(program),

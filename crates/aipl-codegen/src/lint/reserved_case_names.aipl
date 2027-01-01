@@ -1,0 +1,78 @@
+# The `reserved_case_names` lint: a variant that declares a case called `Some`, `None`, `Ok` or
+# `Err`.
+#
+# Those four names are the cases of an optional and of a result, so a variant's case of the same
+# name would leave every `Some(x)` and every pattern naming one with two meanings.
+#
+# The hit cannot be squelched: the declaration is not wrong for the lint's reasons but for the
+# language's.
+
+import { Span, equal as == } from builtins;
+import { ParseFailure } from "../grammar_aipl.aipl";
+import { Program, Variant, VariantCase, VariantDecl } from "../item.aipl";
+import { LintHit, lint_hits, lint_message, shown } from "./lint_hit.aipl";
+import { extend, is_empty, len } from lists;
+
+# A hit for each case of each variant of `program` that is called `Some`, `None`, `Ok` or `Err`, in
+# the order the cases are written.
+pub fn reserved_case_names(Program { items }) -> LintHit[] {
+    mut hits: LintHit[] = [];
+    for (let item : items) {
+        if (let Variant(VariantDecl { cases }) = item) {
+            for (let VariantCase { name } : cases) {
+                set hits.extend(name.text.declared_as_case(name.span));
+            }
+        };
+    }
+    hits
+}.test({
+    fn said(src: str) -> str[]!ParseFailure { ok(lint_hits(src, reserved_case_names)?.shown()) }
+    assert(said("variant Shape = Circle(i64) | Dot")?.is_empty());
+    assert(said("variant Shape = Someone | Nothing | Okay | Error")?.is_empty());
+    assert(said("variant Box = Some(i64) | Empty")? == [
+        "`Some` is reserved for the case of an optional that holds a value, so a variant may not declare a case called that: `Some(x)` would mean two things",
+    ]);
+    assert(said("variant Answer = Yes | None")? == [
+        "`None` is reserved for the case of an optional that holds nothing, so a variant may not declare a case called that: `None` would mean two things",
+    ]);
+    assert(said("variant Outcome = Ok(i64) | Err(str)")?.len() == 2);
+    assert(lint_hits("variant Box = Some(i64)", reserved_case_names)?$squelchable == [false]);
+    assert(lint_hits("variant Box = Empty | Some(i64)", reserved_case_names)?$span == [22..26]);
+})
+
+# What the optional's or result's case called `self` is, and `none` for any other name.
+fn meaning(self: str) -> str? {
+    match (self) {
+        "Some" => some("the case of an optional that holds a value"),
+        "None" => some("the case of an optional that holds nothing"),
+        "Ok" => some("the case of a result that succeeded"),
+        "Err" => some("the case of a result that failed"),
+        _ => none,
+    }
+}
+
+# The hit for a case called `self`, when that is one of the four reserved names.
+fn declared_as_case(self: str, span: Span) -> LintHit[] {
+    if (let some(what) = self.meaning()) {
+        [
+            lint_message(
+                `\`{self}\` is reserved for {what}, so a variant may not declare a case called that: \`{self.written()}\` would mean two things`,
+                span=span,
+                squelchable=false,
+            ),
+        ]
+    } else {
+        []
+    }
+}
+
+# How the reserved case `self` is written where it is used: with a payload for the two that hold
+# one.
+fn written(self: str) -> str {
+    match (self) {
+        "Some" => "Some(x)",
+        "Ok" => "Ok(x)",
+        "Err" => "Err(e)",
+        _ => self,
+    }
+}

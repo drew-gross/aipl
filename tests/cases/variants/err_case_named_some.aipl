@@ -1,0 +1,10 @@
+# `Some`, `None`, `Ok` and `Err` are the cases of an optional and of a result, so a variant may
+# not declare a case of the same name: `Some(x)` would mean two things.
+
+variant Box = Some(i64) | Empty
+--- check --compile ---
+error: `Some` is reserved for the case of an optional that holds a value, so a variant may not declare a case called that: `Some(x)` would mean two things
+ --> ./tests/cases/variants/err_case_named_some.aipl:4:15
+  |
+4 | variant Box = Some(i64) | Empty
+  |               ^^^^

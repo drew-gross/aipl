@@ -1,0 +1,10 @@
+# The same refusal for each of the four names: a result's `Err` is as reserved as an optional's
+# `Some`.
+
+variant Outcome = Fine(i64) | Err(str)
+--- check --compile ---
+error: `Err` is reserved for the case of a result that failed, so a variant may not declare a case called that: `Err(e)` would mean two things
+ --> ./tests/cases/variants/err_case_named_err.aipl:4:31
+  |
+4 | variant Outcome = Fine(i64) | Err(str)
+  |                               ^^^

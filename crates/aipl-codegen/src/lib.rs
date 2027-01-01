@@ -2276,6 +2276,7 @@ pub const DOGFOOD_SOURCE_FILES: &[&str] = &[
     "./lint/constant_name.aipl",
     "./lint/constant_needs_type.aipl",
     "./lint/reserved_call_arity.aipl",
+    "./lint/reserved_case_names.aipl",
     "./lint/reserved_names_not_bound.aipl",
     "./lint/unused_imports.aipl",
     "./lint/unused_functions.aipl",
