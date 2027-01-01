@@ -1,0 +1,86 @@
+# A position a `for` names is the loop's own counter, not a second one: the indexed loop over an
+# array costs what the same loop without the position does. What the counter cannot number (a walk
+# from the far end) keeps a counter of its own and gives the same positions.
+
+import {
+    equal as ==,
+    measure,
+    wrapping_add as +,
+    wrapping_add_assign as +=,
+    wrapping_mul as *,
+} from builtins;
+import { reverse } from lists;
+
+fn plain_total(self: u64[]) -> u64 {
+    mut total: u64 = 0;
+    for (let x : self) {
+        set total += x + x;
+    }
+    total
+}.test({
+    assert([1, 2, 3].plain_total() == 12);
+})
+
+fn indexed_total(self: u64[]) -> u64 {
+    mut total: u64 = 0;
+    for (let i, x : self) {
+        set total += i + x;
+    }
+    total
+}.test({
+    assert([10, 20, 30].indexed_total() == 63);
+}).benchmark({
+    let xs = [1, 2, 3, 4, 5, 6, 7, 8];
+    let indexed = measure("indexed", xs, indexed_total);
+    let plain = measure("plain", xs, plain_total);
+    assert(indexed.allocations == plain.allocations);
+    assert(indexed.instructions == plain.instructions);
+})
+
+// A loop nested in another starts its position afresh.
+fn pair_codes(xs: u64[], ys: u64[]) -> u64 {
+    mut total: u64 = 0;
+    for (let i, a : xs) {
+        for (let j, b : ys) {
+            set total += (i * 10 + j) * (a + b);
+        }
+    }
+    total
+}.test({
+    assert(pair_codes([1, 2], [1, 10]) == 173);
+})
+
+// A string is walked a char at a time, and the position is the char's.
+fn last_a(self: str) -> u64? {
+    mut found: u64? = none;
+    for (let i, c : self) {
+        if (c == 'a') { set found = some(i); };
+    }
+    found
+}.test({
+    assert("banana".last_a()? == 5);
+    assert("xyz".last_a() == none);
+})
+
+// A `continue` skips the rest of the body and not the count.
+fn skipping_zeros(self: u64[]) -> u64 {
+    mut total: u64 = 0;
+    for (let i, x : self) {
+        if (x == 0) { continue; };
+        set total += i;
+    }
+    total
+}.test({
+    assert([0, 5, 0, 7].skipping_zeros() == 4);
+})
+
+// Walked from the far end, the position still counts the steps taken.
+fn from_far_end(self: u64[]) -> u64 {
+    mut total: u64 = 0;
+    for (let i, x : self.reverse()) {
+        set total += i * x;
+    }
+    total
+}.test({
+    assert([1, 2, 3].from_far_end() == 4);
+})

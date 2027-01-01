@@ -3875,10 +3875,14 @@ fn lower_program(
     ];
     let program = &aipl_mono::passes::optimize(monomorphized, &post_mono, rounds, dbg);
 
+    // A position a loop can read off its own counter does, now that the passes that reshape
+    // loops are done with the counter the lowering wrote for it.
+    let program = aipl_mono::native_positions_post_mono(program);
+
     // Last of all, mark each binding's last-use call arguments for moving —
     // after every pass that reorders pure reads, so a mark reflects the order
     // codegen will actually evaluate in. See `aipl_mono::move_last_use`.
-    let program = aipl_mono::move_last_uses_post_mono(program);
+    let program = aipl_mono::move_last_uses_post_mono(&program);
     if let Ok(want) = std::env::var("AIPL_DUMP_FN") {
         for f in &program.fns {
             if want == "?" {
@@ -24483,16 +24487,12 @@ fn compile_expr_inner<M: Module>(
             // so subsequent Ident lookups will load the new value.
             compile_expr(module, builder, Cx { tail, ..cx }, scopes, body)?
         }
-        TExprKind::For(var, index, iterable, body) => {
-            // An index binder never reaches codegen: what an index *is* depends
-            // on what is being iterated, so mono lowers the two-binder form away
-            // once it knows (`lower_for`), exactly as it lowers a range loop into
+        TExprKind::For(var, position, iterable, body) => {
+            // A position binder is the loop's own counter, for a forward walk of
+            // an array or a string; what a position *is* depends on what is being
+            // iterated, so mono lowers the two-binder form into a counter of its
+            // own for every other walk, exactly as it lowers a range loop into
             // the counted `while` it stands for.
-            debug_assert!(
-                index.is_none(),
-                "mono lowers a for-loop's index binder away"
-            );
-            let _ = index;
             // `for (let v : iterable) { body }`. Over a `str` this walks
             // byte-by-byte until NUL (binding `v: char`); over a `T[]` it
             // walks index 0..len (binding `v: T`). Body's value is
@@ -24614,6 +24614,12 @@ fn compile_expr_inner<M: Module>(
                 &it_ty,
                 ConcreteType::Set(_, aipl_syntax::ast::SetOrder::Desc)
             ) || (is_char_set(&it_ty) && reverse);
+            if position.is_some() && (reverse || split_cursor.is_some() || is_char_set(&it_ty)) {
+                return Err(Error::at(
+                    "a position cannot be read off this walk's counter",
+                    iterable.span.clone(),
+                ));
+            }
 
             // For a `str` iterable, set up a char cursor: a small codegen-stacked
             // struct the runtime advances byte-by-byte. It streams every
@@ -24771,6 +24777,16 @@ fn compile_expr_inner<M: Module>(
                 .borrow_mut()
                 .push((var.clone(), format!("v{}", var_value.as_u32())));
             body_env.insert(var.clone(), EnvBinding::Immut(var_value, var_ty.clone()));
+            if let Some(name) = position {
+                let at = i.expect("a walk with a position has a counter");
+                cx.bindings
+                    .borrow_mut()
+                    .push((name.clone(), format!("v{}", at.as_u32())));
+                body_env.insert(
+                    name.clone(),
+                    EnvBinding::Immut(at, ConcreteType::Primitive(Primitive::U64)),
+                );
+            }
             scopes.push(Vec::new());
             // The element is borrowed from the array (which still owns its
             // copy); take a fresh ref so the binding owns one for the

@@ -630,7 +630,8 @@ impl Mono<'_> {
             }
             // A position is a counter declared right at the loop, so a loop nested in another
             // starts it afresh; `index` is re-bound each iteration, so the body cannot move the
-            // counter.
+            // counter. `native_positions` gives a walk its own counter back as the position once
+            // the passes that reshape loops are done.
             (_, Some(position)) => {
                 let counter = self.names.temp("idx");
                 let counted = seq(*body, bump(&counter, &u64_ty, &span), &span);

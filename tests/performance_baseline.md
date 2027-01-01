@@ -23,10 +23,10 @@ cargo test --test cases -- --ignored refresh_baseline
 | crates/aipl-codegen/src/is_binary_operator | 272 | 275840 | 143504 | 2846527 | 206820 |
 | crates/aipl-codegen/src/is_operator_name | 270 | 272064 | 79552 | 2819769 | 208968 |
 | crates/aipl-codegen/src/is_step_or_compound_operator | 272 | 275480 | 72904 | 2805922 | 203424 |
-| crates/aipl-codegen/src/pipeline_benchmarks | 74551 | 10510318 | 1157229 | 71411263 | 4336680 |
+| crates/aipl-codegen/src/pipeline_benchmarks | 74551 | 10510318 | 1157229 | 71063267 | 4335712 |
 | crates/aipl-mono/src/builtin_measure | 0 | 0 | 0 | 86 | 384 |
-| crates/aipl-mono/src/builtin_parse_json | 2574 | 277180 | 23000 | 1823550 | 298740 |
-| crates/aipl-mono/src/builtin_tabulate | 107 | 5671 | 1402 | 22888 | 18940 |
+| crates/aipl-mono/src/builtin_parse_json | 2574 | 277180 | 23000 | 1815612 | 298436 |
+| crates/aipl-mono/src/builtin_tabulate | 107 | 5671 | 1402 | 22792 | 18916 |
 | tests/cases/arrays/extend/extend_reserves_once | 2 | 202 | 202 | 271 | 1372 |
 | tests/cases/arrays/extend/push_loop_reallocates | 2 | 50 | 290 | 695 | 1484 |
 | tests/cases/arrays/inline_allocates_nothing | 0 | 0 | 0 | 1291 | 2004 |
@@ -88,6 +88,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/loop_fusion_reductions | 0 | 0 | 0 | 1125 | 3080 |
 | tests/cases/optimizations/loop_fusion_refusals | 17 | 620 | 203 | 4616 | 10732 |
 | tests/cases/optimizations/loop_map_fusion | 31 | 885 | 2267 | 20946 | 7228 |
+| tests/cases/optimizations/loop_position | 0 | 0 | 0 | 1303 | 2408 |
 | tests/cases/optimizations/loop_reverse_fusion | 28 | 934 | 2310 | 11324 | 8804 |
 | tests/cases/optimizations/loop_reverse_merge | 6 | 241 | 64 | 1804 | 5104 |
 | tests/cases/optimizations/loop_split_fusion | 65 | 3284 | 878 | 7712 | 12840 |
@@ -98,7 +99,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/map_to_dict_fusion | 10 | 282 | 363 | 1265 | 3528 |
 | tests/cases/optimizations/map_value_or_unwraps | 8 | 168 | 70 | 1830 | 5060 |
 | tests/cases/optimizations/move_last_use | 81 | 4984 | 1939 | 15704 | 20592 |
-| tests/cases/optimizations/predicate_fusion | 747 | 58652 | 5532 | 98589 | 28552 |
+| tests/cases/optimizations/predicate_fusion | 747 | 58652 | 5532 | 98541 | 28508 |
 | tests/cases/optimizations/read_only_builtin_args | 18 | 648 | 403 | 3441 | 6144 |
 | tests/cases/optimizations/reuse_matched_value | 29 | 1235 | 819 | 2859 | 8228 |
 | tests/cases/optimizations/shared_ctor_wrapper | 6 | 198 | 67 | 1545 | 3564 |
