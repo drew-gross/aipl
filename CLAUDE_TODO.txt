@@ -295,6 +295,7 @@ loader:
 
 types:
   OPTION_RESULT_CASES.md: `Some`/`None`/`Ok`/`Err` as the spellings of optional and result cases (reserved names, patterns, corpus migration, rendering)
+  a `some(v)`/`Some(v)` pattern on a result (or `ok`/`err` on an optional) says "the compiler does not type this yet: a pattern on this scrutinee"; name the case and the type (`Some` is a case of `i64?`, not of `i64!str`)
   lint a loop that pushes only `ok` values: use collect_ok
   a refinement inside a type argument is not printed: "expected Tagged<Shape>, got Tagged<Shape>" for `Tagged<Shape without Dot>` vs `Tagged<Shape>` (pin.rs `show` resolves through `Ty`, which drops the `Without`); tests/cases/variants/err_refined_arms_join.aipl records the message as it is
   a plain `Tagged<Shape>` goes where `Tagged<Shape without Dot>` is declared with no error (`fn f(b: Tagged<Shape>) -> Tagged<Shape without Dot> { b }`, and as an argument): `agree` links a written instance to its generic and never checks the exclusions of the type arguments, so only a refinement written as a `Gen` argument is checked

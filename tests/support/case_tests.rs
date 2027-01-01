@@ -1064,6 +1064,7 @@ case_tests! {
     cases_variants_leading_pipe = "cases/variants/leading_pipe",
     cases_variants_match_narrows_arm = "cases/variants/match_narrows_arm",
     cases_variants_named_payload = "cases/variants/named_payload",
+    cases_variants_option_result_capitalized = "cases/variants/option_result_capitalized",
     cases_variants_optional_struct_payload = "cases/variants/optional_struct_payload",
     cases_variants_partition_arms = "cases/variants/partition_arms",
     cases_variants_payload_defaults = "cases/variants/payload_defaults",

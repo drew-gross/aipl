@@ -10,6 +10,12 @@ parser makes it `NoneLiteral`, and Rust mono passes match the internal lowercase
 (`"some"`, `"none"`, `"ok"`, `"err"`) in `known_constructor_elimination.rs`, `fuse_try_with.rs`,
 `merge_loops.rs`, `fuse_pinned.rs` and `match_check.rs`.
 
+The uppercase spellings are accepted beside the lowercase ones: `Some(x)`, `Ok(x)`, `Err(e)` and
+`None` in expressions (and `Some`, `Ok`, `Err` as function values), and `Some(v)`, `None`, `Ok(v)`,
+`Err(e)` in every kind of pattern. `resolve_callees.aipl` (`reserved_callee`) and `rewrite.aipl`
+(`builtin_case_name`) turn them into the lowercase internal forms before the checker sees them, and
+`grammar_aipl.aipl` reads a lone `None` as `NoneLiteral`.
+
 The project makes the four names read as the cases of a variant, written `Some(x)`, `None`,
 `Ok(x)`, `Err(e)`, the way every other variant's cases are. The runtime layout of an optional stays
 special (it is not a real variant, and nothing here recovers it).
@@ -50,43 +56,9 @@ special (it is not a real variant, and nothing here recovers it).
 
 ## Stages
 
-Each stage ends at a green `cargo handoff`. Stage 2 must be handed off before stage 3 begins, and 4
-after 3.
+Each stage ends at a green `cargo handoff`. The lowercase forms go only after the corpus has moved.
 
-### 1. Free the names — done
-
-### 2. Reserved-name refusal
-
-Declaring a case with one of the four names is an error, so no later stage has to ask which meaning
-a name has.
-
-- [ ] A refusal modelled on `reserved_names_not_bound`: each case of each `variant` declaration
-  named `Some`, `None`, `Ok` or `Err` is a hit with `squelchable: false`, its span the case's name,
-  its message saying the name is the optional's or the result's case.
-- [ ] `.test` assertions in the lint's own file: each of the four refused, a near-miss
-  (`Someone`, `none`) left alone, the span on the case name, and `squelchable == [false]`.
-- [ ] Registered in `lint.aipl` and listed in `DOGFOOD_SOURCE_FILES`.
-- [ ] A case under `tests/cases/` pinning the rendered diagnostic (`--- check --compile ---`).
-
-Watch: `reserved_names_not_bound` is the model; reuse its shape and keep the message wording in the
-same style. Nothing in the corpus declares these names now (checked).
-
-### 3. Accept the uppercase spellings
-
-- [ ] Expressions: `Some(x)`, `Ok(x)`, `Err(e)` resolve to the existing constructor callees
-  (`reserved_callee`), and `None` parses to `NoneLiteral`; the lowercase spellings keep working.
-- [ ] Patterns: `Some(v)`, `None`, `Ok(v)`, `Err(e)` (and `Some(..)`) normalize to the internal
-  `Ctor("some" | "none" | "ok" | "err", ..)` before the checker sees them; nested slots follow
-  (`is_binder_name` already treats a capitalised name as a case).
-- [ ] Both spellings formatted by `walker.aipl` unchanged.
-- [ ] Targeted cases: each spelling in an expression, a `match`, an `if let`, a `let .. else`, a
-  nested pattern, a function value, and a mismatch (a `Some` pattern on a result) with a good error.
-
-Watch: `constructor_name` in `rewrite.aipl` leaves `some/ok/err/none` as written and resolves any
-other name to a variant-qualified global, which is where an uppercase name would otherwise be looked
-up and not found. Hand off before stage 4: the parser and formatter are in this stage.
-
-### 4. Migrate the corpus
+### 3. Migrate the corpus
 
 - [ ] Pilot on three files (one compiler source, one case, one project); read the diff.
 - [ ] Token-aware rewrite of every `.aipl` under `crates/`, `tests/cases/`, `examples/` and
@@ -99,13 +71,13 @@ up and not found. Hand off before stage 4: the parser and formatter are in this 
 Watch: the fanout is where most of the diff is; refill `--- check --compile ---` and
 `--- check --tests ---` sections afterwards, since line numbers and identifiers move.
 
-### 5. Remove the lowercase forms
+### 4. Remove the lowercase forms
 
 - [ ] `none` stops being a keyword token; `some(`, `ok(` and `err(` as constructors are errors that
   say which spelling to use; the lexer, `grammar_aipl.aipl` and `walker.aipl` drop them.
 - [ ] A lint or error for the old spelling while it lingers in user code.
 
-### 6. Rendering
+### 5. Rendering
 
 - [ ] Both runtimes print an optional as `Some(1)` / `None` and a result as `Ok(1)` / `Err(e)`,
   nested values as today.
@@ -114,7 +86,7 @@ Watch: the fanout is where most of the diff is; refill `--- check --compile ---`
 Watch: the JIT (`aipl-codegen`) and the linker runtime must agree byte for byte; do the rendering
 last so the fixtures are refilled once.
 
-### 7. Case queries on optionals and results
+### 6. Case queries on optionals and results
 
 - [ ] `is_case::<Some>()`, `as_case::<Ok>()`, `collect_arms::<Err>()` and friends accept the four
   names on an optional or a result (see the second open question).

@@ -1,0 +1,66 @@
+# `Some`, `None`, `Ok` and `Err` spell the cases of an optional and of a result: in a call, as a
+# function value, and in every kind of pattern.
+
+import { equal as ==, logical_not as !, wrapping_add as + } from builtins;
+import { len, map } from lists;
+
+fn unwrapped(o: i64?) -> i64 {
+    match (o) {
+        Some(v) => v,
+        None => 0,
+    }
+}
+
+fn recovered(r: i64!str) -> i64 {
+    match (r) {
+        Ok(v) => v,
+        Err(_) => -1,
+    }
+}
+
+fn present(o: i64?) -> i64 { if (let Some(v) = o) { v } else { 0 } }
+
+fn pair_sum(o: i64[]?) -> i64 {
+    let Some([a, b]) = o else { return -1; };
+    a + b
+}
+
+fn failed(r: i64!str) -> bool {
+    match (r) {
+        Ok(..) => false,
+        Err(..) => true,
+    }
+}
+
+fn either(r: i64!i64) -> i64 {
+    match (r) {
+        Ok(v) | Err(v) => v,
+    }
+}
+
+fn wrapped() -> i64?[] { [1, 2].map(Some) }
+
+fn nested(o: i64??) -> i64 {
+    match (o) {
+        Some(Some(v)) => v,
+        Some(None) => -1,
+        None => -2,
+    }
+}.test({
+    assert(unwrapped(Some(3)) == 3);
+    assert(unwrapped(None) == 0);
+    assert(recovered(Ok(1)) == 1);
+    assert(recovered(Err("e")) == -1);
+    assert(present(Some(4)) == 4);
+    assert(present(None) == 0);
+    assert(pair_sum(Some([5, 6])) == 11);
+    assert(pair_sum(None) == -1);
+    assert(failed(Err("e")));
+    assert(!failed(Ok(1)));
+    assert(either(Ok(7)) == 7);
+    assert(either(Err(8)) == 8);
+    assert(wrapped().len() == 2);
+    assert(nested(Some(Some(9))) == 9);
+    assert(nested(Some(None)) == -1);
+    assert(nested(None) == -2);
+})

@@ -276,6 +276,8 @@ pub fn resolved_with_builtins(self: Expr, names: str[]) -> ResolvedExpr {
     assert(callee == Builtin(Len));
     let Call(other, ..) = block.resolved_with_builtins([]).kind.as_case::<Call>()?;
     assert(other == User("len", false));
+    let value = lower_aipl_block_surface("{ Some }")?;
+    assert(value.resolved_with_builtins([]).kind == Ident("some", SomeConstructor));
 })
 
 # What each import from a builtins library brings, by the name the file calls it.
@@ -376,17 +378,35 @@ fn resolved_slot(self: CaseParam, imported: #{str: Callee}) -> ResolvedCaseParam
     CaseParam { ..self, default: self.default$resolved(imported, #{}) }
 }
 
+# The name a function value of `callee` carries: the optional's and the result's constructors are
+# named in lowercase however they were written, and any other callee keeps `name`.
+fn value_name(self: Callee, name: str) -> str {
+    match (self) {
+        SomeConstructor => "some",
+        OkConstructor => "ok",
+        ErrConstructor => "err",
+        _ => name,
+    }
+}.test({
+    assert(SomeConstructor.value_name("Some") == "some");
+    assert(ErrConstructor.value_name("err") == "err");
+    assert(User("count", false).value_name("count") == "count");
+})
+
 # The callee a name the language reserves stands for, or none for any other name.
 pub fn reserved_callee(self: str) -> Callee? {
     match (self) {
-        "some" => some(SomeConstructor),
-        "ok" => some(OkConstructor),
-        "err" => some(ErrConstructor),
+        "some" | "Some" => some(SomeConstructor),
+        "ok" | "Ok" => some(OkConstructor),
+        "err" | "Err" => some(ErrConstructor),
         "assert" => some(Assert),
         _ => none,
     }
 }.test({
     assert("some".reserved_callee()? == SomeConstructor);
+    assert("Some".reserved_callee()? == SomeConstructor);
+    assert("Ok".reserved_callee()? == OkConstructor);
+    assert("Err".reserved_callee()? == ErrConstructor);
     assert("assert".reserved_callee()? == Assert);
     assert("len".reserved_callee() == none);
 })
@@ -437,7 +457,10 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: #{str}) -> Re
         Str(s) => Str(s),
         Char(c) => Char(c),
         Ident(name, callee) => Ident(name, callee),
-        UnresolvedName(name) => Ident(name, callee_of(name, imported, locals)),
+        UnresolvedName(name) => {
+            let callee = callee_of(name, imported, locals);
+            Ident(callee.value_name(name), callee)
+        },
         NoneLiteral => NoneLiteral,
         Unit => Unit,
         Call(callee, args, name, method_style, kwargs, type_args) => Call(

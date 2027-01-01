@@ -539,6 +539,23 @@ fn rewrite_pattern(self: Pattern, r: Resolve) -> Pattern {
     }
 }
 
+# The internal name of the optional's or result's case that `self` spells, written in lowercase or
+# capitalised, and `none` for any other name.
+fn builtin_case_name(self: str) -> str? {
+    match (self) {
+        "some" | "Some" => some("some"),
+        "none" | "None" => some("none"),
+        "ok" | "Ok" => some("ok"),
+        "err" | "Err" => some("err"),
+        _ => none,
+    }
+}.test({
+    assert("Some".builtin_case_name()? == "some");
+    assert("none".builtin_case_name()? == "none");
+    assert("Err".builtin_case_name()? == "err");
+    assert("Circle".builtin_case_name() == none);
+})
+
 fn constructor_pattern(name: str, bindings: str[], ignore_payload: bool, r: Resolve) -> Pattern {
     Ctor(constructor_name(name, r), bindings=bindings, ignore_payload=ignore_payload)
 }
@@ -546,7 +563,7 @@ fn constructor_pattern(name: str, bindings: str[], ignore_payload: bool, r: Reso
 # The name a constructor pattern is written with, as the variant-qualified global it stands for.
 # The builtin constructors and a name that is no case are left as written.
 fn constructor_name(name: str, r: Resolve) -> str {
-    if (#{"some", "ok", "err", "none"}.has(name)) { return name; };
+    if (let some(lowered) = name.builtin_case_name()) { return lowered; };
     r.qualified_constructor(name).value_or(name)
 }
 
@@ -606,7 +623,8 @@ fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
         UnresolvedName(name) => if (locals.has(name)) {
             kind
         } else {
-            UnresolvedName(r.resolved_name(name))
+            // The optional's and the result's cases are named in lowercase however they are written.
+            UnresolvedName(r.global(name).value_or(name.builtin_case_name().value_or(name)))
         },
         UnresolvedCall(name, args, method_style, kwargs, type_args) => rewrite_call(
             name,
