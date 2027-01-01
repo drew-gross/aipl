@@ -4275,7 +4275,7 @@ fn compile_program<M: Module>(
 /// above every `function u0:<id>` header, and a trailing comment on every
 /// `fnN = ... u0:<id> ...` reference line in a preamble. The names come from the
 /// module's declarations (so they match the AIPL source — `add`, `dedent`,
-/// `aipl_concat`, the synthesized `__to_str_*`, …). Purely cosmetic: cranelift's
+/// `aipl_str_join_edged`, the synthesized `__to_str_*`, …). Purely cosmetic: cranelift's
 /// reader ignores `;` comments, so the dogfood-IR loader still reads the numeric
 /// ids — this only makes `aipl ir` and the checked-in `.clif` artifacts legible.
 fn annotate_ir<M: Module>(ir: &str, module: &M) -> String {
@@ -4384,7 +4384,6 @@ fn new_jit_module(frame_pointers: bool) -> Result<JITModule, Error> {
     jit_builder.symbol("aipl_str_hash", str24::aipl_str_hash as *const u8);
     jit_builder.symbol("aipl_char_at", str24::aipl_char_at as *const u8);
     jit_builder.symbol("aipl_str_slice", str24::aipl_str_slice as *const u8);
-    jit_builder.symbol("aipl_concat", str24::aipl_concat as *const u8);
     jit_builder.symbol("aipl_trim", str24::aipl_trim as *const u8);
     jit_builder.symbol("aipl_str_heap", str24::aipl_str_heap as *const u8);
     // The wide array's element helpers and entries (`arr24`).
@@ -6066,7 +6065,7 @@ unsafe fn invoke(ptr: *const u8, args: &[i64]) -> i64 {
 // keeps ownership and frees the lot when [`ArgBufs`] drops — after the call, and
 // after the return value has been copied out (an identity `fn(s) -> s` hands
 // back an argument). The one thing a static block forbids is *in-place*
-// mutation, which the runtime's `array_ops::push_mut` / `aipl_concat_mut` /
+// mutation, which the runtime's `array_ops::push_mut` /
 // `aipl_trim_mut` guards already redirect to their copying counterparts.
 // ---------------------------------------------------------------------------
 
@@ -8430,7 +8429,7 @@ fn import_abi(sym: &str) -> (usize, Ret) {
         "aipl_next_event" => (0, Ret::Str),
         "aipl_trim" | "aipl_str_reverse" | "aipl_str_sort" | "aipl_str_alloc"
         | "aipl_char_to_str" | "aipl_str_heap" | "aipl_str_pack_inline" => (1, Ret::Str),
-        "aipl_concat" | "aipl_str_rope" => (2, Ret::Str),
+        "aipl_str_rope" => (2, Ret::Str),
         "aipl_str_slice" => (3, Ret::Str),
         other => panic!("unknown builtin import symbol {other:?}"),
     }
@@ -15005,7 +15004,7 @@ fn emit_const_empty<M: Module>(
 /// grows it — every path that would write into an array's own block
 /// (`array_ops::push_mut`, `array_ops::reserve`, the in-place `map`/`filter` reuse
 /// behind `__arr_writable`) sees the refcount first and copies, exactly as
-/// `aipl_concat_mut` does for a static `str` literal — and no length, which is the
+/// an in-place `str` append does for a static `str` literal — and no length, which is the
 /// value's. So the value behaves as a fresh array in every respect except that
 /// reading it costs no allocation, which is the point: `"1a2b"` never allocated,
 /// and now `[0, 3, 5]` doesn't either.

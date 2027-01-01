@@ -82,7 +82,7 @@ static ALLOC_BYTES: AtomicU64 = AtomicU64::new(0);
 // (compile-time-fixed) instruction count, so this is the sum over executed
 // blocks of their instruction counts — deterministic for a given program
 // (it depends only on control flow, not on timing or addresses). Runtime/library
-// helpers (`aipl_concat`, `__aipl_str_eq`, …) are native, not counted.
+// helpers (`aipl_str_join_edged`, `__aipl_str_eq`, …) are native, not counted.
 #[cfg(aipl_instrument)]
 static INSN_COUNT: AtomicU64 = AtomicU64::new(0);
 // Heap bytes live right now (requested sizes of blocks allocated and not yet

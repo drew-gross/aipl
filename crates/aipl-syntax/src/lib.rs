@@ -3991,7 +3991,7 @@ pub fn with_reduction_signatures(mut items: Vec<ast::Item>) -> Vec<ast::Item> {
 
 /// The *concatenated-string* representation of `str`: an internal, mono-only
 /// pseudo-type that flows out of `rope_str` to mark a value built as
-/// a lazy concat node (see `aipl_concat_lazy`). To the source author it is just a
+/// a lazy concat node (see `aipl_str_rope`). To the source author it is just a
 /// `str` — it never appears in source and the standalone checker never sees it.
 /// Its only role is in monomorphization: passing a concat-typed value to a
 /// `fn(s: str)` selects a distinct, concat-specialized instance of that function

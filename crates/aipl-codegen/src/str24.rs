@@ -1470,23 +1470,6 @@ pub(crate) extern "C" fn aipl_str_slice(out: *mut Str, s: *const Str, lo: i64, h
     unsafe { *out = sliced };
 }
 
-/// Concatenation, always lazy: `concat` builds a rope node in O(1), so this one
-/// entry point serves all three tagged-ABI spellings (`aipl_concat`'s eager
-/// copy, `aipl_concat_lazy`, and `aipl_concat_mut`'s in-place append).
-///
-/// `concat` *takes ownership* of both operands — it stores them into the node
-/// without retaining — but an `aipl_*` entry point **borrows**, so the retains
-/// happen here. That is what lets the call sites drop the pre-inc pair the old
-/// convention required, and it keeps the borrow rule true of every entry point
-/// rather than true of most of them.
-#[no_mangle]
-pub(crate) extern "C" fn aipl_concat(out: *mut Str, a: *const Str, b: *const Str) {
-    let (a, b) = unsafe { (read(a), read(b)) };
-    a.retain();
-    b.retain();
-    unsafe { *out = concat(a, b) };
-}
-
 #[no_mangle]
 /// `trim(s)` — a window like `aipl_str_slice`, and retained for the same
 /// reason: `trim` is `slice` with the bounds computed.
@@ -1534,7 +1517,7 @@ pub(crate) extern "C" fn aipl_str_heap(out: *mut Str, s: *const Str) {
 /// [`concat`] hands back the other operand when one side is empty, so it cannot
 /// promise the representation; [`rope`] always builds the node. Borrows both,
 /// like every entry point, so the retains happen here — `rope` itself takes
-/// ownership (the same split `aipl_concat` documents).
+/// ownership, storing both operands into the node without retaining them.
 #[no_mangle]
 pub(crate) extern "C" fn aipl_str_rope(out: *mut Str, a: *const Str, b: *const Str) {
     let (a, b) = unsafe { (read(a), read(b)) };
@@ -2422,7 +2405,7 @@ mod tests {
         assert_eq!(aipl_str_ends_with(&a, &from_bytes(b"points")), 1);
         assert_eq!(aipl_str_contains(&a, &from_bytes(b"length")), 1);
 
-        let joined = out(|o| aipl_concat(o, &a, &b));
+        let joined = out(|o| aipl_str_rope(o, &a, &b));
         assert_eq!(text(joined), format!("{}{}", text(a), text(b)));
         let sliced = out(|o| aipl_str_slice(o, &a, 2, 8));
         assert_eq!(text(sliced), "buffer");

@@ -323,7 +323,7 @@ fn single_use_private_helper_is_inlined() {
 
 #[test]
 fn concat_arg_emits_concat_specialized_instance() {
-    // `str + str` lowers to a lazy concat node (`aipl_concat_lazy`), and passing
+    // `rope_str` builds a lazy concat node (`aipl_str_rope`), and passing
     // that concat value to a `str` parameter emits a distinct concat-specialized
     // instance (`label$c0`) alongside the plain `label` used for a plain-str arg.
     //
