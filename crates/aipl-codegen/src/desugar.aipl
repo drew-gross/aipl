@@ -163,7 +163,6 @@ import {
     map,
     push,
     range,
-    reverse,
     zip,
 } from lists;
 
@@ -1317,17 +1316,18 @@ fn bind_fields_mut(
     entries: AliasableEntry[],
     mutable: bool,
 ) -> Expr {
-    mut result = rest;
-    for (let entry : entries.reverse()) {
-        let field = Field(UnresolvedName(tmp).at(span), entry.name.text)
-            .at(span)
-            .named_at(entry.name.span);
-        let inner_span = join_spans(span, result.span);
-        set result = Let(entry.bound().text, none, field, result, mutable=mutable)
-            .at(inner_span)
-            .named_at(entry.bound().span);
-    }
-    result
+    entries.fold(
+        rest,
+        |result, entry| {
+            let field = Field(UnresolvedName(tmp).at(span), entry.name.text)
+                .at(span)
+                .named_at(entry.name.span);
+            Let(entry.bound().text, none, field, result, mutable=mutable)
+                .at(join_spans(span, result.span))
+                .named_at(entry.bound().span)
+        },
+        direction=Right,
+    )
 }
 
 # `let a = match (<tmp>) { Case(a, _) => a }; let b = match (<tmp>) { Case(_, b) => b };
