@@ -9,6 +9,7 @@
 
 import {
     as_case,
+    contains_key,
     equal as ==,
     get,
     insert_key,
@@ -104,8 +105,9 @@ import {
     KeywordParam,
     constructor_name,
     describe,
-    keyword_infos,
+    keyword_info,
 } from "./keyword_info.aipl";
+import { as_params } from "./params.aipl";
 import { PartialLoad, parse_and_bake } from "./parse_and_partial_load.aipl";
 import { pat_bindings } from "./pat.aipl";
 import { Position, Root, Under } from "./position.aipl";
@@ -126,7 +128,6 @@ import {
     last,
     len,
     map,
-    map_to_dict,
     push,
     reject_arms,
     reverse,
@@ -147,30 +148,35 @@ pub struct Walk {
     expanding: str[],
 }
 
+# What a walk knows of one function, case constructor or builtin that a call may name.
+struct Callable {
+    info: KeywordInfo,
+    # Where its declaration stands: the position its defaults are numbered from, so the names made
+    # for a default are the same wherever it is spliced.
+    declared_at: Position,
+    # The position of its one `Case<..>` parameter, when it has exactly one: the parameter a case
+    # written as a type argument stands for.
+    case_param: u64?,
+    # The names of its arm parameters.
+    arms: str[],
+}
+
 # What a walk reads and never changes, but for the function it is in.
 struct Context {
-    infos: #{str: KeywordInfo},
-    # The position of the one `Case<..>` parameter of each function that has one: the parameter a
-    # case written as a type argument stands for.
-    case_params: #{str: u64},
+    # Everything a call may name, by the name the call carries.
+    callables: #{str: Callable},
     variants: #{str: VariantDecl},
-    # The names of each function's arm parameters.
-    arms_of: #{str: str[]},
     # The function being walked, and its arm parameters: a case written as one of them is the
     # parameter's own value.
     function: str,
     arms: #{str},
-    # Where each function's declaration, and each case's constructor's, stands: the position its
-    # defaults are numbered from, so the names made for a default are the same wherever it is
-    # spliced.
-    declared_at: #{str: Position},
 }
 
 # `self`, with the function it is walking set to `function`.
 fn in_function(self: Context, function: str) -> Context {
     ..self,
     function,
-    arms: self.arms_of.get(function).value_or([]).to_set(),
+    arms: self.callables.get(function)$arms.value_or([]).to_set(),
 }
 
 # `self`, owned by `owner` unless it already has an owner or no place to be owned for.
@@ -186,39 +192,11 @@ pub struct Expansion { items: DeclaredItem[], uses: FunctionUse[] }
 # AIPL take (`builtin_keyword_infos`), so a builtin with a keyword parameter is known like any
 # function.
 pub fn keywords_expanded(self: DeclaredItem[], declared: #{str: KeywordInfo}) -> Expansion!Refusal {
-    mut infos = self.keyword_infos();
-    // The builtins written in Rust stand after the program's items.
-    mut declared_at: #{str: Position} = #{};
-    mut beyond = self.len();
-    for (let name, info : declared) {
-        set infos.insert_key(name, info);
-        set declared_at.insert_key(name, Under(beyond, Root));
-        set beyond++;
-    }
-    for (let index, item : self) {
-        if (let some(LoweredFn(function)) = item.as_case::<LoweredFn>()) {
-            set declared_at.insert_key(function.name.text, Under(index, Root));
-        };
-        if (let some(Variant(declared_variant)) = item.as_case::<Variant>()) {
-            for (let slot, case : declared_variant.cases) {
-                set declared_at.insert_key(
-                    constructor_name(declared_variant.name.text, case.name.text),
-                    Under(slot, Under(index, Root)),
-                );
-            }
-        };
-    }
     let context = Context {
-        infos,
-        case_params: self.collect_arms::<LoweredFn>()$0.case_parameter_positions(),
+        callables: self.callables(declared),
         variants: self.collect_arms::<Variant>()$0.index(|declared| declared.name.text),
-        arms_of: self
-            .collect_arms::<LoweredFn>()
-            $0
-            .map_to_dict(|function| (function.name.text, function.sig.type_vars.arm_names())),
         function: "",
         arms: #{},
-        declared_at,
     };
     mut walk = Walk { uses: [], defaults: #{}, expanding: [] };
     mut items: DeclaredItem[] = [];
@@ -244,17 +222,79 @@ fn arm_names(self: TypeParam[]) -> str[] {
     self.filter(|parameter| parameter.bound.is_case::<Arm>())$name
 }
 
-# The position of each function's one `Case<..>` parameter, for those that have exactly one.
-fn case_parameter_positions(self: Function[]) -> #{str: u64} {
-    mut positions: #{str: u64} = #{};
-    for (let Function { sig, name } : self) {
-        let at_case = sig.params.ordered()$ty$is_case::<Case>();
-        if (let some(position) = at_case.find_index(|is_case| is_case)) {
-            if (at_case.count(true) == 1) { set positions.insert_key(name.text, position); };
+# The position of the one `Case<..>` parameter of `self`, when it has exactly one.
+fn case_parameter_position(self: Function) -> u64? {
+    let at_case = self.sig.params.ordered()$ty$is_case::<Case>();
+    if (at_case.count(true) == 1) { at_case.find_index(|is_case| is_case) } else { none }
+}
+
+# Every function of `self`, and every variant case's constructor, by the name a call of it carries
+# by then: the function's own name, and the variant-qualified `Case@Variant`. The builtins written
+# in Rust that take keyword parameters (`declared`) follow, standing after the items.
+fn callables(self: DeclaredItem[], declared: #{str: KeywordInfo}) -> #{str: Callable} {
+    mut callables: #{str: Callable} = #{};
+    for (let index, item : self) {
+        if (let some(LoweredFn(function)) = item.as_case::<LoweredFn>()) {
+            set callables.insert_key(
+                function.name.text,
+                Callable {
+                    info: function.sig.params.ordered().keyword_info(function.sig.type_vars),
+                    declared_at: Under(index, Root),
+                    case_param: function.case_parameter_position(),
+                    arms: function.sig.type_vars.arm_names(),
+                },
+            );
+        };
+        if (let some(Variant(declared_variant)) = item.as_case::<Variant>()) {
+            for (let slot, case : declared_variant.cases) {
+                set callables.insert_key(
+                    constructor_name(declared_variant.name.text, case.name.text),
+                    Callable {
+                        info: case.payload.as_params().keyword_info(declared_variant.type_vars),
+                        declared_at: Under(slot, Under(index, Root)),
+                        case_param: none,
+                        arms: [],
+                    },
+                );
+            }
         };
     }
-    positions
-}
+    mut beyond = self.len();
+    for (let name, info : declared) {
+        set callables.insert_key(
+            name,
+            Callable { info, declared_at: Under(beyond, Root), case_param: none, arms: [] },
+        );
+        set beyond++;
+    }
+    callables
+}.test({
+    let PartialLoad { program } = parse_and_bake(
+        """
+            fn f(a: i64, k: i64 = 3) -> i64 { a }
+            variant Shape = Circle(r: i64, color: str = "red") | Dot
+        """,
+        "t.aipl",
+    )?;
+    let found = program.items.reject_arms::<Import>().callables(#{});
+    // A function is filed under its name, a case's constructor under `Case@Variant`.
+    assert(found.len() == 3);
+    assert(found.contains_key("f") && found.contains_key("Dot@Shape"));
+    let KeywordInfo { positional, keywords } = found.get("Circle@Shape")?.info;
+    assert(positional == ["r"]);
+    assert(keywords$name == ["color"]);
+    // A case with no payload has nothing to supply.
+    assert(found.get("Dot@Shape")?.info.params.is_empty());
+    // A function takes its declaration's place.
+    assert(found.get("f")?.declared_at == Under(0, Root));
+    assert(found.get("Circle@Shape")?.declared_at == Under(0, Under(1, Root)));
+    assert(found.get("f")?.case_param == none);
+
+    // A builtin written in Rust stands after the items.
+    let declared = #{"__builtin_http_get": found.get("f")?.info};
+    let with_builtin = program.items.reject_arms::<Import>().callables(declared);
+    assert(with_builtin.get("__builtin_http_get")?.declared_at == Under(2, Root));
+})
 
 # `self`, an item, with every keyword argument in it made positional, and the defaults it declares
 # expanded in place: the declaration keeps a copy the checker reads, and it must not hold an
@@ -421,7 +461,7 @@ fn expanded(self: Expr, locals: #{str}, context: Context, walk: Walk, at: Positi
 
 # Whether `name` is a function with a keyword parameter.
 fn takes_keywords(self: Context, name: str) -> bool {
-    self.infos.get(name)$keywords$is_nonempty().is_true()
+    self.callables.get(name)$info$keywords$is_nonempty().is_true()
 }
 
 # `self` with its sub-expressions `children` (as `subexprs` gives them) replaced by their
@@ -593,7 +633,7 @@ fn expanded_call(
     // A call of a function that takes a case (`x.as_case::<Circle>()`) puts the case in as the
     // constructor the function has been taking as an argument.
     if (type_args.is_nonempty()) {
-        if (let some(case_at) = context.case_params.get(function)) {
+        if (let some(some(case_at)) = context.callables.get(function)$case_param) {
             let [type] = type_args else {
                 return err(Refusal {
                     message: `{function.display()} takes the case as its one type argument, as in \`{function.display()}::<Circle>(..)\``,
@@ -651,7 +691,7 @@ fn expanded_call(
     let (defaults, after_defaults) = function.expanded_defaults(context, current)?;
     let Expanded { args as positional, wrappings, uses } = expand_call_args(
         function,
-        context.infos.get(function),
+        context.callables.get(function)$info,
         done,
         done_kwargs,
         self.span,
@@ -698,7 +738,7 @@ fn expanded_type_args(
 ) -> (Expr, Walk)!Refusal {
     if (let some(UnresolvedName(function)) = written.kind.as_case::<UnresolvedName>()) {
         if (!locals.has(function)) {
-            if (let some(info) = context.infos.get(function)) {
+            if (let some(info) = context.callables.get(function)$info) {
                 if (info.keywords.is_nonempty()) {
                     return err(Refusal {
                         message: `{function.describe()} has keyword parameters, so it cannot be passed as a function value`,
@@ -746,13 +786,13 @@ fn expanded_defaults(self: str, context: Context, walk: Walk) -> (Expr[], Walk)!
     };
     // A tuple slot gives an empty array no type, so the function with no defaults names one.
     let no_defaults: Expr[] = [];
-    let some(KeywordInfo { keywords, params }) = context.infos.get(self) else {
+    let some(Callable { info, declared_at as declared }) = context.callables.get(self) else {
         return ok((no_defaults, walk));
     };
+    let KeywordInfo { keywords, params } = info;
     let owner = self.owner_of();
     let inside = context.in_function(owner);
     let positional = params.len() - keywords.len();
-    let declared = context.declared_at.get(self).value_or(Root);
     mut current = Walk { ..walk, expanding: [..walk.expanding, self] };
     mut results: Expr[] = [];
     for (let i, KeywordParam { default as written } : keywords) {
