@@ -76,24 +76,25 @@ test({
     assert(out == "200 199 198 \ncba\nsome(200)\n0:8\n1:7\n");
 })
 --- report ---
-allocations       29
-deallocations     29
+allocations       36
+deallocations     36
 reallocations     7
-bytes allocated   1746
-peak live bytes   3340
-instructions      11386
-binary size       13528 bytes (code 9136, data 242, metadata 4150)
+bytes allocated   1550
+peak live bytes   2414
+instructions      11496
+binary size       13688 bytes (code 9108, data 242, metadata 4338)
 
 function                                 calls  code bytes
 __aipl_const_teardown                        1         212
-__test$__test_block_1                        1        4864
-__test$__test_block_1$shim_closure0          0        1380
-__test$__test_block_1$shim_closure1          5        1380
+__test$__test_block_1                        1        4756
+__test$__test_block_1$shim_closure0          0        1184
+__test$__test_block_1$shim_closure1          5        1656
 __to_str_i64                                 5         200
 __to_str_i64$opt                             1         372
 __to_str_u64                                 2         200
 aipl_arr_inc                                 1    external
-aipl_array_dec                               1    external
+aipl_array_dec                               9    external
+aipl_array_new                               8    external
 aipl_assert                                  1    external
 aipl_i64_len                                12    external
 aipl_shim_get                                7    external
@@ -102,7 +103,7 @@ aipl_test_begin                              1    external
 aipl_test_end                                1    external
 aipl_test_summary                            1    external
 aipl_u64_len                                 4    external
-aipl_write_bytes                             2    external
+aipl_write_bytes                            22    external
 aipl_write_i64                               6    external
 aipl_write_u64                               2    external
 main                                         1         104

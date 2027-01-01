@@ -31,15 +31,15 @@
 //! optimization to miss.
 //!
 //! **A template literal does not fold**, even when it is constant throughout.
-//! It lowers to a concat chain over *rendered* pieces (`__template_interp`), and
+//! It lowers to a `join` of its text and its *rendered* values (`__template_interp`), and
 //! folding one of those would mean a second implementation of the renderer —
 //! `aipl_write_i64`'s formatting, `"true"`/`"false"`, a `char`'s single raw
 //! byte — living here, agreeing byte-for-byte with the run-time one forever,
 //! with the fold itself removing the cases that would have caught a divergence
 //! (`strings/int_to_str/negatives` renders `i64::MIN` through `fmt_i64` only so
-//! long as that call survives to run time). The joiner the chain is built from
-//! (`__aipl_concat`) is deliberately not folded here either: without a rendered
-//! piece folding first, it never has two literals to join.
+//! long as that call survives to run time). The `join` itself is
+//! deliberately not folded here either: without a rendered piece folding
+//! first, it never has two literals to join.
 
 use crate::passes::Scope;
 use crate::MonoProgram;

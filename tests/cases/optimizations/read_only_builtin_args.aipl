@@ -39,19 +39,20 @@ test({
     assert(`{join(#{3}, #{4})}` == "{3, 4, 9}");
 })
 --- report ---
-allocations       14
-deallocations     14
+allocations       22
+deallocations     22
 reallocations     8
-bytes allocated   492
-peak live bytes   395
-instructions      3589
-binary size       10632 bytes (code 6496, data 634, metadata 3502)
+bytes allocated   872
+peak live bytes   627
+instructions      3469
+binary size       10464 bytes (code 6252, data 634, metadata 3578)
 
 function                   calls  code bytes
-__test$__test_block_1          1        3048
+__test$__test_block_1          1        2804
 __to_str_i64$arr               2         696
 __to_str_set$i64               2         560
-aipl_array_dec                14    external
+aipl_array_dec                18    external
+aipl_array_new                 4    external
 aipl_array_with_cap            6    external
 aipl_assert                    4    external
 aipl_i64_len                  40    external

@@ -35,16 +35,17 @@ import {
     Builtin,
     GridGet,
     GridTrySet,
+    Join,
     Map,
     RandomSeed,
     RandomSeedFromClock,
-    TemplateConcat,
     TemplateInterp,
     WithOrSelf,
 } from "./builtin_table.aipl";
 import {
     Alias,
     AliasableEntry,
+    ArrayLit,
     Assign,
     Binding,
     Bool,
@@ -1162,10 +1163,12 @@ fn range_spanned<X: cases without Construct>(
     assert(Unit.range_spanned() == Unit);
 })
 
-# A template is its text runs joined to the values between them, each value rendered by the call
-# that renders it: the concatenation of each run with the value after it, folded from the tail, so
-# the last run is the last operand. A template with no value is its one run. `span` is where every
-# run is written, and a value's call is written where the value is.
+# A template is the `join` of its text runs and the values between them, each value rendered by the
+# call that renders it: `a{x}b{y}` is `["a", x, "b", y].join()`. A text run with nothing in it is
+# left out, and a template with no value is its one run. `span` is where every run is written, and
+# a value's call is written where the value is. The join is rendered once more, which is the
+# identity on it but types it `str`: a join of text is a `char[]`, and a tuple of one beside a
+# `str` has no type.
 fn templated<X: cases without (Call, Str)>(
     self: ExprKind without X,
     span: Span,
@@ -1173,45 +1176,56 @@ fn templated<X: cases without (Call, Str)>(
     self.refine::<Template>(|written| {
         let Template(texts, values) = written;
         let last = texts[values.len()].value_or("");
-        let tail = Str(last).at(span);
-        let pieces = texts.zip(
-            values,
-            with=|text: str, value: Expr| {
-                concatenated(Str(text).at(span), Call(TemplateInterp, [value]).at(value.span))
-            },
-        );
-        match (pieces) {
-            [first, ..rest] => Call(
-                TemplateConcat,
-                [
-                    first,
-                    rest.fold(tail, |after, piece| { concatenated(piece, after) }, direction=Right),
-                ],
-            ),
-            _ => Str(last),
+        let pieces = [
+            ..texts
+                .zip(
+                    values,
+                    with=|text: str, value: Expr| [
+                        ..text.written_run(span),
+                        Call(TemplateInterp, [value]).at(value.span),
+                    ],
+                )
+                .join(),
+            ..last.written_run(span),
+        ];
+        match (values) {
+            [] => Str(last),
+            _ => Call(TemplateInterp, [Call(Builtin(Join), [ArrayLit(pieces).at(span)]).at(span)]),
         }
     })
 }.test({
-    // A template with no value is its run, and one value is the run before it joined to the run
-    // after it.
+    // A template with no value is its run.
     assert(Template([""], []).templated(0..0) == Str(""));
-    assert(expr(Template(["a", "b"], [ident("x")]).templated(0..0)).show_expr() == "`a{x}b`");
-    // Each value is the call that renders it, and the runs fold from the tail.
+    assert(Template(["a"], []).templated(0..0) == Str("a"));
+    // Each value is the call that renders it, between the runs written around it.
     assert(Template(["a", "b", "c"], [ident("x"), ident("y")]).templated(0..0) == Call(
-        TemplateConcat,
+        TemplateInterp,
         [
             Call(
-                TemplateConcat,
-                [Str("a").at(0..0), Call(TemplateInterp, [ident("x")]).at(0..0)],
-            ).at(0..0),
-            Call(
-                TemplateConcat,
+                Builtin(Join),
                 [
-                    Call(
-                        TemplateConcat,
-                        [Str("b").at(0..0), Call(TemplateInterp, [ident("y")]).at(0..0)],
-                    ).at(0..0),
-                    Str("c").at(0..0),
+                    ArrayLit([
+                        Str("a").at(0..0),
+                        Call(TemplateInterp, [ident("x")]).at(0..0),
+                        Str("b").at(0..0),
+                        Call(TemplateInterp, [ident("y")]).at(0..0),
+                        Str("c").at(0..0),
+                    ]).at(0..0),
+                ],
+            ).at(0..0),
+        ],
+    ));
+    // A run with nothing in it is not a piece.
+    assert(Template(["", "", ""], [ident("x"), ident("y")]).templated(0..0) == Call(
+        TemplateInterp,
+        [
+            Call(
+                Builtin(Join),
+                [
+                    ArrayLit([
+                        Call(TemplateInterp, [ident("x")]).at(0..0),
+                        Call(TemplateInterp, [ident("y")]).at(0..0),
+                    ]).at(0..0),
                 ],
             ).at(0..0),
         ],
@@ -1219,10 +1233,13 @@ fn templated<X: cases without (Call, Str)>(
     assert(Unit.templated(0..0) == Unit);
 })
 
-# `a` and `b`, joined: the call the runs and rendered values of a template are folded with.
-fn concatenated(a: Expr, b: Expr) -> Expr {
-    Call(TemplateConcat, [a, b]).at(join_spans(a.span, b.span))
-}
+# The one-piece text `self` written at `span`, or no piece when there is no text.
+fn written_run(self: str, span: Span) -> Expr? {
+    if (self.is_empty()) { none } else { some(Str(self).at(span)) }
+}.test({
+    assert("".written_run(0..0) == none);
+    assert("a".written_run(0..0)? == Str("a").at(0..0));
+})
 
 # A `continue` that reaches here is worth nothing: `desugared` and `desugar` refuse a stray one
 # before anything is lowered, and the loops' own are moved out of their bodies first.

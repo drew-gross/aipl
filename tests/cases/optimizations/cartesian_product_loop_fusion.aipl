@@ -34,18 +34,19 @@ test({
     assert(`{numbered(3)}` == "45");
 })
 --- report ---
-allocations       5
-deallocations     5
+allocations       9
+deallocations     9
 reallocations     4
-bytes allocated   147
-peak live bytes   387
-instructions      1306
-binary size       4560 bytes (code 2600, data 226, metadata 1734)
+bytes allocated   337
+peak live bytes   538
+instructions      1246
+binary size       4488 bytes (code 2456, data 226, metadata 1806)
 
 function                   calls  code bytes
-__test$__test_block_1          1        2296
+__test$__test_block_1          1        2152
 __to_str_u64                   2         200
-aipl_array_dec                 3    external
+aipl_array_dec                 5    external
+aipl_array_new                 2    external
 aipl_array_with_cap            2    external
 aipl_assert                    2    external
 aipl_test_begin                1    external

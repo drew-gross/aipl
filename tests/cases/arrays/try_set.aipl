@@ -101,13 +101,13 @@ test({
     assert(out == "448\n");
 })
 --- report ---
-allocations       24
-deallocations     24
+allocations       25
+deallocations     25
 reallocations     0
-bytes allocated   2096
-peak live bytes   1163
-instructions      24516
-binary size       29096 bytes (code 18528, data 2653, metadata 7915)
+bytes allocated   2047
+peak live bytes   1114
+instructions      24576
+binary size       29360 bytes (code 18608, data 2653, metadata 8099)
 
 function                                 calls  code bytes
 __aipl_const_teardown                        1          88
@@ -119,8 +119,8 @@ __eq_i64$arr$arr                             1         300
 __eq_str$arr                                 1         308
 __eq_u8$arr                                  1         260
 __test$__test_block_1                        1        3136
-__test$__test_block_1$shim_closure0          0        1380
-__test$__test_block_1$shim_closure1          1        1380
+__test$__test_block_1$shim_closure0          0        1184
+__test$__test_block_1$shim_closure1          1        1656
 __test$basics                                1        3220
 __test$other_elements                        1        3968
 __test$statement                             1        2224
@@ -136,5 +136,6 @@ aipl_shim_set                                4    external
 aipl_test_begin                              5    external
 aipl_test_end                                5    external
 aipl_test_summary                            1    external
+aipl_write_bytes                             4    external
 aipl_write_i64                               1    external
 main                                         1         376

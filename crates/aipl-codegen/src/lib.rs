@@ -8686,41 +8686,8 @@ fn register_builtins(funcs: &mut HashMap<String, FuncInfo>) -> Builtins {
         let effects: Vec<&str> = f.sig.effects.iter().map(String::as_str).collect();
         reg(funcs, name, sym, params, return_ty, &effects);
     }
-    // Internal codegen helpers — `str + str` and the in-place `+`/`trim` variants
+    // Internal codegen helper — the in-place `trim` variant
     // chosen at the call site. Not user builtins, so not in BUILTIN_SIGNATURES.
-    reg(
-        funcs,
-        Callee::TemplateConcat.name(),
-        "aipl_concat",
-        vec![
-            borrowed_param(ConcreteType::Primitive(Primitive::Str)),
-            borrowed_param(ConcreteType::Primitive(Primitive::Str)),
-        ],
-        ConcreteType::Primitive(Primitive::Str),
-        &[],
-    );
-    reg(
-        funcs,
-        "__aipl_concat_lazy",
-        "aipl_concat",
-        vec![
-            borrowed_param(ConcreteType::Primitive(Primitive::Str)),
-            borrowed_param(ConcreteType::Primitive(Primitive::Str)),
-        ],
-        ConcreteType::Primitive(Primitive::Str),
-        &[],
-    );
-    reg(
-        funcs,
-        "__aipl_concat_mut",
-        "aipl_concat",
-        vec![
-            borrowed_param(ConcreteType::Primitive(Primitive::Str)),
-            borrowed_param(ConcreteType::Primitive(Primitive::Str)),
-        ],
-        ConcreteType::Primitive(Primitive::Str),
-        &[],
-    );
     reg(
         funcs,
         "__aipl_trim_mut",

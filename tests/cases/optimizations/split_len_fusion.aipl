@@ -44,19 +44,19 @@ test({
     assert(`{"x\ny\n".split_len("\n")} {"x\ny\n".split("\n").len()}` == "3 3"); #[allow]
 })
 --- report ---
-allocations       12
-deallocations     12
+allocations       18
+deallocations     18
 reallocations     0
-bytes allocated   573
-peak live bytes   534
-instructions      915
-binary size       7128 bytes (code 4004, data 624, metadata 2500)
+bytes allocated   792
+peak live bytes   597
+instructions      705
+binary size       6304 bytes (code 3280, data 624, metadata 2400)
 
 function                   calls  code bytes
-__test$__test_block_1          1        3700
+__test$__test_block_1          1        2976
 __to_str_u64                   6         200
-aipl_array_dec                 1    external
-aipl_array_new                 1    external
+aipl_array_dec                 6    external
+aipl_array_new                 6    external
 aipl_assert                    5    external
 aipl_test_begin                1    external
 aipl_test_end                  1    external

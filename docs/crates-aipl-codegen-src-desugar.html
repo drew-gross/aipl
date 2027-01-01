@@ -680,7 +680,7 @@ if (let some(..) = target[__iset$N]) {
     span: Span,
 ) -&#62; ExprKind without X without Template</code></pre>
 
-          <div class="doc"><p>A template is its text runs joined to the values between them, each value rendered by the call that renders it: the concatenation of each run with the value after it, folded from the tail, so the last run is the last operand. A template with no value is its one run. <code>span</code> is where every run is written, and a value's call is written where the value is.</p></div>
+          <div class="doc"><p>A template is the <code>join</code> of its text runs and the values between them, each value rendered by the call that renders it: <code>a{x}b{y}</code> is <code>[&quot;a&quot;, x, &quot;b&quot;, y].join()</code>. A text run with nothing in it is left out, and a template with no value is its one run. <code>span</code> is where every run is written, and a value's call is written where the value is. The join is rendered once more, which is the identity on it but types it <code>str</code>: a join of text is a <code>char[]</code>, and a tuple of one beside a <code>str</code> has no type.</p></div>
 
 
 
@@ -688,14 +688,14 @@ if (let some(..) = target[__iset$N]) {
 
 
 
-        <section class="item" id="item-concatenated">
+        <section class="item" id="item-written_run">
           <h3>
-            <a class="anchor" href="#item-concatenated">concatenated</a>
+            <a class="anchor" href="#item-written_run">written_run</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn concatenated(a: Expr, b: Expr) -&#62; Expr</code></pre>
+          <pre class="signature"><code>fn written_run(self: str, span: Span) -&#62; Expr?</code></pre>
 
-          <div class="doc"><p><code>a</code> and <code>b</code>, joined: the call the runs and rendered values of a template are folded with.</p></div>
+          <div class="doc"><p>The one-piece text <code>self</code> written at <code>span</code>, or no piece when there is no text.</p></div>
 
 
 
@@ -958,7 +958,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-bind_one_param">bind_one_param</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn bind_one_param(__spat$53582: Param, body: Expr) -&#62; Expr</code></pre>
+          <pre class="signature"><code>fn bind_one_param(__spat$54157: Param, body: Expr) -&#62; Expr</code></pre>
 
           <div class="doc"><p>A destructured parameter's bindings in front of <code>body</code>: the case's payload, or the struct's fields, read off the parameter itself. Folded from the right by the caller so they come out in source order.</p></div>
 

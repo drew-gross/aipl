@@ -15,20 +15,20 @@ fn main() !prints {
 1
 2
 --- report ---
-allocations       4
-deallocations     4
+allocations       8
+deallocations     8
 reallocations     0
-bytes allocated   162
-peak live bytes   162
-instructions      511
-binary size       3208 bytes (code 1876, data 1, metadata 1331)
+bytes allocated   352
+peak live bytes   313
+instructions      451
+binary size       3144 bytes (code 1768, data 1, metadata 1375)
 
 function                            calls  code bytes
 __builtin_is_case$Shape$Square          6          28
 __to_str_u64                            2         200
-aipl_array_dec                          2    external
-aipl_array_new                          2    external
+aipl_array_dec                          4    external
+aipl_array_new                          4    external
 aipl_shim_get                           2    external
 aipl_u64_len                            4    external
 aipl_write_u64                          2    external
-main                                    1        1648
+main                                    1        1540

@@ -48,19 +48,19 @@ a
 --- stdout ---
 true alpha alpha+alef alpha/alef
 --- report ---
-allocations       12
-deallocations     12
+allocations       8
+deallocations     8
 reallocations     0
-bytes allocated   842
-peak live bytes   764
-instructions      680
-binary size       7504 bytes (code 5412, data 22, metadata 2070)
+bytes allocated   562
+peak live bytes   484
+instructions      573
+binary size       6520 bytes (code 4700, data 22, metadata 1798)
 
 function              calls  code bytes
 __to_str_bool             1         220
-aipl_array_dec            3    external
-aipl_array_new            3    external
+aipl_array_dec            4    external
+aipl_array_new            4    external
 aipl_shim_get             1    external
 aipl_write_bytes          1    external
 forms                     2        1368
-main                      1        3824
+main                      1        3112

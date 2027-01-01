@@ -165,7 +165,7 @@
             <a class="anchor" href="#item-name_at">name_at</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$6904: Span) -&#62; str</code></pre>
+          <pre class="signature"><code>pub fn name_at(self: Binding, __spat$6884: Span) -&#62; str</code></pre>
 
           <div class="doc"><p>The name of the variable a parameter bound as <code>self</code> is lowered to, for a parameter that starts at <code>span</code>: the name it was written with, and for a destructuring built from where it starts, which no source can spell.</p></div>
 
@@ -629,7 +629,7 @@
 
             <li id="item-Template"><code>Template(texts: str[], values: Expr[])</code>
 
-              <div class="doc"><p>A template, as written: its text runs and the expressions between them, so the lints see an interpolation rather than the <code>__template_interp</code> calls and the <code>__aipl_concat</code> chain it means. There is always one more text run than there are values, and a run left out is an empty one: <code>a{x}b{y}</code> is <code>[&quot;a&quot;, &quot;b&quot;, &quot;&quot;]</code> and <code>[x, y]</code>. <code>desugar.aipl</code> lowers it to that chain and nothing downstream of it ever sees the node.</p></div>
+              <div class="doc"><p>A template, as written: its text runs and the expressions between them, so the lints see an interpolation rather than the <code>__template_interp</code> calls and the <code>join</code> it means. There is always one more text run than there are values, and a run left out is an empty one: <code>a{x}b{y}</code> is <code>[&quot;a&quot;, &quot;b&quot;, &quot;&quot;]</code> and <code>[x, y]</code>. <code>desugar.aipl</code> lowers it to that join and nothing downstream of it ever sees the node.</p></div>
 
 
             </li>
@@ -1344,36 +1344,6 @@
 
 
 
-        <section class="item" id="item-show_template">
-          <h3>
-            <a class="anchor" href="#item-show_template">show_template</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn show_template(self: Expr) -&#62; str</code></pre>
-
-          <div class="doc"><p>A template, as written: the segments of its concat chain, escaped, with each interpolation braced.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-template_parts">
-          <h3>
-            <a class="anchor" href="#item-template_parts">template_parts</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn template_parts(self: Expr) -&#62; str[]</code></pre>
-
-          <p class="undocumented">Undocumented.</p>
-
-
-
-        </section>
-
-
-
         <section class="item" id="item-show_arms">
           <h3>
             <a class="anchor" href="#item-show_arms">show_arms</a>
@@ -1414,7 +1384,6 @@
     args: Expr[],
     kwargs: #{str: KeywordArgument},
     method_style: bool,
-    is_template: bool,
     written: str,
 ) -&#62; str</code></pre>
 

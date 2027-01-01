@@ -157,7 +157,7 @@ fn join_extended(e: &P, arrays: &mut ArrayReceivers) -> Option<P> {
     };
     // The bindings a call's keyword defaults are passed through, around the call.
     let mut bindings: Vec<&P> = Vec::new();
-    let mut call = &**value;
+    let mut call = rendered_text(value);
     while let TExprKind::Let(name, _, body, false) = &call.kind {
         if !name.starts_with(aipl_syntax::KWARG_ARG_PREFIX) {
             return None;
@@ -191,7 +191,7 @@ fn join_extended(e: &P, arrays: &mut ArrayReceivers) -> Option<P> {
     };
     let unasked = |e: &P| matches!(e.kind, TExprKind::Bool(false));
     if after.is_empty()
-        || !is_receiver(first, receiver)
+        || !is_receiver(rendered_text(first), receiver)
         || after.iter().any(|part| mentions_free(part, receiver))
         || !separators
             .iter()
@@ -273,6 +273,32 @@ fn is_receiver(e: &P, name: &str) -> bool {
             ..
         } => matches!(args.as_slice(), [a] if matches!(&a.kind, TExprKind::Ident(n) if n == name)),
         _ => false,
+    }
+}
+
+/// Whether `ty` is a `str`, or the `char[]` a join of texts is typed as.
+fn is_text(ty: &Ty) -> bool {
+    use aipl_syntax::ast::Primitive;
+    match ty {
+        Ty::Primitive(Primitive::Str) => true,
+        Ty::Array(element) => matches!(**element, Ty::Primitive(Primitive::Char)),
+        _ => false,
+    }
+}
+
+/// The text `e` renders, when `e` is a template's rendering of a `str`: `__template_interp` of a
+/// text is that text, so a template that starts with its own variable starts with the variable.
+fn rendered_text(e: &P) -> &P {
+    match &e.kind {
+        TExprKind::Call {
+            callee: Callee::TemplateInterp,
+            args,
+            ..
+        } => match args.as_slice() {
+            [inner] if is_text(&inner.ty) => inner,
+            _ => e,
+        },
+        _ => e,
     }
 }
 

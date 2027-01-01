@@ -5280,9 +5280,8 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
     assert(expr_dump("#>{1, ..a, ..b}") == "#>{1, ..a, ..b}");
     assert(expr_dump("#{1: 2, ..a}").starts_with("error: a `..` spread is only allowed in a set"));
 
-    // A template is the concatenation of its text runs and the rendered values between them,
-    // folded from the tail backwards, once desugared.
-    assert(expr_dump("`a{x}b`") == "`a{x}b`");
+    // A template is the join of its text runs and the rendered values between them, once desugared.
+    assert(expr_dump("`a{x}b`") == `<TemplateInterp>(<Join>(["a", <TemplateInterp>(x), "b"]))`);
 
     // Arguments: lambdas, bare operators, keyword arguments.
     assert(expr_dump("f(|x| x)") == "f(|x| x)");
@@ -5511,12 +5510,20 @@ pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
         }
     }
 
-    // A template's text runs are each as written, and a run left out is an empty one.
-    assert(block_dump("{ `{x}` }") == "`{x}`");
-    assert(block_dump("{ `a{x}` }") == "`a{x}`");
-    assert(block_dump("{ `{x}b` }") == "`{x}b`");
-    assert(block_dump("{ `{x}{y}` }") == "`{x}{y}`");
-    assert(block_dump("{ `a{x}b{y}` }") == "`a{x}b{y}`");
+    // A template's text runs are each as written, and a run left out is not a piece.
+    assert(block_dump("{ `{x}` }") == "<TemplateInterp>(<Join>([<TemplateInterp>(x)]))");
+    assert(block_dump("{ `a{x}` }") == `<TemplateInterp>(<Join>(["a", <TemplateInterp>(x)]))`);
+    assert(block_dump("{ `{x}b` }") == `<TemplateInterp>(<Join>([<TemplateInterp>(x), "b"]))`);
+    assert(
+        block_dump(
+            "{ `{x}{y}` }",
+        ) == "<TemplateInterp>(<Join>([<TemplateInterp>(x), <TemplateInterp>(y)]))",
+    );
+    assert(
+        block_dump(
+            "{ `a{x}b{y}` }",
+        ) == `<TemplateInterp>(<Join>(["a", <TemplateInterp>(x), "b", <TemplateInterp>(y)]))`,
+    );
     assert(block_dump("{ `` }") == `""`);
     assert(
         block_dump(

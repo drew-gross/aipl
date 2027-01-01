@@ -3887,8 +3887,6 @@ fn __aipl_arr_reserve<T: any>(self: T[], extra: u64) -> T[] { self }
 fn __aipl_arr_append<T: any>(self: T[], x: T) -> T[] { self }
 fn __aipl_arr_concat<T: any>(self: T[], other: T[]) -> T[] { self }
 fn __aipl_spread_len<T: any>(self: T[]) -> u64 { 0 }
-// Internal: emitted by the compiler for template-literal concatenation.
-fn __aipl_concat(a: str, b: str) -> str { "" }
 // Internal: what a `shim random <provider>(..) { .. }` lowers to. The provider
 // installs `__random_next` as the implementation of `random_u64`, and the first
 // thing in the body seeds the generator it reads: `__random_seed` with a given

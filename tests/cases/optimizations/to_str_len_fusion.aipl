@@ -53,18 +53,20 @@ test({
     assert(`{to_str_len(p)} {width(p)}` == "23 23");
 })
 --- report ---
-allocations       22
-deallocations     22
+allocations       20
+deallocations     20
 reallocations     0
-bytes allocated   1234
-peak live bytes   1234
-instructions      1464
-binary size       8736 bytes (code 5420, data 518, metadata 2798)
+bytes allocated   941
+peak live bytes   785
+instructions      1096
+binary size       7008 bytes (code 4056, data 518, metadata 2434)
 
 function                   calls  code bytes
-__test$__test_block_1          1        4916
+__test$__test_block_1          1        3552
 __to_str_i64                   1         200
 __to_str_u64                   9         200
+aipl_array_dec                 5    external
+aipl_array_new                 5    external
 aipl_assert                    4    external
 aipl_i64_len                   8    external
 aipl_test_begin                1    external

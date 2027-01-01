@@ -138,8 +138,8 @@ pub fn tabulate(self: str[][], columns: Column[]) -> str {
 
     // Allocations are exact: the headers, widths, layout, the three rules, the header line and the joined text are the fixed
     // part, and each row adds its padded copy and its line, so a temporary array optimized away shows up here.
-    assert(two.allocations == 56);
-    assert(eight.allocations == 159);
+    assert(two.allocations == 68);
+    assert(eight.allocations == 189);
 
     // Four times the rows costs under three times the instructions: the fixed part is shared and
     // nothing in a row's line depends on the number of rows.

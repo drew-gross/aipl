@@ -179,24 +179,24 @@ test({
     assert(`{walk(v)}` == "30");
 })
 --- report ---
-allocations       74
-deallocations     74
+allocations       98
+deallocations     98
 reallocations     10
-bytes allocated   3911
-peak live bytes   4439
-instructions      6924
-binary size       29312 bytes (code 20432, data 1730, metadata 7150)
+bytes allocated   4592
+peak live bytes   2272
+instructions      6072
+binary size       26304 bytes (code 17844, data 1730, metadata 6730)
 
 function                   calls  code bytes
-__test$__test_block_1          1       17840
+__test$__test_block_1          1       15252
 __to_str_i64                  18         200
 __to_str_i64$arr               1         696
 __to_str_i64$opt               8         372
 __to_str_str$arr               1         764
 __to_str_str$opt               4         456
 aipl_arr_inc                   2    external
-aipl_array_dec                 8    external
-aipl_array_new                 1    external
+aipl_array_dec                38    external
+aipl_array_new                31    external
 aipl_array_with_cap            1    external
 aipl_assert                   12    external
 aipl_i64_len                  52    external

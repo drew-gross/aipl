@@ -105,21 +105,22 @@ test({
     assert(materialized(xs).to_str() == "200");
 })
 --- report ---
-allocations       11
-deallocations     11
+allocations       23
+deallocations     23
 reallocations     15
-bytes allocated   329
-peak live bytes   6297
-instructions      24991
-binary size       12712 bytes (code 7660, data 994, metadata 4058)
+bytes allocated   891
+peak live bytes   6633
+instructions      24843
+binary size       12160 bytes (code 7100, data 994, metadata 4066)
 
 function                   calls  code bytes
 __aipl_const_teardown          1         148
-__test$__test_block_1          1        4376
+__test$__test_block_1          1        4028
 __to_str_i64                   1         200
 __to_str_i64$opt               4         372
 __to_str_u64                   2         200
-aipl_array_dec                 2    external
+aipl_array_dec                 9    external
+aipl_array_new                 7    external
 aipl_assert                    8    external
 aipl_i64_len                   4    external
 aipl_test_begin                1    external
@@ -129,7 +130,7 @@ aipl_u64_len                   4    external
 aipl_write_bytes               5    external
 aipl_write_i64                 2    external
 aipl_write_u64                 2    external
-doubled_at                     2        1420
+doubled_at                     2        1208
 first_drop                     4         416
 main                           1         104
 many                           1         424

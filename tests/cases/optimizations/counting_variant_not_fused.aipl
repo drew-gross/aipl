@@ -62,23 +62,23 @@ test({
     """);
 })
 --- report ---
-allocations       16
-deallocations     16
+allocations       22
+deallocations     22
 reallocations     0
-bytes allocated   1154
-peak live bytes   1154
-instructions      2793
-binary size       10616 bytes (code 6908, data 274, metadata 3434)
+bytes allocated   729
+peak live bytes   410
+instructions      2969
+binary size       10864 bytes (code 6940, data 274, metadata 3650)
 
 function                                 calls  code bytes
 __aipl_const_teardown                        1          88
-__test$__test_block_1                        1        3384
-__test$__test_block_1$shim_closure0          0        1380
-__test$__test_block_1$shim_closure1          6        1380
+__test$__test_block_1                        1        3336
+__test$__test_block_1$shim_closure0          0        1184
+__test$__test_block_1$shim_closure1          6        1656
 __to_str_i64$opt                             1         372
 __to_str_u64                                 2         200
-aipl_array_dec                               1    external
-aipl_array_new                               1    external
+aipl_array_dec                               4    external
+aipl_array_new                               4    external
 aipl_assert                                  1    external
 aipl_i64_len                                 2    external
 aipl_shim_get                                8    external
@@ -87,7 +87,7 @@ aipl_test_begin                              1    external
 aipl_test_end                                1    external
 aipl_test_summary                            1    external
 aipl_u64_len                                 4    external
-aipl_write_bytes                             2    external
+aipl_write_bytes                            26    external
 aipl_write_i64                               1    external
 aipl_write_u64                               2    external
 main                                         1         104

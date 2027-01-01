@@ -32,15 +32,17 @@ test({
 allocations       9
 deallocations     9
 reallocations     0
-bytes allocated   609
-peak live bytes   609
-instructions      1743
-binary size       7016 bytes (code 3880, data 482, metadata 2654)
+bytes allocated   510
+peak live bytes   171
+instructions      1608
+binary size       6712 bytes (code 3580, data 482, metadata 2650)
 
 function                   calls  code bytes
 __ctor$Tagged$Nums             3         244
 __test$__test_block_1          1        1328
 __to_str_Tagged                3        1180
+aipl_array_dec                 3    external
+aipl_array_new                 3    external
 aipl_assert                    3    external
 aipl_i64_len                  10    external
 aipl_test_begin                1    external
@@ -48,5 +50,5 @@ aipl_test_end                  1    external
 aipl_test_summary              1    external
 aipl_write_bytes              17    external
 aipl_write_i64                 5    external
-applied                        3        1024
+applied                        3         724
 main                           1         104

@@ -139,7 +139,7 @@ fn chain(self: Expr, parameter: str, receiver: Expr, operators: bool) -> Expr? {
         ).at(0..0));
     };
 
-    // A call the parser made of a form (a template is `__aipl_concat`) is no method, so its
+    // A call the parser made of a form (`recv!` is `__builtin_error_of`) is no method, so its
     // callee is not one a `$` step could name; and a `$` the author wrote inside the lambda is a
     // projection node, not a call, so it is not a step of this chain either.
     if (name == parameter || rest

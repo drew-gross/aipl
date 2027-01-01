@@ -14,8 +14,9 @@
 # not: the loader is what holds the path.
 
 import { logical_not as ! } from builtins;
-import { Assert, TemplateConcat, TemplateInterp, TestSite, Trace } from "./builtin_table.aipl";
+import { Assert, Builtin, Join, TemplateInterp, TestSite, Trace } from "./builtin_table.aipl";
 import {
+    ArrayLit,
     Call,
     Expr,
     ExprKind,
@@ -167,10 +168,12 @@ fn trace_block(self: Expr, baking: Baking) -> ExprKind {
     let name = `__trace_value_{self.span.start}`;
     let value = UnresolvedName(name).at(self.span);
     let message = Call(
-        TemplateConcat,
+        Builtin(Join),
         [
-            Str(`{self.location(baking)} = `).at(self.span),
-            Call(TemplateInterp, [value]).at(self.span),
+            ArrayLit([
+                Str(`{self.location(baking)} = `).at(self.span),
+                Call(TemplateInterp, [value]).at(self.span),
+            ]).at(self.span),
         ],
     ).at(self.span);
     Let(name, none, self, Seq(Call(Trace, [message]).at(self.span), value).at(self.span))

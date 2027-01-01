@@ -30,7 +30,6 @@ import {
     Callee,
     Len,
     Local,
-    TemplateConcat,
     TemplateInterp,
     arm_name,
 } from "./builtin_table.aipl";
@@ -436,12 +435,10 @@ pub variant ExprKind =
         kwargs: #{str: KeywordArgument} = #{}
     )
     # A template, as written: its text runs and the expressions between them, so the lints see an
-    # interpolation rather than the `__template_interp` calls and the `__aipl_concat` chain it
-    # means.
+    # interpolation rather than the `__template_interp` calls and the `join` it means.
     # There is always one more text run than there are values, and a run left out is an empty one:
-    # `a{x}b{y}` is `["a", "b", ""]` and `[x, y]`. `desugar.aipl` lowers it to that chain and
-    # nothing
-    # downstream of it ever sees the node.
+    # `a{x}b{y}` is `["a", "b", ""]` and `[x, y]`. `desugar.aipl` lowers it to that join and
+    # nothing downstream of it ever sees the node.
     | Template(texts: str[], values: Expr[])
     # `start..end`, as written, so the lints see a range and not the `Span` construct it builds;
     # `desugar.aipl` lowers it to `__builtin_Span { start, end }`, and nothing downstream of it
@@ -536,7 +533,6 @@ pub fn show_expr(self: Expr) -> str {
             args,
             kwargs,
             method_style,
-            false,
             type_args.written_type_args(),
         ),
         Call(callee, args, name, method_style, kwargs, type_args) => show_call(
@@ -544,7 +540,6 @@ pub fn show_expr(self: Expr) -> str {
             args,
             kwargs,
             method_style,
-            callee == TemplateConcat,
             type_args.written_type_args(),
         ),
         PositionalCall(callee, args, name, method_style, type_args) => show_call(
@@ -552,7 +547,6 @@ pub fn show_expr(self: Expr) -> str {
             args,
             #{},
             method_style,
-            callee == TemplateConcat,
             type_args.written_type_args(),
         ),
         If(c, t, f) => if (f.kind.is_unit()) {
@@ -784,14 +778,6 @@ pub fn show_expr(self: Expr) -> str {
     );
 
     // A template is a template: its text is escaped and each interpolation is braced.
-    let template = expr(Call(
-        TemplateConcat,
-        [
-            expr(Call(TemplateConcat, [expr(Str("a`")), expr(Call(TemplateInterp, [ident("x")]))])),
-            expr(Str("b")),
-        ],
-    ));
-    assert(template.show_expr() == """`a\`{x}b`""");
     assert(
         expr(Template(["a`", "b", ""], [ident("x"), ident("y")])).show_expr() == """`a\`{x}b{y}`""",
     );
@@ -877,10 +863,6 @@ fn escape_char(self: char, specials: str) -> str {
     if (specials.contains(text)) { `\\{text}` } else { text }
 }
 
-# A template, as written: the segments of its concat chain, escaped, with each interpolation
-# braced.
-fn show_template(self: Expr) -> str { self.template_parts().join().quoted(with='`') }
-
 # The template of the text runs `texts` and the `values` between them, as `show` writes each value:
 # the runs escaped and each value braced. There is one more run than there are values.
 pub fn template_written(texts: str[], values: Expr[], show: (Expr) -> str) -> str {
@@ -889,15 +871,6 @@ pub fn template_written(texts: str[], values: Expr[], show: (Expr) -> str) -> st
         with=|text: str, value: Expr| { `{text.escaped("`{")}\{{show(value)}\}` },
     );
     [..before, texts[values.len()].value_or("").escaped("`{")].join().quoted(with='`')
-}
-
-fn template_parts(self: Expr) -> str[] {
-    match (self.kind) {
-        Call(TemplateInterp, [value], ..) => [`\{{value.show_expr()}\}`],
-        Call(TemplateConcat, args, ..) => args$template_parts().join(),
-        Str(s) => [s.escaped("`{")],
-        _ => [`\{{self.show_expr()}\}`],
-    }
 }
 
 # An expression node of kind `self` at `span` — the constructor every lowering uses.
@@ -980,7 +953,7 @@ fn show_arms(self: MatchArm[]) -> str { self$show_arm().join(sep=", ") }
 # callee in angle brackets.
 fn shown(self: str?, callee: Callee) -> str { self.value_or(`<{callee.arm_name()}>`) }.test({
     assert(some("f").shown(Builtin(Len)) == "f");
-    assert(none.shown(TemplateConcat) == "<TemplateConcat>");
+    assert(none.shown(TemplateInterp) == "<TemplateInterp>");
     assert(none.shown(Builtin(Len)) == "<Len>");
 })
 
@@ -996,18 +969,8 @@ fn show_call(
     args: Expr[],
     kwargs: #{str: KeywordArgument},
     method_style: bool,
-    is_template: bool,
     written: str,
 ) -> str {
-    if (is_template) {
-        return Expr {
-            kind: Call(TemplateConcat, args),
-            span: 0..0,
-            value_span: 0..0,
-            name_span: 0..0,
-            source: "",
-        }.show_template();
-    };
     if (!method_style && written.is_empty() && kwargs.is_empty() && name.is_operator_name()) {
         match (args) {
             [only] => {

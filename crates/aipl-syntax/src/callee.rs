@@ -480,8 +480,6 @@ pub enum Callee {
     /// One interpolation of a template literal: `to_str` under another name,
     /// except that a `char` widens to a one-char `str` (the parser).
     TemplateInterp,
-    /// Joins two pieces of a template literal (the parser).
-    TemplateConcat,
     /// Array-literal spread (`[..xs, y]`): size the accumulator up front, then
     /// write each piece into that capacity in place (the loader).
     ArrReserve,
@@ -826,7 +824,6 @@ impl Callee {
         Callee::TestEnd,
         Callee::TestSummary,
         Callee::TemplateInterp,
-        Callee::TemplateConcat,
         Callee::ArrReserve,
         Callee::ArrAppend,
         Callee::ArrConcat,
@@ -1120,7 +1117,6 @@ impl Callee {
             Callee::TestEnd => "__test_end",
             Callee::TestSummary => "__test_summary",
             Callee::TemplateInterp => "__template_interp",
-            Callee::TemplateConcat => "__aipl_concat",
             Callee::ArrReserve => "__aipl_arr_reserve",
             Callee::ArrAppend => "__aipl_arr_append",
             Callee::ArrConcat => "__aipl_arr_concat",
