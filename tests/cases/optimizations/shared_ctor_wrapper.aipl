@@ -29,20 +29,18 @@ test({
     assert(applied(rule("c"), [4, 5]) == "c:Nums([4, 5])");
 })
 --- report ---
-allocations       9
-deallocations     9
+allocations       6
+deallocations     6
 reallocations     0
-bytes allocated   510
-peak live bytes   171
-instructions      1608
-binary size       6712 bytes (code 3580, data 482, metadata 2650)
+bytes allocated   198
+peak live bytes   67
+instructions      1545
+binary size       6624 bytes (code 3564, data 482, metadata 2578)
 
 function                   calls  code bytes
 __ctor$Tagged$Nums             3         244
 __test$__test_block_1          1        1328
 __to_str_Tagged                3        1180
-aipl_array_dec                 3    external
-aipl_array_new                 3    external
 aipl_assert                    3    external
 aipl_i64_len                  10    external
 aipl_test_begin                1    external
@@ -50,5 +48,5 @@ aipl_test_end                  1    external
 aipl_test_summary              1    external
 aipl_write_bytes              17    external
 aipl_write_i64                 5    external
-applied                        3         724
+applied                        3         708
 main                           1         104

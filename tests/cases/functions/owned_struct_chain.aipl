@@ -53,20 +53,20 @@ test({
     );
 })
 --- report ---
-allocations       10
-deallocations     10
+allocations       9
+deallocations     9
 reallocations     0
-bytes allocated   944
-peak live bytes   944
-instructions      29676
-binary size       6728 bytes (code 4512, data 198, metadata 2018)
+bytes allocated   744
+peak live bytes   744
+instructions      29666
+binary size       6672 bytes (code 4492, data 198, metadata 1982)
 
 function                   calls  code bytes
 __builtin_repeat$Cell          2         516
-__test$__test_block_1          1        2624
+__test$__test_block_1          1        2604
 __to_str_bool                  4         220
-aipl_array_dec                 5    external
-aipl_array_new                 3    external
+aipl_array_dec                 4    external
+aipl_array_new                 2    external
 aipl_assert                    1    external
 aipl_test_begin                1    external
 aipl_test_end                  1    external

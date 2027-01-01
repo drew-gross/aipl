@@ -46,8 +46,8 @@ benchmark({
 
     // The two that build a value allocate whatever their own representation needs,
     // however short the result: a template's is the array of its pieces and its text.
-    assert(measure("template", greeting, |g| `{g}!`).allocations == 2);
-    assert(measure("template bytes", greeting, |g| `{g}!`).bytes_allocated == 119);
+    assert(measure("template", greeting, |g| `{g}!`).allocations == 1);
+    assert(measure("template bytes", greeting, |g| `{g}!`).bytes_allocated == 39);
     assert(measure("to_str", 42, to_str).allocations == 1);
     assert(measure("to_str bytes", 42, to_str).bytes_allocated == 18);
 })

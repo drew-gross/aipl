@@ -470,6 +470,8 @@ pub fn builtin_import_sig<M: Module>(module: &mut M, sym: &str) -> Signature {
         // The out pointer, the parts, and `join`'s three separators.
         "aipl_str_join" => sig(5, false),
         "aipl_str_join_edged" => sig(6, false),
+        // The out pointer, the addresses of the pieces, how many, the three separators and the edges.
+        "aipl_str_join_addresses" => sig(7, false),
         "aipl_str_split_len"
         | "aipl_read_file_to_string"
         | "aipl_write_string_to_file"

@@ -18,8 +18,8 @@ fn size(flag: bool, n: i64) -> u64 {
     if (flag) { big.len() } else { 0 }
 }.benchmark({
     assert(measure("arm not taken", false, |f| size(f, 1)).allocations == 0);
-    // Building the string takes three allocations (its rendering, in pieces).
-    assert(measure("arm taken", true, |f| size(f, 2)).allocations == 3);
+    // Building the string takes two allocations: the number's rendering and the joined text.
+    assert(measure("arm taken", true, |f| size(f, 2)).allocations == 2);
 })
 
 // The flags come from `is_nonempty` rather than `true`/`false` so that constant

@@ -80,22 +80,22 @@ test({
     );
 })
 --- report ---
-allocations       400
-deallocations     400
+allocations       396
+deallocations     396
 reallocations     8
-bytes allocated   24120
-peak live bytes   24338
-instructions      59782
-binary size       14328 bytes (code 9396, data 623, metadata 4309)
+bytes allocated   23608
+peak live bytes   24026
+instructions      59748
+binary size       14192 bytes (code 9348, data 623, metadata 4221)
 
 function                   calls  code bytes
 __arr_drop_Rule               69         144
 __arr_retain_Rule              0          80
 __rec_drop_Rule              310         164
-__test$__test_block_1          1        5200
+__test$__test_block_1          1        5152
 __to_str_u64                  10         200
-aipl_array_dec                84    external
-aipl_array_new                73    external
+aipl_array_dec                80    external
+aipl_array_new                69    external
 aipl_array_with_cap            3    external
 aipl_assert                    4    external
 aipl_rec_alloc               310    external

@@ -1246,6 +1246,25 @@ pub(crate) unsafe fn join_run(
     only_sep: Str,
     edges: usize,
 ) -> Str {
+    join_with(
+        len,
+        |i| unsafe { core::ptr::read(elems.offset(step * i as isize)) },
+        sep,
+        final_sep,
+        only_sep,
+        edges,
+    )
+}
+
+/// [`join_run`] over the parts `part(0)..part(len)`, wherever they are kept.
+pub(crate) fn join_with(
+    len: usize,
+    part: impl Fn(usize) -> Str,
+    sep: Str,
+    final_sep: Str,
+    only_sep: Str,
+    edges: usize,
+) -> Str {
     // `edges` is [`JOIN_LEADING`] and [`JOIN_TRAILING`]: `sep` before the first part and after the
     // last, when there are parts at all.
     let leading = len > 0 && edges & JOIN_LEADING != 0;
@@ -1261,7 +1280,7 @@ pub(crate) unsafe fn join_run(
         if i > 0 {
             total += gap_sep(i, len, sep, final_sep, only_sep).len();
         }
-        total += unsafe { core::ptr::read(elems.offset(step * i as isize)) }.len();
+        total += part(i).len();
     }
     let mut b = Builder::with_capacity(total);
     if leading {
@@ -1277,7 +1296,7 @@ pub(crate) unsafe fn join_run(
                 true
             });
         }
-        let ev = unsafe { core::ptr::read(elems.offset(step * i as isize)) };
+        let ev = part(i);
         for_each_chunk(ev, &mut |chunk| {
             b.push(chunk);
             true
@@ -1323,6 +1342,32 @@ pub(crate) const JOIN_TRAILING: usize = 2;
 /// it produces a `str`, a writable `*mut Str` out pointer.
 unsafe fn read(s: *const Str) -> Str {
     unsafe { *s }
+}
+
+/// `join` over the `len` `str` values that the addresses at `addresses` name, written to `out`:
+/// what `[a, b, c].join(..)` is when the array of its parts never has to exist. *Borrows*
+/// everything; `edges` is as [`join_run`] takes them.
+#[no_mangle]
+pub(crate) extern "C" fn aipl_str_join_addresses(
+    out: *mut Str,
+    addresses: *const *const Str,
+    len: i64,
+    sep: *const Str,
+    final_sep: *const Str,
+    only_sep: *const Str,
+    edges: i64,
+) {
+    unsafe {
+        let joined = join_with(
+            len as usize,
+            |i| read(*addresses.add(i)),
+            read(sep),
+            read(final_sep),
+            read(only_sep),
+            edges as usize,
+        );
+        core::ptr::write(out, joined);
+    }
 }
 
 #[no_mangle]

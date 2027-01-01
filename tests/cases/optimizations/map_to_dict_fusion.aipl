@@ -22,20 +22,19 @@ test({
     assert(`{by_square_twice([1, 2, 3])}` == "6");
 })
 --- report ---
-allocations       12
-deallocations     12
+allocations       10
+deallocations     10
 reallocations     5
-bytes allocated   538
-peak live bytes   619
-instructions      1282
-binary size       6448 bytes (code 3580, data 354, metadata 2514)
+bytes allocated   282
+peak live bytes   363
+instructions      1265
+binary size       6288 bytes (code 3528, data 354, metadata 2406)
 
 function                   calls  code bytes
-__test$__test_block_1          1        2904
+__test$__test_block_1          1        2852
 __to_str_i64$opt               3         372
 __to_str_u64                   2         200
-aipl_array_dec                 5    external
-aipl_array_new                 2    external
+aipl_array_dec                 3    external
 aipl_array_with_cap            1    external
 aipl_assert                    2    external
 aipl_i64_len                   4    external

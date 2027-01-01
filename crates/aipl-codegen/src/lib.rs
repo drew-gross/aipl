@@ -4455,6 +4455,10 @@ fn new_jit_module(frame_pointers: bool) -> Result<JITModule, Error> {
         "aipl_str_join_edged",
         arr24::aipl_str_join_edged as *const u8,
     );
+    jit_builder.symbol(
+        "aipl_str_join_addresses",
+        str24::aipl_str_join_addresses as *const u8,
+    );
     jit_builder.symbol("aipl_arr_new", arr24::aipl_arr_new as *const u8);
     jit_builder.symbol("aipl_arr_with_cap", arr24::aipl_arr_with_cap as *const u8);
     jit_builder.symbol("aipl_str_split", arr24::aipl_str_split as *const u8);
@@ -8419,6 +8423,8 @@ fn import_abi(sym: &str) -> (usize, Ret) {
         // the out pointer, as `aipl_str_join`'s does.
         "aipl_str_join" => (4, Ret::Str),
         "aipl_str_join_edged" => (5, Ret::Str),
+        // The addresses of the pieces in one run, how many there are, the three separators and the edges.
+        "aipl_str_join_addresses" => (6, Ret::Str),
         "aipl_arr_settle" => (4, Ret::None),
         // ---- a `str` back, through the out pointer ----
         "aipl_next_event" => (0, Ret::Str),
@@ -19676,7 +19682,43 @@ fn compile_call_expr_direct<M: Module>(
             let [receiver, sep, final_sep, only_sep, leading_sep, trailing_sep] = args else {
                 return Err(arity_bug(name, 6, args.len(), &span));
             };
-            let (parts, pt) = compile_expr(module, builder, cx, scopes, receiver)?;
+            // A literal of texts joined (what a template is) is never built as an array: each
+            // piece is compiled to its `str`, and the addresses of the pieces are kept in one
+            // run on the stack, which the runtime joins in place. The pieces are only read, and
+            // no piece can assign to what another reads, so they stay where they were made and
+            // are released with the scope.
+            let literal_pieces = match (&receiver.kind, &receiver.ty) {
+                (TExprKind::ArrayLit(pieces), ConcreteType::Array(inner))
+                    if !pieces.is_empty() && **inner == ConcreteType::Primitive(Primitive::Str) =>
+                {
+                    Some(pieces)
+                }
+                _ => None,
+            };
+            let (parts, pt) = match literal_pieces {
+                Some(pieces) => {
+                    let run = builder.create_sized_stack_slot(StackSlotData::new(
+                        StackSlotKind::ExplicitSlot,
+                        (pieces.len() * 8) as u32,
+                        3,
+                    ));
+                    let base = builder.ins().stack_addr(types::I64, run, 0);
+                    for (i, piece) in pieces.iter().enumerate() {
+                        let (v, t) = compile_expr(module, builder, cx, scopes, piece)?;
+                        expect_type(
+                            &t,
+                            &ConcreteType::Primitive(Primitive::Str),
+                            "array element",
+                            piece.span.clone(),
+                        )?;
+                        builder
+                            .ins()
+                            .store(MemFlagsData::trusted(), v, base, (i * 8) as i32);
+                    }
+                    (base, receiver.ty.clone())
+                }
+                None => compile_expr(module, builder, cx, scopes, receiver)?,
+            };
             let mut seps: Vec<(Value, ConcreteType)> = Vec::with_capacity(3);
             for a in [sep, final_sep, only_sep] {
                 seps.push(compile_expr(module, builder, cx, scopes, a)?);
@@ -19733,12 +19775,23 @@ fn compile_call_expr_direct<M: Module>(
                 }
                 // Borrowed and read in place, whatever its shape (a set of
                 // parts is a value too).
-                let out = builtins.call(
-                    module,
-                    builder,
-                    "aipl_str_join_edged",
-                    &[parts, vals[0], vals[1], vals[2], edges],
-                );
+                let out = match literal_pieces {
+                    Some(pieces) => {
+                        let count = builder.ins().iconst(types::I64, pieces.len() as i64);
+                        builtins.call(
+                            module,
+                            builder,
+                            "aipl_str_join_addresses",
+                            &[parts, count, vals[0], vals[1], vals[2], edges],
+                        )
+                    }
+                    None => builtins.call(
+                        module,
+                        builder,
+                        "aipl_str_join_edged",
+                        &[parts, vals[0], vals[1], vals[2], edges],
+                    ),
+                };
                 let out_ty = ConcreteType::Primitive(Primitive::Str);
                 scopes
                     .last_mut()

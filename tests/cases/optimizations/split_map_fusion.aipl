@@ -54,22 +54,21 @@ test({
     assert(`{"x;y".split_map(";", tagged) == "x;y".split(";")$tagged()}` == "true");
 })
 --- report ---
-allocations       34
-deallocations     34
+allocations       22
+deallocations     22
 reallocations     3
-bytes allocated   2085
-peak live bytes   731
-instructions      2944
-binary size       12328 bytes (code 7704, data 710, metadata 3914)
+bytes allocated   885
+peak live bytes   567
+instructions      2349
+binary size       11864 bytes (code 7324, data 710, metadata 3830)
 
 function                   calls  code bytes
 __eq_str$arr                   1         308
-__test$__test_block_1          1        5632
+__test$__test_block_1          1        5588
 __to_str_bool                  1         220
 __to_str_u64                   1         200
 __to_str_u64$arr               2         696
-aipl_array_dec                17    external
-aipl_array_new                12    external
+aipl_array_dec                 5    external
 aipl_array_with_cap            2    external
 aipl_assert                    5    external
 aipl_test_begin                1    external
@@ -79,4 +78,4 @@ aipl_u64_len                  10    external
 aipl_write_bytes               7    external
 aipl_write_u64                 5    external
 main                           1         104
-tagged                        10         544
+tagged                        10         208

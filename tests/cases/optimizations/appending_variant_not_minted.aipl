@@ -56,20 +56,20 @@ test({
     assert(`{counted(7)}` == "3");
 })
 --- report ---
-allocations       12
-deallocations     12
+allocations       11
+deallocations     11
 reallocations     0
-bytes allocated   490
-peak live bytes   347
-instructions      736
-binary size       5064 bytes (code 2680, data 295, metadata 2089)
+bytes allocated   434
+peak live bytes   291
+instructions      729
+binary size       5064 bytes (code 2660, data 295, metadata 2109)
 
 function                   calls  code bytes
-__test$__test_block_1          1        1556
+__test$__test_block_1          1        1536
 __to_str_i64                   1         200
 __to_str_u64                   3         200
-aipl_array_dec                 6    external
-aipl_array_new                 3    external
+aipl_array_dec                 5    external
+aipl_array_new                 2    external
 aipl_assert                    2    external
 aipl_i64_len                   2    external
 aipl_test_begin                1    external

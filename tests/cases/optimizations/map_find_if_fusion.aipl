@@ -50,8 +50,8 @@ fn first_big(xs: i64[]) -> i64? { xs.map(stepped).find_if(is_big) }.benchmark({
     // The unfused counterpart maps every element into an array it then reads
     // twice, and costs two orders of magnitude more.
     let unfused = measure("every element mapped", xs, first_big_twice);
-    assert(unfused.bytes_allocated == 1817);
-    assert(unfused.instructions == 7771);
+    assert(unfused.bytes_allocated == 1713);
+    assert(unfused.instructions == 7740);
 })
 
 // Not fused: the array is bound in between, and read twice below, so it has
@@ -68,20 +68,19 @@ test({
     assert(`{[1, 2].map(stepped).find_if(|y| 99 < y)}` == "none");
 })
 --- report ---
-allocations       12
-deallocations     12
+allocations       9
+deallocations     9
 reallocations     7
-bytes allocated   2083
-peak live bytes   4037
-instructions      12183
-binary size       6688 bytes (code 3728, data 418, metadata 2542)
+bytes allocated   1867
+peak live bytes   3821
+instructions      12161
+binary size       6456 bytes (code 3656, data 418, metadata 2382)
 
 function                   calls  code bytes
 __aipl_const_teardown          1         148
-__test$__test_block_1          1        2680
+__test$__test_block_1          1        2608
 __to_str_i64$opt               4         372
-aipl_array_dec                 5    external
-aipl_array_new                 3    external
+aipl_array_dec                 2    external
 aipl_array_with_cap            1    external
 aipl_assert                    3    external
 aipl_i64_len                   6    external

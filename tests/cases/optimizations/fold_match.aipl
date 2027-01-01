@@ -46,20 +46,18 @@ test({
     );
 })
 --- report ---
-allocations       9
-deallocations     9
+allocations       7
+deallocations     7
 reallocations     0
-bytes allocated   426
-peak live bytes   387
-instructions      445
-binary size       4632 bytes (code 2248, data 406, metadata 1978)
+bytes allocated   170
+peak live bytes   131
+instructions      428
+binary size       4456 bytes (code 2204, data 406, metadata 1846)
 
 function                   calls  code bytes
-__test$__test_block_1          1        1724
+__test$__test_block_1          1        1680
 __to_str_bool                  2         220
 __to_str_i64                   3         200
-aipl_array_dec                 2    external
-aipl_array_new                 2    external
 aipl_assert                    3    external
 aipl_i64_len                   6    external
 aipl_test_begin                1    external

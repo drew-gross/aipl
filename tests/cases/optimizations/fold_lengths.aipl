@@ -62,22 +62,22 @@ test({
     assert(`{xs.map(double).len()} {[0, ..xs.map(|n| n + 1)].len()}` == "4 5");
 })
 --- report ---
-allocations       22
-deallocations     22
+allocations       18
+deallocations     18
 reallocations     3
-bytes allocated   973
-peak live bytes   865
-instructions      1804
-binary size       9072 bytes (code 5300, data 705, metadata 3067)
+bytes allocated   557
+peak live bytes   449
+instructions      1772
+binary size       8952 bytes (code 5200, data 705, metadata 3047)
 
 function                               calls  code bytes
 __aipl_const_teardown                      1         148
 __builtin_count_if$i64$lam$is_big          2         148
-__test$__test_block_1                      1        4360
+__test$__test_block_1                      1        4260
 __to_str_i64                               2         200
 __to_str_u64                               8         200
-aipl_array_dec                             7    external
-aipl_array_new                             5    external
+aipl_array_dec                             3    external
+aipl_array_new                             1    external
 aipl_assert                                5    external
 aipl_i64_len                               4    external
 aipl_test_begin                            1    external

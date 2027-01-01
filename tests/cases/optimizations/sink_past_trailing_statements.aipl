@@ -26,7 +26,7 @@ fn size(flag: bool, n: u64) -> u64 {
     out + 1
 }.benchmark({
     assert(measure("arm not taken", false, |f| size(f, 1)).allocations == 0);
-    assert(measure("arm taken", true, |f| size(f, 2)).allocations == 3);
+    assert(measure("arm taken", true, |f| size(f, 2)).allocations == 2);
 })
 
 test({

@@ -70,23 +70,23 @@ test({
     assert(`{k.rename("=")}` == """Named { name: "k=", tags: ["s", "t", "u"] }""");
 })
 --- report ---
-allocations       56
-deallocations     56
+allocations       42
+deallocations     42
 reallocations     3
-bytes allocated   3409
-peak live bytes   2735
-instructions      9082
-binary size       25888 bytes (code 16808, data 1987, metadata 7093)
+bytes allocated   2337
+peak live bytes   2143
+instructions      8825
+binary size       25168 bytes (code 16348, data 1987, metadata 6833)
 
 function                   calls  code bytes
 __arr_drop_First               2         228
 __arr_retain_First             0         144
-__test$__test_block_1          1       10008
+__test$__test_block_1          1        9792
 __to_str_First                 3        1440
 __to_str_Named                 6        1084
 __to_str_u64                   2         200
-aipl_array_dec                43    external
-aipl_array_new                19    external
+aipl_array_dec                29    external
+aipl_array_new                 5    external
 aipl_array_with_cap            8    external
 aipl_assert                    8    external
 aipl_i64_len                  10    external
@@ -99,5 +99,5 @@ aipl_write_i64                 5    external
 aipl_write_u64                 2    external
 fold                           2        2340
 main                           1         104
-rename                         2         572
-rename$own0                    4         688
+rename                         2         452
+rename$own0                    4         564
