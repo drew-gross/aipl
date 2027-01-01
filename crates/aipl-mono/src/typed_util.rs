@@ -273,9 +273,7 @@ pub(crate) fn assigned_names<T: TyRepr>(e: &TExpr<T>, out: &mut HashSet<String>)
     fn root_name<T: TyRepr>(e: &TExpr<T>) -> Option<&str> {
         match &e.kind {
             TExprKind::Ident(n) => Some(n),
-            TExprKind::Field(x, _) | TExprKind::Index(x, _) | TExprKind::Slice(x, _, _) => {
-                root_name(x)
-            }
+            TExprKind::Field(x, _) | TExprKind::Index(x, _) => root_name(x),
             _ => None,
         }
     }

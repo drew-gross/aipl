@@ -22640,8 +22640,8 @@ fn define_constant_teardown_fn<M: Module>(
     Ok(())
 }
 
-/// Emit `recv[a..b]` for any sliceable receiver — the shared tail of
-/// `TExprKind::Slice` and the Span-index sugar in `TExprKind::Index`:
+/// Emit `recv[a..b]` for any sliceable receiver — what `TExprKind::Index` does with an index of
+/// type `Span`:
 ///
 /// - `str` → `aipl_str_slice` (a buffer-sharing view for a large heap source,
 ///   else a copy); an open-ended `b` of `None` is filled with `aipl_str_len`.
@@ -25717,12 +25717,56 @@ fn compile_expr_inner<M: Module>(
         }
         TExprKind::Index(obj, index) => {
             let (recv_v, recv_ty) = compile_inspected(module, builder, cx, scopes, obj)?;
+
+            // `s[__builtin_Span { start, end }]` — the form every written slice lowers to: the two
+            // bounds are compiled in the order written, with no `Span` built to read them back
+            // from. An end that is the largest position is an open end, which the receiver's own
+            // length fills in.
+            if let TExprKind::Construct(name, inits) = &index.kind {
+                if name == "__builtin_Span" {
+                    let mut bounds: Vec<(&str, Value, ConcreteType)> = Vec::new();
+                    for init in inits {
+                        let (v, t) = compile_expr(module, builder, cx, scopes, &init.value)?;
+                        bounds.push((&*init.name.text, v, t));
+                    }
+                    let bound = |field: &str| {
+                        bounds
+                            .iter()
+                            .find(|(name, ..)| *name == field)
+                            .map(|(_, v, t)| (*v, t.clone()))
+                            .ok_or_else(|| {
+                                Error::at(
+                                    format!("Span literal has no field {field:?} (compiler bug)"),
+                                    span.clone(),
+                                )
+                            })
+                    };
+                    let (a_v, a_t) = bound("start")?;
+                    let (b_v, b_t) = bound("end")?;
+                    expect_len_operand(&a_t, "slice start", index.span.clone())?;
+                    expect_len_operand(&b_t, "slice end", index.span.clone())?;
+                    let open_end = inits.iter().any(|init| {
+                        &*init.name.text == "end" && init.value.kind == TExprKind::Int(i64::MAX)
+                    });
+                    return emit_slice(
+                        module,
+                        builder,
+                        cx,
+                        scopes,
+                        recv_v,
+                        &recv_ty,
+                        a_v,
+                        if open_end { None } else { Some(b_v) },
+                        &obj.span,
+                    );
+                }
+            }
+
             let (idx_v, idx_t) = compile_expr(module, builder, cx, scopes, index)?;
 
             // `s[span]` — a `Span` index is slice sugar for
             // `s[span.start..span.end]`: load the two bound fields from the
-            // struct (evaluated once, receiver first) and slice exactly like
-            // `TExprKind::Slice`.
+            // struct (evaluated once, receiver first) and slice.
             if matches!(&idx_t, ConcreteType::Named(n) if n == "__builtin_Span") {
                 let layout = structs
                     .get("__builtin_Span")
@@ -25836,22 +25880,6 @@ fn compile_expr_inner<M: Module>(
                     .push(Tracked::new(ptr, &result_ty));
             }
             (ptr, result_ty)
-        }
-        TExprKind::Slice(obj, start, end) => {
-            // `s[start..end]` — see `emit_slice` for the receiver dispatch
-            // (str / char[] / array) and ownership notes.
-            let (s_v, s_ty) = compile_expr(module, builder, cx, scopes, obj)?;
-            let (a_v, a_t) = compile_expr(module, builder, cx, scopes, start)?;
-            expect_len_operand(&a_t, "slice start", start.span.clone())?;
-            let b_v = match end {
-                Some(end) => {
-                    let (b_v, b_t) = compile_expr(module, builder, cx, scopes, end)?;
-                    expect_len_operand(&b_t, "slice end", end.span.clone())?;
-                    Some(b_v)
-                }
-                None => None,
-            };
-            return emit_slice(module, builder, cx, scopes, s_v, &s_ty, a_v, b_v, &obj.span);
         }
         TExprKind::Try(inner) => {
             // `r?` propagates: evaluate the result `r`; on Err, rebuild the

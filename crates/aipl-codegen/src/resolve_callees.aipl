@@ -74,7 +74,6 @@ import {
     Seq,
     SetLit,
     Shim,
-    Slice,
     Spread,
     Str,
     Template,
@@ -518,11 +517,6 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: #{str}) -> Re
             obj.resolved(imported, locals),
             index.resolved(imported, locals),
         ),
-        Slice(obj, start, end) => Slice(
-            obj.resolved(imported, locals),
-            start$resolved(imported, locals),
-            end$resolved(imported, locals),
-        ),
         Try(x) => Try(x.resolved(imported, locals)),
         Seq(first, rest) => Seq(first.resolved(imported, locals), rest.resolved(imported, locals)),
         Return(x) => Return(x.resolved(imported, locals)),
@@ -569,8 +563,8 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: #{str}) -> Re
             handler.resolved(imported, locals),
         ),
         Range(start, end) => Range(
-            start.resolved(imported, locals),
-            end.resolved(imported, locals),
+            start$resolved(imported, locals),
+            end$resolved(imported, locals),
         ),
         Projection(receiver, name, args, type_args, step, kwargs) => Projection(
             receiver.resolved(imported, locals),

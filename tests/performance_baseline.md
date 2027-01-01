@@ -19,25 +19,25 @@ cargo test --test cases -- --ignored refresh_baseline
 
 | Test | allocations | bytes allocated | peak live bytes | instructions | code bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| crates/aipl-codegen/src/dedent | 11 | 872 | 128 | 17898 | 4820 |
-| crates/aipl-codegen/src/is_binary_operator | 272 | 275840 | 143504 | 2846527 | 206820 |
-| crates/aipl-codegen/src/is_operator_name | 270 | 272064 | 79552 | 2819769 | 208968 |
-| crates/aipl-codegen/src/is_step_or_compound_operator | 272 | 275480 | 72904 | 2805922 | 203424 |
-| crates/aipl-codegen/src/pipeline_benchmarks | 74551 | 10510318 | 1157229 | 71063267 | 4337892 |
+| crates/aipl-codegen/src/dedent | 11 | 872 | 128 | 17915 | 4820 |
+| crates/aipl-codegen/src/is_binary_operator | 272 | 275840 | 143504 | 2846781 | 206820 |
+| crates/aipl-codegen/src/is_operator_name | 270 | 272064 | 79552 | 2820023 | 208968 |
+| crates/aipl-codegen/src/is_step_or_compound_operator | 272 | 275480 | 72904 | 2806176 | 203424 |
+| crates/aipl-codegen/src/pipeline_benchmarks | 74551 | 10510318 | 1157229 | 71075483 | 4338616 |
 | crates/aipl-mono/src/builtin_measure | 0 | 0 | 0 | 86 | 384 |
-| crates/aipl-mono/src/builtin_parse_json | 2574 | 277180 | 23000 | 1815612 | 298436 |
+| crates/aipl-mono/src/builtin_parse_json | 2574 | 277180 | 23000 | 1815783 | 298316 |
 | crates/aipl-mono/src/builtin_tabulate | 107 | 5671 | 1402 | 22792 | 18916 |
 | tests/cases/arrays/extend/extend_reserves_once | 2 | 202 | 202 | 271 | 1372 |
 | tests/cases/arrays/extend/push_loop_reallocates | 2 | 50 | 290 | 695 | 1484 |
 | tests/cases/arrays/inline_allocates_nothing | 0 | 0 | 0 | 1291 | 2004 |
 | tests/cases/arrays/inline_empty | 18 | 453 | 219 | 3218 | 6684 |
-| tests/cases/arrays/narrow_elements_packed | 48 | 3776 | 3121 | 31153 | 17344 |
+| tests/cases/arrays/narrow_elements_packed | 48 | 3776 | 3121 | 31154 | 17344 |
 | tests/cases/arrays/push/push_in_place_amortized | 1 | 64 | 112 | 527 | 1632 |
 | tests/cases/arrays/reduce | 33 | 1758 | 963 | 6268 | 14272 |
 | tests/cases/arrays/reverse_allocates_nothing | 0 | 0 | 0 | 604 | 1544 |
 | tests/cases/arrays/slice_allocates_nothing | 0 | 0 | 0 | 263 | 800 |
-| tests/cases/arrays/slice_shares | 37 | 1856 | 13185 | 44882 | 12956 |
-| tests/cases/arrays/try_set | 25 | 2047 | 1114 | 24576 | 18608 |
+| tests/cases/arrays/slice_shares | 37 | 1856 | 13185 | 44883 | 12956 |
+| tests/cases/arrays/try_set | 25 | 2047 | 1114 | 24577 | 18608 |
 | tests/cases/arrays/with_in_place | 4 | 1603 | 1603 | 32916 | 3472 |
 | tests/cases/benchmark/block_failure | 0 | 0 | 0 | 25 | 144 |
 | tests/cases/benchmark/block_runs_under_check | 0 | 0 | 0 | 54 | 308 |
@@ -74,7 +74,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/fold_match | 7 | 170 | 131 | 428 | 2204 |
 | tests/cases/optimizations/hoist_invariants | 25 | 740 | 361 | 2633 | 4172 |
 | tests/cases/optimizations/in_place_map_chain | 2 | 96 | 96 | 917 | 1484 |
-| tests/cases/optimizations/index_map_fusion | 72 | 2536 | 1680 | 5674 | 17756 |
+| tests/cases/optimizations/index_map_fusion | 72 | 2536 | 1680 | 5660 | 17716 |
 | tests/cases/optimizations/inline_early_exit | 9 | 243 | 126 | 697 | 3004 |
 | tests/cases/optimizations/inline_inspected | 7 | 362 | 284 | 524 | 4712 |
 | tests/cases/optimizations/inline_loop_shaped | 0 | 0 | 0 | 353 | 816 |
@@ -118,7 +118,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/subst_single_use_binding | 17 | 485 | 189 | 3146 | 6612 |
 | tests/cases/optimizations/to_str_len_fusion | 15 | 373 | 217 | 1003 | 3816 |
 | tests/cases/optimizations/to_str_len_fusion_effects | 8 | 223 | 163 | 1082 | 5224 |
-| tests/cases/optimizations/try_map_fusion | 14 | 838 | 320 | 5396 | 15904 |
+| tests/cases/optimizations/try_map_fusion | 14 | 838 | 320 | 5405 | 15904 |
 | tests/cases/optimizations/try_with_fusion | 9 | 2720 | 2720 | 54261 | 6008 |
 | tests/cases/optimizations/value_or_default_sinks | 8 | 192 | 116 | 1292 | 5572 |
 | tests/cases/perf/instructions_executed | 3 | 55 | 55 | 1075 | 4740 |

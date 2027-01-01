@@ -132,36 +132,6 @@
         </section>
 
 
-
-        <section class="item" id="item-index_or_slice">
-          <h3>
-            <a class="anchor" href="#item-index_or_slice">index_or_slice</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn index_or_slice(recv: Expr, index: Expr, span: Span) -&#62; Expr</code></pre>
-
-          <div class="doc"><p><code>recv[a..b]</code> — a range literal written <em>as</em> an index is the closed slice form, folded straight into a <code>Slice</code> rather than constructing a <code>Span</code> only to unpack it at runtime. A range that arrives as a <em>value</em> (<code>recv[s]</code>, a call result) stays an index and takes the <code>Span</code>-index sugar path instead.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-range_bounds">
-          <h3>
-            <a class="anchor" href="#item-range_bounds">range_bounds</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn range_bounds(self: Expr) -&#62; (Expr, Expr)?</code></pre>
-
-          <div class="doc"><p>The two ends of <code>self</code>, if it is a range.</p></div>
-
-
-
-        </section>
-
-
       </section>
 
 

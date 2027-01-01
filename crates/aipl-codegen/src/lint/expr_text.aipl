@@ -18,6 +18,7 @@ import {
     logical_not as !,
     logical_or as ||,
     not_equal as !=,
+    value_or,
 } from builtins;
 import {
     ArrAppend,
@@ -84,7 +85,6 @@ import {
     Seq,
     SetLit,
     Shim,
-    Slice,
     Spread,
     Str,
     Template,
@@ -157,9 +157,8 @@ pub fn expr_text(self: Expr) -> str {
         },
         Index(receiver, index) => `{receiver.operand_text()}[{index.expr_text()}]`,
         GridIndex(receiver, row, column) => `{receiver.operand_text()}[{row.expr_text()}, {column.expr_text()}]`,
-        Slice(receiver, start, end) => `{receiver.operand_text()}[{start.bound_text()}..{end.bound_text()}]`,
         Try(inner) => `{inner.operand_text()}?`,
-        Range(start, end) => `{start.operand_text()}..{end.operand_text()}`,
+        Range(start, end) => `{start$operand_text().value_or("")}..{end$operand_text().value_or("")}`,
         Matches(scrutinee, arms) => `matches ({scrutinee.expr_text()}) \{ {arms$pattern$pat_text().join(sep=" | ")} \}`,
         Spread(inner) => `..{inner.expr_text()}`,
         Template(texts, values) => template_written(texts, values, expr_text),
@@ -339,7 +338,6 @@ fn is_tight(self: Expr) -> bool {
         | Projection(..)
         | Index(..)
         | GridIndex(..)
-        | Slice(..)
         | Try(..)
         | Template(..)
         | ArrayLit(..)
@@ -384,9 +382,6 @@ fn arguments_text(self: Expr[], kwargs: #{str: KeywordArgument}) -> str {
 fn keyword_text(self: KeywordArgument, name: str) -> str {
     `{name}{if (self.forwarded) { "?=" } else { "=" }}{self.value.expr_text()}`
 }
-
-# The text of a slice bound, which is nothing where the bound is left out.
-fn bound_text(self: Expr?) -> str { if (let some(bound) = self) { bound.expr_text() } else { "" } }
 
 # A call, written the way it is: infix for an operator, `recv.f(..)` for a method call, `f(..)`
 # otherwise, with its type arguments (`::<T>`, or nothing) after the name.

@@ -234,7 +234,6 @@ fn fold_pinned(e: &Pinned, env: &HashMap<String, Pinned>) -> Pinned {
                 .collect(),
         ),
         TExprKind::Index(a, b) => TExprKind::Index(f(a), f(b)),
-        TExprKind::Slice(a, b, c) => TExprKind::Slice(f(a), f(b), c.as_deref().map(&f)),
         TExprKind::Try(x) => TExprKind::Try(f(x)),
         TExprKind::Seq(a, b) => TExprKind::Seq(f(a), f(b)),
         TExprKind::Return(x) => TExprKind::Return(f(x)),

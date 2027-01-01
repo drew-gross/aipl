@@ -82,7 +82,6 @@ import {
     Range,
     Seq,
     Shim,
-    Slice,
     Str,
     Template,
     Unit,
@@ -310,7 +309,7 @@ fn lowered_expr(self: Expr) -> CoreExpr {
         .for_patterned(written)
         .let_else_matched(self.span)
         .provider_shimmed(self.span)
-        .range_spanned()
+        .range_spanned(self.span)
         .templated(self.span)
         .continue_dropped()
         .binders_lifted(self.span);
@@ -451,10 +450,12 @@ fn rest_read(self: MatchArm, held: str) -> MatchArm {
     let ArrayRest(elements, rest) = self.pattern else { return self; };
     if (rest == "_") { return self; };
     let span = self.span;
-    let covered = Slice(
+    let covered = Index(
         UnresolvedName(held).at(span),
-        some(Num(elements.len().narrow().value_or(0)).at(span)),
-        none,
+        Construct(
+            "__builtin_Span",
+            span_fields(Num(elements.len().narrow().value_or(0)).at(span), open_end(span)),
+        ).at(span),
     ).at(span);
     MatchArm {
         ..self,
@@ -473,7 +474,11 @@ fn rest_read(self: MatchArm, held: str) -> MatchArm {
     };
     assert(arm.reads_rest());
     assert(arm.rest_read("held").pattern == ArrayRest([a_element]));
-    assert(arm.rest_read("held").body.show_expr() == "let tail = held[1..]; tail");
+    assert(
+        arm
+            .rest_read("held").body
+            .show_expr() == "let tail = held[__builtin_Span { start: 1, end: 9223372036854775807 }]; tail",
+    );
     // An arm with a bare `..`, or none, reads nothing and is left as written.
     let bare = MatchArm { pattern: ArrayRest([]), body: ident("x"), span: 1..9 };
     assert(!bare.reads_rest());
@@ -1134,26 +1139,50 @@ fn provider_shimmed<X: cases without Shim>(
     assert(Unit.provider_shimmed(0..0) == Unit);
 })
 
-# `start..end` is the `Span` of the two bounds, which are as written.
+# `start..end` is the `Span` of the two bounds, which are as written. A bound left out (the range of
+# `receiver[start..]` or `receiver[..end]`) is the beginning, or a position past any length: an
+# index
+# by a range clamps both bounds to the receiver. `span` is where the bound a range leaves out would
+# be written.
 fn range_spanned<X: cases without Construct>(
     self: ExprKind without X,
+    span: Span,
 ) -> ExprKind without X without Range {
     self.refine::<Range>(|bounds| {
         let Range(start, end) = bounds;
         Construct(
             "__builtin_Span",
-            [FieldInit { name: "start", value: start }, FieldInit { name: "end", value: end }],
+            span_fields(start.value_or(Num(0).at(span)), end.value_or(open_end(span))),
         )
     })
 }.test({
-    // A range is the `Span` construct of its bounds.
+    // A range is the `Span` construct of its bounds, and a bound it leaves out is the edge.
     assert(
-        expr(
-            Range(ident("a"), ident("b")).range_spanned(),
-        ).show_expr() == "__builtin_Span { start: a, end: b }",
+        expr(Range(some(ident("a")), some(ident("b"))).range_spanned(
+            0..0,
+        )).show_expr() == "__builtin_Span { start: a, end: b }",
     );
-    assert(Unit.range_spanned() == Unit);
+    assert(
+        expr(Range(some(ident("a")), none).range_spanned(
+            0..0,
+        )).show_expr() == "__builtin_Span { start: a, end: 9223372036854775807 }",
+    );
+    assert(
+        expr(Range(none, some(ident("b"))).range_spanned(
+            0..0,
+        )).show_expr() == "__builtin_Span { start: 0, end: b }",
+    );
+    assert(Unit.range_spanned(0..0) == Unit);
 })
+
+# The fields of the `Span` of two positions.
+fn span_fields(start: Expr, end: Expr) -> FieldInit[] {
+    [FieldInit { name: "start", value: start }, FieldInit { name: "end", value: end }]
+}
+
+# The end of a range with none written: a position past the length of anything, which an index by
+# a range clamps to.
+fn open_end(span: Span) -> Expr { Num(9223372036854775807).at(span) }
 
 # A template is the `join` of its text runs and the values between them, each value rendered by the
 # call that renders it: `a{x}b{y}` is `["a", x, "b", y].join()`. A text run with nothing in it is

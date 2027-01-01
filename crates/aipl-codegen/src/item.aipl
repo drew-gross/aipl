@@ -53,7 +53,6 @@ import {
     Seq,
     SetLit,
     Shim,
-    Slice,
     Spread,
     Str,
     Template,
@@ -714,7 +713,6 @@ pub fn own_names(self: Expr) -> #{str} {
         | SetLit(..)
         | DictLit(..)
         | Index(..)
-        | Slice(..)
         | Try(..)
         | Seq(..)
         | Return(..)

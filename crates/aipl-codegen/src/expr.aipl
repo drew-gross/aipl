@@ -412,18 +412,10 @@ pub variant ExprKind =
     | SetLit(Expr[], SetOrder)
     # `#{key: value, ..}`.
     | DictLit((Expr, Expr)[])
-    # `receiver[index]`: the element, or `none` when there is none.
+    # `receiver[index]`: the element, or `none` when there is none. An index that is a range
+    # (`receiver[start..end]`, `receiver[start..]`, `receiver[..end]`) picks a sub-range of the
+    # receiver instead, which is the same kind of container, each bound clamped to it.
     | Index(Expr, Expr)
-    # `receiver[start..end]`, with either bound left out. A missing bound is `none` rather than a
-    # stand-in value, so a bound that is present is one the author wrote. `receiver[..]` is not a
-    # form.
-    | Slice(
-        receiver: Expr,
-        # `none` for `receiver[..end]`: the receiver's own beginning.
-        start: Expr?,
-        # `none` for `receiver[start..]`: the receiver's length.
-        end: Expr?
-    )
     # `operand?`: the operand is an optional or a result. On `some(v)` or `ok(v)` it is `v`; on
     # `none` or `err(e)` it leaves the enclosing function at once, after releasing everything live
     # in it, returning `none` or `err(e)`, so it is an early exit in the way `Return` is.
@@ -491,8 +483,15 @@ pub variant ExprKind =
         # The expressions between the runs (`[x, y]` for the template above).
         values: Expr[]
     )
-    # `start..end`. Lowered to `__builtin_Span { start, end }`.
-    | Range(start: Expr, end: Expr)
+    # `start..end`, or `start..` and `..end` in an index, the only place a bound may be left out
+    # (`receiver[..]` is not a form). A bound left out is `none` rather than a stand-in value, so a
+    # bound that is present is one the author wrote. Lowered to `__builtin_Span { start, end }`.
+    | Range(
+        # `none` for `..end`: the receiver's own beginning.
+        start: Expr?,
+        # `none` for `start..`: the receiver's own end.
+        end: Expr?
+    )
     # `matches (scrutinee) { P | Q }`: whether the scrutinee is any of the patterns. Each
     # alternative
     # is an arm whose body is `true`. Lowered to the `match` with those arms and a `_ => false`
@@ -631,7 +630,6 @@ pub fn show_expr(self: Expr) -> str {
         SetLit(es, o) => `#{o.set_spelling()}\{{show_exprs(es)}\}`,
         DictLit(ps) => `#\{{ps$show_dict_entry().join(sep=", ")}\}`,
         Index(a, i) => `{a.operand()}[{i.show_expr()}]`,
-        Slice(a, lo, hi) => `{a.operand()}[{show_opt_expr(lo)}..{show_opt_expr(hi)}]`,
         Try(e) => `{e.operand()}?`,
         Unit => "()",
         Seq(a, b) => `{a.show_expr()};`.then(b),
@@ -644,7 +642,7 @@ pub fn show_expr(self: Expr) -> str {
         ),
         ProviderShim(provider, args, body) => `shim random {provider}({show_exprs(args)}) {body.show_block()}`,
         Template(texts, values) => template_written(texts, values, show_expr),
-        Range(start, end) => `{start.operand()}..{end.operand()}`,
+        Range(start, end) => `{start$operand().value_or("")}..{end$operand().value_or("")}`,
         Matches(e, arms) => `matches ({e.show_expr()}) {braced(arms$pattern$show_pat().join(sep=", "))}`,
         IndexedAssign(target, indexes, value, handler) => `set {target.show_expr()}[{show_exprs(indexes)}] = {value.show_expr()} else {handler.show_block()}`,
         GridIndex(receiver, row, column) => `{receiver.operand()}[{row.show_expr()}, {column.show_expr()}]`,
@@ -694,7 +692,7 @@ pub fn show_expr(self: Expr) -> str {
     assert(expr(Field(ident("p"), "x")).show_expr() == "p.x");
     assert(expr(Field(sum, "x")).show_expr() == "(3 + 3).x");
     assert(expr(Spread(ident("xs"))).show_expr() == "..xs");
-    assert(expr(Range(num(0), ident("n"))).show_expr() == "0..n");
+    assert(expr(Range(some(num(0)), some(ident("n")))).show_expr() == "0..n");
     assert(expr(Index(ident("a"), three)).show_expr() == "a[3]");
     assert(
         expr(IndexedAssign(
@@ -712,9 +710,9 @@ pub fn show_expr(self: Expr) -> str {
     assert(expr(SetLit([three], Desc)).show_expr() == "#>{3}");
     assert(expr(SetLit([], Asc)).show_expr() == "#<{}");
     assert(expr(DictLit([(three, ident("v"))])).show_expr() == "#{3: v}");
-    assert(expr(Slice(ident("s"), some(three), none)).show_expr() == "s[3..]");
-    assert(expr(Slice(ident("s"), none, some(three))).show_expr() == "s[..3]");
-    assert(expr(Slice(ident("s"), some(three), some(three))).show_expr() == "s[3..3]");
+    assert(expr(Index(ident("s"), expr(Range(some(three), none)))).show_expr() == "s[3..]");
+    assert(expr(Index(ident("s"), expr(Range(none, some(three))))).show_expr() == "s[..3]");
+    assert(expr(Index(ident("s"), expr(Range(some(three), some(three))))).show_expr() == "s[3..3]");
     assert(
         expr(Construct("P", [FieldInit { name: "x", value: three }])).show_expr() == "P { x: 3 }",
     );
@@ -1062,8 +1060,6 @@ fn show_keyword(self: KeywordArgument, name: str) -> str {
 
 pub fn show_exprs(self: Expr[]) -> str { self$show_expr().join(sep=", ") }
 
-fn show_opt_expr(self: Expr?) -> str { self$show_expr().value_or("") }
-
 # `: T` when a binding or a lambda parameter was annotated, and nothing when it
 # was not — so the dump reads like the source did.
 fn show_ann(self: SuperType?) -> str { self.map(|t| `: {t.type_text()}`).value_or("") }
@@ -1239,11 +1235,6 @@ pub fn mapped<X: cases>(
         SetLit(elements, order) => SetLit(elements.map(f), order),
         DictLit(pairs) => DictLit(pairs.map(|p: (Expr, Expr)| (f(p.0), f(p.1)))),
         Index(obj, index) => Index(f(obj), f(index)),
-        Slice(obj, start, end) => Slice(
-            f(obj),
-            if (let some(e) = start) { some(f(e)) } else { none },
-            if (let some(e) = end) { some(f(e)) } else { none },
-        ),
         Try(x) => Try(f(x)),
         Seq(first, rest) => Seq(f(first), f(rest)),
         Return(x) => Return(f(x)),
@@ -1263,7 +1254,7 @@ pub fn mapped<X: cases>(
         LetPattern(pattern, value, body) => LetPattern(pattern, f(value), f(body)),
         ProviderShim(provider, args, body) => ProviderShim(provider, args.map(f), f(body)),
         Template(texts, values) => Template(texts, values.map(f)),
-        Range(start, end) => Range(f(start), f(end)),
+        Range(start, end) => Range(start$f(), end$f()),
         Continue => Continue,
         Matches(scrutinee, written) => {
             mut arms: (MatchArm without X throughout)[] = []; #[allow]
@@ -1333,26 +1324,18 @@ pub fn map_subexprs(self: Expr, f: (Expr) -> Expr) -> Expr {
         ))),
     );
     // An optional child is mapped when present and left absent otherwise.
-    let open = expr(Slice(ident("s"), some(num(1)), none));
+    let open = expr(Range(some(num(1)), none));
+    assert(open.map_subexprs(wrap).show_expr() == show_expr(expr(Range(some(wrap(num(1))), none))));
+    let closed = expr(Range(some(num(1)), some(num(2))));
     assert(
-        open.map_subexprs(wrap).show_expr() == show_expr(expr(Slice(
-            wrap(ident("s")),
-            some(wrap(num(1))),
-            none,
-        ))),
-    );
-    let closed = expr(Slice(ident("s"), some(num(1)), some(num(2))));
-    assert(
-        closed.map_subexprs(wrap).show_expr() == show_expr(expr(Slice(
-            wrap(ident("s")),
+        closed.map_subexprs(wrap).show_expr() == show_expr(expr(Range(
             some(wrap(num(1))),
             some(wrap(num(2))),
         ))),
     );
-    let unbounded_start = expr(Slice(ident("s"), none, some(num(2))));
+    let unbounded_start = expr(Range(none, some(num(2))));
     assert(
-        unbounded_start.map_subexprs(wrap).show_expr() == show_expr(expr(Slice(
-            wrap(ident("s")),
+        unbounded_start.map_subexprs(wrap).show_expr() == show_expr(expr(Range(
             none,
             some(wrap(num(2))),
         ))),
@@ -1405,7 +1388,7 @@ pub fn subexprs(self: Expr) -> Expr[] {
             ..args.value_or([]),
             ..kwargs.values()$value,
         ],
-        Range(start, end) => [start, end],
+        Range(start, end) => [..start, ..end],
         Template(_, values) => values,
         Field(x, _) | Try(x) | Return(x) | TypeArgs(x, _) | Spread(x) | Shim(_, _, x) => [x],
         Lambda(_, body, captures) => [body, ..captures$init.collect_some()],
@@ -1424,11 +1407,6 @@ pub fn subexprs(self: Expr) -> Expr[] {
         GridIndex(receiver, row, column) => [receiver, row, column],
         IfLet(arm, scrutinee, else_branch) => [scrutinee, arm.body, else_branch],
         LetElse(arm, scrutinee, otherwise) => [scrutinee, arm.body, otherwise.body],
-        Slice(receiver, start, end) => [
-            receiver,
-            ..start.map(|bound| [bound]).value_or([]),
-            ..end.map(|bound| [bound]).value_or([]),
-        ],
     }
 }.test({
     assert(ident("x").subexprs().is_empty());
@@ -1443,13 +1421,9 @@ pub fn subexprs(self: Expr) -> Expr[] {
     ));
     assert(arms.subexprs() == [ident("s"), ident("v")]);
     assert(expr(DictLit([(ident("k"), ident("v"))])).subexprs() == [ident("k"), ident("v")]);
-    assert(expr(Slice(ident("s"), some(num(1)), none)).subexprs() == [ident("s"), num(1)]);
-    assert(expr(Slice(ident("s"), none, some(num(2)))).subexprs() == [ident("s"), num(2)]);
-    assert(expr(Slice(ident("s"), some(num(1)), some(num(2)))).subexprs() == [
-        ident("s"),
-        num(1),
-        num(2),
-    ]);
+    assert(expr(Range(some(num(1)), none)).subexprs() == [num(1)]);
+    assert(expr(Range(none, some(num(2)))).subexprs() == [num(2)]);
+    assert(expr(Range(some(num(1)), some(num(2)))).subexprs() == [num(1), num(2)]);
 })
 
 # `self` with `f` applied to each keyword's value, and nothing else changed.
@@ -1541,7 +1515,14 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
                     kwargs=kwargs.with_values(children[1 + given..]),
                 )
             },
-            Range(..) => Range(kid(0), kid(1)),
+            Range(start, end) => Range(
+                if (start.is_some()) { some(kid(0)) } else { none },
+                if (end.is_some()) {
+                    some(kid(if (start.is_some()) { 1 } else { 0 }))
+                } else {
+                    none
+                },
+            ),
             Field(_, name) => Field(kid(0), name),
             Template(texts, _) => Template(texts, children),
             Try(..) => Try(kid(0)),
@@ -1592,15 +1573,6 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
                 kid(0),
                 MatchArm { ..otherwise, body: kid(2) },
             ),
-            Slice(_, start, end) => Slice(
-                kid(0),
-                if (start.is_some()) { some(kid(1)) } else { none },
-                if (end.is_some()) {
-                    some(kid(if (start.is_some()) { 2 } else { 1 }))
-                } else {
-                    none
-                },
-            ),
         },
     }
 }.test({
@@ -1614,8 +1586,8 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
             [MatchArm { pattern: Ctor("some", bindings=["v"]), body: ident("v"), span: 0..0 }],
         )),
         expr(DictLit([(ident("k"), ident("v"))])),
-        expr(Slice(ident("s"), none, some(num(2)))),
-        expr(Slice(ident("s"), some(num(1)), some(num(2)))),
+        expr(Range(none, some(num(2)))),
+        expr(Range(some(num(1)), some(num(2)))),
         expr(Lambda(
             [],
             ident("b"),
@@ -1701,7 +1673,7 @@ pub fn descendants(self: Expr) -> Expr[] { [self, ..self.subexprs()$descendants(
 
 # `self` and every expression under it whose kind is the case `arm`, outermost first. The case
 # is written as a type argument, as `collect_arms` takes it, and the result is typed as that
-# case alone: `body.descendants_of_kind::<Slice>()` is a list of `Expr<Slice>`.
+# case alone: `body.descendants_of_kind::<Index>()` is a list of `Expr<Index>`.
 pub fn descendants_of_kind<A: arm of ExprKind>(self: Expr) -> Expr<A>[] {
     self.descendants().of_kind::<A>()
 }.test({

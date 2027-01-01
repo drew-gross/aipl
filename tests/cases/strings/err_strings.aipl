@@ -129,8 +129,8 @@ error: an index must be an integer, got char
 68 |     let x = s[..'z']; #[allow]
    |                 ^^^
 
-error: fn "len" arg 0: expected _[], got i64
+error: cannot slice a value of type i64
   --> ./tests/cases/strings/err_strings.aipl:75:5
    |
 75 |     n[sp].len()
-   |     ^^^^^
+   |     ^

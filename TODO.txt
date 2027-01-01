@@ -112,6 +112,8 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  implement reject_arms and collect_arms in terms of partition_arms (assuming the optimizer handles it)
+  spreads.aipl's desugared looks like it could be a refinement
   builtin_import_sig, import_abi should come from the builtin table
   store "effectful" on Callee so we don't have to have a separate lookup map
   flag functions as "may diverge" (hang/infinite loop) and treat that as an effect for optimization purposes.

@@ -114,9 +114,6 @@ impl Mono<'_> {
             TExprKind::Try(inner) => sub(inner),
             TExprKind::ArrayLit(elems) | TExprKind::SetLit(elems, _) => elems.iter().all(sub),
             TExprKind::DictLit(pairs) => pairs.iter().all(|(k, v)| sub(k) && sub(v)),
-            TExprKind::Slice(object, start, end) => {
-                sub(object) && sub(start) && end.as_deref().map_or(true, sub)
-            }
             // A grid is read by cell, which is a call to the grid's own function.
             TExprKind::Index(object, index) => {
                 sub(object)

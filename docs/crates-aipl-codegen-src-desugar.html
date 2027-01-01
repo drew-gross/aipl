@@ -660,9 +660,40 @@ if (let some(..) = target[__iset$N]) {
           </h3>
           <pre class="signature"><code>fn range_spanned(
     self: ExprKind without X,
+    span: Span,
 ) -&#62; ExprKind without X without Range</code></pre>
 
-          <div class="doc"><p><code>start..end</code> is the <code>Span</code> of the two bounds, which are as written.</p></div>
+          <div class="doc"><p><code>start..end</code> is the <code>Span</code> of the two bounds, which are as written. A bound left out (the range of <code>receiver[start..]</code> or <code>receiver[..end]</code>) is the beginning, or a position past any length: an index by a range clamps both bounds to the receiver. <code>span</code> is where the bound a range leaves out would be written.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-span_fields">
+          <h3>
+            <a class="anchor" href="#item-span_fields">span_fields</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn span_fields(start: Expr, end: Expr) -&#62; FieldInit[]</code></pre>
+
+          <div class="doc"><p>The fields of the <code>Span</code> of two positions.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-open_end">
+          <h3>
+            <a class="anchor" href="#item-open_end">open_end</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn open_end(span: Span) -&#62; Expr</code></pre>
+
+          <div class="doc"><p>The end of a range with none written: a position past the length of anything, which an index by a range clamps to.</p></div>
 
 
 
@@ -958,7 +989,7 @@ if (let some(..) = target[__iset$N]) {
             <a class="anchor" href="#item-bind_one_param">bind_one_param</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn bind_one_param(__spat$53910: Param, body: Expr) -&#62; Expr</code></pre>
+          <pre class="signature"><code>fn bind_one_param(__spat$55116: Param, body: Expr) -&#62; Expr</code></pre>
 
           <div class="doc"><p>A destructured parameter's bindings in front of <code>body</code>: the case's payload, or the struct's fields, read off the parameter itself. Folded from the right by the caller so they come out in source order.</p></div>
 

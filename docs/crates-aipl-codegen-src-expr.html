@@ -408,7 +408,7 @@
           </h3>
           <pre class="signature"><code>variant ExprKind</code></pre>
 
-          <div class="doc"><p><code>aipl_syntax::ast::ExprKind</code>, all 32 cases.</p><p>Several surface forms are gone by the time they get here, because the AST is where the language stops having them: an operator is an <code>Call</code> on its spelling, a range is an <code>Construct</code> of the builtin <code>Span</code>, a template is a chain of concat calls, and a block is a right-nested <code>Seq</code>. Each is done in the lowering, so nothing downstream has to know the surface form existed.</p><p><code>Call</code>'s <code>method_style</code> is the one bit that says which spelling was written: <code>recv.f(a)</code> is stored as the free call <code>f(recv, a)</code> with the flag set, so the receiver is <code>args[0]</code> either way.</p></div>
+          <div class="doc"><p>An expression, as <code>aipl_syntax::ast::ExprKind</code> is on the Rust side.</p><p>A block is a chain: a <code>let</code>, a <code>set</code>, a <code>let .. else</code> and the statement before a <code>;</code> each hold the rest of the block as their <code>body</code>, which ends in the block's value (<code>Unit</code> when it has none), so there is no block node. An operator is a call on its spelling, and <code>recv.f(a)</code> is the free call <code>f(recv, a)</code> with <code>method_style</code> set, so a call's receiver is <code>args[0]</code> either way.</p><p>The cases come in three kinds:</p><ul><li>Plain cases, which every stage sees: the literals, <code>Ident</code>, <code>Call</code>, <code>If</code>, <code>Match</code>, <code>Let</code>,</li></ul><p><code>For</code>, <code>Lambda</code> and the rest without a note below.</p><ul><li>What a file wrote for a name or a call, until a pass decides what it is: <code>UnresolvedName</code> and</li></ul><p><code>UnresolvedCall</code> until <code>resolve_callees.aipl</code> rewrites them to <code>Ident</code> and <code>Call</code>, and a <code>Call</code> until <code>expand_keywords.aipl</code> makes its keyword arguments positional and turns it into a <code>PositionalCall</code>.</p><ul><li>Written syntax: <code>LetPattern</code>, <code>ForPattern</code>, <code>LetElse</code>, <code>ProviderShim</code>, <code>Projection</code>, <code>Template</code>,</li></ul><p><code>Range</code>, <code>Matches</code>, <code>IndexedAssign</code>, <code>GridIndex</code> and <code>Continue</code>. Each is kept as the author wrote it so the lints read the form and not what it lowers to; <code>desugar.aipl</code> lowers it to plain cases, and nothing after that sees the node.</p></div>
 
 
 
@@ -416,20 +416,28 @@
 
             <li id="item-Num"><code>Num(i64)</code>
 
+              <div class="doc"><p>An integer literal.</p></div>
+
 
             </li>
 
             <li id="item-Bool"><code>Bool(bool)</code>
+
+              <div class="doc"><p><code>true</code> or <code>false</code>.</p></div>
 
 
             </li>
 
             <li id="item-Str"><code>Str(str)</code>
 
+              <div class="doc"><p>A string literal.</p></div>
+
 
             </li>
 
             <li id="item-Char"><code>Char(char)</code>
+
+              <div class="doc"><p>A char literal.</p></div>
 
 
             </li>
@@ -443,8 +451,48 @@
 
             <li id="item-Call"><code>Call(callee: Callee, args: Expr[], name: str? = none, method_style: bool = false, kwargs: #{str: KeywordArgument} = #{}, type_args: SuperType[] = [])</code>
 
-              <div class="doc"><p>A call once <code>resolve_callees.aipl</code> has decided what it is to (<code>callee</code>), or one the compiler made of another form (a template's concatenation, an assertion's rewrite, a grid read), which is to its callee from the start. A call a file wrote is an <code>UnresolvedCall</code> until the first.</p><p><code>name</code> is what the file wrote for the call, and <code>none</code> for one the compiler made; the name a function needs to be linked under is made from the callee where it is needed, not recorded on the call. <code>method_style</code> is <code>recv.f(a)</code> rather than <code>f(recv, a)</code>, as below.</p><p><code>kwargs</code> are the keyword arguments the call was written with, by name, after the positional ones. The expansion in <code>expand_keywords.aipl</code> makes them positional, so no call after it has any. <code>type_args</code> are the type arguments written after the name (<code>f::&lt;T&gt;(a)</code>), none when there are none.</p></div>
+              <div class="doc"><p>A call once <code>resolve_callees.aipl</code> has decided what it is to (<code>callee</code>), or one the compiler made of another form (an assertion's rewrite, the <code>join</code> a template lowers to), which is to its callee from the start. A call a file wrote is an <code>UnresolvedCall</code> until the first.</p></div>
 
+
+              <ul class="slots">
+
+                <li><code>callee: Callee</code>
+
+                  <div class="doc"><p>What the call is to.</p></div>
+
+                </li>
+
+                <li><code>args: Expr[]</code>
+
+                  <div class="doc"><p>The arguments in order, the receiver first for a <code>method_style</code> call.</p></div>
+
+                </li>
+
+                <li><code>name: str? = none</code>
+
+                  <div class="doc"><p>What the file wrote for the call, <code>none</code> for one the compiler made. The name a function needs to be linked under is made from the callee where it is needed, not recorded here.</p></div>
+
+                </li>
+
+                <li><code>method_style: bool = false</code>
+
+                  <div class="doc"><p><code>recv.f(a)</code> rather than <code>f(recv, a)</code>.</p></div>
+
+                </li>
+
+                <li><code>kwargs: #{str: KeywordArgument} = #{}</code>
+
+                  <div class="doc"><p>The keyword arguments the call was written with, by name, after the positional ones. The expansion in <code>expand_keywords.aipl</code> makes them positional, so no call after it has any.</p></div>
+
+                </li>
+
+                <li><code>type_args: SuperType[] = []</code>
+
+                  <div class="doc"><p>The type arguments written after the name (<code>f::&lt;T&gt;(a)</code>); none when there are none.</p></div>
+
+                </li>
+
+              </ul>
 
             </li>
 
@@ -457,59 +505,149 @@
 
             <li id="item-If"><code>If(Expr, Expr, Expr)</code>
 
+              <div class="doc"><p><code>if (condition) { then } else { otherwise }</code>; <code>otherwise</code> is <code>Unit</code> when there is no <code>else</code>.</p></div>
+
 
             </li>
 
             <li id="item-Construct"><code>Construct(str, FieldInit[])</code>
+
+              <div class="doc"><p><code>Name { field: value, .. }</code>: the type's name and the fields it is built from.</p></div>
 
 
             </li>
 
             <li id="item-Field"><code>Field(Expr, str)</code>
 
+              <div class="doc"><p><code>receiver.name</code>.</p></div>
+
 
             </li>
 
             <li id="item-Let"><code>Let(name: str, value: Expr, body: Expr, ty: SuperType? = none, mutable: bool = false)</code>
 
-              <div class="doc"><p><code>let name = value; body</code>, or <code>mut name = value; body</code> when <code>mutable</code> is set.</p></div>
+              <div class="doc"><p><code>let name = value; body</code>.</p></div>
 
+
+              <ul class="slots">
+
+                <li><code>name: str</code>
+
+                </li>
+
+                <li><code>value: Expr</code>
+
+                </li>
+
+                <li><code>body: Expr</code>
+
+                  <div class="doc"><p>The rest of the block.</p></div>
+
+                </li>
+
+                <li><code>ty: SuperType? = none</code>
+
+                  <div class="doc"><p>The annotation, when one was written (<code>let name: T = value;</code>).</p></div>
+
+                </li>
+
+                <li><code>mutable: bool = false</code>
+
+                  <div class="doc"><p><code>mut name = value; body</code> rather than <code>let</code>.</p></div>
+
+                </li>
+
+              </ul>
 
             </li>
 
             <li id="item-Assign"><code>Assign(lhs: Expr, value: Expr, body: Expr)</code>
+
+              <div class="doc"><p><code>set lhs = value; body</code>: the assignment, and the rest of the block.</p></div>
 
 
             </li>
 
             <li id="item-For"><code>For(name: str, iterable: Expr, body: Expr, index: str? = none)</code>
 
-              <div class="doc"><p>The loop's element binder, what it walks, its body, and the <em>index</em> binder of the two-binder form <code>for (let i, x : xs)</code> (<code>none</code> for the plain form). What an index is depends on what is iterated — a position over an array, the key over a dict — so it survives parsing and mono lowers it.</p><p><code>index</code> is deliberately the <em>last</em> slot rather than beside <code>name</code>: the artifact that compiles the next one is the previous one, so a slot added at the end lets the decoder (<code>ffi_ast.rs</code>) read an artifact built before it as the plain loop it was, and the bootstrap costs nothing.</p></div>
+              <div class="doc"><p><code>for (let name : iterable) { body }</code>.</p></div>
 
+
+              <ul class="slots">
+
+                <li><code>name: str</code>
+
+                  <div class="doc"><p>The element's binder.</p></div>
+
+                </li>
+
+                <li><code>iterable: Expr</code>
+
+                </li>
+
+                <li><code>body: Expr</code>
+
+                </li>
+
+                <li><code>index: str? = none</code>
+
+                  <div class="doc"><p>The index binder of <code>for (let index, name : iterable)</code>, <code>none</code> for the plain form. What an index is depends on what is walked (a position in an array, the key in a dict), so it is kept until mono, which lowers it.</p></div>
+
+                </li>
+
+              </ul>
 
             </li>
 
             <li id="item-While"><code>While(cond: Expr, body: Expr)</code>
+
+              <div class="doc"><p><code>while (cond) { body }</code>.</p></div>
 
 
             </li>
 
             <li id="item-Shim"><code>Shim(effect: str, bindings: (str, str)[], body: Expr)</code>
 
+              <div class="doc"><p><code>shim effect { operation = function, .. } { body }</code>.</p></div>
+
+
+              <ul class="slots">
+
+                <li><code>effect: str</code>
+
+                </li>
+
+                <li><code>bindings: (str, str)[]</code>
+
+                  <div class="doc"><p>Each operation of the effect that is stood in for, with the name of the function that stands in for it.</p></div>
+
+                </li>
+
+                <li><code>body: Expr</code>
+
+                </li>
+
+              </ul>
 
             </li>
 
             <li id="item-None"><code>None</code>
+
+              <div class="doc"><p><code>none</code>.</p></div>
 
 
             </li>
 
             <li id="item-Match"><code>Match(Expr, MatchArm[])</code>
 
+              <div class="doc"><p><code>match (scrutinee) { arms }</code>.</p></div>
+
 
             </li>
 
             <li id="item-IfLet"><code>IfLet(MatchArm, Expr, Expr)</code>
+
+              <div class="doc"><p><code>if (let pattern = scrutinee) { body } else { otherwise }</code>: the arm holds the pattern and the body, then the scrutinee, then the <code>else</code> branch (<code>Unit</code> when there is none).</p></div>
 
 
             </li>
@@ -523,32 +661,35 @@
 
             <li id="item-ArrayLit"><code>ArrayLit(Expr[])</code>
 
+              <div class="doc"><p><code>[a, b]</code>.</p></div>
+
 
             </li>
 
             <li id="item-Spread"><code>Spread(Expr)</code>
+
+              <div class="doc"><p><code>..xs</code>, an element of an array or set literal that stands for each of the elements of <code>xs</code>.</p></div>
 
 
             </li>
 
             <li id="item-SetLit"><code>SetLit(Expr[], SetOrder)</code>
 
+              <div class="doc"><p><code>#{a, b}</code>, or <code>#&gt;{..}</code> / <code>#&lt;{..}</code> for a set kept in order; the <code>SetOrder</code> says which.</p></div>
+
 
             </li>
 
             <li id="item-DictLit"><code>DictLit((Expr, Expr)[])</code>
+
+              <div class="doc"><p><code>#{key: value, ..}</code>.</p></div>
 
 
             </li>
 
             <li id="item-Index"><code>Index(Expr, Expr)</code>
 
-
-            </li>
-
-            <li id="item-Slice"><code>Slice(receiver: Expr, start: Expr?, end: Expr?)</code>
-
-              <div class="doc"><p><code>receiver[start..end]</code>, with either bound left out: <code>receiver[start..]</code> has no <code>end</code>, <code>receiver[..end]</code> has no <code>start</code>, and each is <code>none</code> rather than a stand-in value, so a bound that is present is one the author wrote. A missing bound means the receiver's own edge — the start clamps to the beginning, the end to the length — and <code>receiver[..]</code> is not a form.</p></div>
+              <div class="doc"><p><code>receiver[index]</code>: the element, or <code>none</code> when there is none. An index that is a range (<code>receiver[start..end]</code>, <code>receiver[start..]</code>, <code>receiver[..end]</code>) picks a sub-range of the receiver instead, which is the same kind of container, each bound clamped to it.</p></div>
 
 
             </li>
@@ -562,25 +703,53 @@
 
             <li id="item-Unit"><code>Unit</code>
 
+              <div class="doc"><p><code>()</code>: no value, which is also what a block that ends in <code>;</code> is and what a missing <code>else</code> is.</p></div>
+
 
             </li>
 
             <li id="item-Seq"><code>Seq(Expr, Expr)</code>
+
+              <div class="doc"><p><code>first; rest</code>: the statement, and the rest of the block.</p></div>
 
 
             </li>
 
             <li id="item-Return"><code>Return(Expr)</code>
 
+              <div class="doc"><p><code>return value</code>; <code>Unit</code> for a bare <code>return</code>.</p></div>
+
 
             </li>
 
             <li id="item-Lambda"><code>Lambda(LambdaParam[], Expr, captures: Capture[] = [])</code>
 
+              <div class="doc"><p><code>|params| body</code>.</p></div>
+
+
+              <ul class="slots">
+
+                <li><code>LambdaParam[]</code>
+
+                </li>
+
+                <li><code>Expr</code>
+
+                </li>
+
+                <li><code>captures: Capture[] = []</code>
+
+                  <div class="doc"><p>The <code>[mut x]</code> list written before the bars.</p></div>
+
+                </li>
+
+              </ul>
 
             </li>
 
             <li id="item-TupleLit"><code>TupleLit(Expr[])</code>
+
+              <div class="doc"><p><code>(a, b)</code>.</p></div>
 
 
             </li>
@@ -594,21 +763,21 @@
 
             <li id="item-LetPattern"><code>LetPattern(binding: Binding, value: Expr, body: Expr)</code>
 
-              <div class="doc"><p><code>let T { x, y } = v; rest</code>, <code>let (a, b) = v; rest</code> and <code>let Case(a) = v; rest</code>: the pattern, what it destructures, and the rest of the block. Written syntax, kept as it was written so the lints see it; <code>desugar.aipl</code> lowers it to the <code>let</code>s and <code>match</code>es that bind the names, and nothing downstream of it ever sees the node.</p></div>
+              <div class="doc"><p><code>let T { x, y } = v; rest</code>, <code>let (a, b) = v; rest</code> and <code>let Case(a) = v; rest</code>: the pattern, what it destructures, and the rest of the block. Lowered to the <code>let</code>s and <code>match</code>es that bind the names.</p></div>
 
 
             </li>
 
             <li id="item-ForPattern"><code>ForPattern(binding: Binding, iterable: Expr, body: Expr, index: str? = none)</code>
 
-              <div class="doc"><p><code>for (let (a, b) : xs) { .. }</code> and its struct and case twins, with the optional index binder. Lowered by <code>desugar.aipl</code> like <code>LetPattern</code>.</p></div>
+              <div class="doc"><p><code>for (let (a, b) : xs) { .. }</code> and its struct and case twins, with the optional index binder. Lowered like <code>LetPattern</code>.</p></div>
 
 
             </li>
 
             <li id="item-ProviderShim"><code>ProviderShim(provider: str, args: Expr[], body: Expr)</code>
 
-              <div class="doc"><p><code>shim random seeded_with_int(n) { .. }</code>: the provider the author named, its arguments and the body. Written syntax, kept as it was written so the lints see the name; <code>desugar.aipl</code> lowers it to the shim of the runtime's generator seeded as the provider says, and nothing downstream of it ever sees the node. The block form <code>shim random { p } { .. }</code> is the provider <code>seeded_with_provider</code> applied to <code>p</code>.</p></div>
+              <div class="doc"><p><code>shim random seeded_with_int(n) { .. }</code>: the provider the author named, its arguments and the body. Lowered to the shim of the runtime's generator seeded as the provider says. The block form <code>shim random { p } { .. }</code> is the provider <code>seeded_with_provider</code> applied to <code>p</code>.</p></div>
 
 
             </li>
@@ -622,49 +791,137 @@
 
             <li id="item-Projection"><code>Projection(receiver: Expr, name: str, args: Expr[]?, type_args: SuperType[] = [], step: BuiltinTag? = none, kwargs: #{str: KeywordArgument} = #{})</code>
 
-              <div class="doc"><p><code>receiver$name</code> and <code>receiver$name(args)</code>: the field read (<code>args</code> is <code>none</code>), or the method called (<code>args</code> is <code>some</code>), on each element of <code>receiver</code>. Written syntax, kept as it was written so the lints see the projection rather than the <code>map</code> and lambda it means; <code>desugar.aipl</code> lowers it to <code>receiver.map(|element| element.name)</code> and nothing downstream of it ever sees the node. The projection's <code>name_span</code> is the step's name.</p><p><code>step</code> is for a lint's advice: the builtin the step was made up from, with <code>name</code> empty. The advice is written as the file would spell that builtin, which only the framework that shows it knows (<code>with_spellings</code> in <code>lint_hit.aipl</code>). A step the author wrote has none.</p></div>
+              <div class="doc"><p><code>receiver$name</code> and <code>receiver$name(args)</code>: the field read, or the method called, on each element of <code>receiver</code>. Lowered to <code>receiver.map(|element| element.name)</code>. The projection's <code>name_span</code> is the step's name.</p></div>
 
+
+              <ul class="slots">
+
+                <li><code>receiver: Expr</code>
+
+                </li>
+
+                <li><code>name: str</code>
+
+                </li>
+
+                <li><code>args: Expr[]?</code>
+
+                  <div class="doc"><p><code>none</code> for the field read, <code>some</code> for the method call.</p></div>
+
+                </li>
+
+                <li><code>type_args: SuperType[] = []</code>
+
+                </li>
+
+                <li><code>step: BuiltinTag? = none</code>
+
+                  <div class="doc"><p>For a lint's advice: the builtin the step was made up from, with <code>name</code> empty. The advice is written as the file would spell that builtin, which only the framework that shows it knows (<code>with_spellings</code> in <code>lint_hit.aipl</code>). A step the author wrote has none.</p></div>
+
+                </li>
+
+                <li><code>kwargs: #{str: KeywordArgument} = #{}</code>
+
+                </li>
+
+              </ul>
 
             </li>
 
             <li id="item-Template"><code>Template(texts: str[], values: Expr[])</code>
 
-              <div class="doc"><p>A template, as written: its text runs and the expressions between them, so the lints see an interpolation rather than the <code>__template_interp</code> calls and the <code>join</code> it means. There is always one more text run than there are values, and a run left out is an empty one: <code>a{x}b{y}</code> is <code>[&quot;a&quot;, &quot;b&quot;, &quot;&quot;]</code> and <code>[x, y]</code>. <code>desugar.aipl</code> lowers it to that join and nothing downstream of it ever sees the node.</p></div>
+              <div class="doc"><p>A template, <code>a{x}b{y}</code>. Lowered to the <code>__template_interp</code> calls and the <code>join</code> of the pieces.</p></div>
 
+
+              <ul class="slots">
+
+                <li><code>texts: str[]</code>
+
+                  <div class="doc"><p>The text runs: always one more than there are values, a run left out being an empty one (<code>[&quot;a&quot;, &quot;b&quot;, &quot;&quot;]</code> for the template above).</p></div>
+
+                </li>
+
+                <li><code>values: Expr[]</code>
+
+                  <div class="doc"><p>The expressions between the runs (<code>[x, y]</code> for the template above).</p></div>
+
+                </li>
+
+              </ul>
 
             </li>
 
-            <li id="item-Range"><code>Range(start: Expr, end: Expr)</code>
+            <li id="item-Range"><code>Range(start: Expr?, end: Expr?)</code>
 
-              <div class="doc"><p><code>start..end</code>, as written, so the lints see a range and not the <code>Span</code> construct it builds; <code>desugar.aipl</code> lowers it to <code>__builtin_Span { start, end }</code>, and nothing downstream of it ever sees the node.</p></div>
+              <div class="doc"><p><code>start..end</code>, or <code>start..</code> and <code>..end</code> in an index, the only place a bound may be left out (<code>receiver[..]</code> is not a form). A bound left out is <code>none</code> rather than a stand-in value, so a bound that is present is one the author wrote. Lowered to <code>__builtin_Span { start, end }</code>.</p></div>
 
+
+              <ul class="slots">
+
+                <li><code>start: Expr?</code>
+
+                  <div class="doc"><p><code>none</code> for <code>..end</code>: the receiver's own beginning.</p></div>
+
+                </li>
+
+                <li><code>end: Expr?</code>
+
+                  <div class="doc"><p><code>none</code> for <code>start..</code>: the receiver's own end.</p></div>
+
+                </li>
+
+              </ul>
 
             </li>
 
             <li id="item-Matches"><code>Matches(scrutinee: Expr, arms: MatchArm[])</code>
 
-              <div class="doc"><p><code>matches (scrutinee) { P | Q }</code>, as written: whether the scrutinee is any of the patterns. Each alternative is an arm whose body is <code>true</code>. <code>desugar.aipl</code> lowers it to the <code>match</code> with those arms and a <code>_ =&gt; false</code> after them, and nothing downstream of it ever sees the node.</p></div>
+              <div class="doc"><p><code>matches (scrutinee) { P | Q }</code>: whether the scrutinee is any of the patterns. Each alternative is an arm whose body is <code>true</code>. Lowered to the <code>match</code> with those arms and a <code>_ =&gt; false</code> after them.</p></div>
 
 
             </li>
 
             <li id="item-IndexedAssign"><code>IndexedAssign(target: Expr, indexes: Expr[], value: Expr, handler: Expr)</code>
 
-              <div class="doc"><p><code>set target[i] = value else { handler };</code> and its grid form <code>set target[row, column] = value else { handler };</code>, as written: the element is written when there is one, and <code>handler</code> runs when the index is off the end. Kept as it was written so the lints see the assignment and not the <code>let</code>s, the <code>if let</code> and the write it means; <code>desugar.aipl</code> lowers it, and nothing downstream of it ever sees the node.</p></div>
+              <div class="doc"><p><code>set target[i] = value else { handler };</code> and its grid form <code>set target[row, column] = value else { handler };</code>: the element is written when there is one. Lowered to the <code>let</code>s, the <code>if let</code> and the write it means.</p></div>
 
+
+              <ul class="slots">
+
+                <li><code>target: Expr</code>
+
+                </li>
+
+                <li><code>indexes: Expr[]</code>
+
+                  <div class="doc"><p>One index, or a row and a column.</p></div>
+
+                </li>
+
+                <li><code>value: Expr</code>
+
+                </li>
+
+                <li><code>handler: Expr</code>
+
+                  <div class="doc"><p>Runs when the index is off the end.</p></div>
+
+                </li>
+
+              </ul>
 
             </li>
 
             <li id="item-GridIndex"><code>GridIndex(receiver: Expr, row: Expr, column: Expr)</code>
 
-              <div class="doc"><p><code>receiver[row, column]</code>, as written: the cell of a grid, or <code>none</code> off the grid. Kept as it was written so the lints see an index and not the <code>grid_get</code> call it means; <code>desugar.aipl</code> lowers it to that call, and nothing downstream of it ever sees the node.</p></div>
+              <div class="doc"><p><code>receiver[row, column]</code>: the cell of a grid, or <code>none</code> off the grid. Lowered to the <code>grid_get</code> call.</p></div>
 
 
             </li>
 
             <li id="item-Continue"><code>Continue</code>
 
-              <div class="doc"><p><code>continue;</code>: go on to the next iteration of the innermost loop. Written syntax, kept as it was written so the loops can lower it where they are built (<code>without_continues.aipl</code>): what is left is one that cannot be, which a lint reports, and nothing downstream of it ever sees the node.</p></div>
+              <div class="doc"><p><code>continue;</code>: go on to the next iteration of the innermost loop. The loops lower it where they are built (<code>without_continues.aipl</code>); one that cannot be lowered is reported by a lint.</p></div>
 
 
             </li>
@@ -678,7 +935,7 @@
 
             <li id="item-UnresolvedCall"><code>UnresolvedCall(name: str, args: Expr[], method_style: bool, kwargs: #{str: KeywordArgument} = #{}, type_args: SuperType[] = [])</code>
 
-              <div class="doc"><p>A call a file wrote, <code>f(a)</code> or <code>a.f()</code>, before <code>resolve_callees.aipl</code> decides what <code>name</code> is to and rewrites it to a <code>Call</code> that says so. <code>method_style</code> is as <code>Call</code>'s is.</p></div>
+              <div class="doc"><p>A call a file wrote, <code>f(a)</code> or <code>a.f()</code>, before <code>resolve_callees.aipl</code> decides what <code>name</code> is to and rewrites it to a <code>Call</code> that says so. Its fields are <code>Call</code>'s.</p></div>
 
 
             </li>
@@ -1119,7 +1376,7 @@
           </h3>
           <pre class="signature"><code>pub fn descendants_of_kind(self: Expr) -&#62; Expr&#60;ExprKind without A&#62;[]</code></pre>
 
-          <div class="doc"><p><code>self</code> and every expression under it whose kind is the case <code>arm</code>, outermost first. The case is written as a type argument, as <code>collect_arms</code> takes it, and the result is typed as that case alone: <code>body.descendants_of_kind::&lt;Slice&gt;()</code> is a list of <code>Expr&lt;Slice&gt;</code>.</p></div>
+          <div class="doc"><p><code>self</code> and every expression under it whose kind is the case <code>arm</code>, outermost first. The case is written as a type argument, as <code>collect_arms</code> takes it, and the result is typed as that case alone: <code>body.descendants_of_kind::&lt;Index&gt;()</code> is a list of <code>Expr&lt;Index&gt;</code>.</p></div>
 
 
 
@@ -1418,21 +1675,6 @@
           <pre class="signature"><code>fn show_keyword(self: KeywordArgument, name: str) -&#62; str</code></pre>
 
           <div class="doc"><p><code>k=v</code>, or <code>k?=v</code> for the optional a <code>k?: T</code> parameter is given as it is.</p></div>
-
-
-
-        </section>
-
-
-
-        <section class="item" id="item-show_opt_expr">
-          <h3>
-            <a class="anchor" href="#item-show_opt_expr">show_opt_expr</a>
-            <span class="kind kind-fn">fn</span>
-          </h3>
-          <pre class="signature"><code>fn show_opt_expr(self: Expr?) -&#62; str</code></pre>
-
-          <p class="undocumented">Undocumented.</p>
 
 
 

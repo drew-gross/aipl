@@ -18,7 +18,6 @@ import {
     Index,
     Match,
     MatchArm,
-    Slice,
     Try,
     descendants_of_kind,
     ident,
@@ -133,7 +132,7 @@ pub fn default_text(self: Expr) -> str {
 
 fn takes_a_method(self: Expr) -> bool {
     match (self.kind) {
-        Ident(..) | Field(..) | Index(..) | Slice(..) | Try(..) => true,
+        Ident(..) | Field(..) | Index(..) | Try(..) => true,
         Call(_, _, name, ..) => !name.is_some_and(is_operator_name),
         _ => false,
     }

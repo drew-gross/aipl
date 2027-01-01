@@ -1688,7 +1688,7 @@ fn lower_expr(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let rhs = kids.kid_expr(1)?;
     let tsp = node.tok_span();
     let op = node.own_token_text(src);
-    if (op == "..") { return ok(AExpr(Range(lhs, rhs).at(tsp))); };
+    if (op == "..") { return ok(AExpr(Range(some(lhs), some(rhs)).at(tsp))); };
     ok(AExpr(UnresolvedCall(op, [lhs, rhs], false).at(tsp)))
 }
 
@@ -5181,9 +5181,9 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
     // needs no import.
     assert(expr_dump("a..b") == "__builtin_Span { start: a, end: b }");
     // ...except written *as* an index, where it folds straight into a slice.
-    assert(expr_dump("s[1..2]") == "s[1..2]");
-    assert(expr_dump("s[1..]") == "s[1..]");
-    assert(expr_dump("s[..2]") == "s[..2]");
+    assert(expr_dump("s[1..2]") == "s[__builtin_Span { start: 1, end: 2 }]");
+    assert(expr_dump("s[1..]") == "s[__builtin_Span { start: 1, end: 9223372036854775807 }]");
+    assert(expr_dump("s[..2]") == "s[__builtin_Span { start: 0, end: 2 }]");
     assert(expr_dump("s[i]") == "s[i]");
 
     // Postfix chains, left to right. A tuple slot is the field `_0`.
@@ -5374,12 +5374,12 @@ pub fn lower_aipl_expr(src: str) -> Expr!ParseError {
     assert(
         expr_dump(
             "match (xs) { [a, ..rest] => rest, _ => [] }",
-        ) == "let __rest$7_9 = xs; match (__rest$7_9) { [a, ..] => { let rest = __rest$7_9[1..]; rest }, _ => [] }",
+        ) == "let __rest$7_9 = xs; match (__rest$7_9) { [a, ..] => { let rest = __rest$7_9[__builtin_Span { start: 1, end: 9223372036854775807 }]; rest }, _ => [] }",
     );
     assert(
         expr_dump(
             "match (xs) { [..rest] => rest }",
-        ) == "let __rest$7_9 = xs; match (__rest$7_9) { [..] => { let rest = __rest$7_9[0..]; rest } }",
+        ) == "let __rest$7_9 = xs; match (__rest$7_9) { [..] => { let rest = __rest$7_9[__builtin_Span { start: 0, end: 9223372036854775807 }]; rest } }",
     );
     assert(
         expr_dump(
@@ -5796,7 +5796,7 @@ pub fn lower_aipl_block_surface(src: str) -> Expr!ParseError {
     assert(
         block_dump(
             "{ let [a, ..rest] = xs else { return 0; }; rest }",
-        ) == "let __rest$20_22 = xs; if (let [a, ..] = __rest$20_22) { let rest = __rest$20_22[1..]; rest } else { return 0; }",
+        ) == "let __rest$20_22 = xs; if (let [a, ..] = __rest$20_22) { let rest = __rest$20_22[__builtin_Span { start: 1, end: 9223372036854775807 }]; rest } else { return 0; }",
     );
     assert(
         block_dump(
@@ -6628,7 +6628,7 @@ pub fn aipl_parse_surface_file(src: str) -> ParsedFile!ParseFailure {
             "fn h(g: i64[,]) { g[1, 2]; }",
         )?.program.show_program() == "fn h(g: __builtin_Grid<i64>) = <GridGet>(g, 1, 2);",
     );
-    let want_suffixes = "fn h(v: i64) = v.a; v._0; v.m(1); v[2]; v[..3]; v[4..]; v?;";
+    let want_suffixes = "fn h(v: i64) = v.a; v._0; v.m(1); v[2]; v[__builtin_Span { start: 0, end: 3 }]; v[__builtin_Span { start: 4, end: 9223372036854775807 }]; v?;";
     assert(suffixes.program.show_program() == want_suffixes);
 
     // The seventh shape, the destructuring one, which holds a repetition and so

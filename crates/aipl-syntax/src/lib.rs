@@ -2126,21 +2126,17 @@ pub mod ast {
         DictLit(Vec<(Expr, Expr)>),
         /// `receiver[index]` — array indexing. Evaluates to `T?`: the
         /// element wrapped in `some` when in bounds, else `none`. An index
-        /// whose type is the builtin `Span` struct means slicing instead —
-        /// `recv[span]` is sugar for `recv[span.start..span.end]` (see
-        /// [`Slice`](Self::Slice)); the passes dispatch on the index type.
-        Index(Box<Expr>, Box<Expr>),
-        /// `receiver[start..end]` — slicing (`recv`, `start`, `end`). A `str`
+        /// whose type is the builtin `Span` struct means slicing instead:
+        /// `recv[span]` is `recv[span.start..span.end]`, and `recv[a..b]`,
+        /// `recv[a..]` and `recv[..b]` are written as one. A `str`
         /// receiver yields a `str` holding the bytes in `[start, end)`; an
         /// array receiver yields a fresh array of the elements in that range.
         /// Both bounds are clamped to `[0, len]` (out-of-range ends yield a
         /// shorter result; `start >= end` yields an empty one). A `str` result
         /// shares the source's backing buffer when possible (a copy for a
         /// small or SSO source); an array result copies (and retains) its
-        /// elements. An open-ended `receiver[start..]` (end `None`) runs to
-        /// the receiver's length — codegen fills it in, so no user-level
-        /// `len` is needed.
-        Slice(Box<Expr>, Box<Expr>, Option<Box<Expr>>),
+        /// elements. The passes dispatch on the index type.
+        Index(Box<Expr>, Box<Expr>),
         /// `expr?` — the error-propagation operator. `expr` must be a result
         /// `T!E`; in an `_!E`-returning function it evaluates to the `T` when
         /// `expr` is `ok`, and otherwise early-returns the `err(E)`.
@@ -3315,13 +3311,6 @@ pub fn collect_operators(e: &ast::Expr, out: &mut std::collections::HashSet<Stri
             collect_operators(a, out);
             collect_operators(b, out);
             collect_operators(c, out);
-        }
-        K::Slice(a, b, c) => {
-            collect_operators(a, out);
-            collect_operators(b, out);
-            if let Some(c) = c {
-                collect_operators(c, out);
-            }
         }
         K::ArrayLit(args) | K::SetLit(args, _) => {
             for a in args {

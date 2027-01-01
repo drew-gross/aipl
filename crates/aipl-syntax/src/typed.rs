@@ -426,7 +426,6 @@ pub enum TExprKind<T: TyRepr = Ty> {
     SetLit(Vec<TExpr<T>>, PinnedOrder),
     DictLit(Vec<(TExpr<T>, TExpr<T>)>),
     Index(Box<TExpr<T>>, Box<TExpr<T>>),
-    Slice(Box<TExpr<T>>, Box<TExpr<T>>, Option<Box<TExpr<T>>>),
     Try(Box<TExpr<T>>),
     Unit,
     Seq(Box<TExpr<T>>, Box<TExpr<T>>),
@@ -502,13 +501,6 @@ impl<T: TyRepr> TExpr<T> {
                 f(b);
                 f(c);
             }
-            K::Slice(a, b, c) => {
-                f(a);
-                f(b);
-                if let Some(c) = c {
-                    f(c);
-                }
-            }
             K::Call { args: items, .. }
             | K::ArrayLit(items)
             | K::TupleLit(items)
@@ -563,13 +555,6 @@ impl<T: TyRepr> TExpr<T> {
                 f(a);
                 f(b);
                 f(c);
-            }
-            K::Slice(a, b, c) => {
-                f(a);
-                f(b);
-                if let Some(c) = c {
-                    f(c);
-                }
             }
             K::Call { args: items, .. }
             | K::ArrayLit(items)
@@ -664,7 +649,6 @@ impl<T: TyRepr> TExpr<T> {
                 ExprKind::DictLit(pairs.iter().map(|(k, v)| (k.erase(), v.erase())).collect())
             }
             K::Index(a, i) => ExprKind::Index(e(a), e(i)),
-            K::Slice(a, s, end) => ExprKind::Slice(e(a), e(s), end.as_ref().map(|x| e(x))),
             K::Try(x) => ExprKind::Try(e(x)),
             K::Unit => ExprKind::Unit,
             K::Seq(a, b) => ExprKind::Seq(e(a), e(b)),
@@ -781,14 +765,6 @@ impl<T: TyRepr> TExpr<T> {
                     .collect::<Option<Vec<_>>>()?,
             ),
             K::Index(a, i) => K::Index(map_one(a, f)?, map_one(i, f)?),
-            K::Slice(a, s, end) => K::Slice(
-                map_one(a, f)?,
-                map_one(s, f)?,
-                match end {
-                    Some(end) => Some(map_one(end, f)?),
-                    None => None,
-                },
-            ),
             K::Try(x) => K::Try(map_one(x, f)?),
             K::Unit => K::Unit,
             K::Seq(a, b) => K::Seq(map_one(a, f)?, map_one(b, f)?),

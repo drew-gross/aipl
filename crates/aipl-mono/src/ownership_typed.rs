@@ -181,9 +181,6 @@ fn aliases_or_unsafe<T: TyRepr>(
         TExprKind::Seq(a, b) => rec(a) || rec_tail(b),
         TExprKind::If(c, t, f) => rec(c) || rec_tail(t) || rec_tail(f),
         TExprKind::Index(base, idx) => (!is_n(base) && rec(base)) || rec(idx),
-        TExprKind::Slice(obj, start, end) => {
-            is_n(obj) || rec(obj) || rec(start) || end.as_ref().is_some_and(|e| rec(e))
-        }
         TExprKind::Call {
             callee: fname,
             args,

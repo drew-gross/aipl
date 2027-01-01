@@ -21,11 +21,11 @@
 # receiver and the `len` argument must be the same expression, so aliases or computed receivers
 # that merely happen to be equal at runtime are not "redundant_slice_bound".
 
-import { equal as ==, logical_and as &&, value_or } from builtins;
-import { Slice } from "../expr.aipl";
+import { as_case, equal as ==, logical_and as &&, value_or } from builtins;
+import { Expr, Index, Range } from "../expr.aipl";
 import {
     LintHit,
-    OfSlice,
+    OfIndex,
     lint_message,
     lint_with_messages,
     lint_with_unfilled,
@@ -34,7 +34,8 @@ import { is_len_of, is_zero } from "./slice_bounds.aipl";
 import { is_empty } from lists;
 
 # The hit for the slice `self`, when one of its bounds says what leaving it out would.
-pub fn redundant_slice_bound(self: Slice(receiver, start, end)) -> LintHit? {
+pub fn redundant_slice_bound(self: Index(receiver, Expr { kind })) -> LintHit? {
+    let Range(start, end) = kind.as_case::<Range>()?;
     // An absent end already runs to the length; a present one has to say so.
     let reaches_end = end$is_len_of(receiver).value_or(true);
     let starts_at_edge = start$is_zero().value_or(true);
@@ -59,51 +60,51 @@ pub fn redundant_slice_bound(self: Slice(receiver, start, end)) -> LintHit? {
     // The whole receiver, in its three spellings, each pointing at a bound.
     assert(lint_with_unfilled(
         "fn f(s: str) -> str { s[0..] }",
-        OfSlice(redundant_slice_bound),
+        OfIndex(redundant_slice_bound),
     )? == [lint_message(whole("s"), span=24..25)]);
     assert(lint_with_unfilled(
         "fn f(s: str) -> str { s[..s.len()] }",
-        OfSlice(redundant_slice_bound),
+        OfIndex(redundant_slice_bound),
     )? == [lint_message(whole("s"), span=26..33)]);
     assert(lint_with_unfilled(
         "fn f(s: str) -> str { s[0..s.len()] }",
-        OfSlice(redundant_slice_bound),
+        OfIndex(redundant_slice_bound),
     )? == [lint_message(whole("s"), span=24..25)]);
 
     // The receiver is quoted as written, a call's arguments and all.
     assert(lint_with_messages(
         "fn f(x: str) -> str { g(x)[0..] }",
-        OfSlice(redundant_slice_bound),
+        OfIndex(redundant_slice_bound),
     )? == [whole("g(x)")]);
 
     // The `.test` block is held to it too.
     assert(lint_with_messages(
         "fn f() { }.test({ assert(s[0..] == s); })",
-        OfSlice(redundant_slice_bound),
+        OfIndex(redundant_slice_bound),
     )? == [whole("s")]);
 
     // An end that is the receiver's length, with a start worth keeping.
     assert(lint_with_unfilled(
         "fn f(s: str) -> str { s[3..s.len()] }",
-        OfSlice(redundant_slice_bound),
+        OfIndex(redundant_slice_bound),
     )? == [lint_message(to_len("s", "3"), span=27..34)]);
 
     // A bound that is itself a computation is quoted whole.
     assert(lint_with_messages(
         "fn f(s: str) -> str { s[n + 1..s.len()] }",
-        OfSlice(redundant_slice_bound),
+        OfIndex(redundant_slice_bound),
     )? == [to_len("s", "n + 1")]);
 
     // A written zero start, with an end short of the length.
     assert(lint_with_unfilled(
         "fn f(s: str) -> str { s[0..2] }",
-        OfSlice(redundant_slice_bound),
+        OfIndex(redundant_slice_bound),
     )? == [lint_message(from_zero("s", "2"), span=24..25)]);
 
     // A call-shaped end is quoted whole, parentheses included.
     assert(lint_with_messages(
         "fn f(s: str, t: str) -> str { s[0..t.len()] }",
-        OfSlice(redundant_slice_bound),
+        OfIndex(redundant_slice_bound),
     )? == [from_zero("s", "t.len()")]);
 
     // Nothing is redundant: a start worth keeping, an end that is not the length, another
@@ -111,37 +112,37 @@ pub fn redundant_slice_bound(self: Slice(receiver, start, end)) -> LintHit? {
     assert(
         lint_with_messages(
             "fn f(s: str) -> str { s[1..] }",
-            OfSlice(redundant_slice_bound),
+            OfIndex(redundant_slice_bound),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(s: str) -> str { s[1..2] }",
-            OfSlice(redundant_slice_bound),
+            OfIndex(redundant_slice_bound),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(s: str) -> str { s[..2] }",
-            OfSlice(redundant_slice_bound),
+            OfIndex(redundant_slice_bound),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(s: str) -> str { s[3..] }",
-            OfSlice(redundant_slice_bound),
+            OfIndex(redundant_slice_bound),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(s: str) -> str { s[3..5] }",
-            OfSlice(redundant_slice_bound),
+            OfIndex(redundant_slice_bound),
         )?.is_empty(),
     );
     assert(
         lint_with_messages(
             "fn f(s: str, t: str) -> str { s[3..t.len()] }",
-            OfSlice(redundant_slice_bound),
+            OfIndex(redundant_slice_bound),
         )?.is_empty(),
     );
 })

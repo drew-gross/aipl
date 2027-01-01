@@ -3750,6 +3750,15 @@ fn expr_unstamped(pinner: &mut Pinner<'_>, e: &Expr, pos: Pos) -> Res<TExpr<It>>
             // A span picks a sub-range, which is the same kind of container.
             if matches!(pinner.table.shallow(&i.ty), It::Named(ref n) if n == aipl_syntax::SPAN_TYPE)
             {
+                if !matches!(container, It::Arr(_) | It::Prim(Primitive::Str)) {
+                    return reject(
+                        format!(
+                            "cannot slice a value of type {}",
+                            pinner.table.show(&container)
+                        ),
+                        &a.span,
+                    );
+                }
                 return Ok(typed_node(K::Index(Box::new(a), Box::new(i)), container, e));
             }
             if let Some(cell) = grid_cell(pinner, &container, &i.ty, &e.span)? {
@@ -3783,30 +3792,6 @@ fn expr_unstamped(pinner: &mut Pinner<'_>, e: &Expr, pos: Pos) -> Res<TExpr<It>>
                 It::Opt(Box::new(elem)),
                 e,
             )
-        }
-        ExprKind::Slice(a, start, end) => {
-            let a = expr(pinner, a)?;
-            let container = known(pinner, &a.ty, &a.span)?;
-            if !matches!(container, It::Arr(_) | It::Prim(Primitive::Str)) {
-                return reject(
-                    format!(
-                        "cannot slice a value of type {}",
-                        pinner.table.show(&container)
-                    ),
-                    &a.span,
-                );
-            }
-            let start = expr(pinner, start)?;
-            index_operand(pinner, &start)?;
-            let end = match end {
-                Some(end) => {
-                    let end = expr(pinner, end)?;
-                    index_operand(pinner, &end)?;
-                    Some(Box::new(end))
-                }
-                None => None,
-            };
-            typed_node(K::Slice(Box::new(a), Box::new(start), end), container, e)
         }
         ExprKind::SetLit(items, order) => {
             let elem = fresh(pinner);

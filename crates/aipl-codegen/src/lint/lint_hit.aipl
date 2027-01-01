@@ -37,12 +37,12 @@ import {
     Expr,
     Field,
     Ident,
+    Index,
     Let,
     LetElse,
     Match,
     Projection,
     SetLit,
-    Slice,
     Template,
     UnresolvedCall,
     descendants,
@@ -521,7 +521,7 @@ pub variant LintRun =
     | OfSetLitNode((Expr) -> LintHit*)
     | OfInterpolation((Expr) -> LintHit*)
     | OfTemplate((Template) -> LintHit*)
-    | OfSlice((Slice) -> LintHit*)
+    | OfIndex((Index) -> LintHit*)
     | OfConstruct((Construct) -> LintHit*)
     | OfMutableLet((Let) -> LintHit*)
 
@@ -598,7 +598,7 @@ pub fn run_lints(self: Function, lints: Lint[]) -> LintHit[] {
     let let_elses = nodes.of_kind::<LetElse>();
     let set_literals = nodes.of_kind::<SetLit>();
     let templates = nodes.of_kind::<Template>();
-    let slices = nodes.of_kind::<Slice>();
+    let indexes = nodes.of_kind::<Index>();
     let constructs = nodes.of_kind::<Construct>();
     mut hits: LintHit[] = [];
     for (let Lint { run } : lints) {
@@ -659,8 +659,8 @@ pub fn run_lints(self: Function, lints: Lint[]) -> LintHit[] {
                     set hits.extend(lint_run(kind)$at(span));
                 }
             },
-            OfSlice(lint_run) => {
-                for (let Expr { kind, span } : slices) {
+            OfIndex(lint_run) => {
+                for (let Expr { kind, span } : indexes) {
                     set hits.extend(lint_run(kind)$at(span));
                 }
             },

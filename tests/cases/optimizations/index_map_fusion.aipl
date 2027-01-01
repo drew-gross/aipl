@@ -184,11 +184,11 @@ deallocations     72
 reallocations     10
 bytes allocated   2536
 peak live bytes   1680
-instructions      5674
-binary size       25712 bytes (code 17756, data 1730, metadata 6226)
+instructions      5660
+binary size       25672 bytes (code 17716, data 1730, metadata 6226)
 
 function                   calls  code bytes
-__test$__test_block_1          1       15164
+__test$__test_block_1          1       15124
 __to_str_i64                  18         200
 __to_str_i64$arr               1         696
 __to_str_i64$opt               8         372

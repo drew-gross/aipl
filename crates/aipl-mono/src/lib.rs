@@ -3050,13 +3050,6 @@ fn collect_free(
             collect_free(b, bound, env, out, seen);
             collect_free(c, bound, env, out, seen);
         }
-        ExprKind::Slice(a, b, c) => {
-            collect_free(a, bound, env, out, seen);
-            collect_free(b, bound, env, out, seen);
-            if let Some(c) = c {
-                collect_free(c, bound, env, out, seen);
-            }
-        }
         ExprKind::Call(_, args, _)
         | ExprKind::ArrayLit(args)
         | ExprKind::SetLit(args, _)
@@ -4064,7 +4057,6 @@ pub(crate) fn count_ident(name: &str, e: &Expr) -> usize {
             lhs_reads + c(a) + c(b)
         }
         ExprKind::If(a, b, d) => c(a) + c(b) + c(d),
-        ExprKind::Slice(a, b, d) => c(a) + c(b) + d.as_ref().map_or(0, |d| c(d)),
         ExprKind::Call(_, args, _)
         | ExprKind::ArrayLit(args)
         | ExprKind::SetLit(args, _)

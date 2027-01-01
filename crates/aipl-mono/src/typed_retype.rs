@@ -112,7 +112,13 @@ pub(crate) fn retype(e: &mut Typed, kept: &mut HashMap<String, ConcreteType>) {
     }
     match &e.kind {
         // A sub-range of a `str` is a `str`.
-        K::Slice(object, ..) if object.ty == text() && before == chars() => e.ty = text(),
+        K::Index(object, index)
+            if object.ty == text()
+                && before == chars()
+                && matches!(&index.ty, ConcreteType::Named(n) if n == aipl_syntax::SPAN_TYPE) =>
+        {
+            e.ty = text()
+        }
         K::If(_, then, otherwise) if before == chars() => {
             if then.ty == text() || otherwise.ty == text() {
                 e.ty = text();

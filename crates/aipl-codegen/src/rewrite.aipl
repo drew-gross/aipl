@@ -89,7 +89,6 @@ import {
     Seq,
     SetLit,
     Shim,
-    Slice,
     Spread,
     Str,
     Template,
@@ -646,7 +645,6 @@ fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
         | TupleLit(..)
         | DictLit(..)
         | Index(..)
-        | Slice(..)
         | Try(..)
         | Spread(..)
         | Seq(..)

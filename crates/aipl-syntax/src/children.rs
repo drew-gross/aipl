@@ -160,7 +160,6 @@ impl Expr {
             | K::For(_, _, a, b)
             | K::While(a, b) => Children::of([a, b]),
             K::Assign(a, b, c) | K::If(a, b, c) => Children::of([a, b, c]),
-            K::Slice(a, b, c) => Children(Shape::Fixed([Some(a), Some(b), c.as_deref()], 0)),
             K::Call(_, items, _)
             | K::ArrayLit(items)
             | K::SetLit(items, _)
@@ -199,9 +198,6 @@ impl Expr {
             | K::For(_, _, a, b)
             | K::While(a, b) => ChildrenMut::of([a, b]),
             K::Assign(a, b, c) | K::If(a, b, c) => ChildrenMut::of([a, b, c]),
-            K::Slice(a, b, c) => {
-                ChildrenMut(MutShape::Fixed([Some(a), Some(b), c.as_deref_mut()], 0))
-            }
             K::Call(_, items, _)
             | K::ArrayLit(items)
             | K::SetLit(items, _)
@@ -250,12 +246,7 @@ mod tests {
     }
 
     #[test]
-    fn fixed_children_come_in_order_and_a_missing_slice_end_is_skipped() {
-        let slice = Expr::new(
-            ExprKind::Slice(Box::new(ident("r")), Box::new(ident("lo")), None),
-            0..0,
-        );
-        assert_eq!(names(slice.children()), ["r", "lo"]);
+    fn fixed_children_come_in_order() {
         let assign = Expr::new(
             ExprKind::Assign(
                 Box::new(ident("t")),

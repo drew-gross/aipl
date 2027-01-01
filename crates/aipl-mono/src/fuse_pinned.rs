@@ -185,12 +185,23 @@ fn slice(whole: &P) -> Option<P> {
         return None;
     }
     let (recv, rest) = args.split_first()?;
-    let TExprKind::Slice(obj, start, None) = &recv.kind else {
+    // `text[start..]`: an index by a `Span` whose end is the largest position, which is no end.
+    let TExprKind::Index(obj, span) = &recv.kind else {
         return None;
     };
+    let TExprKind::Construct(name, inits) = &span.kind else {
+        return None;
+    };
+    if name != "__builtin_Span" {
+        return None;
+    }
+    let field = |field: &str| inits.iter().find(|init| init.name.text == field);
+    if field("end")?.value.kind != TExprKind::Int(i64::MAX) {
+        return None;
+    }
     let mut fused = vec![(**obj).clone()];
     fused.extend(rest.iter().cloned());
-    fused.push((**start).clone());
+    fused.push(field("start")?.value.clone());
     Some(call(
         Callee::StartsWithAt(SeqShape::Seq),
         type_args.clone(),

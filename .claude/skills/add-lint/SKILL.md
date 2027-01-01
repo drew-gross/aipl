@@ -37,8 +37,8 @@ DRY is critical here. Before writing a helper, search for it:
   `lint/constant_default.aipl`, `lint/accumulation.aipl` (the seeded-empty-then-filled-by-a-loop
   shape and its pipeline advice). Template interpolations are `Interpolation` nodes (`interp_lints` in `lint.aipl`).
 - The builtins and `crates/aipl-codegen/src/*.aipl` (expr walkers, `source`
-  quoting, spans). `body.descendants_of_kind::<Slice>()` is every `Slice` under `body` as an
-  `Expr<Slice>` (its `kind` typed as that case alone, its span and source beside it).
+  quoting, spans). `body.descendants_of_kind::<Index>()` is every `Index` under `body` as an
+  `Expr<Index>` (its `kind` typed as that case alone, its span and source beside it).
 
 If it exists in a library, use it. **If the thing you need already exists as a
 private helper inside another lint's file, move it into a library file (or a

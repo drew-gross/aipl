@@ -13,7 +13,6 @@ import {
     KeywordArgument,
     Projection,
     Range,
-    Slice,
     Try as TryExpr,
     UnresolvedCall,
     at,
@@ -72,11 +71,12 @@ pub fn apply_suffix(recv: Expr, suf: Suffix, span: Span) -> Expr {
         )
             .at(span)
             .named_at(name.span),
-        Index(index) => index_or_slice(recv, index, span),
+        Index(index) => IndexExpr(recv, index).at(span),
         // `recv[row, column]` reads one cell of a grid; the builtin answers `none` off the grid.
         Index2(row, column) => GridIndex(recv, row, column).at(span),
-        SliceFrom(lo) => Slice(recv, some(lo), none).at(span),
-        SliceTo(hi) => Slice(recv, none, some(hi)).at(span),
+        // `recv[a..]` and `recv[..b]` index by a range with a bound left out.
+        SliceFrom(lo) => IndexExpr(recv, Range(some(lo), none).at(span)).at(span),
+        SliceTo(hi) => IndexExpr(recv, Range(none, some(hi)).at(span)).at(span),
         Try => TryExpr(recv).at(span),
         // `recv!` is the error a result holds, as an optional.
         ErrorOf => Call(Builtin(ErrorOfCallee), [recv]).at(span),
@@ -128,26 +128,10 @@ pub fn apply_suffix(recv: Expr, suf: Suffix, span: Span) -> Expr {
     assert(apply_suffix(p, Method(at_5, []), 0..8).name_span == 5..6);
     assert(apply_suffix(p, MapField(at_5), 0..6).name_span == 5..6);
     assert(apply_suffix(p, MapMethod(at_5, [], []), 0..8).name_span == 5..6);
-    // A range literal written as an index is the closed slice form.
-    let range = Range(num(1), num(2)).at(0..0);
+    // A range literal written as an index is a slice.
+    let range = Range(some(num(1)), some(num(2))).at(0..0);
     assert(apply_suffix(p, Index(range), 0..0).show_expr() == "p[1..2]");
 })
 
 # A name as it would be written at no particular place — the tests' spelling.
 fn spelled(text: str) -> SpanStr { text, span: 0..0 }
-
-# `recv[a..b]` — a range literal written *as* an index is the closed slice form,
-# folded straight into a `Slice` rather than constructing a `Span` only to
-# unpack it at runtime. A range that arrives as a *value* (`recv[s]`, a call
-# result) stays an index and takes the `Span`-index sugar path instead.
-fn index_or_slice(recv: Expr, index: Expr, span: Span) -> Expr {
-    match (index.range_bounds()) {
-        some(b) => Slice(recv, some(b.0), some(b.1)).at(span),
-        none => IndexExpr(recv, index).at(span),
-    }
-}
-
-# The two ends of `self`, if it is a range.
-fn range_bounds(self: Expr) -> (Expr, Expr)? {
-    if (let Range(start, end) = self.kind) { some((start, end)) } else { none }
-}
