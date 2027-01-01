@@ -134,7 +134,7 @@ pub fn destructure(Function { sig, body }) -> LintHit[] {
         ..body
             .descendants_of_kind::<Let>()
             $kind
-            .map(|Let(name, annotation, value, inner, mutable)| {
+            .map(|Let(name, value, inner, annotation, mutable)| {
                 if (mutable) { none } else { binding_hit(name, annotation, value, inner, reads) }
             })
             .collect_some(),

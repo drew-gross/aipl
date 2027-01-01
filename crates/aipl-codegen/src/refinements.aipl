@@ -554,7 +554,7 @@ fn signature_types(self: DeclaredItem) -> SuperType[] {
 # the type arguments of a call, a projection step or a function value.
 fn own_types(self: Expr) -> SuperType[] {
     match (self.kind) {
-        Let(_, ty, ..) => [..ty],
+        Let(_, _, _, ty, ..) => [..ty],
         Lambda(params, ..) => params$ty.collect_some(),
         Call(_, _, _, _, _, types)
         | UnresolvedCall(_, _, _, _, types)
@@ -605,11 +605,11 @@ fn map_expr_types(self: Expr, f: (SuperType) -> SuperType) -> Expr {
     Expr {
         ..mapped,
         kind: match (mapped.kind) {
-            Let(name, ty, value, body, mutable) => Let(
+            Let(name, value, body, ty, mutable) => Let(
                 name,
-                ty.map(f),
                 value,
                 body,
+                ty=ty.map(f),
                 mutable=mutable,
             ),
             Lambda(params, body, captures) => Lambda(

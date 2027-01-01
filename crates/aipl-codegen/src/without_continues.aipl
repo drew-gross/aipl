@@ -103,7 +103,7 @@ pub fn without_continues(self: Expr) -> Expr {
 
     // A `let` on the way keeps the rest in its scope, unless the rest mentions what the `let` binds
     // anew... which it cannot, as it is that very scope; the shape that is refused is the arm.
-    let bound = expr(Let("t", none, ident("v"), expr(Seq(skip, expr(Seq(ident("t"), end))))));
+    let bound = expr(Let("t", ident("v"), expr(Seq(skip, expr(Seq(ident("t"), end))))));
     assert(dump(bound) == "let t = v; if (c) {} else { t; }; 0");
 
     // The arm that exits may do work first.
@@ -160,7 +160,7 @@ fn paths(self: Expr) -> u64 {
     match (self.kind) {
         Continue => 0,
         Seq(a, b) => a.paths() * b.paths(),
-        Let(_, _, _, body, _) | LetPattern(_, _, body) | Assign(_, _, body) => body.paths(),
+        Let(_, _, body, ..) | LetPattern(_, _, body) | Assign(_, _, body) => body.paths(),
         If(_, then, otherwise) => then.paths() + otherwise.paths(),
         IfLet(arm, _, otherwise) => arm.body.paths() + otherwise.paths(),
         Match(_, arms) => arms.arm_paths(),
@@ -191,14 +191,14 @@ fn lifted(self: Expr, rest: Expr) -> Expr? {
             let after = b.lifted(rest)?;
             a.lifted(after)
         },
-        Let(name, ty, value, body, mutable) => if (value.has_continue() || rest
+        Let(name, value, body, ty, mutable) => if (value.has_continue() || rest
             .names_in()
             .has(name)) {
             none
         } else {
             body
                 .lifted(rest)
-                .map(|inner| Expr { ..self, kind: Let(name, ty, value, inner, mutable=mutable) })
+                .map(|inner| Expr { ..self, kind: Let(name, value, inner, ty=ty, mutable=mutable) })
         },
         LetPattern(binding, value, body) => if (value.has_continue() || binding
             .binders()
@@ -269,9 +269,9 @@ pub fn unit_tail(self: Expr) -> Expr {
             kind: LetElse(MatchArm { ..arm, body: arm.body.unit_tail() }, value, otherwise),
         },
         Seq(a, b) => Expr { ..self, kind: Seq(a, b.unit_tail()) },
-        Let(name, ty, value, body, mutable) => Expr {
+        Let(name, value, body, ty, mutable) => Expr {
             ..self,
-            kind: Let(name, ty, value, body.unit_tail(), mutable=mutable),
+            kind: Let(name, value, body.unit_tail(), ty=ty, mutable=mutable),
         },
         LetPattern(binding, value, body) => Expr {
             ..self,
@@ -291,7 +291,7 @@ pub fn tail_marker(self: Expr) -> Expr {
     match (self.kind) {
         LetElse(arm, ..) => arm.body.tail_marker(),
         Seq(_, body)
-        | Let(_, _, _, body, _)
+        | Let(_, _, body, ..)
         | LetPattern(_, _, body)
         | Assign(_, _, body) => body.tail_marker(),
         _ => self,
@@ -312,12 +312,12 @@ fn then(self: Expr, rest: Expr) -> Expr? {
     match (self.kind) {
         Unit => some(rest),
         Seq(a, b) => b.then(rest).map(|after| Expr { ..self, kind: Seq(a, after) }),
-        Let(name, ty, value, body, mutable) => if (rest.names_in().has(name)) {
+        Let(name, value, body, ty, mutable) => if (rest.names_in().has(name)) {
             none
         } else {
             body
                 .then(rest)
-                .map(|after| Expr { ..self, kind: Let(name, ty, value, after, mutable=mutable) })
+                .map(|after| Expr { ..self, kind: Let(name, value, after, ty=ty, mutable=mutable) })
         },
         LetPattern(binding, value, body) => if (binding
             .binders()

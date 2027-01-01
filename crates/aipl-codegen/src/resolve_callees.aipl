@@ -471,11 +471,11 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: #{str}) -> Re
         ),
         Construct(name, inits) => Construct(name, inits$resolved_init(imported, locals)),
         Field(x, name) => Field(x.resolved(imported, locals), name),
-        Let(name, ty, value, body, mutable) => Let(
+        Let(name, value, body, ty, mutable) => Let(
             name,
-            ty,
             value.resolved(imported, locals),
             body.resolved(imported, #{..locals, name}),
+            ty=ty,
             mutable=mutable,
         ),
         Assign(lhs, value, body) => Assign(

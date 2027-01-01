@@ -151,7 +151,7 @@ fn site_block(self: Expr, location: str) -> ExprKind {
     let name = `__try_value_{self.span.start}`;
     let value = UnresolvedName(name).at(self.span);
     let site = Call(TestSite, [Str(location).at(self.span)]).at(self.span);
-    Let(name, none, self, Seq(site, value).at(self.span))
+    Let(name, self, Seq(site, value).at(self.span))
 }
 
 # The block `trace(self)` becomes. It evaluates to `self`, so the value is bound once and handed
@@ -176,5 +176,5 @@ fn trace_block(self: Expr, baking: Baking) -> ExprKind {
             ]).at(self.span),
         ],
     ).at(self.span);
-    Let(name, none, self, Seq(Call(Trace, [message]).at(self.span), value).at(self.span))
+    Let(name, self, Seq(Call(Trace, [message]).at(self.span), value).at(self.span))
 }

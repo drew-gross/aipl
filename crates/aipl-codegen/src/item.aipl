@@ -679,7 +679,7 @@ pub fn own_names(self: Expr) -> #{str} {
         } else {
             #{}
         },
-        Let(_, ty, ..) => ty.optional_ty_names(),
+        Let(_, _, _, ty, ..) => ty.optional_ty_names(),
         Lambda(params, ..) => #{
             ..params$ty$optional_ty_names().union_all(),
             ..params$binding$destructure_names().union_all(),

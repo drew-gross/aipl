@@ -117,7 +117,7 @@ pub fn plain_seeded_loop(self: Let) -> SeededLoop? {
 }
 
 # `self` as a [`SeededLoop`], when it is one.
-fn seeded_loop(self: Let(name, annotation, seed, rest, _)) -> SeededLoop? {
+fn seeded_loop(self: Let(name, seed, rest, annotation, _)) -> SeededLoop? {
     let Seq(first, _) = rest.kind.as_case::<Seq>()?;
 
     let For(variable, iterable, body, index) = first.kind.as_case::<For>()?;

@@ -209,7 +209,7 @@ pub fn push_array_literal(Function { body }) -> LintHit[] {
 
 # `self` as the hit for an array that is only pushed onto before it is returned, when it
 # is one.
-fn literal(self: Let(name, annotation, seed, body, _)) -> LintHit? {
+fn literal(self: Let(name, seed, body, annotation, _)) -> LintHit? {
     // Every push, in order, for as long as they run consecutively. An annotation on the
     // `mut` is allowed (it is often what gives an empty seed its element type) and simply
     // goes away with the binding.

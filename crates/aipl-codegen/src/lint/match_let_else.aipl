@@ -48,7 +48,7 @@ pub fn match_let_else(self: Function) -> LintHit[] {
     let named = self.body
         .descendants_of_kind::<Let>()
         $kind
-        .map(|Let(name, ty, value, _, mutable)| {
+        .map(|Let(name, value, _, ty, mutable)| {
             if (ty == none && !mutable) { value.unwrapped_or_leaves(name) } else { none }
         });
     let destructured = self.body

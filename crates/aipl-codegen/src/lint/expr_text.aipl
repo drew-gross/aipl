@@ -476,7 +476,7 @@ fn plain_call_text(
 # body ends in the `0` the parser gives a block with no value, which `loop_body` leaves out.
 fn block_text(self: Expr, loop_body: bool) -> str {
     match (self.kind) {
-        Let(name, ty, value, body, mutable) => `{if (mutable) { "mut" } else { "let" }} {name}{ty.annotation_text()} = {value.expr_text()};`.followed_by(
+        Let(name, value, body, ty, mutable) => `{if (mutable) { "mut" } else { "let" }} {name}{ty.annotation_text()} = {value.expr_text()};`.followed_by(
             body,
             loop_body,
         ),

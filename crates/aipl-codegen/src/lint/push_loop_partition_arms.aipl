@@ -47,8 +47,8 @@ import { any, is_empty, is_nonempty } from lists;
 
 # The hit for the two arrays the binding `self` and the one right after it seed, when
 # a loop that follows them splits an array's elements into the two by case.
-pub fn push_loop_partition_arms(self: Let(first, _, first_seed, rest, _)) -> LintHit? {
-    let Let(second, _, second_seed, after, _) = rest.kind.as_case::<Let>()?;
+pub fn push_loop_partition_arms(self: Let(first, first_seed, rest, ..)) -> LintHit? {
+    let Let(second, second_seed, after, ..) = rest.kind.as_case::<Let>()?;
     let ArrayLit(first_elements) = first_seed.kind.as_case::<ArrayLit>()?;
     let ArrayLit(second_elements) = second_seed.kind.as_case::<ArrayLit>()?;
     if (first_elements.is_nonempty() || second_elements.is_nonempty()) { return none; };

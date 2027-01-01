@@ -400,13 +400,13 @@ fn array_spread(ArrayLit(elements), span: Span, label: str) -> ExprKind without 
     // node returned is the outermost `Let`, the hoist or the accumulator's own, never an array literal.
     match (hoisted.first()) {
         some(Hoisted { name, value }) => {
-            mut block = Let(acc, none, reserved, body, mutable=true).at(span);
+            mut block = Let(acc, reserved, body, mutable=true).at(span);
             for (let Hoisted { name, value } : hoisted[1..].reverse()) {
-                set block = Let(name, none, value, block).at(span);
+                set block = Let(name, value, block).at(span);
             }
-            Let(name, none, value, block)
+            Let(name, value, block)
         },
-        none => Let(acc, none, reserved, body, mutable=true),
+        none => Let(acc, reserved, body, mutable=true),
     }
 }
 
@@ -456,7 +456,7 @@ fn in_place_spread(elements: Expr[], span: Span, label: str) -> ExprKind without
         set body = step(Builtin(callee), [argument], body, element.span);
     }
     let reserved = step(Builtin(Reserve), [room], body, span);
-    Let(acc, none, ArrayLit(head).at(span), reserved, mutable=true)
+    Let(acc, ArrayLit(head).at(span), reserved, mutable=true)
 }
 
 # `self`, a struct literal with a `..base` spread, with the fields the spread stands for: every
@@ -502,7 +502,7 @@ fn struct_spread_opened(self: Expr, structs: #{str: StructFields}, at: Position)
     ];
     let annotation = if (generic) { none } else { some(Generic(name, [])) };
     let built = Expr { ..self, kind: Construct(name, fields) };
-    some(Expr { ..self, kind: Let(binding, annotation, base, built) })
+    some(Expr { ..self, kind: Let(binding, base, built, ty=annotation) })
 }
 
 # What is wrong with a struct literal's `..` spread, and where it is written.
@@ -613,13 +613,13 @@ fn desugared(self: Expr, structs: #{str: StructFields}, at: Position) -> Expr {
         } else {
             unchanged
         },
-        Let(name, ty, value, body, mutable) => Expr {
+        Let(name, value, body, ty, mutable) => Expr {
             ..rebuilt,
             kind: Let(
                 name,
-                destructure_annotation(name, ty, structs),
                 value,
                 body,
+                ty=destructure_annotation(name, ty, structs),
                 mutable=mutable,
             ),
         },

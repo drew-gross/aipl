@@ -476,7 +476,7 @@ pub fn fill_defaults(
             [typed("a"), typed("b")],
             [ident("x")],
             [none],
-            [expr(Let("a", none, num(1), ident("a")))],
+            [expr(Let("a", num(1), ident("a")))],
             0..0,
             Under(0, Root),
         )) == "x, let a = 1; a / ",
@@ -511,7 +511,7 @@ fn spliced(
     let renames = reading.map(|(name, _, _, made)| (name, made)).to_dict();
     mut body = self.renamed(renames);
     for (let (_, annotation, argument, made) : reading.reverse()) {
-        set body = Let(made, annotation, argument, body).at(body.span);
+        set body = Let(made, argument, body, ty=annotation).at(body.span);
     }
     body
 }

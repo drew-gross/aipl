@@ -114,7 +114,7 @@ pub fn is_give_up(self: MatchArm) -> bool {
 # function with the same answer it would have produced.
 pub fn tail_matches(self: Expr) -> Expr[] {
     match (self.kind) {
-        Let(_, _, _, rest, _)
+        Let(_, _, rest, ..)
         | LetPattern(_, _, rest)
         | Seq(_, rest)
         | Assign(_, _, rest) => rest.tail_matches(),

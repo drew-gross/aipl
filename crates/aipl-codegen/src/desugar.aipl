@@ -375,7 +375,6 @@ fn binders_lifted<X: cases without (Lambda, Match, IfLet, Let)>(
             let held = scrutinee.held_name();
             Let(
                 held,
-                none,
                 scrutinee,
                 Match(UnresolvedName(held).at(scrutinee.span), arms$rest_read(held)).at(span),
             )
@@ -386,7 +385,6 @@ fn binders_lifted<X: cases without (Lambda, Match, IfLet, Let)>(
             let held = scrutinee.held_name();
             Let(
                 held,
-                none,
                 scrutinee,
                 IfLet(arm.rest_read(held), UnresolvedName(held).at(scrutinee.span), otherwise).at(
                     span,
@@ -461,7 +459,7 @@ fn rest_read(self: MatchArm, held: str) -> MatchArm {
     MatchArm {
         ..self,
         pattern: ArrayRest(elements),
-        body: Let(rest, none, covered, self.body)
+        body: Let(rest, covered, self.body)
             .at(join_spans(span, self.body.span))
             .named_at(self.written.value_or(WrittenNames {}).binder_span(rest)),
     }
@@ -795,16 +793,12 @@ fn indexed_assigned<X: cases without (Let, IfLet)>(
                 let (name, index) = outer;
                 Let(
                     name,
-                    none,
                     index,
                     inner.fold(
                         IfLet(arm, read, handler).at(span),
-                        |body, (inner_name, inner_index)| Let(
-                            inner_name,
-                            none,
-                            inner_index,
-                            body,
-                        ).at(span),
+                        |body, (inner_name, inner_index)| Let(inner_name, inner_index, body).at(
+                            span,
+                        ),
                         direction=Right,
                     ),
                 )
@@ -914,19 +908,18 @@ fn let_patterned<X: cases without Let>(
         let LetPattern(binding, value, body) = written_let;
         let span = value.span;
         match (binding) {
-            Name(name) => Let(name, none, value, body),
+            Name(name) => Let(name, value, body),
             ByTuple(names) => {
                 let tmp = `__tpat${span.start}`;
                 Let(
                     tmp,
-                    none,
                     value,
                     bind_fields(names, tmp, span, body, tuple_slot_names(names), written),
                 )
             },
             ByCase(case_name, names) => {
                 let tmp = `__cpat${span.start}`;
-                Let(tmp, none, value, bind_arm(case_name, names, tmp, span, body, written))
+                Let(tmp, value, bind_arm(case_name, names, tmp, span, body, written))
             },
             // The temporary carries the pattern's type as its annotation, which is what makes the
             // type name mean something rather than decorate the line. The `__spat$` prefix is
@@ -936,25 +929,25 @@ fn let_patterned<X: cases without Let>(
                 let tmp = `__spat${span.start}`;
                 Let(
                     tmp,
-                    some(Generic(struct_name, [])),
                     value,
                     bind_fields_mut(tmp, span, body, entries, mutable),
+                    ty=some(Generic(struct_name, [])),
                 )
             },
             ByPattern(pattern) => {
                 let tmp = `__cpat${span.start}`;
-                Let(tmp, none, value, bind_pattern(pattern, tmp, span, body, written))
+                Let(tmp, value, bind_pattern(pattern, tmp, span, body, written))
             },
             // The value is the name, and the inner binding reads its parts off it. A struct
             // annotates the name itself, which is what holds the value to the struct written.
             Alias(name, inner) => match (inner) {
                 ByStruct(struct_name, entries, mutable) => Let(
                     name,
-                    some(Generic(struct_name, [])),
                     value,
                     bind_fields_mut(name, span, body, entries, mutable),
+                    ty=some(Generic(struct_name, [])),
                 ),
-                _ => Let(name, none, value, bind_off(inner, name, span, body, written)),
+                _ => Let(name, value, bind_off(inner, name, span, body, written)),
             },
         }
     })
@@ -1279,7 +1272,7 @@ fn bind_off(
         ByPattern(pattern) => bind_pattern(pattern, tmp, span, body, written),
         Alias(name, inner) => {
             let rest = bind_off(inner, name, span, body, written);
-            Let(name, none, UnresolvedName(tmp).at(span), rest).at(join_spans(span, rest.span))
+            Let(name, UnresolvedName(tmp).at(span), rest).at(join_spans(span, rest.span))
         },
     }
 }
@@ -1322,7 +1315,7 @@ fn bind_fields_mut(
             let field = Field(UnresolvedName(tmp).at(span), entry.name.text)
                 .at(span)
                 .named_at(entry.name.span);
-            Let(entry.bound().text, none, field, result, mutable=mutable)
+            Let(entry.bound().text, field, result, mutable=mutable)
                 .at(join_spans(span, result.span))
                 .named_at(entry.bound().span)
         },
@@ -1366,7 +1359,7 @@ fn bind_pattern(pattern: Pattern, tmp: str, span: Span, rest: Expr, written: Wri
             written: some(written),
         };
         let read = Match(UnresolvedName(tmp).at(span), [arm]).at(span);
-        set result = Let(name, none, read, result)
+        set result = Let(name, read, result)
             .at(join_spans(span, result.span))
             .named_at(written.binder_span(name));
     }
@@ -1440,7 +1433,7 @@ fn destructure_struct(
 ) -> Expr {
     let inner = bind_fields_mut(tmp, span, acc, entries, mutable);
     let outer_span = join_spans(span, inner.span);
-    Let(tmp, some(Generic(struct_name, [])), value, inner).at(outer_span)
+    Let(tmp, value, inner, ty=some(Generic(struct_name, []))).at(outer_span)
 }
 
 # A destructured parameter's bindings in front of `body`: the case's payload, or
@@ -1481,10 +1474,7 @@ fn bind_param_pattern(
             bind_param_pattern(parameter, inner, span, body, written)
         } else {
             let rest = bind_param_pattern(name, inner, span, body, written);
-            Let(name, none, UnresolvedName(parameter).at(span), rest).at(join_spans(
-                span,
-                rest.span,
-            ))
+            Let(name, UnresolvedName(parameter).at(span), rest).at(join_spans(span, rest.span))
         },
     }
 }

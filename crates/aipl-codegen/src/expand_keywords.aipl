@@ -380,7 +380,7 @@ fn expanded(self: Expr, locals: #{str}, context: Context, walk: Walk, at: Positi
             walk,
             at,
         ),
-        Let(name, _, value, body, _) => self.expanded_scoped(
+        Let(name, value, body, ..) => self.expanded_scoped(
             [value, body],
             locals,
             #{..locals, name},
@@ -669,7 +669,7 @@ fn expanded_call(
         type_args=type_args,
     );
     for (let wrapping : wrappings.reverse()) {
-        set kind = Let(wrapping.name, wrapping.annotation, wrapping.value, kind.at(self.span));
+        set kind = Let(wrapping.name, wrapping.value, kind.at(self.span), ty=wrapping.annotation);
     }
     ok((
         Expr { ..self, kind },

@@ -1125,9 +1125,9 @@ fn expr_kind(v: &FfiValue) -> R<ast::ExprKind> {
         "Field" => K::Field(sub(0)?, name(1)?),
         "Let" => K::Let(
             name(0)?,
-            maybe(at(payload, 1, case)?, ty)?,
+            maybe(at(payload, 3, case)?, ty)?,
+            sub(1)?,
             sub(2)?,
-            sub(3)?,
             flag(at(payload, 4, case)?)?,
         ),
         "Assign" => K::Assign(sub(0)?, sub(1)?, sub(2)?),

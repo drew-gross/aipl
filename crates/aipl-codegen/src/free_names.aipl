@@ -53,9 +53,9 @@ pub fn free_names(self: Expr) -> #{str} { self.free_beyond(#{}) }.test({
     let call = expr(UnresolvedCall("f", [ident("x"), ident("y")], false));
     assert(call.free_names() == #{"f", "x", "y"});
     // A binder shadows its name in its body only, never in the value it is bound to.
-    let bound = expr(Let("a", none, ident("a"), ident("a")));
+    let bound = expr(Let("a", ident("a"), ident("a")));
     assert(bound.free_names() == #{"a"});
-    let shadowed = expr(Let("a", none, num(1), ident("a")));
+    let shadowed = expr(Let("a", num(1), ident("a")));
     assert(shadowed.free_names().is_empty());
     let looping = expr(For("x", ident("xs"), ident("x"), index=some("i")));
     assert(looping.free_names() == #{"xs"});
@@ -96,7 +96,7 @@ fn free_beyond(self: Expr, bound: #{str}) -> #{str} {
             ..args$free_beyond(bound).union_all(),
             ..kwargs.values()$value$free_beyond(bound).union_all(),
         },
-        Let(name, _, value, body, _) => #{
+        Let(name, value, body, ..) => #{
             ..value.free_beyond(bound),
             ..body.free_beyond(#{..bound, name}),
         },
@@ -184,13 +184,13 @@ pub fn renamed(self: Expr, renames: #{str: str}) -> Expr {
                 body.renamed(renames),
             ),
         },
-        Let(name, ty, value, body, mutable) => Expr {
+        Let(name, value, body, ty, mutable) => Expr {
             ..self,
             kind: Let(
                 name,
-                ty,
                 value.renamed(renames),
                 body.renamed(renames.less([name])),
+                ty=ty,
                 mutable=mutable,
             ),
         },
@@ -251,8 +251,8 @@ pub fn renamed(self: Expr, renames: #{str: str}) -> Expr {
     let through = expr(Call(Local("a"), [], name=some("a")));
     assert(through.renamed(renames) == expr(Call(Local("$kw0_a"), [], name=some("$kw0_a"))));
     // A binder of the name is the local within its body, and only there.
-    let shadowed = expr(Let("a", none, ident("a"), ident("a")));
-    assert(shadowed.renamed(renames) == expr(Let("a", none, ident("$kw0_a"), ident("a"))));
+    let shadowed = expr(Let("a", ident("a"), ident("a")));
+    assert(shadowed.renamed(renames) == expr(Let("a", ident("$kw0_a"), ident("a"))));
     let lambda = expr(Lambda(
         [LambdaParam { binding: Name("a"), ty: none, span: 0..0 }],
         ident("a"),

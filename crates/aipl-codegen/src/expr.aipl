@@ -347,7 +347,7 @@ pub variant ExprKind =
     | Construct(str, FieldInit[])
     | Field(Expr, str)
     # `let name = value; body`, or `mut name = value; body` when `mutable` is set.
-    | Let(name: str, ty: SuperType?, value: Expr, body: Expr, mutable: bool = false)
+    | Let(name: str, value: Expr, body: Expr, ty: SuperType? = none, mutable: bool = false)
     | Assign(lhs: Expr, value: Expr, body: Expr)
     # The loop's element binder, what it walks, its body, and the *index*
     # binder of the two-binder form `for (let i, x : xs)` (`none` for the plain
@@ -556,7 +556,7 @@ pub fn show_expr(self: Expr) -> str {
         },
         Construct(name, fields) => `{name} {if (fields.is_empty()) { "{}" } else { `\{ {show_field_inits(fields)} \}` }}`,
         Field(e, name) => `{e.operand()}.{name}`,
-        Let(name, ty, value, body, mutable) => `{if (mutable) { "mut" } else { "let" }} {name}{show_ann(ty)} = {value.show_expr()};`.then(
+        Let(name, value, body, ty, mutable) => `{if (mutable) { "mut" } else { "let" }} {name}{show_ann(ty)} = {value.show_expr()};`.then(
             body,
         ),
         Assign(lhs, value, body) => `set {lhs.show_expr()} = {value.show_expr()};`.then(body),
@@ -711,13 +711,13 @@ pub fn show_expr(self: Expr) -> str {
     );
     // A function named with its type arguments, used as a value, is still a `TypeArgs`.
     assert(expr(TypeArgs(ident("is_case"), [i64_ty])).show_expr() == "is_case::<i64>");
-    assert(expr(Let("x", none, three, ident("x"))).show_expr() == "let x = 3; x");
+    assert(expr(Let("x", three, ident("x"))).show_expr() == "let x = 3; x");
     assert(
         expr(Let(
             "x",
-            some(i64_ty),
             three,
             ident("x"),
+            ty=some(i64_ty),
             mutable=true,
         )).show_expr() == "mut x: i64 = 3; x",
     );
@@ -1151,7 +1151,7 @@ pub fn mapped<X: cases>(
             Construct(name, inits)
         },
         Field(x, name) => Field(f(x), name),
-        Let(name, ty, value, body, mutable) => Let(name, ty, f(value), f(body), mutable=mutable),
+        Let(name, value, body, ty, mutable) => Let(name, f(value), f(body), ty=ty, mutable=mutable),
         Assign(lhs, value, body) => Assign(f(lhs), f(value), f(body)),
         For(name, iterable, body, index) => For(name, f(iterable), f(body), index=index),
         While(cond, body) => While(f(cond), f(body)),
@@ -1273,11 +1273,10 @@ pub fn map_subexprs(self: Expr, f: (Expr) -> Expr) -> Expr {
         ))),
     );
     // A binder's name and type are not sub-expressions; its value and body are.
-    let bound = expr(Let("v", none, ident("a"), ident("b")));
+    let bound = expr(Let("v", ident("a"), ident("b")));
     assert(
         bound.map_subexprs(wrap).show_expr() == show_expr(expr(Let(
             "v",
-            none,
             wrap(ident("a")),
             wrap(ident("b")),
         ))),
@@ -1363,7 +1362,7 @@ pub fn subexprs(self: Expr) -> Expr[] {
         DictLit(pairs) => pairs$to_array().join(),
         Seq(a, b)
         | Index(a, b)
-        | Let(_, _, a, b, _)
+        | Let(_, a, b, ..)
         | For(_, a, b, _)
         | LetPattern(_, a, b)
         | ForPattern(_, a, b, _)
@@ -1385,7 +1384,7 @@ pub fn subexprs(self: Expr) -> Expr[] {
     let call = expr(UnresolvedCall("f", [ident("a"), num(1)], false));
     assert(call.subexprs() == [ident("a"), num(1)]);
     // A binder's name and type are not sub-expressions; its value and body are.
-    assert(expr(Let("v", none, ident("a"), ident("b"))).subexprs() == [ident("a"), ident("b")]);
+    assert(expr(Let("v", ident("a"), ident("b"))).subexprs() == [ident("a"), ident("b")]);
     // The scrutinee comes before the arms' bodies.
     let arms = expr(Match(
         ident("s"),
@@ -1521,7 +1520,7 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
             Seq(..) => Seq(kid(0), kid(1)),
             Index(..) => Index(kid(0), kid(1)),
             While(..) => While(kid(0), kid(1)),
-            Let(name, ty, _, _, mutable) => Let(name, ty, kid(0), kid(1), mutable=mutable),
+            Let(name, _, _, ty, mutable) => Let(name, kid(0), kid(1), ty=ty, mutable=mutable),
             For(name, _, _, index) => For(name, kid(0), kid(1), index=index),
             LetPattern(binding, ..) => LetPattern(binding, kid(0), kid(1)),
             ForPattern(binding, _, _, index) => ForPattern(binding, kid(0), kid(1), index=index),
@@ -1558,7 +1557,7 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
     // kind holds beside them.
     let shapes = [
         expr(UnresolvedCall("f", [ident("a"), num(1)], false)),
-        expr(Let("v", none, ident("a"), ident("b"))),
+        expr(Let("v", ident("a"), ident("b"))),
         expr(Match(
             ident("s"),
             [MatchArm { pattern: Ctor("some", bindings=["v"]), body: ident("v"), span: 0..0 }],
@@ -1582,9 +1581,9 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
     }
     // Each child lands in its own place.
     assert(
-        expr(Let("v", none, ident("a"), ident("b")))
+        expr(Let("v", ident("a"), ident("b")))
             .with_subexprs([num(1), num(2)])
-            .show_expr() == show_expr(expr(Let("v", none, num(1), num(2)))),
+            .show_expr() == show_expr(expr(Let("v", num(1), num(2)))),
     );
 })
 
@@ -1593,11 +1592,11 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
 # declared type parameters; any other is a reference to a declared type.
 pub fn promoted_annotations(self: Expr, vars: #{str}) -> Expr {
     let kind = match (self.kind) {
-        Let(name, ty, value, body, mutable) => Let(
+        Let(name, value, body, ty, mutable) => Let(
             name,
-            ty$promoted(vars),
             value,
             body,
+            ty=ty$promoted(vars),
             mutable=mutable,
         ),
         Lambda(params, body, captures) => Lambda(
@@ -1610,13 +1609,13 @@ pub fn promoted_annotations(self: Expr, vars: #{str}) -> Expr {
     Expr { ..self, kind }.map_subexprs(|child| child.promoted_annotations(vars))
 }.test({
     let vars = #{"T"};
-    let annotated = expr(Let("x", some(Array(Named("T"))), ident("a"), ident("b")));
+    let annotated = expr(Let("x", ident("a"), ident("b"), ty=some(Array(Named("T")))));
     assert(
         annotated.promoted_annotations(vars).show_expr() == show_expr(expr(Let(
             "x",
-            some(Array(TypeVar("T"))),
             ident("a"),
             ident("b"),
+            ty=some(Array(TypeVar("T"))),
         ))),
     );
     // A lambda's parameter, nested under a binding with no annotation.
@@ -1624,11 +1623,10 @@ pub fn promoted_annotations(self: Expr, vars: #{str}) -> Expr {
         [LambdaParam { binding: Name("p"), ty: some(Named("T")), span: 0..0 }],
         ident("p"),
     ));
-    let nested = expr(Let("f", none, lambda, ident("f")));
+    let nested = expr(Let("f", lambda, ident("f")));
     assert(
         nested.promoted_annotations(vars).show_expr() == show_expr(expr(Let(
             "f",
-            none,
             expr(Lambda(
                 [LambdaParam { binding: Name("p"), ty: some(TypeVar("T")), span: 0..0 }],
                 ident("p"),
@@ -1684,8 +1682,8 @@ pub fn of_kind<A: arm of ExprKind>(self: Expr[]) -> Expr<A>[] {
 pub fn mutable_bindings(self: Expr) -> Expr<Let>[] {
     self.descendants_of_kind::<Let>().filter(|node| node.kind.mutable)
 }.test({
-    let kept = expr(Let("a", none, ident("x"), ident("a"), mutable=true));
-    let wrapped = expr(Let("b", none, kept, ident("b")));
+    let kept = expr(Let("a", ident("x"), ident("a"), mutable=true));
+    let wrapped = expr(Let("b", kept, ident("b")));
     assert(wrapped.mutable_bindings()$show_expr() == ["mut a = x; a"]);
     assert(ident("x").mutable_bindings().is_empty());
 })

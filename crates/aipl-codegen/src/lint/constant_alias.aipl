@@ -53,7 +53,7 @@ pub fn constant_alias(Function { body }) -> LintHit[] {
 
 # The hit for the `let` `self`, when it only renames a constant.
 fn alias_hit(self: Expr<Let>) -> LintHit? {
-    let Let(local, ty, value, _, mutable) = self.kind;
+    let Let(local, value, _, ty, mutable) = self.kind;
     // A `mut` binding is a copy to change, not another name.
     if (mutable) { return none; };
     let Ident(name, callee) = value.kind.as_case::<Ident>()?;

@@ -2026,7 +2026,7 @@ fn shim_expr(src: str, node: Parts, kids: Ast[], sp: Span) -> Expr!ParseError {
             // Each closure is a `let` around the shim, named by the binding that uses it.
             for (let bind : named) {
                 if (let some(closure) = bind.closure) {
-                    set wrapped = Let(bind.name, none, closure, wrapped).at(span);
+                    set wrapped = Let(bind.name, closure, wrapped).at(span);
                 };
             }
             ok(wrapped)
@@ -2521,9 +2521,9 @@ fn repair_block_value(e: Expr, brace: Span) -> (Expr, Span) {
             let inner = repair_block_value(tail, brace);
             (Expr { ..e, kind: Seq(head, inner.0) }, inner.1)
         },
-        Let(name, ty, value, body, mutable) => {
+        Let(name, value, body, ty, mutable) => {
             let inner = repair_block_value(body, brace);
-            (Expr { ..e, kind: Let(name, ty, value, inner.0, mutable=mutable) }, inner.1)
+            (Expr { ..e, kind: Let(name, value, inner.0, ty=ty, mutable=mutable) }, inner.1)
         },
         Assign(lhs, value, body) => {
             let inner = repair_block_value(body, brace);
@@ -2839,7 +2839,7 @@ pub fn diverges(self: Expr) -> bool {
     match (self.kind) {
         Return(..) | Continue => true,
         Seq(first, rest) => first.diverges() || rest.diverges(),
-        Let(_, _, _, rest, _) | Assign(_, _, rest) => rest.diverges(),
+        Let(_, _, rest, ..) | Assign(_, _, rest) => rest.diverges(),
         If(_, then, otherwise) => then.diverges() && otherwise.diverges(),
         IfLet(arm, _, otherwise) => arm.body.diverges() && otherwise.diverges(),
         Match(_, arms) => arms.is_nonempty() && arms$body$diverges().all(),
@@ -3030,7 +3030,7 @@ fn wrap_stmt(stmt: Stmt, acc: Expr) -> Expr {
     match (stmt) {
         SLet(name, name_span, ty, value, mutable) => {
             let span = join_spans(name_span, acc.span);
-            Let(name, ty, value, acc, mutable=mutable).at(span).named_at(name_span)
+            Let(name, value, acc, ty=ty, mutable=mutable).at(span).named_at(name_span)
         },
         // The statement's own span, not the usual join with the rest of the
         // block: an error against this node (an immutable target, an unknown
@@ -3132,7 +3132,7 @@ fn lower_while_let(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
     let stop = Assign(UnresolvedName(flag).at(tsp), Bool(false).at(tsp), Num(0).at(tsp)).at(tsp);
     let step = IfLet(arm, scrutinee, stop).at(span);
     let looped = seq(While(UnresolvedName(flag).at(tsp), step).at(span), Unit.at(tsp), span);
-    ok(AStmt(SEffect(Let(flag, none, Bool(true).at(tsp), looped, mutable=true).at(span), span)))
+    ok(AStmt(SEffect(Let(flag, Bool(true).at(tsp), looped, mutable=true).at(span), span)))
 }
 
 fn lower_return_stmt(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {

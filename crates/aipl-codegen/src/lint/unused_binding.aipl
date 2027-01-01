@@ -91,7 +91,7 @@ pub fn unused_binding(Function { body }) -> LintHit[] {
         ..body
             .descendants_of_kind::<Let>()
             $kind
-            .map(|Let(name, _, value, inner, _)| unused_in(name, value.span, inner))
+            .map(|Let(name, value, inner, ..)| unused_in(name, value.span, inner))
             .collect_some(),
     ]
 }.test({

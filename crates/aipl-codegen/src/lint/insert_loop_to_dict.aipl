@@ -207,7 +207,7 @@ pub fn insert_loop_to_dict(self: Let) -> LintHit? {
 
 # `self` as a [`SeededLoop`], when its loop destructures each element: `variable` is then the
 # pattern as written, which is what a lambda over the element takes.
-fn destructuring_seeded_loop(self: Let(name, annotation, seed, rest, _)) -> SeededLoop? {
+fn destructuring_seeded_loop(self: Let(name, seed, rest, annotation, _)) -> SeededLoop? {
     let Seq(first, _) = rest.kind.as_case::<Seq>()?;
     let ForPattern(binding, iterable, body, index) = first.kind.as_case::<ForPattern>()?;
     if (index.is_some()) { return none; };

@@ -138,7 +138,7 @@ fn gridded(
             };
         };
     };
-    if (let Let(name, ty, value, body, mutable) = self.kind) {
+    if (let Let(name, value, body, ty, mutable) = self.kind) {
         let scoped = if (let some(written) = ty) {
             env.insert_key(name, written)
         } else {
@@ -148,9 +148,9 @@ fn gridded(
             ..self,
             kind: Let(
                 name,
-                ty,
                 value.gridded(ty, ret, env, declarations)?,
                 body.gridded(expected, ret, scoped, declarations)?,
+                ty=ty,
                 mutable=mutable,
             ),
         });
