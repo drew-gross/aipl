@@ -112,7 +112,6 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
-  implement reject_arms and collect_arms in terms of partition_arms (assuming the optimizer handles it)
   spreads.aipl's desugared looks like it could be a refinement
   builtin_import_sig, import_abi should come from the builtin table
   store "effectful" on Callee so we don't have to have a separate lookup map
@@ -689,6 +688,7 @@ fix:
   return fixits in more lints, give subset options for each in --fix
 
 lint:
+  non-pub functions only used in a single test should be defined in that test
   x$is_ok().is_true() should maybe lint to x.is_some_and(is_true) or x == some(true)
   lint to not e.g. convert lists to sets when passing to a function that accepts either
   lint to use is_subset_of

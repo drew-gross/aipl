@@ -25,7 +25,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | crates/aipl-codegen/src/is_step_or_compound_operator | 272 | 275480 | 72904 | 2806176 | 203424 |
 | crates/aipl-codegen/src/pipeline_benchmarks | 74551 | 10510318 | 1157229 | 71075483 | 4338616 |
 | crates/aipl-mono/src/builtin_measure | 0 | 0 | 0 | 86 | 384 |
-| crates/aipl-mono/src/builtin_parse_json | 2574 | 277180 | 23000 | 1815783 | 298316 |
+| crates/aipl-mono/src/builtin_parse_json | 2574 | 277180 | 23000 | 1815777 | 298316 |
 | crates/aipl-mono/src/builtin_tabulate | 107 | 5671 | 1402 | 22792 | 18916 |
 | tests/cases/arrays/extend/extend_reserves_once | 2 | 202 | 202 | 271 | 1372 |
 | tests/cases/arrays/extend/push_loop_reallocates | 2 | 50 | 290 | 695 | 1484 |
@@ -52,7 +52,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/lambdas/map_in_place | 16 | 825 | 740 | 2905 | 7208 |
 | tests/cases/lambdas/map_in_place_nested | 23 | 1433 | 697 | 2373 | 7480 |
 | tests/cases/optimizations/appending_variant | 396 | 23608 | 24026 | 59748 | 9348 |
-| tests/cases/optimizations/appending_variant_accumulator | 6 | 368 | 376 | 3577 | 6224 |
+| tests/cases/optimizations/appending_variant_accumulator | 6 | 368 | 376 | 3439 | 5960 |
 | tests/cases/optimizations/appending_variant_not_minted | 11 | 434 | 291 | 729 | 2660 |
 | tests/cases/optimizations/builds_into_struct_stays_in_place | 4 | 256 | 64 | 2894 | 5708 |
 | tests/cases/optimizations/cached_nullary_functions | 5 | 2592 | 1640 | 13411 | 5824 |
@@ -65,6 +65,7 @@ cargo test --test cases -- --ignored refresh_baseline
 | tests/cases/optimizations/counting_variant | 554 | 30289 | 23466 | 100408 | 9340 |
 | tests/cases/optimizations/counting_variant_not_fused | 21 | 649 | 330 | 2949 | 6836 |
 | tests/cases/optimizations/ctor_eq_unwrap | 55 | 2800 | 896 | 8555 | 10060 |
+| tests/cases/optimizations/dead_stores | 2 | 128 | 64 | 1180 | 3020 |
 | tests/cases/optimizations/dict_lookup_consumed | 6 | 736 | 576 | 3838 | 15784 |
 | tests/cases/optimizations/filter_emptiness_fusion | 109 | 3752 | 597 | 12052 | 8564 |
 | tests/cases/optimizations/filter_map_fusion | 15 | 395 | 14619 | 43539 | 4784 |

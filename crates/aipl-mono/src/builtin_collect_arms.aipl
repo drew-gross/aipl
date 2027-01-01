@@ -11,8 +11,8 @@
 # `xs.filter(|x| x.case_of() == Circle)`, is a different program (its elements are
 # still any case of `T`), not a worse spelling of this one.
 
-import { as_case, equal as == } from builtins;
-import { collect_some, is_empty, len } from lists;
+import { equal as == } from builtins;
+import { is_empty, len, partition_arms } from lists;
 
 # What the tests collect from.
 variant Shape = Circle(i64) | Square(i64) | Dot
@@ -25,7 +25,7 @@ variant Shape = Circle(i64) | Square(i64) | Dot
 # See `filter` for keeping elements by an arbitrary predicate, and `case_of` for
 # reading which case a single value is.
 pub fn collect_arms<V: variant, A: arm of V>(self: V[]) -> A[] {
-    self$as_case::<A>().collect_some()
+    self.partition_arms::<A>().0
 }.test({
     let shapes = [Circle(1), Square(2), Dot, Circle(3), Dot];
     assert(shapes.collect_arms::<Circle>() == [Circle(1), Circle(3)]);

@@ -3845,6 +3845,15 @@ fn lower_program(
                 )
             }
         }),
+        // A collection that is only pushed to is never built: the half of an inlined pair that its
+        // caller did not pick. After elimination, which is what picks a half out of the pair the
+        // inlined function built.
+        Pass::scoped("eliminate_dead_stores_post_mono", {
+            let effectful = effectful.clone();
+            move |program, scope| {
+                aipl_mono::eliminate_dead_stores_post_mono(program, &effectful, scope)
+            }
+        }),
         // A `match` arm that rebuilds the case it matched, from the payloads it
         // matched, is the scrutinee: `Term(k) => ok(Term(k))` hands `r` back
         // instead of allocating, retaining and dropping a copy. After

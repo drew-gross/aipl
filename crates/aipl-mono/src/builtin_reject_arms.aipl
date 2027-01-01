@@ -7,7 +7,7 @@
 # rejected, and the elements go wherever the variant less that case is taken.
 
 import { equal as == } from builtins;
-import { collect_some, is_empty, len, map } from lists;
+import { is_empty, len, partition_arms } from lists;
 
 # What the tests reject from.
 variant Shape = Circle(i64) | Square(i64) | Dot
@@ -19,12 +19,7 @@ variant Shape = Circle(i64) | Square(i64) | Dot
 # See `collect_arms` for keeping the elements of a case instead, and `partition_arms` for
 # both halves at once.
 pub fn reject_arms<V: variant, A: arm of V>(self: V[]) -> (V without A)[] {
-    self
-        .map(|x| match (x) {
-            A(..) => none,
-            _ => some(x),
-        })
-        .collect_some()
+    self.partition_arms::<A>().1
 }.test({
     // The result is typed less the case, so a `match` needs no arm for it.
     fn weight(self: Shape without Circle) -> i64 {

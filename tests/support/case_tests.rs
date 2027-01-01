@@ -653,6 +653,7 @@ case_tests! {
     cases_optimizations_counting_variant = "cases/optimizations/counting_variant",
     cases_optimizations_counting_variant_not_fused = "cases/optimizations/counting_variant_not_fused",
     cases_optimizations_ctor_eq_unwrap = "cases/optimizations/ctor_eq_unwrap",
+    cases_optimizations_dead_stores = "cases/optimizations/dead_stores",
     cases_optimizations_dict_lookup_consumed = "cases/optimizations/dict_lookup_consumed",
     cases_optimizations_filter_emptiness_fusion = "cases/optimizations/filter_emptiness_fusion",
     cases_optimizations_filter_map_fusion = "cases/optimizations/filter_map_fusion",

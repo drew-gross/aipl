@@ -73,8 +73,10 @@ mod fold_extends_pinned;
 
 mod appending_variants_pinned;
 
+mod dead_stores;
 mod hoist_invariants;
 mod sink;
+pub use dead_stores::eliminate_dead_stores_post_mono;
 pub use hoist_invariants::hoist_invariants_post_mono;
 pub use sink::{sink_bindings_pinned, sink_bindings_post_mono};
 

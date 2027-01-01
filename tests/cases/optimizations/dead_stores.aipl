@@ -1,0 +1,74 @@
+# A collection that is only ever added to is never built: an array a loop pushes onto and nothing
+# reads back holds nothing anyone sees, so its binding and its pushes go, and a loop is left
+# doing only what its result needs.
+
+import {
+    equal as ==,
+    measure,
+    not_equal as !=,
+    saturating_remainder as %,
+    wrapping_add as +,
+    wrapping_add_assign as +=,
+} from builtins;
+import { is_empty, len, push } from lists;
+
+# The odd numbers, with the evens sorted onto an array that is thrown away.
+fn odds_dropping_evens(xs: i64[]) -> i64[] {
+    mut odds: i64[] = [];
+    mut evens: i64[] = [];
+    for (let x : xs) {
+        if (x % 2 == 0) {
+            set evens.push(x);
+        } else {
+            set odds.push(x);
+        };
+    }
+    odds
+}.test({
+    assert(odds_dropping_evens([1, 2, 3, 4, 5]) == [1, 3, 5]);
+    assert(odds_dropping_evens([2, 4]).is_empty());
+}).benchmark({
+    // The same loop without the array that is thrown away.
+    let with_evens = measure("two arrays", [1, 2, 3, 4, 5, 6], odds_dropping_evens);
+    let single = measure("one array", [1, 2, 3, 4, 5, 6], odds_only);
+    assert(with_evens.allocations == single.allocations);
+    assert(with_evens.bytes_allocated == single.bytes_allocated);
+    assert(with_evens.peak_live_bytes == single.peak_live_bytes);
+})
+
+fn odds_only(xs: i64[]) -> i64[] {
+    mut odds: i64[] = []; #[allow]
+    for (let x : xs) {
+        if (x % 2 != 0) { set odds.push(x); };
+    }
+    odds
+}
+
+# An array that is read is kept, whatever else is done to it.
+fn both_kept(xs: i64[]) -> u64 {
+    mut odds: i64[] = [];
+    mut evens: i64[] = [];
+    for (let x : xs) {
+        if (x % 2 == 0) {
+            set evens.push(x);
+        } else {
+            set odds.push(x);
+        };
+    }
+    odds.len() + evens.len()
+}.test({
+    assert(both_kept([1, 2, 3]) == 3);
+})
+
+# An array the loop also reads is kept, even where the read is not the result.
+fn pushed_from_itself(xs: i64[]) -> u64 {
+    mut seen: i64[] = [];
+    mut total: u64 = 0;
+    for (let x : xs) {
+        set total += seen.len();
+        set seen.push(x);
+    }
+    total
+}.test({
+    assert(pushed_from_itself([7, 7, 7]) == 3);
+})
