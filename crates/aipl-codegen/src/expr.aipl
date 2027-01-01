@@ -293,44 +293,55 @@ pub fn names_written(self: MatchArm) -> WrittenNames {
     assert(MatchArm { ..arm, written: some(named) }.names_written() == named);
 })
 
-# `aipl_syntax::ast::ExprKind`, all 32 cases.
+# An expression, as `aipl_syntax::ast::ExprKind` is on the Rust side.
 #
-# Several surface forms are gone by the time they get here, because the AST is
-# where the language stops having them: an operator is an `Call` on its
-# spelling, a range is an `Construct` of the builtin `Span`, a template is a
-# chain of concat calls, and a block is a right-nested `Seq`. Each is done in
-# the lowering, so nothing downstream has to know the surface form existed.
+# A block is a chain: a `let`, a `set`, a `let .. else` and the statement before a `;` each hold the
+# rest of the block as their `body`, which ends in the block's value (`Unit` when it has none), so
+# there is no block node. An operator is a call on its spelling, and `recv.f(a)` is the free call
+# `f(recv, a)` with `method_style` set, so a call's receiver is `args[0]` either way.
 #
-# `Call`'s `method_style` is the one bit that says which spelling was written:
-# `recv.f(a)` is stored as the free call `f(recv, a)` with the flag set, so the
-# receiver is `args[0]` either way.
+# The cases come in three kinds:
+#
+# - Plain cases, which every stage sees: the literals, `Ident`, `Call`, `If`, `Match`, `Let`,
+#   `For`, `Lambda` and the rest without a note below.
+# - What a file wrote for a name or a call, until a pass decides what it is: `UnresolvedName` and
+#   `UnresolvedCall` until `resolve_callees.aipl` rewrites them to `Ident` and `Call`, and a `Call`
+#   until `expand_keywords.aipl` makes its keyword arguments positional and turns it into a
+#   `PositionalCall`.
+# - Written syntax: `LetPattern`, `ForPattern`, `LetElse`, `ProviderShim`, `Projection`, `Template`,
+#   `Range`, `Matches`, `IndexedAssign`, `GridIndex` and `Continue`. Each is kept as the author
+#   wrote it so the lints read the form and not what it lowers to; `desugar.aipl` lowers it to
+#   plain cases, and nothing after that sees the node.
 pub variant ExprKind =
+    # An integer literal.
     | Num(i64)
+    # `true` or `false`.
     | Bool(bool)
+    # A string literal.
     | Str(str)
+    # A char literal.
     | Char(char)
     # A name used as a value once `resolve_callees.aipl` has decided what it is: `callee` is what
     # it is to when it is used as a function value (`xs.map(f)`). A name a file wrote is an
     # `UnresolvedName` until then.
     | Ident(name: str, callee: Callee)
     # A call once `resolve_callees.aipl` has decided what it is to (`callee`), or one the compiler
-    # made of another form (a template's concatenation, an assertion's rewrite, a grid read), which
-    # is to its callee from the start. A call a file wrote is an `UnresolvedCall` until the first.
-    #
-    # `name` is what the file wrote for the call, and `none` for one the compiler made; the name a
-    # function needs to be linked under is made from the callee where it is needed, not recorded
-    # on the call. `method_style` is `recv.f(a)` rather than `f(recv, a)`, as below.
-    #
-    # `kwargs` are the keyword arguments the call was written with, by name, after the positional
-    # ones. The expansion in `expand_keywords.aipl` makes them positional, so no call after it has
-    # any. `type_args` are the type arguments written after the name (`f::<T>(a)`), none when there
-    # are none.
+    # made of another form (an assertion's rewrite, the `join` a template lowers to), which is to
+    # its callee from the start. A call a file wrote is an `UnresolvedCall` until the first.
     | Call(
+        # What the call is to.
         callee: Callee,
+        # The arguments in order, the receiver first for a `method_style` call.
         args: Expr[],
+        # What the file wrote for the call, `none` for one the compiler made. The name a function
+        # needs to be linked under is made from the callee where it is needed, not recorded here.
         name: str? = none,
+        # `recv.f(a)` rather than `f(recv, a)`.
         method_style: bool = false,
+        # The keyword arguments the call was written with, by name, after the positional ones. The
+        # expansion in `expand_keywords.aipl` makes them positional, so no call after it has any.
         kwargs: #{str: KeywordArgument} = #{},
+        # The type arguments written after the name (`f::<T>(a)`); none when there are none.
         type_args: SuperType[] = []
     )
     # A `Call` once its keyword arguments are made positional, which is what the expansion in
@@ -343,41 +354,76 @@ pub variant ExprKind =
         method_style: bool = false,
         type_args: SuperType[] = []
     )
+    # `if (condition) { then } else { otherwise }`; `otherwise` is `Unit` when there is no `else`.
     | If(Expr, Expr, Expr)
+    # `Name { field: value, .. }`: the type's name and the fields it is built from.
     | Construct(str, FieldInit[])
+    # `receiver.name`.
     | Field(Expr, str)
-    # `let name = value; body`, or `mut name = value; body` when `mutable` is set.
-    | Let(name: str, value: Expr, body: Expr, ty: SuperType? = none, mutable: bool = false)
+    # `let name = value; body`.
+    | Let(
+        name: str,
+        value: Expr,
+        # The rest of the block.
+        body: Expr,
+        # The annotation, when one was written (`let name: T = value;`).
+        ty: SuperType? = none,
+        # `mut name = value; body` rather than `let`.
+        mutable: bool = false
+    )
+    # `set lhs = value; body`: the assignment, and the rest of the block.
     | Assign(lhs: Expr, value: Expr, body: Expr)
-    # The loop's element binder, what it walks, its body, and the *index*
-    # binder of the two-binder form `for (let i, x : xs)` (`none` for the plain
-    # form). What an index is depends on what is iterated — a position over an
-    # array, the key over a dict — so it survives parsing and mono lowers it.
-    #
-    # `index` is deliberately the *last* slot rather than beside `name`: the
-    # artifact that compiles the next one is the previous one, so a slot added
-    # at the end lets the decoder (`ffi_ast.rs`) read an artifact built before
-    # it as the plain loop it was, and the bootstrap costs nothing.
-    | For(name: str, iterable: Expr, body: Expr, index: str? = none)
+    # `for (let name : iterable) { body }`.
+    | For(
+        # The element's binder.
+        name: str,
+        iterable: Expr,
+        body: Expr,
+        # The index binder of `for (let index, name : iterable)`, `none` for the plain form. What an
+        # index is depends on what is walked (a position in an array, the key in a dict), so it is
+        # kept until mono, which lowers it.
+        index: str? = none
+    )
+    # `while (cond) { body }`.
     | While(cond: Expr, body: Expr)
-    | Shim(effect: str, bindings: (str, str)[], body: Expr)
+    # `shim effect { operation = function, .. } { body }`.
+    | Shim(
+        effect: str,
+        # Each operation of the effect that is stood in for, with the name of the function that
+        # stands in for it.
+        bindings: (str, str)[],
+        body: Expr
+    )
+    # `none`.
     | None
+    # `match (scrutinee) { arms }`.
     | Match(Expr, MatchArm[])
+    # `if (let pattern = scrutinee) { body } else { otherwise }`: the arm holds the pattern and the
+    # body, then the scrutinee, then the `else` branch (`Unit` when there is none).
     | IfLet(MatchArm, Expr, Expr)
     # `let ok(x) = y else (err(e)) { .. };`: the arm whose body is the rest of the block, the
     # value, and the arm the `else` is. Lowered by `desugar.aipl` to a `match`.
     | LetElse(MatchArm, Expr, MatchArm)
+    # `[a, b]`.
     | ArrayLit(Expr[])
+    # `..xs`, an element of an array or set literal that stands for each of the elements of `xs`.
     | Spread(Expr)
+    # `#{a, b}`, or `#>{..}` / `#<{..}` for a set kept in order; the `SetOrder` says which.
     | SetLit(Expr[], SetOrder)
+    # `#{key: value, ..}`.
     | DictLit((Expr, Expr)[])
+    # `receiver[index]`: the element, or `none` when there is none.
     | Index(Expr, Expr)
-    # `receiver[start..end]`, with either bound left out: `receiver[start..]` has
-    # no `end`, `receiver[..end]` has no `start`, and each is `none` rather than a
-    # stand-in value, so a bound that is present is one the author wrote. A missing
-    # bound means the receiver's own edge — the start clamps to the beginning, the
-    # end to the length — and `receiver[..]` is not a form.
-    | Slice(receiver: Expr, start: Expr?, end: Expr?)
+    # `receiver[start..end]`, with either bound left out. A missing bound is `none` rather than a
+    # stand-in value, so a bound that is present is one the author wrote. `receiver[..]` is not a
+    # form.
+    | Slice(
+        receiver: Expr,
+        # `none` for `receiver[..end]`: the receiver's own beginning.
+        start: Expr?,
+        # `none` for `receiver[start..]`: the receiver's length.
+        end: Expr?
+    )
     # `operand?`: the operand is an optional or a result. On `some(v)` or `ok(v)` it is `v`; on
     # `none` or `err(e)` it leaves the enclosing function at once, after releasing everything live
     # in it, returning `none` or `err(e)`, so it is an early exit in the way `Return` is.
@@ -390,85 +436,90 @@ pub variant ExprKind =
     # `none` or `err` fails the test with its message instead of returning, and in a
     # `main -> !Error` an `err` prints `error: <message>` and exits 1.
     | Try(Expr)
+    # `()`: no value, which is also what a block that ends in `;` is and what a missing `else` is.
     | Unit
+    # `first; rest`: the statement, and the rest of the block.
     | Seq(Expr, Expr)
+    # `return value`; `Unit` for a bare `return`.
     | Return(Expr)
-    | Lambda(LambdaParam[], Expr, captures: Capture[] = [])
+    # `|params| body`.
+    | Lambda(
+        LambdaParam[],
+        Expr,
+        # The `[mut x]` list written before the bars.
+        captures: Capture[] = []
+    )
+    # `(a, b)`.
     | TupleLit(Expr[])
     # `f::<T, U>(args)`: the call, and the types written between the angles.
     | TypeArgs(Expr, SuperType[])
     # `let T { x, y } = v; rest`, `let (a, b) = v; rest` and `let Case(a) = v; rest`:
-    # the pattern, what it destructures, and the rest of the block. Written
-    # syntax, kept as it was written so the lints see it; `desugar.aipl` lowers it
-    # to the `let`s and `match`es that bind the names, and nothing downstream of
-    # it ever sees the node.
+    # the pattern, what it destructures, and the rest of the block. Lowered to the `let`s and
+    # `match`es that bind the names.
     | LetPattern(binding: Binding, value: Expr, body: Expr)
-    # `for (let (a, b) : xs) { .. }` and its struct and case twins, with the
-    # optional index binder. Lowered by `desugar.aipl` like `LetPattern`.
+    # `for (let (a, b) : xs) { .. }` and its struct and case twins, with the optional index
+    # binder. Lowered like `LetPattern`.
     | ForPattern(binding: Binding, iterable: Expr, body: Expr, index: str? = none)
-    # `shim random seeded_with_int(n) { .. }`: the provider the author named, its
-    # arguments and the body. Written syntax, kept as it was written so the lints see
-    # the name; `desugar.aipl` lowers it to the shim of the runtime's generator seeded
-    # as the provider says, and nothing downstream of it ever sees the node. The block
-    # form `shim random { p } { .. }` is the provider `seeded_with_provider` applied to
-    # `p`.
+    # `shim random seeded_with_int(n) { .. }`: the provider the author named, its arguments and the
+    # body. Lowered to the shim of the runtime's generator seeded as the provider says. The block
+    # form `shim random { p } { .. }` is the provider `seeded_with_provider` applied to `p`.
     | ProviderShim(provider: str, args: Expr[], body: Expr)
     # An IEEE 754 literal, as written (`1.5`, `-2e-3`). It stays text because its width
     # is the checker's to decide, from the position it sits in, and a literal has to be
     # rounded once, to the width it lands at.
     | FloatLit(str)
-    # `receiver$name` and `receiver$name(args)`: the field read (`args` is `none`), or the method
-    # called (`args` is `some`), on each element of `receiver`. Written syntax, kept as it was
-    # written so the lints see the projection rather than the `map` and lambda it means;
-    # `desugar.aipl` lowers it to `receiver.map(|element| element.name)` and nothing downstream of
-    # it ever sees the node. The projection's `name_span` is the step's name.
-    #
-    # `step` is for a lint's advice: the builtin the step was made up from, with `name` empty. The
-    # advice is written as the file would spell that builtin, which only the framework that shows
-    # it knows (`with_spellings` in `lint_hit.aipl`). A step the author wrote has none.
+    # `receiver$name` and `receiver$name(args)`: the field read, or the method called, on each
+    # element of `receiver`. Lowered to `receiver.map(|element| element.name)`. The projection's
+    # `name_span` is the step's name.
     | Projection(
         receiver: Expr,
         name: str,
+        # `none` for the field read, `some` for the method call.
         args: Expr[]?,
         type_args: SuperType[] = [],
+        # For a lint's advice: the builtin the step was made up from, with `name` empty. The advice
+        # is written as the file would spell that builtin, which only the framework that shows it
+        # knows (`with_spellings` in `lint_hit.aipl`). A step the author wrote has none.
         step: BuiltinTag? = none,
         kwargs: #{str: KeywordArgument} = #{}
     )
-    # A template, as written: its text runs and the expressions between them, so the lints see an
-    # interpolation rather than the `__template_interp` calls and the `join` it means.
-    # There is always one more text run than there are values, and a run left out is an empty one:
-    # `a{x}b{y}` is `["a", "b", ""]` and `[x, y]`. `desugar.aipl` lowers it to that join and
-    # nothing downstream of it ever sees the node.
-    | Template(texts: str[], values: Expr[])
-    # `start..end`, as written, so the lints see a range and not the `Span` construct it builds;
-    # `desugar.aipl` lowers it to `__builtin_Span { start, end }`, and nothing downstream of it
-    # ever sees the node.
+    # A template, `a{x}b{y}`. Lowered to the `__template_interp` calls and the `join` of the pieces.
+    | Template(
+        # The text runs: always one more than there are values, a run left out being an empty one
+        # (`["a", "b", ""]` for the template above).
+        texts: str[],
+        # The expressions between the runs (`[x, y]` for the template above).
+        values: Expr[]
+    )
+    # `start..end`. Lowered to `__builtin_Span { start, end }`.
     | Range(start: Expr, end: Expr)
-    # `matches (scrutinee) { P | Q }`, as written: whether the scrutinee is any of the patterns.
-    # Each alternative is an arm whose body is `true`. `desugar.aipl` lowers it to the `match` with
-    # those arms and a `_ => false` after them, and nothing downstream of it ever sees the node.
+    # `matches (scrutinee) { P | Q }`: whether the scrutinee is any of the patterns. Each
+    # alternative
+    # is an arm whose body is `true`. Lowered to the `match` with those arms and a `_ => false`
+    # after them.
     | Matches(scrutinee: Expr, arms: MatchArm[])
     # `set target[i] = value else { handler };` and its grid form `set target[row, column] = value
-    # else { handler };`, as written: the element is written when there is one, and `handler` runs
-    # when the index is off the end. Kept as it was written so the lints see the assignment and not
-    # the `let`s, the `if let` and the write it means; `desugar.aipl` lowers it, and nothing
-    # downstream of it ever sees the node.
-    | IndexedAssign(target: Expr, indexes: Expr[], value: Expr, handler: Expr)
-    # `receiver[row, column]`, as written: the cell of a grid, or `none` off the grid. Kept as it
-    # was
-    # written so the lints see an index and not the `grid_get` call it means; `desugar.aipl` lowers
-    # it to that call, and nothing downstream of it ever sees the node.
+    # else { handler };`: the element is written when there is one. Lowered to the `let`s, the
+    # `if let` and the write it means.
+    | IndexedAssign(
+        target: Expr,
+        # One index, or a row and a column.
+        indexes: Expr[],
+        value: Expr,
+        # Runs when the index is off the end.
+        handler: Expr
+    )
+    # `receiver[row, column]`: the cell of a grid, or `none` off the grid. Lowered to the `grid_get`
+    # call.
     | GridIndex(receiver: Expr, row: Expr, column: Expr)
-    # `continue;`: go on to the next iteration of the innermost loop. Written syntax, kept as it was
-    # written so the loops can lower it where they are built (`without_continues.aipl`): what is
-    # left is one that cannot be, which a lint reports, and nothing downstream of it ever sees the
-    # node.
+    # `continue;`: go on to the next iteration of the innermost loop. The loops lower it where they
+    # are built (`without_continues.aipl`); one that cannot be lowered is reported by a lint.
     | Continue
     # A name a file wrote as a value, before `resolve_callees.aipl` decides what it is (a local, a
     # function of the file's, an import) and rewrites it to an `Ident` that says so.
     | UnresolvedName(name: str)
     # A call a file wrote, `f(a)` or `a.f()`, before `resolve_callees.aipl` decides what `name` is
-    # to and rewrites it to a `Call` that says so. `method_style` is as `Call`'s is.
+    # to and rewrites it to a `Call` that says so. Its fields are `Call`'s.
     | UnresolvedCall(
         name: str,
         args: Expr[],
