@@ -127,6 +127,47 @@
         <p class="note">Not importable from another file.</p>
 
 
+        <section class="item" id="item-Callable">
+          <h3>
+            <a class="anchor" href="#item-Callable">Callable</a>
+            <span class="kind kind-struct">struct</span>
+          </h3>
+          <pre class="signature"><code>struct Callable</code></pre>
+
+          <div class="doc"><p>What a walk knows of one function, case constructor or builtin that a call may name.</p></div>
+
+
+          <ul class="slots">
+
+            <li><code>info: KeywordInfo</code>
+
+            </li>
+
+            <li><code>declared_at: Position</code>
+
+              <div class="doc"><p>Where its declaration stands: the position its defaults are numbered from, so the names made for a default are the same wherever it is spliced.</p></div>
+
+            </li>
+
+            <li><code>case_param: u64?</code>
+
+              <div class="doc"><p>The position of its one <code>Case&lt;..&gt;</code> parameter, when it has exactly one: the parameter a case written as a type argument stands for.</p></div>
+
+            </li>
+
+            <li><code>arms: str[]</code>
+
+              <div class="doc"><p>The names of its arm parameters.</p></div>
+
+            </li>
+
+          </ul>
+
+
+        </section>
+
+
+
         <section class="item" id="item-Context">
           <h3>
             <a class="anchor" href="#item-Context">Context</a>
@@ -139,23 +180,13 @@
 
           <ul class="slots">
 
-            <li><code>infos: #{str: KeywordInfo}</code>
+            <li><code>callables: #{str: Callable}</code>
 
-            </li>
-
-            <li><code>case_params: #{str: u64}</code>
-
-              <div class="doc"><p>The position of the one <code>Case&lt;..&gt;</code> parameter of each function that has one: the parameter a case written as a type argument stands for.</p></div>
+              <div class="doc"><p>Everything a call may name, by the name the call carries.</p></div>
 
             </li>
 
             <li><code>variants: #{str: VariantDecl}</code>
-
-            </li>
-
-            <li><code>arms_of: #{str: str[]}</code>
-
-              <div class="doc"><p>The names of each function's arm parameters.</p></div>
 
             </li>
 
@@ -166,12 +197,6 @@
             </li>
 
             <li><code>arms: #{str}</code>
-
-            </li>
-
-            <li><code>declared_at: #{str: Position}</code>
-
-              <div class="doc"><p>Where each function's declaration, and each case's constructor's, stands: the position its defaults are numbered from, so the names made for a default are the same wherever it is spliced.</p></div>
 
             </li>
 
@@ -227,14 +252,32 @@
 
 
 
-        <section class="item" id="item-case_parameter_positions">
+        <section class="item" id="item-case_parameter_position">
           <h3>
-            <a class="anchor" href="#item-case_parameter_positions">case_parameter_positions</a>
+            <a class="anchor" href="#item-case_parameter_position">case_parameter_position</a>
             <span class="kind kind-fn">fn</span>
           </h3>
-          <pre class="signature"><code>fn case_parameter_positions(self: Function[]) -&#62; #{str: u64}</code></pre>
+          <pre class="signature"><code>fn case_parameter_position(self: Function) -&#62; u64?</code></pre>
 
-          <div class="doc"><p>The position of each function's one <code>Case&lt;..&gt;</code> parameter, for those that have exactly one.</p></div>
+          <div class="doc"><p>The position of the one <code>Case&lt;..&gt;</code> parameter of <code>self</code>, when it has exactly one.</p></div>
+
+
+
+        </section>
+
+
+
+        <section class="item" id="item-callables">
+          <h3>
+            <a class="anchor" href="#item-callables">callables</a>
+            <span class="kind kind-fn">fn</span>
+          </h3>
+          <pre class="signature"><code>fn callables(
+    self: DeclaredItem[],
+    declared: #{str: KeywordInfo},
+) -&#62; #{str: Callable}</code></pre>
+
+          <div class="doc"><p>Every function of <code>self</code>, and every variant case's constructor, by the name a call of it carries by then: the function's own name, and the variant-qualified <code>Case@Variant</code>. The builtins written in Rust that take keyword parameters (<code>declared</code>) follow, standing after the items.</p></div>
 
 
 

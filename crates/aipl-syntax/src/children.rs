@@ -145,7 +145,7 @@ impl Expr {
             | K::Str(_)
             | K::Char(_)
             | K::Ident(_)
-            | K::None
+            | K::NoneLiteral
             | K::Unit => Children::none(),
             K::Shim(_, _, x)
             | K::Field(x, _)
@@ -183,7 +183,7 @@ impl Expr {
             | K::Str(_)
             | K::Char(_)
             | K::Ident(_)
-            | K::None
+            | K::NoneLiteral
             | K::Unit => ChildrenMut::none(),
             K::Shim(_, _, x)
             | K::Field(x, _)

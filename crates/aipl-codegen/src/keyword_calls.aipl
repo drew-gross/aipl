@@ -22,7 +22,7 @@ import {
     quoted,
     value_or,
 } from builtins;
-import { Some } from "./builtin_table.aipl";
+import { SomeConstructor } from "./builtin_table.aipl";
 import {
     Bool,
     Call,
@@ -33,7 +33,7 @@ import {
     KeywordArgument,
     Lambda,
     Let,
-    None,
+    NoneLiteral,
     Num,
     Str,
     Unit,
@@ -116,13 +116,13 @@ pub fn mentionable(self: Expr) -> bool {
         | Str(..)
         | Char(..)
         | Unit
-        | None
+        | NoneLiteral
         | Lambda(..)
     }
 }.test({
     assert(ident("x").mentionable());
     assert(expr(Num(3)).mentionable());
-    assert(expr(None).mentionable());
+    assert(expr(NoneLiteral).mentionable());
     assert(!expr(UnresolvedCall("f", [], false)).mentionable());
 })
 
@@ -200,14 +200,14 @@ pub fn expand_call_args(
         // argument for a `k?: T` parameter is wrapped: the optional is what leaving it out yields,
         // so a call never spells one.
         if (implicit_some && !forwarded) {
-            if (value.kind.is_case::<None>()) {
+            if (value.kind.is_case::<NoneLiteral>()) {
                 return err(Refusal {
                     message: `{described}: keyword argument "{name}" cannot be "none" — leave it out instead, which is what yields none`,
                     span: value.span,
                 });
             };
             let is_optional = match (value.kind) {
-                Call(Some, wrapped, ..) => wrapped.len() == 1,
+                Call(SomeConstructor, wrapped, ..) => wrapped.len() == 1,
                 _ => false,
             };
             if (is_optional) {
@@ -216,7 +216,10 @@ pub fn expand_call_args(
                     span: value.span,
                 });
             };
-            set supplied.insert_key(name, Call(Some, [value], name=some("some")).at(value.span));
+            set supplied.insert_key(
+                name,
+                Call(SomeConstructor, [value], name=some("some")).at(value.span),
+            );
         } else {
             set supplied.insert_key(name, value);
         };
@@ -238,7 +241,7 @@ pub fn expand_call_args(
             positional: ["a"],
             keywords: [
                 KeywordParam { name: "k", default: num(3), implicit_some: false },
-                KeywordParam { name: "l", default: expr(None), implicit_some: true },
+                KeywordParam { name: "l", default: expr(NoneLiteral), implicit_some: true },
             ],
             params: [
                 AnnotatedParam { name: "a", annotation: none },
@@ -266,7 +269,7 @@ pub fn expand_call_args(
             args,
             kwargs,
             0..0,
-            [num(3), expr(None)],
+            [num(3), expr(NoneLiteral)],
             Under(0, Root),
         )?;
         ok(filled.show_exprs())
@@ -300,10 +303,13 @@ pub fn expand_call_args(
         `parameter "a" of fn "f" is positional (it has no default) and cannot be passed by keyword`,
     ));
     // `l?: T` takes the value itself, never an optional and never `none`.
-    assert(refused([num(1)], #{"l": keyword(expr(None))}) == err(
+    assert(refused([num(1)], #{"l": keyword(expr(NoneLiteral))}) == err(
         `fn "f": keyword argument "l" cannot be "none" — leave it out instead, which is what yields none`,
     ));
-    assert(refused([num(1)], #{"l": keyword(expr(Call(Some, [num(2)], name=some("some"))))}) == err(
+    assert(refused(
+        [num(1)],
+        #{"l": keyword(expr(Call(SomeConstructor, [num(2)], name=some("some"))))},
+    ) == err(
         `fn "f": keyword argument "l" takes the value itself, not an optional — drop the "some(..)"`,
     ));
     // A keyword parameter forwarded with `?=` must be the `k?` kind.
@@ -327,7 +333,7 @@ pub fn expand_call_args(
         [num(1)],
         #{"k": written},
         0..0,
-        [num(3), expr(None)],
+        [num(3), expr(NoneLiteral)],
         Under(0, Root),
     )?;
     assert(uses == [KeywordUse { written: 5..6, function: "f", parameter: "k" }]);

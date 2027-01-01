@@ -395,7 +395,7 @@ pub variant ExprKind =
         body: Expr
     )
     # `none`.
-    | None
+    | NoneLiteral
     # `match (scrutinee) { arms }`.
     | Match(Expr, MatchArm[])
     # `if (let pattern = scrutinee) { body } else { otherwise }`: the arm holds the pattern and the
@@ -616,7 +616,7 @@ pub fn show_expr(self: Expr) -> str {
         },
         While(cond, body) => `while ({cond.show_expr()}) {body.show_block()}`,
         Shim(effect, bindings, body) => `shim {effect} {braced(show_binds(bindings))} {body.show_block()}`,
-        None => "none",
+        NoneLiteral => "none",
         Match(e, arms) => `match ({e.show_expr()}) {braced(show_arms(arms))}`,
         IfLet(arm, e, f) => {
             let head = `if (let {arm.pattern.show_pat()} = {e.show_expr()}) {arm.body.show_block()}`;
@@ -672,7 +672,7 @@ pub fn show_expr(self: Expr) -> str {
     assert(expr(Char('c')).show_expr() == "'c'");
     assert(expr(Char('\'')).show_expr() == """'\''""");
     assert(expr(Bool(true)).show_expr() == "true");
-    assert(expr(None).show_expr() == "none");
+    assert(expr(NoneLiteral).show_expr() == "none");
     assert(expr(Unit).show_expr() == "()");
     assert(expr(Try(three)).show_expr() == "3?");
     assert(expr(Continue).show_expr() == "continue");
@@ -1160,7 +1160,7 @@ pub fn mapped<X: cases>(
         Char(c) => Char(c),
         Ident(name, callee) => Ident(name, callee),
         UnresolvedName(name) => UnresolvedName(name),
-        None => None,
+        NoneLiteral => NoneLiteral,
         Unit => Unit,
         Call(callee, args, name, method_style, _, type_args) => Call(
             callee,
@@ -1374,7 +1374,7 @@ pub fn subexprs(self: Expr) -> Expr[] {
         | Char(..)
         | Ident(..)
         | UnresolvedName(..)
-        | None
+        | NoneLiteral
         | Unit
         | Continue => [],
         Call(_, args, _, _, kwargs, ..) | UnresolvedCall(_, args, _, kwargs, ..) => [
@@ -1471,7 +1471,7 @@ pub fn with_subexprs(self: Expr, children: Expr[]) -> Expr {
             | Char(..)
             | Ident(..)
             | UnresolvedName(..)
-            | None
+            | NoneLiteral
             | Unit
             | Continue => self.kind,
             Call(callee, args, name, method_style, kwargs, type_args) => Call(

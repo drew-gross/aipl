@@ -379,7 +379,7 @@ fn counted_leaf(e: &P, shape: Counted) -> Option<P> {
         (
             Counted::Optional,
             TExprKind::Call {
-                callee: Callee::Some,
+                callee: Callee::SomeConstructor,
                 type_args,
                 args,
                 method_style,
@@ -388,7 +388,7 @@ fn counted_leaf(e: &P, shape: Counted) -> Option<P> {
         | (
             Counted::Result,
             TExprKind::Call {
-                callee: Callee::Ok,
+                callee: Callee::OkConstructor,
                 type_args,
                 args,
                 method_style,
@@ -398,8 +398,8 @@ fn counted_leaf(e: &P, shape: Counted) -> Option<P> {
                 return None;
             };
             let callee = match shape {
-                Counted::Optional => Callee::Some,
-                _ => Callee::Ok,
+                Counted::Optional => Callee::SomeConstructor,
+                _ => Callee::OkConstructor,
             };
             Some(TExpr::rebuilt(
                 TExprKind::Call {
@@ -416,7 +416,7 @@ fn counted_leaf(e: &P, shape: Counted) -> Option<P> {
         | (
             Counted::Result,
             TExprKind::Call {
-                callee: Callee::Err,
+                callee: Callee::ErrConstructor,
                 ..
             },
         ) => {

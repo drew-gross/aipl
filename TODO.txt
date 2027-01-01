@@ -112,6 +112,7 @@ benchmark:
   --save/--compare option so users can monitor over time
 
 misc cleanup:
+  make the compiler intrinsics like __template_interp part of the builtin table (non-importable)
   spreads.aipl's desugared looks like it could be a refinement
   builtin_import_sig, import_abi should come from the builtin table
   store "effectful" on Callee so we don't have to have a separate lookup map
@@ -127,7 +128,7 @@ misc cleanup:
   route operator_provided through the entry's operator field.
   keywords_expanded should accept the parsed builtin signatures
   expand_call_args' "no positional after keyword" check should return inside the "if is case KwArg"
-  is builtin_keyword_infos actually used anywhere?
+  move builtin_keyword_infos into BUILTINS_TABLE
   merge has() and contains()
   refuse_struct_spread looks like it should probably be a refinement
   convert the rest of the desugarings into refinements
@@ -844,6 +845,9 @@ optimizations:
     for tuples
     for structs
     for arrays
+      int index
+      slice index
+    for dicts
     for variants (via collect arms/reject arms)
   make loop fusion work with indexing i.e. x.lines().first() stops computing at the first line (same for x.lines()[2], etc.)
   lex: first-char can_start gate so a rule declines without building a StepResult │ 0.23s │
@@ -915,7 +919,7 @@ optimizations:
   owned spread: { ..var, field: f } should edit var if it's uniquely owned
   loop invariant/match invariant/branch invariant code motion
   unused variant elimination
-  Niche-filled optionals — `T?` in a spare bit of `T`, no separate tag word. str has spare bits, should be no problem
+  Niche-filled optionals — `T?` in a spare bit of `T`, no separate tag word. str has spare bits, should be no problem. If we make this generic and applicable to user code, we can turn optionals (and errors) into actual variants as defined, and not just pseudo-variants.
   rope-native operations
   same-branch folding (if (cond) { a } else { a } should drop the if) (applies after default propagation in e.g. join)
   contains should use a skip table
@@ -936,7 +940,6 @@ optimizations:
   memoization:
     auto-memoize some stuff
     also opt-in memoize
-  constant match arm elimination
   fancier code sinking: if a value is computed outside a branch, but used e.g. 2/3 arms of a match, code sinking should still be made to work somehow.
   generators! Maybe even implicitly transform array builders into generators. Could probably replace a lot of the fusions.
   try_map should be native, so it can pre-allocate and so it can fuse
@@ -951,21 +954,10 @@ optimizations:
       }; -> should be a match (src[i..step.end]) { "{" -> set depth++, "}" -> set depth--', _ -> {} }
 
   operation fusion:
-    <any array generator> -> to_dict is probably good fusion to have to avoid materializing that array
-    make consecutive set operations fuse when all adding to the same set (e.g. union chains)
     make a way for the same code to work as a lint when written directly and as a fusion when it shows up after inlining
-    equality operator fusion for many operations, match fusion, etc.
-    add some dict building fusions ie.g. foo()['key'] should fuse and throw out most of the dict inside foo()
-    xs.map(f)[a..b] should fuse (like  xs.map(f)[a]) does
     Suggestions, best first
-        2. Not measured: build into one buffer instead of spreading temporaries. Even with fusion 1, group_styles is still entered 487k times and aipl_arr_extend/reserve run about 615k/653k times. That's [style, ..group_styles(a), ..group_styles(b)] creating fresh arrays only to copy them into the parent. Rewriting the recursive producer to append into a buffer it's handed (a f$into(out, x) variant) applies the idea behind MapJoin to user recursion.
         3. Measured: reuse the old record when a node is rebuilt. desugar_rule and link_rule rebuild every rule node, including leaves like Term(k) => ok(Term(k)), which drives 1.4M aipl_rec_alloc calls. The measured part is the narrow case: C(x) => C(x) becomes "return the input". The general version reuses the scrutinee's record for the new constructor when the scrutinee is uniquely owned and dies there (Perceus-style reuse). It would also cover the Many/Then rebuilds in link_rule, whose input comes uniquely owned from desugar_rule.
         4. Not measured, likely the biggest remaining cost: cancel refcount pairs. After the changes above there are still about 23M refcount helper calls (rec_dec 6.6M, array_dec 6.0M, rec_inc 5.7M, arr_inc 4.4M), against 1.5M allocations. Cancelling increment/decrement pairs and moving increments into the branches that actually use the value would cut this. That probably lives in codegen rather than fuse.rs.
-        5. Low priority: more builtin table rows. I counted call pairs across the dogfood sources. The unfused ones are things like opt.map(f).value_or(d) (25 sites) and first().value_or(..) (13), and none of them are hot. More rows in the existing tables won't move your numbers.
-
-        Measure fusions on more than instructions. Track allocations and bytes allocated too, or wall-clock via refresh_perfmon. Fusion 3 alone cut allocations by 23% while instructions moved about 1%.
-
-        For your other optimization effort: parse runs 246 times in that test and relinks the whole grammar every time. Linking once would likely outweigh everything above.
 
         The two hand-written changes are in .claude/worktrees/fusion-probe (branch worktree-fusion-probe), in crates/aipl-codegen/src/grammar.aipl. They're uncommitted, since your CLAUDE.md says you handle commits. They're there to reproduce the numbers, not to merge, and you can delete the worktree whenever you like.
 
@@ -1111,6 +1103,7 @@ vscode:
   discoverServer is a terrible idea. The vscode extension should operator on the principle of aipl projects are expected to check in the compiler (this is awkward for this project, for now just have it get the one from the wc project I guess?)
 
 handoff:
+  parse runs 246 times in that test and relinks the whole grammar every time
   You said: "Handoff reports one aipl check test failure but doesn't say which. I'm finding the failing file with a bounded check on the files I touched." Lets make handoff say which file failed, to speed up the dev loop.
   regenerate until stable
   I have some new guidance for handoff: when making a change that require the "bootstrap" flow, rather than running handoff twice, regenerate the ir manually and only run handoff on the new IR. This is a modification of the previous guidance to not hand-drive handoff, not a revocation of it, this exception applies because the run-handoff-twice approach ends up running some slow stages twice and I'd like to shortcut that specifically.

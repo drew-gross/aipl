@@ -24,7 +24,7 @@ import {
     logical_not as !,
     logical_or as ||,
 } from builtins;
-import { Err } from "../builtin_table.aipl";
+import { ErrConstructor } from "../builtin_table.aipl";
 import {
     Expr,
     Let,
@@ -118,7 +118,7 @@ fn unwrapped_or_leaves(self: Expr, bound: str) -> LintHit? {
     if (!ok_body.kind.is_ident(ok_binder) || !err_body.diverges()) { return none; };
     if (let Seq(first, _) = err_body.kind) {
         if (let Return(value) = first.kind) {
-            if (value.passes_through(Err, err_binder)) { return none; };
+            if (value.passes_through(ErrConstructor, err_binder)) { return none; };
         };
     };
     some(lint_message(

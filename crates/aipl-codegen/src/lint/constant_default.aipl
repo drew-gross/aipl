@@ -26,7 +26,7 @@ import {
     Expr,
     Field,
     Ident,
-    None,
+    NoneLiteral,
     Num,
     SetLit,
     Str,
@@ -40,7 +40,7 @@ import { all, map } from lists;
 
 pub fn is_constant_default(self: Expr) -> bool {
     match (self.kind) {
-        Num(..) | Bool(..) | Str(..) | Char(..) | Ident(..) | None | Unit => true,
+        Num(..) | Bool(..) | Str(..) | Char(..) | Ident(..) | NoneLiteral | Unit => true,
         Construct(_, inits) => inits$value$is_constant_default().all(),
         ArrayLit(elements) | SetLit(elements, _) | TupleLit(elements) => elements
             $is_constant_default()

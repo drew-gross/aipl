@@ -12,7 +12,7 @@
 # The hit points at the assertion, which is the line the `#[allow]` goes on.
 
 import { equal as ==, is_some, not_equal as != } from builtins;
-import { Assert, Builtin, Equal, Some } from "../builtin_table.aipl";
+import { Assert, Builtin, Equal, SomeConstructor } from "../builtin_table.aipl";
 import { Call, Expr } from "../expr.aipl";
 import { expr_text, operand_text } from "./expr_text.aipl";
 import { LintHit, OfCall, lint_message, lint_with_unfilled, shown } from "./lint_hit.aipl";
@@ -99,7 +99,7 @@ pub fn assert_some_equal(self: Call(callee, arguments, ..)) -> LintHit? {
 
 # What `self` holds, when it is `some(..)` of one thing.
 fn some_payload(self: Expr) -> Expr? {
-    let Call(Some, [payload], ..) = self.kind else { return none; };
+    let Call(SomeConstructor, [payload], ..) = self.kind else { return none; };
     some(payload)
 }
 

@@ -370,7 +370,7 @@ fn open_producer(call: &Typed, names: &mut Names) -> Option<Typed> {
         ConcreteType::Primitive(Primitive::Bool),
     );
     let hit = native(
-        Callee::Some,
+        Callee::SomeConstructor,
         Vec::new(),
         vec![native(
             Callee::SlotValue,
@@ -595,7 +595,7 @@ fn is_variant_constructor(name: &str) -> bool {
 fn known(e: &Typed) -> Option<Known<'_>> {
     Some(match &e.kind {
         TExprKind::Call {
-            callee: Callee::Ok,
+            callee: Callee::OkConstructor,
             args,
             ..
         } => match &args[..] {
@@ -604,7 +604,7 @@ fn known(e: &Typed) -> Option<Known<'_>> {
             _ => return None,
         },
         TExprKind::Call {
-            callee: Callee::Err,
+            callee: Callee::ErrConstructor,
             args,
             ..
         } => match &args[..] {
@@ -612,7 +612,7 @@ fn known(e: &Typed) -> Option<Known<'_>> {
             _ => return None,
         },
         TExprKind::Call {
-            callee: Callee::Some,
+            callee: Callee::SomeConstructor,
             args,
             ..
         } => match &args[..] {
@@ -1175,8 +1175,8 @@ mod tests {
         let inlined = e(TExprKind::Match(
             Box::new(id("o")),
             vec![
-                arm("some", &["v"], call(Callee::Ok, vec![id("v")])),
-                arm("none", &[], call(Callee::Err, vec![id("e")])),
+                arm("some", &["v"], call(Callee::OkConstructor, vec![id("v")])),
+                arm("none", &[], call(Callee::ErrConstructor, vec![id("e")])),
             ],
         ));
         let out = rewrite(
@@ -1190,13 +1190,16 @@ mod tests {
         assert!(matches!(&arms[0].body.kind, TExprKind::Ident(v) if v == "v"));
         assert!(matches!(
             &arms[1].body.kind,
-            TExprKind::Try(inner) if matches!(&inner.kind, TExprKind::Call { callee: Callee::Err, args: _, .. })
+            TExprKind::Try(inner) if matches!(&inner.kind, TExprKind::Call { callee: Callee::ErrConstructor, args: _, .. })
         ));
     }
 
     #[test]
     fn try_on_optional_branches_unwraps_some_and_keeps_none() {
-        let optional = branch(call(Callee::Some, vec![id("x")]), e(TExprKind::None));
+        let optional = branch(
+            call(Callee::SomeConstructor, vec![id("x")]),
+            e(TExprKind::None),
+        );
         let out = rewrite(
             &e(TExprKind::Try(Box::new(optional))),
             &limits(8),
@@ -1329,7 +1332,7 @@ mod tests {
         let mixed = e(TExprKind::Match(
             Box::new(id("o")),
             vec![
-                arm("some", &["v"], call(Callee::Ok, vec![id("v")])),
+                arm("some", &["v"], call(Callee::OkConstructor, vec![id("v")])),
                 arm("none", &[], user("fallback", vec![])),
             ],
         ));
@@ -1346,7 +1349,7 @@ mod tests {
         let inner = e(TExprKind::Let(
             "e".into(),
             Box::new(id("msg")),
-            Box::new(call(Callee::Ok, vec![])),
+            Box::new(call(Callee::OkConstructor, vec![])),
             false,
         ));
         let out = rewrite(
@@ -1363,7 +1366,10 @@ mod tests {
     #[test]
     fn match_on_optional_branches_binds_the_payload_per_leaf() {
         // `value_or` inlined over `if (c) { some(x) } else { none }`.
-        let scrutinee = branch(call(Callee::Some, vec![id("x")]), e(TExprKind::None));
+        let scrutinee = branch(
+            call(Callee::SomeConstructor, vec![id("x")]),
+            e(TExprKind::None),
+        );
         let matched = e(TExprKind::Match(
             Box::new(scrutinee),
             vec![arm("some", &["v"], id("v")), arm("none", &[], id("d"))],
@@ -1381,7 +1387,10 @@ mod tests {
     fn a_match_on_a_let_bound_name_is_pushed_into_the_binding() {
         // `let s: i64? = if c { some(x) } else { none }; let d = 0; match (s)
         // { some(v) => v + 1, none => d }` — inlining's shape.
-        let value = branch(call(Callee::Some, vec![id("x")]), e(TExprKind::None));
+        let value = branch(
+            call(Callee::SomeConstructor, vec![id("x")]),
+            e(TExprKind::None),
+        );
         let matched = e(TExprKind::Match(
             Box::new(id("s")),
             vec![
@@ -1427,8 +1436,11 @@ mod tests {
     #[test]
     fn a_match_whose_copies_would_be_too_large_stays() {
         let scrutinee = branch(
-            call(Callee::Some, vec![id("x")]),
-            branch(call(Callee::Some, vec![id("y")]), e(TExprKind::None)),
+            call(Callee::SomeConstructor, vec![id("x")]),
+            branch(
+                call(Callee::SomeConstructor, vec![id("y")]),
+                e(TExprKind::None),
+            ),
         );
         let big = user("f", vec![user("g", vec![id("v")])]);
         let matched = e(TExprKind::Match(
@@ -1452,7 +1464,7 @@ mod tests {
             "d".into(),
             Box::new(id("inner")),
             Box::new(branch(
-                call(Callee::Some, vec![id("d")]),
+                call(Callee::SomeConstructor, vec![id("d")]),
                 e(TExprKind::None),
             )),
             false,
@@ -1514,7 +1526,7 @@ mod tests {
         // `x == some(y)` → `match (x) { some(v) => v == y, none => false }`.
         let compared = call(
             Callee::Equal,
-            vec![id("x"), call(Callee::Some, vec![id("y")])],
+            vec![id("x"), call(Callee::SomeConstructor, vec![id("y")])],
         );
         let out = rewrite(&compared, &limits(8), &mut Names::new());
         let TExprKind::Match(scrutinee, arms) = &out.kind else {
@@ -1542,7 +1554,10 @@ mod tests {
         // `loud` prints, so it runs whether or not `r` is an `err`.
         let compared = call(
             Callee::NotEqual,
-            vec![call(Callee::Err, vec![user("loud", vec![])]), id("r")],
+            vec![
+                call(Callee::ErrConstructor, vec![user("loud", vec![])]),
+                id("r"),
+            ],
         );
         let out = rewrite(&compared, &limits(8), &mut Names::new());
         let TExprKind::Let(bound, value, body, false) = &out.kind else {
@@ -1619,8 +1634,8 @@ mod tests {
         let compared = call(
             Callee::Equal,
             vec![
-                call(Callee::Some, vec![id("a")]),
-                call(Callee::Some, vec![id("b")]),
+                call(Callee::SomeConstructor, vec![id("a")]),
+                call(Callee::SomeConstructor, vec![id("b")]),
             ],
         );
         assert!(matches!(
@@ -1638,8 +1653,11 @@ mod tests {
         let compared = call(
             Callee::Equal,
             vec![
-                branch(call(Callee::Some, vec![id("a")]), e(TExprKind::None)),
-                call(Callee::Some, vec![id("y")]),
+                branch(
+                    call(Callee::SomeConstructor, vec![id("a")]),
+                    e(TExprKind::None),
+                ),
+                call(Callee::SomeConstructor, vec![id("y")]),
             ],
         );
         let out = rewrite(&compared, &limits(8), &mut Names::new());

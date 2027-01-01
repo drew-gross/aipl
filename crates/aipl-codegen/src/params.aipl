@@ -17,7 +17,7 @@ import {
     value_or,
 } from builtins;
 import { ParseError } from "../../aipl-mono/src/builtin_grammar.aipl";
-import { Name, None, ident, num } from "./expr.aipl";
+import { Name, NoneLiteral, ident, num } from "./expr.aipl";
 import { free_names } from "./free_names.aipl";
 import { CaseParam, One, Param, Params, ReturnsMany, ordered, synthesized_name } from "./item.aipl";
 import { Named } from "./ty.aipl";
@@ -52,7 +52,7 @@ pub fn params_of(what: str, declared: Param[]) -> Params!ParseError {
     for (let param : keywords.filter(|param| param.implicit_some)) {
         let some(default) = param.default else { continue; };
         let name = param.synthesized_name();
-        if (!matches (default.kind) { None }) {
+        if (!matches (default.kind) { NoneLiteral }) {
             return err(ParseError {
                 message: `{what}: parameter "{name}" is declared "{name}?: T", so its default must be "none" — that is what leaving the argument out yields; write "{name}: T = <default>" for a parameter whose default a caller can also pass`,
                 span: default.span,

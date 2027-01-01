@@ -21,7 +21,7 @@
 
 import { as_case, equal as ==, logical_or as ||, not_equal as != } from builtins;
 import { Only } from "../builtin_table.aipl";
-import { Expr, IfLet, MatchArm, None, Return, Seq, Unit } from "../expr.aipl";
+import { Expr, IfLet, MatchArm, NoneLiteral, Return, Seq, Unit } from "../expr.aipl";
 import { Array, Binder, Pattern } from "../pat.aipl";
 import { LintHit, OfTailMatches, lint_with_unfilled, shown, unfilled } from "./lint_hit.aipl";
 import { receiver_text } from "./option_match.aipl";
@@ -41,7 +41,7 @@ pub fn let_else_only(self: Expr) -> LintHit? {
     // `return none;` and nothing else: the statement, then the block's unit tail.
     let Seq(leave, rest) = otherwise.kind.as_case::<Seq>()?;
     let Return(value) = leave.kind.as_case::<Return>()?;
-    if (rest.kind != Unit || value.kind != None) { return none; };
+    if (rest.kind != Unit || value.kind != NoneLiteral) { return none; };
     let statement = if (binder == "_") { "" } else { `let {binder} = ` };
     some(unfilled(
         Only,

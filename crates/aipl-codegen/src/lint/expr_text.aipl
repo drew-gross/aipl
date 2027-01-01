@@ -28,13 +28,13 @@ import {
     BUILTINS,
     Builtin,
     Callee,
-    Err,
+    ErrConstructor,
     ErrorOf,
     Local,
-    Ok,
+    OkConstructor,
     RandomSeed,
     RandomSeedFromClock,
-    Some,
+    SomeConstructor,
     SpreadLen,
     TemplateInterp,
     TestSite,
@@ -75,7 +75,7 @@ import {
     Match,
     MatchArm,
     Matches,
-    None,
+    NoneLiteral,
     Num,
     PositionalCall,
     Projection,
@@ -125,7 +125,7 @@ pub fn expr_text(self: Expr) -> str {
         Str(text) => text.escaped_quoted('"').requote(),
         Char(c) => `{c}`.escaped_quoted('\''),
         Ident(name, _) | UnresolvedName(name) => name,
-        None => "none",
+        NoneLiteral => "none",
         Continue => "continue",
         Unit => "()",
         Call(..) => k.call_text(),
@@ -331,7 +331,7 @@ fn is_tight(self: Expr) -> bool {
         | Char(..)
         | Ident(..)
         | UnresolvedName(..)
-        | None
+        | NoneLiteral
         | Unit
         | TypeArgs(..)
         | Field(..)
@@ -445,7 +445,7 @@ fn internal_name(self: Callee) -> str {
         ArrConcat => "__aipl_arr_concat",
         SpreadLen => "__aipl_spread_len",
         Builtin(tag) => `__builtin_{BUILTINS[tag].import_name}`,
-        Some | Ok | Err | User(..) | Local(..) => self.case_name(),
+        SomeConstructor | OkConstructor | ErrConstructor | User(..) | Local(..) => self.case_name(),
     }
 }
 

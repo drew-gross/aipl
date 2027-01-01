@@ -27,8 +27,8 @@
 # arm's body is whatever the mapping is, and may run to several.
 
 import { Span, equal as ==, logical_not as !, logical_or as || } from builtins;
-import { Map, Some, ValueOr } from "../builtin_table.aipl";
-import { Bool, Call, Ident, Match, None, Unit } from "../expr.aipl";
+import { Map, SomeConstructor, ValueOr } from "../builtin_table.aipl";
+import { Bool, Call, Ident, Match, NoneLiteral, Unit } from "../expr.aipl";
 import { is_constant_default } from "./constant_default.aipl";
 import { mentions_any } from "./field_uses.aipl";
 import { LintHit, Named, OfMatch, lint_with_unfilled, shown, unfilled } from "./lint_hit.aipl";
@@ -49,8 +49,8 @@ pub fn match_map_value_or(self: Match) -> LintHit? {
 
     // `some(v) => some(..), none => none`: a `map` with nothing to default. Any other
     // `some` arm over `none` yields an optional of its own, a bind that `map` would nest.
-    if (none_body.kind == None) {
-        let wraps = if (let Call(Some, wrapped, ..) = some_body.kind) {
+    if (none_body.kind == NoneLiteral) {
+        let wraps = if (let Call(SomeConstructor, wrapped, ..) = some_body.kind) {
             wrapped.len() == 1
         } else {
             false

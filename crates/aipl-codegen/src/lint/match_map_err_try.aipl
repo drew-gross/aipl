@@ -22,7 +22,7 @@
 # `#[allow]` squelches it.
 
 import { as_case, equal as ==, logical_not as ! } from builtins;
-import { Err, MapErr } from "../builtin_table.aipl";
+import { ErrConstructor, MapErr } from "../builtin_table.aipl";
 import { Expr, Match } from "../expr.aipl";
 import { Ctor, Nested, Pattern, pat_text } from "../pat.aipl";
 import { LintHit, OfTailMatches, lint_with_unfilled, shown, unfilled } from "./lint_hit.aipl";
@@ -38,7 +38,7 @@ pub fn match_map_err_try(self: Expr) -> LintHit? {
     let ok_pattern = ok_arm.pattern.ok_payload()?;
     if (!err_arm.pattern.names_case("err")) { return none; };
     let err_binder = err_arm.pattern.payload_binders()?.only()?;
-    if (!err_arm.body.rebuilds(Err, err_binder)) { return none; };
+    if (!err_arm.body.rebuilds(ErrConstructor, err_binder)) { return none; };
     some(unfilled(
         MapErr,
         `this \`match\` only rebuilds the error and otherwise carries on with the value — write "let {ok_pattern} = {scrutinee.receiver_text()}.`,

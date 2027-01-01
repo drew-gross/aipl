@@ -11,7 +11,7 @@ import {
     logical_or as ||,
     value_or,
 } from builtins;
-import { Callee, Ok } from "../builtin_table.aipl";
+import { Callee, OkConstructor } from "../builtin_table.aipl";
 import { Call, Expr, Match, MatchArm, descendants_of_kind, ident, is_ident } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
 import { Ctor } from "../pat.aipl";
@@ -122,7 +122,7 @@ fn ok_arm_flags(body: str) -> str!ParseFailure {
             $result_match()
             .collect_some()
             .map(|ResultMatch { ok_body, ok_binder }| lint_message(
-                `{ok_body.passes_through(Ok, ok_binder)} {ok_body.rebuilds(Ok, ok_binder)}`,
+                `{ok_body.passes_through(OkConstructor, ok_binder)} {ok_body.rebuilds(OkConstructor, ok_binder)}`,
                 span=0..0,
             )),
     )?;

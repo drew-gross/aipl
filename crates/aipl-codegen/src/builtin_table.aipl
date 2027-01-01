@@ -299,9 +299,9 @@ pub variant BuiltinTag =
 
 pub variant Callee =
     | Builtin(tag: BuiltinTag)
-    | Some
-    | Ok
-    | Err
+    | SomeConstructor
+    | OkConstructor
+    | ErrConstructor
     | Assert
     | Trace
     | TestSite
@@ -327,9 +327,9 @@ pub fn is_method_callable(self: Callee) -> bool {
         User(_, is_method) => is_method,
         Builtin(..) => true,
         Local(..)
-        | Some
-        | Ok
-        | Err
+        | SomeConstructor
+        | OkConstructor
+        | ErrConstructor
         | Assert
         | Trace
         | TestSite
@@ -347,7 +347,7 @@ pub fn is_method_callable(self: Callee) -> bool {
     assert(User("f", true).is_method_callable());
     assert(!User("f", false).is_method_callable());
     assert(!Local("f").is_method_callable());
-    assert(!Some.is_method_callable());
+    assert(!SomeConstructor.is_method_callable());
 })
 
 # A namespace an import names: `import { len } from builtins;`. `Internal` is the one a program may
@@ -432,7 +432,7 @@ pub fn operator_entries() -> TaggedEntry[] {
 # The tag of the builtin `self` calls, or none for anything that is not importable.
 pub fn builtin_tag(self: Callee) -> BuiltinTag? { self.as_case::<Builtin>()$tag }.test({
     assert(Builtin(Len).builtin_tag()? == Len);
-    assert(Some.builtin_tag() == none);
+    assert(SomeConstructor.builtin_tag() == none);
     assert(User("f", false).builtin_tag() == none);
 })
 
@@ -442,7 +442,7 @@ pub fn arm_name(self: Callee) -> str {
     tag.case_name()
 }.test({
     assert(Builtin(Len).arm_name() == "Len");
-    assert(Some.arm_name() == "Some");
+    assert(SomeConstructor.arm_name() == "SomeConstructor");
     assert(User("f", false).arm_name() == "User");
 })
 
@@ -453,7 +453,7 @@ pub fn callee_entry(self: Callee) -> BuiltinEntry? {
     some(BUILTINS[tag])
 }.test({
     assert(Builtin(Len).callee_entry()?.import_name == "len");
-    assert(Some.callee_entry() == none);
+    assert(SomeConstructor.callee_entry() == none);
     assert(User("f", false).callee_entry() == none);
 })
 

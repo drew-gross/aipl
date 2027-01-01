@@ -22,7 +22,7 @@ import {
     LetPattern,
     Match,
     MatchArm,
-    None,
+    NoneLiteral,
     Seq,
 } from "../expr.aipl";
 import { ParseFailure } from "../grammar_aipl.aipl";
@@ -103,7 +103,7 @@ fn binder_slot(self: Pattern) -> str? {
 # Whether `self` is the catch-all arm that gives `none`: `_ => none`.
 pub fn is_give_up(self: MatchArm) -> bool {
     match (self.pattern) {
-        Wildcard => self.body.kind == None,
+        Wildcard => self.body.kind == NoneLiteral,
         _ => false,
     }
 }

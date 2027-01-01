@@ -19,11 +19,11 @@ import {
     Builtin,
     Callee,
     Equal,
-    Err,
+    ErrConstructor,
     Len,
     Local,
-    Ok,
-    Some,
+    OkConstructor,
+    SomeConstructor,
     TAGGED_ENTRIES,
     TaggedEntry,
     Union,
@@ -64,7 +64,7 @@ import {
     Match,
     MatchArm,
     Matches,
-    None,
+    NoneLiteral,
     Num,
     PositionalCall,
     Projection,
@@ -181,7 +181,7 @@ pub fn resolve_callees(self: Program, implemented: bool = false) -> ResolvedProg
     ]);
 
     // The names the language reserves.
-    assert(called("fn f(x: i64) -> i64? { some(x) }")? == [Some]);
+    assert(called("fn f(x: i64) -> i64? { some(x) }")? == [SomeConstructor]);
     assert(called("fn f(x: i64) { assert(x == 1); }")? == [Assert, User("==", false)]);
 
     // Defaults are resolved too: nothing in the program is left unresolved.
@@ -379,14 +379,14 @@ fn resolved_slot(self: CaseParam, imported: #{str: Callee}) -> ResolvedCaseParam
 # The callee a name the language reserves stands for, or none for any other name.
 pub fn reserved_callee(self: str) -> Callee? {
     match (self) {
-        "some" => some(Some),
-        "ok" => some(Ok),
-        "err" => some(Err),
+        "some" => some(SomeConstructor),
+        "ok" => some(OkConstructor),
+        "err" => some(ErrConstructor),
         "assert" => some(Assert),
         _ => none,
     }
 }.test({
-    assert("some".reserved_callee()? == Some);
+    assert("some".reserved_callee()? == SomeConstructor);
     assert("assert".reserved_callee()? == Assert);
     assert("len".reserved_callee() == none);
 })
@@ -438,7 +438,7 @@ fn resolved_kind(self: ExprKind, imported: #{str: Callee}, locals: #{str}) -> Re
         Char(c) => Char(c),
         Ident(name, callee) => Ident(name, callee),
         UnresolvedName(name) => Ident(name, callee_of(name, imported, locals)),
-        None => None,
+        NoneLiteral => NoneLiteral,
         Unit => Unit,
         Call(callee, args, name, method_style, kwargs, type_args) => Call(
             callee,

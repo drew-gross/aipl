@@ -2040,7 +2040,7 @@ pub mod ast {
         /// (function return, function arg, or the other branch of an
         /// if/else), at which point it materializes as a stack slot
         /// with tag 0.
-        None,
+        NoneLiteral,
         /// `match (scrutinee) { ... }` — inspect an optional (`some(v)`/`none`),
         /// a result (`ok(v)`/`err(e)`), a variant (its case names), or a `str`
         /// (string-literal arms `"foo" => e` with a trailing `_ => e` default).
@@ -2798,7 +2798,7 @@ pub fn flex_fit(
         },
         // `some(x)` — the optional's payload flexes to the core type.
         Type::Optional(inner) => match &e.kind {
-            K::Call(Callee::Some, args, _) if args.len() == 1 => {
+            K::Call(Callee::SomeConstructor, args, _) if args.len() == 1 => {
                 Ok(flex_fit(&args[0], &Type::Unit, inner)?.map(|_| target.clone()))
             }
             _ => Ok(None),
@@ -2814,8 +2814,14 @@ pub fn flex_fit(
         // than a local shadowing them. A shadowing binding would only cost the
         // flex, since the ordinary check still runs afterwards.
         Type::Result(ok, err) => match &e.kind {
-            K::Call(name @ (Callee::Ok | Callee::Err), args, _) if args.len() == 1 => {
-                let side = if *name == Callee::Ok { ok } else { err };
+            K::Call(name @ (Callee::OkConstructor | Callee::ErrConstructor), args, _)
+                if args.len() == 1 =>
+            {
+                let side = if *name == Callee::OkConstructor {
+                    ok
+                } else {
+                    err
+                };
                 Ok(flex_fit(&args[0], &Type::Unit, side)?.map(|_| target.clone()))
             }
             _ => Ok(None),
@@ -3350,7 +3356,7 @@ pub fn collect_operators(e: &ast::Expr, out: &mut std::collections::HashSet<Stri
         | K::Bool(_)
         | K::Str(_)
         | K::Char(_)
-        | K::None
+        | K::NoneLiteral
         | K::Unit
         | K::Ident(_) => {}
     }
@@ -3969,7 +3975,7 @@ pub fn with_reduction_signatures(mut items: Vec<ast::Item>) -> Vec<ast::Item> {
             },
             // A declaration only: the checker reads the signature, and the body is
             // never run. `none` is a well-typed body for an optional result.
-            body: ast::Expr::new(ast::ExprKind::None, 0..0),
+            body: ast::Expr::new(ast::ExprKind::NoneLiteral, 0..0),
             doc: None,
             attribute: None,
         }));

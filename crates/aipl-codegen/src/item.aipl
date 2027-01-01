@@ -42,7 +42,7 @@ import {
     Match,
     Matches,
     Name,
-    None,
+    NoneLiteral,
     Num,
     PositionalCall,
     Projection,
@@ -698,7 +698,7 @@ pub fn own_names(self: Expr) -> #{str} {
         | Bool(..)
         | Str(..)
         | Char(..)
-        | None
+        | NoneLiteral
         | Unit
         | Continue
         | If(..)

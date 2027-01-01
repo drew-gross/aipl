@@ -42,7 +42,7 @@ import {
     Expr,
     Ident,
     Lambda,
-    None,
+    NoneLiteral,
     Num,
     Range,
     SetLit,
@@ -142,7 +142,7 @@ pub fn map_constant_repeat(self: Call(callee, arguments, ..)) -> LintHit? {
 # call is not constant.
 fn is_constant(self: Expr, parameters: #{str}) -> bool {
     match (self.kind) {
-        Num(..) | Bool(..) | Str(..) | Char(..) | None | Unit => true,
+        Num(..) | Bool(..) | Str(..) | Char(..) | NoneLiteral | Unit => true,
         Ident(name, _) => !parameters.has(name),
         Construct(_, inits) => inits$value$is_constant(parameters).all(),
         ArrayLit(elements) | TupleLit(elements) => elements$is_constant(parameters).all(),

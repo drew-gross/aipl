@@ -20,7 +20,7 @@
 # it is the arm that identifies the shape.
 
 import { equal as ==, logical_not as !, logical_or as || } from builtins;
-import { Err, MapErr, Ok } from "../builtin_table.aipl";
+import { ErrConstructor, MapErr, OkConstructor } from "../builtin_table.aipl";
 import { Match } from "../expr.aipl";
 import { LintHit, OfMatch, lint_with_unfilled, shown, unfilled } from "./lint_hit.aipl";
 import { receiver_text } from "./option_match.aipl";
@@ -31,7 +31,10 @@ import { is_empty } from lists;
 # its value through.
 pub fn match_map_err(self: Match) -> LintHit? {
     let ResultMatch { scrutinee, ok_binder, ok_body, err_binder, err_body } = self.result_match()?;
-    if (!ok_body.passes_through(Ok, ok_binder) || !err_body.rebuilds(Err, err_binder)) {
+    if (!ok_body.passes_through(OkConstructor, ok_binder) || !err_body.rebuilds(
+        ErrConstructor,
+        err_binder,
+    )) {
         return none;
     };
     some(unfilled(

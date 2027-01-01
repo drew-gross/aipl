@@ -371,7 +371,7 @@ impl Mono<'_> {
                 TExprKind::Str(text.clone())
             }
             (K::Char(c), Type::Primitive(aipl_syntax::ast::Primitive::Char)) => TExprKind::Char(*c),
-            (K::None, Type::Optional(_)) => TExprKind::None,
+            (K::NoneLiteral, Type::Optional(_)) => TExprKind::None,
             (K::ArrayLit(elems), Type::Array(_)) if elems.is_empty() => {
                 TExprKind::ArrayLit(Vec::new())
             }

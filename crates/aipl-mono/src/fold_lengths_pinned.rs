@@ -394,7 +394,7 @@ fn index_of(whole: &P, e: &P, index: &P, blocked: &HashSet<String>) -> Option<P>
                                 return None;
                             }
                             Some(like(TExprKind::Call {
-                                callee: Callee::Some,
+                                callee: Callee::SomeConstructor,
                                 type_args: Vec::new(),
                                 args: vec![picked.clone()],
                                 method_style: false,

@@ -636,7 +636,7 @@ impl<T: TyRepr> TExpr<T> {
             K::Shim(effect, bindings, body) => {
                 ExprKind::Shim(effect.clone(), bindings.clone(), e(body))
             }
-            K::None => ExprKind::None,
+            K::None => ExprKind::NoneLiteral,
             K::Match(s, arms) => ExprKind::Match(e(s), arms.iter().map(TMatchArm::erase).collect()),
             K::IfLet(arm, s, o) => ExprKind::IfLet(Box::new(arm.erase()), e(s), e(o)),
             K::ArrayLit(items) => ExprKind::ArrayLit(items.iter().map(TExpr::erase).collect()),

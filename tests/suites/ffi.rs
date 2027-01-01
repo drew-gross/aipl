@@ -1507,7 +1507,7 @@ fn a_builtin_is_found_by_callee_and_by_name() {
     // `len` is imported from `lists`, not from `builtins`.
     assert_eq!(Builtin::named("len"), None);
     assert_eq!(Builtin::of(&Callee::User("len".into())), None);
-    assert_eq!(Builtin::of(&Callee::Some), None);
+    assert_eq!(Builtin::of(&Callee::SomeConstructor), None);
     // A shape-variadic builtin is found whatever shape was decided.
     let decided = Callee::StartsWith(SeqShape::Elem);
     assert_eq!(Builtin::of(&decided).map(|b| b.name()), Some("starts_with"));

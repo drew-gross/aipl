@@ -19,8 +19,8 @@
 # squelches it.
 
 import { as_case, equal as ==, logical_not as !, logical_or as ||, not_equal as != } from builtins;
-import { Only, Some, ValueOr } from "../builtin_table.aipl";
-import { Call, Ident, Match, None } from "../expr.aipl";
+import { Only, SomeConstructor, ValueOr } from "../builtin_table.aipl";
+import { Call, Ident, Match, NoneLiteral } from "../expr.aipl";
 import { Wildcard } from "../pat.aipl";
 import { is_give_up } from "./case_match.aipl";
 import { is_constant_default } from "./constant_default.aipl";
@@ -39,7 +39,7 @@ pub fn match_only(self: Match(scrutinee, arms)) -> LintHit? {
     let receiver = scrutinee.receiver_text();
 
     // `[x] => some(x), _ => none`: the element or nothing.
-    if (let Call(Some, wrapped, ..) = one.body.kind) {
+    if (let Call(SomeConstructor, wrapped, ..) = one.body.kind) {
         let Ident(name, _) = wrapped.only()?.kind.as_case::<Ident>()?;
         if (name != binder || !rest.is_give_up()) { return none; };
         return some(unfilled(
@@ -53,7 +53,7 @@ pub fn match_only(self: Match(scrutinee, arms)) -> LintHit? {
     // `[x] => x, _ => d`: the element or a default.
     let Ident(name, _) = one.body.kind.as_case::<Ident>()?;
     if (name != binder || !matches (rest.pattern) { Wildcard }) { return none; };
-    if (rest.body.kind == None || !rest.body.is_constant_default()) { return none; };
+    if (rest.body.kind == NoneLiteral || !rest.body.is_constant_default()) { return none; };
     some(LintHit {
         named: [
             Named {

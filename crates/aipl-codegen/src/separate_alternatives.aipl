@@ -46,7 +46,7 @@ import {
     MatchArm,
     Matches,
     Name,
-    None,
+    NoneLiteral,
     Num,
     PositionalCall,
     Projection,
@@ -184,7 +184,14 @@ fn renamed_expr(self: Expr, prefix: str, bound: #{str}) -> Expr {
 
 fn renamed_kind(kind: ExprKind, prefix: str, bound: #{str}) -> ExprKind {
     match (kind) {
-        Num(..) | FloatLit(..) | Bool(..) | Str(..) | Char(..) | Unit | None | Continue => kind,
+        Num(..)
+        | FloatLit(..)
+        | Bool(..)
+        | Str(..)
+        | Char(..)
+        | Unit
+        | NoneLiteral
+        | Continue => kind,
         UnresolvedName(name) => UnresolvedName(sub(name, prefix, bound)),
         Ident(name, callee) => Ident(sub(name, prefix, bound), callee),
         UnresolvedCall(name, args, method_style, kwargs, type_args) => UnresolvedCall(

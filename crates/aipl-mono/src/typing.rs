@@ -824,7 +824,7 @@ fn is_unknown(t: &Type) -> bool {
 /// from the expected type.
 pub(crate) fn needs_lock(k: &ExprKind) -> bool {
     match k {
-        ExprKind::None => true,
+        ExprKind::NoneLiteral => true,
         ExprKind::ArrayLit(v) | ExprKind::SetLit(v, _) => v.is_empty(),
         ExprKind::DictLit(v) => v.is_empty(),
         // `to_set` leaves its *order* to context (see `SetOrder::Context`), and
@@ -832,9 +832,9 @@ pub(crate) fn needs_lock(k: &ExprKind) -> bool {
         ExprKind::Call(n, _, _) => {
             matches!(
                 n,
-                Callee::Ok
-                    | Callee::Err
-                    | Callee::Some
+                Callee::OkConstructor
+                    | Callee::ErrConstructor
+                    | Callee::SomeConstructor
                     | Callee::ToSet
                     | Callee::Narrow
                     | Callee::CollectArms

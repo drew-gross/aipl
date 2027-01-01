@@ -37,12 +37,12 @@ import {
     BUILTINS,
     Builtin,
     Callee,
-    Err,
+    ErrConstructor,
     Local,
-    Ok,
+    OkConstructor,
     RandomSeed,
     RandomSeedFromClock,
-    Some,
+    SomeConstructor,
     SpreadLen,
     TemplateInterp,
     TestSite,
@@ -595,9 +595,9 @@ fn function_key(self: Callee) -> str {
     match (self) {
         User(function, _) | Local(function) => function,
         Builtin(tag) => BUILTINS[tag].canonical_text(),
-        Some
-        | Ok
-        | Err
+        SomeConstructor
+        | OkConstructor
+        | ErrConstructor
         | Assert
         | Trace
         | TestSite

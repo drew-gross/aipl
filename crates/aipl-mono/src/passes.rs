@@ -572,14 +572,14 @@ fn is_context_typed(e: &Expr) -> bool {
 /// span are what identify the site, together with the function it is in.
 fn context_kind(e: &Expr) -> &'static str {
     match &e.kind {
-        ExprKind::None => "a bare `none`",
+        ExprKind::NoneLiteral => "a bare `none`",
         ExprKind::ArrayLit(_) => "an empty `[]`",
         ExprKind::SetLit(..) => "an empty set literal",
         ExprKind::DictLit(_) => "an empty dict literal",
         ExprKind::Call(callee, ..) => match callee {
-            Callee::Ok => "an `ok(..)`",
-            Callee::Err => "an `err(..)`",
-            Callee::Some => "a `some(..)`",
+            Callee::OkConstructor => "an `ok(..)`",
+            Callee::ErrConstructor => "an `err(..)`",
+            Callee::SomeConstructor => "a `some(..)`",
             Callee::ToSet => "a `to_set()`",
             Callee::Narrow => "a `narrow()`",
             _ => "a call",
@@ -766,7 +766,7 @@ mod tests {
 
     /// A `none` whose type the checker resolved and recorded, at a span.
     fn pinned_none(span: std::ops::Range<usize>) -> Expr {
-        Expr::new(ExprKind::None, span).with_ty(aipl_syntax::ast::Type::Optional(Box::new(
+        Expr::new(ExprKind::NoneLiteral, span).with_ty(aipl_syntax::ast::Type::Optional(Box::new(
             aipl_syntax::ast::Type::Primitive(aipl_syntax::ast::Primitive::I64),
         )))
     }
@@ -820,7 +820,7 @@ mod tests {
     /// the guard keys on spans instead.
     #[test]
     fn copying_an_unrecorded_expression_is_not_a_loss() {
-        let bare = Expr::new(ExprKind::None, 10..14);
+        let bare = Expr::new(ExprKind::NoneLiteral, 10..14);
         let duplicator = Pass::scoped("duplicator", |program: &Program, _| {
             let mut next = program.clone();
             // One `none` becomes two, neither recorded, as inlining a body at

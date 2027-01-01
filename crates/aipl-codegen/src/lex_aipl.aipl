@@ -84,7 +84,7 @@ pub variant AiplTok =
     | TplClose
     | True
     | False
-    | None
+    | NoneKeyword
     | Fn
     | Let
     | Mut
@@ -509,7 +509,7 @@ pub fn aipl_rules() -> TokenRule<AiplTok>[] {
         kw("embed", Embed, S_KEYWORD),
         kw("true", True, S_CONSTANT),
         kw("false", False, S_CONSTANT),
-        kw("none", None, S_CONSTANT),
+        kw("none", NoneKeyword, S_CONSTANT),
         TokenRule {
             matcher: CharRun(IDENT_CONT, first=IDENT_START),
             emit: Of(Name),
@@ -761,7 +761,7 @@ pub fn lex_aipl(src: str) -> LexResult<AiplTok>!LexError { lex(src, aipl_rules()
     assert(lex_aipl_kinds("true false none some noneish")? == [
         True,
         False,
-        None,
+        NoneKeyword,
         Name("some"),
         Name("noneish"),
     ]);

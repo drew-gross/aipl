@@ -766,7 +766,12 @@ impl Mono<'_> {
                     vec![
                         arm(
                             some,
-                            call(Callee::Some, vec![applied], result_ty.clone(), &span),
+                            call(
+                                Callee::SomeConstructor,
+                                vec![applied],
+                                result_ty.clone(),
+                                &span,
+                            ),
                         ),
                         arm(none, node(TExprKind::None, result_ty.clone(), &span)),
                     ],

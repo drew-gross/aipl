@@ -4,11 +4,11 @@
 
 import { equal as ==, print, to_str } from builtins;
 
-variant Opt<T> = Some(T) | Nothing
+variant Opt<T> = Just(T) | Nothing
 
 fn or_default(o: Opt<i64>, d: i64) -> i64 {
     match (o) {
-        Some(v) => v,
+        Just(v) => v,
         Nothing => d,
     }
 }
@@ -23,7 +23,7 @@ test({
             set out = `{out}{text}`;
         },
     } {
-        print(to_str(or_default(Some(5), 0)));
+        print(to_str(or_default(Just(5), 0)));
         print(to_str(or_default(Nothing, 9)));
     };
     assert(out == """

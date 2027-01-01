@@ -24,7 +24,7 @@ import {
     Match,
     MatchArm,
     Name,
-    None,
+    NoneLiteral,
     Num,
     Shim,
     Str,
@@ -114,7 +114,14 @@ fn free_beyond(self: Expr, bound: #{str}) -> #{str} {
             ..arm.arm_free(bound),
             ..otherwise.free_beyond(bound),
         },
-        Num(..) | FloatLit(..) | Bool(..) | Str(..) | Char(..) | None | Unit | Continue => #{},
+        Num(..)
+        | FloatLit(..)
+        | Bool(..)
+        | Str(..)
+        | Char(..)
+        | NoneLiteral
+        | Unit
+        | Continue => #{},
         _ => self.subexprs()$free_beyond(bound).union_all(),
     }
 }

@@ -450,11 +450,11 @@ pub enum Callee {
 
     // ---- reserved without an import ----
     /// `some(x)`.
-    Some,
+    SomeConstructor,
     /// `ok(x)` / `ok()`.
-    Ok,
+    OkConstructor,
     /// `err(e)`.
-    Err,
+    ErrConstructor,
 
     // ---- intrinsics synthesized by the compiler ----
     /// `assert(cond)` inside a `.test({ .. })` body, with its source location
@@ -814,9 +814,9 @@ impl Callee {
     /// The reserved and synthesized arms — everything
     /// [`Callee::from_canonical`] can yield beyond the importable list above.
     const INTERNAL: &'static [Callee] = &[
-        Callee::Some,
-        Callee::Ok,
-        Callee::Err,
+        Callee::SomeConstructor,
+        Callee::OkConstructor,
+        Callee::ErrConstructor,
         Callee::Assert,
         Callee::Trace,
         Callee::TestSite,
@@ -1106,9 +1106,9 @@ impl Callee {
             Callee::LogicalOr => "__builtin_logical_or",
             Callee::LogicalNot => "__builtin_logical_not",
 
-            Callee::Some => "some",
-            Callee::Ok => "ok",
-            Callee::Err => "err",
+            Callee::SomeConstructor => "some",
+            Callee::OkConstructor => "ok",
+            Callee::ErrConstructor => "err",
 
             Callee::Assert => "__assert",
             Callee::Trace => "__trace",

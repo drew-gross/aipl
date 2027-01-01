@@ -1,10 +1,10 @@
 # A generic variant scopes its constructors by import just like a concrete one:
-# `import { Some }` brings the constructor into scope (its instance is inferred
+# `import { Just }` brings the constructor into scope (its instance is inferred
 # from the argument), and importing the variant `Opt` lets you write its nullary
 # case as `Opt.Nothing`.
 
 import { equal as ==, print, to_str } from builtins;
-import { Opt, Some, unwrap_or } from "./opt.aipl";
+import { Just, Opt, unwrap_or } from "./opt.aipl";
 
 test({
     mut out = "";
@@ -16,7 +16,7 @@ test({
             set out = `{out}{text}`;
         },
     } {
-        print(unwrap_or(Some(7), 0).to_str()); // imported generic constructor
+        print(unwrap_or(Just(7), 0).to_str()); // imported generic constructor
         print(unwrap_or(Opt.Nothing, 9).to_str()); // qualified generic nullary
     };
     assert(out == """
@@ -26,6 +26,6 @@ test({
     """);
 })
 --- file: opt.aipl ---
-pub variant Opt<T> = Some(T) | Nothing
+pub variant Opt<T> = Just(T) | Nothing
 
-pub fn unwrap_or(o: Opt<i64>, d: i64) -> i64 { match (o) { Some(v) => v, Nothing => d } }
+pub fn unwrap_or(o: Opt<i64>, d: i64) -> i64 { match (o) { Just(v) => v, Nothing => d } }

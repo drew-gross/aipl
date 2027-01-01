@@ -12735,7 +12735,7 @@ fn flex_shape(e: &Typed) -> Expr {
         TExprKind::Char(c) => ExprKind::Char(*c),
         TExprKind::Str(s) => ExprKind::Str(s.clone()),
         TExprKind::Ident(n) => ExprKind::Ident(n.clone()),
-        TExprKind::None => ExprKind::None,
+        TExprKind::None => ExprKind::NoneLiteral,
         TExprKind::Seq(_, tail) => ExprKind::Seq(Box::new(hole()), Box::new(flex_shape(tail))),
         TExprKind::Let(n, _, tail, mutable) => ExprKind::Let(
             n.clone(),
@@ -12765,7 +12765,8 @@ fn flex_shape(e: &Typed) -> Expr {
                 .collect(),
         ),
         TExprKind::Call {
-            callee: callee @ (Callee::Some | Callee::Ok | Callee::Err),
+            callee:
+                callee @ (Callee::SomeConstructor | Callee::OkConstructor | Callee::ErrConstructor),
             args,
             ..
         } => ExprKind::Call(callee.clone(), args.iter().map(flex_shape).collect(), false),
@@ -22048,10 +22049,10 @@ fn compile_call_expr_direct<M: Module>(
                 span.clone(),
             ));
         }
-        Callee::Ok | Callee::Err => {
+        Callee::OkConstructor | Callee::ErrConstructor => {
             // A Result `{ tag, value }` (tag 1 = ok, 0 = err). The unbound side is
             // `__none__`, resolved by coercion at the use site (like bare `none`).
-            let is_ok = *callee == Callee::Ok;
+            let is_ok = *callee == Callee::OkConstructor;
             // `ok()` with no argument is the void success of a `!E` result: tag 1
             // with an unused (zeroed) value region, Ok side `unit`.
             if is_ok && args.is_empty() {
@@ -22142,7 +22143,7 @@ fn compile_call_expr_direct<M: Module>(
             }
             (ptr, res_ty)
         }
-        Callee::Some => {
+        Callee::SomeConstructor => {
             let [payload] = args else {
                 return Err(arity_bug(name, 1, args.len(), &span));
             };
@@ -26062,7 +26063,7 @@ fn compile_expr_inner<M: Module>(
             let literal_err = matches!(
                 &inner.kind,
                 TExprKind::Call {
-                    callee: Callee::Err,
+                    callee: Callee::ErrConstructor,
                     ..
                 }
             );

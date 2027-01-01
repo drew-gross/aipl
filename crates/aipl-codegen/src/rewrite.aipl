@@ -38,7 +38,7 @@ import {
     Len,
     Local,
     SaturatingDivide,
-    Some,
+    SomeConstructor,
     TAGGED_ENTRIES,
     TaggedEntry,
     User,
@@ -79,7 +79,7 @@ import {
     Match,
     MatchArm,
     Matches,
-    None,
+    NoneLiteral,
     Num,
     PositionalCall,
     Projection,
@@ -328,7 +328,7 @@ pub fn rewrite_item(self: DeclaredItem, r: Resolve) -> DeclaredItem {
     assert(called("fn h() -> i64 { f() }") == [User("__m1__f", false)]);
     assert(called("fn h(xs: i64[]) -> i64 { xs.len() }") == [Builtin(Len)]);
     assert(called("fn h(k: (i64) -> i64) -> i64 { k(1) }") == [Local("k")]);
-    assert(called("fn h(x: i64) -> i64? { some(x) }") == [Some]);
+    assert(called("fn h(x: i64) -> i64? { some(x) }") == [SomeConstructor]);
     assert(called("fn h() -> Shape { Circle() }") == [User("Circle@__m1__Shape", false)]);
 
     // A function's name, and a call to a name that is not in view.
@@ -602,7 +602,7 @@ fn rewrite_expr(self: Expr, r: Resolve, locals: #{str}) -> Expr {
 
 fn rewrite_kind(kind: ExprKind, r: Resolve, locals: #{str}) -> ExprKind {
     match (kind) {
-        Num(..) | FloatLit(..) | Bool(..) | Str(..) | Char(..) | Unit | None => kind,
+        Num(..) | FloatLit(..) | Bool(..) | Str(..) | Char(..) | Unit | NoneLiteral => kind,
         UnresolvedName(name) => if (locals.has(name)) {
             kind
         } else {

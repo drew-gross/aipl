@@ -186,7 +186,9 @@ pub(crate) fn contains_context_literal<T: TyRepr>(e: &TExpr<T>) -> bool {
         TExprKind::None => true,
         TExprKind::ArrayLit(v) | TExprKind::SetLit(v, _) => v.is_empty(),
         TExprKind::DictLit(v) => v.is_empty(),
-        TExprKind::Call { callee, .. } => matches!(callee, Callee::Ok | Callee::Err),
+        TExprKind::Call { callee, .. } => {
+            matches!(callee, Callee::OkConstructor | Callee::ErrConstructor)
+        }
         _ => false,
     };
     here || any_child(e, contains_context_literal)

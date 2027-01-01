@@ -23,7 +23,7 @@
 
 import { as_case, equal as ==, logical_or as ||, not_equal as != } from builtins;
 import { AsCase } from "../builtin_table.aipl";
-import { Expr, IfLet, MatchArm, None, Return, Seq, Unit } from "../expr.aipl";
+import { Expr, IfLet, MatchArm, NoneLiteral, Return, Seq, Unit } from "../expr.aipl";
 import { case_pattern, statement_head } from "./case_match.aipl";
 import { LintHit, OfTailMatches, lint_with_unfilled, shown, unfilled } from "./lint_hit.aipl";
 import { receiver_text } from "./option_match.aipl";
@@ -37,7 +37,7 @@ pub fn let_else_as_case(self: Expr) -> LintHit? {
     // `return none;` and nothing else: the statement, then the block's unit tail.
     let Seq(leave, rest) = otherwise.kind.as_case::<Seq>()?;
     let Return(value) = leave.kind.as_case::<Return>()?;
-    if (rest.kind != Unit || value.kind != None) { return none; };
+    if (rest.kind != Unit || value.kind != NoneLiteral) { return none; };
     some(unfilled(
         AsCase,
         `this \`else\` only gives up with none — write "{pattern.statement_head()}{scrutinee.receiver_text()}.`,

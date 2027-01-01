@@ -33,7 +33,7 @@
 # occupies one line, and it is the line that makes this a search for the first match.
 
 import { equal as ==, is_some, logical_not as !, logical_or as || } from builtins;
-import { FindIf, Some } from "../builtin_table.aipl";
+import { FindIf, SomeConstructor } from "../builtin_table.aipl";
 import { Function } from "../item.aipl";
 import {
     LintHit,
@@ -61,7 +61,7 @@ pub fn return_loop_find_if(Function { body }) -> LintHit[] {
             // index to pass with it, so the rewrite would silently drop whatever the body
             // did with it.
             if (index.is_some() || !rest.answers_none() || !returned.passes_through(
-                Some,
+                SomeConstructor,
                 variable,
             ) || !condition.is_lambda_safe()) {
                 return none;

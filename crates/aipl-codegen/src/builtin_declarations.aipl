@@ -5,7 +5,7 @@
 
 import { equal as ==, logical_or as ||, map_err, not_equal as != } from builtins;
 import { SpanStr } from "../../aipl-mono/src/builtin_lexer.aipl";
-import { Name, None, at } from "./expr.aipl";
+import { Name, NoneLiteral, at } from "./expr.aipl";
 import {
     BuiltinDeclaration,
     DeclaredItem,
@@ -69,7 +69,7 @@ fn reduction_declared(name: str, step: str, declared: Function[]) -> Function!st
         },
         // A declaration only: the checker reads the signature, and the body is never run. `none`
         // is a well-typed body for an optional result.
-        body: None.at(0..0),
+        body: NoneLiteral.at(0..0),
         doc: none,
     })
 }

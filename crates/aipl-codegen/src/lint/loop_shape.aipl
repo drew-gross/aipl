@@ -16,7 +16,7 @@ import {
     Expr,
     For,
     If,
-    None,
+    NoneLiteral,
     Num,
     Range,
     Return,
@@ -150,9 +150,9 @@ fn search_loop(self: Seq(first, rest)) -> SearchLoop? {
 # fall-through does work a searching builtin would skip.
 pub fn answers_none(self: Expr) -> bool {
     match (self.kind) {
-        None => true,
+        NoneLiteral => true,
         Seq(statement, _) => if (let Return(value) = statement.kind) {
-            value.kind == None
+            value.kind == NoneLiteral
         } else {
             false
         },

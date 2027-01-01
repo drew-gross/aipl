@@ -105,7 +105,7 @@ import {
     Mut,
     Name,
     Ne,
-    None,
+    NoneKeyword,
     OrOr,
     Percent,
     Period,
@@ -607,7 +607,7 @@ fn fmt_kind(k: AiplTok) -> FmtKind {
         | Matches
         | Continue
         | Embed => Keyword,
-        True | False | None => Constant,
+        True | False | NoneKeyword => Constant,
         Name(n) => if (is_builtin_type_name(n)) { BuiltinType } else { Ident },
         IntLit(_) | FloatLit(_) => Num,
         StrLit(..) => StrTok,

@@ -1088,8 +1088,8 @@ mod tests {
         let builtin = case("Builtin", vec![case("Len", vec![])]);
         assert_eq!(call_callee(&builtin).unwrap(), ast::Callee::Len);
         assert_eq!(
-            call_callee(&case("Some", vec![])).unwrap(),
-            ast::Callee::Some
+            call_callee(&case("SomeConstructor", vec![])).unwrap(),
+            ast::Callee::SomeConstructor
         );
     }
 }
@@ -1146,7 +1146,7 @@ fn expr_kind(v: &FfiValue) -> R<ast::ExprKind> {
         ),
         "While" => K::While(sub(0)?, sub(1)?),
         "Shim" => K::Shim(name(0)?, each(at(payload, 1, case)?, name_pair)?, sub(2)?),
-        "None" => K::None,
+        "NoneLiteral" => K::NoneLiteral,
         "Match" => K::Match(sub(0)?, each(at(payload, 1, case)?, match_arm)?),
         "IfLet" => K::IfLet(
             Box::new(match_arm(at(payload, 0, case)?)?),

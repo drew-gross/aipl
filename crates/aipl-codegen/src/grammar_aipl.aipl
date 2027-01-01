@@ -250,7 +250,7 @@ import {
     Match,
     MatchArm,
     Matches,
-    None,
+    NoneLiteral,
     Num,
     ProviderShim,
     Range,
@@ -1864,7 +1864,7 @@ fn lower_atom(src: str, node: Parts, kids: Ast[]) -> Ast!ParseError {
             if (head == "shim") { return ok(AExpr(shim_expr(src, node, kids, sp)?)); };
             if (head == "true") { return ok(AExpr(Bool(true).at(tsp))); };
             if (head == "false") { return ok(AExpr(Bool(false).at(tsp))); };
-            if (head == "none") { return ok(AExpr(None.at(tsp))); };
+            if (head == "none") { return ok(AExpr(NoneLiteral.at(tsp))); };
 
             // A grouping paren holds one expression; a tuple holds two or more, which
             // is what the comma after the first bought.

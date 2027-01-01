@@ -2530,7 +2530,7 @@ fn builtin_return(callee: &Callee, arg_tys: &[Type]) -> Option<Type> {
         // some(x) wraps the value's type. Not expressible via plain signature
         // substitution: a concat-str argument must decay to plain `str` before
         // it's wrapped (see `decay_concat`).
-        Callee::Some => {
+        Callee::SomeConstructor => {
             return Some(Type::Optional(Box::new(decay_concat(
                 arg_tys
                     .first()
@@ -2543,13 +2543,13 @@ fn builtin_return(callee: &Callee, arg_tys: &[Type]) -> Option<Type> {
         // With an arg, `ok(x)` pins the Ok type to `x`; with none, `ok()` is the
         // void success of a `!E` result (Ok side is unit). Not declared in
         // `BUILTIN_SIGNATURES` (the checker special-cases them the same way).
-        Callee::Ok => {
+        Callee::OkConstructor => {
             return Some(Type::Result(
                 Box::new(decay_concat(arg_tys.first().cloned().unwrap_or(Type::Unit))),
                 Box::new(Type::Primitive(Primitive::I64)),
             ))
         }
-        Callee::Err => {
+        Callee::ErrConstructor => {
             return Some(Type::Result(
                 Box::new(Type::Primitive(Primitive::I64)),
                 Box::new(decay_concat(
@@ -3038,7 +3038,7 @@ fn collect_free(
         | ExprKind::Bool(_)
         | ExprKind::Str(_)
         | ExprKind::Char(_)
-        | ExprKind::None
+        | ExprKind::NoneLiteral
         | ExprKind::Unit => {}
         ExprKind::Field(x, _) | ExprKind::Try(x) | ExprKind::Return(x) => {
             collect_free(x, bound, env, out, seen)
@@ -4038,7 +4038,7 @@ pub(crate) fn count_ident(name: &str, e: &Expr) -> usize {
         | ExprKind::Bool(_)
         | ExprKind::Str(_)
         | ExprKind::Char(_)
-        | ExprKind::None
+        | ExprKind::NoneLiteral
         | ExprKind::Unit => 0,
         ExprKind::Field(x, _) | ExprKind::Try(x) | ExprKind::Return(x) => c(x),
         ExprKind::Seq(a, b)

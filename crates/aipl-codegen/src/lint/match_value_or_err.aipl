@@ -36,7 +36,7 @@
 # `return`'s: a marker after the arm's `{` would not survive formatting.
 
 import { equal as ==, is_some, logical_not as !, logical_or as ||, value_or } from builtins;
-import { Assert, Err, Ok, ValueOrErr } from "../builtin_table.aipl";
+import { Assert, ErrConstructor, OkConstructor, ValueOrErr } from "../builtin_table.aipl";
 import {
     Assign,
     Bool,
@@ -68,12 +68,12 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
     // The `none` arm builds an `err` from one value, as its value or as what it
     // returns; anything else is a `match` that does something this rule has no
     // rewrite for.
-    mut error: Expr? = none_body.wraps_with(Err);
+    mut error: Expr? = none_body.wraps_with(ErrConstructor);
     mut leaves: Expr? = none;
     if (!error.is_some()) {
         if (let some(statement) = none_body.lone_statement()) {
             if (let Return(value) = statement.kind) {
-                set error = value.wraps_with(Err);
+                set error = value.wraps_with(ErrConstructor);
                 set leaves = some(statement);
             };
         };
@@ -116,7 +116,7 @@ pub fn match_value_or_err(self: Match, Function { sig, visibility }) -> LintHit?
     let by_hand = "— `?` does the early return this arm is doing by hand";
     let after = if (leaves.is_some()) {
         `({argument})?;"{with_error} and continue with the \`some\` arm's body {by_hand}`
-    } else if (some_body.passes_through(Ok, binder)) {
+    } else if (some_body.passes_through(OkConstructor, binder)) {
         `({argument})"{if (named) { with_error } else { " instead" }}`
     } else {
         `({argument})?"{if (named) { `{with_error},` } else { "" }} and use the payload directly {by_hand}`

@@ -481,7 +481,7 @@ fn indexed_producer(e: &Typed, facts: &Program) -> Option<Typed> {
                         vec![element.clone()],
                         node(
                             TExprKind::Call {
-                                callee: Callee::Some,
+                                callee: Callee::SomeConstructor,
                                 type_args: vec![pushed.ty.clone()],
                                 args: vec![pushed.clone()],
                                 method_style: false,
@@ -507,7 +507,7 @@ fn indexed_producer(e: &Typed, facts: &Program) -> Option<Typed> {
                             Box::new(node(TExprKind::Ident(found.clone()), &found_ty)),
                             Box::new(node(
                                 TExprKind::Call {
-                                    callee: Callee::Some,
+                                    callee: Callee::SomeConstructor,
                                     type_args: vec![element_ty],
                                     args: vec![pushed],
                                     method_style: false,
@@ -1159,7 +1159,7 @@ fn first_as_walk(e: &mut Typed) {
     let element = format!("$first_element_{}", span.start);
     let found = node(
         TExprKind::Call {
-            callee: Callee::Some,
+            callee: Callee::SomeConstructor,
             type_args: vec![element_ty.clone()],
             args: vec![node(TExprKind::Ident(element.clone()), &element_ty)],
             method_style: false,

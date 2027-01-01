@@ -3222,7 +3222,7 @@ fn expr_unstamped(pinner: &mut Pinner<'_>, e: &Expr, pos: Pos) -> Res<TExpr<It>>
             }
             None => return reference(pinner, e, name),
         },
-        ExprKind::None => {
+        ExprKind::NoneLiteral => {
             let inner = fresh(pinner);
             typed_node(K::None, It::Opt(Box::new(inner)), e)
         }
@@ -3893,7 +3893,7 @@ fn expr_unstamped(pinner: &mut Pinner<'_>, e: &Expr, pos: Pos) -> Res<TExpr<It>>
         ExprKind::TupleLit(items) => {
             let mut out = Vec::new();
             for (i, item) in items.iter().enumerate() {
-                if matches!(&item.kind, ExprKind::None)
+                if matches!(&item.kind, ExprKind::NoneLiteral)
                     || matches!(&item.kind, ExprKind::ArrayLit(v) | ExprKind::SetLit(v, _) if v.is_empty())
                 {
                     return reject(
@@ -6414,23 +6414,23 @@ fn call_typed(
     }
     // A builtin the compiler types itself is still the builtin the author named, whichever
     // shape it was decided to have.
-    if matches!(callee, Callee::Some | Callee::IntParse)
+    if matches!(callee, Callee::SomeConstructor | Callee::IntParse)
         || aipl_syntax::builtin::Builtin::of(&callee).is_some()
     {
         resolve(pinner, &e.name_span, function_target(name));
     }
     match callee {
-        Callee::Some if args.len() == 1 => {
+        Callee::SomeConstructor if args.len() == 1 => {
             let x = expr(pinner, &args[0])?;
             let ty = It::Opt(Box::new(x.ty.clone()));
             return Ok(call_with(vec![x.ty.clone()], vec![x], ty));
         }
-        Callee::Ok | Callee::Err if args.len() <= 1 => {
+        Callee::OkConstructor | Callee::ErrConstructor if args.len() <= 1 => {
             let x = args.first().map(|a| expr(pinner, a)).transpose()?;
             let other = fresh(pinner);
             let (ok, err) = match (callee, &x) {
-                (Callee::Ok, Some(x)) => (x.ty.clone(), other),
-                (Callee::Ok, None) => (It::Unit, other),
+                (Callee::OkConstructor, Some(x)) => (x.ty.clone(), other),
+                (Callee::OkConstructor, None) => (It::Unit, other),
                 (_, Some(x)) => (other, x.ty.clone()),
                 (_, None) => return reject("\"err\" expects 1 argument", &e.span),
             };
