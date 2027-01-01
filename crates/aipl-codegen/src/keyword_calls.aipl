@@ -146,9 +146,9 @@ pub fn expand_call_args(
     at: Position,
 ) -> Expanded!Refusal {
     let described = function.describe();
-    let positional_names = info.map(|KeywordInfo { positional }| positional).value_or([]);
-    let parameters = info.map(|KeywordInfo { keywords }| keywords).value_or([]);
-    let params = info.map(|KeywordInfo { params }| params).value_or([]);
+    let positional_names = info$positional.value_or([]);
+    let parameters = info$keywords.value_or([]);
+    let params = info$params.value_or([]);
     let parameter_names = parameters$name;
     if (parameters.is_empty()) {
         for (let name, KeywordArgument { span as keyword_span } : kwargs) {
@@ -541,9 +541,7 @@ pub fn case_constructor(
         Named(name) | Generic(name, _) => variants.get(name),
         _ => none,
     };
-    let left = found
-        .map(|VariantDecl { cases }| cases.filter(|case| !excluded.contains(case.name.text)))
-        .value_or([]);
+    let left = found$cases$filter(|case| !excluded.contains(case.name.text)).value_or([]);
     if (let some(declared) = found) {
         if (let some(only) = left.first()) {
             if (left.len() == 1) {

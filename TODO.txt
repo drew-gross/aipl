@@ -692,7 +692,7 @@ lint:
   x$is_ok().is_true() should maybe lint to x.is_some_and(is_true) or x == some(true)
   lint to not e.g. convert lists to sets when passing to a function that accepts either
   lint to use is_subset_of
-  use value_or_err instead of let some(..) = vale else {return err(...)};
+  use value_or_err instead of let some(..) = value else {return err(...)};
   this shape should lint to map with a predicate that matches
     mut x = [];
     for (let ...) {
@@ -702,7 +702,6 @@ lint:
           set x.push(baz);
       }
     }
-  let positional_names = info.map(|KeywordInfo { positional }| positional).value_or([]); isn't hitting the "use projection" lint, why?
   filter.len -> count_if lint probably no longer necessary with loop fusion and .count(true)
   rendering lints (in shown() and in messages) should use the operator form when it is preferred
   max.is_some_and(|m| m == 1) should lint to max == some(1). Also just get rid of is_some_and maybe? x.is_some_and(foo) -> x$foo() == some(true)
@@ -841,6 +840,11 @@ design:
   apis should express intent
 
 optimizations:
+  calls where one (or a few) fields are used and the rest thrown away should be inlined so that dead store eliminiation can do it's magic
+    for tuples
+    for structs
+    for arrays
+    for variants (via collect arms/reject arms)
   make loop fusion work with indexing i.e. x.lines().first() stops computing at the first line (same for x.lines()[2], etc.)
   lex: first-char can_start gate so a rule declines without building a StepResult │ 0.23s │
   dict_keys should return a set-like type that has fast "has" operation and can be passed to functions that accept sets, or T*

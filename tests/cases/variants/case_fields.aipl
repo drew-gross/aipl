@@ -40,7 +40,9 @@ fn total_radius(shapes: Shape[]) -> i64 {
 })
 
 // The lambda's parameter is a pattern.
-fn radii(shapes: Shape[]) -> i64[] { shapes.collect_arms::<Circle>().map(|Circle { r }| r) }.test({
+fn radii(shapes: Shape[]) -> i64[] {
+    shapes.collect_arms::<Circle>().map(|Circle { r }| r) #[allow]
+}.test({
     assert(radii([Circle(1), Square(9), Circle(2), Dot]) == [1, 2]);
 })
 

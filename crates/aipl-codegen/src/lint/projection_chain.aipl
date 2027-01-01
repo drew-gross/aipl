@@ -7,7 +7,10 @@
 #
 # Only the shape `$` stands for qualifies. A lambda has to take its parameter as the root of a
 # chain of member reads and method calls and mention it nowhere else (`|x| x.f(x)` needs the name),
-# it has to be unannotated, since `$` has no place to write a type, and every call in the chain
+# and a parameter that destructures is the same thing spelled by its parts: `|P { x }| x.f()` is
+# `$x$f()` and `|(a, _)| a` is `$0`, with the chain rooted at one bound name and none of the
+# others mentioned. It has to be unannotated, since `$` has no place to write a type, and every call
+# in the chain
 # has to be one `$` can make: a function of this file whose first parameter is named `self`, which
 # is what method-call syntax is defined by, a builtin, or a call already written as a method. A
 # function from another file is not known here, since its parameters are not in view when a file
@@ -33,21 +36,32 @@ import {
 } from builtins;
 import { Builtin, LogicalAnd, LogicalOr, is_method_callable } from "../builtin_table.aipl";
 import {
+    Alias,
+    Binding,
+    ByCase,
+    ByPattern,
+    ByStruct,
+    ByTuple,
     Call,
     Expr,
     Field,
     Ident,
     Lambda,
+    Name,
     Projection,
     TypeArgs,
     at,
+    bound,
     is_ident,
     synthesized_name,
 } from "../expr.aipl";
 import { is_operator_name } from "../is_operator_name.aipl";
 import { mentions_any } from "./field_uses.aipl";
 import { LintHit, OfCall, lint_message, lint_with_messages } from "./lint_hit.aipl";
-import { any, is_empty, len } from lists;
+import { any, contains, find_if, is_empty, len, map, push } from lists;
+
+# A name a lambda's parameter binds, and what reading it off the receiver is.
+struct Root { name: str, read: Expr }
 
 # A function argument as a projection: the projection, and the function's own name when the
 # argument was a bare function (`xs.map(shout)`) rather than a lambda.
@@ -73,11 +87,15 @@ pub fn projection_of(self: Expr, function: Expr, operators: bool = false) -> Pro
         });
     };
     let Lambda([parameter], body, []) = function.kind else { return none; };
-    if (parameter.ty.is_some() || body.kind.is_ident(parameter.synthesized_name())) {
-        return none;
+    let annotated = match (parameter.binding) {
+        // A struct pattern gives its parameter the struct's type, which is no annotation the
+        // author wrote.
+        ByStruct(..) => false,
+        Name(..) | ByTuple(..) | ByCase(..) | ByPattern(..) | Alias(..) => parameter.ty.is_some(),
     };
+    if (annotated || body.kind.is_ident(parameter.synthesized_name())) { return none; };
     some(Projected {
-        replacement: body.chain(parameter.synthesized_name(), self, operators)?,
+        replacement: body.chain(parameter.binding.roots_of(self)?, operators)?,
         function: none,
     })
 }.test({
@@ -110,14 +128,49 @@ pub fn projection_of(self: Expr, function: Expr, operators: bool = false) -> Pro
     );
 })
 
-# What `self` is as a projection of `receiver`, when it is `parameter` taken through member reads
-# and calls and nothing else; `none` otherwise. A call written with type arguments keeps them.
-fn chain(self: Expr, parameter: str, receiver: Expr, operators: bool) -> Expr? {
-    if (let Ident(name, _) = self.kind) {
-        return if (name == parameter) { some(receiver) } else { none };
-    };
+# The names `self` binds and what reading each off `receiver` is: the whole of it for a plain name,
+# and for a destructuring the part it is bound to, `receiver$field` for a struct's field and
+# `receiver$0` for a tuple's position. A name that stands for the value and also destructures it
+# (`p: P { x }`) binds both. `none` for a pattern that can fail to match, has something nested in
+# it, or is `mut`, which are not a read of one part.
+fn roots_of(self: Binding, receiver: Expr) -> Root[]? {
+    match (self) {
+        Name(name) => some([Root { name, read: receiver }]),
+        ByTuple(names) => {
+            mut roots: Root[] = [];
+            for (let position, name : names) {
+                if (name != "_") {
+                    set roots.push(Root {
+                        name,
+                        read: Projection(receiver, `{position}`, none).at(0..0),
+                    });
+                };
+            }
+            some(roots)
+        },
+        ByStruct(_, entries, mutable) => if (mutable) {
+            none
+        } else {
+            some(entries.map(|entry| Root {
+                name: entry.bound().text,
+                read: Projection(receiver, entry.name.text, none).at(0..0),
+            }))
+        },
+        Alias(name, inner) => {
+            let rest = inner.roots_of(receiver)?;
+            some([Root { name, read: receiver }, ..rest])
+        },
+        ByCase(..) | ByPattern(..) => none,
+    }
+}
+
+# What `self` is as a projection, when it is one of the bound `roots` taken through member reads
+# and calls and nothing else, and mentions no other root; `none` otherwise. A call written with
+# type arguments keeps them.
+fn chain(self: Expr, roots: Root[], operators: bool) -> Expr? {
+    if (let Ident(name, _) = self.kind) { return roots.find_if(|root| root.name == name)$read; };
     if (let Field(inner, name) = self.kind) {
-        return some(Projection(inner.chain(parameter, receiver, false)?, name, none).at(0..0));
+        return some(Projection(inner.chain(roots, false)?, name, none).at(0..0));
     };
     let Call(callee, arguments, spelled, method_style, _, types) = self.kind.as_case::<Call>()?;
     let name = spelled?;
@@ -127,30 +180,22 @@ fn chain(self: Expr, parameter: str, receiver: Expr, operators: bool) -> Expr? {
     if (name.is_operator_name()) {
         let Builtin(tag) = callee.as_case::<Builtin>()?;
         if (!operators || tag == LogicalAnd || tag == LogicalOr || rest.len() != 1 || rest
-            $mentions_any(parameter)
+            $mentions_any(roots$name)
             .any()) {
             return none;
         };
-        return some(Projection(
-            target.chain(parameter, receiver, false)?,
-            "",
-            some(rest),
-            step=some(tag),
-        ).at(0..0));
+        return some(Projection(target.chain(roots, false)?, "", some(rest), step=some(tag)).at(
+            0..0,
+        ));
     };
 
     // A call the parser made of a form (`recv!` is `__builtin_error_of`) is no method, so its
     // callee is not one a `$` step could name; and a `$` the author wrote inside the lambda is a
     // projection node, not a call, so it is not a step of this chain either.
-    if (name == parameter || rest
-        $mentions_any(parameter)
+    if (roots$name.contains(name) || rest
+        $mentions_any(roots$name)
         .any() || !(method_style || callee.is_method_callable())) {
         return none;
     };
-    some(Projection(
-        target.chain(parameter, receiver, false)?,
-        name,
-        some(rest),
-        type_args=types,
-    ).at(0..0))
+    some(Projection(target.chain(roots, false)?, name, some(rest), type_args=types).at(0..0))
 }

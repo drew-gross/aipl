@@ -87,6 +87,63 @@ pub fn use_field_projection(self: Call) -> LintHit? {
         `"map" with a lambda that only uses a member of its argument — write "xs$kind$narrow::<u8, str>(1)"`,
     ]);
 
+    // A parameter that destructures is the projection of the part its chain starts from: a struct's
+    // field, under the name it is bound as, and a tuple's position; the parts left unread need not
+    // be named.
+    assert(lint_with_messages(
+        "struct P { x: i64, y: i64 } fn f(ps: P[]) -> i64[] { ps.map(|P { x }| x) }",
+        OfCall(use_field_projection),
+    )? == [`"map" with a lambda that only uses a member of its argument — write "ps$x"`]);
+    assert(lint_with_messages(
+        "struct P { x: i64, y: i64 } fn f(ps: P[]) -> i64[] { ps.map(|P { x, y }| y) }",
+        OfCall(use_field_projection),
+    )? == [`"map" with a lambda that only uses a member of its argument — write "ps$y"`]);
+    assert(lint_with_messages(
+        "struct P { x: i64, y: i64 } fn f(ps: P[]) -> i64[] { ps.map(|P { x as px }| px) }",
+        OfCall(use_field_projection),
+    )? == [`"map" with a lambda that only uses a member of its argument — write "ps$x"`]);
+    assert(lint_with_messages(
+        "struct P { name: str } fn f(ps: P[]) -> str[] { ps.map(|P { name }| name.trim()) }",
+        OfCall(use_field_projection),
+    )? == [
+        `"map" with a lambda that only uses a member of its argument — write "ps$name$trim()"`,
+    ]);
+    assert(lint_with_messages(
+        "fn f(ps: (i64, str)[]) -> i64[] { ps.map(|(a, _)| a) }",
+        OfCall(use_field_projection),
+    )? == [`"map" with a lambda that only uses a member of its argument — write "ps$0"`]);
+    assert(lint_with_messages(
+        "fn f(ps: (i64, str)[]) -> str[] { ps.map(|(_, b)| b) }",
+        OfCall(use_field_projection),
+    )? == [`"map" with a lambda that only uses a member of its argument — write "ps$1"`]);
+
+    // Not one part: two of the bound names used, a name used beside the chain's root, and a pattern
+    // with a case (which can fail to match).
+    assert(
+        lint_with_messages(
+            "struct P { x: i64, y: i64 } fn f(ps: P[]) -> i64[] { ps.map(|P { x, y }| x.f(y)) }",
+            OfCall(use_field_projection),
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_messages(
+            "struct P { x: i64, y: i64 } fn f(ps: P[]) -> i64[] { ps.map(|P { x, y }| x.f(x)) }",
+            OfCall(use_field_projection),
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_messages(
+            "fn f(ps: (i64, i64)[]) -> i64[] { ps.map(|(a, b)| a.f(b)) }",
+            OfCall(use_field_projection),
+        )?.is_empty(),
+    );
+    assert(
+        lint_with_messages(
+            "variant V = A(i64) | B fn f(vs: V[]) -> i64[] { vs.map(|A(n)| n) }",
+            OfCall(use_field_projection),
+        )?.is_empty(),
+    );
+
     // Not a step `$` can make: an annotated parameter, the parameter used twice, an operator,
     // a function from elsewhere, and a `map` the file never imported.
     assert(

@@ -14,7 +14,7 @@ import {
     insert_key,
     is_case,
     is_some,
-    is_some_and,
+    is_true,
     less_than as <,
     logical_and as &&,
     logical_not as !,
@@ -421,7 +421,7 @@ fn expanded(self: Expr, locals: #{str}, context: Context, walk: Walk, at: Positi
 
 # Whether `name` is a function with a keyword parameter.
 fn takes_keywords(self: Context, name: str) -> bool {
-    self.infos.get(name).is_some_and(|KeywordInfo { keywords }| keywords.is_nonempty())
+    self.infos.get(name)$keywords$is_nonempty().is_true()
 }
 
 # `self` with its sub-expressions `children` (as `subexprs` gives them) replaced by their
