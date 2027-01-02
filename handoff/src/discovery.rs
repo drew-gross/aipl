@@ -191,7 +191,15 @@ impl Run {
         let mut problems: Vec<String> = Vec::new();
         let mut totals = 0;
         let mut mismatched = 0;
+        // Whether the last line read was a count of files that did not compile: the files
+        // follow it, one to a line, and belong to the same problem.
+        let mut listing_broken = false;
         for line in out.lines() {
+            if listing_broken && line.starts_with("    ./") {
+                problems.push(line.to_string());
+                continue;
+            }
+            listing_broken = false;
             let words: Vec<&str> = line.split_whitespace().collect();
             let number = words.first().and_then(|w| w.parse::<usize>().ok());
             if words.len() == 8 && words[3] == "tests:" && number.is_some() {
@@ -208,6 +216,7 @@ impl Run {
                     || line.ends_with("trace()"))
             {
                 problems.push(line.to_string());
+                listing_broken = line.ends_with("failed to compile");
             } else if line.contains("memory leak") {
                 problems.push(line.trim().to_string());
             }
@@ -961,6 +970,18 @@ mod tests {
         // `run` here has no events, so only the baseline question is asked of it.
         assert_eq!(run.baseline().moved.len(), 1);
         assert!(run.baseline().moved.contains_key("examples/hello.aipl"));
+    }
+
+    #[test]
+    fn a_compile_failure_names_its_files() {
+        let out = "2 files failed to compile\n    ./a.aipl\n    ./sub/b.aipl\n1 file, 0 tests: 0 passed, 0 failed\n";
+        let run = empty_run().with_check(out);
+        let failure = run
+            .failures()
+            .iter()
+            .find(|f| f.name == "aipl check")
+            .expect("the compile failure stops the gate");
+        assert!(failure.output.contains("    ./a.aipl\n    ./sub/b.aipl\n"));
     }
 
     #[test]

@@ -582,6 +582,9 @@ pub struct BatchTotals {
     pub failed: i64,
     /// Files that did not compile.
     pub broken: usize,
+    /// The files that did not compile, by label, in the order they were checked. A compile
+    /// failure can print no location, so the summary is where the file is named.
+    pub broken_files: Vec<String>,
     /// Files not in canonical format.
     pub unformatted: usize,
     /// Files that still call `trace(..)`.
@@ -601,6 +604,9 @@ impl BatchTotals {
         self.failed += result.run.failed;
         self.failure_report.push_str(&result.run.failure_report);
         self.broken += usize::from(result.failed_to_compile());
+        if result.failed_to_compile() {
+            self.broken_files.push(result.label.clone());
+        }
         self.unformatted += usize::from(result.formatting.is_unformatted());
         self.traced += usize::from(result.has_traces());
         self.mismatched += usize::from(result.has_section_findings());
@@ -634,6 +640,9 @@ impl BatchTotals {
                 self.broken,
                 plural(self.broken, "file", "files")
             ));
+            for file in &self.broken_files {
+                out.push_str(&format!("    {file}\n"));
+            }
         }
         if self.unformatted > 0 {
             out.push_str(&format!(
@@ -906,7 +915,7 @@ mod tests {
         totals.add(&unformatted);
         assert_eq!(
             totals.render(),
-            "2 files, 1 tests: 1 passed, 0 failed\n1 file failed to compile\n1 file needs formatting\n"
+            "2 files, 1 tests: 1 passed, 0 failed\n1 file failed to compile\n    ./a.aipl\n1 file needs formatting\n"
         );
     }
 
